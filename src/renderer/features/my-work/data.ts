@@ -35,8 +35,11 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { dueThisWeek, openWithDue } from '../../../core/domain/my-work-week';
+import { dueThisWeek, openFreeCards, openWithDue } from '../../../core/domain/my-work-week';
 import { sameName } from '../../../core/domain/workcal-resolve';
+import { hiddenIds } from '../../../core/domain/board-archive';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
+import { isSetAside } from '../../../core/domain/work-due';
 import { isWorkday } from '../../../core/domain/workdays';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
@@ -119,8 +122,10 @@ export interface ProjectWork {
   project: ProjectSummary;
   /** Méthode du projet (D-563 : cocher, reporter, ajouter) ; absente : projet non lu. */
   def?: MethodDefinition;
-  /** Éléments qui ont un statut « terminé » : leur case se coche. */
+  /** Éléments qui ont un statut « terminé », ou la case « Terminé » d'un tableau : leur case se coche. */
   checkable?: ReadonlySet<string>;
+  /** Cartes d'un tableau sans statuts parmi les listes ci-dessous : elles ne comptent dans aucun nombre du projet (D-69). */
+  cards?: ReadonlySet<string>;
   overdue: CockpitEntry[];
   /** Éléments bloqués du projet, avec ou sans échéance (D-516) : montrés à part, avant les retards ; absent = rien. */
   blocked?: BlockedEntry[];
@@ -323,11 +328,11 @@ export interface MyWorkRow {
  */
 export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
   blocked: ['projects.get', 'items.list'],
-  overdue: ['projects.get', 'items.list'],
+  overdue: ['projects.get', 'items.list', 'board.getDone'],
   decisions: ['projects.get', 'items.list'],
-  week: ['projects.get', 'items.list'],
-  upcoming: ['projects.get', 'items.list'],
-  open: ['projects.get', 'items.list'],
+  week: ['projects.get', 'items.list', 'board.getDone'],
+  upcoming: ['projects.get', 'items.list', 'board.getDone'],
+  open: ['projects.get', 'items.list', 'board.getDone'],
 };
 
 /** Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. */
@@ -555,6 +560,9 @@ export async function currentPerson(): Promise<Me | null> {
   }
 }
 
+/** La case « Terminer » a un effet : statut « terminé », ou repère « Terminé » du tableau. */
+export const tickable = (def: MethodDefinition, item: Pick<Item, 'typeKey'>): boolean => canCheck(def, item) || cardHasDoneBox(def, item.typeKey);
+
 async function loadProject(project: ProjectSummary, isLatest: () => boolean, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<ProjectWork> {
   const failed: string[] = [];
   const read = async <T,>(method: string, fn: () => Promise<T>, empty: T): Promise<T> => {
@@ -611,15 +619,32 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
       exitsUnread = true;
     }
   }
+  // Cartes d'un tableau sans statuts : ouvertes tant qu'elles ne sont ni cochées « Terminé », ni archivées. Cases non lues : aucune carte, et c'est
+  // dit ; archive non lue : mieux vaut montrer une carte archivée qu'en taire une.
+  let cards: CockpitEntry[] = [];
+  const aside = new Set<string>();
+  if (def && !project.copy && items.some((i) => !i.deletedAt && cardHasDoneBox(def, i.typeKey))) {
+    const ticked = await read('board.getDone', async () => (await call('board.getDone', { projectId: project.id })).done, null);
+    const archive = ticked && (await read('board.getArchive', () => call('board.getArchive', { projectId: project.id }), null));
+    if (ticked) {
+      const marks = { done: new Set(ticked.map((r) => r.itemId)), archived: archive ? hiddenIds(archive.cards, archive.columns) : new Set<string>() };
+      cards = openFreeCards(def, items, marks);
+      for (const i of items) if (isSetAside(def, i, marks)) aside.add(i.id);
+    }
+  }
+  /** Éléments à échéance de la méthode encore à faire, et cartes de cette période, par date. */
+  const dated = (list: CockpitEntry[], from: string, to: string): CockpitEntry[] =>
+    [...list.filter((e) => !aside.has(e.id)), ...cards.filter((e) => e.date !== null && e.date >= from && e.date <= to)].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
   const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, isLatest, watchCtx) : null;
   return {
     project,
-    ...(def ? { def, checkable: new Set(items.filter((i) => canCheck(def, i)).map((i) => i.id)) } : {}),
-    overdue: cockpit?.overdue ?? [],
+    ...(def ? { def, checkable: new Set(items.filter((i) => tickable(def, i)).map((i) => i.id)) } : {}),
+    ...(cards.length > 0 ? { cards: new Set(cards.map((e) => e.id)) } : {}),
+    overdue: dated(cockpit?.overdue ?? [], '', addDays(today, -1)),
     ...(cockpit?.blocked.length ? { blocked: cockpit.blocked.map((e) => ({ ...e, state: items.find((i) => i.id === e.id)?.state })) } : {}),
-    week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],
-    upcoming: detail ? dueThisWeek(detail.method.definition, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [],
-    open: detail ? openWithDue(detail.method.definition, items) : [],
+    week: dated(def ? dueThisWeek(def, items, today, weekEnd) : [], today, weekEnd),
+    upcoming: dated(def ? dueThisWeek(def, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [], addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)),
+    open: [...(def ? openWithDue(def, items).filter((e) => !aside.has(e.id)) : []), ...cards],
     decisions: [...(cockpit?.pendingDecisions ?? []), ...toAccept],
     meetings: week,
     proposals,

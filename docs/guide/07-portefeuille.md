@@ -304,8 +304,8 @@ La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en un
   fait revenir. Deux rapports n’ont jamais le même nom.
 
 Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case ; leurs éléments ne sont alors ni bloqués ni en
-retard. Un tiret remplace le nombre quand la méthode du projet ne suit pas les retards ou les blocages. Les montants d’une autre
-devise ne sont pas convertis : le cadre dit combien de lignes manquent.
+retard. Un tiret remplace le nombre quand la méthode du projet ne suit pas les retards ou les blocages, comme un tableau libre. Les
+montants d’une autre devise ne sont pas convertis : le cadre dit combien de lignes manquent.
 
 ## Arbitrages
 

@@ -191,6 +191,12 @@ const READERS = [
   // D-614 (« Toutes les tâches ») : lecture seule `board.getArchive` par `call`, pour ne pas montrer les cartes archivées, comme le Kanban du
   // projet ; aucune écriture de l'archive, aucun calcul du projet.
   'src/renderer/features/all-tasks/data.ts',
+  // Échéance d'une carte d'un tableau libre (`core/domain/work-due.ts`) : une carte archivée n'attend plus rien de la personne
+  // (« Mon travail », plan du jour, rappel personnel, automatismes). Lecture seule ; jamais un nombre du projet.
+  'src/backend/workspace/board-marks.ts',
+  'src/renderer/features/my-work/data.ts',
+  // Encart d'une vue (« Cartes ») : il liste ce que la vue montre, comme son export ; `computeCockpit` ne reçoit rien de ces repères.
+  'src/renderer/features/projects/CockpitView.tsx',
 ];
 const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board\.archiveColumn|board\.restoreColumn|board\.archiveColumnCards|board\.moveAllCards|board\.setIntakeColumn|board_archived_cards|board_archived_columns|board_intake/;
 

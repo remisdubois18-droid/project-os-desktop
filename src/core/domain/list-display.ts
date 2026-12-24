@@ -11,6 +11,7 @@ import { isPersonField, namesIn } from './fields';
 import { findType, findWorkflow } from './method-model';
 import { citedPeople, withoutField } from './people-groups';
 import { moduleColumnsFor } from './view-columns';
+import { dueKey } from './work-due';
 
 /** Regroupements qui ne dépendent pas d'un champ ; les autres s'écrivent `field:<clé>`. */
 export const FIXED_GROUPS = ['none', 'state', 'phase', 'due', 'label'] as const;
@@ -54,7 +55,7 @@ export function groupChoices(def: MethodDefinition, view: ViewDef, withLabels: b
   return [
     { key: 'none', label: 'Aucun' },
     ...(types.some((t) => t.workflow) ? [{ key: 'state', label: 'Statut' }] : []),
-    ...(types.some((t) => t.roles?.due) ? [{ key: 'due', label: roleLabel(types, 'due') }] : []),
+    ...(types.some((t) => dueKey(def, t.key)) ? [{ key: 'due', label: roleLabel(types, 'due') }] : []),
     ...fieldsOf(def, view).filter((f) => isPersonField(f) || f.type === 'enum').map((f) => ({ key: `${FIELD_GROUP}${f.key}`, label: f.label })),
     ...(def.phases.length > 0 ? [{ key: 'phase', label: 'Étape' }] : []),
     ...(withLabels ? [{ key: 'label', label: 'Étiquette' }] : []),
@@ -118,9 +119,9 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
     keysOf = single((i) => (i.phase && known.has(i.phase) ? i.phase : null));
     order.push({ key: NONE, label: 'Sans étape', preset: null });
   } else if (by === 'due') {
-    const dueKey = findType(def, view.typeKeys[0] ?? '')?.roles?.due;
+    const preset = dueKey(def, view.typeKeys[0] ?? '');
     const tomorrow = addDays(a.today, 1);
-    const at = (due: string) => (dueKey ? { fields: { [dueKey]: due } } : null);
+    const at = (due: string) => (preset ? { fields: { [preset]: due } } : null);
     order.push(
       { key: 'past', label: 'Échéance passée', preset: null },
       { key: 'today', label: 'Aujourd’hui', preset: at(a.today) },
@@ -130,8 +131,8 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
       { key: NONE, label: 'Sans échéance', preset: {} },
     );
     keysOf = single((i) => {
-      const role = findType(def, i.typeKey)?.roles?.due;
-      const due = role ? i.fields[role] : null;
+      const key = dueKey(def, i.typeKey);
+      const due = key ? i.fields[key] : null;
       if (typeof due !== 'string' || due === '') return null;
       if (due < a.today) return 'past';
       if (due === a.today) return 'today';

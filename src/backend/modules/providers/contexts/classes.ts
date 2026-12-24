@@ -18,6 +18,7 @@
  */
 import type { FieldValues } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { BUDGET_AMOUNT_FIELDS, RISK_AMOUNT_FIELDS } from '../../../../core/domain/amount-fields';
 import { findType } from '../../../../core/domain/method-model';
 import type { BudgetTypeConfig } from '../../../../core/contracts/api/finance';
 import { plannedSplitEntries, validateFinanceConfig } from '../../../../core/finance';
@@ -52,8 +53,6 @@ export const CLASS_CUT_INSTRUCTION = 'Certains éléments du projet ne t’ont p
 const AMOUNT_MAX = 40;
 const LABEL_MAX = 80;
 const MAX_OF: Readonly<Record<DataClassKey, number>> = { 'project.long-text': LONG_TEXT_MAX, 'project.people': PERSON_MAX, 'project.amounts': AMOUNT_MAX };
-const AMOUNT_FIELDS = ['plannedField', 'committedField', 'actualField', 'forecastField', 'quoteAmountField', 'overrunCostField', 'unitPriceField'] as const;
-const RISK_AMOUNT_FIELDS = ['costField', 'residualCostField', 'treatmentCostField'] as const;
 
 const zero = (): Record<DataClassKey, number> => ({ 'project.long-text': 0, 'project.people': 0, 'project.amounts': 0 });
 
@@ -63,7 +62,7 @@ function amountFields(method: MethodDefinition, typeKey: string): { keys: string
   const budget = block === undefined ? undefined : validateFinanceConfig(block).config?.budget;
   const currency = budget?.currency ?? null;
   const cfg = budget?.types.find((t) => t.typeKey === typeKey);
-  if (cfg) return { keys: AMOUNT_FIELDS.flatMap((f) => (cfg[f] ? [cfg[f]] : [])), currency, cfg };
+  if (cfg) return { keys: BUDGET_AMOUNT_FIELDS.flatMap((f) => (cfg[f] ? [cfg[f]] : [])), currency, cfg };
   if (budget?.transfers?.typeKey === typeKey) return { keys: [budget.transfers.amountField], currency, cfg: null };
   // D-570 : coûts d'un risque, même classe « montants » que le budget.
   const risks = method.modules?.risks;

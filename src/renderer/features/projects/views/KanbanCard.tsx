@@ -13,6 +13,7 @@ import { HIDDEN_BY_DEFAULT, type CardDetail } from '../../../../core/domain/boar
 import { isRollupColumn, rollupColumn } from '../../../../core/domain/rollups';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
+import { viewCellText } from '../../../../core/domain/view-table';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
 import { shortDay } from '../../../components/dates';
 import { Sign } from '../../../components/icons';
@@ -100,7 +101,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
     const cell = total && computed?.[key]?.[i.id];
     if (total) return cell?.text ? [{ key, label: total.label, text: cell.text }] : [];
     const field = type?.fields.find((f) => f.key === key);
-    const text = displayValue(field, i.fields[key]);
+    const text = field ? viewCellText(def, i, key, null) : '';
     return field && text !== '' ? [{ key, label: field.label, text }] : [];
   });
   // Sous plusieurs étiquettes, une même carte est dessinée plusieurs fois : ses identifiants ne viennent pas du sien.
