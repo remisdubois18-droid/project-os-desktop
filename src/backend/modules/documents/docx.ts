@@ -63,13 +63,15 @@ function wordAdapter(v: WordVariant): DocumentFormatAdapter {
     const entries = readEntries(template);
     const renderer = new Renderer(model);
     const docs = new Map<string, XmlDocument>();
+    // Le corps d'abord : ses parties cachées disent quelles notes ne servent plus (D-599). L'ordre du paquet ne change pas.
+    for (const e of textParts(entries)) {
+      const doc = parsePart(e);
+      renderer.renderPart(doc);
+      docs.set(e.name, doc);
+    }
     const out = entries.map((e) => {
-      if (TEXT_PART_RE.test(e.name)) {
-        const doc = parsePart(e);
-        renderer.renderPart(doc);
-        docs.set(e.name, doc);
-        return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
-      }
+      const doc = docs.get(e.name);
+      if (doc) return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
       // Un modèle Word produit un document de la même variante (.dotx → .docx, .dotm → .docm).
       if (e.name === CONTENT_TYPES) return v.conversions.reduce((x, [from, to]) => replaceInPart(x, from, to), e);
       return e;
