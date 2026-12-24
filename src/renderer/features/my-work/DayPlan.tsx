@@ -120,7 +120,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
             }}
           />
         ) : (
-          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item)} name={l.item.ref} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
+          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item)} name={qualifiedRef({ code: l.item.projectCode }, l.item.ref)} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
         )}
         <button type="button" className="link-button day-line-name" onClick={() => (l.item ? onOpen(l.item.projectId, l.id) : setEditing(l))}>
           {l.item && <span className="ref">{qualifiedRef({ code: l.item.projectCode }, l.item.ref)}</span>} {l.title}
