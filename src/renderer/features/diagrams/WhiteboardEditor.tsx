@@ -30,6 +30,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import type { WhiteboardView } from '../../components/diagram/whiteboard-canvas';
 import type { WhiteboardTool } from '../../components/diagram/whiteboard-flow';
+import { confirmOlderDraft, DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -128,6 +129,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const [loaded, setLoaded] = useState({ title: opened.read.title, baseVersion: opened.read.latestVersion });
   const [older, setOlder] = useState<OlderOpen | null>(opened.skipped.length > 0 ? { opened: opened.read.version, skipped: opened.skipped, latest: opened.read.latestVersion, newerFormat: opened.newerFormat, restarted: false } : null);
   const [undo, setUndo] = useState<WhiteboardModel[]>([]);
+  /** Modifié depuis le dernier enregistrement (ou l'ouverture) ; un texte en cours de saisie est à part (`draftPending`). */
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -155,9 +157,10 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const linkSelect = useRef<HTMLSelectElement>(null);
   const plan = useRef<HTMLUListElement>(null);
   const addGroup = useRef<HTMLDivElement>(null);
-  // Images (TB-7) : taille en cours de saisie de l'image choisie ; vue du canevas ; modèle à jour pour la fin d'une lecture.
+  // Images (TB-7) : taille en cours de saisie de l'image choisie ; vue du canevas.
   const [sizeDraft, setSizeDraft] = useState<{ id: string; w: string; h: string } | null>(null);
   const view = useRef<WhiteboardView | null>(null);
+  // Modèle à jour, sans attendre le rendu : lu à la fin d'une lecture d'image ou d'un enregistrement.
   const latest = useRef<WhiteboardModel>(model);
   latest.current = model;
   const imageBusy = useRef(false);
@@ -192,6 +195,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     }
     setUndo((stack) => pushUndo(stack, base));
     setRedo([]);
+    latest.current = op.model;
     setModel(op.model);
     setSelection(op.selection ?? (op.selected === null ? [] : [op.selected]));
     setNotice(null);
@@ -243,6 +247,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     return current;
   };
 
+  /** Vrai si tout est enregistré : un geste fait pendant l'enregistrement reste à enregistrer (garde de sortie, verrouillage). */
   const save = async (): Promise<boolean> => {
     if (readOnly || busy) return false;
     const content = flushText();
@@ -254,10 +259,11 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       const version = detail.versions[detail.versions.length - 1]!.version;
       setLoaded({ title: detail.item.title, baseVersion: version });
       setOlder(null);
-      setDirty(false);
+      const changed = latest.current !== content;
+      setDirty(changed);
       announce(`Version ${version} du tableau blanc enregistrée.`);
       toast.success(`Version ${version} du tableau blanc enregistrée`);
-      return true;
+      return !changed;
     } catch (e) {
       const apiError = toApiError(e);
       setError(apiError);
@@ -275,6 +281,15 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       (selectedSection !== null && textDraft?.id === selectedSection.id && cleanLabel(textDraft.text) !== selectedSection.label) ||
       arrowDraft !== null);
   useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
+  const copy = useDraftCopy({ kind: 'document', subjectId: documentId, baseVersion: loaded.baseVersion, dirty: dirty && !readOnly, stamp: model, read: () => JSON.stringify(latest.current) });
+  /** Reprend un brouillon gardé avant un arrêt ; « Annuler » rend la version ouverte. */
+  const resume = async (kept: DraftCopy) => {
+    if (!(await confirmOlderDraft(kept, loaded.baseVersion))) return;
+    const next = JSON.parse(kept.content) as WhiteboardModel;
+    if (next.kind !== 'whiteboard') throw new Error('Ce brouillon n’est pas un tableau blanc.');
+    if (!apply({ ok: true, model: next, selected: null, message: 'Brouillon repris : il n’est pas encore enregistré.' })) return;
+    copy.adopt(kept.id);
+  };
 
   const restart = () => {
     if (!older || older.newerFormat !== null || older.restarted || !mayEdit) return;
@@ -286,6 +301,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   /** Rend un état gardé (annuler, rétablir) ; ce qui est choisi et n'y existe plus sort du choix. */
   const restore = (to: WhiteboardModel) => {
     const known = new Set([...to.nodes, ...(to.images ?? []), ...(to.sections ?? [])].map((x) => x.id));
+    latest.current = to;
     setModel(to);
     setSelection((ids) => ids.filter((id) => known.has(id)));
     setTextDraft(null);
@@ -435,6 +451,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
 
   const close = async () => {
     if (dirty && !(await askConfirm({ title: 'Fermer sans enregistrer ?', message: 'Des changements du tableau blanc ne sont pas enregistrés. Fermer sans les enregistrer ?', confirmLabel: 'Fermer sans enregistrer', cancelLabel: 'Continuer' }))) return;
+    copy.drop();
     onClose();
   };
 
@@ -662,6 +679,8 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
           Fermer
         </Button>
       </div>
+      {!readOnly && !dirty && <WaitingDrafts kind="document" subjectId={documentId} latestVersion={loaded.baseVersion} onResume={resume} />}
+      <DraftNotKept copy={copy} />
       {!readOnly && (
         <div className="diagrams-toolbar whiteboard-tools">
           <div className="whiteboard-tools__group" role="group" aria-label="Ajouter au tableau blanc (Alt + N)" ref={addGroup} onKeyDown={onAddKeyDown} data-testid="whiteboard-add">

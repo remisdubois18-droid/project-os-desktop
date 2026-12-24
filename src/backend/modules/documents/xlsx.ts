@@ -9,11 +9,12 @@
  */
 import { NATIVE_LIMITS, type ContentReview, type NativeSheet } from '../../../core/contracts/api/documents';
 import { editSheetXml, requestRecalcOnLoad, sheetHasFormula } from '../../../core/connectors/xlsx-sheet';
-import { cellValues, numberFormatStyles, readSheetGrid, richStringIndexes, SHEET_LOSSES, SheetCellError, type SheetCellContext, type SheetGrid } from '../../../core/spreadsheets/sheet-cells';
+import { cellValues, numberFormatStyles, parseRef, readSheetGrid, richStringIndexes, SHEET_LOSSES, SheetCellError, type SheetCellContext, type SheetGrid } from '../../../core/spreadsheets/sheet-cells';
 import { depthError, findActiveContent, sizeError } from '../../../core/documents/active-content';
 import { decodeXml, depthExceeds, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
 import { reviewParagraphs } from '../../../core/documents/content-review';
 import { summarizeInspection, type PartInspection, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
+import type { CsvParseResult } from '../../../core/imports/csv';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { dateStyles, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { sheetPreviewLines } from '../../../core/spreadsheets/ods';
@@ -186,6 +187,24 @@ function reviewOf(entries: Entry[], read?: ReturnType<typeof readTemplateSheets>
 
 const previewOf = (sheets: TemplateSheet[], ctx: SheetContext) => sheetPreviewLines(readTemplateSheets(sheets, ctx).map(({ sheet, parsed }) => ({ name: sheet.name, result: parsed })));
 
+/**
+ * Feuille relue pour ses valeurs : un pourcentage retapé dans le tableur y est rangé 0,13 et affiché « 13 % ». Il se relit comme il
+ * s'affiche, sinon il serait reporté cent fois trop petit dans la donnée.
+ */
+function withPercents(sheet: TemplateSheet, parsed: CsvParseResult, percent: ReadonlySet<number>): CsvParseResult {
+  if (percent.size === 0) return parsed;
+  const shown = new Map<number, Map<number, string>>();
+  for (const c of elementsByLocalName(rootElement(parseXml(sheet.xml)), 'c')) {
+    const attr = (name: string) => c.attrs.find((a) => a.name === name)?.raw;
+    const at = parseRef(attr('r') ?? '');
+    if (!at || !percent.has(Number(attr('s') ?? 0)) || (attr('t') ?? 'n') !== 'n') continue;
+    const value = Number(textOf({ ...c, children: c.children.filter((x) => x.type === 'element' && x.name.replace(/^.*:/, '') === 'v') }) || NaN);
+    // Quinze chiffres, comme le tableur : 0,07 × 100 donne 7 et non 7,000000000000001.
+    if (Number.isFinite(value)) shown.set(at.line, (shown.get(at.line) ?? new Map<number, string>()).set(at.col, `${String(Number((value * 100).toPrecision(15))).replace('.', ',')} %`));
+  }
+  return { ...parsed, records: parsed.records.map((r) => (shown.has(r.line) ? { ...r, cells: r.cells.map((t, col) => shown.get(r.line)!.get(col) ?? t) } : r)) };
+}
+
 function sheetAdapter(v: SheetVariant): DocumentFormatAdapter {
   const invalid = invalidPackage(v.what);
   const readEntries = (file: string): Entry[] => {
@@ -241,9 +260,15 @@ function sheetAdapter(v: SheetVariant): DocumentFormatAdapter {
     },
 
     read(file) {
-      const m = modelOf(readEntries(file), invalid);
-      const sheets = readTemplateSheets(m.sheets, m.ctx).map(({ sheet, parsed }) => ({ name: sheet.name, parsed }));
-      const text = sheets.flatMap((s) => s.parsed.records.map((r) => r.cells.filter((c) => c.trim() !== '').join(' '))).filter((t) => t !== '').join('\n');
+      const entries = readEntries(file);
+      const m = modelOf(entries, invalid);
+      const read = readTemplateSheets(m.sheets, m.ctx);
+      // Styles lus seulement pour un classeur généré ici : lui seul porte des valeurs à relire.
+      const styles = reservedDefinedNames(m.workbookXml).length ? entryByPartName(entries, 'xl/styles.xml') : undefined;
+      const stylesText = styles && partText(styles);
+      const percent = stylesText ? numberFormatStyles(stylesText).percent : new Set<number>();
+      const sheets = read.map(({ sheet, parsed }) => ({ name: sheet.name, parsed: withPercents(sheet, parsed, percent) }));
+      const text = read.flatMap((s) => s.parsed.records.map((r) => r.cells.filter((c) => c.trim() !== '').join(' '))).filter((t) => t !== '').join('\n');
       return { controls: readXlsxControls(m.workbookXml, sheets), text };
     },
 

@@ -1,0 +1,250 @@
+/**
+ * Brouillon d'un document (page Word, présentation, classeur, tableau blanc, schéma) ou d'une méthode du Studio, gardé pendant l'écriture :
+ * un arrêt brutal ne perd que les dernières secondes (`backend/modules/ui/drafts.ts`). Rien n'est repris d'office : `WaitingDrafts` le
+ * propose à la personne à la réouverture du document.
+ *
+ * Une écriture tient une seule copie, la sienne : elle ne remplace jamais une copie qui attend une réponse. La copie part quand tout est
+ * enregistré, ou quand la personne abandonne (`drop`). Un écran retiré avec un texte non enregistré la laisse : ce peut être une panne.
+ */
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { ApiResult } from '../../core/contracts/api';
+import type { DraftKind, WaitingDraft } from '../../core/contracts/api/ui';
+import { call, toApiError } from '../api/client';
+import { useQuery } from '../api/hooks';
+import { registerBeforeClose } from './before-close';
+import { askConfirm } from './confirm-dialog';
+import { formatDateTime } from './dates';
+import { useToast } from './toast';
+import { Button } from './ui';
+
+/** Délai entre deux copies ; plus long pour un texte lourd (images comprises), dont chaque copie coûte. */
+export const DRAFT_PACE = { ms: 5_000, heavyMs: 20_000, heavyFrom: 1_000_000 };
+
+export type DraftCopy = ApiResult<'ui.readDraft'>;
+
+export interface DraftSubject {
+  kind: DraftKind;
+  /** Élément du document, ou « clé@version » d'une méthode. */
+  subjectId: string;
+}
+
+/** Copies tenues par une écriture ouverte en ce moment : elles n'attendent personne. */
+const held = new Set<string>();
+const watchers = new Set<() => void>();
+let turn = 0;
+const changed = () => {
+  turn++;
+  for (const w of watchers) w();
+};
+const subscribe = (w: () => void) => {
+  watchers.add(w);
+  return () => void watchers.delete(w);
+};
+
+/** Ce que l'écran donne à garder, relu à chaque copie. */
+export interface DraftSource extends DraftSubject {
+  baseVersion: number;
+  /** Quelque chose n'est pas enregistré. */
+  dirty: boolean;
+  read: () => string;
+}
+
+/** Tient la copie d'une écriture : une à la fois, dans l'ordre des demandes. Sans React, pour être essayé seul. */
+export class DraftKeeper {
+  private id: string | null = null;
+  private tail: Promise<unknown> = Promise.resolve();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private wait = DRAFT_PACE.ms;
+  private dropped = false;
+  private live = true;
+  /** Il y a eu quelque chose à garder depuis la dernière suppression. */
+  private had = false;
+
+  constructor(private source: DraftSource, private readonly onFailed: (failed: boolean) => void) {}
+
+  /** L'une après l'autre : la seconde copie connaît le repère de la première, et une suppression ne double jamais une écriture. */
+  private queue(fn: () => Promise<unknown>): Promise<unknown> {
+    this.tail = this.tail.then(fn, fn);
+    return this.tail;
+  }
+
+  private stopTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private write(open: boolean): Promise<unknown> {
+    this.stopTimer();
+    const { kind, subjectId, baseVersion, read } = this.source;
+    const content = read();
+    this.wait = content.length > DRAFT_PACE.heavyFrom ? DRAFT_PACE.heavyMs : DRAFT_PACE.ms;
+    return this.queue(async () => {
+      try {
+        const kept = await call('ui.keepDraft', { ...(this.id ? { id: this.id } : {}), kind, subjectId, baseVersion, content, open });
+        this.id = kept.id;
+        if (open) held.add(kept.id);
+        if (this.live) this.onFailed(false);
+      } catch (e) {
+        // Espace fermé pendant l'écriture : il n'y a plus d'écran à prévenir.
+        if (this.live && toApiError(e).code !== 'WORKSPACE_NOT_OPEN') this.onFailed(true);
+      }
+    });
+  }
+
+  /** État donné par l'écran, sans rien écrire. */
+  see(source: DraftSource): void {
+    this.source = source;
+  }
+
+  /** Le texte, ou la version d'où il part, a changé. */
+  touched(): void {
+    if (!this.source.dirty) {
+      if (this.had) this.drop();
+      return;
+    }
+    this.had = true;
+    this.dropped = false;
+    // Un délai déjà lancé n'est pas repoussé : une frappe continue est copiée aussi.
+    this.timer ??= setTimeout(() => void this.write(true), this.wait);
+  }
+
+  /** Tout est enregistré, ou la personne abandonne : la copie est supprimée. */
+  drop(): void {
+    this.stopTimer();
+    this.dropped = true;
+    this.had = false;
+    if (this.live) this.onFailed(false);
+    void this.queue(async () => {
+      const id = this.id;
+      if (!id) return;
+      this.id = null;
+      await call('ui.discardDraft', { id }).catch(() => undefined);
+      held.delete(id);
+      changed();
+    });
+  }
+
+  /** L'écriture continue une copie reprise. */
+  adopt(id: string): void {
+    this.id = id;
+    this.had = true;
+    held.add(id);
+    changed();
+  }
+
+  open(): () => void {
+    this.live = true;
+    return registerBeforeClose(() => (this.timer === null ? this.tail : this.write(true)));
+  }
+
+  /** L'écran s'en va. Avec un texte non enregistré : dernière copie, qui attendra dans le document. */
+  leave(): void {
+    this.live = false;
+    this.stopTimer();
+    if (this.source.dirty && !this.dropped) void this.write(false);
+    void this.queue(async () => {
+      if (!this.id) return;
+      held.delete(this.id);
+      changed();
+    });
+  }
+}
+
+export interface DraftCopyState {
+  /** Dernière copie refusée : l'écran dit que le texte n'est pas protégé. */
+  failed: boolean;
+  drop: () => void;
+  adopt: (id: string) => void;
+}
+
+/** `stamp` change à chaque modification ; `adopted` : copie reprise dès l'ouverture. */
+export function useDraftCopy({ stamp, adopted, ...source }: DraftSource & { stamp: unknown; adopted?: string | undefined }): DraftCopyState {
+  const [failed, setFailed] = useState(false);
+  const [keeper] = useState(() => new DraftKeeper(source, setFailed));
+  keeper.see(source);
+  const { dirty, baseVersion } = source;
+  useEffect(() => {
+    if (adopted) keeper.adopt(adopted);
+  }, [adopted, keeper]);
+  useEffect(() => keeper.touched(), [dirty, stamp, baseVersion, keeper]);
+  useEffect(() => {
+    const stop = keeper.open();
+    return () => {
+      stop();
+      keeper.leave();
+    };
+  }, [keeper]);
+  return { failed, drop: () => keeper.drop(), adopt: (id) => keeper.adopt(id) };
+}
+
+/** Dit que le texte en cours n'est pas protégé d'un arrêt ; rien sinon. */
+export function DraftNotKept({ copy }: { copy: DraftCopyState }) {
+  if (!copy.failed) return null;
+  return (
+    <p className="small" role="status" data-draft-not-kept>
+      Le brouillon n’a pas pu être gardé en cas d’arrêt. Enregistrez souvent.
+    </p>
+  );
+}
+
+/** Copies qui attendent une réponse : celles d'un document ou d'une méthode, ou (sans `of`) celles qu'un arrêt a coupées. */
+export function useWaitingDrafts(of?: DraftSubject): { drafts: WaitingDraft[]; reload: () => void } {
+  const at = useSyncExternalStore(subscribe, () => turn, () => turn);
+  const q = useQuery(() => call('ui.waitingDrafts', of ? { of: { kind: of.kind, subjectId: of.subjectId } } : {}), [of?.kind, of?.subjectId, at], () => false);
+  return { drafts: (q.data ?? []).filter((d) => !held.has(d.id)), reload: q.reload };
+}
+
+export const confirmDropDraft = (d: Pick<WaitingDraft, 'at'>): Promise<boolean> =>
+  askConfirm({ title: 'Supprimer ce brouillon ?', message: `Le texte écrit le ${formatDateTime(d.at)} sera effacé pour de bon. Les versions enregistrées restent.`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
+
+/** Schéma ou tableau blanc : deux dessins ne se fusionnent pas. Si une version est arrivée depuis, la personne l'accepte avant de reprendre. */
+export const confirmOlderDraft = async (draft: Pick<DraftCopy, 'baseVersion'>, latest: number): Promise<boolean> =>
+  draft.baseVersion >= latest ||
+  askConfirm({
+    title: `Reprendre sans la version ${latest} ?`,
+    message: `Votre brouillon part de la version ${draft.baseVersion}. Une fois enregistré, il deviendra la version ${latest + 1}, sans les changements de la version ${latest}. Celle-ci reste dans l’historique.`,
+    confirmLabel: 'Reprendre mon brouillon',
+    cancelLabel: 'Garder l’écran actuel',
+    danger: false,
+  });
+
+export async function dropWaitingDraft(id: string): Promise<void> {
+  await call('ui.discardDraft', { id });
+  changed();
+}
+
+/** « Un texte non enregistré du … » en tête du document : la personne reprend ou supprime. */
+export function WaitingDrafts({ kind, subjectId, latestVersion, resumeLabel = 'Reprendre ce texte', closed, onResume }: DraftSubject & { resumeLabel?: string; /** Pourquoi rien ne se reprend ici ; le brouillon reste gardé. */ closed?: string | undefined; /** Dernière version connue, pour dire qu'une autre est arrivée depuis. */ latestVersion?: number | undefined; onResume: (copy: DraftCopy) => unknown }) {
+  const { drafts } = useWaitingDrafts({ kind, subjectId });
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const act = (title: string, fn: () => Promise<void>) => {
+    setBusy(true);
+    fn()
+      .catch((e: unknown) => {
+        toast.error(title, [toApiError(e).message]);
+        changed();
+      })
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      {drafts.map((d) => (
+        <section key={d.id} className="banner banner-info" aria-label={`Brouillon du ${formatDateTime(d.at)}`} data-waiting-draft={d.id}>
+          <p>
+            <strong>Un texte non enregistré du {formatDateTime(d.at)} vous attend.</strong>{' '}
+            {closed ? `${closed} Il reste gardé jusque-là.` : latestVersion !== undefined && latestVersion > d.baseVersion ? `Il part de la version ${d.baseVersion} ; la version ${latestVersion} est arrivée depuis.` : 'Il n’est dans aucune version.'}
+          </p>
+          <div className="documents-actions">
+            {!closed && <Button size="sm" disabled={busy} onClick={() => act('Reprise impossible', async () => void (await onResume(await call('ui.readDraft', { id: d.id }))))}>
+              {resumeLabel}
+            </Button>}
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void confirmDropDraft(d).then((yes) => yes && act('Suppression impossible', () => dropWaitingDraft(d.id)))}>
+              Supprimer…
+            </Button>
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}

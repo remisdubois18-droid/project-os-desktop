@@ -4,6 +4,7 @@
  */
 import { unseenCount, type ActivityLine } from '../../../core/activity';
 import { VISA_LABELS } from '../../../core/doc-reviews';
+import { ofName } from '../../../core/domain/text';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Route } from '../../shell/navigation';
 import type { ActivityLoad } from './activity-data';
@@ -69,9 +70,9 @@ export function activityLineMeta(line: ActivityLine, when: string): string {
       : line.kind === 'assigned'
         ? `${by} vous a désigné`
         : line.kind === 'visa_given'
-          ? `${by} ${line.receivedFrom ? `a inscrit le visa reçu de ${line.receivedFrom}` : 'a posé son visa'}${version}${verdict}`
+          ? `${by} ${line.receivedFrom ? `a inscrit le visa reçu ${ofName(line.receivedFrom)}` : 'a posé son visa'}${version}${verdict}`
           : line.kind === 'visa_changed'
-            ? `${by} a changé ${line.receivedFrom ? `le visa reçu de ${line.receivedFrom}` : 'son visa'}${version}${verdict}`
+            ? `${by} a changé ${line.receivedFrom ? `le visa reçu ${ofName(line.receivedFrom)}` : 'son visa'}${version}${verdict}`
             : `${by} a commenté un élément qui vous désigne`;
   return `${what} · ${line.projectName} · ${when}`;
 }
