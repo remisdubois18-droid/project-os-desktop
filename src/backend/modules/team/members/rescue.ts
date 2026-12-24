@@ -181,10 +181,10 @@ export class Rescue {
     if (!mark || !self || (mark.done && this.team.standing() !== 'waiting')) return null;
     const sheet = this.team.sheetState(mark.deviceId);
     const at = { kind: 'rescue' as const, teamName: this.team.state()?.name ?? self.name, memberName: mark.memberName, deviceLabel: self.device_label, printedAt: mark.printedAt };
-    if (this.team.standing() !== 'waiting') return { ...at, step: 'finishing' };
+    if (this.team.standing() !== 'waiting') return { ...at, step: 'finishing', signed: true };
     if (!mark.read && sheet !== 'used' && sheet !== 'out') return { ...at, step: 'reading' };
     if (sheet !== 'ready') return { ...at, step: 'spent', why: this.whySpent(mark, sheet) };
-    if (mark.lot !== null || (mark.lost !== null && this.isCovered(mark))) return { ...at, step: 'finishing' };
+    if (mark.lot !== null || (mark.lost !== null && this.isCovered(mark))) return { ...at, step: 'finishing', signed: mark.lot !== null };
     const members = new Map(this.team.state()!.listMembers().map((m) => [m.id, m.name]));
     const devices = new Map(this.team.state()!.listDevices().map(({ device }) => [device.id, device]));
     return {

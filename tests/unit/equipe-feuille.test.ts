@@ -101,8 +101,18 @@ describe('la feuille ne fait rien d’autre', () => {
     ['la clé d’une autre portée', [...usage(), { kind: 'key-turn', scope: { kind: 'admins' }, keyId: 'k9', for: [wrap('ana-2')] }]],
     ['une clé qu’elle garde pour elle', [...usage(), cle('k9', 'feuille')]],
     ['un retrait seul', [drop('ana-1')]],
+    ['un retrait qui dit jusqu’où valent les lots du perdu', [add('ana-2', 'ana'), { kind: 'device-remove', deviceId: 'ana-1', cut: { admins: {} } }, drop('feuille')]],
     ['rien', [{ kind: 'profile-set', profile: { id: 'p', name: 'x', cells: {} }, cut: {} }]],
   ])('%s', (_quoi, acts) => refuse(acts));
+  it('elle ne témoigne pas d’un double de l’ordinateur perdu', () => {
+    const r = imprimee();
+    const faux = r.lot('ana-1', [{ kind: 'member-add', member: member('cy') }]);
+    const sceau = (data: string) => ({ header: { teamId: 't', scope: { kind: 'team' }, deviceId: 'ana-1', seq: faux.seq }, data }) as unknown as TeamSeal;
+    r.lot('bo-1', [{ kind: 'device-forked', first: sceau('un'), second: sceau('deux') }]);
+    r.lot('feuille', usage(), { seen: { 'ana-1': { seq: faux.seq, sha256: faux.sha256 } } });
+    expect(r.etat().wantedVersions({ kind: 'team' })).toEqual([]);
+    expect(r.etat().listMembers().map((m) => m.id)).toEqual(['ana', 'bo']);
+  });
   it('un second lot, même juste, ne compte pas', () => {
     const r = imprimee();
     r.lot('feuille', usage());
@@ -150,8 +160,8 @@ describe('croisements', () => {
     const r = imprimee();
     r.lot('ana-1', [drop('feuille')]);
     r.lot('feuille', usage());
-    // Les deux se sont retirés l'un l'autre sans se voir : les deux sortent, et l'ordinateur neuf avec eux.
-    expect(la(r.etat())).toEqual(['bo-1']);
+    // L'annulation l'emporte, même tue ou pas encore reçue : un papier égaré ne retire personne.
+    expect(la(r.etat())).toEqual(['ana-1', 'bo-1']);
     const s = imprimee();
     s.lot('ana-1', [drop('feuille')]);
     s.recoit('feuille');
@@ -164,8 +174,35 @@ describe('croisements', () => {
     r.recoit('feuille', 'bo-1');
     r.lot('ana-1', [drop('feuille')]);
     r.lot('feuille', usage());
-    expect(la(r.etat())).toEqual(['bo-1']);
+    expect(la(r.etat())).toEqual(['ana-1', 'bo-1']);
     expect(r.etat().listConflicts()).toEqual([{ memberId: 'ana', deviceIds: ['ana-1', 'feuille'] }]);
+  });
+  it.each([['l’ordinateur', 'bo-1', ['ana-1', 'bo-2']], ['la feuille', 'feuille', ['ana-1', 'bo-1']]])('un administrateur dit perdu %s', (_quoi, perdu, reste) => {
+    const r = new Recit();
+    r.lot('ana-1', [{ kind: 'member-add', member: member('bo', true) }, add('bo-1', 'bo')]);
+    r.recoit('bo-1');
+    r.lot('bo-1', [add('feuille', 'bo', true), cle('k1', 'feuille')]);
+    r.recoit('feuille');
+    r.lot('bo-1', [drop('feuille')]);
+    r.lot('feuille', [add('bo-2', 'bo'), drop('bo-1'), drop('feuille'), cle('k1', 'bo-2')]);
+    expect(la(r.etat())).toEqual(['ana-1', 'bo-1']);
+    r.recoit('ana-1');
+    r.lot('ana-1', [drop(perdu)]);
+    for (const ops of [r.ops, [...r.ops].reverse()]) {
+      expect(la(r.etat(ops))).toEqual(reste);
+      expect(r.etat(ops).listConflicts()).toEqual([]);
+    }
+  });
+  it('remplacée, puis retrouvée par quelqu’un d’autre : la neuve reste bonne, et la suite de la personne aussi', () => {
+    const r = imprimee();
+    r.lot('ana-1', [drop('feuille'), add('feuille-2', 'ana', true), cle('k2', 'ana-1', 'feuille-2')]);
+    r.lot('ana-1', [{ kind: 'member-add', member: member('cy') }, add('cy-1', 'cy')]);
+    r.lot('feuille', [add('eve', 'ana'), drop('ana-1'), drop('feuille-2'), drop('feuille'), cle('k1', 'eve')]);
+    expect(la(r.etat())).toEqual(['ana-1', 'bo-1', 'cy-1', 'feuille-2']);
+    // La neuve sert ensuite comme prévu.
+    r.recoit('feuille-2');
+    r.lot('feuille-2', [add('ana-2', 'ana'), drop('ana-1'), drop('feuille-2'), cle('k2', 'ana-2')]);
+    expect(la(r.etat())).toEqual(['ana-2', 'bo-1', 'cy-1']);
   });
   it('personne démise entre-temps : l’ordinateur neuf entre, sans droit d’administrateur', () => {
     const r = new Recit();

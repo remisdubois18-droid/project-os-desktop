@@ -63,7 +63,7 @@ export function spentText(why: Spent['why']): { title: string; lines: string[]; 
     case 'crossed':
       return {
         title: 'Un administrateur doit trancher',
-        lines: ['L’ordinateur que vous avez dit perdu a annulé votre feuille au même moment.', 'Appelez un administrateur : sa page « Équipe » lui demande lequel est perdu. Ensuite, cet ordinateur entrera tout seul.'],
+        lines: ['L’ordinateur que vous avez dit perdu avait annulé cette feuille. Il reste dans l’équipe pour l’instant.', 'Appelez un administrateur : sa page « Équipe » lui demande lequel est perdu. Ensuite, cet ordinateur entrera tout seul.'],
         waits: true,
       };
     case 'unknown':
@@ -111,8 +111,10 @@ export function returnNotes({ returns, members, projects }: Pick<TeamActiveView,
   };
 }
 
-/** Retour croisé avec l'annulation de la feuille : à départager, elle porte son propre nom à la place de celui de l'ordinateur neuf. */
-export function conflictSheetNote({ devices }: Pick<TeamDeviceConflictView, 'devices'>): string {
+/** Ce qui est à départager. Une feuille annulée porte son propre nom, à la place de celui de l'ordinateur neuf. */
+export function conflictText({ devices }: Pick<TeamDeviceConflictView, 'devices'>): string {
   const sheet = devices.find((d) => d.isSheet);
-  return sheet ? ` « ${sheet.label} » désigne l’ordinateur neuf, entré avec cette feuille.` : '';
+  return sheet
+    ? `Quelqu’un s’est servi de « ${sheet.label} », déjà annulée. L’ordinateur neuf attend votre réponse. Si la personne n’y est pour rien, dites la feuille perdue.`
+    : 'Ces ordinateurs se sont retirés l’un l’autre de l’équipe. Aucun n’échange plus avant votre réponse.';
 }

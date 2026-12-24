@@ -1,7 +1,7 @@
 /** D-547 : textes et petites règles de la feuille de secours. Les écrans sont joués par `tests/e2e/equipe-feuille.spec.ts`. */
 import { describe, expect, it } from 'vitest';
 import type { TeamActiveView, TeamMemberView, TeamRescueView, TeamSheetView } from '../../src/core/contracts/api/team';
-import { aloneRisk, awaited, cancelSheetText, conflictSheetNote, gapLine, giveUpQuestion, lostNote, returnNotes, sheetLine, sheetSaid, sheetUnderstand, spentText } from '../../src/renderer/features/team/sheet-texts';
+import { aloneRisk, awaited, cancelSheetText, conflictText, gapLine, giveUpQuestion, lostNote, returnNotes, sheetLine, sheetSaid, sheetUnderstand, spentText } from '../../src/renderer/features/team/sheet-texts';
 import { placeRefusal, relinkText } from '../../src/renderer/features/team/team-texts';
 
 const sheet = (ready = true): TeamSheetView => ({ id: 'feuille', mark: 'K7MQ-2R', printedAt: '2026-12-22T10:00:00.000Z', ready });
@@ -74,9 +74,9 @@ describe('le retour sur un ordinateur neuf', () => {
   });
 
   it('à départager, la feuille est expliquée ; sans feuille, rien n’est ajouté', () => {
-    const devices = (...labels: string[]) => ({ devices: labels.map((label, i) => ({ id: String(i), label, isSheet: label.startsWith('Feuille') })) }) as unknown as Parameters<typeof conflictSheetNote>[0];
-    expect(conflictSheetNote(devices('Bureau', 'Feuille de secours DD8R-7J'))).toBe(' « Feuille de secours DD8R-7J » désigne l’ordinateur neuf, entré avec cette feuille.');
-    expect(conflictSheetNote(devices('Bureau', 'Portable'))).toBe('');
+    const devices = (...labels: string[]) => ({ devices: labels.map((label, i) => ({ id: String(i), label, isSheet: label.startsWith('Feuille') })) }) as unknown as Parameters<typeof conflictText>[0];
+    expect(conflictText(devices('Bureau', 'Feuille de secours DD8R-7J'))).toBe('Quelqu’un s’est servi de « Feuille de secours DD8R-7J », déjà annulée. L’ordinateur neuf attend votre réponse. Si la personne n’y est pour rien, dites la feuille perdue.');
+    expect(conflictText(devices('Bureau', 'Portable'))).toMatch(/^Ces ordinateurs se sont retirés/);
   });
 });
 

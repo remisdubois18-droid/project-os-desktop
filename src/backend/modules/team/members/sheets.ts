@@ -81,7 +81,9 @@ export class Sheets {
       const { name } = this.inTeam();
       const sheet = this.team.sheets().find((d) => d.id === sheetId);
       if (!sheet) throw new PosError('NOT_FOUND', 'Cette feuille de secours n’est plus valable.');
-      this.team.commit('team.sheetCancel', [{ kind: 'device-remove', deviceId: sheet.id, cut: {} }]);
+      // Deux ordinateurs ont pu en imprimer chacun une sans se voir : aucune ne reste.
+      const all = this.team.sheets().filter((d) => d.memberId === sheet.memberId);
+      this.team.commit('team.sheetCancel', all.map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })));
       this.entrance.tell('sheet_cancel', { name, device: sheet.label });
     });
     this.keptAt = -Infinity;

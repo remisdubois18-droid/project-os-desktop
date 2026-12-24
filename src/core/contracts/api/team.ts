@@ -153,10 +153,11 @@ export type TeamRescueView = {
   | { step: 'reading' }
   /** Quels ordinateurs sont perdus. `gaps` : ordinateurs de l'équipe qui en savent plus que ce qui se lit ici ; un ordinateur dit perdu ne s'attend pas. */
   | { step: 'choose'; devices: { id: string; label: string; lastSeenAt: string | null }[]; gaps: { id: string; memberName: string; deviceLabel: string }[] }
-  | { step: 'finishing' }
+  /** `signed` : la feuille a peut-être déjà servi, ce retour ne s'annule plus. */
+  | { step: 'finishing'; signed: boolean }
   /**
    * La feuille ne fera plus rien. `used` : elle a déjà servi ; `cancelled` : annulée ; `removed` : la personne n'est plus dans l'équipe ; `twice` : elle a servi
-   * sur deux ordinateurs ; `crossed` : l'ordinateur dit perdu l'a annulée en même temps ; `unknown` : l'équipe lue ici ne la connaît pas.
+   * sur deux ordinateurs ; `crossed` : un autre ordinateur de la personne l'avait annulée, et un administrateur peut encore trancher ; `unknown` : l'équipe lue ici ne la connaît pas.
    */
   | { step: 'spent'; why: 'used' | 'cancelled' | 'removed' | 'twice' | 'crossed' | 'unknown' }
 );
@@ -224,7 +225,8 @@ export interface TeamActiveView {
   requests: TeamRequestView[];
   /** Ordinateurs entrés depuis peu avec une feuille de secours, le plus récent d'abord. `here` : celui-ci. Vide pour qui n'est pas administrateur. */
   returns: { memberName: string; deviceLabel: string; at: string; here: boolean }[];
-  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Vide pour les autres. */
+  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Avec une feuille annulée puis employée
+   * (`isSheet`), seul l'ordinateur neuf attend. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
 }
 

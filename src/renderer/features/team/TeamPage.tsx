@@ -166,6 +166,7 @@ export function TeamPage() {
   const team = q.data;
   const { error } = q;
   const heading = useRef<HTMLHeadingElement>(null);
+  const [moving, setMoving] = useState(false);
   const toast = useToast();
   const before = useRef<TeamOverview['kind'] | null>(null);
   const kind = team?.kind ?? null;
@@ -191,7 +192,12 @@ export function TeamPage() {
       {team?.kind === 'none' && <TeamStart removed={null} />}
       {team?.kind === 'removed' && <TeamStart removed={team} />}
       {team?.kind === 'joining' && <TeamJoining joining={team} />}
-      {team?.kind === 'rescue' && <TeamRescue rescue={team} />}
+      {team?.kind === 'rescue' && (
+        <>
+          <TeamRescue rescue={team} onMove={() => setMoving(true)} />
+          {moving && <MoveDialog now={null} onClose={() => setMoving(false)} />}
+        </>
+      )}
       {team?.kind === 'active' && <ActiveTeam key={team.id} team={team} />}
     </div>
   );
