@@ -40,6 +40,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   n’est ouvert.
 - Réunions d’un projet : chaque réunion porte son jour et dit dans combien de jours elle a lieu. La prochaine réunion est
   montrée à droite.
+- Réunions : chaque point de l’ordre du jour peut avoir une durée, un but et un intervenant. L’écran donne l’heure de chaque
+  point et prévient si la réunion est trop courte. Pendant la séance, le minuteur montre le temps restant.
+- Réunions qui se répètent : chaque semaine, chaque mois ou à un autre rythme, créées en une fois. Un changement peut être
+  repris dans les réunions suivantes, et la série s’arrête d’un clic.
+- Un point se marque « Traité » ou « Reporté » en séance. Les points laissés de côté sont proposés à la réunion suivante, et
+  « Suites des réunions » réunit tout ce qui en est sorti, avec le responsable et l’échéance.
 - Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
   Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits. Un écran
   encore vide porte un petit dessin au lieu d’un cadre en pointillé.
@@ -657,6 +663,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
+  d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
+- Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,
+  comme la date du jour ou la personne qui le fait.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.

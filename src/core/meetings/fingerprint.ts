@@ -45,7 +45,9 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
       (p) => `${p.name}\u0000${p.role ?? ''}\u0000${p.attendance}`,
     ),
     // Ordre du jour : l'ordre des points est significatif (numérotation du compte rendu).
-    agenda: [...input.agenda].sort((a, b) => a.position - b.position).map((p) => ({ title: p.title, itemId: p.itemId, notes: p.notes, uncertain: p.uncertain })),
+    agenda: [...input.agenda].sort((a, b) => a.position - b.position).map((p) => ({ title: p.title, itemId: p.itemId, notes: p.notes, uncertain: p.uncertain,
+      // D-565 : écrits seulement s'ils existent (aucun brouillon d'une réunion sans plan n'est déclaré périmé).
+      ...(p.durationMin ? { durationMin: p.durationMin } : {}), ...(p.presenter ? { presenter: p.presenter } : {}), ...(p.purpose ? { purpose: p.purpose } : {}), ...(p.outcome === 'postponed' ? { outcome: p.outcome } : {}) })),
     generalNotes: input.generalNotes,
     // V-05 (audit du 21/12/2026) : une note de cette réunion manquait au brouillon préparé avant la correction ; écrit seulement dans ce
     // cas, pour que ce brouillon soit dit à régénérer (les autres empreintes ne changent pas, une version validée non plus).

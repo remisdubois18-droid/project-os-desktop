@@ -6,7 +6,12 @@ import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
 import { isIsoDate } from './dates';
+import { clearDependents } from './field-rules';
+import { formatNumber, isFormattedNumber, numberBounds, textFormatIssue, withoutUnit } from './number-format';
 import { parseNumber } from './values';
+
+export { isEmpty } from './empty';
+export { missingRequired } from './field-rules';
 
 export const TEXT_MAX = 500;
 export const LONGTEXT_MAX = 100_000;
@@ -36,16 +41,20 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
       if (def.type === 'url' && !/^(https?:\/\/|mailto:|file:)/i.test(value)) {
         return { value: null, issue: `${label} doit commencer par http://, https://, mailto: ou file:.` };
       }
+      const format = def.type === 'text' && def.format ? textFormatIssue(def, value) : null;
+      if (format) return { value: null, issue: format };
       return { value };
     }
     case 'number': {
       if (typeof raw === 'string' && raw.trim() === '') return { value: null };
       // Un nombre reçu sous forme de texte suit la règle unique du noyau (CH-06) : jamais de valeur devinée.
-      const parsed = typeof raw === 'string' ? parseNumber(raw) : null;
+      const parsed = typeof raw === 'string' ? parseNumber(withoutUnit(def, raw)) : null;
       const n = parsed ? (parsed.ok ? parsed.value : NaN) : raw;
       if (typeof n !== 'number' || !Number.isFinite(n)) return { value: null, issue: `${label} doit être un nombre.` };
-      if (def.min !== undefined && n < def.min) return { value: null, issue: `${label} doit être ≥ ${def.min}.` };
-      if (def.max !== undefined && n > def.max) return { value: null, issue: `${label} doit être ≤ ${def.max}.` };
+      const { min, max } = numberBounds(def);
+      if (min !== undefined && n < min) return { value: null, issue: `${label} doit être ≥ ${min}.` };
+      if (max !== undefined && n > max) return { value: null, issue: `${label} doit être ≤ ${max}.` };
+      if (def.format === 'rating' && !Number.isInteger(n)) return { value: null, issue: `${label} doit être une note entière.` };
       return { value: n };
     }
     case 'boolean':
@@ -95,7 +104,8 @@ export function applyFieldPatch(defs: FieldDef[], current: FieldValues, patch: R
     else if (value === null) delete values[key];
     else values[key] = value;
   }
-  return { values, issues };
+  // Liste dépendante (D-595) : le choix sans rapport avec le nouveau choix dont il dépend est retiré dans le même geste.
+  return { values: clearDependents(defs, current, values, new Set(Object.keys(patch))), issues };
 }
 
 /** Valeurs initiales d'un nouvel objet : valeurs par défaut de la définition puis saisie. */
@@ -105,17 +115,6 @@ export function initialFieldValues(defs: FieldDef[], input: Record<string, unkno
     if (def.defaultValue !== undefined && !(def.key in input)) defaults[def.key] = def.defaultValue;
   }
   return applyFieldPatch(defs, {}, { ...defaults, ...input });
-}
-
-/** Champs obligatoires non renseignés. */
-export function missingRequired(defs: FieldDef[], values: FieldValues): Issue[] {
-  return defs
-    .filter((d) => d.required && isEmpty(values[d.key]))
-    .map((d) => ({ path: `fields.${d.key}`, message: `Le champ « ${d.label} » est obligatoire.` }));
-}
-
-export function isEmpty(value: FieldValue | undefined): boolean {
-  return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
 }
 
 /** Libellé d'affichage d'une valeur (options, dates, booléens). */
@@ -135,6 +134,8 @@ export function displayValue(def: FieldDef | undefined, value: FieldValue | unde
       const s = String(value);
       return /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : s;
     }
+    case 'number':
+      return typeof value === 'number' && isFormattedNumber(def) ? formatNumber(def, value) : String(value);
     default:
       return Array.isArray(value) ? value.join(', ') : String(value);
   }

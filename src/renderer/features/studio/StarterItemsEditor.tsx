@@ -8,7 +8,7 @@
  * propriétés inconnues du bloc ou d'un élément sont conservés tels quels ; seul l'élément touché est réécrit.
  */
 import { useState, type FormEvent } from 'react';
-import type { FieldValue } from '../../../core/contracts/entities';
+import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import { STARTER_MODULE_ID, type MethodDefinition, type StarterItemDef } from '../../../core/contracts/method';
 import { resolveMeetingsConfig } from '../../../core/meetings/config';
 import { move, uniqueKey } from '../../../core/studio/editing';
@@ -103,7 +103,7 @@ function StarterItemCard({
       {starterExampleFields(def, item.typeKey).map((f) => (
         <div className="studio-label" key={f.key}>
           <label htmlFor={id(`fields-${f.key}`)}>{f.label} (valeur d’exemple)</label>
-          <FieldInput def={{ ...f, required: false }} id={id(`fields-${f.key}`)} value={(item.fields ?? {})[f.key] as FieldValue | undefined} onChange={(v) => setField(f.key, v)} />
+          <FieldInput def={{ ...f, required: false }} id={id(`fields-${f.key}`)} value={(item.fields ?? {})[f.key] as FieldValue | undefined} siblings={(item.fields ?? {}) as FieldValues} onChange={(v) => setField(f.key, v)} />
         </div>
       ))}
       {unknownStarterProps(item).length > 0 && (

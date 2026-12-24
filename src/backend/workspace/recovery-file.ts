@@ -23,8 +23,11 @@ export const RECOVERY_META = 'cle_de_secours';
 
 /** Clé de secours (sa ligne porte la preuve), clé des projets, clé du carnet des écritures en attente, clé du magasin des contenus. */
 const SECRET_META: ReadonlySet<unknown> = new Set([RECOVERY_META, PROJECTS_KEY_META, PENDING_WRITES_KEY_META, CONTENTS_KEY_META]);
+/** Codes d'invitation d'une équipe, tant qu'ils servent (D-533). */
+const SECRET_TABLES: ReadonlySet<string> = new Set(['team_self', 'team_invitations']);
 /** Ligne `row` de la table `table` : porte-t-elle un secret de l'espace ? Jamais montrée, ni exportée. */
-export const isSecretRow = (table: string, row: Record<string, unknown>): boolean => table === 'workspace_meta' && SECRET_META.has(row.key);
+export const isSecretRow = (table: string, row: Record<string, unknown>): boolean =>
+  SECRET_TABLES.has(table) || (table === 'workspace_meta' && SECRET_META.has(row.key));
 
 const ReferenceSchema = z.strictObject({
   publicKey: PublicKeySchema,

@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, isEmpty } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -156,7 +156,9 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
   const [confirming, setConfirming] = useState(false);
   const editable = projectWritable(ctx.project);
   const noteRequired = !!check?.commentRequired;
-  const blocked = check && !check.allowed ? check.reasons : [];
+  const missing = (check?.ask ?? []).filter((a) => a.required && isEmpty(target?.fields[a.field]));
+  const askedLabels = missing.map((a) => `« ${(target && findType(ctx.method.definition, target.typeKey)?.fields.find((f) => f.key === a.field)?.label) ?? a.field} »`);
+  const blocked = check && !check.allowed ? check.reasons : missing.length ? [`Remplissez d’abord ${askedLabels.join(', ')} dans la fiche de l’élément.`] : [];
   return (
     <li className="cockpit-entry" data-testid="proposal" data-kind={p.kind} data-status={p.status}>
       <div>

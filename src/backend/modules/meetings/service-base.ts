@@ -3,7 +3,7 @@
  */
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaPoint, type Attachment, type AttachmentFile, type MeetingProposal, type MeetingsConfigState, type MeetingSummary, type MeetingTypeConfig, type MinutesDraft, type MinutesMode, type MinutesVersion, type Participant, type PresentedSource, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
+import { type AgendaPoint, type Attachment, type AttachmentFile, type MeetingProposal, type MeetingSeriesEntry, type MeetingsConfigState, type MeetingSummary, type MeetingTypeConfig, type MinutesDraft, type MinutesMode, type MinutesVersion, type Participant, type PresentedSource, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
@@ -130,10 +130,22 @@ export abstract class MeetingServiceBase {
           pendingProposals: this.s.proposals.list({ projectId, sourceKind: MEETING_SOURCE_KIND, sourceId: item.id, status: ['pending'] }).length,
           minutesVersion: lastVersion === null || lastVersion === undefined ? null : Number(lastVersion),
           hours: meetingHoursOfRow(details),
+          seriesId: details?.series_id ?? null,
         };
       })
       // Même jour : une réunion à heures après les journées entières, puis par heure de début.
       .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || (a.hours?.start ?? '').localeCompare(b.hours?.start ?? '') || a.item.createdAt.localeCompare(b.item.createdAt));
+  }
+
+  /** Réunions vivantes de la série (D-566), dans l'ordre des dates ; vide pour une réunion seule. */
+  protected seriesRows(c: MeetingContext, details: DetailsRow | undefined): MeetingSeriesEntry[] {
+    if (!details?.series_id) return [];
+    const ids = this.s.db.all<{ id: string }>('SELECT meeting_id AS id FROM meeting_details WHERE series_id = ? AND project_id = ?', details.series_id, c.project.id).map((r) => r.id);
+    return this.s.items
+      .list({ projectId: c.project.id, ids })
+      .map((i) => ({ i, entry: { id: i.id, ref: i.ref, date: meetingDate(c.def, i), category: stateCategory(c.def, i.typeKey, i.state) } }))
+      .sort((a, b) => (a.entry.date ?? '9999').localeCompare(b.entry.date ?? '9999') || a.i.createdAt.localeCompare(b.i.createdAt) || a.i.ref.localeCompare(b.i.ref, 'fr', { numeric: true }))
+      .map((x) => x.entry);
   }
 
   agenda(meetingId: string): AgendaPoint[] {
