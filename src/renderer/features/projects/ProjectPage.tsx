@@ -484,7 +484,7 @@ export function ProjectPage({
         {active === 'elements' && <CopyItemsTable ctx={ctx} />}
         {active === 'sheet' && copy && <CopyProjectSheet project={project} method={ctx.method} />}
         {/* D-332 : « Fiche projet » et « Étapes et jalons » reçoivent aussi le paramètre d'ouverture (décision montrée depuis le registre). */}
-        {active === 'sheet' && !copy && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} />}
+        {active === 'sheet' && !copy && <ProjectSheet key={project.id} project={project} method={ctx.method} ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} />}
         {active === 'phases' && <PhasesTab ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} />}
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
