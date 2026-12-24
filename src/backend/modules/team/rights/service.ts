@@ -8,7 +8,7 @@ import { projectWritable } from '../../../../core/domain/project-writable';
 import type { TeamState } from '../../../../core/team/acts';
 import { teamProfileRight, TEAM_RUBRICS, type TeamProfileCells } from '../../../../core/team/profiles';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { myRights, sharedScope } from './gate';
+import { isTeamAdmin, managedScope, myRights, sharedScope } from './gate';
 import { teamHere, type TeamHere } from './port';
 
 const NO_TEAM = 'Cet Espace de travail n’a pas d’équipe.';
@@ -58,16 +58,18 @@ export class TeamRightsService {
   /* ---- Partage d'un projet */
 
   project(projectId: string): TeamProjectView {
-    this.s.projects.get(projectId); // NOT_FOUND pour un projet inconnu
     const here = teamHere(this.s);
+    const scope = here && managedScope(here, projectId);
+    const received = this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId) !== undefined;
+    // Un administrateur voit tous les projets de l'équipe : celui dont le partage vient de s'arrêter, et que cet ordinateur n'a jamais reçu, n'est pas une erreur.
+    if (!received && !scope && !(here && isTeamAdmin(here))) this.s.projects.get(projectId); // NOT_FOUND
     if (!here) return { projectId, shared: false, mine: null, canManage: false, canNameOwners: false, access: [] };
-    const scope = sharedScope(here, projectId);
     const members = here.state.listMembers().filter((m) => !m.removed);
     return {
       projectId,
       shared: scope !== null,
       mine: myRights(this.s, projectId)?.rights ?? null,
-      canManage: scope === null ? members.some((m) => m.id === here.memberId) : this.manages(here, scope),
+      canManage: scope === null ? received && members.some((m) => m.id === here.memberId) : this.manages(here, scope),
       canNameOwners: scope === null || this.namesOwners(here, scope),
       access: members.map((m) => ({ memberId: m.id, access: scope ? here.state.accessOf(scope, m.id) : { kind: 'none' as const } })),
     };
@@ -107,7 +109,7 @@ export class TeamRightsService {
     this.checkMember(here, p.memberId);
     this.checkProfile(here, p.access);
     if (sameAccess(here.state.accessOf(scope, p.memberId), p.access)) return this.project(p.projectId);
-    if (p.memberId === here.memberId && !this.isAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
+    if (p.memberId === here.memberId && !isTeamAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
     const act = this.accessAct(here, scope, p.memberId, p.access);
     const after = here.preview([act]);
     if (!sameAccess(after.accessOf(scope, p.memberId), p.access)) {
@@ -131,27 +133,23 @@ export class TeamRightsService {
 
   private asAdmin(): TeamHere {
     const here = this.team();
-    if (!this.isAdmin(here)) throw new PosError('FORBIDDEN', ADMIN_ONLY);
+    if (!isTeamAdmin(here)) throw new PosError('FORBIDDEN', ADMIN_ONLY);
     return here;
   }
 
-  private isAdmin(here: TeamHere): boolean {
-    return here.state.listMembers().some((m) => m.id === here.memberId && m.admin && !m.removed);
-  }
-
   private manages(here: TeamHere, scope: TeamProjectScope): boolean {
-    return this.isAdmin(here) || here.state.accessOf(scope, here.memberId).kind === 'owner';
+    return isTeamAdmin(here) || here.state.accessOf(scope, here.memberId).kind === 'owner';
   }
 
   /** Mêmes règles que `readAccess` de l'état de l'équipe. */
   private namesOwners(here: TeamHere, scope: TeamProjectScope): boolean {
     const sharer = here.state.listDevices().find((d) => d.device.id === scope.by)?.device.memberId;
-    return this.isAdmin(here) || (sharer === here.memberId && here.state.accessOf(scope, here.memberId).kind === 'owner');
+    return isTeamAdmin(here) || (sharer === here.memberId && here.state.accessOf(scope, here.memberId).kind === 'owner');
   }
 
   private managed(projectId: string): { here: TeamHere; scope: TeamProjectScope } {
     const here = this.team();
-    const scope = sharedScope(here, projectId);
+    const scope = managedScope(here, projectId);
     if (!scope) throw new PosError('CONFLICT', 'Ce projet n’est pas partagé.');
     if (!this.manages(here, scope)) throw new PosError('FORBIDDEN', MANAGER_ONLY);
     return { here, scope };

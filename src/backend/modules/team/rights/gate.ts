@@ -15,9 +15,22 @@ import { teamHere, type TeamHere } from './port';
  * sa copie sans rien ouvrir à la personne ne touche pas au projet qu'elle tient ici : `null`.
  */
 export function sharedScope(here: TeamHere, projectId: string): TeamProjectScope | null {
-  const scopes = here.state.listProjects().filter((p) => p.id === projectId).sort((a, b) => (teamScopeKey(a) < teamScopeKey(b) ? -1 : 1));
+  const scopes = scopesOf(here, projectId);
   return scopes.find((p) => here.state.accessOf(p, here.memberId).kind !== 'none') ?? scopes.find((p) => here.state.tookPart(p, here.memberId)) ?? null;
 }
+
+/**
+ * La portée dont cette personne règle les accès. Un administrateur les règle aussi pour un projet qu'il ne lit pas, reçu ici ou non (D-535, D-548) : à ne
+ * pas employer pour dire ce qu'il peut y lire ou y écrire.
+ */
+export function managedScope(here: TeamHere, projectId: string): TeamProjectScope | null {
+  return sharedScope(here, projectId) ?? (isTeamAdmin(here) ? (scopesOf(here, projectId)[0] ?? null) : null);
+}
+
+export const isTeamAdmin = (here: TeamHere): boolean => here.state.listMembers().some((m) => m.id === here.memberId && m.admin && !m.removed);
+
+const scopesOf = (here: TeamHere, projectId: string): TeamProjectScope[] =>
+  here.state.listProjects().filter((p) => p.id === projectId).sort((a, b) => (teamScopeKey(a) < teamScopeKey(b) ? -1 : 1));
 
 /** Droits de la personne de cet ordinateur dans un projet ; `null` : projet non partagé, rien n'est limité. */
 export function myRights(session: WorkspaceSession, projectId: string): ProjectTeamRights | null {
