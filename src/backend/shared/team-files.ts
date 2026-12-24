@@ -296,6 +296,31 @@ export async function sizeTeamFiles({ names, ...at }: TeamSub & { names: readonl
   return out;
 }
 
+/** Octets de tout ce qu'un ordinateur a déposé ; ce qui part ou se refuse pendant la mesure ne compte pas. */
+export async function weighTeamDevice(at: TeamSub, tick: Tick): Promise<number> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) return 0;
+  let total = 0;
+  const dirs = [pathOf(at)];
+  for (let dir = dirs.pop(); dir !== undefined; dir = dirs.pop()) {
+    const path = dir;
+    tick.alive();
+    const entries = await readdir(path, { withFileTypes: true }).catch(ifAway);
+    // Un lien n'est ni un dossier ni un fichier : il n'est pas suivi.
+    dirs.push(...entries.filter((x) => x.isDirectory()).map((x) => join(path, x.name)));
+    await sideBySide(entries.filter((x) => x.isFile()), async ({ name }) => {
+      tick.alive();
+      const st = await lstat(join(path, name)).catch(ifAway);
+      if ('size' in st) total += st.size;
+    });
+  }
+  return total;
+}
+const ifAway = (e: unknown): never[] => {
+  if (isAbsent(e) || ['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) return [];
+  throw e;
+};
+
 /** Fichiers d'un même sous-dossier chez tous les ordinateurs, avec leur taille ; `name` : celui-là seulement. */
 export async function findTeamFiles({ prefer, sub, name, ...place }: TeamPlace & { prefer: readonly string[]; sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {
   await requireTeam(place);

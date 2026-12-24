@@ -215,7 +215,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     const { db } = this.s;
     const mark = JSON.stringify([
       db.get("SELECT count(*) AS n, max(rowid) AS last, sha256 FROM team_ops WHERE scope = 'team' AND state = 'waiting'"),
-      db.get("SELECT count(*) AS n, max(rowid) AS last, sha256 FROM team_links WHERE scope = 'team' AND envelope IS NOT NULL"),
+      db.get("SELECT count(*) AS n, max(rowid) AS last, sha256 FROM team_links INDEXED BY team_links_closed WHERE scope = 'team' AND envelope IS NOT NULL"),
     ]);
     return {
       mark,
@@ -731,7 +731,8 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   /**
    * Redépose les textes longs que cet ordinateur a écrits ou lus. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
-   * qui les citent, et ceux qui viennent après, attendraient sinon pour toujours chez les autres. Un texte effacé pour de bon n'est plus ici, et ne repart pas.
+   * qui les citent, et ceux qui viennent après, attendraient sinon pour toujours chez les autres. Un texte
+   * effacé pour de bon repart aussi tant que le registre l'a encore (`tidy`) : un nouveau venu l'attendrait sinon, avec tout ce qui suit.
    */
   private async keepTexts(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
     if (performance.now() - this.textsAt < BOOK_TIMES.textsMs || !(await local(() => this.isIn() && this.identity() !== null))) return;
@@ -765,9 +766,10 @@ export class TeamBook implements TeamLedger, TeamLog {
   private headerOf(scope: string, deviceId: string, seq: number): ReadEnvelope['seal']['header'] | null {
     const seal = this.chain.seal(scope, deviceId, seq);
     if (seal !== null) return (JSON.parse(seal) as ReadEnvelope['seal']).header;
-    if (deviceId !== this.deviceId() || seq > this.sent(scope)) return null;
-    const [own] = this.changes.envelopes(scope, seq, 1);
-    return own?.seq === seq ? (readEnvelope(Buffer.from(own.envelope))?.envelope.header ?? null) : null;
+    if (deviceId === this.deviceId() && seq > this.sent(scope)) return null;
+    // Après une restauration, ses anciens lots portent ici leur identité d'avant.
+    const own = this.s.db.get<{ envelope: string | null }>('SELECT envelope FROM team_ops WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq)?.envelope;
+    return own ? (readEnvelope(Buffer.from(own))?.envelope.header ?? null) : null;
   }
 
   private mayPlaceFiles(): boolean {

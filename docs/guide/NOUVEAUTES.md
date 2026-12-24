@@ -20,7 +20,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
-  projets partagés et ce que chaque personne peut y faire.
+  projets partagés et ce que chaque personne peut y faire. Une longue réception dit où elle en est et reprend après un arrêt. La page
+  « Équipe » dit la taille du dossier partagé.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros

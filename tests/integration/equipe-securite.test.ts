@@ -279,6 +279,37 @@ describe('un membre ne peut pas arrêter les autres', () => {
     expect(recu.title).toBe('Écrit après le texte');
     expect(recu.fields.description).toContain('mot mot');
   }, 120_000);
+  it('… et le remet encore après une base restaurée, quand son ordinateur a pris une identité neuve', async () => {
+    const { bo, fiche } = await projetPartage();
+    Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
+    await bo.call('workspace.close');
+    const copie = join(env.root, 'copie');
+    cpSync(bo.espace, copie, { recursive: true });
+    await bo.demarre(false);
+    // Deux lots partis après la copie : au retour, l'équipe en sait plus que cette base.
+    await renomme(bo, fiche, 'Parti après la copie');
+    await tour(bo, ana);
+    await bo.call('workspace.close');
+    rmSync(bo.espace, { recursive: true });
+    cpSync(copie, bo.espace, { recursive: true });
+    await bo.demarre(false);
+    const avant = soi(bo).device_id;
+    const item = await bo.call('items.get', { id: fiche });
+    for (let i = 0; i < 4; i++) await tour(bo, ana);
+    expect(soi(bo).device_id).not.toBe(avant);
+    const neuf = await bo.call('items.get', { id: item.id });
+    await bo.call('items.update', { id: fiche, rev: neuf.rev, fields: { ...neuf.fields, description: 'mot '.repeat(2_000) } });
+    await tour(bo);
+    for (const f of readdirSync(dossier, { recursive: true, withFileTypes: true })) if (f.isFile() && f.parentPath.includes('contenus') && f.parentPath.includes(soi(bo).device_id)) rmSync(join(f.parentPath, f.name));
+    const rythme = BOOK_TIMES.textsMs;
+    BOOK_TIMES.textsMs = 0;
+    try {
+      await tour(bo, ana, ana);
+    } finally {
+      BOOK_TIMES.textsMs = rythme;
+    }
+    expect((await ana.call('items.get', { id: fiche })).fields.description).toContain('mot mot');
+  }, 120_000);
   it('un texte redéposé, puis effacé pour de bon, quitte les postes au ménage et ne repart plus', async () => {
     const { bo, projet, fiche } = await projetPartage();
     Object.assign(TEAM_LIMITS, { cellChars: 1_000 });

@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOLDER_LIMITS, GROUP_LOTS, parseRunName, runName, runsOf, toGroup } from '../../src/backend/modules/team/transport/folder/layout';
+import { FOLDER_LIMITS, GROUP_LOTS, HEAD_FILE, parseRunName, runName, runsOf, toGroup } from '../../src/backend/modules/team/transport/folder/layout';
 import { FolderTransport, GROUP_RULES, TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { sharedFolders, SharedFolders } from '../../src/backend/shared/folders';
 import { openFile } from '../../src/backend/shared/files-io';
@@ -16,7 +16,7 @@ beforeEach(async () => {
   e = new DossierEquipe();
   await sharedFolders.ask(e.partage, e.partage, 'openTeamFolder', { folder: e.partage, create: e.teamId });
   // Sauf dans l'essai qui le regarde, le délai de garde est passé.
-  GROUP_RULES.keepMs = 0;
+  GROUP_RULES.keepMs = -Infinity;
 });
 afterEach(() => {
   Object.assign(GROUP_RULES, regles);
@@ -130,7 +130,15 @@ describe('réunies dans le dossier', () => {
     await e.poste(a.deviceId).transport.heads(jamais);
     await reunir(a);
     expect(suites(a)).toHaveLength(61);
-    utimesSync(fichier, new Date(), new Date(Date.now() - 49 * 3600_000));
+    // Le partage a trois jours de retard sur ce poste : seules ses propres dates comptent.
+    const fiche = e.dossier(a.deviceId, HEAD_FILE);
+    utimesSync(fichier, new Date(), new Date(Date.now() - 73 * 3600_000));
+    utimesSync(fiche, new Date(), new Date(Date.now() - 72 * 3600_000));
+    await a.transport.heads(jamais);
+    await reunir(a);
+    expect(suites(a)).toHaveLength(61);
+    utimesSync(fiche, new Date(), new Date(Date.now() - 24 * 3600_000));
+    await a.transport.heads(jamais);
     await reunir(a);
     expect(suites(a)).toHaveLength(11);
     expect(textes(await toutLire(e.poste(), a))).toEqual(textes(lots(1, 60)));
@@ -172,7 +180,7 @@ describe('réunies dans le dossier', () => {
     await unParUn(a, 1, 60);
     await reunir(a);
     const grande = e.dossier(a.deviceId, projet, large(a)!);
-    GROUP_RULES.keepMs = 0;
+    GROUP_RULES.keepMs = -Infinity;
     for (const taille of [0, 5_000]) {
       truncateSync(grande, taille);
       const encore = e.poste(a.deviceId);
@@ -184,7 +192,7 @@ describe('réunies dans le dossier', () => {
       expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 60)));
       GROUP_RULES.keepMs = regles.keepMs;
       await reunir(encore);
-      GROUP_RULES.keepMs = 0;
+      GROUP_RULES.keepMs = -Infinity;
       expect(readFileSync(grande).length).toBeGreaterThan(5_000);
     }
     await reunir(a);
@@ -219,7 +227,7 @@ describe('jour après jour', () => {
     for (let i = 0; i < 6; i++) await a.transport.group(jamais);
     expect(poses).toBe(1);
     expect(suites(a)).toHaveLength(56);
-    GROUP_RULES.keepMs = 0;
+    GROUP_RULES.keepMs = -Infinity;
     await reunir(a);
     expect(suites(a)).toHaveLength(6);
   });
@@ -263,6 +271,32 @@ describe('arrêts et lectures au même moment', () => {
     await a.transport.group(jamais);
     expect(suites(a)).toEqual(seules(1, 55));
     expect(textes(await toutLire(e.poste(), a))).toEqual(textes(lots(1, 55)));
+  });
+
+  it('un fichier longtemps tenu n’arrête que sa portée', async () => {
+    const a = e.poste(undefined, partage((geste, args) => {
+      const { from } = args as { from?: { name: string } };
+      if (geste === 'bring' && from?.name.endsWith(`${projet}/${runName(3, 3)}`)) throw Object.assign(new Error('tenu'), { code: 'EBUSY' });
+    }));
+    const autre = projet.replace('1111', '3333');
+    await unParUn(a, 1, 55);
+    await unParUn(a, 1, 55, autre);
+    for (let i = 0; i < 3; i++) await a.transport.group(jamais);
+    expect(suites(a)).toHaveLength(55);
+    expect(suites(a, autre).length).toBeLessThan(10);
+  });
+
+  it('la taille du dossier compte chaque ordinateur, lots et contenus', async () => {
+    const [a, b] = [e.poste(), e.poste()];
+    await unParUn(a, 1, 3);
+    await unParUn(b, 1, 2);
+    await b.transport.putBlob({ scope: projet, kind: 'file', name: 'c'.repeat(64) }, Buffer.alloc(5_000), jamais);
+    expect(a.transport.weight()).toBeNull();
+    await a.transport.heads(jamais);
+    await a.transport.weigh(jamais);
+    const tout = readdirSync(e.partage, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && (f.parentPath.includes(a.deviceId) || f.parentPath.includes(b.deviceId)));
+    expect(tout.length).toBeGreaterThan(7);
+    expect(a.transport.weight()).toBe(tout.reduce((n, f) => n + readFileSync(join(f.parentPath, f.name)).length, 0));
   });
 
   it('un envoi fait céder la réunion en cours, et n’attend pas', async () => {

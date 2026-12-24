@@ -199,6 +199,10 @@ export interface TeamExchangeView {
   waiting: number;
   /** Panne en cours ; les gestes ordinaires n'en dépendent jamais. `message` : phrase entière, lisible. */
   problem: { kind: TeamProblemKind; message: string; since: string } | null;
+  /** Longue réception en cours : modifications reçues, sur celles qui étaient à recevoir. */
+  incoming?: { done: number; total: number } | undefined;
+  /** Taille du dossier partagé à la dernière mesure, en octets. */
+  placeBytes?: number;
 }
 
 /** Ce qui est passé d'une sorte de place à l'autre. `partly` : des envois d'un ordinateur étaient abîmés ou mal signés ; `nothing` : l'ancienne place ne répondait plus. */

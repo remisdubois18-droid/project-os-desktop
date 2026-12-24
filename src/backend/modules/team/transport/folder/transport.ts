@@ -29,6 +29,8 @@ export const TEAM_WATCH = {
   ownMs: 5 * 60_000,
   /** Entre deux regards sur les petits fichiers à réunir. */
   groupMs: 10 * 60_000,
+  /** Entre deux mesures de la taille du dossier. */
+  weighMs: 6 * 3600_000,
 };
 
 export const GROUP_RULES = {
@@ -203,6 +205,21 @@ export class FolderTransport implements TeamTransport {
   }
   private crowded = false;
 
+  /** Taille du dossier de l'équipe à la dernière mesure, en octets ; `null` : pas encore mesurée. */
+  weight(): number | null {
+    return this.weight_;
+  }
+  private weight_: number | null = null;
+
+  /** Un ordinateur à la fois : un envoi n'attend jamais la mesure entière. */
+  async weigh(signal: AbortSignal): Promise<void> {
+    await this.call(signal, async () => {
+      let total = 0;
+      for (const deviceId of [...this.heads_.keys()]) total += await this.ask('weighTeamDevice', { ...this.place, deviceId, sub: [] }, signal);
+      this.weight_ = total;
+    });
+  }
+
   retire(scope: string, upTo: number, signal: AbortSignal): Promise<void> {
     return this.call(signal, () => {
       this.requireNames(scope);
@@ -282,7 +299,7 @@ export class FolderTransport implements TeamTransport {
     let stopped = false;
     const stopping = new AbortController();
     let timer: NodeJS.Timeout | undefined;
-    let groupedAt = -Infinity;
+    let [groupedAt, weighedAt] = [-Infinity, -Infinity];
     let before: string | null = null;
     const look = async (): Promise<void> => {
       let now: string | null = null;
@@ -303,6 +320,9 @@ export class FolderTransport implements TeamTransport {
       groupedAt = performance.now();
       // Rien n'attend ce travail, et rien n'en dépend : un échec se reprend au regard suivant.
       await this.group(stopping.signal).catch(() => undefined);
+      if (stopped || performance.now() - weighedAt < TEAM_WATCH.weighMs) return;
+      weighedAt = performance.now();
+      await this.weigh(stopping.signal).catch(() => undefined);
     };
     const plan = (): void => {
       timer = setTimeout(() => void look(), TEAM_WATCH.everyMs);
@@ -368,8 +388,8 @@ export class FolderTransport implements TeamTransport {
       const [left, dropping] = [{ opened: GROUP_RULES.opened }, { opened: GROUP_RULES.opened }];
       for (const [i, scope] of scopes.entries()) {
         const runs = runsOf(names[i]!).filter((r) => !this.damaged.has(`${scope}/${r.name}`));
-        await this.groupOnce(scope, runs, left, signal);
-        await this.dropCovered(scope, runs, dropping, signal);
+        await this.passHeld(() => this.groupOnce(scope, runs, left, signal));
+        await this.passHeld(() => this.dropCovered(scope, runs, dropping, signal));
       }
     });
   }
@@ -380,6 +400,15 @@ export class FolderTransport implements TeamTransport {
   /** Pose ou retrait en cours : un envoi le fait céder, il se refera au regard suivant. */
   private grouping: AbortController | null = null;
 
+  /** Un fichier tenu par un autre programme n'arrête que son propre groupe. */
+  private async passHeld(work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (e) {
+      if (!isOneDevice(e)) throw e;
+    }
+  }
+
   private async groupOnce(scope: string, runs: readonly Run[], left: { opened: number }, signal: AbortSignal): Promise<void> {
     const { deviceId } = this.o;
     const next = (): Run[] | null => toGroup(runs, (r) => this.heavy.has(`${scope}/${r.name}`))?.slice(0, GROUP_RULES.opened) ?? null;
@@ -389,7 +418,9 @@ export class FolderTransport implements TeamTransport {
         return;
       }
       const sizes = await this.ask('sizeTeamFiles', { ...this.place, deviceId, sub: [scope], names: series.map((r) => r.name) }, signal);
-      const heavy = series.filter((_, i) => (sizes[i]?.size ?? Infinity) > FOLDER_LIMITS.runBytes / 2);
+      // Partie depuis que les noms ont été lus : au regard suivant.
+      if (sizes.includes(null)) return;
+      const heavy = series.filter((_, i) => sizes[i]!.size > FOLDER_LIMITS.runBytes / 2);
       for (const { name } of heavy) this.heavy.add(`${scope}/${name}`);
       if (heavy.length > 0) continue;
       let total = 0;
@@ -397,8 +428,9 @@ export class FolderTransport implements TeamTransport {
       const fitting = series.filter((_, i) => (total += sizes[i]!.size) <= FOLDER_LIMITS.runBytes);
       const [from, to] = [fitting[0]!.from, fitting.at(-1)!.to];
       left.opened -= fitting.length;
-      const { envelopes } = await this.collect(deviceId, scope, fitting, from, to, signal);
+      const { envelopes, damaged } = await this.collect(deviceId, scope, fitting, from, to, signal);
       const missing = from + envelopes.length;
+      if (missing <= to && !damaged) return;
       if (missing <= to) {
         this.damaged.add(`${scope}/${fitting.find((r) => r.to >= missing)!.name}`);
         return;
@@ -422,10 +454,12 @@ export class FolderTransport implements TeamTransport {
     const { covered } = coveredRuns(runs);
     const larges = [...new Set(covered.map((c) => c.by))].slice(0, GROUP_RULES.opened);
     if (larges.length === 0) return;
+    // Deux dates du serveur, jamais l'heure de ce poste : un serveur en retard ferait partir les petites trop tôt. Sa fiche est réécrite à chaque envoi.
+    const wroteAt = this.heads_.get(deviceId)?.at ?? -Infinity;
     const dates = await this.ask('sizeTeamFiles', { ...this.place, deviceId, sub: [scope], names: larges.map((r) => r.name) }, signal);
     for (const [i, large] of larges.entries()) {
-      const age = Date.now() - (dates[i]?.at ?? Infinity);
-      if (age < GROUP_RULES.keepMs || left.opened <= 0) continue;
+      const age = wroteAt - (dates[i]?.at ?? Infinity);
+      if (!(age >= GROUP_RULES.keepMs) || left.opened <= 0) continue;
       left.opened -= 1;
       const { envelopes } = await this.collect(deviceId, scope, [large], large.from, large.to, signal);
       if (envelopes.length < lengthOf(large)) {
