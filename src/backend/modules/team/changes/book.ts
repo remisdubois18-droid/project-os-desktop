@@ -31,7 +31,7 @@ export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs:
 const TEXTS_REREAD = 5;
 /** Note où un ordinateur dépose ses versions de lots contestés (`shareVersions`). */
 const VERSIONS = 'versions';
-const VERSIONS_MOST = 50;
+export const VERSIONS_LIMITS = { most: 50 };
 const VERSIONS_BYTES = 8 * 1024 * 1024;
 /** Lots ouverts par transaction. */
 const OPENED = 200;
@@ -210,7 +210,7 @@ export class TeamBook implements TeamLedger, TeamLog {
           const known = this.peeked.get(sha256);
           if (known) return known;
           const { acts } = db.get<{ acts: string }>("SELECT acts FROM team_ops WHERE scope = 'team' AND device_id = ? AND sha256 = ?", by, sha256)!;
-          const read = (JSON.parse(acts) as TeamAct[]).map((act) => ({ by, act }));
+          const read = (JSON.parse(acts) as TeamAct[]).map((act) => ({ by, act, since: performance.now() }));
           this.peeked.set(sha256, read);
           return read;
         }),
@@ -221,7 +221,7 @@ export class TeamBook implements TeamLedger, TeamLog {
             const known = this.peeked.get(sha256);
             if (known) return known;
             const { envelope } = readEnvelope(Buffer.from(this.chain.envelope(TEAM, sha256)!, 'utf8'))!;
-            const acts = (openOp(envelope, key)?.acts ?? []).map((act) => ({ by: envelope.header.deviceId, act }));
+            const acts = (openOp(envelope, key)?.acts ?? []).map((act) => ({ by: envelope.header.deviceId, act, since: performance.now() }));
             this.peeked.set(sha256, acts);
             return acts;
           });
@@ -898,9 +898,10 @@ export class TeamBook implements TeamLedger, TeamLog {
     this.versionsAt = performance.now();
     return found;
   }
-  /** Versions tenues ici de lots que d'autres citent autrement. */
+  /** Versions tenues ici de lots que d'autres citent autrement. Une de chaque personne qui les cite, à tour de rôle : la note n'en porte qu'un nombre borné. */
   private contested(): ReadEnvelope['seal'][] {
-    const seals = new Map<string, ReadEnvelope['seal']>();
+    const members = new Map(this.membership.state()?.listDevices().map(({ device }) => [device.id, device.memberId]));
+    const cited = new Map<string, Map<string, () => string | null>>();
     for (const w of this.s.db.all<{ scope: string; deviceId: string; seq: number }>("SELECT scope, device_id AS deviceId, seq FROM team_ops WHERE state = 'waiting' AND reason = 'fork' ORDER BY rowid")) {
       const text = this.chain.seal(w.scope, w.deviceId, w.seq);
       if (text === null) continue;
@@ -908,9 +909,21 @@ export class TeamBook implements TeamLedger, TeamLog {
       for (const [scope, heads] of [[w.scope, header.seen], [TEAM, header.teamSeen]] as const) {
         for (const [deviceId, { seq, sha256 }] of Object.entries(heads)) {
           const here = this.chain.digest(scope, deviceId, seq);
-          const seal = here !== null && here !== sha256 && seals.size < VERSIONS_MOST ? this.chain.seal(scope, deviceId, seq) : null;
-          if (seal !== null) seals.set(`${scope} ${deviceId} ${seq}`, JSON.parse(seal) as ReadEnvelope['seal']);
+          if (here === null || here === sha256) continue;
+          const by = members.get(w.deviceId) ?? w.deviceId;
+          const theirs = cited.get(by) ?? new Map<string, () => string | null>();
+          if (theirs.size < VERSIONS_LIMITS.most) theirs.set(`${scope} ${deviceId} ${seq}`, () => this.chain.seal(scope, deviceId, seq));
+          cited.set(by, theirs);
         }
+      }
+    }
+    const seals = new Map<string, ReadEnvelope['seal']>();
+    const lists = [...cited.values()].map((theirs) => [...theirs]);
+    for (let i = 0; i < VERSIONS_LIMITS.most; i++) {
+      for (const list of lists) {
+        const [at, read] = list[i] ?? [];
+        const seal = at !== undefined && !seals.has(at) && seals.size < VERSIONS_LIMITS.most ? read!() : null;
+        if (seal !== null) seals.set(at!, JSON.parse(seal) as ReadEnvelope['seal']);
       }
     }
     return [...seals.values()];
@@ -986,7 +999,7 @@ const ifThere = <T>(asked: Promise<T>): Promise<T | null> => asked.catch((e: unk
 function sealsIn(note: Buffer | null): ReadEnvelope['seal'][] {
   if (note === null || note.byteLength > VERSIONS_BYTES) return [];
   try {
-    return z.array(teamSealSchema).max(VERSIONS_MOST).parse(JSON.parse(note.toString('utf8')));
+    return z.array(teamSealSchema).max(VERSIONS_LIMITS.most).parse(JSON.parse(note.toString('utf8')));
   } catch {
     return [];
   }
