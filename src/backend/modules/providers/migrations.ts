@@ -321,4 +321,25 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0012_accord_montants_precise',
+    description:
+      'Données envoyées à l’IA : le texte de la classe « Montants » est précisé ; l’accord de chaque connexion pour cette classe est à redonner, les autres classes gardent le leur',
+    up(db) {
+      // Une donnée annoncée autrement demande un nouvel accord (D6). Le réglage garde la case cochée : l'envoi est refusé, avec le
+      // moyen de redonner l'accord, jusqu'à ce que la personne l'accepte. Une liste illisible ne couvrait déjà rien : laissée telle quelle.
+      for (const row of db.all<{ config_id: string; classes: string }>('SELECT config_id, classes FROM provider_data_consents')) {
+        let classes: unknown;
+        try {
+          classes = JSON.parse(row.classes);
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(classes) || !classes.includes('project.amounts')) continue;
+        const kept = classes.filter((k) => k !== 'project.amounts');
+        if (kept.length) db.run('UPDATE provider_data_consents SET classes = ? WHERE config_id = ?', JSON.stringify(kept), row.config_id);
+        else db.run('DELETE FROM provider_data_consents WHERE config_id = ?', row.config_id);
+      }
+    },
+  },
 ];

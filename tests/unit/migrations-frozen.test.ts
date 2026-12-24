@@ -533,6 +533,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'checklists.0002_lists': '2e4b26fd0f4df462e0c3cbdf5ffe1631ee6a84da766ce6fd633f0ab0b893dc9d',
   // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
   'projectcopy.0005_renewal': 'b0314abbe0bc991ca2eab2cd4d15ddcc4a8aab32c0ae1ace1d0aa9b8ecb3f971',
+  // Accord de la classe « Montants » à redonner : lit les accords de chaque connexion avant de les réécrire.
+  'providers.0012_accord_montants_precise': '84657a4396c929c47f42b66bc8036b88e23dcd1c7918009de2606de983f4afbf',
 };
 
 /**
@@ -563,6 +565,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'checklists.0002_lists': '90e0d9cf748f3cbbf335f15fef718679bf1330c28ab6581c612ff07e2b96f621',
   // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
   'projectcopy.0005_renewal': '4a88b4952abafa5062420b8daa8594e5d05f571b3da21214b044ed093a20a1f9',
+  // Accord de la classe « Montants » à redonner : boucle sur les accords lus.
+  'providers.0012_accord_montants_precise': '21160d7f482253d0b5d8ac9f67213519ade161e9a71ab2c058333a9da0b17bed',
 };
 
 /**

@@ -14,7 +14,7 @@ import type { ProviderConfig, ProviderTestResult } from '../../../core/contracts
 import { CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID } from '../../../core/providers/claude-code';
 import { assistantModels, isServiceAddress, KEY_SERVICE_IDS, keyService } from '../../../core/providers/key-services';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
-import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data-classes';
+import { DATA_CLASS_KEYS, dataClass, type DataClassKey } from '../../../core/providers/data-classes';
 import { call, platform } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { VerificationPanel } from './VerificationPanel';
@@ -68,10 +68,11 @@ export function consentText(c: ProviderConfig): string {
 
 /** Classes proposées cochées (la personne les décoche avant l'accord si elle le souhaite). */
 const PROPOSED_CLASSES: readonly DataClassKey[] = ['project.long-text', 'project.people'];
+/** Ce que chaque case joint : les mots du réglage « Données envoyées à l’IA » (`data-classes.ts`), jamais une autre liste. */
 export const CLASS_TEXT: Record<DataClassKey, string> = {
-  'project.long-text': 'Descriptions et textes longs des éléments (recommandé : sans eux, l’assistant ne voit que les titres, états et dates)',
-  'project.people': 'Personnes nommées dans les éléments (responsable, participants…), masquées avant l’envoi',
-  'project.amounts': 'Montants (budget prévu, engagé, réalisé)',
+  'project.long-text': `${dataClass('project.long-text').label} : ${dataClass('project.long-text').sent}. Recommandé : sans eux, l’assistant ne voit que les titres, états et dates.`,
+  'project.people': `${dataClass('project.people').label} : ${dataClass('project.people').sent}. Ils sont masqués avant un envoi hors de ce poste.`,
+  'project.amounts': `${dataClass('project.amounts').label} : ${dataClass('project.amounts').sent}. Ils sont masqués avant un envoi hors de ce poste.`,
 };
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {

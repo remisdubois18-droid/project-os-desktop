@@ -70,7 +70,7 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     // 2. Accord : rien n'est activé sans la case.
     const consent = setup.locator('[data-claude-consent]');
     await expect(consent.getByRole('button', { name: 'Activer l’assistant' })).toBeDisabled();
-    await expect(consent.getByLabel(/Descriptions et textes longs/)).toBeChecked();
+    await expect(consent.getByLabel(/Textes longs/)).toBeChecked();
     await consent.getByLabel(/J’accepte que mes questions/).check();
     await shot(page, 'assistant-ia-02-accord');
     await consent.getByRole('button', { name: 'Activer l’assistant' }).click();

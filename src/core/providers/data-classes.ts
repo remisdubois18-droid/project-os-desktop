@@ -17,6 +17,10 @@
  * Portée : l'assistant « Projet — questions et point » lit des champs d'éléments ; « Tous les projets » (D-354) n'en
  * reprend que les textes longs (extraits trouvés) et les montants ; les autres assistants ne sont pas concernés par ces
  * classes (leur accord décrit ce qu'ils envoient).
+ *
+ * Ce que chaque classe joint et les mots qui le disent sont écrits **une seule fois**, ici (`LONG_TEXT_PARTS`,
+ * `PEOPLE_PARTS`, `AMOUNT_PARTS`). Changer ce qu'une classe déjà accordée joint demande de redemander son accord (D6) :
+ * une migration retire la classe des accords enregistrés (`providers.0012`).
  */
 import { PosError } from '../contracts/errors';
 
@@ -30,35 +34,75 @@ export interface DataClassDefinition {
   label: string;
   /** Nom en minuscules pour une phrase (« textes longs »). */
   noun: string;
-  /** Ce qui part exactement quand la classe est cochée. */
+  /** Tout ce que la classe joint, composé des mentions ci-dessous ; mêmes mots au réglage et dans l'accord. */
+  sent: string;
+  /** Texte du réglage : ce que la classe joint, puis ce qu'elle ne change pas. */
   description: string;
 }
 
 /** Taille maximale d'un texte long envoyé, par champ (caractères ; hypothèse à mesurer, comme les bornes du contexte). */
 export const LONG_TEXT_MAX = 1500;
+/** Taille maximale d'un extrait trouvé par « Tous les projets » (caractères). */
+export const EXTRACT_MAX = 200;
 /** Taille maximale d'un nom de personne envoyé (caractères). */
 export const PERSON_MAX = 120;
 
-export const DATA_CLASSES: readonly DataClassDefinition[] = [
-  {
-    key: 'project.long-text',
-    label: 'Textes longs',
-    noun: 'textes longs',
-    description: `le contenu des champs de texte long des éléments envoyés (description, compte rendu, commentaire…), coupé à ${LONG_TEXT_MAX} caractères par champ`,
+/**
+ * Ce que chaque classe joint et **les mots qui le disent**, au même endroit. Les contextes (`contexts/classes.ts`,
+ * `contexts/portfolio.ts`) ne joignent que ce qu'ils lisent dans ces tables, et les textes montrés (réglage, accord) en sont
+ * composés : joindre une donnée de plus demande d'écrire ici sa mention. L'essai `assistant-donnees-annoncees` le relit.
+ */
+export const LONG_TEXT_PARTS = {
+  /** Champs `longtext` d'un élément (assistant « Projet »). */
+  field: 'le contenu des champs de texte long des éléments envoyés',
+  /** Extraits trouvés (« Tous les projets »), par champ de la recherche. */
+  extract: { description: 'd’un texte long', note: 'des notes d’une réunion' },
+} as const;
+export const PEOPLE_PARTS = { field: 'les noms saisis dans les champs « personne » des éléments envoyés' } as const;
+export const AMOUNT_PARTS = {
+  /** Champs que le bloc `modules.finance` désigne pour une ligne de budget. */
+  budget: {
+    plannedField: 'prévu',
+    committedField: 'commandé',
+    actualField: 'payé',
+    forecastField: 'coût final estimé',
+    quoteAmountField: 'devis',
+    overrunCostField: 'coût du dépassement',
+    unitPriceField: 'prix unitaire',
+    plannedSplitField: 'prévu par année',
   },
+  /** Virement entre deux lignes de budget. */
+  transfer: { amountField: 'son montant' },
+  /** Champs que le bloc `modules.risks` désigne pour un risque. */
+  risk: { costField: 'coût ou gain s’il arrive', residualCostField: 'coût ou gain après traitement', treatmentCostField: 'coût du traitement' },
+  /** Totaux d'un projet (« Tous les projets »). */
+  project: { planned: 'prévu', committed: 'commandé', actual: 'payé' },
+} as const;
+
+/** « a, b et c ». */
+const listed = (words: readonly string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} et ${words.at(-1)}`);
+const spaced = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00A0');
+
+const LONG_TEXT_SENT =
+  `${LONG_TEXT_PARTS.field} (description, plan de traitement…), coupé à ${spaced(LONG_TEXT_MAX)} caractères par champ. ` +
+  `Avec « Tous les projets », ce sont des extraits de ${EXTRACT_MAX} caractères au plus ${Object.values(LONG_TEXT_PARTS.extract).join(' ou ')}`;
+const PEOPLE_SENT = `${PEOPLE_PARTS.field} (responsable, demandeur…)`;
+const AMOUNTS_SENT =
+  `les montants des lignes de budget : ${listed(Object.values(AMOUNT_PARTS.budget))}. ` +
+  `Pour un virement entre deux lignes : ${listed(Object.values(AMOUNT_PARTS.transfer))}. ` +
+  `Pour un risque : ${listed(Object.values(AMOUNT_PARTS.risk))}. ` +
+  `Avec « Tous les projets », ce sont seulement les totaux de chaque projet : ${listed(Object.values(AMOUNT_PARTS.project))}`;
+
+export const DATA_CLASSES: readonly DataClassDefinition[] = [
+  { key: 'project.long-text', label: 'Textes longs', noun: 'textes longs', sent: LONG_TEXT_SENT, description: LONG_TEXT_SENT },
   {
     key: 'project.people',
     label: 'Personnes',
     noun: 'personnes',
-    description:
-      'les noms saisis dans les champs « personne » des éléments envoyés (responsable, demandeur…). Décochée, cette case ne retire que ces champs. Un nom écrit dans le titre d’un élément part toujours : le titre fait partie du minimum. Un nom écrit dans un texte long part si « Textes longs » est coché',
+    sent: PEOPLE_SENT,
+    description: `${PEOPLE_SENT}. Décochée, cette case ne retire que ces champs. Un nom écrit dans le titre d’un élément part toujours : le titre fait partie du minimum. Un nom écrit dans un texte long part si « Textes longs » est coché`,
   },
-  {
-    key: 'project.amounts',
-    label: 'Montants',
-    noun: 'montants',
-    description: 'les montants prévu, commandé et payé des lignes budgétaires que la méthode du projet désigne ; aucun autre nombre',
-  },
+  { key: 'project.amounts', label: 'Montants', noun: 'montants', sent: AMOUNTS_SENT, description: `${AMOUNTS_SENT}. Aucun autre champ de nombre ne part` },
 ];
 
 const KNOWN = new Set<string>(DATA_CLASS_KEYS);
@@ -157,6 +201,6 @@ export function checkClassAccord(accord: ClassAccord | null | undefined, conn: C
  * des données personnelles que ce réglage ne retire pas (une transcription entière, un enregistrement audio).
  */
 export const DATA_SETTINGS_NEVER =
-  'L’assistant « Projet » n’envoie jamais, quel que soit ce réglage : transcriptions, enregistrements, fichiers et contenu des documents, historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui n’est pas un montant de ligne budgétaire.';
+  'L’assistant « Projet » n’envoie jamais, quel que soit ce réglage : transcriptions, enregistrements, fichiers, contenu des documents, historique des éléments. Il n’envoie pas non plus les éléments supprimés, les autres projets, les secrets ni la cotation des risques. Un champ de nombre ne part que s’il est cité à « Montants ».';
 export const DATA_SETTINGS_SCOPE =
-  'Ce réglage concerne l’assistant « Projet » et l’assistant « Tous les projets » (qui n’en reprend que les textes longs, pour les extraits des descriptions et notes trouvées, et les montants). Il ne retire rien des autres envois : « Réunion — résumé » et « Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris ; la transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré avant l’envoi.';
+  'Ce réglage concerne l’assistant « Projet » et l’assistant « Tous les projets », qui n’envoie aucun champ « personne ». Il ne retire rien des autres envois. « Réunion — résumé » et « Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris. La transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré avant l’envoi. « Remplir un champ » envoie la valeur actuelle du champ choisi, même si c’est un texte long, une personne ou un montant. Cet envoi suit l’accord de l’assistant « Projet ».';
