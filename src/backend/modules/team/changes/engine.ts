@@ -108,12 +108,13 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (method, typeKey, values) => {
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (method) => {
       try {
-        return fieldIssues(s.methods.definition(method.key, method.version), typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
+        const definition = s.methods.definition(method.key, method.version);
+        return (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
       } catch (e) {
         // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
-        if (PosError.is(e)) return [];
+        if (PosError.is(e)) return () => [];
         throw e;
       }
     });
@@ -594,7 +595,7 @@ export class TeamChanges {
   /** Textes longs que des lots en attente citent et qui ne sont pas encore là. */
   missingTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
     const out = new Map<string, { scope: string; deviceId: string; seq: number; sha256: string }>();
-    for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>("SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state = 'waiting' AND r.cells LIKE '%\"large\"%'")) {
+    for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>("SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_ops o CROSS JOIN team_rows r ON r.scope = o.scope AND r.device_id = o.device_id AND r.seq = o.seq WHERE o.state = 'waiting' AND r.cells LIKE '%\"large\"%'")) {
       for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && !this.register.hasText(c.large)) out.set(c.large, { scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
     }
     return [...out.values()];
@@ -628,6 +629,7 @@ export class TeamChanges {
     return moved;
   }
 
+  private examined = false;
   /** Juge et montre au plus `limit` lignes, ou un seul geste de `only`, en une transaction. Vrai : quelque chose a été jugé. */
   private judgeSome(limit: number, only?: { key: string; deviceId: string }): boolean {
     let judged = 0;
@@ -648,8 +650,11 @@ export class TeamChanges {
           }
         }
       }
-      if (places.length > 0) this.arranger.settle(places);
+      if (places.length === 0) return;
+      // Une fois par ouverture, tout : une version plus récente de l'application lit peut-être ce que l'ancienne avait mis de côté.
+      this.arranger.settle(places, !this.examined);
     });
+    this.examined ||= judged > 0;
     return judged > 0;
   }
 
@@ -884,7 +889,12 @@ export class TeamChanges {
       // Le registre, pas la table : un contenu déjà effacé ici n'y cite plus rien.
       if (target) for (const r of db.all<{ key: string }>("SELECT key FROM team_rows WHERE scope = ? AND tbl = 'events' AND instr(cells, ?) > 0", scope, id)) out.push({ scope, table: 'events', key: r.key });
     }
-    if (ids.length > 0) for (const t of this.catalog.tables) if (t.scrubbed.length > 0) for (const r of db.all<{ key: string }>('SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = ?', scope, t.name)) out.push({ scope, table: t.name, key: r.key });
+    // Un texte long est à part : la ligne ne dit pas ce qu'il cite.
+    for (const t of this.catalog.tables) {
+      if (t.scrubbed.length === 0) continue;
+      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = ? AND (instr(cells, ?) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
+      for (const key of keys) out.push({ scope, table: t.name, key });
+    }
     return out;
   }
 
