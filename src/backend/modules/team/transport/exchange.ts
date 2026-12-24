@@ -129,12 +129,12 @@ export class TeamExchange {
     this.held = held;
     this.place = teamPlaceOf(this.settings, this.s.info.id, who.teamId);
     this.lastOkAt = this.place?.lastOkAt ?? null;
-    if (this.place === null) {
-      this.fail(NO_PLACE);
-      return;
-    }
     if (held !== null) {
       this.fail({ kind: 'other', message: held });
+      return;
+    }
+    if (this.place === null) {
+      this.fail(NO_PLACE);
       return;
     }
     this.transport = this.make(this.s, this.place, who);
@@ -201,6 +201,8 @@ export class TeamExchange {
     const { who, held, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
     const { signal } = this.stopped;
+    // Un serveur ne parle qu'à qui signe : sans les clés, rien ne serait porté.
+    if (held !== null && (isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', held, { reason: 'teamHeld' });
     const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who);
     const { door } = who;
     let carried: TeamCarried = 'whole';
