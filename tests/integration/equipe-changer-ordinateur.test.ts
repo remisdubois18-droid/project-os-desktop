@@ -94,6 +94,28 @@ describe('sauvegarde remise sur un autre ordinateur', () => {
   });
 });
 
+it('seul administrateur, avec un seul ordinateur : l’équipe ne tient qu’à lui, et lui seul le lit', async () => {
+  const seul = async () => (await ana.equipe()).alone;
+  // Personne d'autre : rien à perdre pour quelqu'un.
+  expect(await seul()).toBe(false);
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  expect([await seul(), (await bo.equipe()).alone]).toEqual([true, false]);
+  const memberId = (await membre(bo)).id;
+  await ana.call('team.setAdmin', { memberId, admin: true });
+  expect(await seul()).toBe(false);
+  await ana.call('team.setAdmin', { memberId, admin: false });
+  expect(await seul()).toBe(true);
+  const portable = await ordinateur('Portable');
+  await admet(ana, portable, false, (await membre(ana)).id);
+  expect(await seul()).toBe(false);
+  await ana.call('team.removeDevice', { deviceId: soi(portable).device_id });
+  await tour(ana, bo);
+  await bo.call('team.removeMember', { memberId });
+  await tour(bo, ana);
+  expect(await seul()).toBe(false);
+});
+
 it('sorti par un autre ordinateur de la même personne : un administrateur le voit, le retire pour de bon, et ce qu’il avait envoyé revient', async () => {
   const { bo, projet, fiche } = await projetPartage();
   const portable = await ordinateur('Portable');

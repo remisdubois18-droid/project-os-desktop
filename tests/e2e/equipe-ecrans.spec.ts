@@ -5,7 +5,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
-import type { TeamProjectView } from '../../src/core/contracts/api/team';
+import type { TeamMemberView, TeamProjectView } from '../../src/core/contracts/api/team';
 import { launch, sandbox, shot } from './app';
 import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, repondre, SERVEUR, type Reponses } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
@@ -62,7 +62,7 @@ test('créer une équipe : le dossier est essayé avant, puis la page montre l�
 });
 
 test('rejoindre une équipe : attente, mots de contrôle, refus', async () => {
-  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', waitingFor: null, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
   try {
     await rubrique(page, 'Équipe');
@@ -156,6 +156,104 @@ test('dernier administrateur, refus lisible et panne d’échange', async () => 
     await expect(retirer).toContainText('Ce qui a déjà été reçu reste sur ses ordinateurs.');
     await retirer.getByRole('button', { name: 'Retirer de l’équipe' }).click();
     await expect(page.getByRole('alert')).toContainText('Cette personne est encore seule responsable d’un projet.');
+  } finally {
+    await app.close();
+  }
+});
+
+test('ordinateur à relier : un code, ou une copie hors de l’équipe ; aucun geste qui échouerait', async () => {
+  const relier = equipe({ relink: 'missing', projects: [{ id: ID.lecture, name: 'Refonte du portail', here: false, ownerNames: ['Nadia Leroy'], memberCount: 2 }] });
+  const attente = { kind: 'joining', teamName: 'Projets communs', deviceLabel: 'Neuf', waitingFor: { name: 'Nadia Leroy', deviceLabel: 'Ordinateur de Nadia', me: false }, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const { app, page } = await ouvrir({ 'team.overview': { data: relier }, 'team.exchange': { data: echange({ place: null }) }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } }, 'team.cancelJoin': { data: relier, next: { 'team.overview': relier } }, 'team.close': { data: { kind: 'none' }, next: { 'team.overview': { kind: 'none' } } } });
+  try {
+    await rubrique(page, 'Équipe');
+    const bandeau = page.getByTestId('team-relink');
+    await expect(bandeau).toContainText('Cet ordinateur n’est pas relié à l’équipe');
+    await expect(page.getByTestId('team-exchange')).toHaveCount(0);
+    await expect(page.locator('[data-member]')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: /^(Gestes pour|Inviter une personne|Retirer)/ })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    await expect(page.locator('[data-shared-project]')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Partager un projet…' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Membres' }).click();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-a-relier', { hideNotifications: true });
+
+    await bandeau.getByRole('button', { name: 'J’ai reçu un code…' }).click();
+    const entrer = fenetre(page, 'Rejoindre une équipe');
+    await entrer.getByLabel('Code reçu').fill('ABCD-EFGH');
+    await entrer.getByLabel('Nom de cet ordinateur').fill('Neuf');
+    await entrer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
+    const etat = page.getByTestId('team-joining');
+    await expect(etat).toContainText('Nous attendons l’ordinateur « Ordinateur de Nadia » de Nadia Leroy. Project OS doit y être ouvert.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await etat.getByRole('button', { name: 'Renoncer…' }).click();
+    await fenetre(page, 'Renoncer à cette demande ?').getByRole('button', { name: 'Renoncer' }).click();
+
+    await bandeau.getByRole('button', { name: 'Garder cette copie hors de l’équipe…' }).click();
+    const garder = fenetre(page, 'Garder cette copie hors de l’équipe ?');
+    await expect(garder).toContainText('deviennent vos propres copies');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await garder.getByRole('button', { name: 'Garder hors de l’équipe' }).click();
+    await expect(page.getByRole('button', { name: 'Créer une équipe…' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('seul administrateur : nommer quelqu’un d’autre ; ordinateur sorti par un autre : le retirer pour de bon', async () => {
+  const [hugo, nadia, camille] = equipe().members as [TeamMemberView, TeamMemberView, TeamMemberView];
+  const members = [hugo, { ...nadia, cutDevices: [{ id: ID.demande, label: 'Ancien portable' }] }, { ...camille, devices: camille.devices.slice(0, 1) }];
+  const seul = equipe({ alone: true, members });
+  const { app, page } = await ouvrir({ 'team.overview': { data: seul }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: seul }, 'team.setAdmin': { data: equipe(), next: { 'team.overview': equipe() } } });
+  try {
+    await rubrique(page, 'Équipe');
+    const risque = page.getByTestId('team-alone');
+    await expect(risque).toContainText('Si cet ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un.');
+    const ligne = page.locator('[data-member="Nadia Leroy"]');
+    await ligne.getByText('1 ordinateur').click();
+    await expect(ligne).toContainText('Sorti par un autre ordinateur de Nadia Leroy');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-seul-administrateur', { hideNotifications: true });
+    await ligne.getByRole('button', { name: 'Retirer pour de bon l’ordinateur Ancien portable' }).click();
+    const retirer = fenetre(page, 'Retirer « Ancien portable » pour de bon ?');
+    await expect(retirer).toContainText('est rendu à l’équipe');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await retirer.getByRole('button', { name: 'Retirer pour de bon' }).click();
+    await expect.poll(() => dernierAppel(app, 'team.removeDevice')).toEqual({ deviceId: ID.demande });
+
+    await risque.getByRole('button', { name: 'Ajouter un ordinateur…' }).click();
+    await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Annuler' }).click();
+    await risque.getByRole('button', { name: 'Nommer un second administrateur…' }).click();
+    const nommer = fenetre(page, 'Nommer un second administrateur');
+    await expect(nommer.getByLabel('Personne').locator('option')).toHaveText(['Choisir une personne', 'Hugo Bernard', 'Nadia Leroy']);
+    await nommer.getByLabel('Personne').selectOption('Nadia Leroy');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await nommer.getByRole('button', { name: 'Nommer administrateur' }).click();
+    await expect(risque).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.setAdmin')).toEqual({ memberId: ID.nadia, admin: true });
+  } finally {
+    await app.close();
+  }
+});
+
+test('plus personne d’autre dans l’équipe : elle se ferme, au lieu de se quitter', async () => {
+  const camille = equipe().members.find((m) => m.me)!;
+  const demain = new Date(Date.now() + 86_400_000).toISOString();
+  const invitation = { id: ID.invitation, name: 'Inès Petit', forMemberId: null, admin: false, createdAt: new Date().toISOString(), expiresAt: demain };
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ closable: true, invitations: [invitation], members: [{ ...camille, devices: camille.devices.slice(0, 1) }] }) }, 'team.exchange': { data: echange() }, 'team.close': { data: { kind: 'none' }, next: { 'team.overview': { kind: 'none' } } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Quitter l’équipe…' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Fermer cette équipe…' }).click();
+    const fermer = fenetre(page, 'Fermer l’équipe « Projets communs » ?');
+    await expect(fermer).toContainText('Les codes déjà donnés ne serviront plus. Le dossier de l’équipe garde les anciens envois : vous pourrez le supprimer.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-fermer', { hideNotifications: true });
+    await fermer.getByRole('button', { name: 'Fermer l’équipe' }).click();
+    await expect(page.getByRole('button', { name: 'Créer une équipe…' })).toBeVisible();
   } finally {
     await app.close();
   }
@@ -399,7 +497,7 @@ test('créer une équipe sur un petit serveur (D-541) : l’adresse suffit, un r
 });
 
 test('rejoindre une équipe par l’adresse de son serveur ; changer de choix vide l’endroit', async () => {
-  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', waitingFor: null, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
   try {
     await rubrique(page, 'Équipe');

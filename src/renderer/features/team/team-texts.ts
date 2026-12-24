@@ -1,5 +1,5 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
-import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamOverview, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
@@ -9,6 +9,7 @@ import type { PresentPerson } from './presence-store';
 
 export const TEAM_SECTION_KEY = 'team';
 export const TEAM_SECTION_LABEL = 'Équipe';
+export const ADMIN_CAN = 'Un administrateur peut inviter, retirer une personne et changer les profils.';
 /** À dire à chaque retrait : les droits n'effacent pas ce qui est déjà arrivé. */
 export const KEEPS_RECEIVED = 'Ce qui a déjà été reçu reste sur ses ordinateurs.';
 
@@ -97,7 +98,7 @@ export function relinkText(team: Pick<TeamActiveView, 'relink' | 'members'>): { 
 /** Ordinateur sorti par un autre ordinateur de la même personne : ce qu'un administrateur rend en le retirant à son tour. */
 export const cutQuestion = (person: string, device: string): ConfirmRequest => ({
   title: `Retirer « ${device} » pour de bon ?`,
-  message: `Il ne reviendra plus. Ce qu’il avait envoyé avant sa sortie est rendu à l’équipe, même ce que l’autre ordinateur de ${person} avait écarté. S’il a été volé, voyez d’abord avec cette personne.`,
+  message: `Il ne reviendra plus. Ce qu’il avait envoyé avant sa sortie est rendu à l’équipe, même ce que l’autre ordinateur ${ofPerson(person)} avait écarté. S’il a été volé, voyez d’abord avec cette personne.`,
   confirmLabel: 'Retirer pour de bon',
   cancelLabel: 'Annuler',
 });
@@ -203,11 +204,15 @@ export function carriedNote(carried: TeamCarried): string | null {
   return 'À l’ancien endroit, des envois étaient abîmés ou mal signés. Ils n’ont pas été repris. Gardez l’ancien endroit tel quel. Chaque ordinateur renverra ce qu’il peut quand il aura changé à son tour.';
 }
 
-/** « Ordinateur de Camille », « Ordinateur d’Inès » (le h, muet ou non, garde « de »). */
-export function defaultDeviceLabel(person: string): string {
-  const name = person.trim();
-  if (name === '') return 'Mon ordinateur';
-  return /^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `Ordinateur d’${name}` : `Ordinateur de ${name}`;
+/** « de Camille », « d’Inès » (le h, muet ou non, garde « de »). */
+export const ofPerson = (name: string): string => (/^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`);
+export const defaultDeviceLabel = (person: string): string => (person.trim() === '' ? 'Mon ordinateur' : `Ordinateur ${ofPerson(person.trim())}`);
+
+/** Demande envoyée, mots pas encore reçus : quel ordinateur doit être ouvert pour que la réponse vienne. */
+export function waitingText({ waitingFor, teamName }: Pick<Extract<TeamOverview, { kind: 'joining' }>, 'waitingFor' | 'teamName'>): string {
+  if (!waitingFor) return `La réponse pour ${teamName === null ? 'l’équipe' : `l’équipe « ${teamName} »`} s’affichera ici. Project OS doit être ouvert chez la personne qui vous a invité, sur l’ordinateur où elle a créé le code.`;
+  const { name, deviceLabel, me } = waitingFor;
+  return `Nous attendons ${me ? `votre ordinateur « ${deviceLabel} »` : `l’ordinateur « ${deviceLabel} » ${ofPerson(name)}`}. Project OS doit y être ouvert.`;
 }
 
 /** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */

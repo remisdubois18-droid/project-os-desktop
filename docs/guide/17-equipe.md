@@ -28,6 +28,9 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
    collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
 
+**Ne restez pas seul administrateur.** Si votre seul ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un. Dès
+qu’une personne est entrée, la page le rappelle en tête. Elle propose **Nommer un second administrateur…** et **Ajouter un ordinateur…**.
+
 ## Inviter une personne
 
 Inviter est réservé aux **administrateurs** de l’équipe.
@@ -39,6 +42,8 @@ Inviter est réservé aux **administrateurs** de l’équipe.
    **Copier l’adresse** la donne, sous le code.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
    comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
+
+Tant que rien ne s’affiche, l’écran de la personne qui entre nomme l’ordinateur attendu : Project OS doit y être ouvert.
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
@@ -106,6 +111,22 @@ administrateur passe le premier.
 Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
 serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
 
+## Changer d’ordinateur
+
+Une sauvegarde contient vos projets, mais pas ce qui relie un ordinateur à l’équipe. Sur le nouvel ordinateur, un code le remplace.
+
+1. Sur l’ancien ordinateur, attendez **Tout est à jour**, puis faites une sauvegarde. Sur le nouveau, [restaurez-la](02-espace-sauvegarde.md#restaurer).
+2. Ouvrez **Équipe**. La page dit **Cet ordinateur n’est pas relié à l’équipe**. Vous pouvez travailler : vos modifications attendent.
+3. Demandez un code à un administrateur : menu de votre ligne, **Ajouter un ordinateur…**, et non **Inviter une personne…**. Si votre
+   ancien ordinateur marche encore, il peut donner ce code lui-même.
+4. Cliquez sur **J’ai reçu un code…**, puis comparez les trois mots. Vos projets sont toujours là, et vos modifications partent.
+5. Retirez l’ancien ordinateur : dépliez « ordinateurs » sur votre ligne, puis **Retirer…**.
+
+La même page paraît si les mots de passe gardés par Windows ont été effacés : les étapes 3 à 5 suffisent.
+
+**Personne ne peut donner de code ?** **Garder cette copie hors de l’équipe…** fait des projets partagés vos propres copies. Elles ne se
+mettent plus à jour, même si vous revenez plus tard dans cette équipe. Vous pouvez ensuite créer une autre équipe et les y partager.
+
 ## Qui est là, qui modifie cette fiche
 
 Dans l’onglet **Membres**, chaque ligne dit si la personne est **là maintenant**. Le nom du projet qu’elle a ouvert ne s’affiche que si vous y avez accès.
@@ -151,3 +172,14 @@ administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sorti
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
 lequel est perdu ; le travail de l’autre revient.
+
+Un ordinateur sorti par un autre de la même personne reste visible des administrateurs. **Retirer pour de bon…** l’empêche de revenir, et rend
+à l’équipe ce qu’il avait envoyé avant sa sortie. S’il a été volé, parlez-en d’abord avec la personne.
+
+## Fermer l’équipe
+
+Quand il n’y a plus que votre ordinateur dans l’équipe, le menu de votre ligne propose **Fermer cette équipe…** au lieu de **Quitter l’équipe…**.
+Vos projets restent chez vous et ne sont plus partagés. Les codes déjà donnés ne servent plus, et ce qui attend dans **À vérifier** disparaît.
+
+Le dossier partagé n’est pas effacé : vous pouvez le supprimer. Vous pouvez ensuite créer une autre équipe, dans un **autre dossier**, ou en
+rejoindre une, et y partager les mêmes projets.

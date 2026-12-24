@@ -23,6 +23,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   projets partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
+- Équipe, changer d’ordinateur : une sauvegarde remise sur un autre ordinateur le dit en tête de la page, et un code le relie à l’équipe.
+  Vos projets et vos modifications restent. Sans code possible, vous gardez vos copies hors de l’équipe.
+- Équipe, fermer : quand il n’y a plus que vous, « Fermer cette équipe… » vous rend vos projets. Vous pouvez en créer ou en rejoindre une autre.
+- Équipe, pour les administrateurs : la page prévient si l’équipe ne tient qu’à votre ordinateur. Un ordinateur sorti par un autre de la
+  même personne se retire pour de bon. Pendant une entrée, l’écran nomme l’ordinateur attendu.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
