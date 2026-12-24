@@ -96,7 +96,7 @@ describe('D-563 — tâches personnelles', () => {
 });
 
 describe('D-562 — minuteur', () => {
-  it('un seul à la fois, gardé d’une ouverture à l’autre, retiré avec l’élément', async () => {
+  it('un seul à la fois, gardé d’une ouverture à l’autre, même élément supprimé', async () => {
     const a = await action('Un');
     const b = await action('Deux');
     const started = await app.call('myday.startTimer', { itemId: a.id });
@@ -106,9 +106,10 @@ describe('D-562 — minuteur', () => {
     expect(await app.call('myday.clearTimer', { itemId: b.id })).toEqual({ cleared: false });
     expect((await day()).timer).toEqual(started);
     await app.call('items.delete', { id: a.id, rev: a.rev });
-    expect((await day()).timer).toBeNull();
-    // Un minuteur sans objet n'en bloque pas un nouveau.
-    expect(await app.call('myday.startTimer', { itemId: b.id })).toMatchObject({ title: 'Deux' });
-    expect(await app.call('myday.clearTimer', { itemId: b.id })).toEqual({ cleared: true });
+    // Son temps n'est pas effacé par un autre minuteur : la personne l'arrête d'abord.
+    expect((await day()).timer).toEqual({ ...started, blocked: 'item-trashed' });
+    await expect(app.call('myday.startTimer', { itemId: b.id })).rejects.toThrow(/tourne déjà pour « Un »/);
+    expect(await app.call('myday.clearTimer', { itemId: a.id })).toEqual({ cleared: true });
+    expect(await app.call('myday.startTimer', { itemId: b.id })).toMatchObject({ title: 'Deux', blocked: null });
   });
 });

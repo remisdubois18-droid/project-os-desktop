@@ -195,6 +195,7 @@ export function DecisionDialog({
   commentAlwaysRequired,
   why,
   remaining,
+  notice,
 }: {
   title: string;
   kinds: MilestoneDecisionKind[];
@@ -209,6 +210,8 @@ export function DecisionDialog({
   why?: readonly string[];
   /** Audit du 2026-12-16, FUN-N29 : ce qui reste ouvert (`closureRemainingLines`), dit pour information avant la décision ; vide : rien. */
   remaining?: readonly string[];
+  /** Encart propre à cette décision (clôture : le minuteur qui tourne dans le projet). */
+  notice?: ReactNode;
 }) {
   const [kind, setKind] = useState<MilestoneDecisionKind>(kinds[0]!);
   const [comment, setComment] = useState('');
@@ -255,6 +258,7 @@ export function DecisionDialog({
       }
     >
       <ErrorBanner error={error} />
+      {notice}
       {remaining && remaining.length > 0 && (
         <div className="banner banner-warning small" role="note" data-decision="remaining">
           {remaining.map((line, i) => (

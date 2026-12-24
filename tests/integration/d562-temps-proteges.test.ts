@@ -77,3 +77,41 @@ describe('une case d’heures n’écrase rien (D-562)', () => {
     expect(await cells()).toEqual([[a.ref, THU, 4]]);
   });
 });
+
+describe('un minuteur ne s’efface jamais seul (D-562)', () => {
+  const timer = async () => (await app.call('myday.get')).timer;
+  const purge = (id: string) => app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] });
+
+  it('élément supprimé : il reste, dit pourquoi, et redevient normal avec l’élément ; effacé pour de bon, il part avec lui', async () => {
+    const [a, b] = [await action('Un'), await action('Deux')];
+    const started = await app.call('myday.startTimer', { itemId: a.id });
+    expect(started.blocked).toBeNull();
+    const gone = await app.call('items.delete', { id: a.id, rev: a.rev });
+    expect(await timer()).toEqual({ ...started, blocked: 'item-trashed' });
+    // Rejouer le geste, ou en démarrer un autre, ne remet pas l'heure de départ à zéro.
+    expect(await app.call('myday.startTimer', { itemId: a.id })).toEqual({ ...started, blocked: 'item-trashed' });
+    expect((await refused(app.call('myday.startTimer', { itemId: b.id }))).code).toBe('CONFLICT');
+    await app.call('items.restore', { id: a.id, rev: gone.rev });
+    expect(await timer()).toEqual(started);
+    await app.call('items.delete', { id: a.id, rev: (await app.call('items.get', { id: a.id })).rev });
+    await purge(a.id);
+    expect(await timer()).toBeNull();
+    expect((await app.call('myday.startTimer', { itemId: b.id })).itemId).toBe(b.id);
+  });
+
+  it('projet supprimé ou clôturé : le minuteur reste, avec le projet comme raison', async () => {
+    const a = await action('Un');
+    const started = await app.call('myday.startTimer', { itemId: a.id });
+    const rev = async () => (await app.call('projects.get', { id: projectId })).project.rev;
+    await app.call('projects.delete', { id: projectId, rev: await rev() });
+    expect(await timer()).toEqual({ ...started, blocked: 'project-trashed' });
+    await app.call('projects.restore', { id: projectId, rev: await rev() });
+    expect((await timer())?.blocked).toBeNull();
+    await app.call('projects.close', { id: projectId, rev: await rev(), kind: 'approved', comment: 'Bilan' });
+    expect((await timer())?.blocked).toBe('project-closed');
+    await app.call('projects.archive', { id: projectId, rev: await rev() });
+    expect((await timer())?.blocked).toBe('project-closed');
+    expect(await app.call('myday.clearTimer', { itemId: a.id })).toEqual({ cleared: true });
+    expect(await app.call('myday.clearTimer', { itemId: a.id })).toEqual({ cleared: false });
+  });
+});

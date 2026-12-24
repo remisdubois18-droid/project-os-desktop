@@ -2,7 +2,7 @@
  * Section « Supprimer ce projet » de la « Fiche projet » et fenêtre de confirmation (A5, UC-37). Rien n'est effacé :
  * le geste se défait en un clic depuis « Projets », rubrique « Supprimés ». Le focus de la fenêtre part sur « Annuler ».
  */
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import type { Project } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
@@ -16,6 +16,7 @@ import {
   deleteDialogTitle,
   projectDeletedMessage,
 } from './project-trash-model';
+import { TimerNotice } from './time/StopTimer';
 import './project-trash.css';
 import { ownerNote } from '../../../core/domain/project-writable';
 
@@ -42,6 +43,7 @@ export function DeleteProjectDialogView({
   itemCount,
   busy,
   error,
+  notice,
   onCancel,
   onConfirm,
 }: {
@@ -49,6 +51,7 @@ export function DeleteProjectDialogView({
   itemCount: number;
   busy: boolean;
   error: ApiError | null;
+  notice?: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -68,6 +71,7 @@ export function DeleteProjectDialogView({
       }
     >
       <ErrorBanner error={error} />
+      {notice}
       <ul className="ptrash-lines">
         {deleteDialogLines(project, itemCount).map((line) => (
           <li key={line}>{line}</li>
@@ -106,6 +110,7 @@ export function ProjectTrashPanel({ project, ctx }: { project: Project; ctx: Pro
           itemCount={ctx.items.length}
           busy={busy}
           error={error}
+          notice={<TimerNotice scope={{ projectId: project.id }} once="le projet supprimé" />}
           onCancel={() => {
             if (!busy) setAsking(false);
           }}

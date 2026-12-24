@@ -6,6 +6,7 @@ import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { TimerNotice } from '../time/StopTimer';
 import { deleteChildrenText } from '../wbs/wbs-messages';
 import { FieldInput } from '../../../components/FieldInput';
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
@@ -154,6 +155,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
         </>
       }
     >
+      {kind === 'delete' && <TimerNotice scope={{ itemIds: items.map((i) => i.id) }} once="ces éléments supprimés" />}
       <form id="list-bulk-form" className="list-bulk-form" onSubmit={submit}>
         <p className="muted">{plural(items.length, 'ligne choisie', 'lignes choisies')} : {items.slice(0, 5).map((i) => i.ref).join(', ')}{items.length > 5 ? '…' : '.'}</p>
         {kind === 'state' && select('Nouveau statut', states.map((s) => ({ value: s, label: s })), null)}

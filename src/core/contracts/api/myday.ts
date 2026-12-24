@@ -47,6 +47,10 @@ export interface DayEntry {
   item?: PlannedItem;
 }
 
+/** Pourquoi le temps d'un minuteur ne s'enregistre plus : son élément est à la corbeille, son projet aussi, ou clôturé ou archivé. */
+export type TimerBlock = 'item-trashed' | 'project-trashed' | 'project-closed';
+
+/** Il ne disparaît jamais seul (D-562) : tant que l'élément existe, corbeille comprise, il se voit et se garde. */
 export interface RunningTimer {
   itemId: string;
   projectId: string;
@@ -54,6 +58,7 @@ export interface RunningTimer {
   ref: string;
   title: string;
   startedAt: Timestamp;
+  blocked: TimerBlock | null;
 }
 
 export interface MyDay {
