@@ -112,7 +112,7 @@ export class TeamState {
   private readonly members = new Map<string, { id: string; name: string; personId: string | null }>();
   private readonly memberAdds = new Map<string, OpRef>();
   private readonly devices = new Map<string, { device: TeamDevice; added: OpRef; act: TeamAct }>();
-  private readonly founderId: string;
+  readonly founderId: string;
   private readonly adminChanges = new Map<string, Change<boolean>[]>();
   private readonly memberRemovals = new Map<string, Change<true>[]>();
   private readonly deviceRemovals = new Map<string, Change<true>[]>();
@@ -509,18 +509,31 @@ export class TeamState {
      * Feuille annulée par un ordinateur de la personne, qui ne l'avait pas vue servir : l'annulation l'emporte, pour qu'un papier égaré ne serve plus jamais. La
      * feuille ne retire alors personne ; un administrateur qui retire l'ordinateur en cause fait revenir ce qu'elle a fait.
      */
-    const cancels = (l: (typeof limits)[number], sheet: string): boolean => l.target === sheet && l.by !== sheet && !this.sheets.has(l.by) && !settledAgainst(l.op, sheet);
-    /** Retrait d'une feuille annulée : il ne compte pas. */
-    const isVoid = (l: { by: string; target: string }): boolean => l.by !== l.target && this.sheets.has(l.by) && limits.some((other) => cancels(other, l.by));
+    const cancels = (l: (typeof limits)[number], sheet: string): boolean => l.target === sheet && !isFrom(l.op, sheet) && !this.sheets.has(l.by) && !isSettled(l.op, sheet);
+    const isFrom = (op: TeamActOp, id: string): boolean => origins(op).some((at) => at.deviceId === id);
+    const isSettled = (op: TeamActOp, sheet: string): boolean => origins(op).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.target === at.deviceId && isFrom(l.op, sheet)));
+    /** Feuille annulée d'où vient ce lot : la sienne, ou celle qui a fait entrer son ordinateur. */
+    const cancelledSheet = (op: TeamActOp): string | undefined => origins(op).find((at) => this.sheets.has(at.deviceId) && limits.some((l) => cancels(l, at.deviceId)))?.deviceId;
+    /** Retrait qui vient d'une feuille annulée : il ne compte pas, sauf entre les ordinateurs qu'elle a fait entrer. */
+    const isVoid = (l: (typeof limits)[number]): boolean => {
+      const sheet = cancelledSheet(l.op);
+      return sheet !== undefined && l.target !== sheet && l.by !== l.target && !comesFrom(l.target, sheet);
+    };
+    const comesFrom = (id: string, sheet: string): boolean => {
+      const added = own.get(id);
+      return added != null && isFrom(added, sheet);
+    };
     /** L'auteur savait-il que son ordinateur, ou l'un de ceux dont il vient, avait été retiré ? */
     const knewItWasOut = (op: TeamActOp): boolean => origins(op).some((at) => limits.some((l) => l.target === at.deviceId && !isVoid(l) && applies(l.change, refOf(at)) && (knows(withOwn(op), l.change) || knows(withOwn(at), l.change))));
     for (const op of mine) {
       if (this.outOf(refOf(op), memberId) || knewItWasOut(op)) continue;
       for (const act of op.acts) if (act.kind === 'device-remove' && own.has(act.deviceId)) limits.push({ by: op.deviceId, target: act.deviceId, op, act, change: changeOf(op, act, true as const, act.cut) });
     }
-    for (const { by, target, op, act, change } of limits) {
-      if (isVoid({ by, target })) {
-        if (limits.some((l) => l.by === target && cancels(l, by))) this.cancelledReturns.set(pair(target, by), { memberId, deviceIds: [target, by] });
+    for (const limit of limits) {
+      const { by, target, op, act, change } = limit;
+      if (isVoid(limit)) {
+        const sheet = cancelledSheet(op)!;
+        if (limits.some((l) => l.by === target && cancels(l, sheet))) this.cancelledReturns.set(pair(target, sheet), { memberId, deviceIds: [target, sheet] });
         continue;
       }
       if (by !== target && settledAgainst(op, target)) continue;

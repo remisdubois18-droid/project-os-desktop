@@ -84,6 +84,31 @@ it('une feuille annulée, employée depuis une copie du dossier, ne retire perso
   expect((await bo.call('team.overview')).kind).toBe('active');
 }, 120_000);
 
+for (const perdu of [true, false]) it(`une feuille annulée ne sert pas mieux par l’ordinateur qu’elle a fait entrer (${perdu ? 'retrait redit tout seul' : 'retrait demandé ensuite'})`, async () => {
+  const { bo } = await projetPartage();
+  const ancienne = await imprime(ana);
+  await tour(bo, ana);
+  const { id } = (await feuilleDe(ana))!;
+  const copie = join(env.root, 'copie');
+  cpSync(dossier, copie, { recursive: true });
+  await imprime(ana);
+  await tour(bo, ana);
+  const avant = await postes(ana);
+  const eve = await revient(ancienne, 'Eve', undefined, { folderPath: copie });
+  await eve.echange();
+  if (perdu) await termine(eve, true);
+  else await eve.call('team.sheetFinish', { lost: [], anyway: true });
+  for (let i = 0; i < 3; i++) await passage(eve);
+  if (!perdu) await eve.call('team.removeDevice', { deviceId: soi(ana).device_id });
+  await passage(eve);
+  for (const d of [id, soi(eve).device_id]) cpSync(join(copie, '.project-os-equipe', d), join(dossier, '.project-os-equipe', d), { recursive: true });
+  for (let i = 0; i < 3; i++) for (const o of [bo, ana]) await passage(o);
+  expect(moi(bo).ops().some((op) => op.deviceId === soi(eve).device_id)).toBe(true);
+  for (const o of [ana, bo]) expect(await postes(o)).toEqual(avant);
+  // Ana a créé l'équipe : rien n'est demandé à personne.
+  for (const o of [ana, bo]) expect((await o.equipe()).conflicts).toEqual([]);
+}, 120_000);
+
 it('ordinateur sorti par un geste croisé, puis dossier perdu : la personne invitée ensuite entre', async () => {
   const { bo, projet } = await projetPartage();
   const cy = await ordinateur('Cy');
@@ -146,6 +171,9 @@ it('« échange ailleurs » n’est cru que signé par l’ordinateur nommé, et
   await ana.call('team.movePlace', { folderPath: dossier });
   for (let i = 0; i < 2; i++) await passage(ana);
   await depot(cy).putBlob(ref, mot!, signal);
+  expect(await chez()).toBeNull();
+  // Même en effaçant le signe d'Ana.
+  rmSync(join(dossier, '.project-os-equipe', soi(ana).device_id, 'recu.json'));
   expect(await chez()).toBeNull();
 }, 60_000);
 
