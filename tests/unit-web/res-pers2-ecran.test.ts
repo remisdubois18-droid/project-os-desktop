@@ -42,7 +42,8 @@ function render(list: unknown, error: unknown = null): string {
   screen.error = error;
   return renderToStaticMarkup(createElement(PeopleList));
 }
-const REMOVE = 'aria-label="Retirer Ana Presta de la liste"';
+/** Le menu « … » de la ligne : fermé au rendu, ses entrées sont lues dans la source et essayées en e2e. */
+const GESTURES = 'aria-label="Autres gestes pour Ana Presta"';
 const RENAME = 'aria-label="Renommer Ana Presta"';
 const AGAIN = 'aria-label="Proposer à nouveau la fusion de « J. Martin » et « Jean Martin »"';
 
@@ -59,16 +60,21 @@ describe('retirer une personne', () => {
 });
 
 describe('rendu réel de la liste', () => {
-  it('« Renommer », « Retirer », « Défaire la fusion », « Proposer à nouveau », inscription', () => {
+  it('« Renommer », menu des autres gestes, « Défaire la fusion », « Proposer à nouveau », inscription', () => {
     const html = render(LIST);
-    for (const piece of [RENAME, REMOVE, AGAIN, 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion']) expect(html, piece).toContain(piece);
-    expect(count(html, '>Retirer</button>')).toBe(1);
+    for (const piece of [RENAME, GESTURES, AGAIN, 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion']) expect(html, piece).toContain(piece);
+    expect(count(html, 'aria-haspopup="menu"')).toBe(1); // une personne : un menu, un seul geste écrit (« Renommer »)
+    expect(count(html, '>Renommer</button>')).toBe(1);
+  });
+  it('garde de source : le menu garde « C’est moi », « Tout ce qui la concerne » et « Retirer de la liste… »', () => {
+    for (const label of ['C’est moi', 'Tout ce qui la concerne', 'Retirer de la liste…']) expect(count(pageSource, `label: '${label}'`), label).toBe(1);
+    expect(pageSource).toContain("...(p.me ? [] : [{ key: 'moi', label: 'C’est moi'");
   });
   it('liste non lue : l’écran le dit et n’affiche aucune personne', () => {
     const closed = render(undefined, { code: 'INTERNAL', message: 'Fichier verrouillé.' });
     expect(closed).toContain('Fichier verrouillé.');
     expect(closed).not.toContain('data-person=');
-    expect(closed).not.toContain(REMOVE);
+    expect(closed).not.toContain(GESTURES);
   });
 });
 
