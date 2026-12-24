@@ -9,9 +9,15 @@ import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
 import { deliverableCounts, deliverableMove, deliverableRows, reserveDrafts, reserveTypeKey } from '../../src/core/deliverables/follow-up';
 import { changesTables } from '../../src/core/documents/register-print';
 import { phasesMethod as def, simpleMethod } from '../../src/core/methods/builtin';
-import { raidBlockOf, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
+import { computeRaidOverview, raidBlockOf, resolveRaidConfig, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
 import { reserveLines } from '../../src/core/quality/reserve-follow';
 import { setDecisionField } from '../../src/core/raid/edit';
+import { computeReminders } from '../../src/core/reminders/compute';
+import { isMilestoneType } from '../../src/core/domain/link-timing';
+import { planningSpan } from '../../src/core/domain/workday-spans';
+import { planMove } from '../../src/renderer/features/projects/gantt/gantt-model';
+import { computeCockpit } from '../../src/core/domain/cockpit';
+import { searchFacts } from '../../src/core/domain/search-filters';
 
 const TODAY = '2026-06-15';
 let n = 0;
@@ -43,6 +49,42 @@ describe('décisions', () => {
     expect(decisionCounts(all, TODAY)).toEqual({ pending: 3, late: 1, review: 1 });
     expect(sortDecisions(all).slice(0, 3).map((e) => e.ref)).toEqual([late.ref, soon.ref, far.ref]);
     expect(filterDecisions(all, { alert: 'late', today: TODAY }).map((e) => e.ref)).toEqual([late.ref]);
+  });
+
+  it('la date limite se lit partout pareil : registre, tableau de bord, rappels, RAID, recherche', () => {
+    const late = item('decision', 'a_instruire', { date_limite: '2026-06-12', date_decision: '2026-06-30' });
+    const next = item('decision', 'a_instruire', { date_limite: '2026-07-30' });
+    const taken = item('decision', 'prise', { date_limite: '2026-06-01', date_decision: '2026-06-04' });
+    const items = [late, next, taken];
+    const board = computeCockpit(def, items, TODAY);
+    expect(board.overdue.map((e) => [e.id, e.date])).toEqual([[late.id, '2026-06-12']]);
+    expect(board.pendingDecisions.map((e) => [e.id, e.date])).toEqual([[late.id, '2026-06-12'], [next.id, '2026-07-30']]);
+    const { groups } = computeReminders([{ id: 'p', name: 'P', definition: def, items }], TODAY);
+    expect(groups.flatMap((g) => g.lines.map((l) => [g.key, l.itemId, l.date]))).toEqual([['overdue', late.id, '2026-06-12'], ['decisions', next.id, '2026-07-30']]);
+    expect(searchFacts(def, late, TODAY)).toMatchObject({ late: true, due: '2026-06-12' });
+    // Prise : le jour de la décision, et aucun retard.
+    const raid = computeRaidOverview(def, resolveRaidConfig(def), items, { scope: 'all', sort: 'ref' }).sections.find((s) => s.key === 'decisions')!;
+    expect(raid.rows.map((r) => r.date)).toEqual(['2026-06-12', '2026-07-30', '2026-06-04']);
+    expect(entries(items).map((e) => decisionAlert(e, TODAY)?.kind ?? null)).toEqual(['late', null, null]);
+  });
+
+  it('au planning, une décision reste un seul jour : le sien, sinon sa date limite', () => {
+    const both = item('decision', 'a_instruire', { date_limite: '2026-06-30', date_decision: '2026-06-12' });
+    const limit = item('decision', 'a_instruire', { date_limite: '2026-06-30' });
+    expect(planningSpan(def, both)).toEqual({ start: '2026-06-12', end: '2026-06-12' });
+    expect(planningSpan(def, limit)).toEqual({ start: '2026-06-30', end: '2026-06-30' });
+    expect(isMilestoneType(def, 'decision')).toBe(true);
+    // Déplacer écrit la date montrée, jamais l'autre.
+    expect(planMove(def, both, () => '2026-06-15')).toMatchObject({ ok: true, fields: { date_decision: '2026-06-15' } });
+    expect(planMove(def, limit, () => '2026-07-01')).toMatchObject({ ok: true, fields: { date_limite: '2026-07-01' } });
+  });
+
+  it('projet clôturé : la décision reste écrite, sans retard ni compte', () => {
+    const closed = entries([item('decision', 'a_instruire', { date_limite: '2026-06-12' }), item('decision', 'prise', { date_revue: '2026-06-01' })]).map((e) => ({ ...e, closed: true as const }));
+    expect(closed.map((e) => decisionAlert(e, TODAY))).toEqual([null, null]);
+    expect(decisionCounts(closed, TODAY)).toEqual({ pending: 0, late: 0, review: 0 });
+    const [open] = entries([item('decision', 'a_instruire')]);
+    expect(sortDecisions([...closed, open!])[0]).toBe(open);
   });
 
   it('un remplacement abandonné ne compte pas ; une décision sans suite garde la forme d’avant', () => {
@@ -90,9 +132,17 @@ describe('décisions', () => {
 
   it('changer le champ du « pourquoi » garde les autres réglages (défaut corrigé)', () => {
     const cfg = (m: typeof def) => raidBlockOf(m).decisions?.[0];
-    expect(cfg(setDecisionReason(def, 'decision', 'description'))).toMatchObject({ reasonField: 'description', dueField: 'date_limite', reviewField: 'date_revue' });
-    expect(cfg(setDecisionField(def, 'decision', 'dueField', ''))).not.toHaveProperty('dueField');
-    expect(cfg(setDecisionReason(def, 'decision', ''))).toMatchObject({ dueField: 'date_limite', consequencesField: 'consequences' });
+    expect(cfg(setDecisionReason(def, 'decision', 'description'))).toMatchObject({ reasonField: 'description', reviewField: 'date_revue' });
+    // La date limite est l'échéance du type : une seule date pour le registre, le tableau de bord et les rappels.
+    const due = (d: typeof def) => d.objectTypes.find((t) => t.key === 'decision')!.roles;
+    expect(due(def)).toMatchObject({ due: 'date_limite' });
+    const none = setDecisionField(def, 'decision', 'dueField', '');
+    expect(due(none)).toEqual({ date: 'date_decision', assignee: 'decideur', description: 'description' });
+    expect(cfg(none)).toEqual(cfg(def));
+    const again = setDecisionField(none, 'decision', 'dueField', 'date_revue');
+    expect(due(again)).toMatchObject({ due: 'date_revue' });
+    expect(cfg(again)).not.toHaveProperty('dueField');
+    expect(cfg(setDecisionReason(def, 'decision', ''))).toMatchObject({ consequencesField: 'consequences' });
     expect(validateRaidConfig(raidBlockOf(setDecisionReason(def, 'decision', '')), def).issues).toEqual([]);
   });
 });

@@ -66,6 +66,11 @@ export function nonWorkingSpans(cal: WorkCalendar, from: string, to: string): Of
 /** Période d'un élément au planning : même règle que la vue (`TimelineView`) ; `null` sans date. */
 export function planningSpan(def: MethodDefinition, item: Item): { start: string; end: string } | null {
   const type = findType(def, item.typeKey);
+  // Une décision tient en un jour : le sien, sinon sa date limite ; jamais une barre de l'un à l'autre.
+  if (type?.traits.includes('decision') && !type.roles?.start) {
+    const day = roleDate(type, item.fields, 'date', 'due');
+    return day ? { start: day, end: day } : null;
+  }
   const start = roleDate(type, item.fields, 'start', 'date', 'due');
   const end = roleDate(type, item.fields, 'due', 'date', 'start');
   if (!start || !end) return null;

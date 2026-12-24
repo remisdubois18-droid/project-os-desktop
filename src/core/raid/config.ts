@@ -48,6 +48,7 @@ export const RaidDecisionConfigSchema = z.strictObject({
   /** Champ texte du « pourquoi » de la décision. */
   reasonField: keySchema.optional(),
   /** D-572 : date avant laquelle la décision doit être prise ; dépassée, une décision ouverte est « en retard ». */
+  /** Ancienne désignation de la date limite : le rôle « échéance » du type la porte (`decisionDue`), lu par tous les écrans. */
   dueField: keySchema.optional(),
   /** D-572 : date à laquelle une décision prise doit être relue. */
   reviewField: keySchema.optional(),

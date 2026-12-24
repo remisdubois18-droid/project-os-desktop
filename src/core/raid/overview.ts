@@ -45,7 +45,7 @@ export interface RaidRow {
   category: StateCategory | null;
   /** Personne en charge (rôle `assignee`), sinon `null`. */
   assignee: string | null;
-  /** Date (rôle `due`, sinon `date`), AAAA-MM-JJ, sinon `null`. */
+  /** Date (rôle `due`, sinon `date` ; l'inverse une fois terminé), AAAA-MM-JJ, sinon `null`. */
   date: string | null;
   /** Priorité affichée (rôle `priority`), sinon `null`. */
   priority: string | null;
@@ -108,7 +108,8 @@ function rowOf(def: MethodDefinition, type: ObjectTypeDef, it: Item): RaidRow {
     stateLabel: st?.label ?? null,
     category: st?.category ?? null,
     assignee: typeof who === 'string' && who.trim() ? who : null,
-    date: roleDate(type, it.fields, 'due', 'date'),
+    // Terminé : le jour où c'est arrivé ; ouvert : l'échéance.
+    date: st && !OPEN_STATE_CATEGORIES.includes(st.category) ? roleDate(type, it.fields, 'date', 'due') : roleDate(type, it.fields, 'due', 'date'),
     priority: prioField && !isEmpty(prio) ? displayValue(prioField, prio) : null,
   };
 }
