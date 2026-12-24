@@ -35,6 +35,7 @@ import { planningModule } from './planning';
 import { peopleModule } from './people';
 import { surveysModule } from './surveys';
 import { timesheetsModule } from './timesheets';
+import { mydayModule } from './myday';
 import { reportsModule } from './reports';
 import { raidModule } from './raid';
 import { stakeholdersModule } from './stakeholders';
@@ -106,6 +107,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   docReviewsModule,
   techLogModule,
   timesheetsModule,
+  mydayModule,
   resourcesModule,
   mailsendModule,
   decisionsModule,

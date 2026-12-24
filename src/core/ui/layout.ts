@@ -16,7 +16,9 @@ const keys = z.array(key).max(200);
 const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '');
 /** Portée d'une préférence : `menu`, `home` ou `dashboard:<clé de méthode>` (ADR-U1 §10, MC71-UC-13). */
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+/** Affichage des listes d'un projet (D-561) : `lists:<identifiant du projet>`. */
+export const LISTS_SCOPE_PATTERN = new RegExp(`^lists:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -98,7 +100,35 @@ export const AnalysesViewSchema = z.strictObject({
 });
 export type AnalysesView = z.infer<typeof AnalysesViewSchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema]);
+/** Nombre de vues enregistrées par liste, au plus. */
+export const SAVED_LISTS_MAX = 20;
+/** Comment une personne regarde une liste : colonnes (`null` : celles de la méthode), regroupement, tri, éléments terminés masqués. */
+export const ListDisplaySchema = z.strictObject({
+  columns: keys.nullable(),
+  groupBy: key,
+  sort: z.strictObject({ key, dir: z.union([z.literal(1), z.literal(-1)]) }),
+  hideClosed: z.boolean(),
+});
+export type ListDisplay = z.infer<typeof ListDisplaySchema>;
+/**
+ * Affichage des listes d'un projet (portée `lists:<projet>`, D-561) : celui en cours et les vues enregistrées sous un nom, par vue de la
+ * méthode. Une présentation, jamais une donnée du projet : elle ne voyage pas avec son fichier.
+ */
+export const ListsLayoutSchema = z.strictObject({
+  format: z.literal('project-os/ui-lists'),
+  version: z.literal(1),
+  projectId: z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.'),
+  lists: z.record(
+    key,
+    z.strictObject({
+      current: ListDisplaySchema.nullable(),
+      saved: z.array(z.strictObject({ name: uiLabel, display: ListDisplaySchema })).max(SAVED_LISTS_MAX, `Vous pouvez enregistrer ${SAVED_LISTS_MAX} vues par liste.`),
+    }),
+  ),
+});
+export type ListsLayout = z.infer<typeof ListsLayoutSchema>;
+
+export const UiDocumentSchema = z.discriminatedUnion('format', [ListsLayoutSchema, MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -110,6 +140,8 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === 'home') return doc.format === 'project-os/ui-home';
   if (scope === 'projects') return doc.format === 'project-os/ui-projects';
   if (scope === 'analyses') return doc.format === 'project-os/ui-analyses';
+  const list = LISTS_SCOPE_PATTERN.exec(scope);
+  if (list) return doc.format === 'project-os/ui-lists' && doc.projectId === list[1];
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
   return !!m && doc.format === 'project-os/ui-dashboard' && doc.methodKey === m[1];
 }

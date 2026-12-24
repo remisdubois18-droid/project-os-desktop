@@ -1,0 +1,133 @@
+/**
+ * Ajout rapide (D-563, UC-16) : une phrase, ce qui en est compris montré dessous, Entrée. Un morceau mal compris se retire d'un clic et
+ * redevient du texte. Avec « #projet », la tâche va dans le projet ; sans, elle est personnelle et reste sur ce poste.
+ */
+import { useRef, useState, type FormEvent } from 'react';
+import type { FieldValue } from '../../../core/contracts/entities';
+import { highPriority, quickType } from '../../../core/domain/day-plan';
+import { minutesText, parseQuickAdd, type QuickPart } from '../../../core/domain/quick-add';
+import { call, toApiError } from '../../api/client';
+import { dayInWords } from '../../components/dates';
+import { Sign } from '../../components/icons';
+import { useToast } from '../../components/toast';
+import { Button } from '../../components/ui';
+import { writeMyDay } from '../projects/time/my-day-store';
+import { publishCardCreated } from '../projects/views/rules-events';
+import type { MyWork } from './data';
+
+const WORDS: Record<QuickPart['kind'], string> = { date: 'Échéance', project: 'Projet', person: 'Responsable', priority: 'Priorité', minutes: 'Durée' };
+const valueOf = (p: QuickPart): string => (p.kind === 'date' ? dayInWords(p.date) : p.kind === 'minutes' ? minutesText(p.minutes) : p.kind === 'priority' ? 'haute' : p.name);
+
+export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people: readonly string[]; today: string; onOpen: (projectId: string, itemId: string) => void }) {
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const running = useRef(false);
+  const [text, setText] = useState('');
+  const [refused, setRefused] = useState<readonly string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const usable = work.projects.filter((p) => p.def && !p.project.copy);
+  const read = parseQuickAdd(text, { today, people, refused, projects: usable.map(({ project }) => ({ id: project.id, name: project.name, code: project.code })) });
+  const part = <K extends QuickPart['kind']>(kind: K) => read.parts.find((p): p is Extract<QuickPart, { kind: K }> => p.kind === kind);
+  const date = part('date')?.date ?? null;
+  const minutes = part('minutes')?.minutes ?? null;
+  const person = part('person')?.name ?? null;
+  const target = part('project');
+
+  const add = async (): Promise<string | null> => {
+    // Pour aujourd'hui, ou sans date : la tâche entre dans le plan du jour. Pour plus tard, elle attend son jour.
+    const day = date === null || date <= today ? today : null;
+    if (!target) {
+      if (person !== null) return 'Une tâche personnelle n’a pas de responsable : ajoutez « # » et le nom d’un projet.';
+      await writeMyDay('myday.addTask', { title: read.title, dueOn: date, high: !!part('priority'), minutes, day });
+      return null;
+    }
+    const home = usable.find((p) => p.project.id === target.id);
+    const type = home?.def ? quickType(home.def) : null;
+    if (!home || !type) return `Une tâche de « ${target.name} » demande d’autres informations : créez-la dans le projet.`;
+    const missed: string[] = [];
+    const fields: Record<string, FieldValue> = {};
+    const put = (key: string | undefined, value: FieldValue, what: string) => (key ? void (fields[key] = value) : void missed.push(what));
+    if (date) put(type.roles?.due, date, 'l’échéance');
+    if (person) put(type.roles?.assignee, person, 'le responsable');
+    else if (type.roles?.assignee && work.me?.name) fields[type.roles.assignee] = work.me.name;
+    if (part('priority')) {
+      const high = highPriority(type);
+      put(high?.key, high?.value ?? null, 'la priorité');
+    }
+    const item = await call('items.create', { projectId: home.project.id, typeKey: type.key, title: read.title, fields });
+    publishCardCreated(home.project.id, item.id);
+    const mine = person === null || person === work.me?.name;
+    // La tâche existe : un refus du plan ne doit pas la faire créer deux fois.
+    try {
+      if (minutes !== null) await writeMyDay('myday.setMinutes', { kind: 'item', id: item.id, minutes });
+      if (day && mine) await writeMyDay('myday.plan', { day, targets: [{ kind: 'item', id: item.id }] });
+    } catch (e) {
+      missed.push(`votre plan du jour (${toApiError(e).message.replace(/\.$/, '')})`);
+    }
+    toast.success([`${item.ref} ajouté dans « ${home.project.name} ».`, missed.length > 0 ? `Non noté : ${missed.join(', ')}.` : ''].filter(Boolean).join(' '), { actions: [{ label: 'Ouvrir', run: () => onOpen(home.project.id, item.id) }] });
+    return null;
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!read.title || running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      const why = await add();
+      if (why) toast.error('Rien n’a été ajouté', [why]);
+      else {
+        setText('');
+        setRefused([]);
+      }
+    } catch (err) {
+      const { reasons, message } = toApiError(err);
+      toast.error('Rien n’a été ajouté', reasons.length > 0 ? reasons : [message]);
+    } finally {
+      running.current = false;
+      setBusy(false);
+      input.current?.focus();
+    }
+  };
+  return (
+    <form className="quick-add" onSubmit={(e) => void submit(e)}>
+      <div className="quick-add-line">
+        <input
+          ref={input}
+          type="text"
+          maxLength={500}
+          autoComplete="off"
+          aria-label="Ajouter une tâche"
+          aria-describedby="quick-add-read"
+          placeholder="Ajouter une tâche : appeler Paul demain 30 min #projet"
+          value={text}
+          readOnly={busy}
+          onChange={(e) => {
+            setText(e.target.value);
+            // Un refus ne vaut que pour les mots encore écrits.
+            setRefused((r) => r.filter((x) => e.target.value.includes(x)));
+          }}
+        />
+        <Button type="submit" size="sm" disabled={busy || !read.title}>
+          Ajouter
+        </Button>
+      </div>
+      <div id="quick-add-read" className="quick-add-read" aria-live="polite">
+        {text.trim() !== '' && (
+          <>
+            {read.parts.map((p) => (
+              <button key={p.kind} type="button" className="quick-add-part" data-part={p.kind} aria-label={`${WORDS[p.kind]} : ${valueOf(p)}. Ne pas comprendre « ${text.slice(p.start, p.end).trim()} » ainsi`} title="Laisser ces mots dans le titre" onClick={() => { setRefused([...refused, text.slice(p.start, p.end)]); input.current?.focus(); }}>
+                {WORDS[p.kind]} : <strong>{valueOf(p)}</strong> <Sign kind="no" />
+              </button>
+            ))}
+            {!target && <span className="muted small">Tâche personnelle, visible de vous seul</span>}
+            {read.unknown.map((u) => (
+              <span key={u} className="small quick-add-unknown">
+                « {u} » ne désigne pas un seul {u.startsWith('#') ? 'projet' : 'nom'} : précisez.
+              </span>
+            ))}
+          </>
+        )}
+      </div>
+    </form>
+  );
+}

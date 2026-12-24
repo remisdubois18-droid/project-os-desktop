@@ -66,7 +66,7 @@ describe('T11b : suite de dates', () => {
   it('règle : bornes, clés inconnues, idempotence', () => {
     expect(validateRule({ unit: 'month', every: 1, anchorDay: 31 })).toEqual({ ok: true, value: { unit: 'month', every: 1, anchorDay: 31 } });
     for (const bad of [
-      { unit: 'year', every: 1, anchorDay: 1 },
+      { unit: 'century', every: 1, anchorDay: 1 },
       { unit: 'day', every: 0, anchorDay: 1 },
       { unit: 'day', every: 366, anchorDay: 1 },
       { unit: 'day', every: 1.5, anchorDay: 1 },

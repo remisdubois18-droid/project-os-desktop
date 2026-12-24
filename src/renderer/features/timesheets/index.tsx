@@ -8,6 +8,7 @@ import type { FeatureModule } from '../types';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const TimesheetTab = lazyScreen(() => import('./TimesheetTab'), 'TimesheetTab');
 import { WeekAllProjectsPanel } from './WeekAllProjects';
+import { TimerBanner } from '../projects/time/TimerBanner';
 import './timesheets.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
@@ -33,6 +34,8 @@ export const timesheetsFeature: FeatureModule = {
       render: (ctx) => <TimesheetTab ctx={ctx} />,
     },
   ],
+  // Minuteur en cours (D-562), sur tout écran.
+  moduleBanners: [{ key: 'timer', order: 30, render: () => <TimerBanner /> }],
   // Étape 3 (D-274) : feuille de la semaine tous projets, à l'emplacement `workspace` existant ; le composant ne rend rien et n'appelle
   // rien hors de la route « Mon travail » (le même emplacement est rendu par la liste des projets).
   modulePanels: [{ key: 'timesheets-week-all', order: 50, placements: ['workspace'], render: (ctx) => <WeekAllProjectsPanel ctx={ctx} /> }],

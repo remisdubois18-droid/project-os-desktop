@@ -5,6 +5,7 @@
  */
 export const READ_METHODS: ReadonlySet<string> = new Set([
   'activity.seen',
+  'myday.get',
   'analysis.exportPdf',
   'analysis.get',
   'analysis.list',

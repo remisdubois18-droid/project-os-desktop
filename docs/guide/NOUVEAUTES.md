@@ -94,6 +94,20 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   « Sauvegarde et restauration » dit d’abord de quand date la dernière sauvegarde.
 - Studio : chaque carte de méthode montre ses étapes en une petite frise. L’éditeur de méthode est plus calme, et ses
   réglages avancés tiennent sur une seule ligne d’onglets dans une grande fenêtre.
+- Listes d’un projet : cochez une tâche pour la terminer, cliquez dans une case pour changer une date ou un responsable.
+  Choisissez plusieurs lignes pour les changer d’un coup, avec « Annuler ». Le bouton « Affichage… » regroupe les lignes,
+  choisit les colonnes et garde vos vues sous un nom.
+- « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
+  date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
+- « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
+  retards se reportent en une fois.
+- Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
+  s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge.
+- Une tâche peut revenir chaque année, certains jours de la semaine (le lundi et le jeudi) ou un jour précis du mois (le 2e
+  mardi, le dernier vendredi). La fiche dit tout de suite la date suivante.
+- Fiche d’une tâche : les dépendances se voient et s’ajoutent dans la fiche. Les sous-éléments montrent leur statut, leur
+  personne et leur échéance, et se terminent d’une case. Une tâche qui se répète avance aussi quand on la termine ailleurs
+  que dans sa fiche.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice prend le relais
   s’il est installé sur le poste, au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
