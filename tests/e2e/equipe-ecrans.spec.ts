@@ -62,7 +62,7 @@ test('créer une équipe : le dossier est essayé avant, puis la page montre l�
 });
 
 test('rejoindre une équipe : attente, mots de contrôle, refus', async () => {
-  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', waitingFor: null, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
   try {
     await rubrique(page, 'Équipe');
@@ -399,7 +399,7 @@ test('créer une équipe sur un petit serveur (D-541) : l’adresse suffit, un r
 });
 
 test('rejoindre une équipe par l’adresse de son serveur ; changer de choix vide l’endroit', async () => {
-  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', waitingFor: null, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
   try {
     await rubrique(page, 'Équipe');

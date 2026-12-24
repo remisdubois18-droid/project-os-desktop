@@ -128,7 +128,7 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
   if (standing === 'joining') return { kind: 'joining', ...entrance.entry()! };
   const state = membership.state();
   // Admis, mais les lots de l'équipe arrivent encore : l'écran reste celui de l'entrée, sans mot à comparer.
-  if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, controlWord: null, askedAt: self.since, refused: null };
+  if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, waitingFor: null, controlWord: null, askedAt: self.since, refused: null };
   if (standing === 'out') {
     const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
     return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }) };

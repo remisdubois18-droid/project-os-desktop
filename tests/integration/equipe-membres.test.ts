@@ -77,6 +77,17 @@ describe('entrer', () => {
     await expect(bo.call('team.join', { code, deviceLabel: 'F', folderPath: at })).rejects.toThrow(/Aucune invitation/);
     expect([await bo.call('team.overview'), bo.store.keys()]).toEqual([{ kind: 'none' }, []]);
   });
+  it('pendant l’attente, la demande dit quel ordinateur doit être ouvert, et de qui', async () => {
+    const [bo, ana2] = [await post('bo'), await post('ana2')];
+    const { label } = (await ana.view()).members[0]!.devices[0]!;
+    for (const [who, asker, me] of [[newcomer('Bo'), bo, false], [{ kind: 'member' as const, memberId: ana.members.membership.self()!.member_id }, ana2, true]] as const) {
+      const { code } = await ana.call('team.invite', { who });
+      await ana.pass();
+      expect(await asker.call('team.join', { code, deviceLabel: 'F', folderPath: at })).toMatchObject({ kind: 'joining', waitingFor: { name: 'Ana', deviceLabel: label, me } });
+      const offer = openEntry(code, 'offer', place.blobs.get(blob(code, 'offer'))!)!;
+      expect(openEntry(code, 'offer', sealEntry(code, 'offer', { ...offer, byName: 'A'.repeat(201) }))).toBeNull();
+    }
+  });
   it('une demande refusée se dit, puis s’oublie', async () => {
     const bo = await post('bo');
     const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
