@@ -127,7 +127,7 @@ $ErrorActionPreference = 'Continue'
 $repond = $false
 for ($i = 0; $i -lt 30 -and -not $repond; $i++) {
   Start-Sleep -Seconds 1
-  & $node $serveur verifier --donnees $Donnees --port $Port 2>&1 | Out-Null
+  & $node $serveur verifier --donnees $Donnees 2>&1 | Out-Null
   $repond = $LASTEXITCODE -eq 0
 }
 $ErrorActionPreference = 'Stop'
