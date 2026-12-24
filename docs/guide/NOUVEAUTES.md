@@ -61,6 +61,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
+- Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
+  fait que ce que vos droits permettent.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.

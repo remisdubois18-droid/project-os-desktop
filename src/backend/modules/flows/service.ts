@@ -4,10 +4,12 @@
  * - Un automatisme agit dans la transaction du geste, dans un sous-`tx` : s'il échoue, tout ce qu'il a commencé est annulé, le geste de la
  *   personne reste, et l'échec est écrit dans l'historique des exécutions et au Journal.
  * - Ce que fait un automatisme n'en réveille aucun autre (`running`) : pas de boucle possible.
+ * - Projet partagé : un geste réveille les automatismes sur l'ordinateur où il est fait, jamais à l'arrivée d'un lot ; les échéances sont traitées par
+ *   un seul ordinateur (`device`). Un automatisme n'écrit que ce que la personne peut écrire : sinon l'équipe refuserait tout son geste.
  * - Plafond de `FLOW_CAP` exécutions par heure et par projet ; pause du projet commune aux autres automatisations (`automation_settings`).
  */
 import type { ApiParsedParams } from '../../../core/contracts/api';
-import { FLOWS_PER_PROJECT_MAX, FlowSpecSchema, type FlowAction, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState, type FlowTrigger } from '../../../core/contracts/api/flows';
+import { FLOWS_PER_PROJECT_MAX, FlowSpecSchema, type FlowAction, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState, type FlowTrigger } from '../../../core/contracts/api/flows';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -16,8 +18,10 @@ import { addDays } from '../../../core/domain/dates';
 import { conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, isClosed } from '../../../core/domain/flows';
 import { newId } from '../../../core/domain/ids';
 import { findType, roleField } from '../../../core/domain/method-model';
+import { hasItemRight, itemRightNote, writesSomething } from '../../../core/domain/project-writable';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
 import { localDay } from '../../../core/reminders/personal';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -31,6 +35,8 @@ interface FlowRow {
   rev: number;
   updated_at: string;
   removed_at: string | null;
+  /** Ordinateur de l'équipe qui se charge des échéances : celui du dernier réglage. */
+  device: string | null;
 }
 /** Automatisme lu, prêt à agir. */
 interface Ready {
@@ -63,6 +69,7 @@ export class FlowService {
   list(projectId: string): FlowsState {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
+    const places = this.places(projectId);
     const runs = this.s.db.all<{ id: string; flow: string; flow_name: string; item: string; status: FlowRun['status']; detail: string; at: string; ref: string | null; title: string | null }>(
       'SELECT r.*, i.ref, i.title FROM flow_runs r LEFT JOIN items i ON i.id = r.item WHERE r.project_id = ? ORDER BY r.at DESC, r.id DESC LIMIT ?',
       projectId, RUNS_LISTED,
@@ -72,7 +79,7 @@ export class FlowService {
       paused: this.paused(projectId),
       usedInHour: this.used(projectId),
       capPerHour: FLOW_CAP,
-      flows: this.rows(projectId).map((r) => this.view(r, def)),
+      flows: this.rows(projectId).map((r) => this.view(r, def, places)),
       runs: runs.map((r) => ({ id: r.id, flowId: r.flow, flowName: r.flow_name, itemId: r.item, itemRef: r.ref ?? '', itemTitle: r.title ?? '', status: r.status, detail: r.detail, at: r.at })),
     };
   }
@@ -92,8 +99,8 @@ export class FlowService {
         if (n >= FLOWS_PER_PROJECT_MAX) throw new PosError('VALIDATION', `Un projet a ${FLOWS_PER_PROJECT_MAX} automatismes au plus : supprimez-en un.`);
         id = this.s.newEntityId();
         this.s.db.run(
-          'INSERT INTO flows (id, project_id, name, spec, enabled, position, since, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)',
-          id, project.id, p.name, spec, p.enabled === false ? 0 : 1, (last ?? 0) + 1, this.s.today(), now, who, now, who,
+          'INSERT INTO flows (id, project_id, name, spec, enabled, position, since, rev, created_at, created_by, updated_at, updated_by, device) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)',
+          id, project.id, p.name, spec, p.enabled === false ? 0 : 1, (last ?? 0) + 1, this.s.today(), now, who, now, who, this.device(project.id),
         );
       } else {
         const row = this.expect(project.id, id, p.rev);
@@ -101,8 +108,8 @@ export class FlowService {
         const rearmed = JSON.stringify([before?.typeKey, before?.when]) !== JSON.stringify([p.spec.typeKey, p.spec.when]);
         if (rearmed) this.s.db.run('DELETE FROM flow_due WHERE flow = ?', id);
         this.s.db.run(
-          'UPDATE flows SET name = ?, spec = ?, enabled = ?, since = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?',
-          p.name, spec, p.enabled === undefined ? row.enabled : p.enabled ? 1 : 0, rearmed ? this.s.today() : row.since, now, who, id,
+          'UPDATE flows SET name = ?, spec = ?, enabled = ?, since = ?, rev = rev + 1, updated_at = ?, updated_by = ?, device = ? WHERE id = ?',
+          p.name, spec, p.enabled === undefined ? row.enabled : p.enabled ? 1 : 0, rearmed ? this.s.today() : row.since, now, who, rearmed ? this.device(project.id) : row.device, id,
         );
       }
       this.record(project.id, id, 'flows.saved', 'Automatisme réglé', p.name);
@@ -115,7 +122,7 @@ export class FlowService {
       const project = this.writable(p.projectId);
       const row = this.expect(project.id, p.id, p.rev);
       // Remis en service : il ne rattrape pas les échéances passées pendant son arrêt.
-      this.s.db.run('UPDATE flows SET enabled = ?, since = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', p.enabled ? 1 : 0, p.enabled && !row.enabled ? this.s.today() : row.since, this.s.now(), this.s.actor.name, row.id);
+      this.s.db.run('UPDATE flows SET enabled = ?, since = ?, rev = rev + 1, updated_at = ?, updated_by = ?, device = ? WHERE id = ?', p.enabled ? 1 : 0, p.enabled && !row.enabled ? this.s.today() : row.since, this.s.now(), this.s.actor.name, p.enabled ? this.device(project.id) : row.device, row.id);
       this.record(project.id, row.id, p.enabled ? 'flows.enabled' : 'flows.disabled', p.enabled ? 'Automatisme activé' : 'Automatisme désactivé', row.name);
       return this.list(project.id);
     });
@@ -143,6 +150,22 @@ export class FlowService {
       if (!row) throw new PosError('NOT_FOUND', 'Cet automatisme n’est plus récupérable.');
       this.s.db.run('UPDATE flows SET removed_at = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.actor.name, row.id);
       this.record(project.id, row.id, 'flows.restored', 'Automatisme remis', row.name);
+      return this.list(project.id);
+    });
+  }
+
+  /** Cet ordinateur se charge des échéances, à la place d'un collègue absent par exemple. Celles déjà traitées ne se refont pas. */
+  takeOver(p: ApiParsedParams<'flow.takeOver'>): FlowsState {
+    return this.s.tx(() => {
+      const project = this.writable(p.projectId);
+      const row = this.expect(project.id, p.id, p.rev);
+      const spec = readSpec(row.spec);
+      const teamRights = this.s.teamRightsOf?.(this.s, project.id);
+      const def = this.s.projects.methodOf(project);
+      const refusal = teamRights && spec && typesWritten(spec).map((t) => itemRightNote({ teamRights }, def, t)).find(Boolean);
+      if (refusal) throw new PosError('FORBIDDEN', refusal);
+      this.s.db.run('UPDATE flows SET device = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.device(project.id), this.s.now(), this.s.actor.name, row.id);
+      this.record(project.id, row.id, 'flows.saved', 'Échéances de l’automatisme vérifiées par un autre ordinateur', row.name);
       return this.list(project.id);
     });
   }
@@ -193,9 +216,9 @@ export class FlowService {
   }
 
   /** Échéances du jour, dans tous les projets en cours. Un projet qui ne se modifie pas ici (clos, en copie, prêté) est laissé tel quel. */
-  runDue(): { done: number; failed: number } {
+  runDue(): { done: number; failed: number; waiting: boolean } {
     const today = this.s.today();
-    const count = { done: 0, failed: 0 };
+    const count = { done: 0, failed: 0, waiting: false };
     const projects = this.s.db.all<{ id: string }>(
       "SELECT DISTINCT p.id FROM projects p JOIN flows f ON f.project_id = p.id WHERE p.status = 'active' AND p.deleted_at IS NULL AND f.enabled = 1 AND f.removed_at IS NULL",
     );
@@ -209,10 +232,17 @@ export class FlowService {
     return count;
   }
 
-  private runDueOf(projectId: string, today: string, count: { done: number; failed: number }): void {
-    const flows = this.ready(projectId).filter((f) => f.spec.when.kind === 'due');
-    if (flows.length === 0 || this.paused(projectId) || !this.canWrite(projectId)) return;
+  private runDueOf(projectId: string, today: string, count: { done: number; failed: number; waiting: boolean }): void {
+    const due = this.ready(projectId).filter((f) => f.spec.when.kind === 'due');
+    if (due.length === 0 || this.paused(projectId) || !this.canWrite(projectId)) return;
     const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+    const places = this.places(projectId);
+    const flows = places ? due.filter((f) => inCharge(places, f.spec, f.row.device, def)?.deviceId === places.here) : due;
+    if (places && !places.upToDate) {
+      // Un collègue a pu s'en charger entre-temps : rien avant d'avoir reçu ce qu'il a fait.
+      if (flows.length > 0) count.waiting = true;
+      return;
+    }
     for (const f of flows) {
       const { when, typeKey } = f.spec;
       if (when.kind !== 'due') continue;
@@ -227,14 +257,20 @@ export class FlowService {
         const created = localDay(new Date(row.created_at));
         if (!dueReached(when.days, due, today, created > f.row.since ? created : f.row.since) || this.failedToday(f.row.id, row.id, today)) continue;
         // La marque et l'action ensemble : interrompu, il recommence ; fini, il ne recommence jamais.
-        const status = this.s.tx(() => {
+        const act = () => this.s.tx(() => {
           const r = this.act(f, { id: row.id, ref: row.ref, projectId }, def);
           // Un échec est retenté le lendemain, une semaine au plus.
           if (r === 'done' || (r === 'failed' && addDays(due, when.days) < addDays(today, -RETRY_DAYS))) this.s.db.run('INSERT OR IGNORE INTO flow_due (project_id, flow, item, due_on) VALUES (?, ?, ?, ?)', projectId, f.row.id, row.id, due);
           return r;
         });
+        let status: ReturnType<typeof act>;
+        try {
+          status = act();
+        } catch {
+          status = 'failed'; // refusé à la validation : les éléments suivants sont traités quand même
+        }
         if (status === 'done' || status === 'failed') count[status] += 1;
-        if (status === 'capped') return;
+        if (status === 'capped' || count.failed >= FLOW_CAP) return;
       }
     }
   }
@@ -277,6 +313,9 @@ export class FlowService {
 
   private gesture(a: FlowAction, f: Ready, itemId: string, def: MethodDefinition): void {
     const item = this.s.items.get(itemId);
+    const teamRights = a.kind === 'remind' ? undefined : this.s.teamRightsOf?.(this.s, item.projectId); // un rappel reste sur cet ordinateur
+    const refusal = teamRights ? itemRightNote({ teamRights }, def, a.kind === 'create' ? a.typeKey : item.typeKey) : null;
+    if (refusal) throw new PosError('FORBIDDEN', refusal);
     const set = (field: string, value: unknown) => void this.s.items.update({ id: item.id, rev: item.rev, fields: { [field]: value } as Item['fields'], correlationId: f.row.id });
     switch (a.kind) {
       case 'state':
@@ -340,9 +379,18 @@ export class FlowService {
     });
   }
 
-  private view(r: FlowRow, def: MethodDefinition): FlowRecord {
+  private places(projectId: string): TeamPlaces | null {
+    return this.s.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, () => NO_TEAM_PLACES)(projectId);
+  }
+
+  private device(projectId: string): string | null {
+    return this.places(projectId)?.here ?? null;
+  }
+
+  private view(r: FlowRow, def: MethodDefinition, places: TeamPlaces | null): FlowRecord {
     const spec = readSpec(r.spec);
-    return { id: r.id, name: r.name, spec, enabled: r.enabled === 1, problem: spec ? flowProblem(spec, def) : 'Cet automatisme est illisible : supprimez-le, puis recréez-le.', rev: r.rev, updatedAt: r.updated_at };
+    const duty = places && spec?.when.kind === 'due' ? dutyOf(places, inCharge(places, spec, r.device, def)) : null;
+    return { id: r.id, name: r.name, spec, enabled: r.enabled === 1, problem: spec ? flowProblem(spec, def) : 'Cet automatisme est illisible : supprimez-le, puis recréez-le.', duty, rev: r.rev, updatedAt: r.updated_at };
   }
 
   private expect(projectId: string, id: string, rev: number | undefined): FlowRow {
@@ -378,12 +426,23 @@ export class FlowService {
   }
 
   private used(projectId: string): number {
-    return this.s.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM flow_runs WHERE project_id = ? AND status <> 'capped' AND at > ?", projectId, this.hourAgo())!.n;
+    return this.s.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM flow_runs WHERE project_id = ? AND status = 'done' AND at > ?", projectId, this.hourAgo())!.n;
   }
 
   private record(projectId: string, id: string, action: string, summary: string, name: string): void {
     this.s.record({ projectId, entityKind: 'flow', entityId: id, action, data: { summary, Automatisme: name } });
   }
+}
+
+/** Types d'éléments qu'il change ou crée. */
+const typesWritten = (spec: FlowSpec): string[] => spec.then.flatMap((a) => (a.kind === 'remind' ? [] : [a.kind === 'create' ? a.typeKey : spec.typeKey]));
+
+const inCharge = (places: TeamPlaces, spec: FlowSpec, device: string | null, def: MethodDefinition): TeamPlace | null =>
+  placeInCharge(places, device, ({ rights: teamRights }) => writesSomething(teamRights) && typesWritten(spec).every((t) => hasItemRight({ teamRights }, def, t)));
+
+function dutyOf(places: TeamPlaces, place: TeamPlace | null): FlowDuty {
+  if (!place) return { by: 'nobody' };
+  return place.deviceId === places.here ? { by: 'here', waiting: !places.upToDate } : { by: 'other', owner: place.owner, label: place.label };
 }
 
 /** Raison lisible d'un échec : le message, puis le détail de chaque champ refusé. */
