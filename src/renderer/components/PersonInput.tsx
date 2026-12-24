@@ -9,6 +9,7 @@
  */
 import { useId, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
 import { aliasChoice, addPerson, closeChoice, type PersonChoice } from './people-context';
+import './field-input.css';
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'list' | 'type'>;
 
@@ -24,6 +25,8 @@ export function PersonInput({
   noAdd = false,
   emptyLabel = '—',
   onAdded,
+  onTyping,
+  startsAdding = false,
   'aria-describedby': describedBy,
   ...rest
 }: InputProps & {
@@ -38,8 +41,16 @@ export function PersonInput({
   emptyLabel?: string;
   /** Reçoit la personne inscrite à la place de `onChange` (liste de personnes : elle y entre aussitôt). */
   onAdded?: (name: string) => void;
+  /** Nom en cours de saisie dans « Ajouter une personne… », pas encore inscrit ; `null` : aucune saisie. L'écran l'inscrit lui-même : les boutons d'ajout ne se montrent que pour un nom presque pareil. */
+  onTyping?: (name: string | null) => void;
+  /** S'ouvre sur la saisie d'un nom nouveau : personne à proposer. */
+  startsAdding?: boolean;
 }) {
-  const [adding, setAdding] = useState<string | null>(null);
+  const [adding, setTyped] = useState<string | null>(startsAdding ? '' : null);
+  const setAdding = (name: string | null) => {
+    setTyped(name);
+    onTyping?.(name);
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const nearId = `${id}-person-near`;
@@ -91,7 +102,9 @@ export function PersonInput({
   const onAddKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      void confirmAdd();
+      if (!onTyping || exact) void confirmAdd();
+      // L'écran inscrit lui-même le nom : Entrée vaut son bouton ; un nom presque pareil attend d'abord un choix.
+      else if (!near && !alias) e.currentTarget.form?.requestSubmit();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -123,8 +136,9 @@ export function PersonInput({
         <option value="">{emptyLabel}</option>
         {!listed && <option value={current}>{current} (hors liste)</option>}
         {choices.map((c) => (
-          <option key={c.name} value={c.name}>
+          <option key={c.name} value={c.name} disabled={c.off !== undefined}>
             {c.self ? `Moi (${c.name})` : c.name}
+            {c.off !== undefined && ` (${c.off})`}
           </option>
         ))}
         {!noAdd && <option value={PERSON_ADD}>{PERSON_ADD_LABEL}</option>}
@@ -135,12 +149,16 @@ export function PersonInput({
             Nom de la nouvelle personne
           </label>{' '}
           <input id={addId} type="text" autoComplete="off" maxLength={200} value={typed} disabled={busy} onChange={(e) => setAdding(e.target.value)} onKeyDown={onAddKey} autoFocus />{' '}
-          <button type="button" className="btn btn-sm" disabled={busy || typed.trim() === ''} onClick={() => void confirmAdd()}>
-            {exact ? `Choisir « ${exact.name} »` : 'Ajouter à la liste'}
-          </button>{' '}
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAdding(null)}>
-            Annuler
-          </button>
+          {(!onTyping || near || alias) && (
+            <button type="button" className="btn btn-sm" disabled={busy || typed.trim() === ''} onClick={() => void confirmAdd()}>
+              {exact ? `Choisir « ${exact.name} »` : 'Ajouter à la liste'}
+            </button>
+          )}{' '}
+          {!onTyping && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAdding(null)}>
+              Annuler
+            </button>
+          )}
           {error && (
             <span className="small error" role="alert">
               {' '}

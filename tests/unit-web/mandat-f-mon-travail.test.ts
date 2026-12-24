@@ -265,6 +265,11 @@ describe('EXT-F-2b — le décideur retrouve ses décisions dans « Ce qui me co
     const w = await screen();
     expect(hasDeciding(w, ENCARTS)).toBe(false);
     expect(defaultScope(w, ENCARTS)).toBe('all');
+    // Quand tout est partagé, ce qui reste est le travail des autres : l'écran ne l'ouvre pas de lui-même.
+    const shared = { ...w, projects: w.projects.map((p) => ({ ...p, project: { ...p.project, teamRights: { owner: true, rights: {} as never } } })) };
+    expect(defaultScope(shared, ENCARTS)).toBe('mine');
+    expect(defaultScope({ ...shared, me: null }, ENCARTS)).toBe('all'); // nom inconnu : rien n'est caché
+    expect(defaultScope({ ...shared, projects: [...shared.projects, ...w.projects] }, ENCARTS)).toBe('all'); // un projet non partagé reste montré
     const mine = scopeWork(w, 'mine').projects[0]!;
     expect(mine.deciding).toEqual([]);
     expect(mine.exits).toEqual([]);
