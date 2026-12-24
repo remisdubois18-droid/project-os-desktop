@@ -2,7 +2,7 @@
  * Mandat D-288, tranche ti-invitation — parcours de la situation S18 sur l'application construite (données fictives) :
  * - panne : Claire choisit un fichier qui n'est pas une invitation ; le refus est dit, rien n'est repris ni créé ;
  * - TI-0 (partie .ics) : elle importe l'invitation Teams fictive d'un partenaire dans « Planifier une réunion » : titre, date,
- *   modalité « À distance », lien et plateforme reconnue repris ; l'heure va dans la description ; rien au Journal du lien ;
+ *   les deux heures (au fuseau du poste), modalité « À distance », lien et plateforme reconnue repris ; rien au Journal du lien ;
  * - TI-Autre, TI-5 : « Avant la séance » dit la plateforme, les capacités « à qualifier » et propose le message pour l'hôte,
  *   copié par le processus principal ; le compte rendu publié et exporté porte « séance sans source orale », jamais le lien. Une seconde invitation sans lien
  *   permis ne laisse ni le lien ni la modalité de la première.
@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { readInvitation } from '../../src/core/meetings/invitation';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
@@ -69,16 +70,25 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
     await expect(dialog.locator('[data-invitation-summary]')).toContainText('Invitation lue : « COPIL du partenaire, lot 2 », le 12/01/2027 à 14:00 (fuseau Romance Standard Time) ; plateforme : Microsoft Teams.');
     await expect(dialog.getByLabel('Objet')).toHaveValue('COPIL du partenaire, lot 2');
     await expect(dialog.getByLabel('Date de la réunion')).toHaveValue('2027-01-12');
+    // Les deux heures, ramenées au fuseau de ce poste.
+    const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const read = readInvitation(readFileSync(join(FIX, 'teams.ics'), 'utf8'), undefined, { timeZone });
+    const hours = { start: read.ok ? read.invitation.hours!.start : '', end: read.ok ? read.invitation.hours!.end! : '', timeZone };
+    await expect(dialog.getByLabel('Heure de début')).toHaveValue(hours.start);
+    await expect(dialog.getByLabel('Heure de fin')).toHaveValue(hours.end);
+    await expect(dialog.locator('[data-invitation-hours]')).toContainText(`de ${hours.start} à ${hours.end}.`);
     await expect(dialog.getByLabel('Modalité')).toHaveValue('remote');
     await expect(dialog.getByLabel('Lien d’accès')).toHaveValue(/^https:\/\/teams\.microsoft\.com\/l\/meetup-join\//);
     await expect(dialog.locator('[data-platform="teams"]')).toHaveText('Plateforme reconnue d’après le lien : Microsoft Teams.');
     await shot(page, 'ti-invitation-01-invitation-lue');
-    // Seconde invitation sans lien permis (liens hostiles) : ni le lien ni la modalité de la première ne restent.
+    // Seconde invitation sans lien permis (liens hostiles) ni heure de fin : ni le lien, ni la modalité, ni la fin de la première ne restent.
     await dialog.locator('[data-invitation-file]').setInputFiles(join(FIX, 'lien-hostile.ics'));
     await expect(dialog.getByLabel('Objet')).toHaveValue('Réunion piégée');
     await expect(dialog.getByLabel('Lien d’accès')).toHaveValue('');
     await expect(dialog.getByLabel('Modalité')).toHaveValue('');
     await expect(dialog.locator('[data-invitation-summary]')).toContainText('Un lien de l’invitation a été écarté');
+    await expect(dialog.getByLabel('Heure de fin')).toHaveValue('');
+    await expect(dialog.locator('[data-invitation-hours]')).toContainText('ne donne pas d’heure de fin');
     await expect(dialog.locator('[data-platform]')).toHaveCount(0);
     // Retour à l'invitation Teams, puis Planifier.
     await dialog.locator('[data-invitation-file]').setInputFiles(join(FIX, 'teams.ics'));
@@ -88,10 +98,11 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
 
     const meetings = await api<{ item: { id: string; ref: string; title: string } }[]>(page, 'meetings.list', { projectId: project.id });
     const copil = meetings.find((m) => m.item.title === 'COPIL du partenaire, lot 2')!.item;
-    const detail = await api<{ modality: string; accessLink: string; date: string; meeting: { fields: Record<string, unknown> } }>(page, 'meetings.get', { meetingId: copil.id });
-    expect(detail).toMatchObject({ modality: 'remote', date: '2027-01-12' });
+    const detail = await api<{ modality: string; accessLink: string; date: string; hours: unknown; meeting: { fields: Record<string, unknown> } }>(page, 'meetings.get', { meetingId: copil.id });
+    expect(detail).toMatchObject({ modality: 'remote', date: '2027-01-12', hours });
     expect(detail.accessLink).toContain(CODE);
-    expect(detail.meeting.fields.description).toBe('Heure de l’invitation : 14:00 (fuseau Romance Standard Time).');
+    // L'heure est dans l'horaire de la réunion : elle n'est plus répétée dans la description.
+    expect(detail.meeting.fields.description ?? '').toBe('');
     const journal = JSON.stringify(await api<unknown[]>(page, 'history.list', {}));
     expect(journal).toContain('COPIL du partenaire, lot 2');
     expect(journal).not.toContain(CODE);

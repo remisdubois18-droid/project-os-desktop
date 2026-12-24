@@ -44,12 +44,13 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    séance**, bloc **Horaire**, et apparaît dans la liste des réunions. Une réunion ne peut pas passer minuit : l’heure de fin
    est celle du même jour, après l’heure de début. Pour une séance qui se prolonge au-delà de minuit, planifiez deux réunions.
    **Invitation d’un partenaire.** Si vous avez reçu l’invitation d’un partenaire (Teams, Zoom, Meet ou autre),
-   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, la
+   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, les heures, la
    modalité « À distance » et le lien d’accès sont repris dans le dialogue, avec la plateforme reconnue d’après le lien
-   (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. L’heure de l’invitation est
-   reprise dans la description de la réunion (« Heure de l’invitation : 14:00 (fuseau …). ») ; une heure écrite en temps
-   universel (UTC) est convertie à l’heure de votre poste, et la date suit (une réunion à 23 h 30 UTC passe au lendemain à
-   Paris) ; une heure écrite avec un fuseau nommé est reprise telle quelle. Le lien est cherché dans les champs prévus pour
+   (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. Les heures de début et
+   de fin sont converties à l’heure de votre poste, et la date suit (une réunion à 23 h 30 UTC passe au lendemain à
+   Paris). Si l’invitation ne donne pas de fin, ou si la réunion finit un autre jour, l’écran le dit : donnez l’heure de fin, ou
+   effacez l’heure de début. L’heure de l’invitation reste alors dans la description de la réunion (« Heure de l’invitation :
+   14:00 (fuseau …). »), comme pour un fuseau que Project OS ne connaît pas. Le lien est cherché dans les champs prévus pour
    lui, puis dans le texte de l’invitation, où seul un lien de Teams, Zoom, Meet ou Webex est pris (jamais un lien d’aide).
    Un fichier qui n’est pas une
    invitation, trop gros (plus de 512 Kio), qui annule la réunion ou qui en contient plusieurs est refusé, et rien n’est
