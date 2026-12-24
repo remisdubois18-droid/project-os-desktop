@@ -154,7 +154,12 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
   } else return null;
 
   const members = new Map<string, Item[]>();
-  for (const i of items) for (const k of keysOf(i)) members.set(k, [...(members.get(k) ?? []), i]);
+  for (const i of items)
+    for (const k of keysOf(i)) {
+      const at = members.get(k);
+      if (at) at.push(i);
+      else members.set(k, [i]);
+    }
   return order.flatMap((o) => {
     const found = members.get(o.key);
     return found ? [{ ...o, items: found }] : [];

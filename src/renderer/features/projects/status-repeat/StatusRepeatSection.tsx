@@ -271,16 +271,19 @@ export function StatusRepeatSection({ item, def, projectId }: { item: Item; def:
   const createRef = useRef(create);
   createRef.current = create;
 
+  const shown = applicable && !ui.hidden && ui.ready && ui.state !== null;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  // Tant que la section n'est pas montrée, `StatusRepeatWatcher` s'en charge : jamais les deux.
   // Le geste de la personne dans cette fiche : un statut terminé atteint sur cette action.
   useEffect(
     () =>
       subscribeStatusReached((ev) => {
-        if (ev.projectId === live.current.projectId && ev.itemId === item.id && isDoneStatus(live.current.def, item.typeKey, ev.state)) void createRef.current();
+        if (shownRef.current && ev.projectId === live.current.projectId && ev.itemId === item.id && isDoneStatus(live.current.def, item.typeKey, ev.state)) void createRef.current();
       }),
     [item.id, item.typeKey],
   );
 
-  const shown = applicable && !ui.hidden && ui.ready && ui.state !== null;
   useEffect(() => (shown ? claimRepeat(item.id) : undefined), [shown, item.id]);
 
   if (!shown || ui.state === null) return null;

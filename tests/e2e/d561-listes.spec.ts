@@ -44,6 +44,30 @@ test('liste : terminer, modifier sur place, gestes groupés, groupes, vue gardé
   await page.keyboard.press('Escape');
   await expect(row(b).locator('input[type="date"]')).toHaveCount(0);
   expect((await get(b)).fields.echeance).toBe(addDays(today, 6));
+  // Une date à moitié tapée n'efface pas celle qui est enregistrée.
+  await row(b).locator('[data-cell$=" echeance"]').click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Enter');
+  await expect(row(b).getByRole('alert')).toContainText('Valeur incomplète');
+  await page.keyboard.press('Escape');
+  expect((await get(b)).fields.echeance).toBe(addDays(today, 6));
+  // Au clavier, parcourir les statuts n'enregistre rien avant Entrée.
+  await row(b).locator('[data-cell$=" state"]').click();
+  await page.keyboard.press('ArrowDown');
+  await expect(row(b).locator('select')).toBeFocused();
+  await page.keyboard.press('Escape');
+  expect((await get(b)).state).toBe('a_faire');
+  // Passer d'une case à l'autre enregistre la première et laisse la seconde ouverte.
+  await row(b).locator('[data-cell$=" echeance"]').click();
+  await row(b).locator('input[type="date"]').fill(addDays(today, 5));
+  await row(c).locator('[data-cell$=" echeance"]').click();
+  await expect.poll(async () => (await get(b)).fields.echeance).toBe(addDays(today, 5));
+  await expect(row(c).locator('input[type="date"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await row(b).locator('[data-cell$=" echeance"]').click();
+  await row(b).locator('input[type="date"]').fill(addDays(today, 6));
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await get(b)).fields.echeance).toBe(addDays(today, 6));
   // Statut choisi dans sa case.
   await row(c).locator('[data-cell$=" state"]').click();
   await row(c).locator('select').selectOption({ label: 'En cours' });

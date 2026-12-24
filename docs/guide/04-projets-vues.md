@@ -126,8 +126,9 @@ remet. Ce sont les mêmes dépendances que dans le Planning.
 Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir de fiche.
 
 - **Terminer** : cochez la case ronde devant le titre. « Annuler » rend le statut d'avant.
-- **Modifier une information** : cliquez dans sa case. Un choix s'enregistre aussitôt, une date ou un texte avec Entrée ou en
-  quittant la case. Échap garde l'ancienne valeur. Au clavier, les flèches passent d'une case à l'autre depuis le titre.
+- **Modifier une information** : cliquez dans sa case. Un choix fait à la souris s'enregistre aussitôt. Le reste s'enregistre
+  avec Entrée, ou en quittant la case. Échap garde l'ancienne valeur. Au clavier, les flèches passent d'une case à l'autre
+  depuis le titre.
 - **Choisir plusieurs lignes** : une case à cocher paraît à gauche au survol ; Majuscule prend toutes les lignes entre deux
   clics. Une barre propose alors le statut, le responsable, l'échéance (nouvelle date, ou décaler d'un nombre de jours) et
   « Autres gestes » : étiquette, autre information, étape, parent, corbeille. Les lignes que le geste ne peut pas changer
@@ -136,7 +137,7 @@ Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir
   personne, la priorité ou l'étiquette de ce groupe.
 - **Affichage…** : regroupez les lignes (par statut, échéance, personne, étape, étiquette…), choisissez les colonnes et leur
   ordre, et gardez cet affichage sous un nom. Ces choix sont les vôtres : ils ne changent ni la méthode ni le projet. L'export
-  reprend les colonnes affichées.
+  reprend les colonnes affichées et l'ordre des groupes.
 
 **Cumuls** (calculés à l'affichage, jamais écrits dans les champs) :
 - **charge** : somme des sous-éléments, dans l'unité de la méthode ; la valeur propre du parent est rappelée à côté

@@ -6,8 +6,8 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import type { Atomic, CallFn } from '../../src/renderer/api/atomic';
-import { fieldPatch, rolePatch, shiftDue } from '../../src/renderer/features/projects/tasks/list-edit';
-import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, stateByLabel, undoGesture, type GestureResult } from '../../src/renderer/features/projects/tasks/task-gestures';
+import { cellPatch, fieldPatch, rolePatch, shiftDue } from '../../src/renderer/features/projects/tasks/list-edit';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, type GestureResult } from '../../src/renderer/features/projects/tasks/task-gestures';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 
@@ -42,13 +42,12 @@ describe('valeurs', () => {
     const now = await get(c);
     await app.call('items.update', { id: c.id, rev: now.rev, fields: { echeance: '2027-02-01' } });
     const back = await undoGesture(atomic, r.undo!);
-    expect(back).toEqual({ restored: 1, skipped: [{ ref: c.ref, why: 'a changé depuis' }] });
+    expect(back).toMatchObject({ restored: 1, skipped: [{ ref: c.ref, why: 'a changé depuis' }] });
     expect([(await get(a)).fields.echeance, (await get(c)).fields.echeance]).toEqual(['2026-12-30', '2027-02-01']);
   });
   it('coupé au milieu : rien n’est écrit', async () => {
     const [a, b] = [await make('A'), await make('B')];
-    let n = 0;
-    const failing = (await lotOf<CallFn>(app, { fail: (m) => m === 'items.update' && ++n === 2 })) as never as Atomic<CallFn>;
+    const failing = (await lotOf<CallFn>(app, { cut: true })) as never as Atomic<CallFn>;
     await expect(changeValues(failing, [a, b], rolePatch(def, 'due', '2027-01-01'))).rejects.toBeTruthy();
     expect([(await get(a)).fields.echeance ?? null, (await get(b)).fields.echeance ?? null]).toEqual([null, null]);
   });
@@ -56,6 +55,38 @@ describe('valeurs', () => {
     const a = await make('A', { echeance: '2027-01-01' });
     expect(await changeValues(atomic, [a], fieldPatch(def, 'echeance', '2027-01-01'))).toMatchObject({ changed: [], undo: null });
     expect(await changeValues(atomic, [a], fieldPatch(def, 'inconnu', 'x'))).toMatchObject({ skipped: [{ why: 'n’a pas cette information' }] });
+  });
+});
+
+describe('relecture : rien de perdu, rien d’écrasé', () => {
+  it('une case ouverte avant un autre changement ne l’écrase pas', async () => {
+    const a = await make('A', { echeance: '2027-01-01' });
+    const typed = cellPatch(def, 'echeance', '2027-01-09', '2027-01-01');
+    await app.call('items.update', { id: a.id, rev: a.rev, fields: { echeance: '2027-03-01' } });
+    expect(await changeValues(atomic, [a], typed)).toMatchObject({ changed: [], skipped: [{ why: 'a changé depuis' }], undo: null });
+    expect((await get(a)).fields.echeance).toBe('2027-03-01');
+  });
+  it('« Annuler » compare à ce qui est gardé, pas à ce qui a été tapé', async () => {
+    const a = await make('A', { responsable: 'Camille' });
+    const r = await changeValues(atomic, [a], fieldPatch(def, 'responsable', '  Dominique  '));
+    expect(await undoGesture(atomic, r.undo!)).toMatchObject({ restored: 1, skipped: [] });
+    expect((await get(a)).fields.responsable).toBe('Camille');
+  });
+  it('un élément refusé est laissé de côté, les autres sont faits', async () => {
+    const [a, b, c] = [await make('A'), await make('B'), await make('C')];
+    await app.call('items.setParent', { id: b.id, parentId: a.id });
+    // Ranger A sous B ferait une boucle ; C, lui, peut y aller.
+    const r = await changeParent(atomic, [a, c], b.id);
+    expect(r.changed.map((i) => i.id)).toEqual([c.id]);
+    expect(r.skipped.map((s) => s.ref)).toEqual([a.ref]);
+    expect((await get(a)).parentId ?? null).toBeNull();
+  });
+  it('étiqueter 501 éléments passe en deux poses du même lot', async () => {
+    const sizes: number[] = [];
+    const call = (async (_m: string, p: { itemIds: string[] }) => (sizes.push(p.itemIds.length), { changedIds: p.itemIds })) as unknown as CallFn;
+    const ids = Array.from({ length: 501 }, (_, i) => `i${i}`);
+    expect(await setLabel(call, projectId, 'l', ids, true)).toHaveLength(501);
+    expect(sizes).toEqual([500, 1]);
   });
 });
 
@@ -80,7 +111,7 @@ describe('parent et corbeille', () => {
     const [a, b, c] = [await make('A'), await make('B'), await make('C')];
     const r = await changeParent(atomic, [b, c], a.id);
     expect([(await get(b)).parentId, (await get(c)).parentId]).toEqual([a.id, a.id]);
-    await expect(changeParent(atomic, [a], b.id)).rejects.toBeTruthy();
+    expect(await changeParent(atomic, [a], b.id)).toMatchObject({ changed: [], undo: null, skipped: [{ ref: a.ref }] });
     await undoGesture(atomic, r.undo!);
     expect([(await get(b)).parentId ?? null, (await get(c)).parentId ?? null]).toEqual([null, null]);
   });

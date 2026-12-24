@@ -95,7 +95,7 @@ async function openProject(page: Page, name: string): Promise<void> {
 }
 async function openItem(page: Page, title: string): Promise<void> {
   await ongletProjet(page, 'Actions');
-  await page.getByRole('button', { name: title }).click();
+  await page.getByRole('button', { name: title, exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 

@@ -7,12 +7,13 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { notSavedSentence, undoNotSavedSentence } from '../../../api/atomic';
-import { call, toApiError, withBatch } from '../../../api/client';
+import { toApiError, withBatch } from '../../../api/client';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { publishStatusReached } from '../status-repeat/status-events';
-import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, stateByLabel, undoGesture, type GestureResult, type Skipped, type TaskPatch, type TaskUndo } from './task-gestures';
+import { linkAdvance, publishStatusReached, takeAdvance } from '../status-repeat/status-events';
+import { undoStatus } from '../status-repeat/status-repeat-screen';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, type GestureResult, type Skipped, type TaskPatch, type TaskUndo } from './task-gestures';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
 
@@ -40,16 +41,25 @@ export interface TaskGestures {
 export function useTaskGestures(projectId: string, def: MethodDefinition): TaskGestures {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const running = useRef(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
+  const asked = useRef(new Set<string>());
   const [ask, setAsk] = useState<{ refs: string[]; answer: (comment: string | null) => void } | null>(null);
 
   const undo = (u: TaskUndo) => {
-    void undoGesture(withBatch, u)
-      .then((r) => {
-        if (r.restored > 0) toast.success(`C’est annulé. ${skippedLine(r.skipped)}`.trim());
+    // À son tour, après les gestes déjà demandés.
+    const turn = queue.current
+      .then(() => undoGesture(withBatch, u))
+      .then(async (r) => {
+        // Une tâche qui se répète avait créé la suivante : elle part avec.
+        const next = u.kind === 'status' ? await Promise.all(r.restoredIds.map((id) => takeAdvance(id))) : [];
+        const said: string[] = [];
+        for (const info of next) if (info) said.push(await undoStatus(projectId, info));
+        if (r.restored > 0) toast.success(['C’est annulé.', ...new Set(said), skippedLine(r.skipped)].filter(Boolean).join(' '));
         else toast.error('Rien n’a été annulé', [skippedLine(r.skipped)]);
       })
       .catch((e: unknown) => toast.error('Rien n’a été annulé', [undoNotSavedSentence(toApiError(e).message)]));
+    queue.current = turn;
   };
   const tell = (r: GestureResult, text: string): boolean => {
     if (r.changed.length === 0) {
@@ -59,20 +69,21 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
     toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), r.undo ? { actions: [{ label: 'Annuler', run: () => undo(r.undo!) }] } : undefined);
     return true;
   };
-  /** Un geste à la fois : un double clic ne l'écrit pas deux fois. */
+  /** Les gestes s'écrivent l'un après l'autre, dans l'ordre où la personne les fait : aucun n'est oublié. */
   const guarded = async (fn: () => Promise<boolean>): Promise<boolean> => {
-    if (running.current) return false;
-    running.current = true;
+    waiting.current += 1;
     setBusy(true);
+    const mine = queue.current.then(fn);
+    queue.current = mine.catch(() => undefined);
     try {
-      return await fn();
+      return await mine;
     } catch (e) {
       const err = toApiError(e);
       toast.error('Rien n’a changé', err.reasons.length > 0 ? err.reasons : [notSavedSentence(err.message)]);
       return false;
     } finally {
-      running.current = false;
-      setBusy(false);
+      waiting.current -= 1;
+      if (waiting.current === 0) setBusy(false);
     }
   };
   const move = (items: readonly Item[], target: Parameters<typeof changeStatus>[3]) =>
@@ -86,14 +97,23 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
         r = await changeStatus(withBatch, def, items, target, comment);
         if ('needsComment' in r) return false;
       }
-      for (const i of r.changed) publishStatusReached({ projectId, itemId: i.id, state: i.state });
+      for (const i of r.changed) {
+        linkAdvance(i.id);
+        publishStatusReached({ projectId, itemId: i.id, state: i.state });
+      }
       const first = r.changed[0];
       return tell(r, first ? `${nameOf(r.changed)} : ${findState(findWorkflow(def, first.typeKey), first.state)?.label ?? first.state}.` : '');
     });
 
   return {
     busy,
-    check: (items, done) => move(items, (item, options) => doneTarget(def, item, options, done)),
+    check: async (items, done) => {
+      // Un double clic demande deux fois la même chose : une seule écriture.
+      const key = `${String(done)} ${items.map((i) => i.id).join(' ')}`;
+      if (asked.current.has(key)) return false;
+      asked.current.add(key);
+      return move(items, (item, options) => doneTarget(def, item, options, done)).finally(() => asked.current.delete(key));
+    },
     status: (items, label) => move(items, stateByLabel(def, label)),
     values: (items, patchOf, what) =>
       guarded(async () => {
@@ -108,7 +128,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
     label: (items, label, attached) =>
       guarded(async () => {
         const ids = items.map((i) => i.id);
-        const { changedIds } = await call('label.setOnCards', { projectId, labelId: label.id, itemIds: ids, attached });
+        const changedIds = await withBatch((inBatch) => setLabel(inBatch, projectId, label.id, ids, attached));
         const touched = new Set(changedIds);
         return tell(
           {

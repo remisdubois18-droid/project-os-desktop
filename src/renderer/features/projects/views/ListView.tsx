@@ -41,7 +41,7 @@ import { ListBulkBar } from '../tasks/ListBulkBar';
 import type { CellEdit } from '../tasks/ListCellEditor';
 import { ListDisplayDialog } from '../tasks/ListDisplayDialog';
 import { ListRow } from '../tasks/ListRow';
-import { fieldPatch, selectionAfter } from '../tasks/list-edit';
+import { cellPatch, selectionAfter } from '../tasks/list-edit';
 import { useListDisplay } from '../tasks/use-list-display';
 import { useTaskGestures } from '../tasks/use-task-gestures';
 
@@ -49,9 +49,9 @@ const NO_GESTURES = {
   open: (_id: string): void => undefined,
   select: (_id: string, _on: boolean, _range: boolean): void => undefined,
   check: (_item: Item, _done: boolean): void => undefined,
-  edit: (_id: string, _column: string): void => undefined,
+  edit: (_rowKey: string, _column: string): void => undefined,
   save: async (_item: Item, _edit: CellEdit): Promise<boolean> => false,
-  done: (_refocus: boolean): void => undefined,
+  done: (_rowKey: string, _column: string, _refocus: boolean): void => undefined,
 };
 const DEFAULT_SORT = { key: 'ref', dir: 1 } as const;
 /** Une liste sans regroupement est un seul groupe sans en-tête. */
@@ -150,11 +150,13 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const lastPicked = useRef<string | null>(null);
   const chosenRows = useMemo(() => rows.filter((i) => picked.has(i.id)), [rows, picked]);
-  const [editing, setEditing] = useState<{ id: string; column: string } | null>(null);
+  const [editing, setEditing] = useState<{ row: string; column: string } | null>(null);
   const backTo = useRef<string | null>(null);
   useEffect(() => {
     if (editing || !backTo.current) return;
-    document.querySelector<HTMLElement>(`[data-cell="${CSS.escape(backTo.current)}"]`)?.focus();
+    // La personne est peut-être déjà ailleurs quand l'écriture finit : le curseur ne lui est pas repris.
+    const free = document.activeElement === null || document.activeElement === document.body;
+    if (free) [...document.querySelectorAll<HTMLElement>('.view-list [data-cell]')].find((c) => c.dataset.cell === backTo.current)?.focus();
     backTo.current = null;
   }, [editing]);
 
@@ -166,14 +168,16 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       lastPicked.current = id;
     },
     check: (item, done) => void tasks.check([item], done),
-    edit: (id, column) => setEditing({ id, column }),
-    save: (item, { column, value }) => {
+    edit: (row, column) => setEditing({ row, column }),
+    save: (item, { column, value, from }) => {
       if (column === 'state') return tasks.status([item], String(value));
       const label = `« ${viewColumn(def, view, column).label} » changé`;
-      return column === 'phase' ? tasks.values([item], () => ({ phase: (value as string | null) || null }), label) : tasks.values([item], fieldPatch(def, column, value === '' ? null : value), label);
+      return tasks.values([item], cellPatch(def, column, value, from), label);
     },
-    done: (refocus) => {
-      backTo.current = refocus && editing ? `${editing.id} ${editing.column}` : null;
+    done: (row, column, refocus) => {
+      // Une autre case est peut-être déjà ouverte : seule celle qui finit se ferme.
+      if (editing?.row !== row || editing.column !== column) return;
+      backTo.current = refocus ? `${row} ${column}` : null;
       setEditing(null);
     },
   };
@@ -224,7 +228,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                 Affichage…
               </Button>
             )}
-            <ViewActions view={view} ctx={ctx} options={chosen ? { ...options, columns: [...columns] } : options} />
+            <ViewActions view={view} ctx={ctx} options={{ ...options, ...(chosen ? { columns: [...columns] } : {}), ...(groups ? { groupBy: display.groupBy } : {}) }} />
           </span>
         }
       />
@@ -293,6 +297,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                   <ListRow
                     key={i.id}
                     item={i}
+                    rowKey={`${g.key} ${i.id}`}
                     def={def}
                     columns={columns}
                     cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
@@ -300,7 +305,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     labels={showLabels ? labels.labelsOf(i.id) : null}
                     writable={writable}
                     selected={picked.has(i.id)}
-                    editing={editing?.id === i.id ? editing.column : null}
+                    editing={editing?.row === `${g.key} ${i.id}` ? editing.column : null}
                     onOpen={gestures.open}
                     onSelect={gestures.select}
                     onCheck={gestures.check}

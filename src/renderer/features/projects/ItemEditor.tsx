@@ -242,7 +242,7 @@ const ITEM_FIELDS = '#item-title, #item-form';
 /** Événements lus pour la section « Historique » ; les séries de modifications y sont regroupées. */
 const ITEM_HISTORY_PAGE = 200;
 
-export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
+export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; phase?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
 export function ItemEditor({
   target,
@@ -311,7 +311,8 @@ export function ItemEditor({
   // Saisie gardée telle quelle : jamais remplacée sous les doigts de la personne.
   const typed = engine ? auto.values : draft;
   const fieldEdits = useMemo(() => Object.fromEntries([...typed].filter(([k]) => k.startsWith('fields.')).map(([k, v]) => [k.slice('fields.'.length), v])), [typed]);
-  const phaseEdit = typed.has('phase') ? (typed.get('phase') as string | null) : undefined;
+  const phaseTouched = typed.has('phase');
+  const phaseEdit = phaseTouched ? (typed.get('phase') as string | null) : target.mode === 'create' ? target.preset?.phase : undefined;
   /** Frappes de la personne : un refus qui revient après une nouvelle frappe ne déplace pas le curseur. */
   const strokes = useRef(0);
   const change = (key: ItemKey, value: FieldValue, def: FieldDef | null = null) => {
@@ -358,8 +359,8 @@ export function ItemEditor({
   // Garde de sortie (UI-02). Création : diff effectif avec les valeurs initiales ; revenir aux valeurs initiales n'est plus une
   // modification, et un champ calculé seul n'en est jamais une. Fiche existante : saisie pas encore enregistrée.
   const newDirty = useMemo(
-    () => !engine && (currentTitle !== presetTitle || (phaseEdit !== undefined && phaseEdit !== null) || fieldsDiffer(type?.fields ?? [], initialValues, currentValues)),
-    [engine, currentTitle, presetTitle, phaseEdit, type, initialValues, currentValues],
+    () => !engine && (currentTitle !== presetTitle || (phaseTouched && phaseEdit !== null) || fieldsDiffer(type?.fields ?? [], initialValues, currentValues)),
+    [engine, currentTitle, presetTitle, phaseTouched, phaseEdit, type, initialValues, currentValues],
   );
   const dirty = engine ? auto.dirty : newDirty;
   const inFlight = useRef(false);

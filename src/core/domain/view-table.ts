@@ -19,6 +19,8 @@ export interface ViewTableOptions {
   sort: { key: string; dir: 1 | -1 };
   /** Colonnes choisies par la personne (D-561) ; absent : celles de la méthode. */
   columns?: string[] | undefined;
+  /** Regroupement choisi (D-561) : l'export suit l'ordre des groupes. */
+  groupBy?: string | undefined;
 }
 
 export const DEFAULT_VIEW_TABLE_OPTIONS: ViewTableOptions = Object.freeze({
@@ -134,10 +136,10 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
 }
 
 /** Table complète d'une vue (export) : colonnes et lignes dans l'ordre affiché. */
-export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined): ViewTable {
+export function viewTable(def: MethodDefinition, view: ViewDef, items: readonly Item[], options: ViewTableOptions, cells: ModuleColumnValues | null | undefined, arrange: (rows: Item[]) => Item[] = (rows) => rows): ViewTable {
   const keys = viewColumnKeys(def, view, options.columns);
   return {
     columns: keys.map((k) => viewColumn(def, view, k)),
-    rows: viewRows(def, view, items, options, cells).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => viewCellText(def, i, k, cells)) })),
+    rows: arrange(viewRows(def, view, items, options, cells)).map((i) => ({ itemId: i.id, ref: i.ref, cells: keys.map((k) => viewCellText(def, i, k, cells)) })),
   };
 }

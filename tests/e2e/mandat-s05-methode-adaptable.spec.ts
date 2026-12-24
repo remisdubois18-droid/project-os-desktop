@@ -430,7 +430,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
     await expect(essai).toBeHidden();
     // Lectures de fond de l'application (dont `checklist.counts`) : seule une écriture compterait (comme `mandat-l3-2-migration.spec.ts`).
-    const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|counts)$/.test(m);
+    const lecture = (m: string) => /\.(get|list|status|progress|myPermissions|validate|overview|counts)$/.test(m);
     const vus = await appels(etat.app!);
     expect(vus).toContain('projects.list'); // la lecture témoin : l'espion est bien branché sur le canal
     expect(vus.filter((m) => !lecture(m))).toEqual([]);

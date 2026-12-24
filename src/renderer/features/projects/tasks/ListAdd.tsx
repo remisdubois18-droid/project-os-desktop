@@ -41,7 +41,8 @@ export function ListAdd({ ctx, types, preset, id, onClose }: ListAddProps) {
     if (titles.length === 0 || running.current) return;
     if (missingRequired(type.fields, { ...initialFieldValues(type.fields, {}).values, ...fields }).length > 0) {
       if (titles.length > 1) return toast.error('Rien n’a été ajouté', [`« ${type.label} » demande d’autres informations : ajoutez une ligne à la fois.`]);
-      ctx.createItem(type.key, { title: titles[0]!, fields });
+      ctx.createItem(type.key, { title: titles[0]!, fields, ...(preset.phase ? { phase: preset.phase } : {}) });
+      if (preset.labelId) toast.info('Posez l’étiquette de ce groupe après avoir créé l’élément.');
       return onClose();
     }
     running.current = true;
