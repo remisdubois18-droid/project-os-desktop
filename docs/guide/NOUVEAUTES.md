@@ -644,6 +644,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   place. Un message qui propose « Annuler » reste 10 secondes ; une erreur reste jusqu’à ce que vous la fermiez.
 - Planning : la colonne des noms est plus large et le titre d’une barre reste lisible sur les jours non travaillés. « Exporter la
   frise en PDF… » se trouve maintenant dans la fenêtre « Exporter… ».
+- Dupliquer un projet reprend aussi la contrainte de date, la date limite, la personne et la date de chaque case, et la couleur de couverture.
+  La fenêtre dit maintenant tout ce qui est repris, budget et documents compris. Copier un élément
+  ou un tableau garde aussi la contrainte et la date limite, comme une échéance qui se répète.
 - Fiche d’un élément : les parties de la colonne de droite sont espacées et séparées par un trait.
 - Un bouton indisponible se reconnaît à son contour en pointillé et reste lisible.
 - Couleurs : le rouge signale un retard, un blocage ou une erreur. « Haute » est maintenant une pastille neutre en gras, et le chemin

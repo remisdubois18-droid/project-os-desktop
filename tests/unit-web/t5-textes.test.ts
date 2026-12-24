@@ -33,7 +33,7 @@ const allStrings = (mod: Record<string, unknown>): string[] => {
 describe('phrases-clés (choix de forme 11)', () => {
   it('Copier la carte : ce qui est copié, ce qui ne l’est pas, les dates, l’étape de départ', () => {
     expect(copyMessages.COPY_HELP).toBe(
-      'Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». L’élément d’origine ne change pas.',
+      'Copier l’élément reprend le titre, les champs saisis, les étiquettes, la contrainte de date et la date limite. Les listes à cocher suivent avec leur titre, cases décochées, sans responsable ni échéance. Les commentaires, les pièces jointes, la couverture et la marque « Terminé » ne suivent pas. L’élément d’origine ne change pas.',
     );
     expect(copyMessages.COPY_DATES).toBe('Les dates sont reprises : changez-les si besoin.');
     expect(copyMessages.COPY_STEPS).toBe('Le nouvel élément commence au statut de départ.');

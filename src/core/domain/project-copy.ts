@@ -5,19 +5,18 @@
  * boucle, type inconnu), rien n'est créé.
  *
  * Ce que l'on copie d'un élément est la recette de T5 (`copyRecipe`, `card-copy.ts`) : titre, champs saisis (ni calculés ni vides), noms des
- * étiquettes, listes à cocher décochées. Seules les étiquettes posées sur un élément copié sont recréées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées)
- * et, selon le même choix, la contrainte de date et la date limite (D-555), l'étape de rattachement
- * et le document attendu repris, le parent (BAO-2) et les champs `reference` réécrits vers l'élément **copié**, les dépendances internes avec leur
- * type et leur décalage (GANTT-LIENS). Jamais copiés : statuts (chaque élément part au statut de départ), historique, commentaires, pièces
- * jointes, documents et leurs versions, réunions, décisions de jalon, références (lignes de base), budget, temps passés, automatisations et
- * répétitions, rôles de projet, colonnes propres du tableau, cartes archivées du tableau (écartées comme en T9), code du projet.
+ * étiquettes, listes à cocher décochées. Seules les étiquettes posées sur un élément copié sont recréées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées), dont la contrainte
+ * de date et la date limite (D-555), le responsable et l'échéance de chaque case, la couverture d'une couleur (D-552), l'étape de rattachement et le document attendu repris, le parent (BAO-2) et les champs `reference` réécrits vers l'élément **copié**, les dépendances internes avec leur
+ * type et leur décalage (GANTT-LIENS). Un document et une ligne de budget sont des éléments : leur fiche se copie, jamais les fichiers, les versions, les réserves ni les
+ * virements. Jamais copiés : ce que dit `PROJECT_COPY_NEVER` (`project-copy-messages.ts`), dont les statuts (chaque élément part au statut de départ), l'historique,
+ * les pièces jointes, les réunions, les cartes archivées du tableau (écartées comme en T9) et le code du projet.
  *
  * Le projet copié reste une suite d'opérations existantes (`project-copy/project-copy-run.ts`) : aucune méthode de copie n'existe côté serveur.
  */
 import type { FieldValues, Link, PhaseState } from '../contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../contracts/method';
 import { copyBoardName, isFreeBoardProject } from './board-copy';
-import { copyRecipe, type CopyList } from './card-copy';
+import { copyRecipe, type DetailedCopyList } from './card-copy';
 import { dependentIssues, isRequiredNow } from './field-rules';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { compareItemsByRank } from './rank';
@@ -110,6 +109,8 @@ export interface SourceItem {
   parentId?: string | undefined;
   /** Contrainte de date et date limite (D-555) ; absent : aucune. */
   scheduling?: TaskScheduling | undefined;
+  /** Couverture d'une couleur (D-552) ; absent : aucune, ou une image (pièce jointe, non copiée). */
+  coverColor?: string | undefined;
 }
 
 export interface ProjectCopyInput {
@@ -127,7 +128,7 @@ export interface ProjectCopyInput {
   labels: readonly { id: string; name: string; color: string }[];
   assignments: readonly { itemId: string; labelId: string }[];
   /** Listes à cocher des éléments qui en ont (clé = identifiant de l'élément). */
-  listsOf: ReadonlyMap<string, readonly CopyList[]>;
+  listsOf: ReadonlyMap<string, readonly DetailedCopyList[]>;
   links: readonly Pick<Link, 'fromId' | 'toId' | 'kind' | 'dependencyType' | 'lagDays'>[];
   /** Types choisis par la personne. */
   typeKeys: readonly string[];
@@ -150,7 +151,8 @@ export interface PlanItem {
   /** Parent source (déjà créé plus haut dans le plan), ou `null` : à la racine. */
   parentSourceId: string | null;
   labelNames: string[];
-  lists: CopyList[];
+  lists: DetailedCopyList[];
+  coverColor?: string | undefined;
   /** Champs `reference` dont la cible est copiée **plus bas** : posés après toutes les créations (`items.update`). */
   laterRefs: Record<string, string>;
 }
@@ -313,6 +315,12 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
     }
     // Choix qui ne va plus avec la liste dont il dépend (méthode changée depuis) : la création le refuserait, il est laissé vide (D-595).
     for (const i of dependentIssues(type.fields, fields, Object.keys(fields))) delete fields[i.path!.slice('fields.'.length)];
+    // Responsable et échéance de chaque case, repris dans l'ordre des listes de la recette.
+    const source = input.listsOf.get(item.id) ?? [];
+    const lists = recipe.lists.map((l, n): DetailedCopyList => {
+      const details = source[n]?.details;
+      return details ? { ...l, details: details.map((d) => ({ assignee: d.assignee, dueOn: d.dueOn === null ? null : applyDate(d.dueOn, input.dates) })) } : l;
+    });
     const parentSourceId = parentOf(item);
     if (item.parentId !== undefined && parentSourceId === null) parentsAtRoot += 1;
     created.add(item.id);
@@ -327,7 +335,8 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       ...(scheduling ? { scheduling } : {}),
       parentSourceId,
       labelNames: recipe.labelNames,
-      lists: recipe.lists,
+      lists,
+      ...(item.coverColor !== undefined ? { coverColor: item.coverColor } : {}),
       laterRefs,
     };
   });
