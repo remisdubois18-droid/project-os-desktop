@@ -11,6 +11,7 @@ import { findState, findWorkflow } from './method-model';
 import type { MethodModel, PointModel } from './method-reader';
 import type { VisaStanding } from '../doc-reviews';
 import { absenceCovers, absenceOn, absencePeriodText, isAbsenceHolder, milestoneDelegateRoles, shortDay } from './role-absence';
+import { ofName } from './text';
 
 /** Où un document est contrôlé : un point de validation, la sortie de l'étape, la clôture, ou un simple rappel (étape sans point). */
 export interface Checkpoint {
@@ -332,7 +333,7 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
       continue;
     }
     if (!as) {
-      say(`visa de ${r.name} : cette personne ne tient aucun rôle délégataire prévu par la méthode pour « ${role.label} »`);
+      say(`visa ${ofName(r.name)} : cette personne ne tient aucun rôle délégataire prévu par la méthode pour « ${role.label} »`);
       continue;
     }
     const day = visaDayOf(r);
@@ -342,17 +343,17 @@ function delegationRefusals(role: EvidenceRole, planned: readonly string[], revi
       const a = covering[0]!;
       const named = a.delegates.filter((x) => planned.includes(x.roleKey) && x.person !== null).map((x) => x.person!);
       say(
-        `visa de ${r.name} (« ${as.label} ») : ${
+        `visa ${ofName(r.name)} (« ${as.label} ») : ${
           named.length > 0
-            ? `le délégataire nommé quand l’absence de ${role.person} ${absencePeriodText(a)} a été déclarée est ${named.join(' ou ')}`
-            : `aucun délégataire n’était nommé quand l’absence de ${role.person} ${absencePeriodText(a)} a été déclarée`
+            ? `le délégataire nommé quand l’absence ${ofName(role.person)} ${absencePeriodText(a)} a été déclarée est ${named.join(' ou ')}`
+            : `aucun délégataire n’était nommé quand l’absence ${ofName(role.person)} ${absencePeriodText(a)} a été déclarée`
         }`,
       );
     } else if (active.length > 0 && day) {
       const periods = active.map((a) => absencePeriodText(a)).join(' ; ');
-      say(`visa de ${r.name} (« ${as.label} ») du ${shortDay(day, active[0]!.from.slice(0, 4))}, hors de l’absence de ${role.person} (${periods}) : il ne vaut pas pour « ${role.label} »`);
+      say(`visa ${ofName(r.name)} (« ${as.label} ») du ${shortDay(day, active[0]!.from.slice(0, 4))}, hors de l’absence ${ofName(role.person)} (${periods}) : il ne vaut pas pour « ${role.label} »`);
     } else {
-      say(`visa de ${r.name} (« ${as.label} ») : aucune absence de ${role.person} déclarée à cette date dans « Rôles du projet »`);
+      say(`visa ${ofName(r.name)} (« ${as.label} ») : aucune absence ${ofName(role.person)} déclarée à cette date dans « Rôles du projet »`);
     }
   }
   if (unplanned) out.unshift({ kind: 'delegation', text: `la méthode ne prévoit aucun délégataire pour le visa du rôle « ${role.label} » sur ce document` });
@@ -431,11 +432,11 @@ export function carrierEvidence(
     const onTarget = live.filter((c) => c.version === target).flatMap(mine);
     if (onTarget.some((r) => r.verdict !== null && favorable.has(r.verdict))) continue;
     if (onTarget.some((r) => r.verdict === 'unfavorable')) {
-      gaps.push({ kind: 'visa', text: `visa défavorable de ${role.person} (« ${role.label} ») sur ${which}` });
+      gaps.push({ kind: 'visa', text: `visa défavorable ${ofName(role.person)} (« ${role.label} ») sur ${which}` });
       continue;
     }
     if (onTarget.some((r) => r.verdict === 'favorable_with_reserves')) {
-      gaps.push({ kind: 'reserves', text: `visa de ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
+      gaps.push({ kind: 'reserves', text: `visa ${ofName(role.person)} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
       continue;
     }
     // Sans visa du titulaire sur la version : visa d'un délégataire prévu, daté dans l'absence du titulaire (D-297, j4b).
@@ -451,19 +452,19 @@ export function carrierEvidence(
     }
     const against = delegated.find((x) => x.r.verdict === 'unfavorable');
     if (against) {
-      gaps.push({ kind: 'visa', text: `visa défavorable de ${against.delegate} pour ${role.person} (« ${role.label} ») sur ${which}` });
+      gaps.push({ kind: 'visa', text: `visa défavorable ${ofName(against.delegate)} pour ${role.person} (« ${role.label} ») sur ${which}` });
       continue;
     }
     const reserved = delegated.find((x) => x.r.verdict === 'favorable_with_reserves');
     if (reserved) {
-      gaps.push({ kind: 'reserves', text: `visa de ${reserved.delegate} pour ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
+      gaps.push({ kind: 'reserves', text: `visa ${ofName(reserved.delegate)} pour ${role.person} (« ${role.label} ») avec réserves sur ${which} : la méthode demande un visa favorable sans réserve` });
       continue;
     }
     gaps.push(...delegationRefusals(role, planned, given, holders, sources));
     // Un visa posé sur une autre version reste attaché à elle (L2.4-f) : il est cité, il ne compte pas.
     const elsewhere = live.filter((c) => c.version !== target && c.reviewers.some((r) => isRolePerson(role, r) && r.verdict !== null && favorable.has(r.verdict))).map((c) => c.version);
     const earlier = elsewhere.length > 0 ? `, visé en version ${Math.max(...elsewhere)} seulement` : '';
-    gaps.push({ kind: 'visa', text: `visa de ${role.person} (« ${role.label} ») manquant sur ${which}${earlier}` });
+    gaps.push({ kind: 'visa', text: `visa ${ofName(role.person)} (« ${role.label} ») manquant sur ${which}${earlier}` });
   }
   return { gaps, version: gaps.length === 0 ? target : null, ...(notes.length > 0 ? { notes } : {}) };
 }

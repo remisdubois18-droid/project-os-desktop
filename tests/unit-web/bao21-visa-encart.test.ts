@@ -115,14 +115,14 @@ describe('encart « Visas » : gestes proposés', () => {
     const h = html({ list: list([mine]) });
     expect(h).not.toContain('data-testid="visa-inscribe-r2"');
     expect(h).toContain('data-testid="visa-inscribe-r3"');
-    expect(h).toContain('Inscrire le visa reçu de Maître Durand');
+    expect(h).toContain('Inscrire le visa reçu : Maître Durand');
     expect(h).toContain('data-testid="visa-close"');
     expect(h).toContain('data-testid="visa-withdraw"');
     const confirm = html({ list: list([mine]), mode: { kind: 'end', end: 'withdraw', circuitId: 'c1' } });
     expect(confirm).toContain('data-testid="visa-end-confirm"');
     expect(confirm).toContain('Le document ne change pas d’état');
     expect(confirm).not.toContain('data-testid="visa-inscribe-r3"');
-    expect(reviewerActions(reviewer({ canChange: true, verdict: 'favorable', inscribed: true, name: 'Durand' }))).toEqual([{ action: 'change', label: 'Changer le visa reçu de Durand' }]);
+    expect(reviewerActions(reviewer({ canChange: true, verdict: 'favorable', inscribed: true, name: 'Durand' }))).toEqual([{ action: 'change', label: 'Changer le visa reçu : Durand' }]);
     expect(reviewerActions(reviewer({}))).toEqual([]);
   });
 
@@ -224,7 +224,7 @@ describe('projet partagé (D-535)', () => {
     const vide: DocReviewList = { ...list([]), members: ['Lucie', 'Paul'] };
     expect(html({ list: vide, mode: { kind: 'open', draft: emptyOpenDraft([{ id: 'v2', version: 2 }], 2) } })).toContain('<option value="Lucie">');
     expect(html({ list: vide })).toContain('visa-open');
-    expect(html({ list: vide, writable: false })).not.toContain('<button');
-    expect(html({ list: partage(moi), writable: false })).not.toContain('<button');
+    expect(html({ list: { ...vide, readOnly: 'Droit manquant' } })).not.toContain('<button');
+    expect(html({ list: { ...partage(moi), readOnly: 'Droit manquant' } })).not.toContain('<button');
   });
 });

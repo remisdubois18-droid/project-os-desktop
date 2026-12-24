@@ -4,7 +4,8 @@
  */
 import { PosError } from '../contracts/errors';
 import type { Loss, Lost } from './page-import';
-import { looksOf, type Look, type PageElement, type PageNode } from './page-tree';
+import { looksOf, startsWithBox, type Look, type PageElement, type PageNode } from './page-tree';
+import { CODE_FILL, MONOSPACE } from './wordml-look';
 import { attr, decodeXml, elements, firstElement, type XmlElement } from './xml';
 
 const REPEAT_MAX = 100;
@@ -17,6 +18,7 @@ const SPACES_MAX = 1000;
 const WEIGHT_MAX = 5_000_000;
 const ELEMENT_WEIGHT = 10;
 const at = attr;
+const shownText = (n: PageNode): string => (typeof n === 'string' ? n : n.children.map(shownText).join(''));
 const times = (e: XmlElement, name: string, max: number) => Math.min(max, Math.max(1, Number(at(e, name)) || 1));
 
 /** Tout le texte d'un élément. */
@@ -27,25 +29,68 @@ const ROLES: Record<string, string> = { Title: 'title', Quotations: 'blockquote'
 const HEX = /^#([\da-f]{6})$/i;
 const DARK = /^#(?:[0-4][\da-f][0-5][\da-f][0-7][\da-f])$/i;
 
+/** Côtés d'un cadre de paragraphe. */
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+/** Aspect qu'une page ne garde pas, mais qui dit le genre d'un paragraphe mis en forme à la main. */
+interface Form extends Partial<Record<(typeof SIDES)[number], boolean>> {
+  /** Taille des caractères, en points. */
+  size?: number;
+  /** Police à chasse fixe. */
+  fixed?: boolean;
+  /** Fond du paragraphe, six chiffres hexadécimaux ; `''` : aucun, ou blanc. */
+  ground?: string;
+  /** Retrait à gauche, en pouces. */
+  indent?: number;
+}
 interface Style {
   look: Look;
+  form: Form;
   parent: string | undefined;
 }
+const INCH: Record<string, number> = { in: 1, cm: 2.54, mm: 25.4, pt: 72 };
+/** Caractères nettement plus grands que ceux du texte : ceux d'un titre. */
+const BIG = 1.25;
+const measure = (raw: string | undefined): [number, string] | undefined => {
+  const m = /^(-?\d{1,6}(?:\.\d{1,6})?)(in|cm|mm|pt)$/.exec(raw ?? '');
+  return m ? [Number(m[1]), m[2]!] : undefined;
+};
+const isFixed = (family: string) => MONOSPACE.test(family.replace(/^['"]/, ''));
 
-/** Listes à numéros, par nom de style et par niveau. */
-type Lists = Map<string, Set<number>>;
+function formOf(t: XmlElement | undefined, p: XmlElement | undefined, fonts: ReadonlyMap<string, boolean>): Form {
+  const name = t && (at(t, 'style:font-name') ?? at(t, 'fo:font-family'));
+  const size = measure(t && at(t, 'fo:font-size'));
+  const indent = measure(p && at(p, 'fo:margin-left'));
+  const ground = p && at(p, 'fo:background-color');
+  const sides = SIDES.map((side): [string, boolean | undefined] => {
+    const line = p && (at(p, `fo:border-${side}`) ?? at(p, 'fo:border'));
+    return [side, line === undefined ? undefined : line !== 'none'];
+  });
+  const found = {
+    ...Object.fromEntries(sides),
+    size: size?.[1] === 'pt' ? size[0] : undefined,
+    fixed: name === undefined ? undefined : (fonts.get(name) ?? isFixed(name)),
+    ground: ground === undefined ? undefined : (HEX.exec(ground)?.[1]?.toUpperCase() ?? '').replace(/^FFFFFF$/, ''),
+    indent: indent && indent[0] / INCH[indent[1]]!,
+  };
+  return Object.fromEntries(Object.entries(found).filter(([, v]) => v !== undefined)) as Form;
+}
 
-function stylesOf(root: XmlElement, automatic: boolean, styles: Map<string, Style>, lists: Lists): void {
+/** Listes à numéros, par nom de style : premier numéro de chaque niveau numéroté. */
+type Lists = Map<string, Map<number, number>>;
+
+function stylesOf(root: XmlElement, automatic: boolean, styles: Map<string, Style>, lists: Lists, fonts: Map<string, boolean>): void {
+  for (const f of elements(root, 'office:font-face-decls').flatMap((d) => elements(d, 'style:font-face'))) fonts.set(at(f, 'style:name') ?? '', at(f, 'style:font-pitch') === 'fixed' || isFixed(at(f, 'svg:font-family') ?? ''));
   for (const group of elements(root)) {
     if (group.name !== 'office:styles' && group.name !== 'office:automatic-styles') continue;
     for (const s of elements(group)) {
-      const name = at(s, 'style:name');
-      if (!name) continue;
+      // Réglages de tout le document : le style sans nom.
+      const name = s.name === 'style:default-style' ? '' : at(s, 'style:name');
+      if (name === undefined) continue;
       if (s.name === 'text:list-style') {
-        lists.set(name, new Set(elements(s, 'text:list-level-style-number').filter((l) => (at(l, 'style:num-format') ?? '') !== '').map((l) => Number(at(l, 'text:level')))));
+        lists.set(name, new Map(elements(s, 'text:list-level-style-number').filter((l) => (at(l, 'style:num-format') ?? '') !== '').map((l) => [Number(at(l, 'text:level')), Number(at(l, 'text:start-value') ?? 1)])));
         continue;
       }
-      if (s.name !== 'style:style') continue;
+      if (s.name !== 'style:style' && s.name !== 'style:default-style') continue;
       const t = firstElement(s, 'style:text-properties');
       const p = firstElement(s, 'style:paragraph-properties');
       const weight = t && at(t, 'fo:font-weight');
@@ -57,6 +102,7 @@ function stylesOf(root: XmlElement, automatic: boolean, styles: Map<string, Styl
       const align = p && at(p, 'fo:text-align');
       styles.set(`${at(s, 'style:family') ?? ''}/${name}`, {
         parent: at(s, 'style:parent-style-name'),
+        form: formOf(t, p, fonts),
         look: looksOf({
           strong: weight === undefined ? undefined : weight === 'bold' || Number(weight) >= 600,
           em: italic === undefined ? undefined : italic !== 'normal',
@@ -91,20 +137,24 @@ export function odtTree(content: XmlElement, stylesRoot: XmlElement | null, lost
   };
   const styles = new Map<string, Style>();
   const lists: Lists = new Map();
-  if (stylesRoot) stylesOf(stylesRoot, false, styles, lists);
-  stylesOf(content, true, styles, lists);
+  const fonts = new Map<string, boolean>();
+  if (stylesRoot) stylesOf(stylesRoot, false, styles, lists, fonts);
+  stylesOf(content, true, styles, lists, fonts);
+  const big = BIG * (styles.get('paragraph/')?.form.size ?? 12);
   /** Aspect d'un style, avec celui de ses parents, et le premier nom qui a un rôle. */
-  const resolve = (family: string, name: string | undefined): { look: Look; role?: string } => {
+  const resolve = (family: string, name: string | undefined): { look: Look; form: Form; role?: string } => {
     let look: Look = {};
+    let form: Form = {};
     let role: string | undefined;
     for (let k = 0; name !== undefined && k < 20; k++) {
       role ??= family === 'paragraph' ? ROLES[name] : undefined;
       const style = styles.get(`${family}/${name}`);
       if (!style) break;
       look = { ...style.look, ...look };
+      form = { ...style.form, ...form };
       name = style.parent;
     }
-    return { look, ...(role ? { role } : {}) };
+    return { look, form, ...(role ? { role } : {}) };
   };
 
   const inline = (e: XmlElement): PageNode[] => e.children.flatMap((n) => (n.type === 'element' ? one(n) : n.type === 'text' ? [decodeXml(n.raw)] : []));
@@ -163,7 +213,7 @@ export function odtTree(content: XmlElement, stylesRoot: XmlElement | null, lost
       case 'text:p':
         return paragraph(e);
       case 'text:list':
-        return list(e, at(e, 'text:style-name'), 1);
+        return list(e, at(e, 'text:style-name'), 1, reached(e));
       case 'table:table':
         return [make('table', rows(e))];
       default:
@@ -174,30 +224,88 @@ export function odtTree(content: XmlElement, stylesRoot: XmlElement | null, lost
     }
   };
 
-  const paragraph = (e: XmlElement): PageNode[] => {
+  /** Case à cocher à ce niveau de retrait. */
+  const boxed = (inner: PageNode[], depth: number): PageElement => {
+    let item = make('ul', [make('li', inner)]);
+    for (let k = depth; k > 0; k--) item = make('ul', [make('li', [item])]);
+    return item;
+  };
+
+  /** Comment le texte d'un paragraphe est écrit. `heavy`, `code` : tout ; `big`, `fixed` : une partie au moins. */
+  const writing = (e: XmlElement, look: Look, form: Form) => {
+    const seen = { heavy: true, code: true, big: false, fixed: false };
+    let text = false;
+    const visit = (x: XmlElement, strong: boolean, size: number, fixed: boolean) => {
+      for (const n of x.children) {
+        // Le signe d'une case a sa propre police : elle ne dit rien du texte.
+        if (n.type === 'text' && !/^[\s☐☑☒]*$/.test(decodeXml(n.raw))) {
+          text = true;
+          seen.heavy &&= strong && size >= big;
+          seen.code &&= fixed;
+          seen.big ||= size >= big;
+          seen.fixed ||= fixed;
+        } else if (n.type === 'element' && !/^(?:draw:|office:|text:note$)/.test(n.name)) {
+          const own = n.name === 'text:span' ? resolve('text', at(n, 'text:style-name')) : null;
+          visit(n, own?.look.strong ?? strong, own?.form.size ?? size, own?.form.fixed ?? fixed);
+        }
+      }
+    };
+    visit(e, look.strong ?? false, form.size ?? 0, form.fixed ?? false);
+    return { ...seen, heavy: text && seen.heavy, code: text && seen.code };
+  };
+
+  /** `top` : le paragraphe est posé dans la page même ; `first` : il en est le premier. */
+  const paragraph = (e: XmlElement, top = false, first = false): PageNode[] => {
     const name = at(e, 'text:style-name');
-    const { look, role } = resolve('paragraph', name);
+    const { look, form, role: named } = resolve('paragraph', name);
     const inner = inline(e);
     // Case à cocher écrite par Project OS (D-593) : son retrait est dans le nom du style.
     const depth = /^Case([0-8])(?:_|$)/.exec(name ?? '')?.[1];
-    if (depth !== undefined) {
-      let item = make('ul', [make('li', inner)]);
-      for (let k = Number(depth); k > 0; k--) item = make('ul', [make('li', [item])]);
-      return [item];
-    }
-    if (role === 'hr') return textOf(e).trim() ? [make('p', inner)] : [make('hr')];
+    if (depth !== undefined) return [boxed(inner, Number(depth))];
+    if (named === 'hr') return textOf(e).trim() ? [make('p', inner)] : [make('hr')];
+    // Mise en forme directe, sans style nommé (LibreOffice écrit ainsi un fichier Word) : mêmes signes que dans `wordml-look.ts`.
+    const hand = writing(e, look, form);
+    const sides = SIDES.filter((s) => form[s]);
+    const ruled = !form.ground && sides.length > 0;
+    const empty = inner.every((n) => typeof n === 'string' && !n.trim());
+    if (!named && empty && ruled && (sides.join() === 'bottom' || sides.join() === 'top')) return [make('hr')];
+    const role = named ?? (first && hand.heavy ? 'title' : form.ground ? (hand.code || form.ground === CODE_FILL ? 'pre' : 'aside') : sides.join() === 'left' ? 'blockquote' : sides.length === 4 ? 'aside' : undefined);
+    if (role === undefined && ruled && !empty) lost.add('rule');
     if (role === 'title') return [make('title', inner, looksOf({ align: look.align }))];
-    // Le style d'une citation ou d'un encadré dit déjà son aspect.
-    return [make(role ?? 'p', inner, role ? looksOf({ align: look.align, breakBefore: look.breakBefore, breakAfter: look.breakAfter }) : look)];
+    if (role !== 'pre' && (hand.big || hand.fixed)) lost.add('font');
+    // Case en retrait : même règle que pour un fichier Word, un niveau par quart de pouce.
+    const level = top && !role && startsWithBox(inner.map(shownText).join('').trimStart()) ? Math.min(8, Math.round((form.indent ?? 0) * 4) - 1) : 0;
+    if (level > 0) return [boxed(inner, level)];
+    // Gris que Project OS donne à une citation : la page a le sien.
+    if (role === 'blockquote' && !named) for (const n of inner) if (typeof n !== 'string' && n.look.color === '595959') n.look = { ...n.look, color: '' };
+    // Le style nommé d'une citation ou d'un encadré dit déjà son aspect.
+    return [make(role ?? 'p', inner, named ? looksOf({ align: look.align, breakBefore: look.breakBefore, breakAfter: look.breakAfter }) : look)];
   };
 
-  const list = (e: XmlElement, style: string | undefined, level: number): PageNode[] => {
+  /** Derniers numéros des listes lues, par niveau : une liste peut en continuer une autre, dite par son repère ou par son style. */
+  const numbers = new Map<string, number[]>();
+  const reached = (e: XmlElement): number[] => {
+    const [style, id, after] = [at(e, 'text:style-name') ?? '', at(e, 'xml:id'), at(e, 'text:continue-list')];
+    const counts = (after !== undefined ? numbers.get(`#${after}`) : at(e, 'text:continue-numbering') === 'true' ? numbers.get(style) : undefined) ?? [];
+    numbers.set(style, counts);
+    if (id !== undefined) numbers.set(`#${id}`, counts);
+    return counts;
+  };
+  const list = (e: XmlElement, style: string | undefined, level: number, counts: number[]): PageNode[] => {
     const items = elements(e).filter((i) => i.name === 'text:list-item' || i.name === 'text:list-header');
+    const inside = (i: XmlElement) => elements(i).flatMap((c) => (c.name === 'text:list' ? list(c, at(c, 'text:style-name') ?? style, level + 1, counts) : one(c)));
     // Intertitres numérotés : LibreOffice les range dans une liste ; ce sont des intertitres.
-    if (items.some((i) => elements(i, 'text:h').length > 0)) return items.flatMap((i) => elements(i).flatMap((c) => (c.name === 'text:list' ? list(c, at(c, 'text:style-name') ?? style, level + 1) : one(c))));
-    return [make(style !== undefined && lists.get(style)?.has(level) ? 'ol' : 'ul', items.map((i) => {
-      const start = at(i, 'text:start-value');
-      return make('li', elements(i).flatMap((c) => (c.name === 'text:list' ? list(c, at(c, 'text:style-name') ?? style, level + 1) : one(c))), {}, start ? { value: start } : {});
+    if (items.some((i) => elements(i, 'text:h').length > 0)) return items.flatMap(inside);
+    const first = style === undefined ? undefined : lists.get(style)?.get(level);
+    return [make(first === undefined ? 'ul' : 'ol', items.map((i) => {
+      // Un élément sans texte à lui ne sert qu'à porter une liste plus profonde : il n'a pas de numéro.
+      const own = elements(i).some((c) => c.name !== 'text:list');
+      if (own) {
+        counts.length = Math.min(counts.length, level);
+        counts[level - 1] = Number(at(i, 'text:start-value') ?? (counts[level - 1] ?? (first ?? 1) - 1) + 1);
+      }
+      const value = own ? { value: String(counts[level - 1]) } : undefined;
+      return make('li', inside(i), {}, value);
     }))];
   };
 
@@ -218,7 +326,9 @@ export function odtTree(content: XmlElement, stylesRoot: XmlElement | null, lost
   if (master && elements(master, 'style:master-page').some((m) => elements(m).some((h) => /^style:(?:header|footer)/.test(h.name) && textOf(h).trim() !== ''))) lost.add('running');
   const body = firstElement(content, 'office:body');
   const text = body && firstElement(body, 'office:text');
-  const nodes = text ? elements(text).flatMap(one) : [];
+  const parts = text ? elements(text) : [];
+  const head = parts.find((e) => e.name !== 'text:tracked-changes' && textOf(e).trim() !== '');
+  const nodes = parts.flatMap((e) => (e.name === 'text:p' ? paragraph(e, true, e === head) : one(e)));
   // Texte préformaté : LibreOffice écrit un paragraphe par ligne ; c'est un seul passage de code.
   const joined: PageNode[] = [];
   for (const n of nodes) {

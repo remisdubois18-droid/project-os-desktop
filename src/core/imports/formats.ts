@@ -48,7 +48,7 @@ export const IMPORTS_FORMATS: readonly FormatDeclaration[] = [
   {
     format: 'odb', module: 'imports',
     operations: {
-      import: { state: 'covered', fidelity: 2, partial: 'Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird', proofs: ['tests/integration/imports-odb.test.ts'], detail: 'Une table locale HSQLDB ou Firebird choisie, valeurs typées sans aller-retour CSV, pertes/exclusions explicites ; simulation, transaction, source conservée, provenance et annulation.' },
+      import: { state: 'covered', fidelity: 2, partial: 'Sous Linux seulement, avec un lecteur facultatif ; ailleurs, copier la table dans LibreOffice Calc, l’enregistrer en XLSX ou CSV, puis l’importer', proofs: ['tests/integration/imports-odb.test.ts'], detail: 'Une table locale HSQLDB ou Firebird choisie, valeurs typées sans aller-retour CSV, pertes/exclusions explicites ; simulation, transaction, source conservée, provenance et annulation.' },
     },
     limits: [
       'Lecteur facultatif Debian 13 amd64 seulement : Base 25.2, Python 3.13/pyuno, Java 21, HSQLDB 1.8 et Firebird 4.0, Bubblewrap 0.12.0 installés séparément. Deux témoins et versions vérifiés avant disponibilité ; aucun repli sans confinement ni téléchargement pendant un import. Dernière preuve réelle : 5 décembre 2026, sur Debian 13.8 avec LibreOffice 25.2.3. LibreOffice 26.8, apporté par les mises à jour de sécurité de Debian 13 depuis le 30 novembre 2026, n’est pas qualifié : le lecteur y reste indisponible. Hors Debian 13, l’écran indique la conduite : ouvrir la base dans LibreOffice Base, copier la table dans Calc, l’enregistrer en XLSX ou CSV, puis l’importer.',

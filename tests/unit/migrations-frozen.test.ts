@@ -375,6 +375,8 @@ const INTEGRATED: Record<string, string> = {
   'ui.0004_unsaved_about': '9eaa877fc5643d50ce00eb1b105fe704586df377384657d68b0a1601418efe73',
   // RCD-11 (même audit) : trois tables du mode équipe et la colonne de compte des personnes, que plus rien ne lisait.
   'ui.0005_drop_team_tables': 'a2eb5890fdc1e45334dca0ad0ef206ff0bf57604dfb0e4ee2628c489757270bf',
+  // Relecture d'ensemble de la version 2 : brouillon d'un document ou d'une méthode gardé pendant l'écriture, table propre au poste.
+  'ui.0006_drafts': '6ab3f0c08d9ee555b582c522bcdf3f326b0417e399febde41d4af24cdc2d34fa',
   'people.0006_drop_account': '3e82d6c6fd186e0552fd2ee55c6b70f60f4b327e51232b446491af73df413a7e',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',

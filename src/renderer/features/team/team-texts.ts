@@ -1,6 +1,7 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
 import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
+import { ofName } from '../../../core/domain/text';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
 import { plural } from '../../components/text';
@@ -120,7 +121,7 @@ export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, befo
   if (after.kind === 'none') {
     return member.me
       ? { title: 'Retirer votre propre accès ?', message: 'Vous ne recevrez plus rien de ce projet. Ce que vous avez déjà reçu reste ici.', confirmLabel: 'Retirer mon accès', cancelLabel: 'Annuler' }
-      : { title: `Retirer l’accès de ${member.name} ?`, message: `Plus rien de ce projet ne lui sera envoyé. ${KEEPS_RECEIVED}`, confirmLabel: 'Retirer l’accès', cancelLabel: 'Annuler' };
+      : { title: `Retirer l’accès ${ofName(member.name)} ?`, message: `Plus rien de ce projet ne lui sera envoyé. ${KEEPS_RECEIVED}`, confirmLabel: 'Retirer l’accès', cancelLabel: 'Annuler' };
   }
   if (after.kind === 'owner') {
     return {
@@ -162,11 +163,10 @@ export function carriedNote(carried: TeamCarried): string | null {
   return 'À l’ancien endroit, des envois étaient abîmés ou mal signés. Ils n’ont pas été repris. Gardez l’ancien endroit tel quel. Chaque ordinateur renverra ce qu’il peut quand il aura changé à son tour.';
 }
 
-/** « Ordinateur de Camille », « Ordinateur d’Inès » (le h, muet ou non, garde « de »). */
+/** « Ordinateur de Camille », « Ordinateur d’Inès ». */
 export function defaultDeviceLabel(person: string): string {
   const name = person.trim();
-  if (name === '') return 'Mon ordinateur';
-  return /^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `Ordinateur d’${name}` : `Ordinateur de ${name}`;
+  return name === '' ? 'Mon ordinateur' : `Ordinateur ${ofName(name)}`;
 }
 
 /** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */

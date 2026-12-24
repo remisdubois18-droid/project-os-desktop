@@ -58,12 +58,12 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
     await creerLivrable(page, 'Note de cadrage');
     const lien = page.locator('[data-deliverable-item="create"]');
-    await expect(lien).toContainText('Le livrable L-1 « Note de cadrage » est créé dans la rubrique « Livrables » et relié à ce document.');
-    await expect(lien).toContainText('Passer ce document à « Terminé » valide le livrable pour le jalon');
+    await expect(lien).toContainText('L’élément L-1 « Note de cadrage » est créé dans la rubrique « Livrables » et relié à ce document.');
+    await expect(lien).toContainText('Passer ce document à « Terminé » fait aussi passer cet élément à « Validé » pour le jalon');
     await shot(page, 'b6-livrable-relie');
     const livrables = await api<Item[]>(page, 'items.list', { projectId: p.id, typeKeys: ['livrable'] });
     expect(livrables.map((l) => [l.ref, l.title, l.state, l.phase])).toEqual([['L-1', 'Note de cadrage', 'a_produire', 'cadrage']]);
-    await ongletProjet(page, 'Livrables');
+    await ongletProjet(page, 'Livrables', { exact: true });
     await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: /Note de cadrage/ }).click();
     await expect(dialog.getByTestId('related-items')).toContainText('Note de cadrage');
     await page.keyboard.press('Escape');

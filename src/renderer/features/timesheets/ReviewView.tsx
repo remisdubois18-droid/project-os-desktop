@@ -5,6 +5,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { TimesheetReviewPeriodRow, TimesheetReviewSettings } from '../../../core/contracts/api/timesheets';
+import { ofName } from '../../../core/domain/text';
 import { formatAmount } from '../../../core/finance/format';
 import { changedSinceText, decisionText, REVIEW_PERIOD_LABELS, REVIEW_PERIODS, reviewSettingText, TIME_NOTE_MAX, type ReviewMode, type ReviewPeriod } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
@@ -115,8 +116,8 @@ export function ReviewView(props: ReviewViewProps) {
             <tbody>
               {settings.periods.map((r) => {
                 const who = r.name ?? 'personne retirée de la liste';
-                const of = `les temps de ${who} ${periodText(r)}`;
-                const ofThe = `des temps de ${who} ${periodText(r)}`;
+                const of = `les temps ${ofName(who)} ${periodText(r)}`;
+                const ofThe = `des temps ${ofName(who)} ${periodText(r)}`;
                 return (
                   <tr key={keyOf(r)} data-state={r.state}>
                     <th scope="row">{who}</th>
