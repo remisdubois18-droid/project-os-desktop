@@ -118,6 +118,15 @@ describe('chemin d’un fichier', () => {
     await rouvrir(a);
   }, 90_000);
 
+  it('emprunté à une autre pièce, ou tiré d’un identifiant qui n’en est pas un : la pièce ne se montre pas', async () => {
+    const { a, b, projet, fiche: id } = await equipe({ taches: 'edit' });
+    const piece = (cle: string, relative_path: string): TeamRow => plein(b, 'card_files', { id: cle, item_id: id, project_id: projet, file_name: 'x.pdf', relative_path, sha256: 'a'.repeat(64), size: 1, added_at: quand, added_by: 'Bao' });
+    const [juste, autre] = [idDe(b), idDe(b)];
+    const faux = `../../../../../../../x/${idDe(b).slice(23)}`;
+    a.recevoir([await forger(b, projet, [piece(juste, `files/cards/${id}/${juste}-x.pdf`), piece(autre, `files/cards/${id}/${juste}-x.pdf`)]), await forger(b, projet, [piece(faux, `files/cards/${id}/${faux}-x.pdf`)])]);
+    expect(a.s.db.all('SELECT id FROM card_files')).toEqual([{ id: juste }]);
+  }, 90_000);
+
   it('déjà dans la base, il ne ferme pas l’Espace de travail et n’empêche pas la sauvegarde', async () => {
     const { a, fiche: id, projet } = await equipe({});
     a.s.tx(() => a.s.db.run("INSERT INTO document_versions (id, document_id, project_id, version, source, file_name, relative_path, size, sha256, content_text, created_at, created_by) VALUES (?, ?, ?, 1, 'imported', 'v1-x.docx', '../../x.docx', 1, ?, '', ?, 'Bao')", newId(), id, projet, 'a'.repeat(64), quand));
@@ -398,6 +407,31 @@ describe('changement de version de méthode avec une fiche abîmée', () => {
 });
 
 describe('version de méthode réécrite', () => {
+  it('elle arrive après le projet et ses fiches : rien ne se montre avant, et les fiches se lisent selon elle ensuite', async () => {
+    const [a, b] = (await postes('Ana', 'Bao')) as [Poste, Poste];
+    a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true), device: ordinateur(a) }]);
+    suivre([a, b], { kind: 'team' } as never);
+    b.recevoir(a.envoyer());
+    for (const [version, champ] of [['1.0.0', 'un'], ['1.1.0', 'deux']] as const) await a.app.call('methods.importDefinition', { definition: { ...avecChamp(a, champ), version } } as never);
+    const projet = (await a.app.call('projects.create', { name: 'P', methodKey: 'essai.commune', methodVersion: '1.0.0' } as never)).id;
+    const f = (await a.app.call('items.create', { projectId: projet, typeKey: 'action', title: 'F', fields: { un: 'x' } } as never)) as { id: string };
+    const scope = a.changes.shareProject(projet);
+    suivre([b], scope);
+    const lots = a.envoyer();
+    const [methodes, projets] = [lots.filter((e) => e.header.scope.kind === 'team'), lots.filter((e) => e.header.scope.kind === 'project')];
+    expect([methodes.length > 0, projets.length > 0]).toEqual([true, true]);
+    b.recevoir(projets);
+    expect(b.s.db.all('SELECT 1 AS x FROM items')).toEqual([]);
+    b.recevoir(methodes);
+    expect((await b.app.call('items.get', { id: f.id })).fields).toMatchObject({ un: 'x' });
+    memeEtat([a, b], scope);
+    // Le projet passe à une version qui n'a pas ce champ, sans que la fiche soit écrite : elle se relit chez qui le reçoit.
+    a.s.tx(() => void a.s.db.run("UPDATE projects SET method_version = '1.1.0' WHERE id = ?", projet));
+    b.recevoir(a.envoyer());
+    expect((await b.app.call('items.get', { id: f.id })).fields).not.toHaveProperty('un');
+    expect(miseDeCote(b, 'items')).toEqual([{ reason: 'invalid', hidden: 0 }]);
+  }, 90_000);
+
   it('un projet gardé pour soi, qui la suit, se lit encore', async () => {
     const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
     const [a, b, c] = liste;

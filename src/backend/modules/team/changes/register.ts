@@ -340,7 +340,7 @@ export function idMark(deviceId: string): string {
   if (mark === undefined) marks.set(deviceId, (mark = scryptSync(deviceId, 'project-os/marque', 6, { N: 16_384, r: 8, p: 1 }).toString('hex')));
   return mark;
 }
-export const isMadeBy = (id: string, deviceId: string): boolean => id.length === 36 && id.endsWith(idMark(deviceId));
+export const isMadeBy = (id: string, deviceId: string): boolean => UUID_PATTERN.test(id) && id.endsWith(idMark(deviceId));
 
 /** Aussi ce que les droits (D-535) lisent d'une ligne effacée : origine d'une proposition, cartes et règle d'une avance automatique. */
 const FACT_NAME = /^(id|type_key|kind|entity_kind|source_kind|target_type_key|card|next_card|series|rule|flow|item|undone)$|_id$/;
