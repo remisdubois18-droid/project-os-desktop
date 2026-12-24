@@ -344,16 +344,15 @@ function captureALaFermeture(app: ElectronApplication, page: Page): void {
 }
 
 /**
- * Capture d'écran du guide (`test-results/screens/<name>.png`). `hideNotifications` : les notifications éphémères
- * (`.toasts`) sont masquées sur la seule image, sans être fermées ni attendues (demande S-3, MC33-S-5 : notifications
- * empilées d'étapes précédentes qui couvrent l'écran). Par défaut, l'image montre l'écran tel quel (une notification
- * peut être le sujet de la capture).
+ * Capture d'écran du guide (`test-results/screens/<name>.png`). Les notifications éphémères (`.toasts`) sont masquées sur la
+ * seule image, sans être fermées ni attendues (demande S-3, MC33-S-5) : celles des étapes précédentes s'empilent et couvrent
+ * l'écran. `hideNotifications: false` les montre, quand une notification est le sujet de la capture.
  */
 export async function shot(page: Page, name: string, options: { hideNotifications?: boolean } = {}): Promise<void> {
   await page.screenshot({
     path: `test-results/screens/${name}.png`,
     fullPage: false,
-    ...(options.hideNotifications ? { style: '.toasts { visibility: hidden !important; }' } : {}),
+    ...((options.hideNotifications ?? true) ? { style: '.toasts { visibility: hidden !important; }' } : {}),
   });
 }
 
