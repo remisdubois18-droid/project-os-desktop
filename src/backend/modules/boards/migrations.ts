@@ -264,6 +264,50 @@ export const boardsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'boards.0010_look',
+    description: 'Présentation du tableau : couleur, consigne et minimum des colonnes, couvertures des cartes, affichages gardés (D-551, D-552). Trois tables neuves et vides',
+    up(db) {
+      db.exec(`
+        -- boards.0010_look : repères du tableau (D-66) ; rien du projet ne les lit. Ni clé étrangère vers la colonne, la carte ou la pièce
+        -- (un rejeu applique ce qu'il reçoit ; la lecture joint les lignes réelles et écarte une ligne forgée).
+        CREATE TABLE board_column_looks (
+          column_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          color TEXT,
+          note TEXT NOT NULL DEFAULT '',
+          min_cards INTEGER,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX board_column_looks_project ON board_column_looks (project_id, view_key);
+        CREATE TABLE board_card_covers (
+          item_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          color TEXT,
+          file_id TEXT,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          CHECK ((color IS NULL) <> (file_id IS NULL))
+        );
+        CREATE INDEX board_card_covers_project ON board_card_covers (project_id);
+        CREATE TABLE board_views (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          view_key TEXT NOT NULL,
+          name TEXT NOT NULL,
+          config TEXT NOT NULL,
+          is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX board_views_project ON board_views (project_id, view_key);
+      `);
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------------------------------------- boards.0004 */

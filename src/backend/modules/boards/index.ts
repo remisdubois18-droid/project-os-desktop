@@ -11,6 +11,7 @@ import { BoardService } from './service';
 import { BoardTemplateService } from './templates';
 import { BoardSortCopyService } from './sort-copy';
 import { BoardStatusChoiceService } from './status-choice';
+import { BoardLookService } from './look';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
@@ -19,6 +20,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
   const t = () => ctx.requireSession().service('boards.templates', (s) => new BoardTemplateService(s));
   const sc = () => ctx.requireSession().service('boards.sortcopy', (s) => new BoardSortCopyService(s));
   const sf = () => ctx.requireSession().service('boards.statuschoice', (s) => new BoardStatusChoiceService(s));
+  const l = () => ctx.requireSession().service('boards.look', (s) => new BoardLookService(s));
   return {
     'board.get': (p) => b().get(p.projectId, p.viewKey),
     'board.createColumn': (p) => b().createColumn(p),
@@ -47,13 +49,20 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.archiveTemplate': (p) => t().archiveTemplate(p),
     'board.restoreTemplate': (p) => t().restoreTemplate(p),
     'board.setStatusChoice': (p) => sf().set(p),
+    'board.getLook': (p) => l().getLook(p.projectId, p.viewKey),
+    'board.setColumnLook': (p) => l().setColumnLook(p),
+    'board.setCover': (p) => l().setCover(p),
+    'board.saveView': (p) => l().saveView(p),
+    'board.removeView': (p) => l().removeView(p),
+    'board.setDefaultView': (p) => l().setDefaultView(p),
+    'board.getFlow': (p) => l().getFlow(p.projectId, p.viewKey),
   };
 }
 
 export const boardsModule: BackendModule = {
   id: 'boards',
-  /** Suppression définitive (D-326) : place, état « terminée » et archivage de la carte d'un élément effacé. */
-  purgeItemData: (session, { itemIds }) => owned(...['board_placements', 'board_done', 'board_archived_cards'].map((t) => deleteRowsWhere(session.db, t, 'item_id', itemIds))),
+  /** Suppression définitive (D-326) : place, état « terminée », archivage et couverture de la carte d'un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(...['board_placements', 'board_done', 'board_archived_cards', 'board_card_covers'].map((t) => deleteRowsWhere(session.db, t, 'item_id', itemIds))),
   migrations: boardsMigrations,
   createHandlers: createBoardHandlers,
   /**
@@ -73,8 +82,10 @@ export const boardsModule: BackendModule = {
    * identifiants créés par `session.newEntityId()` (imposés au rejeu), valeurs absolues.
    * `board_done` (D3) : case « Terminé » d'une carte, clé = la carte (existante : aucun identifiant créé), posée en valeur absolue.
    * `board_status_choice` (l3-6, D-293) : choix « déplacer une carte change son statut », clé = le projet, posé en valeur absolue.
+   * `board_column_looks`, `board_card_covers`, `board_views` (D-551, D-552) : présentation des colonnes, couvertures et affichages gardés ;
+   * posés en valeur absolue, l'identifiant d'un affichage est créé par `session.newEntityId()`.
    */
-  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake', 'board_card_templates', 'board_card_template_labels', 'board_card_template_entries', 'board_status_choice'] },
+  replication: { replicatedTables: ['board_columns', 'board_placements', 'board_display', 'board_limits', 'board_done', 'board_archived_cards', 'board_archived_columns', 'board_intake', 'board_card_templates', 'board_card_template_labels', 'board_card_template_entries', 'board_status_choice', 'board_column_looks', 'board_card_covers', 'board_views'] },
   tableScopes: {
     board_columns: { kind: 'project', project: { column: 'project_id' } },
     board_placements: { kind: 'project', project: { column: 'project_id' } },
@@ -88,5 +99,8 @@ export const boardsModule: BackendModule = {
     board_card_template_labels: { kind: 'project', project: { column: 'project_id' } },
     board_card_template_entries: { kind: 'project', project: { column: 'project_id' } },
     board_status_choice: { kind: 'project', project: { column: 'project_id' } },
+    board_column_looks: { kind: 'project', project: { column: 'project_id' } },
+    board_card_covers: { kind: 'project', project: { column: 'project_id' } },
+    board_views: { kind: 'project', project: { column: 'project_id' } },
   },
 };
