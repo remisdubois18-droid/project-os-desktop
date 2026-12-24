@@ -126,7 +126,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   await page.getByLabel('Destination de la colonne « Fin »').selectOption('field:echeance');
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(page.getByRole('heading', { name: '3. Aperçu (rien n’est encore enregistré)' })).toBeVisible();
-  await expect(page.locator('tr[data-line="1"] [data-imports="avancement"]')).toHaveText('avancement : 60 %, début réel 2025-10-13');
+  await expect(page.locator('tr[data-line="1"] [data-imports="avancement"]')).toHaveText('avancement : 60 %, début réel 13/10/2025');
   await expect(page.getByTestId('imports-reference-rows')).toContainText('Les dates de référence de 2 tâches seront enregistrées comme nouvelle référence du projet');
   await expect(page.getByTestId('imports-links-summary')).toHaveText('1 lien sera créé, 0 ignoré.');
   await shot(page, 'd337-03-import-apercu');

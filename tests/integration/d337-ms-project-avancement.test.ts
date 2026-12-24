@@ -154,7 +154,7 @@ describe('import d’un planning avec son avancement et sa référence', () => {
     const upd = await app.call('imports.preview', { target: { projectId }, sourcePath: path, typeKey: 'action', settings });
     const m = upd.rows.find((r) => r.title === 'Maquetter')!;
     expect(m.status).toBe('update');
-    expect(m.changes).toEqual([{ label: 'Avancement', before: '30 %, début réel 2026-01-12', after: '60 %, début réel 2026-01-12' }]);
+    expect(m.changes).toEqual([{ label: 'Avancement', before: '30 %, début réel 12/01/2026', after: '60 %, début réel 12/01/2026' }]);
     // « Futur » (créée à la première importation, sans avancement) est laissée de côté : seule Maquetter change.
     const skipFutur: ImportSettings = { ...settings, decisions: Object.fromEntries(upd.rows.filter((r) => r.title === 'Futur').map((r) => [String(r.index), 'skip' as const])) };
     const confirmed = await app.call('imports.preview', { target: { projectId }, sourcePath: path, typeKey: 'action', settings: skipFutur });

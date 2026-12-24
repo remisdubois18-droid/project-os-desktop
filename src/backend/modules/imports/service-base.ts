@@ -2,6 +2,7 @@
  * Imports — socle du service : contexte de la cible, écriture d'une ligne, lots, retours en arrière permis et lecture des lots (US-053).
  */
 import { jsonEqual } from '../../../core/domain/canonical';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import type { ImportBatch, ImportBatchDetail, ImportDelimiter, ImportEncoding, ImportOutcome, ImportRowResult, ImportSettings, ImportTarget } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -271,7 +272,7 @@ export abstract class ImportServiceBase {
 
   /** Motifs qui concernent tout le lot et dispensent d'examiner les lignes (déjà annulé, documents). */
   protected lotBlockers(b: BatchRow): string[] {
-    if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
+    if (b.reverted_at) return [`Ce lot a déjà été annulé le ${formatDateFr(toIsoDate(new Date(b.reverted_at)))} par ${b.reverted_by}.`];
     // S06 (s06-versions) : un lot de documents s'annule comme un lot d'objets — chaque document créé par le lot est retiré
     // (suppression logique, ses versions restent rangées) s'il n'a changé ni reçu de version depuis (`rowBlockers`). Une
     // exception, refusée avant toute écriture : un lot dont une ligne « créé » désigne un document qui ne porte pas la provenance de ce lot (lot enregistré sans

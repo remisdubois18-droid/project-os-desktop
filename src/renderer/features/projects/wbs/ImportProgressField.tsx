@@ -16,11 +16,6 @@ export function referenceRowsText(n: number): string {
   return `Les dates de référence de ${n} ${n > 1 ? 'tâches' : 'tâche'} seront enregistrées comme nouvelle référence du projet (sauf si la plus récente a déjà ces dates).`;
 }
 
-/** Avancement d'une ligne, en mots : « 40 %, début réel 2026-01-12 ». */
-export function rowProgressText(p: NonNullable<ImportPreview['rows'][number]['progress']>): string {
-  return [`${p.percentComplete} %`, p.actualStart ? `début réel ${p.actualStart}` : null, p.actualEnd ? `fin réelle ${p.actualEnd}` : null].filter(Boolean).join(', ');
-}
-
 export function ImportProgressField({ preview, settings, onChange }: { preview: ImportPreview; settings: ImportSettings; onChange: (s: ImportSettings) => void }) {
   const offered = offersHierarchy(preview.source);
   const unset = settings.keepProgress === undefined;
