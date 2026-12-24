@@ -17,6 +17,7 @@ import type { Catalog, Row } from './catalog';
 import { rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
+import { tidyScope, type ScopeReports } from './tidy';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
 export interface JudgedLot {
@@ -70,6 +71,8 @@ export class TeamChanges {
   private law: TeamLaw | null = null;
   /** Transaction qui range ce qui est reçu : rien de ce qu'elle écrit n'est une saisie d'ici. */
   private receiving = false;
+  /** Lignes à remettre en accord après le relevé du geste en cours : un acte écrit ici a changé un verdict. */
+  private unsettled: Place[] = [];
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -110,9 +113,14 @@ export class TeamChanges {
 
   private start(): void {
     this.s.setTransactionHooks({
-      afterBegin: () => this.capture.install(),
+      afterBegin: () => {
+        this.unsettled = [];
+        this.capture.install();
+      },
       beforeCommit: () => {
-        if (!this.receiving) this.commit();
+        if (this.receiving) return;
+        this.commit();
+        if (this.unsettled.length > 0) this.arranger.settle(this.unsettled.splice(0));
       },
     });
   }
@@ -130,7 +138,7 @@ export class TeamChanges {
 
   /** Lot d'actes de l'équipe, dans la transaction en cours ou la sienne. */
   act(acts: readonly TeamAct[]): void {
-    this.s.tx(() => this.write(TEAM, [], [], acts, newId()));
+    this.s.tx(() => this.unsettled.push(...this.write(TEAM, [], [], acts, newId())));
   }
 
   /** Partage ce que l'équipe a en commun sur ce poste (méthodes, modèles, jours de travail) : une fois, par celui qui crée l'équipe. */
@@ -147,7 +155,7 @@ export class TeamChanges {
       if (this.register.scopes().some((x) => x.project === projectId)) throw new PosError('CONFLICT', 'Ce projet est déjà partagé avec l’équipe.');
       if (this.s.db.get('SELECT 1 AS x FROM team_scopes WHERE scope = ?', key)) this.s.db.run('UPDATE team_scopes SET closed_at = NULL WHERE scope = ?', key);
       else this.register.addScope(scope, this.s.now());
-      this.write(TEAM, [], [], [{ kind: 'project-share', project: scope }, ...acts], newId());
+      this.unsettled.push(...this.write(TEAM, [], [], [{ kind: 'project-share', project: scope }, ...acts], newId()));
       this.writeAll(this.capture.whole(key, projectId));
     });
     return scope;
@@ -544,6 +552,11 @@ export class TeamChanges {
       else this.s.db.run('DELETE FROM team_heads WHERE scope = ? AND device_id = ?', scope, deviceId);
       this.arranger.settle(places);
     });
+  }
+
+  /** Retire du registre ce qui a été effacé pour de bon et que plus personne ne peut encore toucher. Vrai : des contenus sont partis. */
+  tidy(scope: string, reports: ScopeReports): boolean {
+    return this.s.tx(() => tidyScope(this.s.db, this.catalog, this.register, this.capture, scope, reports));
   }
 
   /** Lots déjà jugés dont un acte change le verdict. */

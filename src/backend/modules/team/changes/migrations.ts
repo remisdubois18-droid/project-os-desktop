@@ -123,6 +123,8 @@ export const changesMigrations: Migration[] = [
           purge_id TEXT NOT NULL,
           stamp TEXT NOT NULL,
           target INTEGER NOT NULL CHECK (target IN (0, 1)),
+          -- 1 : son contenu a aussi quitté le registre.
+          tidied INTEGER NOT NULL DEFAULT 0 CHECK (tidied IN (0, 1)),
           PRIMARY KEY (id, scope, device_id, seq)
         );
 
