@@ -1,0 +1,131 @@
+/** Le mode équipe assemblé : de vrais Espaces de travail, de vraies clés, un vrai dossier partagé, et la boucle d'échange de l'application. */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { idMark } from '../../src/backend/modules/team/changes/register';
+import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
+import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
+import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
+import type { WorkspaceSession } from '../../src/backend/workspace/session';
+import { TEAM_LIMITS } from '../../src/core/contracts/team';
+import { setIdMaker } from '../../src/core/domain/ids';
+import { testEnv, type TestEnv } from './backend';
+
+/** Un ordinateur : son application, son coffre. Un seul processus les porte tous : chaque demande reprend la marque du sien. */
+export class Ordinateur {
+  readonly coffre = new MemorySecretStore();
+  app!: BackendApp;
+  constructor(readonly env: TestEnv, readonly nom: string) {}
+  get espace(): string {
+    return join(this.env.root, `${this.nom}-espace`);
+  }
+  async demarre(neuf = true): Promise<this> {
+    this.app = this.env.makeApp({ secrets: this.coffre, settingsDir: join(this.env.root, this.nom), defaultUserName: this.nom });
+    await (neuf ? this.app.call('workspace.create', { directory: this.espace, name: this.nom }) : this.app.call('workspace.open', { directory: this.espace }));
+    return this;
+  }
+  get s(): WorkspaceSession {
+    return this.app.requireSession();
+  }
+  call: BackendApp['call'] = (...args) => {
+    this.marque();
+    return this.app.call(...args);
+  };
+  /** Avant un geste qui ne passe pas par `call`. */
+  marque(): void {
+    const ecrivain = this.app.currentSession && teamChangesOf(this.app.currentSession).register.writer();
+    setIdMaker(ecrivain ? idMark(ecrivain.deviceId) : null);
+  }
+  /** Un passage entier de la boucle. */
+  async echange(): Promise<void> {
+    this.marque();
+    const vue = await this.app.call('team.exchangeNow');
+    if (vue.problem) throw new Error(`${this.nom} : ${vue.problem.message}`);
+    // Une identité neuve ou une entrée fait repartir la boucle juste après le passage.
+    await new Promise((fait) => setImmediate(fait));
+  }
+  async equipe() {
+    const vue = await this.call('team.overview');
+    if (vue.kind !== 'active') throw new Error(`${this.nom} : ${vue.kind}`);
+    return vue;
+  }
+  async fiches(projectId: string) {
+    return (await this.call('items.list', { projectId })).map((i) => i.title).sort();
+  }
+}
+
+const TEMPS = { ...EXCHANGE_TIMES };
+const ECOUTE = { ...TEAM_WATCH };
+const TAILLES = { ...TEAM_LIMITS };
+export let env: TestEnv;
+/** Le dossier partagé. */
+export let dossier: string;
+export let ana: Ordinateur;
+
+export const tour = async (...qui: Ordinateur[]): Promise<void> => {
+  for (const o of qui) await o.echange();
+};
+export const ordinateur = (nom: string) => new Ordinateur(env, nom).demarre();
+
+export async function admet(par: Ordinateur, qui: Ordinateur, admin = false, deja: string | null = null): Promise<void> {
+  const { code } = await par.call('team.invite', { who: deja ? { kind: 'member', memberId: deja } : { kind: 'new', name: qui.nom, personId: null, admin } });
+  await par.echange();
+  await qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, folderPath: dossier });
+  await tour(qui, par, qui);
+  const vue = await qui.call('team.overview');
+  const [demande] = (await par.equipe()).requests;
+  expect(vue).toMatchObject({ kind: 'joining', controlWord: demande?.controlWord });
+  await par.call('team.answerRequest', { requestId: demande!.id, accept: true });
+  await tour(par, qui, qui);
+}
+export const membre = async (o: Ordinateur) => (await o.equipe()).members.find((m) => m.me)!;
+
+/** Ana ouvre l'équipe et partage un projet avec Bo. */
+export async function projetPartage(): Promise<{ bo: Ordinateur; projet: string; fiche: string }> {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
+  const fiche = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Écrire le cahier des charges' })).id;
+  const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!.id;
+  await ana.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: modification } }] });
+  await tour(ana, bo);
+  return { bo, projet, fiche };
+}
+export async function renomme(o: Ordinateur, id: string, title: string): Promise<void> {
+  const item = await o.call('items.get', { id });
+  await o.call('items.update', { id, rev: item.rev, title });
+}
+
+/** Un passage, et ce que l'écran en dit : un problème ne lève pas. */
+export async function passage(o: Ordinateur) {
+  o.marque();
+  const vue = await o.app.call('team.exchangeNow');
+  await new Promise((fait) => setImmediate(fait));
+  return vue;
+}
+export const soi = (o: Ordinateur) => o.s.db.get<{ device_id: string; team_id: string }>('SELECT device_id, team_id FROM team_self')!;
+export const profil = async (nom: string) => (await ana.equipe()).profiles.find((p) => p.name === nom)!;
+export const portee = (o: Ordinateur): string => o.s.db.get<{ scope: string }>("SELECT scope FROM team_scopes WHERE scope LIKE 'project%'")!.scope;
+
+/** À appeler en tête du fichier d'essais : Ana ouvre l'équipe avant chacun. Rien ne part de lui-même, chaque passage est demandé par l'essai. */
+export function equipeAssemblee(): void {
+  beforeEach(async () => {
+    Object.assign(EXCHANGE_TIMES, { soonMs: 3_600_000, openMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000, answerMs: 60_000, closeMs: 60_000 });
+    TEAM_WATCH.everyMs = 3_600_000;
+    env = testEnv();
+    dossier = join(env.root, 'partage');
+    mkdirSync(dossier);
+    ana = await ordinateur('Ana');
+    await ana.call('team.create', { name: 'Équipe projets', memberName: 'Ana', personId: null, deviceLabel: 'Portable', folderPath: dossier });
+    await ana.echange();
+  });
+  afterEach(() => {
+    Object.assign(EXCHANGE_TIMES, TEMPS);
+    Object.assign(TEAM_WATCH, ECOUTE);
+    Object.assign(TEAM_LIMITS, TAILLES);
+    setIdMaker(null);
+    env.cleanup();
+  });
+}

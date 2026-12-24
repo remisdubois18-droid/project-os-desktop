@@ -7,6 +7,7 @@ import { extraFieldChoices, sumChoices, type BoardDisplay } from '../../../../co
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { NO_LOOK } from '../../../../core/domain/board-look';
 import { useToast } from '../../../components/toast';
+import { projectWritable, teamRightNote } from '../../../../core/domain/project-writable';
 import type { ProjectContext } from '../../types';
 import { KanbanBoardsDialog } from './KanbanBoardsDialog';
 import { KanbanCoverDialog, KanbanMoveDialog, KanbanQuickEdit } from './KanbanCardDialogs';
@@ -39,6 +40,7 @@ export interface KanbanLookDialogsProps {
 export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, display, start, setDisplay, axes, config, onApplyView, flow, workflow, today, onOpenItem, onMove }: KanbanLookDialogsProps) {
   const toast = useToast();
   const { projectId, view, def, items, columns, moveLocked } = scope;
+  const canPilot = projectWritable(ctx.project, 'pilotage');
   const column = columns.find((c) => c.key === open.lookFor);
   const card = open.card && items.find((i) => i.id === open.card!.itemId);
   const closeCard = () => show({ card: null });
@@ -57,14 +59,15 @@ export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, displa
           hasStates={workflow !== null}
           views={look?.views ?? []}
           config={config}
-          canSave={!moveLocked && look !== null}
+          canSave={canPilot && look !== null}
+          removeNote={teamRightNote(ctx.project, 'pilotage', 'delete')}
           onApply={onApplyView}
           onClose={() => show({ display: false })}
         />
       )}
-      {open.boards && !moveLocked && <KanbanBoardsDialog ctx={ctx} viewKey={view.key} labels={labels} onClose={() => show({ boards: false })} />}
+      {open.boards && canPilot && <KanbanBoardsDialog ctx={ctx} viewKey={view.key} labels={labels} onClose={() => show({ boards: false })} />}
       {open.flow && workflow && <KanbanFlowDialog cards={flow.state?.cards ?? null} failed={flow.failed} states={workflow.states} items={items} today={today} onOpen={(id) => (show({ flow: false }), onOpenItem(id))} onClose={() => show({ flow: false })} />}
-      {column && !moveLocked && <KanbanColumnLookDialog projectId={projectId} viewKey={view.key} column={column} look={look?.columns.find((c) => c.columnId === column.key) ?? NO_LOOK} onClose={() => show({ lookFor: null })} />}
+      {column && canPilot && <KanbanColumnLookDialog projectId={projectId} viewKey={view.key} column={column} look={look?.columns.find((c) => c.columnId === column.key) ?? NO_LOOK} onClose={() => show({ lookFor: null })} />}
       {card && !moveLocked && open.card!.kind === 'edit' && (
         <KanbanQuickEdit
           item={card}
