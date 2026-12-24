@@ -18,7 +18,7 @@ import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core
 import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
-import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
+import { DesktopReminders, electronNotificationPort, recordingNotificationPort, WINDOWS_APP_ID } from './desktop-reminders';
 import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
@@ -61,6 +61,9 @@ if (rawDevUrl && DEV_ORIGIN === null) {
 // Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
+// Même identité que les raccourcis posés par l'installateur : Windows s'en sert pour signer les notifications et ranger la fenêtre sous le
+// raccourci épinglé. Avant toute fenêtre et toute notification.
+if (process.platform === 'win32') app.setAppUserModelId(WINDOWS_APP_ID);
 // Interface servie par `app://project-os/` (SAP-11) : droits du protocole déclarés avant `ready`, une seule fois.
 protocol.registerSchemesAsPrivileged([INTERFACE_SCHEME_PRIVILEGES, SEALED_MODULES_SCHEME_PRIVILEGES]);
 /** Dossier de l'interface construite, seul contenu servi par `app:`. */
@@ -774,7 +777,11 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       today: () => toIsoDate(new Date()),
       workspaceId: () => backend?.currentInfo?.id ?? null,
       lastDay: (id) => client().settings.get().reminderDays[id] ?? null,
-      setLastDay: (id, day) => void client().settings.update((draft) => void (draft.reminderDays[id] = day)),
+      setLastDay: (id, day) =>
+        void client().settings.update((draft) => {
+          if (day === null) delete draft.reminderDays[id];
+          else draft.reminderDays[id] = day;
+        }),
       focusWindow: showMainWindow,
       title: APP_NAME,
     });
