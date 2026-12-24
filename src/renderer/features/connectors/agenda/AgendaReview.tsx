@@ -249,7 +249,7 @@ export function AgendaReview({ connection, round, onClose, onApplied }: { connec
       )}
       {!busy && (result || error || (analysis && doing === 0)) && (
         <div className="connectors-actions">
-          <Button onClick={() => void analyse()}>Analyser de nouveau</Button>
+          <Button onClick={() => void analyse()}>Comparer</Button>
         </div>
       )}
     </section>

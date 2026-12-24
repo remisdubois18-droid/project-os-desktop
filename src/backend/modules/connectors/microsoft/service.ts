@@ -52,6 +52,7 @@ import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
 import { checkAgendaReading, proposeAgendaReading } from '../agenda-reading';
+import { agendasOf } from '../account-uses';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, usedError, type AccordWords } from '../accord';
 import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, validAddress } from '../mail-wire';
 import { MINUTES_CONTENT_TYPES, minutesPiece } from '../minutes-piece';
@@ -273,6 +274,7 @@ export class MicrosoftService {
       mine,
       username: r.username,
       displayName: r.display_name,
+      usedBy: agendasOf(this.s.db, 'microsoft', r.id),
       pending: p ? { authorizationUrl: p.flow.url, redirectUri: p.flow.redirectUri, expiresAt: p.flow.expiresAt, opened: p.opened } : null,
       lastError: this.lastError.get(r.id) ?? null,
       rev: Number(r.rev),

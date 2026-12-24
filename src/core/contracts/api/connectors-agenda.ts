@@ -52,7 +52,8 @@ export const connectorsAgendaParams = {
   /** Agendas ouverts à la personne sur ce compte ou ce serveur. Rien n'est enregistré. */
   'connectors.agendaCalendars': z.strictObject(source),
   'connectors.agendaCreate': z.strictObject({ ...source, ...settings, projectId: idSchema, label: z.string().trim().min(1).max(200), calendarId: z.string().min(1).max(2000) }),
-  'connectors.agendaUpdate': z.strictObject({ id: idSchema, rev: revSchema, label: z.string().trim().min(1).max(200), ...settings }),
+  /** `accountId` : autre compte du même service. Gardé seulement si ce compte voit le même agenda ; les liens restent. */
+  'connectors.agendaUpdate': z.strictObject({ id: idSchema, rev: revSchema, label: z.string().trim().min(1).max(200), accountId: idSchema.optional(), ...settings }),
   'connectors.agendaSetSecret': z.strictObject({ id: idSchema, secret }),
   /** Retrait : plus aucun échange ; objets, événements et traces gardés, mot de passe effacé du coffre. */
   'connectors.agendaArchive': z.strictObject({ id: idSchema, rev: revSchema }),
@@ -68,6 +69,8 @@ export interface AgendaConnection {
   label: string;
   provider: AgendaProvider;
   accountId: string | null;
+  /** Compte de ce poste ; `null` pour un serveur saisi. */
+  account: { label: string; removed: boolean } | null;
   server: AgendaServer | null;
   calendarLabel: string;
   include: z.infer<typeof settings.include>;

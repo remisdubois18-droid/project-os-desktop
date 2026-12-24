@@ -81,7 +81,7 @@ export class AgendaConflictError extends Error {
 
 /** Écriture partie sans réponse : elle a peut-être abouti. */
 export class AgendaUnknownOutcomeError extends Error {
-  constructor(message = 'L’agenda n’a pas répondu : l’événement a peut-être été écrit. Relancez l’analyse pour le savoir.') {
+  constructor(message = 'L’agenda n’a pas répondu : l’événement a peut-être été écrit. Cliquez sur « Comparer » pour le savoir.') {
     super(message);
     this.name = 'AgendaUnknownOutcomeError';
   }
