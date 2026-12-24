@@ -5,6 +5,7 @@
 import { escapeXml, xmlLineText } from './xml';
 // D-288 (Doc-A, ajout) : le texte à marques de l'éditeur riche est lu par la règle unique du noyau.
 import { parseRichText, type RichSpan } from '../domain/rich-text';
+import type { NativeSpan } from '../contracts/api/documents';
 
 export type LibraryBlock =
   | { kind: 'title'; text: string }
@@ -107,11 +108,8 @@ export interface NativeSegment {
   controlLang?: string;
 }
 
-/** Passage d'un paragraphe libre mis en forme (une seule mise en forme par passage). */
-export interface NativeRun {
-  kind: 'text' | 'strong' | 'em' | 'u';
-  text: string;
-}
+/** Passage d'un paragraphe libre mis en forme (D-590 : `plus`, autres mises en forme du même passage ; `href`, adresse d'un lien). */
+export type NativeRun = NativeSpan;
 
 /**
  * Langue notée par Word sur un paragraphe (D-288, tranche word-langue) : élément `w:lang` de son texte (le même sur chaque run et
@@ -136,7 +134,7 @@ export type NativeWriteBlock =
   | { kind: 'table'; columns: string[]; rows: NativeSegment[][][] };
 
 const HIGHLIGHT = '<w:highlight w:val="yellow"/>';
-const RUN_FORMAT: Record<NativeRun['kind'], string> = { text: '', strong: '<w:b/>', em: '<w:i/>', u: '<w:u w:val="single"/>' };
+const RUN_FORMAT: Record<NativeRun['kind'], string> = { text: '', strong: '<w:b/>', em: '<w:i/>', u: '<w:u w:val="single"/>', s: '<w:strike/>', link: '' };
 
 /** Runs d'un texte : un saut de ligne devient `w:br`, une tabulation `w:tab` (comme les valeurs écrites par la génération). */
 function textRuns(text: string, rPr: string): string {

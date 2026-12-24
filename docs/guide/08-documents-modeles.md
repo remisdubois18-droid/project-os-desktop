@@ -14,6 +14,28 @@ pour le procès-verbal de mise en production et le dossier d’exploitation dans
 « En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
 méthode (rubrique **Méthodes** (partie **Studio**)).
 
+## Écrire une page
+
+Dans la rubrique **Documents** du projet, **Écrire une page** ouvre une page neuve dans Project OS. Donnez-lui un titre et un
+point de départ : page vide, note, mode d’emploi, comparaison ou liste de contrôle. La page est un vrai fichier Word (.docx),
+rangé avec les autres documents : elle s’ouvre sans Project OS.
+
+- **Ajouter un bloc.** Tapez « / » au début d’une ligne vide, puis quelques lettres : titre, liste, case à cocher, citation,
+  encadré, code, tableau, trait ou saut de page. Le bouton **Insérer** donne la même liste.
+- **Aller plus vite.** Au début d’une ligne, « # » puis une espace fait un titre (« ## » et « ### » pour les suivants), « - »
+  une liste, « 1. » une liste numérotée, « [] » une case à cocher et « > » une citation.
+- **Mettre en forme.** Gras, italique, souligné, barré et lien se trouvent au-dessus de la page.
+- **Déplacer, dupliquer, supprimer.** Passez sur un bloc : une poignée apparaît à gauche. Glissez-la pour déplacer le bloc,
+  ou cliquez dessus pour voir les gestes. Alt et les flèches haut ou bas déplacent aussi le bloc.
+- **Tableau.** Écrivez dans les cases. Entrée passe à la ligne du dessous, et en ajoute une à la fin. Les lignes et les colonnes
+  s’ajoutent sous le tableau.
+- **Plan.** Les titres de la page sont listés à gauche ; un clic y mène.
+- **Annuler** et **Rétablir** valent pour toute la page, tableaux compris.
+- **Coller.** Un texte venu d’ailleurs est collé sans sa mise en forme ; ses listes et ses tableaux sont reconnus.
+
+**Enregistrer comme version N** garde la page. Les versions d’avant ne changent pas. Une image ne s’ajoute pas encore ici :
+ouvrez la page dans l’éditeur du poste.
+
 ## Ajouter un document
 
 Dans la rubrique **Documents** du projet, **Ajouter un document…** range un fichier que vous avez déjà (PDF, image, Word,
@@ -268,7 +290,7 @@ lien **Remplir la fiche projet**.
 
 ## Modifier dans Project OS (document Word généré)
 
-Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**), écrivez des paragraphes avec gras, italique ou souligné, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, style, police, couleur, signet, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
+Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**, **Ajouter une colonne**), écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, passages de polices ou de couleurs différentes, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
 
 **Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
 

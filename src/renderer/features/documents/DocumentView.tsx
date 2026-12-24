@@ -1,6 +1,6 @@
 /** Document sélectionné : statut, ouverture, versions, compte rendu de génération, divergences. */
 import { useMemo, useState, type FormEvent } from 'react';
-import type { Divergence, DocumentDetail, DocumentVersion, NativeBlock, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
+import type { Divergence, DocumentDetail, DocumentVersion, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -23,7 +23,8 @@ import { DocumentViewerPanel } from './DocumentViewerPanel';
 import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
-import { draftEdit, initialDraft, NativeEditor, type DraftBlock } from './NativeEditor';
+import { NativeEditor } from './NativeEditor';
+import { draftEdit, initialDraft, type DraftBlock } from '../../../core/documents/native-draft';
 // D-288 (doc-h2, ajout) : comparer deux versions quelconques, fusionner deux versions enregistrées (règle du noyau, même écran de fusion).
 import { mergeSavedVersions, type NativeMergeMine } from '../../../core/documents/native-merge';
 import { NativeBlockView, NativeMergePanel, NativeVersionsCompare } from './NativeMergePanel';
@@ -367,10 +368,7 @@ export function savedMergeEdit(doc: NativeDocument, mine: readonly NativeMergeMi
 function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): DraftBlock[] {
   return initialDraft(doc).map((dr, i): DraftBlock => {
     const m = mine[i]!;
-    const b = dr.block;
-    const at = (n: number) => m.rowsFrom?.[n] ?? null;
-    const block: NativeBlock = b.kind === 'table' ? { ...b, rows: b.rows.map((r, n) => ({ cells: r.cells, links: r.links, ...(at(n) === null ? {} : { from: at(n)! }) })) } : b;
-    return { ...dr, from: m.from, block, dirty: true };
+    return { ...dr, from: m.from, dirty: true, ...(dr.block.kind === 'table' ? { rowsFrom: dr.block.rows.map((_, n) => m.rowsFrom?.[n] ?? null) } : {}) };
   });
 }
 
@@ -378,7 +376,7 @@ function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): Dra
  * `openNative` (Doc-B3, facultative) : l'éditeur natif de la page est ouvert d'office au montage (livrable tout juste généré
  * par « Créer ce livrable »), avec la même garde que « Modifier dans Project OS » ; toujours le seul `NativeEditor`.
  */
-export function DocumentView({ documentId, ctx, openNative, initialVersionId }: { documentId: string; ctx: ProjectContext; openNative?: boolean; initialVersionId?: string | undefined }) {
+export function DocumentView({ documentId, ctx, openNative, startInEdit, initialVersionId }: { documentId: string; ctx: ProjectContext; openNative?: boolean; /** D-590 : page tout juste créée, ouverte en écriture. */ startInEdit?: boolean; initialVersionId?: string | undefined }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   // `initialVersionId` (mandat D-288, X-S, passage PI-3) : version trouvée par la recherche globale, choisie et ouverte dans la
   // visionneuse à l'arrivée ; une version qui n'existe plus retombe sur la dernière (rien n'est restauré).
@@ -558,7 +556,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
       )}
 
       {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
-        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
+        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);

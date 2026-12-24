@@ -250,6 +250,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.exportTimelinePdf': (p) => exportTimeline(ctx, p),
     // SCHEMAS (ajout) : créer, enregistrer une version, lire et exporter un schéma.
     'documents.createDiagram': (p) => d().createDiagram(p),
+    'documents.createPage': (p) => d().createPage(p),
     'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
     'documents.readDiagram': (p) => readDiagram(ctx.requireSession(), p),
     // D-288 (Doc-A, ajout) : édition en blocs d'un document Word, export sans programme tiers.

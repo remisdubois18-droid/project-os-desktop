@@ -5,6 +5,7 @@ import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverabl
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { OtherActions } from '../../components/OtherActions';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { takeRequestedDocument } from '../../shell/menu/document-request';
@@ -19,6 +20,7 @@ import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
+import { NewPageDialog } from './NewPageDialog';
 import { MOTS } from './mots-modeles';
 import './documents-frise.css';
 
@@ -106,6 +108,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   /** D-345 (US-052) : « Générer depuis une liste » ouvert. */
   const [merging, setMerging] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** D-590 : fenêtre « Écrire une page » ouverte ; page tout juste créée, à ouvrir en écriture. */
+  const [writing, setWriting] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null);
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
   const [generateWith, setGenerateWith] = useState<string | null>(null);
   /**
@@ -174,9 +179,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               Générer un document
             </Button>
           )}
-          {writable && (
-            <Button onClick={() => setMerging(true)}>
-              Générer depuis une liste…
+          {canAdd && (
+            <Button onClick={() => setWriting(true)} data-documents-page>
+              Écrire une page
             </Button>
           )}
           {canAdd && !noTemplate && (
@@ -190,6 +195,13 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             </Button>
           )}
         </div>
+        {writable && (
+          <OtherActions>
+            <Button size="sm" onClick={() => setMerging(true)}>
+              Générer depuis une liste…
+            </Button>
+          </OtherActions>
+        )}
         <div className="documents-bar-tools">
           <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
             <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
@@ -241,7 +253,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   {HANDOVER_HINT}
                 </p>
               )}
-              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
+              <DocumentView key={current} documentId={current} ctx={ctx} openNative={fresh === current || (deliverable?.step === 'generated' && deliverable.documentId === current)} startInEdit={fresh === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
             </>
           ) : (
             <>
@@ -263,6 +275,18 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       </div>
+      {writing && (
+        <NewPageDialog
+          ctx={ctx}
+          onClose={() => setWriting(false)}
+          onDone={(id) => {
+            setWriting(false);
+            setQuery('');
+            setFresh(id);
+            setSelected(id);
+          }}
+        />
+      )}
       {adding && (
         <AddDocumentDialog
           ctx={ctx}

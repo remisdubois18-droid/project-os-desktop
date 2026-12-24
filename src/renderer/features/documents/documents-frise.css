@@ -15,6 +15,9 @@
 /* La colonne des fichiers, sans cadre. */
 .documents-list { padding: 0; border: 0; box-shadow: none; background: transparent; }
 .documents-layout { grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-5); }
+/* Écrire une page : le document a toute la largeur ; la liste et la recherche reviennent à la fermeture. */
+.documents:has([data-native-mode='edit']) :is(.documents-bar, .documents-list) { display: none; }
+.documents:has([data-native-mode='edit']) .documents-layout { grid-template-columns: minmax(0, 1fr); }
 .documents-rows { gap: 0; }
 .documents-rows > li { border-top: 1px solid var(--border); }
 .documents-rows > li:last-child { border-bottom: 1px solid var(--border); }

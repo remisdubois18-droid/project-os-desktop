@@ -68,6 +68,7 @@ export {
   applyNativeEdits,
   nativeDocumentXml,
 } from './wordml-native';
+export { NativeParts } from './wordml-parts';
 export {
   boundedElementText,
   type DocxReview,

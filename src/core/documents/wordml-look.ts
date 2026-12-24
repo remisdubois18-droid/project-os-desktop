@@ -1,0 +1,377 @@
+/**
+ * Paragraphes mis en forme d'un document Word (D-590) : titres à niveaux, listes, cases à cocher, citations, encadrés, code, liens, et
+ * paragraphes d'un fichier écrit dans Word (style, alignement, police, couleur). Logique pure.
+ *
+ * Règle « sans perte ou verrouillé » : la mise en forme d'un paragraphe (`NativeLook`) est relue telle qu'écrite et recopiée à la
+ * réécriture. Un paragraphe dont le texte porte plusieurs mises en forme que l'éditeur ne montre pas (deux couleurs, deux polices…)
+ * est refusé : l'éditeur ne saurait pas laquelle donner au texte saisi.
+ */
+import type { NativeFormat, NativeLevel, NativeRole } from '../contracts/api/documents';
+import { NATIVE_FORMATS } from '../contracts/api/documents-native';
+import { safeRichLink } from '../domain/rich-text-links';
+import { nativeSegmentsXml, type NativeRun } from './wordml-build';
+import type { NativeParts } from './wordml-parts';
+import { attr, elements, firstElement, innerText, serializeNode, type XmlElement } from './xml';
+
+/** Propriété de caractère : nom de l'élément et son écriture. */
+interface RunProp {
+  name: string;
+  xml: string;
+}
+
+/** Mise en forme d'un paragraphe, à recopier à la réécriture. */
+export interface NativeLook {
+  /** Propriétés du paragraphe, dans l'ordre du fichier. */
+  pPr: readonly RunProp[];
+  /** Propriétés communes à tout le texte, hors gras, italique, souligné et barré. */
+  rPr: readonly RunProp[];
+  /** Propriétés communes au texte des liens. */
+  linkRPr: readonly RunProp[];
+  /** Le fichier note aussi le gras et l'italique des écritures complexes (`w:bCs`, `w:iCs`), comme le fait Word. */
+  complex: boolean;
+  /** Repères sans texte (signets) avant et après le texte. */
+  lead: string;
+  trail: string;
+  /** Case à cocher de Word, et le blanc qui la sépare du texte. */
+  box?: { xml: string; gap: string };
+}
+
+/** Ce qu'est un paragraphe mis en forme. */
+export type StyledShape = { kind: 'title' } | { kind: 'heading'; level: NativeLevel } | { kind: 'text'; role?: NativeRole; depth?: number; list?: string } | { kind: 'divider'; page?: true };
+
+export interface StyledParagraph {
+  shape: StyledShape;
+  runs: NativeRun[];
+  look: NativeLook;
+  /** Faux si Project OS aurait écrit exactement la même mise en forme. */
+  styled: boolean;
+}
+
+type Refusal = { reason: string };
+const refuse = (reason: string): Refusal => ({ reason });
+export const isRefusal = (x: unknown): x is Refusal => typeof x === 'object' && x !== null && 'reason' in x;
+
+const NO_LOOK: NativeLook = { pPr: [], rPr: [], linkRPr: [], complex: false, lead: '', trail: '' };
+const MIXED = 'plusieurs mises en forme dans le paragraphe';
+const PARTICULAR_CHARACTERS = 'mise en forme de caractères (police, couleur, style…)';
+
+/** Propriétés de paragraphe recopiées telles quelles. Les autres (cadre, section, révision) verrouillent le paragraphe. */
+const PARAGRAPH_PROPS = new Set(
+  ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'widowControl', 'numPr', 'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct',
+    'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection', 'textAlignment', 'outlineLvl', 'cnfStyle', 'rPr'].map((n) => `w:${n}`),
+);
+/** Ordre des propriétés de caractère voulu par le schéma. */
+const RUN_ORDER = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w',
+  'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath'].map((n) => `w:${n}`);
+const FORMAT_PROP: Record<NativeFormat, string> = { strong: 'w:b', em: 'w:i', u: 'w:u', s: 'w:strike' };
+const COMPLEX_PROP: Partial<Record<NativeFormat, string>> = { strong: 'w:bCs', em: 'w:iCs' };
+/** Repères sans texte, recopiés à leur place avant ou après le texte. */
+const MARKS = new Set(['w:bookmarkStart', 'w:bookmarkEnd']);
+const DROPPABLE = new Set(['w:proofErr', 'w:lastRenderedPageBreak']);
+
+const isOff = (e: XmlElement) => ['0', 'false', 'off', 'none'].includes(attr(e, 'w:val') ?? '');
+const prop = (e: XmlElement): RunProp => ({ name: e.name, xml: serializeNode(e) });
+const keyOf = (props: readonly RunProp[]) => props.map((p) => p.xml).join('');
+const NS_R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const NS_W14 = 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
+
+/* ------------------------------------------------------------------ Lecture */
+
+interface ReadPiece {
+  text: string;
+  formats: NativeFormat[];
+  /** `null` : ni gras ni italique, rien à comparer. */
+  complex: boolean | null;
+  rPr: RunProp[];
+  href?: string;
+}
+
+/** Un run : son texte, ses mises en forme et le reste de ses propriétés ; `'page'` : un saut de page seul. */
+function readPiece(r: XmlElement, unsupported: (name: string) => string): ReadPiece | 'page' | Refusal {
+  const out: ReadPiece = { text: '', formats: [], complex: null, rPr: [] };
+  let page = false;
+  for (const c of r.children) {
+    if (c.type !== 'element' || DROPPABLE.has(c.name)) continue;
+    if (c.name === 'w:rPr') {
+      const props = elements(c);
+      const on = new Set(props.filter((p) => !isOff(p)).map((p) => p.name));
+      for (const f of NATIVE_FORMATS) if (on.has(FORMAT_PROP[f])) out.formats.push(f);
+      const paired: boolean[] = [];
+      for (const f of ['strong', 'em'] as const) if (out.formats.includes(f)) paired.push(on.has(COMPLEX_PROP[f]!));
+      if (new Set(paired).size > 1) return refuse(PARTICULAR_CHARACTERS);
+      out.complex = paired[0] ?? null;
+      for (const p of props) {
+        const format = NATIVE_FORMATS.find((f) => FORMAT_PROP[f] === p.name);
+        if (format === 'u' && !isOff(p) && (attr(p, 'w:val') !== 'single' || p.attrs.length > 1)) return refuse('soulignement particulier');
+        if (format && !isOff(p)) continue;
+        const complexOf = NATIVE_FORMATS.find((f) => COMPLEX_PROP[f] === p.name);
+        if (complexOf && !isOff(p) && out.formats.includes(complexOf)) continue;
+        out.rPr.push(prop(p));
+      }
+    } else if (c.name === 'w:t') out.text += innerText(c);
+    else if (c.name === 'w:tab') out.text += '\t';
+    else if (c.name === 'w:cr') out.text += '\n';
+    else if (c.name === 'w:br') {
+      const type = attr(c, 'w:type');
+      if (type === 'page') page = true;
+      else if (type && type !== 'textWrapping') return refuse('saut de page ou de colonne');
+      else out.text += '\n';
+    } else return refuse(unsupported(c.name));
+  }
+  if (page) return out.text === '' ? 'page' : refuse('saut de page ou de colonne');
+  return out;
+}
+
+/** Case à cocher de Word en tête du paragraphe : cochée ou non ; `null` : un autre contrôle. */
+function readBox(sdt: XmlElement): boolean | null {
+  const pr = firstElement(sdt, 'w:sdtPr');
+  const box = pr && elements(pr).find((e) => e.name.endsWith(':checkbox'));
+  if (!box) return null;
+  const checked = elements(box).find((e) => e.name.endsWith(':checked'));
+  return checked ? ['1', 'true', 'on'].includes(checked.attrs.find((a) => a.name.endsWith(':val'))?.raw ?? '1') : false;
+}
+
+const plainKind = (formats: readonly NativeFormat[]): Pick<NativeRun, 'kind' | 'plus'> => (formats.length === 0 ? { kind: 'text' } : { kind: formats[0]!, ...(formats.length > 1 ? { plus: formats.slice(1) } : {}) });
+
+/** Lecture d'un paragraphe mis en forme, ou motif de son verrouillage. `unsupported` : motif d'un contenu que l'éditeur ne lit pas. */
+export function readStyledParagraph(p: XmlElement, parts: NativeParts, unsupported: (name: string) => string): StyledParagraph | Refusal {
+  let pPr: RunProp[] = [];
+  let pPrElement: XmlElement | undefined;
+  const pieces: ReadPiece[] = [];
+  let lead = '';
+  let trail = '';
+  let pages = 0;
+  let box: { xml: string; done: boolean } | null = null;
+  for (const c of p.children) {
+    if (c.type !== 'element' || DROPPABLE.has(c.name)) continue;
+    if (c.name === 'w:pPr') {
+      pPrElement = c;
+      const other = elements(c).find((x) => !PARAGRAPH_PROPS.has(x.name));
+      if (other) return refuse(other.name === 'w:sectPr' ? 'saut de section' : 'mise en forme de paragraphe (cadre, section…)');
+      pPr = elements(c).map(prop);
+    } else if (MARKS.has(c.name)) {
+      if (pieces.length === 0 && pages === 0 && !box) lead += serializeNode(c);
+      else trail += serializeNode(c);
+    } else if (c.name === 'w:r' || c.name === 'w:hyperlink') {
+      let href: string | undefined;
+      if (c.name === 'w:hyperlink') {
+        const id = c.attrs.find((a) => a.name.endsWith(':id'))?.raw;
+        const extra = c.attrs.some((a) => !a.name.endsWith(':id') && a.name !== 'w:history' && !a.name.startsWith('xmlns'));
+        const safe = id !== undefined && !extra ? safeRichLink(parts.linkTarget(id) ?? '') : null;
+        // L'adresse est réécrite par sa relation : elle doit être exactement celle que l'éditeur rendra.
+        if (!safe || safe.href !== parts.linkTarget(id!)) return refuse('lien');
+        href = safe.href;
+      }
+      for (const r of href === undefined ? [c] : elements(c)) {
+        if (DROPPABLE.has(r.name)) continue;
+        if (r.name !== 'w:r') return refuse(href === undefined ? unsupported(r.name) : 'lien');
+        const piece = readPiece(r, unsupported);
+        if (isRefusal(piece)) return piece;
+        if (piece === 'page') {
+          pages++;
+          continue;
+        }
+        if (piece.text === '') continue;
+        if (trail) return refuse('signet (cible possible d’un renvoi)');
+        if (href !== undefined && piece.text.includes('\n')) return refuse('lien');
+        pieces.push(href === undefined ? piece : { ...piece, href });
+      }
+    } else if (c.name === 'w:sdt' && !box && pieces.length === 0 && pages === 0) {
+      const done = readBox(c);
+      if (done === null) return refuse('contrôle de contenu');
+      box = { xml: serializeNode(c), done };
+    } else return refuse(c.name === 'w:sdt' ? 'contrôle de contenu' : unsupported(c.name));
+  }
+  // Signet ouvert ici et fermé ailleurs : le paragraphe ne pourrait plus bouger sans le casser.
+  const ids = (xml: string, name: string) => [...xml.matchAll(new RegExp(`<w:${name} [^>]*w:id="([^"]*)"`, 'g'))].map((m) => m[1]).sort().join();
+  if (ids(lead + trail, 'bookmarkStart') !== ids(lead + trail, 'bookmarkEnd')) return refuse('signet (cible possible d’un renvoi)');
+  if (pages > 0 && (pages > 1 || pieces.length > 0 || box || pPr.length > 0 || lead || trail)) return refuse('saut de page ou de colonne');
+  if (pages === 1) return { shape: { kind: 'divider', page: true }, runs: [], look: NO_LOOK, styled: false };
+
+  const same = (list: readonly ReadPiece[]): RunProp[] | null => (new Set(list.map((x) => keyOf(x.rPr))).size > 1 ? null : (list[0]?.rPr ?? []));
+  const mark = pPrElement && firstElement(pPrElement, 'w:rPr');
+  // Paragraphe vide : le texte saisi prend la mise en forme de la marque de paragraphe, comme dans Word.
+  const rPr = pieces.length === 0 ? (mark ? elements(mark).map(prop) : []) : same(pieces.filter((x) => x.href === undefined));
+  const linkRPr = same(pieces.filter((x) => x.href !== undefined));
+  const complexes = new Set(pieces.flatMap((x) => (x.complex === null ? [] : [x.complex])));
+  if (rPr === null || linkRPr === null || complexes.size > 1) return refuse(MIXED);
+
+  const shape = shapeOf(pPrElement, parts, rPr, pieces.length === 0 && !box);
+  if (isRefusal(shape)) return shape;
+  const look: NativeLook = { pPr, rPr, linkRPr, complex: complexes.has(true), lead, trail };
+  if (box) {
+    if (shape.kind !== 'text' || shape.role) return refuse('contrôle de contenu');
+    const first = pieces[0];
+    const gap = first && /^[ \t\u00a0]/.test(first.text) ? first.text[0]! : '';
+    if (gap) first!.text = first!.text.slice(1);
+    look.box = { xml: box.xml, gap };
+    shape.role = box.done ? 'done' : 'todo';
+    const indent = pPrElement && firstElement(pPrElement, 'w:ind');
+    const depth = Math.min(8, Math.max(0, Math.round(Number((indent && (attr(indent, 'w:left') ?? attr(indent, 'w:start'))) ?? 0) / 360) - 1));
+    if (depth > 0) shape.depth = depth;
+  }
+  if (shape.kind === 'title' || shape.kind === 'heading') {
+    // Un titre se saisit en texte simple : sa mise en forme entière est commune à tout son texte.
+    if (new Set(pieces.map((x) => x.formats.join())).size > 1 || pieces.some((x) => x.href !== undefined)) return refuse('mise en forme d’une partie du titre');
+    const formats = pieces[0]?.formats ?? [];
+    look.rPr = ordered(rPr, formats, look.complex);
+    look.complex = false;
+    return { shape, runs: [{ kind: 'text', text: pieces.map((x) => x.text).join('') }], look, styled: !isOwnLook(shape, look, parts) };
+  }
+  const runs: NativeRun[] = [];
+  for (const x of pieces) {
+    if (x.text === '') continue;
+    const run: NativeRun = x.href === undefined ? { ...plainKind(x.formats), text: x.text } : { kind: 'link', text: x.text, href: x.href, ...(x.formats.length ? { plus: x.formats } : {}) };
+    const prev = runs[runs.length - 1];
+    if (prev && prev.kind === run.kind && prev.href === run.href && (prev.plus ?? []).join() === (run.plus ?? []).join()) prev.text += run.text;
+    else runs.push(run);
+  }
+  return { shape, runs, look, styled: !isOwnLook(shape, look, parts) };
+}
+
+/** Paragraphe dont tout le texte a la même mise en forme, gras compris (cellule d'un tableau) ; ou motif du verrouillage. */
+export function readUniformParagraph(p: XmlElement, parts: NativeParts, unsupported: (name: string) => string): { text: string; look: NativeLook } | Refusal {
+  const read = readStyledParagraph(p, parts, unsupported);
+  if (isRefusal(read)) return read;
+  if (read.shape.kind === 'divider' || (read.shape.kind === 'text' && read.shape.role && read.shape.role !== 'quote' && read.shape.role !== 'code' && read.shape.role !== 'callout')) return refuse('mise en forme d’une cellule');
+  if (read.runs.length > 1 || read.runs[0]?.kind === 'link') return refuse('mise en forme d’une cellule');
+  const run = read.runs[0];
+  const formats = run ? formatsOf(run) : [];
+  return { text: run?.text ?? '', look: { ...read.look, rPr: ordered(read.look.rPr, formats, read.look.complex), complex: false } };
+}
+
+const border = (pPr: XmlElement | undefined): string[] => {
+  const b = pPr && firstElement(pPr, 'w:pBdr');
+  return b ? elements(b).filter((e) => !isOff(e) && attr(e, 'w:val') !== 'nil').map((e) => e.name.slice(2)) : [];
+};
+const MONOSPACE = /^(courier|consolas|menlo|cascadia|lucida console|liberation mono|dejavu sans mono)/i;
+const QUOTE_STYLES = new Set(['quote', 'intense quote']);
+
+/** Genre d'un paragraphe d'après ses propriétés et son style. */
+function shapeOf(pPr: XmlElement | undefined, parts: NativeParts, rPr: readonly RunProp[], empty: boolean): StyledShape | Refusal {
+  const direct = (name: string) => (pPr ? firstElement(pPr, name) : undefined);
+  const styleId = direct('w:pStyle');
+  const style = styleId ? parts.style(attr(styleId, 'w:val') ?? '') : null;
+  if (style?.name === 'title') return { kind: 'title' };
+  const outlineEl = direct('w:outlineLvl');
+  const outline = outlineEl ? Number(attr(outlineEl, 'w:val')) : (style?.outline ?? null);
+  if (outline !== null && outline >= 0 && outline < 9) return { kind: 'heading', level: Math.min(outline + 1, 3) as NativeLevel };
+  const numPr = direct('w:numPr');
+  const numEl = numPr && firstElement(numPr, 'w:numId');
+  const levelEl = numPr && firstElement(numPr, 'w:ilvl');
+  const numId = numEl ? (attr(numEl, 'w:val') ?? '0') : (style?.numId ?? '0');
+  if (numId !== '0') {
+    const depth = levelEl ? Number(attr(levelEl, 'w:val')) : (style?.ilvl ?? 0);
+    const list = parts.list(numId, depth);
+    if (!list) return refuse('liste particulière');
+    return { kind: 'text', role: list.kind, ...(depth > 0 ? { depth } : {}), ...(list.kind === 'number' ? { list: numId } : {}) };
+  }
+  const sides = border(pPr);
+  const shaded = direct('w:shd');
+  const fill = shaded ? (attr(shaded, 'w:fill') ?? 'auto') : 'auto';
+  if (empty && fill === 'auto' && sides.length === 1 && (sides[0] === 'bottom' || sides[0] === 'top')) return { kind: 'divider' };
+  if (fill !== 'auto') return { kind: 'text', role: rPr.some((p) => p.name === 'w:rFonts' && MONOSPACE.test(/w:ascii="([^"]*)"/.exec(p.xml)?.[1] ?? '')) || fill === CODE_FILL ? 'code' : 'callout' };
+  if ((sides.length === 1 && sides[0] === 'left') || (style && QUOTE_STYLES.has(style.name))) return { kind: 'text', role: 'quote' };
+  return { kind: 'text' };
+}
+
+/* ------------------------------------------------------------------ Écriture */
+
+const CODE_FILL = 'F3F4F6';
+const CODE_SHADE = `<w:shd w:val="clear" w:color="auto" w:fill="${CODE_FILL}"/>`;
+const HEADING_FORM: Record<NativeLevel, { size: number; before: number; after: number }> = { 1: { size: 28, before: 320, after: 120 }, 2: { size: 24, before: 240, after: 80 }, 3: { size: 22, before: 200, after: 60 } };
+const props = (...xml: [string, string][]): RunProp[] => xml.map(([name, x]) => ({ name: `w:${name}`, xml: x }));
+const size = (n: number): [string, string] => ['sz', `<w:sz w:val="${n}"/>`];
+
+/** Mise en forme écrite par Project OS pour un genre de paragraphe. `list` : numéro de la liste d'un élément à puce ou numéroté. */
+export function ownLook(shape: StyledShape, list = ''): NativeLook {
+  if (shape.kind === 'title') return { ...NO_LOOK, pPr: props(['spacing', '<w:spacing w:after="240"/>']), rPr: props(['b', '<w:b/>'], size(32)) };
+  if (shape.kind === 'heading') {
+    const f = HEADING_FORM[shape.level];
+    return { ...NO_LOOK, pPr: props(['keepNext', '<w:keepNext/>'], ['spacing', `<w:spacing w:before="${f.before}" w:after="${f.after}"/>`], ['outlineLvl', `<w:outlineLvl w:val="${shape.level - 1}"/>`]), rPr: props(['b', '<w:b/>'], size(f.size)) };
+  }
+  if (shape.kind === 'divider') return { ...NO_LOOK, pPr: props(['pBdr', '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="BFBFBF"/></w:pBdr>']) };
+  const linkRPr = props(['color', '<w:color w:val="0563C1"/>']);
+  const depth = shape.depth ?? 0;
+  const together: [string, string] = ['contextualSpacing', '<w:contextualSpacing/>'];
+  switch (shape.role) {
+    case undefined:
+      return { ...NO_LOOK, linkRPr };
+    case 'bullet':
+    case 'number':
+      return { ...NO_LOOK, linkRPr, pPr: props(['numPr', `<w:numPr><w:ilvl w:val="${depth}"/><w:numId w:val="${list}"/></w:numPr>`], together) };
+    case 'todo':
+    case 'done':
+      return { ...NO_LOOK, linkRPr, pPr: props(['ind', `<w:ind w:left="${360 * (depth + 1)}" w:hanging="360"/>`], together), box: { xml: boxXml(shape.role === 'done'), gap: ' ' } };
+    case 'quote':
+      return { ...NO_LOOK, linkRPr, pPr: props(['pBdr', '<w:pBdr><w:left w:val="single" w:sz="18" w:space="10" w:color="A6A6A6"/></w:pBdr>'], ['ind', '<w:ind w:left="360"/>']), rPr: props(['color', '<w:color w:val="595959"/>']) };
+    case 'callout': {
+      const side = (s: string) => `<w:${s} w:val="single" w:sz="4" w:space="6" w:color="C7D2FE"/>`;
+      return { ...NO_LOOK, linkRPr, pPr: props(['pBdr', `<w:pBdr>${['top', 'left', 'bottom', 'right'].map(side).join('')}</w:pBdr>`], ['shd', '<w:shd w:val="clear" w:color="auto" w:fill="EEF2FF"/>'], ['ind', '<w:ind w:left="140" w:right="140"/>']) };
+    }
+    case 'code':
+      return { ...NO_LOOK, linkRPr, pPr: props(['shd', CODE_SHADE]), rPr: props(['rFonts', '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>'], size(19)) };
+  }
+}
+
+function boxXml(done: boolean): string {
+  const font = '<w:rPr><w:rFonts w:ascii="MS Gothic" w:eastAsia="MS Gothic" w:hAnsi="MS Gothic" w:hint="eastAsia"/></w:rPr>';
+  const state = (name: string, code: string) => `<w14:${name} w14:val="${code}" w14:font="MS Gothic"/>`;
+  return `<w:sdt><w:sdtPr>${font}<w14:checkbox ${NS_W14}><w14:checked w14:val="${done ? 1 : 0}"/>${state('checkedState', '2612')}${state('uncheckedState', '2610')}</w14:checkbox></w:sdtPr><w:sdtContent><w:r>${font}<w:t>${done ? '☒' : '☐'}</w:t></w:r></w:sdtContent></w:sdt>`;
+}
+
+/** Vrai si Project OS aurait écrit cette mise en forme (le numéro de liste, propre à chaque fichier, ne compte pas). */
+function isOwnLook(shape: StyledShape, look: NativeLook, parts: NativeParts): boolean {
+  const numId = /<w:numId w:val="(\d+)"/.exec(keyOf(look.pPr))?.[1];
+  if (numId !== undefined && !parts.list(numId, shape.kind === 'text' ? (shape.depth ?? 0) : 0)?.own) return false;
+  const own = ownLook(shape, numId);
+  // Ni la langue ni la marque de paragraphe ne se voient à l'impression.
+  const shown = (list: readonly RunProp[]) => keyOf(list.filter((p) => p.name !== 'w:lang' && p.name !== 'w:rPr'));
+  const used = (list: readonly RunProp[], wanted: readonly RunProp[]) => shown(list) === '' || shown(list) === shown(wanted);
+  return shown(look.pPr) === shown(own.pPr) && used(look.rPr, own.rPr) && used(look.linkRPr, own.linkRPr);
+}
+
+export const formatsOf = (run: Pick<NativeRun, 'kind' | 'plus'>): NativeFormat[] => NATIVE_FORMATS.filter((f) => run.kind === f || run.plus?.includes(f));
+
+/** Propriétés d'un run : celles du paragraphe et ses mises en forme, dans l'ordre du schéma. */
+function ordered(base: readonly RunProp[], formats: readonly NativeFormat[], complex: boolean): RunProp[] {
+  const added = formats.flatMap((f) => [{ name: FORMAT_PROP[f], xml: f === 'u' ? '<w:u w:val="single"/>' : `<${FORMAT_PROP[f]}/>` }, ...(complex && COMPLEX_PROP[f] ? [{ name: COMPLEX_PROP[f]!, xml: `<${COMPLEX_PROP[f]}/>` }] : [])]);
+  const rank = (p: RunProp) => {
+    const i = RUN_ORDER.indexOf(p.name);
+    return i < 0 ? RUN_ORDER.length : i;
+  };
+  const kept = base.filter((p) => !added.some((a) => a.name === p.name));
+  return added.length === 0 ? [...base] : [...kept, ...added].map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map((x) => x.p);
+}
+
+const literal = (text: string) => [{ text, tag: null, alias: null, marker: false }];
+
+/** Paragraphe écrit avec sa mise en forme. `parts` : reçoit l'adresse d'un lien nouveau. */
+export function styledParagraphXml(runs: readonly NativeRun[], look: NativeLook, parts: NativeParts): string {
+  const piece = (r: NativeRun, base: readonly RunProp[]) => nativeSegmentsXml(literal(r.text), keyOf(ordered(base, formatsOf(r), look.complex)));
+  const gap = look.box?.gap ? piece({ kind: 'text', text: look.box.gap }, look.rPr) : '';
+  const content = runs
+    .filter((r) => r.text !== '')
+    .map((r) => (r.kind === 'link' && r.href !== undefined ? `<w:hyperlink ${NS_R} r:id="${parts.linkId(r.href)}" w:history="1">${piece(r, look.linkRPr.length ? look.linkRPr : ownLook({ kind: 'text' }).linkRPr)}</w:hyperlink>` : piece(r, look.rPr)))
+    .join('');
+  // Paragraphe vide : sa marque garde la mise en forme du texte qui y sera saisi.
+  return `<w:p>${look.pPr.length ? `<w:pPr>${keyOf(look.pPr)}</w:pPr>` : ''}${look.lead}${look.box?.xml ?? ''}${gap}${content}${look.trail}</w:p>`;
+}
+
+export const PAGE_BREAK_XML = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+
+/** Même mise en forme, élément de liste à une autre profondeur. */
+export function lookAtDepth(look: NativeLook, depth: number): NativeLook {
+  return { ...look, pPr: look.pPr.map((p) => (p.name === 'w:numPr' ? { ...p, xml: p.xml.includes('<w:ilvl ') ? p.xml.replace(/<w:ilvl [^>]*>/, `<w:ilvl w:val="${depth}"/>`) : p.xml.replace('<w:numPr>', `<w:numPr><w:ilvl w:val="${depth}"/>`) } : p)) };
+}
+
+/** Langue notée sur le texte (`w:lang`), gardée quand le paragraphe change de genre. */
+export function withLanguage(source: NativeLook, lang: string | null, mark: string | null = null): NativeLook {
+  // La marque de paragraphe vient en dernier dans ses propriétés (ordre du schéma).
+  const look = mark ? { ...source, pPr: [...source.pPr, { name: 'w:rPr', xml: `<w:rPr>${mark}</w:rPr>` }] } : source;
+  if (!lang) return look;
+  const add = (list: readonly RunProp[]) => [...list.filter((p) => p.name !== 'w:lang'), { name: 'w:lang', xml: lang }];
+  return { ...look, rPr: add(look.rPr), linkRPr: add(look.linkRPr) };
+}
+
+export const languageOf = (look: NativeLook): string | null => look.rPr.find((p) => p.name === 'w:lang')?.xml ?? null;

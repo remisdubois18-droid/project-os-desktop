@@ -5,11 +5,11 @@ import { rmSync, statSync, writeFileSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
-import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry } from './package';
-import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
+import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry, type InvalidPackage } from './package';
+import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
 import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
 import { nativePdfObstacle, type NativePdfObstacle } from '../../../core/documents/print-html';
-import type { XmlDocument } from '../../../core/documents/xml';
+import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
 import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
@@ -19,8 +19,12 @@ import { relatedPart, relationshipsOf } from './pptx';
 import { entryByPartName } from './package';
 import { DOCUMENT_ENTITY, NATIVE_DOCUMENT_MAIN, NATIVE_OFFICE, type VersionPlan, nativeFormatRefusal } from './service-support';
 import { removeQuietly, removeTemp } from './copy-io';
+import { blankPageParts } from '../../../core/documents/page-docx';
+import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
 import { temporaryFolder } from '../../util/private-dir';
+
+const PAGE_EXTENSION = '.docx';
 
 /** Couche de l'édition native du service des documents (voir `service.ts`). */
 export abstract class DocumentNative extends DocumentSync {
@@ -43,11 +47,32 @@ export abstract class DocumentNative extends DocumentSync {
       checkMainType(entries, NATIVE_MAIN_PART, [NATIVE_DOCUMENT_MAIN], 'un document Word (.docx)', 'document Word sans macros', invalid);
       const main = entries.find((e) => e.name === NATIVE_MAIN_PART)!;
       const doc = parsePackagePart(main, invalid);
-      return { file, package: { entries, main, doc, body: readNativeBody(doc) }, refusal: null };
+      return { file, package: { entries, main, doc, body: readNativeBody(doc, this.nativeParts(entries, invalid)) }, refusal: null };
     } catch (e) {
       if (!PosError.is(e)) throw e;
       return { file, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}` };
     }
+  }
+
+  /** D-590 : styles, listes et liens du paquet. Une partie est lue par le lecteur borné du module ; illisible, elle est nommée. */
+  private nativeParts(entries: Entry[], invalid: InvalidPackage): NativeParts {
+    return new NativeParts((name) => {
+      const entry = entryByPartName(entries, name);
+      return entry ? serializeXml(parsePackagePart(entry, invalid)) : null;
+    });
+  }
+
+  /** D-590 : paquet dont la partie principale est réécrite, complété des listes et liens nouveaux. */
+  private nativePackage(pkg: { entries: Entry[]; main: Entry; body: NativeBody }, xml: string): Buffer {
+    const changes = new Map(pkg.body.parts.changes().map((c) => [c.name, c.text]));
+    const entries = pkg.entries.map((e) => {
+      const changed = [...changes.keys()].find((name) => entryByPartName(pkg.entries, name) === e);
+      if (changed === undefined) return e === pkg.main ? { name: e.name, data: encodeLike(e, xml) } : e;
+      const text = changes.get(changed)!;
+      changes.delete(changed);
+      return { name: e.name, data: encodeLike(e, text) };
+    });
+    return packageBytes([...entries, ...[...changes].map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') }))], ['[Content_Types].xml']);
   }
 
   /**
@@ -220,9 +245,8 @@ export abstract class DocumentNative extends DocumentSync {
         if (ext === '.docx') {
           const src = this.nativeSource(c.item.id, sourceRow.id);
           if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
-          const { entries, main, doc, body } = src.package;
-          const xml = nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks));
-          content = packageBytes(entries.map((e) => (e === main ? { name: e.name, data: encodeLike(e, xml) } : e)), ['[Content_Types].xml']);
+          const { doc, body } = src.package;
+          content = this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks)));
         } else {
           // D-288 (Doc-G) : paquet de la version de départ dont seules les parties touchées sont réécrites (adaptateur).
           if (extname(sourceRow.file_name).toLowerCase() !== ext) throw new PosError('VALIDATION', `La version ${sourceNumber} n’est pas un fichier ${ext} : rien n’a été enregistré.`);
@@ -249,6 +273,35 @@ export abstract class DocumentNative extends DocumentSync {
         });
       });
       return this.get(p.documentId);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  /** `documents.createPage` (D-590) : page écrite dans Project OS, document Word d'une version. */
+  createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined }): DocumentDetail {
+    const written: string[] = [];
+    try {
+      const entries = blankPageParts().map((x): Entry => ({ name: x.name, data: Buffer.from(x.text, 'utf8') }));
+      const invalid = invalidPackage('un document Word (.docx)');
+      const main = entryByPartName(entries, NATIVE_MAIN_PART)!;
+      const doc = parsePackagePart(main, invalid);
+      const body = readNativeBody(doc, this.nativeParts(entries, invalid));
+      const blocks: NativeEditBlock[] = [{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text', text: '' }])];
+      const content = this.nativePackage({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocks)));
+      const text = this.nativeText(content, PAGE_EXTENSION);
+      const id = this.inOneInstant(() => {
+        const project = this.s.projects.get(p.projectId);
+        this.s.projects.assertWritable(project);
+        const type = this.documentType(this.s.projects.methodOf(project), p.typeKey);
+        const item = this.createDocumentItem(project, type, p.title, p.fields, null, PAGE_EXTENSION);
+        const details = this.details(item.id)!;
+        this.writeVersion(this.planFileVersion(item, details, content, 'imported', text, 'Page créée dans Project OS', 1), details, written);
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', 'Page créée', { ref: item.ref });
+        return item.id;
+      });
+      return this.get(id);
     } catch (e) {
       for (const f of written) removeQuietly(f);
       throw e;

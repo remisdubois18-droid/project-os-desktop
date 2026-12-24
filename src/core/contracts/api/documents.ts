@@ -328,6 +328,18 @@ export const documentsParams = {
     content: diagramModelSchema,
   }),
   /**
+   * D-590 — **crée une page** écrite dans Project OS : nouveau document Word (`.docx`) du projet, version 1, avec son titre et les blocs
+   * donnés (points de départ : `core/documents/page-docx.ts`). Elle se modifie ensuite par `documents.saveNativeVersion`, comme tout
+   * document Word. Tout refus : en entier, avant toute écriture. Journal : « Page créée ».
+   */
+  'documents.createPage': z.strictObject({
+    projectId: idSchema,
+    typeKey: z.string().min(1).max(80),
+    title: text(500).min(1),
+    fields: fieldValuesSchema.optional(),
+    blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks).optional(),
+  }),
+  /**
    * SCHEMAS — **enregistre une nouvelle version** d'un schéma existant. `baseVersion` (numéro de la version que l'écran a ouverte) est
    * **exigée** : refus `CONFLICT` si une version plus récente existe (rien n'est écrasé ; la personne rouvre le schéma). Refusé si le document
    * n'est pas un schéma (`.posschema`). Une copie de travail modifiée hors de l'application est d'abord conservée comme version, comme pour
@@ -739,6 +751,8 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.exportTimelinePdf': { path: string; items: number; unplanned: number; tables: number; sha256: string; replaced: boolean };
   /** SCHEMAS : le document créé (version 1) ; puis le document avec sa nouvelle version. */
   'documents.createDiagram': DocumentDetail;
+  /** D-590 : la page créée (version 1). */
+  'documents.createPage': DocumentDetail;
   'documents.saveDiagramVersion': DocumentDetail;
   /** SCHEMAS : version lue (`version`), dernière version du document (`latestVersion`, à rendre comme `baseVersion`), contenu validé, plan textuel. */
   'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: AnyDiagramModel; outline: string };

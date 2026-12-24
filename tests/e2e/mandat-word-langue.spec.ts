@@ -17,6 +17,7 @@ import { readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { EN, englishBody, mark, MIXED, run, runsOf } from '../fixtures/documents/word-langue';
 import { launch, sandbox, shot } from './app';
+import { blocDePage, ecrireBloc } from './helpers/page-ecrite';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
@@ -80,14 +81,13 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   await expect(editor.locator('[data-native-locked]')).toHaveCount(1);
   await expect(editor.locator('[data-native-locked]')).toContainText('Passage verrouillé (plusieurs langues dans le paragraphe) : gardé tel quel.');
   await editor.getByTestId('native-start').click();
-  await expect(editor.getByLabel('Titre du document', { exact: true })).toHaveValue('Steering committee');
+  await expect(blocDePage(editor, 1)).toHaveText('Steering committee');
   await expect(editor.getByLabel('Owner', { exact: true })).toHaveValue('Claire');
 
   // 2. Saisie puis version 2.
-  await editor.getByLabel('Titre du document', { exact: true }).fill('Steering committee — 3 November');
+  await ecrireBloc(page, editor, 1, 'Steering committee — 3 November');
   await editor.getByLabel('Owner', { exact: true }).fill('Marie Martin');
-  // Paragraphe libre : éditeur riche chargé à la demande ; tant qu'il charge, une zone d'attente (role=group) porte le même nom.
-  await editor.getByRole('textbox', { name: 'Paragraphe 5', exact: true }).fill('Next meeting in February.');
+  await ecrireBloc(page, editor, 5, 'Next meeting in February.');
   await editor.getByLabel('Owner — ligne 1 du tableau 7', { exact: true }).fill('Claire');
   await editor.getByLabel('Note de version').fill('Compte rendu relu');
   await shot(page, 'word-langue-01-edition');
@@ -108,14 +108,14 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '2');
   await editor.getByTestId('native-start').click();
-  await editor.getByRole('textbox', { name: 'Paragraphe 5', exact: true }).fill('Next meeting in March.');
+  await ecrireBloc(page, editor, 5, 'Next meeting in March.');
   const read2 = await api<{ blocks: Block[] }>(page, 'documents.readNative', { documentId });
   const other = read2.blocks.map((b, i) => (b.kind === 'field' && b.label === 'Owner' ? { kind: 'field', label: 'Owner', text: 'Lucie Bernard', from: i } : { kind: 'keep', from: i }));
   await api(page, 'documents.saveNativeVersion', { documentId, baseVersion: 2, blocks: other });
   await editor.getByTestId('native-save').click();
   const conflict = editor.locator('[data-native-conflict="3"]');
   await expect(conflict).toContainText('rien n’a été enregistré');
-  await expect(editor.getByRole('textbox', { name: 'Paragraphe 5', exact: true })).toHaveText('Next meeting in March.');
+  await expect(blocDePage(editor, 5)).toHaveText('Next meeting in March.');
   expect((await api<Detail>(page, 'documents.get', { documentId })).versions).toHaveLength(3);
   await shot(page, 'word-langue-02-concurrente');
   await conflict.getByRole('button', { name: 'Enregistrer mon brouillon comme version 4' }).click();

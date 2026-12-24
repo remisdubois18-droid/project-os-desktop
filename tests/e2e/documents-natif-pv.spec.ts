@@ -138,11 +138,11 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await reservesTable.getByRole('button', { name: `Ajouter une ligne au tableau ${Number(tableIndex) + 1}` }).click();
   await reservesTable.getByLabel(`Intitulé — ligne 2 du tableau ${Number(tableIndex) + 1}`).fill('Export comptable à vérifier');
   await expect(reservesTable.getByLabel(`Intitulé — ligne 1 du tableau ${Number(tableIndex) + 1}`)).toHaveValue('Bulletin de décembre à revoir');
-  // Paragraphe libre dans l'éditeur riche, après le titre.
-  await editor.getByRole('button', { name: 'Ajouter un paragraphe après le bloc 1', exact: true }).click();
-  const rich = editor.locator('.rich-editor-input').first();
-  await rich.click();
+  // Paragraphe libre, écrit dans la page après le titre.
+  await editor.getByLabel('Titre du document', { exact: true }).press('Enter');
   await page.keyboard.type('Recette menée sur le jeu de paie de septembre.');
+  await expect(editor.locator('[data-page-block="2"]')).toHaveText('Recette menée sur le jeu de paie de septembre.');
+  await shot(page, 'doca-pv-ligne');
   await editor.getByLabel('Note de version').fill('Décision de recette');
   await shot(page, 'doca-pv-edition');
 

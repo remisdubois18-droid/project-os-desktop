@@ -651,6 +651,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Documents : « Écrire une page » ouvre une page neuve dans l’application, vide ou avec un point de départ. Titres, listes, cases à
+  cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
+- Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 
 ## 0.9.0
 
