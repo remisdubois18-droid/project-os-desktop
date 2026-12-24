@@ -268,19 +268,29 @@ class Pass {
 
   private evaluate(table: ExchangedTable): Map<string, Entry> {
     const entries = new Map<string, Entry>();
+    const own = table.references.find((r) => r.table === table.name);
+    const invalid = new Set<Entry>();
     for (;;) {
       for (const [key, scope] of this.todo.get(table.name)!) if (!entries.has(key)) entries.set(key, this.entryOf(table, scope, key));
       const before = this.todo.get(table.name)!.size;
-      for (const e of entries.values()) this.start(e);
-      const own = table.references.find((r) => r.table === table.name);
+      for (const e of entries.values()) {
+        if (invalid.has(e)) this.hide(e, 'invalid', null);
+        else this.start(e);
+      }
       if (own) this.breakParentLoops(table, own.from[0]!, entries);
       for (const rule of table.unique) this.settleUnique(table, rule, entries);
       if (table.name === 'links') this.breakDependencyLoops(table, entries);
       // Une ligne de plus en jeu : on recommence avec elle.
-      if (this.todo.get(table.name)!.size === before) break;
+      if (this.todo.get(table.name)!.size > before) continue;
+      const known = invalid.size;
+      for (const e of entries.values()) {
+        if (!e.show || this.isValid(table, this.complete(table, e.show, true))) continue;
+        invalid.add(e);
+        this.hide(e, 'invalid', null);
+      }
+      // Une ligne qui s'en cache laisse derrière elle celles qui la citent dans la même table.
+      if (!own || invalid.size === known) return entries;
     }
-    for (const e of entries.values()) if (e.show && !this.isValid(table, this.complete(table, e.show, true))) this.hide(e, 'invalid', null);
-    return entries;
   }
 
   private entryOf(table: ExchangedTable, scope: string, key: string): Entry {

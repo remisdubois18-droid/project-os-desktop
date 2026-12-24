@@ -12,6 +12,8 @@ import { ChangeAction } from '../../src/renderer/features/changes/ChangeFollow';
 import { DecisionDetails } from '../../src/renderer/features/decisions/DecisionFollow';
 import { DeliverablesTab } from '../../src/renderer/features/deliverables/DeliverablesTab';
 import { CalendarView } from '../../src/renderer/features/projects/views/CalendarView';
+import { AutomationsDialog } from '../../src/renderer/features/projects/views/AutomationsDialog';
+import { KanbanCopyColumnDialog } from '../../src/renderer/features/projects/views/KanbanCopyColumnDialog';
 import { ArchivePanel } from '../../src/renderer/features/projects/views/KanbanArchivePanel';
 import { KanbanLabelsDialog } from '../../src/renderer/features/projects/views/KanbanLabelsDialog';
 import { KanbanBoardsDialog } from '../../src/renderer/features/projects/views/KanbanBoardsDialog';
@@ -64,14 +66,26 @@ describe('Kanban', () => {
     expect(button(html, 'Renommer « Mien »')).not.toMatch(/disabled/);
     expect(button(draw(createElement(KanbanDisplayDialog, props)), 'Supprimer « Mien »')).not.toMatch(/disabled/);
   });
-  it('étiquettes : en poser demande la carte, les régler demande le Pilotage', () => {
+  it('étiquettes : en poser ou en créer demande une Modification, les régler demande le Pilotage', () => {
     const state = { labels: [{ id: 'l1', name: 'Urgent', color: 'bleu' }], assignments: [] };
     const dialog = (teamRights?: ProjectTeamRights) => draw(createElement(KanbanLabelsDialog, { item: { id: 'i', ref: 'A-1' }, projectId: 'p1', state, canEdit: true, project: { teamRights }, onClose: noop, onState: noop } as unknown as ComponentProps<typeof KanbanLabelsDialog>));
     expect(button(dialog(), 'label-remove')).not.toMatch(/disabled/);
-    expect(button(dialog(rights({ taches: 'edit' })), 'label-create')).toBe('ABSENT');
+    expect(button(dialog(rights({ taches: 'edit' })), 'label-create')).not.toBe('ABSENT');
     expect(button(dialog(rights({ taches: 'edit' })), 'label-remove')).toBe('ABSENT');
-    expect(button(dialog(rights({ pilotage: 'edit' })), 'label-create')).not.toBe('ABSENT');
     expect(button(dialog(rights({ pilotage: 'edit' })), 'label-remove')).toMatch(/disabled/);
+  });
+  it('boutons du tableau : appuyer sans pouvoir les régler', () => {
+    const b = { id: 'b1', viewKey: 'k', scope: 'board', title: 'Tout finir', spec: { target: { kind: 'column', column: 'c1', doneOnly: false }, steps: [{ kind: 'move', column: 'c2' }] }, paused: false, archivedAt: null };
+    const ui = { ready: true, hidden: false, state: { projectId: 'p1', paused: false, buttons: [b], runs: [], dueRepeats: [], dueOccurrences: [], cardRepeats: [] }, writable: true, me: 'Moi', today: () => '2026-12-01', templateTitle: () => '', columnLabel: () => null };
+    const dialog = (more: object) => draw(createElement(AutomationsDialog, { ui, onClose: noop, editorBoard: noop, ...more } as unknown as ComponentProps<typeof AutomationsDialog>));
+    expect(button(dialog({}), 'automation-new-board')).not.toBe('ABSENT');
+    expect(button(dialog({ canManage: false }), 'automation-new-board')).toBe('ABSENT');
+    expect(button(dialog({ canManage: false }), 'automation-press')).not.toMatch(/disabled/);
+  });
+  it('copier une colonne avec ses cartes est grisé si un type de carte manque', () => {
+    const html = draw(createElement(KanbanCopyColumnDialog, { label: 'À faire', cardCount: 2, cardsNote: 'Il manque un droit.', filtering: false, busy: false, onConfirm: noop, onClose: noop }));
+    expect(html).toContain('Il manque un droit.');
+    expect(html).toMatch(/<input[^>]*disabled/);
   });
   it('restaurer une carte archivée est grisé selon son type', () => {
     const cards = [{ itemId: 'i1', columnId: null, archivedBy: 'Nadia', archivedAt: '2026-12-01T00:00:00.000Z' }];

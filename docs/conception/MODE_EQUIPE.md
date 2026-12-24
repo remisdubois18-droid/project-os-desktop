@@ -224,6 +224,5 @@ Un seul lot modifie le contrat : le 1. Un autre lot qui a besoin d'un changement
 ## Points ouverts
 
 - Créateur parti ou ordinateur volé, sans autre administrateur au-dessus : seule issue, une nouvelle équipe ou la clé de secours imprimée.
-- Une alerte « retirée ici, modifiée là » se referme à la saisie suivante de qui l'a reçue, même s'il ne l'a pas lue : le lot 7 la garde affichée.
 - Taux des personnes et arbitrages du portefeuille : au plus prudent, ils ne partent pas tant que le propriétaire n'a rien dit.
 - Mise à jour de Project OS dans une équipe : tous les postes doivent suivre ; jusque-là, les plus anciens attendent.

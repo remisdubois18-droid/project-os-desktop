@@ -1,20 +1,22 @@
 /**
  * Paragraphes mis en forme d'un document Word (D-590) : titres à niveaux, listes, cases à cocher, citations, encadrés, code, liens, et
- * paragraphes d'un fichier écrit dans Word (style, alignement, police, couleur). Logique pure.
+ * paragraphes d'un fichier écrit dans Word (style, police, taille). D-608 : alignement et couleurs simples, montrés et changés.
+ * Logique pure.
  *
  * Règle « sans perte ou verrouillé » : la mise en forme d'un paragraphe (`NativeLook`) est relue telle qu'écrite et recopiée à la
- * réécriture. Un paragraphe dont le texte porte plusieurs mises en forme que l'éditeur ne montre pas (deux couleurs, deux polices…)
+ * réécriture. Un paragraphe dont le texte porte plusieurs mises en forme que l'éditeur ne montre pas (deux polices, deux tailles…)
  * est refusé : l'éditeur ne saurait pas laquelle donner au texte saisi.
  */
 import type { NativeFormat, NativeLevel, NativeRole } from '../contracts/api/documents';
-import { NATIVE_FORMATS } from '../contracts/api/documents-native';
+import { NATIVE_FORMATS, type NativeAlign } from '../contracts/api/documents-native';
 import { safeRichLink } from '../domain/rich-text-links';
+import { sameSpanLook, spanOf, type Paint } from './native-spans';
 import { nativeSegmentsXml, type NativeRun } from './wordml-build';
 import type { NativeParts } from './wordml-parts';
 import { attr, elements, firstElement, innerText, serializeNode, type XmlElement } from './xml';
 
 /** Propriété de caractère : nom de l'élément et son écriture. */
-interface RunProp {
+export interface RunProp {
   name: string;
   xml: string;
 }
@@ -43,6 +45,7 @@ export interface StyledParagraph {
   shape: StyledShape;
   runs: NativeRun[];
   look: NativeLook;
+  align?: NativeAlign;
   /** Faux si Project OS aurait écrit exactement la même mise en forme. */
   styled: boolean;
 }
@@ -133,10 +136,71 @@ function readBox(sdt: XmlElement): boolean | null {
   return checked ? ['1', 'true', 'on'].includes(checked.attrs.find((a) => a.name.endsWith(':val'))?.raw ?? '1') : false;
 }
 
-const plainKind = (formats: readonly NativeFormat[]): Pick<NativeRun, 'kind' | 'plus'> => (formats.length === 0 ? { kind: 'text' } : { kind: formats[0]!, ...(formats.length > 1 ? { plus: formats.slice(1) } : {}) });
+/* D-608 — couleurs et alignement. */
 
-/** Lecture d'un paragraphe mis en forme, ou motif de son verrouillage. `unsupported` : motif d'un contenu que l'éditeur ne lit pas. */
-export function readStyledParagraph(p: XmlElement, parts: NativeParts, unsupported: (name: string) => string): StyledParagraph | Refusal {
+/** Couleurs de surlignage qui ont un nom dans Word. */
+const HIGHLIGHTS: Record<string, string> = {
+  yellow: 'FFFF00', green: '00FF00', cyan: '00FFFF', magenta: 'FF00FF', blue: '0000FF', red: 'FF0000', darkBlue: '000080', darkCyan: '008080', darkGreen: '008000', darkMagenta: '800080',
+  darkRed: '800000', darkYellow: '808000', darkGray: '808080', lightGray: 'C0C0C0', black: '000000', white: 'FFFFFF',
+};
+/** Couleurs écrites simplement dans un run. Une couleur du thème, ou une trame, reste dans les propriétés gardées. */
+function paintIn(rPr: readonly RunProp[]): { paint: Paint; rest: RunProp[] } {
+  const paint: Paint = {};
+  const rest = rPr.filter((p) => {
+    const color = p.name === 'w:color' ? /^<w:color w:val="([\dA-Fa-f]{6})"\/>$/.exec(p.xml)?.[1] : undefined;
+    const named = p.name === 'w:highlight' ? HIGHLIGHTS[/^<w:highlight w:val="(\w+)"\/>$/.exec(p.xml)?.[1] ?? ''] : undefined;
+    const shade = p.name === 'w:shd' && !rPr.some((x) => x.name === 'w:highlight') ? /^<w:shd w:val="clear"(?: w:color="auto")? w:fill="([\dA-Fa-f]{6})"\/>$/.exec(p.xml)?.[1] : undefined;
+    if (color) paint.color = color.toUpperCase();
+    const fill = named ?? shade?.toUpperCase();
+    if (fill) paint.fill = fill;
+    return !color && !fill;
+  });
+  return { paint, rest };
+}
+const paintProps = ({ color, fill }: Paint): RunProp[] => {
+  const name = fill && Object.keys(HIGHLIGHTS).find((k) => HIGHLIGHTS[k] === fill);
+  return [
+    ...(color ? [{ name: 'w:color', xml: `<w:color w:val="${color}"/>` }] : []),
+    ...(fill ? [name ? { name: 'w:highlight', xml: `<w:highlight w:val="${name}"/>` } : { name: 'w:shd', xml: `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` }] : []),
+  ];
+};
+
+/** Alignements que l'éditeur montre et change ; les autres (texte réparti, langues d'Asie) restent tels quels. */
+const JC: Record<string, NativeAlign | 'left'> = { left: 'left', start: 'left', center: 'center', right: 'right', end: 'right', both: 'justify' };
+export const alignOfJc = (jc: string | null): NativeAlign | undefined => {
+  const found = jc !== null && Object.hasOwn(JC, jc) ? JC[jc] : undefined;
+  return found === 'left' ? undefined : found;
+};
+export const isPlainJc = (jc: string): boolean => Object.hasOwn(JC, jc);
+export const jcOfAlign = (align: NativeAlign | undefined): string => (align === 'justify' ? 'both' : (align ?? 'left'));
+
+/** Alignement d'un paragraphe : celui qui se voit, et celui qu'il aurait sans réglage à lui (style, puis réglages du fichier). */
+export function alignment(pPr: readonly RunProp[], parts: NativeParts): { now: NativeAlign | undefined; inherited: NativeAlign | undefined } {
+  const style = /w:val="([^"]*)"/.exec(pPr.find((p) => p.name === 'w:pStyle')?.xml ?? '')?.[1];
+  const inherited = alignOfJc(style === undefined ? parts.defaultJc : (parts.style(style)?.jc ?? null));
+  // Écrit de droite à gauche : gauche et droite y sont inversées, rien n'est dit.
+  if (pPr.some((p) => p.name === 'w:bidi' && !/w:val="(?:0|false|off)"/.test(p.xml))) return { now: undefined, inherited: undefined };
+  const own = pPr.find((p) => p.name === 'w:jc');
+  return { now: own ? alignOfJc(/w:val="([^"]*)"/.exec(own.xml)?.[1] ?? null) : inherited, inherited };
+}
+
+/** Propriétés placées après `w:jc` dans le schéma. */
+const AFTER_JC = new Set(['textDirection', 'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange'].map((n) => `w:${n}`));
+/** Mêmes propriétés de paragraphe, avec cet alignement ; inchangées s'il est déjà celui qui se voit. */
+export function alignedProps(pPr: readonly RunProp[], want: NativeAlign | undefined, parts: NativeParts): readonly RunProp[] {
+  const { now, inherited } = alignment(pPr, parts);
+  if (now === want) return pPr;
+  const rest = pPr.filter((p) => p.name !== 'w:jc');
+  if (want === inherited) return rest;
+  const at = rest.findIndex((p) => AFTER_JC.has(p.name));
+  return rest.toSpliced(at < 0 ? rest.length : at, 0, { name: 'w:jc', xml: `<w:jc w:val="${jcOfAlign(want)}"/>` });
+}
+
+/**
+ * Lecture d'un paragraphe mis en forme, ou motif de son verrouillage. `unsupported` : motif d'un contenu que l'éditeur ne lit pas.
+ * `colors` : couleurs rendues avec les passages (jamais dans un titre ni dans une cellule, qui les gardent sans les montrer).
+ */
+export function readStyledParagraph(p: XmlElement, parts: NativeParts, unsupported: (name: string) => string, colors = true): StyledParagraph | Refusal {
   let pPr: RunProp[] = [];
   let pPrElement: XmlElement | undefined;
   const pieces: ReadPiece[] = [];
@@ -193,17 +257,39 @@ export function readStyledParagraph(p: XmlElement, parts: NativeParts, unsupport
   const same = (list: readonly ReadPiece[]): RunProp[] | null => (new Set(list.map((x) => keyOf(x.rPr))).size > 1 ? null : (list[0]?.rPr ?? []));
   const mark = pPrElement && firstElement(pPrElement, 'w:rPr');
   // Paragraphe vide : le texte saisi prend la mise en forme de la marque de paragraphe, comme dans Word.
-  const rPr = pieces.length === 0 ? (mark ? elements(mark).map(prop) : []) : same(pieces.filter((x) => x.href === undefined));
-  const linkRPr = same(pieces.filter((x) => x.href !== undefined));
+  const shown = pieces.map((x) => ({ ...x, ...(colors ? paintIn(x.rPr) : { paint: {} as Paint, rest: x.rPr }) }));
+  const bare = (linked: boolean) => same(shown.filter((x) => (x.href !== undefined) === linked).map((x) => ({ ...x, rPr: x.rest })));
+  let rPr = pieces.length === 0 ? (mark ? elements(mark).map(prop) : []) : bare(false);
+  let linkRPr = bare(true);
   const complexes = new Set(pieces.flatMap((x) => (x.complex === null ? [] : [x.complex])));
   if (rPr === null || linkRPr === null || complexes.size > 1) return refuse(MIXED);
 
   const shape = shapeOf(pPrElement, parts, rPr, pieces.length === 0 && !box);
   if (isRefusal(shape)) return shape;
+  const align = alignment(pPr, parts).now;
+  const aligned = align ? { align } : {};
+  if (shape.kind === 'title' || shape.kind === 'heading') {
+    rPr = pieces.length === 0 ? rPr : same(pieces.filter((x) => x.href === undefined));
+    if (rPr === null) return refuse('mise en forme d’une partie du titre');
+  } else if (colors && shape.kind === 'text') {
+    const own = ownLook(shape);
+    /** Couleur commune gardée dans la mise en forme : celle que Project OS donne à ce genre de texte, pour qu'un passage sans couleur la retrouve. */
+    const settle = (linked: boolean, base: readonly RunProp[], ownColor: string | undefined, ownForm: boolean): RunProp[] => {
+      const list = shown.filter((x) => (x.href !== undefined) === linked);
+      const found = list.map((x) => x.paint.color);
+      const all = found.length > 0 && found.every((c) => c !== undefined);
+      const common = all && ownColor && (ownForm || found.includes(ownColor)) ? ownColor : all && found.every((c) => c === '000000') ? '000000' : undefined;
+      for (const x of list) if (x.paint.color === common) delete x.paint.color;
+      return common ? ordered(base, [], false, { color: common }) : [...base];
+    };
+    const colorIn = (list: readonly RunProp[]) => paintIn(list).paint.color;
+    rPr = settle(false, rPr, colorIn(own.rPr), keyOf(own.pPr) === keyOf(pPr.filter((x) => x.name !== 'w:jc')));
+    linkRPr = settle(true, linkRPr, colorIn(own.linkRPr), !linkRPr.some((x) => x.name === 'w:rStyle'));
+  }
   const look: NativeLook = { pPr, rPr, linkRPr, complex: complexes.has(true), lead, trail };
   if (box) {
     if (shape.kind !== 'text' || shape.role) return refuse('contrôle de contenu');
-    const first = pieces[0];
+    const first = shown[0];
     const gap = first && /^[ \t\u00a0]/.test(first.text) ? first.text[0]! : '';
     if (gap) first!.text = first!.text.slice(1);
     look.box = { xml: box.xml, gap };
@@ -218,22 +304,22 @@ export function readStyledParagraph(p: XmlElement, parts: NativeParts, unsupport
     const formats = pieces[0]?.formats ?? [];
     look.rPr = ordered(rPr, formats, look.complex);
     look.complex = false;
-    return { shape, runs: [{ kind: 'text', text: pieces.map((x) => x.text).join('') }], look, styled: !isOwnLook(shape, look, parts) };
+    return { shape, runs: [{ kind: 'text', text: pieces.map((x) => x.text).join('') }], look, ...aligned, styled: !isOwnLook(shape, look, parts) };
   }
   const runs: NativeRun[] = [];
-  for (const x of pieces) {
+  for (const x of shown) {
     if (x.text === '') continue;
-    const run: NativeRun = x.href === undefined ? { ...plainKind(x.formats), text: x.text } : { kind: 'link', text: x.text, href: x.href, ...(x.formats.length ? { plus: x.formats } : {}) };
+    const run = spanOf(x.text, x.formats, x.href, x.paint);
     const prev = runs[runs.length - 1];
-    if (prev && prev.kind === run.kind && prev.href === run.href && (prev.plus ?? []).join() === (run.plus ?? []).join()) prev.text += run.text;
+    if (prev && sameSpanLook(prev, run)) prev.text += run.text;
     else runs.push(run);
   }
-  return { shape, runs, look, styled: !isOwnLook(shape, look, parts) };
+  return { shape, runs, look, ...(shape.kind === 'text' ? aligned : {}), styled: !isOwnLook(shape, look, parts) };
 }
 
 /** Paragraphe dont tout le texte a la même mise en forme, gras compris (cellule d'un tableau) ; ou motif du verrouillage. */
 export function readUniformParagraph(p: XmlElement, parts: NativeParts, unsupported: (name: string) => string): { text: string; look: NativeLook } | Refusal {
-  const read = readStyledParagraph(p, parts, unsupported);
+  const read = readStyledParagraph(p, parts, unsupported, false);
   if (isRefusal(read)) return read;
   if (read.shape.kind === 'divider' || (read.shape.kind === 'text' && read.shape.role && read.shape.role !== 'quote' && read.shape.role !== 'code' && read.shape.role !== 'callout')) return refuse('mise en forme d’une cellule');
   if (read.runs.length > 1 || read.runs[0]?.kind === 'link') return refuse('mise en forme d’une cellule');
@@ -330,19 +416,19 @@ function isOwnLook(shape: StyledShape, look: NativeLook, parts: NativeParts): bo
   // Ni la langue ni la marque de paragraphe ne se voient à l'impression.
   const shown = (list: readonly RunProp[]) => keyOf(list.filter((p) => p.name !== 'w:lang' && p.name !== 'w:rPr'));
   const used = (list: readonly RunProp[], wanted: readonly RunProp[]) => shown(list) === '' || shown(list) === shown(wanted);
-  return shown(look.pPr) === shown(own.pPr) && used(look.rPr, own.rPr) && used(look.linkRPr, own.linkRPr);
+  return shown(look.pPr.filter((p) => p.name !== 'w:jc' || !isPlainJc(/w:val="([^"]*)"/.exec(p.xml)?.[1] ?? ''))) === shown(own.pPr) && used(look.rPr, own.rPr) && used(look.linkRPr, own.linkRPr);
 }
 
 export const formatsOf = (run: Pick<NativeRun, 'kind' | 'plus'>): NativeFormat[] => NATIVE_FORMATS.filter((f) => run.kind === f || run.plus?.includes(f));
 
 /** Propriétés d'un run : celles du paragraphe et ses mises en forme, dans l'ordre du schéma. */
-function ordered(base: readonly RunProp[], formats: readonly NativeFormat[], complex: boolean): RunProp[] {
-  const added = formats.flatMap((f) => [{ name: FORMAT_PROP[f], xml: f === 'u' ? '<w:u w:val="single"/>' : `<${FORMAT_PROP[f]}/>` }, ...(complex && COMPLEX_PROP[f] ? [{ name: COMPLEX_PROP[f]!, xml: `<${COMPLEX_PROP[f]}/>` }] : [])]);
+function ordered(base: readonly RunProp[], formats: readonly NativeFormat[], complex: boolean, paint: Paint = {}): RunProp[] {
+  const added = [...paintProps(paint), ...formats.flatMap((f) => [{ name: FORMAT_PROP[f], xml: f === 'u' ? '<w:u w:val="single"/>' : `<${FORMAT_PROP[f]}/>` }, ...(complex && COMPLEX_PROP[f] ? [{ name: COMPLEX_PROP[f]!, xml: `<${COMPLEX_PROP[f]}/>` }] : [])])];
   const rank = (p: RunProp) => {
     const i = RUN_ORDER.indexOf(p.name);
     return i < 0 ? RUN_ORDER.length : i;
   };
-  const kept = base.filter((p) => !added.some((a) => a.name === p.name));
+  const kept = base.filter((p) => !added.some((a) => a.name === p.name) && !(paint.fill && (p.name === 'w:highlight' || p.name === 'w:shd')));
   return added.length === 0 ? [...base] : [...kept, ...added].map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map((x) => x.p);
 }
 
@@ -359,7 +445,7 @@ function linkLook(rPr: readonly RunProp[]): RunProp[] {
 
 /** Paragraphe écrit avec sa mise en forme. `parts` : reçoit l'adresse d'un lien nouveau. */
 export function styledParagraphXml(runs: readonly NativeRun[], look: NativeLook, parts: NativeParts): string {
-  const piece = (r: NativeRun, base: readonly RunProp[]) => nativeSegmentsXml(literal(r.text), keyOf(ordered(base, formatsOf(r), look.complex)));
+  const piece = (r: NativeRun, base: readonly RunProp[]) => nativeSegmentsXml(literal(r.text), keyOf(ordered(base, formatsOf(r), look.complex, r)));
   const gap = look.box?.gap ? piece({ kind: 'text', text: look.box.gap }, look.rPr) : '';
   const content = runs
     .filter((r) => r.text !== '')

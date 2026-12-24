@@ -7,7 +7,7 @@
  */
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
-import type { ViewDef } from '../../../../core/contracts/method';
+import type { ObjectTypeDef, ViewDef } from '../../../../core/contracts/method';
 import type { AxisChange } from '../../../../core/domain/board-axes';
 import { isMultiLinePaste, normalizePaste } from '../../../../core/domain/board-paste';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
@@ -22,6 +22,7 @@ import { publishChanges, writeChanges } from './kanban-grid';
 import { KanbanPasteDialog } from './KanbanPasteDialog';
 import { addedNotOnTop } from './kanban-menu-messages';
 import { FULL_SHEET_BOARD, FULL_SHEET_GROUP, PASTE_IN_GROUP, PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
+import { viewStartFields } from './use-view-condition';
 import { usePasteCards, type PasteCall } from './use-paste-cards';
 import { publishCardCreated } from './rules-events';
 import { needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
@@ -81,9 +82,11 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   // projet, et le type d'un tableau n'est pas forcément dans l'autre.
   const [chosen, setChosen] = useState<{ viewKey: string; typeKey: string } | null>(null);
   const typeKey = chosen && chosen.viewKey === view.key && types.some((t) => t.key === chosen.typeKey) ? chosen.typeKey : (types[0]?.key ?? view.typeKeys[0]!);
+  // Ce que la condition de la vue exige (D-597) : la carte reste sous les yeux.
+  const own = viewStartFields(ctx, view, typeKey);
   // T5b : coller plusieurs lignes ouvre un aperçu (50 cartes et 500 signes par ligne au plus ; rien n'est coupé en silence).
   const boardLabel = boardLabelOf(view);
-  const paste = usePasteCards(call as unknown as PasteCall, { projectId: ctx.project.id, typeKey, viewKey: view.key, place, labelId: boardLabel }, (outcome) => onPasted?.(outcome.created));
+  const paste = usePasteCards(call as unknown as PasteCall, { projectId: ctx.project.id, typeKey, viewKey: view.key, place, labelId: boardLabel, fields: own }, (outcome) => onPasted?.(outcome.created));
   const [error, setError] = useState('');
   // Un titre à moitié saisi ne passe pas d'un tableau à l'autre.
   const [seenView, setSeenView] = useState(view.key);
@@ -121,9 +124,11 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     setError('');
   };
 
+  const missing = (type: ObjectTypeDef) => missingRequired(type.fields, { ...initialFieldValues(type.fields, {}).values, ...own }, { state: findWorkflow(def, type.key)?.initial ?? null }).length > 0;
+
   const fullSheet = (message?: string) => {
     const wanted = group?.changes(typeKey);
-    const fields = wanted?.ok ? Object.assign({}, ...wanted.changes.map((c) => c.fields ?? {})) : {};
+    const fields = Object.assign({}, own, ...(wanted?.ok ? wanted.changes.map((c) => c.fields ?? {}) : []));
     ctx.createItem(typeKey, { ...(title.trim() ? { title: title.trim() } : {}), ...(Object.keys(fields).length > 0 ? { fields } : {}) });
     const rest = wanted?.ok === true && wanted.changes.some((c) => c.attach !== undefined || c.phase !== undefined);
     const lines = [message, rest ? FULL_SHEET_GROUP : undefined, boardLabel !== null ? FULL_SHEET_BOARD : undefined].filter(Boolean).join(' ');
@@ -140,7 +145,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       return;
     }
     const type = findType(def, typeKey);
-    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values, { state: findWorkflow(def, type.key)?.initial ?? null }).length > 0) {
+    if (type && missing(type)) {
       fullSheet(needsFullSheet(type.label));
       return;
     }
@@ -170,8 +175,8 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       }
       // Lot (DATA-01, D-314) : créer et ranger vont ensemble ; un rangement refusé n'écrit rien, la phrase dit pourquoi.
       created = await withBatch(async (inBatch) => {
-        const made = (await inBatch('items.create', { projectId: ctx.project.id, typeKey, title: text })) as Item;
-        if (wanted) await writeChanges(inBatch, made, wanted.changes);
+        let made = (await inBatch('items.create', { projectId: ctx.project.id, typeKey, title: text, ...(Object.keys(own).length > 0 ? { fields: own } : {}) })) as Item;
+        if (wanted) made = await writeChanges(inBatch, made, wanted.changes);
         if (boardLabel !== null) await inBatch('label.attach', { itemId: made.id, labelId: boardLabel });
         if (top && place) {
           // Colonne sans carte classée, ou rang non calculé : rien à placer en tête (la carte arrive en bas, et c'est dit).
@@ -221,7 +226,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       return;
     }
     const type = findType(def, typeKey);
-    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values, { state: findWorkflow(def, type.key)?.initial ?? null }).length > 0) {
+    if (type && missing(type)) {
       setError(pasteNeedsSheet(type.label));
       return;
     }

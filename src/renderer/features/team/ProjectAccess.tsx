@@ -8,6 +8,7 @@ import { Avatar } from '../../components/Avatar';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { ProjectPresence } from './Presence';
 import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, rightsLines, sortMembers } from './team-texts';
 import { PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
 
@@ -143,6 +144,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
           <strong>Ce que vous pouvez faire :</strong> {rightsLines((r) => mine[r]).join(' · ')}
         </p>
       )}
+      <ProjectPresence projectId={project.id} memberIds={view.access.filter((a) => a.access.kind !== 'none').map((a) => a.memberId)} />
       <div className="team-access" role="group" aria-label={`Accès au projet ${project.name}`}>
         {shown.map((m) => (
           <div key={m.id} className="team-access-row" data-access={m.name}>

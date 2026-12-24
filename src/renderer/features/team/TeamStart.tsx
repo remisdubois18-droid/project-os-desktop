@@ -7,7 +7,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
 import { ControlWord } from './ControlWord';
-import { PlaceField } from './PlaceField';
+import { PlaceField, type PlaceChoice } from './PlaceField';
 import { agoText, defaultDeviceLabel, knownName } from './team-texts';
 import { stay, useTeamRunner } from './use-team';
 
@@ -26,17 +26,17 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [typedMember, setMember] = useState<string | null>(null);
   const [typedDevice, setDevice] = useState<string | null>(null);
-  const [folder, setFolder] = useState<string | null>(null);
+  const [place, setPlace] = useState<PlaceChoice | null>(null);
   const member = typedMember ?? me.name;
   const device = typedDevice ?? defaultDeviceLabel(member);
   useLockGuard(name !== '' || typedMember !== null || typedDevice !== null, 'copy');
-  const ready = me.ready && name.trim() !== '' && member.trim() !== '' && device.trim() !== '' && folder !== null;
+  const ready = me.ready && name.trim() !== '' && member.trim() !== '' && device.trim() !== '' && place !== null;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
     // La fiche « moi » n'est liée que si son nom est gardé tel quel.
     const personId = member.trim() === me.name.trim() ? me.personId : null;
-    if (await runner.run(() => call('team.create', { name: name.trim(), memberName: member.trim(), personId, deviceLabel: device.trim(), folderPath: folder }), 'Équipe créée')) onClose();
+    if (await runner.run(() => call('team.create', { name: name.trim(), memberName: member.trim(), personId, deviceLabel: device.trim(), ...place }), 'Équipe créée')) onClose();
   };
   return (
     <Modal
@@ -64,7 +64,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
         </FormField>
-        <PlaceField purpose="create" folder={folder} onChange={setFolder} runner={runner} />
+        <PlaceField purpose="create" place={place} onChange={setPlace} runner={runner} />
         <p className="muted small">Vos projets restent à vous seul tant que vous ne les partagez pas.</p>
       </form>
     </Modal>
@@ -77,18 +77,18 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
   const runner = useTeamRunner();
   const [code, setCode] = useState('');
   const [typedDevice, setDevice] = useState<string | null>(null);
-  const [folder, setFolder] = useState<string | null>(null);
+  const [place, setPlace] = useState<PlaceChoice | null>(null);
   const device = typedDevice ?? defaultDeviceLabel(me.name);
   // Verrouillage : le code quitte l'écran et n'est gardé nulle part (`data-typing-ignored`) ; il se recopie depuis le message reçu.
   useLockGuard(code !== '', 'save', () => {
     setCode('');
     return Promise.resolve(true);
   });
-  const ready = me.ready && code.trim() !== '' && device.trim() !== '' && folder !== null;
+  const ready = me.ready && code.trim() !== '' && device.trim() !== '' && place !== null;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
-    if (await runner.run(() => call('team.join', { code: code.trim(), deviceLabel: device.trim(), folderPath: folder }), 'Demande envoyée')) onClose();
+    if (await runner.run(() => call('team.join', { code: code.trim(), deviceLabel: device.trim(), ...place }), 'Demande envoyée')) onClose();
   };
   return (
     <Modal
@@ -113,7 +113,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
         <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
         </FormField>
-        <PlaceField purpose="join" folder={folder} onChange={setFolder} runner={runner} />
+        <PlaceField purpose="join" place={place} onChange={setPlace} runner={runner} />
       </form>
     </Modal>
   );
@@ -142,7 +142,7 @@ export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 
           </div>
         }
       >
-        <p>Chacun garde Project OS sur son ordinateur. Un dossier partagé suffit pour échanger.</p>
+        <p>Chacun garde Project OS sur son ordinateur. Un dossier partagé suffit pour échanger ; un petit serveur est aussi possible.</p>
         <p>Vous choisissez les projets à partager, et ce que chaque personne peut y faire.</p>
       </EmptyState>
       {open === 'create' && <CreateDialog onClose={() => setOpen(null)} />}

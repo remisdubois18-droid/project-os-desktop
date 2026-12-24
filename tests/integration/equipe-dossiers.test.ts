@@ -1,6 +1,7 @@
 /** D-532, D-591 : dossiers de documents rangés par deux personnes en même temps. Un dossier cite un dossier de la même table. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { echanger, fermerPostes, memeEtat, partage, type Poste } from '../helpers/postes';
+import type { TeamRow } from '../../src/core/contracts/team';
+import { echanger, fermerPostes, memeEtat, partage, type Envoi, type Poste } from '../helpers/postes';
 
 afterEach(fermerPostes);
 
@@ -32,5 +33,22 @@ describe('dossiers de documents', () => {
     echanger([a!, b!]);
     for (const p of [a!, b!]) expect([dessus(p, plans), dessus(p, lots)]).toEqual([lots, null]);
     memeEtat([a!, b!], scope);
+  });
+
+  it('un dossier que la base refuse n’arrête ni celui qu’il contient, ni la suite', async () => {
+    const { postes: [a, b], projet } = await partage('Ana', 'Bao');
+    const plans = await dossier(b!, projet, 'Plans');
+    const lots = await dossier(b!, projet, 'Lots', plans);
+    // Les deux dossiers dans un seul lot, le premier sans nom.
+    const [premier, second] = b!.envoyer() as [Envoi, Envoi];
+    const duDossier = (r: TeamRow): boolean => r.table === 'document_folders';
+    const sansNom = premier.op.rows.filter(duDossier).map((r) => ({ ...r, cells: r.cells.filter((c) => c.column !== 'name') }));
+    expect(sansNom).toHaveLength(1);
+    a!.recevoir([
+      { ...premier, op: { ...premier.op, rows: premier.op.rows.filter((r) => !duDossier(r)) } },
+      { ...second, op: { ...second.op, rows: [...sansNom, ...second.op.rows] } },
+    ]);
+    expect([dessus(a!, plans), dessus(a!, lots)]).toEqual([undefined, null]);
+    expect(a!.s.db.all("SELECT reason FROM team_ops WHERE state = 'waiting'")).toEqual([]);
   });
 });

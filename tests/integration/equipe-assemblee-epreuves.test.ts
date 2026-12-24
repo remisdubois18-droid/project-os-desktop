@@ -141,6 +141,30 @@ describe('geste qui n’aboutit pas', () => {
     expect((await bo.equipe()).members).toHaveLength(1);
   }, 60_000);
 
+  it('un ordinateur retiré dont la création échoue garde la place de son ancienne équipe, et peut reprendre la création', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+    await tour(ana, bo);
+    expect((await bo.call('team.overview')).kind).toBe('removed');
+    const reglage = () => bo.app.settings.get().teamPlaces[bo.s.info.id];
+    const avant = reglage();
+    const neuf = join(env.root, 'autre-partage');
+    mkdirSync(neuf);
+    vi.spyOn(Membership.prototype, 'open').mockImplementationOnce(() => {
+      throw new Error('coupure');
+    });
+    await expect(equipeDe(bo, neuf)).rejects.toThrow();
+    expect(avant).toBeDefined();
+    expect(reglage()).toEqual(avant);
+    await bo.call('workspace.close');
+    await bo.demarre(false);
+    await equipeDe(bo, neuf);
+    await bo.echange();
+    expect((await bo.equipe()).members).toHaveLength(1);
+    expect(bo.app.settings.get().teamStarting).toEqual({});
+  }, 60_000);
+
   it('demande d’entrée abandonnée dans un geste annulé : la demande et son dossier restent', async () => {
     const bo = await ordinateur('Bo');
     const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Bo', personId: null, admin: false } });

@@ -3,6 +3,7 @@
  * ajouts demandés par l'éditeur (une liste, un lien) sans rien retirer ni réécrire de ce qui s'y trouve. Logique pure : l'appelant
  * donne le texte des parties et range celles qui changent.
  */
+import type { NativePicture } from '../contracts/api/documents-native';
 import { MAIN_PART_NAME, W_NS } from './wordml-build';
 import { attr, elements, escapeXml, firstElement, parseXml, rootElement, serializeXml, type XmlDocument, type XmlElement } from './xml';
 
@@ -29,10 +30,20 @@ export interface ParagraphStyle {
   outline: number | null;
   numId: string | null;
   ilvl: number;
+  /** D-608 : alignement écrit dans le fichier (`w:jc`), réglages du document compris ; `null` : aucun. */
+  jc: string | null;
 }
 
 /** Lecture du texte d'une partie du paquet par son nom, `null` si elle n'existe pas. */
 export type PartReader = (name: string) => string | null;
+/** D-608 — image rangée dans le paquet : son repère (empreinte de ses octets) et son type ; `null` : absente, ou d'un type qui ne s'affiche pas. */
+export type PictureReader = (name: string) => { id: string; mime: NativePicture['mime'] } | null;
+/** D-608 — image à ajouter au paquet si une page la cite. `id` : empreinte de ses octets ; `part` : son nom dans le paquet. */
+export interface OfferedPicture {
+  id: string;
+  part: string;
+  mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+}
 
 const xmlDocument = (text: string): XmlDocument => parseXml(text);
 const val = (e: XmlElement | undefined) => (e ? (attr(e, 'w:val') ?? null) : null);
@@ -59,8 +70,20 @@ export class NativeParts {
   private newRels: { id: string; type: string; target: string; external: boolean }[] = [];
   private numberingTouched = false;
   private bulletNum: string | null = null;
+  /** Relations « image » du document : partie visée. */
+  private readonly images = new Map<string, string>();
+  /** Relations d'images lues comme blocs, par empreinte. */
+  private readonly shown = new Map<string, string>();
+  /** Autres octets de ces mêmes images : leur dessin vectoriel, par exemple. */
+  private readonly twins = new Set<string>();
+  private readonly offered = new Map<string, OfferedPicture>();
+  private readonly addedPictures = new Map<string, OfferedPicture>();
+  private readonly dropped = new Set<string>();
+  private readonly docJc: string | null = null;
+  /** Alignement d'un paragraphe sans style. */
+  readonly defaultJc: string | null = null;
 
-  constructor(private readonly read: PartReader = () => null) {
+  constructor(private readonly read: PartReader = () => null, private readonly readPicture: PictureReader = () => null) {
     this.rels = this.parse(RELS_PART);
     const related = (kind: string): string | null => {
       const r = this.rels && elements(rootElement(this.rels)).find((e) => (attr(e, 'Type') ?? '').endsWith(`/${kind}`));
@@ -68,10 +91,15 @@ export class NativeParts {
     };
     for (const r of this.rels ? elements(rootElement(this.rels)) : []) {
       if ((attr(r, 'Type') ?? '').endsWith('/hyperlink') && attr(r, 'TargetMode') === 'External') this.links.set(attr(r, 'Id') ?? '', attr(r, 'Target') ?? '');
+      if (/\/(?:image|hdphoto)$/.test(attr(r, 'Type') ?? '') && attr(r, 'TargetMode') !== 'External') this.images.set(attr(r, 'Id') ?? '', targetPart(attr(r, 'Target') ?? ''));
     }
     const styles = related('styles');
     const doc = styles ? this.parse(styles) : null;
     for (const s of doc ? elements(rootElement(doc), 'w:style') : []) if (attr(s, 'w:type') === 'paragraph') this.styles.set(attr(s, 'w:styleId') ?? '', s);
+    const inside = (e: XmlElement | undefined, name: string) => e && firstElement(e, name);
+    this.docJc = val(inside(inside(inside(inside(doc ? rootElement(doc) : undefined, 'w:docDefaults'), 'w:pPrDefault'), 'w:pPr'), 'w:jc'));
+    const usual = [...this.styles].find(([, s]) => ['1', 'true', 'on'].includes(attr(s, 'w:default') ?? ''));
+    this.defaultJc = usual ? this.style(usual[0])!.jc : this.docJc;
     this.numberingName = related('numbering') ?? NUMBERING_PART;
     this.numbering = related('numbering') ? this.parse(this.numberingName) : null;
     if (this.numbering) this.readNumbering(this.numbering);
@@ -101,12 +129,13 @@ export class NativeParts {
   style(id: string): ParagraphStyle | null {
     const first = this.styles.get(id);
     if (!first) return null;
-    const out: ParagraphStyle = { name: (val(firstElement(first, 'w:name')) ?? '').toLowerCase(), outline: null, numId: null, ilvl: 0 };
+    const out: ParagraphStyle = { name: (val(firstElement(first, 'w:name')) ?? '').toLowerCase(), outline: null, numId: null, ilvl: 0, jc: null };
     let s: XmlElement | undefined = first;
     for (let i = 0; s && i < STYLE_CHAIN; i++) {
       const pPr = firstElement(s, 'w:pPr');
       const outline = pPr ? val(firstElement(pPr, 'w:outlineLvl')) : null;
       if (out.outline === null && outline !== null) out.outline = Number(outline);
+      out.jc ??= pPr ? val(firstElement(pPr, 'w:jc')) : null;
       const numPr = pPr ? firstElement(pPr, 'w:numPr') : undefined;
       if (out.numId === null && numPr) {
         out.numId = val(firstElement(numPr, 'w:numId'));
@@ -114,7 +143,58 @@ export class NativeParts {
       }
       s = this.styles.get(val(firstElement(s, 'w:basedOn')) ?? '');
     }
+    out.jc ??= this.docJc;
     return out;
+  }
+
+  /** D-608 : image visée par une relation, si elle peut être montrée. */
+  picture(relation: string): { id: string; mime: NativePicture['mime'] } | null {
+    const part = this.images.get(relation);
+    const found = part === undefined ? null : this.readPicture(part);
+    if (found) this.shown.set(relation, found.id);
+    return found;
+  }
+
+  /** Relation citée par une image lue comme bloc, en plus de la sienne : elle part avec elle. */
+  twin(relation: string): void {
+    this.twins.add(relation);
+  }
+
+  /** La version de départ montre-t-elle cette image ? */
+  shows(id: string): boolean {
+    return [...this.shown.values()].includes(id);
+  }
+
+  /** Image proposée à la page sous ce repère ; elle n'entre dans le paquet que si un bloc la cite. */
+  offer(reference: string, picture: OfferedPicture): void {
+    this.offered.set(reference, picture);
+  }
+
+  /** Relation vers cette image, ajoutée au besoin ; `null` : repère inconnu. */
+  pictureId(reference: string): string | null {
+    const offered = this.offered.get(reference);
+    const id = offered?.id ?? reference;
+    for (const [relation, known] of this.shown) if (known === id) return relation;
+    if (!offered) return null;
+    const relation = this.addRelation('image', offered.part.slice(MAIN_FOLDER.length), false);
+    this.shown.set(relation, id);
+    this.addedPictures.set(relation, offered);
+    return relation;
+  }
+
+  /** Images ajoutées au paquet, à écrire par l'appelant. */
+  newPictures(): OfferedPicture[] {
+    return [...this.addedPictures.values()];
+  }
+
+  /**
+   * Images retirées de la page : leur relation part avec elles. Rend le nom des parties que le document ne cite plus : l'appelant les
+   * retire si aucune autre partie du paquet ne s'en sert. Une image effacée ne doit pas rester cachée dans le fichier.
+   */
+  dropPictures(documentXml: string): string[] {
+    for (const relation of [...this.shown.keys(), ...this.twins]) if (this.images.has(relation) && !documentXml.includes(`="${relation}"`)) this.dropped.add(relation);
+    const kept = new Set([...this.images].filter(([relation]) => !this.dropped.has(relation)).map(([, part]) => part));
+    return [...new Set([...this.dropped].map((relation) => this.images.get(relation)!))].filter((part) => !kept.has(part));
   }
 
   /** Genre d'une liste à une profondeur ; `null` : liste inconnue ou sans repère visible. */
@@ -187,22 +267,30 @@ export class NativeParts {
     const out: { name: string; text: string }[] = [];
     const numbering = this.numbering ?? this.addedNumbering;
     if (this.numberingTouched && numbering) out.push({ name: this.numberingName, text: serializeXml(numbering) });
-    if (this.addedNumbering) {
+    if (this.addedNumbering || this.addedPictures.size > 0) {
       const types = xmlDocument(this.read(TYPES_PART) ?? '');
       const root = rootElement(types);
+      const prefix = prefixOf(root);
+      for (const p of this.addedPictures.values()) {
+        const extension = p.part.slice(p.part.lastIndexOf('.') + 1);
+        const known = elements(root, `${prefix}Default`).some((d) => (attr(d, 'Extension') ?? '').toLowerCase() === extension);
+        // Les types par extension viennent avant ceux des parties.
+        if (!known) root.children.unshift({ type: 'element', name: `${prefix}Default`, attrs: [{ name: 'Extension', raw: extension }, { name: 'ContentType', raw: p.mime }], children: [] });
+      }
       const name = `/${this.numberingName}`;
-      if (!elements(root, 'Override').some((o) => (attr(o, 'PartName') ?? '').toLowerCase() === name.toLowerCase())) {
-        root.children.push({ type: 'element', name: 'Override', attrs: [{ name: 'PartName', raw: name }, { name: 'ContentType', raw: NUMBERING_TYPE }], children: [] });
+      if (this.addedNumbering && !elements(root, `${prefix}Override`).some((o) => (attr(o, 'PartName') ?? '').toLowerCase() === name.toLowerCase())) {
+        root.children.push({ type: 'element', name: `${prefix}Override`, attrs: [{ name: 'PartName', raw: name }, { name: 'ContentType', raw: NUMBERING_TYPE }], children: [] });
       }
       out.push({ name: TYPES_PART, text: serializeXml(types) });
     }
-    if (this.newRels.length > 0) {
+    if (this.newRels.length > 0 || this.dropped.size > 0) {
       const rels = this.rels ?? xmlDocument(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PACKAGE_RELS}"/>`);
       const root = rootElement(rels);
+      root.children = root.children.filter((c) => c.type !== 'element' || !this.dropped.has(attr(c, 'Id') ?? ''));
       for (const r of this.newRels) {
         root.children.push({
           type: 'element',
-          name: 'Relationship',
+          name: `${prefixOf(root)}Relationship`,
           attrs: [{ name: 'Id', raw: r.id }, { name: 'Type', raw: r.type }, { name: 'Target', raw: escapeXml(r.target) }, ...(r.external ? [{ name: 'TargetMode', raw: 'External' }] : [])],
           children: [],
         });
@@ -212,6 +300,9 @@ export class NativeParts {
     return out;
   }
 }
+
+/** Préfixe des balises d'une partie (`ct:`) : ce qu'on y ajoute porte le même, sinon Word ne le reconnaît pas. */
+const prefixOf = (root: XmlElement): string => root.name.slice(0, root.name.indexOf(':') + 1);
 
 const BULLETS = ['•', '–', '▪'];
 const NUMBER_FORMATS = ['decimal', 'lowerLetter', 'lowerRoman'];

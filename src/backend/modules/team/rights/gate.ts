@@ -2,9 +2,10 @@
 import type { ProjectTeamRights } from '../../../../core/contracts/entities';
 import type { TeamProjectScope } from '../../../../core/contracts/team';
 import { teamScopeKey } from '../../../../core/contracts/team';
+import { UP_TO_DATE_MS, type TeamPlaces } from '../../../../core/team/places';
 import { TEAM_RUBRICS } from '../../../../core/team/profiles';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { projectKey, projectRight, rightOn } from '../../../../core/team/rights/judge';
+import { projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { teamHere, type TeamHere } from './port';
 
@@ -24,5 +25,31 @@ export function myRights(session: WorkspaceSession, projectId: string): ProjectT
   if (!here || !scope) return null;
   const verdict = lotAuthor(here.state, here.nextRef(scope));
   const right = (verdict.ok ? verdict.author.projects.get(projectKey(scope)) : undefined) ?? projectRight({});
-  return { owner: right.owner, rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, rightOn(right, r)])) as ProjectTeamRights['rights'] };
+  return shown(right);
+}
+
+const shown = (right: ProjectRight): ProjectTeamRights => ({ owner: right.owner, rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, rightOn(right, r)])) as ProjectTeamRights['rights'] });
+
+/** Ordinateurs qui peuvent se charger d'un travail automatique dans ce projet ; `null` : projet non partagé. `heardAt` : dernier échange réussi depuis l'ouverture. */
+export function placesOf(session: WorkspaceSession, projectId: string, heardAt: string | null): TeamPlaces | null {
+  const here = teamHere(session);
+  const scope = here && sharedScope(here, projectId);
+  if (!here || !scope) return null;
+  const profiles = new Map(here.state.listProfiles().map((p) => [p.id, p.cells]));
+  const members = new Map(here.state.listMembers().map((m) => [m.id, m.name]));
+  const rightsOf = (memberId: string): ProjectTeamRights | null => {
+    const access = here.state.accessOf(scope, memberId);
+    const cells = access.kind === 'profile' ? profiles.get(access.profileId) : undefined;
+    return access.kind === 'owner' ? shown(projectRight('owner')) : cells ? shown(projectRight(cells)) : null;
+  };
+  const open = here.state.listDevices().flatMap(({ device, removed }) => {
+    const rights = removed ? null : rightsOf(device.memberId);
+    return rights ? [{ deviceId: device.id, owner: members.get(device.memberId) ?? '', label: device.label, rights }] : [];
+  });
+  return {
+    here: here.deviceId,
+    upToDate: heardAt !== null && Date.parse(session.now()) - Date.parse(heardAt) < UP_TO_DATE_MS,
+    sharedBy: scope.by,
+    open: open.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1)),
+  };
 }
