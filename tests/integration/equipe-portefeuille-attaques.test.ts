@@ -165,6 +165,27 @@ describe('donner ce que l’on avait', () => {
     expect(etat(bo)).toEqual(etat(ana));
   }, 120_000);
 
+  it('un ancien administrateur écrit avec la clé d’avant, en citant des envois qui n’existent pas : ni lu, ni attendu', async () => {
+    const [bo, cleo] = [await ordinateur('Bo'), await ordinateur('Cléo')];
+    await admet(ana, bo, true);
+    await admet(ana, cleo, true);
+    const { id } = await bo.call('portfolio.createRequest', { title: 'De Bo' });
+    await tour(bo, ana, cleo, bo, ana, cleo);
+    const m = new Membership(bo.s, bo.coffre);
+    const [moi, membreBo, cle] = [m.identity(), m.self()!.member_id, m.ring().current(m.state()!, { kind: 'admins' })!];
+    await nomme(bo, false);
+    await tour(ana, bo, ana, cleo);
+    const avant = bo.s.db.get<{ seq: number; sha256: string }>("SELECT seq, sha256 FROM team_ops WHERE scope = 'admins' AND device_id = ? ORDER BY seq DESC", moi.deviceId)!;
+    const faux = sealOp(moi, { format: 'project-os/team-op', version: 1, teamId: moi.teamId, scope: { kind: 'admins' }, deviceId: moi.deviceId, seq: avant.seq + 1, previous: avant.sha256, stamp: formatHlc({ wall: Date.now(), counter: 0, node: moi.deviceId }), seen: { [soi(ana).device_id]: { seq: 999, sha256: 'a'.repeat(64) } }, teamSeen: {}, keyId: cle.keyId }, { id: randomUUID(), gestureId: randomUUID(), memberId: membreBo, method: 'x', at: new Date().toISOString(), schema: '0'.repeat(64), part: { n: 1, of: 1 }, rows: [{ table: 'portfolio_requests', key: [id], kind: 'update', cells: [{ column: 'title', value: 'Récrite' }] }], files: [], acts: [] }, cle.key);
+    await openTeamTransport(bo.s, { folder: dossier, real: realpathSync(dossier) }, { teamId: moi.teamId, deviceId: moi.deviceId }).append('admins', avant.seq + 1, [faux.bytes], new AbortController().signal);
+    await ana.call('portfolio.createRequest', { title: 'Après' });
+    await tour(ana, cleo, ana, cleo);
+    for (const o of [ana, cleo]) {
+      expect(await titres(o), o.nom).toEqual(['Après', 'De Bo']);
+      expect((await o.call('team.exchange')).waiting, o.nom).toBe(0);
+    }
+  }, 120_000);
+
   it('un simple membre dépose un envoi illisible chez les administrateurs : rien ne l’attend', async () => {
     const [bo, cleo] = [await ordinateur('Bo'), await ordinateur('Cléo')];
     await bo.call('portfolio.createRequest', { title: 'De Bo' });

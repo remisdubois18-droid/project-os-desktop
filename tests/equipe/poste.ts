@@ -99,7 +99,9 @@ const ORDRES: Record<string, (a: never) => unknown> = {
     const portees = p.changes.register.scopes();
     return {
       horsEquipe: horsEquipe(p),
-      partage: Object.fromEntries(portees.map((x) => [x.key, etat(p, x.scope)])),
+      // Le portefeuille n'est qu'aux administrateurs (D-543) : il se compare entre eux seuls.
+      partage: Object.fromEntries(portees.filter((x) => x.scope.kind !== 'admins').map((x) => [x.key, etat(p, x.scope)])),
+      portefeuille: portees.filter((x) => x.scope.kind === 'admins').map((x) => etat(p, x.scope))[0] ?? null,
       refuses: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'refused'"),
       attentes: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'waiting'"),
       liens: p.s.db.all('PRAGMA foreign_key_check'),
