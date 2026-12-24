@@ -17,13 +17,17 @@ import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { canCheck } from '../projects/tasks/task-gestures';
 import { writeMyDay } from '../projects/time/my-day-store';
-import type { MyDay } from '../../../core/contracts/api/myday';
+import type { MyDay, OwnTask } from '../../../core/contracts/api/myday';
 import type { MyWork } from './data';
 import { DayDialog, OwnTaskDialog } from './DayDialogs';
 import { ItemCheck } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
 import './day-plan.css';
 
+async function putBack(t: OwnTask, day: string | null): Promise<void> {
+  const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day });
+  if (t.doneAt !== null) await writeMyDay('myday.setTaskDone', { id: back.id, done: true });
+}
 const refOf = (l: DayLine) => ({ kind: l.kind, id: l.id });
 
 export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
@@ -48,7 +52,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
   const remove = (l: DayLine) =>
     act(async () => {
       const t = await writeMyDay('myday.removeTask', { id: l.id });
-      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(() => writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day: l.day }), 'La tâche n’est pas revenue') }] });
+      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(() => putBack(t, l.day), 'La tâche n’est pas revenue') }] });
     }, 'Rien n’a été supprimé');
 
   const entriesOf = (l: DayLine, list: readonly DayLine[], inPlan: boolean): MenuEntry[] => {

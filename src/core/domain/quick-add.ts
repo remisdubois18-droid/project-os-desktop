@@ -63,12 +63,18 @@ function nextDate(today: string, day: number, month: number): string | null {
 const word = (body: string) => new RegExp(`(?<![\\p{L}\\p{N}/-])(?:${body})(?![\\p{L}\\p{N}/])`, 'giu');
 /** « pour », « avant »… partent avec la date. « de » et « du » n'y sont pas : « le compte rendu de lundi » parle d'un jour passé. */
 const LEAD = "(?:(?:pour|avant|d['’]ici)\\s+)?(?:(?:a|au|le|la)\\s+)?";
-const NOT_OF = "(?<!(?:^|\\s)(?:de|du|des)\\s+)(?<!\\bd['’])";
+/** « chaque lundi » n'est pas « lundi » : la répétition se règle dans la fiche, le mot reste. */
+const NOT_OF = `(?<!(?:^|\\s)(?:de|du|des|chaque)\\s+(?:(?:la|le)\\s+)?(?:(?:${DAYS.join('|')})\\s+)?)(?<!\\bd['’])`;
+/** Fin de la phrase, ou suite reconnue : ce qui précède ne se rapporte pas au mot d'après. */
+const ALONE = '(?=\\s*(?:$|[#@!,]))';
 
 type DateRule = [RegExp, (m: RegExpMatchArray, today: string) => string | null];
 const COUNT = `\\d{1,3}|${Object.keys(COUNTS).join('|')}`;
 const DATE_RULES: DateRule[] = [
-  [word(`${NOT_OF}${LEAD}(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?`), (m, t) => (m[3] ? isoOf(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]), Number(m[1])) : nextDate(t, Number(m[1]), Number(m[2])))],
+  [word(`${NOT_OF}${LEAD}(\\d{1,2})/(\\d{1,2})/(\\d{4}|\\d{2})`), (m) => isoOf(m[3]!.length === 2 ? 2000 + Number(m[3]) : Number(m[3]), Number(m[2]), Number(m[1]))],
+  // Sans année, « 2/3 du rapport » ou « 24/7 » ont la même forme : il faut « le », « pour »… ou deux chiffres pour le mois.
+  [word(`${NOT_OF}(?:(?:pour|avant|d['’]ici)\\s+(?:le\\s+)?|(?:le|au)\\s+)(\\d{1,2})/(\\d{1,2})`), (m, t) => nextDate(t, Number(m[1]), Number(m[2]))],
+  [word(`${NOT_OF}(\\d{1,2})/(\\d{2})`), (m, t) => nextDate(t, Number(m[1]), Number(m[2]))],
   [
     word(`${NOT_OF}${LEAD}(?:(?:${DAYS.join('|')})\\s+)?(\\d{1,2}|1er)\\s+(${MONTHS.join('|')})(?:\\s+(\\d{4}))?`),
     (m, t) => {
@@ -87,13 +93,25 @@ const DATE_RULES: DateRule[] = [
     },
   ],
   [word(`${NOT_OF}${LEAD}(?:fin\\s+(?:du|de)\\s+mois|fin\\s+de\\s+ce\\s+mois)`), (_m, t) => `${t.slice(0, 7)}-${two(lastDay(parts(t)[0], parts(t)[1]))}`],
-  [word(`${NOT_OF}${LEAD}fin\\s+de\\s+(?:la\\s+)?semaine`), (_m, t) => addDays(t, (5 - weekday(t) + 7) % 7)],
+  [word(`${NOT_OF}${LEAD}fin\\s+de\\s+(?:la\\s+)?semaine(\\s+prochaine)?`), (m, t) => addDays(t, ((5 - weekday(t) + 7) % 7) + (m[1] ? 7 : 0))],
   [word(`${NOT_OF}${LEAD}semaine\\s+prochaine`), (_m, t) => nextWeekday(t, 1)],
   [word(`${NOT_OF}${LEAD}mois\\s+prochain`), (_m, t) => addMonths(`${t.slice(0, 7)}-01`, 1)],
+  // « vendredi 8 » : le prochain mois où le 8 tombe un vendredi.
+  [
+    word(`${NOT_OF}${LEAD}(${DAYS.join('|')})\\s+(\\d{1,2}|1er)${ALONE}`),
+    (m, t) => {
+      for (let i = 0; i < 24; i++) {
+        const month = addMonths(`${t.slice(0, 7)}-01`, i).slice(0, 7);
+        const iso = `${month}-${two(parseInt(m[2]!, 10))}`;
+        if (isIsoDate(iso) && iso >= t && weekday(iso) === DAYS.indexOf(m[1]!)) return iso;
+      }
+      return null;
+    },
+  ],
   [word(`${NOT_OF}${LEAD}(${DAYS.join('|')})(?:\\s+prochain)?`), (m, t) => nextWeekday(t, DAYS.indexOf(m[1]!))],
   // « le 12 » seul, en fin de phrase : ailleurs, c'est souvent autre chose (« le 12 rue… »).
   [
-    word(`${NOT_OF}(?:(?:pour|avant)\\s+)?le\\s+(\\d{1,2}|1er)(?=\\s*(?:$|[#@!,]))`),
+    word(`${NOT_OF}(?:(?:pour|avant)\\s+)?le\\s+(\\d{1,2}|1er)${ALONE}`),
     (m, t) => {
       const [y, mo, d] = [...parts(t).slice(0, 2), parseInt(m[1]!, 10)] as [number, number, number];
       const now = isoOf(y, mo, d);
@@ -101,9 +119,13 @@ const DATE_RULES: DateRule[] = [
     },
   ],
 ];
-/** Une durée, pas une heure : « à 14 h », « de 9 h à 10 h » restent dans le titre. */
-const NOT_CLOCK = "(?<!(?:^|\\s)(?:a|de|des|vers|entre|et|jusqu['’]a)\\s+)";
-const MINUTES_RULE = word(`${NOT_CLOCK}(?:pendant\\s+)?(?:(\\d{1,2})\\s*h(?:eures?)?\\s*([0-5]\\d)?|(\\d{1,3})\\s*(?:min(?:utes?)?|mn))`);
+/** Une durée, pas une heure ni un délai : « à 14 h », « avant 18 h », « 9 h - 10 h », « dans 2 h » restent dans le titre. */
+const NOT_CLOCK = "(?<!(?:^|\\s)(?:a|de|des|vers|entre|et|avant|apres|pour|dans|sous|jusqu['’]a|d['’]ici)\\s+)(?<![-–/.,]\\s*)";
+const MINUTES_RULE = word(`${NOT_CLOCK}(?:pendant\\s+)?(?:(\\d{1,2})[.,](\\d{1,2})\\s*h(?:eures?)?|(\\d{1,2})\\s*h(?:eures?)?\\s*(?:([0-5]\\d)(?:\\s*(?:min|mn))?)?|(\\d{1,3})\\s*(?:min(?:utes?)?|mn))(?!\\s*[-–]\\s*\\d)`);
+/** « 14h » est une heure de la journée, « 2h » une durée : à partir de là, le mot reste dans le titre plutôt que d'être mal compris. */
+const CLOCK_FROM = 8 * 60;
+/** Juste après une date (« demain 7h »), l'heure de rendez-vous est plus probable encore. */
+const CLOCK_FROM_AFTER_DATE = 6 * 60;
 const PRIORITY_RULE = /(?<![\p{L}\p{N}!])(?:!(?:haute|urgente?|important[e]?)|!{2,3})(?![\p{L}\p{N}!])/giu;
 
 /**
@@ -152,8 +174,10 @@ export function parseQuickAdd(text: string, ctx: QuickContext): QuickAdd {
     }
   }
   for (const m of folded.matchAll(MINUTES_RULE)) {
-    const minutes = m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2] ?? 0);
-    if (minutes > 0 && minutes <= 24 * 60 && take({ kind: 'minutes', minutes, start: m.index, end: m.index + m[0].length })) break;
+    const minutes = m[5] ? Number(m[5]) : m[3] ? Number(m[3]) * 60 + Number(m[4] ?? 0) : Math.round(Number(`${m[1]}.${m[2]}`) * 60);
+    const date = found.find((p) => p.kind === 'date');
+    const limit = date && /^[\s,]*$/.test(text.slice(date.end, m.index)) && date.end <= m.index ? CLOCK_FROM_AFTER_DATE : CLOCK_FROM;
+    if (minutes > 0 && (m[5] || minutes < limit) && take({ kind: 'minutes', minutes, start: m.index, end: m.index + m[0].length })) break;
   }
 
   found.sort((a, b) => a.start - b.start);
@@ -169,9 +193,10 @@ export function parseQuickAdd(text: string, ctx: QuickContext): QuickAdd {
   /** Premier « # » ou « @ » qui commence un mot ; un seul de chaque compte. */
   function mark(sign: string, read: (at: number, raw: string) => boolean): void {
     for (const m of text.matchAll(new RegExp(`(?<=^|\\s)${sign}([\\p{L}\\p{N}][\\p{L}\\p{N}_.'’-]*)`, 'gu'))) {
-      if (refused.has(m[0])) continue;
-      if (read(m.index, sameLengthFold(m[1]!))) return;
-      unknown.push(m[0]);
+      const raw = m[1]!.replace(/[.'’-]+$/, '');
+      if (refused.has(sign + raw)) continue;
+      if (read(m.index, sameLengthFold(raw))) return;
+      unknown.push(sign + raw);
     }
   }
 }
@@ -193,7 +218,7 @@ export function minutesText(minutes: number): string {
 /** Durée saisie (« 45 », « 45 min », « 1h30 », « 1,5 h ») en minutes ; `null` : illisible. */
 export function readMinutes(text: string): number | null {
   const t = text.trim().toLowerCase().replace(',', '.');
-  const hm = /^(\d{1,2})\s*h(?:eures?)?\s*([0-5]?\d)?$/.exec(t);
+  const hm = /^(\d{1,2})\s*h(?:eures?)?\s*(?:([0-5]?\d)(?:\s*(?:min|mn))?)?$/.exec(t);
   const dec = /^(\d{1,2}\.\d+)\s*h(?:eures?)?$/.exec(t);
   const min = /^(\d{1,4})\s*(?:min(?:utes?)?|mn)?$/.exec(t);
   const n = hm ? Number(hm[1]) * 60 + Number(hm[2] ?? 0) : dec ? Math.round(Number(dec[1]) * 60) : min ? Number(min[1]) : 0;

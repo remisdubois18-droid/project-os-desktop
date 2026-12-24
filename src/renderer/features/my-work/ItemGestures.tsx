@@ -21,16 +21,23 @@ export function ItemCheck({ projectId, def, itemId, checkable, name, checked, on
   const gestures = useTaskGestures(projectId, def);
   const toast = useToast();
   if (!checkable) return <span className="task-check-none" />;
-  const check = async (done: boolean) => {
+  const check = async (box: HTMLInputElement, done: boolean) => {
+    // La ligne terminée quitte la liste : le clavier passe à la case voisine au lieu de se perdre.
+    const line = box.closest('li');
+    const near = [line?.nextElementSibling, line?.previousElementSibling].map((x) => x?.querySelector<HTMLElement>('.task-check')).find(Boolean) ?? line?.closest('section')?.querySelector<HTMLElement>('button, input') ?? null;
     try {
-      if ((await gestures.check([await call('items.get', { id: itemId })], done)) && done) await onDone?.();
+      if (!(await gestures.check([await call('items.get', { id: itemId })], done)) || !done) return;
+      await onDone?.();
+      setTimeout(() => {
+        if (!box.isConnected && document.activeElement === document.body) near?.focus();
+      }, 900);
     } catch (e) {
       toast.error('Rien n’a changé', [toApiError(e).message]);
     }
   };
   return (
     <>
-      <input type="checkbox" className="task-check" aria-label={`Terminer ${name}`} checked={checked} disabled={gestures.busy} onChange={(e) => void check(e.target.checked)} />
+      <input type="checkbox" className="task-check" aria-label={`Terminer ${name}`} checked={checked} disabled={gestures.busy} onChange={(e) => void check(e.currentTarget, e.target.checked)} />
       {gestures.dialog}
     </>
   );

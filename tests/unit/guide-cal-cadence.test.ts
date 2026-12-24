@@ -36,7 +36,7 @@ describe('CAL-l 7.1 — guide 04 : échéance qui se répète et cartes qui se r
     expect(echeance04).toContain('tous les N jours de travail');
     expect(echeance04).toContain('responsable de la carte suivante');
     expect(echeance04).toContain('N jours de travail après l\'échéance précédente');
-    expect(echeance04).toContain('choisissez « tous les N jours, jours de travail, semaines ou mois »');
+    expect(echeance04).toContain('choisissez « tous les N jours, jours de travail, semaines, mois ou ans »');
   });
   it('7.1b cartes qui se répètent : la personne, la suite qui part de la date précédente, la première date gardée [rouge attendu]', () => {
     expect(cartes04).toContain('tous les N jours de travail');

@@ -10,6 +10,8 @@ import { DAY_HOURS_DEFAULT, quantityOf, unitKind } from '../../../../core/timesh
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useToast } from '../../../components/toast';
+import { addTime } from './add-time';
+import { tellMyDay } from './my-day-store';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
 
 export interface TimedItem {
@@ -30,23 +32,26 @@ export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSa
   const [error, setError] = useState<ReturnType<typeof toApiError> | null>(null);
   const validDay = isIsoDate(day);
   const week = useQuery(() => (validDay ? call('timesheets.week', { projectId: target.projectId, weekOf: day }) : Promise.resolve(null)), [target.projectId, day], (n) => n.some((x) => x.entityKind === 'timesheet'));
-  const { data } = week;
+  // `useQuery` garde la semaine d'avant pendant une lecture : seule celle qui contient le jour choisi compte.
+  const data = validDay && week.data?.days.includes(day) ? week.data : null;
   const unit = data?.unit ?? null;
   const kind = unit === null ? null : unitKind(unit);
   const typed = Number(text.trim().replace(',', '.'));
   const read = kind ? readMinutes(text) : null;
   const dayHours = Number(hours.replace(',', '.'));
-  const added = unit === null ? null : kind ? (read === null ? null : quantityOf(read, unit, dayHours)) : typed > 0 ? roundAmount(typed) : null;
+  const validHours = kind !== 'days' || (dayHours >= 1 && dayHours <= 24);
+  const added = unit === null || !validHours ? null : kind ? (read === null ? null : quantityOf(read, unit, dayHours)) : typed > 0 ? roundAmount(typed) : null;
   const known = data?.rows.find((r) => r.itemId === target.itemId)?.cells.find((c) => c.day === day)?.quantity ?? 0;
   const person = data?.person ?? null;
   const blocked = !data ? null : !data.configured ? 'Ce projet ne suit pas les temps passés : sa méthode ne le prévoit pas.' : !person || data.self?.id !== person.id ? 'Dites d’abord qui vous êtes dans la liste des personnes : le temps est noté à votre nom.' : null;
 
   const save = async () => {
-    if (!person || added === null || added <= 0 || busy) return;
+    if (!data || !person || unit === null || added === null || added <= 0 || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await call('timesheets.set', { projectId: target.projectId, entries: [{ itemId: target.itemId, day, quantity: roundAmount(known + added) }], expectedPersonId: person.id });
+      await addTime({ projectId: target.projectId, itemId: target.itemId, day, quantity: added, unit, personId: person.id, stopTimer: timer });
+      if (timer) tellMyDay();
       toast.success(`Temps ajouté : ${formatAmount(added)} ${unit} sur « ${target.title} » (${target.ref}).`);
       onSaved();
     } catch (e) {
@@ -90,14 +95,14 @@ export function TimeDialog({ target, minutes, day: firstDay, timer = false, onSa
           <>
             {timer && (minutes ?? 0) >= LONG_MINUTES && <p role="status">Le minuteur tourne depuis {minutesText(minutes!)}. L’avez-vous oublié ? Corrigez la durée avant d’enregistrer.</p>}
             <div className="time-dialog-fields">
-              <FormField label={kind || !unit ? 'Durée' : `Temps (${unit})`} htmlFor="time-spent" required hint={kind ? 'Par exemple : 45 min, 1 h 30.' : undefined} error={text.trim() && data && added === null ? 'Durée illisible.' : undefined}>
+              <FormField label={kind || !unit ? 'Durée' : `Temps (${unit})`} htmlFor="time-spent" required hint={kind ? 'Par exemple : 45 min, 1 h 30.' : undefined} error={text.trim() && data && validHours && added === null ? 'Durée illisible.' : undefined}>
                 <input id="time-spent" type="text" autoComplete="off" data-autofocus value={text} onChange={(e) => setText(e.target.value)} />
               </FormField>
               <FormField label="Jour" htmlFor="time-day" required>
                 <input id="time-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
               </FormField>
               {kind === 'days' && (
-                <FormField label="Heures par jour" htmlFor="time-day-hours" error={dayHours > 0 && dayHours <= 24 ? undefined : 'Entre 1 et 24.'}>
+                <FormField label="Heures par jour" htmlFor="time-day-hours" error={validHours ? undefined : 'Entre 1 et 24.'}>
                   <input id="time-day-hours" type="text" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} />
                 </FormField>
               )}
