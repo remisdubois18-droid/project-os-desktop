@@ -33,6 +33,7 @@ export const trackedFiles = (s: Pick<WorkspaceSession, 'db'>, projectId: string)
 
 interface AttachmentRow {
   id: string;
+  itemId: string;
   rel: string;
   fileName: string;
   sha256: string;
@@ -45,10 +46,10 @@ interface AttachmentRow {
 /** Pièces jointes des éléments et des réunions. Jamais produites par Project OS : toutes portent la marque « venu d'Internet ». */
 function trackedAttachments(s: Pick<WorkspaceSession, 'db'>, projectId: string): TrackedFile[] {
   const select = (table: string, owner: string) =>
-    `SELECT a.id AS id, a.relative_path AS rel, a.file_name AS fileName, a.sha256, '${table}' AS source, i.ref, i.title, i.deleted_at IS NOT NULL AS dormant, a.added_at AS addedAt FROM ${table} a JOIN items i ON i.id = a.${owner} WHERE i.project_id = ?`;
+    `SELECT a.id AS id, i.id AS itemId, a.relative_path AS rel, a.file_name AS fileName, a.sha256, '${table}' AS source, i.ref, i.title, i.deleted_at IS NOT NULL AS dormant, a.added_at AS addedAt FROM ${table} a JOIN items i ON i.id = a.${owner} WHERE i.project_id = ?`;
   return s.db
     .all<AttachmentRow>(`${select('card_files', 'item_id')} UNION ALL ${select('meeting_attachments', 'meeting_id')} ORDER BY ref, addedAt, id`, projectId, projectId)
-    .filter((a) => isManagedAttachment(a.rel))
+    .filter(isManagedAttachment)
     .map((a) => ({
       rel: a.rel,
       dir: 'attachments' as const,
@@ -62,8 +63,9 @@ function trackedAttachments(s: Pick<WorkspaceSession, 'db'>, projectId: string):
     }));
 }
 
-/** Chemin tel que l'application l'écrit ; une ligne d'une autre forme n'est jamais suivie. */
-const isManagedAttachment = (rel: string): boolean => /^files\/(cards|meetings)\/[0-9a-f-]{36}\/[^/\\:\0]+$/i.test(rel);
+/** Chemin tel que l'application l'écrit, pour cette ligne-là ; une autre forme, ou la place d'une autre pièce, n'est jamais suivie. */
+const isManagedAttachment = ({ rel, source, itemId, id }: AttachmentRow): boolean =>
+  /^files\/(cards|meetings)\/[0-9a-f-]{36}\/[^/\\:\0]+$/i.test(rel) && rel.startsWith(`files/${source === 'card_files' ? 'cards' : 'meetings'}/${itemId}/${id}-`);
 
 /** Documents gérés du projet qui ont au moins une version. Le nom de la copie de travail (référence et titre) est déjà lisible. */
 function trackedDocuments(s: Pick<WorkspaceSession, 'db'>, projectId: string): TrackedFile[] {

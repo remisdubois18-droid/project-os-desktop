@@ -10,6 +10,7 @@ import { closeContent, contentName, type ContentPlace } from '../../src/backend/
 import { awaitedState } from '../../src/backend/workspace/awaited-contents';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { newId } from '../../src/core/domain/ids';
+import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { attachmentFiles, inspectFilesOnDisk, requiredFiles } from '../../src/backend/workspace/integrity';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { admet, ana, dossier, membre, passage, profil, soi, env, equipeAssemblee, ordinateur, portee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
@@ -342,10 +343,12 @@ describe('Fichiers d’un projet partagé', () => {
     const secret = octets(5000, 31);
     const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
     await document(ana, prive, 'prive.txt', secret);
+    const carte = (await ana.call('items.create', { projectId: prive, typeKey: 'action', title: 'Privée' })).id;
+    const mienne = (await ana.call('cardfile.add', { itemId: carte, sourcePath: fichier('prive.pdf', secret) })).files[0]!;
     const id = await cite(bo, fiche, secret);
     if (place !== 'à sa place') {
       bo.marque();
-      bo.s.tx(() => bo.s.db.run('UPDATE card_files SET relative_path = ? WHERE id = ?', `files/cards/${fiche}/${newId()}-x.pdf`, id));
+      bo.s.tx(() => bo.s.db.run('UPDATE card_files SET relative_path = ? WHERE id = ?', `files/cards/${carte}/${mienne.id}-prive.pdf`, id));
     }
     await tour(bo, ana);
     expect(ana.s.db.get<{ sha256: string }>('SELECT sha256 FROM card_files WHERE id = ?', id)?.sha256).toBe(empreinte(secret));
@@ -353,6 +356,30 @@ describe('Fichiers d’un projet partagé', () => {
     mkdirSync(range);
     await ana.call('projectfolder.move', { projectId: projet, folderPath: range });
     for (const f of readdirSync(range, { recursive: true, withFileTypes: true })) if (f.isFile()) expect(readFileSync(join(f.parentPath, f.name)).equals(secret)).toBe(false);
+    expect(readFileSync((await ana.call('cardfile.list', { itemId: carte })).files[0]!.absolutePath!)).toEqual(secret);
+  });
+
+  it('documents rangés sur un serveur : le dossier exporté d’un projet ne lit pas le chemin qu’une fausse version désigne', async () => {
+    const { bo, projet } = await projetPartage();
+    const commun = join(env.root, 'commun');
+    mkdirSync(commun);
+    await ana.call('documents.setFolder', { folderPath: commun });
+    const secret = octets(5000, 33);
+    const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+    const mien = await document(ana, prive, 'prive.txt', secret);
+    const { rel } = ana.s.db.get<{ rel: string }>('SELECT working_path AS rel FROM document_details WHERE document_id = ?', mien)!;
+    const id = await document(bo, projet, 'appat.txt', octets(700, 34));
+    bo.marque();
+    const colonnes = bo.s.db.all<{ name: string }>("SELECT name FROM pragma_table_info('document_versions') WHERE name NOT IN ('id', 'version', 'sha256', 'size', 'relative_path')").map((c) => c.name).join(', ');
+    bo.s.tx(() => bo.s.db.run(`INSERT INTO document_versions (id, version, sha256, size, relative_path, ${colonnes}) SELECT ?, 2, ?, ?, ?, ${colonnes} FROM document_versions WHERE document_id = ?`, newId(), empreinte(secret), secret.length, rel, id));
+    await tour(bo, ana);
+    TEST_SERVERS.push(commun);
+    try {
+      const { counts } = await ana.call('backup.exportProjectDossier', { projectId: projet, destination: join(env.root, 'export.zip'), plain: true });
+      expect(counts).toMatchObject({ missing: 1 });
+    } finally {
+      TEST_SERVERS.length = 0;
+    }
   });
 
   it('un modèle posé à la place d’une version que la personne a retenue ne la fait pas sortir', async () => {
