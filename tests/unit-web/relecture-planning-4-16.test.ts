@@ -74,10 +74,10 @@ async function screen(projectId: string, others = false): Promise<string> {
     await Promise.all(waiting.splice(0));
   }
 }
-/** Ligne d'une personne : jours pris, puis titres de ses tâches ouvertes, dans l'ordre alphabétique (une tâche terminée ne prend aucun jour). */
+/** Ligne d'une personne : jours pris, puis titres de ses tâches ouvertes, dans l'ordre alphabétique (une tâche terminée ou annulée, chacune son dessin, ne prend aucun jour). */
 function row(html: string, person: string): { busy: string | undefined; bars: string[] } {
   const section = html.split('<section').find((s) => s.includes(`data-person="${person}"`)) ?? '';
-  const bars = [...section.matchAll(/class="team-bar([ "][^>]*)>(?:(?!team-bar-title).)*team-bar-title">([^<]*)</gs)].filter((m) => !m[1]!.includes('is-closed'));
+  const bars = [...section.matchAll(/class="team-bar([ "][^>]*)>(?:(?!team-bar-title).)*team-bar-title">([^<]*)</gs)].filter((m) => !/is-closed|is-cancelled/.test(m[1]!));
   return { busy: /<small>([^<]*)<\/small>/.exec(section)?.[1], bars: bars.map((m) => m[2]!).sort() };
 }
 /** Tâches d'un projet vues d'un autre : celles qui portent son nom. */

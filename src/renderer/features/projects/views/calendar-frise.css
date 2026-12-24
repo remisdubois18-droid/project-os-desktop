@@ -16,6 +16,8 @@
 .calendar-tail > span { position: relative; z-index: 1; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-tail.is-first { border-left: 3px solid var(--primary); border-radius: 6px 0 0 6px; }
 .calendar-tail.is-closed { background: var(--success-soft); color: var(--success); }
+/* Annulé : comme la pastille au bout de la barre. */
+.calendar-tail.is-cancelled { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
 .calendar-items > li.is-lane-end > .calendar-chip { border-left-width: 0; border-radius: 0 6px 6px 0; }
 .calendar-items > li.is-lane-end > .calendar-chip:not(.is-blocked, .is-overdue, .closed) { background: var(--bar-planned); }
 /* Au bout d'une barre, la pastille tient sur une ligne : les autres barres de la semaine gardent leur hauteur. */
