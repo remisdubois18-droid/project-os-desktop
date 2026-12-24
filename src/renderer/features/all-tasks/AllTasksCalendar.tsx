@@ -2,7 +2,7 @@
  * Calendrier de tous les projets (D-615) : la grille du calendrier d'un projet, avec le projet devant chaque titre. Glisser une pastille change la
  * date dans son projet, par le même geste que son calendrier (`useCalendarMove`) : durée gardée, suivantes, « Annuler », droits.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { addDays } from '../../../core/domain/dates';
 import { dayMark, type DayMark } from '../../../core/domain/day-marks';
@@ -97,9 +97,18 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
   const [carried, setCarried] = useState<string | null>(null);
   const [refused, setRefused] = useState('');
   const ask = (item: Item, to: string | null, days: number) => {
-    setRefused('');
-    setGestures((now) => withGesture(now, { projectId: ownerOf(item).project.id, itemId: item.id, to, days, byKeyboard: to === null }));
+    // Un filtre ou un collègue a pu retirer l'élément pendant qu'il voyageait.
+    const owner = owners.get(item.id);
+    setRefused(owner ? '' : `${item.ref} n’est plus montré ici : sa date n’a pas changé.`);
+    if (owner) setGestures((now) => withGesture(now, { projectId: owner.project.id, itemId: item.id, to, days, byKeyboard: to === null }));
   };
+  // Un geste dont le projet n'est plus lu est abandonné et dit : il ne s'écrit pas plus tard, au retour du projet.
+  useEffect(() => {
+    const kept = gestures.queue.filter((s) => everyProject.some((p) => p.project.id === s.projectId));
+    if (kept.length === gestures.queue.length) return;
+    setGestures((now) => ({ ...now, queue: kept }));
+    setRefused('Le projet n’est plus montré ici : la date n’a pas changé.');
+  }, [gestures.queue, everyProject]);
   const taken = useCallback((shift: Shift) => setGestures((now) => ({ ...now, queue: now.queue.filter((s) => s !== shift) })), []);
   const move: Pick<CalendarMove, 'cellProps' | 'chipProps'> = {
     cellProps: (iso) => ({
@@ -205,7 +214,8 @@ function ProjectDates({ data, shift, onTaken }: { data: ProjectTasks; shift: Shi
   const { project, def, items } = data;
   const ctx = useMemo(() => ({ project, method: { definition: def }, items: items.map((i) => named(data, i)) }), [data, project, def, items]);
   const move = useCalendarMove(ctx, [...new Set(data.tasks.map((t) => t.item.typeKey))], '');
-  useEffect(() => {
+  // Avant toute autre touche : un pas ajouté à un geste déjà parti s'écrirait deux fois.
+  useLayoutEffect(() => {
     if (!shift || !move.ready) return;
     onTaken(shift);
     if (shift.to === null) move.place(shift.itemId, shift.days, shift.byKeyboard);

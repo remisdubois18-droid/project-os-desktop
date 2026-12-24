@@ -60,7 +60,7 @@ test('le calendrier réunit les dates de tous les projets et les change dans leu
   await element(site, 'reunion', 'Point du site', { date_reunion: j(1) });
   await element(site, 'action', 'Prévoir la suite', {});
   const contrats = await element(paie, 'action', 'Reprendre les contrats', { responsable: 'Nadia Benali', echeance: j(1) }, 'en_cours', 'bloquee');
-  await element(paie, 'livrable', 'Dossier de reprise', { echeance: j(8) });
+  const dossier = await element(paie, 'livrable', 'Dossier de reprise', { echeance: j(8) });
   await element(support, 'carte', 'Remplacer les postes', { debut: j(7), echeance: j(10) });
   const salon = await element(idees, 'carte', 'Visiter un salon', { echeance: j(9) });
 
@@ -103,6 +103,17 @@ test('le calendrier réunit les dates de tous les projets et les change dans leu
     await page.keyboard.press('Alt+ArrowRight');
     await expect.poll(async () => (await champs(salon)).echeance).toBe(j(10));
     await expect(jour(j(10)).locator('.calendar-chip', { hasText: 'Visiter un salon' })).toBeFocused();
+    // Deux gestes de suite dans deux projets : aucun ne se perd, et le focus reste sur le dernier élément.
+    await page.keyboard.press('Alt+ArrowLeft');
+    await pastille('Dossier de reprise').focus();
+    await page.keyboard.press('Alt+ArrowRight');
+    await page.keyboard.press('Alt+ArrowRight');
+    await expect.poll(async () => (await champs(salon)).echeance).toBe(j(9));
+    await expect.poll(async () => (await champs(dossier)).echeance).toBe(j(10));
+    await expect(jour(j(10)).locator('.calendar-chip', { hasText: 'Dossier de reprise' })).toBeFocused();
+    await page.keyboard.press('Alt+ArrowLeft');
+    await page.keyboard.press('Alt+ArrowLeft');
+    await expect.poll(async () => (await champs(dossier)).echeance).toBe(j(8));
   });
 
   await test.step('semaine, liste, filtres', async () => {

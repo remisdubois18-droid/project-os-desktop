@@ -255,6 +255,12 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     const listed = ctx.items.find((i) => i.ref === f.ref);
     // Changée de personne : la barre passe dans une autre ligne à la relecture ; avant, l'ancienne serait prise.
     if (f.person !== undefined && listed && assigneeOf(def, listed) !== f.person) return;
+    // La personne est déjà sur un autre élément : le focus reste où elle est.
+    const on = document.activeElement?.closest('[data-item-ref]');
+    if (on && on.getAttribute('data-item-ref') !== f.ref) {
+      focusAfter.current = null;
+      return;
+    }
     const root = barRef.current?.closest('.view');
     const chip = root?.querySelector<HTMLElement>(`td[data-date="${f.iso}"] li[data-item-ref="${CSS.escape(f.ref)}"] .calendar-chip, .team-bar[data-item-ref="${CSS.escape(f.ref)}"]`);
     if (chip) {

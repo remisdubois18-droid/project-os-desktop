@@ -62,7 +62,7 @@ export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen,
   const leftDay = useRef((back !== null ? leftWhenOpened : null) ?? dayNumber(today) - 7);
   const open = useCallback<Open>((projectId, itemId) => {
     leftWhenOpened = leftDay.current;
-    latest.current(projectId, itemId, `[data-project-id="${CSS.escape(projectId)}"] .all-tasks-fold`);
+    latest.current(projectId, itemId, `[data-project-id="${CSS.escape(projectId)}"] button.all-tasks-fold`);
   }, []);
   const { days, failed } = useTeamDays();
 
