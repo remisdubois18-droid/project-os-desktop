@@ -49,7 +49,7 @@ test('Access : table choisie, NULL visible, exclusions explicites, import et ann
     const table = page.getByLabel('Table de la base Access');
     await expect(table).toHaveValue('Actions');
     await expect(page.getByText('Table externe non lue : « Source externe ».')).toBeVisible();
-    await expect(page.locator('.imports-columns tr[data-column="Note"]')).toContainText('NULL (valeur absente)');
+    await expect(page.locator('.imports-columns tr[data-column="Note"]')).toContainText('Valeur absente');
     await expect(page.locator('.imports-columns tr[data-column="Précis"]')).toContainText('12345678901234567890.12345678');
     // Choose the second table and return; mapping and row decisions must be recomputed.
     await table.selectOption('Autre table');

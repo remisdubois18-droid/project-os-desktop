@@ -60,6 +60,8 @@ async function fullPlanning() {
   await app.call('items.setScheduling', { id: startOnly.id, constraint: { type: 'alap', date: null }, deadline: '2027-01-28' });
   await app.call('items.setScheduling', { id: parent.id, constraint: null, deadline: '2027-02-01' });
   await app.call('items.setProgress', { id: recueil1.id, percentComplete: 40, actualStart: '2026-01-05', actualEnd: null });
+  // Terminée sans avancement saisi : l'export la dit achevée (coherence-3), le retour n'en fait pas une saisie.
+  await app.call('items.transition', { id: sub1.id, rev: (await read(sub1.id)).rev, to: 'terminee' });
   return { recueil1, recueil2, dossier, ouverture, dueOnly, startOnly, parent, sub1, sub2 };
 }
 

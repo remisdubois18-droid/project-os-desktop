@@ -106,7 +106,7 @@ describe('planning d’un projet → XML de projet (planningToMspdi)', () => {
   const N = item('6', {});
   const links = [dep('l1', '3', '2', { dependencyType: 'ss', lagDays: 1 }), dep('l2', '4', '3'), dep('l3', '3', 'ailleurs'), { ...dep('l4', '3', '2'), kind: 'relates_to' } as Link];
   const run = (calendar = week, reference: Map<string, { start: string; end: string } | null | 'absent'> | null = null) =>
-    planningToMspdi({ def, viewItems: [P, A, B, J, X, N], projectItems: [P, A, B, J, X, N], links, calendar, reference });
+    planningToMspdi({ def, viewItems: [P, A, B, J, X, N], projectItems: [P, A, B, J, X, N], links, calendar, reference, today: '2027-01-29' });
 
   it('arbre (parent sans date propre : barre calculée), jalon, tâche annulée inactive, élément sans date non écrit', () => {
     const r = run();
@@ -185,7 +185,7 @@ describe('avancement repris à l’import (assignProgress)', () => {
     const rows = [row('unchanged', 'x')];
     assignProgress(rows, table([['a', '60', 'Non', '2027-01-04', '', '', '']]), () => current, TODAY);
     expect(rows[0]).toMatchObject({ status: 'update', decision: 'update', progress: { percentComplete: 60 } });
-    expect(rows[0]!.changes).toEqual([{ label: 'Avancement', before: '20 %, début réel 2027-01-04', after: '60 %, début réel 2027-01-04' }]);
+    expect(rows[0]!.changes).toEqual([{ label: 'Avancement', before: '20 %, début réel 04/01/2027', after: '60 %, début réel 04/01/2027' }]);
     const same = [row('unchanged', 'x')];
     assignProgress(same, table([['a', '20', 'Non', '2027-01-04', '', '', '']]), () => current, TODAY);
     expect(same[0]).toMatchObject({ status: 'unchanged', changes: [] });
