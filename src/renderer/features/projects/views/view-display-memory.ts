@@ -7,7 +7,7 @@
  * gardé. Les trois formes de réglages sont fixées ici, en entier, pour que les lots suivants n'aient rien à modifier.
  */
 import { useState } from 'react';
-import type { CardGroupBy } from '../../../../core/domain/card-groups';
+import type { TimelineGroupBy } from '../../../../core/domain/card-groups';
 import type { TimelineScale } from '../../../../core/domain/timeline-scale';
 import { useCurrentPerson } from './use-current-person';
 
@@ -18,7 +18,7 @@ export interface CalendarDisplay {
 }
 export interface TimelineDisplay {
   scale: TimelineScale;
-  groupBy: CardGroupBy;
+  groupBy: TimelineGroupBy;
 }
 export interface SpreadDisplay {
   folded: boolean;

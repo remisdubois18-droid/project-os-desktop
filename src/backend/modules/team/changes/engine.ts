@@ -3,7 +3,7 @@
  * est rangé au registre, jugé à son tour, puis montré. Ne connaît ni le transport, ni les clés, ni les droits : `TeamLaw` les représente.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import { teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
 import type { TeamActOp } from '../../../../core/team/acts';
@@ -82,7 +82,10 @@ export interface AsideOp {
   files: TeamOp['files'];
 }
 /** Ce qu'un lot dit du geste, quand ce n'est pas celui en cours. */
-type WrittenAs = Partial<Pick<AsideOp, 'method' | 'at' | 'seen'>>;
+type WrittenAs = Partial<Pick<AsideOp, 'method' | 'at' | 'seen'>> & {
+  /** Listes incomplètes, dans un lot vide seulement. */
+  upTo?: { seen: TeamSeen; teamSeen: TeamSeen };
+};
 
 const TEAM = 'team';
 /** Lignes rangées par transaction à la réception : l'écran reste disponible entre deux. */
@@ -327,23 +330,49 @@ export class TeamChanges {
     if (scope.kind !== 'project' || before.kind !== 'project') return false;
     const [times, oldTimes] = [timeScopeOf(scope), timeScopeOf(before)];
     try {
-      return this.s.tx(() => {
+      this.s.tx(() => {
         this.commit();
         // Une portée ne se montre qu'ouverte.
         this.openScope(before);
         this.openScope(oldTimes);
         this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
         this.capture.drain();
-        const changed = [before, oldTimes].flatMap((x) => this.capture.whole(x, this.arranger.shown(teamScopeKey(x))));
-        if (key === old) this.writeAll(changed);
-        else {
-          for (const x of [old, teamScopeKey(oldTimes)]) this.register.closeScope(x, this.s.now());
-          if (changed.length > 0) return false;
+        const olds = [old, teamScopeKey(oldTimes)];
+        const wholes = (): Captured[] => [before, oldTimes].flatMap((x) => this.capture.whole(x, this.arranger.shown(teamScopeKey(x))));
+        // Ses lots ont pu être refusés quand le partage est tombé, et valoir de nouveau : une saisie d'ici s'écarte de ce que l'équipe montrait avant,
+        // et de ce qu'elle montre maintenant, valeur par valeur. Le reste vient de ce nouveau jugement.
+        const was = new Map(wholes().flatMap((c) => c.rows.map((r) => [`${r.table} ${keyText(r.key)}`, r] as const)));
+        const erased: Place[] = [];
+        const isOwn = (of: string, r: TeamRow): TeamRow[] => {
+          const then = was.get(`${r.table} ${keyText(r.key)}`);
+          if (!then) return [];
+          // L'équipe la montrait, et l'a retirée depuis : une ligne effacée ne repart pas d'ici.
+          if (r.kind === 'insert' && then.kind === 'update') {
+            erased.push({ scope: of, table: r.table, key: keyText(r.key) });
+            return [];
+          }
+          if (r.kind !== 'update' || then.kind !== 'update') return [r];
+          const touched = new Set(then.cells.map(cellId));
+          const cells = r.cells.filter((c) => touched.has(cellId(c)));
+          return cells.length > 0 ? [{ ...r, cells }] : [];
+        };
+        const places = this.rejudge(olds.flatMap((x) => [...this.register.heads(x).keys()].map((deviceId) => ({ scope: x, deviceId, from: 1 }))));
+        const changed = wholes().flatMap((c) => {
+          const rows = c.rows.flatMap((r) => isOwn(c.scope, r));
+          return rows.length > 0 ? [{ ...c, rows }] : [];
+        });
+        if (key === old) {
+          this.writeAll(changed);
+          this.arrangeQuietly(() => this.arranger.settle([...places, ...erased]));
+        } else {
+          if (changed.length > 0) throw new PosError('CONFLICT', 'La copie d’ici a changé depuis l’arrêt du partage.');
+          for (const x of olds) this.register.closeScope(x, this.s.now());
           this.openScope(scope);
           this.openScope(times);
         }
-        return true;
       });
+      this.afterErasing();
+      return true;
     } catch (e) {
       if (!PosError.is(e)) throw e;
       return false;
@@ -438,8 +467,14 @@ export class TeamChanges {
     const last = this.register.heads(scope).get(writer.deviceId) ?? NOBODY;
     const { [writer.deviceId]: _own, ...received } = this.register.received(scope);
     // Ce que ce poste a dit avoir reçu ne recule jamais, même s'il reprend un lot dans une autre version.
-    const seen = atLeast(as.seen ? Object.fromEntries(Object.entries(as.seen).filter(([id]) => id !== writer.deviceId)) : received, last.seen);
-    const teamSeen = scope === TEAM ? {} : atLeast(this.register.received(TEAM), last.teamSeen);
+    const seen = as.upTo?.seen ?? atLeast(as.seen ? Object.fromEntries(Object.entries(as.seen).filter(([id]) => id !== writer.deviceId)) : received, last.seen);
+    const teamSeen = scope === TEAM ? {} : as.upTo?.teamSeen ?? atLeast(this.register.received(TEAM), last.teamSeen);
+    // Un en-tête ne cite qu'un nombre borné d'ordinateurs : quand davantage ont avancé, des lots vides disent d'abord les premiers.
+    const [some, someTeam] = [firstNews(last.seen, seen), firstNews(last.teamSeen, teamSeen)];
+    if (as.upTo === undefined && (some !== seen || someTeam !== teamSeen)) {
+      this.write(scope, [], [], [], newId(), { method: as.method ?? 'team.catchUp', upTo: { seen: some, teamSeen: someTeam } });
+      return this.write(scope, rows, files, acts, gestureId, as);
+    }
     const before = last.seen;
     const refs: OpRef[] = [];
     let clock = parseHlc(writer.stamp);
@@ -670,6 +705,18 @@ export class TeamChanges {
     return [...out.values()];
   }
 
+  /** Textes longs présents ici, cités par des lots d'autres ordinateurs déjà jugés. */
+  receivedTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
+    const out: { scope: string; deviceId: string; seq: number; sha256: string }[] = [];
+    for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>(
+      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND r.device_id <> ? AND r.cells LIKE '%\"large\"%'",
+      this.register.writer()?.deviceId ?? '',
+    )) {
+      for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && this.register.hasText(c.large)) out.push({ scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
+    }
+    return out;
+  }
+
   /** Juge et montre une partie de ce qui attend, en une transaction ; vrai : il en reste peut-être. Sans effet pendant un geste en plusieurs étapes. */
   advance(): boolean {
     if (this.s.inBatch || this.s.isClosed || !this.law || !this.s.db.get("SELECT 1 AS x FROM team_ops WHERE state = 'waiting' LIMIT 1")) return false;
@@ -731,18 +778,21 @@ export class TeamChanges {
 
   private asReceiver(fn: () => void): void {
     this.requireIdle();
-    this.s.tx(() => {
-      this.receiving = true;
-      try {
-        fn();
-      } finally {
-        this.receiving = false;
-      }
-      // `beforeCommit` n'a rien à relever : tout ce qui vient d'être écrit est déjà connu.
-      this.capture.drain();
-    });
+    this.s.tx(() => this.arrangeQuietly(fn));
     // Dans une transaction plus large, les fichiers attendent la suivante : rien n'est encore sûr.
     if (!this.s.db.inTransaction) this.afterErasing();
+  }
+
+  /** Dans une transaction, le reste déjà relevé : rien de ce que `fn` écrit n'est une saisie d'ici. */
+  private arrangeQuietly(fn: () => void): void {
+    this.receiving = true;
+    try {
+      fn();
+    } finally {
+      this.receiving = false;
+    }
+    // `beforeCommit` n'a rien à relever : tout ce qui vient d'être écrit est déjà connu.
+    this.capture.drain();
   }
 
   /** Juge le prochain geste de cet ordinateur. `null` : rien, ou il attend (la raison est notée). */
@@ -805,7 +855,12 @@ export class TeamChanges {
   }
 
   private citedStamps(key: string, news: WaitingOp['news']): string[] {
-    const of = (scope: string, heads: TeamHeads): string[] => Object.entries(heads).flatMap(([deviceId, { seq }]) => this.register.op(scope, { deviceId, seq })?.stamp ?? []);
+    // Après un double, la version tenue ici n'est pas toujours celle que ce lot cite : sa date ne dit alors rien contre lui.
+    const of = (scope: string, heads: TeamHeads): string[] =>
+      Object.entries(heads).flatMap(([deviceId, { seq, sha256 }]) => {
+        const op = this.register.op(scope, { deviceId, seq });
+        return op && (op.sha256 === null || op.sha256 === sha256) ? op.stamp : [];
+      });
     return [...of(key, news.seen), ...of(TEAM, news.teamSeen)];
   }
 
@@ -1022,6 +1077,11 @@ export class TeamChanges {
 /** Ce que l'auteur d'un geste avait reçu dans une portée : la sienne, ou l'équipe. */
 const viewpoint = (scope: string, lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): OpRef & { seen: TeamSeen } => (scope === teamScopeKey(lot.scope) ? { ...lot.refs[0]!, seen: lot.seen } : { deviceId: '', seq: 0, seen: lot.teamSeen });
 const atLeast = (now: TeamSeen, before: TeamSeen): TeamSeen => ({ ...now, ...Object.fromEntries(Object.entries(before).filter(([deviceId, seq]) => seq > (now[deviceId] ?? 0))) });
+/** `before`, avancé d'autant d'ordinateurs que peut en citer un en-tête ; `now` lui-même si tout y tient. */
+function firstNews(before: TeamSeen, now: TeamSeen): TeamSeen {
+  const news = Object.entries(now).filter(([deviceId, seq]) => seq !== before[deviceId]);
+  return news.length <= TEAM_LIMITS.devices ? now : { ...before, ...Object.fromEntries(news.slice(0, TEAM_LIMITS.devices)) };
+}
 /** L'échec tient à ce que le lot contient, pas au disque ni à la base : réessayer tel quel ne servirait à rien. */
 const comesFromContent = (e: unknown): boolean => {
   const code = String((e as { code?: unknown }).code ?? '');
