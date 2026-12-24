@@ -49,6 +49,8 @@ import {
   outlookColumns,
 } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
+import { paidOverrunAlertKind } from '../../../core/finance/budget-outlook';
+import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
 import './budget-tete.css';
 import './finance-frise.css';
@@ -56,7 +58,7 @@ import './finance-frise.css';
 export function NotConfigured({ what, text, issues, testId }: { what: string; text: string; issues: Issue[]; testId: string }) {
   return (
     <div data-finance={testId}>
-      <EmptyState title={`${what} : module non configuré pour cette méthode`}>
+      <EmptyState title={`La méthode de ce projet ne règle pas : ${what.toLowerCase()}`}>
         <p>{text}</p>
         {issues.length > 0 && (
           <ul>
@@ -140,6 +142,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const envelopeSection = envelopeField ? def.projectForm?.sections.find((x) => x.fields.includes(envelopeField)) : undefined;
   const envelopeWhere = envelopeSection ? `Fiche projet › ${envelopeSection.label}` : 'Fiche projet';
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
+  // Dépassements du payé déjà vus : sortis des alertes, toujours listés plus bas.
+  const seenOverruns = s.lines.filter((l) => l.paidOverrun && !paidOverrunAlertKind(l.paidOverrun)).length;
   const kpis = [
     ...s.measures.filter((m) => m.available).map((m) => ({ key: m.key, label: `Total ${m.label.toLowerCase()}`, value: s.totals[m.key] })),
     ...(['committed', 'actual'] as const)
@@ -202,7 +206,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
         {s.alerts.length === 0 ? (
-          <p className="muted small">Aucun dépassement.</p>
+          <p className="muted small">{seenOverruns === 0 ? 'Aucun dépassement.' : `Aucune alerte nouvelle ; ${plural(seenOverruns, 'dépassement déjà vu', 'dépassements déjà vus')}, plus bas.`}</p>
         ) : (
           <ul className="finance-alerts">
             {s.alerts.map((a, k) => (

@@ -101,7 +101,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
       ) : (
       <div className="decision-register-toolbar" role="search" aria-label="Filtrer les décisions">
         <FormField label="Rechercher" htmlFor="decisions-text">
-          <input id="decisions-text" type="search" value={text} placeholder="Titre, pourquoi, décideur, réunion…" onChange={(e) => setText(e.target.value)} />
+          <input id="decisions-text" type="search" value={text} placeholder="Titre, décideur…" onChange={(e) => setText(e.target.value)} />
         </FormField>
         <details className="decision-register-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
           <summary>Filtrer</summary>

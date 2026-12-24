@@ -12,6 +12,10 @@ import { phasesMethod as def, simpleMethod } from '../../src/core/methods/builti
 import { computeRaidOverview, raidBlockOf, resolveRaidConfig, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
 import { reserveLines } from '../../src/core/quality/reserve-follow';
 import { setDecisionField } from '../../src/core/raid/edit';
+import { deliverablesToAccept } from '../../src/core/deliverables/for-acceptor';
+import { resolveFinanceConfig } from '../../src/core/finance/config';
+import { compareBaseline } from '../../src/core/domain/baselines';
+import { actualEndRows } from '../../src/core/changes/actual-ends';
 import { computeReminders } from '../../src/core/reminders/compute';
 import { isMilestoneType } from '../../src/core/domain/link-timing';
 import { planningSpan } from '../../src/core/domain/workday-spans';
@@ -242,5 +246,24 @@ describe('livrables', () => {
     m.workflows.find((w) => w.key === 'livrable')!.transitions = [{ from: ['en_redaction'], to: 'a_valider', commentRequired: true }];
     expect(deliverableMove(m, l, 'a_valider')).toBe('none');
     expect(deliverableMove(m, { ...l, state: 'en_redaction' }, 'a_valider')).toBe('comment');
+  });
+
+  it('livrable remis : annoncé à la personne qui valide, et dans les rappels ; plus rien une fois validé', () => {
+    const mine = item('livrable', 'a_valider', { valideur: 'Camille', echeance: '2026-07-01' });
+    const other = item('livrable', 'a_valider', { valideur: 'Dominique' });
+    const done = item('livrable', 'valide', { valideur: 'Camille' });
+    const items = [mine, other, done];
+    expect(deliverablesToAccept(def, items, 'Camille').map((e) => [e.id, e.date])).toEqual([[mine.id, '2026-07-01']]);
+    const { groups } = computeReminders([{ id: 'p', name: 'P', definition: def, items }], TODAY);
+    expect(groups.find((g) => g.key === 'modules')!.lines.map((l) => l.title)).toEqual([`Livrable à valider par Camille : ${mine.title}`, `Livrable à valider par Dominique : ${other.title}`]);
+  });
+
+  it('un virement de budget n’est ni un ajout au périmètre, ni un travail terminé', () => {
+    const t = resolveFinanceConfig(def).config!.budget!.transfers!;
+    const wf = def.workflows.find((w) => w.key === def.objectTypes.find((x) => x.key === t.typeKey)!.workflow)!;
+    const move = item(t.typeKey, wf.states.find((x) => x.category === 'done')!.key);
+    const work = item('action', 'terminee');
+    expect(compareBaseline(def, [], [move, work]).added.map((x) => x.id)).toEqual([work.id]);
+    expect(actualEndRows(def, [move, work], null, null, null).map((x) => x.id)).toEqual([work.id]);
   });
 });

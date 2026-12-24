@@ -126,7 +126,7 @@ export function budgetCurveModel(curve: BudgetCurve, summary: BudgetSummary): Ch
     categories: curve.months.map(monthLabel),
     series: [
       ...(['planned', 'committed', 'actual'] as const).filter((k) => available.has(k)).map((k) => ({ key: k, label: label(k), tone: k, shape: 'line' as const, values: curve[k] })),
-      ...(available.has('actual') ? [{ key: 'forecast', label: 'Dépenses à venir', tone: 'progress' as const, shape: 'line' as const, dashed: true, values: curve.forecast }] : []),
+      ...(available.has('actual') ? [{ key: 'forecast', label: 'Dépenses à venir', tone: 'actual' as const, shape: 'line' as const, dashed: true, values: curve.forecast }] : []),
     ],
     unit: { kind: 'amount', currency: summary.currency },
     marker: summary.envelope && summary.envelope.value !== null ? { label: summary.envelope.label, value: summary.envelope.value } : null,

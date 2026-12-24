@@ -683,8 +683,8 @@ export interface ResourcesOutlookInput {
   envelope?: { label: string; value: number | null } | null;
 }
 
-/** Phrase du réalisé valorisé tant qu'aucune source ne le rend (demande BAO-8-D8 à BAO-4). */
-export const VALUED_ACTUAL_UNLINKED = 'Réalisé valorisé non relié dans cette version.';
+/** Ce coût ne compte que les charges saisies ; le temps passé valorisé se lit dans la section « Valeur acquise ». */
+export const VALUED_ACTUAL_ELSEWHERE = 'Les temps passés ne sont pas comptés ici. Leur coût se lit dans « Valeur acquise », si la méthode la suit.';
 
 /** Ce que le budget prend de `resources.project` : les deux totaux et l’unité ; méthode sans charge : « non configuré ». */
 export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null }): ResourceCostTotals {
@@ -701,12 +701,12 @@ export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCo
  */
 export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResources {
   const money = (n: number) => `${formatMoney(n)} ${p.currency}`;
-  const valuedActual = { value: null, message: VALUED_ACTUAL_UNLINKED };
+  const valuedActual = { value: null, message: VALUED_ACTUAL_ELSEWHERE };
   const valuedExplanation: BudgetExplanation = {
     key: 'valued_actual',
-    label: 'Réalisé valorisé',
+    label: 'Coût des temps passés',
     value: null,
-    text: `${VALUED_ACTUAL_UNLINKED} Les temps passés ne sont pas encore valorisés au budget : aucun montant n’est montré.`,
+    text: VALUED_ACTUAL_ELSEWHERE,
   };
   const none = (status: BudgetOutlookResources['status'], message: string, text: string): BudgetOutlookResources => ({
     status,

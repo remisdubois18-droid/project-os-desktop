@@ -36,7 +36,7 @@ export const REPORT_LINKS_UNREAD = 'Les éléments concernés ou les traces des 
 export const REPORT_DEPS_UNREAD = 'Les dépendances n’ont pas pu être lues : le report n’est pas offert, les successeurs ne seraient pas repoussés.';
 export const REPORT_NONE = 'Aucune demande approuvée.';
 export const REPORT_ALREADY = (refs: readonly string[]) =>
-  `Déjà reportée (${refs.join(', ')}) : un second report est refusé tant que ces traces existent. Limite : deux postes peuvent reporter la même demande avant synchronisation.`;
+  `Déjà reportée (${refs.join(', ')}) : pour recommencer, annulez d’abord ce report.`;
 export const REPORT_REFUSAL: Record<ReportRefusal | 'no_calendar', string> = {
   not_approved: 'Demande non approuvée : rien à reporter.',
   unset: 'Impact sur le délai non réglé pour ce type : rien à reporter.',
@@ -359,7 +359,7 @@ export const MISSING_TEXT: Record<OptionMissing, string> = {
   cost_unset: 'impact sur le coût non réglé pour ce type',
   cost_unrated: 'impact sur le coût non chiffré',
   no_line_type: 'le budget de la méthode ne suit pas le prévu',
-  approver: 'personne qui approuve non désignée (« A » de la matrice RACI)',
+  approver: 'personne qui décide non désignée (« Qui décide » de la demande, ou « A » de la matrice RACI)',
   approver_unread: 'matrice RACI non lue : qui approuve n’est pas connu',
 };
 export const BUDGET_NOT_PLANNED = 'le budget de la méthode ne suit pas le prévu, rien ne serait reporté.';
@@ -370,6 +370,7 @@ export const NOTHING_MISSING = 'Rien : l’option peut être décidée.';
 export const NOTHING_MISSING_READONLY = 'Rien ne manque.';
 
 export function approverText(a: OptionApprover): string {
+  if (a.kind === 'decider') return a.name;
   if (a.kind === 'named') return `${a.names.join(', ')} (« A » de la matrice RACI)`;
   if (a.kind === 'none') return 'Aucun « A » à la matrice RACI pour cette demande.';
   if (a.kind === 'unread') return 'Matrice RACI non lue.';

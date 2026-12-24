@@ -143,7 +143,7 @@ function AffectsCell({
             Élément concerné par {row.ref}
           </label>
           <select id={`changes-target-${row.id}`} value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="">— élément concerné —</option>
+            <option value="">Choisir…</option>
             {candidates.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.ref} — {i.title}

@@ -33,6 +33,7 @@ import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { DependencyEdge } from '../../../core/contracts/api/portfolio';
 import type { Item, PhaseOverview, ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek, openWithDue } from '../../../core/domain/my-work-week';
@@ -106,6 +107,8 @@ export interface Me {
   name: string;
 }
 
+/** Ligne d'une liste ; `accept` : livrable remis que la personne de l'écran doit valider. */
+export type WorkEntry = CockpitEntry & { accept?: true };
 /** Élément bloqué et la clé de son statut actuel : le motif n'est dit que s'il vient du passage dans ce statut. */
 export type BlockedEntry = CockpitEntry & { state?: string | null | undefined };
 
@@ -118,7 +121,8 @@ export interface ProjectWork {
   overdue: CockpitEntry[];
   /** Éléments bloqués du projet, avec ou sans échéance (D-516) : montrés à part, avant les retards ; absent = rien. */
   blocked?: BlockedEntry[];
-  decisions: CockpitEntry[];
+  /** Décisions en attente, puis livrables remis que la personne de l'écran doit valider (`accept`). */
+  decisions: WorkEntry[];
   /** À faire cette semaine : éléments ouverts à échéance entre aujourd'hui et `weekEnd` (MT-SEMAINE) ; absent = rien. */
   week?: CockpitEntry[];
   /**
@@ -143,7 +147,7 @@ export interface ProjectWork {
   /** Étapes d'un projet à étapes dont la lecture a échoué ; absent = lues ou sans objet. */
   exitsUnread?: true;
   /** Vue « Ce qui me concerne » seulement (`scopeWork`) : décisions dont la personne est le décideur, hors décisions désignées. */
-  deciding?: CockpitEntry[];
+  deciding?: WorkEntry[];
   /** Jalons à surveiller (X-F2) ; absent = non demandés par l'appelant. */
   watch?: WatchLine[];
   /** Jalons menacés non vérifiés : lecture des dépendances en échec ; absent = lues ou sans jalon. */
@@ -303,7 +307,7 @@ export type MyWorkListKind = 'blocked' | 'overdue' | 'decisions' | 'week' | 'upc
 /** Élément d'une liste complète : l'entrée du cockpit et son projet d'origine (avec son état de lecture). */
 export interface MyWorkRow {
   p: ProjectWork;
-  e: BlockedEntry;
+  e: BlockedEntry & WorkEntry;
 }
 
 /**
@@ -365,7 +369,9 @@ export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
   const parts =
     kind !== 'decisions'
       ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null]
-      : [p.project.name, e.stateLabel, e.assignee ? `décideur : ${e.assignee}` : 'décideur non renseigné', e.date ? `attendue le ${formatDateFr(e.date)}` : null];
+      : e.accept
+        ? [p.project.name, 'livrable à valider par vous', e.assignee ? `produit par ${e.assignee}` : null, e.date ? `échéance ${formatDateFr(e.date)}` : null]
+        : [p.project.name, e.stateLabel, e.assignee ? `décideur : ${e.assignee}` : 'décideur non renseigné', e.date ? `attendue le ${formatDateFr(e.date)}` : null];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -585,7 +591,9 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   }
   // Décisions dont je suis le décideur (X-F1, EXT-F-2b) : rôle `assignee` du type, au nom exact (même comparaison que la désignation).
   const decisions = cockpit?.pendingDecisions ?? [];
-  const decidingIds = me && me.name !== '' ? decisions.filter((e) => e.assignee === me.name).map((e) => e.id) : [];
+  // Livrables remis dont je suis la personne qui valide (D-574) : une réponse attendue de moi, comme une décision.
+  const toAccept: WorkEntry[] = def && me && me.name !== '' && !project.copy ? deliverablesToAccept(def, items, me.name).map((e) => ({ ...e, accept: true as const })) : [];
+  const decidingIds = me && me.name !== '' ? [...decisions.filter((e) => e.assignee === me.name), ...toAccept].map((e) => e.id) : [];
   // Fin de l'étape courante (X-F1, EXT-F-1) : projet à étapes seulement ; un échec est dit. Même
   // lecture pour la sortie d'étape des jalons à surveiller (X-F2) : un seul appel.
   const phased = (withExits || watchCtx !== null) && !!def && def.phases.length > 0;
@@ -611,7 +619,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
     week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],
     upcoming: detail ? dueThisWeek(detail.method.definition, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [],
     open: detail ? openWithDue(detail.method.definition, items) : [],
-    decisions,
+    decisions: [...decisions, ...toAccept],
     meetings: week,
     proposals,
     failed,

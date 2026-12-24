@@ -160,14 +160,15 @@ export function linkedPiecesText(l: Pick<BudgetLine, 'linked' | 'committed' | 'a
   const entered = x.entered ?? { committed: l.committed, actual: l.actual };
   const parts: string[] = [];
   if (!l.excluded && x.gap) {
-    if (x.gap.committed !== null && x.committed !== null) {
+    // Rien de saisi et les pièces comptées : elles donnent le montant, il n'y a pas d'écart à dire.
+    if (x.gap.committed !== null && x.committed !== null && !(x.counted?.committed && entered.committed === null)) {
       parts.push(
         x.counted?.committed
           ? `commandé compté d’après les commandes liées ${money(x.committed)} (saisi sur la ligne ${money(entered.committed ?? 0)}, non compté)`
           : `commandé saisi ${money(entered.committed ?? 0)}, commandes liées ${money(x.committed)}`,
       );
     }
-    if (x.gap.paid !== null && x.paid !== undefined) {
+    if (x.gap.paid !== null && x.paid !== undefined && !(x.counted?.paid && entered.actual === null)) {
       parts.push(
         x.counted?.paid
           ? `payé compté d’après les factures liées ${money(x.paid)} (saisi sur la ligne ${money(entered.actual ?? 0)}, non compté)`
@@ -187,11 +188,11 @@ export function piecesGapText(l: Pick<BudgetLine, 'linked' | 'excluded'>, money:
   if (!x || l.excluded || !x.gap) return null;
   const entered = x.entered ?? { committed: null, actual: null };
   const parts: string[] = [];
-  if (x.counted?.committed && x.gap.committed !== null && x.committed !== null) {
-    parts.push(`commandé d’après les pièces ${money(x.committed)}, saisi ${money(entered.committed ?? 0)} (écart ${money(Math.abs(x.gap.committed))})`);
+  if (x.counted?.committed && x.gap.committed !== null && x.committed !== null && entered.committed !== null) {
+    parts.push(`commandé d’après les pièces ${money(x.committed)}, saisi ${money(entered.committed)} (écart ${money(Math.abs(x.gap.committed))})`);
   }
-  if (x.counted?.paid && x.gap.paid !== null && x.paid !== undefined) {
-    parts.push(`payé d’après les pièces ${money(x.paid)}, saisi ${money(entered.actual ?? 0)} (écart ${money(Math.abs(x.gap.paid))})`);
+  if (x.counted?.paid && x.gap.paid !== null && x.paid !== undefined && entered.actual !== null) {
+    parts.push(`payé d’après les pièces ${money(x.paid)}, saisi ${money(entered.actual)} (écart ${money(Math.abs(x.gap.paid))})`);
   }
   return parts.length ? `${parts.join(' ; ')}. Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.` : null;
 }

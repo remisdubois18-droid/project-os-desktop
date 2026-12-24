@@ -212,7 +212,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   if (!s.configured) {
     return (
       <div data-procurement="non-configure">
-        <EmptyState title="Marchés et achats : module non configuré pour cette méthode">
+        <EmptyState title="La méthode de ce projet ne suit pas les marchés et achats">
           <p>{s.explanations[0]?.text}</p>
           {s.issues.length > 0 && (
             <ul>

@@ -86,8 +86,8 @@ export function estimateSourceLabel(l: BudgetLine): string | null {
 
 /**
  * État du dépassement du payé au-delà du commandé d'une ligne (montré à côté, jamais compté ; D-271) : « Dépassement à
- * expliquer (N) » (cause obligatoire) ou « Dépassement de N » (facultative) tant qu'il n'est pas traité, suivi de « revenue :
- * traitée pour M » s'il a grandi depuis le geste, ou de « nouveau : le précédent, traité pour M, a disparu ; sa trace reste dans
+ * expliquer (N) » (cause obligatoire) ou « Dépassement de N » (facultative) tant qu'il n'est pas traité, suivi de « revenu :
+ * traité pour M » s'il a grandi depuis le geste, ou de « nouveau : le précédent, traité pour M, a disparu ; sa trace reste dans
  * l'historique de la ligne » après la marque « dépassement disparu » (relance 2) ; sinon « Dépassement expliqué » ou
  * « Dépassement vu ». N = dépassement calculé.
  */
@@ -98,7 +98,7 @@ export function paidOverrunLabel(l: BudgetLine, money: (n: number) => string): s
   if (kind) {
     const head = kind === 'paid_overrun' ? `Dépassement à expliquer (${money(o.computed)})` : `Dépassement de ${money(o.computed)}`;
     if (o.lapsed && o.treatedFor !== null) return `${head} — nouveau : le précédent, traité pour ${money(o.treatedFor)}, a disparu ; sa trace reste dans l’historique de la ligne`;
-    return o.returned && o.treatedFor !== null ? `${head} — revenue : traitée pour ${money(o.treatedFor)}` : head;
+    return o.returned && o.treatedFor !== null ? `${head} — revenu : traité pour ${money(o.treatedFor)}` : head;
   }
   return o.causeSource === 'tool' ? 'Dépassement expliqué' : 'Dépassement vu';
 }
@@ -270,7 +270,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
                 ...(res.alerts ?? []).map((a) => [text('Alerte du budget complet'), text(null), text(a.message)]),
               ]
             : [[text('Coût des ressources'), text(null), text(`${res.message} ${rExplain('resources_cost') ?? ''}`.trim())]]),
-          [text('Réalisé valorisé'), money(res.valuedActual.value), text(rExplain('valued_actual') ?? res.valuedActual.message)],
+          [text('Coût des temps passés'), money(res.valuedActual.value), text(rExplain('valued_actual') ?? res.valuedActual.message)],
         ],
       });
     }
@@ -400,8 +400,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       }
       if (last !== null) closeLine(last);
       closeLine(null);
-      blocks.push({ heading: counted('Dépassements', ov.episodes.filter((e) => lineOf.has(e.lineId)).length), columns: OVERRUN_HISTORY_COLUMNS, rows });
-      if (ov.notice) blocks.push({ heading: 'Dépassements — historique', columns: ['Message'], rows: [[text(ov.notice)]] });
+      blocks.push({ heading: counted('Payé au-delà du commandé', ov.episodes.filter((e) => lineOf.has(e.lineId)).length), columns: OVERRUN_HISTORY_COLUMNS, rows });
+      if (ov.notice) blocks.push({ heading: 'Payé au-delà du commandé — historique', columns: ['Message'], rows: [[text(ov.notice)]] });
     }
 
     const shownKeys = new Set([...measures.map((m) => m.key as string), 'variance_committed', 'variance_actual']);

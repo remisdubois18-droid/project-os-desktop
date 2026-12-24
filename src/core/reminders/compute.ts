@@ -15,6 +15,7 @@ import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
 import type { WorkCalendar } from '../domain/workdays';
 import { riskReviewDeadlines } from '../raid/review';
 import { decisionReviewDeadlines } from '../decisions/follow-up';
+import { deliverableAcceptDeadlines } from '../deliverables/to-accept';
 import { procurementNoticeDeadlines } from '../procurement/reminders';
 import type { ModuleDeadlineHelper } from './module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from './work';
@@ -103,7 +104,7 @@ export interface Reminders {
 }
 
 /** Aides « échéances des modules », dans l'ordre d'appel. Un module ajoute ici une ligne, rien d'autre. */
-export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines];
+export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines, deliverableAcceptDeadlines];
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 

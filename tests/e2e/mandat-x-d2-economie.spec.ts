@@ -153,7 +153,7 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     await expect(decisionC2).toContainText(': enveloppe et prévu baissés.');
     await expect(cells('planned')).toHaveText(['Prévu', eur(2000), eur(2500), `+${eur(500)}`, `+${eur(500)}`, eur(0)]);
     await expect(cells('envelope')).toHaveText(['Enveloppe', eur(10000), eur(10500), `+${eur(500)}`, '—', '—']);
-    await expect(rowC2).toContainText('Effet déjà posé (économie libérée : B-1) : un second effet est refusé tant que cette trace existe.');
+    await expect(rowC2).toContainText('Effet déjà posé (économie libérée : B-1) : annulez-le pour en choisir un autre.');
     await expect(choose).toHaveCount(0);
     expect(await amounts()).toEqual({ envelope: 10500, lines: [['B-1', 1500], ['B-2', 1000]] });
     expect((await savingLinks()).map((l) => l.kind)).toEqual(['changes.released', 'changes.released_planned']);
@@ -191,7 +191,7 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     await ouvrirProjet(page, 'Médiathèque');
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
     const again = page.locator('[data-changes="budget"] [data-budget-report="C-2"]');
-    await expect(again).toContainText('Effet déjà posé (économie réaffectée : de B-1 vers B-2) : un second effet est refusé tant que cette trace existe.');
+    await expect(again).toContainText('Effet déjà posé (économie réaffectée : de B-1 vers B-2) : annulez-le pour en choisir un autre.');
     await expect(page.getByRole('button', { name: 'Choisir l’effet de l’économie de C-2' })).toHaveCount(0);
     await expect(page.locator('[data-changes="budget-ecarts"] [data-decision="C-2"]')).toContainText('économie réaffectée de B-1 vers B-2 le ');
     expect((await savingLinks()).map((l) => l.kind).sort()).toEqual(['changes.reallocated', 'changes.reallocated_to']);
