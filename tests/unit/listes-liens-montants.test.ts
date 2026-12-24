@@ -88,7 +88,7 @@ describe('nombres et montants', () => {
   });
   it('un fichier de tableur garde le nombre exact ; un document à lire montre l’écran', () => {
     const cells = (exact: boolean) => viewTable(phases, marches, project, DEFAULT_VIEW_TABLE_OPTIONS, null, { exact }).rows.map((r) => plain(r.cells[5]!));
-    expect(cells(true)).toEqual(['10000', '2500.5', '', '']);
+    expect(cells(true)).toEqual(['10000', '2500,5', '', '']);
     expect(cells(false)).toEqual(['10 000 €', '2 500,50 €', '', '']);
   });
   it('un total suit la même règle', () => {
