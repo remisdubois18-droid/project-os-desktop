@@ -68,7 +68,7 @@ describe('manifeste « project-os/extension » v1', () => {
     expect(codes(parse(manifest({ name: '  ' })).findings)).toContain('name');
     expect(codes(parse(manifest({ version: '1.0' })).findings)).toContain('version');
     expect(codes(parse(manifest({ version: 'v1.0.0' })).findings)).toContain('version');
-    expect(codes(parse(manifest({ compatibility: { minAppVersion: 'dernière' } })).findings)).toContain('compatibility');
+    expect(codes(parse(manifest({ compatibility: { minAppVersion: 'dernière' } })).findings)).toContain('compatibility_invalid');
   });
 
   it('licence non SPDX signalée sans bloquer ; permissions demandées refusées (aucune en v1)', () => {

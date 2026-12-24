@@ -3,18 +3,21 @@
  */
 import { parseGrantScope } from './grant-scope';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { ContributionOrigin, ExtensionContributionKind, ExtensionPanelPlacement, ExtensionManifest, ExtensionPolicy, ExtensionRunOutcome, ExtensionSignatureInfo, ExtensionState, ExtensionSummary, IsolationStatus } from '../../../core/contracts/api/extensions';
+import type { ContributionOrigin, ExtensionContributionKind, ExtensionPanelPlacement, ExtensionManifest, ExtensionPolicy, ExtensionRunOutcome, ExtensionScope, ExtensionSignatureInfo, ExtensionState, ExtensionSummary, IsolationStatus } from '../../../core/contracts/api/extensions';
+import { readsAndSends } from '../../../core/extensions/permissions';
 import { PRODUCT_EXTENSION_PUBLISHERS } from '../../../core/extensions/signature';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
-import { withinCeiling } from './ceiling';
+import { scopeText } from '../../../core/extensions/scope';
+import { scopeNames, withinCeiling } from './ceiling';
 import type { BackendApp } from '../../app/backend-app';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { codeRuleFor } from './code-rule';
 import { extensionHostFor } from './host-port';
-import { type ActiveRun, type ContributionRow, EXTENSION_ENTITY, type ExtensionRow, type GrantRow, type PanelEntry, type VersionRow, storedForm, storedSignature } from './service-support';
+import { stationOf } from './station';
+import { type ActiveRun, type ContributionRow, EXTENSION_ENTITY, type ExtensionRow, type GrantRow, type PanelEntry, type VersionRow, sameGrant, storedForm, storedSignature } from './service-support';
 
 /** Socle commun des couches du service des extensions (voir `service.ts`). */
 export abstract class ExtensionServiceBase {
@@ -50,10 +53,12 @@ export abstract class ExtensionServiceBase {
 
   policy(): ExtensionPolicy {
     const r = this.s.db.get<{ require_signature: number; approved_publishers: string; updated_at: string; updated_by: string; ceiling: string | null }>('SELECT * FROM extension_policy WHERE id = 1');
+    // Plafond illisible : rien n'est permis (jamais la portée la plus large).
+    const ceiling = !r || r.ceiling === null ? null : parseJson<ExtensionPolicy['ceiling']>(r.ceiling, []);
     return r
       ? {
-          // Plafond illisible : rien n'est permis (jamais la portée la plus large).
-          ceiling: r.ceiling === null ? null : parseJson<ExtensionPolicy['ceiling']>(r.ceiling, []),
+          ceiling,
+          ceilingTexts: (ceiling ?? []).map((c) => this.scopeText(c.scope)),
           requireSignature: r.require_signature === 1,
           approvedPublishers: parseJson(r.approved_publishers, []),
           updatedAt: r.updated_at,
@@ -61,7 +66,7 @@ export abstract class ExtensionServiceBase {
         }
       : // Aucune politique enregistrée : signature exigée par défaut (US-056, D-350). Seul un changement explicite et
         // tracé de la politique (setPolicy) autorise une extension non signée.
-        { ceiling: null, requireSignature: true, approvedPublishers: [], updatedAt: null, updatedBy: null };
+        { ceiling: null, ceilingTexts: [], requireSignature: true, approvedPublishers: [], updatedAt: null, updatedBy: null };
   }
 
   /**
@@ -83,6 +88,15 @@ export abstract class ExtensionServiceBase {
   /** La politique exige une clé approuvée : signature exigée, ou liste d'éditeurs approuvés non vide (SEC-N16). */
   protected approvalRequired(policy: ExtensionPolicy = this.policy()): boolean {
     return policy.requireSignature || policy.approvedPublishers.length > 0;
+  }
+
+  /**
+   * Ce que la politique refuse au **code** pour sa signature : la même règle à l'installation et à chaque exécution. `null` : rien.
+   * `key_unknown` se lève à l'installation, en approuvant la clé.
+   */
+  protected signatureRefusal(sig: ExtensionSignatureInfo, policy: ExtensionPolicy = this.policy()): 'signature_required' | 'signature_approved_only' | 'key_unknown' | null {
+    if (sig.status !== 'valid') return policy.requireSignature ? 'signature_required' : this.approvalRequired(policy) ? 'signature_approved_only' : null;
+    return this.approvalRequired(policy) && this.approvedName(sig.fingerprint, policy) === null ? 'key_unknown' : null;
   }
 
   protected async currentMethods(): Promise<Map<string, { status: MethodStatus; projectCount: number }>> {
@@ -128,6 +142,7 @@ export abstract class ExtensionServiceBase {
       stateReason: r.state_reason,
       kind: manifest?.execution ? 'code' : 'content',
       signature: this.withApproval(storedSignature(latest?.signature ?? null)),
+      grantsToRenew: r.state === 'uninstalled' ? 0 : this.grantsToRenew(r.id, manifest).size,
     };
   }
 
@@ -182,9 +197,28 @@ export abstract class ExtensionServiceBase {
 
   /* ------------------------------------------------------------ Extensions à code : accords (R-29) */
 
-  /** Accord en vigueur : non retiré, donné dans l'espace (un accord propre à un autre poste, d'avant D-313, est inerte). */
+  /** Ce poste, au sens des accords et des exécutions. */
+  protected get station(): string {
+    return stationOf(this.app);
+  }
+
+  /** Accord en vigueur ici : non retiré et donné sur ce poste ; une planification ne vaut en plus que sous le profil qui l'a accordée. */
   protected grantHere(g: GrantRow): boolean {
-    return g.revoked_at === null && g.node === null;
+    return g.revoked_at === null && g.node === this.station && (g.permission !== 'schedule' || (g.granted_by_id !== null && g.granted_by_id === this.s.actor.id));
+  }
+
+  /**
+   * Accords sans effet ici que la personne peut redonner tels quels : la version en service les demande toujours, ils se lisent, et
+   * aucun accord en vigueur ici n'en tient lieu.
+   */
+  protected grantsToRenew(extensionId: string, manifest: ExtensionManifest | null): Set<string> {
+    if (!manifest?.execution) return new Set();
+    const rows = this.grantRows(extensionId).filter((g) => g.revoked_at === null);
+    const here = rows.filter((g) => this.grantHere(g));
+    // Une seule planification, et un seul projet lu par une extension reliée au réseau : l'accord d'ici est le choix de la personne.
+    const single = (permission: string) => permission === 'schedule' || (permission === 'data.read' && readsAndSends(manifest.permissions));
+    const replaced = (g: GrantRow) => here.some((h) => h.permission === g.permission && (single(g.permission) || sameGrant(h, g)));
+    return new Set(rows.filter((g) => !this.grantHere(g) && manifest.permissions.includes(g.permission) && parseGrantScope(g.scope) !== null && !replaced(g)).map((g) => g.id));
   }
 
   protected grantRows(extensionId: string): GrantRow[] {
@@ -192,8 +226,10 @@ export abstract class ExtensionServiceBase {
     return this.s.db.all<GrantRow>('SELECT * FROM extension_grants WHERE extension_id = ? ORDER BY granted_at, permission, id', extensionId);
   }
 
-  /** Nom d'un projet pour les libellés de portée (identifiant si le projet n'existe plus). */
-  protected projectName = (id: string): string => this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', id)?.name ?? id;
+  /** Texte lisible d'une portée, avec les noms de l'espace. */
+  protected scopeText(scope: ExtensionScope): string {
+    return scopeText(scope, scopeNames(this.s));
+  }
 
   protected grantWithinCeiling(g: GrantRow, ceiling: ExtensionPolicy['ceiling']): boolean {
     const scope = parseGrantScope(g.scope);
@@ -276,13 +312,15 @@ export abstract class ExtensionServiceBase {
 
   /** Motif de refus si la version courante n'est plus conforme à la politique de signature de l'espace. */
   protected policyViolation(r: ExtensionRow): string | null {
-    const policy = this.policy();
-    const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
-    if (policy.requireSignature && sig.status !== 'valid') {
+    const refusal = this.signatureRefusal(storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null));
+    if (refusal === 'signature_required') {
       return 'Exécution refusée : la politique de cet Espace de travail exige une extension signée, et cette version ne l’est pas (« non vérifiée »).';
     }
+    if (refusal === 'signature_approved_only') {
+      return 'Exécution refusée : cette extension n’est pas signée, et cet Espace de travail n’accepte que le code signé par un éditeur approuvé. Installez une version signée, ou retirez les éditeurs approuvés de la politique de signature.';
+    }
     // Signature valide d'une clé jamais approuvée (SEC-N16, D-378) : la clé n'atteste aucun éditeur connu.
-    if (this.approvalRequired(policy) && (sig.status !== 'valid' || this.approvedName(sig.fingerprint, policy) === null)) {
+    if (refusal === 'key_unknown') {
       return 'Exécution refusée : la clé qui signe cette extension ne figure pas (ou plus) parmi les éditeurs approuvés de cet Espace de travail. Comparez son empreinte (détail de l’extension) à celle que l’éditeur vous a communiquée, puis ajoutez-la aux éditeurs approuvés de la politique de signature.';
     }
     return null;
