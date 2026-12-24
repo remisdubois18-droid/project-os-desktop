@@ -129,7 +129,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private roleIn(state: TeamState | null, scope: string): Role {
     if (scope === TEAM) return 'read';
     const self = this.membership.self();
-    if (!self || !state) return null;
+    // Au nom d'une feuille de secours, aucun projet ne se lit : ni elle ni l'ordinateur neuf n'y ont encore accès là où l'équipe échange.
+    if (!self || !state || this.membership.sheetInUse() !== null) return null;
     if (this.scopesNow?.state !== state || this.scopesNow.deviceId !== self.device_id) {
       const all = scopesOf(state);
       const checks = this.isIn() && state.listMembers().some((m) => m.id === self.member_id && m.admin && !m.removed);
@@ -722,8 +723,10 @@ export class TeamBook implements TeamLedger, TeamLog {
     await this.judge(local);
     if (await local(() => membership.sheetInUse() !== null)) {
       const take = (deviceId: string, bytes: Uint8Array): Promise<void> => local(() => this.receive(TEAM, deviceId, 1, [bytes])).then(() => this.judge(local));
-      if (await rescue.pass(transport, signal, { unread, take })) this.hooks.restart();
-      return;
+      if (!(await rescue.pass(transport, signal, { unread, take }))) return;
+      // Ce passage parle encore au nom de la feuille : rien d'ici ne doit partir sous elle.
+      this.halted = true;
+      return this.hooks.restart();
     }
     if (await renewal.pass(transport, signal)) return this.hooks.restart();
     await local(() => {

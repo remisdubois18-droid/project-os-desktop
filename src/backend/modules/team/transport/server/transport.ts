@@ -303,6 +303,8 @@ export class ServerTransport implements TeamTransport {
         try {
           await this.ask('PUT', 'acces', { signal, body: JSON.stringify({ seen, devices }) });
           this.admitted = { sha256, mine: devices.filter((d) => d.memberId === memberId).map((d) => d.id), out: [] };
+          // Il vient de dire son propre départ : le serveur ne lui répondra plus que sur l'équipe d'avant.
+          if (!devices.some((d) => d.id === this.o.who!.deviceId)) this.role = 'gone';
           return;
         } catch (e) {
           // En retard sur un autre administrateur : ses propres ordinateurs, au moins, s'inscrivent tout de suite.
