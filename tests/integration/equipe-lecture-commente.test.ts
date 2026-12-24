@@ -69,19 +69,32 @@ describe('programme modifié, et ordre d’arrivée', () => {
   const pose = (r: TeamRow, column: string, value: string): TeamRow => ({ ...r, cells: r.cells.map((c) => (c.column === column ? { column, value } : c)) });
   const sur = (table: string, f: (r: TeamRow) => TeamRow) => (rows: TeamRow[]) => rows.map((r) => (r.table === table ? f(r) : r));
 
-  const TRICHES: [string, (rows: TeamRow[], id: string, autre: string) => TeamRow[]][] = [
+  /** La trace d'une suppression définitive, telle que la Corbeille l'écrit. */
+  function effacement(rows: TeamRow[]): TeamRow {
+    const id = newId();
+    const project = rows.find((r) => r.table === 'events')!.cells.find((c) => c.column === 'project_id')!;
+    const cells = Object.entries({ id, at: new Date().toISOString(), by: 'Bao', counts: '{}', events: 1 }).map(([column, value]) => ({ column, value }));
+    return { table: 'trash_purges', kind: 'insert', key: [id], cells: [...cells, project] };
+  }
+  const purge = (id: string): TeamRow => ({ table: 'events', kind: 'purge', key: [id], cells: [] });
+
+  const TRICHES: [string, (rows: TeamRow[], id: string, autre: string, trace: string) => TeamRow[]][] = [
     ['le titre de la fiche glissé avec', (rows, id) => [...rows, { table: 'items', kind: 'update', key: [id], cells: [{ column: 'title', value: 'Glissé' }] }]],
     ['le commentaire d’Ana réécrit', (rows, _, autre) => [...rows.filter((r) => r.table === 'events'), { table: 'card_comments', kind: 'update', key: [autre], cells: [{ column: 'text', value: 'Refait' }] }]],
     ['signé du nom d’Ana', (rows) => sur('card_comments', (r) => pose(r, 'created_by', 'Ana'))(rows)],
     ['une trace d’un autre genre', (rows) => sur('events', (r) => pose(r, 'entity_kind', 'item'))(rows)],
     ['une trace seule, sans commentaire', (rows) => rows.filter((r) => r.table === 'events')],
+    ['une trace de suppression définitive', (rows) => [...rows, effacement(rows)]],
+    ['un événement effacé pour de bon', (rows, _id, _autre, trace) => [...rows, purge(trace)]],
+    ['les deux ensemble', (rows, _id, _autre, trace) => [...rows, effacement(rows), purge(trace)]],
     ['une fiche inconnue', (rows) => rows.map((r) => pose(pose(r, 'item_id', newId()), 'entity_id', newId()))],
   ];
   it.each(TRICHES)('%s : refusé partout pareil', async (_, triche) => {
     const { a, b, c, liste, fiche } = await equipe({});
     const autre = (await a.app.call('comment.add', { itemId: fiche, text: 'D’Ana' })).comments[0]!.id;
+    const trace = a.s.db.get<{ id: string }>("SELECT id FROM events WHERE entity_kind = 'comment' ORDER BY rowid DESC")!.id;
     echanger(liste);
-    const lot = await faux(b, fiche, (rows) => triche(rows, fiche, autre));
+    const lot = await faux(b, fiche, (rows) => triche(rows, fiche, autre, trace));
     for (const p of [a, c]) p.recevoir([lot]);
     for (const p of [a, c]) {
       expect(refus(p), p.nom).toHaveLength(1);
