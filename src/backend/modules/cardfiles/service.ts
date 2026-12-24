@@ -40,6 +40,7 @@ import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { COVER_IMAGE_MAX_BYTES, COVER_TOO_BIG, isCoverImage } from '../../../core/domain/board-look';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
+import { cardFileFollowers } from '../../util/card-file-removed';
 import { removeQuietly } from '../../util/files';
 import { rethrowSilence } from '../../util/temp-files';
 import { isUnproven } from '../../workspace/awaited-contents';
@@ -285,6 +286,7 @@ export class CardFileService {
       const c = this.writable(row.item_id);
       projectFoldersOf(this.s.db)?.discard(row.relative_path, row.sha256);
       this.s.db.run('DELETE FROM card_files WHERE id = ?', id);
+      for (const follow of cardFileFollowers(this.s).values()) follow(id);
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
     });
     // Un fichier verrouillé par une autre application est toléré : la ligne est retirée, le fichier reste sur le disque.

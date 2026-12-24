@@ -59,6 +59,12 @@ describe('fichier du projet : renvois', () => {
     expect(series(marie)).toEqual(series(paul));
   });
 
+  it('image de couverture retirée de la carte : la couverture part avec elle', async () => {
+    await call(paul, 'cardfile.remove', { id: await covered() });
+    expect(sql(paul.app, 'SELECT * FROM board_card_covers')).toEqual([]);
+    await takenBy(await build());
+  });
+
   it('couverture restée sans son image, d’avant la correction : écrite, relue et reprise', async () => {
     paul.app.requireSession().db.run('DELETE FROM card_files WHERE id = ?', await covered());
     expect(sql(paul.app, 'SELECT * FROM board_card_covers')).toHaveLength(1);
