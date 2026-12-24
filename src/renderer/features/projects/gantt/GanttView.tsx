@@ -38,6 +38,7 @@ import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useThemeName } from '../../../shell/use-theme-name';
 import type { ProjectContext } from '../../types';
+import { hasChangeType } from '../BaselinesTab';
 import { isCopy } from '../copy-text';
 import { ArchiveMention } from '../views/KanbanArchivePanel';
 import { KanbanFilterBar } from '../views/KanbanFilterBar';
@@ -175,6 +176,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const critical = cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id));
 
   const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
+  // Un parent ne compte pas (ses sous-éléments comptent déjà), mais sa ligne dit « oui » : la phrase le dit (plannv-4).
+  const criticalParents = cpm.tasks.filter((t) => t.critical && model.parentIds.has(t.id) && !archived.has(t.id));
   /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
   const undoNote = message.undo?.kind === 'created' ? rightNote(message.undo.itemId, 'delete') : null;
   /** Une phrase qui n'est pas un changement réussi (refus, échec) : l'annulation précédente reste offerte (I1, relance 1). */
@@ -728,7 +731,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
             {calendar !== null && planFinish && (
               <p className="small" data-testid="gantt-plan-finish">
-                {M.planFinishText(planFinish, critical.length, critical.filter((t) => archived.has(t.id)).length)}{' '}
+                {M.planFinishText(planFinish, critical.length, critical.filter((t) => archived.has(t.id)).length, criticalParents.length)}{' '}
                 {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
               </p>
             )}
@@ -787,7 +790,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       <div id={`gantt-help-${view.key}`} className="gantt-help muted small" hidden={!helpOpen} data-testid="gantt-help">
         {team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
         <p data-testid="gantt-rule">
-          {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
+          {M.RULE_SENTENCE} {hasPhases && `${M.PHASE_RULE} `}
+          {M.CRITICAL_LEGEND}
         </p>
         {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
         <p id={`gantt-hint-${view.key}`}>
@@ -814,7 +818,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(null)}>
             {M.REF_CAPTURE_CLOSE}
           </button>
-          <p className="muted small">{M.REF_CAPTURE_HINT}</p>
+          <p className="muted small">
+            {M.REF_CAPTURE_HINT}
+            {hasChangeType(ctx) && ` ${M.REF_CAPTURE_WHERE}`}
+          </p>
         </form>
       )}
       {refShown && !refSpans.loading && refSpans.data === null && (
@@ -1282,7 +1289,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             <h3 className="small">{M.LATE_TITLE}</h3>
             <ul>
               {cpm.lateLinks.map((l) => (
-                <li key={`${l.pred}-${l.succ}`}>{M.lateLine(refOf(l.succ), refOf(l.pred), l.days)}</li>
+                <li key={`${l.pred}-${l.succ}`}>{M.lateLine(refOf(l.succ), refOf(l.pred), l)}</li>
               ))}
             </ul>
           </section>
