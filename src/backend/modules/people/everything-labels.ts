@@ -82,6 +82,8 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   connector_syncs: ['echanges', 'Échange'],
   connector_m365_accounts: ['echanges', 'Compte Microsoft 365'],
   connector_m365_sends: ['echanges', 'Envoi Microsoft 365'],
+  connector_google_accounts: ['echanges', 'Compte Google'],
+  connector_storage_accounts: ['echanges', 'Dossier Nextcloud ou WebDAV'],
   connector_mail_accounts: ['echanges', 'Compte de messagerie'],
   connector_mail_sends: ['echanges', 'Message envoyé'],
   connector_mail_proposals: ['echanges', 'Proposition tirée d’un message'],
