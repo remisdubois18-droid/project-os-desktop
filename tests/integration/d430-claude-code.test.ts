@@ -63,7 +63,7 @@ const received = () =>
     ? readFileSync(journal, 'utf8')
         .trim()
         .split('\n')
-        .map((l) => JSON.parse(l) as { args: string[]; cwd: string; prompt: string; system: string })
+        .map((l) => JSON.parse(l) as { args: string[]; cwd: string; prompt: string; system: string; safe: string | null })
     : [];
 
 describe('compte Claude par Claude Code du poste (D-430)', () => {
@@ -101,6 +101,8 @@ describe('compte Claude par Claude Code du poste (D-430)', () => {
     expect(last.system).toBe(shown.system);
     expect(last.prompt).toBe(shown.messages[0]!.content);
     expect(last.cwd.startsWith(wsDir)).toBe(false);
+    // Réglages, extensions et consignes personnels de Claude Code écartés (D-583).
+    expect(last.safe).toBe('1');
     expect(existsSync(last.cwd)).toBe(false);
   });
 
@@ -116,6 +118,20 @@ describe('compte Claude par Claude Code du poste (D-430)', () => {
     const body = JSON.stringify({ model: 'sonnet --dangerously-skip-permissions', system: '', messages: [{ role: 'user', content: 'Bonjour' }] });
     await expect(runClaudeCode(body, 10_000)).rejects.toThrow('Nom de modèle refusé');
     expect(received().length).toBe(runs);
+  });
+
+  it('demande arrêtée par la personne : le programme est arrêté tout de suite (D-582)', async () => {
+    process.env.FAUX_CLAUDE_ETAT = 'lent';
+    const stop = new AbortController();
+    const body = JSON.stringify({ model: 'sonnet', system: '', messages: [{ role: 'user', content: 'Bonjour' }] });
+    const started = Date.now();
+    const pending = runClaudeCode(body, 30_000, stop.signal);
+    const refused = expect(pending).rejects.toMatchObject({ kind: 'cancelled' });
+    while (received().length === 0) await new Promise((r) => setTimeout(r, 20));
+    stop.abort();
+    await refused;
+    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(existsSync(received()[0]!.cwd)).toBe(false);
   });
 
   it('Claude Code déconnecté, limite atteinte, programme absent : mots fixes, rien de créé', async () => {

@@ -12,4 +12,6 @@
 .assistant-consent { display: grid; gap: 6px; }
 .assistant-consent .checkbox-row { display: flex; gap: 6px; align-items: flex-start; }
 .assistant-ask { display: grid; gap: 10px; }
+.assistant-command { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.assistant-command code { overflow-wrap: anywhere; user-select: all; }
 }

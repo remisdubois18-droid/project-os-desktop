@@ -1,0 +1,266 @@
+/**
+ * Gestes sur un dossier d'équipe (D-534 ; disposition : `modules/team/transport/folder/layout.ts`). Un ordinateur n'écrit que dans son propre
+ * sous-dossier. Chaque geste contrôle d'abord que le dossier est bien celui de l'équipe : un lecteur débranché, dont il ne reste que le point de
+ * montage vide, n'est jamais pris pour un dossier où tout aurait disparu, ni rempli à la place du vrai. Aucun lien n'est suivi.
+ */
+import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { PosError } from '../../core/contracts/errors';
+import { teamFolderRefusal } from '../modules/team/transport/folder/causes';
+import { FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER } from '../modules/team/transport/folder/layout';
+import { removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
+import { contentOf, copyToNew, stampOf } from './files-io';
+import { folderPresence } from './folder-probe';
+import { codeOf, isAbsent, lstatOrNull, readSmall } from './marker';
+import { placeNew, renameOver } from './rename';
+import { sideBySide } from './side-by-side';
+import type { Tick } from './tick';
+
+/** Dossier choisi par l'équipe, et l'équipe qu'on y attend. */
+export interface TeamPlace {
+  folder: string;
+  teamId: string;
+}
+/** Dossier d'un ordinateur dans l'équipe, ou un de ses sous-dossiers. */
+export interface TeamSub extends TeamPlace {
+  deviceId: string;
+  /** Sous-dossiers traversés : portée, puis contenus. */
+  sub: readonly string[];
+}
+
+const pathOf = ({ folder, deviceId, sub }: TeamSub): string => join(folder, TEAM_DIR, deviceId, ...sub);
+
+/** Un dossier ordinaire est-il là ? Un lien ou un fichier à sa place est refusé. */
+async function isDir(path: string): Promise<boolean> {
+  const st = await lstatOrNull(path);
+  if (st !== null && !st.isDirectory()) throw teamFolderRefusal('notAFolder', path);
+  return st !== null;
+}
+
+/** De quelle équipe est ce dossier ; `null` : aucune. */
+async function teamOf(folder: string): Promise<string | null> {
+  if (!(await isDir(join(folder, TEAM_DIR)))) return null;
+  const bytes = await readSmall(join(folder, TEAM_DIR, TEAM_MARKER), FOLDER_LIMITS.markerBytes);
+  // Vide : une création arrêtée en route. Elle se reprend.
+  if (bytes === null || (bytes !== 'unfit' && bytes.length === 0)) return null;
+  const found = bytes === 'unfit' ? 'markerDamaged' : parseMarker(bytes.toString('utf8'));
+  if (typeof found === 'string') throw teamFolderRefusal(found);
+  return found.teamId;
+}
+
+async function requireTeam({ folder, teamId }: TeamPlace): Promise<void> {
+  const found = await teamOf(folder);
+  if (found === teamId) return;
+  if (found !== null) throw teamFolderRefusal('otherTeam');
+  throw teamFolderRefusal((await folderPresence(folder)) === null ? 'noTeam' : await absence(folder));
+}
+async function absence(folder: string): Promise<'gone' | 'location' | 'noAccess'> {
+  const cause = await folderPresence(folder);
+  return cause === 'location' || cause === 'noAccess' ? cause : 'gone';
+}
+
+/** Chaque dossier traversé existe et n'est pas un lien ; `make` : créé s'il manque. `false` : l'un d'eux manque. */
+async function reach(at: TeamSub, make: boolean): Promise<boolean> {
+  let path = join(at.folder, TEAM_DIR);
+  for (const name of [at.deviceId, ...at.sub]) {
+    path = join(path, name);
+    if (await isDir(path)) continue;
+    if (!make) return false;
+    await mkdir(path).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
+    await isDir(path);
+  }
+  return true;
+}
+
+/**
+ * Regarde un dossier choisi : de quelle équipe est-il ? `create` : en fait celui de cette équipe s'il n'est à aucune.
+ */
+export async function openTeamFolder({ folder, create }: { folder: string; create: string | null }, tick: Tick): Promise<{ teamId: string | null }> {
+  if ((await folderPresence(folder)) !== null) throw teamFolderRefusal(await absence(folder));
+  tick.alive();
+  const found = await teamOf(folder);
+  tick.alive();
+  if (create === null) return { teamId: found };
+  if (found !== null && found !== create) throw teamFolderRefusal('otherTeam');
+  if (found === null) {
+    const dir = join(folder, TEAM_DIR);
+    await mkdir(dir).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
+    await isDir(dir);
+    sweepLeftovers(dir);
+    tick.alive();
+    const temp = temporaryFor(join(dir, TEAM_MARKER));
+    try {
+      await writeFile(temp, markerText(create), { flag: 'wx', flush: true });
+      tick.alive();
+      // Deux créations en même temps : la première garde la place, la relecture dit laquelle.
+      const marker = join(dir, TEAM_MARKER);
+      if ((await lstatOrNull(marker))?.size === 0) await renameOver(temp, marker);
+      else await placeNew(temp, marker).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
+    } finally {
+      removeTemporary(temp);
+    }
+    tick.alive();
+    await requireTeam({ folder, teamId: create });
+  }
+  return { teamId: create };
+}
+
+export interface Sheet {
+  deviceId: string;
+  /** Repère de la fiche lue ; `null` : elle est là, mais tenue ou illisible à cet instant. */
+  stamp: string | null;
+  /** Date donnée par le serveur (ms) : la même horloge pour tous les ordinateurs. */
+  at: number;
+  /** `null` : la même que `known`, pas relue. */
+  text: string | null;
+}
+
+const notAFile = (path: string): PosError => new PosError('VALIDATION', 'Un lien, un dossier ou un fichier trop gros occupe la place d’une fiche.', { path });
+
+/** La fiche de chaque ordinateur qui en a une. */
+export async function readTeamSheets({ known, received, ...place }: TeamPlace & { known: Record<string, string>; received: boolean }, tick: Tick): Promise<Sheet[]> {
+  await requireTeam(place);
+  tick.alive();
+  const [name, max] = received ? [RECEIVED_FILE, FOLDER_LIMITS.receivedBytes] : [HEAD_FILE, FOLDER_LIMITS.headBytes];
+  const devices = (await readdir(join(place.folder, TEAM_DIR))).filter(isDeviceId).sort().slice(0, MAX_DEVICES);
+  const sheets: Sheet[] = [];
+  await sideBySide(devices, async (deviceId) => {
+    tick.alive();
+    const at = { ...place, deviceId, sub: [] };
+    try {
+      if (!(await reach(at, false))) return;
+      const path = join(pathOf(at), name);
+      const st = await lstat(path, { bigint: true });
+      const stamp = stampOf(st);
+      const same = known[deviceId] === stamp;
+      const bytes = same ? null : await readSmall(path, max);
+      if (!same && !(bytes instanceof Buffer)) throw notAFile(path);
+      sheets.push({ deviceId, stamp, at: Number(st.mtimeMs), text: bytes instanceof Buffer ? bytes.toString('utf8') : null });
+    } catch (e) {
+      if (isAbsent(e)) return;
+      if (!PosError.is(e) && !['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) throw e;
+      sheets.push({ deviceId, stamp: null, at: 0, text: null });
+    }
+    tick.alive();
+  });
+  return sheets.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1));
+}
+
+/** Remplace d'un coup une fiche de cet ordinateur. */
+export async function writeTeamSheet({ text, received, ...at }: TeamPlace & { deviceId: string; text: string; received: boolean }, tick: Tick): Promise<null> {
+  await requireTeam(at);
+  const own = { ...at, sub: [] };
+  await reach(own, true);
+  const target = join(pathOf(own), received ? RECEIVED_FILE : HEAD_FILE);
+  sweepLeftovers(dirname(target));
+  tick.alive();
+  const temp = temporaryFor(target);
+  try {
+    await writeFile(temp, text, { flag: 'wx', flush: true });
+    tick.alive();
+    await renameOver(temp, target);
+  } finally {
+    removeTemporary(temp);
+  }
+  return null;
+}
+
+/** Noms de plusieurs dossiers d'ordinateurs ; un dossier absent est vide. Le dossier de l'équipe est contrôlé avant et après. */
+export async function listTeamDirs({ dirs, ...place }: TeamPlace & { dirs: readonly Pick<TeamSub, 'deviceId' | 'sub'>[] }, tick: Tick): Promise<string[][]> {
+  await requireTeam(place);
+  const out: string[][] = [];
+  for (const dir of dirs) {
+    tick.alive();
+    const at = { ...place, ...dir };
+    out.push((await reach(at, false)) ? await readdir(pathOf(at)).catch((e: unknown) => (isAbsent(e) ? [] : Promise.reject(e as Error))) : []);
+  }
+  tick.alive();
+  await requireTeam(place);
+  return out;
+}
+
+/**
+ * Pose un fichier entier et relu dans le dossier de cet ordinateur. `same` : le même contenu y est déjà ; `taken` : un autre contenu a ce nom, et
+ * `replace` ne permet pas de le remplacer.
+ */
+export async function placeTeamFile({ source, name, replace, ...at }: TeamSub & { source: string; name: string; replace: boolean }, tick: Tick): Promise<'written' | 'same' | 'taken'> {
+  await requireTeam(at);
+  tick.alive();
+  await reach(at, true);
+  const target = join(pathOf(at), name);
+  const present = await lstatOrNull(target);
+  if (present !== null) {
+    const wanted = await contentOf(source, tick);
+    // Lien ou dossier à cette place : ce n'est pas notre contenu.
+    if ((await contentOf(target, tick).catch(ifUnfit))?.sha256 === wanted?.sha256) return 'same';
+    if (!replace) return 'taken';
+  }
+  sweepLeftovers(dirname(target));
+  tick.alive();
+  const temp = temporaryFor(target);
+  try {
+    const copied = await copyToNew(source, temp, tick);
+    if (copied === null) throw new Error('Le fichier à déposer n’est plus sur ce poste.');
+    if ((await contentOf(temp, tick))?.sha256 !== copied.sha256) throw new PosError('STORAGE', 'Un envoi à l’équipe ne se relit pas à l’identique : il n’a pas été gardé. Vérifiez le disque du serveur.', { reason: 'notReadBack' });
+    tick.alive();
+    if (present !== null) await renameOver(temp, target);
+    else await placeNew(temp, target);
+    return 'written';
+  } catch (e) {
+    // Un envoi précédent, resté en suspens sur le serveur, vient d'arriver.
+    if (codeOf(e) !== 'EEXIST') throw e;
+    return (await contentOf(target, tick).catch(ifUnfit))?.sha256 === (await contentOf(source, tick))?.sha256 ? 'same' : 'taken';
+  } finally {
+    removeTemporary(temp);
+  }
+}
+const ifUnfit = (e: unknown): null => {
+  if (PosError.is(e)) return null;
+  throw e;
+};
+
+/**
+ * Retire des fichiers du dossier de cet ordinateur, dans l'ordre donné. Le premier qui est tenu arrête le geste : il ne reste ainsi jamais de
+ * trou entre deux suites de lots. Rend le nombre de fichiers qui ne sont plus là.
+ */
+export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<number> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) return names.length;
+  let gone = 0;
+  for (const name of names) {
+    tick.alive();
+    try {
+      await unlink(join(pathOf(at), name));
+    } catch (e) {
+      if (['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) return gone;
+      if (!isAbsent(e)) throw e;
+    }
+    gone += 1;
+  }
+  return gone;
+}
+
+/** Fichiers d'un même sous-dossier chez tous les ordinateurs, avec leur taille ; `name` : celui-là seulement. */
+export async function findTeamFiles({ sub, name, ...place }: TeamPlace & { sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {
+  await requireTeam(place);
+  const devices = (await readdir(join(place.folder, TEAM_DIR))).filter(isDeviceId).sort().slice(0, MAX_DEVICES);
+  const found: { deviceId: string; name: string; size: number }[] = [];
+  await sideBySide(devices, async (deviceId) => {
+    const at = { ...place, deviceId, sub };
+    tick.alive();
+    try {
+      if (!(await reach(at, false))) return;
+      for (const file of name === null ? await readdir(pathOf(at)) : [name]) {
+        tick.alive();
+        const st = await lstatOrNull(join(pathOf(at), file));
+        if (st?.isFile()) found.push({ deviceId, name: file, size: st.size });
+      }
+    } catch (e) {
+      // Un lien ou un refus chez l'un ne cache pas ce que les autres ont déposé.
+      if (!PosError.is(e) && !isAbsent(e) && !['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) throw e;
+    }
+  });
+  tick.alive();
+  await requireTeam(place);
+  return found.sort((a, b) => (a.deviceId + a.name < b.deviceId + b.name ? -1 : 1));
+}
