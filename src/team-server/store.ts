@@ -22,6 +22,17 @@ export const STORE_RULES = {
   smallRuns: 64,
   /** Place toujours laissée sur le disque : de quoi démarrer, regrouper et sauvegarder. */
   freeBytes: 256 * 1024 * 1024,
+  /** Sur un disque plein, un administrateur peut encore écarter quelqu'un : ses lots d'équipe vont jusqu'ici. */
+  lastBytes: 64 * 1024 * 1024,
+  /** Petits fichiers : le disque a aussi un nombre d'entrées. Les mêmes deux réserves. */
+  freeFiles: 10_000,
+  lastFiles: 1_000,
+  /** Lots d'équipe qu'une personne peut toujours déposer, même au-delà de sa part. */
+  teamBytes: 64 * 1024 * 1024,
+  /** Un fichier occupe au moins cela sur le disque. */
+  blockBytes: 4096,
+  /** Mesure du disque ; les essais jouent le leur. */
+  disk: (dir: string): Promise<{ bavail: number; bsize: number; files: number; ffree: number }> => statfs(dir),
 };
 const SMALL_LOTS = FOLDER_LIMITS.runLots / 2;
 
@@ -36,7 +47,28 @@ interface Blob {
   /** Date du dépôt. */
   at: number;
 }
+/** Pour qui l'on dépose. */
+export interface Depositor {
+  /** Ordinateurs de cette personne, comptés ensemble : elle ne prend pas plus de la moitié de la place. `null` : sans compter (administrateur). */
+  devices: readonly string[] | null;
+  /** Lots sans lesquels personne ne peut plus être écarté : ils passent avec la dernière réserve. */
+  isVital?: boolean;
+  isTeam?: boolean;
+}
+const ANYONE: Depositor = { devices: null };
+interface Usage {
+  runs: Map<string, number>;
+  blobs: Map<string, number>;
+  /** Portées qui ont un dossier ici, même vidé depuis. */
+  scopes: Set<string>;
+  bytes: number;
+  /** Dont lots d'équipe. */
+  teamBytes: number;
+}
+/** Fichiers et dossiers : une portée a le sien, et d'ordinaire un de plus par sorte de contenu. */
+const entries = (u: Usage | undefined): number => (u === undefined ? 0 : u.runs.size + u.blobs.size + 2 * u.scopes.size);
 export interface AppendOptions {
+  by?: Depositor;
   /** Une suite neuve peut commencer plus loin que 1 : reprise d'une autre place, dont les premiers lots ont été retirés. */
   anywhere?: boolean;
   /** Appelé juste avant chaque écriture ; il lève pour l'empêcher. */
@@ -62,6 +94,10 @@ export class TeamStore {
   private readonly signs_ = new Map<string, TeamSign>();
   private readonly turns = new Turns();
   private readonly listeners = new Set<(deviceId: string) => void>();
+  /** Place prise par chaque ordinateur, et place promise aux dépôts en route. */
+  private readonly usage = new Map<string, Usage>();
+  private readonly held = new Set<{ deviceId: string; bytes: number }>();
+  private readonly admissions = new Turns();
   private receipts = 0;
   private team: string | null = null;
 
@@ -90,6 +126,7 @@ export class TeamStore {
     for (const name of await readdir(this.base)) await rm(join(this.base, name), { recursive: true, force: true });
     this.blobs.clear();
     this.signs_.clear();
+    this.usage.clear();
     await placeBytes(this.base, TEAM_MARKER, [markerText(teamId)]);
     this.team = teamId;
   }
@@ -121,7 +158,7 @@ export class TeamStore {
     });
   }
 
-  append(deviceId: string, scope: string, from: number, envelopes: readonly Uint8Array[], { anywhere = false, check = free }: AppendOptions = {}): Promise<void> {
+  append(deviceId: string, scope: string, from: number, envelopes: readonly Uint8Array[], { anywhere = false, check = free, by = ANYONE }: AppendOptions = {}): Promise<void> {
     return this.alone(deviceId, scope, async () => {
       const digests = envelopes.map(sealDigest);
       if (envelopes.length === 0 || digests.includes(null)) throw new Refusal('bad');
@@ -139,10 +176,13 @@ export class TeamStore {
         same += there.length;
       }
       if (same === envelopes.length) return;
-      await this.requireRoom();
+      const rest = envelopes.slice(same);
+      this.requireScope(deviceId, scope, by);
       const runs = [...at.runs];
-      check();
-      for (const run of cut(from + same, envelopes.slice(same))) runs.push(await this.placeRun(deviceId, scope, run.from, run.envelopes));
+      await this.inRoom(deviceId, rest.reduce((n, e) => n + e.length, 0), { ...by, isTeam: scope === 'team' }, async () => {
+        check();
+        for (const run of cut(from + same, rest)) runs.push(await this.placeRun(deviceId, scope, run.from, run.envelopes));
+      });
       const end = from + envelopes.length - 1;
       this.keep(deviceId, scope, { runs: sorted(runs), first: at.first, last: Math.max(at.last, end), sha256: end >= at.last ? digests.at(-1)! : at.sha256 });
       this.changed(deviceId);
@@ -159,7 +199,7 @@ export class TeamStore {
       if (at === undefined || leaving.length === 0) return;
       this.keep(deviceId, scope, { ...at, runs: at.runs.filter((r) => !leaving.includes(r)), first: Math.max(at.first, ...leaving.map((r) => r.to + 1)) });
       // Du plus ancien au plus récent : un arrêt au milieu ne laisse pas de trou.
-      for (const { name } of leaving) await rm(join(this.dir(deviceId, scope), name), { force: true });
+      for (const { name } of leaving) await this.dropRun(deviceId, scope, name);
     });
   }
 
@@ -173,9 +213,16 @@ export class TeamStore {
     const to = from + envelopes.length - 1;
     const name = runName(from, to);
     const dir = this.dir(deviceId, scope);
+    this.usageOf(deviceId).scopes.add(scope);
     await mkdir(dir, { recursive: true, mode: 0o700 });
-    await placeBytes(dir, name, packContainer({ teamId: this.team!, deviceId, scope, name }, envelopes));
+    const parts = packContainer({ teamId: this.team!, deviceId, scope, name }, envelopes);
+    await placeBytes(dir, name, parts);
+    this.weigh(deviceId, 'runs', `${scope}/${name}`, parts.reduce((n, p) => n + p.length, 0));
     return { name, from, to };
+  }
+  private async dropRun(deviceId: string, scope: string, name: string): Promise<void> {
+    await rm(join(this.dir(deviceId, scope), name), { force: true });
+    this.weigh(deviceId, 'runs', `${scope}/${name}`, null);
   }
 
   /** Lots de `from` à `to`, jusqu'au premier abîmé ; `maxBytes` au plus, un lot au moins. */
@@ -223,7 +270,7 @@ export class TeamStore {
     }
     const useless = at.runs.filter((r) => placed.some((p) => p.from <= r.from && p.to >= r.to));
     this.keep(deviceId, scope, { ...at, runs: sorted([...at.runs.filter((r) => !useless.includes(r)), ...placed]) });
-    for (const { name } of useless) await rm(join(this.dir(deviceId, scope), name), { force: true });
+    for (const { name } of useless) await this.dropRun(deviceId, scope, name);
   }
 
   /* ------------------------------------------------------------------ Signes de vie */
@@ -264,10 +311,12 @@ export class TeamStore {
   }
 
   /** `chunks` : contenu en route, `size` octets d'empreinte `sha256`. Rien n'est posé s'il en arrive d'autres. */
-  putBlob(deviceId: string, ref: TeamBlobRef, { size, sha256 }: { size: number; sha256: string }, chunks: AsyncIterable<Uint8Array>, check = free): Promise<void> {
+  putBlob(deviceId: string, ref: TeamBlobRef, { size, sha256 }: { size: number; sha256: string }, chunks: AsyncIterable<Uint8Array>, check = free, by = ANYONE): Promise<void> {
     const { dir, file } = this.blobAt(deviceId, ref);
-    return this.alone(deviceId, blobKey(ref), async () => {
-      await this.requireRoom(size);
+    return this.alone(deviceId, blobKey(ref), () => this.inRoom(deviceId, size, by, async () => {
+      if (by.devices !== null && !this.blobs.get(blobKey(ref))?.has(deviceId) && this.countOf(by.devices, (d) => this.usage.get(d)?.blobs.size) >= TEAM_SERVER_LIMITS.blobs) throw new Refusal('full');
+      this.requireScope(deviceId, ref.scope, by);
+      this.usageOf(deviceId).scopes.add(ref.scope);
       await mkdir(dir, { recursive: true, mode: 0o700 });
       const [head] = packContainer({ teamId: this.team!, deviceId, scope: ref.scope, name: file }, [new Uint8Array()]);
       const { parts: _none, ...of } = JSON.parse(Buffer.from(head!).toString('utf8')) as Record<string, unknown>;
@@ -287,8 +336,9 @@ export class TeamStore {
       const copies = this.blobs.get(blobKey(ref)) ?? new Map<string, Blob>();
       copies.set(deviceId, { size, at: Date.now() });
       this.blobs.set(blobKey(ref), copies);
+      this.weigh(deviceId, 'blobs', blobKey(ref), (await stat(join(dir, file))).size);
       this.changed(deviceId);
-    });
+    }));
   }
 
   /** À refermer par l'appelant ; `null` : absent ou abîmé. */
@@ -324,6 +374,7 @@ export class TeamStore {
       if (!copies?.delete(deviceId)) return;
       if (copies.size === 0) this.blobs.delete(blobKey(ref));
       await rm(join(dir, file), { force: true });
+      this.weigh(deviceId, 'blobs', blobKey(ref), null);
     });
   }
 
@@ -400,7 +451,9 @@ export class TeamStore {
   }
   private async loadScope(deviceId: string, scope: string, first: number): Promise<void> {
     const dir = this.dir(deviceId, scope);
+    this.usageOf(deviceId).scopes.add(scope);
     let runs = runsOf(await this.namesIn(dir));
+    for (const { name } of runs) this.weigh(deviceId, 'runs', `${scope}/${name}`, (await stat(join(dir, name))).size);
     let at = stretchOf(scope, runs, first);
     // Jusqu'au dernier lot qui se relit : au-delà, son auteur le redéposera.
     while (at.last >= at.first) {
@@ -424,8 +477,10 @@ export class TeamStore {
         const name = blobNameOf(file);
         const there = await stat(join(dir, BLOB_DIRS[kind], file));
         const size = payloadSize({ teamId: this.team!, deviceId, scope, name: file }, there.size);
-        if (name === null || size === null) continue;
+        if (name === null) continue;
         const key = blobKey({ scope, kind, name });
+        this.weigh(deviceId, 'blobs', key, there.size);
+        if (size === null) continue;
         this.blobs.set(key, (this.blobs.get(key) ?? new Map<string, Blob>()).set(deviceId, { size, at: there.mtimeMs }));
       }
     }
@@ -447,9 +502,63 @@ export class TeamStore {
     if (this.team === null) return Promise.reject(new Refusal('noTeam'));
     return this.turns.take(`${deviceId} ${what}`, work);
   }
-  private async requireRoom(size = 0): Promise<void> {
-    const { bavail, bsize } = await statfs(this.base);
-    if (bavail * bsize < STORE_RULES.freeBytes + size) throw new Refusal('full');
+  /** `bytes` nul : le fichier est parti. */
+  private weigh(deviceId: string, what: 'runs' | 'blobs', file: string, bytes: number | null): void {
+    const usage = this.usageOf(deviceId);
+    const { blockBytes } = STORE_RULES;
+    const taken = bytes === null ? 0 : Math.max(1, Math.ceil(bytes / blockBytes)) * blockBytes;
+    const more = taken - (usage[what].get(file) ?? 0);
+    if (bytes === null) usage[what].delete(file);
+    else usage[what].set(file, taken);
+    usage.bytes += more;
+    if (what === 'runs' && file.startsWith('team/')) usage.teamBytes += more;
+  }
+  private usageOf(deviceId: string): Usage {
+    const usage = this.usage.get(deviceId) ?? { runs: new Map<string, number>(), blobs: new Map<string, number>(), scopes: new Set<string>(), bytes: 0, teamBytes: 0 };
+    this.usage.set(deviceId, usage);
+    return usage;
+  }
+  private countOf(devices: Iterable<string>, of: (deviceId: string) => number | undefined): number {
+    let n = 0;
+    for (const id of devices) n += of(id) ?? 0;
+    return n;
+  }
+  /** Une suite de plus. Celles de l'équipe et des administrateurs passent toujours : c'est par elles qu'on écarte quelqu'un. */
+  private requireScope(deviceId: string, scope: string, { devices }: Depositor): void {
+    if (scope === 'team' || scope === 'admins' || this.usage.get(deviceId)?.scopes.has(scope)) return;
+    const scopesOf = (id: string): number | undefined => this.usage.get(id)?.scopes.size;
+    if (devices !== null && this.countOf(devices, scopesOf) >= TEAM_SERVER_LIMITS.scopes) throw new Refusal('full');
+    if (this.countOf(this.usage.keys(), scopesOf) >= TEAM_SERVER_LIMITS.allScopes) throw new Refusal('full');
+  }
+
+  /** Réserve la place le temps du dépôt : des envois simultanés ne se partagent pas la même. */
+  private async inRoom<T>(deviceId: string, bytes: number, { devices, isVital = false, isTeam = false }: Depositor, work: () => Promise<T>): Promise<T> {
+    const mine = { deviceId, bytes };
+    await this.admissions.take('', async () => {
+      // Relevé avant de regarder le disque : un dépôt qui finit pendant ce temps est compté deux fois, jamais oublié.
+      const promised = [...this.held];
+      const { bavail, bsize, files, ffree } = await STORE_RULES.disk(this.base);
+      const left = bavail * bsize;
+      const sum = (of: readonly { bytes: number }[]): number => of.reduce((n, h) => n + h.bytes, 0);
+      if (isVital ? left < STORE_RULES.lastBytes + bytes : left - sum(promised) < STORE_RULES.freeBytes + bytes) throw new Refusal('full');
+      // Certains systèmes ne comptent pas les entrées : ils disent zéro.
+      if (files > 0 && ffree < (isVital ? STORE_RULES.lastFiles : STORE_RULES.freeFiles)) throw new Refusal('full');
+      const isSpared = isTeam && devices !== null && this.countOf(devices, (id) => this.usage.get(id)?.teamBytes) + bytes <= STORE_RULES.teamBytes;
+      if (devices !== null && !isSpared) {
+        const bytesOf = (id: string): number | undefined => this.usage.get(id)?.bytes;
+        const taken = this.countOf(devices, bytesOf) + sum(promised.filter((h) => devices.includes(h.deviceId)));
+        const whole = this.countOf(this.usage.keys(), bytesOf) + left - STORE_RULES.freeBytes;
+        if (taken + bytes > whole / 2) throw new Refusal('full');
+        const entriesOf = (id: string): number => entries(this.usage.get(id));
+        if (files > 0 && this.countOf(devices, entriesOf) >= (this.countOf(this.usage.keys(), entriesOf) + ffree - STORE_RULES.freeFiles) / 2) throw new Refusal('full');
+      }
+      this.held.add(mine);
+    });
+    try {
+      return await work();
+    } finally {
+      this.held.delete(mine);
+    }
   }
 }
 
