@@ -1,0 +1,278 @@
+/**
+ * Fenêtre d'un automatisme (D-603) : « Quand », « Seulement si », « Alors », en listes à choix. La phrase entière se lit en bas pendant la
+ * saisie. Seuls les choix permis par le type d'élément sont proposés ; le service contrôle tout de nouveau.
+ */
+import { useId, useState, type ReactNode } from 'react';
+import { FLOW_ACTIONS_MAX, FLOW_CONDITIONS_MAX, FLOW_DAYS_MAX, FLOW_NAME_MAX, FLOW_TEXT_MAX, FLOW_TITLE_MAX, type FlowAction, type FlowCondition, type FlowSpec } from '../../../core/contracts/api/flows';
+import type { FieldValue } from '../../../core/contracts/entities';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { creatableTypes, dateFields, decidedByPeople, flowSentence, hasDue, personFields, valueFields, watchableFields } from '../../../core/domain/flows';
+import { findType } from '../../../core/domain/method-model';
+import { FieldInput } from '../../components/FieldInput';
+import { Sign } from '../../components/icons';
+import { usePeople } from '../../components/people-context';
+import { PersonInput } from '../../components/PersonInput';
+import { Button, FormField, Modal } from '../../components/ui';
+import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, newTrigger, startValue, statesOf, triggerChoices, withType, type Choice } from './flow-draft';
+
+const PICK = 'Choisir…';
+
+function Pick({ label, value, options, onChange }: { label: string; value: string; options: readonly { key: string; label: string }[]; onChange(key: string): void }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      {!options.some((o) => o.key === value) && <option value={value}>{PICK}</option>}
+      {options.map((o) => (
+        <option key={o.key} value={o.key}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+const asOptions = <K extends string>(choices: readonly Choice<K>[]) => choices.map((c) => ({ key: c.kind, label: c.label }));
+const YES_NO = [{ key: 'yes', label: 'est' }, { key: 'no', label: 'n’est pas' }];
+const FILLED = [{ key: 'yes', label: 'est rempli' }, { key: 'no', label: 'est vide' }];
+
+/** Nombre de jours ; vide pendant la saisie, il vaut `NaN` et l'enregistrement est refusé. */
+function Days({ label, value, min, onChange }: { label: string; value: number; min: number; onChange(n: number): void }) {
+  return <input type="number" inputMode="numeric" className="flow-days" aria-label={label} min={min} max={FLOW_DAYS_MAX} step={1} value={Number.isNaN(value) ? '' : value} onChange={(e) => onChange(e.target.value === '' ? Number.NaN : Number(e.target.value))} />;
+}
+
+type DueSide = 'before' | 'on' | 'after';
+const DUE_SIDES = [{ key: 'before', label: 'jours avant l’échéance' }, { key: 'on', label: 'le jour de l’échéance' }, { key: 'after', label: 'jours après l’échéance' }];
+
+function DueWhen({ days, onChange }: { days: number; onChange(days: number): void }) {
+  const [side, setSide] = useState<DueSide>(days === 0 ? 'on' : days < 0 ? 'before' : 'after');
+  const [count, setCount] = useState(Math.abs(days) || 1);
+  const set = (s: DueSide, n: number) => {
+    setSide(s);
+    setCount(n);
+    onChange(s === 'on' ? 0 : s === 'before' ? -n : n);
+  };
+  return (
+    <>
+      {side !== 'on' && <Days label="Nombre de jours" value={count} min={1} onChange={(n) => set(side, n)} />}
+      <Pick label="Avant ou après l’échéance" value={side} options={DUE_SIDES} onChange={(s) => set(s as DueSide, count)} />
+    </>
+  );
+}
+
+function ValueOf({ type, field, value, emptyHint, onChange }: { type: ObjectTypeDef; field: string; value: FieldValue; emptyHint?: string; onChange(v: FieldValue): void }) {
+  const id = useId();
+  const found = type.fields.find((f) => f.key === field);
+  if (!found) return null;
+  const def: FieldDef = { ...found, required: false };
+  return (
+    <FormField label={`Valeur de « ${def.label} »`} htmlFor={id} hint={emptyHint}>
+      <FieldInput def={def} id={id} value={value} onChange={onChange} />
+    </FormField>
+  );
+}
+
+function PersonName({ value, onChange }: { value: string; onChange(v: string): void }) {
+  const id = useId();
+  return (
+    <FormField label="Personne" htmlFor={id}>
+      <PersonInput id={id} value={value} onChange={onChange} choices={usePeople()} />
+    </FormField>
+  );
+}
+
+function Line({ children, onRemove, removeLabel }: { children: ReactNode; onRemove?: (() => void) | undefined; removeLabel: string }) {
+  return (
+    <li className="flow-line">
+      <div className="flow-line-fields">{children}</div>
+      {onRemove && (
+        <Button size="sm" variant="ghost" aria-label={removeLabel} title={removeLabel} onClick={onRemove}>
+          <Sign kind="no" />
+        </Button>
+      )}
+    </li>
+  );
+}
+
+function ConditionFields({ c, def, type, onChange }: { c: FlowCondition; def: MethodDefinition; type: ObjectTypeDef; onChange(c: FlowCondition): void }) {
+  const is = <Pick label="Est ou n’est pas" value={c.is ? 'yes' : 'no'} options={c.kind === 'filled' ? FILLED : YES_NO} onChange={(k) => onChange({ ...c, is: k === 'yes' })} />;
+  switch (c.kind) {
+    case 'state':
+      return <>{is}<Pick label="Statut" value={c.state} options={statesOf(def, type.key)} onChange={(state) => onChange({ ...c, state })} /></>;
+    case 'filled':
+      return <><Pick label="Champ" value={c.field} options={watchableFields(type)} onChange={(field) => onChange({ ...c, field })} />{is}</>;
+    case 'person':
+      return <><Pick label="Champ" value={c.field} options={personFields(type)} onChange={(field) => onChange({ ...c, field })} />{is}<PersonName value={c.name} onChange={(name) => onChange({ ...c, name })} /></>;
+    case 'value':
+      return <><Pick label="Champ" value={c.field} options={valueFields(type)} onChange={(field) => onChange({ ...c, field, value: startValue(type.fields.find((f) => f.key === field)) })} />{is}<ValueOf type={type} field={c.field} value={c.value} onChange={(value) => onChange({ ...c, value })} /></>;
+  }
+}
+
+function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDefinition; type: ObjectTypeDef; onChange(a: FlowAction): void }) {
+  const id = useId();
+  switch (a.kind) {
+    case 'state':
+      return <Pick label="Nouveau statut" value={a.to} options={statesOf(def, type.key)} onChange={(to) => onChange({ ...a, to })} />;
+    case 'value':
+      return <><Pick label="Champ à remplir" value={a.field} options={valueFields(type)} onChange={(field) => onChange({ ...a, field, value: startValue(type.fields.find((f) => f.key === field)) })} /><ValueOf type={type} field={a.field} value={a.value} emptyHint="Sans valeur, le champ sera vidé." onChange={(value) => onChange({ ...a, value })} /></>;
+    case 'person':
+      return <><Pick label="Champ à remplir" value={a.field} options={personFields(type)} onChange={(field) => onChange({ ...a, field })} /><PersonName value={a.name} onChange={(name) => onChange({ ...a, name })} /></>;
+    case 'date':
+      return <><Pick label="Date à fixer" value={a.field} options={dateFields(type)} onChange={(field) => onChange({ ...a, field })} /><span>dans</span><Days label="Nombre de jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span></>;
+    case 'comment':
+    case 'remind':
+      return (
+        <FormField label={a.kind === 'comment' ? 'Commentaire' : 'Texte du rappel'} htmlFor={id} hint="{titre} et {référence} sont remplacés par ceux de l’élément.">
+          <input id={id} type="text" value={a.text} maxLength={a.kind === 'comment' ? FLOW_TEXT_MAX : 200} onChange={(e) => onChange({ ...a, text: e.target.value })} />
+        </FormField>
+      );
+    case 'create': {
+      const made = findType(def, a.typeKey);
+      return (
+        <>
+          <Pick label="Type de l’élément à créer" value={a.typeKey} options={creatableTypes(def)} onChange={(typeKey) => onChange({ ...a, typeKey, days: null })} />
+          <FormField label="Titre du nouvel élément" htmlFor={id} hint="{titre} et {référence} sont remplacés par ceux de l’élément de départ.">
+            <input id={id} type="text" value={a.title} maxLength={FLOW_TITLE_MAX} onChange={(e) => onChange({ ...a, title: e.target.value })} />
+          </FormField>
+          <label className="checkbox"><input type="checkbox" checked={a.samePerson} onChange={(e) => onChange({ ...a, samePerson: e.target.checked })} />Même responsable</label>
+          <label className="checkbox"><input type="checkbox" checked={a.child} onChange={(e) => onChange({ ...a, child: e.target.checked })} />Le ranger sous l’élément de départ</label>
+          {made && hasDue(made) && (
+            <span className="flow-inline">
+              <label className="checkbox"><input type="checkbox" checked={a.days !== null} onChange={(e) => onChange({ ...a, days: e.target.checked ? 7 : null })} />Lui donner une échéance</label>
+              {a.days !== null && <><span>dans</span><Days label="Échéance dans, en jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span></>}
+            </span>
+          )}
+        </>
+      );
+    }
+  }
+}
+
+export interface FlowDraft {
+  name: string;
+  spec: FlowSpec;
+}
+
+/** `onSave` rend la raison d'un refus, ou `null`. */
+export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: MethodDefinition; start: FlowDraft; isNew: boolean; onSave(d: FlowDraft): Promise<string | null>; onClose(): void }) {
+  const id = useId();
+  const [name, setName] = useState(start.name);
+  const [spec, setSpec] = useState(start.spec);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const type = findType(def, spec.typeKey);
+  const patch = (p: Partial<FlowSpec>) => {
+    setError('');
+    setSpec((s) => ({ ...s, ...p }));
+  };
+  const submit = async () => {
+    if (busy) return;
+    const checked = checkSpec(spec, def);
+    if (!checked.ok) return setError(checked.message);
+    setBusy(true);
+    const refused = await onSave({ name: name.trim(), spec: checked.spec });
+    setBusy(false);
+    if (refused) setError(refused);
+    else onClose();
+  };
+  const ready = checkSpec(spec, def).ok;
+  const said = flowSentence(spec, def);
+  const { when } = spec;
+  return (
+    <Modal
+      title={isNew ? 'Nouvel automatisme' : 'Modifier l’automatisme'}
+      wide
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy} onClick={() => void submit()}>
+            Enregistrer
+          </Button>
+        </>
+      }
+    >
+      <div className="flow-editor">
+        <section className="flow-step" aria-labelledby={`${id}-when`}>
+          <h3 id={`${id}-when`}>Quand</h3>
+          <div className="flow-line-fields">
+            <span>un élément</span>
+            <Pick label="Type d’élément" value={spec.typeKey} options={def.objectTypes} onChange={(k) => patch(withType(spec, k, def))} />
+            {type && (
+              <>
+                <span>:</span>
+                <Pick label="Ce qui arrive" value={when.kind} options={asOptions(triggerChoices(def, type))} onChange={(k) => patch({ when: newTrigger(k as typeof when.kind) })} />
+                {when.kind === 'state' && (
+                  <Pick
+                    label="Statut atteint"
+                    value={when.to ?? 'any:'}
+                    options={[{ key: 'any:', label: 'vers n’importe quel statut' }, ...statesOf(def, type.key).map((s) => ({ key: s.key, label: `vers « ${s.label} »` }))]}
+                    onChange={(k) => patch({ when: { kind: 'state', to: k === 'any:' ? null : k } })}
+                  />
+                )}
+                {when.kind === 'field' && <Pick label="Champ suivi" value={when.field} options={watchableFields(type)} onChange={(field) => patch({ when: { kind: 'field', field } })} />}
+                {when.kind === 'due' && <DueWhen days={when.days} onChange={(days) => patch({ when: { kind: 'due', days } })} />}
+              </>
+            )}
+          </div>
+        </section>
+        {type && (
+          <>
+            <section className="flow-step" aria-labelledby={`${id}-only`}>
+              <h3 id={`${id}-only`}>Seulement si</h3>
+              {spec.only.length > 0 && (
+                <ul className="flow-lines">
+                  {spec.only.map((c, i) => {
+                    const put = (next: FlowCondition | null) => patch({ only: next ? spec.only.map((x, j) => (j === i ? next : x)) : spec.only.filter((_, j) => j !== i) });
+                    return (
+                      <Line key={i} onRemove={() => put(null)} removeLabel={`Retirer la condition ${i + 1}`}>
+                        <Pick label={`Condition ${i + 1}`} value={c.kind} options={asOptions(conditionChoices(def, type))} onChange={(k) => put(newCondition(k as FlowCondition['kind'], type))} />
+                        <ConditionFields c={c} def={def} type={type} onChange={put} />
+                      </Line>
+                    );
+                  })}
+                </ul>
+              )}
+              {spec.only.length < FLOW_CONDITIONS_MAX && conditionChoices(def, type).length > 0 && (
+                <Button size="sm" variant="ghost" onClick={() => patch({ only: [...spec.only, newCondition(conditionChoices(def, type)[0]!.kind, type)] })}>
+                  Ajouter une condition
+                </Button>
+              )}
+            </section>
+            <section className="flow-step" aria-labelledby={`${id}-then`}>
+              <h3 id={`${id}-then`}>Alors</h3>
+              {decidedByPeople(type) && <p className="small muted">Le statut et les valeurs de ce type d’élément se changent à la main.</p>}
+              <ul className="flow-lines">
+                {spec.then.map((a, i) => {
+                  const put = (next: FlowAction | null) => patch({ then: next ? spec.then.map((x, j) => (j === i ? next : x)) : spec.then.filter((_, j) => j !== i) });
+                  return (
+                    <Line key={i} onRemove={spec.then.length > 1 ? () => put(null) : undefined} removeLabel={`Retirer l’action ${i + 1}`}>
+                      <Pick label={`Action ${i + 1}`} value={a.kind} options={asOptions(actionChoices(def, type))} onChange={(k) => put(newAction(k as FlowAction['kind'], def, type))} />
+                      <ActionFields a={a} def={def} type={type} onChange={put} />
+                    </Line>
+                  );
+                })}
+              </ul>
+              {spec.then.length < FLOW_ACTIONS_MAX && (
+                <Button size="sm" variant="ghost" onClick={() => patch({ then: [...spec.then, newAction('remind', def, type)] })}>
+                  Ajouter une action
+                </Button>
+              )}
+            </section>
+          </>
+        )}
+        {ready && (
+          <p className="flow-preview" data-testid="flow-preview">
+            Quand {said.when}
+            {said.only && `, si ${said.only}`}, alors {said.then.join(', puis ')}.
+          </p>
+        )}
+        <FormField label="Nom (facultatif)" htmlFor={`${id}-name`}>
+          <input id={`${id}-name`} type="text" value={name} maxLength={FLOW_NAME_MAX} onChange={(e) => setName(e.target.value)} />
+        </FormField>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}

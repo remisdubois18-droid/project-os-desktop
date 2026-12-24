@@ -15,6 +15,7 @@ import { providersFeature } from './providers';
 import { recordingsFeature } from './recordings';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
+import { flowsFeature } from './flows';
 import { trashFeature } from './trash';
 import { sharingFeature } from './sharing';
 import { workdaysFeature } from './workdays';
@@ -64,6 +65,7 @@ export const FEATURES: FeatureModule[] = [
   backupFeature,
   vaultFeature,
   communicationsFeature,
+  flowsFeature,
   trashFeature,
   sharingFeature,
   workdaysFeature,

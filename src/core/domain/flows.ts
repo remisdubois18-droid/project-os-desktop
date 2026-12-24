@@ -30,7 +30,7 @@ export const dateFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) 
 export const valueFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && !['person', 'reference', 'date'].includes(f.type));
 
 export const dueOf = (type: ObjectTypeDef | undefined, item: Pick<Item, 'fields'>): string | null => roleDate(type, item.fields, 'due', 'date');
-const hasDue = (t: ObjectTypeDef): boolean => !!(roleField(t, 'due') ?? roleField(t, 'date'));
+export const hasDue = (t: ObjectTypeDef): boolean => !!(roleField(t, 'due') ?? roleField(t, 'date'));
 
 /* ------------------------------------------------------------------------------------------------ Ce qu'il cite existe-t-il ? */
 
@@ -130,7 +130,7 @@ export function dueText(days: number): string {
 }
 export function inDaysText(days: number): string {
   if (days === 0) return 'à aujourd’hui';
-  return days === 1 ? 'à demain' : days > 0 ? `à dans ${days} jours` : `à il y a ${plural(-days, 'jour', 'jours')}`;
+  return days === 1 ? 'à demain' : days > 0 ? `dans ${days} jours` : `${plural(-days, 'jour', 'jours')} plus tôt`;
 }
 
 /** La phrase entière, telle que la liste la montre. */
@@ -165,7 +165,7 @@ export function flowSentence(spec: FlowSpec, def: MethodDefinition): { when: str
       case 'person':
         return `mettre ${field(a.field)} à ${q(a.name)}`;
       case 'date':
-        return `mettre ${field(a.field)} ${inDaysText(a.days)}`;
+        return `fixer ${field(a.field)} ${inDaysText(a.days)}`;
       case 'comment':
         return `commenter ${q(a.text)}`;
       case 'remind':
@@ -185,7 +185,7 @@ export interface FlowRecipe {
   spec: FlowSpec;
 }
 
-/** Modèles que la méthode du projet permet, pour son premier type à suivre (action, sinon le premier type à statuts). */
+/** Modèles que la méthode du projet permet, pour son premier type à suivre (action, sinon le premier à statuts). */
 export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
   const type = def.objectTypes.find((t) => t.traits.includes('action')) ?? def.objectTypes.find((t) => findWorkflow(def, t.key) && !decidedByPeople(t));
   if (!type) return [];

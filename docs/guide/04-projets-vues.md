@@ -1770,6 +1770,32 @@ Vous choisissez vous-même quand un élément doit revenir devant vous.
   rappel vous attend à l’ouverture suivante.
 - Vos rappels sont personnels : ils n’apparaissent ni dans l’historique d’un projet, ni dans le fichier d’un projet.
 
+### Automatismes d’un projet
+
+Un automatisme fait à votre place un geste répété : « Quand une action est créée, si son échéance est vide, alors la fixer dans
+7 jours. »
+
+Ouvrez un projet, puis **Fiche projet** et **Automatismes**. Cliquez sur un **modèle prêt**, ou sur **Nouvel automatisme** :
+
+1. **Quand** : un élément est créé, son statut ou un champ change, son échéance approche ou est passée, ou tous ses sous-éléments
+   sont terminés.
+2. **Seulement si** (facultatif) : trois conditions au plus, sur le statut, une personne ou un champ.
+3. **Alors** : cinq actions au plus. Vous prévenir, changer le statut, désigner une personne, fixer une date, remplir un champ,
+   écrire un commentaire ou créer un élément.
+
+L’interrupteur de chaque ligne l’arrête ou le relance. **Tout mettre en pause** arrête tous les automatismes du projet, y compris ceux
+du Kanban. **Ce qui s’est passé** montre les dernières fois où ils ont agi, avec la raison quand rien n’a pu être fait.
+
+À savoir :
+
+- Un automatisme n’en déclenche jamais un autre, et un projet en exécute 100 par heure au plus.
+- Une validation reste la vôtre : le statut et les champs d’une décision, d’un livrable, d’un document, d’un jalon, d’une réunion ou d’une
+  demande de changement ne changent jamais tout seuls.
+- Les échéances sont vérifiées à l’ouverture, puis tous les quarts d’heure. Si Project OS était fermé, elles le sont à l’ouverture
+  suivante.
+- Un import ne déclenche aucun automatisme.
+- Les cartes d’un Kanban sans statut gardent leurs propres règles : voir « Règles automatiques ».
+
 ### Pour vous
 
 Dans le panneau du bouton **Rappels**, après les rappels du jour, la section **Pour vous** liste ce qui vous concerne directement :
