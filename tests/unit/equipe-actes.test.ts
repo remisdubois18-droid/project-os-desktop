@@ -104,6 +104,22 @@ describe('retraits', () => {
     s.write('d-eve', [{ kind: 'member-add', member: member('zoe') }]);
     expect(names(s.state())).toEqual(['ana*', 'bo-']);
   });
+  it('« ni perdu ni volé » : jamais dit par la personne elle-même, ni par qui n’est pas administrateur', () => {
+    const s = new Story().join('d-ana', 'bo').join('d-ana', 'cy');
+    s.write('d-bo', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);
+    const said = (deviceId: string): TeamAct => ({ kind: 'device-remove', deviceId, cut: {}, notStolen: true });
+    const refused = (op: TeamActOp) => s.state().refusedActs.get(`${op.deviceId} ${op.seq}`);
+    expect(refused(s.write('d-bo2', [said('d-bo')]))).toEqual([0]);
+    s.write('d-bo2', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
+    expect(refused(s.write('d-cy', [said('d-bo')]))).toEqual([0]);
+    expect(refused(s.write('d-ana', [said('d-bo')]))).toBeUndefined();
+    // Inscrit par la personne elle-même, ou inconnu de tous.
+    s.write('d-bo2', [{ kind: 'device-add', device: device('d-bo3', 'bo') }]);
+    expect(refused(s.write('d-ana', [said('d-bo3')]))).toBeUndefined();
+    expect(refused(s.write('d-ana', [said('d-nul')]))).toEqual([0]);
+    s.write('d-ana', [{ kind: 'device-add', device: device('d-ana2', 'ana') }]);
+    expect(refused(s.write('d-ana', [said('d-ana2')]))).toEqual([0]);
+  });
   it('deux ordinateurs d’une même personne se retirent l’un l’autre : les deux sortent', () => {
     const s = new Story().join('d-ana', 'bo');
     s.write('d-bo', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);

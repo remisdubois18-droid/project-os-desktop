@@ -648,6 +648,45 @@ test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur
   }
 });
 
+test('rendre le travail d’un ordinateur retiré trop tôt : les projets sont nommés, et un poste en retard demande s’il a été volé', async () => {
+  const restorable = [
+    { memberId: ID.nadia, deviceId: ID.posteHugo, label: 'Portable de Nadia', late: false, projects: [{ id: ID.portable, name: 'Refonte du portail' }] },
+    { memberId: ID.nadia, deviceId: ID.portable, label: 'Ancien portable', late: true, projects: [{ id: ID.portable, name: 'Refonte du portail' }] },
+  ];
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ restorable }) }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: equipe(), next: { 'team.overview': equipe() } } });
+  try {
+    await rubrique(page, 'Équipe');
+    const gestes = page.getByRole('button', { name: 'Gestes pour Nadia Leroy' });
+    await page.getByRole('button', { name: 'Gestes pour Hugo Bernard' }).click();
+    await expect(page.getByRole('menuitem', { name: /Rendre le travail/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await gestes.click();
+    await page.getByRole('menuitem', { name: 'Rendre le travail de « Portable de Nadia »…' }).click();
+    const question = fenetre(page, 'Rendre le travail de « Portable de Nadia » ?');
+    await expect(question).toContainText('Le projet « Refonte du portail » retrouve ce qui y a été fait');
+    await shot(page, 'equipe-rendre-travail');
+    await question.getByRole('button', { name: 'Annuler' }).click();
+
+    await gestes.click();
+    await page.getByRole('menuitem', { name: 'Rendre le travail de « Ancien portable »…' }).click();
+    const vol = fenetre(page, '« Ancien portable » a-t-il été perdu ou volé ?');
+    // Aucune réponse d'avance ; chacune dit ce qu'elle entraîne.
+    await expect(vol.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(vol.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+    await expect(vol).toContainText('Rien ne change. Un autre administrateur');
+    await vol.getByRole('radio', { name: /Non, ni perdu ni volé/ }).check();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-rendre-travail-retard');
+    await vol.getByRole('button', { name: 'Rendre tout ce travail' }).click();
+    await expect.poll(() => dernierAppel(app, 'team.removeDevice')).toEqual({ deviceId: ID.portable, notStolen: true });
+    await gestes.click();
+    await expect(page.getByRole('menuitem', { name: /Rendre le travail/ })).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
 test('sans être administrateur : son propre second ordinateur, rien pour les autres ; une personne partie est dite', async () => {
   const base = equipe();
   const membre = equipe({ admin: false, members: base.members.map((m) => (m.me ? { ...m, admin: false } : m.name === 'Nadia Leroy' ? { ...m, admin: true } : { ...m, devices: [] })) });
