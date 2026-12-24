@@ -27,6 +27,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   'Vue d’ensemble': 'Portefeuille',
   'Registre des décisions': 'Portefeuille',
   'Liste des personnes': 'Portefeuille',
+  Équipe: 'Portefeuille',
   Réunions: 'Portefeuille',
   Enregistrements: 'Portefeuille',
   Méthodes: 'Studio',

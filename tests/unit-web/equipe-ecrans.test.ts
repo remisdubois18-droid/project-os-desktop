@@ -1,0 +1,83 @@
+/** D-536 : textes et petites règles des écrans de l'équipe. Les écrans eux-mêmes sont joués par `tests/e2e/equipe-ecrans.spec.ts`. */
+import { describe, expect, it } from 'vitest';
+import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
+import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
+import { withRight } from '../../src/renderer/features/team/ProfilesPart';
+import { accessChoices, accessKey, accessLabel, accessOf, agoText, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
+
+const NOW = Date.parse('2026-12-24T10:00:00.000Z');
+const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+const exchange = (plus: Partial<TeamExchangeView> = {}): TeamExchangeView => ({ place: { kind: 'folder', folderPath: 'P:\\Équipe' }, running: false, lastOkAt: ago(5), toSend: 0, waiting: 0, problem: null, ...plus });
+const problem = (kind: 'unreachable' | 'full', since: string) => ({ kind, message: 'Le dossier ne répond pas.', since });
+
+describe('état des échanges : une seule réponse', () => {
+  it('à jour, à envoyer, en attente, jamais échangé', () => {
+    expect(exchangeSummary(exchange(), NOW)).toEqual({ tone: 'ok', title: 'Tout est à jour', detail: 'Dernier échange il y a 5 minutes.' });
+    expect(exchangeSummary(exchange({ toSend: 1 }), NOW).title).toBe('1 modification à envoyer');
+    expect(exchangeSummary(exchange({ waiting: 3 }), NOW)).toMatchObject({ tone: 'busy', title: '3 modifications en attente' });
+    expect(exchangeSummary(exchange({ lastOkAt: null }), NOW)).toMatchObject({ tone: 'busy', title: 'Premier échange à venir' });
+  });
+
+  it('une panne passe avant tout, et dit que rien n’est perdu', () => {
+    const s = exchangeSummary(exchange({ running: true, toSend: 2, problem: problem('unreachable', ago(10)) }), NOW);
+    expect(s).toEqual({ tone: 'problem', title: 'Dossier de l’équipe injoignable', detail: 'Le dossier ne répond pas. 2 modifications à envoyer, gardées ici en attendant. Dernier échange il y a 5 minutes.' });
+  });
+
+  it('le bandeau tait un dossier injoignable pendant un jour ; une autre panne est dite tout de suite', () => {
+    expect(problemToAnnounce(exchange(), NOW)).toBe(false);
+    expect(problemToAnnounce(exchange({ problem: problem('unreachable', ago(23 * 60)) }), NOW)).toBe(false);
+    expect(problemToAnnounce(exchange({ problem: problem('unreachable', ago(24 * 60)) }), NOW)).toBe(true);
+    expect(problemToAnnounce(exchange({ problem: problem('full', ago(0)) }), NOW)).toBe(true);
+  });
+
+  it('un moment récent en mots', () => {
+    expect([0, 1, 59, 60, 23 * 60].map((m) => agoText(ago(m), NOW))).toEqual(['à l’instant', 'il y a 1 minute', 'il y a 59 minutes', 'il y a 1 heure', 'il y a 23 heures']);
+    expect(agoText(ago(-3), NOW)).toBe('à l’instant');
+    expect(agoText(ago(48 * 60), NOW)).toMatch(/^le 22\/12\/2026 /);
+  });
+});
+
+describe('personnes et ordinateurs', () => {
+  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+
+  it('vous d’abord, puis par nom ; le dernier signe est celui de l’ordinateur le plus récent', () => {
+    expect(sortMembers([member('Zoé'), member('Élodie'), member('Hugo', true), member('Eric')]).map((m) => m.name)).toEqual(['Hugo', 'Élodie', 'Eric', 'Zoé']);
+    expect(lastSeenOf(member('A', false, [ago(50), null, ago(10)]))).toBe(ago(10));
+    expect(lastSeenOf(member('A', false, [null]))).toBeNull();
+  });
+
+  it('nom proposé pour l’ordinateur', () => {
+    expect(['Camille', 'Inès', 'Élodie', 'Hugo', ' '].map(defaultDeviceLabel)).toEqual(['Ordinateur de Camille', 'Ordinateur d’Inès', 'Ordinateur d’Élodie', 'Ordinateur de Hugo', 'Mon ordinateur']);
+    expect([knownName('Utilisateur'), knownName(undefined), knownName('Camille')]).toEqual(['', '', 'Camille']);
+  });
+});
+
+describe('droits et accès', () => {
+  it('un profil se lit en une ou deux phrases', () => {
+    expect(TEAM_BASE_PROFILES.map((p) => profileLines(p.cells))).toEqual([['Lire, sans rien modifier'], ['Modifier partout, sans supprimer'], ['Modifier et supprimer partout']]);
+    expect(profileLines(TEAM_EXAMPLE_PROFILES[0]!.cells)).toEqual(['Modifier : Tâches, Risques', 'Lire le reste']);
+    expect(rightsLines((r) => (r === 'budget' ? 'delete' : 'edit'))[0]).toBe('Modifier et supprimer : Budget');
+  });
+
+  it('une case remise en Lecture disparaît ; les autres ne changent pas', () => {
+    const cells = withRight(withRight({}, 'budget', 'edit'), 'risques', 'delete');
+    expect(cells).toEqual({ budget: 'edit', risques: 'delete' });
+    expect(withRight(cells, 'risques', 'read')).toEqual({ budget: 'edit' });
+    expect(Object.keys(TEAM_RUBRICS.reduce((c, r) => withRight(c, r, 'read'), cells))).toEqual([]);
+  });
+
+  it('le choix d’un accès revient tel quel ; un profil inconnu ici n’est pas pris pour un autre', () => {
+    const team = { profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }] };
+    for (const c of accessChoices(team)) expect(accessKey(accessOf(c.value))).toBe(c.value);
+    expect(accessLabel({ kind: 'profile', profileId: 'p1' }, team)).toBe('Lecture');
+    expect(accessLabel({ kind: 'profile', profileId: 'ailleurs' }, team)).toBe('Profil inconnu ici');
+  });
+
+  it('dossier choisi : ce qui convient dépend du geste', () => {
+    const at = (state: 'empty' | 'team' | 'unusable') => (['create', 'join', 'move'] as const).map((purpose) => placeRefusal({ state, message: state === 'unusable' ? 'Lecture seule.' : null }, purpose) === null);
+    expect(at('empty')).toEqual([true, false, true]);
+    expect(at('team')).toEqual([false, true, true]);
+    expect(at('unusable')).toEqual([false, false, false]);
+    expect(placeRefusal({ state: 'unusable', message: 'Lecture seule.' }, 'move')).toBe('Lecture seule.');
+  });
+});

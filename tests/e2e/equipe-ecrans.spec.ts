@@ -1,0 +1,220 @@
+/**
+ * D-536 : écrans de l'équipe dans l'application assemblée, avec une partie locale de l'équipe simulée (`helpers/equipe.ts`). Prouve ce que
+ * la personne lit et ce que chaque geste demande ; l'échange réel entre ordinateurs est prouvé par les lots D-533 à D-535 et D-542.
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { TeamAccess } from '../../src/core/contracts/team';
+import type { TeamProjectView } from '../../src/core/contracts/api/team';
+import { launch, sandbox, shot } from './app';
+import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, repondre, type Reponses } from './helpers/equipe';
+import { rubrique } from './helpers/espaces';
+import { ongletProjet } from './helpers/onglets-projet';
+import { appelPont } from './helpers/pont';
+import { phrasesARevoir } from './helpers/phrases';
+
+async function ouvrir(reponses: Reponses): Promise<{ app: ElectronApplication; page: Page; projet: string }> {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  page.setDefaultTimeout(8_000);
+  await page.getByLabel('Nom de l’Espace de travail').fill('Bureau');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Bureau'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible();
+  const { id } = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Refonte du portail', methodKey: 'builtin.simple', fields: {} });
+  await installerEquipe(app, reponses);
+  return { app, page, projet: id };
+}
+
+const fenetre = (page: Page, titre: string | RegExp) => page.getByRole('dialog', { name: titre });
+const choisirDossier = { 'shell.chooseDirectory': { data: DOSSIER } };
+
+test('créer une équipe : le dossier est essayé avant, puis la page montre l’équipe', async () => {
+  const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await expect(page.getByText('Travaillez à plusieurs sur vos projets')).toBeVisible();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Créer une équipe…' }).click();
+    const creer = fenetre(page, 'Créer une équipe');
+    await creer.getByLabel('Nom de l’équipe').fill('Projets communs');
+    await creer.getByLabel('Votre nom dans l’équipe').fill('Camille Martin');
+    await expect(creer.getByLabel('Nom de cet ordinateur')).toHaveValue('Ordinateur de Camille Martin');
+
+    // Dossier déjà pris par une équipe : dit tout de suite, et rien ne peut être créé.
+    await creer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await expect(creer.getByRole('alert')).toContainText('Une équipe se sert déjà de ce dossier');
+    await expect(creer.getByRole('button', { name: 'Créer l’équipe' })).toBeDisabled();
+
+    await repondre(app, { 'team.checkPlace': { data: { state: 'empty', message: null } }, 'team.create': { data: equipe(), next: { 'team.overview': equipe(), 'team.exchange': echange() } } });
+    await creer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await expect(creer.getByTestId('team-place')).toContainText(DOSSIER);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await creer.getByRole('button', { name: 'Créer l’équipe' }).click();
+    await expect(page.getByRole('heading', { name: 'Équipe « Projets communs »' })).toBeVisible();
+    expect(await dernierAppel(app, 'team.create')).toEqual({ name: 'Projets communs', memberName: 'Camille Martin', personId: null, deviceLabel: 'Ordinateur de Camille Martin', folderPath: DOSSIER });
+    await expect(page.getByTestId('team-exchange')).toContainText('Tout est à jour');
+  } finally {
+    await app.close();
+  }
+});
+
+test('rejoindre une équipe : attente, mots de contrôle, refus', async () => {
+  const attente = { kind: 'joining', teamName: null, deviceLabel: 'Portable', controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
+  const { app, page } = await ouvrir({ 'team.overview': { data: { kind: 'none' } }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'J’ai reçu un code…' }).click();
+    const entrer = fenetre(page, 'Rejoindre une équipe');
+    await entrer.getByLabel('Code reçu').fill('ABCD-EFGH');
+    await entrer.getByLabel('Nom de cet ordinateur').fill('Portable');
+    await entrer.getByRole('button', { name: 'Choisir le dossier…' }).click();
+    await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
+    expect(await dernierAppel(app, 'team.join')).toEqual({ code: 'ABCD-EFGH', deviceLabel: 'Portable', folderPath: DOSSIER });
+    const etat = page.getByTestId('team-joining');
+    await expect(etat).toContainText('En attente d’un administrateur');
+    await repondre(app, { 'team.overview': { data: { ...attente, teamName: 'Projets communs', controlWord: 'ardoise · colline · pinceau' } } });
+    // La page se relit seule.
+    await expect(etat.getByTestId('team-control-word')).toHaveText('ardoise · colline · pinceau', { timeout: 15_000 });
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await repondre(app, { 'team.overview': { data: { ...attente, refused: 'Un administrateur a refusé cette demande.' } }, 'team.cancelJoin': { data: { kind: 'none' }, next: { 'team.overview': { kind: 'none' } } } });
+    await expect(etat).toContainText('Un administrateur a refusé cette demande.', { timeout: 15_000 });
+    await etat.getByRole('button', { name: 'Recommencer' }).click();
+    await expect(page.getByRole('button', { name: 'Créer une équipe…' })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('inviter, puis faire entrer la personne après avoir comparé les mots', async () => {
+  const demain = new Date(Date.now() + 86_400_000).toISOString();
+  const invitation = { id: ID.invitation, name: 'Inès Petit', forMemberId: null, admin: false, createdAt: new Date().toISOString(), expiresAt: demain };
+  const invitee = equipe({ invitations: [invitation] });
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.invite': { data: { code: 'K7QF-2MRT-9XWD', invitation }, next: { 'team.overview': invitee } } });
+  try {
+    await appelPont(page, 'people.add', { name: 'Inès Petit' });
+    await rubrique(page, 'Équipe');
+    // Vous d'abord, puis par nom.
+    await expect(page.locator('[data-member] .team-row-title')).toHaveText([/Camille Martin.*Vous.*Administrateur/, /Hugo Bernard/, /Nadia Leroy/]);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-membres', { hideNotifications: true });
+    await page.getByRole('button', { name: 'Inviter une personne…' }).click();
+    const inviter = fenetre(page, 'Inviter une personne');
+    await inviter.locator('[data-person-picker]').selectOption('Inès Petit');
+    await inviter.getByRole('button', { name: 'Obtenir le code' }).click();
+    const code = fenetre(page, 'Code pour Inès Petit');
+    await expect(code.getByTestId('team-code')).toHaveText('K7QF-2MRT-9XWD');
+    await expect(code).toContainText(DOSSIER);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    const { people } = await appelPont<{ people: { id: string; name: string }[] }>(page, 'people.list');
+    expect(await dernierAppel(app, 'team.invite')).toEqual({ who: { kind: 'new', name: 'Inès Petit', personId: people.find((p) => p.name === 'Inès Petit')!.id, admin: false } });
+    await code.getByRole('button', { name: 'J’ai donné le code' }).click();
+    await expect(page.locator('[data-invitation="Inès Petit"]')).toContainText('Code valable jusqu’au');
+
+    // La demande arrive : dite sur tout écran, puis en tête de la page Équipe.
+    const demande = { id: ID.demande, name: 'Inès Petit', forMemberId: null, deviceLabel: 'Ordinateur d’Inès', controlWord: 'ardoise · colline · pinceau', askedAt: new Date().toISOString() };
+    await repondre(app, { 'team.overview': { data: equipe({ requests: [demande] }) }, 'team.answerRequest': { data: equipe(), next: { 'team.overview': equipe() } } });
+    await expect(page.locator('[data-request="Inès Petit"]')).toContainText('ardoise · colline · pinceau', { timeout: 15_000 });
+    await rubrique(page, 'Projets');
+    await expect(page.getByTestId('team-banner')).toContainText('Inès Petit demande à entrer dans l’équipe.');
+    await page.getByTestId('team-banner').getByRole('button', { name: 'Ouvrir « Équipe »' }).click();
+    await expect(page.getByTestId('team-banner')).toHaveCount(0);
+    await shot(page, 'equipe-demande', { hideNotifications: true });
+    await page.getByRole('button', { name: 'Faire entrer Inès Petit' }).click();
+    const confirmer = fenetre(page, 'Les mots sont-ils les mêmes ?');
+    await expect(confirmer).toContainText('ardoise · colline · pinceau');
+    await confirmer.getByRole('button', { name: 'Oui, faire entrer' }).click();
+    await expect(page.locator('[data-request]')).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.answerRequest')).toEqual({ requestId: ID.demande, accept: true });
+  } finally {
+    await app.close();
+  }
+});
+
+test('dernier administrateur, refus lisible et panne d’échange', async () => {
+  const panne = echange({ toSend: 2, problem: { kind: 'unreachable', message: 'Le dossier ne répond pas.', since: new Date().toISOString() } });
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: panne }, 'team.exchangeNow': { data: echange(), next: { 'team.exchange': echange() } }, 'team.removeMember': { refus: 'Cette personne est encore seule responsable d’un projet.' } });
+  try {
+    await rubrique(page, 'Équipe');
+    const etat = page.getByTestId('team-exchange');
+    await expect(etat).toContainText('Dossier de l’équipe injoignable');
+    await expect(etat).toContainText('2 modifications à envoyer, gardées ici en attendant.');
+    await etat.getByRole('button', { name: 'Échanger maintenant' }).click();
+    await expect(etat).toContainText('Tout est à jour');
+
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Quitter l’équipe…' })).toHaveAccessibleDescription('Nommez d’abord un autre administrateur.');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Gestes pour Nadia Leroy' }).click();
+    await page.getByRole('menuitem', { name: 'Retirer de l’équipe…' }).click();
+    const retirer = fenetre(page, 'Retirer Nadia Leroy de l’équipe ?');
+    await expect(retirer).toContainText('Ce qui a déjà été reçu reste sur ses ordinateurs.');
+    await retirer.getByRole('button', { name: 'Retirer de l’équipe' }).click();
+    await expect(page.getByRole('alert')).toContainText('Cette personne est encore seule responsable d’un projet.');
+  } finally {
+    await app.close();
+  }
+});
+
+test('partager un projet, changer un accès, et le lire dans la Fiche projet', async () => {
+  const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() } });
+  const acces = (nadia: TeamAccess): TeamProjectView => ({ projectId: projet, shared: true, mine: null, canManage: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: nadia }, { memberId: ID.hugo, access: { kind: 'none' } }] });
+  const partage = equipe({ projects: [{ id: projet, name: 'Refonte du portail', here: true, ownerNames: ['Camille Martin'], memberCount: 2 }] });
+  const modification = acces({ kind: 'profile', profileId: ID.modification });
+  await repondre(app, {
+    'team.project': { data: { ...modification, shared: false, access: [] } },
+    'team.shareProject': { data: modification, next: { 'team.overview': partage, 'team.project': modification } },
+    'team.setAccess': { data: acces({ kind: 'none' }), next: { 'team.project': acces({ kind: 'none' }) } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    await page.getByRole('button', { name: 'Partager un projet…' }).click();
+    const partager = fenetre(page, 'Partager un projet');
+    await partager.getByLabel('Projet').selectOption('Refonte du portail');
+    await partager.getByLabel('Accès de Nadia Leroy').selectOption('Modification');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await partager.getByRole('button', { name: 'Partager ce projet' }).click();
+    await expect(page.locator('[data-shared-project="Refonte du portail"]')).toContainText('Responsable : Camille Martin · 2 personnes');
+    expect(await dernierAppel(app, 'team.shareProject')).toEqual({ projectId: projet, access: [{ memberId: ID.nadia, access: { kind: 'profile', profileId: ID.modification } }] });
+    await shot(page, 'equipe-projets', { hideNotifications: true });
+
+    await page.locator('[data-shared-project]').getByRole('button', { name: 'Refonte du portail', exact: true }).click();
+    await ongletProjet(page, 'Fiche projet');
+    const carte = page.getByTestId('project-team');
+    await expect(carte.getByLabel('Accès de Nadia Leroy')).toHaveValue(`profile:${ID.modification}`);
+    await carte.getByLabel('Accès de Nadia Leroy').selectOption('Aucun accès');
+    const retirer = fenetre(page, 'Retirer l’accès de Nadia Leroy ?');
+    await retirer.getByRole('button', { name: 'Retirer l’accès' }).click();
+    await expect(carte.getByLabel('Accès de Nadia Leroy')).toHaveValue('none');
+    expect(await dernierAppel(app, 'team.setAccess')).toEqual({ projectId: projet, memberId: ID.nadia, access: { kind: 'none' } });
+  } finally {
+    await app.close();
+  }
+});
+
+test('un profil : une case en Lecture n’est pas écrite', async () => {
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.saveProfile': { data: equipe() } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: 'Profils' }).click();
+    await expect(page.locator('[data-profile="Suppression"]')).toContainText('Modifier et supprimer partout');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Nouveau profil…' }).click();
+    const profil = fenetre(page, 'Nouveau profil');
+    await profil.getByLabel('Nom du profil').fill('lecture');
+    await expect(profil.getByText('Un profil porte déjà ce nom.')).toBeVisible();
+    await profil.getByLabel('Nom du profil').fill('Suivi du budget');
+    await profil.getByLabel('Budget').selectOption('Modification');
+    await profil.getByLabel('Risques').selectOption('Suppression');
+    await profil.getByLabel('Risques').selectOption('Lecture');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await profil.getByRole('button', { name: 'Enregistrer le profil' }).click();
+    await expect(profil).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.saveProfile')).toEqual({ profileId: null, name: 'Suivi du budget', cells: { budget: 'edit' } });
+  } finally {
+    await app.close();
+  }
+});

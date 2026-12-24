@@ -1,0 +1,172 @@
+/** Partage d'un projet : le partager, puis dire qui peut quoi. Même contenu dans la page Équipe et dans la Fiche projet. */
+import { useId, useState, type FormEvent } from 'react';
+import type { TeamActiveView, TeamMemberView, TeamProjectView } from '../../../core/contracts/api/team';
+import type { TeamAccess } from '../../../core/contracts/team';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Avatar } from '../../components/Avatar';
+import { askConfirm } from '../../components/confirm-dialog';
+import { useLockGuard } from '../../components/leave-guard';
+import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { accessChoices, accessKey, accessLabel, accessOf, KEEPS_RECEIVED, rightsLines, sortMembers } from './team-texts';
+import { PAGE_EVERY_MS, useReread, useTeamRunner } from './use-team';
+
+function AccessSelect({ team, member, value, disabled, onChange }: { team: TeamActiveView; member: TeamMemberView; value: TeamAccess; disabled?: boolean; onChange: (a: TeamAccess) => void }) {
+  const choices = accessChoices(team);
+  const key = accessKey(value);
+  return (
+    <select aria-label={`Accès de ${member.name}`} value={key} disabled={disabled} onChange={(e) => onChange(accessOf(e.target.value))}>
+      {/* Profil pas encore reçu ici : montré tel quel, jamais remplacé par un autre. */}
+      {!choices.some((c) => c.value === key) && <option value={key}>{accessLabel(value, team)}</option>}
+      {choices.map((c) => (
+        <option key={c.value} value={c.value}>
+          {c.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+const NO_ACCESS: TeamAccess = { kind: 'none' };
+
+export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; project: { id: string; name: string } | null; onClose: () => void }) {
+  const id = useId();
+  const runner = useTeamRunner();
+  const list = useQuery(() => (project ? Promise.resolve([]) : call('projects.list')), []);
+  const [chosen, setChosen] = useState('');
+  const [access, setAccess] = useState<Readonly<Record<string, TeamAccess>>>({});
+  useLockGuard(chosen !== '' || Object.keys(access).length > 0, 'refuse');
+  const shared = new Set(team.projects.map((p) => p.id));
+  const candidates = (list.data ?? []).filter((p) => p.status === 'active' && !shared.has(p.id));
+  const projectId = project?.id ?? chosen;
+  const others = sortMembers(team.members).filter((m) => !m.me);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (projectId === '') return;
+    const given = Object.entries(access).flatMap(([memberId, a]) => (a.kind === 'none' ? [] : [{ memberId, access: a }]));
+    if (await runner.run(() => call('team.shareProject', { projectId, access: given }), 'Projet partagé')) onClose();
+  };
+  const nothing = !project && list.data !== undefined && !list.failed && candidates.length === 0;
+  return (
+    <Modal
+      title={project ? `Partager « ${project.name} »` : 'Partager un projet'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="primary" type="submit" form={id} disabled={projectId === '' || runner.busy}>
+            Partager ce projet
+          </Button>
+          <Button onClick={onClose}>Annuler</Button>
+        </>
+      }
+    >
+      <form id={id} onSubmit={(e) => void submit(e)}>
+        <ErrorBanner error={runner.error ?? list.error} />
+        {!project && !nothing && (
+          <FormField label="Projet" htmlFor={`${id}-project`} required>
+            <select id={`${id}-project`} value={chosen} onChange={(e) => setChosen(e.target.value)} data-autofocus>
+              <option value="">Choisir un projet</option>
+              {candidates.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        {nothing && <p>Tous vos projets en cours sont déjà partagés.</p>}
+        <fieldset className="team-access">
+          <legend>Qui peut l’ouvrir ?</legend>
+          {others.length === 0 && <p className="muted">Vous êtes seul dans l’équipe pour le moment. Vous pourrez ouvrir le projet à d’autres plus tard.</p>}
+          {others.map((m) => (
+            <div key={m.id} className="team-access-row">
+              <Avatar name={m.name} />
+              <span>{m.name}</span>
+              <AccessSelect team={team} member={m} value={access[m.id] ?? NO_ACCESS} onChange={(a) => setAccess({ ...access, [m.id]: a })} />
+            </div>
+          ))}
+        </fieldset>
+        <p className="muted small">Vous restez responsable du projet, avec tous les droits.</p>
+      </form>
+    </Modal>
+  );
+}
+
+/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. */
+export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string } }) {
+  const q = useQuery(() => call('team.project', { projectId: project.id }), [project.id, team.id]);
+  useReread(q.reload, PAGE_EVERY_MS);
+  const runner = useTeamRunner();
+  const [sharing, setSharing] = useState(false);
+  const { error } = q;
+  const view: TeamProjectView | undefined = q.data?.projectId === project.id ? q.data : undefined;
+  if (!view) return error ? <ErrorBanner error={error} /> : <Spinner />;
+
+  if (!view.shared) {
+    return (
+      <>
+        <ErrorBanner error={error} />
+        <p>Ce projet n’est pas partagé : il ne quitte pas votre Espace de travail.</p>
+        {view.canManage && <Button onClick={() => setSharing(true)}>Partager ce projet…</Button>}
+        {sharing && <ShareDialog team={team} project={project} onClose={() => setSharing(false)} />}
+      </>
+    );
+  }
+
+  const change = async (m: TeamMemberView, access: TeamAccess) => {
+    const loses = access.kind === 'none';
+    if (loses || m.me) {
+      const ok = await askConfirm({
+        title: m.me ? 'Changer votre propre accès ?' : `Retirer l’accès de ${m.name} ?`,
+        message: m.me ? 'Vous ne pourrez plus changer les accès de ce projet. Un autre responsable devra vous les rendre.' : `Plus rien de ce projet ne lui sera envoyé. ${KEEPS_RECEIVED}`,
+        confirmLabel: m.me ? 'Changer mon accès' : 'Retirer l’accès',
+        cancelLabel: 'Annuler',
+      });
+      if (!ok) return;
+    }
+    await runner.run(() => call('team.setAccess', { projectId: project.id, memberId: m.id, access }), `Accès de ${m.name} : ${accessLabel(access, team)}`);
+  };
+  const stop = async () => {
+    const ok = await askConfirm({
+      title: `Arrêter de partager « ${project.name} » ?`,
+      message: 'Plus rien ne s’échangera pour ce projet. Chaque personne garde ce qu’elle a déjà reçu.',
+      confirmLabel: 'Arrêter le partage',
+      cancelLabel: 'Continuer le partage',
+    });
+    if (ok) await runner.run(() => call('team.unshareProject', { projectId: project.id }), 'Le projet n’est plus partagé');
+  };
+  const accessOfMember = (m: TeamMemberView): TeamAccess => view.access.find((a) => a.memberId === m.id)?.access ?? NO_ACCESS;
+  const shown = sortMembers(team.members).filter((m) => view.canManage || accessOfMember(m).kind !== 'none');
+  const { mine } = view;
+  return (
+    <>
+      <ErrorBanner error={runner.error ?? error} />
+      {!view.canManage && mine && (
+        <p>
+          <strong>Ce que vous pouvez faire :</strong> {rightsLines((r) => mine[r]).join(' · ')}
+        </p>
+      )}
+      <div className="team-access" role="group" aria-label={`Accès au projet ${project.name}`}>
+        {shown.map((m) => (
+          <div key={m.id} className="team-access-row" data-access={m.name}>
+            <Avatar name={m.name} />
+            <span>
+              {m.name}
+              {m.me && <span className="muted"> (vous)</span>}
+            </span>
+            {view.canManage ? (
+              <AccessSelect team={team} member={m} value={accessOfMember(m)} disabled={runner.busy} onChange={(a) => void change(m, a)} />
+            ) : (
+              <span className="muted">{accessLabel(accessOfMember(m), team)}</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {view.canManage && (
+        <Button variant="ghost" disabled={runner.busy} onClick={() => void stop()}>
+          Arrêter le partage…
+        </Button>
+      )}
+    </>
+  );
+}
