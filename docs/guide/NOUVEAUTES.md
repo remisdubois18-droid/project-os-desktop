@@ -26,6 +26,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   avec le motif. Les retards sont écrits en jours, et « Mes projets » montre où en est chaque projet.
 - Portefeuille : les projets bloqués viennent en premier, puis ceux en retard. Une barre montre l’avancement de chacun ;
   le graphique s’ouvre sous le tableau.
+- Risques d’un projet : la liste vient en premier, du plus critique au moins critique, avec la personne en charge. La
+  matrice est dessous.
+- Budget d’un projet : les montants sont en grands chiffres, avec une barre qui montre la part de l’enveloppe déjà commandée
+  ou payée. Dans les lignes, l’alerte est à côté de l’objet au lieu d’être tout à droite.
+- Documents d’un projet : les boutons sont sur une ligne en haut, et la liste prend toute la largeur tant qu’aucun document
+  n’est ouvert.
+- Réunions d’un projet : chaque réunion porte son jour et dit dans combien de jours elle a lieu. La prochaine réunion est
+  montrée à droite.
 - Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
   Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits. Un écran
   encore vide porte un petit dessin au lieu d’un cadre en pointillé.
