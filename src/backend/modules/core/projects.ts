@@ -7,6 +7,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
+import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateProjectRules } from '../../../core/domain/rules';
 import { stateCategory } from '../../../core/domain/method-model';
 import { progressTypeFilter } from '../../../core/domain/cockpit';
@@ -205,7 +206,10 @@ export class ProjectService {
       const initial = initialFieldValues(method.definition.projectFields, params.fields ?? {});
       const issues = [...initial.issues, ...computedPatchIssues(method.definition.projectFields, params.fields)];
       const formulas = applyFormulas(method.definition.projectFields, initial.values, params.name);
-      issues.push(...missingRequired(method.definition.projectFields, formulas));
+      issues.push(
+        ...missingRequired(method.definition.projectFields, formulas, { title: params.name }),
+        ...dependentIssues(method.definition.projectFields, formulas, Object.keys(params.fields ?? {})),
+      );
       issues.push(...evaluateProjectRules(method.definition, { name: params.name, fields: formulas }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : un champ « personne » du projet porte le nom exact d'une fiche.
@@ -263,7 +267,10 @@ export class ProjectService {
       const patched = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];
       const formulas = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
-      issues.push(...missingRequired(def.projectFields, formulas));
+      issues.push(
+        ...missingRequired(def.projectFields, formulas, { title: params.name ?? current.name }),
+        ...dependentIssues(def.projectFields, formulas, Object.keys(params.fields ?? {})),
+      );
       // Contrôles de la fiche (FUN-N27) : seuls ceux que cette écriture fait échouer sont refusés. Une fiche déjà incohérente (projet
       // passé d'une ancienne version) reste modifiable pour ses autres champs (renommage, report du budget…).
       const before = new Set(evaluateProjectRules(def, { name: current.name, fields: current.fields }).errors.map((e) => e.path));

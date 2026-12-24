@@ -131,6 +131,9 @@ export function ConditionsEditor({
   states,
   idBase,
   onChange,
+  withState = true,
+  withMessage = true,
+  emptyText = 'Aucune condition : la transition est toujours autorisée.',
 }: {
   conditions: Condition[] | undefined;
   /** Champs des types qui utilisent le workflow. */
@@ -138,12 +141,18 @@ export function ConditionsEditor({
   states: WorkflowStateDef[];
   idBase: (string | number)[];
   onChange: (conditions: Condition[] | undefined) => void;
+  /** Faux : le statut n'est pas proposé (fiche du projet, type sans statuts). */
+  withState?: boolean;
+  /** Faux : pas de message d'explication, la condition ne refuse rien (affichage d'un champ, D-595). */
+  withMessage?: boolean;
+  /** Phrase affichée sans condition. */
+  emptyText?: string;
 }) {
   const builder = toBuilder(conditions);
   const stateLabels = Object.fromEntries(states.map((s) => [s.key, s.label]));
   const choices: FieldChoice[] = [
     { key: 'title', label: 'Titre', def: 'title' },
-    { key: 'state', label: 'Statut', def: 'state' },
+    ...(withState ? [{ key: 'state', label: 'Statut', def: 'state' } as const] : []),
     ...fields.map((f) => ({ key: f.key, label: f.label, def: f })),
   ];
 
@@ -167,7 +176,7 @@ export function ConditionsEditor({
   return (
     <div className="studio-conditions" id={fid(...idBase)} role="group" aria-label="Conditions">
       <div className="studio-subtitle">Conditions</div>
-      {builder.rows.length === 0 && <p className="muted small">Aucune condition : la transition est toujours autorisée.</p>}
+      {builder.rows.length === 0 && emptyText && <p className="muted small">{emptyText}</p>}
       {builder.rows.length > 1 && (
         <div className="studio-label studio-inline">
           <label htmlFor={fid(...idBase, 'combinator')}>
@@ -245,7 +254,7 @@ export function ConditionsEditor({
               {!row.otherField && (
                 <ValueInput row={row} choice={choice} states={states} id={rowId('value')} label={`Valeur de la condition ${n}`} onChange={(r) => setRow(i, r)} />
               )}
-              <input
+              {withMessage && <input
                 id={rowId('message')}
                 aria-label={`Message si la condition ${n} n’est pas remplie (facultatif)`}
                 placeholder="Message d’explication (facultatif)"
@@ -255,7 +264,7 @@ export function ConditionsEditor({
                   const { message: _m, ...rest } = row;
                   setRow(i, e.target.value ? { ...rest, message: e.target.value } : rest);
                 }}
-              />
+              />}
               <Button size="sm" variant="danger" aria-label={`Retirer la condition ${n}`} onClick={() => update({ ...builder, rows: builder.rows.filter((_, j) => j !== i) })}>
                 Retirer
               </Button>
