@@ -19,7 +19,7 @@ import { withPassage } from '../../../../workspace/passage';
 import { teamFolderCause, TeamFolderAway } from './causes';
 import {
   BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lastStretch, openContainer, packContainer, parseHead, parseReceived,
-  payloadSize, receivedText, runName, runsOf, sealDigest, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
+  payloadSize, receivedText, runName, runsOf, sealDigest, stretchFrom, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
 } from './layout';
 
 /** Rythme de l'écoute ; les essais le raccourcissent. */
@@ -64,7 +64,7 @@ export class FolderTransport implements TeamTransport {
       await this.refresh(signal);
       const own = this.heads_.get(this.o.deviceId)?.head ?? null;
       // Première fois, fiche perdue, ou ancienne fiche remise par une écriture restée en suspens.
-      if (this.mine === null || (own?.n ?? 0) < this.tried) await this.alone(() => this.settleOwn(signal, true));
+      if (this.mine === null || own === null || own.n !== this.mine.n || !sameScopes(own.scopes, this.mine.scopes)) await this.alone(() => this.settleOwn(signal, true));
       const all = [...this.heads_.entries()].map(([deviceId, { head }]) => ({ deviceId, scopes: deviceId === this.o.deviceId ? this.mine?.scopes : head?.scopes }));
       if (!this.heads_.has(this.o.deviceId) && this.mine !== null) all.push({ deviceId: this.o.deviceId, scopes: this.mine.scopes });
       return all.sort((a, b) => (a.deviceId < b.deviceId ? -1 : 1)).flatMap(({ deviceId, scopes }) =>
@@ -106,13 +106,15 @@ export class FolderTransport implements TeamTransport {
   }
   private receipts = Math.floor(Math.random() * 61);
 
-  /** `at` : horloge du serveur, la même pour tous. */
+  /** `at` : horloge du serveur, la même pour tous. Une fiche là, mais illisible ou tenue, dit « rien reçu » : l'ordinateur retient alors tous les lots. */
   signs(signal: AbortSignal): Promise<TeamSign[]> {
-    return this.call(signal, async () =>
-      (await this.ask('readTeamSheets', { ...this.place, known: {}, received: true }, signal)).flatMap(({ deviceId, at, text }) => {
-        const received = parseReceived(text ?? '', this.o.teamId, deviceId);
-        return received === null ? [] : [{ deviceId, at: new Date(at).toISOString(), received }];
+    return this.call(signal, async () => {
+      const sheets = await this.ask('readTeamSheets', { ...this.place, known: {}, received: true }, signal);
+      const latest = Math.max(0, ...sheets.map((s) => s.at));
+      return sheets.map(({ deviceId, stamp, at, text }) => ({
+        deviceId, at: new Date(stamp === null ? latest : at).toISOString(), received: parseReceived(text ?? '', this.o.teamId, deviceId) ?? {},
       }));
+    });
   }
 
   retire(scope: string, upTo: number, signal: AbortSignal): Promise<void> {
@@ -122,12 +124,12 @@ export class FolderTransport implements TeamTransport {
       return this.alone(async () => {
         const head = await this.settleOwn(signal, false);
         const runs = await this.runs(this.o.deviceId, scope, signal);
-        const last = lastStretch(runs)?.last ?? 0;
-        const leaving = runs.filter((r) => r.to <= upTo && r.to < last);
+        const now = head.scopes[scope] ?? emptyScope();
+        const leaving = runs.filter((r) => r.to <= upTo && r.to < now.seq);
         if (leaving.length === 0) return;
-        const first = lastStretch(runs.filter((r) => !leaving.includes(r)))!.first;
+        const first = Math.max(now.first, ...leaving.map((r) => r.to + 1));
         // La fiche d'abord : personne ne vient plus chercher ce qui part.
-        await this.writeHead({ ...head.scopes, [scope]: { ...(head.scopes[scope] ?? emptyScope()), first } }, signal);
+        if (first !== now.first) await this.writeHead({ ...head.scopes, [scope]: { ...now, first } }, signal);
         await this.drop([scope], leaving.map((r) => r.name), signal);
       });
     });
@@ -142,13 +144,13 @@ export class FolderTransport implements TeamTransport {
     });
   }
 
-  /** Déposé par plusieurs ordinateurs : le premier exemplaire entier. */
-  getBlob(ref: TeamBlobRef, signal: AbortSignal): Promise<Uint8Array | null> {
+  /** Déposé par plusieurs ordinateurs : le premier exemplaire entier que `fits` accepte. */
+  getBlob(ref: TeamBlobRef, signal: AbortSignal, fits: (bytes: Uint8Array) => boolean = () => true): Promise<Uint8Array | null> {
     return this.call(signal, async () => {
       const { sub, file } = this.blobAt(ref);
       for (const { deviceId } of await this.ask('findTeamFiles', { ...this.place, sub, name: file }, signal)) {
         const parts = await this.fetch(deviceId, sub, file, ref.scope, FOLDER_LIMITS.blobBytes, signal);
-        if (parts !== 'absent' && parts?.[0]) return parts[0];
+        if (parts !== 'absent' && parts?.[0] && fits(parts[0])) return parts[0];
       }
       return null;
     });
@@ -212,7 +214,8 @@ export class FolderTransport implements TeamTransport {
     if (sealed === null) throw new PosError('VALIDATION', 'Ce qui est déposé n’est pas un envoi à l’équipe.');
     const head = await this.settleOwn(signal, false);
     const runs = await this.runs(this.o.deviceId, scope, signal);
-    const { first, last } = lastStretch(runs) ?? { first: 1, last: 0 };
+    const now = head.scopes[scope] ?? emptyScope();
+    const { first, last } = stretchOf(scope, runs, now.first);
     if (from > last + 1) throw new TeamTransportError('gap', 'Le dossier de l’équipe n’a pas tous les envois précédents de cet ordinateur.', last);
     if (from < first) throw retired(last);
     let same = 0;
@@ -227,11 +230,10 @@ export class FolderTransport implements TeamTransport {
     }
     for (const run of cut(from + same, envelopes.slice(same))) await this.placeRun(scope, run, signal);
     const end = from + envelopes.length - 1;
-    const now = head.scopes[scope] ?? emptyScope();
     if (end < last && now.seq === last) return;
-    const sha256 = end >= last ? sealed : await this.lastDigest(scope, runs, last, signal);
-    if (now.seq === Math.max(end, last) && now.sha256 === sha256) return;
-    await this.writeHead({ ...head.scopes, [scope]: { ...now, first: lastStretch(runs)?.first ?? from, seq: Math.max(end, last), sha256 } }, signal);
+    const then = end >= last ? { first, seq: end, sha256: sealed } : await this.sound(scope, await this.runs(this.o.deviceId, scope, signal), first, signal);
+    if (now.seq === then.seq && now.sha256 === then.sha256) return;
+    await this.writeHead({ ...head.scopes, [scope]: then }, signal);
   }
 
   private async placeRun(scope: string, run: { from: number; to: number; envelopes: Uint8Array[] }, signal: AbortSignal): Promise<void> {
@@ -268,16 +270,15 @@ export class FolderTransport implements TeamTransport {
     if (this.mine === null && !this.heads_.has(deviceId)) await this.refresh(signal);
     const read = this.heads_.get(deviceId)?.head ?? null;
     const [scopes] = await this.ask('listTeamDirs', { ...this.place, dirs: [{ deviceId, sub: [] }] }, signal);
-    const known = scopes!.filter(isScope).slice(0, FOLDER_LIMITS.scopes);
+    const known = [...new Set([...scopes!.filter(isScope), ...Object.keys(this.mine?.scopes ?? read?.scopes ?? {})])].slice(0, FOLDER_LIMITS.scopes);
     const dirs = known.length === 0 ? [] : await this.ask('listTeamDirs', { ...this.place, dirs: known.map((scope) => ({ deviceId, sub: [scope] })) }, signal);
     const found: Record<string, HeadScope> = {};
     for (const [i, scope] of known.entries()) {
       const runs = runsOf(dirs[i]!);
-      const { first, last } = lastStretch(runs) ?? { first: 0, last: 0 };
-      const said = this.mine?.scopes[scope] ?? read?.scopes[scope] ?? emptyScope();
-      found[scope] = { first, seq: last, sha256: last === 0 ? null : said.seq === last && said.sha256 !== null ? said.sha256 : await this.lastDigest(scope, runs, last, signal) };
+      found[scope] = await this.sound(scope, runs, (this.mine?.scopes[scope] ?? read?.scopes[scope])?.first ?? 0, signal);
     }
-    this.tried = Math.max(this.tried, read?.n ?? 0);
+    // Un numéro démesuré écrit par un autre ne doit pas empêcher de compter plus loin.
+    this.tried = Math.max(this.tried, (read?.n ?? 0) % 1e12);
     const settled: Head = { format: 'project-os/team-head', version: 1, teamId: this.o.teamId, deviceId, n: Math.max(this.tried, 1), scopes: found };
     this.mine = settled;
     const same = read !== null && read.n === settled.n && sameScopes(read.scopes, found);
@@ -285,9 +286,19 @@ export class FolderTransport implements TeamTransport {
     return this.mine;
   }
 
-  private async lastDigest(scope: string, runs: readonly Run[], last: number, signal: AbortSignal): Promise<string | null> {
-    const { envelopes } = await this.collect(this.o.deviceId, scope, runs, last, last, signal);
-    return envelopes[0] === undefined ? null : sealDigest(envelopes[0]);
+  /** Ce qui peut être annoncé d'une portée : jusqu'au dernier lot qui se relit. L'empreinte vient du fichier, jamais d'une fiche. */
+  private async sound(scope: string, all: readonly Run[], first: number, signal: AbortSignal): Promise<HeadScope> {
+    let runs = all;
+    let at = stretchOf(scope, runs, first);
+    for (let tries = 0; at.last >= at.first && tries < 8; tries++) {
+      const { last } = at;
+      const { envelopes } = await this.collect(this.o.deviceId, scope, runs, last, last, signal);
+      const sha256 = envelopes[0] === undefined ? null : sealDigest(envelopes[0]);
+      if (sha256 !== null) return { first: at.first, seq: last, sha256 };
+      runs = runs.filter((r) => r.to < last);
+      at = stretchFrom(runs, at.first);
+    }
+    return { first: at.first, seq: 0, sha256: null };
   }
 
   private async writeHead(scopes: Record<string, HeadScope>, signal: AbortSignal): Promise<void> {
@@ -323,7 +334,7 @@ export class FolderTransport implements TeamTransport {
       if (text === null || stamp === null) continue;
       const head = parseHead(text, this.o.teamId, deviceId);
       // Fiche abîmée : la dernière bonne reste, elle sera relue au passage suivant.
-      if (head !== null || !this.heads_.has(deviceId)) this.heads_.set(deviceId, { stamp: head === null ? '' : stamp, at, head });
+      if (head !== null || deviceId === this.o.deviceId || !this.heads_.has(deviceId)) this.heads_.set(deviceId, { stamp: head === null ? '' : stamp, at, head });
     }
   }
 
@@ -433,6 +444,16 @@ function explained(e: unknown, name: GestureName, workspace: string): unknown {
     return new PosError('STORAGE', 'Le disque de cet ordinateur n’a pas pu être écrit ou lu : les échanges de l’équipe attendent. Vérifiez la place libre.', { reason: 'localDisk', code });
   }
   return cause === null ? e : new TeamFolderAway(cause);
+}
+
+/**
+ * Lots de cet ordinateur sans trou. La portée « équipe » se garde depuis le premier ; ailleurs, `first` est ce que sa fiche dit avoir gardé. Une
+ * fiche qui dit plus loin que ses fichiers est fausse.
+ */
+function stretchOf(scope: string, runs: readonly Run[], first: number): { first: number; last: number } {
+  const there = lastStretch(runs);
+  if (scope === 'team') return stretchFrom(runs, 1);
+  return first >= 1 && (there === null || first <= there.last) ? stretchFrom(runs, first) : (there ?? { first: 1, last: 0 });
 }
 
 const sameScopes = (a: Record<string, HeadScope>, b: Record<string, HeadScope>): boolean => {

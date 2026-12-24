@@ -41,7 +41,8 @@ async function isDir(path: string): Promise<boolean> {
 async function teamOf(folder: string): Promise<string | null> {
   if (!(await isDir(join(folder, TEAM_DIR)))) return null;
   const bytes = await readSmall(join(folder, TEAM_DIR, TEAM_MARKER), FOLDER_LIMITS.markerBytes);
-  if (bytes === null) return null;
+  // Vide : une création arrêtée en route. Elle se reprend.
+  if (bytes === null || (bytes !== 'unfit' && bytes.length === 0)) return null;
   const found = bytes === 'unfit' ? 'markerDamaged' : parseMarker(bytes.toString('utf8'));
   if (typeof found === 'string') throw teamFolderRefusal(found);
   return found.teamId;
@@ -92,7 +93,9 @@ export async function openTeamFolder({ folder, create }: { folder: string; creat
       await writeFile(temp, markerText(create), { flag: 'wx', flush: true });
       tick.alive();
       // Deux créations en même temps : la première garde la place, la relecture dit laquelle.
-      await placeNew(temp, join(dir, TEAM_MARKER)).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
+      const marker = join(dir, TEAM_MARKER);
+      if ((await lstatOrNull(marker))?.size === 0) await renameOver(temp, marker);
+      else await placeNew(temp, marker).catch((e: unknown) => (codeOf(e) === 'EEXIST' ? undefined : Promise.reject(e as Error)));
     } finally {
       removeTemporary(temp);
     }
@@ -247,15 +250,14 @@ export async function findTeamFiles({ sub, name, ...place }: TeamPlace & { sub: 
     tick.alive();
     try {
       if (!(await reach(at, false))) return;
+      for (const file of name === null ? await readdir(pathOf(at)) : [name]) {
+        tick.alive();
+        const st = await lstatOrNull(join(pathOf(at), file));
+        if (st?.isFile()) found.push({ deviceId, name: file, size: st.size });
+      }
     } catch (e) {
-      // Un lien chez l'un ne cache pas ce que les autres ont déposé.
-      if (PosError.is(e)) return;
-      throw e;
-    }
-    for (const file of name === null ? await readdir(pathOf(at)) : [name]) {
-      tick.alive();
-      const st = await lstatOrNull(join(pathOf(at), file));
-      if (st?.isFile()) found.push({ deviceId, name: file, size: st.size });
+      // Un lien ou un refus chez l'un ne cache pas ce que les autres ont déposé.
+      if (!PosError.is(e) && !isAbsent(e) && !['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) throw e;
     }
   });
   tick.alive();

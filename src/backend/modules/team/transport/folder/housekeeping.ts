@@ -21,9 +21,13 @@ export interface Situation {
 }
 
 const time = (s: TeamSign): number => Date.parse(s.at);
-function present({ devices, signs }: Situation): TeamSign[] {
-  const latest = signs.reduce((n, s) => Math.max(n, time(s)), 0);
-  return signs.filter((s) => devices.has(s.deviceId) && latest - time(s) <= ABSENT_AFTER_MS);
+/**
+ * Ordinateurs admis qui ont donné signe récemment. L'heure de référence est le dernier signe de `me` : il vient de l'écrire, et la date d'un autre
+ * fichier se choisit librement. Sans lui, personne n'est tenu pour absent.
+ */
+function present({ devices, signs }: Situation, me: string): TeamSign[] {
+  const mine = signs.find((s) => s.deviceId === me);
+  return signs.filter((s) => devices.has(s.deviceId) && (mine === undefined || time(mine) - time(s) <= ABSENT_AFTER_MS));
 }
 /** Lots de tous qu'un instantané contient : plus il en a, plus il est récent. */
 const reach = (seen: TeamSeen): number => Object.values(seen).reduce((n, v) => n + v, 0);
@@ -33,7 +37,7 @@ const newestFirst = ({ snapshots }: Situation): TeamSeen[] => [...snapshots].sor
 export function retirableUpTo(at: Situation, me: string): number {
   const kept = newestFirst(at).slice(0, SNAPSHOTS_KEPT);
   if (kept.length < SNAPSHOTS_KEPT) return 0;
-  const others = present(at).filter((s) => s.deviceId !== me);
+  const others = present(at, me).filter((s) => s.deviceId !== me);
   return Math.min(...kept.map((seen) => seen[me] ?? 0), ...others.map((s) => s.received[at.scope]?.[me] ?? 0));
 }
 
@@ -42,6 +46,6 @@ export function snapshotDue(at: Situation, heads: readonly TeamHead[], me: strin
   const seen = newestFirst(at)[0] ?? {};
   const since = heads.filter((h) => h.scope === at.scope).reduce((n, h) => n + Math.max(0, h.seq - (seen[h.deviceId] ?? 0)), 0);
   if (since < SNAPSHOT_EVERY) return false;
-  const first = present(at).map((s) => s.deviceId).filter((id) => makers.has(id)).sort()[0];
+  const first = present(at, me).map((s) => s.deviceId).filter((id) => makers.has(id)).sort()[0];
   return first === undefined || first === me || since >= 2 * SNAPSHOT_EVERY;
 }

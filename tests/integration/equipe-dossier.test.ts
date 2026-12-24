@@ -244,6 +244,10 @@ describe('quand retirer, quand refaire un instantané', () => {
     expect(retirableUpTo({ ...base, signs: [...base.signs, { deviceId: 'b', at: jour(100), received: {} }] }, 'moi')).toBe(0);
   });
 
+  it('une date dans l’avenir ne fait tenir personne pour absent', () => {
+    expect(retirableUpTo({ ...base, signs: [...base.signs, { deviceId: 'intrus', at: jour(9_000), received: {} }] }, 'moi')).toBe(30);
+  });
+
   it('un seul ordinateur désigné, puis n’importe lequel', () => {
     const tetes = (seq: number) => [{ scope: 'p', deviceId: 'moi', first: 1, seq, sha256: '' }];
     const tous = new Set(['moi', 'b']);
