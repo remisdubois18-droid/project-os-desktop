@@ -74,6 +74,8 @@ export class NativeParts {
   private readonly images = new Map<string, string>();
   /** Relations d'images lues comme blocs, par empreinte. */
   private readonly shown = new Map<string, string>();
+  /** Autres octets de ces mêmes images : leur dessin vectoriel, par exemple. */
+  private readonly twins = new Set<string>();
   private readonly offered = new Map<string, OfferedPicture>();
   private readonly addedPictures = new Map<string, OfferedPicture>();
   private readonly dropped = new Set<string>();
@@ -89,7 +91,7 @@ export class NativeParts {
     };
     for (const r of this.rels ? elements(rootElement(this.rels)) : []) {
       if ((attr(r, 'Type') ?? '').endsWith('/hyperlink') && attr(r, 'TargetMode') === 'External') this.links.set(attr(r, 'Id') ?? '', attr(r, 'Target') ?? '');
-      if ((attr(r, 'Type') ?? '').endsWith('/image') && attr(r, 'TargetMode') !== 'External') this.images.set(attr(r, 'Id') ?? '', targetPart(attr(r, 'Target') ?? ''));
+      if (/\/(?:image|hdphoto)$/.test(attr(r, 'Type') ?? '') && attr(r, 'TargetMode') !== 'External') this.images.set(attr(r, 'Id') ?? '', targetPart(attr(r, 'Target') ?? ''));
     }
     const styles = related('styles');
     const doc = styles ? this.parse(styles) : null;
@@ -153,6 +155,11 @@ export class NativeParts {
     return found;
   }
 
+  /** Relation citée par une image lue comme bloc, en plus de la sienne : elle part avec elle. */
+  twin(relation: string): void {
+    this.twins.add(relation);
+  }
+
   /** La version de départ montre-t-elle cette image ? */
   shows(id: string): boolean {
     return [...this.shown.values()].includes(id);
@@ -185,7 +192,7 @@ export class NativeParts {
    * retire si aucune autre partie du paquet ne s'en sert. Une image effacée ne doit pas rester cachée dans le fichier.
    */
   dropPictures(documentXml: string): string[] {
-    for (const relation of this.shown.keys()) if (this.images.has(relation) && !documentXml.includes(`="${relation}"`)) this.dropped.add(relation);
+    for (const relation of [...this.shown.keys(), ...this.twins]) if (this.images.has(relation) && !documentXml.includes(`="${relation}"`)) this.dropped.add(relation);
     const kept = new Set([...this.images].filter(([relation]) => !this.dropped.has(relation)).map(([, part]) => part));
     return [...new Set([...this.dropped].map((relation) => this.images.get(relation)!))].filter((part) => !kept.has(part));
   }
@@ -263,15 +270,16 @@ export class NativeParts {
     if (this.addedNumbering || this.addedPictures.size > 0) {
       const types = xmlDocument(this.read(TYPES_PART) ?? '');
       const root = rootElement(types);
+      const prefix = prefixOf(root);
       for (const p of this.addedPictures.values()) {
         const extension = p.part.slice(p.part.lastIndexOf('.') + 1);
-        const known = elements(root, 'Default').some((d) => (attr(d, 'Extension') ?? '').toLowerCase() === extension);
+        const known = elements(root, `${prefix}Default`).some((d) => (attr(d, 'Extension') ?? '').toLowerCase() === extension);
         // Les types par extension viennent avant ceux des parties.
-        if (!known) root.children.unshift({ type: 'element', name: 'Default', attrs: [{ name: 'Extension', raw: extension }, { name: 'ContentType', raw: p.mime }], children: [] });
+        if (!known) root.children.unshift({ type: 'element', name: `${prefix}Default`, attrs: [{ name: 'Extension', raw: extension }, { name: 'ContentType', raw: p.mime }], children: [] });
       }
       const name = `/${this.numberingName}`;
-      if (this.addedNumbering && !elements(root, 'Override').some((o) => (attr(o, 'PartName') ?? '').toLowerCase() === name.toLowerCase())) {
-        root.children.push({ type: 'element', name: 'Override', attrs: [{ name: 'PartName', raw: name }, { name: 'ContentType', raw: NUMBERING_TYPE }], children: [] });
+      if (this.addedNumbering && !elements(root, `${prefix}Override`).some((o) => (attr(o, 'PartName') ?? '').toLowerCase() === name.toLowerCase())) {
+        root.children.push({ type: 'element', name: `${prefix}Override`, attrs: [{ name: 'PartName', raw: name }, { name: 'ContentType', raw: NUMBERING_TYPE }], children: [] });
       }
       out.push({ name: TYPES_PART, text: serializeXml(types) });
     }
@@ -282,7 +290,7 @@ export class NativeParts {
       for (const r of this.newRels) {
         root.children.push({
           type: 'element',
-          name: 'Relationship',
+          name: `${prefixOf(root)}Relationship`,
           attrs: [{ name: 'Id', raw: r.id }, { name: 'Type', raw: r.type }, { name: 'Target', raw: escapeXml(r.target) }, ...(r.external ? [{ name: 'TargetMode', raw: 'External' }] : [])],
           children: [],
         });
@@ -292,6 +300,9 @@ export class NativeParts {
     return out;
   }
 }
+
+/** Préfixe des balises d'une partie (`ct:`) : ce qu'on y ajoute porte le même, sinon Word ne le reconnaît pas. */
+const prefixOf = (root: XmlElement): string => root.name.slice(0, root.name.indexOf(':') + 1);
 
 const BULLETS = ['•', '–', '▪'];
 const NUMBER_FORMATS = ['decimal', 'lowerLetter', 'lowerRoman'];

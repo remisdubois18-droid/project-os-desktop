@@ -429,7 +429,9 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
     const t = theirs[ti]!;
     const bm = mBodies[mi]!;
     const bt = tBodies[ti]!;
-    const both = () => conflict(id, 'Modifié des deux côtés', [{ side: 'mine', pieces: [takeMine(mi, null, ti)] }, { side: 'theirs', pieces: [takeTheirs(ti, 'theirs')] }]);
+    // La même image des deux côtés : mes changements se posent sur celle de la version arrivée, qui garde son cadre, son lien et ses effets.
+    const mineOver = () => takeMine(mi, m.kind === 'image' && t.kind === 'image' && m.picture === t.picture ? ti : null, ti);
+    const both = () => conflict(id, 'Modifié des deux côtés', [{ side: 'mine', pieces: [mineOver()] }, { side: 'theirs', pieces: [takeTheirs(ti, 'theirs')] }]);
     if (m.kind !== b.kind || t.kind !== b.kind) return both();
     if (bm === bt || bm === bb) return void pieces.push(takeTheirs(ti, bt === bb || bm === bt ? 'same' : 'theirs'));
     if (bt === bb) return void pieces.push(takeMine(mi, ti));
@@ -441,7 +443,7 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
     const r = rule(bb, bm, bt);
     if (r === null || r.includes(STRUCT)) return both();
     if (r === bt) return void pieces.push(takeTheirs(ti, 'theirs'));
-    if (r === bm) return void pieces.push(takeMine(mi, null, ti));
+    if (r === bm) return void pieces.push(mineOver());
     // Lignes distinctes d'un texte simple modifiées de chaque côté : texte fusionné.
     if (b.kind === 'field') {
       const cut = r.indexOf('\n');

@@ -8,7 +8,7 @@ import { NATIVE_LIMITS } from '../../../core/contracts/api/documents-native';
 import { sectionsToWrite } from '../../../core/documents/sources';
 import { Sign } from '../../components/icons';
 import { Badge, Button, FormField } from '../../components/ui';
-import { PagePicture } from '../../components/rich-editor/page/PagePicture';
+import { PagePicture } from '../../components/page-picture';
 import { PAGE_WIDTH, sizedTo } from '../../components/rich-editor/page/picture';
 import { isMarker, LockedBlock } from './NativeCompare';
 import type { TableBlock, TableRanks } from '../../../core/documents/native-draft';

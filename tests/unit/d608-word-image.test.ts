@@ -1,10 +1,13 @@
 /** D-608 — ce que Word écrit : alignements, couleurs et images d'un fichier reçu, lus, changés, ou verrouillés quand ils ne se montrent pas. */
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { compareNativeVersions, mergeNativeVersions } from '../../src/core/documents/native-merge';
 import { nativePdfObstacle, nativePrintDocument, printHtml } from '../../src/core/documents/print-html';
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody } from '../../src/core/documents/wordml';
 import { W_NS } from '../../src/core/documents/wordml-build';
+import { shownPictures } from '../../src/backend/modules/documents/native-pictures';
+import { makePng } from '../fixtures/visionneuse/image-builder';
 import { parseXml } from '../../src/core/documents/xml';
 
 const RELS = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>';
@@ -73,6 +76,39 @@ describe('images', () => {
     expect([...out.matchAll(/<wp:docPr id="(\d+)"/g)].map((m) => m[1])).toEqual(['3', '4']);
     expect(blocksOf(out)).toMatchObject([{ alt: 'Hall "A" & B', width: 50 }, { alt: 'Hall "A" & B', width: 50 }]);
   });
+  it('relecture : retirée, une image emporte aussi son dessin vectoriel ; une relation que rien ne citait reste', () => {
+    const rel = (id: string, target: string) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${target}"/>`;
+    const files = fileOf(picture().replace('<a:blip r:embed="rId7"/>', '<a:blip r:embed="rId7"><a:extLst><a:ext uri="u"><asvg:svgBlip r:embed="rId8"/></a:ext></a:extLst></a:blip>') + P('', R('a')), {
+      'word/_rels/document.xml.rels': RELS.replace('</Relationships>', `${rel('rId8', 'image2.svg')}${rel('rId9', 'image3.png')}</Relationships>`),
+    });
+    const { doc, body } = open(files);
+    expect(nativeApiBlocks(body)[0]).toMatchObject({ kind: 'image' });
+    const xml = nativeDocumentXml(doc, body, applyNativeEdits(body, [{ kind: 'keep', from: 1 }]));
+    expect(body.parts.dropPictures(xml)).toEqual(['word/media/image1.png', 'word/media/image2.svg']);
+    const rels = body.parts.changes().find((c) => c.name.endsWith('.rels'))!.text;
+    expect([...rels.matchAll(/Id="(\w+)"/g)].map((m) => m[1])).toEqual(['rId9']);
+  });
+  it('relecture : un numéro de dessin déjà au plus haut ne fait pas dépasser la limite de Word', () => {
+    const out = save(picture({ docPr: 'id="2147483647" name="Image" descr="Plan"' }), [{ kind: 'keep', from: 0 }, { kind: 'image', picture: 'plan', alt: '', width: 10, height: 5 }]);
+    expect([...out.matchAll(/<wp:docPr id="(\d+)"/g)].map((m) => m[1])).toEqual(['2147483647', '1']);
+  });
+  it('relecture : une partie du paquet écrite avec un préfixe reçoit des balises qui le portent', () => {
+    const { doc, body } = open(fileOf(P('', R('a')), {
+      '[Content_Types].xml': '<ct:Types xmlns:ct="http://schemas.openxmlformats.org/package/2006/content-types"><ct:Default Extension="xml" ContentType="application/xml"/></ct:Types>',
+      'word/_rels/document.xml.rels': '<r:Relationships xmlns:r="http://schemas.openxmlformats.org/package/2006/relationships"/>',
+    }));
+    body.parts.offer('new-1', { id: 'x', part: 'word/media/image-x.png', mime: 'image/png' });
+    nativeDocumentXml(doc, body, applyNativeEdits(body, [{ kind: 'image', picture: 'new-1', alt: '', width: 10, height: 5 }]));
+    const written = body.parts.changes().map((c) => c.text).join();
+    expect(written).toContain('<ct:Default Extension="png"');
+    expect(written).toContain('<r:Relationship Id=');
+  });
+  it('relecture : l’image d’un paquet se montre où qu’elle soit rangée', () => {
+    const png = makePng();
+    const entries = [{ name: 'images/plan', data: png }];
+    const shown = shownPictures(entries, { blocks: [{ parsed: { kind: 'image', picture: createHash('sha256').update(png).digest('hex') } }] } as never).pictures;
+    expect(Object.values(shown!)).toEqual([{ mime: 'image/png', data: png.toString('base64') }]);
+  });
   it('une image inconnue du fichier et non fournie : refus', () => {
     expect(() => save(P('', R('x')), [{ kind: 'image', picture: 'ailleurs', alt: '', width: 10, height: 10 }])).toThrow(/image/i);
   });
@@ -90,6 +126,13 @@ describe('comparer, fusionner, imprimer', () => {
     const base = [text(), image()];
     expect(mergeNativeVersions(base, [{ from: 0, block: text() }, { from: 1, block: image({ alt: 'Hall' }) }], [text({ align: 'right' }), image()]).conflicts).toEqual([]);
     expect(mergeNativeVersions(base, [{ from: 0, block: text() }, { from: 1, block: image({ alt: 'Hall' }) }], [text(), image({ width: 20, height: 10 })]).conflicts).toHaveLength(1);
+  });
+  it('relecture : garder ma taille d’image garde aussi le cadre posé dans la version arrivée', () => {
+    const base = [text(), image()];
+    const mine = [{ from: 0, block: text() }, { from: 1, block: image({ width: 20, height: 10 }) }];
+    const merged = mergeNativeVersions(base, mine, [text(), image({ alt: 'Hall', styled: true })]);
+    const conflict = merged.pieces.find((p) => p.kind === 'conflict');
+    expect(JSON.stringify(conflict)).toContain('"kind":"mine","mine":1,"from":1');
   });
   it('le PDF porte l’image, l’alignement et les couleurs ; une adresse d’image ne vient jamais du document', () => {
     const blocks = [text({ align: 'center', spans: [{ kind: 'text', text: 'a', color: 'C00000' }] }), image({ alt: '"><script>' })];

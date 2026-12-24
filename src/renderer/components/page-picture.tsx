@@ -1,7 +1,7 @@
 /** Images d'une page, en écriture comme en lecture (D-608) : leurs octets viennent du plus proche `PagePictures`. */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { NativeBlock, NativePictures } from '../../../../core/contracts/api/documents-native';
-import { imageText } from '../../../../core/documents/native-spans';
+import type { NativeBlock, NativePictures } from '../../core/contracts/api/documents-native';
+import { imageText } from '../../core/documents/native-spans';
 
 const Pictures = createContext<NativePictures>({});
 

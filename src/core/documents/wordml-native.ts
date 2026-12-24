@@ -27,7 +27,7 @@ import type { NativeLevel, NativeRole } from '../contracts/api/documents';
 import type { NativeAlign } from '../contracts/api/documents-native';
 import { NativeParts } from './wordml-parts';
 import { alignedProps, alignOfJc, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
-import { changedImageParagraph, imageParagraphXml, lastDrawingId, readImageParagraph, type NativeImage } from './wordml-image';
+import { changedImageParagraph, imageParagraphXml, drawingIds, readImageParagraph, type NativeImage } from './wordml-image';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
 
@@ -740,7 +740,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
     if (want === (own === undefined ? usual : alignOfJc(own)) || (!b && !want)) return own === undefined ? {} : { jc: own };
     return want === usual ? {} : { jc: jcOfAlign(want) };
   };
-  let drawing: number | null = null;
+  let nextDrawing: (() => number) | null = null;
   /** Paragraphe écrit avec la mise en forme de `source` si le genre est le même, sinon avec celle de Project OS. */
   const styledXml = (shape: StyledShape, runs: readonly NativeRun[], from: NativeBodyBlock | null, like: number | undefined, align: NativeAlign | undefined): string => {
     /** Un paragraphe nouveau sans alignement demandé suit les réglages du fichier. */
@@ -805,7 +805,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         const linked = previous.some((s) => s.tag !== null);
         if (linked && (e.marks || e.spans || e.role)) throw badEdit('Un paragraphe qui porte une valeur reliée se modifie en texte simple.');
         if (e.spans || e.role || (look && !e.marks)) emit(styledXml(roleShape(e), safeRuns(e.spans ?? literal(e.text)), from, e.like, e.align));
-        else if (e.marks) emit(nativeBlocksFromMarks(e.text).map((b) => (look && b.kind === 'rich' ? styledXml({ kind: 'text' }, b.runs, from, e.like, e.align) : nativeBlockXml({ ...b, ...langFrom(from) }))).join(''));
+        else if (e.marks) emit(nativeBlocksFromMarks(e.text).map((b) => (look && b.kind === 'rich' ? styledXml({ kind: 'text' }, b.runs, from, e.like, e.align) : nativeBlockXml({ ...b, ...langFrom(from), ...jcFrom(from, e.align) }))).join(''));
         else emit(nativeBlockXml({ kind: 'text', segments: alignSegments(previous, e.text), ...langFrom(from), ...jcFrom(from, e.align) }));
         break;
       }
@@ -817,8 +817,8 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         }
         const relation = parts.pictureId(e.picture);
         if (!relation) throw badEdit('Une image de la page n’a pas été reçue.');
-        drawing = (drawing ?? lastDrawingId(base.body.children)) + 1;
-        emit(imageParagraphXml(e, relation, drawing, parts));
+        nextDrawing ??= drawingIds(base.body.children);
+        emit(imageParagraphXml(e, relation, nextDrawing(), parts));
         break;
       }
       case 'table': {

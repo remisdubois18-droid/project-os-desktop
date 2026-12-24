@@ -2,6 +2,7 @@
  * Lecture d'un texte OpenDocument (D-609) : `content.xml` et `styles.xml` changés en l'arbre commun de `page-tree.ts`. Les parties
  * arrivent déjà contrôlées et analysées (taille, nœuds, profondeur) par la couche des paquets. Logique pure.
  */
+import { PosError } from '../contracts/errors';
 import type { Loss, Lost } from './page-import';
 import { looksOf, type Look, type PageElement, type PageNode } from './page-tree';
 import { attr, decodeXml, elements, firstElement, type XmlElement } from './xml';
@@ -9,8 +10,13 @@ import { attr, decodeXml, elements, firstElement, type XmlElement } from './xml'
 const REPEAT_MAX = 100;
 /** Espaces d'un seul `text:s` : au-delà, le paragraphe est refusé de toute façon. */
 const SPACES_MAX = 1000;
+/**
+ * Taille de l'arbre rendu, répétitions comprises : un signe compte pour un, un élément pour dix. Une page pleine en est très loin ;
+ * un petit fichier fabriqué, dont des cellules répétées en contiennent d'autres, la dépasse et est refusé.
+ */
+const WEIGHT_MAX = 5_000_000;
+const ELEMENT_WEIGHT = 10;
 const at = attr;
-const make = (name: string, children: PageNode[] = [], look: Look = {}, attrs: Record<string, string> = {}): PageElement => ({ name, attrs, look, children });
 const times = (e: XmlElement, name: string, max: number) => Math.min(max, Math.max(1, Number(at(e, name)) || 1));
 
 /** Tout le texte d'un élément. */
@@ -71,6 +77,18 @@ function stylesOf(root: XmlElement, automatic: boolean, styles: Map<string, Styl
 
 /** Arbre d'un texte OpenDocument. `styles` : racine de `styles.xml`, si elle est lisible. */
 export function odtTree(content: XmlElement, stylesRoot: XmlElement | null, lost: Lost): PageElement {
+  const weights = new WeakMap<PageElement, number>();
+  let made = 0;
+  const heavy = () => new PosError('VALIDATION', 'Ce fichier contient trop de texte pour une page. Partagez-le, puis recommencez.');
+  const make = (name: string, children: PageNode[] = [], look: Look = {}, attrs: Record<string, string> = {}): PageElement => {
+    const e: PageElement = { name, attrs, look, children };
+    let weight = ELEMENT_WEIGHT;
+    for (const c of children) weight += typeof c === 'string' ? c.length : (weights.get(c) ?? ELEMENT_WEIGHT);
+    made += ELEMENT_WEIGHT;
+    if (weight > WEIGHT_MAX || made > WEIGHT_MAX) throw heavy();
+    weights.set(e, weight);
+    return e;
+  };
   const styles = new Map<string, Style>();
   const lists: Lists = new Map();
   if (stylesRoot) stylesOf(stylesRoot, false, styles, lists);
@@ -188,7 +206,7 @@ export function odtTree(content: XmlElement, stylesRoot: XmlElement | null, lost
       if (r.name === 'table:table-header-rows' || r.name === 'table:table-rows' || r.name === 'table:table-row-group') return rows(r);
       if (r.name !== 'table:table-row') return [];
       const cells = elements(r, 'table:table-cell').flatMap((c): PageNode[] => {
-        const inner = elements(c).flatMap(one).map((n) => (typeof n === 'string' ? n : n.name === 'p' ? { ...n, look: {} } : n));
+        const inner = elements(c).flatMap(one).map((n) => (typeof n === 'string' ? n : n.name === 'p' ? make('p', n.children, {}, n.attrs) : n));
         const span = (name: string) => String(times(c, name, REPEAT_MAX));
         return Array.from({ length: times(c, 'table:number-columns-repeated', REPEAT_MAX) }, () => make('td', inner, {}, { colspan: span('table:number-columns-spanned'), rowspan: span('table:number-rows-spanned') }));
       });

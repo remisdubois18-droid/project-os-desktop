@@ -84,7 +84,12 @@ test('images, alignement et couleurs dans une page', async () => {
   await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
   await expect(picture).toHaveCount(2);
 
-  await page.getByTestId('native-save').click();
+  // « Insérer » ajoute sous le texte choisi sans l'effacer, et un enregistrement immédiat attend l'image.
+  await input.locator('.page-text', { hasText: 'Porte ouverte' }).click();
+  await keys.press('Home');
+  await keys.press('Shift+End');
+  await page.getByTestId('page-picture-file').setInputFiles(photo);
+  await page.evaluate(`document.querySelector('[data-testid="native-save"]').click()`);
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-mode', 'read');
   const read = page.getByTestId('native-read');
@@ -102,7 +107,7 @@ test('images, alignement et couleurs dans une page', async () => {
     const list = await call('documents.list', { projectId: projects[0]!.id }) as { item: { id: string } }[];
     return (await call('documents.readNative', { documentId: list[0]!.item.id }) as { blocks: Record<string, unknown>[] }).blocks;
   });
-  expect(blocks.filter((b) => b.kind === 'image')).toMatchObject([{ alt: 'Plan du hall', width: 80, height: 40, align: 'center' }, { width: 25.4, height: 12.7 }]);
+  expect(blocks.filter((b) => b.kind === 'image')).toMatchObject([{ width: 160, height: 80 }, { alt: 'Plan du hall', width: 80, height: 40, align: 'center' }, { width: 25.4, height: 12.7 }]);
   expect(blocks[1]).toMatchObject({ align: 'center', spans: [{ text: 'Porte ' }, { text: 'ouverte', color: 'C00000', fill: 'FFF2AB' }] });
   expect(errors).toEqual([]);
   await app.close();

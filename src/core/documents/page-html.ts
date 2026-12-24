@@ -27,6 +27,8 @@ const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input'
 const RAW = new Set(['script', 'style', 'textarea', 'title', 'noscript', 'iframe', 'xmp']);
 /** Balises qui ferment un paragraphe resté ouvert. */
 const CLOSES_P = new Set(['address', 'article', 'aside', 'blockquote', 'details', 'div', 'dl', 'dt', 'dd', 'fieldset', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'ul']);
+/** Ce qui peut se trouver dans l'en-tête ; toute autre balise, ou du texte, le ferme : beaucoup de pages n'écrivent pas `</head>`. */
+const IN_HEAD = new Set(['base', 'basefont', 'bgsound', 'link', 'meta', 'noscript', 'script', 'style', 'template', 'title']);
 /** Ce qu'une balise ouverte ferme d'elle-même, et ce que cette fermeture ne traverse pas. */
 const CLOSES: Record<string, { ends: readonly string[]; within: readonly string[] }> = {
   li: { ends: ['li'], within: ['ul', 'ol', 'menu', 'table'] },
@@ -43,6 +45,8 @@ const P_WITHIN = ['td', 'th', 'li', 'table', 'button', 'object'];
 /** Profondeur gardée : au-delà, les éléments sont posés côte à côte, leur texte n'est pas perdu. */
 const DEPTH_MAX = 200;
 
+/** Lettres sans accent en minuscules, sans changer la longueur : `toLowerCase` allonge « İ » et décalerait toutes les positions. */
+const lowerAscii = (text: string): string => text.replace(/[A-Z]+/g, (m) => m.toLowerCase());
 const isSpace = (c: string | undefined): boolean => c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f';
 
 /** Déclarations d'un style (`font-weight:700; text-align:center`). */
@@ -70,6 +74,9 @@ function hexColor(css: string): string | null {
 /** Fonds qui ne se voient pas. */
 const NO_FILL = /^(?:transparent|none|inherit|initial|unset|white|#fff|#ffffff|rgb\(255, ?255, ?255\)|rgba\(\d+, ?\d+, ?\d+, ?0\))$/;
 
+/** Saut de page demandé ; `avoid-page` le refuse. */
+const PAGE_BREAK = /(?:^|\s)(?:always|page|left|right)(?:\s|$)/;
+
 /** Aspect d'après des déclarations de style : seulement ce qu'une page sait garder. */
 function lookOf(css: Record<string, string>): Look {
   const weight = css['font-weight'];
@@ -85,8 +92,8 @@ function lookOf(css: Record<string, string>): Look {
     u: line.includes('underline') || undefined,
     s: line.includes('line-through') || undefined,
     hidden: css.display === 'none' || css['mso-hide'] === 'all' || undefined,
-    breakBefore: /always|page/.test(breaks) || undefined,
-    breakAfter: /always|page/.test(after) || undefined,
+    breakBefore: PAGE_BREAK.test(breaks) || undefined,
+    breakAfter: PAGE_BREAK.test(after) || undefined,
     plain: line.includes('none') || undefined,
     align: css['text-align'],
     color,
@@ -95,24 +102,48 @@ function lookOf(css: Record<string, string>): Look {
   });
 }
 
-/** Règles simples d'une feuille de style interne (`.c1 { … }`, `p.c1 { … }`) : Google Docs et Word y mettent le gras. */
-function classRules(css: string, into: Map<string, Look>): void {
-  for (const rule of css.split('}')) {
-    const at = rule.lastIndexOf('{');
-    if (at < 0) continue;
-    let look: Look | undefined;
-    for (const selector of rule.slice(0, at).split(',').slice(0, 50)) {
-      const m = /^(?:[a-z\d]{0,20})\.([\w-]{1,100})$/i.exec(selector.trim());
-      if (!m) continue;
-      look ??= lookOf(declarations(rule.slice(at + 1)));
-      into.set(m[1]!, { ...into.get(m[1]!), ...look });
-    }
+/**
+ * Règles simples d'une feuille de style interne (`.c1 { … }`, `p.c1 { … }`) : Google Docs et Word y mettent le gras. Un groupe `@…`
+ * est passé en entier : ses règles ne valent que pour l'impression, un petit écran…
+ */
+function classRules(raw: string, into: Map<string, Look>): void {
+  const css = raw.replaceAll('<!--', ' ').replaceAll('-->', ' ').split('/*').map((part, i) => {
+    const end = i === 0 ? 0 : part.indexOf('*/') + 2;
+    return i > 0 && end === 1 ? '' : part.slice(end);
+  }).join(' ');
+  /** Début du texte en attente, accolade de la règle en cours, et profondeur de ce qui est passé. */
+  let from = 0;
+  let open = -1;
+  let passed = 0;
+  for (const m of css.matchAll(/[{};]/g)) {
+    const at = m.index;
+    if (m[0] === '{') {
+      if (passed > 0 || open >= 0 || css.slice(from, at).trimStart().startsWith('@')) passed++;
+      else open = at;
+    } else if (m[0] === '}') {
+      if (passed > 0) passed--;
+      else if (open >= 0) {
+        applyRule(css.slice(from, open), css.slice(open + 1, at), into);
+        open = -1;
+      }
+      if (passed === 0 && open < 0) from = at + 1;
+    } else if (passed === 0 && open < 0) from = at + 1;
+  }
+}
+
+function applyRule(selectors: string, body: string, into: Map<string, Look>): void {
+  let look: Look | undefined;
+  for (const selector of selectors.split(',').slice(0, 50)) {
+    const m = /^(?:[a-z\d]{0,20})\.([\w-]{1,100})$/i.exec(selector.trim());
+    if (!m) continue;
+    look ??= lookOf(declarations(body));
+    into.set(m[1]!, { ...into.get(m[1]!), ...look });
   }
 }
 
 /** Page web lue : son arbre et le titre écrit dans son en-tête. */
 export function parseHtml(source: string): { root: PageElement; title: string | null } {
-  const lower = source.toLowerCase();
+  const lower = lowerAscii(source);
   const root: PageElement = { name: 'html', attrs: {}, look: {}, children: [] };
   const stack: PageElement[] = [root];
   const rules = new Map<string, Look>();
@@ -132,7 +163,11 @@ export function parseHtml(source: string): { root: PageElement; title: string | 
   const n = source.length;
   while (i < n) {
     const at = source.indexOf('<', i);
-    if (at !== i) add(decodeEntities(source.slice(i, at < 0 ? n : at)));
+    if (at !== i) {
+      const text = decodeEntities(source.slice(i, at < 0 ? n : at));
+      if (top().name === 'head' && text.trim()) stack.pop();
+      add(text);
+    }
     if (at < 0) break;
     i = at + 1;
     if (source.startsWith('!--', i)) {
@@ -188,6 +223,7 @@ export function parseHtml(source: string): { root: PageElement; title: string | 
       if (key && !(key in attrs)) attrs[key] = decodeEntities(value);
     }
     i = k + 1;
+    if (top().name === 'head' && !IN_HEAD.has(name)) stack.pop();
     if (RAW.has(name)) {
       const end = lower.indexOf(`</${name}`, i);
       const inner = source.slice(i, end < 0 ? n : end);
@@ -195,11 +231,14 @@ export function parseHtml(source: string): { root: PageElement; title: string | 
       i = close < 0 ? n : close + 1;
       if (name === 'style') classRules(inner, rules);
       else if (name === 'title') title ??= decodeEntities(inner).replace(/\s+/g, ' ').trim() || null;
-      else if (name === 'iframe') add({ name, attrs, look: {}, children: [] });
+      else if (name === 'iframe' || name === 'textarea') add({ name, attrs, look: {}, children: [] });
+      else if (name === 'xmp') add({ name: 'pre', attrs, look: {}, children: [inner] });
+      // Ce que la page montre quand ses scripts sont coupés : un texte à dire, pas une image de mesure d'audience.
+      else if (name === 'noscript' && top().name !== 'head' && inner.replace(/<[^<>]*>/g, '').trim()) add({ name, attrs, look: { hidden: true }, children: [] });
       continue;
     }
     if (CLOSES_P.has(name)) closeTo(['p'], P_WITHIN);
-    const auto = CLOSES[name];
+    const auto = Object.hasOwn(CLOSES, name) ? CLOSES[name] : undefined;
     if (auto) closeTo(auto.ends, auto.within);
     let look: Look = {};
     for (const cls of (attrs.class ?? '').split(/\s/).slice(0, 50)) look = { ...look, ...rules.get(cls) };
