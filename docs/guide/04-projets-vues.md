@@ -177,6 +177,22 @@ Lâchée à sa place, elle ne bouge pas et rien n’est écrit. L’ordre est ga
 Liste, le Planning et le Calendrier gardent leur tri (par colonne choisie, par référence, par date). Une carte créée
 arrive toujours **en bas**.
 
+**Plusieurs tableaux.** « **Menu du tableau** », puis **Tableaux du projet…**, puis **Nouveau tableau**. Donnez-lui un nom et
+choisissez ses cartes :
+
+- **celles que j’y ajoute** : une étiquette au nom du tableau les réunit. Posez-la sur une carte existante pour l’y faire entrer ;
+- **celles d’une étiquette** que vous avez déjà ;
+- **toutes celles du projet**, rangées autrement.
+
+Le tableau apparaît dans le menu, sous le Kanban, avec ses propres colonnes. Une carte présente dans deux tableaux est la même :
+son statut et son responsable changent partout. **Retirer du menu** ne supprime rien, et **Remettre** le fait revenir. Un projet
+garde dix tableaux ajoutés au plus.
+
+**Annuler un déplacement.** Après chaque carte déplacée, un message propose **Annuler**. **Ctrl + Z** fait pareil, et remonte
+jusqu’à dix déplacements du même tableau. La carte retrouve sa colonne, sa place, son statut et les valeurs changées par le
+geste. Si la carte a changé entre-temps, rien n’est écrit et une phrase le dit. Un changement de statut ne s’annule que dans
+les dix minutes, par la personne qui l’a fait. Pour un document ou une réunion, changez le statut depuis la fiche.
+
 **Au clavier.** Placez-vous sur une carte avec Tab, puis **Alt + ↑** ou **Alt + ↓** pour la monter ou la descendre d’une
 place, **Alt + ←** ou **Alt + →** pour la passer dans la colonne voisine, **en bas**. Le focus reste sur la carte ; une
 phrase lue par les aides vocales dit le résultat (« A-2 est maintenant en position 2 sur 4 dans « En cours ». »), et
@@ -459,6 +475,45 @@ archivée, et revient avec elle). Les cartes archivées ne comptent pas dans la 
 
 Un projet clôturé ou archivé reste lisible (pastilles, limites) sans aucune commande ; une copie reçue n’a pas de vue
 Kanban.
+
+### Ranger le tableau en lignes et garder un affichage
+
+Le bouton **Affichage**, au-dessus du tableau, change ce que vous voyez, jamais les cartes.
+
+- **Lignes** : une ligne par responsable, priorité, échéance, étiquette, type, étape ou champ à choix de la méthode. Un clic
+  sur le nom d’une ligne la referme.
+- **Colonnes** : remplacer les colonnes du tableau par un autre regroupement, par exemple l’échéance.
+- **Sur les cartes** : cochez ce que vous voulez lire. Le titre et le blocage restent toujours.
+
+**Glisser une carte dans une autre ligne change sa valeur** : dans la ligne de Nadia, la carte est confiée à Nadia. Au
+clavier, **Alt + Maj + flèche haut ou bas** fait la même chose. La ligne « En retard » n’accepte pas de carte : un retard se
+constate, il ne se choisit pas.
+
+**Garder un affichage.** Dans la même fenêtre, donnez-lui un nom et choisissez **Garder**. Il retient aussi le filtre en
+cours, et paraît au-dessus du tableau. Vous pouvez en choisir un pour l’ouverture de l’application.
+
+### Le menu d’une carte
+
+Le bouton **…** de la carte, ou un **clic droit**, donne les gestes courants :
+
+- **Modifier rapidement…** : le titre, le responsable, la priorité et l’échéance ;
+- **Déplacer vers…** : la colonne, en haut ou en bas ;
+- **Couverture…** : une couleur, ou une image déjà jointe à la carte (5 Mo au plus) ;
+- **Étiquettes…**, **Copier la carte** et **Archiver**.
+
+Un clic sur le nombre de cases ouvre la liste sur la carte, et vous cochez sans ouvrir la fiche. **Ctrl + clic** choisit
+plusieurs cartes. Au clavier, sur une carte : **e** modifie, **d** déplace, **l** ouvre les étiquettes.
+
+### Couleur, consigne et minimum d’une colonne
+
+Dans le **Menu** d’une colonne, **Couleur, consigne et minimum…** règle trois choses : un trait de couleur, une phrase écrite
+sous le nom, et un nombre minimum de cartes. En dessous du minimum, la colonne le signale. Rien n’est bloqué.
+
+### Mesures du tableau
+
+Dans le **Menu du tableau**, **Mesures du tableau…** montre les cartes terminées sur 30, 90 ou 180 jours et le temps qu’elles
+ont pris. La fenêtre cite aussi les cartes qui n’ont pas changé de statut depuis sept jours. Les mesures portent sur les
+cartes, jamais sur les personnes. Elles demandent des cartes à statuts.
 
 ### Commentaires et pièces jointes d’une carte
 

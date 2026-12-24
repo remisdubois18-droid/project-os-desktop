@@ -33,7 +33,7 @@ export interface ColumnTools {
 }
 
 export function columnGestures(scope: BoardScope, { open, show, work, setWork, sort, menus, focus, limitNote }: ColumnTools) {
-  const { projectId, view, def, board, archive, statusLayout, columns, intakeKey, moveLocked, toast, setLive } = scope;
+  const { projectId, view, def, inBoard, board, archive, statusLayout, columns, intakeKey, moveLocked, toast, setLive } = scope;
   const { undo } = work;
   const { bulk } = open;
   const { claimFocus, pendingFocus, focusCardSoon, focusBoardMenu, focusColumnMenu, focusUi } = focus;
@@ -169,7 +169,7 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
   const confirmSort = async (col: DoneColumn, kind: SortKind) => {
     setWork({ sorting: true, sortError: null });
     try {
-      const cards = await readColumn(projectId, view.key, col.key, def, view.typeKeys, archive);
+      const cards = await readColumn(projectId, view.key, col.key, def, inBoard, archive);
       const plan = planSort(cards, kind);
       if (!plan.ok) throw new Error(plan.message);
       if (plan.same) {
@@ -230,7 +230,7 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
     if (!u) return;
     setWork({ sorting: true });
     try {
-      const now = await readColumn(projectId, view.key, u.columnId, def, view.typeKeys, archive);
+      const now = await readColumn(projectId, view.key, u.columnId, def, inBoard, archive);
       const plan = planRestore(u.before, now);
       if (!plan.ok) throw new Error(plan.message);
       await call('board.sortColumn', { projectId: projectId, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });

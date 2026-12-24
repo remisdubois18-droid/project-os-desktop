@@ -5,10 +5,11 @@
  * liée à la carte, pour que la colonne ne soit pas prise pour l'étape ; jamais un bouton, un menu ou une dérogation (D-66).
  * Les gestes (glisser, clavier, ouverture) viennent du tableau : la carte ne décide de rien.
  */
-import type { DragEvent, KeyboardEvent } from 'react';
+import { useId, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Item, ModuleCell } from '../../../../core/contracts/entities';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { HIDDEN_BY_DEFAULT, type CardDetail } from '../../../../core/domain/board-display';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
@@ -18,6 +19,9 @@ import { OverdueTag } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import { dateOf, roleOf } from './common';
 import { KanbanArchiveButton } from './KanbanArchivePanel';
+import { KanbanCardChecklist } from './KanbanCardChecklist';
+import { KanbanCardCover, type CardCover } from './KanbanCardCover';
+import { KanbanCardMenu, type CardMenuKey } from './KanbanCardMenu';
 import { KanbanCardBadges } from './KanbanCardBadges';
 import { KanbanCardChoice } from './KanbanCardChoice';
 import { KanbanCardPerson } from './KanbanCardPerson';
@@ -47,6 +51,8 @@ export interface KanbanCardProps {
   computedKeys: readonly string[];
   computed: Record<string, Record<string, ModuleCell>> | undefined;
   onOpen: () => void;
+  /** Ctrl + clic (Cmd sur Mac) : choisit la carte au lieu de l'ouvrir. */
+  onPick?: (() => void) | undefined;
   onDragStart: (e: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
@@ -66,9 +72,17 @@ export interface KanbanCardProps {
   archive?: { busy: boolean; onArchive: () => void } | undefined;
   /** Mode « Choisir des cartes » (T5a) : la case de choix, juste après le bouton d'ouverture ; le glisser est désactivé tant que le mode est ouvert. */
   choice?: { checked: boolean; onChange: () => void } | undefined;
+  /** Menu « … » de la carte, et du clic droit (D-554). */
+  menu?: { keys: readonly CardMenuKey[]; onSelect: (key: CardMenuKey) => void } | undefined;
+  /** Ce que l'affichage du tableau cache ou ajoute (D-551) ; absent : la carte de départ. */
+  hidden?: readonly CardDetail[];
+  extraFields?: readonly string[];
+  compact?: boolean;
+  cover?: CardCover | undefined;
+  since?: number | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -77,10 +91,24 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
   const descriptionKey = type?.roles?.description;
   const hasDescription = descriptionKey !== undefined && typeof i.fields[descriptionKey] === 'string' && (i.fields[descriptionKey] as string).trim() !== '';
   const step = stepMention(i, stateLabels);
-  const stepId = `kanban-step-${i.id}`;
+  const show = (detail: CardDetail) => !hidden.includes(detail);
+  const extras = extraFields.flatMap((key) => {
+    const field = type?.fields.find((f) => f.key === key);
+    const text = displayValue(field, i.fields[key]);
+    return field && text !== '' ? [{ key, label: field.label, text }] : [];
+  });
+  // Sous plusieurs étiquettes, une même carte est dessinée plusieurs fois : ses identifiants ne viennent pas du sien.
+  const stepId = useId();
+  const casesId = useId();
+  const [casesOpen, setCasesOpen] = useState(false);
+  const activate = (e: MouseEvent<HTMLElement>) => {
+    if (choice && !(e.currentTarget instanceof HTMLButtonElement)) choice.onChange();
+    else if (onPick && !choice && (e.ctrlKey || e.metaKey)) onPick();
+    else onOpen();
+  };
   return (
     <li
-      className={`kanban-card ${dragging ? 'dragging' : ''}${overdue ? ' is-overdue' : ''}${blocked ? ' is-blocked' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}${choice ? ` choosing${choice.checked ? ' is-chosen' : ''}` : ''}`}
+      className={`kanban-card ${dragging ? 'dragging' : ''}${overdue ? ' is-overdue' : ''}${blocked ? ' is-blocked' : ''}${dropSpot ? ` drop-${dropSpot}` : ''}${compact ? ' is-compact' : ''}${choice ? ` choosing${choice.checked ? ' is-chosen' : ''}` : ''}`}
       data-drop={dropSpot}
       draggable={!readOnly && !choice}
       data-item-ref={i.ref}
@@ -89,6 +117,13 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onKeyDown={onKeyDown}
+      onContextMenu={(e) => {
+        const button = menu && !choice ? e.currentTarget.querySelector<HTMLButtonElement>('[data-testid="kanban-card-menu"]') : null;
+        // Dans un champ, le clic droit garde le menu du système (coller, corriger).
+        if (!button || (e.target as HTMLElement).closest('input, textarea, [role="menu"]')) return;
+        e.preventDefault();
+        if (button.getAttribute('aria-expanded') !== 'true') button.click();
+      }}
       onClick={(e) => {
         // D-514 (Frise) : un clic n'importe où sur la carte l'ouvre. Son bouton prend d'abord le focus : la fiche le lui rend en se
         // fermant, et Alt + flèches la déplace ensuite au clavier (D-376).
@@ -96,10 +131,10 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
         const hit = (e.target as HTMLElement).closest('button, a, input, select, textarea, label, summary, [tabindex], [role="menu"]');
         if (hit && e.currentTarget.contains(hit)) return;
         e.currentTarget.querySelector<HTMLButtonElement>('.kanban-card-open')?.focus();
-        if (choice) choice.onChange();
-        else onOpen();
+        activate(e);
       }}
     >
+      {cover && show('cover') && <KanbanCardCover cover={cover} />}
       {done && (done.box || done.isDone) && (
         <div className="kanban-card-done">
           {done.box && <KanbanDoneBox itemRef={i.ref} title={i.title} done={done.isDone} busy={done.box.busy} onChange={done.box.onChange} onFocus={done.box.onFocus} onBlur={done.box.onBlur} />}
@@ -114,11 +149,21 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
           {blocked.days !== null && (blocked.days === 0 ? ' aujourd’hui' : ` depuis ${plural(blocked.days, 'jour', 'jours')}`)}
         </p>
       )}
-      <KanbanLabelChips labels={labels} />
-      <button type="button" className="kanban-card-open" onClick={onOpen} {...(step ? { 'aria-describedby': stepId } : {})}>
-        <span className="ref sr-only">{i.ref}</span>{' '}
+      {show('labels') && <KanbanLabelChips labels={labels} />}
+      <button type="button" className="kanban-card-open" onClick={activate} {...(step ? { 'aria-describedby': stepId } : {})}>
+        <span className={show('ref') ? 'ref' : 'ref sr-only'}>{i.ref}</span>{' '}
         <span className="kanban-card-title">{i.title}</span>
       </button>
+      {extras.length > 0 && (
+        <dl className="kanban-card-fields small" data-testid="kanban-card-fields">
+          {extras.map((f) => (
+            <div key={f.key}>
+              <dt>{f.label}</dt>
+              <dd>{f.text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {choice && <KanbanCardChoice itemRef={i.ref} title={i.title} checked={choice.checked} onChange={choice.onChange} />}
       <div className="kanban-card-meta small muted">
         {step && (
@@ -127,7 +172,8 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
           </span>
         )}
         {/* Une seule pastille pour la date : le retard en jours, sinon le jour. La date entière et « En retard » sont lus. */}
-        {due ? (
+        {show('type') && type ? <span className="kanban-card-type">{type.label}</span> : null}
+        {due && show('due') ? (
           <span className={`kanban-card-due${overdue && !blocked ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}`}>
             <Sign kind="late" />
             <span aria-hidden="true">{overdue && !blocked ? `${dayNumber(today) - dayNumber(due)} j de retard` : due.slice(0, 4) === today.slice(0, 4) ? shortDay(due) : formatDateFr(due)}</span>
@@ -144,17 +190,20 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
             {DATE_PASSED}
           </span>
         ) : null}
-        {priority ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
+        {since !== undefined ? <span className="kanban-card-since">{since === 0 ? 'Arrivée aujourd’hui' : `Ici depuis ${plural(since, 'jour', 'jours')}`}</span> : null}
+        {priority && show('priority') ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
         {computedKeys.map((key) => (
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
-        <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} hideLate={done?.isDone === true} />
-        <KanbanCardPerson itemRef={i.ref} name={assignee ? String(assignee) : null} onChoose={type?.roles?.assignee ? onAssign : undefined} />
+        <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} hideLate={done?.isDone === true} checklist={show('checklist')} others={show('counts')} cases={choice ? undefined : { open: casesOpen, controls: casesId, onToggle: () => setCasesOpen((o) => !o) }} />
+        {show('person') && <KanbanCardPerson itemRef={i.ref} name={assignee ? String(assignee) : null} onChoose={type?.roles?.assignee ? onAssign : undefined} />}
       </div>
-      {(onLabels || archive) && (
+      {casesOpen && show('checklist') && !choice && <KanbanCardChecklist id={casesId} itemId={i.id} itemRef={i.ref} readOnly={readOnly} />}
+      {(onLabels || archive || menu) && (
         <div className="kanban-card-actions">
           {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
           {archive && <KanbanArchiveButton itemRef={i.ref} title={i.title} busy={archive.busy} onClick={archive.onArchive} />}
+          {menu && <KanbanCardMenu itemRef={i.ref} keys={menu.keys} onSelect={menu.onSelect} />}
         </div>
       )}
     </li>

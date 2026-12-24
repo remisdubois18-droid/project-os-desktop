@@ -243,6 +243,20 @@ export interface ProjectDetail {
    * ne le configure plus. Seuls les modules qui savent le dire figurent ici.
    */
   moduleData: Record<string, boolean>;
+  /** Tableaux ajoutés au projet (D-606), retirés compris ; vide pour une copie partielle. */
+  boards: ProjectBoard[];
+}
+
+/** Tableau ajouté à un projet, en plus de ceux de sa méthode (D-606). */
+export interface ProjectBoard {
+  id: string;
+  /** Clé de vue sous laquelle colonnes, places et réglages du tableau sont rangés. */
+  viewKey: string;
+  name: string;
+  typeKeys: string[];
+  /** Étiquette qui réunit ses cartes ; `null` : toutes les cartes de ses types. */
+  labelId: string | null;
+  retiredAt: string | null;
 }
 
 /* ------------------------------------------- Colonnes calculées par un module */

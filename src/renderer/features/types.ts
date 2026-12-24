@@ -4,7 +4,7 @@
  * Chaque module ne modifie que son dossier `features/<module>/` ; l'agrégation est dans registry.ts.
  */
 import type { ReactNode } from 'react';
-import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
+import type { Item, MethodVersionRecord, Project, ProjectBoard } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
 import type { ProposalNature } from '../../core/meetings/proposable';
@@ -19,7 +19,10 @@ export interface WorkspaceSection {
 
 export interface ProjectContext {
   project: Project;
+  /** La définition comprend les tableaux ajoutés au projet (D-606), après les vues de la méthode. */
   method: MethodVersionRecord;
+  /** Tableaux ajoutés au projet, retirés compris. */
+  boards?: readonly ProjectBoard[];
   /** Objets non supprimés du projet (rechargés automatiquement après chaque écriture). */
   items: Item[];
   /**

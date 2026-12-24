@@ -2,6 +2,12 @@
  * Lot atomique de l'écran (audit du 2026-12-11, DATA-01, D-314), vu des gestes « sans React » : types et aide sans DOM, importables par les
  * essais du projet node. L'ouverture réelle du lot (`withBatch`) est dans `client.ts`.
  */
+import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
+
+export type Args<M extends ApiMethod> = undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>];
+
+/** Appel typé injecté dans un geste en plusieurs appels (`call`, ou l'appel d'un lot rendu par `withBatch`). */
+export type CallFn = <M extends ApiMethod>(method: M, ...args: Args<M>) => Promise<ApiResult<M>>;
 
 /**
  * Lot atomique (D-314) vu d'un geste « sans React » : exécute `fn` avec un appel qui écrit dans un lot, validé en entier si `fn` aboutit, annulé

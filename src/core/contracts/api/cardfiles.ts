@@ -46,6 +46,12 @@ export interface CardFileCounts {
   counts: Record<string, number>;
 }
 
+export interface CardFileImage {
+  id: string;
+  imageType: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+  dataBase64: string;
+}
+
 export const cardfileParams = {
   'cardfile.list': z.strictObject({ itemId: idSchema }),
   'cardfile.add': z.strictObject({
@@ -56,6 +62,8 @@ export const cardfileParams = {
   }),
   'cardfile.remove': z.strictObject({ id: idSchema }),
   'cardfile.counts': z.strictObject({ projectId: idSchema }),
+  /** D-552 : octets vérifiés d'une image jointe (PNG, JPEG, GIF ou WebP, 5 Mo au plus), pour la montrer en couverture. */
+  'cardfile.image': z.strictObject({ id: idSchema }),
 };
 
 export interface CardFileResults {
@@ -63,6 +71,7 @@ export interface CardFileResults {
   'cardfile.add': CardFileList;
   'cardfile.remove': CardFileList;
   'cardfile.counts': CardFileCounts;
+  'cardfile.image': CardFileImage;
 }
 
 export type CardFileApi = ModuleApi<typeof cardfileParams, CardFileResults>;

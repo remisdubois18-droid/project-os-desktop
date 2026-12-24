@@ -8,16 +8,19 @@
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
+import type { AxisChange } from '../../../../core/domain/board-axes';
 import { isMultiLinePaste, normalizePaste } from '../../../../core/domain/board-paste';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
+import { boardLabelOf } from '../../../../core/domain/project-boards';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
+import { publishChanges, writeChanges } from './kanban-grid';
 import { KanbanPasteDialog } from './KanbanPasteDialog';
 import { addedNotOnTop } from './kanban-menu-messages';
-import { PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
+import { FULL_SHEET_BOARD, FULL_SHEET_GROUP, PASTE_IN_GROUP, PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
 import { usePasteCards, type PasteCall } from './use-paste-cards';
 import { publishCardCreated } from './rules-events';
 import { needsFullSheet, QUICK_ADD_CANCEL, QUICK_ADD_FIELD, QUICK_ADD_FULL, QUICK_ADD_OPEN, QUICK_ADD_SUBMIT, QUICK_ADD_TYPE, titleTooLong } from './kanban-messages';
@@ -58,15 +61,17 @@ export interface KanbanQuickAddProps {
   limitCounts?: { counted: number; limit: number };
   /** T5b : combien de cartes créées le filtre actif masque (dit dans le résultat du collage). */
   countHidden?: (items: Item[]) => number;
+  /** Tableau regroupé (D-550) : case où l'on ajoute, et ce que la carte reçoit pour y entrer, selon son type. */
+  group?: { cell: string; typeKeys: readonly string[]; changes: (typeKey: string) => { ok: true; changes: AxisChange[] } | { ok: false; reason: string } };
   /** T5b : rappel après un collage (cartes créées, rangées ou non). */
   onPasted?: (items: Item[]) => void;
 }
 
-export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, defaultOpen = false, onCreated, confirmBefore, at, open: openProp, onClose, rankAtTop, limitCounts, countHidden, onPasted }: KanbanQuickAddProps) {
+export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, defaultOpen = false, onCreated, confirmBefore, at, open: openProp, onClose, rankAtTop, limitCounts, countHidden, onPasted, group }: KanbanQuickAddProps) {
   const top = at === 'top';
   const toast = useToast();
   const def = ctx.method.definition;
-  const types = view.typeKeys.map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
+  const types = (group?.typeKeys ?? view.typeKeys).map((k) => findType(def, k)).filter((t): t is NonNullable<typeof t> => !!t);
   const [openState, setOpenState] = useState(defaultOpen);
   const open = top ? openProp === true : openState;
   const setOpen = (value: boolean) => (top ? (value ? undefined : onClose?.()) : setOpenState(value));
@@ -76,7 +81,8 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   const [chosen, setChosen] = useState<{ viewKey: string; typeKey: string } | null>(null);
   const typeKey = chosen && chosen.viewKey === view.key && types.some((t) => t.key === chosen.typeKey) ? chosen.typeKey : (types[0]?.key ?? view.typeKeys[0]!);
   // T5b : coller plusieurs lignes ouvre un aperçu (50 cartes et 500 signes par ligne au plus ; rien n'est coupé en silence).
-  const paste = usePasteCards(call as unknown as PasteCall, { projectId: ctx.project.id, typeKey, viewKey: view.key, place }, (outcome) => onPasted?.(outcome.created));
+  const boardLabel = boardLabelOf(view);
+  const paste = usePasteCards(call as unknown as PasteCall, { projectId: ctx.project.id, typeKey, viewKey: view.key, place, labelId: boardLabel }, (outcome) => onPasted?.(outcome.created));
   const [error, setError] = useState('');
   // Un titre à moitié saisi ne passe pas d'un tableau à l'autre.
   const [seenView, setSeenView] = useState(view.key);
@@ -88,7 +94,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     setChosen(null);
     paste.close();
   }
-  const id = top ? `kanban-quick-top-${state}` : `kanban-quick-${state}`;
+  const id = top ? `kanban-quick-top-${state}` : `kanban-quick-${group ? encodeURIComponent(group.cell) : state}`;
   const openId = `${id}-open`;
   const busy = useRef(false);
   // Valeur du champ lue de façon synchrone : après un envoi réussi elle est vidée tout de suite, avant que l'état React
@@ -115,8 +121,12 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
   };
 
   const fullSheet = (message?: string) => {
-    ctx.createItem(typeKey, title.trim() ? { title: title.trim() } : {});
-    if (message) toast.info(message);
+    const wanted = group?.changes(typeKey);
+    const fields = wanted?.ok ? Object.assign({}, ...wanted.changes.map((c) => c.fields ?? {})) : {};
+    ctx.createItem(typeKey, { ...(title.trim() ? { title: title.trim() } : {}), ...(Object.keys(fields).length > 0 ? { fields } : {}) });
+    const rest = wanted?.ok === true && wanted.changes.some((c) => c.attach !== undefined || c.phase !== undefined);
+    const lines = [message, rest ? FULL_SHEET_GROUP : undefined, boardLabel !== null ? FULL_SHEET_BOARD : undefined].filter(Boolean).join(' ');
+    if (lines) toast.info(lines);
     close();
   };
 
@@ -131,6 +141,11 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     const type = findType(def, typeKey);
     if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values, { state: findWorkflow(def, type.key)?.initial ?? null }).length > 0) {
       fullSheet(needsFullSheet(type.label));
+      return;
+    }
+    const wanted = group?.changes(typeKey);
+    if (wanted && !wanted.ok) {
+      setError(wanted.reason);
       return;
     }
     if (confirmBefore) {
@@ -155,6 +170,8 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       // Lot (DATA-01, D-314) : créer et ranger vont ensemble ; un rangement refusé n'écrit rien, la phrase dit pourquoi.
       created = await withBatch(async (inBatch) => {
         const made = (await inBatch('items.create', { projectId: ctx.project.id, typeKey, title: text })) as Item;
+        if (wanted) await writeChanges(inBatch, made, wanted.changes);
+        if (boardLabel !== null) await inBatch('label.attach', { itemId: made.id, labelId: boardLabel });
         if (top && place) {
           // Colonne sans carte classée, ou rang non calculé : rien à placer en tête (la carte arrive en bas, et c'est dit).
           if (place.first) {
@@ -168,6 +185,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       });
       if (top && place && topRankFailed) toast.error(addedNotOnTop(created.ref, stateLabel), []);
       publishCardCreated(ctx.project.id, created.id); // T12a : la carte est créée et rangée — les règles de la personne se réveillent
+      if (wanted) publishChanges(ctx.project.id, created.id, wanted.changes);
       onCreated?.(created, true);
       titleNow.current = '';
       setTitle('');
@@ -195,6 +213,10 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
     e.preventDefault();
     if (top) {
       setError(PASTE_TOP_FORM);
+      return;
+    }
+    if (group) {
+      setError(PASTE_IN_GROUP);
       return;
     }
     const type = findType(def, typeKey);

@@ -43,7 +43,7 @@ vi.mock('../../src/renderer/api/client', () => {
 const { startDueRules, resetDueToursForTests } = await import('../../src/renderer/features/projects/views/use-due-rules');
 const { wakeAfterPause } = await import('../../src/renderer/features/projects/views/rules-due');
 
-const def = { objectTypes: [{ key: 'action', fields: [], roles: { due: 'echeance' } }] } as unknown as MethodDefinition;
+const def = { objectTypes: [{ key: 'action', fields: [], roles: { due: 'echeance' } }], views: [{ key: 'kanban', label: 'Kanban', kind: 'kanban', typeKeys: ['action'] }] } as unknown as MethodDefinition;
 const count = (m: string): number => S.calls.filter((c) => c.m === m).length;
 const writes = (): number => count('rule.claimFired') + count('comment.add');
 const settle = async (): Promise<void> => {

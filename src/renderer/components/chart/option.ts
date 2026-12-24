@@ -66,7 +66,7 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
     data: model.categories,
     axisLine: { lineStyle: { color: colors.axis } },
     axisTick: { show: false },
-    axisLabel: { color: colors.text, interval: 0, hideOverlap: false, overflow: 'truncate', width: model.horizontal ? CATEGORY_LABEL_WIDTH : undefined },
+    axisLabel: { color: colors.text, interval: model.manyCategories ? 'auto' : 0, hideOverlap: model.manyCategories === true, overflow: 'truncate', width: model.horizontal ? CATEGORY_LABEL_WIDTH : undefined },
   };
   const valueAxis = {
     type: 'value',
@@ -76,7 +76,8 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
     // Un nombre d'éléments n'a pas de demi.
     ...(model.unit.kind === 'count' && model.unit.label === '' ? { minInterval: 1 } : {}),
     max: model.unit.kind === 'percent' ? 100 : model.marker ? (extent: { max: number }) => Math.max(extent.max, model.marker!.value) : undefined,
-    axisLabel: { color: colors.text, formatter: fmt, show: !compact },
+    ...(model.whole ? { minInterval: 1 } : {}),
+    axisLabel: { color: colors.text, formatter: model.whole ? (v: number) => String(v) : fmt, show: !compact },
     axisLine: { show: false },
     splitLine: { lineStyle: { color: colors.grid } },
   };
