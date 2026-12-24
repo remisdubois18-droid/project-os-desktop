@@ -24,13 +24,24 @@ redémarre avec la machine, sous un compte de service sans pouvoir particulier. 
 |---|---|
 | `-Adresse` | Nom ou adresse IP de la machine. Sans lui : le nom de la machine. |
 | `-Port` | Port d'écoute, 8743 par défaut. |
-| `-Donnees` | Dossier des données, `C:\ProgramData\Project OS Serveur` par défaut. |
-| `-Sauvegarde` | Copie chaque nuit à 2 h, dans le sous-dossier `Project OS Serveur` de ce disque ou de ce dossier. |
+| `-Donnees` | Dossier des données, `C:\ProgramData\Project OS Serveur` par défaut. Une mise à jour garde le dossier en place. |
+| `-Sauvegarde` | Copie chaque nuit à 2 h, dans le sous-dossier `Project OS Serveur` de ce disque ou de ce dossier. Jamais dans les données. |
 | `-Reprendre` | Accepte des dossiers déjà là, après une réinstallation ou une copie remise. |
 
 Pour `-Sauvegarde`, donnez un disque entier, ou un dossier réservé aux administrateurs. La copie contient la clé du serveur.
 
-**Mettre à jour** : relancez `installer.ps1` de la nouvelle version, sans réglage. **Retirer** : `desinstaller.ps1` ; les données restent.
+**Mettre à jour** : relancez `installer.ps1` de la nouvelle version, sans réglage. Le serveur garde son dossier de données, son adresse et sa
+copie de nuit. **Retirer** : `desinstaller.ps1` ; les données restent, et le script dit où.
+
+**Changer le dossier des données** : lancez `desinstaller.ps1`, copiez les données dans le nouveau dossier, puis relancez `installer.ps1` avec
+`-Donnees`, `-Reprendre` et, si vous en aviez une, `-Sauvegarde`.
+
+**Arrêter et redémarrer** : le serveur est une tâche planifiée de Windows, pas un service. Dans une fenêtre d'administrateur :
+
+```
+Stop-ScheduledTask -TaskName 'Project OS Serveur'
+Start-ScheduledTask -TaskName 'Project OS Serveur'
+```
 
 ## En conteneur
 
@@ -52,7 +63,14 @@ serveur, rien n'est chiffré : ils doivent être sur la même machine ou sur un 
 
 ## Commandes
 
-`node serveur.js <commande> --donnees DOSSIER`. Sous Windows, le programme est dans `C:\Program Files\Project OS Serveur`.
+`node serveur.js <commande> --donnees DOSSIER`. Sous Windows, Node est livré avec le programme, et les données ne s'ouvrent qu'aux
+administrateurs. Dans une fenêtre d'administrateur, avec votre dossier dans `$d` si vous avez donné `-Donnees` :
+
+```
+$s = "$env:ProgramFiles\Project OS Serveur"
+$d = "$env:ProgramData\Project OS Serveur"
+& "$s\node.exe" "$s\serveur.js" verifier --donnees $d
+```
 
 | Commande | Effet |
 |---|---|
@@ -82,8 +100,9 @@ l'adresse sans code peut aller à tout le monde.
 ## Sauvegarder et remettre
 
 - Une sauvegarde est un dossier ordinaire. Gardez-en une hors de cette machine, à l'abri : elle contient la clé du serveur.
-- Pour la remettre, arrêtez le serveur, videz le dossier des données et copiez-y la sauvegarde. Relancez ensuite, avec `-Reprendre` sous
-  Windows. L'adresse reste la même, et chaque ordinateur redépose ce qui manque.
+- Pour la remettre, arrêtez le serveur (sous Windows, voir plus haut), et assurez-vous avec `verifier` qu'il ne répond plus. Videz le dossier
+  des données et copiez-y la sauvegarde. Relancez ensuite : sous Windows, `installer.ps1` avec `-Reprendre`. L'adresse reste la même, et chaque
+  ordinateur redépose ce qui manque.
 - Après la remise d'une copie ancienne, demandez à un administrateur de l'équipe d'ouvrir Project OS. D'ici là, les ordinateurs retirés depuis
   cette copie sont de nouveau admis.
 
@@ -91,15 +110,24 @@ l'adresse sans code peut aller à tout le monde.
 
 - **Vers le serveur** : un administrateur de l'équipe change de place le premier, avec l'adresse et son code. Les autres suivent avec l'adresse
   sans code. L'ancien dossier n'est pas effacé.
-- **Vers un dossier** : lancez `exporter` vers le dossier partagé, puis chaque ordinateur le choisit. Sous Linux, ouvrez ensuite ce dossier aux
+- **Vers un dossier** : lancez `exporter` vers le dossier partagé, puis chaque ordinateur le choisit. Une fenêtre d'administrateur ne montre pas
+  les lecteurs réseau, comme `Z:` : donnez l'adresse réseau, par exemple `\\serveur\partage\Equipe`. Sous Linux, ouvrez ensuite ce dossier aux
   comptes de l'équipe : la copie n'est lisible que par le compte qui l'a faite.
 
 ## Quand quelque chose ne va pas
 
 | Ce qui est dit | Que faire |
 |---|---|
-| Le serveur ne répond pas | `verifier` sur la machine, puis le port dans le pare-feu. |
+| Le serveur ne répond pas | `verifier` sur la machine, puis le port dans le pare-feu, puis la ligne suivante. |
+| Il répond sur sa machine, mais pas aux autres ordinateurs | Windows classe peut-être ce réseau comme public : voir sous ce tableau. |
 | Ce n'est pas le certificat attendu | Le dossier `serveur` des données a changé. Remettez-le, ou redonnez l'adresse à tout le monde. |
 | Disque presque plein | Le serveur garde 256 Mo libres et refuse les envois. Faites de la place : ils repartent tout seuls. |
 | Un seul ordinateur dit que le serveur n'a plus assez de place | Hors administrateurs, une personne ne prend pas plus de la moitié du disque. Donnez au serveur un disque plus grand. |
-| Un serveur tourne déjà sur ces données | Arrêtez l'autre d'abord. |
+| Un serveur tourne déjà sur ces données | Arrêtez l'autre d'abord. Sous Windows : `Stop-ScheduledTask -TaskName 'Project OS Serveur'`. |
+
+Sur un réseau que Windows classe comme public, le port reste fermé, et l'installation le dit. `Get-NetConnectionProfile` montre le classement et
+le numéro de chaque réseau (`InterfaceIndex`). Si c'est bien celui de l'équipe, et un réseau sûr, lancez dans une fenêtre d'administrateur :
+
+```
+Set-NetConnectionProfile -InterfaceIndex <numéro> -NetworkCategory Private
+```

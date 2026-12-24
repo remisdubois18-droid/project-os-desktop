@@ -81,3 +81,15 @@ describe('retrait du petit serveur', () => {
     expect(desinstaller.match(/Remove-Item/g)).toHaveLength(1);
   });
 });
+
+describe('modes d’emploi', () => {
+  it('disent, sous Windows, comment arrêter, redémarrer et lancer une commande', () => {
+    for (const texte of [lire('LISEZ-MOI.txt'), readFileSync('docs/guide/SERVEUR-EQUIPE.md', 'utf8')]) {
+      expect(texte).toContain("Stop-ScheduledTask -TaskName 'Project OS Serveur'");
+      expect(texte).toContain("Start-ScheduledTask -TaskName 'Project OS Serveur'");
+      expect(texte).toContain('& "$s\\node.exe" "$s\\serveur.js" verifier --donnees $d');
+      expect(texte).toMatch(/fenêtre .*administrateur/);
+    }
+    expect(readFileSync('docs/guide/SERVEUR-EQUIPE.md', 'utf8')).toContain('Set-NetConnectionProfile -InterfaceIndex <numéro> -NetworkCategory Private');
+  });
+});
