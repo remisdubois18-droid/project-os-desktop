@@ -1,0 +1,38 @@
+/** Raisons pour lesquelles le serveur d'équipe ne sert pas, avec la phrase à montrer. Aucune n'empêche de travailler : les envois attendent. */
+import type { TeamProblemKind } from '../../../../../core/contracts/api/team';
+import { PosError } from '../../../../../core/contracts/errors';
+import { TeamTransportError } from '../../../../../core/contracts/team';
+
+export const TEAM_SERVER_CAUSES = {
+  address: 'Cette adresse n’est pas celle d’un serveur d’équipe. Collez-la en entier, telle que le serveur l’a donnée.',
+  unreachable: 'Le serveur de l’équipe ne répond pas. Vérifiez votre connexion au réseau, et que le serveur est allumé.',
+  pin: 'Le serveur qui répond n’est pas celui de l’équipe : son empreinte a changé. Rien ne lui a été envoyé. Demandez la bonne adresse à la personne qui le gère.',
+  certificate: 'Le certificat du serveur de l’équipe n’est pas valable. Rien ne lui a été envoyé. Prévenez la personne qui le gère.',
+  notServer: 'À cette adresse, ce n’est pas un serveur d’équipe de Project OS qui répond.',
+  newer: 'Le serveur de l’équipe est d’une version plus récente. Mettez Project OS à jour pour l’utiliser.',
+  noTeam: 'Aucune équipe n’échange encore par ce serveur. Vérifiez l’adresse.',
+  otherTeam: 'Ce serveur sert déjà à une autre équipe. Choisissez-en un autre.',
+  codeNeeded: 'Ce serveur est neuf : collez l’adresse entière, avec son code d’installation.',
+  code: 'Le code d’installation de cette adresse n’est pas le bon, ou il a déjà servi. Demandez-en un autre à la personne qui gère le serveur.',
+  onlyAdmin: 'Ce serveur est neuf. Un administrateur de l’équipe doit y passer en premier.',
+  notAdmitted: 'Le serveur de l’équipe ne connaît pas encore cet ordinateur. Un administrateur doit d’abord ouvrir Project OS et échanger.',
+  gone: 'Le serveur de l’équipe n’accepte plus d’envoi de cet ordinateur : il a été retiré de l’équipe.',
+  doorClosed: 'L’invitation n’est plus sur le serveur de l’équipe. Demandez un nouveau code à un administrateur.',
+  denied: 'Le serveur de l’équipe a refusé cet envoi.',
+  locked: 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.',
+  full: 'Le serveur de l’équipe n’a plus assez de place. Prévenez la personne qui le gère.',
+  broken: 'Le serveur de l’équipe a rencontré une erreur. Project OS réessaiera.',
+} as const;
+export type TeamServerCause = keyof typeof TEAM_SERVER_CAUSES;
+
+const KINDS: Partial<Record<TeamServerCause, TeamProblemKind>> = { unreachable: 'unreachable', newer: 'needsUpdate', noTeam: 'unreachable', otherTeam: 'otherTeam', gone: 'readOnly', denied: 'readOnly', full: 'full' };
+export const serverProblem = (why: TeamServerCause): { kind: TeamProblemKind; message: string } => ({ kind: KINDS[why] ?? 'other', message: TEAM_SERVER_CAUSES[why] });
+
+/** Le serveur ne sert pas pour l'instant : le contrat dit `away`, `why` dit pourquoi. */
+export class TeamServerAway extends TeamTransportError {
+  constructor(readonly why: TeamServerCause) {
+    super('away', TEAM_SERVER_CAUSES[why]);
+  }
+}
+/** La même raison, pour un geste de la personne. */
+export const teamServerRefusal = (cause: TeamServerCause): PosError => new PosError(cause === 'address' ? 'VALIDATION' : 'NOT_FOUND', TEAM_SERVER_CAUSES[cause], { reason: 'teamServer', cause });

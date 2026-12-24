@@ -94,6 +94,16 @@ export function stretchFrom(runs: readonly Run[], first: number): { first: numbe
   return { first, last };
 }
 
+/**
+ * Lots de cet ordinateur sans trou. La portée « équipe » se garde depuis le premier ; ailleurs, `first` est ce que sa fiche dit avoir gardé. Une
+ * fiche qui dit plus loin que ses fichiers est fausse.
+ */
+export function stretchOf(scope: string, runs: readonly Run[], first: number): { first: number; last: number } {
+  const there = lastStretch(runs);
+  if (scope === 'team') return stretchFrom(runs, 1);
+  return first >= 1 && (there === null || first <= there.last) ? stretchFrom(runs, first) : (there ?? { first: 1, last: 0 });
+}
+
 /** Répartit des lots en suites. */
 export function cut(from: number, envelopes: readonly Uint8Array[]): { from: number; to: number; envelopes: Uint8Array[] }[] {
   const out: { from: number; to: number; envelopes: Uint8Array[] }[] = [];

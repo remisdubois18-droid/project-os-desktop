@@ -44,9 +44,9 @@ export interface TeamLog {
 
 /** Place de l'équipe, fournie par le lot 4 (dossier partagé), puis par le petit serveur. Ses refus sont des `PosError` lisibles. */
 export interface TeamPlaces {
-  /** Ouvre ce dossier sans rien retenir. `empty` : aucune équipe n'y échange ; `team` : il y en a une, celle de `teamId` s'il est donné. */
+  /** `folderPath` : dossier partagé, ou adresse d'un petit serveur (`openTeamPlace`). Ouvre cette place sans rien retenir. `empty` : aucune équipe n'y échange ; `team` : il y en a une, celle de `teamId` s'il est donné. */
   open(folderPath: string, expect: 'empty' | 'team', at: { teamId: string | null; deviceId: string | null }): Promise<TeamTransport>;
-  /** Retient ce dossier pour la suite, dans la transaction de l'appelant. */
+  /** Retient cette place pour la suite, dans la transaction de l'appelant. */
   adopt(folderPath: string): void;
   /** Oublie la place, dans la transaction de l'appelant. */
   forget(): void;

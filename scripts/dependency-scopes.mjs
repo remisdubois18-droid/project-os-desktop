@@ -5,6 +5,8 @@ export const LAYER_EXTERNAL = {
   // `node:sqlite` (expérimental) est refusé partout : la base passe par `backend/db/sqlite.ts` seulement (D-342, US-014).
   backend: [/^zod$/, /^node:(?!sqlite$)/],
   main: [/^electron$/, /^node:(?!sqlite$)/, /^zod$/],
+  // Petit serveur d'équipe (D-541) : un programme à part, sans dépendance native.
+  'team-server': [/^zod$/, /^node:(?!sqlite$)/],
   preload: [/^electron$/],
   renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
 };
