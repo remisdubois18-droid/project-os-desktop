@@ -201,7 +201,10 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
       const acces = await lance(`[IO.Directory]::GetAccessControl('${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
       expect([...new Set(acces.trim().split(/\s+/))].sort()).toEqual(['S-1-5-18', 'S-1-5-19', 'S-1-5-32-544']);
     }
-    await powershell(join(paquet, 'desinstaller.ps1'));
+    // Comme le dit LISEZ-MOI.txt, des mois plus tard : depuis le dossier à retirer. La fin dit où sont les données.
+    const installe = join(process.env.ProgramFiles!, 'Project OS Serveur');
+    expect(await depuis(installe, '.\\desinstaller.ps1')).toContain(racine);
+    expect(existsSync(installe)).toBe(false);
     // Dossier déjà là sans serveur : jamais repris sans le dire.
     expect(await refus('-Donnees', donnees)).toContain('-Reprendre');
     await powershell(installer, '-Donnees', donnees, '-Reprendre');
@@ -210,6 +213,6 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     const client = new ServerClient(adresse);
     await expect(client.state(jamais)).rejects.toMatchObject({ why: 'unreachable' });
     expect(readFileSync(join(donnees, 'serveur', 'reglages.json'), 'utf8')).toContain(port);
-    expect(existsSync(join(process.env.ProgramFiles!, 'Project OS Serveur'))).toBe(false);
+    expect(existsSync(installe)).toBe(false);
   }, 420_000);
 });
