@@ -398,6 +398,10 @@ function fieldDetails(a: FieldDef, b: FieldDef): string[] {
   if (!same(a.defaultValue, b.defaultValue)) d.push('valeur par défaut modifiée');
   if (!same(a.formula, b.formula)) d.push('formule modifiée');
   if ((a.description ?? '') !== (b.description ?? '')) d.push('description modifiée');
+  if (!same(a.visibleWhen, b.visibleWhen)) d.push('condition d’affichage modifiée');
+  if (!same(a.requiredWhen, b.requiredWhen)) d.push('condition d’obligation modifiée');
+  if (a.format !== b.format || a.unit !== b.unit || a.decimals !== b.decimals) d.push('présentation modifiée');
+  if (a.optionsFrom !== b.optionsFrom) d.push('dépendance de la liste modifiée');
   if (a.min !== b.min || a.max !== b.max || a.refType !== b.refType) d.push('bornes modifiées');
   return d;
 }

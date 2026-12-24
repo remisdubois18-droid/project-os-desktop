@@ -8,17 +8,21 @@ import { AssistantError, TransportError, boundedFetch, type HttpRequestSpec, typ
 /** Taille maximale d'une réponse lue (octets). */
 export const PROVIDER_MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 
+/** Demande arrêtée par la personne pendant l'échange (D-582) : ce qui était déjà parti ne se reprend pas. */
+export const REQUEST_STOPPED = 'Demande arrêtée par vous : la réponse n’est ni attendue ni gardée. Le texte déjà parti reste chez le service.';
+
 export interface HttpResult {
   status: number;
   text: string;
 }
 
-export async function sendHttp(spec: HttpRequestSpec | UploadRequestSpec, timeoutMs: number, maxBytes = PROVIDER_MAX_RESPONSE_BYTES): Promise<HttpResult> {
+export async function sendHttp(spec: HttpRequestSpec | UploadRequestSpec, timeoutMs: number, maxBytes = PROVIDER_MAX_RESPONSE_BYTES, signal?: AbortSignal): Promise<HttpResult> {
   try {
-    const res = await boundedFetch(fetch, spec, { timeoutMs, maxBytes });
+    const res = await boundedFetch(fetch, spec, { timeoutMs, maxBytes, signal });
     return { status: res.status, text: new TextDecoder().decode(res.body) };
   } catch (e) {
     if (!(e instanceof TransportError)) throw e;
+    if (e.kind === 'cancelled') throw new AssistantError('cancelled', REQUEST_STOPPED);
     if (e.kind === 'timeout') throw new AssistantError('timeout', `Aucune réponse complète du fournisseur dans le délai de ${Math.round(timeoutMs / 1000)} s : rien n’a été créé. Réessayez, ou augmentez le délai dans le réglage.`);
     if (e.kind === 'too_large') throw new AssistantError('too_large', `Réponse du fournisseur trop volumineuse (plus de ${Math.round(maxBytes / 1024 / 1024)} Mo) : rien n’a été créé.`);
     throw new AssistantError('network', `Fournisseur injoignable${e.code ? ` (${e.code})` : ''} : vérifiez l’adresse et la connexion réseau. Rien n’a été créé.`);
