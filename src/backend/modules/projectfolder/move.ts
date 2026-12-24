@@ -14,6 +14,7 @@ import { explainCopy, type Content } from '../../shared/files-io';
 import { codeOf } from '../../shared/marker';
 import type { Under } from '../../shared/gestures';
 import { relationOf } from '../../util/folder-relation';
+import { awaitedRefusal, awaitedState, isUnproven } from '../../workspace/awaited-contents';
 import { declaredLostFiles } from '../../workspace/integrity';
 import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import { keptContentsOf, keptName } from '../../workspace/kept-contents';
@@ -235,6 +236,11 @@ export class FolderMoves {
           this.put(projectId, { ...entry, state: 'bound' });
           continue;
         }
+        if ((now === null || file.of === 'attachment') && isUnproven(this.s.db, latest)) {
+          // Son fichier n'est pas arrivé de l'équipe : celui d'ici, du même contenu, est peut-être celui d'un projet gardé pour soi.
+          if (file.of === 'attachment') continue;
+          throw awaitedRefusal(`Le fichier de ${file.label}`, awaitedState(this.s.db, latest.sha256, latest.by) ?? 'coming');
+        }
         const from = now !== null ? file.rel : keptContentsOf(this.s.db)?.holds(latest.sha256) ? keptName(latest.sha256) : latest.rel;
         if (now === null && (await this.originals.content(from)) === null) {
           // Repris d'une copie du projet : ce fichier est introuvable dans le dossier, et son contenu est resté sur l'autre poste. Il est dit manquant.
@@ -244,7 +250,8 @@ export class FolderMoves {
           }
           // Pièce jointe déjà perdue avant ce geste : elle reste dite indisponible, et n'empêche rien.
           if (file.of === 'attachment') continue;
-          throw damaged(file);
+          const awaited = awaitedState(this.s.db, latest.sha256, latest.by);
+          throw awaited === null ? damaged(file) : awaitedRefusal(`Le fichier de ${file.label}`, awaited);
         }
         const copied = await place(from, file, file.wanted, (name) => this.put(projectId, Object.assign(entry, { file_name: name })));
         if (now === null && copied.sha256 !== latest.sha256) {

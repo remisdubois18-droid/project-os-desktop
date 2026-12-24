@@ -12,7 +12,7 @@ import { isAltered } from './kept-contents';
  * module qui l'envoie contrôle à son tour. Un chemin qui sort du dossier des enregistrements est refusé.
  */
 export function soundPath(db: Db, workspaceDir: string, { path, sha256 }: { path: string; sha256: string }): string | null {
-  const kept = keptDocument(db, { rel: path, sha256 });
+  const kept = keptDocument(db, { rel: path, sha256, by: null });
   if (kept !== null) return kept;
   if (!existsSync(path)) return null;
   const real = realpathSync(path);
