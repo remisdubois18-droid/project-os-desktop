@@ -67,9 +67,14 @@ describe('F3D — liste des prêts', () => {
     expect(relayRedoNote(r, true)).toBe('Le fichier de retour n’a pas été écrit : choisissez « Rendre le projet » pour le refaire.');
     expect(relayActions(r, false)).toEqual([]);
     expect(relayRedoNote(r, false)).toBeNull();
-    expect(relayActions(closed(), true)).toEqual([]);
-    expect(relayRedoNote(closed(), true)).toBeNull();
     expect(relayRowView(r).word).toBe('Rendu');
+  });
+  it('une ligne rendue avec son fichier garde « Refaire le retour », seulement si elle est la plus récente et que rien n’est en attente', () => {
+    expect(relayActions(closed(), true)).toEqual(['redoReturn']);
+    expect(relayRedoNote(closed(), true)).toContain(`« ${ACTION_LABEL.redoReturn} »`);
+    expect(relayActions(closed({ filePending: true }), true)).toEqual([]);
+    for (const other of [relayActions(closed(), false), relayActions(closed({ closedReason: 'returned' }), true), relayActions(closed({ role: 'gave' }), true)]) expect(other).toEqual([]);
+    expect(relayRedoNote(closed(), false)).toBeNull();
   });
 });
 
