@@ -21,6 +21,6 @@ export class ProcurementService {
 
   summary(projectId: string): ProcurementSummary {
     const { def } = this.methodOf(projectId);
-    return computeProcurement(def, resolveProcurementConfig(def), this.s.items.list({ projectId }), toIsoDate(new Date(this.s.now())));
+    return computeProcurement(def, resolveProcurementConfig(def), this.s.items.listReadable({ projectId }), toIsoDate(new Date(this.s.now())));
   }
 }

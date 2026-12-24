@@ -3,7 +3,7 @@
  * issue d'un changement exige une demande de changement approuvée ; les références précédentes restent.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { Baseline, BaselineComparison, BaselineItem, BaselineMilestone, Project } from '../../../core/contracts/entities';
+import type { Baseline, BaselineComparison, BaselineItem, BaselineMilestone, Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { compareBaseline, compareMilestones, snapshotItems, snapshotMilestones } from '../../../core/domain/baselines';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
@@ -101,7 +101,7 @@ export class BaselineService {
       // Dates prévues des jalons de phase (écart EC-27) : capturées avec le périmètre.
       const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
       // Coût prévu (EC-55) : totaux du budget quand la méthode le configure, sinon `null` (aucun montant inventé).
-      const budget = this.currentBudget(project, def);
+      const budget = this.currentBudget(project, def, this.s.items.list({ projectId: project.id }));
       const label = params.label.trim();
       const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget };
       return this.insert(project, this.s.newEntityId(), label, params.changeId, snapshot);
@@ -137,14 +137,14 @@ export class BaselineService {
       }
       const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
       const label = params.label.trim();
-      const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget: this.currentBudget(project, def) };
+      const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget: this.currentBudget(project, def, this.s.items.list({ projectId: project.id })) };
       return this.insert(project, this.s.newEntityId(), label, undefined, snapshot);
     });
   }
 
-  private currentBudget(project: Project, def: MethodDefinition) {
+  private currentBudget(project: Project, def: MethodDefinition, items: Item[]) {
     // Audit US-036 (D-335) : la recette unique du budget (pièces d'achat liées comptées), comme le module Finance.
-    return snapshotBudget(projectBudget(def, this.s.items.list({ projectId: project.id }), project.fields));
+    return snapshotBudget(projectBudget(def, items, project.fields));
   }
 
   /**
@@ -157,7 +157,7 @@ export class BaselineService {
     if (!row) throw notFound('Référence', baselineId);
     const snap = parseJson<{ budget?: unknown }>(row.snapshot, {});
     if (!('budget' in snap)) return { captured: false, comparison: null };
-    const current = this.currentBudget(project, this.s.projects.methodOf(project));
+    const current = this.currentBudget(project, this.s.projects.methodOf(project), this.s.items.listReadable({ projectId }));
     const baseline = readBudgetSnapshot(snap.budget);
     if (!baseline && !current) return { captured: true, comparison: null };
     return { captured: true, comparison: compareBudgetSnapshots(baseline, current) };
@@ -179,7 +179,7 @@ export class BaselineService {
       milestones,
       budgetCaptured: cost.captured,
       budget: cost.comparison,
-      ...compareBaseline(def, snap.items, this.s.items.list({ projectId })),
+      ...compareBaseline(def, snap.items, this.s.items.listReadable({ projectId })),
     };
   }
 }

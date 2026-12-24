@@ -218,8 +218,10 @@ export function jsonColumnsToScan(db: Db): string[] {
  * réunion matérialisées à la demande, partages et copies partielles restent exclus.
  * Audio purgé explicitement et captures inachevées ne sont pas des fichiers conservés.
  * Les copies de travail régénérables ne remplacent jamais une version manquante.
+ * Une ligne dont le chemin n'est pas celui d'un fichier rangé ici n'en désigne aucun : elle est passée, sans fermer l'Espace de travail ni
+ * empêcher sa sauvegarde. `onInvalid` : appelé avec sa table, pour la signaler ou refuser une base venue d'ailleurs.
  */
-export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): RequiredFile[] {
+export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments, onInvalid: (table: string) => void = () => {}): RequiredFile[] {
   const declarations = [
     { table: 'document_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
     { table: 'document_template_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
@@ -239,7 +241,8 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
     for (const row of db.all<{ path: string; sha256: string | null; size: number | null }>(`SELECT ${path} AS path, ${hash} AS sha256, ${size} AS size FROM ${quoteIdent(d.table)} WHERE ${path} IS NOT NULL${retained}`)) {
       const rel = `${d.prefix ?? ''}${row.path}`;
       if (!rel.startsWith('files/') || rel.includes('\\') || rel.split('/').some((p) => !p || p === '.' || p === '..') || rel.includes('\0')) {
-        throw invalid('Le chemin d’un fichier conservé est invalide.', { integrity: 'file_path', table: d.table });
+        onInvalid(d.table);
+        continue;
       }
       const bytes = row.size === null ? null : Number(row.size);
       const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table };
