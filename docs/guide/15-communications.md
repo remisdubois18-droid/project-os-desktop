@@ -25,6 +25,9 @@ toujours après l’aperçu exact du message et votre accord ; sans messagerie r
 Valeurs disponibles : projet, étape, date, auteur, avancement, retards, éléments bloqués, décisions attendues, prochaine
 réunion, prochaine action, responsable, retards du responsable, risques ouverts, réunion, version et sections du compte rendu.
 
+Dans les **risques ouverts**, une opportunité n’est ni classée ni comptée avec les risques. Elle suit la liste, sur sa propre ligne :
+« Opportunité : RQ-4 — Subvention possible ».
+
 ## Valeurs absentes
 
 Une valeur qui n’existe pas (pas de réunion à venir, auteur inconnu, risques non configurés…) est écrite **« à compléter »**

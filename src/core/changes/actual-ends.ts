@@ -15,6 +15,7 @@ import type { Change, HistoryEvent, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { isIsoDate, toIsoDate } from '../domain/dates';
 import { isStrictIsoInstant } from '../domain/board-done';
+import { transferTypeKey } from '../finance/budget-transfers';
 import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { withoutUndoneMoves } from '../domain/undone-moves';
 
@@ -104,11 +105,13 @@ export function actualEndRows(
   comparison: ComparisonView | null,
   gap: ((from: string, to: string) => number | undefined) | null,
 ): ActualEndRow[] {
-  const changeTypes = new Set(def.objectTypes.filter((t) => t.traits.includes('change')).map((t) => t.key));
+  // Ni les demandes de changement, ni les virements de budget : ce ne sont pas des travaux.
+  const transferType = transferTypeKey(def);
+  const skipped = new Set(def.objectTypes.filter((t) => t.traits.includes('change') || t.key === transferType).map((t) => t.key));
   const added = new Set(comparison?.added.map((a) => a.id) ?? []);
   const rows: ActualEndRow[] = [];
   for (const i of items) {
-    if (changeTypes.has(i.typeKey) || stateCategory(def, i.typeKey, i.state) !== 'done') continue;
+    if (skipped.has(i.typeKey) || stateCategory(def, i.typeKey, i.state) !== 'done') continue;
     const currentDue = roleDate(findType(def, i.typeKey), i.fields, 'due', 'date');
     let baselineDue: string | null = null;
     const isAdded = added.has(i.id);

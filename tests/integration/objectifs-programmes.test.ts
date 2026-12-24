@@ -78,7 +78,7 @@ describe('programmes et objectifs (D-578)', () => {
     const html = printer.calls[0]!.html;
     expect(html).toContain('Programme : Relation &lt;clients&gt;');
     expect(html).toMatch(/dépassée de 500,00/);
-    expect(html).toMatch(/<td>Dossiers en ligne<\/td><td>Atteint<\/td><td>82,5 %<\/td><td>01\/06\/2031<\/td><td>80 %<\/td>/);
+    expect(html).toMatch(/<td>Dossiers en ligne<\/td><td>Atteint<\/td><td class="n">82,5 %<\/td><td>01\/06\/2031<\/td><td class="n">80 %<\/td>/);
     expect(html).toContain('<td>Téléphonie</td><td>Clôturé</td>');
   });
 

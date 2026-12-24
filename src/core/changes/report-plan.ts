@@ -161,7 +161,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
  * ici) : `named` (personnes nommées), `none` (aucun « A » pour cette demande), `not_covered` (la matrice ne couvre pas ce type de demande),
  * `unread` (liens non lus).
  */
-export type OptionApprover = { kind: 'named'; names: string[] } | { kind: 'none' } | { kind: 'not_covered' } | { kind: 'unread' };
+export type OptionApprover = { kind: 'decider'; name: string } | { kind: 'named'; names: string[] } | { kind: 'none' } | { kind: 'not_covered' } | { kind: 'unread' };
 
 /** Une option : une demande de changement du projet (ses impacts, ses éléments concernés, son statut lu de la décision existante). */
 export interface OptionInput {
@@ -286,7 +286,7 @@ function optionMissing(o: OptionInput, plan: ReportPlan, budget: OptionBudget): 
   else if (budget.kind === 'none' && budget.status === 'unrated') out.push('cost_unrated');
   else if (budget.kind === 'raise' && budget.lineTypes === 0) out.push('no_line_type');
   if (o.approver.kind === 'unread') out.push('approver_unread');
-  else if (o.approver.kind !== 'named') out.push('approver');
+  else if (o.approver.kind !== 'named' && o.approver.kind !== 'decider') out.push('approver');
   return out;
 }
 

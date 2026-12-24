@@ -13,6 +13,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ensureLatest, loadGenerations } from '../../api/load-generations';
 import { askConfirm } from '../../components/confirm-dialog';
+import { focusLost } from '../../components/focus-back';
 import { dropToastsAbout, useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import type { TrashEntry, TrashTarget } from '../../../core/trash';
@@ -286,14 +287,13 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
     const open = Array.from(tableRef.current?.querySelectorAll<HTMLButtonElement>('tr[data-item-id] button[aria-label^="Ouvrir "]') ?? []);
     (open.length > 0 ? open[Math.min(index, open.length - 1)] : heading.current)?.focus();
   };
-  const lost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
 
   useEffect(() => {
     const from = opened.current;
     if (!from || !query.data || rows().some((r) => r.dataset['itemId'] === from.id)) return;
     opened.current = null;
     if (!document.querySelector('[role="dialog"]')) {
-      if (lost()) focusRowAt(from.index);
+      if (focusLost()) focusRowAt(from.index);
       return;
     }
     // La fiche est encore ouverte : à sa fermeture (le dialogue quitte la page), si rien n'a repris le focus, il va à la ligne.
@@ -302,7 +302,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
       if (document.querySelector('[role="dialog"]')) return;
       observer.disconnect();
       watcher.current = null;
-      window.setTimeout(() => lost() && focusRowAt(from.index), 0);
+      window.setTimeout(() => focusLost() && focusRowAt(from.index), 0);
     });
     observer.observe(document.body, { childList: true, subtree: true });
     watcher.current = observer;

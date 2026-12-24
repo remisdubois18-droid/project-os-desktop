@@ -20,10 +20,11 @@ const cspOf = (html: string) => /<meta http-equiv="Content-Security-Policy" cont
 describe('TB-7 — document sans image : à l’octet près comme avant', () => {
   // Empreintes de `schemas-t0-print-figures` (relevées avant tout ajout à `print-html.ts`) et de la tête `4a8039523`.
   // Le texte d’exemple a changé (D-512) : empreintes relevées de nouveau sur cette même tête, avec le nouveau texte.
+  // Registres-4 : la feuille de style ne coupe plus les mots et la classe « n » garde une référence entière ; le reste est identique.
   it.each([
-    ['document à deux tables', PLAIN, 'ab68f547e267391714d93863e0d4f144c7b80db4d3566c3eedec0b24cb3a97b1'],
-    ['vue de la méthode', VIEW, 'ec426b4a03e16f179aa20bb324d82cda07a26bf9fd43052e6069265fd5d82aa0'],
-    ['tableau blanc sans image en figure', { title: 'T', tables: [], footer: 'F', figures: [{ model: sampleWhiteboard(), heading: 'Atelier' }] } satisfies PrintDocument, 'ed3b708385d3482316752401e4e9e2e04ec9bb6108ec5c85536c2518ca4d29bf'],
+    ['document à deux tables', PLAIN, '26e8ad2a4ccfd1076b61f87ee23aa44c725ac6ecbaa702d41e65686327885b74'],
+    ['vue de la méthode', VIEW, '0a62715c457a5b0d9e6ec4b21fd29103847a9ef5f37292accc8fd03c8bc1916d'],
+    ['tableau blanc sans image en figure', { title: 'T', tables: [], footer: 'F', figures: [{ model: sampleWhiteboard(), heading: 'Atelier' }] } satisfies PrintDocument, '2862d19669680971ddac70f8b07170972e23a28cad1ed507a8134f7b8e54b7b4'],
   ])('%s', (_name, doc, expected) => {
     const html = printHtml(doc);
     expect(sha(html)).toBe(expected);

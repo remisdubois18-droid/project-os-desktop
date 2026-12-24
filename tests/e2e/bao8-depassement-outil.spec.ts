@@ -3,7 +3,7 @@
  * - la cause s'écrit **dans la boîte de l'onglet Budget** (« Écrire la cause… », plus par le pont) : l'alerte disparaît de
  *   l'onglet et de l'encart « Budget » du tableau de bord ;
  * - « Marquer vu » sur une cause facultative ;
- * - payé augmenté dans la fiche de la ligne : l'alerte revient avec la somme nouvelle (« revenue : traitée pour 500 € ») ;
+ * - payé augmenté dans la fiche de la ligne : l'alerte revient avec la somme nouvelle (« revenu : traité pour 500 € ») ;
  * - export relu (cause, coût en nombre, origine, « vu »).
  * Le cas du compte qui ne lit pas la ligne a été retiré avec le travail en équipe (D-313).
  * Relance 2 de 4a (D-271, réponse 15) : exemple 15 — « vu » pour 500 €, avoir saisi dans la fiche de la ligne (payé
@@ -103,7 +103,7 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   await dialog.getByLabel('Montant payé').fill('6800');
   await enregistrerEtFermer(dialog);
   await expect(dialog).toBeHidden();
-  await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]')).toHaveText(/^Dépassement de 800,00\s€ — revenue : traitée pour 500,00\s€$/);
+  await expect(lineRow(page, 'Licences').locator('[data-finance="depassement-etat"]')).toHaveText(/^Dépassement de 800,00\s€ — revenu : traité pour 500,00\s€$/);
   await expect(alertes).toContainText(/« Licences » : payé 6\s800,00\s€ au-delà du commandé 6\s000,00\s€ — dépassement de 800,00\s€/);
   await lineRow(page, 'Licences').scrollIntoViewIfNeeded();
   await shot(page, 'bao8-depassement-revenu', { hideNotifications: true });

@@ -11,7 +11,7 @@
  */
 import type { PlanningCalendar, PlanningCalendarKey, PlanningDays, PlanningRow } from '../contracts/api/planning';
 import type { Item } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { assigneeOf } from '../reminders/compute';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { findType, roleDate } from './method-model';
@@ -63,9 +63,17 @@ export function nonWorkingSpans(cal: WorkCalendar, from: string, to: string): Of
   return fuse(days);
 }
 
+/** Une décision tient en un jour au planning, même avec une date limite (aussi à la référence, `reference-spans.ts`). */
+export const oneDayDecision = (type: ObjectTypeDef | undefined): boolean => !!type?.traits.includes('decision') && !type.roles?.start;
+
 /** Dates propres d'un élément au planning ; `null` sans date. Un parent est montré autrement : `shownSpans` (`wbs-rollup.ts`). */
 export function planningSpan(def: MethodDefinition, item: Item): { start: string; end: string } | null {
   const type = findType(def, item.typeKey);
+  // Une décision tient en un jour : le sien, sinon sa date limite ; jamais une barre de l'un à l'autre.
+  if (oneDayDecision(type)) {
+    const day = roleDate(type, item.fields, 'date', 'due');
+    return day ? { start: day, end: day } : null;
+  }
   const start = roleDate(type, item.fields, 'start', 'date', 'due');
   const end = roleDate(type, item.fields, 'due', 'date', 'start');
   if (!start || !end) return null;

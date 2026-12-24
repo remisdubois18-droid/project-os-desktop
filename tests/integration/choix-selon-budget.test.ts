@@ -156,7 +156,7 @@ describe('choix selon le budget (D-576)', () => {
     const html = printer.calls[0]!.html;
     expect(html).toContain('Essai &lt;1&gt;');
     expect(html).toContain('2 éléments retenus sur 4');
-    expect(html).toMatch(/<td>Non<\/td><td>—<\/td><td>Sans budget<\/td><td>Projet<\/td><td>100 %<\/td><td>—<\/td><td>—<\/td><td>Coût à renseigner<\/td>/);
+    expect(html).toMatch(/<td>Non<\/td><td>—<\/td><td>Sans budget<\/td><td>Projet<\/td><td class="n">100 %<\/td><td>—<\/td><td>—<\/td><td>Coût à renseigner<\/td>/);
   });
 
   it('effacement définitif d’un projet : retiré des essais et des arbitrages', async () => {

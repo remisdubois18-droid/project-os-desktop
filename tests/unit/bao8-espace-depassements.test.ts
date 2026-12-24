@@ -1,7 +1,7 @@
 /**
  * BAO-8, étape 4d (D-271, réponse 14 ; UC-18, UC-37, UC-08) — espace des dépassements : reconstruction pure des dépassements
  * passés et présents d'une ligne depuis les événements de son historique (`budgetOverrunEpisodes`), données de la section
- * (`budgetOverrunSection`) et tableau « Dépassements » de l'export. Événements écrits À LA MAIN d'après la fiche
+ * (`budgetOverrunSection`) et tableau « Payé au-delà du commandé » de l'export. Événements écrits À LA MAIN d'après la fiche
  * (`docs/chantiers/BAO-8-BUDGET-COMPLET.md`, « Étape 4d ») :
  * - un dépassement apparaît quand payé > commandé (vide compté 0) d'une ligne non annulée ; il ne prend fin, et le suivant
  *   n'est nouveau, que par la marque « dépassement disparu » (réponses 13, 15, 16) ;
@@ -243,11 +243,11 @@ describe('4d — retour exact aux montants du geste (réponses 17 et 18, R1)', (
 });
 
 describe('4d — gestes : hausse, causes successives, auteur de chaque geste', () => {
-  it('hausse dans un même dépassement : « dépassement le plus haut » 800 €, état présent « revenue : traitée pour 500 € », un seul dépassement', () => {
+  it('hausse dans un même dépassement : « dépassement le plus haut » 800 €, état présent « revenu : traité pour 500 € », un seul dépassement', () => {
     const { eps, texts } = episodes([created('2026-03-01', 'A', F0), upd('2026-03-03', 'A', SEEN), upd('2026-03-20', 'B', { montant_realise: [6500, 6800] }), upd('2026-03-25', 'B', { montant_realise: [6800, 6700] })]);
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ highest: 800, present: true });
-    expect(texts[0]).toContain('présent : de 700,00 € — revenue : traitée pour 500,00 €');
+    expect(texts[0]).toContain('présent : de 700,00 € — revenu : traité pour 500,00 €');
   });
 
   it('(57) causes successives d’un même dépassement : toutes gardées, dans l’ordre ; (56) chaque geste à l’auteur de SON événement', () => {
@@ -441,17 +441,17 @@ describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors d
     const summary = summaryOf([item('LB-3', today(events).fields)]);
     const overruns = budgetOverrunSection(def, summary, new Map([['id-LB-3', events]]));
     const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns });
-    const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Dépassements ('))!.rows.map((r) => r.map(norm));
+    const rows = d.tables.find((t) => (t.heading ?? '').startsWith('Payé au-delà du commandé ('))!.rows.map((r) => r.map(norm));
     expect(rows.map((r) => [r[0], r[6], r[10], r[11]])).toEqual([['LB-3', 'Marque retirée', 'Zoé', '12/04/2026']]);
   });
 
-  it('(79) geste écrit hors dépassement, puis dépassement : rattaché au dépassement qui suit, « écrit le … avant le dépassement » ; la ligne dit « revenue : traitée pour 10 € »', () => {
+  it('(79) geste écrit hors dépassement, puis dépassement : rattaché au dépassement qui suit, « écrit le … avant le dépassement » ; la ligne dit « revenu : traité pour 10 € »', () => {
     const { line, eps, texts } = episodes([
       created('2026-03-01', 'A', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 5000 }),
       upd('2026-03-02', 'B', { [T.cause]: [null, 'Port'], [T.treated]: [null, 10], [T.committed]: [null, 6000] }),
       upd('2026-03-05', 'C', { montant_realise: [5000, 6400] }),
     ]);
-    expect(norm(paidOverrunLabel(line, money) ?? '')).toMatch(/revenue.*traitée pour 10,00 €/);
+    expect(norm(paidOverrunLabel(line, money) ?? '')).toMatch(/revenu.*traité pour 10,00 €/);
     expect(eps).toHaveLength(1);
     expect(eps[0]).toMatchObject({ appearedAt: '2026-03-05T10:00:00.000Z', paidAtAppearance: 6400, committedAtAppearance: 6000, highest: 400, present: true });
     expect(eps[0]!.gestures).toEqual([{ at: '2026-03-02T10:00:00.000Z', by: 'B', kind: 'cause', cause: 'Port', cost: null, treatedFor: 10, beforeOverrun: true }]);
@@ -474,8 +474,8 @@ describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors d
     expect(section.episodes).toEqual([]);
     expect(section.loose).toEqual([{ lineId: 'id-LB-3', ref: 'LB-3', title: 'Licences', gestures: replay.loose }]);
     const { doc: d } = budgetExportDocument({ summary, projectName: 'P', projectCode: null, today: '2026-11-25', footer: 'f', overruns: section });
-    const t = d.tables.find((x) => (x.heading ?? '').startsWith('Dépassements ('))!;
-    expect(t.heading).toBe('Dépassements (0)');
+    const t = d.tables.find((x) => (x.heading ?? '').startsWith('Payé au-delà du commandé ('))!;
+    expect(t.heading).toBe('Payé au-delà du commandé (0)');
     expect(t.rows.map((r) => r.map(norm))).toEqual([['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Port', '—', '10,00 €', 'B', '02/03/2026', '—', 'geste sans dépassement']]);
   });
 
@@ -501,7 +501,7 @@ describe('4d, relance 1 — marque retirée à la main (m2, D25 a), geste hors d
   });
 });
 
-describe('4d — export : tableau « Dépassements »', () => {
+describe('4d — export : tableau « Payé au-delà du commandé »', () => {
   const doc = (history: Map<string, HistoryEvent[]> | null | undefined, items = [item('LB-3', today(example14()).fields), item('LB-10', F0, 'demande', 'Serveurs')]) => {
     const summary = summaryOf(items);
     const overruns = history === undefined ? undefined : budgetOverrunSection(def, summary, history);
@@ -513,22 +513,22 @@ describe('4d — export : tableau « Dépassements »', () => {
   it('après les lignes : une ligne par geste, une ligne pour un dépassement sans geste ; colonnes de la fiche', () => {
     const { doc: d } = doc(hist());
     const headings = d.tables.map((t) => t.heading ?? '');
-    const at = headings.findIndex((h) => h.startsWith('Dépassements'));
+    const at = headings.findIndex((h) => h.startsWith('Payé au-delà du commandé'));
     expect(headings[at - 1]).toMatch(/^Lignes \(/);
     const t = d.tables[at]!;
-    expect(t.heading).toBe('Dépassements (3)');
+    expect(t.heading).toBe('Payé au-delà du commandé (3)');
     expect(t.columns).toEqual(COLUMNS);
     expect(t.rows.map((r) => r.map(norm))).toEqual([
       ['LB-3', 'Licences', '01/03/2026', '6 500,00 €', '6 000,00 €', '500,00 €', 'Vu', '—', '—', '500,00 €', 'Compte A', '03/03/2026', '10/04/2026', 'commande relevée'],
       ['LB-3', 'Licences', '02/05/2026', '7 300,00 €', '7 000,00 €', '300,00 €', 'Cause écrite', 'Frais de port', '—', '300,00 €', 'Compte B', '05/05/2026', '—', 'présent : expliqué'],
       ['LB-10', 'Serveurs', '01/02/2026', '6 500,00 €', '6 000,00 €', '500,00 €', '—', '—', '—', '—', '—', '—', '—', 'présent : de 500,00 €'],
     ]);
-    expect(headings.some((h) => h.startsWith('Dépassements — historique'))).toBe(false);
+    expect(headings.some((h) => h.startsWith('Payé au-delà du commandé — historique'))).toBe(false);
   });
 
   it('(58) montants en cellules nombre au format de la devise, dates en dates, « — » jamais typé', () => {
     const { doc: d, typed } = doc(hist());
-    const at = d.tables.findIndex((t) => t.heading?.startsWith('Dépassements'));
+    const at = d.tables.findIndex((t) => t.heading?.startsWith('Payé au-delà du commandé'));
     const row = typed.tables[at]![0]!;
     expect(row[2]).toEqual({ kind: 'date', value: '2026-03-01' });
     expect([row[3], row[4], row[5], row[9]]).toEqual([{ kind: 'amount', value: 6500 }, { kind: 'amount', value: 6000 }, { kind: 'amount', value: 500 }, { kind: 'amount', value: 500 }]);
@@ -546,7 +546,7 @@ describe('4d — export : tableau « Dépassements »', () => {
       upd('2026-04-20', 'B', { montant_realise: [6300, 6500], [T.gone]: [true, null] }),
     ];
     const { doc: d } = doc(new Map([['id-LB-3', events]]), [item('LB-3', today(events).fields)]);
-    const t = d.tables.find((x) => x.heading?.startsWith('Dépassements'))!;
+    const t = d.tables.find((x) => x.heading?.startsWith('Payé au-delà du commandé'))!;
     const col = (n: string) => t.columns.indexOf(n);
     expect(t.rows.map((r) => [r[col('Apparu le')], r[col('Disparu le')], r[col('Raison')]])).toEqual([
       ['01/03/2026', '10/04/2026', 'revenu aux montants du geste le 20/04/2026 ; présent : vu'],
@@ -556,9 +556,9 @@ describe('4d — export : tableau « Dépassements »', () => {
 
   it('(54, 59) sans historique : état présent seulement (cause, coût, « vu » de la ligne), la phrase dans un bloc à part, aucun geste passé', () => {
     const { doc: d, typed } = doc(null);
-    const at = d.tables.findIndex((t) => t.heading?.startsWith('Dépassements ('));
+    const at = d.tables.findIndex((t) => t.heading?.startsWith('Payé au-delà du commandé ('));
     const t = d.tables[at]!;
-    expect(t.heading).toBe('Dépassements (2)');
+    expect(t.heading).toBe('Payé au-delà du commandé (2)');
     expect(t.columns).toEqual(COLUMNS);
     expect(t.rows.map((r) => r.map(norm))).toEqual([
       ['LB-3', 'Licences', '—', '—', '—', '—', 'Cause écrite', 'Frais de port', '—', '300,00 €', '—', '—', '—', 'présent : expliqué'],
@@ -566,22 +566,22 @@ describe('4d — export : tableau « Dépassements »', () => {
     ]);
     expect(typed.tables[at]![0]![9]).toEqual({ kind: 'amount', value: 300 });
     const notice = d.tables[at + 1]!;
-    expect([notice.heading, notice.columns, notice.rows]).toEqual(['Dépassements — historique', ['Message'], [[BUDGET_OVERRUN_NOT_IN_FILE]]]);
+    expect([notice.heading, notice.columns, notice.rows]).toEqual(['Payé au-delà du commandé — historique', ['Message'], [[BUDGET_OVERRUN_NOT_IN_FILE]]]);
     const all = JSON.stringify(d);
     expect(all).not.toContain('Compte A');
     expect(all).not.toContain('03/03/2026');
     expect(all).not.toContain('commande relevée');
   });
 
-  it('section non fournie (appel d’avant l’étape 4d) : le document est celui d’avant, sans tableau « Dépassements »', () => {
+  it('section non fournie (appel d’avant l’étape 4d) : le document est celui d’avant, sans tableau « Payé au-delà du commandé »', () => {
     const { doc: d } = doc(undefined);
-    expect(d.tables.some((t) => t.heading?.startsWith('Dépassements'))).toBe(false);
+    expect(d.tables.some((t) => t.heading?.startsWith('Payé au-delà du commandé'))).toBe(false);
   });
 
-  it('aucun dépassement : tableau vide « Dépassements (0) », sans ligne', () => {
+  it('aucun dépassement : tableau vide « Payé au-delà du commandé (0) », sans ligne', () => {
     const items = [item('LB-2', { montant_prevu: 100, montant_engage: 100, montant_realise: 50 })];
     const { doc: d } = doc(new Map(), items);
-    const t = d.tables.find((x) => x.heading?.startsWith('Dépassements'))!;
-    expect([t.heading, t.rows]).toEqual(['Dépassements (0)', []]);
+    const t = d.tables.find((x) => x.heading?.startsWith('Payé au-delà du commandé'))!;
+    expect([t.heading, t.rows]).toEqual(['Payé au-delà du commandé (0)', []]);
   });
 });

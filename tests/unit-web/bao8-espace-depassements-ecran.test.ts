@@ -1,5 +1,5 @@
 /**
- * BAO-8, étape 4d (D-271, réponse 14 ; UC-18, UC-37, UC-08) — section « Dépassements » de l'onglet Budget, rendue
+ * BAO-8, étape 4d (D-271, réponse 14 ; UC-18, UC-37, UC-08) — section « Payé au-delà du commandé » de l'onglet Budget, rendue
  * (`react-dom/server`) à partir du vrai calcul (`computeBudget`) et d'événements écrits à la main :
  * - repliée : l'état présent (lu sur le budget) et « Afficher les dépassements passés » ; **aucun appel** `history.list` ;
  * - ouverte, l'historique est lu ligne par ligne, sans `projectId` ;
@@ -100,12 +100,12 @@ describe('4d — lecture de l’historique seulement à l’ouverture', () => {
   });
 });
 
-describe('4d — section « Dépassements »', () => {
+describe('4d — section « Payé au-delà du commandé »', () => {
   it('repliée : état présent des lignes en dépassement, par référence ; bouton « Afficher les dépassements passés » ; ni geste ni date', () => {
     const html = view({});
     const text = plain(html);
     expect(html).toContain('data-finance="depassements"');
-    expect(text).toContain('Dépassements (2)');
+    expect(text).toContain('Payé au-delà du commandé (2)');
     expect(text.indexOf('LB-3')).toBeLessThan(text.indexOf('LB-10'));
     expect(text).toContain('LB-3 « Licences » — dépassement présent : expliqué');
     expect(text).toContain('LB-10 « Serveurs » — dépassement présent : de 500,00 €');
@@ -119,7 +119,7 @@ describe('4d — section « Dépassements »', () => {
 
   it('(62) repliée : un historique déjà reçu (lecture d’avant) n’est pas montré — état présent seulement', () => {
     const text = plain(view({ open: false, past: history() }));
-    expect(text).toContain('Dépassements (2)');
+    expect(text).toContain('Payé au-delà du commandé (2)');
     expect(text).toContain('LB-3 « Licences » — dépassement présent : expliqué');
     expect(text).not.toContain('apparu le');
     expect(text).not.toContain('Compte A');
@@ -129,7 +129,7 @@ describe('4d — section « Dépassements »', () => {
   it('ouverte, historique lu : exemple de la réponse 14, ordre par référence puis par date, textes, limite dite', () => {
     const html = view({ open: true, past: history() });
     const text = plain(html);
-    expect(text).toContain('Dépassements (3)');
+    expect(text).toContain('Payé au-delà du commandé (3)');
     const a = 'LB-3 « Licences » — dépassement apparu le 01/03/2026 (payé 6 500,00 €, commandé 6 000,00 €), « vu » pour 500,00 € le 03/03/2026 par Compte A, disparu le 10/04/2026 (commande relevée)';
     const b = 'dépassement apparu le 02/05/2026 (payé 7 300,00 €, commandé 7 000,00 €), cause « Frais de port » le 05/05/2026 par Compte B, présent : expliqué';
     const c = 'LB-10 « Serveurs » — dépassement apparu le 01/02/2026 (payé 6 500,00 €, commandé 6 000,00 €), présent : de 500,00 €';
@@ -151,14 +151,14 @@ describe('4d — section « Dépassements »', () => {
   it('(51) un historique donné pour une ligne absente du budget n’est jamais montré', () => {
     const only = computeBudget(def, resolveFinanceConfig(def), [item('LB-10', F0, 'Serveurs')], {});
     const text = plain(view({ summary: only, open: true, past: history() }));
-    expect(text).toContain('Dépassements (1)');
+    expect(text).toContain('Payé au-delà du commandé (1)');
     expect(text).not.toContain('LB-3');
     expect(text).not.toContain('Frais de port');
   });
 
   it('aucun dépassement : « Aucun dépassement du payé au-delà du commandé. »', () => {
     const none = computeBudget(def, resolveFinanceConfig(def), [item('LB-2', { montant_prevu: 100, montant_engage: 100, montant_realise: 50 })], {});
-    expect(plain(view({ summary: none }))).toContain('Dépassements (0) Aucun dépassement du payé au-delà du commandé');
+    expect(plain(view({ summary: none }))).toContain('Payé au-delà du commandé (0) Aucun');
   });
 });
 
@@ -198,7 +198,7 @@ describe('4d, relance 1 — vue : geste sans dépassement, « Actualiser »', ()
     ]);
     const text = plain(view({ summary: only, open: true, past }));
     expect(text).toContain('LB-2 « Sans dépassement » — geste sans dépassement : cause « Port » le 02/03/2026 par Compte B');
-    expect(text).toContain('Dépassements (0)');
+    expect(text).toContain('Payé au-delà du commandé (0)');
   });
 
   it('« Actualiser » : montré section ouverte seulement', () => {

@@ -11,13 +11,14 @@
  *   le noyau et gardé, avec son lien), puis `links.delete` du lien posé.
  * Les écritures passent par la fonction `call` donnée. Le noyau contrôle chaque appel.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
 import type { FieldValue, Item, Link, Project } from '../../core/contracts/entities';
 import type { MethodDefinition } from '../../core/contracts/method';
 import { hasItemRight, itemRightNote } from '../../core/domain/project-writable';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import { atomicWhy, toApiError, undoNotSavedSentence, withBatch, type Atomic } from '../api/client';
+import { focusAfterGesture } from './gesture-focus';
 import { plural } from './text';
 import { Button } from './ui';
 
@@ -190,6 +191,8 @@ export interface LinkedViewProps {
   offered?: boolean | undefined;
   /** Pourquoi « Annuler » est grisé : mettre à la corbeille demande la Suppression dans un projet partagé (D-535). */
   undoNote?: string | null | undefined;
+  /** Zone du geste : le focus y reste quand son bouton est remplacé. */
+  box?: RefObject<HTMLDivElement | null> | undefined;
   onCreate: () => void;
   onRelink: () => void;
   onUndo: () => void;
@@ -212,7 +215,7 @@ export function LinkedCreateView(p: LinkedViewProps) {
   );
   if (item && s.phase === 'linked') {
     return (
-      <div className="linked-create" role="status" aria-live="polite">
+      <div ref={p.box} className="linked-create" role="status" aria-live="polite">
         <span>
           Élément {item.ref} créé et relié à {p.sourceRef}.{p.note ? ` ${p.note}` : ''}
         </span>{' '}
@@ -223,7 +226,7 @@ export function LinkedCreateView(p: LinkedViewProps) {
   }
   if (item && s.phase === 'unlinked') {
     return (
-      <div className="linked-create" role="alert">
+      <div ref={p.box} className="linked-create" role="alert">
         <span>
           Élément {item.ref} créé, mais le lien avec {p.sourceRef} n’a pas été posé{s.error ? ` : ${s.error}` : ''}.
         </span>{' '}
@@ -236,7 +239,7 @@ export function LinkedCreateView(p: LinkedViewProps) {
   }
   if (item && s.phase === 'kept') {
     return (
-      <div className="linked-create" role="status" aria-live="polite">
+      <div ref={p.box} className="linked-create" role="status" aria-live="polite">
         <span>Élément {item.ref} modifié depuis sa création : il est gardé, avec son lien.</span> {open}
       </div>
     );
@@ -249,7 +252,7 @@ export function LinkedCreateView(p: LinkedViewProps) {
     </Button>
   );
   return (
-    <div className="linked-create">
+    <div ref={p.box} className="linked-create">
       {button}
       {s.phase === 'failed' && (
         <span role="alert" className="small">
@@ -272,22 +275,32 @@ export function LinkedCreateView(p: LinkedViewProps) {
 export const linkedRights = (project: Pick<Project, 'teamRights'>, def: MethodDefinition, typeKey: string) => ({ offered: hasItemRight(project, def, typeKey), undoNote: itemRightNote(project, def, typeKey, 'delete') });
 
 /** Geste complet : état gardé par la ligne, une `LinkedCreation` par geste (verrou compris). */
-export function LinkedCreate(p: Omit<LinkedViewProps, 'snapshot' | 'busy' | 'onCreate' | 'onRelink' | 'onUndo'> & { call: LinkedCall; input: () => LinkedInput | null }) {
+export function LinkedCreate(p: Omit<LinkedViewProps, 'snapshot' | 'busy' | 'box' | 'onCreate' | 'onRelink' | 'onUndo'> & { call: LinkedCall; input: () => LinkedInput | null }) {
   const [snapshot, setSnapshot] = useState<LinkedSnapshot>(IDLE);
   const [busy, setBusy] = useState(false);
   const ref = useRef<LinkedCreation | null>(null);
   if (!ref.current) ref.current = new LinkedCreation(p.call, setSnapshot, withBatch as unknown as Atomic<LinkedCall>);
   const g = ref.current;
+  const box = useRef<HTMLDivElement>(null);
+  const pressed = useRef<Element | null>(null);
   const run = (step: () => Promise<LinkedSnapshot>) => {
     if (g.busy) return;
+    pressed.current = document.activeElement;
     setBusy(true);
     void step().finally(() => setBusy(false));
   };
+  // Geste fini et affiché : « Ouvrir … », ou le geste de nouveau offert après « Annuler », prend le focus du bouton pressé.
+  useEffect(() => {
+    if (busy || !pressed.current) return;
+    focusAfterGesture(box.current, pressed.current);
+    pressed.current = null;
+  }, [busy]);
   return (
     <LinkedCreateView
       {...p}
       snapshot={snapshot}
       busy={busy}
+      box={box}
       onCreate={() => {
         const input = p.input();
         if (input) run(() => g.create(input));

@@ -53,7 +53,7 @@ export interface BudgetTypeConfig {
   /** D-571 : champs `number` quantité et prix unitaire ; leur produit est le prévu d'une ligne dont le montant prévu est vide. */
   quantityField?: string | undefined;
   unitPriceField?: string | undefined;
-  /** D-571 : champ `date` du paiement prévu, qui place le prévu sur la courbe des dépenses ; vide : date de la ligne. */
+  /** D-571 : champ `date` du paiement prévu, qui place le prévu et le coût final estimé (courbe et années) ; vide : date de la ligne. */
   plannedDateField?: string | undefined;
 }
 
@@ -169,7 +169,7 @@ export interface BudgetLine {
   /** Montants qui dépassent le prévu de la ligne. */
   overruns: ('committed' | 'actual')[];
   /* BAO-8 — prévision (toujours remplis par `computeBudget` ; facultatifs pour les lecteurs plus anciens). */
-  /** Date de la ligne (AAAA-MM-JJ) et son année civile ; `null` sans date. */
+  /** Date de la ligne (AAAA-MM-JJ), `null` sans date ; année civile de son prévu : celle de `plannedDate`, sinon de `date`. */
   date?: string | null;
   year?: number | null;
   /** Clé et libellé de la nature (champ `natureField`) ; `null` sans valeur. */
