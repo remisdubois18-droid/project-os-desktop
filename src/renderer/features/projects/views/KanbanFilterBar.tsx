@@ -153,6 +153,17 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
             {summary && <span className="kanban-filter-summary">{summary}</span>}
           </p>
         )}
+        {/* Frise (D-514) : une personne se choisit d'un clic ; le filtre est celui de la fenêtre « Filtrer ». */}
+        {!otherView && shared && people.length > 1 && (
+          <div className="kanban-people" role="group" aria-label={PEOPLE_ROW}>
+            {people.map((p) => (
+              <button key={p} type="button" className="kanban-people-one" title={p} aria-pressed={filter.people.includes(p)} onClick={() => set({ people: toggle(filter.people, p, !filter.people.includes(p)) })}>
+                <Avatar name={p} />
+                <span className="sr-only">{p}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {/* DSA-02 : en petite fenêtre, les autres outils de la vue se rangent sous « Outils ». */}
         {(inline || extra) && (
           <SmallWindowGroup label="Outils" testId="view-tools">
@@ -168,20 +179,6 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
             {condition.on ? VIEW_CONDITION_LIFT : VIEW_CONDITION_APPLY}
           </button>
         </p>
-      )}
-      {/* Frise (D-514) : une personne se choisit d'un clic ; le filtre est celui de la fenêtre « Filtrer ». */}
-      {!otherView && shared && people.length > 1 && (
-        <div className="kanban-people" role="group" aria-label={PEOPLE_ROW}>
-          <span className="small muted" aria-hidden="true">
-            {PEOPLE_ROW}
-          </span>
-          {people.map((p) => (
-            <button key={p} type="button" className="kanban-people-one" title={p} aria-pressed={filter.people.includes(p)} onClick={() => set({ people: toggle(filter.people, p, !filter.people.includes(p)) })}>
-              <Avatar name={p} />
-              <span className="sr-only">{p}</span>
-            </button>
-          ))}
-        </div>
       )}
       {keys && (
         <p className={keys.notice ? 'small muted' : 'sr-only'} role="status" data-testid="kanban-filter-notice">

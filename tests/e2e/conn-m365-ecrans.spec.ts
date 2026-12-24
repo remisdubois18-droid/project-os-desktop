@@ -238,9 +238,13 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     // 6. Déconnexion puis retrait, depuis « Connecteurs ».
     await rubrique(page, 'Connecteurs');
     const again = page.locator('[data-m365-account="Compte de Camille"]');
-    await again.getByRole('button', { name: 'Déconnecter' }).click();
+    const others = again.getByRole('button', { name: 'Autres gestes pour « Compte de Camille »' });
+    await others.click();
+    await again.getByRole('menuitem', { name: 'Déconnecter' }).click();
     await expect(again).toContainText('Non connecté');
-    await again.getByRole('button', { name: 'Retirer le compte' }).click();
+    await others.click();
+    await expect(again.getByRole('menuitem', { name: 'Déconnecter' })).toHaveCount(0);
+    await again.getByRole('menuitem', { name: 'Retirer le compte' }).click();
     await expect(page.locator('[data-m365-panel]')).toHaveCount(0);
     // Compte retiré : le panneau « Outlook » de la réunion ne rend plus rien.
     await ouvrirProjet(page, 'Intranet');

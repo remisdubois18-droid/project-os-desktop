@@ -38,15 +38,13 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
   const diagrams = list.data ?? [];
   return (
     <div data-testid="diagrams-tab">
-      <div className="diagrams-toolbar">
-        <h2 className="diagrams-toolbar-title">Schémas</h2>
-        <span className="diagrams-toolbar-spacer" />
-        {writable && (
+      {writable && (
+        <div className="diagrams-toolbar">
           <Button variant="primary" onClick={() => setCreating(true)} data-testid="diagram-new">
             Nouveau schéma
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       <ErrorBanner error={list.error} />
       {list.loading && !list.data ? (
         <Spinner />

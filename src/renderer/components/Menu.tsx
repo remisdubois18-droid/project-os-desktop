@@ -71,7 +71,10 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
     l.style.overflowY = 'auto';
     const w = l.offsetWidth;
     const h = l.offsetHeight;
-    const left = Math.min(Math.max(MARGIN, r.right - w), Math.max(MARGIN, window.innerWidth - w - MARGIN));
+    // Un bouton trop près de la barre de gauche ouvre sa liste vers la droite, au lieu de recouvrir la barre.
+    const pageLeft = t.closest('main')?.getBoundingClientRect().left ?? 0;
+    const wanted = r.right - w < pageLeft ? r.left : r.right - w;
+    const left = Math.min(Math.max(MARGIN, wanted), Math.max(MARGIN, window.innerWidth - w - MARGIN));
     let top = r.bottom + GAP;
     if (top + h > window.innerHeight - MARGIN) top = r.top - GAP - h >= MARGIN ? r.top - GAP - h : Math.max(MARGIN, window.innerHeight - MARGIN - h);
     l.style.left = `${left}px`;
@@ -175,8 +178,11 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
           ref={list}
           {...(floating ? { style: { position: 'fixed', right: 'auto', top: 0, left: 0, margin: 0 } } : {})}
         >
-          {entries.map((entry) => {
-            const reasonId = `${listId}-${entry.key}-why`;
+          {entries.map((entry, i) => {
+            // Une même raison sur des entrées qui se suivent ne s'écrit qu'une fois, sous la dernière ; chacune la lit.
+            let last = i;
+            while (entry.disabled && entries[last + 1]?.disabled === entry.disabled) last++;
+            const reasonId = `${listId}-${entries[last]!.key}-why`;
             return (
               <li key={entry.key} role="none">
                 {entry.separatorBefore && <hr role="separator" style={{ margin: '4px 0', border: 0, borderTop: '1px solid var(--border)' }} />}
@@ -184,7 +190,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
                   type="button"
                   role="menuitem"
                   {...(entry.testId ? { 'data-testid': entry.testId } : {})}
-                  {...(entry.disabled ? { 'aria-disabled': 'true' as const, 'aria-describedby': reasonId } : {})}
+                  {...(entry.disabled ? { 'aria-disabled': 'true' as const, 'aria-describedby': reasonId, style: { color: 'var(--muted)', cursor: 'default' } } : {})}
                   onClick={() => {
                     if (entry.disabled) return;
                     // Le focus revient d'abord au bouton : une fenêtre ouverte par le choix le lui rendra à sa fermeture.
@@ -196,7 +202,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
                 >
                   {entry.label}
                 </button>
-                {entry.disabled && (
+                {entry.disabled && last === i && (
                   <span id={reasonId} className="small muted" style={{ display: 'block', padding: '0 10px 6px' }}>
                     {entry.disabled}
                   </span>
