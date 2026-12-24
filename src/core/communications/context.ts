@@ -3,9 +3,11 @@
  * du projet (`computeCockpit`, règle unique des retards), des champs du projet et, si fournis, des risques et de
  * la dernière version publiée d'un compte rendu. Une donnée absente reste absente (`null`) : jamais inventée.
  */
+import { meetingHoursLabel } from '../contracts/api/meetings';
 import type { Cockpit, CockpitEntry } from '../domain/cockpit';
 import { plural } from '../domain/text';
 import { calendarFor } from '../domain/workcal-resolve';
+import { stationZone } from '../meetings/order';
 import { countWorkdays, MAX_DATE, MIN_DATE, type WorkCalendar } from '../domain/workdays';
 import type { CommunicationContext, ContextSection } from './model';
 
@@ -114,7 +116,7 @@ function entryLine(e: CockpitEntry, today: string, kind: 'late' | 'dated', calen
 
 function singleLine(e: CockpitEntry | null): string | null {
   if (!e) return null;
-  return e.date ? `${oneLine(e.title)} (le ${frenchDate(e.date)})` : oneLine(e.title);
+  return e.date ? `${oneLine(e.title)} (le ${frenchDate(e.date)}${e.hours ? `, ${meetingHoursLabel(e.hours, stationZone())}` : ''})` : oneLine(e.title);
 }
 
 /** Responsables distincts des éléments en retard (choix d'une relance), par ordre alphabétique. */

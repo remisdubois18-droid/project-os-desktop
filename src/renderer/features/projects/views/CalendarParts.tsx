@@ -5,6 +5,9 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dayLongName } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { DayMark } from '../../../../core/domain/day-marks';
+import { compareMeetings } from '../../../../core/meetings/order';
+import type { MeetingHoursById } from '../../../api/meeting-hours';
+import { MeetingTime } from '../../../components/MeetingTime';
 import { findState, findType, findWorkflow, stateCategory } from '../../../../core/domain/method-model';
 import { Avatar } from '../../../components/Avatar';
 import { BlockedTag, OverdueTag } from '../../../components/overdue';
@@ -16,6 +19,12 @@ export interface CalendarEntry {
   start: string;
   end: string;
   person: string | null;
+}
+
+/** Éléments d'un jour : ceux qui durent la journée d'abord, dans leur ordre, puis les réunions à heures, dans l'ordre commun. */
+export function inDayOrder(date: string, items: readonly Item[], hours: MeetingHoursById): Item[] {
+  const at = (i: Item) => ({ date, hours: hours.get(i.id), ref: i.ref });
+  return [...items].sort((a, b) => (hours.has(a.id) || hours.has(b.id) ? compareMeetings(at(a), at(b)) : 0));
 }
 
 /** Suite d'une barre, les jours d'avant l'échéance : le titre au premier jour et au début de chaque semaine. Le lecteur d'écran lit la période sur la pastille. */
@@ -94,7 +103,7 @@ export function DayAdd({ iso, def, typeKeys, onAdd, onClose }: { iso: string; de
 }
 
 /** Mode « Liste » : les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
-export function CalendarList({ days, def, late, blocked, today, onOpen }: { days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[]; def: MethodDefinition; late: ReadonlySet<string>; blocked: ReadonlyMap<string, string>; today: string; onOpen: (id: string) => void }) {
+export function CalendarList({ days, def, late, blocked, hours, today, onOpen }: { days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[]; def: MethodDefinition; late: ReadonlySet<string>; blocked: ReadonlyMap<string, string>; hours?: MeetingHoursById; today: string; onOpen: (id: string) => void }) {
   if (days.length === 0) return <p className="muted">{LIST_EMPTY}</p>;
   return (
     <ol className="calendar-list" data-testid="calendar-list">
@@ -115,6 +124,7 @@ export function CalendarList({ days, def, late, blocked, today, onOpen }: { days
                   <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: typeColor(def, i.typeKey) }} onClick={() => onOpen(i.id)}>
                     <Avatar name={person} />
                     <span className="calendar-list-title">
+                      <MeetingTime hours={hours?.get(i.id)} />
                       {i.title} <span className="ref">{i.ref}</span>
                     </span>
                     {start < d.iso && <span className="muted">depuis le {formatDateFr(start)}</span>}

@@ -55,6 +55,7 @@ import { scrubSecrets } from '../../../../core/providers/transport';
 import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
+import { meetingHoursOf } from '../../../workspace/meeting-hours';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
 import { remoteProblems } from '../remote';
@@ -387,11 +388,7 @@ export class AgendaService {
     const objects: AgendaObject[] = [];
     const gone: AgendaGone[] = [];
     const items = new Map<string, Item>();
-    const hours = new Map(
-      this.s.db
-        .all<MeetingHoursColumns & { meeting_id: string }>('SELECT meeting_id, start_time, end_time, time_zone FROM meeting_details WHERE project_id = ? AND start_time IS NOT NULL', project.id)
-        .map((r) => [r.meeting_id, meetingHoursOfRow(r)]),
-    );
+    const hours = meetingHoursOf(this.s.db, project.id);
     for (const item of this.s.items.list({ projectId: project.id, includeDeleted: true })) {
       const type = findType(def, item.typeKey);
       const kind = type?.traits.includes('action') ? 'action' : type?.traits.includes('meeting') ? 'meeting' : null;

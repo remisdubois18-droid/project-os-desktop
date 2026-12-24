@@ -14,6 +14,8 @@ import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { DAYS_UNREAD, useProjectCalendars } from './use-project-calendars';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
+import { useMeetingHours } from '../../../api/meeting-hours';
+import { MeetingTime } from '../../../components/MeetingTime';
 import { Button } from '../../../components/ui';
 import { Sign } from '../../../components/icons';
 import { LateWords, blockedWords, overdueIds } from '../../../components/overdue';
@@ -35,7 +37,7 @@ import {
   DAY_NAMES, MODE_GROUP, MODE_LIST, MODE_MONTH, OFF_DAY, addName, announceAdded, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, TODAY_BUTTON, moreName, moreText, weekHeader,
 } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
-import { CalendarList, DayAbsences, DayAdd, SpanTail, type CalendarEntry } from './CalendarParts';
+import { CalendarList, DayAbsences, DayAdd, inDayOrder, SpanTail, type CalendarEntry } from './CalendarParts';
 import './calendar-week.css';
 import './calendar-frise.css';
 
@@ -79,6 +81,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
+  const { hours } = useMeetingHours(ctx.project.id, view.typeKeys.some((k) => findType(def, k)?.traits.includes('meeting')));
   const { byDate, undated, long } = useMemo(() => {
     const map = new Map<string, Item[]>();
     // D-557 : éléments de plusieurs jours, du début à la date montrée (l'échéance).
@@ -94,8 +97,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       const span = planningSpan(def, i);
       if (span && span.start < span.end && span.end === d) long.push({ id: i.id, item: i, start: span.start, end: d, person: assigneeOf(def, i) });
     }
+    for (const [d, list] of map) if (list.length > 1 && list.some((i) => hours.has(i.id))) map.set(d, inDayOrder(d, list, hours));
     return { byDate: map, undated: none, long };
-  }, [filter.kept, def]);
+  }, [filter.kept, def, hours]);
 
   // Jours non travaillés, fériés et absences des responsables du projet (D-557) ; non lus : le calendrier reste comme avant.
   const people = useMemo(() => new Set(viewItems.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n)), [viewItems, def]);
@@ -206,6 +210,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                     </span>
                   )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />
+                  <MeetingTime hours={hours.get(i.id)} />
                   <span className="ref">{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
                   {entry && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
                 </button>
@@ -275,7 +280,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           d'outils au-dessus ne défile pas avec. Focalisable (D-336, RGAA 7.3) : en fenêtre étroite, le défilement se fait aussi
           au clavier quand aucune case n'a de contrôle. */}
       {mode === 'list' ? (
-        <CalendarList days={listDays} def={def} late={late} blocked={blocked} today={today} onOpen={ctx.openItem} />
+        <CalendarList days={listDays} def={def} late={late} blocked={blocked} hours={hours} today={today} onOpen={ctx.openItem} />
       ) : (
       <div className="calendar-wrap" tabIndex={0} role="region" aria-label="Grille du calendrier">
       <table aria-label="Calendrier" className={mode === 'week' ? 'calendar-grid calendar-week-grid' : 'calendar-grid'}>
@@ -315,6 +320,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           def={def}
           late={late}
           blocked={blocked}
+          hours={hours}
           onClose={closeDialog}
           onOpenItem={(id) => {
             setPendingItem(id);
