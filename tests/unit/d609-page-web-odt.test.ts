@@ -109,7 +109,9 @@ describe('page web d’un autre outil', () => {
     expect(texts(web('<p>Voir <img alt="Plan"> ici</p>').blocks)).toEqual(['Voir Plan ici']);
     expect(lost('<iframe src="https://exemple.org"></iframe>')).toContain('vidéos');
     expect(lost('<p style="display:none">y</p>')).toContain('masqués');
-    expect(lost('<p style="color:#ff0000">y</p>')).toContain('couleurs');
+    expect(web('<p style="color:#f00">y <span style="color:rgb(1, 2, 3);background-color:#FFF2AB">z</span></p>').blocks[0]).toMatchObject({ spans: [{ text: 'y ', color: 'FF0000' }, { text: 'z', fill: 'FFF2AB' }] });
+    expect(lost('<p style="color:#ff0000">y</p>')).toBe('');
+    expect(lost('<p style="color:var(--rouge)">y</p>')).toContain('couleurs');
     expect(lost('<p style="color:#172b4d">y</p>')).toBe('');
     expect(lost('<a href="javascript:alert(1)">y</a>')).toContain('adresses');
     expect(lost('<input type=text>')).toContain('formulaire');

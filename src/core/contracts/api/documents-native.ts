@@ -34,6 +34,10 @@ export interface NativeSpan {
   plus?: NativeFormat[];
   /** D-590 (ajout) : adresse d'un lien, jugée sûre par `safeRichLink`. */
   href?: string;
+  /** D-608 (ajout) : couleur du texte, six chiffres hexadécimaux en majuscules, sans `#`. */
+  color?: string;
+  /** D-608 (ajout) : couleur derrière le texte (surligné), même écriture. */
+  fill?: string;
 }
 
 /** D-590 — mises en forme d'un passage, dans l'ordre où elles s'écrivent. */
@@ -49,8 +53,8 @@ export type NativeRole = (typeof NATIVE_ROLES)[number];
 
 /** D-590 — niveau d'un intertitre. Absent : intertitre des modèles de la bibliothèque (se montre comme un niveau 1). */
 export type NativeLevel = 1 | 2 | 3;
-/** D-608 — alignement d'un paragraphe ou d'un intertitre. Absent : celui du style (à gauche le plus souvent). */
-export const NATIVE_ALIGNS = ['left', 'center', 'right', 'justify'] as const;
+/** D-608 — alignement d'un titre, d'un paragraphe ou d'une image. Absent : à gauche, ou celui que donnent les réglages du fichier. */
+export const NATIVE_ALIGNS = ['center', 'right', 'justify'] as const;
 export type NativeAlign = (typeof NATIVE_ALIGNS)[number];
 /** D-590 — retrait le plus profond d'un élément de liste (0 : premier niveau). */
 export const NATIVE_DEPTH_MAX = 8;
@@ -74,16 +78,27 @@ export interface NativeLink {
  *
  * D-590 (ajouts) : `level` (intertitre), `role` et `depth` (paragraphe de liste, case, citation, encadré, code), `list` (numérotation
  * Word à laquelle appartient un élément numéroté), `divider` (trait de séparation, ou saut de page si `page`). `styled` : le bloc
- * porte une mise en forme de Word (style, couleur, alignement…) que Project OS garde telle quelle sans la montrer ni l'imprimer.
+ * porte une mise en forme de Word (style, police, taille…) que Project OS garde telle quelle sans la montrer ni l'imprimer.
+ *
+ * D-608 (ajouts) : `align` ; `image`, une image seule dans son paragraphe. `picture` : son repère dans `NativeDocument.pictures` ;
+ * `alt` : ce qu'elle montre, lu à qui ne la voit pas ; `width` et `height` : taille imprimée, en millimètres.
  */
 export type NativeBlock =
-  | { kind: 'title' | 'heading'; text: string; links: NativeLink[]; level?: NativeLevel; styled?: true }
+  | { kind: 'title' | 'heading'; text: string; links: NativeLink[]; level?: NativeLevel; align?: NativeAlign; styled?: true }
   | { kind: 'field'; label: string; text: string; links: NativeLink[] }
-  | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[]; role?: NativeRole; depth?: number; list?: string; styled?: true }
+  | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[]; role?: NativeRole; depth?: number; list?: string; align?: NativeAlign; styled?: true }
   | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[]; styled?: true }
   | { kind: 'divider'; page?: true }
+  | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign; styled?: true }
   /** `tied` : repères partagés avec un autre passage verrouillé (sommaire, signet) ; deux passages du même repère gardent leur ordre. */
   | { kind: 'locked'; reason: string; preview: string; tied?: string[] };
+
+/** D-608 — image d'une page : type jugé par ses octets, contenu en base64. */
+export interface NativePicture {
+  mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+  data: string;
+}
+export type NativePictures = Record<string, NativePicture>;
 
 /** Résultat de `documents.readNative`. */
 export interface NativeDocument {
@@ -98,6 +113,8 @@ export interface NativeDocument {
   editable: boolean;
   refusal: string | null;
   blocks: NativeBlock[];
+  /** D-608 (ajout) — images citées par les blocs `image`, par repère. Absent s'il n'y en a pas. */
+  pictures?: NativePictures;
   /** D-288 (Doc-G, ajout) — présentation PowerPoint (`.pptx`) modifiable : diapositives dans l'ordre (`blocks` est vide). */
   slides?: NativeSlide[];
   /** D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) modifiable : feuilles dans l'ordre des onglets (`blocks` est vide). */
@@ -285,12 +302,25 @@ const nativeFrom = z.number().int().min(0).max(NATIVE_LIMITS.blocks * 2);
  * fois. `columnsFrom` : rang de départ de chaque colonne d'un tableau repris (`null` : colonne nouvelle), obligatoire quand le
  * nombre ou l'ordre des colonnes change. Un bloc repris peut changer de place et de genre.
  */
+const nativeColor = z.string().regex(/^[0-9A-F]{6}$/, 'Une couleur s’écrit en six chiffres.').optional();
+const nativeAlign = z.enum(NATIVE_ALIGNS).optional();
+const pictureId = z.string().regex(/^[\w-]{1,80}$/);
+/** Taille imprimée d'une image, en millimètres. */
+const pictureSide = z.number().min(1, 'Une image mesure au moins 1 mm.').max(1000, 'Une image mesure au plus 1 mètre.');
+/**
+ * D-608 — images ajoutées à une page : PNG ou JPEG préparés par l'écran (`components/rich-editor/page/picture.ts`), jugés de nouveau par
+ * leurs octets à l'écriture (`inspectWhiteboardImage`). `id` : repère cité par les blocs `image` nouveaux.
+ */
+export const nativePicturesSchema = z
+  .array(z.strictObject({ id: pictureId, data: z.string().max(1_400_000, 'Une image dépasse 1 Mio.') }))
+  .max(200, 'Au plus 200 images par enregistrement.');
+export type NativePictureInput = z.infer<typeof nativePicturesSchema>[number];
 const nativeSpanSchema = z
-  .strictObject({ kind: z.enum(['text', ...NATIVE_FORMATS, 'link']), text: nativeText, plus: z.array(z.enum(NATIVE_FORMATS)).max(NATIVE_FORMATS.length).optional(), href: z.string().max(2048).optional() })
+  .strictObject({ kind: z.enum(['text', ...NATIVE_FORMATS, 'link']), text: nativeText, plus: z.array(z.enum(NATIVE_FORMATS)).max(NATIVE_FORMATS.length).optional(), href: z.string().max(2048).optional(), color: nativeColor, fill: nativeColor })
   .refine((s) => (s.kind === 'link') === (s.href !== undefined), 'Un lien porte une adresse, et lui seul.');
 export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('keep'), from: nativeFrom }),
-  z.strictObject({ kind: z.enum(['title', 'heading']), text: nativeText, level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), from: nativeFrom.optional(), like: nativeFrom.optional() }),
+  z.strictObject({ kind: z.enum(['title', 'heading']), text: nativeText, level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), align: nativeAlign, from: nativeFrom.optional(), like: nativeFrom.optional() }),
   z.strictObject({ kind: z.literal('field'), label: nativeText, text: nativeText, from: nativeFrom.optional() }),
   z.strictObject({
     kind: z.literal('text'),
@@ -299,10 +329,12 @@ export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
     spans: z.array(nativeSpanSchema).max(NATIVE_LIMITS.paragraphs).optional(),
     role: z.enum(NATIVE_ROLES).optional(),
     depth: z.number().int().min(0).max(NATIVE_DEPTH_MAX).optional(),
+    align: nativeAlign,
     from: nativeFrom.optional(),
     like: nativeFrom.optional(),
   }),
   z.strictObject({ kind: z.literal('divider'), page: z.literal(true).optional() }),
+  z.strictObject({ kind: z.literal('image'), picture: pictureId, alt: z.string().max(1000, 'La description d’une image compte au plus 1 000 caractères.'), width: pictureSide, height: pictureSide, align: nativeAlign, from: nativeFrom.optional() }),
   z.strictObject({
     kind: z.literal('table'),
     from: nativeFrom.optional(),

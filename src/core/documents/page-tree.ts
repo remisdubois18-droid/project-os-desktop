@@ -9,11 +9,14 @@ import { settled, type FoundHeading, type ImportedPage, type Lost } from './page
 
 /** Aspect d'un élément. `false` retire une mise en forme reçue de l'élément qui l'entoure ; absent : rien n'est dit. */
 export interface Look extends Partial<Record<NativeFormat, boolean>> {
-  align?: NativeAlign;
+  align?: NativeAlign | 'left';
+  /** Couleurs du texte et de son fond, six chiffres hexadécimaux ; `''` : revient à la couleur ordinaire. */
+  color?: string;
+  fill?: string;
   hidden?: true;
   breakBefore?: true;
   breakAfter?: true;
-  /** Une couleur de texte que la page ne reprend pas. */
+  /** Une couleur que la page ne sait pas reprendre. */
   colored?: true;
 }
 export type PageNode = string | PageElement;
@@ -30,7 +33,7 @@ export function looksOf(raw: { [K in keyof Look]?: Look[K] | undefined } | { ali
   const { plain, align, ...rest } = raw as Record<string, unknown>;
   const out = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Look;
   if (plain) Object.assign(out, { u: false, s: false });
-  if ((NATIVE_ALIGNS as readonly unknown[]).includes(align)) out.align = align as NativeAlign;
+  if (align === 'left' || (NATIVE_ALIGNS as readonly unknown[]).includes(align)) out.align = align as NonNullable<Look['align']>;
   return out;
 }
 
@@ -47,7 +50,9 @@ interface Place {
   depth: number;
   formats: readonly NativeFormat[];
   href?: string;
-  align?: NativeAlign;
+  align?: NonNullable<Look['align']>;
+  color?: string;
+  fill?: string;
   pre?: true;
 }
 
@@ -84,7 +89,7 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
         const last = spans[spans.length - 1]?.text.at(-1);
         const flat = text.replace(/[ \t\n\r\f]+/g, ' ');
         const kept = flat.startsWith(' ') && (last === undefined || last === ' ' || last === '\n') ? flat.slice(1) : flat;
-        if (kept) spans.push(spanOf(kept, at.formats, at.href));
+        if (kept) spans.push(spanOf(kept, at.formats, at.href, at));
       }
     };
     const flush = () => {
@@ -141,13 +146,13 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
         const own = FORMATS[name];
         const formats = NATIVE_FORMATS.filter((f) => look[f] ?? (f === own || at.formats.includes(f)));
         const align = look.align ?? (name === 'center' ? 'center' : at.align);
-        const next: Place = { ...at, formats, ...(align ? { align } : {}) };
+        const next: Place = { ...at, formats, ...(align ? { align } : {}), ...(look.color === undefined ? {} : { color: look.color }), ...(look.fill === undefined ? {} : { fill: look.fill }) };
         if (look.breakBefore && !cell) {
           flush();
           if (into.length) into.push({ kind: 'divider', page: true });
         }
         if (name === 'br') spans.push(spanOf('\n', []));
-        else if (name === 'verbatim') spans.push(spanOf(node.children.join(''), at.formats, at.href));
+        else if (name === 'verbatim') spans.push(spanOf(node.children.join(''), at.formats, at.href, at));
         else if (name === 'img') {
           lost.add('image');
           put(attrs.alt?.trim() ? ` ${attrs.alt} ` : ' ', at);

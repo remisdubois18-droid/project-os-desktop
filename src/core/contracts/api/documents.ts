@@ -57,7 +57,7 @@ import type {
   SearchHit,
 } from './documents-versions';
 import type { ImportedPage } from '../../documents/page-import';
-import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema } from './documents-native';
+import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema, nativePicturesSchema } from './documents-native';
 
 export * from './documents-sources';
 export * from './documents-templates';
@@ -409,6 +409,8 @@ export const documentsParams = {
     sourceVersion: z.number().int().min(1).optional(),
     blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks, `Un document compte au plus ${NATIVE_LIMITS.blocks} blocs.`),
     note: text(2000).optional(),
+    /** D-608 (ajout) — document Word : images nouvelles, citées par leur repère dans `blocks`. */
+    pictures: nativePicturesSchema.optional(),
     /**
      * D-288 (Doc-G, ajout) — présentation PowerPoint (`.pptx`) : paragraphes réécrits (partie et rang lus par `readNative`).
      * `blocks` est alors vide. Un paragraphe verrouillé, inconnu ou visé deux fois : `VALIDATION`, rien d'écrit.

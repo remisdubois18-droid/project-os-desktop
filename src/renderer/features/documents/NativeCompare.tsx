@@ -17,6 +17,7 @@ import { blockMark, listNumbers, spanFormats } from '../../../core/documents/nat
 import { plural } from '../../components/text';
 import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import { Button } from '../../components/ui';
+import { PagePicture, PagePictures } from '../../components/rich-editor/page/PagePicture';
 import { PagePlan } from '../../components/rich-editor/page/PagePlan';
 import '../../components/rich-editor/page/page-editor.css';
 
@@ -54,7 +55,7 @@ export function LockedBlock({ block }: { block: LockedBlockData }) {
 function spanView(span: NativeSpan, links: readonly NativeLink[], key: number): ReactNode {
   const base: ReactNode = span.href === undefined ? marked(span.text, links) : <RichLinkButton text={span.text} address={span.href} />;
   const dressed = spanFormats(span).reduceRight<ReactNode>((within, f) => (f === 'strong' ? <strong>{within}</strong> : f === 'em' ? <em>{within}</em> : f === 'u' ? <u>{within}</u> : <s>{within}</s>), base);
-  return <span key={key}>{dressed}</span>;
+  return <span key={key} style={{ ...(span.color ? { '--ink': `#${span.color}` } : {}), ...(span.fill ? { '--fill': `#${span.fill}` } : {}) } as CSSProperties}>{dressed}</span>;
 }
 
 /** Rendu d'un bloc : `whole` vrai dans une version entière, faux pour un bloc seul (voir l'en-tête du fichier). */
@@ -65,7 +66,7 @@ function blockView(b: NativeBlock, whole: boolean, key?: number, number: number 
       if (whole) {
         const level = b.kind === 'title' ? 0 : (b.level ?? 1);
         const Tag = `h${3 + level}` as 'h3' | 'h4' | 'h5' | 'h6';
-        return <Tag key={key} className={`page-block ${level ? `page-h${level}` : 'page-title'}`} data-read-block={key}>{marked(b.text, b.links)}</Tag>;
+        return <Tag key={key} className={`page-block ${level ? `page-h${level}` : 'page-title'}`} data-read-block={key} style={{ textAlign: b.align }}>{marked(b.text, b.links)}</Tag>;
       }
       return <p key={key} className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{marked(b.text, b.links)}</strong></p>;
     case 'field':
@@ -77,7 +78,7 @@ function blockView(b: NativeBlock, whole: boolean, key?: number, number: number 
         const Tag = b.role === 'quote' ? 'blockquote' : 'p';
         const mark = b.role === 'bullet' || b.role === 'number' ? blockMark(b, number) : null;
         return (
-          <Tag key={key} className={`page-block page-${b.role ?? 'text'}`} style={{ whiteSpace: 'pre-wrap', ...(b.depth ? ({ '--depth': String(b.depth) } as CSSProperties) : {}) }} {...(mark ? { 'data-mark': mark } : {})}>
+          <Tag key={key} className={`page-block page-${b.role ?? 'text'}`} style={{ whiteSpace: 'pre-wrap', textAlign: b.align, ...(b.depth ? ({ '--depth': String(b.depth) } as CSSProperties) : {}) }} {...(mark ? { 'data-mark': mark } : {})}>
             {b.spans.map((s, n) => spanView(s, b.links, n))}
           </Tag>
         );
@@ -93,6 +94,8 @@ function blockView(b: NativeBlock, whole: boolean, key?: number, number: number 
           </table>
         </div>
       );
+    case 'image':
+      return <p key={key} className="page-block page-image" style={{ textAlign: b.align }}><PagePicture block={b} /></p>;
     case 'locked':
       return <LockedBlock key={key} block={b} />;
   }
@@ -136,46 +139,49 @@ export function NativeVersionsCompare({ before, after, onClose, testId = 'native
   const unreadable = [before, after].find((d) => !d.editable);
   const cmp = useMemo(() => (unreadable ? null : compareNativeVersions(before.blocks, after.blocks)), [before, after, unreadable]);
   const headingId = `${testId}-${after.documentId}`;
+  const images = useMemo(() => ({ ...before.pictures, ...after.pictures }), [before, after]);
   return (
-    <section className="documents-block" aria-labelledby={headingId} data-testid={testId} data-compare-before={before.version} data-compare-after={after.version}>
-      <h4 id={headingId}>Comparer la version {before.version} et la version {after.version} (lecture seule)</h4>
-      {unreadable && (
-        <p className="banner banner-warning" role="alert" data-native-compare-refusal="true">
-          La version {unreadable.version} ne peut pas être lue en blocs : {unreadable.refusal} Comparez les deux versions dans l’éditeur du poste.
-        </p>
-      )}
-      {cmp && (
-        <>
-          <p className="small" role="status" data-testid={`${testId}-summary`}>
-            {plural(cmp.counts.changed, 'modifié', 'modifiés')} · {plural(cmp.counts.added, 'ajouté', 'ajoutés')} · {plural(cmp.counts.removed, 'retiré', 'retirés')} · {plural(cmp.counts.same, 'identique', 'identiques')} ({cmp.counts.same > 1 ? 'non montrés' : 'non montré'})
+    <PagePictures pictures={images}>
+      <section className="documents-block" aria-labelledby={headingId} data-testid={testId} data-compare-before={before.version} data-compare-after={after.version}>
+        <h4 id={headingId}>Comparer la version {before.version} et la version {after.version} (lecture seule)</h4>
+        {unreadable && (
+          <p className="banner banner-warning" role="alert" data-native-compare-refusal="true">
+            La version {unreadable.version} ne peut pas être lue en blocs : {unreadable.refusal} Comparez les deux versions dans l’éditeur du poste.
           </p>
-          {cmp.counts.same === cmp.pieces.length && <p className="muted small">Aucune différence entre les deux versions.</p>}
-          <ol style={{ listStyle: 'none', padding: 0 }}>
-            {cmp.pieces.map((p, i) =>
-              p.status === 'same' ? null : (
-                <li key={i} data-compare-status={p.status} style={{ margin: '0 0 12px' }}>
-                  <strong>{COMPARE_LABEL[p.status]}</strong>
-                  <span className="muted small"> {p.status === 'removed' ? `dans la version ${after.version} (était dans la version ${before.version})` : `dans la version ${after.version}`}</span>
-                  {p.status === 'changed' && p.rows ? (
-                    <CompareRows columns={(after.blocks[p.after] as TableBlock).columns} rows={p.rows} beforeVersion={before.version} afterVersion={after.version} />
-                  ) : p.status === 'changed' ? (
-                    <div className="native-compare-sides">
-                      <div data-compare-side="before"><span className="small muted">Version {before.version} (avant)</span><NativeBlockView block={before.blocks[p.before]!} /></div>
-                      <div data-compare-side="after"><span className="small muted">Version {after.version} (après)</span><NativeBlockView block={after.blocks[p.after]!} /></div>
-                    </div>
-                  ) : (
-                    <NativeBlockView block={p.status === 'added' ? after.blocks[p.after]! : before.blocks[p.before]!} />
-                  )}
-                </li>
-              ),
-            )}
-          </ol>
-        </>
-      )}
-      <div className="documents-actions">
-        <Button size="sm" variant="ghost" onClick={onClose}>Fermer la comparaison</Button>
-      </div>
-    </section>
+        )}
+        {cmp && (
+          <>
+            <p className="small" role="status" data-testid={`${testId}-summary`}>
+              {plural(cmp.counts.changed, 'modifié', 'modifiés')} · {plural(cmp.counts.added, 'ajouté', 'ajoutés')} · {plural(cmp.counts.removed, 'retiré', 'retirés')} · {plural(cmp.counts.same, 'identique', 'identiques')} ({cmp.counts.same > 1 ? 'non montrés' : 'non montré'})
+            </p>
+            {cmp.counts.same === cmp.pieces.length && <p className="muted small">Aucune différence entre les deux versions.</p>}
+            <ol style={{ listStyle: 'none', padding: 0 }}>
+              {cmp.pieces.map((p, i) =>
+                p.status === 'same' ? null : (
+                  <li key={i} data-compare-status={p.status} style={{ margin: '0 0 12px' }}>
+                    <strong>{COMPARE_LABEL[p.status]}</strong>
+                    <span className="muted small"> {p.status === 'removed' ? `dans la version ${after.version} (était dans la version ${before.version})` : `dans la version ${after.version}`}</span>
+                    {p.status === 'changed' && p.rows ? (
+                      <CompareRows columns={(after.blocks[p.after] as TableBlock).columns} rows={p.rows} beforeVersion={before.version} afterVersion={after.version} />
+                    ) : p.status === 'changed' ? (
+                      <div className="native-compare-sides">
+                        <div data-compare-side="before"><span className="small muted">Version {before.version} (avant)</span><NativeBlockView block={before.blocks[p.before]!} /></div>
+                        <div data-compare-side="after"><span className="small muted">Version {after.version} (après)</span><NativeBlockView block={after.blocks[p.after]!} /></div>
+                      </div>
+                    ) : (
+                      <NativeBlockView block={p.status === 'added' ? after.blocks[p.after]! : before.blocks[p.before]!} />
+                    )}
+                  </li>
+                ),
+              )}
+            </ol>
+          </>
+        )}
+        <div className="documents-actions">
+          <Button size="sm" variant="ghost" onClick={onClose}>Fermer la comparaison</Button>
+        </div>
+      </section>
+    </PagePictures>
   );
 }
 

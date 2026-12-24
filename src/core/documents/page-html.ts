@@ -58,12 +58,27 @@ const declarations = (css: string): Record<string, string> => {
 /** Couleurs de texte ordinaires : ne pas les reprendre ne change rien pour la personne. */
 const DARK = /^(?:black|inherit|initial|windowtext|currentcolor|#000|#000000|#[0-4][\da-f][0-5][\da-f][0-7][\da-f]|#[0-4]{3}|rgb\((?:[0-7]?\d), ?(?:[0-8]?\d), ?(?:1?[0-1]?\d)\))$/;
 
+/** Couleur écrite en chiffres, sans transparence, en six chiffres hexadécimaux ; `null` : autre écriture. */
+function hexColor(css: string): string | null {
+  const short = /^#([\da-f])([\da-f])([\da-f])$/.exec(css);
+  if (short) return short.slice(1).map((c) => c + c).join('').toUpperCase();
+  const long = /^#([\da-f]{6})$/.exec(css);
+  if (long) return long[1]!.toUpperCase();
+  const rgb = /^rgb\((\d{1,3}), ?(\d{1,3}), ?(\d{1,3})\)$/.exec(css);
+  return rgb && rgb.slice(1).every((n) => Number(n) < 256) ? rgb.slice(1).map((n) => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase() : null;
+}
+/** Fonds qui ne se voient pas. */
+const NO_FILL = /^(?:transparent|none|inherit|initial|unset|white|#fff|#ffffff|rgb\(255, ?255, ?255\)|rgba\(\d+, ?\d+, ?\d+, ?0\))$/;
+
 /** Aspect d'après des déclarations de style : seulement ce qu'une page sait garder. */
 function lookOf(css: Record<string, string>): Look {
   const weight = css['font-weight'];
   const line = `${css['text-decoration'] ?? ''} ${css['text-decoration-line'] ?? ''}`;
   const breaks = `${css['page-break-before'] ?? ''} ${css['break-before'] ?? ''}`;
   const after = `${css['page-break-after'] ?? ''} ${css['break-after'] ?? ''}`;
+  const color = css.color === undefined ? undefined : DARK.test(css.color) ? '' : (hexColor(css.color) ?? undefined);
+  const background = css['background-color'];
+  const fill = background === undefined ? undefined : NO_FILL.test(background) ? '' : (hexColor(background) ?? undefined);
   return looksOf({
     strong: weight === undefined ? undefined : weight === 'bold' || weight === 'bolder' || Number(weight) >= 600,
     em: css['font-style'] === undefined ? undefined : css['font-style'] === 'italic' || css['font-style'] === 'oblique',
@@ -74,7 +89,9 @@ function lookOf(css: Record<string, string>): Look {
     breakAfter: /always|page/.test(after) || undefined,
     plain: line.includes('none') || undefined,
     align: css['text-align'],
-    colored: (css.color !== undefined && !DARK.test(css.color)) || undefined,
+    color,
+    fill,
+    colored: (css.color !== undefined && color === undefined) || undefined,
   });
 }
 

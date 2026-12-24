@@ -18,6 +18,7 @@ const textOf = (e: XmlElement): string => e.children.map((n) => (n.type === 'ele
 
 /** Styles nommés de LibreOffice et de Word qui ont leur équivalent dans une page. */
 const ROLES: Record<string, string> = { Title: 'title', Quotations: 'blockquote', Quote: 'blockquote', Encadre: 'aside', Preformatted_20_Text: 'pre', Horizontal_20_Line: 'hr' };
+const HEX = /^#([\da-f]{6})$/i;
 const DARK = /^#(?:[0-4][\da-f][0-5][\da-f][0-7][\da-f])$/i;
 
 interface Style {
@@ -46,6 +47,7 @@ function stylesOf(root: XmlElement, automatic: boolean, styles: Map<string, Styl
       const under = t && at(t, 'style:text-underline-style');
       const strike = t && (at(t, 'style:text-line-through-style') ?? at(t, 'style:text-line-through-type'));
       const color = t && at(t, 'fo:color');
+      const fill = t && at(t, 'fo:background-color');
       const align = p && at(p, 'fo:text-align');
       styles.set(`${at(s, 'style:family') ?? ''}/${name}`, {
         parent: at(s, 'style:parent-style-name'),
@@ -55,7 +57,9 @@ function stylesOf(root: XmlElement, automatic: boolean, styles: Map<string, Styl
           u: under === undefined ? undefined : under !== 'none',
           s: strike === undefined ? undefined : strike !== 'none',
           hidden: (t && at(t, 'text:display') === 'none') || undefined,
-          colored: (automatic && color !== undefined && !DARK.test(color)) || undefined,
+          // La couleur d'un style nommé est celle de son rôle (citation, lien) : la page a la sienne.
+          color: automatic && color !== undefined ? (DARK.test(color) ? '' : HEX.exec(color)?.[1]?.toUpperCase()) : undefined,
+          fill: automatic && fill !== undefined ? (HEX.exec(fill)?.[1]?.toUpperCase() ?? '') : undefined,
           align: align === 'end' ? 'right' : align === 'start' ? 'left' : align,
           breakBefore: (p && at(p, 'fo:break-before') === 'page') || undefined,
           breakAfter: (p && at(p, 'fo:break-after') === 'page') || undefined,
@@ -157,7 +161,7 @@ export function odtTree(content: XmlElement, stylesRoot: XmlElement | null, lost
     const { look, role } = resolve('paragraph', name);
     const inner = inline(e);
     // Case à cocher écrite par Project OS (D-593) : son retrait est dans le nom du style.
-    const depth = /^Case([0-8])$/.exec(name ?? '')?.[1];
+    const depth = /^Case([0-8])(?:_|$)/.exec(name ?? '')?.[1];
     if (depth !== undefined) {
       let item = make('ul', [make('li', inner)]);
       for (let k = Number(depth); k > 0; k--) item = make('ul', [make('li', [item])]);

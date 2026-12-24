@@ -17,7 +17,7 @@
 import { OPEN_FORMATS, OPEN_FORMAT_LABELS, type OpenFormat } from '../../../core/documents/open-formats';
 import { MenuButton } from '../../components/Menu';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { NativeBlock, NativeDocument } from '../../../core/contracts/api/documents';
+import type { NativeBlock, NativeDocument, NativePictures } from '../../../core/contracts/api/documents';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -29,6 +29,8 @@ import { NativeMergePanel } from './NativeMergePanel';
 import { NativeReadView, NativeVersionsCompare } from './NativeCompare';
 import { draftChanged, draftEdit, draftForMerge, initialDraft, mergeDraft, nativeEdits, type DraftBlock } from '../../../core/documents/native-draft';
 import { PageWidget } from './PageWidget';
+import { PagePictures } from '../../components/rich-editor/page/PagePicture';
+import { newPictures } from '../../components/rich-editor/page/picture';
 import { PageEditor } from '../../components/rich-editor/page/PageEditor';
 import type { PageEditorApi } from '../../components/rich-editor/page/PageEditorCore';
 // D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
@@ -93,6 +95,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const runner = useRunner();
   const { run, busy, error } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => initialDraft(doc));
+  /** Images de la version lue, et celles que la personne a ajoutées. */
+  const [pictures, setPictures] = useState<NativePictures>(doc.pictures ?? {});
   const [note, setNote] = useState('');
   const [editing, setEditing] = useState(startInEdit && writable && doc.editable);
   const page = useRef<PageEditorApi | null>(null);
@@ -140,8 +144,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const save = async (baseVersion: number): Promise<boolean> => {
     setConflict(null);
     const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
+    const added = newPictures(draft.map((x) => x.block), pictures);
     // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
-    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
+    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft), ...(added.length ? { pictures: added } : {}) };
     const writing = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSaving(true);
     const saved = await run(
@@ -285,6 +290,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           key={merging.versionId}
           base={doc}
           mine={mergeInput}
+          pictures={pictures}
           theirs={merging}
           mineEdit={(i, at) => draftEdit(mergeBlocks[i]!, at)}
           note={note}
@@ -304,7 +310,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       {other && (
         <div className="documents-block" data-testid="native-other" aria-label={`Version ${other.version} arrivée`}>
           <h4>Version {other.version} arrivée (lecture seule)</h4>
-          {other.slides || other.sheets ? <OfficeView doc={other} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={other.blocks} />}
+          {other.slides || other.sheets ? <OfficeView doc={other} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <PagePictures pictures={other.pictures}><NativeReadView blocks={other.blocks} /></PagePictures>}
         </div>
       )}
 
@@ -339,12 +345,16 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         </Button>
       </div>
 
-      {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={doc.blocks} />)}
+      {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <PagePictures pictures={doc.pictures}><NativeReadView blocks={doc.blocks} /></PagePictures>)}
 
       {editing && (
         <div className="native-edit" data-testid="native-edit" inert={saving || joining}>
           {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
-          {!office && <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} />}
+          {!office && (
+            <PagePictures pictures={pictures}>
+              <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} pictures={pictures} onPicture={(id, picture) => setPictures((x) => ({ ...x, [id]: picture }))} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} />
+            </PagePictures>
+          )}
           <div className="native-save-bar">
             <FormField label="Note de version" htmlFor={`${headingId}-note`} hint="Facultative. La nouvelle version s’ajoute ; aucune version n’est remplacée.">
               <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />

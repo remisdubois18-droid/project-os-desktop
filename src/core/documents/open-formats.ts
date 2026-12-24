@@ -3,8 +3,8 @@
  * Le fichier se lit sans Project OS. Un passage que Project OS garde sans savoir le lire est remplacé par son texte ; `openFormatLosses`
  * dit chaque perte. Logique pure : aucun fichier, aucun réseau.
  */
-import type { NativeBlock, NativeDocument, NativeFormat, NativeSpan } from '../contracts/api/documents-native';
-import { blockMark, listNumbers, oneLineText, spanFormats } from './native-spans';
+import type { NativeAlign, NativeBlock, NativeDocument, NativeFormat, NativePictures, NativeSpan } from '../contracts/api/documents-native';
+import { alignCss, blockMark, imageText, listNumbers, paintCss, paintOf, oneLineText, spanFormats } from './native-spans';
 import { escapeXml, xmlLineText } from './xml';
 
 export const OPEN_FORMATS = ['odt', 'html', 'md', 'txt'] as const;
@@ -25,13 +25,16 @@ const isHeading = (b: NativeBlock): b is Heading => b.kind === 'title' || b.kind
 /** Ce que l'export laisse de côté, en phrases ; vide : rien n'est perdu. */
 export function openFormatLosses(doc: Pick<NativeDocument, 'blocks' | 'comments' | 'revisions' | 'header' | 'footer'>, format: OpenFormat): string[] {
   const locked = doc.blocks.filter((b) => b.kind === 'locked').length;
+  const plain = format === 'md' || format === 'txt';
   const styled = doc.blocks.some((b) => 'styled' in b && b.styled);
   return [
     ...(locked === 1 ? ['un passage gardé dans le fichier Word est remplacé par son texte'] : locked > 1 ? [`${locked} passages gardés dans le fichier Word sont remplacés par leur texte`] : []),
-    ...(styled ? ['les couleurs et alignements de Word ne sont pas repris'] : []),
+    ...(styled ? ['les polices, les tailles et les styles choisis dans Word ne sont pas repris'] : []),
+    ...(plain && doc.blocks.some((b) => b.kind === 'image') ? ['les images sont remplacées par leur description'] : []),
+    ...(plain && doc.blocks.some((b) => ('align' in b && b.align) || (b.kind === 'text' && b.spans.some((s) => s.color || s.fill))) ? ['les couleurs et les alignements ne sont pas repris'] : []),
     ...(doc.comments?.length || doc.revisions?.length ? ['les commentaires et les marques de révision ne sont pas repris'] : []),
     ...(doc.header || doc.footer ? ['l’en-tête et le pied de page ne sont pas repris'] : []),
-    ...((format === 'md' || format === 'txt') && doc.blocks.some((b) => b.kind === 'divider' && b.page) ? ['les sauts de page deviennent un simple trait'] : []),
+    ...(plain && doc.blocks.some((b) => b.kind === 'divider' && b.page) ? ['les sauts de page deviennent un simple trait'] : []),
     ...(format === 'txt' && doc.blocks.some((b) => b.kind === 'text' && b.spans.some((s) => spanFormats(s).length > 0)) ? ['le gras, l’italique et les autres mises en forme ne sont pas repris'] : []),
   ];
 }
@@ -71,6 +74,7 @@ export function pageText(documentTitle: string, blocks: readonly NativeBlock[]):
     else if (b.kind === 'table') out += [b.columns, ...b.rows.map((r) => r.cells)].map((r) => `${r.map((c) => oneLineText(c.replaceAll('\t', ' '))).join('\t')}\n`).join('');
     else if (b.kind === 'divider') out += `${'-'.repeat(20)}\n`;
     else if (b.kind === 'locked') out += `${lockedText(b)}\n`;
+    else if (b.kind === 'image') out += `${imageText(b.alt)}\n`;
     else {
       const mark = blockMark(b, numbers[i]!);
       const lead = mark === null ? (b.role === 'quote' ? '> ' : b.role === 'callout' ? '| ' : '') : `${'    '.repeat(b.depth ?? 0)}${mark} `;
@@ -134,6 +138,7 @@ export function pageMarkdown(documentTitle: string, blocks: readonly NativeBlock
     else if (b.kind === 'field') out += `**${oneLine(b.label)} :** ${mdLines(mdEscape(b.text))}\n`;
     else if (b.kind === 'divider') out += '---\n';
     else if (b.kind === 'locked') out += `> ${mdLines(mdEscape(lockedText(b)), '> ')}\n`;
+    else if (b.kind === 'image') out += `${mdEscape(imageText(b.alt))}\n`;
     else if (b.kind === 'table') {
       const row = (cells: readonly string[]) => `| ${b.columns.map((_, c) => mdEscape(cells[c] ?? '').replaceAll('\n', '<br>')).join(' | ')} |\n`;
       out += `${row(b.columns)}|${b.columns.map(() => ' --- |').join('')}\n${b.rows.map((r) => row(r.cells)).join('')}`;
@@ -168,25 +173,35 @@ h1 { font-size: 1.7em; } h2 { font-size: 1.35em; } h3 { font-size: 1.15em; } h4 
 p, li, blockquote, aside { white-space: pre-wrap; } blockquote { border-left: 3px solid #a6a6a6; margin-left: 0; padding-left: 1em; color: #444; }
 aside { border: 1px solid #c7d2fe; background: #eef2ff; padding: 0.6em 1em; margin: 1em 0; } pre { background: #f3f4f6; padding: 0.8em; white-space: pre-wrap; }
 table { border-collapse: collapse; margin: 1em 0; } th, td { border: 1px solid #999; padding: 0.3em 0.6em; text-align: left; vertical-align: top; white-space: pre-wrap; } th { background: #f3f4f6; }
-li.case { list-style: none; } hr { border: 0; border-top: 1px solid #999; }`;
+img { max-width: 100%; height: auto; } li.case { list-style: none; } hr { border: 0; border-top: 1px solid #999; }`;
 
 /** Texte d'une page web : chaque saut de ligne a sa balise, lue par tout logiciel. */
 const htmlText = (text: string) => escapeXml(text).replaceAll('\n', '<br>');
 
 const htmlSpans = (spans: readonly NativeSpan[]) =>
   spans.map((s) => {
-    const text = spanFormats(s).reduceRight((inner, f) => `<${HTML_TAG[f]}>${inner}</${HTML_TAG[f]}>`, htmlText(s.text));
+    const marked = spanFormats(s).reduceRight((inner, f) => `<${HTML_TAG[f]}>${inner}</${HTML_TAG[f]}>`, htmlText(s.text));
+    const paint = paintCss(s);
+    const text = paint ? `<span style="${paint}">${marked}</span>` : marked;
     return s.kind === 'link' && s.href !== undefined ? `<a href="${escapeXml(s.href)}">${text}</a>` : text;
   }).join('');
 
-export function pageHtml(documentTitle: string, blocks: readonly NativeBlock[]): string {
+/** Adresse `data:` d'une image de la page ; `null` : image absente. Son type vient de la liste du contrat, son contenu est du base64. */
+export function pictureUrl(pictures: NativePictures | undefined, id: string): string | null {
+  const p = pictures && Object.hasOwn(pictures, id) ? pictures[id] : undefined;
+  return p && /^image\/(?:png|jpeg|gif|webp)$/.test(p.mime) && !/[^A-Za-z\d+/=]/.test(p.data) ? `data:${p.mime};base64,${p.data}` : null;
+}
+const placed = (align: NativeAlign | undefined) => (align ? ` style="${alignCss(align)}"` : '');
+
+export function pageHtml(documentTitle: string, blocks: readonly NativeBlock[], pictures?: NativePictures): string {
   const { title, rest } = split(documentTitle, blocks);
+  const top = blocks[0]?.kind === 'title' ? blocks[0].align : undefined;
   const numbers = listNumbers(rest);
   const depth = depths(rest);
   const out = [
     '<!DOCTYPE html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n',
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">\n<meta name="viewport" content="width=device-width">\n`,
-    `<title>${escapeXml(title)}</title>\n<style>\n${HTML_STYLE}\n</style>\n</head>\n<body>\n<h1>${escapeXml(title)}</h1>\n`,
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${rest.some((b) => b.kind === 'image') ? '; img-src data:' : ''}">\n<meta name="viewport" content="width=device-width">\n`,
+    `<title>${escapeXml(title)}</title>\n<style>\n${HTML_STYLE}\n</style>\n</head>\n<body>\n<h1${placed(top)}>${escapeXml(title)}</h1>\n`,
   ];
   /** Listes ouvertes, de la première à la plus profonde ; l'élément de chacune reste ouvert pour la liste qu'il contient. */
   const open: ('ol' | 'ul')[] = [];
@@ -203,20 +218,24 @@ export function pageHtml(documentTitle: string, blocks: readonly NativeBlock[]):
         out.push(`<${tag}>\n`);
       }
       const box = b.role === 'todo' || b.role === 'done' ? `<input type="checkbox" disabled${b.role === 'done' ? ' checked' : ''}> ` : '';
-      out.push(`<li${b.role === 'number' ? ` value="${numbers[i] ?? 1}"` : box ? ' class="case"' : ''}>${box}${htmlSpans(spansOf(b))}`);
+      out.push(`<li${b.role === 'number' ? ` value="${numbers[i] ?? 1}"` : box ? ' class="case"' : ''}${placed(b.align)}>${box}${htmlSpans(spansOf(b))}`);
       return;
     }
     closeTo(0);
-    if (isHeading(b)) out.push(`<h${(b.level ?? 1) + 1}>${escapeXml(b.text)}</h${(b.level ?? 1) + 1}>\n`);
+    if (isHeading(b)) out.push(`<h${(b.level ?? 1) + 1}${placed(b.align)}>${escapeXml(b.text)}</h${(b.level ?? 1) + 1}>\n`);
     else if (b.kind === 'field') out.push(`<p><strong>${escapeXml(b.label)} :</strong> ${htmlText(b.text)}</p>\n`);
     else if (b.kind === 'divider') out.push(b.page ? '<hr style="break-after: page">\n' : '<hr>\n');
     else if (b.kind === 'locked') out.push(`<blockquote>${htmlText(lockedText(b))}</blockquote>\n`);
+    else if (b.kind === 'image') {
+      const url = pictureUrl(pictures, b.picture);
+      out.push(`<p${placed(b.align)}>${url ? `<img src="${url}" alt="${escapeXml(oneLineText(b.alt))}" style="width: ${b.width}mm">` : escapeXml(imageText(b.alt))}</p>\n`);
+    }
     else if (b.kind === 'table') {
       const row = (cells: readonly string[], tag: 'th' | 'td') => `<tr>${b.columns.map((_, c) => `<${tag}>${htmlText(cells[c] ?? '')}</${tag}>`).join('')}</tr>\n`;
       out.push(`<table>\n<thead>\n${row(b.columns, 'th')}</thead>\n<tbody>\n${b.rows.map((r) => row(r.cells, 'td')).join('')}</tbody>\n</table>\n`);
     } else {
       const tag = b.role === 'quote' ? 'blockquote' : b.role === 'callout' ? 'aside' : b.role === 'code' ? 'pre' : 'p';
-      out.push(`<${tag}>${htmlSpans(spansOf(b))}</${tag}>\n`);
+      out.push(`<${tag}${placed(b.align)}>${htmlSpans(spansOf(b))}</${tag}>\n`);
     }
   });
   closeTo(0);
@@ -226,7 +245,7 @@ export function pageHtml(documentTitle: string, blocks: readonly NativeBlock[]):
 
 /* --------------------------------------------------------- OpenDocument */
 
-const ODF_NS = ['office', 'style', 'text', 'table'].map((n) => `xmlns:${n}="urn:oasis:names:tc:opendocument:xmlns:${n}:1.0"`).join(' ') + ' xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"';
+const ODF_NS = ['office', 'style', 'text', 'table'].map((n) => `xmlns:${n}="urn:oasis:names:tc:opendocument:xmlns:${n}:1.0"`).join(' ') + ' xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"' + ' xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"';
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n';
 const ODT_MIME = 'application/vnd.oasis.opendocument.text';
 
@@ -246,10 +265,16 @@ const spanStyle = (formats: readonly NativeFormat[]) => `T_${ODF_FORMATS.filter(
 const SPAN_STYLES = Array.from({ length: 15 }, (_, n) => ODF_FORMATS.filter((_f, i) => ((n + 1) >> i) & 1))
   .map((f) => `<style:style style:name="${spanStyle(f)}" style:family="text"><style:text-properties ${f.map((x) => ODF_PROPS[x]).join(' ')}/></style:style>`).join('');
 
-const odfSpans = (spans: readonly NativeSpan[]) =>
+/** Styles propres à une page (couleurs, alignements) : nom, puis écriture. */
+type OwnStyles = Map<string, string>;
+const odfSpans = (spans: readonly NativeSpan[], own: OwnStyles) =>
   spans.map((s) => {
     const formats = spanFormats(s);
-    const text = formats.length ? `<text:span text:style-name="${spanStyle(formats)}">${odfText(s.text)}</text:span>` : odfText(s.text);
+    const marked = formats.length ? `<text:span text:style-name="${spanStyle(formats)}">${odfText(s.text)}</text:span>` : odfText(s.text);
+    const { color, fill } = paintOf(s);
+    const name = `C_${color ?? ''}_${fill ?? ''}`;
+    if (color || fill) own.set(name, `<style:style style:name="${name}" style:family="text"><style:text-properties${color ? ` fo:color="#${color.toLowerCase()}"` : ''}${fill ? ` fo:background-color="#${fill.toLowerCase()}"` : ''}/></style:style>`);
+    const text = color || fill ? `<text:span text:style-name="${name}">${marked}</text:span>` : marked;
     return s.kind === 'link' && s.href !== undefined ? `<text:a xlink:type="simple" xlink:href="${escapeXml(s.href)}">${text}</text:a>` : text;
   }).join('');
 
@@ -276,39 +301,64 @@ const ODT_AUTOMATIC = `<office:automatic-styles>${SPAN_STYLES}`
   + `<text:list-style style:name="Puces">${LIST_LEVELS.map((d) => `<text:list-level-style-bullet text:level="${d + 1}" text:bullet-char="${['•', '–', '▪'][d % 3]}">${levelPlace(d)}</text:list-level-style-bullet>`).join('')}</text:list-style>`
   + `<text:list-style style:name="Numeros">${LIST_LEVELS.map((d) => `<text:list-level-style-number text:level="${d + 1}" style:num-suffix="." style:num-format="${['1', 'a', 'i'][d % 3]}">${levelPlace(d)}</text:list-level-style-number>`).join('')}</text:list-style></office:automatic-styles>`;
 
-/** Parties du paquet OpenDocument ; `mimetype` doit être la première, sans compression. Aucun nom de personne n'y est écrit. */
-export function pageOdtParts(documentTitle: string, blocks: readonly NativeBlock[]): { name: string; text: string }[] {
+/** Alignement en OpenDocument : `start` et `end` suivent le sens d'écriture. */
+const ODF_ALIGN: Record<NativeAlign, string> = { center: 'center', right: 'end', justify: 'justify' };
+const PICTURE_EXTENSION: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' };
+
+/** Parties du paquet OpenDocument ; `mimetype` doit être la première, sans compression. Aucun nom de personne n'y est écrit. `base64` : octets d'une image. */
+export function pageOdtParts(documentTitle: string, blocks: readonly NativeBlock[], pictures?: NativePictures): { name: string; text: string; base64?: string }[] {
   const { title, rest } = split(documentTitle, blocks);
   const numbers = listNumbers(rest);
   const depth = depths(rest);
-  const p = (style: string, inner: string) => `<text:p text:style-name="${style}">${inner}</text:p>`;
+  const own: OwnStyles = new Map();
+  const media = new Map<string, { path: string; mime: string; data: string }>();
+  /** Style de paragraphe aligné : il part du style nommé ; le retrait d'une case, écrit dans son style à elle, est repris. */
+  const aligned = (style: string, align: NativeAlign | undefined): string => {
+    if (!align) return style;
+    const name = `${style}_${align}`;
+    const box = /^Case(\d)$/.exec(style);
+    own.set(name, `<style:style style:name="${name}" style:family="paragraph" style:parent-style-name="${box ? 'Standard' : style}"><style:paragraph-properties${box ? ` fo:margin-left="${(0.6 * (Number(box[1]) + 1)).toFixed(1)}cm" fo:text-indent="-0.6cm"` : ''} fo:text-align="${ODF_ALIGN[align]}"/></style:style>`);
+    return name;
+  };
+  const p = (style: string, inner: string, align?: NativeAlign) => `<text:p text:style-name="${aligned(style, align)}">${inner}</text:p>`;
+  const frame = (b: Extract<NativeBlock, { kind: 'image' }>, n: number): string => {
+    if (pictureUrl(pictures, b.picture) === null) return odfText(imageText(b.alt));
+    const { mime, data } = pictures![b.picture]!;
+    const path = `Pictures/${b.picture.replace(/[^\w-]/g, '')}.${PICTURE_EXTENSION[mime]}`;
+    media.set(b.picture, { path, mime, data });
+    return `<draw:frame draw:name="Image${n}" text:anchor-type="as-char" svg:width="${b.width}mm" svg:height="${b.height}mm"><draw:image xlink:href="${path}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>${b.alt ? `<svg:desc>${escapeXml(b.alt)}</svg:desc>` : ''}</draw:frame>`;
+  };
   let tables = 0;
   const body = rest.map((b, i): string => {
-    if (isHeading(b)) return `<text:h text:style-name="Heading_20_${b.level ?? 1}" text:outline-level="${b.level ?? 1}">${odfText(b.text)}</text:h>`;
+    if (isHeading(b)) return `<text:h text:style-name="${aligned(`Heading_20_${b.level ?? 1}`, b.align)}" text:outline-level="${b.level ?? 1}">${odfText(b.text)}</text:h>`;
     if (b.kind === 'field') return p('Standard', `<text:span text:style-name="T_strong">${odfText(`${b.label} :`)}</text:span> ${odfText(b.text)}`);
     if (b.kind === 'divider') return p(b.page ? 'Saut' : 'Horizontal_20_Line', '');
     if (b.kind === 'locked') return p('Quotations', odfText(lockedText(b)));
+    if (b.kind === 'image') return p('Standard', frame(b, i + 1), b.align);
     if (b.kind === 'table') {
       const row = (cells: readonly string[], style: string) => `<table:table-row>${b.columns.map((_, c) => `<table:table-cell table:style-name="Cellule" office:value-type="string">${p(style, odfText(cells[c] ?? ''))}</table:table-cell>`).join('')}</table:table-row>`;
       return `<table:table table:name="Tableau${++tables}"><table:table-column table:number-columns-repeated="${b.columns.length}"/><table:table-header-rows>${row(b.columns, 'Table_20_Heading')}</table:table-header-rows>${b.rows.map((r) => row(r.cells, 'Table_20_Contents')).join('')}</table:table>${p('Standard', '')}`;
     }
-    const inner = odfSpans(spansOf(b));
+    const inner = odfSpans(spansOf(b), own);
     const d = depth[i]!;
-    if (b.role === 'todo' || b.role === 'done') return p(`Case${d}`, `${b.role === 'done' ? '☒' : '☐'}<text:tab/>${inner}`);
+    if (b.role === 'todo' || b.role === 'done') return p(`Case${d}`, `${b.role === 'done' ? '☒' : '☐'}<text:tab/>${inner}`, b.align);
     if (isItem(b)) {
       // Chaque élément est sa propre liste, avec son numéro : une liste interrompue garde ainsi ses numéros.
-      const item = `<text:list-item${b.role === 'number' ? ` text:start-value="${numbers[i] ?? 1}"` : ''}>${p('Standard', inner)}</text:list-item>`;
+      const item = `<text:list-item${b.role === 'number' ? ` text:start-value="${numbers[i] ?? 1}"` : ''}>${p('Standard', inner, b.align)}</text:list-item>`;
       let list = item;
       for (let n = d; n > 0; n--) list = `<text:list-item><text:list>${list}</text:list></text:list-item>`;
       return `<text:list text:style-name="${b.role === 'number' ? 'Numeros' : 'Puces'}">${list}</text:list>`;
     }
-    return p(b.role === 'quote' ? 'Quotations' : b.role === 'callout' ? 'Encadre' : b.role === 'code' ? 'Preformatted_20_Text' : 'Standard', inner);
+    return p(b.role === 'quote' ? 'Quotations' : b.role === 'callout' ? 'Encadre' : b.role === 'code' ? 'Preformatted_20_Text' : 'Standard', inner, b.align);
   });
+  const automatic = () => ODT_AUTOMATIC.replace('</office:automatic-styles>', `${[...own.values()].join('')}</office:automatic-styles>`);
+  const head = p('Title', odfText(title), blocks[0]?.kind === 'title' ? blocks[0].align : undefined);
   const entry = (path: string, type: string) => `<manifest:file-entry manifest:full-path="${path}" manifest:media-type="${type}"/>`;
   return [
     { name: 'mimetype', text: ODT_MIME },
-    { name: 'content.xml', text: `${XML_HEAD}<office:document-content ${ODF_NS} office:version="1.3">${ODT_AUTOMATIC}<office:body><office:text>${p('Title', odfText(title))}${body.join('')}</office:text></office:body></office:document-content>` },
+    { name: 'content.xml', text: `${XML_HEAD}<office:document-content ${ODF_NS} office:version="1.3">${automatic()}<office:body><office:text>${head}${body.join('')}</office:text></office:body></office:document-content>` },
     { name: 'styles.xml', text: ODT_STYLES },
-    { name: 'META-INF/manifest.xml', text: `${XML_HEAD}<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">${entry('/', ODT_MIME)}${entry('content.xml', 'text/xml')}${entry('styles.xml', 'text/xml')}</manifest:manifest>` },
+    { name: 'META-INF/manifest.xml', text: `${XML_HEAD}<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">${entry('/', ODT_MIME)}${entry('content.xml', 'text/xml')}${entry('styles.xml', 'text/xml')}${[...media.values()].map((m) => entry(m.path, m.mime)).join('')}</manifest:manifest>` },
+    ...[...media.values()].map((m) => ({ name: m.path, text: '', base64: m.data })),
   ];
 }
