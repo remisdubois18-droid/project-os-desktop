@@ -131,6 +131,12 @@ export class Poste {
 export type Lieu = 'dossier partagé' | 'petit serveur';
 export const LIEUX: readonly Lieu[] = ['dossier partagé', 'petit serveur'];
 
+/** Un vrai partage réseau : le dossier du serveur, et l'adresse sous laquelle chaque ordinateur le voit. */
+export interface Dehors {
+  reel: string;
+  vu: Readonly<Record<string, string>>;
+}
+
 /** L'endroit où l'équipe échange, et ses ordinateurs. Tout tient dans `racine`. */
 export class Equipe {
   readonly racine: string;
@@ -138,13 +144,13 @@ export class Equipe {
   private serveur: Processus | null = null;
   private adresse = { port: 0, adresse: '', neuve: '' };
 
-  constructor(readonly lieu: Lieu, racine?: string, private readonly dehors: string | null = null) {
+  constructor(readonly lieu: Lieu, racine?: string, private readonly dehors: Dehors | null = null) {
     this.racine = racine ?? realpathSync.native(mkdtempSync(join(tmpdir(), 'pos-equipe-')));
     mkdirSync(this.partage, { recursive: true });
   }
   /** Dossier partagé, ou données du serveur. */
   get partage(): string {
-    return this.dehors ?? join(this.racine, 'partage');
+    return this.dehors?.reel ?? join(this.racine, 'partage');
   }
   async demarreServeur(): Promise<void> {
     if (this.lieu !== 'petit serveur') return;
@@ -162,7 +168,7 @@ export class Equipe {
     await this.serveur?.tuer();
     this.serveur = null;
   }
-  private endroit = (neuf = false): object => (this.lieu === 'petit serveur' ? { serverAddress: neuf ? this.adresse.neuve : this.adresse.adresse } : { folderPath: this.partage });
+  private endroit = (qui: Poste, neuf = false): object => (this.lieu === 'petit serveur' ? { serverAddress: neuf ? this.adresse.neuve : this.adresse.adresse } : { folderPath: this.dehors?.vu[qui.nom] ?? this.partage });
 
   poste(nom: string): Poste {
     const p = new Poste(this, nom);
@@ -171,7 +177,7 @@ export class Equipe {
   }
   /** `qui` ouvre l'équipe. */
   async ouvre(qui: Poste): Promise<void> {
-    await qui.call('team.create', { name: 'Équipe projets', memberName: qui.nom, personId: null, deviceLabel: `Poste ${qui.nom}`, ...this.endroit(true) });
+    await qui.call('team.create', { name: 'Équipe projets', memberName: qui.nom, personId: null, deviceLabel: `Poste ${qui.nom}`, ...this.endroit(qui, true) });
     await qui.echange();
   }
   async invite(par: Poste, qui: Poste, admin = false): Promise<string> {
@@ -179,7 +185,7 @@ export class Equipe {
     await par.echange();
     return code;
   }
-  demande = (qui: Poste, code: string): Promise<TeamOverview> => qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, ...this.endroit() });
+  demande = (qui: Poste, code: string): Promise<TeamOverview> => qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, ...this.endroit(qui) });
   async accepte(par: Poste, qui: Poste): Promise<void> {
     await tour(qui, par, qui);
     const vue = await qui.call<TeamOverview>('team.overview');
@@ -222,7 +228,7 @@ export class Equipe {
   async retire(): Promise<void> {
     await this.arrete();
     rmSync(this.racine, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-    if (this.dehors !== null && existsSync(this.dehors)) rmSync(this.dehors, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+    if (this.dehors !== null && existsSync(this.dehors.reel)) rmSync(this.dehors.reel, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   }
 }
 
@@ -233,7 +239,7 @@ export const membre = async (p: Poste): Promise<string> => (await p.equipeVue())
 export const profil = async (p: Poste, nom: string): Promise<{ kind: 'profile'; profileId: string }> => ({ kind: 'profile', profileId: (await p.equipeVue()).profiles.find((x) => x.name === nom)!.id });
 
 /** Ana ouvre l'équipe, Bo et Cléo y entrent, et un projet d'Ana leur est ouvert en Modification. */
-export async function troisPostes(lieu: Lieu, rythme: Rythme = {}, dehors: string | null = null): Promise<{ equipe: Equipe; ana: Poste; bo: Poste; cleo: Poste; projet: string }> {
+export async function troisPostes(lieu: Lieu, rythme: Rythme = {}, dehors: Dehors | null = null): Promise<{ equipe: Equipe; ana: Poste; bo: Poste; cleo: Poste; projet: string }> {
   const equipe = new Equipe(lieu, undefined, dehors);
   try {
     await equipe.demarreServeur();

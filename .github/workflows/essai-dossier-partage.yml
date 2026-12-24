@@ -7,6 +7,13 @@ name: Essai dossier partagé (à la main)
 # Résultats et limites : docs/conception/DOSSIER_RESEAU_ESSAIS.md.
 on:
   workflow_dispatch:
+    inputs:
+      partie:
+        description: Partie à jouer
+        required: false
+        default: toutes
+        type: choice
+        options: [toutes, ecritures, coupures, produit, abandon, application, parcours, equipe]
 
 permissions:
   contents: read
@@ -24,7 +31,7 @@ jobs:
         systeme:
           - { nom: Windows, machine: windows-2025 }
           - { nom: Linux, machine: ubuntu-24.04 }
-        partie: [ecritures, coupures, produit, abandon, application, parcours]
+        partie: ${{ fromJSON((inputs.partie || 'toutes') == 'toutes' && '["ecritures","coupures","produit","abandon","application","parcours","equipe"]' || format('["{0}"]', inputs.partie)) }}
         exclude: # le produit est livré pour Windows ; Linux (Samba) sert de second avis sur les écritures et les coupures
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: produit }
           - { systeme: { nom: Linux, machine: ubuntu-24.04 }, partie: abandon }
@@ -66,6 +73,11 @@ jobs:
           ./tests/reseau/preparer-linux.sh
           set -a; . "$GITHUB_ENV"; set +a
           npx vitest run --config tests/reseau/vitest.config.mts tests/reseau/${{ matrix.partie }}.test.ts
+      # Les mêmes ordinateurs d'équipe sur le disque de cette machine : arrêt net à une étape précise, petit serveur, envois falsifiés (D-542).
+      - name: Équipe à trois ordinateurs, sur cette machine
+        if: always() && matrix.partie == 'equipe'
+        timeout-minutes: 30
+        run: npx vitest run tests/equipe --maxWorkers=2
       # Parcours existants, inchangés : tout ce qu'ils créent (dossier partagé, Espaces de travail, réglages) est sur le partage.
       - name: Essais existants du dossier des documents et du partage de projets, sur le partage
         if: matrix.partie == 'parcours'
