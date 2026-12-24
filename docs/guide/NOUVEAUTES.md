@@ -9,6 +9,12 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Réunions : chaque point de l’ordre du jour peut avoir une durée, un but et un intervenant. L’écran donne l’heure de chaque
+  point et prévient si la réunion est trop courte. Pendant la séance, le minuteur montre le temps restant.
+- Réunions qui se répètent : chaque semaine, chaque mois ou à un autre rythme, créées en une fois. Un changement peut être
+  repris dans les réunions suivantes, et la série s’arrête d’un clic.
+- Un point se marque « Traité » ou « Reporté » en séance. Les points laissés de côté sont proposés à la réunion suivante, et
+  « Suites des réunions » réunit tout ce qui en est sorti, avec le responsable et l’échéance.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à
