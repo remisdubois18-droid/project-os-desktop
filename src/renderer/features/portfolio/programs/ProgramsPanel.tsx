@@ -69,7 +69,11 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
   // Dernier classement demandé : le programme et la direction partent ensemble, deux gestes rapprochés ne s'effacent pas l'un l'autre.
   const wanted = useRef({ programId, direction: row.direction });
   const sending = useRef<{ count: number; last: Promise<unknown> }>({ count: 0, last: Promise.resolve() });
-  if (sending.current.count === 0) wanted.current = { programId, direction: row.direction };
+  // Suivi de la ligne relue, seulement quand elle change : entre la fin d'un envoi et sa relecture, elle montre encore l'ancien classement.
+  const read = useRef(wanted.current);
+  if (sending.current.count === 0 && (read.current.programId !== programId || read.current.direction !== row.direction)) {
+    read.current = wanted.current = { programId, direction: row.direction };
+  }
   // Saisie en cours : enregistrée en quittant le champ, gardée si l'application se ferme avant ; sinon, la direction enregistrée.
   const [typed, setTyped] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);

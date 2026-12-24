@@ -193,7 +193,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await ongletProjet(page, 'Actions', { exact: true });
     await page.locator('.project-header .create-group').getByRole('button', { name: '+ Action' }).click();
     const fiche = page.getByRole('dialog');
-    await expect(fiche.getByTestId('item-submit-why')).toHaveText('Donnez un titre');
+    await expect(fiche.getByTestId('item-submit-why')).toHaveText('Remplissez « Titre »');
     await expect(fiche.getByRole('button', { name: 'Créer' })).toBeDisabled();
     // Responsable et Échéance juste sous le Titre, avant la description.
     const ordre = await fiche.locator('#item-title, #item-f-responsable, #item-f-echeance, #item-f-description').evaluateAll((els) => els.map((e) => (e as unknown as { id: string }).id));
