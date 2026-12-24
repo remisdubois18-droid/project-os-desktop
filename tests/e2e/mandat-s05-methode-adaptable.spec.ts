@@ -167,7 +167,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await dialog.getByRole('button', { name: 'Créer et essayer ma méthode' }).click();
     await expect(page.getByText('Brouillon créé : rien n’est publié.')).toBeVisible();
     const essai = page.getByRole('dialog', { name: 'Essayer ma méthode' });
-    await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
+    await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
     etat.cle = (await api<Json[]>(page, 'methods.list', { includeDrafts: true })).find((m) => m.name === NOM)!.key;
 
@@ -427,7 +427,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(ecarts).toContainText('Point « Arbitrage budgétaire » : obligatoire seulement dans Scénario 2 (absent dans Scénario 1). Rôle qui décide : Responsable du budget.');
     await expect(ecarts).toContainText('Document « Délibération budgétaire » : obligatoire seulement dans Scénario 2 (absent dans Scénario 1).');
     await sansDefilementHorizontal(page);
-    await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
+    await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
     // Lectures de fond de l'application (dont `checklist.counts` et `team.review`) : seule une écriture compterait (comme `mandat-l3-2-migration.spec.ts`).
     const lecture = (m: string) => /\.(get|list|status|progress|myPermissions|validate|overview|counts|review)$/.test(m);

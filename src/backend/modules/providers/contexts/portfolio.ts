@@ -148,7 +148,7 @@ function signalsOf(row: PortfolioProjectRow): Signal[] {
   };
   if (row.overdue.applicable) take(row.overdue.value, (i) => `${LATE_LABEL}${i.date ? ` (date prévue ${i.date})` : ''}`);
   if (row.blocked.applicable) take(row.blocked.value, () => 'bloqué');
-  if (row.pendingDecisions.applicable) take(row.pendingDecisions.value, (i) => `décision en attente${i.date ? ` (date ${i.date})` : ''}`, true);
+  if (row.pendingDecisions.applicable) take(row.pendingDecisions.value, () => 'décision en attente', true);
   if (row.risks.applicable && row.risks.value.highest) {
     const level = row.risks.value.highest.label;
     take(row.risks.value.items, () => `risque au plus haut niveau (${level})`);
@@ -240,10 +240,10 @@ export const portfolioContext: ContextBuilder = {
       const ref = `E-${signals.entries.length + 1}`;
       let what = s.what;
       const method = s.decision ? await methodOf(row.projectId) : null;
-      if (method?.raid?.decisions?.some((d) => d.dueField)) {
+      if (method) {
         try {
           const limit = limitOf(method, (await call('items.get', { id: s.item.id })) as Item, today);
-          if (limit) what += `, ${DECISION_LIMIT_LABEL} ${limit.date}${limit.late ? `, ${LATE_LABEL}` : ''}`;
+          if (limit) what += `, ${DECISION_LIMIT_LABEL} ${limit.date}${limit.late && !what.includes(LATE_LABEL) ? `, ${LATE_LABEL}` : ''}`;
         } catch {
           // élément disparu depuis la synthèse : ce qu'elle en disait suffit
         }

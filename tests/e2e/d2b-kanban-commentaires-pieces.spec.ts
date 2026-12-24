@@ -107,7 +107,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   // Supprimer : confirmation sur place ; « Annuler » garde le commentaire ; pas de boîte du système.
   await block.getByRole('button', { name: /Supprimer le commentaire/ }).nth(2).click();
   const confirm = dialog.getByTestId('comment-delete-confirm');
-  await expect(confirm).toContainText('Supprimer ce commentaire ? Il disparaîtra, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.');
+  await expect(confirm).toContainText('Supprimer ce commentaire ? Il disparaîtra de l’élément, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.');
   await shot(page, 'd2b-02-confirmation-suppression');
   await confirm.getByRole('button', { name: 'Annuler' }).click();
   await expect(block.getByTestId('comments-counter')).toHaveText('3 commentaires');

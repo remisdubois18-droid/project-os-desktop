@@ -181,7 +181,7 @@ test('page Word : « Modifier dans Project OS » écrit tout de suite, puis la v
   await expect(edit).toHaveCount(0);
   await page.keyboard.type('Suite. ');
   // Pendant l'écriture, la liste des versions est masquée : rien ne remplace le texte en cours.
-  await expect(page.getByRole('button', { name: 'Lire la version 1 dans Project OS' })).toBeHidden();
+  await expect(page.getByTestId('document-version-menu').first()).toBeHidden();
   await page.getByTestId('native-save').click();
   await expect(editor).toHaveAttribute('data-native-mode', 'read');
   await expect(edit).toHaveCount(1);

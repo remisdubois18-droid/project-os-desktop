@@ -129,7 +129,7 @@ describe('import d’un planning avec son avancement et sa référence', () => {
     expect(row('Maquetter').progress).toEqual({ percentComplete: 30, actualStart: '2026-01-12', actualEnd: null });
     expect(row('Recetter').progress).toBeUndefined();
     expect(row('Futur').progress).toBeUndefined();
-    expect(row('Futur').warnings.join(' ')).toMatch(/^Avancement non repris : Une date réelle va du 1er janvier 2000 au 31 décembre 2999\.|Avancement non repris : Une date réelle ne peut pas être après aujourd’hui/);
+    expect(row('Futur').warnings.join(' ')).toMatch(/Avancement non repris : Une date réelle (?:va du 1er janvier 2000 au 31 décembre 2999\.|ne peut pas être après aujourd’hui)/);
     expect(row('Futur').status).toBe('create');
     expect(p.referenceRows).toBe(3);
 

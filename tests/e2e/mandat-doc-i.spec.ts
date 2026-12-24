@@ -23,7 +23,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
-import { exporterVersionLue } from './helpers/documents';
+import { exporterVersionLue, gesteVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -90,7 +90,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   const v1Sha = sha(await versionLue(page, cr.versions[0]!));
   await page.locator(`.documents-row[data-item-ref="${cr.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${cr.item.ref}"]`);
-  await docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
+  await gesteVersion(docView, 1, 'Lire la version 1 dans Project OS');
   const editor = page.getByTestId('native-editor');
   const review = editor.getByTestId('native-review');
   await expect(review).toContainText('2 commentaires');
@@ -128,7 +128,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await shot(page, 'doc-i-04-page-document');
 
   // 2. Panne (refus) : PDF natif refusé pour un passage annoté ; rien d'écrit.
-  await docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
+  await gesteVersion(docView, 1, 'Lire la version 1 dans Project OS');
   const refusedPdf = join(s.root, 'cr-annote.pdf');
   await stubSaveDialog(app, refusedPdf);
   await exporterVersionLue(page.getByTestId('native-editor'), 'pdf');
@@ -167,7 +167,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   const ref = g.document.item.ref;
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
-  await page.locator(`.documents-document[data-document-ref="${ref}"]`).getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
+  await gesteVersion(page.locator(`.documents-document[data-document-ref="${ref}"]`), 1, 'Lire la version 1 dans Project OS');
   const note = page.getByTestId('native-editor');
   await expect(note.locator('[data-native-running]')).toContainText(`En-tête : « Portail agents — Réf. ${ref} »`);
   await expect(note.locator('[data-native-running]')).toContainText('Pied de page : « Version 1 — Page [n° de page] sur [nombre de pages] »');

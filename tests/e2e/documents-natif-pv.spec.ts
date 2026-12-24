@@ -121,7 +121,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await expect(sheet).toBeHidden();
 
   // 3. « Modifier dans Project OS » : lecture en blocs, puis édition. Décision, date, signataires : champs vides à saisir.
-  await docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
+  await gesteVersion(docView, 1, 'Lire la version 1 dans Project OS');
   const editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Procès-verbal de recette — Paie agents');
   await expect(editor.getByTestId('native-read')).toContainText('Décision : (à compléter)');
@@ -194,7 +194,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await read1.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   // 7. Exports de la dernière version, sans programme tiers.
-  await docView.getByRole('button', { name: 'Lire la version 3 dans Project OS' }).click();
+  await gesteVersion(docView, 3, 'Lire la version 3 dans Project OS');
   const last = page.getByTestId('native-editor');
   await expect(last).toHaveAttribute('data-native-version', '3');
   const docxPath = join(s.root, 'PV recette paie v3.docx');

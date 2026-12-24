@@ -23,7 +23,7 @@ describe('RichText : éléments de texte seulement', () => {
   it('une balise écrite s’affiche telle quelle (échappée), sans lien ni image', () => {
     const html = renderToStaticMarkup(createElement(RichText, { text: '<b>x</b> <script>alert(1)</script> <img src=x onerror=y> [a](javascript:z) https://exemple.fr' }));
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
-    expect(html).not.toMatch(/<(b|script|img|a)[\s>]/);
+    expect(html).not.toMatch(/<(b|script|img|a)[\s>]/i);
     expect(html).toContain('https://exemple.fr');
   });
 });

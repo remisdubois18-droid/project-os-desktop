@@ -145,7 +145,7 @@ describe('phrases', () => {
     expect(M.nextTrashed([])).toBe('');
     expect(M.nextTrashed(['A-5'])).toBe('L’action suivante A-5 est dans la corbeille.');
     expect(M.nextTrashed(['A-5', 'A-6', 'A-7', 'A-8'])).toBe('Les 4 actions suivantes sont dans la corbeille : A-5, A-6, A-7…');
-    for (const said of [M.STATUS_UNDO_NEWER, M.STATUS_UNDO_CHANGED, M.STATUS_UNDO_KEPT('refusé.')]) expect(said).not.toMatch(/^C’est annulé|action terminée/);
+    for (const said of [M.STATUS_UNDO_NEWER, M.STATUS_UNDO_CHANGED, M.STATUS_UNDO_KEPT('refusé.')]) expect(said).not.toMatch(/(?:^C’est annulé)|action terminée/);
     expect(M.statusCreated('A-5', '2026-06-10', 2)).toContain('2 périodes passées ont été sautées (l’action était en retard)');
     expect(M.statusPartial(null, 'Refusé.')).toBe('L’action suivante n’a pas été créée (Refusé). L’action terminée reste telle quelle.');
   });
