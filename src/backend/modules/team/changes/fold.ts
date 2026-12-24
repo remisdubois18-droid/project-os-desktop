@@ -1,0 +1,119 @@
+/**
+ * Une ligne, réunie depuis toutes les écritures acceptées (D-532). Fonction pure : le résultat ne dépend que de l'ensemble des écritures, jamais de
+ * leur ordre d'arrivée. Les règles d'une case et de la présence d'une ligne sont celles du socle (`core/team/merge.ts`).
+ */
+import type { TeamCell, TeamRow, TeamSeen } from '../../../../core/contracts/team';
+import { jsonEqual } from '../../../../core/domain/canonical';
+import { presenceFrom, sawOp, viewPresence, writeCell, type Cell, type CellWrite, type OpRef, type Presence } from '../../../../core/team/merge';
+import type { ExchangedTable, Row, Value } from './catalog';
+
+export interface Write extends OpRef {
+  stamp: string;
+  seen: TeamSeen;
+  kind: TeamRow['kind'];
+  cells: readonly TeamCell[];
+}
+
+/** `cell` : « colonne », « colonne/clé », ou « » pour une ligne retirée d'un côté et modifiée de l'autre. */
+export interface Conflict {
+  cell: string;
+  shown: OpRef;
+  others: OpRef[];
+}
+
+export interface RowView {
+  /** `unborn` : aucune création acceptée. */
+  presence: 'present' | 'gone' | 'purged' | 'unborn';
+  /** Colonnes échangées connues ; vide si la ligne n'est pas présente. */
+  values: Row;
+  conflicts: Conflict[];
+  /** Date de la première création, et de la saisie montrée de chaque colonne. */
+  born: string;
+  since: ReadonlyMap<string, string>;
+}
+
+const ref = ({ deviceId, seq }: OpRef): OpRef => ({ deviceId, seq });
+export const cellId = (c: { column: string; key?: string | undefined }): string => (c.key === undefined ? c.column : `${c.column}/${c.key}`);
+const NONE: ReadonlyMap<string, string> = new Map();
+
+/** `textOf` : contenu d'un texte long, par son empreinte. */
+export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf: (sha256: string) => string): RowView {
+  const absent = (presence: 'gone' | 'purged' | 'unborn'): RowView => ({ presence, values: {}, conflicts: [], born: '', since: NONE });
+  const presence = viewPresence(presenceFrom(writes.flatMap((w) => presenceOf(table, w))));
+  if (presence?.presence === 'purged') return absent('purged');
+  const births = writes.filter((w) => w.kind === 'insert').map((w) => w.stamp);
+  if (births.length === 0) return absent('unborn');
+  if (presence?.presence !== 'present') return absent('gone');
+
+  const cells = new Map<string, { column: string; key: string | undefined; cell: Cell<Value> }>();
+  for (const w of writes) {
+    for (const c of w.cells) {
+      const id = cellId(c);
+      const at = cells.get(id) ?? { column: c.column, key: c.key, cell: [] };
+      at.cell = writeCell(at.cell, { ...ref(w), stamp: w.stamp, seen: w.seen, value: 'large' in c ? textOf(c.large) : c.value });
+      cells.set(id, at);
+    }
+  }
+
+  const conflicts: Conflict[] = [];
+  if (presence.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(presence.removalSetAside)] });
+  const values: Row = {};
+  const since = new Map<string, string>();
+  const pick = (column: string, cell: Cell<Value>): CellWrite<Value> => (table.frozen.has(column) ? cell[cell.length - 1]! : cell[0]!);
+  const show = (id: string, column: string, cell: Cell<Value>): CellWrite<Value> => {
+    const shown = pick(column, cell);
+    const same = (a: Value, b: Value): boolean => a === b || (id !== column && typeof a === 'string' && typeof b === 'string' && jsonEqual(JSON.parse(a), JSON.parse(b)));
+    const others = table.quiet.has(column) || column === table.trash ? [] : cell.filter((w) => w !== shown && !same(w.value, shown.value));
+    if (others.length > 0) conflicts.push({ cell: id, shown: ref(shown), others: others.map(ref) });
+    if (!((since.get(column) ?? '') > shown.stamp)) since.set(column, shown.stamp);
+    return shown;
+  };
+  const whole = new Map<string, CellWrite<Value>>();
+  for (const [id, { column, key, cell }] of cells) {
+    if (key !== undefined) continue;
+    const shown = show(id, column, cell);
+    whole.set(column, shown);
+    values[column] = shown.value;
+  }
+  for (const column of table.split) {
+    const base = whole.get(column);
+    // Une colonne remise à vide d'un coup retire les clés que son auteur avait vues.
+    const keys = [...cells].filter(([, c]) => c.column === column && c.key !== undefined && !(base && c.cell.every((w) => sawOp(base, w))));
+    if (keys.length === 0) continue;
+    const entries: [string, string][] = [];
+    for (const [id, { key, cell }] of keys) {
+      const { value } = show(id, column, cell);
+      if (value !== null) entries.push([key!, String(value)]);
+    }
+    entries.sort(([a], [b]) => (a < b ? -1 : 1));
+    // Écrit à la main : une clé « __proto__ » reste une clé comme une autre.
+    values[column] = `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${v}`).join(',')}}`;
+  }
+
+  if (table.trash !== null && values[table.trash] !== null && values[table.trash] !== undefined) {
+    const kept = viewPresence(presenceFrom(writes.flatMap((w) => trashPresenceOf(table, table.trash!, w))));
+    if (kept?.presence === 'present') {
+      for (const c of table.together.get(table.trash) ?? [table.trash]) values[c] = null;
+      if (kept.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(kept.removalSetAside)] });
+    }
+  }
+  return { presence: 'present', values, conflicts, born: births.reduce((a, b) => (a < b ? a : b)), since };
+}
+
+const isLoud = (table: ExchangedTable, w: Write): boolean => w.cells.some((c) => c.column !== table.trash && !table.quiet.has(c.column));
+
+/** Une saisie qui ne change que des dates ou un rang ne retient pas une ligne retirée en même temps. */
+function presenceOf(table: ExchangedTable, w: Write): CellWrite<Presence>[] {
+  const at = (value: Presence): CellWrite<Presence>[] => [{ ...ref(w), stamp: w.stamp, seen: w.seen, value }];
+  if (w.kind === 'purge') return at('purged');
+  if (w.kind === 'delete') return at('gone');
+  return w.kind === 'insert' || isLoud(table, w) ? at('present') : [];
+}
+
+/** Même règle pour la corbeille : une fiche modifiée pendant qu'un autre la supprimait reste. */
+function trashPresenceOf(table: ExchangedTable, trash: string, w: Write): CellWrite<Presence>[] {
+  const cell = w.cells.find((c) => c.column === trash);
+  const at = (value: Presence): CellWrite<Presence>[] => [{ ...ref(w), stamp: w.stamp, seen: w.seen, value }];
+  if (cell && !('value' in cell && cell.value === null)) return at('gone');
+  return cell || isLoud(table, w) ? at('present') : [];
+}

@@ -73,9 +73,18 @@ export function eraseClosedProject(s: WorkspaceSession, modules: readonly Backen
 /** L'effacement lui-même, une fois les refus propres à l'appelant passés. */
 function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, options: ProjectEraseOptions): ProjectPurgeResult {
   if (s.inBatch) throw new PosError('CONFLICT', TRASH_IN_BATCH_MESSAGE);
-
-  const queries = projectRowQueries(s.db, modules, projectId);
   const purgeId = newId();
+  const done = eraseProjectRows(s, modules, projectId, purgeId, options);
+
+  // Après la validation : fichiers, dossiers d'objets, puis contenus rangés qui ne sont plus cités.
+  const { removed, left } = removePendingFiles(s, purgeId);
+  pruneDamagedFiles(s.db);
+  return { purgeId, ...done, files: removed, filesLeft: left };
+}
+
+/** Les lignes seulement ; les fichiers sont notés, à retirer après la validation. */
+export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, purgeId: string, options: ProjectEraseOptions): { items: number; rows: number; events: number } {
+  const queries = projectRowQueries(s.db, modules, projectId);
   const files = new Set<string>();
   const contents = new Set<string>();
   const objectDirs: { dir: string; id: string }[] = [];
@@ -192,9 +201,22 @@ function eraseProject(s: WorkspaceSession, modules: readonly BackendModule[], pr
       return n;
     }),
   );
+  return { items: itemIds.length, rows, events };
+}
 
-  // Après la validation : fichiers, dossiers d'objets, puis contenus rangés qui ne sont plus cités.
-  const { removed, left } = removePendingFiles(s, purgeId);
-  pruneDamagedFiles(s.db);
-  return { purgeId, items: itemIds.length, rows, events, files: removed, filesLeft: left };
+export const RECEIVED_PROJECT_PURGE_SUMMARY = 'Projet effacé définitivement par un membre de l’équipe (nom, éléments, documents et fichiers)';
+
+/** Objets effacés définitivement sur un autre ordinateur de l'équipe (D-532) : chaque module retire les siens ici. Mêmes règles de fichiers. */
+export function dropReceived(s: WorkspaceSession, modules: readonly BackendModule[], kind: 'item' | 'survey', projectId: string, purgeId: string, itemIds: readonly string[]): void {
+  if (kind === 'survey') {
+    for (const m of modules) m.trashSources?.find((source) => source.kind === kind)?.purge(s, projectId, itemIds);
+    return;
+  }
+  const owned: PurgeOwned[] = [];
+  for (const m of modules) if (m.purgeItemData) owned.push(m.purgeItemData(s, { projectId, itemIds }));
+  for (const m of modules) m.onTrashPurged?.(s, projectId);
+  const items = new Set(itemIds);
+  const paths = new Set(owned.flatMap((o) => o.files ?? []).flatMap((rel) => purgeableFile(rel, items)?.join('/') ?? []));
+  const contents = new Set(owned.flatMap((o) => o.contents ?? []).filter((sha) => /^[0-9a-f]{64}$/.test(sha)));
+  notePendingFiles(s, purgeId, purgeId, [...[...paths].map((path) => ({ kind: 'file' as const, path })), ...[...contents].map((path) => ({ kind: 'content' as const, path }))]);
 }

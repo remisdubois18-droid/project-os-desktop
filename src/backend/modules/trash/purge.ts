@@ -33,7 +33,7 @@ import type { BackendModule, PurgeOwned, TrashSource } from '../types';
 export const TRASH_IN_BATCH_MESSAGE = 'Une opération en plusieurs étapes est en cours : la suppression définitive se fait en dehors, rien n’a été effacé.';
 
 /** Dossiers de fichiers rangés par objet : `files/<dossier>/<id de l'élément>/…` (cartes, réunions, documents, enregistrements). */
-const OBJECT_FILE_DIRS = new Set(['cards', 'meetings', 'documents', 'recordings']);
+export const OBJECT_FILE_DIRS: ReadonlySet<string> = new Set(['cards', 'meetings', 'documents', 'recordings']);
 
 /**
  * Chemin relatif d'un fichier à effacer, ou `null` s'il ne doit pas être touché. Le chemin vient d'une ligne de la base, qui peut
@@ -81,7 +81,7 @@ function removeEmptyDirs(abs: string): void {
 
 export const TRASH_NOT_IN_TRASH_MESSAGE = 'Seul un objet déjà dans la corbeille de ce projet peut être supprimé définitivement : rien n’a été effacé.';
 
-const PROTECTION_NAME = /_(no_update|no_delete|immutable|frozen)$/;
+const PROTECTION_NAME = /_(no_update|no_delete|no_delete_published|immutable|frozen)$/;
 
 function sourcesOf(modules: readonly BackendModule[]): Map<TrashKind, TrashSource> {
   const out = new Map<TrashKind, TrashSource>();
@@ -110,14 +110,22 @@ export function restoreFromTrash(s: WorkspaceSession, modules: readonly BackendM
  * DDL de SQLite sont transactionnelles : un échec de `fn` annule aussi le retrait des déclencheurs.
  */
 export function withProtectionsLifted<T>(db: Db, fn: () => T): T {
-  if (!db.inTransaction) throw new Error('withProtectionsLifted() doit être appelé dans une transaction.');
+  const restore = liftProtections(db);
+  const out = fn();
+  restore();
+  return out;
+}
+
+/** Même retrait, rétabli par l'appelant avant la validation : la réunion des changements d'une équipe ne sait qu'en chemin si elle en a besoin (D-532). */
+export function liftProtections(db: Db): () => void {
+  if (!db.inTransaction) throw new Error('Les protections ne se lèvent que dans une transaction.');
   const triggers = db
     .all<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL ORDER BY name")
     .filter((t) => PROTECTION_NAME.test(t.name) && /RAISE\s*\(\s*ABORT/i.test(t.sql));
   for (const t of triggers) db.exec(`DROP TRIGGER "${t.name.replace(/"/g, '""')}"`);
-  const out = fn();
-  for (const t of triggers) db.exec(t.sql);
-  return out;
+  return () => {
+    for (const t of triggers) db.exec(t.sql);
+  };
 }
 
 const CHUNK = 400;
