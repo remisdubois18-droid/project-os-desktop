@@ -209,6 +209,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const statusDrop = useStatusDrop({
     projectId: ctx.project.id,
     viewKey: view.key,
+    def: ctx.method.definition,
+    items: ctx.items,
     say: (text) => setLive(text),
     toastError: (title, lines) => toast.error(title, lines),
     askLimit: (sentence) => guard.ask(sentence),

@@ -16,6 +16,7 @@ import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import { isIsoDate } from '../../../core/domain/dates';
 import { displayValue, normalizeFieldValue } from '../../../core/domain/fields';
+import { withoutUnit } from '../../../core/domain/number-format';
 import { parseNumber } from '../../../core/domain/values';
 import { amountReadings } from '../../../core/providers/anonymize';
 
@@ -127,7 +128,7 @@ export function convertFillReply(def: FieldDef, reply: string): FillConversion {
         candidate = amount[0];
         break;
       }
-      const parsed = parseNumber(line);
+      const parsed = parseNumber(withoutUnit(def, line));
       if (!parsed.ok) return refused('un nombre seul est attendu');
       candidate = parsed.value;
       break;

@@ -17,6 +17,7 @@
  * - `formula_problem`     formule de champ calculé dont le résultat serait toujours vide ou incohérent (UC-11) ;
  * - `form_section`        mise en page de formulaire (UC-08) déroutante : sections de même intitulé (alerte), toutes
  *                         repliées ou champ obligatoire dans une section repliée (information).
+ * - `field_condition`     champ jamais affiché ou jamais exigé : sa condition (D-595) ne peut pas être vraie ;
  * - `project_role`        rôle de projet jamais cité, étape sans rôle pilote (information) ; jalon à approbation réservée sans
  *                         délégataire prévu (alerte « à vérifier », jamais bloquante ; mandat D-288, jalons-suites :
  *                         `reservedWithoutDelegateFindings`).
@@ -56,6 +57,7 @@ export const SIMULATION_RULES = [
   'free_board',
   'impossible_rule',
   'formula_problem',
+  'field_condition',
   'form_section',
   'project_role',
   'method_check',
@@ -337,8 +339,20 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   formulas(def.projectFields, 'projectFields', 'fiche projet');
   def.objectTypes.forEach((t, i) => formulas(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`));
 
+  const conditional = (fields: MethodDefinition['projectFields'], base: string, owner: string, states: WorkflowDef['states']) =>
+    fields.forEach((f, j) => {
+      for (const [member, never] of [['visibleWhen', 'ne s’affichera jamais'], ['requiredWhen', 'ne sera jamais obligatoire']] as const) {
+        const c = f[member];
+        if (!c) continue;
+        const reasons = impossibleReasons([c], { typeLabel: owner, fields, states, fromState: null });
+        if (reasons.length) findings.push({ rule: 'field_condition', severity: 'warning', path: `${base}[${j}].${member}`, message: `« ${f.label} » (${owner}) ${never} : sa condition est impossible. ${reasons.join(' ')}` });
+      }
+    });
+  conditional(def.projectFields, 'projectFields', 'fiche projet', []);
+
   def.objectTypes.forEach((t, i) => {
     const states = def.workflows.find((w) => w.key === t.workflow)?.states ?? [];
+    conditional(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`, states);
     (t.rules ?? []).forEach((r, j) => {
       const reasons = impossibleReasons([r.condition], { typeLabel: t.label, fields: t.fields, states, fromState: null });
       if (reasons.length === 0) return;

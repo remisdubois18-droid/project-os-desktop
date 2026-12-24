@@ -12,7 +12,7 @@ import type { AxisChange } from '../../../../core/domain/board-axes';
 import { isMultiLinePaste, normalizePaste } from '../../../../core/domain/board-paste';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
 import { boardLabelOf } from '../../../../core/domain/project-boards';
-import { findType } from '../../../../core/domain/method-model';
+import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
@@ -139,7 +139,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       return;
     }
     const type = findType(def, typeKey);
-    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values).length > 0) {
+    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values, { state: findWorkflow(def, type.key)?.initial ?? null }).length > 0) {
       fullSheet(needsFullSheet(type.label));
       return;
     }
@@ -220,7 +220,7 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
       return;
     }
     const type = findType(def, typeKey);
-    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values).length > 0) {
+    if (type && missingRequired(type.fields, initialFieldValues(type.fields, {}).values, { state: findWorkflow(def, type.key)?.initial ?? null }).length > 0) {
       setError(pasteNeedsSheet(type.label));
       return;
     }

@@ -20,7 +20,9 @@ import { useQuery } from '../../api/hooks';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
 import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 import { displayValue } from '../../../core/domain/fields';
+import { changeField } from '../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { useShownFields } from '../../components/use-shown-fields';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
@@ -166,6 +168,7 @@ function AcceptDialog({
   const type = findType(ctx.method.definition, p.targetTypeKey);
   const [title, setTitle] = useState(p.payload.title);
   const [values, setValues] = useState<Record<string, FieldValue>>(p.payload.fields);
+  const shown = useShownFields(type?.fields ?? [], values, { title, state: findWorkflow(ctx.method.definition, p.targetTypeKey)?.initial ?? null }, p.id);
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(alerts.length === 0);
   const { run, error, busy } = useRunner();
@@ -218,14 +221,15 @@ function AcceptDialog({
           <input id="meetings-acc-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} />
         </FormField>
         <div className="form-grid">
-          {(type?.fields ?? []).map((f) => (
+          {shown.map((f) => (
             <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
               <FormField label={f.label} htmlFor={`meetings-acc-f-${f.key}`} hint={f.description} error={issues.get(`fields.${f.key}`)}>
                 <FieldInput
                   def={f}
                   id={`meetings-acc-f-${f.key}`}
                   value={values[f.key]}
-                  onChange={(v) => setValues({ ...values, [f.key]: v })}
+                  siblings={values}
+                  onChange={(v) => setValues(changeField(type?.fields ?? [], values, f.key, v))}
                   referenceOptions={ctx.items.filter((i) => i.typeKey === f.refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }))}
                 />
               </FormField>
