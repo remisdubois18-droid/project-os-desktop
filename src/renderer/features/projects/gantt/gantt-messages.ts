@@ -9,6 +9,7 @@ import { plural } from '../../../../core/domain/text';
 export const SWITCH_LABEL = 'Affichage du planning';
 export const SWITCH_TIMELINE = 'Frise';
 export const SWITCH_GANTT = 'Gantt';
+export const SWITCH_TEAM = 'Équipe';
 
 export const GANTT_REGION = 'Diagramme de Gantt';
 export const GANTT_SCROLL_AREA = 'Dates du diagramme, à faire défiler avec les flèches';

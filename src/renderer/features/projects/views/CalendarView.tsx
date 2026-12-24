@@ -6,7 +6,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../../../core/domain/calendar-weeks';
-import { toIsoDate } from '../../../../core/domain/dates';
+import { dayLanes, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
+import { dayMark, type DayMark } from '../../../../core/domain/day-marks';
+import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { planningSpan } from '../../../../core/domain/workday-spans';
+import { calendarFor } from '../../../../core/domain/workcal-resolve';
+import { assigneeOf } from '../../../../core/reminders/compute';
+import { DAYS_UNREAD, useProjectCalendars } from './use-project-calendars';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { Button } from '../../../components/ui';
 import { Sign } from '../../../components/icons';
@@ -23,15 +29,26 @@ import { MilestoneWord } from '../milestones/MilestoneWord';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { CalendarDayDialog, useDayDialogFocus } from './CalendarDayDialog';
 import {
-  DAY_NAMES, MODE_GROUP, MODE_MONTH, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, TODAY_BUTTON, moreName, moreText, weekHeader,
+  DAY_NAMES, MODE_GROUP, MODE_LIST, MODE_MONTH, OFF_DAY, addName, announceAdded, MODE_WEEK, NEXT_MONTH, NEXT_WEEK, PREVIOUS_MONTH, PREVIOUS_WEEK, TODAY_BUTTON, moreName, moreText, weekHeader,
 } from './calendar-messages';
 import { CALENDAR_DEFAULT, useDisplay, type CalendarDisplay } from './view-display-memory';
+import { CalendarList, DayAbsences, DayAdd, SpanTail, type CalendarEntry } from './CalendarParts';
 import './calendar-week.css';
+import './calendar-frise.css';
 
 const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const MAX_PER_DAY = 4;
 /** Plafond de pastilles par jour dans la semaine (la ligne est plus haute : mesuré à 1280×813 px). */
 const MAX_PER_DAY_WEEK = 10;
+/** Lignes gardées aux éléments de plusieurs jours, sur celles d'une case : il reste toujours une place pour les autres. */
+const LANES = 3;
+const LANES_WEEK = 7;
+
+/** Jours de barre à partir de `iso`, jusqu'à la veille de l'échéance ou au dimanche : la place du titre. */
+function tailDays(iso: string, monday: string, end: string): number {
+  const day = (d: string): number => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
+  return Math.min(day(end), day(monday) + 7) - day(iso);
+}
 
 export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -59,8 +76,10 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
-  const { byDate, undated } = useMemo(() => {
+  const { byDate, undated, long } = useMemo(() => {
     const map = new Map<string, Item[]>();
+    // D-557 : éléments de plusieurs jours, du début à la date montrée (l'échéance).
+    const long: (CalendarEntry & { id: string })[] = [];
     let none = 0;
     for (const i of filter.kept) {
       const d = dateOf(def, i, 'date', 'due');
@@ -69,9 +88,35 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         continue;
       }
       map.set(d, [...(map.get(d) ?? []), i]);
+      const span = planningSpan(def, i);
+      if (span && span.start < span.end && span.end === d) long.push({ id: i.id, item: i, start: span.start, end: d, person: assigneeOf(def, i) });
     }
-    return { byDate: map, undated: none };
+    return { byDate: map, undated: none, long };
   }, [filter.kept, def]);
+
+  // Jours non travaillés, fériés et absences des responsables du projet (D-557) ; non lus : le calendrier reste comme avant.
+  const people = useMemo(() => new Set(viewItems.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n)), [viewItems, def]);
+  const { calendars: days, failed: daysUnread } = useProjectCalendars(ctx.project.id);
+  const team = useMemo(() => (days ? calendarFor(null, days) : null), [days]);
+  const markOf = (iso: string): DayMark | undefined => (days && team ? dayMark(iso, team, days, people) : undefined);
+  const isAction = (typeKey: string): boolean => findType(def, typeKey)?.traits.includes('action') === true;
+  const [addDay, setAddDay] = useState<string | null>(null);
+  /** Types que la case peut créer : ceux de la vue qui ont une date ; les actions d'abord. */
+  const addTypes = useMemo(
+    () => view.typeKeys.filter((k) => dateKeyOf(k) !== null).sort((a, b) => Number(isAction(b)) - Number(isAction(a))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view.typeKeys, def],
+  );
+  function dateKeyOf(typeKey: string): string | null {
+    const roles = findType(def, typeKey)?.roles;
+    return roles?.date ?? roles?.due ?? null;
+  }
+  const addItem = async (iso: string, typeKey: string, title: string): Promise<string | null> => {
+    const r = await move.create({ projectId: ctx.project.id, typeKey, title, fields: { [dateKeyOf(typeKey)!]: iso } });
+    if (!r.ok) return r.why;
+    move.tell(announceAdded(r.value.item.ref, dayLongName(iso)), r.value.undo);
+    return null;
+  };
 
   const week = weekOf(anchor);
   const first = new Date(month.y, month.m, 1);
@@ -82,6 +127,11 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const shift = (delta: number) => setDisplay({ mode, anchor: mode === 'week' ? shiftWeeks(anchor, delta) : shiftMonths(anchor, delta) });
   const title = mode === 'week' ? weekTitle(anchor) : `${MONTH_NAMES[month.m]} ${month.y}`;
   const setMode = (next: CalendarDisplay['mode']) => setDisplay({ mode: next, anchor: display.anchor });
+  /** Mode « Liste » : jours du mois qui portent un élément, dans l'ordre. */
+  const listDays = [...byDate.keys()]
+    .filter((iso) => iso.slice(0, 7) === `${month.y}-${String(month.m + 1).padStart(2, '0')}`)
+    .sort()
+    .map((iso) => ({ iso, mark: markOf(iso), entries: byDate.get(iso)!.map((item) => long.find((e) => e.id === item.id) ?? { item, start: iso, end: iso, person: assigneeOf(def, item) }) }));
   const moreSelector = useCallback((iso: string) => `[data-date="${iso}"] .calendar-more`, []);
   useDayDialogFocus(openDay, modeButton, moreSelector);
   const closeDialog = useCallback(() => setOpenDay(null), []);
@@ -100,16 +150,41 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived, undated }),
     [viewItems, filter.kept, filter.active, filter.archived, undated],
   );
-  const dayCell = (iso: string, dayOfMonth: number, outside: boolean, cap: number) => {
-    const list = byDate.get(iso) ?? [];
+  const dayCell = (iso: string, dayOfMonth: number, outside: boolean, cap: number, lanes: WeekLanes, monday: string) => {
+    const all = byDate.get(iso) ?? [];
+    const slots = dayLanes(iso, long, lanes);
+    // Un élément qui finit ici est à sa ligne ; les autres suivent, dans la place qui reste.
+    const list = all.filter((i) => !lanes.laneOf.has(i.id));
+    const room = Math.max(0, cap - slots.length);
+    const unseen = Math.max(0, list.length - room) + long.filter((e) => lanes.hidden.has(e.id) && e.start <= iso && iso < e.end).length;
+    const mark = markOf(iso);
     return (
-      <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}`} data-date={iso} {...move.cellProps(iso)}>
-        <div className="calendar-day-number">{dayOfMonth}</div>
+      <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}${mark?.off === 'full' ? ' is-off' : ''}`} data-date={iso} {...move.cellProps(iso)}>
+        <div className="calendar-day-head">
+          <div className="calendar-day-number">{dayOfMonth}</div>
+          {mark?.off === 'full' && !mark.holiday && <span className="sr-only">{OFF_DAY}</span>}
+          {mark?.holiday && (
+            <span className="calendar-holiday" title={mark.holiday}>
+              {mark.holiday}
+            </span>
+          )}
+          <DayAbsences mark={mark} />
+          {move.can && addTypes.length > 0 && (
+            <button type="button" className="calendar-add" tabIndex={iso === today ? 0 : -1} aria-label={addName(dayLongName(iso))} title={addName(dayLongName(iso))} onClick={() => setAddDay(iso)}>
+              +
+            </button>
+          )}
+        </div>
+        {addDay === iso && <DayAdd iso={iso} def={def} typeKeys={addTypes} onAdd={(k, t) => addItem(iso, k, t)} onClose={() => setAddDay(null)} />}
         <ul className="calendar-items">
-          {list.slice(0, cap).map((i) => {
+          {[...slots, ...list.slice(0, room)].map((slot, k) => {
+            if (slot === null) return <li key={`vide-${k}`} className="calendar-gap" aria-hidden="true" />;
+            const entry = 'item' in slot ? slot : null;
+            const i = entry ? entry.item : (slot as Item);
+            if (entry && entry.end !== iso) return <SpanTail key={i.id} entry={entry} def={def} first={entry.start === iso} titled={entry.start === iso || iso === monday ? tailDays(iso, monday, entry.end) : 0} onOpen={() => ctx.openItem(i.id)} />;
             const cat = stateCategory(def, i.typeKey, i.state);
             return (
-              <li key={i.id} data-item-ref={i.ref}>
+              <li key={i.id} data-item-ref={i.ref} className={entry && iso !== monday ? 'is-lane-end' : undefined}>
                 <button
                   type="button"
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
@@ -127,15 +202,16 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
                   )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />
                   <span className="ref">{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
+                  {entry && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
                 </button>
               </li>
             );
           })}
-          {list.length > cap && (
+          {unseen > 0 && (
             <li className="small muted">
               {/* Le texte visible reste « +N autres » ; le nom accessible y ajoute le jour. Ouvre la liste complète du jour. */}
-              <button type="button" className="calendar-more" aria-label={moreName(list.length - cap, dayLongName(iso))} onClick={() => setOpenDay(iso)}>
-                {moreText(list.length - cap)}
+              <button type="button" className="calendar-more" aria-label={moreName(unseen, dayLongName(iso))} onClick={() => setOpenDay(iso)}>
+                {moreText(unseen)}
               </button>
             </li>
           )}
@@ -167,6 +243,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           <button type="button" className="btn btn-secondary btn-sm" ref={mode === 'week' ? modeButton : undefined} aria-pressed={mode === 'week'} onClick={() => setMode('week')}>
             {MODE_WEEK}
           </button>
+          <button type="button" className="btn btn-secondary btn-sm" ref={mode === 'list' ? modeButton : undefined} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>
+            {MODE_LIST}
+          </button>
         </span>
         <h2 className="calendar-title" aria-live="polite">
           {title}
@@ -189,6 +268,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       {/* Cadre défilant (UI-12) : la grille garde ~80 px par jour plutôt que d'écraser le texte ; la barre
           d'outils au-dessus ne défile pas avec. Focalisable (D-336, RGAA 7.3) : en fenêtre étroite, le défilement se fait aussi
           au clavier quand aucune case n'a de contrôle. */}
+      {mode === 'list' ? (
+        <CalendarList days={listDays} def={def} late={late} blocked={blocked} today={today} onOpen={ctx.openItem} />
+      ) : (
       <div className="calendar-wrap" tabIndex={0} role="region" aria-label="Grille du calendrier">
       <table aria-label="Calendrier" className={mode === 'week' ? 'calendar-grid calendar-week-grid' : 'calendar-grid'}>
         <thead>
@@ -208,21 +290,22 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </thead>
         <tbody>
           {mode === 'week' ? (
-            <tr>{week.days.map((iso) => dayCell(iso, Number(iso.slice(8, 10)), false, MAX_PER_DAY_WEEK))}</tr>
+            <tr>{week.days.map((iso) => dayCell(iso, Number(iso.slice(8, 10)), false, MAX_PER_DAY_WEEK, weekLanes(week.days, long, LANES_WEEK), week.days[0]!))}</tr>
           ) : (
-            weeks.map((weekCells, w) => (
-              <tr key={w}>
-                {weekCells.map((day) => dayCell(toIsoDate(day), day.getDate(), day.getMonth() !== month.m, MAX_PER_DAY))}
-              </tr>
-            ))
+            weeks.map((weekCells, w) => {
+              const isos = weekCells.map(toIsoDate);
+              const lanes = weekLanes(isos, long, LANES);
+              return <tr key={w}>{weekCells.map((day, k) => dayCell(isos[k]!, day.getDate(), day.getMonth() !== month.m, MAX_PER_DAY, lanes, isos[0]!))}</tr>;
+            })
           )}
         </tbody>
       </table>
       </div>
+      )}
       {openDay !== null && (
         <CalendarDayDialog
           iso={openDay}
-          items={byDate.get(openDay) ?? []}
+          items={[...(byDate.get(openDay) ?? []), ...long.filter((e) => e.start <= openDay && openDay < e.end).map((e) => e.item)]}
           def={def}
           late={late}
           blocked={blocked}
@@ -233,6 +316,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           }}
         />
       )}
+      {daysUnread && <p className="muted small">{DAYS_UNREAD}</p>}
       {move.bar}
     </div>
   );

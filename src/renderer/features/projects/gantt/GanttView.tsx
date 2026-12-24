@@ -428,6 +428,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   live.current = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 };
   // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.
   const themeName = useThemeName();
+  const levelRef = useRef<string | null>(null);
   const ganttApi = useRef<IApi | null>(null);
   const init = useCallback((api: IApi) => {
     api.intercept('update-task', (ev: { id: string | number; task: Partial<ITask>; diff?: number; inProgress?: boolean }) => {
@@ -491,7 +492,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     for (const action of ['add-task', 'delete-task', 'copy-task', 'move-task', 'indent-task', 'paste-task', 'cut-task', 'split-task']) api.intercept(action, () => false);
     // UX-N10 (C5) : le diagramme s'ouvre sur aujourd'hui, une semaine de marge à gauche (SVAR borne le défilement au planning).
     ganttApi.current = api;
-    setTimeout(() => scrollToToday(api), 0);
+    setTimeout(() => scrollToToday(api, levelRef.current), 0);
   }, []);
 
   const undo = async () => {
@@ -525,6 +526,26 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
   const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
   const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice), [days, scaleChoice]);
+  // Autre échelle : le diagramme revient sur aujourd'hui, sinon le défilement gardé en points montre une autre période (D-555).
+  useEffect(() => {
+    const before = levelRef.current;
+    levelRef.current = scalePlan.level;
+    if (before === null || before === scalePlan.level) return;
+    // SVAR change de largeur puis de défilement en plusieurs images : un défilement demandé avant la fin serait perdu.
+    let frame = 0;
+    let seen = '';
+    let still = 0;
+    const wait = (): void => {
+      const chart = chartRef.current?.querySelector('.wx-chart');
+      const now = `${chart?.scrollWidth}/${chart?.scrollLeft}`;
+      still = now === seen ? still + 1 : 0;
+      seen = now;
+      if (still < 4) frame = requestAnimationFrame(wait);
+      else if (ganttApi.current) scrollToToday(ganttApi.current, scalePlan.level);
+    };
+    frame = requestAnimationFrame(wait);
+    return () => cancelAnimationFrame(frame);
+  }, [scalePlan.level]);
   const tasks = useMemo<ITask[]>(
     () => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress, { dayPx: scalePlan.dayWidth, today, blocked, late, limits }),
     [shownRows, model.cancelled, scheduled, refMap, progress, scalePlan.dayWidth, today, blocked, late, limits],
@@ -711,7 +732,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 {M.RESCHEDULE_BUTTON}
               </button>
             )}
-            <button type="button" className="btn btn-link btn-sm" onClick={() => ganttApi.current && scrollToToday(ganttApi.current)} disabled={shownRows.length === 0} data-testid="gantt-today">
+            <button type="button" className="btn btn-link btn-sm" onClick={() => ganttApi.current && scrollToToday(ganttApi.current, scalePlan.level)} disabled={shownRows.length === 0} data-testid="gantt-today">
               {M.TODAY_BUTTON}
             </button>
             <button type="button" className="link-button gantt-help-toggle" aria-expanded={helpOpen} aria-controls={`gantt-help-${view.key}`} onClick={() => setHelpOpen((v) => !v)} data-testid="gantt-help-toggle">
@@ -1299,10 +1320,10 @@ function GanttBarText({ data }: { data: ITask }) {
   );
 }
 
-/** Fait défiler le diagramme jusqu'à aujourd'hui moins sept jours (UX-N10). */
-function scrollToToday(api: IApi): void {
+/** Fait défiler le diagramme jusqu'à aujourd'hui moins sept jours (UX-N10) ; par mois, jusqu'au début du mois, pour voir sa colonne entière. */
+function scrollToToday(api: IApi, level: string | null): void {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - 7);
+  d.setDate(level === 'month' ? 1 : d.getDate() - 7);
   api.exec('scroll-chart', { date: d });
 }
