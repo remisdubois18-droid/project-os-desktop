@@ -15,6 +15,21 @@ export function useOpenProject(): (projectId: string, tab: string) => void {
   return (projectId, tab) => nav.navigate({ kind: 'project', projectId, tab });
 }
 
+/** Nom d'un projet dans une vue du portefeuille : le code en gris, puis le nom. Le tiret, caché à l'œil, reste lu : « INTRA — Refonte… ». */
+export function ProjectName({ code, name }: { code: string | null; name: string }) {
+  return (
+    <>
+      {code && (
+        <>
+          <span className="portfolio-name-code">{code}</span>
+          <span className="sr-only"> — </span>
+        </>
+      )}
+      {name}
+    </>
+  );
+}
+
 /** Valeur cliquable qui remonte au projet source. */
 export function SourceLink({ projectId, tab, label, title, children, testId }: { projectId: string; tab: string; label: string; title?: string | undefined; children: ReactNode; testId?: string }) {
   const open = useOpenProject();
