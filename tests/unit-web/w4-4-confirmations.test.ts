@@ -61,7 +61,7 @@ describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', (
   it('l’éditeur de méthode confirme sa sortie par le registre commun (useDirtyGuard, afterLeaveGuards), sans fenêtre propre', () => {
     const code = src('features/studio/DraftEditor.tsx');
     expect(code).toMatch(/useDirtyGuard\(\(\) => dirtyRef\.current\)/);
-    expect(code).toMatch(/afterLeaveGuards\(onBack\)/);
+    expect(code).toMatch(/afterLeaveGuards\(\(\) => \{\s*copy\.drop\(\);\s*onBack\(\);/);
     expect(code).toMatch(/<Button onClick=\{back\}>Retour aux méthodes<\/Button>/);
     expect(code).not.toMatch(/askConfirm\(/);
     expect(code).not.toContain('Quitter l’éditeur sans enregistrer');

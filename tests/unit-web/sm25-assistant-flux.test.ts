@@ -164,10 +164,11 @@ describe('SM-25 — retirer un document ou une réunion ne fait pas viser un aut
       { template: 'point', target: 'meeting:0', effect: 'require' },
     ],
   };
-  it('les règles de la méthode qui visaient un document sont vidées (à rechoisir), les autres gardées', () => {
+  it('la règle qui visait un autre document le suit ; celle du document retiré est à rechoisir', () => {
     const next = removeItem(withRules, 'documents', 0);
     expect(next.documents.map((d) => d.label)).toEqual(['Procès-verbal de recette', 'Bilan du projet']);
-    expect(next.rules.map((r) => r.target)).toEqual(['', 'meeting:0']);
+    expect(next.rules.map((r) => r.target)).toEqual(['deliverable:1', 'meeting:0']);
+    expect(removeItem(withRules, 'documents', 2).rules.map((r) => r.target)).toEqual(['', 'meeting:0']);
     expect(removeItem(withRules, 'meetings', 0).rules.map((r) => r.target)).toEqual(['deliverable:2', '']);
   });
   it('les réponses d’origine ne sont pas modifiées', () => {

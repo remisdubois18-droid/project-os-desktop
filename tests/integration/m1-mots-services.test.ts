@@ -75,10 +75,10 @@ describe('items.transition : type sans étapes', () => {
     expect(err).toMatchObject({ code: 'TRANSITION_BLOCKED', message: 'Le type « Note » n’a pas de statuts.' });
   });
 
-  it('raison de refus du moteur : « L’élément est déjà à l’état … »', async () => {
+  it('raison de refus du moteur : « L’élément est déjà au statut … »', async () => {
     const action = await app.call('items.create', { projectId, typeKey: 'action', title: SECRET });
     const err = await refus(app.call('items.transition', { id: action.id, rev: action.rev, to: 'a_faire' }));
-    expect(err).toMatchObject({ code: 'TRANSITION_BLOCKED', message: 'L’élément est déjà à l’état « À faire ».' });
+    expect(err).toMatchObject({ code: 'TRANSITION_BLOCKED', message: 'L’élément est déjà au statut « À faire ».' });
   });
 });
 
