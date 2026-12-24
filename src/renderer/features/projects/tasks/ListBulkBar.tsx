@@ -4,8 +4,8 @@ import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
-import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { conflictsAfterDeletion } from '../removal-conflicts';
 import { deleteChildrenText } from '../wbs/wbs-messages';
 import { FieldInput } from '../../../components/FieldInput';
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
@@ -92,8 +92,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
   // Mêmes avertissements que la fiche avant une suppression.
   const orphans = kind === 'delete' ? all.filter((i) => i.parentId && chosen.has(i.parentId) && !chosen.has(i.id) && !i.deletedAt).length : 0;
   const projectId = items[0]?.projectId;
-  const links = useQuery(() => (kind === 'delete' && projectId ? call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }) : Promise.resolve([])), [kind, projectId], () => false);
-  const awaited = (links.data ?? []).filter((l) => chosen.has(l.toId) && !chosen.has(l.fromId)).length;
+  const awaited = useQuery(() => (kind === 'delete' && projectId ? conflictsAfterDeletion(projectId, [...chosen]) : Promise.resolve(0)), [kind, projectId], () => false).data ?? 0;
   const text = typeof value === 'string' ? value : '';
   const shift = Number(days);
   const takesField = kind === 'assignee' || kind === 'due' || kind === 'field';
