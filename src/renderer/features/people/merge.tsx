@@ -62,7 +62,7 @@ export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
           </li>
         ))}
       </ul>
-      {open && <MergeDialog names={open.names} listed={known} known={known} refusable onDone={done} onClose={() => setOpen(null)} />}
+      {open && <MergeDialog names={open.names} listed={known} known={known} refusable onDone={done} onClose={() => setOpen(null)} people={list.data?.people} />}
     </section>
     </>
   );

@@ -358,6 +358,7 @@ export function PeopleList() {
           refusable={proposals.some((p) => (p.names[0] === merging[0] && p.names[1] === merging[1]) || (p.names[0] === merging[1] && p.names[1] === merging[0]))}
           listed={people.map((p) => p.name)}
           known={known}
+          people={people}
           onClose={() => setMerging(null)}
           onDone={() => {
             setMerging(null);
