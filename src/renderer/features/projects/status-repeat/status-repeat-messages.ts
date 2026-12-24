@@ -3,8 +3,10 @@
  * que le code fait : l'action terminée reste telle quelle ; l'action suivante est une action neuve, au statut de départ, qui compte dans l'avancement ;
  * rien n'est créé sans le geste d'une personne, rien ne se fait application fermée.
  */
+import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { dueSkipped } from '../views/automation-due-messages';
+import { everyText } from '../views/automation-repeat-messages';
 
 export const STATUS_HELP =
   'Quand vous terminez cette action, l’action suivante est créée avec l’échéance suivante, au statut de départ. C’est pareil depuis sa fiche, une liste, le Kanban ou « Mon travail ». Elle reprend le titre, les informations, les étiquettes et la liste à cocher (cases décochées). L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique. Elle compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. Une sous-tâche garde son élément parent ; s’il a été supprimé, l’action suivante est créée sans parent et le message le dit. L’action suivante ne reprend pas l’étape (elle prend l’étape courante du projet), les pièces jointes, les dépendances ni les commentaires. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
@@ -60,3 +62,12 @@ export function statusPartial(ref: string | null, why: string, parentDropped = f
 export const statusReused = (ref: string): string => `L’action ${ref}, revenue dans le projet, prend la suite : aucune autre n’est créée. L’action terminée reste telle quelle.`;
 
 export const statusRefused = (why: string): string => `L’action suivante n’a pas été créée : ${why}`;
+
+/** Avant de supprimer un ou plusieurs éléments qui se répètent ; vide : aucun. Restauré, l'élément reprend sa répétition. */
+export function deletedRepeats(repeats: readonly { unit: RepeatUnit; every: number }[]): string {
+  const [one, ...others] = repeats;
+  if (!one) return '';
+  if (others.length > 0) return `${repeats.length} de ces éléments se répètent : une fois supprimés, aucun suivant ne sera créé.`;
+  const every = everyText(one.unit, one.every);
+  return `Un élément se répète (${every.charAt(0).toLowerCase()}${every.slice(1)}) : une fois supprimé, aucun suivant ne sera créé.`;
+}
