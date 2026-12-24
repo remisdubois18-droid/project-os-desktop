@@ -97,12 +97,57 @@ export function extendEventChain(db: Db, writtenAfter?: number): number {
   }
 }
 
-/** Des lignes du Journal reçues d'une équipe ont été retirées, leur lot refusé après coup (D-532) : la chaîne se refait à partir de `from`. */
-export function rebuildEventChain(db: Db, from: number): void {
-  if (!hasEventChain(db)) return;
-  db.run('DELETE FROM event_chain WHERE seq >= ?', from);
-  extendEventChain(db, from - 1);
+/**
+ * Des lignes du Journal reçues d'une équipe viennent d'être retirées, leur lot refusé après coup (D-532) : la suite se rattache à ce qui reste. Une
+ * ligne déjà réécrite ou hors chaîne avant ce retrait reste signalée. Un contenu effacé par une suppression ainsi refusée garde son jeton, reconnu ici.
+ */
+export function rebuildEventChain(db: Db, removed: readonly { seq: number; data: unknown }[]): void {
+  if (!hasEventChain(db) || removed.length === 0) return;
+  const undone = new Set(removed.flatMap(({ data }) => purgeOf(data) ?? []));
+  let from = Math.min(...removed.map((r) => r.seq));
+  for (const id of undone) from = Math.min(from, Number(db.get<{ seq: number | null }>('SELECT min(seq) AS seq FROM events WHERE data = ?', JSON.stringify({ purged: id }))?.seq ?? from));
+  const gone = new Set(removed.map((r) => r.seq));
+  const last = db.get<{ chain_sha256: string }>('SELECT c.chain_sha256 FROM event_chain c JOIN events e ON e.seq = c.seq WHERE c.seq < ? ORDER BY c.seq DESC LIMIT 1', from)?.chain_sha256 ?? '';
+  let was = last;
+  let now = last;
+  for (let after = from - 1; ; ) {
+    const links = db.all<{ seq: number; payload_sha256: string; chain_sha256: string }>(`SELECT seq, payload_sha256, chain_sha256 FROM event_chain WHERE seq > ? ORDER BY seq LIMIT ${BATCH}`, after);
+    if (links.length === 0) break;
+    const to = Number(links[links.length - 1]!.seq);
+    const rows = new Map(db.all<EventRow>(`SELECT ${EVENT_COLUMNS} FROM events WHERE seq > ? AND seq <= ?`, after, to).map((r) => [Number(r.seq), r]));
+    db.run('DELETE FROM event_chain WHERE seq > ? AND seq <= ?', after, to);
+    for (const link of links) {
+      const seq = Number(link.seq);
+      const row = rows.get(seq);
+      if (gone.has(seq)) {
+        was = link.chain_sha256;
+        continue;
+      }
+      let { payload_sha256: payload, chain_sha256: chain } = link;
+      if (row) {
+        if (chainHash(was, row, payload) === chain) {
+          if (undone.has(purgeIdOf(row) ?? '')) payload = payloadHash(row);
+          chain = chainHash(now, row, payload);
+        }
+        was = link.chain_sha256;
+        now = chain;
+      }
+      db.run('INSERT INTO event_chain (seq, payload_sha256, chain_sha256) VALUES (?, ?, ?)', seq, payload, chain);
+    }
+    after = to;
+  }
   forgetChainCheck(db);
+}
+
+/** Suppression définitive dont cette ligne est la trace. */
+function purgeOf(data: unknown): string | null {
+  if (typeof data !== 'string') return null;
+  try {
+    const { purgeId } = (JSON.parse(data) ?? {}) as { purgeId?: unknown };
+    return typeof purgeId === 'string' ? purgeId : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface ChainCheck {

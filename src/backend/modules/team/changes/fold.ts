@@ -47,12 +47,17 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   if (births.length === 0) return absent('unborn');
   if (presence?.presence !== 'present') return absent('gone');
 
+  /** Une ligne au nom choisi (méthode et version) peut être retirée puis refaite ; un identifiant tiré au hasard désigne toujours la même. */
+  const isRedone = (w: Write): boolean => table.key[0] !== 'id' && writes.some((d) => d.kind === 'delete' && sawOp(d, w));
   const cells = new Map<string, { column: string; key: string | undefined; cell: Cell<Value> }>();
   for (const w of writes) {
     for (const c of w.cells) {
       const id = cellId(c);
       const at = cells.get(id) ?? { column: c.column, key: c.key, cell: [] };
-      at.cell = writeCell(at.cell, { ...ref(w), stamp: w.stamp, seen: w.seen, value: 'large' in c ? textOf(c.large) : c.value });
+      const write: CellWrite<Value> = { ...ref(w), stamp: w.stamp, seen: w.seen, value: 'large' in c ? textOf(c.large) : c.value };
+      // Une colonne figée garde toutes ses écritures : la réécrire en connaissance de cause ne la change pas non plus.
+      if (!table.frozen.has(c.column)) at.cell = writeCell(at.cell, write);
+      else if (!isRedone(w)) at.cell = [...at.cell, write];
       cells.set(id, at);
     }
   }
@@ -61,18 +66,18 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   if (presence.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(presence.removalSetAside)] });
   const values: Row = {};
   const since = new Map<string, string>();
-  const pick = (column: string, cell: Cell<Value>): CellWrite<Value> => (table.frozen.has(column) ? cell[cell.length - 1]! : cell[0]!);
+  const pick = (column: string, cell: Cell<Value>): CellWrite<Value> => (table.frozen.has(column) ? cell.reduce((a, b) => (a.stamp <= b.stamp ? a : b)) : cell[0]!);
   const show = (id: string, column: string, cell: Cell<Value>): CellWrite<Value> => {
     const shown = pick(column, cell);
     const same = (a: Value, b: Value): boolean => a === b || (id !== column && typeof a === 'string' && typeof b === 'string' && jsonEqual(JSON.parse(a), JSON.parse(b)));
-    const others = table.quiet.has(column) || column === table.trash ? [] : cell.filter((w) => w !== shown && !same(w.value, shown.value));
+    const others = (table.quiet.has(column) && !table.frozen.has(column)) || column === table.trash ? [] : cell.filter((w) => w !== shown && !same(w.value, shown.value));
     if (others.length > 0) conflicts.push({ cell: id, shown: ref(shown), others: others.map(ref) });
     if (!((since.get(column) ?? '') > shown.stamp)) since.set(column, shown.stamp);
     return shown;
   };
   const whole = new Map<string, CellWrite<Value>>();
   for (const [id, { column, key, cell }] of cells) {
-    if (key !== undefined) continue;
+    if (key !== undefined || cell.length === 0) continue;
     const shown = show(id, column, cell);
     whole.set(column, shown);
     values[column] = shown.value;
@@ -93,7 +98,7 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   }
 
   if (table.trash !== null && values[table.trash] !== null && values[table.trash] !== undefined) {
-    const kept = viewPresence(presenceFrom(writes.flatMap((w) => trashPresenceOf(table, table.trash!, w, writes))));
+    const kept = viewPresence(trashPresence(table, table.trash, writes));
     if (kept?.presence === 'present') {
       for (const c of table.together.get(table.trash) ?? [table.trash]) values[c] = null;
       if (kept.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(kept.removalSetAside)] });
@@ -113,18 +118,19 @@ function presenceOf(table: ExchangedTable, w: Write): CellWrite<Presence>[] {
 }
 
 /**
- * Même règle pour la corbeille : une fiche modifiée pendant qu'un autre la supprimait reste. Modifiée par qui la savait en corbeille, elle y reste : il
+ * Même règle pour la corbeille : une fiche modifiée pendant qu'un autre la supprimait reste. Modifiée par qui la voyait en corbeille, elle y reste : il
  * faut la restaurer.
  */
-function trashPresenceOf(table: ExchangedTable, trash: string, w: Write, all: readonly Write[]): CellWrite<Presence>[] {
-  const bins = (x: Write): boolean | null => {
-    const cell = x.cells.find((c) => c.column === trash);
-    return cell ? !('value' in cell && cell.value === null) : null;
-  };
-  const at = (value: Presence): CellWrite<Presence>[] => [{ ...ref(w), stamp: w.stamp, seen: w.seen, value }];
-  const own = bins(w);
-  if (own !== null) return at(own ? 'gone' : 'present');
-  if (!isLoud(table, w)) return [];
-  const known = all.filter((x) => bins(x) !== null && sawOp(w, x)).reduce<Write | null>((a, b) => (a && a.stamp > b.stamp ? a : b), null);
-  return known && bins(known) ? [] : at('present');
+function trashPresence(table: ExchangedTable, trash: string, writes: readonly Write[]): Cell<Presence> {
+  const told: CellWrite<Presence>[] = [];
+  // Du plus ancien au plus récent : ce qu'un auteur avait vu est toujours daté d'avant.
+  for (const w of [...writes].sort((a, b) => (a.stamp < b.stamp ? -1 : 1))) {
+    const cell = w.cells.find((c) => c.column === trash);
+    if (!cell && !isLoud(table, w)) continue;
+    let value: Presence = 'present';
+    if (cell) value = 'value' in cell && cell.value === null ? 'present' : 'gone';
+    else if (viewPresence(presenceFrom(told.filter((x) => sawOp(w, x))))?.presence === 'gone') continue;
+    told.push({ ...ref(w), stamp: w.stamp, seen: w.seen, value });
+  }
+  return presenceFrom(told);
 }

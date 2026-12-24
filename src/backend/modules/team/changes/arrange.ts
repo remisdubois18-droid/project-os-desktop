@@ -62,7 +62,7 @@ export class Arranger {
   }
 
   private pass(everything: boolean): Pass {
-    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, everything, (t, row) => this.isValid(t, row), (t, row, by) => this.isCited(t, row, by));
+    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row));
   }
 
   /** Ce que l'équipe montre d'une portée, sans rien écrire. */
@@ -81,17 +81,18 @@ export class Arranger {
     try {
       for (let n = 0; ; n++) {
         if (n > MAX_PASSES) throw new Error('La réunion des changements ne se stabilise pas.');
-        pass.run(next);
+        const deferred = pass.run(next);
         // Ce que la base ou un module a changé de lui-même en passant : réexaminé aussi.
         next = this.capture.drain().filter((t) => !pass.wrote(t)).flatMap((t) => {
           const table = this.catalog.byName.get(t.table)!;
           const scope = homeOf(this.db, this.register, table, t.key, this.capture.read(table, t.key));
           return scope === null ? [] : [{ ...t, scope }];
         });
+        next.unshift(...deferred);
         if (next.length === 0) break;
       }
       // Protections encore levées : elles l'ont été pour retirer la ligne.
-      if (pass.firstEventRemoved !== null) rebuildEventChain(this.db, pass.firstEventRemoved);
+      if (pass.eventsRemoved.length > 0) rebuildEventChain(this.db, pass.eventsRemoved);
     } finally {
       pass.end();
     }
@@ -119,8 +120,7 @@ export class Arranger {
     return db;
   }
 
-  /** `by` : « station », citée par une donnée propre à ce poste seulement. */
-  private isCited(table: ExchangedTable, row: Row, by: 'any' | 'station'): boolean {
+  private isCited(table: ExchangedTable, row: Row): boolean {
     let refs = this.citing.get(table.name);
     if (!refs) {
       refs = this.db.all<{ table: string; from: string; to: string | null }>(
@@ -129,7 +129,7 @@ export class Arranger {
       ).map((r) => ({ table: r.table, from: r.from, to: r.to ?? table.key[0]! }));
       this.citing.set(table.name, refs);
     }
-    return refs.some((r) => (by === 'any' || !this.catalog.byName.has(r.table)) && this.db.get(`SELECT 1 AS x FROM ${q(r.table)} WHERE ${q(r.from)} = ? LIMIT 1`, row[r.to]) !== undefined);
+    return refs.some((r) => this.db.get(`SELECT 1 AS x FROM ${q(r.table)} WHERE ${q(r.from)} = ? LIMIT 1`, row[r.to]) !== undefined);
   }
 }
 
@@ -148,7 +148,11 @@ class Pass {
   private readonly purged = new Map<string, Map<string, { purgeId: string; stamp: string; target: boolean }>>();
   /** Lignes de ce poste qui tiennent à un autre projet : jamais touchées. */
   private readonly foreign = new Map<string, boolean>();
-  firstEventRemoved: number | null = null;
+  private readonly taken: { table: ExchangedTable; scope: string; key: string }[] = [];
+  /** Lignes d'une autre portée sous un identifiant déjà en jeu : au passage suivant. */
+  private deferred: Place[] = [];
+  /** Lignes du Journal retirées, leur lot refusé après coup. */
+  readonly eventsRemoved: { seq: number; data: Value }[] = [];
   private restore: (() => void) | null = null;
   private started = false;
 
@@ -160,7 +164,7 @@ class Pass {
     private readonly notify: (notice: ChangeNotice) => void,
     private readonly everything: boolean,
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
-    private readonly isCited: (table: ExchangedTable, row: Row, by: 'any' | 'station') => boolean,
+    private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
   ) {
     this.projects = new Map(register.scopes().map((s) => [s.key, s.project]));
   }
@@ -173,7 +177,11 @@ class Pass {
     this.restore = null;
   }
 
-  run(places: Iterable<Place>): void {
+  /** Rend les lignes à reprendre au passage suivant. */
+  run(places: Iterable<Place>): Place[] {
+    const first = !this.started;
+    for (const d of this.deferred) this.foreign.delete(`${d.scope} ${d.table} ${d.key}`);
+    this.deferred = [];
     this.todo.clear();
     this.written.clear();
     if (!this.started) {
@@ -181,8 +189,13 @@ class Pass {
       this.started = true;
     }
     for (const p of places) this.add(p.table, p.key, p.scope);
+    const asked = this.deferred.length;
     if (this.everything) for (const a of this.db.all<{ scope: string; tbl: string; key: string }>('SELECT scope, tbl, key FROM team_aside')) this.add(a.tbl, a.key, a.scope);
+    // Déjà réexaminées au premier passage : elles ne se renvoient pas l'une l'autre sans fin.
+    if (!first) this.deferred.length = asked;
+    for (const { table, scope, key } of this.taken.splice(0)) this.note(table, new Map([[key, { ...this.entryOf(table, scope, key), aside: { reason: 'taken', by: null } }]]));
     for (const table of this.catalog.tables) if (this.todo.has(table.name)) this.runTable(table);
+    return this.deferred;
   }
 
   peek(scope: string): { table: ExchangedTable; key: string; row: Row }[] {
@@ -200,16 +213,24 @@ class Pass {
   private add(table: string, key: string, scope: string): boolean {
     if (!this.projects.has(scope) || this.isErased(scope)) return false;
     const rows = this.todo.get(table) ?? new Map<string, string>();
-    if (rows.has(key)) return false;
-    rows.set(key, scope);
-    this.todo.set(table, rows);
+    if (rows.get(key) === scope) return false;
     // Relevé avant toute écriture du passage : un parent retiré ensuite ne dirait plus à quel projet tient la ligne.
     const id = `${scope} ${table} ${key}`;
     if (!this.foreign.has(id)) {
       const t = this.catalog.byName.get(table)!;
       const now = this.rowAt(t, key);
-      this.foreign.set(id, now !== undefined && isForeign(this.db, t, now, this.projects.get(scope)!));
+      const foreign = now !== undefined && isForeign(this.db, t, now, this.projects.get(scope)!);
+      this.foreign.set(id, foreign);
+      if (foreign) this.taken.push({ table: t, scope, key });
     }
+    // Une ligne d'un autre projet porte cet identifiant ici : elle n'entre pas dans le calcul, pour ne pas y prendre la place de la vraie.
+    if (this.foreign.get(id)) return false;
+    if (rows.has(key)) {
+      this.deferred.push({ scope, table, key });
+      return false;
+    }
+    rows.set(key, scope);
+    this.todo.set(table, rows);
     return true;
   }
 
@@ -271,11 +292,6 @@ class Pass {
     return { table, scope, key, view, want, show: null, aside: null };
   }
 
-  /** Une ligne d'un autre projet porte déjà cet identifiant ici. */
-  private isTaken(e: Entry): boolean {
-    return this.foreign.get(`${e.scope} ${e.table.name} ${e.key}`) === true;
-  }
-
   private hide(e: Entry, reason: Reason, by: string | null): void {
     e.show = null;
     e.aside = { reason, by };
@@ -286,7 +302,6 @@ class Pass {
     e.aside = null;
     e.show = e.want ? { ...e.want } : null;
     if (!e.show) return;
-    if (this.isTaken(e)) return this.hide(e, 'taken', null);
     for (const r of e.table.references) {
       const wanted = r.from.map((c) => e.show![c] ?? null);
       if (wanted.some((v) => v === null)) continue;
@@ -516,7 +531,7 @@ class Pass {
     const groups = new Map<string, { project: string; purgeId: string; ids: string[] }>();
     for (const e of entries.values()) {
       const id = String(keyValues(e.key)[0]);
-      const purge = e.show || this.isTaken(e) ? undefined : this.purgedIn(e.scope).get(id);
+      const purge = e.show ? undefined : this.purgedIn(e.scope).get(id);
       const row = purge && this.db.get<{ project_id: string }>(`SELECT project_id FROM ${q(table.name)} WHERE id = ?`, id);
       if (!row) continue;
       const at = `${row.project_id} ${purge.purgeId}`;
@@ -553,8 +568,8 @@ class Pass {
     for (const e of entries.values()) {
       const now = this.db.get<Row>(`SELECT * FROM ${q(table.name)} WHERE ${where}`, ...keyValues(e.key));
       if (!e.show) {
-        if (now && !this.isTaken(e) && !this.staysHere(e, now)) {
-          if (table.name === 'events') this.firstEventRemoved = Math.min(this.firstEventRemoved ?? Infinity, Number(now.seq));
+        if (now && !this.staysHere(e, now)) {
+          if (table.name === 'events') this.eventsRemoved.push({ seq: Number(now.seq), data: now.data ?? null });
           this.addChildren(table, now);
           if (table.frozen.size > 0) this.lift();
           this.db.run(`DELETE FROM ${q(table.name)} WHERE ${where}`, ...keyValues(e.key));
@@ -616,13 +631,8 @@ class Pass {
   private staysHere(e: Entry, now: Row): boolean {
     // Un brouillon d'ici n'est pas à l'équipe.
     if (!e.table.travels(now)) return true;
-    if (e.table.trash !== null && e.table.scope === 'project' && e.view.presence !== 'purged' && this.isCited(e.table, now, 'station')) {
-      // Refusée après coup, mais ce poste y tient des données à lui (temps passés) : elle va dans sa corbeille, d'où elle se reprend.
-      if (now[e.table.trash] === null) this.db.run(`UPDATE ${q(e.table.name)} SET ${q(e.table.trash)} = ? WHERE id = ?`, new Date().toISOString(), now.id);
-      return true;
-    }
     if (e.table.name === 'projects' || (e.table.name === 'method_versions' && now.origin === 'builtin')) return true;
-    return e.table.scope === 'team' && this.isCited(e.table, now, 'any');
+    return e.table.scope === 'team' && this.isCited(e.table, now);
   }
 
   /** Les lignes qui citaient une ligne retirée se règlent ensuite. */
