@@ -5,7 +5,8 @@
  *    mot de passe trop court refusé par un seul message (ERG-17) ;
  * 2) « Rechercher ou demander » sans projet ouvert : « aide » mène à l'Aide, « ajouter une tâche » ouvre la fiche de l'Aide
  *    (NOV-16, NOV-02) ; critères repliés ;
- * 3) Aide : « Comment faire… » (douze fiches), « Guide complet », plus d'« État de vérification » (NOV-02, NOV-15) ;
+ * 3) Aide : « Comment faire… », « Guide complet » rangé par thème et liens d'un chapitre à l'autre, plus d'« État de vérification »
+ *    (NOV-02, NOV-15) ;
  * 4) « Nouveau projet » : ni numéro de version, détail replié, cadrage replié, « Moi (nom) » en tête du responsable
  *    (NOV-09, ERG-08, NOV-10) ;
  * 5) réouverture : « Afficher le mot de passe », puis « Mot de passe oublié ? » après un refus (NOV-23).
@@ -14,6 +15,7 @@ import { expect, test } from '@playwright/test';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { displayNameFromAccount } from '../../src/core/domain/account-name';
+import { HOW_TO } from '../../src/core/ui/how-to';
 import { launch, sandbox } from './app';
 import { partie } from './helpers/espaces';
 
@@ -65,12 +67,16 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     const tache = page.locator('[data-how-to="ajouter-tache"]');
     await expect(tache).toHaveAttribute('open', '');
     await expect(tache).toContainText('« + Action »');
-    await expect(page.getByTestId('help-how-to').locator('summary')).toHaveCount(12);
+    await expect(page.getByTestId('help-how-to').locator('summary')).toHaveCount(HOW_TO.length);
     await expect(page.locator('[data-how-to="budget"]')).not.toHaveAttribute('open', '');
     await expect(page.getByRole('tab', { name: 'État de vérification' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Guide complet' }).click();
     const guide = page.getByTestId('help-guide');
-    await expect(guide.getByRole('heading', { name: '1. Installer et démarrer' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: 'Départ rapide', exact: true })).toBeVisible();
+    // Un lien du guide ouvre l'autre chapitre, au clavier aussi.
+    await guide.getByRole('button', { name: 'Travailler en équipe', exact: true }).click();
+    await expect(guide.getByRole('heading', { name: '17. Travailler en équipe' })).toBeFocused();
+    await expect(guide.getByLabel('Chapitre').locator('optgroup').first()).toHaveAttribute('label', 'Pour commencer');
     await guide.getByLabel('Chapitre').selectOption({ label: '6. Risques et budget' });
     await expect(guide.getByRole('heading', { name: '6. Risques et budget' })).toBeVisible();
     await expect(guide).not.toContainText(/UC-\d|vérifié sous Linux|STATUS\.md/);

@@ -20,12 +20,11 @@ import type { FieldDef } from '../../src/core/contracts/method';
 import type { BackupInspection } from '../../src/core/contracts/api/backup';
 
 describe('NOV-02 — fiches « Comment faire… »', () => {
-  it('douze fiches, identifiants uniques, de trois à huit lignes, les douze tâches de l’audit', () => {
-    expect(HOW_TO).toHaveLength(12);
-    expect(new Set(HOW_TO.map((t) => t.id)).size).toBe(12);
+  it('identifiants uniques, de trois à huit lignes ; les douze tâches de l’audit, l’équipe et les tâches de tous les projets', () => {
+    expect(new Set(HOW_TO.map((t) => t.id)).size).toBe(HOW_TO.length);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeGreaterThanOrEqual(3);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeLessThanOrEqual(8);
-    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'corbeille', 'changer-nom', 'imprimer']);
+    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'corbeille', 'changer-nom', 'imprimer']);
   });
 
   it('aucun mot interne : ni sigle de cas d’usage, ni numéro de décision, ni état de vérification', () => {
