@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FLOW_ACTIONS_MAX, FLOW_CONDITIONS_MAX, FLOW_DAYS_MAX, FLOW_NAME_MAX, FLOW_TEXT_MAX, FLOW_TITLE_MAX, type FlowAction, type FlowCondition, type FlowSpec } from '../../../core/contracts/api/flows';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { creatableTypes, dateFields, decidedByPeople, flowSentence, hasDue, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
+import { dueField } from '../../../core/domain/work-due';
+import { creatableTypes, dateFields, decidedByPeople, flowSentence, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
 import { findType } from '../../../core/domain/method-model';
 import { FieldInput } from '../../components/FieldInput';
 import { Sign } from '../../components/icons';
@@ -133,7 +134,7 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
           </FormField>
           <label className="checkbox"><input type="checkbox" checked={a.samePerson} onChange={(e) => onChange({ ...a, samePerson: e.target.checked })} />Même responsable</label>
           <label className="checkbox"><input type="checkbox" checked={a.child} onChange={(e) => onChange({ ...a, child: e.target.checked })} />Le ranger sous l’élément de départ</label>
-          {made && hasDue(made) && (
+          {made && dueField(def, made.key) && (
             <span className="flow-inline">
               <label className="checkbox"><input type="checkbox" checked={a.days !== null} onChange={(e) => onChange({ ...a, days: e.target.checked ? 7 : null })} />Lui donner une échéance</label>
               {a.days !== null && <><span>dans</span><Days label="Échéance dans, en jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span></>}

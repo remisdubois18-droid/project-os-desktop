@@ -15,11 +15,11 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { COMMENT_TEXT_MAX } from '../../../core/domain/card-notes';
 import { addDays } from '../../../core/domain/dates';
-import { conditionHolds, dueFieldOf, dueOf, dueReached, fillText, FLOW_CAP, flowProblem } from '../../../core/domain/flows';
+import { conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem } from '../../../core/domain/flows';
 import { newId } from '../../../core/domain/ids';
 import { findType, roleField } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, writesSomething } from '../../../core/domain/project-writable';
-import { isClosedItem, isSetAside } from '../../../core/domain/work-due';
+import { dueField, isClosedItem, isSetAside } from '../../../core/domain/work-due';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
 import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
@@ -343,7 +343,7 @@ export class FlowService {
         const type = findType(def, a.typeKey);
         const from = roleField(findType(def, item.typeKey), 'assignee');
         const to = roleField(type, 'assignee');
-        const due = dueFieldOf(type);
+        const due = dueField(def, a.typeKey);
         const person = from ? item.fields[from.key] : undefined;
         this.s.items.create({
           projectId: item.projectId,
