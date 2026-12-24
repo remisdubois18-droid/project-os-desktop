@@ -91,7 +91,7 @@ describe('FUN-N19 — impacts des changements réglés par la méthode par phase
     const r = resolveChangesConfig(phasesMethod);
     expect(r.issues).toEqual([]);
     expect(r.source).toBe('method');
-    expect(r.config?.types).toEqual([{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }]);
+    expect(r.config?.types).toEqual([{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout', urgencyField: 'urgence', deciderField: 'decideur', dueField: 'reponse_avant' }]);
   });
 });
 

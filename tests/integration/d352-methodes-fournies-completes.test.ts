@@ -66,7 +66,7 @@ describe('D-352 — modules des méthodes fournies courantes', () => {
       expect((await app.call('methods.validate', { definition: def })).issues, `${def.key}@${def.version}`).toEqual([]);
     }
     expect(Object.keys(simpleMethod.modules ?? {}).sort()).toEqual(['checklists', 'finance', 'raid', 'risks', 'stakeholders']);
-    expect(Object.keys(phasesMethod.modules ?? {}).sort()).toEqual(['changes', 'checklists', 'finance', 'procurement', 'quality', 'raid', 'risks', 'stakeholders']);
+    expect(Object.keys(phasesMethod.modules ?? {}).sort()).toEqual(['changes', 'checklists', 'deliverables', 'finance', 'procurement', 'quality', 'raid', 'risks', 'stakeholders']);
   });
 
   for (const [label, key, version] of [
