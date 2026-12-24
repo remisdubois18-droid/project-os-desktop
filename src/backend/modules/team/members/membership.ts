@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
-import { admittedDevices, boundedHeads, REFILLS, type Admitted } from '../../../../core/team/devices';
+import { admittedDevices, boundedHeads, maybeAdmins, REFILLS, type Admitted } from '../../../../core/team/devices';
 import { covers, seqsOf } from '../../../../core/team/merge';
 import type { SecretStore } from '../../../app/secrets';
 import { vaultLockedError } from '../../../app/secrets';
@@ -142,7 +142,9 @@ export class Membership {
   private admittedIn(self: Pick<TeamSelf, 'team_id' | 'root'>, ops: readonly TeamActOp[]): Admitted {
     const proofs = this.proofs(self.team_id);
     const held = new Map(ops.map((o) => [`${o.deviceId} ${o.seq}`, o.sha256]));
+    const maybe = maybeAdmins(ops, self.root);
     return admittedDevices(ops, self.root, proofs.device, (op) => {
+      if (!maybe.has(op.deviceId)) return false;
       const past = { ...seqsOf(op.seen), [op.deviceId]: op.seq };
       // Un essai à blanc n'a pas encore d'empreinte à lui. Après un double, la version tenue ici peut changer : elle compte dans la clé.
       const id = op.sha256 === DRAFT ? null : JSON.stringify([self.root, op.sha256, Object.entries(past).map(([d, seq]) => held.get(`${d} ${seq}`) ?? '')]);

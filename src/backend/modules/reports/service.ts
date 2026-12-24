@@ -563,6 +563,7 @@ export class ReportService {
     this.s.projects.assertWritable(project);
     const input = validateReportInput(p);
     if (!input.ok) throw new PosError('VALIDATION', input.message, [{ path: input.field, message: input.message }]);
+    this.s.items.requireWhole(project.id);
     const items = await this.app.call('items.list', { projectId: project.id });
     const readable = new Set(items.map((i) => i.id));
     const snap = buildReportSnapshot(this.s.projects.methodOf(project), items);

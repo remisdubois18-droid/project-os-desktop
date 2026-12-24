@@ -183,7 +183,8 @@ export class TeamState {
     this.dropLateDevices(accepted);
     this.readOrdinary(all, proofs, accepted);
     this.readAccess(all, accepted);
-    this.readKeyHolders(all, accepted, this.readKeys(all, accepted));
+    this.readKeys(all, accepted);
+    this.readKeyHolders(all, accepted);
 
     const refused = new Map<string, number[]>();
     for (const op of all) op.acts.forEach((act, i) => accepted.has(act) || push(refused, pair(op.deviceId, String(op.seq)), i));
@@ -621,9 +622,9 @@ export class TeamState {
   /**
    * Une clé neuve vient d'un administrateur ou d'un responsable, qui se nomme parmi ceux qui la reçoivent. S'il ne se nomme pas, il ne fait que transmettre
    * la clé d'un autre, pour relire des lots déjà fermés avec elle : elle ne se met pas en service pour autant. Remettre une clé connue est permis à qui a accès
-   * à la portée. Rend les actes de ceux qui auraient pu la tirer.
+   * à la portée.
    */
-  private readKeys(all: readonly TeamActOp[], accepted: Set<TeamAct>): Set<TeamAct> {
+  private readKeys(all: readonly TeamActOp[], accepted: Set<TeamAct>): void {
     const turns = all.flatMap((op) => op.acts.filter((act): act is Act<'key-turn'> => act.kind === 'key-turn').map((act) => ({ op, act, ref: refOf(op) })));
     const verdicts = turns.map(({ act, ref }) => {
       const author = this.authorOf(ref);
@@ -644,23 +645,31 @@ export class TeamState {
     turns.forEach(({ act }, i) => {
       if (verdicts[i] !== 'no' && this.keyIdsOf(act.scope).includes(act.keyId)) accepted.add(act);
     });
-    return new Set(turns.flatMap(({ act }, i) => (verdicts[i] === 'new' ? [act] : [])));
   }
 
   /**
    * Une remise ne compte que si son destinataire lisait la portée, d'après ce qu'avaient reçu son auteur et celui qui a tiré la clé : nommer un ordinateur
    * inventé ou écarté mettrait sinon la clé hors service pour tous. Qui veut livrer une clé à un tiers le fait hors de l'équipe, et rien ne le montre.
-   * Un administrateur ou un responsable a pu remettre la clé de bonne foi à quelqu'un dont il n'avait pas reçu le retrait : ce qu'il savait lui suffit.
+   * Dans le doute, le destinataire compte : une clé changée pour rien ne coûte presque rien, une clé laissée à un exclu lui ouvre la suite. Un administrateur
+   * ou un responsable a pu la remettre de bonne foi à quelqu'un dont l'inscription ou l'accès, croisés avec un autre geste, ne valent plus. Tout ordinateur
+   * inscrit un jour compte donc, si l'auteur l'était encore d'après ce qu'avait reçu celui qui a tiré la clé : qui ne l'est plus ne provoque qu'un changement.
    */
-  private readKeyHolders(all: readonly TeamActOp[], accepted: ReadonlySet<TeamAct>, trusted: ReadonlySet<TeamAct>): void {
+  private readKeyHolders(all: readonly TeamActOp[], accepted: ReadonlySet<TeamAct>): void {
     for (const op of all) {
       for (const act of op.acts) {
         if (act.kind !== 'key-turn' || !accepted.has(act)) continue;
         const seen = { ...withOwn(op) };
         for (const [id, seq] of Object.entries(this.keys.get(teamScopeKey(act.scope))!.find((k) => k.keyId === act.keyId)!.seen)) seen[id] = Math.max(seen[id] ?? 0, seq);
-        for (const deviceId of new Set(act.for.map((w) => w.deviceId))) if (this.wasReader(act.scope, deviceId, op, seen) || (trusted.has(act) && this.wasReader(act.scope, deviceId, op, withOwn(op)))) this.hold(act, deviceId);
+        for (const deviceId of new Set(act.for.map((w) => w.deviceId))) if (this.wasReader(act.scope, deviceId, op, seen) || ((this.enrolments.has(deviceId) || this.devices.has(deviceId)) && this.wasInCharge(act.scope, op, seen))) this.hold(act, deviceId);
       }
     }
+  }
+  /** L'auteur de ce lot pouvait tirer une clé de cette portée, d'après `seen` seul, coupures à part. */
+  private wasInCharge(scope: TeamScope, op: TeamActOp, seen: TeamSeen): boolean {
+    const memberId = this.devices.get(op.deviceId)?.device.memberId;
+    if (memberId === undefined) return false;
+    const at = { ...this.asKnownBy(op), teamSeen: seen };
+    return this.isAdminFor(memberId, at) || ((scope.kind === 'project' || scope.kind === 'time') && this.accessFor(teamScopeKey({ ...scope, kind: 'project' }), memberId, at).kind === 'owner');
   }
   private hold({ scope, keyId }: Act<'key-turn'>, deviceId: string): void {
     const at = pair(teamScopeKey(scope), keyId);

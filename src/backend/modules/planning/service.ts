@@ -19,7 +19,7 @@ export class PlanningService {
     const def = this.s.projects.methodOf(project);
     const view = def.views.find((v) => v.key === p.viewKey);
     if (!view || view.kind !== 'timeline') throw new PosError('VALIDATION', 'Cette vue n’est pas un planning : les jours non travaillés ne se lisent que pour un planning.');
-    const items = this.s.items.list({ projectId: p.projectId });
+    const items = this.s.items.listReadable({ projectId: p.projectId });
     return { projectId: p.projectId, ...planningDays({ calendars: readCalendars(this.s.db, { projectId: p.projectId }), def, items, typeKeys: view.typeKeys, from: p.from, to: p.to }) };
   }
 }

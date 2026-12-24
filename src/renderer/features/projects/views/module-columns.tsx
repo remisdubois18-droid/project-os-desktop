@@ -9,12 +9,21 @@ import type { ProjectContext } from '../../types';
 
 const NONE: ModuleColumnValues = {};
 
+const BATCH = 20;
+
+/** `projects.columnValues` accepte vingt colonnes par demande. */
+async function readColumns(projectId: string, keys: readonly string[]): Promise<ModuleColumnValues> {
+  const out: ModuleColumnValues = {};
+  for (let i = 0; i < keys.length; i += BATCH) Object.assign(out, await call('projects.columnValues', { projectId, keys: keys.slice(i, i + BATCH) }));
+  return keys.length === 0 ? NONE : out;
+}
+
 /** Valeurs des colonnes demandées (aucune requête sans colonne). */
-export function useModuleColumnValues(ctx: ProjectContext, columns: readonly string[]): QueryState<ModuleColumnValues> {
+export function useModuleColumnValues(ctx: { project: Pick<ProjectContext['project'], 'id'> }, columns: readonly string[]): QueryState<ModuleColumnValues> {
   const keys = [...new Set(columns)];
   const projectId = ctx.project.id;
   return useQuery(
-    () => (keys.length === 0 ? Promise.resolve(NONE) : call('projects.columnValues', { projectId, keys })),
+    () => readColumns(projectId, keys),
     [projectId, keys.join('|')],
     (notices) => keys.length > 0 && notices.some((n) => n.projectId === projectId || n.entityKind === 'method'),
   );

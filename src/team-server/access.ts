@@ -8,7 +8,7 @@ import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { deviceIdOf } from '../backend/modules/team/keys/envelope';
-import { teamSeenSchema, type TeamSeen } from '../core/contracts/team';
+import { TEAM_LIMITS, teamSeenSchema, type TeamSeen } from '../core/contracts/team';
 import { accessDeviceSchema, accessText, type AccessDevice, type AccessList, type DeviceKey, type ServerHeads, type ServerRole } from '../core/contracts/team-server';
 import { covers } from '../core/team/merge';
 import { placeBytes, Turns } from './disk';
@@ -18,8 +18,8 @@ export const SERVER_DIR = 'serveur';
 const ACCESS_FILE = 'acces.json';
 const CODE_FILE = 'code-installation.txt';
 
-/** `until` : lots d'équipe qu'un ordinateur écarté peut encore lire, pour apprendre son retrait. */
-const goneSchema = z.strictObject({ ...accessDeviceSchema.shape, until: teamSeenSchema });
+/** `until` : lots d'équipe qu'un ordinateur écarté peut encore lire, pour apprendre son retrait. `by` : inscrit par cet ordinateur, et jamais admis par une liste. */
+const goneSchema = z.strictObject({ ...accessDeviceSchema.shape, until: teamSeenSchema, by: z.uuid().optional() });
 type Gone = z.infer<typeof goneSchema>;
 /** Ordinateur inscrit par un autre de la même personne ; `seq` : lot d'équipe de `by` qui le dit. Gardé tant qu'une liste ne l'a pas vu. */
 const addedSchema = z.strictObject({ id: z.uuid(), by: z.uuid(), seq: z.int().min(0) });
@@ -65,6 +65,10 @@ export class Access {
     return this.kept?.active.some((d) => d.id === deviceId) ?? false;
   }
 
+  isAdmin(deviceId: string): boolean {
+    return this.kept?.active.some((d) => d.id === deviceId && d.admin) ?? false;
+  }
+
   roleOf(device: DeviceKey): ServerRole {
     const same = (d: AccessDevice): boolean => d.id === device.id && d.signKey === device.signKey;
     const active = this.kept?.active.find(same);
@@ -74,6 +78,21 @@ export class Access {
   /** Derniers lots de la portée « équipe » lisibles par un ordinateur écarté. */
   untilOf(deviceId: string): TeamSeen {
     return this.kept?.gone.find((d) => d.id === deviceId)?.until ?? {};
+  }
+  /**
+   * Les ordinateurs admis de la même personne, et ceux qu'ils ont inscrits sans qu'aucune liste ne les admette : ce qu'elle prend se compte ensemble.
+   * Un ordinateur volé, puis écarté, ne compte plus contre elle, ni ce qu'il a inscrit.
+   */
+  devicesWith(deviceId: string): string[] {
+    const me = this.kept?.active.find((d) => d.id === deviceId);
+    if (me === undefined) return [deviceId];
+    const mine = new Set(this.kept!.active.filter((d) => d.memberId === me.memberId).map((d) => d.id));
+    // Chacun vient après celui qui l'a inscrit : l'ensemble s'allonge pendant qu'il se parcourt.
+    for (const id of mine) for (const d of this.kept!.gone) if (d.by === id) mine.add(d.id);
+    return [...mine];
+  }
+  personOf(deviceId: string): string {
+    return [...(this.kept?.active ?? []), ...(this.kept?.gone ?? [])].find((d) => d.id === deviceId)?.memberId ?? deviceId;
   }
   viewFor(deviceId: string): ServerHeads['access'] {
     const me = this.kept?.active.find((d) => d.id === deviceId);
@@ -104,7 +123,10 @@ export class Access {
         return true;
       });
       const isIn = (id: string): boolean => active.some((d) => d.id === id);
-      const gone = kept.active.filter((d) => !isIn(d.id)).map((d): Gone => ({ ...d, admin: false, until: seen }));
+      const gone = kept.active.filter((d) => !isIn(d.id)).map((d): Gone => {
+        const by = kept.added.find((a) => a.id === d.id)?.by;
+        return { ...d, admin: false, until: seen, ...(by === undefined ? {} : { by }) };
+      });
       await this.write({ ...kept, seen, active, added, gone: [...kept.gone.filter((d) => !isIn(d.id)), ...gone] });
       return accessDigest(active) !== accessDigest(kept.active);
     });
@@ -119,7 +141,8 @@ export class Access {
       if (devices.some((d) => deviceIdOf(d.signKey) !== d.id)) throw new Refusal('bad');
       const fresh = devices.filter((d) => ![...kept.active, ...kept.gone].some((k) => k.id === d.id));
       if (fresh.length === 0) return;
-      if (kept.active.filter((d) => d.memberId === me.memberId).length + fresh.length > 32) throw new Refusal('denied');
+      if (this.devicesWith(by).length + fresh.length > 32) throw new Refusal('denied');
+      if (kept.active.length + fresh.length > TEAM_LIMITS.devices) throw new Refusal('denied');
       // Inscrit avant que le lot qui l'annonce soit là, il serait écarté par la première liste venue.
       if (seq > (deposited[by] ?? 0)) throw new Refusal('stale');
       const active = [...kept.active, ...fresh.map((d) => ({ ...d, memberId: me.memberId, admin: me.admin }))];

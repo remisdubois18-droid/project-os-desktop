@@ -661,7 +661,7 @@ describe('clés, versions et remises sans fin', () => {
     const precedent = bo.s.db.get<{ seq: number; sha256: string }>("SELECT seq, sha256 FROM team_ops WHERE scope = 'team' AND device_id = ? ORDER BY seq DESC LIMIT 1", suite.device_id);
     const attente = sealOp(moi(bo).identity(), { format: 'project-os/team-op', version: 1, teamId: suite.team_id, scope: TEAM, deviceId: suite.device_id, seq: (precedent?.seq ?? 0) + 1, previous: precedent?.sha256 ?? null, stamp: formatHlc({ wall: Date.now(), counter: 0, node: suite.device_id }), seen: { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } }, teamSeen: {}, keyId: vieille.keyId }, corps, vieille.key);
     await depot(bo, suite.device_id).append('team', (precedent?.seq ?? 0) + 1, [attente.bytes], signal);
-    EXCHANGE_TIMES.heldMs = 0;
+    EXCHANGE_TIMES.stalledMs = 0;
     await tour(cy, cy);
     expect(cy.s.db.get("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")).toEqual({ n: 1 });
     const debut = performance.now();
@@ -698,8 +698,8 @@ describe('clés, versions et remises sans fin', () => {
     force(bo, [], vieille);
     force(bo, [], drawScopeKey());
     await teamPort(bo.s, 'log').send(depot(bo, soi(bo).device_id), signal);
-    EXCHANGE_TIMES.heldMs = 0;
-    await tour(ana, cy);
+    EXCHANGE_TIMES.stalledMs = 0;
+    await tour(ana, cy, ana, cy, ana, cy);
     for (const o of [ana, cy]) expect(await passage(o)).toMatchObject({ waiting: 0, problem: null });
   }, 120_000);
 });
@@ -717,8 +717,9 @@ it('un envoi qui attend trop longtemps se dit à l’écran', async () => {
   // Le dossier a perdu les envois de Bo : ceux d'Ana les citent.
   rmSync(join(dossier, '.project-os-equipe', soi(bo).device_id), { recursive: true });
   expect(await passage(cy)).toMatchObject({ waiting: 1, problem: null });
-  EXCHANGE_TIMES.heldMs = 0;
-  expect((await passage(cy)).problem?.message).toMatch(/attendent depuis plus d’une heure/);
+  EXCHANGE_TIMES.stalledMs = 0;
+  for (let i = 0; i < 2; i++) await passage(cy);
+  expect((await passage(cy)).problem?.message).toMatch(/attendent depuis un moment un envoi qui n’arrive pas/);
   await bo.echange();
   expect(await passage(cy)).toMatchObject({ waiting: 0, problem: null });
 }, 60_000);
@@ -733,6 +734,242 @@ it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordin
   const recent = sealOp(moi(bo).identity(), lu.header, { ...op, schema: '0'.repeat(64), rows: [{ table: 'table_de_demain', key: [randomUUID()], kind: 'insert', cells: [] }] }, cle.key);
   await depot(bo, soi(bo).device_id).append('team', seq, [recent.bytes], signal);
   expect(await passage(cy)).toMatchObject({ waiting: 1, problem: null });
-  EXCHANGE_TIMES.heldMs = 0;
+  EXCHANGE_TIMES.stalledMs = 0;
+  for (let i = 0; i < 2; i++) await passage(cy);
   expect((await passage(cy)).problem?.message).toMatch(/Mettez Project OS à jour sur cet ordinateur/);
 }, 60_000);
+
+describe('accès, clés et retraits qui se croisent', () => {
+  const id = (o: Ordinateur) => soi(o).device_id;
+  const donne = async (par: Ordinateur, projectId: string, qui: Ordinateur, profilOuResponsable: string) =>
+    par.call('team.setAccess', { projectId, memberId: moi(qui).self()!.member_id, access: profilOuResponsable === 'owner' ? { kind: 'owner' } : { kind: 'profile', profileId: (await profil(profilOuResponsable)).id } });
+  const envoie = (o: Ordinateur) => teamPort(o.s, 'log').send(depot(o, id(o)), signal);
+  const lotDe = (who: DeviceIdentity, scope: TeamScope, key: ScopeKey, seq: number, previous: string | null, seen: TeamHeads = {}, teamSeen: TeamHeads = {}, acts: TeamAct[] = []) =>
+    sealOp(who, { format: 'project-os/team-op', version: 1, teamId: who.teamId, scope, deviceId: who.deviceId, seq, previous, stamp: formatHlc({ wall: Date.now(), counter: seq, node: who.deviceId }), seen, teamSeen, keyId: key.keyId },
+      { id: randomUUID(), gestureId: randomUUID(), memberId: randomUUID(), method: 'x', at: new Date().toISOString(), schema: '0'.repeat(64), part: { n: 1, of: 1 }, rows: [], files: [], acts }, key.key);
+
+  it('accès donné par un responsable pendant qu’on lui retire ce rôle : la clé change', async () => {
+    const { bo, projet } = await projetPartage();
+    const [eve, dan] = [await ordinateur('Eve'), await ordinateur('Dan')];
+    await admet(ana, eve, true);
+    await admet(ana, dan);
+    await donne(ana, projet, bo, 'owner');
+    await tour(ana, bo, eve, dan, ana, bo, eve, dan);
+    const scope = etat(ana).listProjects()[0]!;
+    await donne(bo, projet, dan, 'Lecture');
+    await donne(ana, projet, bo, 'Modification');
+    await tour(bo, eve, ana, bo, eve, dan, ana, bo, eve, dan, ana, dan);
+    expect(etat(ana).accessOf(scope, moi(dan).self()!.member_id).kind).toBe('none');
+    const enService = cleEnService(ana, scope)!.keyId;
+    expect(moi(dan).ring().get(scope, enService)).toBeNull();
+    expect(moi(bo).ring().get(scope, enService)).not.toBeNull();
+  }, 120_000);
+
+  it('ordinateur inscrit par un ordinateur que deux personnes retirent : la clé de l’équipe change', async () => {
+    const [bo, eve, bo2, bo3] = [await ordinateur('Bo'), await ordinateur('Eve'), await ordinateur('Bo2'), await ordinateur('Bo3')];
+    await admet(ana, eve, true);
+    await admet(ana, bo);
+    await tour(ana, eve, bo, ana, eve, bo);
+    await admet(bo, bo2, false, (await membre(bo)).id);
+    await tour(ana, eve, bo, bo2, ana, eve, bo, bo2);
+    // Eve retire Bo2 sans avoir reçu l'inscription de Bo3.
+    await admet(bo2, bo3, false, (await membre(bo2)).id);
+    await tour(bo2, bo, ana, bo3, bo, ana, bo3);
+    await eve.call('team.removeDevice', { deviceId: id(bo2) });
+    await bo.call('team.removeDevice', { deviceId: id(bo2) });
+    await tour(bo, ana, bo3, bo, ana, bo3, eve, ana, bo, eve, ana, bo);
+    await passage(bo3);
+    expect(etat(ana).listDevices().some((d) => d.device.id === id(bo3))).toBe(false);
+    expect(moi(bo3).ring().get(TEAM, cleEnService(ana)!.keyId)).toBeNull();
+  }, 120_000);
+
+  it('personne admise par une administratrice pendant qu’on lui retire ce rôle : la clé de l’équipe change', async () => {
+    const [eve, dan] = [await ordinateur('Eve'), await ordinateur('Dan')];
+    await admet(ana, eve, true);
+    await tour(ana, eve, ana, eve);
+    await admet(eve, dan);
+    await ana.call('team.setAdmin', { memberId: moi(eve).self()!.member_id, admin: false });
+    await tour(ana, eve, ana, eve, ana);
+    expect((await ana.equipe()).members.some((m) => m.id === moi(dan).self()!.member_id)).toBe(false);
+    expect(moi(dan).ring().get(TEAM, cleEnService(ana)!.keyId)).toBeNull();
+    expect(cleEnService(eve)!.keyId).toBe(cleEnService(ana)!.keyId);
+  }, 120_000);
+
+  it('deux ordinateurs qui se relaient ne repoussent pas l’heure : la lecture finit par compter', async () => {
+    const { bo } = await trois();
+    const siens = [0, 1].map(() => drawIdentity(new MemorySecretStore(), soi(bo).team_id));
+    force(bo, siens.map((i) => ({ kind: 'device-add', device: deviceCard(i, moi(bo).self()!.member_id, 'x') })));
+    const projet = (await bo.call('projects.create', { name: 'Site', code: 'SITE', methodKey: 'builtin.simple' })).id;
+    await bo.call('team.shareProject', { projectId: projet, access: [] });
+    await tour(bo);
+    const at = teamScopeKey(etat(bo).listProjects()[0]!);
+    const k = { keyId: randomUUID(), key: Buffer.alloc(32) };
+    const paires = siens.map((i) => [lotDe(i, etat(bo).listProjects()[0]!, k, 1, null).bytes, lotDe(i, etat(bo).listProjects()[0]!, k, 2, '0'.repeat(64)).bytes]);
+    const pose = async (n: number, trouble: boolean) => {
+      rmSync(join(dossier, '.project-os-equipe', siens[n]!.deviceId, at), { recursive: true, force: true });
+      await depot(bo, siens[n]!.deviceId).append(at, 1, trouble ? paires[n]! : paires[n]!.slice(0, 1), signal);
+    };
+    const regardee = () => ana.s.db.get('SELECT 1 AS x FROM team_looked WHERE scope = ?', at) !== undefined;
+    const heldMs = BOOK_TIMES.heldMs;
+    BOOK_TIMES.heldMs = 1_500;
+    try {
+      await pose(0, true);
+      await pose(1, false);
+      await passage(ana);
+      expect(regardee()).toBe(false);
+      const debut = performance.now();
+      for (let i = 1; performance.now() - debut < 4_000 && !regardee(); i++) {
+        await pose(i % 2, true);
+        await pose((i + 1) % 2, false);
+        await passage(ana);
+      }
+      expect(regardee()).toBe(true);
+    } finally {
+      BOOK_TIMES.heldMs = heldMs;
+    }
+  }, 120_000);
+
+  /** Bo et ses deux ordinateurs, Ana et Cy, autour d'un projet que Bo a partagé depuis le premier. */
+  async function quatre() {
+    const [bo, bo2, cy] = [await ordinateur('Bo'), await ordinateur('Bo2'), await ordinateur('Cy')];
+    await admet(ana, bo);
+    await admet(ana, cy);
+    await tour(ana, bo, cy, ana, bo, cy);
+    await admet(bo, bo2, false, (await membre(bo)).id);
+    await tour(ana, bo, bo2, cy, ana, bo, bo2, cy);
+    const projet = (await bo.call('projects.create', { name: 'Site', code: 'SITE', methodKey: 'builtin.simple' })).id;
+    const profileId = (await profil('Modification')).id;
+    await bo.call('team.shareProject', { projectId: projet, access: [ana, cy].map((o) => ({ memberId: moi(o).self()!.member_id, access: { kind: 'profile' as const, profileId } })) });
+    return { bo, bo2, cy, projet };
+  }
+
+  it('l’arrêt d’un partage par un ordinateur volé ne revient pas quand un administrateur le retire à son tour', async () => {
+    const { bo, bo2, cy, projet } = await quatre();
+    await tour(bo, bo2, ana, cy, bo, bo2, ana, cy);
+    await bo.call('team.unshareProject', { projectId: projet });
+    // Bo le retire depuis son autre ordinateur, sans avoir reçu l'arrêt ; Ana aussi, sans avoir reçu ce retrait.
+    await bo2.call('team.removeDevice', { deviceId: id(bo) });
+    await tour(bo, ana);
+    await ana.call('team.removeDevice', { deviceId: id(bo) });
+    await tour(bo2, ana, cy, bo2, ana, cy, bo2, ana, cy);
+    for (const o of [ana, cy]) expect((await o.equipe()).projects).toHaveLength(1);
+  }, 120_000);
+
+  it.each([1, 2])('partir de l’équipe avec %d ordinateur(s) se dit aux autres, et les clés changent', async (n) => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    await tour(ana, bo, ana, bo);
+    const bo2 = n === 2 ? await ordinateur('Bo2') : null;
+    if (bo2) {
+      await admet(bo, bo2, false, (await membre(bo)).id);
+      await tour(ana, bo, bo2, ana, bo, bo2);
+    }
+    const part = bo2 ?? bo;
+    await part.call('team.removeMember', { memberId: moi(part).self()!.member_id });
+    await passage(part);
+    await tour(ana, ana);
+    expect(etat(ana).listDevices().filter((d) => d.removed)).toHaveLength(n);
+    for (const o of bo2 ? [bo, bo2] : [bo]) expect(moi(o).ring().get(TEAM, cleEnService(ana)!.keyId)).toBeNull();
+  }, 120_000);
+
+  it('un projet que cet ordinateur ne suit pas ne se cite pas dans un retrait : le travail de la personne reste', async () => {
+    const { bo, projet } = await projetPartage();
+    const cy = await ordinateur('Cy');
+    await admet(ana, cy);
+    await donne(ana, projet, cy, 'Modification');
+    await tour(ana, bo, cy, ana, bo, cy);
+    await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'Travail de Bo' });
+    await tour(bo, ana, cy, bo, ana, cy);
+    const bo2 = await ordinateur('Bo2');
+    // Copie reçue autrement : le projet partagé ne la remplace pas.
+    const ligne = bo.s.db.get<Record<string, string | number | null>>('SELECT * FROM projects WHERE id = ?', projet)!;
+    const cols = Object.keys(ligne);
+    bo2.s.tx(() => void bo2.s.db.run(`INSERT INTO projects (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => ligne[c]!)));
+    await admet(bo, bo2, false, (await membre(bo)).id);
+    await tour(ana, bo, bo2, cy, ana, bo, bo2, cy);
+    await bo2.call('team.removeDevice', { deviceId: id(bo) });
+    await tour(bo2, ana, cy, bo2, ana, cy);
+    for (const o of [ana, cy]) expect(await o.fiches(projet)).toContain('Travail de Bo');
+  }, 120_000);
+
+  it('partage arrêté à tort puis revenu : la saisie faite entre-temps part, pas l’ancienne valeur de la case voisine', async () => {
+    const [bo, bo2, cy] = [await ordinateur('Bo'), await ordinateur('Bo2'), await ordinateur('Cy')];
+    await admet(ana, bo, true);
+    await admet(ana, cy);
+    await tour(ana, bo, cy, ana, bo, cy);
+    await admet(bo, bo2, false, (await membre(bo)).id);
+    await tour(ana, bo, bo2, cy, ana, bo, bo2, cy);
+    const projet = (await ana.call('projects.create', { name: 'Site', code: 'SITE', methodKey: 'builtin.simple' })).id;
+    const fiche = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Titre un' })).id;
+    await ana.call('team.shareProject', { projectId: projet, access: [bo, cy].map((o) => ({ memberId: moi(o).self()!.member_id, access: { kind: 'owner' as const } })) });
+    await tour(ana, bo, bo2, cy, ana, bo, bo2, cy);
+    const scope = etat(ana).listProjects()[0]!;
+    const at = teamScopeKey(scope);
+    const debut = teamChangesOf(ana.s).heads(at)[id(ana)]!;
+    const { rev } = await ana.call('items.get', { id: fiche });
+    await ana.call('items.update', { id: fiche, rev, title: 'Titre deux' });
+    await tour(ana, bo, cy, ana, bo, cy);
+    // L'ordinateur volé d'un administrateur arrête le partage en ne citant que le début du projet.
+    force(bo2, [{ kind: 'project-unshare', project: scope, cut: { [at]: { [id(ana)]: debut } } }]);
+    await envoie(bo2);
+    await tour(cy, cy);
+    expect(await cy.fiches(projet)).toEqual(['Titre un']);
+    const item = await cy.call('items.get', { id: fiche });
+    await cy.call('items.update', { id: fiche, rev: item.rev, fields: { ...item.fields, responsable: 'Saisie de Cy' } });
+    await bo.call('team.removeDevice', { deviceId: id(bo2) });
+    await tour(bo, ana, cy, bo, ana, cy, bo, ana, cy);
+    for (const o of [ana, bo, cy]) {
+      expect(await o.fiches(projet)).toEqual(['Titre deux']);
+      expect(JSON.stringify(await o.call('items.get', { id: fiche }))).toContain('Saisie de Cy');
+    }
+  }, 120_000);
+
+  it('retrait écrit après une version qu’un membre remplace par une autre, datée plus tard : il vaut chez tous', async () => {
+    const [bo, cy, dan] = [await ordinateur('Bo'), await ordinateur('Cy'), await ordinateur('Dan')];
+    for (const o of [dan, bo, cy]) await admet(ana, o);
+    await tour(ana, bo, cy, ana, bo, cy);
+    const versionsMs = BOOK_TIMES.versionsMs;
+    BOOK_TIMES.versionsMs = 0;
+    try {
+      const [avant, chezBo] = [join(env.root, 'avant'), join(dossier, '.project-os-equipe', id(bo))];
+      cpSync(chezBo, avant, { recursive: true });
+      const [k, tete] = [cleEnService(bo)!, teamChangesOf(bo.s).heads('team')[id(bo)]];
+      force(bo, []);
+      await envoie(bo);
+      await tour(ana);
+      await ana.call('team.removeMember', { memberId: moi(dan).self()!.member_id });
+      await tour(ana);
+      rmSync(chezBo, { recursive: true });
+      cpSync(avant, chezBo, { recursive: true });
+      await depot(bo, id(bo)).append('team', (tete?.seq ?? 0) + 1, [lotDe(moi(bo).identity(), TEAM, k, (tete?.seq ?? 0) + 1, tete?.sha256 ?? null).bytes], signal);
+      await tour(cy, ana, cy, ana, cy, ana, cy);
+      await ana.call('team.removeMember', { memberId: moi(bo).self()!.member_id });
+      await tour(ana, cy, ana, cy);
+      for (const o of [ana, cy]) expect(await noms(o)).toEqual(['Ana', 'Cy']);
+    } finally {
+      BOOK_TIMES.versionsMs = versionsMs;
+    }
+  }, 120_000);
+
+  it('deux mille fiches d’ordinateur redites ne ralentissent pas les autres', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    await tour(ana, bo, ana, bo);
+    const seen = teamChangesOf(ana.s).heads('team');
+    const lots: Buffer[] = [];
+    for (let seq = 1, previous: string | null = null; seq <= 2_000; seq++) {
+      const l = lotDe(moi(bo).identity(), TEAM, cleEnService(bo)!, seq, previous, seq === 1 ? seen : {}, {}, [seq === 1 ? { kind: 'member-admin', memberId: moi(bo).self()!.member_id, admin: true, cut: {} } : { kind: 'device-add', device: carte(bo) }]);
+      // Le premier lot tente aussi de se nommer administrateur : l'acte est refusé, et ne doit rien coûter.
+      lots.push(l.bytes);
+      previous = l.sha256;
+    }
+    await depot(bo, id(bo)).append('team', 1, lots, signal);
+    await passage(ana);
+    const debut = performance.now();
+    moi(ana).state();
+    await ana.call('team.saveProfile', { profileId: null, name: 'Neuf', cells: {} });
+    const duree = performance.now() - debut;
+    // Marge large : quelques centaines de millisecondes ici.
+    expect(duree).toBeLessThan(5_000);
+  }, 120_000);
+});
