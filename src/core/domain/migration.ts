@@ -7,7 +7,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../
 import { jsonEqual } from './canonical';
 import { applyFormulas } from './expressions';
 import { isRequiredNow, type FieldContext } from './field-rules';
-import { isEmpty, normalizeFieldValue } from './fields';
+import { isEmpty, NAME_SEPARATOR, namesIn, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
 import { evaluateRules } from './rules';
 import { plural } from './text';
@@ -21,6 +21,20 @@ export interface MigratedValues {
   dropped: { field: string; value: FieldValue }[];
 }
 
+/**
+ * Valeur telle que le nouveau genre de champ la lit (D-613) : un texte devient une liste de personnes, avec la séparation d'un import ; une
+ * liste redevient un texte, ou une personne si elle n'en cite qu'une. Tout autre changement garde la valeur d'origine.
+ */
+function carried(from: FieldDef | undefined, to: FieldDef, value: FieldValue): FieldValue {
+  if (to.type === 'people' && (from?.type === 'text' || from?.type === 'longtext') && typeof value === 'string') {
+    return value.split(new RegExp(NAME_SEPARATOR.source, 'g')).map((n) => n.trim()).filter(Boolean);
+  }
+  if (from?.type !== 'people') return value;
+  const names = namesIn(value);
+  if (to.type === 'text' || to.type === 'longtext') return names.join(', ');
+  return to.type === 'person' && names.length === 1 ? names[0]! : value;
+}
+
 /** Transpose des valeurs d'une liste de champs vers une autre (même clé = même champ). */
 export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], values: FieldValues, title = ''): MigratedValues {
   const out: FieldValues = {};
@@ -32,7 +46,7 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
       continue;
     }
     if (def.formula) continue; // recalculé ci-dessous
-    const r = normalizeFieldValue(def, value);
+    const r = normalizeFieldValue(def, carried(fromDefs.find((d) => d.key === key), def, value));
     if (r.issue || r.value === null) {
       if (!isEmpty(value)) dropped.push({ field: key, value });
       continue;
@@ -90,7 +104,7 @@ function fieldChanges(fromDefs: FieldDef[], toDefs: FieldDef[], typeKey: string 
       changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'formula_changed', affectedItems: subjects.length });
     }
     if (t.type !== f.type) {
-      changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'type_changed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, v[f.key]).issue) });
+      changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'type_changed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, carried(f, t, v[f.key]!)).issue) });
     } else if ((f.type === 'enum' || f.type === 'multienum') && (f.options ?? []).some((o) => !(t.options ?? []).some((x) => x.key === o.key))) {
       changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'options_removed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, v[f.key]).issue) });
     }

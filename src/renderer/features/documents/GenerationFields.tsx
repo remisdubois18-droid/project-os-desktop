@@ -12,6 +12,7 @@ import { FormField } from '../../components/ui';
 import { useShownFields } from '../../components/use-shown-fields';
 import { FormSections } from '../projects/FormSections';
 import { MOTS } from './mots-modeles';
+import { isWideField } from '../../../core/domain/fields';
 
 /** Section repliée des champs que ni la méthode (obligatoire) ni le modèle n'exigent. */
 export const OTHER_FIELDS_LABEL = MOTS.autresInformations;
@@ -70,7 +71,7 @@ export function GenerationFields({
       renderField={(f) => {
         const id = `${idPrefix}-${f.key}`;
         return (
-          <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''} data-generation-field={f.key}>
+          <div key={f.key} className={isWideField(f) ? 'span-2' : ''} data-generation-field={f.key}>
             <FormField label={f.label} htmlFor={id} required={f.required} hint={f.description} error={errors[f.key]}>
               {asksYesNo(f) ? (
                 <div id={id} role="radiogroup" className="documents-yesno" aria-required="true">
