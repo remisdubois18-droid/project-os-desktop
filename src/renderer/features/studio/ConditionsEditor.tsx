@@ -146,7 +146,7 @@ export function ConditionsEditor({
   onChange,
   withState = true,
   withMessage = true,
-  emptyText = 'Aucune condition : la transition est toujours autorisée.',
+  emptyText = 'Aucune condition : rien ne l’arrête.',
 }: {
   conditions: Condition[] | undefined;
   /** Champs des types qui utilisent le workflow. */

@@ -392,14 +392,14 @@ export function carrierEvidence(
   const { level, visaRoles, visaOf, reserves } = evidenceOf(d);
   const gaps: EvidenceGap[] = [];
   const notes: EvidenceNote[] = [];
-  if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un état « fait »' }], version: null };
+  if (level === 'state') return { gaps: done ? [] : [{ kind: 'state', text: 'pas encore à un statut « fait »' }], version: null };
   if (!facts) {
     gaps.push({ kind: 'unreadable', text: 'pièce non vérifiable sur ce poste' });
-    if (!done) gaps.push({ kind: 'state', text: 'pas encore à un état « fait »' });
+    if (!done) gaps.push({ kind: 'state', text: 'pas encore à un statut « fait »' });
     return { gaps, version: null };
   }
   if (facts.versions === 0) gaps.push({ kind: 'file', text: 'aucun fichier déposé' });
-  if (!done) gaps.push({ kind: 'state', text: 'pas encore à un état « fait »' });
+  if (!done) gaps.push({ kind: 'state', text: 'pas encore à un statut « fait »' });
   if (level === 'file') return { gaps, version: gaps.length === 0 ? facts.currentVersion : null };
   const validated = facts.lastValidatedVersion;
   // Version identifiée (L2.4-d), exigée aussi au niveau « visas » (L2.4-e : version identifiée + visas ; relecture de j2) : une

@@ -82,7 +82,7 @@ export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefini
           {notice}
         </p>
       )}
-      {documents.length === 0 && <p className="muted small">{stepKey === null ? 'Aucun document attendu à la fin du projet.' : 'Aucun document nommé : ajoutez-en un ci-dessous.'}</p>}
+      {documents.length === 0 && <p className="muted small">{stepKey === null ? 'Aucun document attendu à la fin du projet.' : 'Aucun document nommé à cette étape : ajoutez-en un ci-dessous.'}</p>}
       {documents.map((d, j) => {
         return (
           <fieldset key={d.id} className="studio-card studio-document" data-document={j + 1}>
@@ -169,7 +169,7 @@ export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefini
               {evidenceOf(d).level === 'visa' && (
                 <fieldset className="studio-inline-label" data-visa-roles>
                   <legend>Visas attendus</legend>
-                  {roles.length === 0 && <span className="small muted">Aucun rôle de projet dans la méthode : ajoutez-en un dans « Rôles du projet ».</span>}
+                  {roles.length === 0 && <span className="small muted">Aucun rôle de projet dans la méthode : ajoutez-en un dans « Rôles de projet ».</span>}
                   {roles.map((r) => {
                     const e = evidenceOf(d);
                     const checked = e.visaRoles.includes(r.key);

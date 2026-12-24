@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
-import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { archiverBrouillon, ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -136,7 +136,7 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await page.getByRole('button', { name: 'Nouvelle version', exact: true }).click();
   await page.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode Chantiers v1\.2\.0/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  await archiverBrouillon(page);
   await expect(page.getByRole('dialog')).toContainText('rien n’est effacé');
   await shot(page, 'sm11-03-archiver-brouillon');
   await confirmByKeyboard(page, 'Archiver le brouillon', 'Fausse piste');

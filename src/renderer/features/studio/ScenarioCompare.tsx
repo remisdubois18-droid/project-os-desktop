@@ -55,12 +55,12 @@ export function useScenarios(def: MethodDefinition): { scenarios: TrialScenario[
 
 /* ------------------------------------------------------------------------------------------------------ Une étape */
 
-function ItemLine({ item }: { item: ScenarioItem }) {
+function ItemLine({ item, kind }: { item: ScenarioItem; kind?: 'meeting' }) {
   const why = item.required ? item.requiredBy : item.optionalBy;
   return (
     <li>
-      <strong className={item.required ? 'scenario-required' : undefined}>{item.label}</strong> <span>{presenceWord(item.required ? 'required' : 'optional')}</span>{' '}
-      <span className="muted small">{whereWords(item.where)}</span>
+      <strong className={item.required ? 'scenario-required' : undefined}>{item.label}</strong> <span>{presenceWord(item.required ? 'required' : 'optional', kind)}</span>{' '}
+      <span className="muted small">{whereWords(item.where, kind)}</span>
       {why.length > 0 && <span className="muted small">{` — ${why.length > 1 ? 'Règles' : 'Règle'} de la méthode : ${why.map((w) => `« ${w} »`).join(', ')}`}</span>}
     </li>
   );
@@ -101,7 +101,7 @@ function Step({ step }: { step: ScenarioStep }) {
           <h6>Réunions</h6>
           <ul>
             {step.meetings.map((m) => (
-              <ItemLine key={m.id} item={m} />
+              <ItemLine key={m.id} item={m} kind="meeting" />
             ))}
           </ul>
         </>
