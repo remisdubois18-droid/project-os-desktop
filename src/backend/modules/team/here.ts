@@ -29,6 +29,8 @@ const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprend
 const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
 /** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
 export const VAULT_LOOK = { everyMs: 15_000 };
+/** Fichier attendu que personne n'a encore déposé. */
+export const FILES_LOOK = { firstMs: 10_000, atMostMs: 5 * 60_000 };
 
 /** Ce que la personne lit quand ce geste est refusé. */
 const reasonOf = (work: () => unknown): string | null => {
@@ -147,6 +149,8 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, as, ledger: book }, state === 'locked' ? LOCKED : state === 'unavailable' ? OUT_OF_SERVICE : reasonOf(() => membership.identity()));
   };
   let running = '';
+  let filesTimer: NodeJS.Timeout | undefined;
+  let filesWait = 0;
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
   const book = new TeamBook(session, teamChangesOf(session), members, {
@@ -154,7 +158,13 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
-  });
+    // Un fichier arrive après la ligne qui le cite, sans que rien ne l'annonce : on regarde de nouveau, de moins en moins souvent.
+    filesLeft: ({ more, later }) => {
+      clearTimeout(filesTimer);
+      filesWait = later ? Math.min(FILES_LOOK.atMostMs, Math.max(FILES_LOOK.firstMs, filesWait * 2)) : 0;
+      if (more || later) (filesTimer = setTimeout(() => session.isClosed || exchange().soon(), more ? 0 : filesWait)).unref();
+    },
+  }, ctx.files);
 
   /** Places contrôlées par `open`, à retenir si le geste aboutit. */
   const seen = new Map<string, OpenedPlace['setting']>();

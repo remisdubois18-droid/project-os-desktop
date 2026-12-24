@@ -28,6 +28,8 @@ export interface Place {
   table: string;
   key: string;
 }
+/** `isMadeHere` : aucun autre ordinateur n'a créé cette ligne. */
+type Received = (table: string, row: Row, isMadeHere: () => boolean) => void;
 type Reason = 'taken' | 'parent' | 'reference' | 'number' | 'text' | 'twin' | 'cycle' | 'invalid';
 
 interface Entry {
@@ -67,6 +69,8 @@ export class Arranger {
     private readonly notify: (notice: ChangeNotice) => void,
     private readonly mine: () => string | null,
     private readonly unknownFields: UnknownFields,
+    /** Une ligne de l'équipe vient d'être écrite, ou change de projet ou de contenu. */
+    private readonly received: Received = () => undefined,
   ) {}
 
   dispose(): void {
@@ -75,7 +79,7 @@ export class Arranger {
   }
 
   private pass(everything: boolean): Pass {
-    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, this.mine, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.unknownFields);
+    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, this.mine, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.unknownFields, this.received);
   }
 
   /** Ce que l'équipe montre d'une portée, sans rien écrire. */
@@ -182,6 +186,7 @@ class Pass {
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
     private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
     private readonly unknownFields: UnknownFields,
+    private readonly received: Received,
   ) {
     this.projects = new Map(register.scopes().map((s) => [s.key, s.project]));
   }
@@ -241,7 +246,7 @@ class Pass {
     if (!this.foreign.has(id)) {
       const t = this.catalog.byName.get(table)!;
       const now = this.rowAt(t, key);
-      const foreign = now !== undefined && isForeign(this.db, t, now, this.projects.get(scope)!);
+      const foreign = now !== undefined && !this.isMisplaced(t, now) && isForeign(this.db, t, now, this.projects.get(scope)!);
       this.foreign.set(id, foreign);
       if (foreign) this.taken.push({ table: t, scope, key });
     }
@@ -254,6 +259,26 @@ class Pass {
     rows.set(key, scope);
     this.todo.set(table, rows);
     return true;
+  }
+
+  /** Temps ou part notés, dans un autre projet, sur une fiche d'ici : la case revient au projet de la fiche. */
+  private isMisplaced(table: ExchangedTable, row: Row): boolean {
+    if (table.scope !== 'time' || typeof row.item_id !== 'string') return false;
+    const item = this.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.item_id);
+    return item !== undefined && item.project_id !== row.project_id;
+  }
+  /** Des fiches viennent d'arriver : les cases prises par un autre projet avant elles se règlent au passage suivant. */
+  private freeCells(items: readonly Entry[]): void {
+    for (const table of this.catalog.tables) {
+      if (table.scope !== 'time' || !table.columns.includes('item_id')) continue;
+      for (const { key: item } of items) {
+        for (const row of this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE item_id = ?`, keyValues(item)[0])) {
+          if (!this.isMisplaced(table, row)) continue;
+          const key = keyOf(table, row);
+          for (const { key: scope } of this.register.scopesOf(table.name, key)) this.deferred.push({ scope, table: table.name, key });
+        }
+      }
+    }
   }
 
   /** Projet effacé pour de bon : tout part d'un coup, et rien de ce qui arrive encore ne se montre. */
@@ -280,8 +305,10 @@ class Pass {
     const entries = this.evaluate(table);
     if (table.name === 'items') this.dropOwned('item', table, entries);
     if (table.name === 'survey_defs') this.dropOwned('survey', table, entries);
-    const arrived = [...entries.values()].some((e) => e.want === null || (e.show !== null && !this.rowAt(table, e.key)));
+    const born = [...entries.values()].filter((e) => e.show !== null && !this.rowAt(table, e.key));
+    const arrived = born.length > 0 || [...entries.values()].some((e) => e.want === null);
     this.write(table, entries);
+    if (table.name === 'items') this.freeCells(born);
     settled?.();
     // Une personne citée fait entrer sa fiche dans la liste d'ici : ce qui l'attendait se relit.
     this.wakeChildren(table.name === CITED ? this.catalog.byName.get('people')! : table, arrived || table.name === CITED);
@@ -426,6 +453,7 @@ class Pass {
     if (!e.show) return;
     this.keepReadableKeys(e);
     if (!e.show) return;
+    if (this.isMisplaced(e.table, e.show)) return this.hide(e, 'taken', null);
     for (const r of e.table.references) {
       const wanted = r.from.map((c) => e.show![c] ?? null);
       if (wanted.some((v) => v === null)) continue;
@@ -684,6 +712,7 @@ class Pass {
     const out = { ...row };
     if (!fresh) return out;
     if (table.hasRev) out.rev = 1;
+    for (const [column, valueOf] of Object.entries(table.received?.own ?? {})) out[column] = valueOf(row);
     if (table.revisionOf) {
       const { column, item } = table.revisionOf;
       out[column] = row[item] == null ? null : (this.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', row[item])?.rev ?? null);
@@ -742,14 +771,21 @@ class Pass {
       if (columns.some((c) => table.frozen.has(c))) this.lift();
       this.db.run(`UPDATE ${q(table.name)} SET ${columns.map((c) => `${q(c)} = ?`).join(', ')}${table.hasRev ? ', rev = rev + 1' : ''} WHERE ${where}`, ...columns.map((c) => changed[c]), ...keyValues(e.key));
       if (table.name === 'events') forgetChainCheck(this.db);
+      if (columns.some((c) => ['id', 'project_id', 'sha256', 'action', 'data'].includes(c))) this.received(table.name, e.show!, () => this.isMadeHere(e));
       this.wroteRow(e, e.show!);
     }
     // Le Journal reçoit ses lignes dans l'ordre où elles ont été écrites.
     inserts.sort((a, b) => (a.view.born < b.view.born ? -1 : a.view.born > b.view.born ? 1 : String(a.show!.at ?? '').localeCompare(String(b.show!.at ?? '')) || (a.key < b.key ? -1 : 1)));
     for (const e of inserts) {
       insertRow(this.db, table.name, this.complete(table, e.show!, true));
+      this.received(table.name, e.show!, () => this.isMadeHere(e));
       this.wroteRow(e, e.show!);
     }
+  }
+
+  private isMadeHere({ scope, table, key }: Entry): boolean {
+    const own = this.register.writer()?.deviceId;
+    return this.register.writes(scope, table.name, key).every((w) => w.kind !== 'insert' || w.deviceId === own);
   }
 
   /** Un projet que cet ordinateur garde pour lui suit cette version : personne d'autre ne répondrait de ses fiches. */

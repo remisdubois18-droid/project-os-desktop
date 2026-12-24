@@ -41,6 +41,7 @@ import { keptDocument, originalContents } from '../../workspace/document-content
 import { documentPath, placeNow } from '../../workspace/integrity';
 import { realFileToOpen } from '../../workspace/kept-contents';
 import { viewVersion } from './view';
+import { receivedDocuments } from './received';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { exportBoard } from './export-board';
 import { exportTimeline } from './timeline-pdf';
@@ -470,6 +471,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     },
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
+    'documents.keepCurrentVersion': (p) => d().keepCurrentVersion(p),
     'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),
     'documents.reusePlan': (p) => d().reusePlan(p),
     'documents.reuseSources': (p) => d().reuseSources(p),
@@ -509,8 +511,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
 }
 
 /** Fichier d'une version sur ce poste ; `null` : le magasin le garde (D-500), sans fichier à montrer. */
-const documentPlace = (session: WorkspaceSession, rel: string, sha256: string): string | null =>
-  keptDocument(session.db, { rel, sha256 }) === null ? documentPath(session.db, session.info.directory, { rel, sha256 }) : null;
+const documentPlace =
+  (source: 'document_versions' | 'document_template_versions') =>
+  (session: WorkspaceSession, rel: string, sha256: string, owner: string): string | null => {
+    const content = { rel, sha256, by: { source, owner } };
+    return keptDocument(session.db, content) === null ? documentPath(session.db, session.info.directory, content) : null;
+  };
 
 export const documentsModule: BackendModule = {
   id: 'documents',
@@ -533,6 +539,7 @@ export const documentsModule: BackendModule = {
    * Validation d'un document = validation de son livrable (audit du 16/12/2026, FUN-N15, D-366) : dans la transaction de la transition,
    * les livrables reliés dont tous les documents sont terminés passent à « terminé ». Un refus (règle du cycle) laisse le livrable tel quel.
    */
+  itemTransitionFacts: (session, item) => session.service('documents', (s) => new DocumentService(s)).versionInView(item.id),
   afterItemTransition: (session, e) => validateLinkedDeliverables(session, e.item, e.from),
   // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),
@@ -566,7 +573,7 @@ export const documentsModule: BackendModule = {
         sha256Column: 'sha256',
         sizeColumn: 'size',
         projectColumn: 'project_id',
-        locate: documentPlace,
+        locate: documentPlace('document_versions'),
       },
       // DOC-2 : fichiers des versions de modèles — de portée **espace** (aucune colonne de projet : contenu d'espace au point,
       // clé = empreinte seule) ; même `locate` (le « Dossier des documents » range aussi `files/documents/modeles/`).
@@ -575,9 +582,10 @@ export const documentsModule: BackendModule = {
         pathColumn: 'relative_path',
         sha256Column: 'sha256',
         sizeColumn: 'size',
-        locate: documentPlace,
+        locate: documentPlace('document_template_versions'),
       },
     ],
+    received: receivedDocuments,
   },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;
   // documents et versions : leur projet.
