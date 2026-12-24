@@ -38,7 +38,7 @@ export interface JudgedLot {
 export interface TeamLaw {
   /**
    * `null` : accepté ; sinon la raison du refus, en une phrase que la personne lit telle quelle. Ne dépend que des lots que l'auteur avait reçus et des actes connus ici. D'une valeur, seuls comptent les
-   * identifiants (`birthFacts`) : le reste d'une ligne effacée pour de bon arrive vide quand on la juge de nouveau.
+   * identifiants (`birthFacts`) et ce que garde `erasedCell` : le reste d'une ligne effacée pour de bon arrive vide quand on la juge de nouveau.
    */
   judge(lot: JudgedLot): string | null;
   /** Colonne que ces règles réservent : confirmer une ligne n'en écrit aucune. */
