@@ -25,7 +25,12 @@ const model = await import('../../src/renderer/features/recordings/transcription
 
 type Props = Parameters<typeof TranscribeView>[0];
 const noop = () => undefined;
-const strip = (html: string) => html.replace(/<details[\s\S]*?<\/details>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '\'').replace(/\s+/g, ' ');
+const strip = (html: string) =>
+  html
+    .replace(/<details[\s\S]*?<\/details>/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, ' ');
 const MO = 1024 * 1024;
 const LOCAL = { id: 'local', label: 'Sur ce poste', embedded: true };
 const ONLINE = { id: 'svc', label: 'Service — hors du poste', embedded: false };
@@ -149,7 +154,11 @@ describe('G-reunions-13 — son du poste sur Mac', () => {
     const track = () => ({ stop: noop, addEventListener: noop });
     const mic = { getAudioTracks: () => [track()], getVideoTracks: () => [], getTracks: () => [track()] };
     const display = { getAudioTracks: () => [], getVideoTracks: () => [], getTracks: () => [] };
-    const error = await openCaptureStream('microphone+system', { getUserMedia: async () => mic, getDisplayMedia: async () => display, mix: () => ({ stream: mic, close: noop }) } as never, {} as never).then(
+    const error = await openCaptureStream(
+      'microphone+system',
+      { getUserMedia: async () => mic, getDisplayMedia: async () => display, mix: () => ({ stream: mic, close: noop }) } as never,
+      {} as never,
+    ).then(
       () => '',
       (e: Error) => e.message,
     );

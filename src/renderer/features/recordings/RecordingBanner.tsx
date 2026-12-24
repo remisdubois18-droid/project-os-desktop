@@ -47,7 +47,21 @@ export interface RecordingBannerActions {
 }
 
 /** Vue pure. `writable` : le projet de la réunion se modifie encore (garder et reprendre écrivent ; la pause reste toujours permise). */
-export function RecordingBannerView({ view, seconds, busy, writable, error, actions }: { view: LiveCaptureView; seconds: number; busy: boolean; writable: boolean; error: ApiError | null; actions: RecordingBannerActions }) {
+export function RecordingBannerView({
+  view,
+  seconds,
+  busy,
+  writable,
+  error,
+  actions,
+}: {
+  view: LiveCaptureView;
+  seconds: number;
+  busy: boolean;
+  writable: boolean;
+  error: ApiError | null;
+  actions: RecordingBannerActions;
+}) {
   const r = view.running;
   const here = (m: CaptureMeeting) => view.panels.includes(m.meetingId);
   if (!r) {
@@ -72,7 +86,12 @@ export function RecordingBannerView({ view, seconds, busy, writable, error, acti
   const locked = writable ? undefined : 'Ce projet ne se modifie plus : l’enregistrement ne peut être ni repris ni gardé.';
   const said = error ?? (view.incident && !here(r.meeting) ? view.incident.error : null);
   return (
-    <div className={quiet ? 'recording-banner recording-banner-quiet' : 'recording-banner'} role="group" aria-label="Enregistrement de la réunion" data-recording-banner={r.ending ? 'fin' : r.stopped ? 'interrompue' : r.paused ? 'pause' : 'en-cours'}>
+    <div
+      className={quiet ? 'recording-banner recording-banner-quiet' : 'recording-banner'}
+      role="group"
+      aria-label="Enregistrement de la réunion"
+      data-recording-banner={r.ending ? 'fin' : r.stopped ? 'interrompue' : r.paused ? 'pause' : 'en-cours'}
+    >
       <Sign kind={quiet ? 'paused' : 'recording'} />
       <strong role="status">{stateWords(r)}</strong>
       {!r.ending && (

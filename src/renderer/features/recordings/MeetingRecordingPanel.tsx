@@ -12,7 +12,7 @@
  * et son du poste », même choix que dans « Avant la séance ») ; le son du poste est mêlé au micro en une piste. Panne
  * (suites de r1-panne) : signalée même pendant une pause ou après un envoi refusé.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { CAPTURE_AUDIO_SOURCES, type CaptureSummary } from '../../../core/contracts/api/recordings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -63,8 +63,9 @@ export interface IntegratedMicro {
 
 export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelContext; integrated?: IntegratedMicro }) {
   const { meetingId } = ctx;
-  const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const view = useLiveCapture();
+  // `view.changes` : fin ou panne survenue hors d'un geste de ce panneau, l'état est relu.
+  const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId, view.changes], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   // Capture de cette réunion seulement : celle d'une autre réunion se commande depuis le bandeau.
   const running = view.running?.meeting.meetingId === meetingId ? view.running : null;
   const other = running ? null : view.running;
@@ -80,13 +81,6 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
   useEffect(() => {
     if (state.data) liveCapture.sync(state.data.captures);
   }, [state.data]);
-  // Fin ou panne survenue hors d'un geste de ce panneau : l'état est relu.
-  const read = useRef(view.changes);
-  useEffect(() => {
-    if (read.current === view.changes) return;
-    read.current = view.changes;
-    state.reload();
-  }, [view.changes]);
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);

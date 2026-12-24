@@ -48,7 +48,10 @@ test('quitter la réunion pendant l’enregistrement : bandeau sur tous les écr
     await rubrique(page, 'Projets');
     await ouvrirProjet(page, 'Réunions internes', { exact: true });
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de suivi/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Réunions du projet' })
+      .getByRole('button', { name: /R-1 Comité de suivi/ })
+      .click();
     await deplierOutilsReunion(page);
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();

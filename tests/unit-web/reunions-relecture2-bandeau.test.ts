@@ -41,7 +41,14 @@ const view = (over: Partial<LiveCaptureView> = {}): LiveCaptureView => ({ runnin
 const noop = () => undefined;
 const banner = (v: LiveCaptureView, over: { writable?: boolean; seconds?: number } = {}) =>
   renderToStaticMarkup(
-    createElement(RecordingBannerView, { view: v, seconds: over.seconds ?? 65, busy: false, writable: over.writable ?? true, error: null, actions: { onPause: noop, onResume: noop, onStop: noop, onBack: noop, onDismiss: noop } }),
+    createElement(RecordingBannerView, {
+      view: v,
+      seconds: over.seconds ?? 65,
+      busy: false,
+      writable: over.writable ?? true,
+      error: null,
+      actions: { onPause: noop, onResume: noop, onStop: noop, onBack: noop, onDismiss: noop },
+    }),
   );
 
 describe('bandeau « Enregistrement en cours »', () => {

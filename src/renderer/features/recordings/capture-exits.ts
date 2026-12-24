@@ -75,11 +75,7 @@ export function guardCaptureExits(capture: LiveCapture = liveCapture): () => voi
     release?.();
     release = null;
   };
-  const off = [
-    capture.subscribe(follow),
-    registerBeforeClose(() => (capture.isOpen() ? capture.finish(true) : undefined)),
-    registerSpaceExit(() => endBeforeExit(capture)),
-  ];
+  const off = [capture.subscribe(follow), registerBeforeClose(() => (capture.isOpen() ? capture.finish(true) : undefined)), registerSpaceExit(() => endBeforeExit(capture))];
   follow();
   return () => {
     for (const f of off) f();
