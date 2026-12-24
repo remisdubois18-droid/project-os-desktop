@@ -3,7 +3,7 @@
  * Migrations : identifiants `people.NNNN_nom`. Méthodes d'API : `people.*` (contrat : src/core/contracts/api/people.ts).
  *
  * **Hors du fichier d'un projet** (fiche RES-PERS), sans événement ; `people_distinct` (refus de RES-PERS2) reste sur le poste. Dans une
- * équipe, les fiches des membres et des personnes citées dans un projet partagé s'échangent (D-539). L'historique du lien personne-compte est retiré avec le mode équipe (`people.0004_drop_account_links`, D-313).
+ * équipe (D-539), les fiches des membres s'échangent, et `people_cited` porte avec chaque projet partagé les personnes qu'il cite. L'historique du lien personne-compte est retiré avec le mode équipe (`people.0004_drop_account_links`, D-313).
  */
 import type { PeopleApi } from '../../../core/contracts/api';
 import { BACKUP_PORT, type BackupPort } from '../../../core/backup/port';
@@ -96,5 +96,7 @@ export const peopleModule: BackendModule = {
     // D-469 : fiches qui ne sont plus citées après l'effacement d'un projet à l'échéance.
     session.service<PeopleFichesPort>(PEOPLE_FICHES_PORT, peopleFiches);
   },
-  replication: { stationTables: ['people', 'people_aliases', 'people_distinct'] },
+  /** Effacement d'un projet : les noms notés pour lui (D-539). */
+  purgeProjectData: (session, projectId) => Number(session.db.run('DELETE FROM people_cited WHERE project_id = ?', projectId).changes),
+  replication: { stationTables: ['people', 'people_aliases', 'people_cited', 'people_distinct'] },
 };

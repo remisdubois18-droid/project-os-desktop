@@ -605,7 +605,7 @@ export function buildExportAnonymizer(
   // sous « Sophie Roy », n'est pas ce nom : elle reçoit son propre pseudonyme (sinon elle sortirait en clair,
   // le remplacement ne visant que la forme exacte).
   if (tableExists(s, 'people')) {
-    for (const r of s.db.all<{ name: string }>('SELECT name FROM people')) {
+    for (const r of s.db.all<{ name: string | null }>('SELECT name FROM people UNION SELECT followed FROM people UNION SELECT name FROM people_cited')) {
       if (typeof r.name === 'string' && r.name.trim() !== '' && norm(r.name) !== exporterName && !exactKnown.has(r.name)) orphans.add(r.name);
     }
   }

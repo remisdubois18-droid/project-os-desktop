@@ -87,6 +87,8 @@ export type Refusal =
   | { code: 'admin' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
+  /** Fiche ou capacité d'un autre membre. */
+  | { code: 'card' }
   /** Commentaire d'une autre personne. */
   | { code: 'notYours' }
   /** Ligne qui affiche le nom d'un autre membre. */
@@ -318,8 +320,11 @@ class ProjectJudge {
 
   /** Le nom affiché ne peut pas être celui d'un autre membre. */
   private takesName(row: TeamRow): boolean {
-    const column = PROJECT_TABLE_RULES[row.table]!.signer;
-    const name = row.kind === 'insert' && column ? valueOf(row, column) : null;
+    const { signer, signs } = PROJECT_TABLE_RULES[row.table]!;
+    const column = row.kind === 'insert' ? (signer ?? signs) : row.kind === 'update' ? signs : undefined;
+    const name = column ? valueOf(row, column) : null;
+    // Une décision changée sans dire par qui resterait signée de son auteur d'avant.
+    if (signs && row.kind === 'update' && typeof name !== 'string') return true;
     return typeof name === 'string' && this.author.otherNames.has(memberNameKey(name));
   }
 
@@ -461,16 +466,18 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     // Recréer une ligne connue la réécrirait : une version publiée jamais, un modèle seulement par un administrateur.
     if ((rule.published || (rule.who === 'add' && !author.admin)) && lot.known(row)) return unexpected;
   }
+  if (row.table === 'people' && isGone(row)) return unexpected;
   if (author.admin) return null;
   switch (rule.who) {
+    case 'card':
+      return author.personId !== null && row.key[rule.key.indexOf(rule.ownPerson!)] === author.personId ? null : { code: 'card' };
     case 'admin':
       return { code: 'admin' };
     case 'add':
       return contributes(author) && !isGone(row) && !row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column)) ? null : { code: 'admin' };
     case 'people': {
       const own = rule.ownName !== undefined && memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName))) === memberNameKey(author.name) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
-      const mine = rule.ownPerson !== undefined && author.personId !== null && row.key[rule.key.indexOf(rule.ownPerson)] === author.personId;
-      if (own || mine) return null;
+      if (own) return null;
       if (isGone(row)) return { code: 'admin' };
       return keepsPeople(author) ? null : { code: 'people' };
     }
@@ -524,6 +531,8 @@ export function refusalMessage(refusal: Refusal): string {
       return 'Ce geste est réservé aux administrateurs de l’équipe.';
     case 'people':
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
+    case 'card':
+      return 'La fiche d’un membre de l’équipe se change par cette personne, ou par un administrateur.';
     case 'notYours':
       return 'Seule la personne qui a écrit ce texte peut le changer.';
     case 'otherName':

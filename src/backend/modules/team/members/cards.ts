@@ -1,8 +1,7 @@
 /**
  * Fiches de personnes des membres (D-539) : chaque membre a la sienne, la même sur chaque ordinateur, et c'est sa fiche « moi ». Après un échange, ce que
- * la liste reçue a changé (nom, fusion) se suit dans les projets d'ici.
+ * la liste reçue a changé (nom) se suit dans les projets d'ici.
  */
-import { PosError } from '../../../../core/contracts/errors';
 import { sameName } from '../../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../../core/people/fields';
 import { NO_PEOPLE_FOLLOW, PEOPLE_FOLLOW_SERVICE, type PeopleFollow, type TeamPeople } from '../../../../core/people/team';
@@ -38,11 +37,7 @@ export function teamPeople(s: WorkspaceSession, changes: TeamChanges): TeamPeopl
   };
   return {
     newCardId: (name) => (inTeam() ? changes.newCardId(name) : null),
-    memberOf(personId) {
-      const here = inTeam();
-      const member = here && present(here).find((m) => m.personId === personId);
-      return member ? { name: member.name, me: member.id === here!.memberId } : null;
-    },
+    isMember: (personId) => inTeam()?.state.listMembers().some((m) => m.personId === personId) ?? false,
     mine() {
       const here = inTeam();
       return (here && present(here).find((m) => m.id === here.memberId)?.personId) ?? null;
@@ -59,39 +54,31 @@ export function teamPeople(s: WorkspaceSession, changes: TeamChanges): TeamPeopl
   };
 }
 
-/** Une fois par passage, quand un lot reçu ou un geste a pu changer quelque chose. */
+/** Une fois par passage : rien n'est lu des projets tant qu'aucun membre n'a changé de nom. */
 export class CardsFollower {
-  private done = '';
   constructor(private readonly s: WorkspaceSession, private readonly changes: TeamChanges) {}
 
   pass(): void {
     const here = teamHere(this.s);
     if (!here || this.s.inBatch) return;
-    const at = JSON.stringify(this.s.db.get('SELECT max(rowid) AS last, (SELECT group_concat(id) FROM people WHERE me = 1) AS me, (SELECT count(*) FROM people_aliases) AS aliases FROM team_ops'));
-    if (at === this.done) return;
-    try {
-      this.s.service<PeopleFollow>(PEOPLE_FOLLOW_SERVICE, () => NO_PEOPLE_FOLLOW).follow({
-        isTeamCard: (id) => this.changes.isTeamCard(id),
-        names: (id) => this.owned(here, id) !== 'other' && this.isFirst(here, id),
-        times: (id) => this.owned(here, id) !== 'other',
-        locally: (fn) => this.changes.locally(fn),
-      });
-    } catch (e) {
-      // Un refus (droit retiré entre-temps, projet prêté) ne doit pas arrêter les échanges ; le passage suivant reprend.
-      if (!PosError.is(e)) throw e;
-    }
-    this.done = at;
+    this.s.service<PeopleFollow>(PEOPLE_FOLLOW_SERVICE, () => NO_PEOPLE_FOLLOW).follow({
+      members: here.state.listMembers().flatMap((m) => m.personId ?? []),
+      names: (id) => this.isMine(here, id),
+      locally: (fn) => this.changes.locally(fn),
+    });
   }
 
-  private owned(here: TeamHere, projectId: string): 'personal' | 'owner' | 'other' {
-    if (!sharedScope(here, projectId)) return 'personal';
-    return myRights(this.s, projectId)?.owner ? 'owner' : 'other';
-  }
-  /** Un seul ordinateur réécrit les noms d'un projet partagé : le Journal ne le dit qu'une fois. */
-  private isFirst(here: TeamHere, projectId: string): boolean {
+  /** Projet d'ici, ou partagé dont cette personne est responsable : un seul ordinateur y réécrit les noms, et le Journal ne le dit qu'une fois. */
+  private isMine(here: TeamHere, projectId: string): boolean {
     const scope = sharedScope(here, projectId);
-    if (!scope) return true;
-    const owners = here.state.listDevices().filter((d) => !d.removed && here.state.accessOf(scope, d.device.memberId).kind === 'owner').map((d) => d.device.id);
+    const devices = here.state.listDevices();
+    if (!scope) {
+      // Copie d'un projet dont le partage s'est arrêté : la changer empêcherait de le suivre de nouveau.
+      const last = this.changes.register.lastScopeOf(projectId);
+      return last === null || last.kind !== 'project' || devices.find((d) => d.device.id === last.by)?.device.memberId === here.memberId;
+    }
+    if (myRights(this.s, projectId)?.owner !== true) return false;
+    const owners = devices.filter((d) => !d.removed && here.state.accessOf(scope, d.device.memberId).kind === 'owner').map((d) => d.device.id);
     return owners.sort()[0] === here.deviceId;
   }
 }

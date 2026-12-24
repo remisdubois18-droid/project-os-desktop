@@ -263,6 +263,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   /* ---------------------------------------------------------------- Envoyer (TeamLedger) */
 
   own(): Record<string, OwnLots> {
+    // Avant de lire les autres : après avoir reçu le retrait de son accès, cet ordinateur ne pourrait plus fermer les heures déjà notées ici (D-278).
+    if (!this.halted) this.sealAll();
     this.foreign.clear();
     const own = this.s.db.all<{ scope: string; made: number }>('SELECT scope, max(seq) AS made FROM team_ops WHERE device_id = ? GROUP BY scope', this.deviceId());
     return Object.fromEntries(

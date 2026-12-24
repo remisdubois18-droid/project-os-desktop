@@ -42,9 +42,10 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
   const early = new Membership(session, NO_VAULT);
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
-  changes.forTeam(() => early.self()?.team_id ?? '');
   provideTeam(session, teamReader(session, early));
-  session.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => teamPeople(session, changes));
+  const people = teamPeople(session, changes);
+  session.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => people);
+  changes.forTeam(() => early.self()?.team_id ?? '', () => people.mine());
 }
 
 /** L'équipe d'après tous les lots jugés ici, ceux pas encore fermés compris. Recalculée seulement quand un lot a changé. */

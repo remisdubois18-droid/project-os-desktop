@@ -9,30 +9,26 @@ export const TEAM_PEOPLE_SERVICE = 'team.people';
 export interface TeamPeople {
   /** Identifiant d'une fiche neuve, le même sur chaque ordinateur de l'équipe ; `null` : au hasard, comme hors équipe. */
   newCardId(name: string): string | null;
-  /** Membre de l'équipe qui a cette fiche. */
-  memberOf(personId: string): { name: string; me: boolean } | null;
+  /** Cette fiche est celle d'un membre, présent ou parti : elle ne se retire pas et ne se fond pas dans une autre. */
+  isMember(personId: string): boolean;
   /** Fiche du membre de cet ordinateur ; `null` : hors équipe. */
   mine(): string | null;
   /** Nom des membres qui n'ont pas accès à ce projet, par fiche ; `null` : projet non partagé. */
   without(projectId: string): ReadonlyMap<string, string> | null;
 }
-export const NO_TEAM_PEOPLE: TeamPeople = { newCardId: () => null, memberOf: () => null, mine: () => null, without: () => null };
+export const NO_TEAM_PEOPLE: TeamPeople = { newCardId: () => null, isMember: () => false, mine: () => null, without: () => null };
 
 /** Inscrit par le module `people` ; l'équipe l'appelle après chaque échange. */
 export const PEOPLE_FOLLOW_SERVICE = 'people.follow';
 export interface PeopleFollow {
-  /**
-   * Fait suivre ce que la liste reçue de l'équipe a changé : la fiche « moi » est celle du membre, un nom remplacé l'est aussi dans les projets d'ici, et
-   * les temps d'une fiche fusionnée ailleurs passent à celle qui reste.
-   */
+  /** La fiche « moi » est celle du membre, et le nouveau nom d'un membre s'écrit aussi dans les projets d'ici. */
   follow(team: PeopleFollowing): void;
 }
 export interface PeopleFollowing {
-  /** Fiches connues de l'équipe. */
-  isTeamCard(personId: string): boolean;
-  /** Projets dont cet ordinateur réécrit les noms, et ceux dont il fait suivre les temps : les siens, et ceux dont la personne est responsable. */
+  /** Fiches des membres, présents ou partis. */
+  members: readonly string[];
+  /** Projets dont cet ordinateur réécrit les noms : les siens, et ceux dont la personne est responsable. */
   names: ProjectFilter;
-  times: ProjectFilter;
   /** Rangement propre à ce poste : rien de ce que `fn` écrit ne part à l'équipe. */
   locally(fn: () => void): void;
 }

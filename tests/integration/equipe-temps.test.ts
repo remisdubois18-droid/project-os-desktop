@@ -64,8 +64,9 @@ describe('ce qui part avec un projet partagé', () => {
   it('les temps restent hors de la portée du projet', async () => {
     const { a, scope, time } = await monter('Ana', 'Bao');
     const de = (s: TeamScope) => a.s.db.all<{ tbl: string }>('SELECT DISTINCT tbl FROM team_rows WHERE scope = ? ORDER BY tbl', teamScopeKey(s)).map((r) => r.tbl);
-    expect(de(time)).toEqual(['resources_assignments', 'timesheets_entries']);
+    expect(de(time)).toEqual(['people_cited', 'resources_assignments', 'timesheets_entries']);
     expect(de(scope).filter((t) => /^(timesheets|resources|people)/.test(t))).toEqual([]);
+    expect(de({ kind: 'team' }).filter((t) => t !== 'method_versions')).toEqual([]);
   });
 
   it('chacun saisit de son côté : tout se réunit, et la note d’ici reste ici', async () => {
@@ -110,13 +111,12 @@ describe('fiches de personnes', () => {
     }
   });
 
-  it('une fiche d’ici laisse la place à celle de l’équipe, avec ses temps, son taux et « moi »', async () => {
+  it('une fiche d’ici laisse la place à celle de l’équipe, avec ses temps et son taux ; « moi » garde la sienne', async () => {
     const [a, b] = (await postes('Ana', 'Bao')) as [Poste, Poste];
     for (const p of [a, b]) await p.app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
     const prive = (await b.app.call('projects.create', { name: 'Privé', code: 'PRIVE', methodKey: 'exemple.simple_pilotage' })).id;
     const tache = (await creer(b, prive, 'Chez moi')).id;
     const ancienne = await fiche(b, 'Marie');
-    await b.app.call('people.setMe', { id: ancienne });
     await saisir(b, prive, ancienne, tache, LUN, 2, 'À moi');
     await b.app.call('resources.setRate', { personId: ancienne, amount: 300, currency: 'EUR', unit: 'j' });
     await b.app.call('resources.assign', { projectId: prive, itemId: tache, parts: [{ personId: ancienne, percent: 50 }] });
@@ -129,25 +129,45 @@ describe('fiches de personnes', () => {
 
     const marie = await idDe(b, 'Marie');
     expect(marie).not.toBe(ancienne);
-    expect((await b.app.call('people.list', undefined)).people).toMatchObject([{ id: marie, me: true }]);
+    expect((await b.app.call('people.list', undefined)).people).toMatchObject([{ id: marie, me: false }]);
     expect(temps(b).map((t) => [t.day, t.person_id, t.quantity, t.note])).toEqual([[LUN, marie, 2, 'À moi'], [MAR, marie, 1, null]]);
     expect(b.s.db.all('SELECT person_id, amount FROM resources_rates')).toEqual([{ person_id: marie, amount: 300 }]);
     expect((await b.app.call('resources.project', { projectId: prive })).items[0]!.parts).toMatchObject([{ personId: marie, percent: 50 }]);
     expect(temps(a)).toHaveLength(1);
+
+    // Paul, ici, c'est « moi » : le Paul cité par Ana n'a pas ses heures.
+    const paul = await fiche(b, 'Paul');
+    await b.app.call('people.setMe', { id: paul });
+    await saisir(a, projet, await fiche(a, 'Paul'), item, MER, 1);
+    echanger([a, b]);
+    expect(await noms(b)).toEqual(['Marie', 'Paul', 'Paul (2)']);
+    expect(await idDe(b, 'Paul')).toBe(paul);
   });
 
-  it('renommer une fiche de l’équipe la renomme partout', async () => {
+  it('renommer une personne citée ailleurs ne change pas la liste des autres : le nouveau nom s’y lit comme une autre écriture', async () => {
     const { a, b, pareil } = await monter('Ana', 'Bao');
     await b.app.call('people.rename', { id: await idDe(b, 'Marie'), name: 'Marie Dupont' });
     echanger([a, b]);
     pareil();
-    expect((await a.app.call('people.list', undefined)).people.find((p) => p.name === 'Marie Dupont')!.aliases.map((x) => x.name)).toEqual(['Marie']);
-    // Une fiche d'un autre poste sous l'ancien nom désigne la même personne.
-    const c = (await postes('Chloé'))[0]!;
-    await fiche(c, 'Marie');
-    c.changes.follow({ kind: 'team' });
-    c.recevoir([a, b].flatMap((p) => p.changes.envelopes('team', 1).map((e) => JSON.parse(e.envelope) as { header: never; op: never }).map((e, i) => ({ ...e, sha256: p.changes.envelopes('team', 1)[i]!.sha256 }))));
-    expect(await noms(c)).toEqual(['Marie Dupont']);
+    const chezAna = (await a.app.call('people.list', undefined)).people.find((p) => p.name === 'Marie')!;
+    expect(chezAna.aliases.map((x) => x.name)).toEqual(['Marie Dupont']);
+    // Qui arrive ensuite reçoit le nom d'aujourd'hui.
+    expect(b.s.db.all('SELECT name FROM people_cited')).toEqual([{ name: 'Marie Dupont' }]);
+  });
+
+  it('une capacité changée suit dans la liste des autres, et n’écrase pas celle qu’ils n’ont pas reçue', async () => {
+    const { a, b, pareil } = await monter('Ana', 'Bao');
+    const marie = await idDe(b, 'Marie');
+    const capacite = async (p: Poste) => (await p.app.call('resources.capacities', undefined)).filter((c) => c.name === 'Marie').map((c) => [c.period, c.capacity]);
+    await b.app.call('resources.setCapacity', { personId: marie, unit: 'j', period: 'month', capacity: 15 });
+    await b.app.call('resources.setCapacity', { personId: marie, unit: 'j', period: 'week', capacity: 2 });
+    echanger([a, b]);
+    pareil();
+    for (const p of [a, b]) expect((await capacite(p)).sort(), p.nom).toEqual([['month', 15], ['week', 2]]);
+    await b.app.call('resources.setCapacity', { personId: marie, unit: 'j', period: 'week', capacity: null });
+    echanger([a, b]);
+    pareil();
+    expect(await capacite(a)).toEqual([['month', 15]]);
   });
 });
 
@@ -184,12 +204,14 @@ describe('suppressions', () => {
     for (const p of [a, b]) for (const t of ['timesheets_entries', 'resources_assignments']) expect(p.s.db.all(`SELECT * FROM ${t}`), p.nom).toEqual([]);
   });
 
-  it('retirer une personne de la liste garde ses heures, sans nom', async () => {
-    const { a, b, pareil } = await monter('Ana', 'Bao');
+  it('retirer une personne de sa liste garde ses heures, sans nom, et ne la retire pas ailleurs', async () => {
+    const { a, b, projet, pareil } = await monter('Ana', 'Bao');
     await a.app.call('people.remove', { id: await idDe(a, 'Marie') });
     echanger([a, b]);
     pareil();
-    expect(await noms(b)).not.toContain('Marie');
+    expect((await a.app.call('timesheets.summary', { projectId: projet })).removedPeople).toMatchObject([{ entries: 1 }]);
+    // La liste de Bao est la sienne.
+    expect(await noms(b)).toContain('Marie');
     expect(temps(b)).toHaveLength(1);
   });
 });
@@ -251,8 +273,8 @@ describe('visas et affectations', () => {
   });
 });
 
-it('l’état d’équipe et celui des temps ne sont pas vides', async () => {
+it('l’état des temps n’est pas vide', async () => {
   const { b, time, item } = await monter('Ana', 'Bao');
-  expect(Object.keys(etat(b, time))).toEqual(['resources_assignments', 'timesheets_entries']);
+  expect(Object.keys(etat(b, time))).toEqual(['people_cited', 'resources_assignments', 'timesheets_entries']);
   expect(lire(b, item).title).toBe('Migration');
 });
