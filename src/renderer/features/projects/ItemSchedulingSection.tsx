@@ -4,17 +4,23 @@
  * applique la contrainte, après accord. Une tâche qui a des sous-éléments ne reçoit qu'une date limite.
  */
 import { useState } from 'react';
-import type { Item } from '../../../core/contracts/entities';
+import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { dateDrivers, type DateDrivers } from '../../../core/domain/date-drivers';
+import { dateDrivers, type DateDrivers, type DriverLink, type LatestPlace } from '../../../core/domain/date-drivers';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { effectiveTiming, timingLong, type TimedTask } from '../../../core/domain/link-timing';
+import { stateCategory } from '../../../core/domain/method-model';
+import { codedRef, withProjectCode } from '../../../core/domain/qualified-ref';
 import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
 import { planningSpan } from '../../../core/domain/workday-spans';
-import { DEPENDENCY_KIND, timedTaskOf } from '../../../core/portfolio/dependencies';
+import type { WorkCalendar } from '../../../core/domain/workdays';
+import { DEPENDENCY_KIND, REPLACEMENT_END_LABEL, timedTaskOf } from '../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
-import { rowDaysOf } from './gantt/gantt-row-days';
+import { OTHER_PROJECT_END } from './gantt/gantt-messages';
+import { buildGanttModel } from './gantt/gantt-model';
+import { proposeReschedule } from './gantt/gantt-reschedule';
+import { rowDaysOf, type RowDays } from './gantt/gantt-row-days';
 import { constraintText } from './scheduling-text';
 import { loadDueDays } from './views/use-automations';
 import { loadTeamCalendar } from './views/use-plan-days';
@@ -36,36 +42,102 @@ export function schedulingSummary(s: TaskScheduling): string {
 export const showsScheduling = (def: MethodDefinition, item: Item): boolean => planningSpan(def, item) !== null || !!item.constraintType || !!item.deadline;
 
 const days = (n: number): string => `${n} jour${n > 1 ? 's' : ''} de travail`;
+
+/** Ce que dit la fiche d'une contrainte, après son nom. */
+function constraintLine(c: NonNullable<DateDrivers['constraint']>): string {
+  if (typeof c === 'object') return `le recalcul du planning la placerait ${c.start === c.end ? `au ${formatDateFr(c.end)}` : `du ${formatDateFr(c.start)} au ${formatDateFr(c.end)}`}.`;
+  return { held: 'contrainte tenue.', early: 'la tâche est placée trop tôt.', late: 'la tâche est placée trop tard.', idle: 'sans effet sur une tâche commencée, terminée ou annulée.', unknown: 's’applique au prochain recalcul du planning.' }[c];
+}
+
 /** Réponse à « Pourquoi cette date ? », une phrase par cause. */
 export function whyLines(d: DateDrivers, s: TaskScheduling): string[] {
   const out: string[] = [];
   for (const l of d.links) {
-    const name = `${l.ref} « ${l.title} »${l.via ? `, par ${l.via},` : ''}`;
+    const who = l.ref ? `${l.ref} « ${l.title} »${l.project ? ` (projet ${l.project})` : ''}` : `Un ${OTHER_PROJECT_END}`;
+    // La fin d'un élément d'un autre projet ne se voit pas dans ce planning : elle est dite ici.
+    const name = `${who}${l.project && l.span ? `, qui finit le ${formatDateFr(l.span.end)},` : ''}${l.via ? `${l.project && l.span ? '' : ','} par ${l.via},` : ''}`;
     const link = l.type === 'fs' && l.lag === 0 ? '' : ` (${timingLong(l.type, l.lag)})`;
-    if (l.gap === null) out.push(`${name}${link} n’a pas de dates : ce lien n’est pas compté.`);
+    if (l.out === 'unread') out.push(`${who} (${REPLACEMENT_END_LABEL}) : ses dates ne sont pas connues.`);
+    else if (l.out) out.push(`${name} est ${l.out === 'deleted' ? 'supprimé' : 'annulé'} : ce lien n’est pas compté.`);
+    else if (!l.span) out.push(`${name}${link} n’a pas de dates : ce lien n’est pas compté.`);
+    else if (l.gap === null) out.push(`${name}${link} n’a pas pu être comparé à cette date.`);
     else if (l.gap < 0) out.push(`${name}${link} demande ${days(-l.gap)} de plus : ce lien n’est pas tenu.`);
     else if (l.gap === 0) out.push(`${name}${link} décide de cette date.`);
     else out.push(`${name}${link} laisse ${days(l.gap)} de marge.`);
   }
-  if (s.constraint) out.push(`${constraintText(s.constraint)} : ${d.constraint === 'held' ? 'contrainte tenue.' : d.constraint === 'early' ? 'la tâche est placée trop tôt.' : 'la tâche est placée trop tard.'}`);
+  if (s.constraint && d.constraint) out.push(`${constraintText(s.constraint)} : ${constraintLine(d.constraint)}`);
   if (s.deadline) out.push(d.deadlineMissed ? `La fin prévue dépasse la date limite du ${formatDateFr(s.deadline)}.` : `La date limite du ${formatDateFr(s.deadline)} est tenue.`);
   if (d.chosen) out.push('Aucun lien ni contrainte ne la retient : cette date a été choisie.');
   return out;
 }
 
-async function readWhy(item: Item, def: MethodDefinition, items: readonly Item[]): Promise<string[]> {
+/** Jours de travail d'un projet : ceux de l'équipe (`null` : non lus) et ceux d'une ligne du planning, selon la personne en charge. */
+interface ProjectDays {
+  team: WorkCalendar | null;
+  row(assignee: string | null): RowDays;
+}
+async function readDays(projectId: string): Promise<ProjectDays> {
+  const [team, daysOf] = await Promise.all([loadTeamCalendar(projectId), loadDueDays(toIsoDate(new Date()), projectId)]);
+  return { team: team?.calendar ?? null, row: (assignee) => rowDaysOf(assignee, daysOf, team) };
+}
+
+type Predecessor = Omit<DriverLink, 'type' | 'lag' | 'via'>;
+
+/** Prédécesseur absent des éléments du projet : supprimé, d'un autre projet, ou que ce poste ne détient pas (`toEnd`, ce que le lien en porte). */
+async function readElsewhere(link: Link, projectId: string): Promise<Predecessor> {
+  if (link.toEnd) return { ref: link.toEnd.ref, title: link.toEnd.title, span: null, out: link.toEnd.deleted ? 'deleted' : 'unread' };
+  try {
+    const item = await call('items.get', { id: link.toId });
+    const { project, method } = await call('projects.get', { id: item.projectId });
+    const here = item.projectId === projectId;
+    const name = { ref: here ? item.ref : codedRef(withProjectCode(project), item.ref), title: item.title, ...(here ? {} : { project: project.name }) };
+    if (item.deletedAt || project.deletedAt) return { ...name, span: null, out: 'deleted' };
+    return { ...name, ...(await placeOf(item, method.definition, timedTaskOf(item, method.definition), await readDays(item.projectId))) };
+  } catch {
+    return { ref: '', title: '', span: null, out: 'unread' };
+  }
+}
+
+/** Période d'un prédécesseur et ses jours de travail ; annulé, il est hors du planning, comme pour le recalcul. */
+const placeOf = (item: Item, def: MethodDefinition, span: TimedTask | null, d: ProjectDays): Pick<Predecessor, 'span' | 'out' | 'calendar'> =>
+  stateCategory(def, item.typeKey, item.state) === 'cancelled' ? { span: null, out: 'cancelled' } : { span, calendar: d.row(assigneeOf(def, item)).calendar };
+
+/** Place d'une tâche « le plus tard possible » : celle que « Recalculer le planning… » proposerait maintenant, par le même calcul. */
+function latestPlace(item: Item, def: MethodDefinition, items: readonly Item[], links: readonly Link[], d: ProjectDays, now: TimedTask): LatestPlace {
+  const category = stateCategory(def, item.typeKey, item.state);
+  if (item.actualStart || (category !== null && category !== 'todo')) return 'idle';
+  const view = def.views.find((v) => v.kind === 'timeline' && v.typeKeys.includes(item.typeKey));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  if (!view || !byId.has(item.id)) return 'unknown';
+  const model = buildGanttModel({ def, viewItems: items.filter((i) => view.typeKeys.includes(i.typeKey)), kept: [], projectItems: items, links, phases: null });
+  const plan = proposeReschedule(
+    {
+      def,
+      model,
+      rowDays: new Map(model.cpmTasks.map((t) => [t.id, d.row(t.assignee)])),
+      team: d.team,
+      projectItemIds: new Set(byId.keys()),
+      currentItem: (id) => byId.get(id),
+      refOf: (id) => byId.get(id)?.ref ?? OTHER_PROJECT_END,
+      parentIds: model.parentIds,
+    },
+    'push',
+  );
+  if (!plan.ok) return 'unknown';
+  return plan.lines.find((l) => l.id === item.id)?.after ?? { start: now.start, end: now.end };
+}
+
+/** Ce que la fiche répond à « Pourquoi cette date ? » : liens, jours de travail et prédécesseurs relus à la demande. */
+export async function readWhy(item: Item, def: MethodDefinition, projectItems: readonly Item[]): Promise<string[]> {
   const span = timedTaskOf(item, def);
   if (!span) return ['Cette tâche n’a pas encore de dates.'];
-  const [links, team, daysOf] = await Promise.all([
-    call('links.list', { projectId: item.projectId, kind: DEPENDENCY_KIND }),
-    loadTeamCalendar(item.projectId),
-    loadDueDays(toIsoDate(new Date()), item.projectId),
-  ]);
+  const [links, projectDays] = await Promise.all([call('links.list', { projectId: item.projectId, kind: DEPENDENCY_KIND }), readDays(item.projectId)]);
+  // La fiche relit son élément avant la liste du projet : sa version est la plus à jour.
+  const items = projectItems.filter((i) => !i.deletedAt).map((i) => (i.id === item.id ? item : i));
   const byId = new Map(items.map((i) => [i.id, i]));
-  const daysFor = (i: Item) => rowDaysOf(assigneeOf(def, i), daysOf, team ? { calendar: team.calendar, origin: team.origin } : null).calendar ?? team?.calendar ?? null;
   // Un parent est à la période de ses sous-éléments, comme dans le planning.
   const spanOf = (i: Item): TimedTask | null => {
-    const spans = items.filter((c) => c.parentId === i.id && !c.deletedAt).flatMap((c) => spanOf(c) ?? []);
+    const spans = items.filter((c) => c.parentId === i.id).flatMap((c) => spanOf(c) ?? []);
     if (spans.length === 0) return timedTaskOf(i, def);
     return { start: spans.map((x) => x.start).sort()[0]!, end: spans.map((x) => x.end).sort().at(-1)!, milestone: false };
   };
@@ -73,14 +145,18 @@ async function readWhy(item: Item, def: MethodDefinition, items: readonly Item[]
   const parents: Item[] = [];
   for (let p = item.parentId ? byId.get(item.parentId) : undefined; p && !parents.includes(p); p = p.parentId ? byId.get(p.parentId) : undefined) parents.push(p);
   const s = schedulingOf(item);
-  const preds = links.flatMap((l) => {
-    const via = parents.find((p) => p.id === l.fromId);
-    const pred = (l.fromId === item.id || via) && l.toId ? byId.get(l.toId) : undefined;
-    const timing = effectiveTiming({ type: l.dependencyType, lag: l.lagDays });
-    if (!pred || pred.deletedAt || (via && timing.type !== 'fs' && timing.type !== 'ss')) return [];
-    return [{ ref: pred.ref, title: pred.title, span: spanOf(pred), calendar: daysFor(pred), ...timing, ...(via ? { via: via.ref } : {}) }];
-  });
-  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: daysFor(item) }), s);
+  const preds = await Promise.all(
+    links.flatMap((l) => {
+      const via = parents.find((p) => p.id === l.fromId);
+      const timing = effectiveTiming({ type: l.dependencyType, lag: l.lagDays });
+      if ((l.fromId !== item.id && !via) || (via && timing.type !== 'fs' && timing.type !== 'ss')) return [];
+      const pred = byId.get(l.toId);
+      const read = pred ? Promise.resolve<Predecessor>({ ref: pred.ref, title: pred.title, ...placeOf(pred, def, spanOf(pred), projectDays) }) : readElsewhere(l, item.projectId);
+      return [read.then((p): DriverLink => ({ ...p, ...timing, ...(via ? { via: via.ref } : {}) }))];
+    }),
+  );
+  const latest = s.constraint?.type === 'alap' ? latestPlace(item, def, items, links, projectDays, span) : 'unknown';
+  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: projectDays.row(assigneeOf(def, item)).calendar, latest }), s);
 }
 
 export function ItemSchedulingSection({ item, def, items }: { item: Item; def: MethodDefinition; items: readonly Item[] }) {
@@ -185,8 +261,8 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
       )}
       {why !== null && (
         <ul className="small" data-testid="item-scheduling-reasons">
-          {why.map((line) => (
-            <li key={line}>{line}</li>
+          {why.map((line, n) => (
+            <li key={n}>{line}</li>
           ))}
         </ul>
       )}
