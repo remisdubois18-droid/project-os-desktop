@@ -24,8 +24,8 @@ import { isOneDevice } from '../transport/folder/causes';
 import type { InBase, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
 import { ADMINS } from './admin-scope';
-import type { AsideOp, TeamChanges, Unsealed } from './engine';
 import { timeScopeOf } from './time-scope';
+import type { AsideOp, TeamChanges, Unsealed } from './engine';
 
 const TEAM = 'team';
 const TEAM_SCOPE: TeamScope = { kind: 'team' };
@@ -759,27 +759,6 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
   }
 
-  private mayPlaceFiles(): boolean {
-    return !this.halted && this.isIn() && !this.isRenewing() && this.identity() !== null;
-  }
-  /** Portées suivies ici, avec leurs clés : celle en service ferme les fichiers neufs, toutes ouvrent ceux d'avant. */
-  private fileScopes(): FileScope[] {
-    const state = this.membership.state();
-    const ring = this.ring();
-    const teamId = this.membership.self()?.team_id;
-    if (!state || !ring || teamId === undefined) return [];
-    // Les temps d'un projet ont leur propre portée, sans aucun fichier : ceux du projet n'y partent pas.
-    return this.changes.register.scopes().filter((x) => x.scope.kind !== 'time' && this.roleIn(state, x.key) === 'read').map((x) => ({
-      ...x,
-      teamId,
-      current: ring.current(state, x.scope),
-      keys: state.keyIdsOf(x.scope).flatMap((keyId) => {
-        const key = ring.get(x.scope, keyId);
-        return key ? [{ keyId, key }] : [];
-      }),
-    }));
-  }
-
   /**
    * Redépose les textes longs que d'autres citent et que cet ordinateur a lus. Leur auteur a pu ne les remettre qu'à un seul poste, ou les retirer : les lots
    * qui les citent, et ceux qui viennent après, attendraient sinon pour toujours chez les autres. Un texte effacé pour de bon n'est plus ici, et ne repart pas.
@@ -811,6 +790,27 @@ export class TeamBook implements TeamLedger, TeamLog {
       if (bytes) await ifThere(transport.putBlob(ref, bytes, signal));
     }
     this.textsAt = performance.now();
+  }
+
+  private mayPlaceFiles(): boolean {
+    return !this.halted && this.isIn() && !this.isRenewing() && this.identity() !== null;
+  }
+  /** Portées suivies ici, avec leurs clés : celle en service ferme les fichiers neufs, toutes ouvrent ceux d'avant. */
+  private fileScopes(): FileScope[] {
+    const state = this.membership.state();
+    const ring = this.ring();
+    const teamId = this.membership.self()?.team_id;
+    if (!state || !ring || teamId === undefined) return [];
+    // Les temps d'un projet ont leur propre portée, sans aucun fichier : ceux du projet n'y partent pas.
+    return this.changes.register.scopes().filter((x) => x.scope.kind !== 'time' && this.roleIn(state, x.key) === 'read').map((x) => ({
+      ...x,
+      teamId,
+      current: ring.current(state, x.scope),
+      keys: state.keyIdsOf(x.scope).flatMap((keyId) => {
+        const key = ring.get(x.scope, keyId);
+        return key ? [{ keyId, key }] : [];
+      }),
+    }));
   }
 
   /** Ce que l'équipe a en commun (méthodes, modèles, jours de travail) part une fois, de l'ordinateur qui l'a ouverte. */

@@ -2,7 +2,6 @@
  * Registre des lots (D-532) : lecture et écriture des tables `team_*`, sans règle de réunion. Rien n'est gardé en mémoire d'une transaction à
  * l'autre, sauf des listes `seen` que leur numéro désigne pour toujours : une transaction annulée ne laisse donc aucune trace.
  */
-import { projectOwners, type ProjectOwners } from './admin-scope';
 import { scryptSync } from 'node:crypto';
 import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
@@ -90,6 +89,13 @@ const toOp = (r: OpLine): OpHeader => ({
   reason: r.reason,
 });
 
+/** À qui est un projet, d'après les actes acceptés de l'équipe. */
+export interface ProjectOwners {
+  /** Membres qui ont un jour partagé ce projet, ou dont un ordinateur l'a créé. */
+  ofProject(projectId: string): ReadonlySet<string>;
+  ofDevice(deviceId: string): string;
+}
+
 export class Register {
   private readonly seens = new Map<number, TeamSeen>();
   constructor(private readonly db: Db) {}
@@ -106,7 +112,7 @@ export class Register {
     return this.db.get('SELECT 1 AS x FROM team_scopes WHERE scope = ? AND closed_at IS NULL', scope) !== undefined;
   }
   /** À qui sont les projets : posé par le moteur, qui lit les actes de l'équipe. */
-  owners: () => ProjectOwners = () => projectOwners([], null);
+  owners: () => ProjectOwners = () => ({ ofProject: () => new Set(), ofDevice: (id) => id });
   /** Portée sous laquelle ce projet s'est échangé ici en dernier, arrêtée ou non. */
   lastScopeOf(project: string): TeamScope | null {
     const found = this.db.get<{ descriptor: string }>('SELECT descriptor FROM team_scopes WHERE of_project = ? ORDER BY closed_at IS NULL DESC, closed_at DESC LIMIT 1', project);
