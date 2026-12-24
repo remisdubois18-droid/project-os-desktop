@@ -56,3 +56,18 @@ it('deux choix faits en même temps : le même chez les deux, et « À vérifier
   expect([choix(ana), choix(bo)]).toEqual([vue!.shown!.text === 'Note courte' ? long : court, choix(ana)]);
   expect((await ana.call('team.review', {})).entries).toEqual([]);
 }, 120_000);
+
+it('un modèle abandonné par Ana pendant que Bo le choisit : il part partout, avec ce choix', async () => {
+  await ana.call('methods.importDefinition', { definition: methodeV2() });
+  const { bo } = await projetPartage();
+  const cy = await ordinateur('Cy');
+  await admet(ana, cy);
+  const id = await modele(ana, 'Note courte');
+  await tour(ana, bo, cy);
+  const version = ana.s.db.get<{ id: string }>('SELECT id FROM document_template_versions WHERE template_id = ?', id)!.id;
+  await ana.call('documents.discardTemplateDraft', { versionId: version });
+  await choisit(bo, id);
+  for (let n = 0; n < 3; n++) await tour(ana, bo, cy);
+  const etat = (o: Ordinateur) => ({ choix: choix(o), modeles: o.s.db.all('SELECT id FROM document_templates WHERE id = ?', id) });
+  for (const o of [ana, bo, cy]) expect(etat(o)).toEqual({ choix: null, modeles: [] });
+}, 120_000);

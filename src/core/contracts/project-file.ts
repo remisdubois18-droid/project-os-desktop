@@ -126,7 +126,7 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   handed_back_give: 'Ce projet a été rendu depuis ce poste : le donner ou le prêter revient à la personne qui le tient maintenant. Rien n’a été écrit.',
   handed_back_redo: 'Ce projet a changé depuis son rendu : le fichier de retour n’est pas refait. Rien n’a été écrit.',
   team_shared: 'Ce projet est partagé avec votre équipe : ouvrez-le à la personne depuis « Équipe », ou arrêtez d’abord le partage. Rien n’a été écrit.',
-  team_received: 'Ce projet vous arrive par votre équipe : il se met à jour tout seul, sans fichier. Rien n’a été modifié.',
+  team_received: 'Ce projet se partage avec votre équipe : il ne se reçoit pas par un fichier. Rien n’a été modifié.',
   ...SIGNATURE_PHRASES,
 };
 

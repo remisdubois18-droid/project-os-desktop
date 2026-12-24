@@ -344,9 +344,14 @@ export class TeamChanges {
         const was = new Map(wholes().flatMap((c) => c.rows.map((r) => [`${r.table} ${keyText(r.key)}`, r] as const)));
         // Mis à la corbeille ici pendant l'arrêt, ou repris : ce geste ne valait que pour cette copie. L'état de l'équipe revient.
         const erased: Place[] = [{ scope: old, table: 'projects', key: keyText([scope.id]) }];
+        const isTrashing = (r: TeamRow): boolean => {
+          const of = (column: string): unknown => r.cells.flatMap((c) => (c.column === column && 'value' in c ? [c.value] : []))[0];
+          return of('entity_kind') === 'project' && of('entity_id') === scope.id && ['deleted', 'restored'].includes(String(of('action')));
+        };
         const isOwn = (of: string, r: TeamRow): TeamRow[] => {
           const then = was.get(`${r.table} ${keyText(r.key)}`);
           if (!then) return [];
+          if (r.table === 'events' && isTrashing(r)) return [];
           // L'équipe la montrait, et l'a retirée depuis : une ligne effacée ne repart pas d'ici.
           if (r.kind === 'insert' && then.kind === 'update') {
             erased.push({ scope: of, table: r.table, key: keyText(r.key) });
@@ -354,7 +359,7 @@ export class TeamChanges {
           }
           if (r.kind !== 'update' || then.kind !== 'update') return [r];
           const touched = new Set(then.cells.map(cellId));
-          if (r.table === 'projects' && touched.delete('deleted_at') && [...touched].every((c) => c === 'updated_at' || c === 'updated_by')) return [];
+          if (r.table === 'projects' && (touched.delete('deleted_at'), [...touched].every((c) => c === 'updated_at' || c === 'updated_by'))) return [];
           const cells = r.cells.filter((c) => touched.has(cellId(c)));
           return cells.length > 0 ? [{ ...r, cells }] : [];
         };
