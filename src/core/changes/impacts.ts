@@ -8,7 +8,7 @@
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { stateCategory } from '../domain/method-model';
+import { findState, findWorkflow, stateCategory } from '../domain/method-model';
 import type { ChangesConfig } from './config';
 
 /** Statut d'une demande pour le cumul. `unknown` : état absent ou inconnu du workflow (non compté, montré). */
@@ -67,6 +67,15 @@ export function changeStatus(def: MethodDefinition, item: Pick<Item, 'typeKey' |
   if (category === 'todo' || category === 'active') return 'pending';
   if (category === 'cancelled') return 'excluded';
   return 'unknown';
+}
+
+const STATUS_NOTES: Record<ChangeStatus, string> = { approved: 'approuvée', pending: 'en attente', excluded: 'non comptée', unknown: 'état inconnu' };
+
+/** Statut en mots, à l'écran et dans l'export : le nom donné par la méthode, puis le classement dans le cumul (`null` s'il répète ce nom). */
+export function changeStatusWords(def: MethodDefinition, row: Pick<ChangeRow, 'typeKey' | 'state' | 'status'>): { label: string; note: string | null } {
+  const label = findState(findWorkflow(def, row.typeKey), row.state)?.label ?? row.state ?? '(sans état)';
+  const note = STATUS_NOTES[row.status];
+  return { label, note: label.trim().toLocaleLowerCase('fr') === note ? null : note };
 }
 
 /** Vrai si la demande est approuvée (catégorie `done`) : règle unique, à importer (CH-12). */

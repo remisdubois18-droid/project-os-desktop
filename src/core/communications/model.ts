@@ -60,7 +60,7 @@ export const COMMUNICATION_VARIABLES: readonly CommunicationVariable[] = [
   { name: 'prochaine_action', label: 'Prochaine action', description: 'Prochaine action ouverte non bloquée.' },
   { name: 'responsable', label: 'Responsable', description: 'Personne choisie pour une relance.' },
   { name: 'retards_responsable', label: 'Retards du responsable', description: 'Éléments en retard du responsable choisi (liste à puces).' },
-  { name: 'risques', label: 'Risques ouverts', description: 'Risques ouverts, du plus critique au moins critique (liste à puces).' },
+  { name: 'risques', label: 'Risques ouverts', description: 'Risques ouverts, du plus critique au moins critique, puis les opportunités à part (liste à puces).' },
   { name: 'reunion', label: 'Réunion', description: 'Titre de la réunion du compte rendu.' },
   { name: 'version_compte_rendu', label: 'Version du compte rendu', description: 'Numéro et date de publication de la version reprise.' },
   { name: 'compte_rendu', label: 'Compte rendu', description: 'Sections de la dernière version publiée du compte rendu (aucun second générateur).' },

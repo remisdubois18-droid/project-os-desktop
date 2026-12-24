@@ -12,7 +12,7 @@ import { deliverableRows, RESERVE_LINK_KIND } from '../../../core/deliverables/f
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { printedBy, type PrintTable } from '../../../core/documents/print-html';
 import { changesTables, decisionsTables, deliverablesSummary, deliverablesTables, plainRisksTable, REGISTER_TITLES, registerDocument, risksTables } from '../../../core/documents/register-print';
-import { findState, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { typesWithTrait } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
@@ -62,10 +62,10 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
     const reported = links(REPORTED_LINK_KIND);
     const targets = reported.length > 0 ? session.items.list({ projectId, ids: reported.map((l) => l.toId), includeDeleted: true }) : [];
     const tables = changesTables({
+      def,
       rows: sortChanges(impacts.rows, follow),
       follow,
       effect,
-      stateLabel: (r) => findState(findWorkflow(def, r.typeKey), r.state)?.label ?? r.state ?? '(sans état)',
       envelope: typeof envelope === 'number' ? envelopeOutlook(impacts, envelope, reported, targets, new Set((budget?.types ?? []).map((t) => t.typeKey))) : null,
       currency,
     });

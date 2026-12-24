@@ -11,10 +11,9 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import { changeEffect, changeFollowUps, envelopeOutlook, sortChanges } from '../../../core/changes/follow-up';
 import { resolveChangesConfig } from '../../../core/changes/config';
-import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
+import { changeStatusWords, computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
 import type { Item, Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
-import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { canLinkTypes, projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -66,11 +65,15 @@ function TotalLine({ label, total, unit, testId }: { label: string; total: Impac
   );
 }
 
-function stateLabel(ctx: ProjectContext, row: ChangeRow): string {
-  return findState(findWorkflow(ctx.method.definition, row.typeKey), row.state)?.label ?? row.state ?? '(sans état)';
+function StatusCell({ ctx, row }: { ctx: ProjectContext; row: ChangeRow }) {
+  const { label, note } = changeStatusWords(ctx.method.definition, row);
+  return (
+    <td>
+      {label}
+      {note && <span className="small muted"> ({note})</span>}
+    </td>
+  );
 }
-
-const STATUS_LABEL: Record<ChangeRow['status'], string> = { approved: 'approuvée', pending: 'en attente', excluded: 'non comptée', unknown: 'état inconnu' };
 
 function AffectsCell({
   ctx,
@@ -275,9 +278,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                       <ChangeSigns row={row} follow={follow.get(row.id)} onOpenItem={ctx.openItem} />
                       {writable && row.status === 'approved' && actionLinks.data && <ChangeAction project={ctx.project} def={def} row={row} offered={!follow.get(row.id)?.actions.length} onOpenItem={ctx.openItem} />}
                     </td>
-                    <td>
-                      {stateLabel(ctx, row)} <span className="small muted">({STATUS_LABEL[row.status]})</span>
-                    </td>
+                    <StatusCell ctx={ctx} row={row} />
                     <td data-col="delai">{impactText(row.delay, days)}</td>
                     <td data-col="cout">{impactText(row.cost, money)}</td>
                     {!linksFailed && <td>{links.data === undefined ? <Spinner /> : <AffectsCell ctx={ctx} row={row} links={links.data} writable={writable} />}</td>}

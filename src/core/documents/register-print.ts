@@ -5,7 +5,7 @@
 import type { RegisterKey } from '../contracts/api/documents-exports';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { AxisEffect, ChangeEffect, ChangeFollowUp, EnvelopeOutlook } from '../changes/follow-up';
-import type { ChangeRow, ImpactValue } from '../changes/impacts';
+import { changeStatusWords, type ChangeRow, type ImpactValue } from '../changes/impacts';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { displayValue } from '../domain/fields';
@@ -97,21 +97,20 @@ export function decisionsTables(entries: readonly DecisionEntry[], today: string
   ];
 }
 
-const CHANGE_STATUS: Record<ChangeRow['status'], string> = { approved: 'approuvée', pending: 'en attente', excluded: 'non comptée', unknown: 'état inconnu' };
 const impact = (v: ImpactValue, unit: string) => (v.kind === 'unset' ? 'Non réglé' : v.kind === 'empty' ? 'Non chiffré' : signed(v.value, unit));
 
 export interface ChangesPrintInput {
+  def: MethodDefinition;
   rows: readonly ChangeRow[];
   follow: ReadonlyMap<string, ChangeFollowUp>;
   effect: ChangeEffect;
-  stateLabel: (row: ChangeRow) => string;
   envelope: EnvelopeOutlook | null;
   currency: string;
 }
 
 const axis = (label: string, a: AxisEffect | null, unit: string): string[][] => (a ? [[label, signed(a.approved, unit), signed(a.pending, unit), signed(a.approved + a.pending, unit), String(a.unrated)]] : []);
 
-export function changesTables({ rows, follow, effect, stateLabel, envelope, currency }: ChangesPrintInput): PrintTable[] {
+export function changesTables({ def, rows, follow, effect, envelope, currency }: ChangesPrintInput): PrintTable[] {
   return [
     {
       heading: 'Effet des demandes',
@@ -140,10 +139,11 @@ export function changesTables({ rows, follow, effect, stateLabel, envelope, curr
       columns: ['Réf.', 'Demande', 'Statut', 'Urgence', 'Réponse avant le', 'Qui décide', 'Coût', 'Délai', 'Actions'],
       rows: rows.map((r) => {
         const f = follow.get(r.id);
+        const status = changeStatusWords(def, r);
         return [
           r.ref,
           r.title,
-          `${stateLabel(r)} (${CHANGE_STATUS[r.status]})`,
+          status.note ? `${status.label} (${status.note})` : status.label,
           or(f?.urgency?.label),
           f?.late ? `${date(f.due)} (en retard de ${plural(f.late, 'jour', 'jours')})` : date(f?.due),
           or(f?.decider),

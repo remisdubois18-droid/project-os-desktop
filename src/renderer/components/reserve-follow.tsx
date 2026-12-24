@@ -35,11 +35,11 @@ import {
   hasUnfollowed,
   latestDecision,
   MAX_RESERVE_LINES,
-  norm,
   RESERVES_DECISION_LABEL,
   reserveFollowDraft,
   type FollowedReserve,
 } from '../../core/quality/reserve-follow';
+import { norm } from '../../core/quality/reserve-lines';
 import { atomicWhy, call, toApiError, withBatch, type Atomic } from '../api/client';
 import { plural } from './text';
 import { Button, Modal } from './ui';

@@ -34,7 +34,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { PosError } from '../../../core/contracts/errors';
-import { REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
+import { contextRisk, REPORT_STANDARD_KEY, reportStandardCopy, standardCommunication, type CommunicationTemplate } from '../../../core/communications';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { documentXmlOf, minimalPackageParts } from '../../../core/documents/wordml-build';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -433,7 +433,7 @@ export class ReportService {
     try {
       const reg = await this.app.call('risks.register', { projectId, scope: 'open' });
       if (!reg.configured) return null;
-      return reg.rows.map((x) => ({ id: x.id, ref: x.ref, title: x.title, level: x.level?.label ?? null, score: x.score }));
+      return reg.rows.map((x) => ({ id: x.id, ...contextRisk(x) }));
     } catch {
       return null;
     }
