@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EXCHANGE_TIMES, teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
+import { EXCHANGE_TIMES, lastExchangeAt, teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { FOLDER_LIMITS, HEAD_FILE, headText, openContainer, packContainer, parseHead, receivedText, runName } from '../../src/backend/modules/team/transport/folder/layout';
@@ -242,6 +242,7 @@ describe('équipe assemblée', () => {
       EXCHANGE_TIMES.stalledMs = 0;
       const vues = [await passage(bo), await passage(bo), await passage(bo)].map((v) => v.problem?.kind ?? null);
       expect(vues).toEqual([null, null, 'other']);
+      expect(lastExchangeAt(bo.s)).toBeNull();
       TEAM_WATCH.ownMs = 0;
       await passage(ana);
       expect((await passage(bo)).problem).toBeNull();
@@ -408,13 +409,17 @@ describe('équipe assemblée', () => {
       const vrais = who.ledger.counts.bind(who.ledger);
       let attente = 2;
       who.ledger.counts = () => ({ ...vrais(), waiting: attente });
-      for (let n = 0; n < 4; n++) expect((await passage(bo)).problem).toBeNull();
+      expect((await passage(bo)).lastOkAt).not.toBeNull();
+      // Rien n'est dit encore, mais les automatismes n'agissent pas à la place d'un autre (D-603).
+      expect(lastExchangeAt(bo.s)).toBeNull();
+      for (let n = 0; n < 3; n++) expect((await passage(bo)).problem).toBeNull();
       EXCHANGE_TIMES.stalledMs = 0;
       const vue = await passage(bo);
       expect(vue).toMatchObject({ waiting: 2, problem: { kind: 'other' } });
       expect((await passage(bo)).problem?.since).toBe(vue.problem!.since);
       attente = 0;
       expect((await passage(bo)).problem).toBeNull();
+      expect(lastExchangeAt(bo.s)).not.toBeNull();
     } finally {
       EXCHANGE_TIMES.stalledMs = stalledMs;
     }

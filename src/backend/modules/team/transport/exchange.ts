@@ -129,7 +129,7 @@ export class TeamExchange {
   private problem: TeamExchangeView['problem'] = null;
   private failures = 0;
   private lastOkAt: string | null = null;
-  /** Dernier échange réussi depuis l'ouverture. */
+  /** Dernier échange depuis l'ouverture qui n'a rien laissé en attente. */
   private heard: string | null = null;
   private noted = 0;
   private said: { text: string; at: number } | null = null;
@@ -278,7 +278,7 @@ export class TeamExchange {
     this.wake('any', 0);
   }
 
-  /** Dernier échange réussi depuis l'ouverture : avant lui, ce que les autres ont fait entre-temps n'est pas connu ici. */
+  /** Dernier échange depuis l'ouverture qui n'a rien laissé en attente ; `null` : ce que les autres ont fait n'est pas tout connu ici. */
   heardAt(): string | null {
     return this.heard;
   }
@@ -354,7 +354,9 @@ export class TeamExchange {
       this.unfinished = done.unfinished ? this.unfinished + 1 : 0;
       this.left = whole ? this.toSend() : 0;
       if (done.problem === null) {
-        this.lastOkAt = this.heard = this.s.now();
+        this.lastOkAt = this.s.now();
+        // Des lots manquent, attendent ou ne sont pas tous lus : cet ordinateur ne sait pas tout ce que les autres ont fait.
+        this.heard = done.missing || done.notice !== null || who.ledger.counts().waiting > 0 ? null : this.lastOkAt;
         this.note(false);
         const slow = this.stalled(who, done) ?? done.notice;
         if (slow === null) this.problem = null;
