@@ -200,6 +200,7 @@ const SIGNS = {
   files: Paperclip,
   labels: Tag,
   archive: Archive,
+  bell: Bell,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */

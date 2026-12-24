@@ -184,6 +184,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   timesheets_entries: new Set(['note']),
   // BAO-4, relance D-264 R-c1 (passage borné) : motif d'un refus de visa, texte libre lu par la personne et le viseur seulement.
   timesheets_visas: new Set(['reason']),
+  // D-602 : note d'un rappel personnel, texte libre lu par la personne seulement.
+  personal_reminders: new Set(['note']),
   // Mandat D-288, r3-avant (RD-1a) : lien d'accès d'une réunion à distance ; il peut porter un code de réunion (passage de la
   // coordination). La modalité (« À distance »…) est technique et reste.
   meeting_details: new Set(['access_link']),

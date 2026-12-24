@@ -1746,8 +1746,29 @@ bureau, ces réglages sont grisés.
   rappels du jour. »
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
-- Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
+- Les rappels **du jour** ne se reportent pas : leur liste est recalculée à chaque lecture. Les rappels que **vous** posez se
+  reportent (voir « Me le rappeler »). Aucun courriel n’est envoyé.
 - Le réglage vaut pour ce poste.
+
+### Me le rappeler
+
+Vous choisissez vous-même quand un élément doit revenir devant vous.
+
+- **Depuis une fiche.** Cliquez sur **Me le rappeler**, puis choisissez : dans 1 heure, demain, lundi, la veille ou le jour de
+  l’échéance, ou une date et une heure. Vous pouvez ajouter une note.
+- **Sans élément.** Dans le panneau **Rappels**, cliquez sur **Nouveau rappel** et écrivez ce qu’il faut vous rappeler.
+
+À l’heure choisie, Project OS vous prévient, et le rappel passe en tête du panneau. Cliquez sur **Fait** quand c’est réglé, ou sur
+**Plus tard** pour le reporter. Un clic sur le titre ouvre l’élément.
+
+À savoir :
+
+- Un rappel posé par rapport à l’échéance la suit : si la date change, le rappel change aussi. Il attend si
+  l’échéance est retirée, si l’élément est terminé ou si le projet n’est plus en cours.
+- La notification donne un nombre, jamais un titre ni votre note. Elle dépend de la case **Notification de bureau**.
+- Si l’Espace de travail est verrouillé à l’heure choisie, une notification vous invite à l’ouvrir. Si Project OS est fermé, le
+  rappel vous attend à l’ouverture suivante.
+- Vos rappels sont personnels : ils n’apparaissent ni dans l’historique d’un projet, ni dans le fichier d’un projet.
 
 ### Pour vous
 

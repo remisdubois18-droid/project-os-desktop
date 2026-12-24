@@ -48,8 +48,8 @@ fonctionne sans réseau.
     pas, « Mes jours de travail », migration d’un projet, simulation de charge, vote ouvert. Enregistrez avant de vous éloigner.
   - **Sans effet avec « Se souvenir sur ce poste »** : l’Espace de travail se rouvrirait sans rien demander. Décochez ce choix pour que
     le verrouillage serve.
-  - Un Espace de travail verrouillé n’affiche plus de rappels : à l’heure choisie, une notification vous invite seulement à saisir le
-    mot de passe. Une sauvegarde programmée manquée est faite à la réouverture.
+  - Un Espace de travail verrouillé n’affiche plus de rappels : à l’heure du rappel du jour, ou d’un rappel que vous avez posé, une notification
+    vous invite seulement à l’ouvrir. Une sauvegarde programmée manquée est faite à la réouverture.
 - Un Espace de travail s’utilise **par une seule personne à la fois**. S’il est resté ouvert sur un autre poste (par exemple
   après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
   de le reprendre. La reprise est inscrite au journal. Un Espace de travail placé dans un dossier réseau est signalé, sans

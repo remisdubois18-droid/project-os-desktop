@@ -42,6 +42,7 @@ import { qualityModule } from './quality';
 import { changesModule } from './changes';
 import { agileModule } from './agile';
 import { activityModule } from './activity';
+import { remindersModule } from './reminders';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
@@ -109,4 +110,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   retentionModule,
   projectfolderModule,
   projectcopyModule,
+  remindersModule,
 ];

@@ -43,6 +43,8 @@ import { updatesFeature } from './updates';
 import { lockingFeature } from './locking';
 // Dossier de chaque projet (D-485).
 import { projectfolderFeature } from './projectfolder';
+// Rappels posés par la personne (D-602).
+import { remindersFeature } from './reminders';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -86,6 +88,7 @@ export const FEATURES: FeatureModule[] = [
   updatesFeature,
   lockingFeature,
   projectfolderFeature,
+  remindersFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

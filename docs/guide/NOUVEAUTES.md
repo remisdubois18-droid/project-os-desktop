@@ -13,6 +13,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées.
 - Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
   ouvre une rubrique de son menu.
+- Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
+  l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à

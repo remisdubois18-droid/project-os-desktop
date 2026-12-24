@@ -370,6 +370,12 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'resources.setRate',
   'resources.assign',
   'activity.markSeen',
+  // Rappels posés par la personne (D-602) : personnels, rien n'est écrit dans le projet.
+  'reminder.create',
+  'reminder.restore',
+  'reminder.update',
+  'reminder.remove',
+  'reminder.markNotified',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */

@@ -53,6 +53,7 @@ const TABLES_FIGEES = [
   'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // Vagues D-258 et D-259 (intégration D-260).
+  'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
@@ -295,6 +296,19 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     event_id: ID,
     at: DATE,
     undone_at: DATE,
+  },
+  // D-602 : rappels posés par la personne (`note` : retirée de l'export, constante de l'aide).
+  personal_reminders: {
+    id: ID,
+    project_id: ID,
+    item_id: ID,
+    remind_at: DATE,
+    days_before: NOMBRE,
+    time_of_day: technique('heure du jour'),
+    notified_for: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
   },
   // --- Vagues D-258 et D-259 (intégration D-260).
   activity_seen: {
