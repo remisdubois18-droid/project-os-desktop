@@ -5,3 +5,5 @@
 5ff79a22d79bc949c03fb66fa33b6e5dbafad1c9:tests/fixtures/espaces-livres/fabriquer-0.9.1.ts.txt:generic-api-key:41
 # Demande 197 (D-485, copie du projet) : empreinte publique de la migration « projectcopy.0001_keys », prise pour une clé à cause de son nom.
 a76302ae7f36ada59124aa851c5899ae27282c93:tests/unit/migrations-frozen.test.ts:generic-api-key:436
+# Demande 253 (D-581) : clé inventée du serveur simulé, jamais envoyée à un vrai service.
+7580cd4d26c8c4289618159ed99fffb8298625e7:tests/integration/d581-cles-et-arret.test.ts:generic-api-key:9

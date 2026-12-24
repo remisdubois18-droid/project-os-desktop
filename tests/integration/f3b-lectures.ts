@@ -60,6 +60,11 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   // Registre unique des décisions (D-317) : lecture seule.
   'decisions.register',
   // Corbeille commune (D-326) : lecture seule.
+  // D-536 : l'équipe, un partage, l'essai d'un dossier et l'état des échanges, lus sans rien écrire dans un projet.
+  'team.checkPlace',
+  'team.exchange',
+  'team.overview',
+  'team.project',
   'trash.list',
   'docReview.list',
   'documents.checkFolder',
@@ -190,6 +195,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.answers',
   'providers.askPreview',
   'providers.askRuns',
+  // D-582 : arrête la demande en cours, sans rien écrire (la trace vient de `providers.ask`).
+  'providers.cancelAsk',
   'providers.catalog',
   'providers.get',
   'providers.list',
@@ -197,6 +204,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.localModelProgress',
   'providers.preview',
   'providers.runs',
+  'providers.usage',
   'recordings.audioData',
   'recordings.captures',
   'recordings.list',

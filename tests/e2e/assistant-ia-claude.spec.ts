@@ -55,8 +55,8 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Assistant IA');
-    const setup = page.locator('[data-claude-setup]');
-    await expect(setup.locator('[data-subscription-note]')).toContainText('il ne donne pas accès à l’API');
+    const setup = page.locator('[data-key-setup]');
+    await expect(setup.locator('[data-subscription-note]')).toContainText('il faut une clé API, facturée à part');
     await expect(setup.locator('[data-claude-state]')).toContainText('Clé à saisir');
     await shot(page, 'assistant-ia-01-cle');
 
@@ -120,6 +120,25 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     await expect(conv.locator('[data-pending-preview]')).toBeVisible();
     await conv.locator('[data-pending-preview]').getByRole('button', { name: 'Annuler' }).click();
     expect(chats()).toHaveLength(3);
+
+    // Consommation du mois, dite par le service (D-582).
+    await expect(setup.locator('[data-usage]')).toContainText('ce mois-ci : 3 demandes');
+
+    // Réponse gardée reprise : l'aperçu revient, l'échange repris part avec la question ; copie, puis arrêt en route.
+    await conv.getByText('Réponses gardées sur ce poste').click();
+    await conv.getByRole('button', { name: 'Reprendre la conversation' }).last().click();
+    await expect(conv.locator('[data-turn]')).toHaveCount(1);
+    await conv.locator('[data-answer-current]').getByRole('button', { name: 'Copier la réponse' }).click();
+    await expect(conv.locator('[data-answer-current]')).toContainText('Copié.');
+    await conv.getByLabel('Votre question').fill('Et après ?');
+    await conv.getByRole('button', { name: 'Envoyer', exact: true }).click();
+    server.set({ mode: 'delay', delayMs: 20_000 });
+    await conv.locator('[data-pending-preview]').getByRole('button', { name: 'Envoyer à Claude' }).click();
+    await conv.getByRole('button', { name: 'Arrêter', exact: true }).click();
+    await expect(conv).toContainText('Vous avez arrêté cette demande');
+    await expect.poll(() => chats().at(-1)!.body).toContain('Question précédente');
+    server.set({ mode: 'ok' });
+    await shot(page, 'assistant-ia-05-arret');
 
     // 7. Onglet « Assistant IA » du projet : même conversation, source qui ouvre la fiche.
     await rubrique(nav, 'Projets');
