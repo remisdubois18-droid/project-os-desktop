@@ -120,11 +120,11 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await expect(sheet).toBeHidden();
 
   // 3. « Modifier dans Project OS » : lecture en blocs, puis édition. Décision, date, signataires : champs vides à saisir.
-  await docView.getByTestId('document-native').click();
+  await docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
   const editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Procès-verbal de recette — Paie agents');
   await expect(editor.getByTestId('native-read')).toContainText('Décision : (à compléter)');
-  await editor.getByTestId('native-start').click();
+  await docView.getByTestId('document-native').click();
   const decision = editor.getByLabel('Décision', { exact: true });
   await expect(decision).toHaveValue('');
   await expect(decision).toHaveAttribute('placeholder', /À compléter : /);
@@ -193,7 +193,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await read1.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   // 7. Exports de la dernière version, sans programme tiers.
-  await docView.getByTestId('document-native').click();
+  await docView.getByRole('button', { name: 'Lire la version 3 dans Project OS' }).click();
   const last = page.getByTestId('native-editor');
   await expect(last).toHaveAttribute('data-native-version', '3');
   const docxPath = join(s.root, 'PV recette paie v3.docx');
@@ -266,7 +266,6 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
   await docView.getByTestId('document-native').click();
   let editor = page.getByTestId('native-editor');
-  await editor.getByTestId('native-start').click();
   const reservesTable = editor.locator('[data-native-table]').nth(1);
   const n = Number(await reservesTable.getAttribute('data-native-table')) + 1;
   const cellule = reservesTable.getByLabel(`Intitulé — ligne 1 du tableau ${n}`);

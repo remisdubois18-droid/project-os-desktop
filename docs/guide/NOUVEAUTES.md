@@ -766,6 +766,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
 - Texte non enregistré : si l’application s’arrête, le texte d’un document, d’un tableau blanc ou d’un schéma est gardé. Vous le
   reprenez à la réouverture. Une page Word s’enregistre par Ctrl + S sans quitter l’écriture.
+- Page Word : « Modifier dans Project OS » ouvre tout de suite l’écriture. Une image à fond transparent se lit en thème sombre.
+- Tableau blanc et schémas : « Ouvrir la tâche » mène à la tâche reliée, et un double clic modifie le texte. La gomme se glisse en
+  travers des tracés. Carte d’idées et procédure ont « Rétablir » (Ctrl + Y). Deux couloirs ne portent plus le même nom.
 - Page Word : la ligne où vous écrivez reste toujours visible. Un refus d’enregistrer se lit juste au-dessus du bouton.
   Abandonner son brouillon demande une confirmation.
 - Coller dans une page : listes, cases à cocher et cellules de plusieurs lignes gardent leur forme. Copier un passage verrouillé

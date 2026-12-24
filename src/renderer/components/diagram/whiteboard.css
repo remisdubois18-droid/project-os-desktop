@@ -189,13 +189,19 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.whiteboard-stroke.is-erasable {
-  pointer-events: visibleStroke;
+/* Marge de la gomme (`ERASER_PX`, whiteboard-ink.tsx). */
+.whiteboard-stroke__reach {
+  fill: none;
+  stroke: transparent;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
   cursor: pointer;
 }
-.whiteboard-stroke.is-erasable:hover {
+.is-erasable:hover .whiteboard-stroke {
   stroke-dasharray: 4 3;
 }
+.whiteboard-canvas--eraser .diagram-canvas { touch-action: none; }
 .whiteboard-stroke__tip {
   stroke: none;
 }
@@ -247,6 +253,7 @@ polyline.whiteboard-stroke {
   height: 100%;
   user-select: none;
 }
+:root[data-theme='dark'] .whiteboard-image img { background: white; }
 .whiteboard-image.is-selected {
   outline: 3px solid var(--focus);
   outline-offset: 1px;

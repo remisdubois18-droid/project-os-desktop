@@ -127,7 +127,7 @@ function DivergencesPanel({ doc, version, ctx }: { doc: DocumentDetail; version:
             <table aria-label="Écarts avec les données de référence" className="table documents-divergences">
               <thead>
                 <tr>
-                  <th scope="col">Emplacement</th>
+                  <th scope="col">Champ</th>
                   <th scope="col">Nature de l’écart</th>
                   <th scope="col">Dans le document</th>
                   <th scope="col">Donnée de référence</th>
@@ -405,7 +405,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
-  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true; resume?: DraftCopy } | null>(openNative ? { documentId, auto: true } : null);
+  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true; write?: true; resume?: DraftCopy } | null>(openNative ? { documentId, auto: true } : null);
   const [merging, setMerging] = useState<ApartVersionView | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
@@ -495,10 +495,11 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               Voir dans l’application
             </Button>
           )}
-          {/* Relecture R3 (Doc-B3) : pendant l'ouverture d'office, l'éditeur affiche déjà la dernière version ; ce bouton n'y
-              ferait rien (même clé, mode lecture gardé) : seul « Modifier dans Project OS » de l'éditeur est proposé. */}
-          {nativeAllowed && !(native?.auto && native.documentId === documentId && /\.docx$/i.test(latest?.fileName ?? '')) && (
-            <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
+          {/* L'éditeur ouvert sur la dernière version porte son propre « Modifier dans Project OS » : jamais deux boutons du même
+              nom. Une ouverture d'office ne vaut que pour une page Word : un autre fichier garde ce bouton. Une page Word s'ouvre en
+              écriture ; une présentation ou un classeur montre d'abord ce qui ne se modifie pas ici. */}
+          {nativeAllowed && !(native && !native.versionId && native.documentId === documentId && (!native.auto || /\.docx$/i.test(latest?.fileName ?? ''))) && (
+            <Button disabled={busy} onClick={() => setNative({ documentId, ...(writable && /\.docx$/i.test(latest?.fileName ?? '') ? { write: true as const } : {}) })} data-testid="document-native">
               {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>
           )}
@@ -626,8 +627,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       {nativeAllowed && !(native && native.documentId === documentId) && (
         <WaitingDrafts closed={writable ? undefined : 'Ce document ne se modifie plus : rouvrez le projet ou désarchivez le document pour reprendre ce texte.'} kind="document" subjectId={documentId} latestVersion={latest?.version} onResume={(resume) => setNative({ documentId, resume })} />
       )}
+      {/* Clé propre à l'éditeur : partagée avec un autre bloc de la page, elle laisserait l'ancien éditeur à l'écran. */}
       {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
-        <NativeEditor key={native.resume?.id ?? native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} resume={native.resume} />
+        <NativeEditor key={`editeur:${native.resume?.id ?? native.versionId ?? 'derniere'}`} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} write={!!native.write} resume={native.resume} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
@@ -784,7 +786,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           <h3 id="documents-report-title">Compte rendu de génération (version {lastGenerated.version})</h3>
           <p className="small">
             Modèle v{lastGenerated.report.templateVersion}, méthode « {ctx.method.name} » {lastGenerated.report.methodVersion} ·{' '}
-            {plural(lastGenerated.report.filled.length, 'emplacement rempli', 'emplacements remplis')}
+            {plural(lastGenerated.report.filled.length, 'champ rempli', 'champs remplis')}
             {lastGenerated.report.lists.map((l) => ` · ${l.label} : ${plural(l.rows, 'ligne', 'lignes')}`).join('')}
           </p>
           {(() => {
@@ -823,7 +825,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           ))}
           {lastGenerated.report.issues.length > 0 && (
             <div className="banner banner-warning" role="status">
-              Correspondances à revoir dans le modèle :
+              Champs à revoir dans le modèle :
               <ul>
                 {lastGenerated.report.issues.map((i, n) => (
                   <li key={n}>{i.message}</li>
@@ -834,7 +836,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         </section>
       )}
 
-      {version && <DivergencesPanel key={version.id} doc={d} version={version} ctx={ctx} />}
+      {version && <DivergencesPanel key={`ecarts:${version.id}`} doc={d} version={version} ctx={ctx} />}
 
       {regenerate && <GenerateDialog ctx={ctx} documentId={d.item.id} templateId={d.templateId} onClose={() => setRegenerate(false)} onDone={() => setRegenerate(false)} />}
       {importing && <ImportVersionDialog doc={d} onClose={() => setImporting(false)} />}

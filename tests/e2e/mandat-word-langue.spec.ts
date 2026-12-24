@@ -75,12 +75,12 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   const v1Sha = sha(await versionLue(page, doc1.versions[0]!));
   await page.locator(`.documents-row[data-item-ref="${doc1.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${doc1.item.ref}"]`);
-  await docView.getByTestId('document-native').click();
+  await docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
   let editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Steering committee');
   await expect(editor.locator('[data-native-locked]')).toHaveCount(1);
   await expect(editor.locator('[data-native-locked]')).toContainText('Passage verrouillé (plusieurs langues dans le paragraphe) : gardé tel quel.');
-  await editor.getByTestId('native-start').click();
+  await docView.getByTestId('document-native').click();
   await expect(blocDePage(editor, 1)).toHaveText('Steering committee');
   await expect(editor.getByLabel('Owner', { exact: true })).toHaveValue('Claire');
 
