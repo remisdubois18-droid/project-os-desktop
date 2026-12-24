@@ -71,6 +71,10 @@ test('un collègue confie, modifie la même fiche, est mentionné ; la présence
     await expect(fiche.getByTestId('item-presence')).toHaveText('Nadia Leroy modifie cette fiche en ce moment.');
     await expect.poll(() => dernierAppel(app, 'team.here')).toEqual({ active: true, opened: { projectId: projet, itemId: tache.id, editing: false } });
 
+    // Un texte commencé, pas encore enregistré : la fiche est dite « en modification ».
+    await fiche.getByLabel('Description', { exact: true }).pressSequentially('Un accueil');
+    await expect.poll(() => dernierAppel(app, 'team.here')).toMatchObject({ opened: { itemId: tache.id, editing: true } });
+
     // Mention d'une personne qui n'a pas le projet : dit avant de publier.
     await fiche.getByLabel('Votre commentaire').fill('@Hugo Bernard peux-tu relire ?');
     await expect(fiche.getByTestId('mention-reach')).toHaveText('Hugo Bernard ne recevra pas d’avis : ce projet ne lui est pas ouvert dans l’équipe.');
