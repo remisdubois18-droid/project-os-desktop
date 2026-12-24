@@ -1517,6 +1517,9 @@ bouton **Supprimer le projet…** (nommé avec le projet) ouvre une fenêtre qui
 elle s’ouvre sur **Annuler**, et **Échap** la ferme sans rien faire. Un projet actif, clôturé ou archivé peut être
 supprimé : il garde son statut, et le retrouve quand vous le restaurez.
 
+**Projet partagé avec votre équipe.** La suppression et l’effacement valent chez tout le monde. La fenêtre nomme les personnes et propose
+d’arrêter d’abord le partage, pour que chacun garde sa copie ([chapitre 17](17-equipe.md#supprimer-un-projet-partagé)).
+
 **Ce qui disparaît.** Le projet n’apparaît plus dans la page « Projets » (rubriques « Actifs », « Clôturés »,
 « Archivés » et « Tous »), le menu des projets, « Mon travail », les rappels, le portefeuille, les réunions, la liste
 des enregistrements et les formulaires qui proposent des projets. Il ne peut plus être modifié tant qu’il est

@@ -155,7 +155,8 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
   a le code sans l'écrire, et un ordinateur d'administrateur lui remet les clés. L'écran des deux côtés montre le même mot de contrôle.
 - **Base restaurée ou copiée** : deux ordinateurs auraient le même compteur. L'identité vit hors de la base ; si la base est en retard sur ce
   que l'ordinateur a déjà envoyé, elle prend une identité neuve, signée par l'ancienne, et rattrape le retard.
-- Plus aucun administrateur joignable : la clé de secours imprimée d'un administrateur ouvre une nouvelle nomination. **[ouvert]**
+- Plus aucun administrateur joignable : une feuille de secours imprimée d'avance par un administrateur inscrit son nouvel ordinateur. **[proposé]**, à faire (D-547) :
+  elle compte comme un ordinateur de plus de cet administrateur, n'ouvre que la portée « équipe » et sert une fois.
 
 ## Les deux transports
 
@@ -224,7 +225,11 @@ Un seul lot modifie le contrat : le 1. Un autre lot qui a besoin d'un changement
 
 ## Points ouverts
 
-- Seul administrateur parti ou ordinateur volé, sans autre administrateur : une nouvelle équipe ou la clé de secours imprimée.
+- Seul administrateur parti ou ordinateur volé, sans autre administrateur : une nouvelle équipe, ou la feuille de secours (D-547).
+- Reprise après une panne : sauvegarde remise sur un autre ordinateur, dossier d'échange perdu, équipe ouverte par erreur (D-546).
+- Projet partagé dont le responsable est parti, ou déjà présent en copie chez un collègue (D-548).
+- Changer le nom d'un membre, d'un ordinateur ou de l'équipe (D-549).
+- Commenter un projet ouvert en Lecture : **[proposé]** oui, ses propres commentaires seulement ; le propriétaire peut dire non.
 - Deux administrateurs qui se retirent l'un l'autre sans s'être vus : règle à écrire (D-545).
 - Taux, notes des temps et arbitrages : décidés, ils ne partent pas tant que D-543 et D-544 ne sont pas faites.
 - Mise à jour de Project OS dans une équipe : tous les postes doivent suivre ; jusque-là, les plus anciens attendent.
