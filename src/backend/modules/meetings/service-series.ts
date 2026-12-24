@@ -8,8 +8,11 @@ import { PosError } from '../../../core/contracts/errors';
 import { addDays, isIsoDate } from '../../../core/domain/dates';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow, roleField, roleValue, stateCategory } from '../../../core/domain/method-model';
+import { shiftWorkdays } from '../../../core/domain/link-timing';
 import { foldText, plural } from '../../../core/domain/text';
+import type { WorkCalendar } from '../../../core/domain/workdays';
 import { patternDate, repeatWords, SERIES_MAX, seriesDates } from '../../../core/meetings/recurrence';
+import { readCalendarOf } from '../workcal/read';
 import { MeetingContent } from './service-content';
 import type { AgendaRow, DetailsRow, MeetingContext } from './service-support';
 import { hasTable } from './spoken';
@@ -36,6 +39,11 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     return { created, detail: this.get(meetingId) };
   }
 
+  /** Jours de travail du projet, lus par le serveur : ils portent le rythme « chaque jour de travail ». */
+  private workdays(c: MeetingContext): WorkCalendar {
+    return readCalendarOf(this.s.db, null, { projectId: c.project.id }).calendar;
+  }
+
   /** Crée les réunions suivantes à partir de `meetingId`, à la suite de sa série s'il en a une. */
   private createFollowing(meetingId: string, repeat: MeetingRepeat, extra: FieldValues = {}): number {
     const c = this.context(meetingId);
@@ -47,7 +55,7 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     if (details.series_id && this.following(c, details).length > 0) {
       throw new PosError('CONFLICT', 'Cette réunion a déjà des réunions suivantes dans sa série. Répétez la dernière réunion pour prolonger la série.');
     }
-    const dates = seriesDates(first, repeat, details.series_origin).slice(1);
+    const dates = seriesDates(first, repeat, details.series_origin, repeat.unit === 'day' ? this.workdays(c) : null).slice(1);
     if (dates.length === 0) throw new PosError('VALIDATION', 'Cette répétition ne donne aucune autre réunion : changez la dernière date ou le nombre de réunions.');
     const total = this.seriesRows(c, details).length + dates.length;
     if (total > SERIES_MAX) throw new PosError('VALIDATION', `Une série compte au plus ${SERIES_MAX} réunions.`);
@@ -146,12 +154,23 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
       const people = p.participants ? this.participants(c.meeting.id) : [];
       const dateKey = c.type.roles?.date;
       const here = dateKey ? c.meeting.fields[dateKey] : null;
-      if (p.shiftDays && isIsoDate(here) && next.some((m) => m.date && addDays(m.date, p.shiftDays!) <= here)) {
+      // Série « chaque jour de travail » : le décalage saute aussi les jours non travaillés, sinon il en remettrait.
+      const calendar = p.shiftDays && details.series_unit === 'day' ? this.workdays(c) : null;
+      const shifted = new Map<string, string>();
+      if (p.shiftDays && dateKey) {
+        for (const m of next) {
+          if (!m.date) continue;
+          const date = calendar ? shiftWorkdays(calendar, m.date, p.shiftDays) : addDays(m.date, p.shiftDays);
+          if (!date) throw new PosError('VALIDATION', 'Ce décalage ne donne aucun jour de travail. Choisissez moins de jours.');
+          shifted.set(m.id, date);
+        }
+      }
+      if (isIsoDate(here) && [...shifted.values()].some((date) => date <= here)) {
         throw new PosError('VALIDATION', 'Ce décalage placerait une réunion suivante avant celle-ci, ou le même jour. Choisissez moins de jours.');
       }
       for (const m of next) {
         const item = this.s.items.get(m.id);
-        const fields = p.shiftDays && dateKey && m.date ? { [dateKey]: addDays(m.date, p.shiftDays) } : undefined;
+        const fields = dateKey && shifted.has(m.id) ? { [dateKey]: shifted.get(m.id)! } : undefined;
         if (p.title || fields) this.s.items.update({ id: m.id, rev: item.rev, ...(p.title ? { title: c.meeting.title } : {}), ...(fields ? { fields } : {}) });
         if (p.hours || p.access) {
           const hours = details.start_time && details.end_time && details.time_zone ? { start: details.start_time, end: details.end_time, timeZone: details.time_zone } : null;

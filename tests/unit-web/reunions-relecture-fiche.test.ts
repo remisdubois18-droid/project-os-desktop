@@ -43,7 +43,8 @@ const detail = (over: Record<string, unknown> = {}, fields: Record<string, unkno
     accessLink: null,
     ...over,
   }) as never;
-const ctxOf = (definition: MethodDefinition = services_2_4_0, project: Record<string, unknown> = {}) => ({ project: { id: 'p1', status: 'active', ...project }, items: [], method: { definition }, openItem: () => undefined }) as never;
+const ctxOf = (definition: MethodDefinition = services_2_4_0, project: Record<string, unknown> = {}) =>
+  ({ project: { id: 'p1', status: 'active', ...project }, items: [], method: { definition }, openItem: () => undefined }) as never;
 const without = (key: string): MethodDefinition => ({ ...services_2_4_0, objectTypes: services_2_4_0.objectTypes.map((t) => ({ ...t, fields: t.fields.filter((f) => f.key !== key) })) });
 
 /** Valeur choisie de la liste « Présence » du formulaire d'ajout. */
@@ -108,7 +109,15 @@ describe('participants notés dans la fiche (reunions-13)', () => {
 
 describe('ligne d’une réunion (reunions-17)', () => {
   const row = (date: string | null, hours: unknown = { start: '09:00', end: '10:00', timeZone: 'Europe/Paris' }) => {
-    const m = { item: { id: 'm1', ref: 'R-1', title: 'Point', typeKey: 'reunion', state: 'planifiee' }, date, hours, meetingTypeLabel: 'Réunion', pendingProposals: 0, seriesId: null, minutesVersion: null };
+    const m = {
+      item: { id: 'm1', ref: 'R-1', title: 'Point', typeKey: 'reunion', state: 'planifiee' },
+      date,
+      hours,
+      meetingTypeLabel: 'Réunion',
+      pendingProposals: 0,
+      seriesId: null,
+      minutesVersion: null,
+    };
     const html = render(h(MeetingRow, { m: m as never, ctx: ctxOf(), selected: false, onSelect: () => undefined, today: '2027-01-12' }));
     const meta = /<span class="meetings-row-meta small">(.*?)<\/span><span class="(?:badge|state)/s.exec(html)![1]!;
     /** Ce qui se voit : sans les textes réservés aux lecteurs d'écran. */
