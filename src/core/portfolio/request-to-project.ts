@@ -4,14 +4,15 @@
  * À la conversion d'une demande en projet, ce que la demande a recueilli remplit les champs **de même nom** de la fiche de la méthode
  * choisie, s'ils existent avec un type compatible (texte pour les textes, date pour la date) : `besoin` (besoin exprimé et résultat
  * attendu), `contraintes`, `parties_prenantes` (demandeur, direction, sponsor pressenti), `contexte` (référence de la demande, urgence),
- * `moyens` (première estimation) et `date_fin` (date souhaitée). Une méthode sans ces champs ne reçoit rien ; rien n'est inventé, tout
+ * `moyens` (première estimation, coût et charge prévus) et `date_fin` (date souhaitée). Une méthode sans ces champs ne reçoit rien ; rien n'est inventé, tout
  * reste modifiable dans l'assistant avant la création.
  */
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
+import { formatAmount, formatMoney } from '../finance/format';
 import { REQUEST_URGENCY_LABELS, type PortfolioRequest } from '../contracts/api/portfolio-demand';
 
-type RequestPart = Pick<PortfolioRequest, 'ref' | 'requester' | 'direction' | 'sponsor' | 'need' | 'expectedResult' | 'constraints' | 'desiredDate' | 'urgency' | 'estimate'>;
+type RequestPart = Pick<PortfolioRequest, 'ref' | 'requester' | 'direction' | 'sponsor' | 'need' | 'expectedResult' | 'constraints' | 'desiredDate' | 'urgency' | 'estimate' | 'cost' | 'currency' | 'loadDays'>;
 
 const TEXT_TYPES: readonly FieldDef['type'][] = ['text', 'longtext'];
 
@@ -32,7 +33,14 @@ export function requestProjectFields(request: RequestPart, projectFields: readon
       types: TEXT_TYPES,
     },
     contexte: { value: lines(`Projet issu de la demande ${request.ref}.`, `Urgence indiquée : ${REQUEST_URGENCY_LABELS[request.urgency].toLowerCase()}.`), types: TEXT_TYPES },
-    moyens: { value: t(request.estimate) && `Première estimation (demande ${request.ref}) : ${t(request.estimate)}`, types: TEXT_TYPES },
+    moyens: {
+      value: lines(
+        t(request.estimate) && `Première estimation (demande ${request.ref}) : ${t(request.estimate)}`,
+        request.cost !== null && `Coût prévu à la demande : ${formatMoney(request.cost)} ${request.currency}`,
+        request.loadDays !== null && `Charge prévue à la demande : ${formatAmount(request.loadDays)} j`,
+      ),
+      types: TEXT_TYPES,
+    },
     date_fin: { value: request.desiredDate ?? '', types: ['date'] },
   };
   const out: Record<string, FieldValue> = {};
