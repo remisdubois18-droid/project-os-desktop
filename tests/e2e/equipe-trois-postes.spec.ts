@@ -60,7 +60,9 @@ test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve
     await appelPont(ana.page, 'team.create', { name: 'Projets communs', memberName: 'Ana', personId: null, deviceLabel: 'Ordinateur d’Ana', folderPath });
     for (const o of [bo, cleo]) {
       const { code } = await appelPont<{ code: string }>(ana.page, 'team.invite', { who: { kind: 'new', name: o.nom, personId: null, admin: false } });
-      await appelPont(o.page, 'team.join', { code, deviceLabel: `Ordinateur de ${o.nom}`, folderPath });
+      // L'invitation se dépose juste après : trop tôt, l'application dit elle-même de réessayer.
+      const entre = () => appelPont(o.page, 'team.join', { code, deviceLabel: `Ordinateur de ${o.nom}`, folderPath }).then(() => 'fait', (e: Error) => (e.message.includes('Aucune invitation ne correspond') ? 'pas encore' : Promise.reject(e)));
+      await expect.poll(entre, { timeout: 30_000 }).toBe('fait');
       await expect.poll(async () => ((await vue(ana)) as TeamActiveView).requests.length, { timeout: 60_000 }).toBe(1);
       const [demande] = ((await vue(ana)) as TeamActiveView).requests;
       await expect.poll(() => vue(o), { timeout: 60_000 }).toMatchObject({ kind: 'joining', controlWord: demande!.controlWord });

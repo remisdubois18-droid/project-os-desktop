@@ -69,11 +69,13 @@ it('un retour confirmé d’office ne rend aucun projet, et laisse à une person
   expect(redits(bo)).not.toEqual([]);
   expect(redits(bo).flatMap((op) => op.acts).some((act) => act.kind === 'access-set')).toBe(false);
   expect([projets(ana), projets(cy)]).toEqual([0, 0]);
-  expect((await ana.equipe()).members.find((m) => m.name === 'Bo')!.cutDevices).toMatchObject([{ id: id(bo) }]);
+  expect((await ana.equipe()).restorable).toMatchObject([{ deviceId: id(bo), late: false }]);
+  // Une feuille ne sert que pour un ordinateur perdu, volé ou en panne : « ni perdu ni volé » ne se répond pas pour lui.
+  await expect(ana.call('team.removeDevice', { deviceId: id(bo), notStolen: true })).rejects.toMatchObject({ details: { reason: 'teamSheetCut' } });
   await ana.call('team.removeDevice', { deviceId: id(bo) });
   await passages(4, ana, cy);
   expect([projets(ana), projets(cy)]).toEqual([1, 1]);
-  expect((await ana.equipe()).members.find((m) => m.name === 'Bo')!.cutDevices).toEqual([]);
+  expect((await ana.equipe()).restorable).toEqual([]);
   for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['De Bo']);
   expect(await postes(ana, 'Bo')).toEqual(['Poste Neuf']);
 }, 240_000);
