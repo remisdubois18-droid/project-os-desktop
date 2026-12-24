@@ -235,8 +235,8 @@ class ProjectJudge {
   }
 
   judge(): Refusal | null {
-    // La trace d'une suppression définitive ne vaut rien sans ce qu'elle supprime.
-    if (this.purging && !this.lot.rows.some((r) => r.kind === 'purge' && r.table !== 'events')) return { code: 'unexpected', table: 'trash_purges' };
+    // La trace d'une suppression définitive n'ouvre pas le Journal sans ce qu'elle supprime. Seule, elle date d'avant le partage : elle part avec le projet, ou avec la copie d'un membre.
+    if (this.purging && this.lot.rows.some((r) => r.kind === 'purge') && !this.lot.rows.some((r) => r.kind === 'purge' && r.table !== 'events')) return { code: 'unexpected', table: 'trash_purges' };
     const missing = new Map<TeamRubric, TeamCellRight>();
     for (const row of this.lot.rows) {
       const wrong = this.structure(row);

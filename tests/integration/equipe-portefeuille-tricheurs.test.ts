@@ -291,3 +291,55 @@ it('un homonyme invité par un administrateur ne récrit ni l’arbitrage ni la 
     expect(p.s.db.get('SELECT decision, outcome FROM portfolio_arbitrations, portfolio_request_decisions'), p.nom).toEqual({ decision: 'On garde.', outcome: 'accepted' });
   }
 }, 90_000);
+
+it.each(['le vrai lot d’abord', 'le faux lot d’abord', 'le faux lot, l’application rouverte, puis le vrai'])('un administrateur qui tait l’arrivée d’une autre ne récrit ni sa décision, ni son arbitrage : %s', async (ordre) => {
+  const e = await equipe(partout('edit'));
+  for (const p of e.liste) p.changes.forAdmin(() => estAdmin(p));
+  nommer(e.a, e.b, true);
+  nommer(e.a, e.c, true);
+  echanger(e.liste);
+  suivre(e.liste, ADMINS);
+  // Le lot de Bao est daté d'avant l'arrivée de Zoé, et rempli après.
+  e.b.changes.useLaw(regles());
+  await e.b.app.call('portfolio.createRequest', { title: 'Prétexte' });
+  const lot = e.b.envoyer().find((x) => x.header.scope.kind === 'admins')!;
+  const [z] = (await ouvrir([{ nom: 'Zoé' }])) as [Poste];
+  provideTeam(z.s, () => ({ state: stateOf(z.changes.teamOps()), memberId: membre(z), deviceId: z.deviceId, stateOf, nextRef: (scope: TeamScope) => ({ deviceId: z.deviceId, seq: 1, scope, teamSeen: z.changes.received().team ?? {} }) }) as unknown as TeamHere);
+  z.changes.useLaw(teamLawOf(z.s));
+  z.changes.forAdmin(() => true);
+  e.a.changes.act([{ kind: 'member-add', member: { id: membre(z), name: 'Zoé', personId: null, admin: true } }, { kind: 'device-add', device: ordinateur(z) }]);
+  suivre([z], ADMINS);
+  z.recevoir(e.a.envoyer());
+  const equipeLots = e.liste.flatMap((p) => p.changes.envelopes('team', 1, 100_000).map((x): Envoi => ({ ...(JSON.parse(x.envelope) as Envoi), sha256: x.sha256 })));
+  for (const p of [z, z, e.a, e.c]) p.recevoir(equipeLots);
+
+  const projet = (await z.app.call('projects.create', { name: 'De Zoé', methodKey: 'builtin.simple' })).id;
+  const d = await z.app.call('portfolio.createRequest', { title: 'Toiture' });
+  await z.app.call('portfolio.decideRequest', { id: d.id, rev: d.rev, outcome: 'accepted', note: 'Utile.' });
+  await z.app.call('portfolio.recordArbitration', { title: 'Budget', decidedOn: JOUR, decision: 'On garde.', projects: [{ projectId: projet, note: 'prioritaire' }] });
+  const vrais = z.envoyer();
+  const autre: Record<string, V> = { decision: 'On arrête tout.', outcome: 'rejected', note: 'à arrêter' };
+  const rows = vrais.flatMap((l) => l.op.rows).filter((r) => r.kind === 'insert' && ['portfolio_arbitrations', 'portfolio_arbitration_projects', 'portfolio_request_decisions'].includes(r.table)).map((r) => ({ ...r, cells: r.cells.map((c) => (c.column in autre ? { column: c.column, value: autre[c.column]! } : c)) }));
+  expect(rows).toHaveLength(3);
+  // Un projet de plus, glissé dans son arbitrage.
+  const lien = rows.find((r) => r.table === 'portfolio_arbitration_projects')!;
+  const glisse = newId();
+  rows.push({ ...lien, key: [lien.key[0]!, glisse], cells: lien.cells.map((c) => (c.column === 'project_id' ? { column: c.column, value: glisse } : c)) });
+  const faux: Envoi = { ...lot, op: { ...lot.op, rows, files: [] }, sha256: sha256(newId()) };
+  for (const p of [e.a, e.c]) for (const l of ordre.startsWith('le vrai') ? [vrais, [faux]] : [[faux], vrais]) {
+    p.recevoir(l);
+    // Ce que retient une application qui vient de s'ouvrir.
+    if (p === e.c && ordre.includes('rouverte')) Object.assign(p.changes, { examined: false });
+  }
+  z.recevoir([faux]);
+  for (const p of [e.a, e.c, z]) {
+    expect(p.s.db.all('SELECT decision, outcome, decided_by FROM portfolio_arbitrations, portfolio_request_decisions'), p.nom).toEqual([{ decision: 'On garde.', outcome: 'accepted', decided_by: 'Zoé' }]);
+    expect(p.s.db.all('SELECT project_id, note FROM portfolio_arbitration_projects'), p.nom).toEqual([{ project_id: projet, note: 'prioritaire' }]);
+    await p.app.call('portfolio.arbitrations', {});
+  }
+  expect(etat(e.c, ADMINS)).toEqual(etat(e.a, ADMINS));
+  // Les lots de Zoé écartés, il ne reste que le faux : le même chez qui l'a retirée et chez qui l'apprend.
+  e.a.changes.act([{ kind: 'member-admin', memberId: membre(z), admin: false, cut: { admins: {} } }]);
+  e.c.recevoir(e.a.envoyer());
+  expect(etat(e.c, ADMINS)).toEqual(etat(e.a, ADMINS));
+}, 90_000);
