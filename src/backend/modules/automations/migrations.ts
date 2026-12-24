@@ -149,4 +149,14 @@ export const automationsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'automations.0005_cadences_fines',
+    description: 'Répétitions « chaque année », « jours choisis », « 2e mardi du mois » (D-564) : barrière de version — index sans effet sur les données',
+    up(db) {
+      db.exec(`
+        -- Même barrière que la 0004 : une version qui ne connaît pas ces unités lirait la répétition comme illisible et ne l'exécuterait pas.
+        CREATE INDEX IF NOT EXISTS automation_due_repeats_unit ON automation_due_repeats (project_id, unit);
+      `);
+    },
+  },
 ];
