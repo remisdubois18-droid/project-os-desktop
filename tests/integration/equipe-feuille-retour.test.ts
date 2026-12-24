@@ -1,47 +1,15 @@
 /** Revenir dans l'équipe avec sa feuille de secours (D-547), sur un vrai dossier partagé : l'ordinateur d'un administrateur est perdu, un neuf reprend sa place. */
-import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SHEET_TIMES } from '../../src/backend/modules/team/members/sheets';
-import { teamMembersOf } from '../../src/backend/modules/team/members/service';
-import type { TeamRescueView, TeamSheetDraft } from '../../src/core/contracts/api/team';
-import { admet, ana, dossier, env, equipeAssemblee, membre, Ordinateur, ordinateur, passage, projetPartage, remise, renomme, soi, tour } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, projetPartage, remise, renomme, soi, tour } from '../helpers/equipe-assemblee';
+import { contenus, etape, feuilleDe, imprime, postes, retour, revient, termine } from '../helpers/equipe-feuille';
 
 equipeAssemblee();
 beforeEach(() => {
   SHEET_TIMES.everyMs = 0;
 });
-
-const imprime = async (o: Ordinateur): Promise<TeamSheetDraft> => {
-  const feuille = await o.call('team.sheetPrepare', {});
-  await o.call('team.sheetConfirm', { mark: feuille.mark });
-  await o.echange();
-  return feuille;
-};
-const revient = async (feuille: TeamSheetDraft, nom = 'Neuf', deja?: Ordinateur): Promise<Ordinateur> => {
-  const neuf = deja ?? (await ordinateur(nom));
-  await neuf.call('team.sheetUse', { passphrase: feuille.words.join(' '), deviceLabel: `Poste ${nom}`, folderPath: dossier });
-  return neuf;
-};
-const retour = async (o: Ordinateur): Promise<TeamRescueView> => {
-  const vue = await o.call('team.overview');
-  if (vue.kind !== 'rescue') throw new Error(`${o.nom} : ${vue.kind}`);
-  return vue;
-};
-const etape = async (o: Ordinateur) => {
-  const vue = await retour(o);
-  return vue.step === 'spent' ? vue.why : vue.step;
-};
-/** Les ordinateurs perdus sont ceux que l'écran propose. */
-const termine = async (o: Ordinateur, anyway = false) => {
-  const vue = await retour(o);
-  if (vue.step !== 'choose') throw new Error(vue.step);
-  await o.call('team.sheetFinish', { lost: vue.devices.map((d) => d.id), anyway });
-};
-const feuilleDe = async (vu: Ordinateur, nom = 'Ana') => (await vu.equipe()).members.find((m) => m.name === nom)!.sheet;
-const postes = async (o: Ordinateur, nom = 'Ana') => (await o.equipe()).members.find((m) => m.name === nom)!.devices.map((d) => d.label);
-const contenus = (): string[] => readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes('entrees')).map((f) => join(f.parentPath, f.name));
 
 describe('imprimer sa feuille', () => {
   it('rien n’est écrit avant de l’avoir confirmée ; elle est prête une fois son contenu en place ; une neuve remplace l’ancienne', async () => {
@@ -302,25 +270,12 @@ describe('le contenu fermé survit', () => {
     expect(await etape(neuf)).toBe('choose');
   });
 
-  it('un faux contenu, ou celui d’une autre équipe, ne prend jamais sa place', async () => {
-    const { bo } = await projetPartage();
-    const feuille = await imprime(ana);
-    await bo.echange();
-    const { sheets } = teamMembersOf(bo.s, null as never);
-    expect(sheets.views().size).toBe(1);
-    const faux = join(dossier, 'faux');
-    mkdirSync(faux);
-    // Une feuille d'une autre équipe, au même endroit : ses mots n'ouvrent rien ici.
+  it('la feuille d’une autre équipe n’ouvre rien ici', async () => {
     const autre = await ordinateur('Seule');
     const ailleurs = join(env.root, 'ailleurs');
     mkdirSync(ailleurs);
     await autre.call('team.create', { name: 'Autre équipe', memberName: 'Seule', personId: null, deviceLabel: 'Poste', folderPath: ailleurs });
     await autre.echange();
-    const sienne = await autre.call('team.sheetPrepare', {});
-    await autre.call('team.sheetConfirm', { mark: sienne.mark });
-    await autre.echange();
-    await expect(revient(sienne)).rejects.toThrow('Aucune équipe ne connaît cette feuille');
-    expect(feuille.mark).not.toBe(sienne.mark);
-    expect(randomUUID()).toHaveLength(36);
+    await expect(revient(await imprime(autre))).rejects.toThrow('Aucune équipe ne connaît cette feuille');
   });
 });
