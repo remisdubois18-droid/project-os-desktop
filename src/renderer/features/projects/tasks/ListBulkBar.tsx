@@ -27,6 +27,8 @@ export interface ListBulkBarProps {
   all: readonly Item[];
   labels: readonly LabelRecord[];
   gestures: TaskGestures;
+  /** Droit de suppression sur toutes les lignes choisies. */
+  canDelete: boolean;
   onClear: () => void;
 }
 
@@ -41,7 +43,7 @@ export function ListBulkBar(p: ListBulkBarProps) {
     { key: 'field', label: 'Autre information…', onSelect: go('field') },
     ...(def.phases.length > 0 ? [{ key: 'phase', label: 'Étape…', onSelect: go('phase') }] : []),
     { key: 'parent', label: 'Ranger sous…', onSelect: go('parent') },
-    { key: 'delete', label: 'Mettre à la corbeille…', onSelect: go('delete'), separatorBefore: true },
+    ...(p.canDelete ? [{ key: 'delete', label: 'Mettre à la corbeille…', onSelect: go('delete'), separatorBefore: true }] : []),
   ];
   return (
     <div className="list-bulk" role="region" aria-label="Lignes choisies" data-testid="list-bulk">

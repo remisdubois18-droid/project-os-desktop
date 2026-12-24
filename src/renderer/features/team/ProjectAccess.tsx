@@ -58,11 +58,11 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
       unsaved={changed && !runner.busy}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={projectId === '' || runner.busy}>
-            Partager ce projet
-          </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={projectId === '' || runner.busy} data-autofocus={project && others.length === 0 ? true : undefined}>
+            Partager ce projet
           </Button>
         </>
       }

@@ -146,7 +146,8 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
   /** Déplace toutes les cartes de la colonne à la fin de la colonne d'arrivée, dans l'ordre d'avant (places absolues) ; aucune étape n'est touchée. */
   const confirmMoveAll = async (from: DoneColumn, toKey: string) => {
     const to = columns.find((c) => c.key === toKey);
-    if (!to || !archive.canWrite) return;
+    // Déplacer ne demande pas le droit d'archiver : l'entrée du menu a déjà regardé le bon droit.
+    if (!to) return;
     setWork({ bulk: true });
     try {
       const last = [...to.cards].reverse().find((c) => !!c.rank)?.rank ?? null;

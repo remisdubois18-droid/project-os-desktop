@@ -1,7 +1,7 @@
 /* Plan de l'équipe (D-558) : une ligne par personne, même grille de jours pour l'en-tête, le fond et les barres. */
 @layer apparence {
 .team-plan { border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
-.team-row { display: grid; grid-template-columns: 210px minmax(560px, 1fr); border-top: 1px solid var(--line); }
+.team-plan-row { display: grid; grid-template-columns: 210px minmax(560px, 1fr); border-top: 1px solid var(--line); }
 .team-head { border-top: 0; }
 .team-person { position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border-right: 1px solid var(--line); background: var(--surface); font-size: var(--size-body); font-weight: var(--weight-medium); }
 .team-person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
