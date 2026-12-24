@@ -31,6 +31,9 @@ const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeeting
 import { loadRemindersShared, localToday } from '../features/reminders/data';
 const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
+
+/** Rubriques où l'on choisit une personne (D-575) : responsable d'une demande, commanditaire d'un programme. */
+const PEOPLE_SECTIONS: ReadonlySet<string> = new Set(['requests', 'portfolio']);
 // Écran d'arrivée par défaut (« Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
 preloadScreen(MyWorkPage);
@@ -569,8 +572,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <LentConfirmGate />
           {/* RCI-02 : une erreur d'affichage d'un écran ne remplace que lui ; le menu reste. Autre écran : incident effacé. */}
           <ErrorBoundary level="screen" resetKey={JSON.stringify(route)}>
-          {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
-              compris) ne la reçoivent pas (D-PIL-13). */}
+          {/* Liste des personnes : écrans des projets, de « Mon travail », des réunions et des rubriques de `PEOPLE_SECTIONS` ; les
+              autres rubriques (Studio compris) ne la reçoivent pas (D-PIL-13). */}
           <PeopleContext.Provider value={people}>
             {/* RES-PERS : la liste des personnes de l'espace complète le nom du profil (autres personnes, autres écritures). */}
             <PeopleListProvider>
@@ -578,11 +581,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             {route.kind === 'meetings' && <AllMeetingsPage />}
             {route.kind === 'projects' && <ProjectsPage />}
             {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} initialAnchor={route.anchor} />}
+            {route.kind === 'section' && current && PEOPLE_SECTIONS.has(current.key) && current.render()}
             </PeopleListProvider>
           </PeopleContext.Provider>
           {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
           {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
-          {route.kind === 'section' && current && current.render()}
+          {route.kind === 'section' && current && !PEOPLE_SECTIONS.has(current.key) && current.render()}
           </ErrorBoundary>
         </main>
       </div>

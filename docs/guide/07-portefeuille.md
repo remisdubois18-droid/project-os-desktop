@@ -176,25 +176,40 @@ La rubrique **Demandes** (partie **Portefeuille**, groupe **Projets** du menu de
 qu’ils deviennent des projets : on les saisit, on les qualifie, on décide, puis on crée le projet d’une demande
 acceptée. Le score reste une aide, jamais une décision.
 
-- **Saisir.** Le bouton **Nouvelle demande** ouvre une fenêtre : **Intitulé** (obligatoire), **Demandeur**, **Direction
-  ou service**, **Sponsor pressenti**, **Urgence** (Faible, Normale ou Forte), **Date souhaitée**, **Programme** (le projet
-  créé y sera rattaché), **Besoin exprimé**, **Résultat attendu et bénéfices**, **Contraintes connues** et **Première
-  estimation**. **Enregistrer la demande** lui donne une référence et ouvre sa fiche. Tant qu’aucune demande n’existe,
-  l’écran dit « Aucune demande pour l’instant ».
-- **La liste.** Colonnes **Réf.**, **Intitulé**, **Demandeur**, **Direction**, **Urgence**, **Score**, **Statut** et
-  **Reçue le**. Le champ **Afficher** choisit « À traiter » (reçues, en qualification, reportées, acceptées), « Toutes » ou
-  un statut ; la recherche porte sur la référence, l’intitulé, le demandeur et la direction. Les statuts sont : Reçue, En
-  qualification, Acceptée, Traitée sans projet, Refusée, Reportée, Devenue projet.
+- **Saisir.** Le bouton **Nouvelle demande** ouvre une fenêtre : **Intitulé** (obligatoire), **Besoin exprimé**,
+  **Demandeur**, **Direction ou service**, **Sponsor pressenti**, **Urgence** (Faible, Normale ou Forte), **Date
+  souhaitée** et **Programme** (le projet créé y sera rattaché). La partie **Réponse** donne le **Responsable**, qui
+  qualifie la demande et y répond, et la date de la **Réponse promise**. La partie **Estimation** donne le **Coût prévu**
+  avec sa devise, la **Charge prévue** en jours et un texte. **Enregistrer la demande** lui donne une référence et ouvre sa
+  fiche. Tant qu’aucune demande n’existe, l’écran dit « Aucune demande pour l’instant ».
+- **Une demande proche existe déjà.** Pendant la saisie, un cadre cite jusqu’à trois demandes dont l’intitulé
+  ressemble au vôtre, avec leur statut. C’est un signalement : vous pouvez enregistrer quand même.
+- **Liste ou tableau.** Deux boutons en haut changent la présentation ; votre choix est gardé sur ce poste. La **liste**
+  montre le statut, la réponse promise, le responsable, le score et le coût prévu. Le **tableau** range les demandes en
+  colonnes : Reçues, En qualification, Reportées, Acceptées, Terminées. Glisser une carte vers « En qualification »
+  s’enregistre aussitôt. La glisser vers « Reportées », « Acceptées » ou « Terminées » ouvre sa fiche sur la décision, car
+  une décision demande une justification. Au clavier, ouvrez la carte par Entrée : tous les gestes sont dans la fiche.
+- **Réponses en retard.** Une demande sans décision dont la date promise est passée porte son nombre de jours de retard,
+  en jaune. En tête de page, « 2 réponses en retard » ne montre que celles-là.
+- **Afficher, trier, chercher.** **Afficher** choisit « À traiter » (reçues, en qualification, reportées, acceptées),
+  « Réponses en retard », « Toutes » ou un statut. **Trier** met en tête ce qui est à traiter d’abord, le meilleur score, le
+  coût le plus élevé ou les dernières reçues. La recherche porte sur la référence, l’intitulé, les personnes, la direction,
+  le besoin, le résultat attendu et les contraintes. Sous les réglages, une ligne donne le total des coûts, par devise, et des jours. Les
+  statuts sont : Reçue, En qualification, Acceptée, Traitée sans projet, Refusée, Reportée, Devenue projet.
+- **Exporter…** écrit les demandes affichées en PDF ou en Excel : leurs chiffres, leurs totaux, leur besoin et leur
+  dernière décision.
 - **Qualifier.** Un clic sur l’intitulé ouvre la fiche. Sa section **Qualification** note la demande de 1 à 5 sur les
   mêmes critères de priorité que les projets (vue **Priorités**, voir plus haut ; sans critère, la fiche renvoie à cet
-  onglet). Le **Score** s’affiche en pour cent, ou « Incomplet (n/m) » tant qu’une note manque, ou « Sans critère » ; la
+  onglet). La première note, ou le bouton **Commencer la qualification**, fait passer la demande « En qualification ». Le
+  **Score** s’affiche en pour cent, ou « Incomplet (n/m) » tant qu’une note manque, ou « Sans critère » ; la
   fiche le rappelle : une aide à la décision, jamais une décision. **Modifier** reprend la saisie tant que la demande
   n’est pas décidée.
 - **Décider.** La section **Décision** propose **Accepter (devient un projet)**, **Traiter sans projet**, **Refuser** ou
   **Reporter**, avec une **Justification** obligatoire, puis **Enregistrer la décision**. Chaque décision reste écrite dans
   la fiche, avec sa date et son auteur. **Reprendre en qualification** rouvre une demande décidée.
 - **Créer le projet.** Sur une demande acceptée, **Créer le projet** ouvre la création guidée d’un projet déjà remplie
-  (nom, description tirée du besoin et du résultat attendu) ; le projet est créé rattaché à la demande, qui passe à « Devenue
+  (nom, description tirée du besoin et du résultat attendu, et dans la fiche le coût et la charge prévus si la méthode a un
+  champ « Moyens ») ; le projet est créé rattaché à la demande, qui passe à « Devenue
   projet ». **Ouvrir le projet** y mène ensuite.
 ![Une demande qualifiée puis acceptée](images/demande-acceptee.webp)
 
