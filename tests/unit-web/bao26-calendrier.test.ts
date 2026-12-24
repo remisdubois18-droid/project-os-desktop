@@ -15,6 +15,7 @@ import { countWorkdays, createWorkCalendar } from '../../src/core/domain/workday
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from '../../src/renderer/features/projects/calendar-move/calendar-move-plan';
 import { DEPS_UNREAD, NO_DATE, ONLY_BY_BUTTON, OUT_OF_RANGE, READONLY_COPY } from '../../src/renderer/features/projects/calendar-move/calendar-move-messages';
 import calendarSource from '../../src/renderer/features/projects/views/CalendarView.tsx?raw';
+import gridSource from '../../src/renderer/features/projects/views/CalendarGrid.tsx?raw';
 
 const rights = vi.hoisted(() => ({ value: true as boolean | undefined }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
@@ -128,11 +129,12 @@ describe('vue Calendrier', () => {
     expect(html).toContain(READONLY_COPY);
   });
   it('passage borné : le clic qui ouvre la fiche est gardé ; aucune logique de date ni écriture dans la vue', () => {
-    expect(calendarSource).toContain('onClick={() => ctx.openItem(i.id)}');
-    expect(calendarSource).toContain('{...move.chipProps(i)}');
-    expect(calendarSource).toContain('{...move.cellProps(iso)}');
+    expect(calendarSource).toContain('onOpen={(i) => ctx.openItem(i.id)}');
+    expect(gridSource).toContain('onClick={() => onOpen(i)}');
+    expect(gridSource).toContain('{...move.chipProps(i)}');
+    expect(gridSource).toContain('{...move.cellProps(iso)}');
     expect(calendarSource).toContain('{move.bar}');
-    expect(calendarSource).not.toMatch(/planCalendarMove|planMove|shiftDays|items\.update|draggable=/);
+    expect(calendarSource + gridSource).not.toMatch(/planCalendarMove|planMove|shiftDays|items\.update|draggable=/);
   });
 });
 

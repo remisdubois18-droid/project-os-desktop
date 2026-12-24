@@ -172,6 +172,20 @@ test('images du portefeuille : tâches, demandes, programmes, rapport, choix sel
     await expect(colonne('Terminé')).toContainText('Recenser les besoins');
     await ecarter();
     await photoGuide(page, 'img-toutes-taches');
+    const affichage = async (nom: string) => {
+      const choix = contenu.getByRole('radio', { name: nom, exact: true });
+      await choix.check();
+      await choix.blur();
+    };
+    await affichage('Calendrier');
+    await expect(contenu.locator('.calendar-chip').first()).toBeVisible();
+    await ecarter();
+    await photoGuide(page, 'img-toutes-calendrier');
+    await affichage('Planning');
+    await expect(contenu.getByRole('region', { name: 'Planning de tous les projets' })).toContainText('Commander le mobilier');
+    await ecarter();
+    await photoGuide(page, 'img-toutes-planning');
+    await affichage('Kanban');
     for (const [i, id] of projets.entries()) await ajouterTaches(page, id, PROJETS[i]!.suite);
 
     await rubrique(page, 'Demandes');
