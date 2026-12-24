@@ -154,7 +154,7 @@ export function dossierElements(input: DossierElementsInput): DossierElements {
 /** Parties « Éléments » et « Réunions » de l'index : tout texte échappé, aucun lien. */
 export function dossierElementsHtml(c: DossierElements): string {
   const e = escapeXml;
-  const text = (s: string) => `<p class="texte">${e(s)}</p>`;
+  const text = (body: string) => `<p class="texte">${e(body)}</p>`;
   const out = ['<h2 id="elements">Éléments du projet</h2>'];
   if (c.tables.length === 0) out.push(`<p>${e('Aucun élément dans ce projet.')}</p>`);
   for (const t of c.tables) {
