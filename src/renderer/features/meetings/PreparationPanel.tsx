@@ -593,7 +593,7 @@ export function PreparationPanel({ detail, ctx, onOpenMeeting }: { detail: Meeti
     <div className="meetings-prep">
       {/* Inviter avant la réunion (CH-53) : même section « Participants » qu'en tenue — la copie du membre
           invité est remise par le point à la prochaine synchronisation. */}
-      <Participants detail={detail} />
+      <Participants detail={detail} ctx={ctx} />
       <AgendaEditor detail={detail} ctx={ctx} carry={prep.data?.carry ?? null} />
       <SeriesPanel detail={detail} onOpen={onOpenMeeting} />
 

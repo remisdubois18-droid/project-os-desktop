@@ -3,6 +3,7 @@
  *
  * - **Horaire** (mandat D-288, heures, L2bis-A4) : heure de début et de fin, facultatives (sans elles : journée entière) ; une fin
  *   qui n'est pas après le début est refusée par l'écran, en le disant, avant tout envoi. Le fuseau est celui du poste.
+ * - **Lieu** : le champ « Lieu » de la fiche, s'il existe ; écrit par la même API (`items.update`).
  * - **Modalité et lien d'accès** (RD-1a) : En salle, À distance, Hybride ; lien Teams, Zoom ou Meet collé, jugé par la règle unique
  *   des liens (`meetingAccessLink` → `safeRichLink`). **Ouvrir le lien** passe par `shell.openExternal` : le processus principal
  *   rejuge l'adresse et demande confirmation. **Copier le lien** passe par le processus principal (`shell.copySecret` : le moteur de
@@ -31,9 +32,16 @@ import {
   type MeetingModality,
   type MinutesSourceInfo,
 } from '../../../core/contracts/api/meetings';
+import type { FieldValue, Item } from '../../../core/contracts/entities';
+import type { FieldDef } from '../../../core/contracts/method';
+import { findType } from '../../../core/domain/method-model';
+import { itemWritable } from '../../../core/domain/project-writable';
 import { RICH_LINK_MAX } from '../../../core/domain/rich-text-links';
+import { meetingPlaceField } from '../../../core/meetings/place';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { FieldInput } from '../../components/FieldInput';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { meetingPreparationPanels } from '../registry';
@@ -298,6 +306,59 @@ function HoursEditor({ detail }: { detail: MeetingDetail }) {
   );
 }
 
+/* ------------------------------------------------------------------ Lieu (champ « Lieu » de la fiche, lu et écrit ici aussi) */
+
+export function PlaceForm({ meeting, field, onDone }: { meeting: Item; field: FieldDef; onDone: () => void }) {
+  const saved = meeting.fields[field.key] ?? null;
+  const [value, setValue] = useState<FieldValue>(saved);
+  const { run, error, busy } = useRunner();
+  useDirtyGuard((value ?? '') !== (saved ?? ''));
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (await run(() => call('items.update', { id: meeting.id, rev: meeting.rev, fields: { [field.key]: text || null } }), 'Lieu enregistré')) onDone();
+  };
+  const id = `before-${meeting.id}-place`;
+  return (
+    <form onSubmit={save}>
+      <div className="before-session-fields">
+        <label htmlFor={id}>{field.label}</label>
+        <FieldInput def={field} id={id} value={value} onChange={setValue} />
+      </div>
+      <ErrorBanner error={error} />
+      <div className="before-session-row">
+        <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={busy}>
+          Enregistrer
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          Annuler
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function PlaceEditor({ meeting, field, editable }: { meeting: Item; field: FieldDef; editable: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const place = meeting.fields[field.key];
+  return (
+    <>
+      <h4>{field.label}</h4>
+      <div data-before-place>
+        <p className="small">{typeof place === 'string' && place.trim() ? place : 'Aucun lieu indiqué.'}</p>
+        {editable &&
+          (editing ? (
+            <PlaceForm meeting={meeting} field={field} onDone={() => setEditing(false)} />
+          ) : (
+            <Button size="sm" onClick={() => setEditing(true)}>
+              Modifier le lieu
+            </Button>
+          ))}
+      </div>
+    </>
+  );
+}
+
 /* ------------------------------------------------------------------ Plateforme de l'hôte (mandat D-288, ti-invitation ; TI-Autre, TI-5) */
 
 export const HOST_TEXTS = {
@@ -449,7 +510,7 @@ export function TestTone({ play = () => playTestTone() }: { play?: () => Promise
  * (`data-before-recording`) : replié, son contenu reste monté (un test du micro en cours continue). Les rôles ne sont plus
  * répétés ici : ils sont dans « Participants », juste au-dessus.
  */
-export function BeforeSessionView({ detail, source, panels }: { detail: MeetingDetail; source: MinutesSourceInfo | null | undefined; panels: ReactNode }) {
+export function BeforeSessionView({ detail, source, panels, place }: { detail: MeetingDetail; source: MinutesSourceInfo | null | undefined; panels: ReactNode; place?: ReactNode }) {
   return (
     <>
       <section className="meetings-block before-session" aria-labelledby={`before-${detail.meeting.id}-h`} data-before-session>
@@ -457,6 +518,8 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
 
         <h4>{HOURS_TEXTS.title}</h4>
         <HoursEditor key={detail.hours ? `${detail.hours.start}|${detail.hours.end}|${detail.hours.timeZone}` : 'all-day'} detail={detail} />
+
+        {place}
 
         <h4>Modalité et lien d’accès</h4>
         <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
@@ -506,5 +569,11 @@ export function BeforeSession({ detail, ctx }: { detail: MeetingDetail; ctx: Pro
   const source = useQuery(() => call('meetings.minutesSource', { meetingId }), [meetingId]);
   const panelCtx = { project: ctx, meetingId, category: detail.category, editable: detail.editable.content };
   const panels = meetingPreparationPanels().map((p) => <Fragment key={p.key}>{p.render(panelCtx)}</Fragment>);
-  return <BeforeSessionView detail={detail} source={source.data} panels={panels} />;
+  const type = findType(ctx.method.definition, detail.meeting.typeKey);
+  const placeKey = meetingPlaceField(type);
+  const placeField = type?.fields.find((f) => f.key === placeKey);
+  const place = placeField && (
+    <PlaceEditor meeting={detail.meeting} field={placeField} editable={detail.editable.content && !placeField.formula && itemWritable(ctx.project, ctx.method.definition, detail.meeting.typeKey)} />
+  );
+  return <BeforeSessionView detail={detail} source={source.data} panels={panels} place={place} />;
 }
