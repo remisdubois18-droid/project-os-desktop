@@ -290,7 +290,8 @@ export function gestures(doc: PetitDocument) {
       const at = doc.activeElement;
       if (key === 'Enter' && at.tagName === 'BUTTON') await press(at);
       if (key === 'Tab') {
-        const all = doc.body.querySelectorAll('button,input,select,[tabindex="0"]').filter((el) => el.focusable && el.getAttribute('tabindex') !== '-1');
+        // Un élément focalisable hors tabulation (`tabindex="-1"`) garde sa place dans l'ordre : la suite part de lui.
+        const all = doc.body.querySelectorAll('button,input,select,[tabindex]').filter((el) => el === at || (el.focusable && el.getAttribute('tabindex') !== '-1'));
         const i = all.indexOf(at);
         await go(all[more.shiftKey ? (i < 0 ? all.length - 1 : i - 1) : i + 1] ?? doc.body);
       }

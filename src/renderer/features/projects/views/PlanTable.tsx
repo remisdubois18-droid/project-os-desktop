@@ -71,6 +71,8 @@ export interface PlanTableProps {
   onDuration: (id: string, text: string) => void;
   onPercent: (id: string, text: string) => void;
   onPerson: (id: string, name: string | null) => void;
+  /** Valeur changée ailleurs pendant la saisie : elle reste, rien n'est écrit, et la vue le dit (coupures-14, même règle que la Liste). */
+  onStale: (id: string) => void;
 }
 
 type Column = 'person' | 'start' | 'end' | 'days' | 'percent';
@@ -298,11 +300,11 @@ function cell(key: Column, r: PlanTableRow, p: PlanTableProps, onClosed: () => v
   if (r.phase) return key === 'end' ? formatDateFr(r.end) : null;
   // Pendant une écriture, le bouton reste (il a peut-être le focus) : la vue répond qu'elle est occupée.
   if (key === 'person') return <KanbanCardPerson itemRef={r.ref} name={r.person} onChoose={r.personEditable ? (n) => p.onPerson(r.id, n) : undefined} />;
-  if (key === 'start') return r.milestone ? null : <EditCell label={planCell('Début', r.ref)} text={formatDateFr(r.start)} value={r.start} type="date" fixed={r.fixed} busy={p.busy} onClosed={onClosed} onCommit={(v) => p.onStart(r.id, v)} />;
-  if (key === 'end') return <EditCell label={planCell('Fin', r.ref)} text={formatDateFr(r.end)} value={r.end} type="date" fixed={r.fixed} busy={p.busy} onClosed={onClosed} onCommit={(v) => p.onEnd(r.id, v)} />;
-  if (key === 'days')
-    return r.milestone ? 'jalon' : r.days === null ? '—' : <EditCell label={planCell('Durée', r.ref)} text={`${r.days} j`} value={String(r.days)} type="text" fixed={r.fixed} busy={p.busy} onClosed={onClosed} onCommit={(v) => p.onDuration(r.id, v)} />;
-  return r.percent === null ? '—' : <EditCell label={planCell('Avancement', r.ref)} text={`${r.percent} %`} value={String(r.percent)} type="text" fixed={r.fixed} busy={p.busy} onClosed={onClosed} onCommit={(v) => p.onPercent(r.id, v)} />;
+  const shared = { fixed: r.fixed, busy: p.busy, onClosed, onStale: () => p.onStale(r.id) };
+  if (key === 'start') return r.milestone ? null : <EditCell {...shared} label={planCell('Début', r.ref)} text={formatDateFr(r.start)} value={r.start} type="date" onCommit={(v) => p.onStart(r.id, v)} />;
+  if (key === 'end') return <EditCell {...shared} label={planCell('Fin', r.ref)} text={formatDateFr(r.end)} value={r.end} type="date" onCommit={(v) => p.onEnd(r.id, v)} />;
+  if (key === 'days') return r.milestone ? 'jalon' : r.days === null ? '—' : <EditCell {...shared} label={planCell('Durée', r.ref)} text={`${r.days} j`} value={String(r.days)} type="text" onCommit={(v) => p.onDuration(r.id, v)} />;
+  return r.percent === null ? '—' : <EditCell {...shared} label={planCell('Avancement', r.ref)} text={`${r.percent} %`} value={String(r.percent)} type="text" onCommit={(v) => p.onPercent(r.id, v)} />;
 }
 
 interface EditCellProps {
@@ -314,12 +316,13 @@ interface EditCellProps {
   busy: boolean;
   /** Le champ vient de se fermer : le bouton est revenu à sa place. */
   onClosed: () => void;
+  onStale: () => void;
   onCommit: (v: string) => void;
 }
 
 /** Une valeur qui se lit, et qui se change d'un clic (ou Entrée) : Entrée ou la sortie du champ enregistre, Échap abandonne. */
-function EditCell({ label, text, value, type, fixed, busy, onClosed, onCommit }: EditCellProps) {
-  /** Saisie en cours, et la valeur de départ : laissée telle quelle, elle n'est pas réécrite, même si l'élément a changé entre-temps. */
+function EditCell({ label, text, value, type, fixed, busy, onClosed, onStale, onCommit }: EditCellProps) {
+  /** Saisie en cours, et la valeur de départ : laissée telle quelle, elle n'est pas réécrite ; changée ailleurs entre-temps, l'autre valeur n'est pas remplacée. */
   const [draft, setDraft] = useState<{ from: string; text: string } | null>(null);
   const open = draft !== null;
   const closed = useRef(onClosed);
@@ -332,7 +335,9 @@ function EditCell({ label, text, value, type, fixed, busy, onClosed, onCommit }:
     if (!draft) return;
     setDraft(null);
     const typed = draft.text.trim();
-    if (commit && typed !== '' && typed !== draft.from && typed !== value) onCommit(typed);
+    if (!commit || typed === '' || typed === draft.from || typed === value) return;
+    if (value === draft.from) onCommit(typed);
+    else onStale();
   };
   if (!draft)
     return (
@@ -407,30 +412,39 @@ function Splitter({ width, onWidth }: { width: number; onWidth: (px: number) => 
   );
 }
 
-/** Une ligne au pied du planning : un titre, Entrée, la tâche est créée à la date du jour. Rend `true` quand elle est créée. */
-export function PlanQuickAdd({ busy, typeLabel, onAdd }: { busy: boolean; typeLabel: string; onAdd: (title: string) => Promise<boolean> }) {
-  const [title, setTitle] = useState('');
+/** Champ d'ajout : un titre refusé y revient dès qu'il est vide, donc jamais collé à celui qu'on tape. */
+const addLine = (title: string, refused: readonly string[]) => (title === '' && refused.length > 0 ? { title: refused[0]!, refused: refused.slice(1) } : { title, refused });
+
+/**
+ * Une ligne au pied du planning : un titre, Entrée, la tâche est créée à la date du jour ; `onAdd` rend `true` quand elle est créée. Les titres s'enchaînent
+ * sans attendre (coupures-13) : le champ se vide à l'envoi, et les envois passent un par un, dans l'ordre, même si la personne quitte le planning.
+ */
+export function PlanQuickAdd({ typeLabel, onAdd }: { typeLabel: string; onAdd: (title: string) => Promise<boolean> }) {
+  const [{ title }, setLine] = useState(() => addLine('', []));
   const field = useRef<HTMLInputElement>(null);
+  const sent = useRef<Promise<void>>(Promise.resolve());
   return (
     <form
       className="plan-add"
       onSubmit={(e) => {
         e.preventDefault();
         const text = title.trim();
-        if (text === '' || busy) return;
-        const form = e.currentTarget;
-        void onAdd(text).then((ok) => {
-          if (!ok) return;
-          // « Ajouter » disparaît avec le titre : son focus revient au champ, prêt pour la ligne suivante.
-          if (form.contains(document.activeElement)) field.current?.focus();
-          setTitle('');
-        });
+        if (text === '') return;
+        // « Ajouter » disparaît avec le titre : son focus revient au champ, prêt pour la ligne suivante.
+        field.current?.focus();
+        setLine((l) => addLine('', l.refused));
+        sent.current = sent.current
+          .then(() => onAdd(text))
+          .catch(() => false)
+          .then((ok) => {
+            if (!ok) setLine((l) => addLine(l.title, [...l.refused, text]));
+          });
       }}
     >
       <span aria-hidden="true">+</span>
-      <input type="text" ref={field} value={title} maxLength={500} placeholder={`${typeLabel} : écrivez un titre, puis Entrée`} aria-label={PLAN_ADD} onChange={(e) => setTitle(e.target.value)} data-testid="plan-add" />
+      <input type="text" ref={field} value={title} maxLength={500} placeholder={`${typeLabel} : écrivez un titre, puis Entrée`} aria-label={PLAN_ADD} onChange={({ target: { value } }) => setLine((l) => addLine(value, l.refused))} data-testid="plan-add" />
       {title.trim() !== '' && (
-        <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={busy || undefined}>
+        <button type="submit" className="btn btn-secondary btn-sm">
           Ajouter
         </button>
       )}

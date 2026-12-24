@@ -40,6 +40,8 @@ import { useThemeName } from '../../../shell/use-theme-name';
 import type { ProjectContext } from '../../types';
 import { hasChangeType } from '../BaselinesTab';
 import { isCopy } from '../copy-text';
+import { CHANGED_SINCE } from '../tasks/task-gestures';
+import { skippedLine } from '../tasks/use-task-gestures';
 import { ArchiveMention } from '../views/KanbanArchivePanel';
 import { KanbanFilterBar } from '../views/KanbanFilterBar';
 import { loadDueDays } from '../views/use-automations';
@@ -174,16 +176,23 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
   const refOf = (id: string): string => itemById.get(id)?.ref ?? model.otherRefs.get(id) ?? M.ABSENT_END;
   const critical = cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id));
-
-  const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
   // Un parent ne compte pas (ses sous-éléments comptent déjà), mais sa ligne dit « oui » : la phrase le dit (plannv-4).
   const criticalParents = cpm.tasks.filter((t) => t.critical && model.parentIds.has(t.id) && !archived.has(t.id));
+
+  const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
   /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
   const undoNote = message.undo?.kind === 'created' ? rightNote(message.undo.itemId, 'delete') : null;
   /** Une phrase qui n'est pas un changement réussi (refus, échec) : l'annulation précédente reste offerte (I1, relance 1). */
   const say = useCallback((text: string) => setMessage((prev) => ({ text, undo: prev.undo })), []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  /** Ajouts qui attendent la fin de l'écriture en cours (coupures-13) ; ils reprennent même si la vue n'est plus montrée. */
+  const waiting = useRef<(() => void)[]>([]);
+  const release = useCallback(() => {
+    busyRef.current = false;
+    setBusy(false);
+    for (const go of waiting.current.splice(0)) go();
+  }, []);
   // Éléments rendus par `items.update` : un second geste rapide part de leur `rev`, même si la liste du projet n'est pas encore relue (I1, relance 1).
   const saved = useRef(new Map<string, Item>());
   const keep = useCallback((item: Item) => {
@@ -206,11 +215,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         if (r.ok) setMessage(done(r.value));
         else say(M.announceFailed(r.why));
       } finally {
-        busyRef.current = false;
-        setBusy(false);
+        release();
       }
     },
-    [say],
+    [say, release],
   );
   const gcall = call as unknown as GanttCall;
 
@@ -436,7 +444,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const addable = view.typeKeys.map((k) => findType(def, k)).filter((t) => t !== undefined && hasItemRight(ctx.project, def, t.key) && firstDates(def, t.key, '2027-01-04', null) !== null);
   const addType = addable.find((t) => t!.roles?.start) ?? addable[0];
   const addItem = async (title: string): Promise<boolean> => {
-    if (busyRef.current || !addType) return false;
+    if (!addType) return false;
+    while (busyRef.current) await new Promise<void>((go) => waiting.current.push(go));
     let added = false;
     await run(
       async () => {
@@ -541,8 +550,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           : { text: M.undoRefused(r.why), undo: null },
       );
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      release();
     }
   };
   const undoLabel = busy ? M.WORKING : M.UNDO;
@@ -640,8 +648,14 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const [predSel, setPredSel] = useState('');
   const [typeSel, setTypeSel] = useState<DependencyType>('fs');
   const [lagText, setLagText] = useState('0');
-  // « Changer… » d'un prédécesseur : le lien ouvert et ses deux champs.
-  const [editing, setEditing] = useState<{ linkId: string; type: DependencyType; lag: string } | null>(null);
+  /**
+   * Boutons pendant une écriture : `aria-disabled`, jamais `disabled`, car le navigateur retirerait le focus à celui qui l'a (planning-17). Un appui dit
+   * alors qu'un changement est en cours ; les gestes qui écrivent le disent d'eux-mêmes (`run`), les autres passent par `whenFree`.
+   */
+  const paused = { 'aria-disabled': busy || undefined };
+  const whenFree = (go: () => void) => () => (busyRef.current ? say(M.BUSY) : go());
+  // « Changer… » d'un prédécesseur : le lien ouvert, ce qu'il était alors, et ses deux champs.
+  const [editing, setEditing] = useState<{ linkId: string; from: Timing; type: DependencyType; lag: string } | null>(null);
   const submitAdd = () => {
     if (!succSel || !predSel) return;
     const lag = parseLag(lagText);
@@ -650,12 +664,16 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   };
   const submitChange = (l: { id: string; pred: string; succ: string; type?: DependencyType; lag?: number }) => {
     if (!editing) return;
+    if (busyRef.current) return say(M.BUSY);
     const lag = parseLag(editing.lag);
     if (lag === null) return say(M.LAG_INVALID);
     const before = effectiveTiming(l);
     const after = { type: editing.type, lag };
+    const same = (a: Timing, b: Timing) => a.type === b.type && a.lag === b.lag;
     setEditing(null);
-    if (before.type === after.type && before.lag === after.lag) return;
+    if (same(after, editing.from) || same(after, before)) return;
+    // Même règle que les cases du tableau (coupures-14) : ce qu'un autre a changé pendant la saisie n'est pas remplacé.
+    if (!same(before, editing.from)) return say(M.announceFailed(M.LINK_CHANGED_SINCE));
     changeLink(l.id, l.pred, l.succ, before, after);
   };
   // D-337 : export vers Microsoft Project (données relues par le serveur ; la référence montrée, s'il y en a une, est écrite en référence n° 0).
@@ -669,13 +687,13 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     } catch (e) {
       say(M.announceFailed(e instanceof Error ? e.message : String(e)));
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      release();
     }
   };
   const submitCapture = async () => {
     const name = (capture ?? '').trim();
-    if (!name || busyRef.current) return;
+    if (busyRef.current) return say(M.BUSY);
+    if (!name) return;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -687,8 +705,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     } catch (e) {
       say(M.refCaptureFailed(e instanceof Error ? e.message : String(e)));
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      release();
     }
   };
   const refCell = (r: GanttRow, side: 'start' | 'end'): string => {
@@ -751,16 +768,16 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 </select>
               </label>
             )}
-            <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} disabled={busy} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
+            <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} {...paused} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
               {M.EXPORT_MSP}
             </button>
             {canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null && (
-              <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(M.refDefaultName(toIsoDate(new Date())))} disabled={busy} data-testid="gantt-ref-capture">
+              <button type="button" className="btn btn-link btn-sm" onClick={whenFree(() => setCapture(M.refDefaultName(toIsoDate(new Date()))))} {...paused} data-testid="gantt-ref-capture">
                 {M.REF_CAPTURE}
               </button>
             )}
             {canEdit && calendar !== null && links.data && !links.error && recalc === null && (
-              <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
+              <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={whenFree(() => openRecalc('push'))} {...paused} data-testid="gantt-recalc-open">
                 {M.RESCHEDULE_BUTTON}
               </button>
             )}
@@ -812,7 +829,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             {M.REF_CAPTURE_NAME}{' '}
             <input type="text" value={capture} maxLength={200} onChange={(e) => setCapture(e.target.value)} data-testid="gantt-ref-name" autoFocus />
           </label>{' '}
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !capture.trim()} data-testid="gantt-ref-save">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={!capture.trim()} {...paused} data-testid="gantt-ref-save">
             {M.REF_CAPTURE_SUBMIT}
           </button>{' '}
           <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(null)}>
@@ -848,14 +865,14 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               <legend className="small">{M.RESCHEDULE_MODE_LEGEND}</legend>
               {(['push', 'asap'] as const).map((mode) => (
                 <label key={mode} className="small gantt-recalc-mode">
-                  <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} disabled={busy} onChange={() => openRecalc(mode)} data-testid={`gantt-recalc-${mode}`} />{' '}
+                  <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} {...paused} onChange={whenFree(() => openRecalc(mode))} data-testid={`gantt-recalc-${mode}`} />{' '}
                   {mode === 'push' ? M.RESCHEDULE_MODE_PUSH : M.RESCHEDULE_MODE_ASAP}
                 </label>
               ))}
             </fieldset>
             <p className="small">
               <label>
-                <input type="checkbox" checked={recalc.late} disabled={busy} onChange={(e) => openRecalc(recalc.mode, e.target.checked)} aria-describedby={`gantt-recalc-late-hint-${view.key}`} data-testid="gantt-recalc-late" />{' '}
+                <input type="checkbox" checked={recalc.late} {...paused} onChange={whenFree(() => openRecalc(recalc.mode, !recalc.late))} aria-describedby={`gantt-recalc-late-hint-${view.key}`} data-testid="gantt-recalc-late" />{' '}
                 {M.RESCHEDULE_LATE}
               </label>{' '}
               <span className="muted" id={`gantt-recalc-late-hint-${view.key}`}>
@@ -919,7 +936,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             )}
             <div className="gantt-recalc-actions">
               {recalc.proposal.ok && recalc.proposal.lines.length > 0 && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={applyRecalc} title={recalcNote ?? undefined} disabled={busy || recalcNote !== null} data-testid="gantt-recalc-apply">
+                <button type="button" className="btn btn-primary btn-sm" onClick={whenFree(applyRecalc)} title={recalcNote ?? undefined} disabled={recalcNote !== null} {...paused} data-testid="gantt-recalc-apply">
                   {M.RESCHEDULE_APPLY}
                 </button>
               )}{' '}
@@ -939,8 +956,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </span>
         {message.undo && (
           <FocusBack>
-            {/* Pas de `disabled` pendant une écriture : le navigateur lui retirerait le focus (planning-17) ; `undo` ne fait alors rien. */}
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} title={undoNote ?? undefined} disabled={undoNote !== null} aria-disabled={busy || undefined} data-testid="gantt-undo">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} title={undoNote ?? undefined} disabled={undoNote !== null} {...paused} data-testid="gantt-undo">
               {undoLabel}
             </button>
           </FocusBack>
@@ -969,6 +985,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           onDuration={(id, text) => typeDates(id, 'resize', (item, span, cal) => planDuration(def, item, span, text, cal))}
           onPercent={typePercent}
           onPerson={typePerson}
+          onStale={(id) => say(`Rien n’a changé. ${skippedLine([{ ref: refOf(id), why: CHANGED_SINCE }])}`)}
         />
         <div className="pos-gantt" ref={chartRef} role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
           <Gantt
@@ -990,7 +1007,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </div>
       )}
       </div>
-      {canEdit && addType && <PlanQuickAdd busy={busy} typeLabel={`Nouvelle ligne (${addType.label.toLowerCase()})`} onAdd={addItem} />}
+      {canEdit && addType && <PlanQuickAdd typeLabel={`Nouvelle ligne (${addType.label.toLowerCase()})`} onAdd={addItem} />}
 
       <section className="gantt-list" aria-labelledby={`gantt-caption-${view.key}`}>
         {/* Audit de simplicité (S3) : la phrase clavier repliée ; elle reste citée par la liste (aria-describedby). */}
@@ -1075,7 +1092,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <td data-testid="gantt-total-float">{marginOf(r, s, 'totalFloat')}</td>
                   <td>{marginOf(r, s, 'freeFloat')}</td>
                   <td data-testid="gantt-critical">{s?.critical ? <strong>{M.YES}</strong> : M.NO}</td>
-                  <td>
+                  <td tabIndex={-1}>
                     {preds.length === 0 && unseen.length === 0 && externals.length === 0 ? (
                       M.NONE
                     ) : (
@@ -1087,8 +1104,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                               <button
                                 type="button"
                                 className="btn btn-link btn-sm"
-                                onClick={() => setEditing(editing?.linkId === l.id ? null : { linkId: l.id, type: l.type ?? 'fs', lag: String(l.lag ?? 0) })}
-                                disabled={busy}
+                                onClick={whenFree(() => setEditing(editing?.linkId === l.id ? null : { linkId: l.id, from: effectiveTiming(l), type: l.type ?? 'fs', lag: String(l.lag ?? 0) }))}
+                                {...paused}
                                 aria-expanded={editing?.linkId === l.id}
                                 aria-label={M.CHANGE_LINK(refOf(l.pred))}
                               >
@@ -1096,48 +1113,52 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                               </button>
                             )}
                             {canEditRow(l.pred) && canEditRow(l.succ) && (
-                              <button type="button" className="btn btn-link btn-sm" onClick={() => removeLink(l.id, l.pred, l.succ, effectiveTiming(l))} disabled={busy} aria-label={M.REMOVE_LINK(refOf(l.pred))}>
-                                <Sign kind="no" />
-                              </button>
+                              <FocusBack>
+                                <button type="button" className="btn btn-link btn-sm" onClick={() => removeLink(l.id, l.pred, l.succ, effectiveTiming(l))} {...paused} aria-label={M.REMOVE_LINK(refOf(l.pred))}>
+                                  <Sign kind="no" />
+                                </button>
+                              </FocusBack>
                             )}
                             {editing?.linkId === l.id && (
-                              <form
-                                className="gantt-change-link"
-                                aria-label={M.CHANGE_LINK_TITLE(refOf(l.succ), refOf(l.pred))}
-                                onSubmit={(e) => {
-                                  e.preventDefault();
-                                  submitChange(l);
-                                }}
-                              >
-                                <label>
-                                  {M.ADD_LINK_TYPE}{' '}
-                                  <select value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as DependencyType })} data-testid="gantt-change-type">
-                                    {DEPENDENCY_TYPES.map((t) => (
-                                      <option key={t} value={t}>
-                                        {M.typeLabel(t)}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>{' '}
-                                <label>
-                                  {M.ADD_LINK_LAG}{' '}
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    size={5}
-                                    value={editing.lag}
-                                    onChange={(e) => setEditing({ ...editing, lag: e.target.value })}
-                                    aria-describedby={`gantt-lag-hint-${view.key}`}
-                                    data-testid="gantt-change-lag"
-                                  />
-                                </label>{' '}
-                                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy}>
-                                  {M.CHANGE_SUBMIT}
-                                </button>{' '}
-                                <button type="button" className="btn btn-link btn-sm" onClick={() => setEditing(null)}>
-                                  {M.CHANGE_CLOSE}
-                                </button>
-                              </form>
+                              <FocusBack>
+                                <form
+                                  className="gantt-change-link"
+                                  aria-label={M.CHANGE_LINK_TITLE(refOf(l.succ), refOf(l.pred))}
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    submitChange(l);
+                                  }}
+                                >
+                                  <label>
+                                    {M.ADD_LINK_TYPE}{' '}
+                                    <select value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as DependencyType })} data-testid="gantt-change-type">
+                                      {DEPENDENCY_TYPES.map((t) => (
+                                        <option key={t} value={t}>
+                                          {M.typeLabel(t)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>{' '}
+                                  <label>
+                                    {M.ADD_LINK_LAG}{' '}
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      size={5}
+                                      value={editing.lag}
+                                      onChange={(e) => setEditing({ ...editing, lag: e.target.value })}
+                                      aria-describedby={`gantt-lag-hint-${view.key}`}
+                                      data-testid="gantt-change-lag"
+                                    />
+                                  </label>{' '}
+                                  <button type="submit" className="btn btn-secondary btn-sm" {...paused}>
+                                    {M.CHANGE_SUBMIT}
+                                  </button>{' '}
+                                  <button type="button" className="btn btn-link btn-sm" onClick={() => setEditing(null)}>
+                                    {M.CHANGE_CLOSE}
+                                  </button>
+                                </form>
+                              </FocusBack>
                             )}
                           </li>
                         ))}
@@ -1169,7 +1190,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </>
                     )}
                   </td>
-                  <td data-testid="gantt-percent">
+                  <td tabIndex={-1} data-testid="gantt-percent">
                     {r.phase ? '—' : M.percentText(progress.get(r.id)?.computed ? (progress.get(r.id)?.percent ?? null) : (progress.get(r.id)?.percent ?? 0))}
                     {progress.get(r.id)?.computed && <span className="muted small"> ({M.PERCENT_COMPUTED})</span>}
                     {!r.phase && !r.hasChildren && canEditRow(r.id) && !model.cancelled.has(r.id) && (
@@ -1178,8 +1199,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                         <button
                           type="button"
                           className="btn btn-link btn-sm"
-                          onClick={() => setProgressEdit(progressEdit === r.id ? null : r.id)}
-                          disabled={busy}
+                          onClick={whenFree(() => setProgressEdit(progressEdit === r.id ? null : r.id))}
+                          {...paused}
                           aria-expanded={progressEdit === r.id}
                           aria-label={M.progressEditLabel(r.ref)}
                           data-testid="gantt-progress-open"
@@ -1189,15 +1210,17 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </>
                     )}
                     {progressEdit === r.id && (
-                      <GanttProgressForm
-                        refText={r.ref}
-                        initial={draftOf(progressOf(currentItem(r.id) ?? {}))}
-                        planned={r.milestone ? { start: r.end, end: r.end } : { start: r.start, end: r.end }}
-                        today={toIsoDate(new Date())}
-                        busy={busy}
-                        onSubmit={(value) => saveProgress(r.id, value)}
-                        onClose={() => setProgressEdit(null)}
-                      />
+                      <FocusBack>
+                        <GanttProgressForm
+                          refText={r.ref}
+                          initial={draftOf(progressOf(currentItem(r.id) ?? {}))}
+                          planned={r.milestone ? { start: r.end, end: r.end } : { start: r.start, end: r.end }}
+                          today={toIsoDate(new Date())}
+                          busy={busy}
+                          onSubmit={(value) => saveProgress(r.id, value)}
+                          onClose={() => setProgressEdit(null)}
+                        />
+                      </FocusBack>
                     )}
                   </td>
                   <td data-testid="gantt-actual-start">{r.phase ? '—' : formatDateFr(progress.get(r.id)?.actualStart ?? null) || '—'}</td>
@@ -1261,7 +1284,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               {M.ADD_LINK_LAG}{' '}
               <input type="text" inputMode="numeric" size={5} value={lagText} onChange={(e) => setLagText(e.target.value)} aria-describedby={`gantt-lag-hint-${view.key}`} data-testid="gantt-link-lag" />
             </label>{' '}
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !succSel || !predSel}>
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={!succSel || !predSel} {...paused}>
               {M.ADD_LINK_SUBMIT}
             </button>
           </form>
@@ -1316,9 +1339,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                     <span className="ref">{item.ref}</span> {item.title}
                   </button>
                   {canEditRow(item.id) && firstDates(def, item.typeKey, today, calOf(item.id)) !== null && (
-                    <button type="button" className="btn btn-link btn-sm" disabled={busy} aria-label={M.planItLabel(item.ref)} onClick={() => planUndated(item.id)}>
-                      {M.PLAN_IT}
-                    </button>
+                    <FocusBack>
+                      <button type="button" className="btn btn-link btn-sm" {...paused} aria-label={M.planItLabel(item.ref)} onClick={() => planUndated(item.id)}>
+                        {M.PLAN_IT}
+                      </button>
+                    </FocusBack>
                   )}
                 </li>
               ))}
@@ -1330,7 +1355,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   );
 }
 
-/** Ce qu'il contient rend le focus au cadre du Gantt en disparaissant : « Annuler » s'en va dès qu'il a servi (planning-17). */
+/** Ce qu'il contient rend le focus à ce qui l'entoure en disparaissant : sa case dans la liste, sinon le cadre du Gantt (planning-17). */
 function FocusBack({ children }: { children: ReactNode }) {
   const box = useRef<HTMLSpanElement>(null);
   useFocusBack(box);
