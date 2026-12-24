@@ -99,7 +99,7 @@ it('un automatisme ne fait pas faire à un collègue ce que son auteur ne peut p
   expect(refus(a)).toEqual([]);
   // Le contenu changé après coup se juge comme le premier.
   const flow = permis.flows[0]!.id;
-  const change = await fabriquer(b, id, [{ table: 'flows', kind: 'update', key: [flow], cells: [{ column: 'spec', value: JSON.stringify(spec('risque')) }] }]);
+  const change = await fabriquer(b, id, [{ table: 'flows', kind: 'update', key: [flow], cells: [{ column: 'spec', value: JSON.stringify(spec('risque')) }, { column: 'enabled', value: 1 }, { column: 'since', value: '2026-01-01' }] }]);
   for (const p of [a, c]) p.recevoir([change]);
   for (const p of [a, c]) expect(refus(p)).toEqual([expect.stringContaining('la Modification sur « Risques »')]);
   await creer(a, projet, 'Une tâche d’Ana');
@@ -116,7 +116,7 @@ it('une règle du tableau non plus : archiver demande la Suppression', async () 
   const envois = b.envoyer();
   for (const p of [a, c]) p.recevoir(envois);
   expect(refus(a)).toEqual([]);
-  const change = await fabriquer(b, id, [{ table: 'automation_rules', kind: 'update', key: [rule], cells: [{ column: 'spec', value: JSON.stringify(regle('archive')) }] }]);
+  const change = await fabriquer(b, id, [{ table: 'automation_rules', kind: 'update', key: [rule], cells: [{ column: 'spec', value: JSON.stringify(regle('archive')) }, { column: 'enabled', value: 1 }] }]);
   for (const p of [a, c]) p.recevoir([change]);
   for (const p of [a, c]) expect(refus(p)).toEqual([expect.stringContaining('la Suppression sur « Tâches »')]);
 }, 90_000);
@@ -128,10 +128,30 @@ it('un automatisme retiré ne revient pas par une modification', async () => {
   const envois = a.envoyer();
   for (const p of [b, c]) p.recevoir(envois);
   const retrait = await fabriquer(b, id, [{ table: 'flows', kind: 'delete', key: [flow], cells: [] }]);
-  const retour = await fabriquer(b, id, [{ table: 'flows', kind: 'update', key: [flow], cells: [{ column: 'enabled', value: 1 }] }]);
+  const retour = await fabriquer(b, id, [{ table: 'flows', kind: 'update', key: [flow], cells: [{ column: 'spec', value: JSON.stringify(spec) }, { column: 'enabled', value: 1 }, { column: 'since', value: '2026-01-01' }] }]);
   for (const p of [a, c]) p.recevoir([retrait, retour]);
   for (const p of [a, c]) expect(refus(p)).toHaveLength(1);
   expect(a.s.db.get('SELECT 1 AS x FROM flows WHERE id = ?', flow)).toBeUndefined();
+}, 90_000);
+
+it('deux réglages faits en même temps ne se mélangent pas : le dernier l’emporte entier', async () => {
+  const { a, b, c, projet } = await equipe({ pilotage: 'edit', taches: 'edit' });
+  const spec = (typeKey: string, title: string) => ({ typeKey: 'action', when: { kind: 'created' as const }, only: [], then: [{ kind: 'create' as const, typeKey, title, days: null, samePerson: false, child: false }] });
+  const cree = (await a.app.call('flow.save', { projectId: projet, name: 'F', spec: spec('action', 'Un'), enabled: false })).flows[0]!;
+  const envois = a.envoyer();
+  for (const p of [b, c]) p.recevoir(envois);
+  const etat = (p: Poste): unknown => {
+    const f = ligne(p, 'flows', 'id = ?', cree.id);
+    return [(JSON.parse(String(f.spec)) as { then: { title: string }[] }).then[0]!.title, f.enabled];
+  };
+  // Bao met en service ce qu'il voit ; Ana, qui ne le sait pas encore, écrit autre chose dans l'automatisme arrêté.
+  await b.app.call('flow.setEnabled', { projectId: projet, id: cree.id, rev: (await b.app.call('flow.list', { projectId: projet })).flows[0]!.rev, enabled: true });
+  await a.app.call('flow.save', { projectId: projet, id: cree.id, rev: cree.rev, name: 'F', spec: spec('risque', 'Deux') });
+  const [deBao, dAna] = [b.envoyer(), a.envoyer()];
+  a.recevoir(deBao);
+  b.recevoir(dAna);
+  c.recevoir([...dAna, ...deBao]);
+  for (const p of [a, b, c]) expect([refus(p), etat(p)], p.nom).toEqual([[], ['Deux', 0]]);
 }, 90_000);
 
 it('chaque relecteur inscrit son visa, la personne responsable celui de tous, et le reste du circuit celui d’une personne extérieure', async () => {
@@ -140,13 +160,13 @@ it('chaque relecteur inscrit son visa, la personne responsable celui de tous, et
   const versionId = idDe(a);
   a.s.tx(() => a.s.db.run("INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, created_at, created_by, project_id) VALUES (?, ?, 1, 'imported', 'n.docx', 'm/n.docx', 1, ?, ?, 'Ana', ?)", versionId, doc.id, sha256('x'), QUAND, projet));
   echanger(liste);
-  const circuit = await b.app.call('docReview.open', { documentId: doc.id, versionId, version: 1, reviewers: ['Cleo', 'Dan', 'Ana', 'Bao'].map((name) => ({ accountId: null, name })) });
+  const circuit = await b.app.call('docReview.open', { documentId: doc.id, versionId, version: 1, reviewers: ['cleo', 'Dan', 'Ana', 'Bao'].map((name) => ({ accountId: null, name })) });
   const de = (nom: string) => circuit.circuits[0]!.reviewers.find((r) => r.name === nom)!.id;
   const donner = (p: Poste, nom: string) => p.app.call('docReview.inscribeVisa', { reviewerId: de(nom), verdict: 'favorable', source: 'Relu' });
   echanger(liste);
-  await expect(donner(b, 'Cleo')).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Chaque relecteur') as string });
+  await expect(donner(b, 'cleo')).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Chaque relecteur') as string });
   await expect(donner(c, 'Dan')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  await donner(c, 'Cleo');
+  await donner(c, 'cleo');
   await donner(b, 'Dan');
   await donner(b, 'Bao');
   await donner(a, 'Ana');

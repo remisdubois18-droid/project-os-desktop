@@ -114,7 +114,12 @@ class RightsLaw implements TeamLaw {
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
       value: (table, key, column) => (scope === TEAM && TEAM_TABLE_RULES[table] ? changes.seenBy(scope, table, key, lot)?.[column] : birth(table, key)?.row[column]) ?? null,
-      seen: (table, key) => changes.seenBy(scope, table, key, lot),
+      seen: (table, key) => {
+        const row = changes.seenBy(scope, table, key, lot);
+        if (row) return row;
+        const at = { ...lot.refs[0]!, seen: lot.seen };
+        return changes.register.writes(scope, table, keyText(key)).some((w) => w.kind === 'insert' && sawOp(at, w)) ? 'gone' : null;
+      },
       itemType: (id) => {
         const type = birth('items', [id])?.row.type_key;
         return typeof type === 'string' ? type : null;
