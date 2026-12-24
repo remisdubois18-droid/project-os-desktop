@@ -469,7 +469,8 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
       return contributes(author) && !isGone(row) && !row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column)) ? null : { code: 'admin' };
     case 'people': {
       const own = rule.ownName !== undefined && memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName))) === memberNameKey(author.name) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
-      if (own) return null;
+      const mine = rule.ownPerson !== undefined && author.personId !== null && row.key[rule.key.indexOf(rule.ownPerson)] === author.personId;
+      if (own || mine) return null;
       if (isGone(row)) return { code: 'admin' };
       return keepsPeople(author) ? null : { code: 'people' };
     }

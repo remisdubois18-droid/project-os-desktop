@@ -100,4 +100,12 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0007_absorbed',
+    description: 'Mode équipe (D-539) : une autre écriture garde l’identifiant de la fiche fusionnée, pour que chaque ordinateur fasse suivre ses temps',
+    up(db) {
+      // Vide : l'écriture ne vient pas d'une fiche inscrite. L'identifiant seul, jamais autre chose de la fiche fusionnée.
+      db.exec('ALTER TABLE people_aliases ADD COLUMN absorbed_id TEXT;');
+    },
+  },
 ];

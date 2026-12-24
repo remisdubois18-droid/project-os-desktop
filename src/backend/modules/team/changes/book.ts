@@ -12,6 +12,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { closeContent, contentName, openContent } from '../keys/content';
 import { isSignedBy, openOp, readEnvelope, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
+import { timeScopeOf } from './time-scope';
 import { scopesOf, type Keyring, type ScopeKey } from '../keys/scope-keys';
 import type { TeamLog } from '../members/ports';
 import type { TeamMembers } from '../members/service';
@@ -230,7 +231,10 @@ export class TeamBook implements TeamLedger, TeamLog {
     }
   }
   /** Ferme ce qu'un projet a d'écrit ici : un acte qui le concerne pourra le citer. */
-  sealScope(scope: TeamProjectScope): void {
+  sealScope(project: TeamProjectScope): void {
+    for (const scope of [project, timeScopeOf(project)]) this.sealOne(scope);
+  }
+  private sealOne(scope: TeamScope): void {
     const identity = this.identity();
     const state = this.membership.state();
     const key = identity && state && this.membership.ring().current(state, scope);
@@ -472,7 +476,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     const { register } = this.changes;
     const shared = state.listProjects();
     const keys = new Set(shared.map(teamScopeKey));
-    for (const { key, project } of register.scopes()) if (project !== null && !keys.has(key)) this.changes.unfollow(key);
+    for (const { key, scope } of register.scopes()) if (scope.kind === 'project' && !keys.has(key)) this.changes.unfollow(key);
     let more = false;
     for (const scope of shared) {
       const key = teamScopeKey(scope);
@@ -489,7 +493,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     try {
       this.s.tx(() => {
         this.changes.follow(scope, this.hooks.isMine(scope.by));
-        this.chain.dropScope(teamScopeKey(scope));
+        for (const x of [scope, timeScopeOf(scope)]) this.chain.dropScope(teamScopeKey(x));
       });
       return true;
     } catch (e) {

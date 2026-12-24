@@ -17,7 +17,10 @@ import type { Capture } from './capture';
 import type { Catalog, ExchangedTable, Row, UniqueRule, Value } from './catalog';
 import { foldRow, type RowView } from './fold';
 import { homeOf, isForeign } from './ownership';
+import { isCardTable, makeRoom } from './people-cards';
 import { keyOf, keyText, keyValues, type Register } from './register';
+import { erasuresOf } from './time-scope';
+import { keepApart } from './visa-periods';
 
 export interface Place {
   scope: string;
@@ -241,7 +244,7 @@ class Pass {
     this.erasedScopes.set(scope, false);
     const project = this.projects.get(scope);
     if (!project) return false;
-    const purge = this.db.get<{ purge_id: string }>('SELECT purge_id FROM team_purged WHERE id = ? AND scope = ? ORDER BY stamp LIMIT 1', project, scope);
+    const purge = this.db.get<{ purge_id: string }>('SELECT purge_id FROM team_purged WHERE id = ? AND scope = ? ORDER BY stamp LIMIT 1', project, erasuresOf(scope));
     if (!purge) return false;
     this.erasedScopes.set(scope, true);
     for (const t of ['team_aside', 'team_conflicts']) this.db.run(`DELETE FROM ${t} WHERE scope = ?`, scope);
@@ -253,10 +256,12 @@ class Pass {
   }
 
   private runTable(table: ExchangedTable): void {
+    const settled = isCardTable(table.name) ? makeRoom(this.db, this.register, table, [...this.todo.get(table.name)!].map(([key, scope]) => this.entryOf(table, scope, key).want).filter((want) => want !== null)) : null;
     const entries = this.evaluate(table);
     if (table.name === 'items') this.dropOwned('item', table, entries);
     if (table.name === 'survey_defs') this.dropOwned('survey', table, entries);
     this.write(table, entries);
+    settled?.();
     if (table.name === 'items') this.raiseCounters(entries);
     this.note(table, entries);
   }
@@ -285,6 +290,8 @@ class Pass {
     const view = foldRow(table, table.name === 'events' ? writes.filter((w) => w.kind !== 'purge') : writes, this.register.text);
     let want: Row | null = view.presence === 'present' ? { ...view.values } : null;
     if (want && !table.travels(want)) want = null;
+    // Les temps d'une fiche effacée pour de bon partent avec elle, même écrits sans l'avoir su.
+    if (want && table.scope === 'time' && this.purgedIn(erasuresOf(scope)).has(String(want.item_id))) want = null;
     if (want && table.name === 'events') want = this.withoutErased(scope, want);
     if (want && table.scrubbed.length > 0) {
       const ids = new Set(this.purgedIn(scope).keys());
@@ -349,6 +356,10 @@ class Pass {
   /* ---------------------------------------------------------------- Valeurs uniques */
 
   private settleUnique(table: ExchangedTable, rule: UniqueRule, entries: ReadonlyMap<string, Entry>): void {
+    if (rule.kind === 'apart') {
+      const there = (row: Row): string[] => this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE ${rule.per.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...rule.per.map((c) => row[c])).map((r) => keyOf(table, r));
+      return keepApart(rule, entries, there, (key) => void this.enlist(table, key), (e, winner) => this.hide(e, 'twin', winner));
+    }
     const claimOf = (row: Row): string | null => (rule.columns.some((c) => (row[c] ?? null) === null) || ('when' in rule && rule.when && !rule.when(row)) ? null : JSON.stringify(rule.columns.map((c) => row[c])));
     /** Ligne de la base, hors calcul, qui porte déjà cette valeur. */
     const holder = (row: Row): string | null => {
@@ -653,8 +664,9 @@ class Pass {
   private wroteRow(e: Entry, row: Row): void {
     this.written.add(`${e.table.name} ${e.key}`);
     const projectId = this.projects.get(e.scope) ?? null;
-    const kind = e.table.name === 'events' ? String(row.entity_kind) : 'project';
-    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: 'project', entityId: projectId ?? 'team', projectId, action: 'updated' };
+    // Les écrans relisent la liste des personnes quand l'Espace de travail change.
+    const kind = e.table.name === 'events' ? String(row.entity_kind) : isCardTable(e.table.name) ? 'workspace' : 'project';
+    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: kind as EntityKind, entityId: projectId ?? 'team', projectId, action: 'updated' };
     const text = JSON.stringify(notice);
     if (this.told.has(text)) return;
     this.told.add(text);

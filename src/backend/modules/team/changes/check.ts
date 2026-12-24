@@ -1,6 +1,7 @@
 /** Ce qu'un lot reçu a le droit de contenir (D-532), jugé sur lui seul : deux ordinateurs rendent le même verdict. */
 import type { TeamCell, TeamRow, TeamScope } from '../../../../core/contracts/team';
 import type { Catalog, ExchangedTable } from './catalog';
+import { projectOf } from './time-scope';
 
 /** `later` : écrit par une version plus récente ; le lot attend la mise à jour de ce poste. `wrong` : à refuser. */
 export type RowsProblem = 'later' | 'wrong';
@@ -19,14 +20,15 @@ export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly T
 }
 
 function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unknown: RowsProblem): RowsProblem | null {
-  if (!(scope.kind === 'team' ? table.scope === 'team' : scope.kind === 'project' && table.scope === 'project')) return unknown;
+  if (table.scope !== scope.kind) return unknown;
+  const project = projectOf(scope);
   if (row.key.length !== table.key.length) return 'wrong';
-  if (table.name === 'projects' && scope.kind === 'project' && row.key[0] !== scope.id) return 'wrong';
+  if (table.name === 'projects' && row.key[0] !== project) return 'wrong';
   const direct = table.paths[0] && !table.paths[0].via && table.name !== 'projects' ? table.paths[0].column : null;
   // Un projet partagé ne quitte l'équipe qu'effacé pour de bon ; le Journal ne perd pas de ligne.
   if (row.kind === 'delete' && (table.name === 'projects' || table.name === 'events')) return 'wrong';
   // La clé porte parfois le projet : une ligne d'un autre projet n'a rien à faire ici.
-  if (direct !== null && scope.kind === 'project' && table.key.includes(direct) && row.key[table.key.indexOf(direct)] !== scope.id) return 'wrong';
+  if (direct !== null && table.key.includes(direct) && row.key[table.key.indexOf(direct)] !== project) return 'wrong';
   const whole = new Map<string, TeamCell>();
   for (const cell of row.cells) {
     if (!table.columns.includes(cell.column)) return unknown;
@@ -40,7 +42,7 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
     return cell && 'value' in cell ? cell.value : undefined;
   };
   if (table.key.some((c, i) => value(c) !== row.key[i])) return 'wrong';
-  return direct !== null && scope.kind === 'project' && value(direct) !== scope.id ? 'wrong' : null;
+  return direct !== null && value(direct) !== project ? 'wrong' : null;
 }
 
 /** Un numéro plus grand n'est pas une saisie : il empêcherait de donner le suivant. */

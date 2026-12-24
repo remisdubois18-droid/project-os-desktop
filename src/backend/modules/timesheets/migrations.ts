@@ -120,4 +120,12 @@ export const timesheetsMigrations: Migration[] = [
       db.exec(`ALTER TABLE timesheets_visas DROP COLUMN created_by_account_id;`);
     },
   },
+  {
+    id: 'timesheets.0006_visa_covered',
+    description: 'Mode équipe (D-539) : un visa garde les quantités qu’il a validées, pour dire si des temps saisis sans être connus de son auteur les changent',
+    up(db) {
+      // JSON : identifiant d'élément et unité → quantité visée. Vide : visa posé avant cette colonne, ou refus ; il vaut tel quel.
+      db.exec('ALTER TABLE timesheets_visas ADD COLUMN covered TEXT CHECK (covered IS NULL OR json_valid(covered));');
+    },
+  },
 ];

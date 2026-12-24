@@ -185,6 +185,8 @@ export interface TeamTableRule {
   who: TeamTableWho;
   /** Colonne du nom de la personne : chacun change aussi ses propres lignes. */
   ownName?: string;
+  /** Colonne de clé qui désigne la fiche de la personne : chacun change aussi les siennes. */
+  ownPerson?: string;
   /** Version publiée : elle ne se recrée jamais, et ces colonnes n'y changent plus, administrateur compris. */
   published?: readonly string[];
   /** Colonnes que change aussi qui peut ajouter. */
@@ -200,7 +202,7 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'people' },
   people_aliases: { key: ['alias'], who: 'people' },
-  people_distinct: { key: ['name_a', 'name_b'], who: 'people' },
+  resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'people', ownPerson: 'person_id' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },
@@ -266,7 +268,7 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   document_template_links: 'choix de modèle de cet ordinateur',
   resources_rates: 'taux des personnes : jamais échangés sans l’accord du propriétaire',
   resources_known_people: 'noms déjà vus sur cet ordinateur',
-  resources_capacities: 'capacités : lot 9 (D-539)',
+  people_distinct: 'rapprochements de noms écartés dans la liste de cet ordinateur',
   portfolio_scores: 'priorités du portefeuille : la Lecture d’un projet ne doit pas les ouvrir',
   portfolio_programs: 'pilotage du portefeuille, non échangé',
   portfolio_project_class: 'pilotage du portefeuille, non échangé',

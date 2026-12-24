@@ -10,6 +10,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
 import { openTeamChanges, teamChangesOf } from './changes/service';
+import { timeScopeOf } from './changes/time-scope';
 import { readIdentity } from './keys/identity';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
@@ -39,6 +40,7 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
   const early = new Membership(session, NO_VAULT);
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
+  changes.forTeam(() => early.self()?.team_id ?? '');
   provideTeam(session, teamReader(session, early));
 }
 
@@ -83,7 +85,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
         // Ce qui a été écrit ici se cite par son empreinte : il faut le fermer d'abord.
         if (scope?.kind === 'project') book.sealScope(scope);
         const heads = book.received(key);
-        if (!heads && state.listProjects().some((p) => teamScopeKey(p) === key)) throw new PosError('CONFLICT', 'Cet ordinateur n’a pas encore lu tout ce projet partagé. Laissez un échange se faire, puis recommencez.');
+        if (!heads && state.listProjects().some((p) => teamScopeKey(p) === key || teamScopeKey(timeScopeOf(p)) === key)) throw new PosError('CONFLICT', 'Cet ordinateur n’a pas encore lu tout ce projet partagé. Laissez un échange se faire, puis recommencez.');
         return heads ?? {};
       },
       preview: (acts) => stateOf([...read().ops, { deviceId: self.device_id, ...changes.draft(), sha256: 'à venir', acts }]),
