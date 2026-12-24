@@ -19,7 +19,7 @@ import { serializeEffects, type EffectCard } from '../../../../core/domain/autom
 import { findType } from '../../../../core/domain/method-model';
 import { isWorkday } from '../../../../core/domain/workdays';
 import { LENT_REASON, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
-import { refusalText, runTemplateCard, type CopyCall } from './card-copy-run';
+import { refusalOf, runTemplateCard, type CopyCall } from './card-copy-run';
 import { leftFieldNames } from './kanban-template-messages';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard } from './automation-repeat-messages';
 
@@ -70,7 +70,7 @@ export interface OpenResult {
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
   const err = e as { code?: unknown; details?: { reason?: unknown } | null };
-  return { message: refusalText(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
+  return { message: refusalOf(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 
 const emptyResult = (): OpenResult => ({ created: [], missed: [], notApplicable: [], over: 0, failures: [], stopped: false });
