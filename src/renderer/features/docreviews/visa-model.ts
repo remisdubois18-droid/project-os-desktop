@@ -46,7 +46,11 @@ export const VISAS_END_TEXT: Readonly<Record<VisaEnd, string>> = {
 };
 export const VISAS_REVIEWERS_FIXED = 'Les relecteurs sont nommés à l’ouverture : pour en changer, retirez le circuit et ouvrez-en un autre.';
 
-export type VisaAction = 'inscribe' | 'change';
+/** `give` et `changeOwn` : le visa de la personne de cet ordinateur, dans un projet partagé (D-535). */
+export type VisaAction = 'inscribe' | 'change' | 'give' | 'changeOwn';
+export const isOwnAction = (action: VisaAction): boolean => action === 'give' || action === 'changeOwn';
+export const isChangeAction = (action: VisaAction): boolean => action === 'change' || action === 'changeOwn';
+export const VISAS_TEAM_HINT = 'Un membre de l’équipe donne son visa lui-même : reprenez son nom exact. Pour une autre personne, vous inscrirez le visa reçu avec sa source.';
 
 export interface VisaDraft {
   verdict: VisaVerdict;
@@ -160,13 +164,18 @@ export function changedText(r: DocReviewReviewer, formatDate: (iso: string) => s
 /** Gestes proposés pour un relecteur, d'après les gardes rendues par le noyau. */
 export function reviewerActions(r: DocReviewReviewer): { action: VisaAction; label: string }[] {
   const out: { action: VisaAction; label: string }[] = [];
+  if (r.mine) {
+    if (r.canGive) out.push({ action: 'give', label: 'Donner mon visa' });
+    if (r.canChange) out.push({ action: 'changeOwn', label: 'Changer mon visa' });
+    return out;
+  }
   if (r.canInscribe) out.push({ action: 'inscribe', label: `Inscrire le visa reçu de ${r.name}` });
   if (r.canChange) out.push({ action: 'change', label: `Changer le visa reçu de ${r.name}` });
   return out;
 }
 
 export const visaFormTitle = (action: VisaAction, name: string): string =>
-  action === 'inscribe' ? `Inscrire le visa reçu de ${name}` : `Changer le visa de ${name}`;
+  action === 'give' ? 'Donner mon visa' : action === 'changeOwn' ? 'Changer mon visa' : action === 'inscribe' ? `Inscrire le visa reçu de ${name}` : `Changer le visa de ${name}`;
 
 /**
  * Premier manque d'un brouillon de visa, avec les phrases du noyau ; `null` : rien à redire avant l'appel. `dates` (j4b) : jour
@@ -175,10 +184,11 @@ export const visaFormTitle = (action: VisaAction, name: string): string =>
 export function checkVisaDraft(action: VisaAction, d: VisaDraft, dates?: { today: string; openedOn: string | null }): FieldIssue | null {
   const reason = checkVisaText(d.verdict, d.reason);
   if (!reason.ok) return { path: reason.path ?? 'reason', message: reason.message };
-  if (action === 'change') {
+  if (isChangeAction(action)) {
     const cause = checkCause(d.cause);
     if (!cause.ok) return { path: 'cause', message: cause.message };
   }
+  if (isOwnAction(action)) return null;
   if (action === 'inscribe' || normalizeReviewText(d.source) !== '') {
     const source = checkSource(d.source);
     if (!source.ok) return { path: 'source', message: source.message };
@@ -199,8 +209,12 @@ const receivedOnParam = (d: VisaDraft, today: string | undefined): { receivedOn?
  */
 export function visaParams(action: 'inscribe', reviewerId: string, d: VisaDraft, extra?: VisaExtra): ApiParams<'docReview.inscribeVisa'>;
 export function visaParams(action: 'change', reviewerId: string, d: VisaDraft, extra?: VisaExtra): ApiParams<'docReview.changeVisa'>;
+export function visaParams(action: 'give', reviewerId: string, d: VisaDraft): ApiParams<'docReview.giveVisa'>;
+export function visaParams(action: 'changeOwn', reviewerId: string, d: VisaDraft): ApiParams<'docReview.changeVisa'>;
 export function visaParams(action: VisaAction, reviewerId: string, d: VisaDraft, extra?: VisaExtra): Record<string, unknown> {
   const reason = normalizeReviewText(d.reason) === '' ? {} : { reason: d.reason };
+  if (action === 'give') return { reviewerId, verdict: d.verdict, ...reason };
+  if (action === 'changeOwn') return { reviewerId, verdict: d.verdict, ...reason, cause: d.cause };
   if (action === 'inscribe') return { reviewerId, verdict: d.verdict, ...reason, source: d.source, ...receivedOnParam(d, extra?.today) };
   return { reviewerId, verdict: d.verdict, ...reason, cause: d.cause, ...(normalizeReviewText(d.source) !== '' ? { source: d.source } : {}), ...receivedOnParam(d, extra?.today) };
 }

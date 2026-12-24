@@ -7,7 +7,7 @@ import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
 import { plural } from '../domain/text';
 import { sameName } from '../domain/workcal-resolve';
-import { memberNameKey } from '../team/rights/judge';
+import { memberNameKey, refusalMessage } from '../team/rights/judge';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
 export const VISA_VERDICTS = ['favorable', 'favorable_with_reserves', 'unfavorable'] as const;
@@ -114,17 +114,37 @@ const ended = (circuit: CircuitFacts): ReviewRefusal | null =>
 /** Seule la personne qui a ouvert le circuit inscrit un visa reçu. */
 export const isOpener = (circuit: CircuitFacts, actorId: string): boolean => circuit.createdByActorId !== '' && circuit.createdByActorId === actorId;
 
-/** Dans un projet partagé, chaque relecteur inscrit aussi son propre visa, et la personne responsable celui de tous (D-535). */
+/**
+ * La personne de cet ordinateur dans un projet partagé (D-535) : un relecteur membre de l'équipe donne son visa lui-même, ou la personne responsable
+ * inscrit celui qu'elle a reçu. Mêmes noms que le jugement des lots.
+ */
 export interface TeamStanding {
   name: string;
   owner: boolean;
+  /** Noms des autres membres, par `memberNameKey`. */
+  others: ReadonlySet<string>;
 }
-const mayInscribe = (circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null): boolean =>
-  isOpener(circuit, actorId) || (team !== null && (team.owner || memberNameKey(team.name) === memberNameKey(reviewer.name)));
+export const isOwnVisa = (reviewer: Pick<ReviewerFacts, 'name'>, team: TeamStanding | null): boolean => team !== null && memberNameKey(team.name) === memberNameKey(reviewer.name);
+
+const mayInscribe = (circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null): ReviewRefusal | null => {
+  if (team?.owner || isOwnVisa(reviewer, team)) return null;
+  if (team?.others.has(memberNameKey(reviewer.name))) return refuse('FORBIDDEN', refusalMessage({ code: 'notReviewer' }));
+  return isOpener(circuit, actorId) ? null : refuse('FORBIDDEN', 'Seule la personne qui a ouvert le circuit inscrit un visa reçu.');
+};
+
+/** Donner son propre visa : seulement dans un projet partagé, où l'ordinateur qui l'envoie est reconnu. */
+export function guardGive(circuit: CircuitFacts, reviewer: ReviewerFacts, waitsFor: string | null, team: TeamStanding | null): ReviewCheck<null> {
+  if (team === null) return refuse('FORBIDDEN', 'Ce projet n’est pas partagé : inscrivez le visa reçu, avec sa source.');
+  if (!isOwnVisa(reviewer, team)) return refuse('FORBIDDEN', refusalMessage({ code: 'notReviewer' }));
+  return awaited(circuit, reviewer, waitsFor);
+}
 
 /** Inscrire un visa reçu. `waitsFor` (D-610) : nom du relecteur dont le visa doit venir d'abord ; `null` : aucun. `team` : `null` hors d'un projet partagé. */
 export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, waitsFor: string | null = null, team: TeamStanding | null = null): ReviewCheck<null> {
-  if (!mayInscribe(circuit, reviewer, actorId, team)) return refuse('FORBIDDEN', 'Seule la personne qui a ouvert le circuit inscrit un visa reçu.');
+  return mayInscribe(circuit, reviewer, actorId, team) ?? awaited(circuit, reviewer, waitsFor);
+}
+
+function awaited(circuit: CircuitFacts, reviewer: ReviewerFacts, waitsFor: string | null): ReviewCheck<null> {
   const over = ended(circuit);
   if (over) return over;
   if (reviewer.verdict !== null) return refuse('IMMUTABLE', `Le visa de ${reviewer.name} est déjà inscrit : pour le changer, utilisez « Changer ce visa » et dites la cause du changement.`);
@@ -132,9 +152,9 @@ export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, ac
   return PASS;
 }
 
-/** Changer un visa en place. */
+/** Changer un visa en place : qui l'a inscrit, ou, dans un projet partagé, le relecteur lui-même. */
 export function guardChange(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null = null): ReviewCheck<null> {
-  if (!mayInscribe(circuit, reviewer, actorId, team) || reviewer.givenByActorId !== actorId) {
+  if (!isOwnVisa(reviewer, team) && (mayInscribe(circuit, reviewer, actorId, team) || reviewer.givenByActorId !== actorId)) {
     return refuse('FORBIDDEN', `Le visa reçu de ${reviewer.name} ne se change que par la personne qui a ouvert le circuit et qui l’avait inscrit.`);
   }
   const over = ended(circuit);
@@ -191,7 +211,7 @@ export interface VisaLineInput {
   date: string;
 }
 
-/** Phrase d'un visa. Un visa inscrit n'est **jamais** présenté comme posé par le relecteur ; `inscribed` faux : ligne ancienne seulement. */
+/** Phrase d'un visa. Un visa inscrit n'est **jamais** présenté comme posé par le relecteur ; `inscribed` faux : donné par le relecteur lui-même (D-535), ou ligne ancienne. */
 export function visaLine(v: VisaLineInput): string {
   const head = `Visa de ${v.name} : ${VISA_LABELS[v.verdict]}`;
   if (!v.inscribed) return `${head}, posé par ${v.byName} le ${v.date}`;
@@ -205,7 +225,8 @@ const givenOnWords = (receivedOn: string | null | undefined): string => (receive
 export type ReviewEventFacts =
   | { kind: 'opened'; version: number; reviewers: number; dueOn: string | null }
   | { kind: 'visaInscribed'; version: number; name: string; verdict: VisaVerdict; reason: string | null; source: string | null; receivedOn?: string | null }
-  | { kind: 'visaChanged'; version: number; name: string; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null; receivedOn?: string | null }
+  | { kind: 'visaGiven'; version: number; name: string; verdict: VisaVerdict; reason: string | null }
+  | { kind: 'visaChanged'; own?: boolean; version: number; name: string; before: VisaVerdict | null; verdict: VisaVerdict; reason: string | null; cause: string; source: string | null; receivedOn?: string | null }
   | { kind: 'closed' | 'withdrawn'; version: number };
 
 /**
@@ -219,8 +240,10 @@ export function reviewEventSummary(e: ReviewEventFacts): string {
       return `Circuit de visa ouvert sur la version ${e.version} : ${plural(e.reviewers, 'relecteur', 'relecteurs')}${e.dueOn ? `, visas souhaités pour le ${e.dueOn.split('-').reverse().join('/')}` : ''}`;
     case 'visaInscribed':
       return `Visa reçu de ${e.name} inscrit ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
+    case 'visaGiven':
+      return `Visa donné par ${e.name} ${on} : ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''}`;
     case 'visaChanged':
-      return `Visa reçu de ${e.name} changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
+      return `${e.own ? 'Visa' : 'Visa reçu'} de ${e.name} changé ${on} : ${e.before ? VISA_LABELS[e.before] : 'aucun'} → ${VISA_LABELS[e.verdict]}${e.reason ? ` — motif : ${e.reason}` : ''} — cause : ${e.cause}${e.source ? ` — source : ${e.source}` : ''}${givenOnWords(e.receivedOn)}`;
     case 'closed':
       return `Circuit de visa clos ${on}`;
     case 'withdrawn':
@@ -231,6 +254,10 @@ export function reviewEventSummary(e: ReviewEventFacts): string {
 /** Limite dite à l'écran. */
 export const VISA_LIMIT_MESSAGE =
   'Chaque visa est un visa reçu, inscrit sous le nom de votre profil avec sa source. Le logiciel ne peut pas prouver que le relecteur l’a lui-même donné.';
+
+/** La même limite dans un projet partagé : le visa d'un membre vient de son ordinateur (D-535). */
+export const VISA_TEAM_LIMIT_MESSAGE =
+  'Un membre de l’équipe donne son visa depuis son ordinateur. Celui d’une autre personne est inscrit avec sa source, sans preuve qu’elle l’a donné.';
 
 /* ------------------------------------------------------------------ Rôle au moment du visa et date déclarée (mandat D-288, j4b) */
 

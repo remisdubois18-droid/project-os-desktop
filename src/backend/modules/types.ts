@@ -329,6 +329,8 @@ export interface BackendModule {
    * `team`. Le noyau refuse d'après lui toute écriture à une personne en Lecture ; le détail par rubrique se juge à la validation.
    */
   teamRightsOf?(session: WorkspaceSession, projectId: string): ProjectTeamRights | null;
+  /** Qui est qui dans un projet partagé, comme les droits le jugent (D-535) ; `null` : projet non partagé. Fourni par `team`. */
+  teamNamesOf?(session: WorkspaceSession, projectId: string): ProjectTeamNames | null;
   /**
    * Garde fournie par le module, appelée pour chaque appel d'API de tous les modules (les réunions s'en servent pour
    * refuser la clôture d'une réunion par un autre chemin que le leur).
@@ -364,6 +366,15 @@ export interface ItemHooks {
 export type LentWriteGate = (session: WorkspaceSession, projectId: string) => void;
 /** Droits d'équipe d'un projet (D-535) ; `null` : rien n'est limité. */
 export type TeamRightsOf = (session: WorkspaceSession, projectId: string) => ProjectTeamRights | null;
+export interface ProjectTeamNames {
+  /** Nom de la personne de cet ordinateur dans l'équipe. */
+  mine: string;
+  /** Noms des autres membres de l'équipe, par `memberNameKey`. */
+  others: ReadonlySet<string>;
+  /** Noms des membres qui ont accès au projet, à proposer. */
+  members: string[];
+}
+export type TeamNamesOf = (session: WorkspaceSession, projectId: string) => ProjectTeamNames | null;
 /** Une copie rendue (F3D) : à qui (nom nettoyé), quand, et si le fichier de retour est écrit. */
 export interface HandedBackInfo {
   to: string | null;
