@@ -27,5 +27,5 @@ légende doivent être d'accord, les noms d'exemple neutres.
 2. Citez `images/img-<sujet>.webp` dans le chapitre, juste après la phrase qu'elle illustre, avec une légende qui dit ce qu'on voit.
 3. Lancez `node scripts/guide-captures.mjs --seulement img-<sujet>`, puis ouvrez l'image.
 
-Règles : un écran rempli de façon crédible, le sujet visible, aucun message de passage, et **jamais de nom réel** (ville, mairie, organisme,
+Règles : un écran rempli de façon crédible, le sujet visible, aucun message de passage, et **jamais de nom réel** (commune, organisme,
 personne). Project OS sert à tout le monde.
