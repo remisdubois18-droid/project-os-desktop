@@ -104,6 +104,11 @@ export class DesktopReminders {
     return this.show(`${plural(count, 'rappel demandé', 'rappels demandés')} pour maintenant`);
   }
 
+  /** Mentions, éléments confiés et réponses arrivés d'un collègue (D-540) : un nombre, jamais qui ni quoi. */
+  notifyForYou(count: number): { shown: boolean; reason?: DesktopReminderSkip } {
+    return this.show(plural(count, 'nouveauté pour vous', 'nouveautés pour vous'));
+  }
+
   /** Heure du prochain rappel posé, donnée par l'écran tant que l'Espace de travail est ouvert (D-602). En mémoire seulement. */
   expectPersonal(at: string | null): { at: string | null } {
     this.personalAt = at;

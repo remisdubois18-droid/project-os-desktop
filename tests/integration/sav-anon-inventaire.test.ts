@@ -90,6 +90,8 @@ const TABLES_FIGEES = [
   'team_files_sent', 'team_files_awaited', 'team_files_known', 'team_files_doubted', 'team_files_posed',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
+  // D-537 : saisies à vérifier.
+  'team_review_kept', 'team_review_read', 'team_review_redone',
 ];
 
 /**
@@ -155,6 +157,9 @@ const HORS_EXPORT: Record<string, string> = {
   team_files_known: 'fichiers déjà échangés par ce poste, par projet (D-538)',
   team_files_doubted: 'fichiers cités par l’équipe et pas encore reçus sur ce poste, par empreinte',
   team_files_posed: 'pièces jointes reçues de l’équipe et posées sur ce poste (D-538)',
+  team_review_kept: 'lignes gardées malgré une suppression, à lire par la personne (D-537)',
+  team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
+  team_review_redone: 'identifiant neuf d’une création refusée puis proposée à nouveau (D-537)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -480,6 +485,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     position: NOMBRE,
     since: DATE,
     rev: REV,
+    device: technique('ordinateur de l’équipe : identifiant tiré au hasard'),
     created_at: DATE,
     updated_at: DATE,
     removed_at: DATE,
@@ -722,6 +728,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     version_id: ID,
     version: NOMBRE,
     due_on: DATE,
+    in_turn: ETAT,
     state: ETAT,
     created_at: DATE,
     ended_at: DATE,

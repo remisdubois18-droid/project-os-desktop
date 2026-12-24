@@ -3,6 +3,8 @@
  * Le bouton passe par « Effacer » du bandeau du filtre, qui rend le focus à « Filtrer ».
  */
 import { Button } from '../../../components/ui';
+import { VIEW_CONDITION_LIFT } from './kanban-filter-messages';
+import type { ViewConditionInfo } from './use-view-condition';
 
 export const CLEAR_FILTER = 'Effacer le filtre';
 
@@ -12,6 +14,18 @@ export function FilterHidesAll({ text }: { text: string }) {
       {text}{' '}
       <Button size="sm" onClick={(e) => e.currentTarget.closest('[data-filter-frame]')?.querySelector<HTMLElement>('[data-testid="kanban-filter-clear"]')?.click()}>
         {CLEAR_FILTER}
+      </Button>
+    </p>
+  );
+}
+
+/** D-597 : la condition de la vue ne laisse rien à montrer ; le geste qui rend tout est ici. */
+export function ViewHidesAll({ text, condition }: { text: string; condition: ViewConditionInfo | null | undefined }) {
+  return (
+    <p className="muted" role="status" data-testid="view-condition-empty">
+      {text}{' '}
+      <Button size="sm" onClick={() => condition?.setOn(false)}>
+        {VIEW_CONDITION_LIFT}
       </Button>
     </p>
   );

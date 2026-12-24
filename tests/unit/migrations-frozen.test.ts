@@ -252,6 +252,8 @@ const INTEGRATED: Record<string, string> = {
   // BAO-21 étape 3 (2026-11-27, D-274) : circuit de visa d'un document, tables répliquées de portée projet (ajout seul).
   'docreviews.0001_init': '8acd0e06bb42cfb7df232440f525378625a3963c287eda1564a87498236e36a6',
   'docreviews.0002_visa_releve': 'c368b24450e36d8a9af040b23ddf916bffd565f134752c4815289d4d6efafcbf',
+  // D-610 (2026-12-24) : relecteurs l'un après l'autre, une colonne ajoutée.
+  'docreviews.0003_un_par_un': '55938f5f1a653e6a613ae68da6591e3c9c1fedc8e3d40ed8c77fa179fa5d38d5',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
@@ -494,12 +496,16 @@ const INTEGRATED: Record<string, string> = {
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
   'flows.0001_init': '1a54969d1abf043f46aa50e03220314407f782001969709ab2be21c56294c4c4',
+  // Projet partagé : l'ordinateur chargé des échéances ; colonne vide, aucune lecture.
+  'flows.0002_device': '07942f033da00849c34d9208c2c3c488c32680fdb9aade470dc493d9332337b7',
   // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   'team.0801_files': 'c365f3e2fd7d3465d1692c2864954647caaea38760b97bf1c005648cacbd0f0f',
+  // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
+  'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
 };
 
 /**

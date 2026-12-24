@@ -23,10 +23,22 @@ import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/pla
 /** Avant l'arrivée du coffre : calculer l'équipe n'en demande aucun secret. */
 const NO_VAULT: SecretStore = { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] };
 const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.';
-/** Coffre verrouillé : on regarde de temps en temps s'il a été ouvert. */
+const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
+/** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
 export const VAULT_LOOK = { everyMs: 15_000 };
 /** Fichier attendu que personne n'a encore déposé. */
 export const FILES_LOOK = { firstMs: 10_000, atMostMs: 5 * 60_000 };
+
+/** Ce que la personne lit quand ce geste est refusé. */
+const reasonOf = (work: () => unknown): string | null => {
+  try {
+    work();
+    return null;
+  } catch (e) {
+    if (PosError.is(e)) return e.message;
+    throw e;
+  }
+};
 
 interface Wired {
   book: TeamBook;
@@ -114,17 +126,20 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     if (session.inBatch || session.db.inTransaction) return void (timer = setTimeout(() => align(again), 100)).unref();
     const self = membership.self();
     const { state } = membership.identityState();
-    // Une base venue d'un autre ordinateur n'écrit jamais dans le sous-dossier du premier.
-    // Équipe quittée : le poste oublie la place. Une création coupée le garde, pour se reprendre.
+    // Équipe quittée : le poste oublie la place.
     if (!self && forgetting) stopTeamExchange(ctx, session);
     forgetting = false;
-    if (!self || (state !== 'ready' && state !== 'locked')) return void (exchange().deviceId !== null && exchange().stop());
-    if (state === 'locked') (timer = setTimeout(() => align(), VAULT_LOOK.everyMs)).unref();
+    // La création a abouti.
+    if (self && ctx.app.settings.get().teamStarting[session.info.id]?.teamId === self.team_id) ctx.app.settings.update((draft) => void delete draft.teamStarting[session.info.id]);
+    if (!self) return void (exchange().deviceId !== null && exchange().stop());
+    // Verrouillé ou hors service, le coffre peut revenir sans prévenir.
+    if (state === 'locked' || state === 'unavailable') (timer = setTimeout(() => align(), VAULT_LOOK.everyMs)).unref();
     const key = `${self.device_id} ${self.status} ${state}`;
     if (!again && running === key && exchange().deviceId === self.device_id) return;
     running = key;
     book.resume();
-    startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, ledger: book }, state === 'locked' ? LOCKED : null);
+    // Sans ses clés, rien ne part ni n'arrive : une base venue d'un autre ordinateur n'écrit jamais dans le sous-dossier du premier.
+    startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, ledger: book }, state === 'locked' ? LOCKED : state === 'unavailable' ? OUT_OF_SERVICE : reasonOf(() => membership.identity()));
   };
   let running = '';
   let filesTimer: NodeJS.Timeout | undefined;

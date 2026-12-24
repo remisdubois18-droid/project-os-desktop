@@ -9,7 +9,9 @@ import { joinSpans, oneLineText, spanOf } from './native-spans';
 
 /** Taille du fichier : bien au-delà de ce qu'une page peut contenir, et lue d'un coup. */
 export const PAGE_FILE_MAX_BYTES = 2 * 1024 * 1024;
-export const PAGE_FILE_EXTENSIONS = ['md', 'markdown', 'txt'] as const;
+/** Fichier OpenDocument : ses images comptent dans sa taille, son texte garde la même limite. */
+export const PAGE_PACKAGE_MAX_BYTES = 20 * 1024 * 1024;
+export const PAGE_FILE_EXTENSIONS = ['md', 'markdown', 'txt', 'html', 'htm', 'odt'] as const;
 
 export interface ImportedPage {
   /** Titre lu dans le fichier (premier titre de Markdown) ; `null` : aucun, le nom du fichier sert. */
@@ -19,8 +21,8 @@ export interface ImportedPage {
   losses: string[];
 }
 
-type Loss = 'image' | 'link' | 'head' | 'comment' | 'plain' | 'cells' | 'quote' | 'number';
-type Lost = Set<Loss>;
+export type Loss = 'image' | 'link' | 'head' | 'comment' | 'plain' | 'cells' | 'quote' | 'number' | 'media' | 'around' | 'hidden' | 'merged' | 'color' | 'toc' | 'note' | 'changes' | 'field' | 'running';
+export type Lost = Set<Loss>;
 const LOST: Record<Loss, string> = {
   image: 'les images sont remplacées par leur description',
   link: 'certaines adresses de lien ne sont pas permises : seul leur texte est gardé',
@@ -30,6 +32,16 @@ const LOST: Record<Loss, string> = {
   cells: 'les cellules en trop d’un tableau ne sont pas reprises',
   quote: 'une liste, un titre ou du code placé dans une citation devient du texte',
   number: 'une liste numérotée interrompue recommence à 1',
+  media: 'les vidéos et les contenus intégrés ne sont pas repris',
+  around: 'le menu, l’en-tête et le pied de la page web ne sont pas repris',
+  hidden: 'les passages masqués ne sont pas repris',
+  merged: 'les cellules fusionnées d’un tableau sont séparées',
+  color: 'les couleurs ne sont pas reprises',
+  toc: 'le sommaire n’est pas repris : la page a son propre plan',
+  note: 'les notes de bas de page sont écrites dans le texte, entre parenthèses',
+  changes: 'les modifications suivies sont reprises comme acceptées',
+  field: 'les cases et champs de formulaire ne sont pas repris',
+  running: 'l’en-tête et le pied de page ne sont pas repris',
 };
 
 const DELIMITERS: readonly [string, NativeFormat][] = [['**', 'strong'], ['__', 'strong'], ['~~', 's'], ['*', 'em'], ['_', 'em']];
@@ -205,6 +217,23 @@ const cellsOf = (line: string): string[] => {
   return cells;
 };
 
+export type FoundHeading = { level: number; block: Extract<NativeEditBlock, { kind: 'title' | 'heading' }> };
+
+/** Fin d'une lecture : titre de la page, niveaux des intertitres ramenés de 1 à 3, pertes en phrases. */
+export function settled(title: string | null, blocks: NativeEditBlock[], headings: FoundHeading[], lost: Lost): ImportedPage {
+  // Un seul titre de premier niveau, en tête : c'est celui de la page, les autres montent d'un cran.
+  const first = headings[0];
+  const own = first !== undefined && blocks[0] === first.block && first.level <= 1 && headings.filter((x) => x.level === first.level).length === 1;
+  if (own) {
+    title = first.block.text;
+    blocks.shift();
+    headings.shift();
+  }
+  const top = headings.reduce((n, x) => Math.min(n, x.level), 6);
+  for (const x of headings) x.block.level = Math.min(3, x.level - top + 1) as 1 | 2 | 3;
+  return { title, blocks, losses: [...lost].map((k) => LOST[k]) };
+}
+
 export function pageFromMarkdown(source: string): ImportedPage {
   const lost: Lost = new Set();
   let lines = clean(source).split('\n');
@@ -225,7 +254,7 @@ export function pageFromMarkdown(source: string): ImportedPage {
     const plain = spans.map((s) => s.text).join('');
     if (plain.trim() || role) blocks.push({ kind: 'text', text: plain, spans, ...(role ? { role } : {}), ...(depth ? { depth } : {}) });
   };
-  const headings: { level: number; block: Extract<NativeEditBlock, { kind: 'title' | 'heading' }> }[] = [];
+  const headings: FoundHeading[] = [];
   const heading = (level: number, raw: string) => {
     const block = { kind: 'heading' as const, text: oneLineText(plainOf(withoutClosing(raw), lost)) };
     if (!block.text) return;
@@ -354,17 +383,7 @@ export function pageFromMarkdown(source: string): ImportedPage {
       }
     }
   }
-  // Un seul titre de premier niveau, en tête : c'est celui de la page, les autres montent d'un cran.
-  const first = headings[0];
-  const own = first !== undefined && blocks[0] === first.block && headings.filter((x) => x.level === 1).length <= 1 && first.level === 1;
-  if (own) {
-    title = first.block.text;
-    blocks.shift();
-    headings.shift();
-  }
-  const top = headings.reduce((n, x) => Math.min(n, x.level), 6);
-  for (const x of headings) x.block.level = Math.min(3, x.level - top + 1) as 1 | 2 | 3;
-  return { title, blocks, losses: [...lost].map((k) => LOST[k]) };
+  return settled(title, blocks, headings, lost);
 }
 
 /** Une ligne commence-t-elle un autre bloc que le paragraphe en cours ? */
