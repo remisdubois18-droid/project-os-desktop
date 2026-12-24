@@ -37,8 +37,8 @@ test('D-613 : plusieurs personnes', async () => {
   const definition: MethodDefinition = {
     ...draft.definition,
     workflows,
-    objectTypes: objectTypes.map(({ rollups: _r, ...t }) => (t.key === 'action' ? { ...t, fields: [{ key: 'participants', label: 'Participants', type: 'text' }] } : t)),
-    views: [{ key: 'toutes', label: 'Toutes', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'participants'] }, { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['action'] }],
+    objectTypes: objectTypes.map(({ rollups: _r, ...t }) => (t.key === 'action' ? { ...t, roles: { due: 'echeance' }, fields: [{ key: 'participants', label: 'Participants', type: 'text' }, { key: 'echeance', label: 'Échéance', type: 'date' }] } : t)),
+    views: [{ key: 'toutes', label: 'Toutes', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'participants'] }, { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['action'] }, { key: 'frise', label: 'Frise', kind: 'timeline', typeKeys: ['action'] }],
   };
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
 
@@ -58,7 +58,7 @@ test('D-613 : plusieurs personnes', async () => {
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
 
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: draft.key });
-  const item = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Atelier', fields: { participants: ['Alex Durand'] } });
+  const item = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Atelier', fields: { participants: ['Alex Durand'], echeance: '2026-12-30' } });
   const cites = async () => (await api<{ fields: Record<string, unknown> }>(page, 'items.get', { id: item.id })).fields.participants;
 
   await ouvrirProjet(page, 'Chantier');
@@ -129,5 +129,12 @@ test('D-613 : plusieurs personnes', async () => {
   await page.keyboard.type('Relecture');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: project.id })).find((i) => i.title === 'Relecture')?.fields.participants).toEqual(['Zoe Martin']);
+
+  // Frise du Planning : la barre est sous chacune de ses personnes.
+  await ongletProjet(page, 'Frise', { exact: true });
+  await page.getByRole('radiogroup', { name: 'Regrouper par' }).getByRole('radio', { name: 'Participants' }).check();
+  for (const nom of ['Alex Durand', 'Sam Petit']) await expect(page.getByRole('group', { name: `Participants : ${nom} · 1 élément` }).locator('.timeline-bar')).toHaveCount(1);
+  await expect(page.getByText('Un élément qui cite plusieurs personnes apparaît dans le groupe de chacune.')).toBeVisible();
+  await shot(page, 'd613-05-frise');
   await app.close();
 });
