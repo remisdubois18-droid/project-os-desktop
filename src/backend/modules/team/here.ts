@@ -191,6 +191,10 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
       forgetting = true;
       setImmediate(() => align());
     },
+    read: () => {
+      align();
+      return exchange().readNow();
+    },
     soon: () => {
       align();
       exchange().soon();

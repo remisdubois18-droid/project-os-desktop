@@ -201,3 +201,91 @@ for (const signe of [false, true]) it(`retour avec la feuille : le dossier chang
   expect((await neuf.call('team.overview')).kind, await etape(neuf).catch(() => '')).toBe('active');
   expect(await postes(bo)).toEqual(['Poste Neuf']);
 }, 60_000);
+
+/** Bo, administrateur, a annulé sa feuille ; quelqu'un l'emploie depuis une copie d'avant, puis tout arrive dans le vrai dossier. */
+async function feuilleDeBo() {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo, true);
+  const papier = await imprime(bo);
+  await tour(ana, bo);
+  const { id } = (await feuilleDe(bo, 'Bo'))!;
+  const copie = join(env.root, 'copie');
+  cpSync(dossier, copie, { recursive: true });
+  await bo.call('team.sheetCancel', { sheetId: id });
+  await tour(bo, ana);
+  const rapporte = (o: Ordinateur) => { for (const d of [id, soi(o).device_id]) cpSync(join(copie, '.project-os-equipe', d), join(dossier, '.project-os-equipe', d), { recursive: true }); };
+  return { bo, papier, copie, rapporte };
+}
+
+it('feuille annulée puis employée : l’administratrice dit perdu l’ordinateur qui l’avait annulée, et le neuf entre', async () => {
+  const { bo, papier, copie, rapporte } = await feuilleDeBo();
+  const neuf = await revient(papier, 'Neuf', undefined, { folderPath: copie });
+  await neuf.echange();
+  await neuf.call('team.sheetFinish', { lost: [], anyway: true });
+  for (let i = 0; i < 3; i++) await passage(neuf);
+  await neuf.call('team.removeDevice', { deviceId: soi(bo).device_id });
+  for (let i = 0; i < 2; i++) await passage(neuf);
+  rapporte(neuf);
+  for (let i = 0; i < 3; i++) for (const o of [ana, bo]) await passage(o);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Bo']);
+  expect((await ana.equipe()).conflicts).toHaveLength(1);
+  await ana.call('team.removeDevice', { deviceId: soi(bo).device_id });
+  await tour(ana, bo);
+  await neuf.call('team.movePlace', { folderPath: dossier });
+  for (let i = 0; i < 3; i++) for (const o of [neuf, ana]) await passage(o);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Neuf']);
+  expect((await neuf.call('team.overview')).kind).toBe('active');
+}, 120_000);
+
+it('une feuille annulée le reste quand un administrateur a retiré plus tôt l’ordinateur qui l’avait annulée', async () => {
+  const { bo, papier, copie, rapporte } = await feuilleDeBo();
+  const bo2 = await ordinateur('Bo2');
+  await admet(bo, bo2, false, (await membre(bo)).id);
+  await tour(ana, bo, bo2);
+  await ana.call('team.removeDevice', { deviceId: soi(bo).device_id });
+  await tour(ana, bo2, ana);
+  const eve = await revient(papier, 'Eve', undefined, { folderPath: copie });
+  await eve.echange();
+  await termine(eve, true);
+  for (let i = 0; i < 3; i++) await passage(eve);
+  rapporte(eve);
+  for (let i = 0; i < 3; i++) for (const o of [ana, bo2]) await passage(o);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Bo2']);
+  expect((await bo2.call('team.overview')).kind).toBe('active');
+}, 120_000);
+
+it('un retour achevé ne se défait plus : l’ancien ordinateur ne peut plus annuler la feuille', async () => {
+  const { bo } = await projetPartage();
+  const feuille = await imprime(ana);
+  await tour(bo, ana);
+  const { id } = (await feuilleDe(ana))!;
+  const neuf = await revient(feuille, 'Neuf');
+  await neuf.echange();
+  await termine(neuf);
+  for (let i = 0; i < 2; i++) for (const o of [neuf, bo]) await passage(o);
+  await expect(ana.call('team.sheetCancel', { sheetId: id })).rejects.toThrow();
+  for (let i = 0; i < 2; i++) for (const o of [ana, bo, neuf]) await passage(o);
+  expect(await postes(bo)).toEqual(['Poste Neuf']);
+  expect((await neuf.call('team.overview')).kind).toBe('active');
+}, 60_000);
+
+it('un retour vu par un autre administrateur résiste à une annulation que l’ordinateur volé aurait gardée pour lui', async () => {
+  const { bo, papier } = await (async () => {
+    const o = await ordinateur('Bo');
+    await admet(ana, o, true);
+    return { bo: o, papier: await imprime(o) };
+  })();
+  await tour(ana, bo);
+  const { id } = (await feuilleDe(bo, 'Bo'))!;
+  const ancienne = cle(bo);
+  const neuf = await revient(papier, 'Neuf');
+  await neuf.echange();
+  await termine(neuf);
+  for (let i = 0; i < 2; i++) for (const o of [neuf, ana]) await passage(o);
+  await depose(bo, [{ kind: 'device-remove', deviceId: id, cut: {} }], ancienne);
+  for (let i = 0; i < 3; i++) for (const o of [ana, neuf]) await passage(o);
+  expect(await postes(ana, 'Bo')).toEqual(['Poste Neuf']);
+  expect((await neuf.call('team.overview')).kind).toBe('active');
+  // Une seule confirmation : rien ne se redit à chaque passage.
+  expect(moi(ana).ops().flatMap((op) => (op.deviceId === soi(ana).device_id ? op.acts : [])).filter((act) => act.kind === 'device-remove' && act.deviceId === soi(bo).device_id)).toHaveLength(1);
+}, 60_000);

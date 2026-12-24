@@ -63,6 +63,8 @@ export interface TeamPlaces {
   adopt(folderPath: string): void;
   /** Oublie la place, dans la transaction de l'appelant, sauf si c'est celle de l'équipe que cet ordinateur garde. */
   forget(): void;
+  /** Lit la place tout de suite ; vrai si tout ce qu'elle a est lu ici. */
+  read(): Promise<boolean>;
   /** Demande un passage bientôt ; sans attente. */
   soon(): void;
   /** Un mot de plus à la place réglée, si elle répond : au plus quelques secondes, et sans jamais lever. */

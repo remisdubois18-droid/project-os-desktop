@@ -231,6 +231,7 @@ export class TestPost {
         return place.transport(deviceId);
       },
       unfinished: () => null,
+      read: async () => true,
       adopt: () => {
         place.teamId ??= this.members.membership.self()!.team_id;
       },

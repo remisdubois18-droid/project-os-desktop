@@ -55,7 +55,7 @@ export function spentText(why: Spent['why']): { title: string; lines: string[]; 
     case 'used':
       return { ...said, title: 'Cette feuille de secours a déjà servi', lines: [`Elle ne sert qu’une fois. ${ask}`, 'Si ce n’est pas vous qui l’avez employée, prévenez tout de suite un administrateur : quelqu’un a pris votre place.'] };
     case 'cancelled':
-      return { ...said, title: 'Cette feuille de secours a été annulée', lines: ['Si vous en avez imprimé une plus récente, recommencez avec elle. Sinon, demandez un code à un administrateur.'] };
+      return { ...said, title: 'Cette feuille de secours a été annulée', lines: ['Si vous en avez imprimé une plus récente, recommencez avec elle. Sinon, demandez un code depuis un ordinateur à vous encore dans l’équipe, ou à un administrateur.'] };
     case 'removed':
       return { ...said, title: 'Vous ne faites plus partie de cette équipe', lines: ['Votre feuille de secours ne sert donc plus. Pour revenir, demandez une invitation à un administrateur.'] };
     case 'twice':

@@ -100,7 +100,7 @@ export class Entrance {
     const member = who.kind === 'member' ? members.find((m) => m.id === who.memberId && !m.removed) : null;
     if (who.kind === 'member' && !member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
     if (who.kind === 'new' && who.personId !== null && members.some((m) => !m.removed && m.personId === who.personId)) {
-      throw new PosError('CONFLICT', 'Cette personne est déjà dans l’équipe. Pour un ordinateur de plus, ouvrez sa ligne et choisissez « Ajouter un ordinateur ».', { reason: 'teamAlreadyMember' });
+      throw new PosError('CONFLICT', 'Cette personne est déjà dans l’équipe. Pour un ordinateur de plus, choisissez « Ajouter un ordinateur… » dans le menu de sa ligne.', { reason: 'teamAlreadyMember' });
     }
     const identity = this.team.identity();
     const code = drawInvitationCode();

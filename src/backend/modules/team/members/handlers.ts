@@ -28,8 +28,14 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     },
     'team.close': () => after(entrance().close()),
     'team.sheetPrepare': (p) => members().sheets.prepare(p.password),
-    'team.sheetConfirm': (p) => after(members().sheets.confirm(p.mark)),
-    'team.sheetCancel': (p) => after(members().sheets.cancel(p.sheetId, p.password)),
+    'team.sheetConfirm': async (p) => {
+      if (members().sheets.replaces()) await members().sheets.requireFresh();
+      return after(members().sheets.confirm(p.mark));
+    },
+    'team.sheetCancel': async (p) => {
+      await members().sheets.requireFresh();
+      return after(members().sheets.cancel(p.sheetId, p.password));
+    },
     'team.sheetUse': async (p) => after(await readable(() => members().rescue.begin({ words: p.passphrase, deviceLabel: p.deviceLabel, folderPath: placeText(p) }, AbortSignal.timeout(JOIN_MS)))),
     'team.sheetFinish': (p) => after(members().rescue.choose(p)),
     'team.answerRequest': (p) => after(entrance().answer(p.requestId, p.accept)),
