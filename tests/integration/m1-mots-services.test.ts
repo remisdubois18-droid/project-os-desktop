@@ -126,7 +126,7 @@ describe('proposals.create / accept : messages', () => {
     const err = await refus(app.call('proposals.accept', { id: p.id }));
     expect(err).toMatchObject({
       code: 'CONFLICT',
-      message: 'Proposition périmée : l’élément a changé depuis la proposition. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.',
+      message: 'Proposition périmée : ce qu’elle change a été modifié depuis, ou l’élément a été supprimé. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.',
     });
     expect((await app.call('items.get', { id: action.id })).title).toBe('Changé ailleurs');
   });
