@@ -34,6 +34,8 @@ export interface PublicTimer {
   secondesDeBase: number;
   /** Heure (ms depuis 1970) à laquelle `secondesDeBase` était vraie. */
   horodatage: number;
+  /** Temps prévu du point, en secondes (D-565) : la salle voit le temps restant ; absent : le temps écoulé. */
+  prevu?: number;
 }
 
 export interface PublicState {
@@ -58,13 +60,14 @@ export function parsePublicState(raw: unknown): PublicState | null {
   const { titre, minuteur, noir, diapo, collecte } = raw as Record<string, unknown>;
   if (typeof titre !== 'string' || typeof noir !== 'boolean') return null;
   if (typeof minuteur !== 'object' || minuteur === null || Array.isArray(minuteur)) return null;
-  const { enMarche, secondesDeBase, horodatage } = minuteur as Record<string, unknown>;
+  const { enMarche, secondesDeBase, horodatage, prevu } = minuteur as Record<string, unknown>;
   if (typeof enMarche !== 'boolean') return null;
   if (typeof secondesDeBase !== 'number' || !Number.isFinite(secondesDeBase) || secondesDeBase < 0 || secondesDeBase > SECONDS_MAX) return null;
   if (typeof horodatage !== 'number' || !Number.isFinite(horodatage) || horodatage < 0) return null;
+  if (prevu !== undefined && (typeof prevu !== 'number' || !Number.isInteger(prevu) || prevu < 1 || prevu > SECONDS_MAX)) return null;
   if (diapo !== undefined && (typeof diapo !== 'string' || diapo.length > SLIDE_MAX || !diapo.startsWith(SLIDE_PREFIX) || !isCanonicalJpegBase64(diapo.slice(SLIDE_PREFIX.length)))) return null;
   if (collecte !== undefined && !(PUBLIC_COLLECTIONS as readonly unknown[]).includes(collecte)) return null;
-  return { titre: titre.slice(0, TITLE_MAX), minuteur: { enMarche, secondesDeBase, horodatage }, noir, ...(diapo ? { diapo } : {}), ...(collecte !== undefined ? { collecte: collecte as PublicCollection } : {}) };
+  return { titre: titre.slice(0, TITLE_MAX), minuteur: { enMarche, secondesDeBase, horodatage, ...(prevu !== undefined ? { prevu } : {}) }, noir, ...(diapo ? { diapo } : {}), ...(collecte !== undefined ? { collecte: collecte as PublicCollection } : {}) };
 }
 
 /** Relais : dernier état connu et abonnés. Aucune persistance (l'état meurt avec la projection). */
