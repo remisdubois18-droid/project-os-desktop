@@ -261,8 +261,6 @@ export class TeamChanges {
   shareAdminData(): void {
     this.s.tx(() => {
       this.commit();
-      const { db } = this.s;
-      for (const id of erasedProjects(db)) if (isErasureToTell(db, id)) this.writeAll([{ scope: ADMINS, rows: [erasedProjectRow(id)], files: [] }]);
       const captured = this.capture.whole({ kind: 'admins' });
       const own = captured.find((c) => c.scope === ADMINS);
       const fresh = own?.rows.filter((r) => !this.register.knows(ADMINS, r.table, keyText(r.key))) ?? [];
@@ -291,6 +289,17 @@ export class TeamChanges {
       for (const rows of families.values()) share(rows);
     });
   }
+
+  /** Dit aux administrateurs les projets que cet ordinateur sait effacés pour de bon, et que leurs arbitrages citent encore. */
+  tellErasures(): void {
+    const { db } = this.s;
+    const mark = JSON.stringify([db.get('SELECT count(*) AS n FROM team_purged'), db.get("SELECT count(*) AS n, max(rowid) AS last FROM team_ops WHERE scope = 'admins'")]);
+    if (mark === this.erasuresTold) return;
+    const due = erasedProjects(db).filter((id) => isErasureToTell(db, id));
+    if (due.length > 0) this.s.tx(() => this.writeAll([{ scope: ADMINS, rows: due.map(erasedProjectRow), files: [] }]));
+    this.erasuresTold = mark;
+  }
+  private erasuresTold = '';
 
   /** Fait entrer ces fiches de la liste d'ici dans celle de l'équipe ; rend leurs identifiants, dans le même ordre. */
   shareCards(people: readonly string[]): string[] {
