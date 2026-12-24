@@ -127,6 +127,11 @@ export class TeamBook implements TeamLedger, TeamLog {
   private isIn(): boolean {
     return this.membership.standing() === 'in';
   }
+  /** Parti de lui-même : ce qu'il a fermé avant part encore, son départ compris. Retiré par un autre, rien ne part plus. */
+  private hasQuit(): boolean {
+    const own = this.deviceId();
+    return !this.isIn() && this.membership.ops().some((op) => op.deviceId === own && isExit(op.acts, own));
+  }
   /** Une identité neuve est en train de remplacer celle-ci : seule la portée « équipe » part encore sous l'ancienne. */
   private isRenewing(): boolean {
     return this.membership.self()?.next_device_id != null;
@@ -191,6 +196,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   write({ method, acts, identity, key }: LogWrite): TeamActOp {
+    // Après le départ, plus rien ne se ferme ici.
+    if (isExit(acts, this.deviceId())) this.sealAll();
     const current = this.membership.ops().length === 0 ? key : this.currentTeamKey();
     if (current) this.sealTeam(current, identity);
     const waiting = this.changes.nextTeamToSeal();
@@ -356,16 +363,9 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   outgoing(): OutgoingLots[] {
     if (this.halted || this.isRenewing() || !this.identity()) return [];
-    // Partir se dit aux autres : le poste est déjà sorti quand son dernier lot s'envoie.
-    if (!this.isIn()) return this.isLeaving() ? this.lotsToSend([TEAM]) : [];
-    return this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM)));
-  }
-  /** Le retrait de cet ordinateur, écrit ici, n'est pas encore parti. */
-  private isLeaving(): boolean {
-    const own = this.deviceId();
-    if (own === null || this.membership.standing() !== 'out') return false;
-    const unsent = this.s.db.all<{ acts: string }>("SELECT acts FROM team_ops WHERE scope = 'team' AND device_id = ? AND seq > ? AND sha256 IS NOT NULL", own, this.sent(TEAM));
-    return unsent.some(({ acts }) => (JSON.parse(acts) as TeamAct[]).some((act) => act.kind === 'device-remove' && act.deviceId === own));
+    if (this.isIn()) return this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM)));
+    // Le départ part en dernier : qui le lit trouve déjà le reste.
+    return this.hasQuit() ? this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(a === TEAM) - Number(b === TEAM))) : [];
   }
   private lotsToSend(scopes: readonly string[]): OutgoingLots[] {
     return scopes.flatMap((scope) => {
@@ -411,7 +411,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   counts(): { toSend: number; waiting: number; outdated: boolean } {
-    const toSend = this.isIn() ? this.unsent() : 0;
+    const toSend = this.isIn() ? this.unsent() : this.hasQuit() ? this.closedUnsent() : 0;
     // Ordinateur retiré : ce qui restait fermé le restera.
     if (this.membership.standing() === 'out') return { toSend, waiting: 0, outdated: false };
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
@@ -421,6 +421,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
     const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND ${LIVE}`).some(({ d }) => present === null || present.has(d));
     return { toSend, waiting, outdated };
+  }
+  private closedUnsent(): number {
+    return this.s.db.get<{ n: number }>('SELECT count(*) AS n FROM team_ops o LEFT JOIN team_sent d ON d.scope = o.scope WHERE o.device_id = ? AND o.sha256 IS NOT NULL AND o.seq > coalesce(d.seq, 0)', this.deviceId())!.n;
   }
   private unsent(): number {
     const state = this.membership.state();
@@ -1097,6 +1100,7 @@ function sealsIn(note: Buffer | null): ReadEnvelope['seal'][] {
     return [];
   }
 }
+const isExit = (acts: readonly TeamAct[], deviceId: string): boolean => acts.some((act) => act.kind === 'device-remove' && act.deviceId === deviceId);
 const isFrom = (read: ReadEnvelope | null, scope: string, deviceId: string): boolean => read?.envelope.header.deviceId === deviceId && teamScopeKey(read.envelope.header.scope) === scope;
 /** L'erreur ne dit rien des autres ordinateurs, ni du dossier entier. */
 const isLocal = (e: unknown): boolean => (e instanceof TeamTransportError && e.reason !== 'away') || isOneDevice(e);

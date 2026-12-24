@@ -147,6 +147,10 @@ export interface TeamSharedProjectView {
   /** Responsables qui ont encore un ordinateur dans l'équipe. Vide : plus personne ne peut remettre une clé à qui en a besoin. */
   ownerNames: string[];
   ownerIds: string[];
+  /** Personnes qui pourront lire tout le projet même si les autres s'en vont : leur ordinateur en a déjà les clés. */
+  holderIds: string[];
+  /** Ce qui s'y écrit attend, pour partir, qu'un responsable ou un administrateur ait échangé. */
+  held?: true;
   /** Comme dans `TeamProjectView`. */
   canNameOwners: boolean;
   memberCount: number;

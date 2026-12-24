@@ -98,6 +98,9 @@ aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajo
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
 dossier ou le serveur, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
+Si un projet n’a plus de responsable, vos modifications peuvent y attendre. La même ligne le dit, avec le nom du projet. Elles partent quand un
+administrateur a échangé ou nommé un responsable.
+
 Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, si une de vos saisies est
 à vérifier, ou si un échange a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
@@ -186,6 +189,15 @@ Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-de
 Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
 qu’un administrateur la retire. Pour revenir, il faut une nouvelle invitation. Le dernier
 administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sortir **tous** vos ordinateurs.
+
+Si la personne est seule responsable d’un projet, l’écran demande **qui reprend**, projet par projet. Vous pouvez répondre **Personne pour le
+moment** : un administrateur nommera quelqu’un plus tard. Si vous ne pouvez pas nommer de responsable, l’écran dit à qui le demander.
+
+**À savoir :** quand la personne retirée est seule à avoir reçu un projet, nommez d’abord qui le reprend. Attendez ensuite que l’ordinateur de la
+personne ait échangé une fois. L’écran le rappelle ; sans cet échange, l’équipe n’aurait plus le contenu.
+
+Quand vous quittez l’équipe, vos dernières modifications partent d’abord. Vous gardez ce que vous avez reçu. Les projets dont vous étiez responsable
+se modifient de nouveau librement, à part de ceux de l’équipe. Les autres projets partagés restent en lecture.
 
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit

@@ -255,6 +255,91 @@ test('la liste des projets partagés dit où en est chaque copie, et quel projet
   }
 });
 
+test('retirer la seule responsable d’un projet : qui reprend est demandé, nommé, puis le retrait se fait (D-548)', async () => {
+  const autre = (n: number): string => `00000000-0000-4000-8000-0000000000f${n}`;
+  const deNadia = { ownerNames: ['Nadia Leroy'], ownerIds: [ID.nadia], holderIds: [ID.nadia] };
+  const [site, archives] = [projetVu({ id: autre(1), name: 'Site public', ...deNadia, holderIds: [ID.nadia, ID.hugo] }), projetVu({ id: autre(2), name: 'Archives', memberCount: 1, ...deNadia })];
+  const avant = equipe({ projects: [site, archives, projetVu({ id: autre(3), name: 'À deux', ownerIds: [ID.camille, ID.nadia] })] });
+  const { app, page } = await ouvrir({ 'team.overview': { data: avant }, 'team.exchange': { data: echange() }, 'team.setAccess': { refus: 'Cet ordinateur n’a pas encore lu tout ce projet partagé.' }, 'team.removeMember': { data: equipe(), next: { 'team.overview': equipe() } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('button', { name: 'Gestes pour Nadia Leroy' }).click();
+    await page.getByRole('menuitem', { name: 'Retirer de l’équipe…' }).click();
+    const retirer = fenetre(page, 'Retirer Nadia Leroy de l’équipe ?');
+    const partir = retirer.getByRole('button', { name: 'Retirer de l’équipe' });
+    await expect(retirer.locator('[data-hand-over]')).toHaveCount(2);
+    await expect(partir).toBeDisabled();
+    await expect(retirer.getByLabel('Site public').locator('option')).toHaveText(['Choisir une réponse', 'Camille Martin (vous)', 'Hugo Bernard', 'Personne pour le moment']);
+    await retirer.getByLabel('Site public').selectOption({ label: 'Hugo Bernard' });
+    await expect(partir).toBeDisabled();
+    await retirer.getByLabel('Archives').selectOption({ label: 'Personne pour le moment' });
+    await expect(retirer).toContainText('Personne d’autre n’a reçu ce projet : l’équipe ne l’aura plus.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-retirer-responsable');
+
+    // Un refus arrête tout avant le retrait.
+    await partir.click();
+    await expect(retirer.getByRole('alert')).toContainText('n’a pas encore lu tout ce projet');
+    expect(await dernierAppel(app, 'team.setAccess')).toEqual({ projectId: site.id, memberId: ID.hugo, access: { kind: 'owner' } });
+    expect(await dernierAppel(app, 'team.removeMember')).toBeUndefined();
+
+    // Nommer Hugo sur « Archives » ne suffit pas : le contenu n'est encore que chez Nadia.
+    const nomme = { ownerNames: ['Hugo Bernard', 'Nadia Leroy'], ownerIds: [ID.hugo, ID.nadia] };
+    await repondre(app, { 'team.setAccess': { data: {}, next: { 'team.overview': equipe({ projects: [{ ...site, ...nomme }, { ...archives, ...nomme }] }) } } });
+    await retirer.getByLabel('Archives').selectOption({ label: 'Hugo Bernard' });
+    await partir.click();
+    const attendre = fenetre(page, 'Attendez avant de retirer Nadia Leroy');
+    await expect(attendre).toContainText('seul l’ordinateur de Nadia Leroy a le contenu de « Archives »');
+    expect(await dernierAppel(app, 'team.removeMember')).toBeUndefined();
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-retirer-attendre');
+    await attendre.getByRole('button', { name: 'Attendre' }).click();
+
+    // Revenir trop tôt le redit ; la personne décide.
+    await page.getByRole('button', { name: 'Gestes pour Nadia Leroy' }).click();
+    await page.getByRole('menuitem', { name: 'Retirer de l’équipe…' }).click();
+    await attendre.getByRole('button', { name: 'Retirer quand même' }).click();
+    await expect(attendre).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.removeMember')).toEqual({ memberId: ID.nadia });
+  } finally {
+    await app.close();
+  }
+});
+
+test('quitter l’équipe : la suite est dite, un projet sans repreneur aussi, et les modifications partent d’abord (D-548)', async () => {
+  const projet = projetVu({ id: '00000000-0000-4000-8000-0000000000f1', name: 'Site public', canNameOwners: false });
+  const base = equipe();
+  const membre = equipe({ admin: false, projects: [projet], members: base.members.map((m) => ({ ...m, admin: m.name === 'Nadia Leroy' })) });
+  const orphelin = equipe({ ...membre, projects: [{ ...projet, ownerNames: [], ownerIds: [], held: true }] });
+  const sorti = { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString() } as const;
+  const { app, page } = await ouvrir({ 'team.overview': { data: orphelin }, 'team.exchange': { data: echange({ toSend: 1 }) }, 'team.exchangeNow': { data: echange({ toSend: 2, problem: { kind: 'unreachable', message: 'Le dossier ne répond pas.', since: new Date().toISOString() } }) }, 'team.removeMember': { data: sorti, next: { 'team.overview': sorti } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await expect(page.getByTestId('team-exchange')).toContainText('Ce projet n’a plus de responsable : « Site public ». Vos changements y attendent.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await repondre(app, { 'team.overview': { data: membre } });
+    await expect(page.getByTestId('team-exchange')).not.toContainText('Site public', { timeout: 15_000 });
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await page.getByRole('menuitem', { name: 'Quitter l’équipe…' }).click();
+    const quitter = fenetre(page, 'Quitter l’équipe ?');
+    await expect(quitter).toContainText('Vos 2 ordinateurs en sortent.');
+    await expect(quitter).toContainText('Les autres projets partagés restent en lecture.');
+    await expect(quitter).toContainText('demandez à un administrateur de nommer une autre personne : Nadia Leroy.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-quitter');
+    await quitter.getByRole('button', { name: 'Quitter l’équipe' }).click();
+    const attendre = fenetre(page, 'Attendez avant de partir');
+    await expect(attendre).toContainText('2 modifications ne sont pas encore parties. Le dossier ne répond pas.');
+    expect(await dernierAppel(app, 'team.removeMember')).toBeUndefined();
+    await attendre.getByRole('button', { name: 'Quitter quand même' }).click();
+    expect(await dernierAppel(app, 'team.setAccess')).toBeUndefined();
+    await expect(attendre).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.removeMember')).toEqual({ memberId: ID.camille });
+  } finally {
+    await app.close();
+  }
+});
+
 test('reprendre le travail prévu d’un membre dont l’accès a été retiré (D-278, D-539)', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe({ projects: [] }) }, 'team.exchange': { data: echange() } });
   await appelPont(page, 'people.add', { name: 'Hugo Bernard' });

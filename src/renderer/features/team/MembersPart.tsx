@@ -10,9 +10,11 @@ import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
+import { leavingLines, notYetReceived, toHandOver } from './leave-texts';
+import { LeaveDialog } from './LeaveDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
+import { agoText, hasLeft, lastSeenOf, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -68,16 +70,16 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
     });
     if (ok) await runner.run(() => call('team.setAdmin', { memberId: member.id, admin: giving }));
   };
+  const [leaving, setLeaving] = useState(false);
   const remove = async () => {
+    if (member.me || toHandOver(team.projects, member.id).length + notYetReceived(team.projects, member.id).length > 0) return setLeaving(true);
     const ok = await askConfirm({
-      title: member.me ? 'Quitter l’équipe ?' : `Retirer ${member.name} de l’équipe ?`,
-      message: member.me
-        ? `Plus rien ne s’échangera avec l’équipe. ${member.devices.length > 1 ? `Vos ${member.devices.length} ordinateurs en sortent. ` : ''}Les projets déjà reçus restent sur cet ordinateur. Pour revenir, il faudra une nouvelle invitation.`
-        : `Plus rien ne lui sera envoyé. ${KEEPS_RECEIVED} Pour revenir, il lui faudra une nouvelle invitation.`,
-      confirmLabel: member.me ? 'Quitter l’équipe' : 'Retirer de l’équipe',
-      cancelLabel: member.me ? 'Rester' : 'Garder',
+      title: `Retirer ${member.name} de l’équipe ?`,
+      message: leavingLines(member).join(' '),
+      confirmLabel: 'Retirer de l’équipe',
+      cancelLabel: 'Garder',
     });
-    if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), member.me ? 'Vous avez quitté l’équipe' : `${member.name} ne fait plus partie de l’équipe`);
+    if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), `${member.name} ne fait plus partie de l’équipe`);
   };
   const entries: MenuEntry[] = [
     ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
@@ -111,6 +113,7 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
       </div>
       {member.devices.length > 0 && !conflict && <Devices team={team} member={member} runner={runner} />}
       {entries.length > 0 ? <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Gestes pour ${member.name}`} entries={entries} /> : <span className="team-row-end" />}
+      {leaving && <LeaveDialog team={team} member={member} onClose={() => setLeaving(false)} />}
     </li>
   );
 }

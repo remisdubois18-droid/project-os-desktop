@@ -7,6 +7,7 @@ import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { ConflictsPart } from './ConflictsPart';
 import { ExchangeLine } from './ExchangeLine';
+import { heldNote } from './leave-texts';
 import { MembersPart } from './MembersPart';
 import { PlaceField, type PlaceChoice } from './PlaceField';
 import { PlaceLine } from './PlaceLine';
@@ -117,7 +118,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
   const place = exchange.data?.place ?? null;
   return (
     <>
-      <ExchangeLine exchange={exchange} />
+      <ExchangeLine exchange={exchange} held={heldNote(team)} />
       <ConflictsPart team={team} />
       <RequestsPart team={team} />
       <Tabs tabs={[...PARTS, { key: 'review', label: reviewTabLabel(review.data) }]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
