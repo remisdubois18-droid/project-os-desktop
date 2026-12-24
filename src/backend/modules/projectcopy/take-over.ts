@@ -32,7 +32,7 @@ import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { PROJECT_FOLDER_CAUSES, type ProjectFolderCause } from '../../../core/contracts/project-folder';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
-import { displayText } from '../../../core/domain/project-file';
+import { displayText, erasedLines, namedTitles } from '../../../core/domain/project-file';
 import { judgeMotive, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
 import { notCarriedText } from '../../../core/domain/sharing-text';
 import { plural } from '../../../core/domain/text';
@@ -664,20 +664,10 @@ const staysHereLines = (left: Readonly<Record<string, number>>): string[] => Obj
 const clearedLines = (n: number): string[] =>
   n === 0 ? [] : [`${plural(n, 'document n’est plus relié à son modèle, qui n’existe', 'documents ne sont plus reliés à leur modèle, qui n’existe')} pas dans cet Espace de travail.`];
 
-/** Trois titres au plus, puis le nombre des autres. */
-const named = (titles: readonly string[]): string =>
-  titles.slice(0, 3).map((t) => `« ${displayText(t)} »`).join(', ') + (titles.length > 3 ? ` et ${plural(titles.length - 3, 'autre', 'autres')}` : '');
-
 /** Supprimé pour de bon ici, et encore dans la copie : dit avant le choix. */
 function returningLines(titles: readonly string[]): string[] {
   if (titles.length === 0) return [];
-  return [`Vous avez supprimé pour de bon ${named(titles)}. ${titles.length === 1 ? 'Cette copie le contient encore : il reviendra.' : 'Cette copie les contient encore : ils reviendront.'}`];
-}
-
-/** Supprimé pour de bon dans l'autre suite, et encore ici : dit avant le choix. */
-function erasedLines(titles: readonly string[]): string[] {
-  if (titles.length === 0) return [];
-  return [`Supprimé pour de bon dans cette copie : ${named(titles)}. ${titles.length === 1 ? 'Il disparaîtra aussi d’ici.' : 'Ils disparaîtront aussi d’ici.'}`];
+  return [`Vous avez supprimé pour de bon ${namedTitles(titles)}. ${titles.length === 1 ? 'Cette copie le contient encore : il reviendra.' : 'Cette copie les contient encore : ils reviendront.'}`];
 }
 
 async function holderIn(dir: AppDir): Promise<{ account: string; at: string } | null> {

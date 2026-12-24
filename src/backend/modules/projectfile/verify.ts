@@ -11,7 +11,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
-import { displayText, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
+import { displayText, erasedLines, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
 import { plural } from '../../../core/domain/text';
 import { isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { SqliteDb, type Db } from '../../db/sqlite';
@@ -27,7 +27,7 @@ import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, ty
 import { RowRules } from './row-rules';
 import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
-import { isErased, planUpdate, type UpdatePlan } from './update';
+import { erasuresOf, planUpdate, UUID_IN_TEXT, type UpdatePlan } from './update';
 import { fileStatesOf } from './file-states';
 import { signatureView } from './judge';
 import { join } from 'node:path';
@@ -65,7 +65,6 @@ export interface Verified {
 
 const hostile = (): PosError => fileError('hostile');
 const DAY_MS = 86_400_000;
-const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -349,9 +348,8 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       if (planned.blockers.some((b) => b.reason === 'update_unknown')) blockers.push({ reason: 'already_present', message: PROJECT_FILE_PHRASES.already_present });
       const foreign = [...found.uuids].filter((u) => !found.owned.has(u));
       // Un élément supprimé pour de bon dans l'autre suite y est encore cité, alors qu'il est toujours ici, dans ce même projet : le Journal
-      // de la copie du dossier le dit.
-      const [entityAt, dataAt] = [eventTable.columns.indexOf('entity_id'), eventTable.columns.indexOf('data')];
-      const purged = new Set(input.folder ? eventTable.rows.filter((r) => isErased(r[dataAt])).map((r) => String(r[entityAt])) : []);
+      // du fichier le dit.
+      const purged = erasuresOf(eventTable, input.folder !== undefined).ids;
       const ownItem = (id: string) => purged.has(id) && session.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ?', id, P) !== undefined;
       if (existingIn(session, 'items', 'id', foreign).some((id) => !ownItem(id)) || existingIn(session, 'projects', 'id', foreign).length > 0) throw hostile();
     }
@@ -416,6 +414,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       `La méthode de ce projet est à vérifier : elle a été publiée avant les contrôles actuels et ${plural(methodProblems.length, 'point doit', 'points doivent')} être corrigé${methodProblems.length > 1 ? 's' : ''} (par exemple : ${displayText(methodProblems[0]!.message)}). Le projet est repris tel quel ; pour corriger, publiez une nouvelle version de la méthode, puis faites-y passer le projet.`,
     );
   }
+  if (!input.folder) warnings.push(...erasedLines(plan?.erasedTitles ?? []));
   if (deletedItems > 0) warnings.push(`${plural(deletedItems, 'élément supprimé voyage', 'éléments supprimés voyagent')} avec le projet, avec leur contenu.`);
   const missing = files.filter((f) => f.state === 'missing' || f.state === 'size-differs' || f.state === 'unreachable').length;
   if (missing > 0) warnings.push(`${plural(missing, 'fichier', 'fichiers')} du projet ${missing > 1 ? 'ne sont pas retrouvés' : 'n’est pas retrouvé'} sur ce poste : ${missing > 1 ? 'ils apparaîtront' : 'il apparaîtra'} comme manquant${missing > 1 ? 's' : ''} jusqu’à ce que ${missing > 1 ? 'les fichiers soient rangés' : 'le fichier soit rangé'} dans le Dossier des documents.`);
