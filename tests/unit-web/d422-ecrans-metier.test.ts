@@ -24,7 +24,7 @@ vi.mock('../../src/renderer/api/client', async () => ({
 
 const { currentPerson, loadMyWork, scopeWork, workRows, rowMeta, UPCOMING_DAYS } = await import('../../src/renderer/features/my-work/data');
 const { LIST_TITLES } = await import('../../src/renderer/features/my-work/MyWorkUpcoming');
-const { buttonCount } = await import('../../src/renderer/features/reminders/reminders-model');
+const { totalBreakdown } = await import('../../src/renderer/features/reminders/reminders-model');
 const { meetingToClose } = await import('../../src/renderer/features/meetings/PastMeetingClose');
 const { pendingDecisionOf } = await import('../../src/renderer/features/meetings/DecideInSession');
 const { fieldsToAsk, remainingReasons } = await import('../../src/renderer/features/meetings/decide-in-session');
@@ -95,10 +95,10 @@ describe('UX-N11 — « À venir (30 jours) » et « Tous mes éléments ouverts
       counts: { overdue: 3, milestones: 1, meetings: 0, soon: 2, decisions: 0, modules: 0 },
       total: 6,
     } as never;
-    expect(buttonCount(reminders).text).toBe(
-      'Le nombre 6 du bouton additionne : 3 en retard, 1 jalon, 2 échéances proches. Il compte tous vos projets actifs, pas seulement ce qui vous concerne.',
+    expect(totalBreakdown(reminders)).toBe(
+      'Le nombre 6 du bouton additionne : 3 en retard, 1 jalon, 2 échéances proches, dans tous vos projets actifs (pas seulement ce qui vous concerne).',
     );
-    expect(buttonCount({ groups: [], counts: {}, total: 0 } as never).text).toBeNull();
+    expect(totalBreakdown({ groups: [], counts: {}, total: 0 } as never)).toBeNull();
   });
 });
 
