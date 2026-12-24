@@ -90,9 +90,10 @@ export function reserveSentence(summary: BudgetSummary, advised: number | null):
   const money = (n: number) => `${formatMoney(n)} ${summary.currency}`;
   const kept = summary.reserve;
   if (!kept) return null;
-  if (!advised) return { text: `Réserve pour imprévus : il reste ${money(kept.remaining)} sur ${money(kept.planned)}.`, short: false };
-  const short = kept.remaining < advised;
-  return { text: `Réserve pour imprévus : il reste ${money(kept.remaining)} sur ${money(kept.planned)}. Les risques en demandent ${money(advised)}.`, short };
+  // Un prévu négatif ne se dit pas « il reste 0 sur −1 000 » : la ligne a donné plus qu'elle n'avait.
+  const left = kept.planned < 0 ? `il manque ${money(-kept.planned)}, les virements en retirent trop` : `il reste ${money(kept.remaining)} sur ${money(kept.planned)}`;
+  const short = kept.planned < 0 || (!!advised && kept.remaining < advised);
+  return { text: `Réserve pour imprévus : ${left}.${advised ? ` Les risques en demandent ${money(advised)}.` : ''}`, short };
 }
 
 export function BudgetReserveLine({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSummary }) {

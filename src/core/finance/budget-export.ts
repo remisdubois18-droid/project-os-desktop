@@ -29,6 +29,7 @@ import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { linkedPiecesText } from './budget';
+import { lineAlertText } from './budget-transfers';
 import { budgetPlannedDate, paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { riskLevelText } from '../risks/register';
@@ -333,7 +334,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         text(
           l.excluded
             ? 'Exclue des totaux (annulée)'
-            : [plannedSplitSignal(l, plain), l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null].filter((x) => x !== null).join(' ; ') || null,
+            : [plannedSplitSignal(l, plain), lineAlertText(l)].filter((x) => x !== null).join(' ; ') || null,
         ),
         ...(showPieces ? [text(linkedPiecesText(l, plain)?.explanation ?? null), text(linkedPiecesText(l, plain)?.gap ?? null)] : []),
       ]),

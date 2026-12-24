@@ -157,6 +157,8 @@ d’une ligne vers une autre, sans changer le total.
   virement compte seulement une fois **validé**, depuis la liste « Virements entre lignes » ou sa fiche. Le total du budget ne
   change pas, et la ligne garde son montant « au départ ».
 - Un virement validé dont une ligne a été supprimée ou annulée n’est pas compté : une alerte le dit.
+- Un virement qui retire plus que le montant prévu rend le prévu de la ligne négatif : une alerte le dit, et la ligne porte
+  « Prévu négatif ». Ce n’est un dépassement que si un montant est commandé ou payé.
 - **Quantité et prix unitaire** : quand le montant prévu est vide, il est calculé en multipliant les deux.
 - **Réserve pour imprévus** : une ligne de cette catégorie est suivie à part. Une phrase dit ce qu’il en reste et ce que les
   risques demandent.
