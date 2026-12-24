@@ -52,6 +52,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Temps passé » réunit les heures du minuteur et celles que vous saisissez par « Ajouter un temps ». Les dix méthodes prêtes à l’emploi l’ont.
 - Une tâche peut revenir chaque année, le lundi et le jeudi, ou le deuxième mardi du mois. La fiche montre l’échéance suivante.
 - Si la méthode le prévoit, une fiche cite plusieurs personnes. Chacune la retrouve dans « Mon travail », et le responsable reste unique.
+- Une liste, un Kanban et la frise du Planning se regroupent par ce champ.
 - Si une fiche change ailleurs pendant votre saisie, vos changements sont gardés. Pour un même champ, vous choisissez la valeur.
 - Après une suppression, le message propose « Annuler ». Plus tard, « Corbeille du projet », sous le menu, retrouve l’élément.
 

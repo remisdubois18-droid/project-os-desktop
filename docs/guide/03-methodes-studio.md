@@ -327,6 +327,7 @@ Le type de champ **Plusieurs personnes** cite des participants, des contributeur
 Vous pouvez ranger une vue par ce champ. L’élément paraît alors sous chaque personne.
 
 - Dans une liste, cliquez sur **Affichage…**, puis réglez **Regrouper par**.
+- Dans la frise du **Planning**, cliquez sur **Affichage**, puis réglez **Regrouper par**. Le PDF suit ce choix.
 - Dans un Kanban, cliquez sur **Affichage**, puis réglez **Lignes**. Glisser une carte de Camille Martin à Nadia Leroy remplace la
   première par la seconde, et les autres noms restent.
 

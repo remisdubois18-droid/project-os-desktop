@@ -56,7 +56,8 @@ Le bouton **Affichage**, à côté de **Filtrer**, règle la frise. Il paraît d
 
 1. Cliquez **Affichage**.
 2. Sous **Échelle du temps**, choisissez **Automatique**, **Par jour**, **Par semaine** ou **Par mois**.
-3. Sous **Regrouper par**, choisissez **Aucun regroupement**, **Responsable**, **Étiquette** ou **Colonne**.
+3. Sous **Regrouper par**, choisissez **Aucun regroupement**, **Responsable**, **Étiquette** ou **Colonne**. Un champ **Plusieurs
+   personnes** de la méthode y est aussi : l’élément paraît alors sous chaque personne.
 
 Le bouton rappelle ensuite vos choix, par exemple « Affichage · Par semaine · Responsable ».
 
