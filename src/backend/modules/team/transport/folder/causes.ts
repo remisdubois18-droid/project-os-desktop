@@ -6,7 +6,7 @@ import { TeamTransportError } from '../../../../../core/contracts/team';
 import { TEAM_DIR } from './layout';
 
 export const TEAM_FOLDER_CAUSES = {
-  noWrite: PROJECT_FOLDER_CAUSES.noWrite.message,
+  noWrite: 'Votre compte ne peut pas écrire dans ce dossier, ou pas y renommer et retirer un fichier. Demandez le droit « Modification » à la personne qui gère ce dossier.',
   full: PROJECT_FOLDER_CAUSES.full.message,
   location: PROJECT_FOLDER_CAUSES.location.message,
   noAnswer: PROJECT_FOLDER_CAUSES.noAnswer.message,
