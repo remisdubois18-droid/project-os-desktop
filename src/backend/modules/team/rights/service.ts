@@ -121,7 +121,7 @@ export class TeamRightsService {
     const before = here.state.accessOf(scope, p.memberId);
     if (sameAccess(before, p.access)) return this.project(p.projectId);
     if (p.memberId === here.memberId && !isTeamAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
-    if (this.isLowered(here.state, before, p.access)) this.needsAll(here, scope);
+    if (this.isLowered(here.state, scope, p.memberId, before, p.access)) this.needsAll(here, scope);
     const act = this.accessAct(here, scope, p.memberId, p.access);
     const after = here.preview([act]);
     if (!sameAccess(after.accessOf(scope, p.memberId), p.access)) {
@@ -173,18 +173,27 @@ export class TeamRightsService {
     if (access.kind === 'profile' && !here.state.listProfiles().some((x) => x.id === access.profileId)) throw new PosError('NOT_FOUND', 'Ce profil n’existe plus.');
   }
 
-  /** Un accès fermé n'y est pas : la coupure qui lui manquerait se complète d'elle-même, à la réception (`TeamState.openCuts`). */
-  private isLowered(state: TeamState, before: TeamAccess, after: TeamAccess): boolean {
-    if (before.kind === 'none' || after.kind !== 'profile') return false;
+  /**
+   * L'accès qu'un profil donnait se ferme sans attendre : la coupure qui manque se complète d'elle-même (`TeamState.openCuts`). Tant qu'elle manque, un
+   * profil rendu compte comme une baisse. Un responsable, lui, ne se retire qu'avec une coupure entière.
+   */
+  private isLowered(state: TeamState, scope: TeamProjectScope, memberId: string, before: TeamAccess, after: TeamAccess): boolean {
+    if (before.kind === 'owner') return true;
+    if (after.kind !== 'profile') return false;
+    if (before.kind === 'none') {
+      const keys = new Set(cited(scope).map(teamScopeKey));
+      const theirs = new Set(state.listDevices().filter(({ device }) => device.memberId === memberId).map(({ device }) => device.id));
+      return state.openCuts().some((c) => theirs.has(c.deviceId) && keys.has(teamScopeKey(c.scope)));
+    }
     const cellsOf = (id: string): TeamProfileCells => state.listProfiles().find((x) => x.id === id)?.cells ?? {};
-    return before.kind === 'owner' || isLess(cellsOf(after.profileId), cellsOf(before.profileId));
+    return isLess(cellsOf(after.profileId), cellsOf(before.profileId));
   }
 
   /** Un droit ne se réduit, et un partage ne s'arrête, qu'en disant jusqu'où le travail de chacun était déjà fait. */
   private needsAll(here: TeamHere, scope: TeamProjectScope): void {
     if (cited(scope).every((x) => here.received(teamScopeKey(x)))) return;
     const name = this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', scope.id)?.name;
-    throw new PosError('CONFLICT', `Cet ordinateur n’a pas encore lu tout ${name ? `le projet « ${name} »` : 'ce projet partagé'}. Laissez un échange se faire, puis recommencez.`);
+    throw new PosError('CONFLICT', `Cet ordinateur n’a pas encore lu tout ${name ? `le projet « ${name} »` : 'ce projet partagé'}. Laissez un échange se faire, puis recommencez, ou faites-le depuis l’ordinateur d’un autre responsable ou administrateur.`);
   }
 
   private accessAct(here: TeamHere, scope: TeamProjectScope, memberId: string, access: TeamAccess): TeamAct {

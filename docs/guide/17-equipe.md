@@ -64,7 +64,8 @@ Sous le nom d’un projet, la liste dit ce qui demande votre attention :
 - **À la corbeille**, **Pas encore reçu** ou **Il ne vous est pas ouvert**.
 
 Un accès changé vaut tout de suite. Si l’écran répond que **cet ordinateur n’a pas encore lu tout le projet**, laissez un échange se faire, puis
-recommencez. Retirer l’accès d’une personne, ou lui en donner un, n’attend pas.
+recommencez. Donner un accès n’attend pas. Retirer celui d’une personne qui n’est pas
+responsable non plus.
 
 L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
 retirer un accès.
