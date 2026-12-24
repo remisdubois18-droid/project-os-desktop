@@ -532,6 +532,7 @@ export const documentsModule: BackendModule = {
     return owned(
       { ids: [], files: originals.map((o) => o.rel), contents: originals.map((o) => o.sha256) },
       deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
+      deleteRowsWhere(db, 'document_openings', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_origin_marks', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_shelves', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
@@ -568,7 +569,7 @@ export const documentsModule: BackendModule = {
   replication: {
     replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : lien propre au poste, comme la copie de travail ; réplication du lien : Demande D5 de SM-19.
-    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
+    stationTables: ['document_working_copies', 'document_openings', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
       {
         table: 'document_versions',

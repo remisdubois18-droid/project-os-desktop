@@ -37,6 +37,7 @@ import { documentsFolderOf, sharedDocumentPath } from '../../workspace/integrity
 import type { WorkspaceSession } from '../../workspace/session';
 import { detectSyncedFolder } from '../backup/synced-folder';
 import { isMadeBy } from '../team/changes/register';
+import { myRights } from '../team/rights/gate';
 import { pendingWritesOf } from '../../workspace/pending-writes';
 import { folderSourcesOf, projectFolderOverlapping, type ValidatedMinutes } from '../../workspace/project-folders';
 import { teamOfProject } from '../../workspace/shared-projects';
@@ -46,7 +47,7 @@ import { bindFiles, type BoundFile } from './bind';
 import { listed, FolderMoves, type MoveRow } from './move';
 import { freeName, nameKey } from './names';
 import { isAltered, keptContentsOf } from '../../workspace/kept-contents';
-import { FolderTogether } from './together';
+import { FolderTogether, TOGETHER_TIMES } from './together';
 import { trackedFiles, type TrackedFile } from './tracked';
 
 /** Dossier contrôlé : ce qui est rendu à l'écran, son chemin réel, et sa fiche s'il en a une. */
@@ -151,7 +152,8 @@ export class ProjectFolderService {
   private async probed(row: FolderRow, write: boolean): Promise<ProjectFolderState> {
     const cause = await this.access.probe(row, write);
     this.requireOpen();
-    return this.described(row, cause);
+    // Ce contrôle a pu apprendre qu'un collègue se charge de la copie, et le noter.
+    return this.described(this.row(row.project_id) ?? row, cause);
   }
 
   private described(row: FolderRow, cause: ProjectFolderCause | null): ProjectFolderState {
@@ -437,6 +439,20 @@ export class ProjectFolderService {
     throw new PosError('CONFLICT', `Un enregistrement coupé attend encore sur un fichier de ce projet. Fermez les documents ouverts, puis réessayez. ${UNCHANGED}`);
   }
 
+  /** Documents modifiés dans le dossier quitté et pas encore enregistrés : ils n'y seraient plus relevés. Dossier injoignable : rien à lire, la personne est prévenue. */
+  private async refuseUnsaved(projectId: string, row: FolderRow): Promise<void> {
+    if (blocksReading(await this.access.probe(row, false))) return;
+    const unsaved: string[] = [];
+    for (const f of trackedFiles(this.s, projectId)) {
+      const path = f.dormant || f.of !== 'document' ? undefined : this.access.placeOf(f.rel)?.path;
+      if (path === undefined || (await this.absent(row, path))) continue;
+      let kept = false;
+      for (const { sha256 } of [...f.versions].reverse()) kept ||= (await this.access.ask(row, 'sameContent', { root: dirname(path), among: [basename(path)], sha256 })) !== null;
+      if (!kept) unsaved.push(f.label);
+    }
+    if (unsaved.length > 0) throw refuse('unsavedFiles', `Des documents de l’ancien dossier ont changé sans être enregistrés : ${listed(unsaved)}. Ouvrez leur fiche dans Project OS, puis réessayez.`, { unsaved }, 'CONFLICT');
+  }
+
   private refuseStartedMove(projectId: string): void {
     if (this.moves.row(projectId) !== null) throw refuse('moveStarted', 'Un déplacement est déjà commencé pour ce projet. Reprenez-le ou annulez-le.', {}, 'CONFLICT');
   }
@@ -602,11 +618,67 @@ export class ProjectFolderService {
   /** Écritures en cours, une par projet ; un geste de la personne attend la fin de la sienne. */
   private readonly depositing = new Map<string, Promise<void>>();
 
-  private minutesToWrite(projectId: string): ValidatedMinutes[] {
+  /** Dossier tenu à plusieurs : comptes rendus d'un collègue, et depuis quand cet ordinateur les voit absents de ce qu'il a noté. */
+  private readonly minutesSince = new Map<string, number>();
+  private readonly minutesTimers = new Map<string, NodeJS.Timeout>();
+
+  private unwrittenMinutes(projectId: string): (ValidatedMinutes & { mine: boolean })[] {
     const written = new Set(this.s.db.all<{ id: string }>('SELECT minutes_id AS id FROM project_folder_minutes WHERE project_id = ?', projectId).map((m) => m.id));
-    // Dossier tenu à plusieurs : chacun écrit les siens, et un seul ceux que personne n'a écrits.
-    const mine = this.access.together(projectId)?.keeper === false ? this.s.db.get<{ id: string }>('SELECT device_id AS id FROM team_writer')?.id : undefined;
-    return (folderSourcesOf(this.s.db).minutes?.(projectId) ?? []).filter((m) => !written.has(m.id) && (mine === undefined || isMadeBy(m.id, mine)));
+    const device = this.access.together(projectId) === null ? undefined : this.s.db.get<{ id: string }>('SELECT device_id AS id FROM team_writer')?.id;
+    return (folderSourcesOf(this.s.db).minutes?.(projectId) ?? []).filter((m) => !written.has(m.id)).map((m) => ({ ...m, mine: device === undefined || isMadeBy(m.id, device) }));
+  }
+
+  /** Chacun écrit les siens, et un seul, après un délai, ceux que leur auteur n'a pas écrits. */
+  private minutesToWrite(projectId: string): (ValidatedMinutes & { mine: boolean })[] {
+    const keeper = this.access.together(projectId)?.keeper !== false;
+    let wait = Infinity;
+    const out = this.unwrittenMinutes(projectId).filter((m) => {
+      if (m.mine) return true;
+      if (!keeper) return false;
+      const since = this.minutesSince.get(m.id) ?? Date.now();
+      this.minutesSince.set(m.id, since);
+      const left = since + TOGETHER_TIMES.placeAfterMs - Date.now();
+      if (left > 0) wait = Math.min(wait, left);
+      return left <= 0;
+    });
+    if (wait !== Infinity && !this.minutesTimers.has(projectId)) {
+      const timer = inBackground(() => setTimeout(() => {
+        this.minutesTimers.delete(projectId);
+        this.writeMinutes(projectId);
+      }, wait));
+      timer.unref();
+      this.minutesTimers.set(projectId, timer);
+    }
+    return out;
+  }
+
+  /** À la fermeture de l'Espace de travail. */
+  dispose(): void {
+    this.together.dispose();
+    for (const timer of this.minutesTimers.values()) clearTimeout(timer);
+    this.minutesTimers.clear();
+  }
+
+  /**
+   * Cet ordinateur se charge désormais du dossier : les comptes rendus déjà validés par d'autres ont été écrits par celui qui le tenait. Absents ou
+   * retouchés depuis, c'est le choix de quelqu'un.
+   */
+  private async leaveOldMinutes(projectId: string): Promise<void> {
+    for (const m of this.unwrittenMinutes(projectId).filter((o) => !o.mine)) {
+      const sha256 = this.minutesDigest(m.id);
+      if (sha256 !== null) await this.noteMinutes(projectId, m, m.wanted, sha256);
+    }
+  }
+  /** Empreinte de ce que l'application écrirait : un compte rendu retouché à la main reste vu comme tel. `null` : il ne se produit pas. */
+  private minutesDigest(id: string): string | null {
+    try {
+      return createHash('sha256').update(folderSourcesOf(this.s.db).minutesContent!(id)).digest('hex');
+    } catch {
+      return null;
+    }
+  }
+  private noteMinutes(projectId: string, m: ValidatedMinutes, name: string, sha256: string): Promise<void> {
+    return this.access.write(() => this.s.db.run('INSERT OR REPLACE INTO project_folder_minutes (minutes_id, project_id, meeting_id, file_name, sha256) VALUES (?, ?, ?, ?, ?)', m.id, projectId, m.meetingId, name, sha256));
   }
 
   /**
@@ -656,8 +728,10 @@ export class ProjectFolderService {
         // Déjà là, au même contenu (dossier repris après une restauration) : rien à écrire.
         const stem = nameKey(m.wanted.slice(0, m.wanted.length - extname(m.wanted).length));
         const already = await this.access.ask(row, 'sameContent', { root, among: present.filter((n) => nameKey(n).startsWith(stem) && !bound.has(nameKey(n))), sha256 });
-        const same = already !== null;
-        let name = already ?? m.wanted;
+        // Celui d'un collègue, sous le nom voulu mais retouché : il est écrit.
+        const edited = m.mine ? undefined : present.find((n) => nameKey(n) === nameKey(m.wanted) && !bound.has(nameKey(n)));
+        const same = already !== null || edited !== undefined;
+        let name = already ?? edited ?? m.wanted;
         while (!same) {
           name = freeName(m.wanted, taken);
           taken.add(nameKey(name));
@@ -757,9 +831,10 @@ export class ProjectFolderService {
    * dossier sont rattachés, pas recopiés.
    *
    * Dossier d'un projet partagé (D-538) : la fiche nomme l'équipe. Il se rejoint sans rien retirer à personne ; `takeOver` veut alors dire que cet
-   * ordinateur se charge désormais de la copie chiffrée du projet. Les autres continuent de s'en servir.
+   * ordinateur se charge désormais de la copie chiffrée du projet. Les autres continuent de s'en servir. `change` : la personne accepte de passer de son
+   * dossier à celui, différent, d'un collègue.
    */
-  relocate(projectId: string, folderPath: string, takeOver: boolean): Promise<ProjectFolderState> {
+  relocate(projectId: string, folderPath: string, takeOver: boolean, change = false): Promise<ProjectFolderState> {
     return this.exclusive(projectId, async () => {
       this.refuseStartedMove(projectId);
       const folder = this.absolute(folderPath);
@@ -770,7 +845,21 @@ export class ProjectFolderService {
       if (found.projectId !== projectId) throw refuse('otherProject', `Ce dossier est celui d’un autre projet, « ${found.projectName} ». Montrez celui de ce projet.`, { folder });
       const team = teamOfProject(this.s.db, projectId);
       const joined = team !== null && markerTeam(found) === team && found.workspaceId !== this.s.info.id;
-      const known = before !== null && isExpected(found, this.access.expected(before)) && !(joined && takeOver);
+      if (joined && takeOver && myRights(this.s, projectId)?.rights.documents === 'read') {
+        throw new PosError('CONFLICT', `Vous consultez les documents de ce projet sans pouvoir les modifier. Demandez à un collègue qui le peut de garder la copie du projet. ${UNCHANGED}`);
+      }
+      const isPlace = (p: string): boolean => before !== null && (relationOf(p, before.folder) === 'same' || relationOf(p, before.real_folder) === 'same');
+      const other = joined && before !== null && found.folderId !== before.folder_id && ![folder, real].some(isPlace);
+      if (other && !change) {
+        throw refuse('colleagueFolder', 'Ce dossier est celui d’un collègue, et ce projet en a déjà un autre ici. Si vous changez, vous vous servirez du même dossier que lui. L’ancien dossier garde tous ses fichiers, mais Project OS ne les suivra plus.', { folder }, 'CONFLICT');
+      }
+      if (other) {
+        await this.refuseWaiting(projectId);
+        await this.moves.refuseOpened(this.moves.openable(projectId, 'back'), before);
+        await this.refuseUnsaved(projectId, before);
+        this.stillSame(projectId, before);
+      }
+      const known = before !== null && !other && isExpected(found, this.access.expected(before)) && !(joined && takeOver);
       if (!known && !takeOver && !joined) {
         if (found.workspaceId !== this.s.info.id) {
           if (team !== null && markerTeam(found) === null) {
@@ -779,7 +868,7 @@ export class ProjectFolderService {
           throw refuse('otherWorkspace', `Ce dossier sert à un autre Espace de travail. ${await this.lastHolder(folder, real, found.folderId)}Si vous le reprenez, l’autre ne pourra plus s’en servir.`, { folder }, 'CONFLICT');
         }
         // Même endroit que le dossier connu : une reprise a été coupée entre la fiche et l'inscription, elle s'achève ici.
-        if (before !== null && ![folder, real].some((p) => relationOf(p, before.folder) === 'same' || relationOf(p, before.real_folder) === 'same')) {
+        if (before !== null && ![folder, real].some(isPlace)) {
           throw refuse('otherFolder', 'Ce dossier est bien celui de ce projet, mais pas le dernier choisi. Vous pouvez le reprendre à la place du dernier.', { folder }, 'CONFLICT');
         }
       }
@@ -789,13 +878,14 @@ export class ProjectFolderService {
       if (!kept) await this.putMarker(folder, marker, found, ALL_DIRS);
       this.stillSame(projectId, before);
       this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
-      if (before === null && team !== null) {
+      if ((before === null || other) && team !== null) {
         // Les fichiers rangés par les autres sont reconnus d'abord : recopiés, ils y seraient deux fois.
         const shown = { folder, real, marker };
         const files = await this.bind(shown, trackedFiles(this.s, projectId));
         this.stillSame(projectId, before);
         this.s.tx(() => this.register(shown, files, true));
         await this.settleIn(projectId);
+        if (takeOver) await this.leaveOldMinutes(projectId);
         return this.state(projectId);
       }
       if (before === null) {
@@ -814,6 +904,7 @@ export class ProjectFolderService {
       });
       this.access.forget(projectId);
       if (relationOf(folder, before.folder) !== 'same') await this.forgetAbsentMinutes(projectId);
+      if (joined && takeOver) await this.leaveOldMinutes(projectId);
       return this.state(projectId, true);
     });
   }
@@ -916,17 +1007,11 @@ export class ProjectFolderService {
     const row = this.row(projectId);
     if (row === null) return;
     const present = new Map(((await this.access.ask(row, 'names', { dir: join(row.folder, PROJECT_FOLDER_DIRS.minutes) })) ?? []).map((n) => [nameKey(n), n]));
-    for (const m of this.minutesToWrite(projectId)) {
+    for (const m of this.unwrittenMinutes(projectId)) {
       const name = present.get(nameKey(m.wanted));
       if (name === undefined) continue;
-      let sha256: string;
-      try {
-        // Empreinte de ce que l'application écrirait : un compte rendu retouché à la main reste vu comme tel.
-        sha256 = createHash('sha256').update(folderSourcesOf(this.s.db).minutesContent!(m.id)).digest('hex');
-      } catch {
-        continue;
-      }
-      await this.access.write(() => this.s.db.run('INSERT OR REPLACE INTO project_folder_minutes (minutes_id, project_id, meeting_id, file_name, sha256) VALUES (?, ?, ?, ?, ?)', m.id, projectId, m.meetingId, name, sha256));
+      const sha256 = this.minutesDigest(m.id);
+      if (sha256 !== null) await this.noteMinutes(projectId, m, name, sha256);
     }
   }
 
@@ -995,7 +1080,11 @@ export class ProjectFolderService {
       this.stillSame(projectId, row);
       await this.putMarker(row.folder, this.marker(projectId, row.folder_id), null);
       this.stillSame(projectId, row);
-      this.s.tx(() => this.trace(projectId, 'projectfolder.marker_restored', 'Fiche du dossier du projet remise'));
+      this.s.tx(() => {
+        // La fiche nomme maintenant cet Espace de travail : c'est lui qui garde la copie du projet.
+        this.s.db.run('UPDATE project_folders SET kept = 1, team = ? WHERE project_id = ?', teamOfProject(this.s.db, projectId), projectId);
+        this.trace(projectId, 'projectfolder.marker_restored', 'Fiche du dossier du projet remise');
+      });
       return this.state(projectId, true);
     });
   }

@@ -242,6 +242,8 @@ export const PROJECT_FOLDER_REFUSALS = [
   'fileMissing',
   'fileNotInFolder',
   'changing',
+  'colleagueFolder',
+  'unsavedFiles',
 ] as const;
 export type ProjectFolderRefusal = (typeof PROJECT_FOLDER_REFUSALS)[number];
 

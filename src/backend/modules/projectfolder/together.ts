@@ -42,7 +42,8 @@ export interface TogetherHost {
 
 export class FolderTogether {
   private readonly originals: Originals;
-  private readonly running = new Map<string, Promise<void>>();
+  /** `whole` : le passage entier ; `bound` : les fichiers des collègues sont rattachés, le reste ne concerne pas qui attend. */
+  private readonly running = new Map<string, { whole: Promise<void>; bound: Promise<void> }>();
   private readonly timers = new Map<string, { at: number; handle: NodeJS.Timeout }>();
   /** Fichiers cherchés sans succès : lesquels, quand, et depuis quand chacun manque. */
   private readonly missed = new Map<string, { rels: string; at: number }>();
@@ -79,19 +80,30 @@ export class FolderTogether {
     this.timers.set(projectId, { at, handle });
   }
 
-  /** Avant d'ouvrir ou d'écrire un document : un collègue l'a peut-être déjà rangé. Rien à chercher, rien n'attend. */
+  /**
+   * Avant d'ouvrir ou d'écrire un document : un collègue l'a peut-être déjà rangé. Rien à chercher, rien n'attend. Dans une opération en plusieurs étapes
+   * non plus : un passage attend, pour écrire, qu'elle soit finie.
+   */
   beforeUse(projectId: string): Promise<void> | null {
-    if (inRound.getStore() || this.concerns(projectId) === null || this.host.isBusy(projectId)) return null;
+    if (inRound.getStore() || this.s.inBatch || this.concerns(projectId) === null || this.host.isBusy(projectId)) return null;
     const rels = this.unbound(projectId).map((f) => f.rel).join('\n');
     if (rels === '') return null;
     const before = this.missed.get(projectId);
     if (before?.rels === rels && Date.now() - before.at < TOGETHER_TIMES.againMs) return null;
-    return this.settle(projectId).catch(() => undefined);
+    void this.settle(projectId).catch(() => undefined);
+    const bound = this.running.get(projectId)?.bound ?? null;
+    // Une opération commencée pendant l'attente retient le passage : elle ne doit pas l'attendre à son tour.
+    return bound === null ? null : Promise.race([bound, this.batchStarted(bound)]);
+  }
+  private async batchStarted(bound: Promise<void>): Promise<void> {
+    let over = false;
+    void bound.finally(() => (over = true));
+    while (!over && !this.s.isClosed && !this.s.inBatch) await new Promise((done) => setTimeout(done, 50));
   }
 
   /** Un geste de la personne attend la fin de ce qui est en cours. */
   finished(projectId: string): Promise<void> {
-    return this.running.get(projectId)?.catch(() => undefined) ?? Promise.resolve();
+    return this.running.get(projectId)?.whole.catch(() => undefined) ?? Promise.resolve();
   }
 
   dispose(): void {
@@ -101,10 +113,15 @@ export class FolderTogether {
 
   settle(projectId: string): Promise<void> {
     const before = this.running.get(projectId);
-    if (before !== undefined) return before;
-    const run = inRound.run(true, () => this.round(projectId)).finally(() => this.running.delete(projectId));
-    this.running.set(projectId, run);
-    return run;
+    if (before !== undefined) return before.whole;
+    let told: () => void = () => undefined;
+    const bound = new Promise<void>((done) => (told = done));
+    const whole = inRound.run(true, () => this.round(projectId, told)).finally(() => {
+      told();
+      this.running.delete(projectId);
+    });
+    this.running.set(projectId, { whole, bound });
+    return whole;
   }
 
   private unbound(projectId: string): TrackedFile[] {
@@ -116,7 +133,8 @@ export class FolderTogether {
     return this.s.isClosed || this.s.lockLost || this.host.isBusy(row.project_id) || this.access.row(row.project_id)?.folder !== row.folder;
   }
 
-  private async round(projectId: string): Promise<void> {
+  private async round(projectId: string, bound: () => void): Promise<void> {
+    while (!this.s.isClosed && this.s.inBatch) await new Promise((done) => setTimeout(done, 100));
     let row = this.concerns(projectId);
     if (row === null || this.gone(row) || blocksReading(await this.access.probe(row, false)) || this.gone(row)) return;
     // Le contrôle a pu apprendre qu'un collègue se charge de la copie du projet.
@@ -128,6 +146,7 @@ export class FolderTogether {
       await this.access.write(() => this.s.db.run('UPDATE project_folders SET team = ? WHERE project_id = ? AND folder_id = ?', named, projectId, row!.folder_id));
     }
     const left = await this.bind(row);
+    bound();
     if (this.gone(row)) return;
     const later = row.kept === 1 ? await this.placeLeft(row, left) : null;
     if (this.gone(row)) return;

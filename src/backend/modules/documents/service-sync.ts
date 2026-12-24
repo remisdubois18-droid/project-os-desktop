@@ -16,6 +16,8 @@ import { projectFoldersOf } from '../../workspace/project-folders';
 
 /** Dossier tenu à plusieurs : un fichier modifié sans Project OS est enregistré par l'ordinateur qui tient le dossier après ce repos. */
 export const FOLDER_REST_MS = 15 * 60_000;
+/** Dossier tenu à plusieurs : attente de la version qu'un collègue avait enregistrée dans le fichier que la personne a ouvert. */
+const SEEN_WAIT_MS = 10 * 60_000;
 
 /** Couche du relevé des copies du service des documents (voir `service.ts`). */
 export abstract class DocumentSync extends DocumentVersions {
@@ -124,6 +126,8 @@ export abstract class DocumentSync extends DocumentVersions {
         if (c.item.deletedAt || !c.details || c.details.archived_at || projectWriteRefusal(c.project) !== null || this.s.handedBack(c.project.id)) return null; // F3D : une copie rendue se traite comme un projet clos
         const plan = this.planFileVersion(c.item, c.details, prep.staged, 'external', prep.text, prep.note, this.nextVersion(documentId));
         this.writeVersion(plan, c.details, written);
+        this.sawOpened(documentId, prep.staged.sha256);
+        if (!this.isOpenInProgram(documentId)) this.closeIfDone(documentId);
         this.digests.delete(this.abs(c.details.working_path));
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
         return { documentId, ref: c.item.ref, version: plan.number };
@@ -170,10 +174,20 @@ export abstract class DocumentSync extends DocumentVersions {
   private isSettledTogether(details: DetailsRow, mode: SyncMode): boolean {
     const together = projectFoldersOf(this.s.db)?.together(details.project_id) ?? null;
     if (together === null || this.projectPlace(details.working_path) === null) return false;
-    if (this.followFolder(details)) return true;
-    if (mode !== 'automatic' || this.openedHere.has(details.document_id)) return false;
+    const id = details.document_id;
     const path = this.abs(details.working_path);
-    return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS || this.isOpenElsewhere(path);
+    const open = this.lookAtLock(id, path);
+    if (this.followFolder(details) !== null) {
+      if (!open) this.closeIfDone(id);
+      return true;
+    }
+    if (mode !== 'automatic') return false;
+    // Tenu par un logiciel, ici ou ailleurs : ce texte n'est peut-être pas fini, ni de la personne d'ici.
+    if (open) return true;
+    const opening = this.openingOf(id);
+    if (opening === null) return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS;
+    // La version que la personne avait sous les yeux est d'un collègue et n'est pas encore arrivée : enregistrée tout de suite, la sienne paraîtrait faite à part.
+    return !this.versionRows(id).some((v) => v.sha256 === opening.seen) && Date.parse(this.s.now()) - opening.at < SEEN_WAIT_MS;
   }
 
   /** Documents du dossier dont la copie ne part pas, ici, de la dernière version. */
@@ -198,8 +212,9 @@ export abstract class DocumentSync extends DocumentVersions {
     const latest = this.versionRows(documentId).at(-1);
     if (!details || !latest || this.folderRefusal(details.project_id) !== null || this.copyLink(details.working_path) !== null) return;
     const path = this.abs(details.working_path);
-    if (!presentIn(path) || this.isOpenElsewhere(path) || !this.followFolder(details)) return;
-    if (!refresh || this.baseOf(documentId)?.versionId === latest.id) return;
+    if (!presentIn(path) || this.lookAtLock(documentId, path)) return;
+    const found = this.followFolder(details);
+    if (found === null || !refresh || found.id === latest.id) return;
     if (awaitedState(this.s.db, latest.sha256, { source: 'document_versions', owner: latest.id }) !== null) return;
     this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie du dossier n’est pas remise à jour');
     this.digests.delete(path);
