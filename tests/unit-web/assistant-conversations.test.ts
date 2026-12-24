@@ -11,7 +11,9 @@ import type { Item, MethodVersionRecord, Project, Proposal } from '../../src/cor
 import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { AssistantConversation, STARTERS } from '../../src/renderer/features/providers/AssistantConversation';
+import { AskChooser } from '../../src/renderer/features/providers/AssistantPage';
 import { PortfolioConversation } from '../../src/renderer/features/providers/PortfolioConversation';
+import { NavigationContext, type NavigationApi } from '../../src/renderer/shell/navigation';
 import { requestAssistantQuestion, takeAssistantQuestion } from '../../src/renderer/shell/menu/assistant-request';
 import { Ecran, ecran, plusTard, PontEssai } from './ecran-vivant';
 
@@ -64,6 +66,7 @@ const pont = new PontEssai((method, params) => {
   }
   if (method === 'providers.cancelAsk') return { cancelled: true };
   if (method === 'assistantSettings.dataClasses') return { classes: [], setAt: null, setBy: null, accords: [] };
+  if (method === 'projects.list') return [];
   if (method === 'proposals.list') return service.propositions;
   if (method === 'workspace.current') return { id: 'e1', directory: '/e1', name: 'E1' };
   throw new Error(`Méthode non servie par l’essai : ${method}`);
@@ -353,15 +356,41 @@ describe('propre à la conversation d’un projet', () => {
 });
 
 describe('propre à « Tous mes projets »', () => {
+  /** La rubrique « Assistant IA », avec une connexion qui couvre un projet et tous les projets. */
+  const rubrique = () =>
+    ouvrir(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: { navigate: () => undefined } as unknown as NavigationApi }, createElement(AskChooser, { connections: [{ ...LOCALE, consent: { assistants: ['project', 'portfolio'] } } as unknown as ProviderConfig], onConsentChanged: () => undefined }))));
+
   it('question venue de la recherche : reprise en entier, même au-delà de 4 000 signes, et rien ne part seul', async () => {
     const longue = 'b'.repeat(4_500);
     requestAssistantQuestion(longue);
-    const e = await ouvrir(tous());
+    const e = await rubrique();
     expect(e.champ(CHAMP).props.value).toBe(longue);
     expect(e.bouton('Envoyer').props.disabled).toBe(true);
-    requestAssistantQuestion(`${longue}c`);
+    // Une autre question se place devant ce qui est déjà dans le champ, sans l'effacer.
+    requestAssistantQuestion('Quels retards ?');
     await e.calme();
-    expect(e.champ(CHAMP).props.value).toBe(`${longue}c`);
+    expect(e.champ(CHAMP).props.value).toBe(`Quels retards ?\n\n${longue}`);
     expect(pont.de('providers.askPreview')).toHaveLength(0);
+  });
+
+  it('question venue de la recherche alors que la rubrique était sur « Un projet » : « Tous mes projets » s’affiche avec elle, rubrique fermée ou ouverte', async () => {
+    const unProjet = (e: Ecran) => (e.champ('Un projet').props.onChange as () => void)();
+    const avant = await rubrique();
+    unProjet(avant);
+    await avant.calme();
+    expect(avant.champ('Un projet').props.checked).toBe(true);
+    avant.quitter();
+    requestAssistantQuestion('Quels retards ?');
+    const e = await rubrique();
+    await e.calme();
+    expect(e.champ('Tous mes projets').props.checked).toBe(true);
+    expect(e.champ(CHAMP).props.value).toBe('Quels retards ?');
+
+    unProjet(e);
+    await e.calme();
+    requestAssistantQuestion('Et les risques ?');
+    await e.calme();
+    expect(e.champ('Tous mes projets').props.checked).toBe(true);
+    expect(e.champ(CHAMP).props.value).toContain('Et les risques ?');
   });
 });

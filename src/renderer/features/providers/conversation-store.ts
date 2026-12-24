@@ -11,6 +11,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { AskInput, AskPreview, AskResult, AskSendInput, ProviderAnswer, ProviderConfig } from '../../../core/contracts/api/providers';
 import { ASK_HISTORY_MAX, ASK_QUESTION_MAX, type AskTaskKey } from '../../../core/providers/ask';
 import { localFirst } from '../../../core/providers/local-first';
+import { onAssistantQuestion, takeAssistantQuestion } from '../../shell/menu/assistant-request';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 
 type ConversationInput = Extract<AskInput, { assistant: 'project' | 'portfolio' }>;
@@ -99,6 +100,23 @@ export function useAskTarget(): [AskTarget, (patch: Partial<AskTarget>) => void]
       tell();
     },
   ];
+}
+
+/**
+ * S8 (D-444) : question écrite dans « Rechercher ou demander », avant l'affichage de la rubrique ou pendant. Elle est recopiée en entier
+ * pour « Tous mes projets », devant un texte déjà tapé, et cette conversation s'affiche ; rien ne part seul.
+ */
+export function useAssistantQuestion(): void {
+  useEffect(() => {
+    const receive = (question: string) => {
+      target = { ...target, scope: 'all' };
+      const { draft } = scopeOf('portfolio');
+      writeDraft('portfolio', draft.trim() && draft.trim() !== question ? `${question}\n\n${draft}` : question);
+    };
+    const asked = takeAssistantQuestion();
+    if (asked !== null) receive(asked);
+    return onAssistantQuestion(receive);
+  }, []);
 }
 
 /** Texte du champ de la question d'une portée. */

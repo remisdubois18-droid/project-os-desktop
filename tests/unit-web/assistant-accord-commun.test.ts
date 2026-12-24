@@ -94,14 +94,14 @@ describe('réglage des données, commun à toutes les connexions', () => {
     enPlace = [MONTANTS];
     couvertes = [MONTANTS];
     await ouvrir();
-    await e.cocher('Descriptions et textes longs');
+    await e.cocher('Textes longs');
     expect(e.texte(e.avec('data-accords-again')[0]!)).toContain('IA du réseau');
     // Retirer une donnée ne demande aucun nouvel accord aux autres.
-    await e.cocher('Descriptions et textes longs', false);
+    await e.cocher('Textes longs', false);
     await e.cocher('Montants', false);
     expect(e.avec('data-accords-again')).toHaveLength(0);
     await e.cocher('Montants');
-    await e.cocher('Descriptions et textes longs');
+    await e.cocher('Textes longs');
     await activer();
     expect(appels()).toEqual([
       ['providers.enable', undefined],

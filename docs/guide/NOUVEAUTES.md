@@ -97,7 +97,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   plus coupée. Après un échec ou un arrêt, votre question revient dans le champ.
 - Assistant IA : il connaît la date du jour, les retards et la date limite des décisions. Une question de suite sur « Tous mes
   projets » tient compte des précédentes. Pour un compte rendu, « vendredi » se compte depuis la réunion, une fois l’accord renouvelé.
-- Données envoyées à l’IA : chaque case dit exactement ce qui part. Votre accord est à redonner pour « Montants ». Les
+- Données envoyées à l’IA : chaque case dit exactement ce qui part. Votre accord est à redonner pour « Montants » et pour « Tous mes projets ». Les
   participants des réunions sont masqués par leur nom entier. L’aperçu est le même partout et revient si les données changent.
 - « Envois » montre toutes vos questions et tous vos résumés, avec l’auteur, le modèle et la destination.
 - Propositions : une proposition reste valable quand vous changez autre chose dans l’élément. Les champs obligatoires se

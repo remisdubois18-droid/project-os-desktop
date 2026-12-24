@@ -3,7 +3,7 @@
  * connus (liste des personnes, profil du poste, champs et auteurs du projet, participants et intervenants de ses réunions), `maskForSend` applique le masquage pur du cœur.
  * La table de correspondance ne vit que le temps de la demande : elle n'est gardée ni tracée nulle part.
  */
-import type { Item, ProjectDetail } from '../../../core/contracts/entities';
+import type { Item, ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
@@ -76,8 +76,12 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
   }
   addListed(session.actor.name);
 
-  // « Tous les projets » (D-354) : les noms de chaque projet dont des données partent.
-  for (const pid of projectId === null ? [] : typeof projectId === 'string' ? [projectId] : projectId) {
+  // « Tous les projets » (D-354) : les noms de tous les projets, clos, archivés et supprimés compris, car un échange précédent peut
+  // citer un projet qui n'est plus dans la demande. Les montants ne sont lus que dans les projets dont des données partent.
+  const sending = new Set(projectId === null ? [] : typeof projectId === 'string' ? [projectId] : projectId);
+  const read = new Set(sending);
+  if (Array.isArray(projectId)) for (const p of (await call('projects.list', { deleted: 'include' })) as ProjectSummary[]) read.add(p.id);
+  for (const pid of read) {
     for (const raw of (await optional(() => call('meetings.names', { projectId: pid }) as Promise<string[]>)) ?? []) for (const n of meetingNamesIn(raw)) met.add(n);
     const detail = await optional(() => call('projects.get', { id: pid }) as Promise<ProjectDetail>);
     if (detail) {
@@ -91,7 +95,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
           add(it.updatedBy);
           for (const v of classValuesOf(method, type.key, it.fields)) {
             if (v.key === 'project.people') add(v.value);
-            else if (v.key === 'project.amounts') {
+            else if (v.key === 'project.amounts' && sending.has(pid)) {
               // Un zéro ne dit rien d'un montant, et masquerait tous les zéros du texte ; « 0 € » reste masqué par sa devise.
               const n = Number.parseFloat(v.value);
               if (Number.isFinite(n) && n !== 0) amounts.add(n);

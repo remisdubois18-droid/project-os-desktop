@@ -71,6 +71,26 @@ describe('participants et intervenants : remplacés avant un envoi en ligne', ()
     expect(all).toContain('Appeler Personne 1');
   });
 
+  it('« Tous les projets » : un échange précédent garde ses étiquettes quand son projet est clos, archivé ou supprimé', async () => {
+    await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' });
+    const id = await connect(['portfolio']);
+    const ask = async () => {
+      const history = [{ question: `Que fait ${GUEST} ?`, answer: `${SPEAKER} relance [T-1].`, sources: [{ ref: 'T-1', label: `A-1 Appeler ${GUEST}` }] }];
+      return messageOf((await app.call('providers.askPreview', { configId: id, assistant: 'portfolio', task: 'portfolio.question', question: 'Et ensuite ?', history })).request.body);
+    };
+    masked(await ask());
+    const rev = async () => (await app.call('projects.get', { id: projectId })).project.rev;
+    for (const end of ['close', 'archive'] as const) {
+      if (end === 'close') await app.call('projects.close', { id: projectId, rev: await rev(), kind: 'approved', comment: 'Fin de l’essai' });
+      else await app.call('projects.archive', { id: projectId, rev: await rev() });
+      const text = await ask();
+      masked(text);
+      expect(text).toContain('relance');
+    }
+    await app.call('projects.delete', { id: projectId, rev: await rev() });
+    masked(await ask());
+  });
+
   it('« Remplir un champ »', async () => {
     const item = await app.call('items.create', { projectId, typeKey: 'action', title: 'Relancer', fields: { description: `Vu avec ${GUEST}` } });
     const id = await connect(['project']);

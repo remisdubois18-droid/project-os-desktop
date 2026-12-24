@@ -21,7 +21,7 @@ import { useNavigation } from '../../shell/navigation';
 import { AssistantConversation } from './AssistantConversation';
 import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
 import { projectAssistantConnections } from './AssistantsTab';
-import { useAskTarget } from './conversation-store';
+import { useAskTarget, useAssistantQuestion } from './conversation-store';
 import { KeySetup } from './KeySetup';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { assistantsReads } from './reads';
@@ -80,10 +80,11 @@ export function portfolioConnections(ready: readonly ProviderConfig[]): Provider
 export const PORTFOLIO_CONSENT_TEXT =
   'J’accepte que mes questions, l’état de chacun de mes projets en cours et les éléments trouvés pour mes questions dans tous mes projets partent vers la connexion choisie, dans les mêmes conditions que pour un projet (noms de personnes masqués hors de ce poste).';
 
-function AskChooser({ connections, onConsentChanged }: { connections: readonly ProviderConfig[]; onConsentChanged: () => void }) {
+export function AskChooser({ connections, onConsentChanged }: { connections: readonly ProviderConfig[]; onConsentChanged: () => void }) {
   const uid = useId();
   const nav = useNavigation();
   const [{ scope }, setTarget] = useAskTarget();
+  useAssistantQuestion();
   const portfolio = portfolioConnections(connections);
   return (
     <>

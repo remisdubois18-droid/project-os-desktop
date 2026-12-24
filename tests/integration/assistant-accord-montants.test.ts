@@ -89,6 +89,20 @@ describe('accord « Montants » à redonner', () => {
     expect(preview.request.body).toContain(LONG);
   });
 
+  it('« Tous les projets » : accord à redonner aussi ; « Projet » et les données déjà accordées restent', async () => {
+    const id = await connect(['project.people']);
+    const ask = { configId: id, assistant: 'portfolio', task: 'portfolio.question', question: 'Où en est-on ?' } as AskInput;
+    const preview = await app.call('providers.askPreview', ask);
+    await reopenAsBefore();
+    const c = (await app.call('providers.list', {})).find((x) => x.id === id)!;
+    expect(c.consent?.assistants).toEqual(['project']);
+    expect(c.consent?.kinds?.some((k) => k.startsWith('portfolio.'))).toBe(false);
+    expect((await app.call('assistantSettings.dataClasses', undefined)).accords).toMatchObject([{ configId: id, covered: ['project.people'], missing: [] }]);
+    const sent = chats().length;
+    await expect(app.call('providers.ask', { ...ask, fingerprint: preview.fingerprint } as never)).rejects.toMatchObject({ name: 'PosError' });
+    expect(chats()).toHaveLength(sent);
+  });
+
   it('montants seuls accordés avant : plus aucun accord de classe ; sans montants : l’accord reste tel quel', async () => {
     const id = await connect(['project.amounts']);
     await reopenAsBefore();
