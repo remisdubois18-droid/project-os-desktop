@@ -5,20 +5,32 @@
  * Une date se falsifie ; aucune règle de priorité entre deux personnes ne repose donc sur la date seule.
  * - **Rang** : le créateur, puis chaque administrateur par date de nomination, toujours après celui qui l'a nommé. On ne touche (retrait,
  *   nomination, ordinateur ajouté ou retiré) qu'à soi ou à quelqu'un de rang inférieur : deux retraits croisés n'existent pas.
- * - **Réduire ses propres droits** compte toujours : entre deux ordinateurs d'une même personne qui se retirent l'un l'autre, les deux sortent.
+ * - **Ses propres ordinateurs** : chacun peut les retirer, c'est aussi ainsi qu'on part. Personne ne se retire ni ne se démet lui-même comme membre :
+ *   qui vole un ordinateur exclurait la personne. Entre deux ordinateurs d'une même personne qui se retirent sans s'être vus, les deux sortent : rien
+ *   ne dit lequel est volé.
  * - **Projet** : celui qui l'a partagé et les administrateurs nomment ou retirent un responsable ; un responsable règle les autres accès.
- * - **Double** (`device-forked`) : la preuve se suffit, qui que soit le déposant.
+ * - **Double** (`device-forked`) : la preuve se suffit, qui que soit le déposant. Ce qu'un retrait ou une fin de nomination
+ *   a constaté reste, dans la version dont il cite l'empreinte ; qui tient l'autre version doit la remplacer (`wantedVersions`).
+ *
+ * Restent possibles, et assumés :
+ * - un administrateur malveillant peut cacher qu'il connaît la nomination rendue à un ancien administrateur ;
+ * - un ancien administrateur, deux de ses ordinateurs en conflit, le volé retiré ensuite par un rang inférieur : ce que l'autre avait décidé comme
+ *   administrateur pendant le conflit reste refusé, à refaire ;
+ * - un double que seul un ordinateur de la même personne a constaté : un retrait d'ordinateur écrit après le début du double ne compte plus.
  */
-import { teamScopeKey, type TeamAccess, type TeamAct, type TeamCut, type TeamDevice, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen } from '../contracts/team';
+import { teamScopeKey, type TeamAccess, type TeamAct, type TeamCut, type TeamDevice, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeal, type TeamSeen } from '../contracts/team';
 import { jsonEqual } from '../domain/canonical';
-import { covers, type OpRef } from './merge';
+import { covers, seqsOf, type OpRef } from './merge';
 import type { TeamProfileCells } from './profiles';
 
-/** Un lot de la portée « équipe », signature et suite déjà contrôlées. `seen` : liste entière (`extendSeen`), hors ses propres lots. */
+/**
+ * Un lot de la portée « équipe » ; signature, suite, dates (`isWellDated`) et corps (`teamOpProblem`) déjà contrôlés. `seen` : liste entière
+ * (`extendHeads`), hors ses propres lots. L'appelant donne **tous** les lots de la portée, même sans acte, et une seule version de chacun.
+ */
 export interface TeamActOp extends OpRef {
   sha256: string;
   stamp: string;
-  seen: TeamSeen;
+  seen: TeamHeads;
   acts: readonly TeamAct[];
 }
 
@@ -26,7 +38,7 @@ export interface TeamActOp extends OpRef {
 export interface TeamProofs {
   /** `id` tiré de `signKey`, et `proof` juste pour cette équipe. */
   device(device: TeamDevice): boolean;
-  /** Les deux scellés sont signés par l'ordinateur qu'ils citent. L'égalité de portée et de numéro est contrôlée ici. */
+  /** Les deux scellés sont signés par l'ordinateur qu'ils citent. L'égalité d'équipe, de portée et de numéro est contrôlée ici. */
   seals(first: TeamSeal, second: TeamSeal): boolean;
 }
 
@@ -43,10 +55,15 @@ export type TeamVerdict = { ok: true; memberId: string; admin: boolean; access: 
 interface Change<V> {
   value: V;
   stamp: string;
+  /** Place de l'acte dans son lot. */
+  index: number;
   by: OpRef;
   /** Lots de l'équipe reçus par l'auteur de l'acte, celui de l'acte compris. */
   seen: TeamSeen;
+  heads: TeamHeads;
   cut: TeamCut;
+  /** Retrait signé par l'ordinateur retiré : il arrête cet ordinateur, mais ne témoigne de rien. */
+  self: boolean;
 }
 
 export interface TeamMemberState {
@@ -57,20 +74,24 @@ export interface TeamMemberState {
   removed: boolean;
 }
 
+const knows = (seen: TeamSeen, change: Change<unknown>): boolean => (seen[change.by.deviceId] ?? 0) >= change.by.seq;
+
 /** La règle posée par cet acte vaut-elle pour ce lot ? Voir `teamCutSchema`. */
 function applies(change: Change<unknown>, ref: TeamOpRef): boolean {
   if (ref.scope.kind === 'team') return ref.seq > (change.seen[ref.deviceId] ?? 0);
   const cut = change.cut[teamScopeKey(ref.scope)];
-  return cut ? ref.seq > (cut[ref.deviceId] ?? 0) : (ref.teamSeen[change.by.deviceId] ?? 0) >= change.by.seq;
+  return cut ? ref.seq > (cut[ref.deviceId]?.seq ?? 0) : knows(ref.teamSeen, change);
 }
 
 const byStamp = (a: { stamp: string }, b: { stamp: string }): number => (a.stamp < b.stamp ? -1 : a.stamp > b.stamp ? 1 : 0);
 
+const byPlace = (a: { stamp: string; index: number }, b: { stamp: string; index: number }): number => byStamp(a, b) || a.index - b.index;
+
 /** Dernière règle, par date, qui vaut pour ce lot. */
 function ruleFor<V>(changes: readonly Change<V>[] | undefined, ref: TeamOpRef, before: V): V {
-  return (changes ?? []).filter((c) => applies(c, ref)).sort(byStamp).at(-1)?.value ?? before;
+  return (changes ?? []).filter((c) => applies(c, ref)).sort(byPlace).at(-1)?.value ?? before;
 }
-const latest = <V>(changes: readonly Change<V>[] | undefined, before: V): V => [...(changes ?? [])].sort(byStamp).at(-1)?.value ?? before;
+const latest = <V>(changes: readonly Change<V>[] | undefined, before: V): V => [...(changes ?? [])].sort(byPlace).at(-1)?.value ?? before;
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   const list = map.get(key);
@@ -80,32 +101,40 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 
 const TEAM: TeamScope = { kind: 'team' };
 const pair = (a: string, b: string): string => `${a} ${b}`;
-const withOwn = (op: TeamActOp): TeamSeen => ({ ...op.seen, [op.deviceId]: op.seq });
+const withOwn = (op: TeamActOp): TeamSeen => ({ ...seqsOf(op.seen), [op.deviceId]: op.seq });
 const refOf = (op: TeamActOp): TeamOpRef => ({ deviceId: op.deviceId, seq: op.seq, scope: TEAM, teamSeen: withOwn(op) });
-const changeOf = <V>(op: TeamActOp, value: V, cut: TeamCut = {}): Change<V> => ({ value, stamp: op.stamp, by: { deviceId: op.deviceId, seq: op.seq }, seen: withOwn(op), cut });
+const changeOf = <V>(op: TeamActOp, act: TeamAct, value: V, cut: TeamCut = {}): Change<V> => ({ value, stamp: op.stamp, index: op.acts.indexOf(act), by: { deviceId: op.deviceId, seq: op.seq }, seen: withOwn(op), heads: op.seen, cut, self: false });
 
 type Act<K extends TeamAct['kind']> = Extract<TeamAct, { kind: K }>;
 
 export class TeamState {
   readonly name: string;
   private readonly members = new Map<string, { id: string; name: string; personId: string | null }>();
-  private readonly devices = new Map<string, { device: TeamDevice; added: OpRef }>();
+  private readonly devices = new Map<string, { device: TeamDevice; added: OpRef; act: TeamAct }>();
   private readonly founderId: string;
   private readonly adminChanges = new Map<string, Change<boolean>[]>();
   private readonly memberRemovals = new Map<string, Change<true>[]>();
   private readonly deviceRemovals = new Map<string, Change<true>[]>();
+  /** Retraits d'un ordinateur par la même personne. */
+  private readonly ownRemovals = new Map<string, Change<true>[]>();
+  private readonly ownRemovalActs = new Set<TeamAct>();
+  private readonly sha256s = new Map<string, string>();
   private readonly profileChanges = new Map<string, Change<{ name: string; cells: TeamProfileCells } | null>[]>();
   private readonly shares = new Map<string, Change<boolean>[]>();
   private readonly projects = new Map<string, TeamProjectScope>();
+  /** Décisions des administrateurs et de celui qui a partagé, puis celles des responsables nommés. */
   private readonly accessChanges = new Map<string, Change<TeamAccess>[]>();
+  private readonly lesserAccessChanges = new Map<string, Change<TeamAccess>[]>();
   private readonly keys = new Map<string, { keyId: string; stamp: string }[]>();
+  /** À qui chaque clé a été remise. */
+  private readonly keyHolders = new Map<string, Set<string>>();
   /** Premier numéro en double, par portée et ordinateur. */
   private readonly forks = new Map<string, number>();
   /** Actes refusés, pour l'historique : `ordinateur numéro` → places dans le lot. */
   readonly refusedActs: ReadonlyMap<string, readonly number[]>;
 
   /** `root` : empreinte du lot d'ouverture, portée par l'invitation (ou gardée par le créateur). */
-  constructor(ops: Iterable<TeamActOp>, root: string, proofs: TeamProofs) {
+  constructor(ops: Iterable<TeamActOp>, { teamId, root }: { teamId: string; root: string }, proofs: TeamProofs) {
     const all = [...ops].sort(byStamp);
     const opening = all.find((op) => op.sha256 === root);
     const open = opening?.acts[0];
@@ -115,9 +144,16 @@ export class TeamState {
     this.name = open.name;
     this.founderId = open.member.id;
     this.members.set(open.member.id, open.member);
-    this.devices.set(open.device.id, { device: open.device, added: opening });
+    this.devices.set(open.device.id, { device: open.device, added: opening, act: open });
     const accepted = new Set<TeamAct>([open]);
-    this.readForks(all, proofs, accepted);
+    this.readForks(all, teamId, proofs, accepted);
+    const byDevice = new Map<string, TeamActOp[]>();
+    for (const op of all) {
+      const at = pair(op.deviceId, String(op.seq));
+      if (this.sha256s.has(at)) throw new Error('Deux versions du même lot : une seule se garde.');
+      this.sha256s.set(at, op.sha256);
+      push(byDevice, op.deviceId, op);
+    }
 
     // Les administrateurs, par rang : quand vient le tour d'un membre, tout ce qui peut le toucher est déjà connu.
     const waiting = new Map([[open.member.id, opening.stamp]]);
@@ -126,15 +162,23 @@ export class TeamState {
       const [memberId, stamp] = [...waiting].sort(([a, x], [b, y]) => (x < y ? -1 : x > y ? 1 : a < b ? -1 : 1))[0]!;
       waiting.delete(memberId);
       ranked.add(memberId);
-      this.readMember(memberId, all, proofs, accepted, ranked, (named, at) => {
+      const mine = this.readOwnLimits(memberId, byDevice, proofs, accepted);
+      this.readAdmin(memberId, mine, proofs, accepted, ranked, (named, at) => {
         // Une nomination datée d'avant celle de son auteur ne fait pas passer devant lui.
         const rank = at > stamp ? at : stamp;
         if (!ranked.has(named) && !(waiting.get(named)! <= rank)) waiting.set(named, rank);
       });
     }
-    for (const memberId of [...this.members.keys()].filter((id) => !ranked.has(id)).sort()) this.readMember(memberId, all, proofs, accepted, ranked, () => undefined);
+    // Tous les retraits décidés par d'autres sont connus : on relit, sans rien garder de la première lecture, ce que chacun retire chez lui.
+    for (const op of all) for (const act of op.acts) if (this.ownRemovalActs.delete(act)) accepted.delete(act);
+    this.ownRemovals.clear();
+    this.dropLateDevices(accepted);
+    for (const memberId of [...this.members.keys()].sort()) this.readOwnLimits(memberId, byDevice, proofs, accepted);
+    this.dropLateDevices(accepted);
+    this.readOrdinary(all, proofs, accepted);
     this.readAccess(all, accepted);
     this.readKeys(all, accepted);
+    this.readKeyHolders(all, accepted);
 
     const refused = new Map<string, number[]>();
     for (const op of all) op.acts.forEach((act, i) => accepted.has(act) || push(refused, pair(op.deviceId, String(op.seq)), i));
@@ -177,13 +221,61 @@ export class TeamState {
   accessOf(project: TeamProjectScope, memberId: string): TeamAccess {
     const key = teamScopeKey(project);
     if (this.memberRemovals.has(memberId) || !latest(this.shares.get(key), false)) return { kind: 'none' };
-    return latest(this.accessChanges.get(pair(key, memberId)), this.firstAccess(key, memberId));
+    return this.settle(key, memberId, () => true);
   }
   /** Ordinateurs à qui remettre la clé d'une portée. */
   readersOf(scope: TeamScope): TeamDevice[] {
     return this.listDevices()
       .filter(({ device: { memberId }, removed }) => !removed && (scope.kind === 'team' || (scope.kind === 'admins' ? this.isAdmin(memberId) : this.accessOf({ ...scope, kind: 'project' }, memberId).kind !== 'none')))
       .map(({ device }) => device);
+  }
+  /**
+   * Clé avec laquelle fermer un lot : la plus récente dont tous les détenteurs lisent encore la portée. `null` : il faut en tirer une neuve, par exemple
+   * quand deux administrateurs ont retiré chacun quelqu'un sans s'être vus.
+   */
+  usableKeyId(scope: TeamScope): string | null {
+    const readers = new Set(this.readersOf(scope).map((d) => d.id));
+    return this.keyIdsOf(scope).findLast((keyId) => [...(this.keyHolders.get(pair(teamScopeKey(scope), keyId)) ?? [])].every((id) => readers.has(id))) ?? null;
+  }
+  /**
+   * Ordinateurs écartés dont aucun retrait ne cite une portée : ils pourraient encore y écrire en taisant ce qu'ils savent. Un administrateur
+   * complète par un nouveau retrait. Un double (`device-forked`) y figure partout : il reste à retirer l'ordinateur.
+   */
+  openCuts(): { deviceId: string; scope: TeamScope }[] {
+    const lastOf = <V>(changes: readonly Change<V>[]): Change<V> | undefined => [...changes].sort(byPlace).at(-1);
+    const open: { deviceId: string; scope: TeamScope }[] = [];
+    for (const { device } of this.devices.values()) {
+      const { id: deviceId, memberId } = device;
+      const removals = this.removalsOf(deviceId, memberId).filter((c) => !c.self);
+      const out = this.isDeviceOut(deviceId);
+      /** Des actes qui écartent cet ordinateur de la portée, aucun ne la cite. */
+      const check = (scope: TeamScope, changes: readonly (Change<unknown> | undefined)[]): void => {
+        const closing = [...removals, ...changes].filter((c) => c !== undefined);
+        if ((out || closing.length > 0) && !closing.some((c) => c.cut[teamScopeKey(scope)])) open.push({ deviceId, scope });
+      };
+      const admin = lastOf(this.adminChanges.get(memberId) ?? []);
+      check({ kind: 'admins' }, [admin?.value === false ? admin : undefined]);
+      for (const [key, project] of this.projects) {
+        const share = lastOf(this.shares.get(key) ?? []);
+        const at = pair(key, memberId);
+        const access = lastOf([...(this.accessChanges.get(at) ?? []), ...(this.lesserAccessChanges.get(at) ?? [])]);
+        const settled = this.settle(key, memberId, () => true).kind;
+        const changes = [share?.value === false && settled !== 'none' ? share : undefined, settled === 'none' ? access : undefined];
+        check(project, changes);
+        check({ ...project, kind: 'time' }, changes);
+      }
+    }
+    return open;
+  }
+  /**
+   * Ordinateurs qui ont écrit deux versions, et celle qui compte (le dernier lot constaté ; ses `previous` désignent les autres). Un poste qui en tient une
+   * autre la remplace, puis recalcule.
+   */
+  wantedVersions(scope: TeamScope): { deviceId: string; seq: number; sha256: string }[] {
+    return [...this.devices.values()].flatMap(({ device: { id, memberId } }) => {
+      const pin = this.forks.has(pair(teamScopeKey(scope), id)) ? this.pinOf(scope, id, memberId) : null;
+      return pin ? [{ deviceId: id, ...pin }] : [];
+    });
   }
   /** Clés reconnues d'une portée, la plus récente à la fin. */
   keyIdsOf(scope: TeamScope): string[] {
@@ -197,7 +289,10 @@ export class TeamState {
   }
   private isDeviceOut(deviceId: string): boolean {
     const memberId = this.devices.get(deviceId)?.device.memberId;
-    return memberId === undefined || this.deviceRemovals.has(deviceId) || this.memberRemovals.has(memberId);
+    return memberId === undefined || this.deviceRemovals.has(deviceId) || this.ownRemovals.has(deviceId) || this.memberRemovals.has(memberId) || this.isForked(deviceId);
+  }
+  private isForked(deviceId: string): boolean {
+    return [...this.forks.keys()].some((key) => key.endsWith(` ${deviceId}`));
   }
   private isAdminFor(memberId: string, ref: TeamOpRef): boolean {
     return ruleFor(this.adminChanges.get(memberId), ref, memberId === this.founderId);
@@ -207,26 +302,65 @@ export class TeamState {
     return by !== undefined && this.devices.get(by)?.device.memberId === memberId ? { kind: 'owner' } : { kind: 'none' };
   }
   private accessFor(project: string, memberId: string, ref: TeamOpRef): TeamAccess {
-    return ruleFor(this.accessChanges.get(pair(project, memberId)), ref, this.firstAccess(project, memberId));
+    return this.settle(project, memberId, (c) => applies(c, ref));
+  }
+  /** Un responsable nommé d'en haut ne perd pas ce rôle par un autre responsable, même si celui-ci antidate. */
+  private settle(project: string, memberId: string, counts: (c: Change<TeamAccess>) => boolean): TeamAccess {
+    const at = pair(project, memberId);
+    const first = this.firstAccess(project, memberId);
+    const higher = (this.accessChanges.get(at) ?? []).filter(counts);
+    const top = latest(higher, first);
+    return top.kind === 'owner' ? top : latest([...higher, ...(this.lesserAccessChanges.get(at) ?? []).filter(counts)], first);
+  }
+
+  private removalsOf(deviceId: string, memberId: string): Change<true>[] {
+    return [...(this.deviceRemovals.get(deviceId) ?? []), ...(this.ownRemovals.get(deviceId) ?? []), ...(this.memberRemovals.get(memberId) ?? [])];
+  }
+
+  /** Lot écarté par un double ou par un retrait déjà connu. */
+  private outOf(ref: TeamOpRef, memberId: string): 'forked' | 'removed' | null {
+    const removals = this.removalsOf(ref.deviceId, memberId);
+    if (removals.some((c) => applies(c, ref))) return 'removed';
+    const key = teamScopeKey(ref.scope);
+    const fork = this.forks.get(pair(key, ref.deviceId));
+    if (fork === undefined || ref.seq < fork) return null;
+    const pin = this.pinOf(ref.scope, ref.deviceId, memberId);
+    if (!pin || ref.seq > pin.seq) return 'forked';
+    // Portée « équipe » : la version tenue ici est-elle celle du témoin ? Ailleurs, l'appelant compare avec `wantedVersions`.
+    return ref.scope.kind !== 'team' || this.sha256s.get(pair(ref.deviceId, String(pin.seq))) === pin.sha256 ? null : 'forked';
+  }
+
+  /**
+   * Dernier lot constaté par un témoin. D'abord un retrait fait par quelqu'un d'autre, puis une fin de nomination, puis, à défaut, un autre ordinateur de
+   * la même personne : qui écrit deux versions ne choisit pas la bonne. À égalité, le plus ancien l'emporte.
+   */
+  private pinOf(scope: TeamScope, deviceId: string, memberId: string): { seq: number; sha256: string } | null {
+    const key = teamScopeKey(scope);
+    const witnesses: Change<boolean>[][] = [
+      [...(this.deviceRemovals.get(deviceId) ?? []), ...(this.memberRemovals.get(memberId) ?? [])],
+      (this.adminChanges.get(memberId) ?? []).filter((c) => !c.value),
+      (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self),
+    ];
+    const heads = witnesses.flatMap((list) => list.sort(byPlace)).map((c) => (scope.kind === 'team' ? c.heads : c.cut[key])?.[deviceId]);
+    return heads.find((h) => h !== undefined) ?? null;
   }
 
   private authorOf(ref: TeamOpRef): { ok: true; memberId: string } | { ok: false; reason: TeamRefusal } {
     const known = this.devices.get(ref.deviceId);
     if (!known || !covers(ref.teamSeen, { [known.added.deviceId]: known.added.seq })) return { ok: false, reason: 'unknown' };
     const { memberId } = known.device;
-    if (ref.seq >= (this.forks.get(pair(teamScopeKey(ref.scope), ref.deviceId)) ?? Infinity)) return { ok: false, reason: 'forked' };
-    const out = [...(this.deviceRemovals.get(ref.deviceId) ?? []), ...(this.memberRemovals.get(memberId) ?? [])].some((c) => applies(c, ref));
-    return out ? { ok: false, reason: 'removed' } : { ok: true, memberId };
+    const reason = this.outOf(ref, memberId);
+    return reason ? { ok: false, reason } : { ok: true, memberId };
   }
 
   /* ---------------------------------------------------------------- Calcul */
 
-  private readForks(all: readonly TeamActOp[], proofs: TeamProofs, accepted: Set<TeamAct>): void {
+  private readForks(all: readonly TeamActOp[], teamId: string, proofs: TeamProofs, accepted: Set<TeamAct>): void {
     for (const act of all.flatMap((op) => op.acts)) {
       if (act.kind !== 'device-forked') continue;
       const [a, b] = [act.first.header, act.second.header];
       const scope = teamScopeKey(a.scope);
-      const same = a.teamId === b.teamId && a.deviceId === b.deviceId && a.seq === b.seq && scope === teamScopeKey(b.scope);
+      const same = a.teamId === teamId && b.teamId === teamId && a.deviceId === b.deviceId && a.seq === b.seq && scope === teamScopeKey(b.scope);
       if (!same || jsonEqual(act.first, act.second) || !proofs.seals(act.first, act.second)) continue;
       const key = pair(scope, a.deviceId);
       this.forks.set(key, Math.min(this.forks.get(key) ?? Infinity, a.seq));
@@ -234,25 +368,51 @@ export class TeamState {
     }
   }
 
-  /** Lit les actes d'un membre qui touchent à l'équipe. `ranked` : lui et les administrateurs de rang supérieur. */
-  private readMember(memberId: string, all: readonly TeamActOp[], proofs: TeamProofs, accepted: Set<TeamAct>, ranked: ReadonlySet<string>, named: (memberId: string, stamp: string) => void): void {
-    // D'abord ce par quoi il réduit ses propres droits, depuis tout ordinateur qui a pu être le sien.
-    const own = new Set([...this.devices.values()].filter((d) => d.device.memberId === memberId).map((d) => d.device.id));
-    for (const op of all) {
-      if (!own.has(op.deviceId)) continue;
-      for (const act of op.acts) if (act.kind === 'device-add' && act.device.memberId === memberId && proofs.device(act.device)) own.add(act.device.id);
-    }
-    for (const op of all) {
-      if (!own.has(op.deviceId)) continue;
-      for (const act of op.acts) {
-        if (act.kind === 'device-remove' && own.has(act.deviceId)) push(this.deviceRemovals, act.deviceId, changeOf(op, true as const, act.cut));
-        else if (act.kind === 'member-remove' && act.memberId === memberId) push(this.memberRemovals, memberId, changeOf(op, true as const, act.cut));
-        else if (act.kind === 'member-admin' && act.memberId === memberId && !act.admin) push(this.adminChanges, memberId, changeOf(op, false, act.cut));
-        else continue;
-        accepted.add(act);
+  /**
+   * Les retraits qu'une personne fait de ses propres ordinateurs. Rend les lots de tous ceux qui ont pu être les siens, par date.
+   *
+   * Un ordinateur volé garde sa clé et peut en ajouter d'autres. Un lot déjà écarté, ou qui connaît le retrait de son ordinateur (ou de celui qui
+   * l'a ajouté), ne compte pas. S'il tait ce retrait, le sien compte aussi, jusqu'à ce qu'un administrateur retire l'ordinateur volé : tout ce
+   * qu'il a fait ensuite tombe alors, et ce qu'il avait écarté revient.
+   */
+  private readOwnLimits(memberId: string, byDevice: ReadonlyMap<string, TeamActOp[]>, proofs: TeamProofs, accepted: Set<TeamAct>): TeamActOp[] {
+    const own = new Map<string, TeamActOp | null>([...this.devices.values()].filter((d) => d.device.memberId === memberId).map((d) => [d.device.id, byDevice.get(d.added.deviceId)?.find((op) => op.seq === d.added.seq) ?? null]));
+    // La liste grandit pendant qu'on la parcourt : les ordinateurs ajoutés par un ordinateur ajouté.
+    for (const deviceId of own.keys()) {
+      for (const op of byDevice.get(deviceId) ?? []) {
+        if (this.outOf(refOf(op), memberId)) continue;
+        for (const act of op.acts) if (act.kind === 'device-add' && act.device.memberId === memberId && !own.has(act.device.id) && proofs.device(act.device)) own.set(act.device.id, op);
       }
     }
-    for (const op of all) {
+    const mine = [...own.keys()].flatMap((id) => byDevice.get(id) ?? []).sort(byStamp);
+    const limits: { by: string; target: string; op: TeamActOp; act: Act<'device-remove'>; change: Change<true> }[] = [];
+    /** Le lot, puis les ajouts dont vient son ordinateur. */
+    const origins = (op: TeamActOp): TeamActOp[] => {
+      const steps = new Map<string, TeamActOp>();
+      for (let step: TeamActOp | null = op; step && own.has(step.deviceId) && !steps.has(step.deviceId); step = own.get(step.deviceId) ?? null) steps.set(step.deviceId, step);
+      return [...steps.values()];
+    };
+    /** L'auteur savait-il que son ordinateur, ou l'un de ceux dont il vient, avait été retiré ? */
+    const knewItWasOut = (op: TeamActOp): boolean => origins(op).some((at) => limits.some((l) => l.target === at.deviceId && applies(l.change, refOf(at)) && (knows(withOwn(op), l.change) || knows(withOwn(at), l.change))));
+    /** Deux ordinateurs se sont retirés l'un l'autre et un administrateur a tranché contre celui-ci : son retrait de l'autre tombe, même déjà reçu. */
+    const settledAgainst = (op: TeamActOp, target: string): boolean => origins(op).some((at) => this.deviceRemovals.has(at.deviceId) && limits.some((l) => l.by === target && l.target === at.deviceId));
+    for (const op of mine) {
+      if (this.outOf(refOf(op), memberId) || knewItWasOut(op)) continue;
+      for (const act of op.acts) if (act.kind === 'device-remove' && own.has(act.deviceId)) limits.push({ by: op.deviceId, target: act.deviceId, op, act, change: changeOf(op, act, true as const, act.cut) });
+    }
+    for (const { by, target, op, act, change } of limits) {
+      if (by !== target && settledAgainst(op, target)) continue;
+      const self = by === target;
+      push(this.ownRemovals, target, self ? { ...change, cut: {}, self } : change);
+      this.ownRemovalActs.add(act);
+      accepted.add(act);
+    }
+    return mine;
+  }
+
+  /** Lit les actes d'un administrateur. `ranked` : lui et ceux de rang supérieur. */
+  private readAdmin(memberId: string, mine: readonly TeamActOp[], proofs: TeamProofs, accepted: Set<TeamAct>, ranked: ReadonlySet<string>, named: (memberId: string, stamp: string) => void): void {
+    for (const op of mine) {
       const ref = refOf(op);
       const author = this.authorOf(ref);
       if (!author.ok || author.memberId !== memberId) continue;
@@ -261,55 +421,85 @@ export class TeamState {
     }
   }
 
+  /** Un ordinateur ajouté par un ordinateur de la même personne, retiré depuis par un rang inférieur, ne reste pas. */
+  private dropLateDevices(accepted: Set<TeamAct>): void {
+    const ownerOf = new Map([...this.devices.values()].map(({ device }) => [device.id, device.memberId]));
+    for (let again = true; again; ) {
+      again = false;
+      for (const { device, added, act } of [...this.devices.values()]) {
+        if (added.deviceId === device.id || ownerOf.get(added.deviceId) !== device.memberId) continue;
+        const adder = this.devices.has(added.deviceId);
+        if (adder && !this.outOf({ ...added, scope: TEAM, teamSeen: {} }, device.memberId)) continue;
+        this.devices.delete(device.id);
+        accepted.delete(act);
+        again = true;
+      }
+    }
+  }
+
+  /** Ce que tout membre peut faire : ajouter son ordinateur, partager un projet pour la première fois. */
+  private readOrdinary(all: readonly TeamActOp[], proofs: TeamProofs, accepted: Set<TeamAct>): void {
+    for (const op of all) {
+      if (!op.acts.some((act) => act.kind === 'device-add' || act.kind === 'project-share')) continue;
+      const author = this.authorOf(refOf(op));
+      if (!author.ok) continue;
+      for (const act of op.acts) {
+        if (accepted.has(act)) continue;
+        if (act.kind === 'device-add' && act.device.memberId === author.memberId && !this.devices.has(act.device.id) && proofs.device(act.device)) {
+          this.devices.set(act.device.id, { device: act.device, added: { deviceId: op.deviceId, seq: op.seq }, act });
+        } else if (act.kind === 'project-share' && act.project.by === op.deviceId && !this.projects.has(teamScopeKey(act.project))) {
+          this.projects.set(teamScopeKey(act.project), act.project);
+          push(this.shares, teamScopeKey(act.project), changeOf(op, act, true));
+        } else continue;
+        accepted.add(act);
+      }
+    }
+  }
+
   private readTeamAct(act: TeamAct, op: TeamActOp, authorId: string, admin: boolean, proofs: TeamProofs, ranked: ReadonlySet<string>, named: (memberId: string, stamp: string) => void): boolean {
     /**
-     * L'auteur a-t-il la main sur ce membre ? Un ancien administrateur redevient un membre comme les autres. Un membre encore inconnu ici a été inscrit
-     * par quelqu'un de rang inférieur, lu après : l'acte compte aussi.
+     * L'auteur a-t-il la main sur ce membre ? Un ancien administrateur redevient un membre comme les autres, d'après ce que l'auteur avait reçu : une
+     * nomination rendue plus tard ne défait pas l'acte. Un membre encore inconnu ici a été inscrit par un rang inférieur, lu après : l'acte compte aussi.
      */
-    const over = (id: string): boolean => admin && id !== authorId && (!ranked.has(id) || !this.isAdmin(id));
+    const over = (id: string): boolean => admin && id !== authorId && (!ranked.has(id) || !latest(this.adminChanges.get(id)?.filter((c) => knows(withOwn(op), c)), true));
     switch (act.kind) {
       case 'member-add':
         if (!admin || this.members.has(act.member.id)) return false;
         this.members.set(act.member.id, act.member);
         if (act.member.admin) {
-          push(this.adminChanges, act.member.id, changeOf(op, true));
+          push(this.adminChanges, act.member.id, changeOf(op, act, true));
           named(act.member.id, op.stamp);
         }
         return true;
       case 'member-admin':
         // Renommer un ancien administrateur rejugerait ce qu'il a fait à son rang : il revient par un nouveau membre.
         if (!admin || ranked.has(act.memberId)) return false;
-        push(this.adminChanges, act.memberId, changeOf(op, act.admin, act.cut));
+        push(this.adminChanges, act.memberId, changeOf(op, act, act.admin, act.cut));
         if (act.admin) named(act.memberId, op.stamp);
         return true;
       case 'member-remove':
         if (!over(act.memberId)) return false;
-        push(this.memberRemovals, act.memberId, changeOf(op, true as const, act.cut));
+        push(this.memberRemovals, act.memberId, changeOf(op, act, true as const, act.cut));
         return true;
       case 'device-add': {
         const { device } = act;
         if (this.devices.has(device.id) || !(device.memberId === authorId || over(device.memberId)) || !proofs.device(device)) return false;
-        this.devices.set(device.id, { device, added: { deviceId: op.deviceId, seq: op.seq } });
+        this.devices.set(device.id, { device, added: { deviceId: op.deviceId, seq: op.seq }, act });
         return true;
       }
       case 'device-remove': {
         const memberId = this.devices.get(act.deviceId)?.device.memberId;
         if (!(memberId === undefined ? admin : over(memberId))) return false;
-        push(this.deviceRemovals, act.deviceId, changeOf(op, true as const, act.cut));
+        push(this.deviceRemovals, act.deviceId, changeOf(op, act, true as const, act.cut));
         return true;
       }
       case 'profile-set':
         if (!admin) return false;
-        push(this.profileChanges, act.profile.id, changeOf(op, { name: act.profile.name, cells: act.profile.cells }, act.cut));
+        push(this.profileChanges, act.profile.id, changeOf(op, act, { name: act.profile.name, cells: act.profile.cells }, act.cut));
         return true;
       case 'profile-remove':
         if (!admin) return false;
-        push(this.profileChanges, act.profileId, changeOf(op, null, act.cut));
-        return true;
-      case 'project-share':
-        if (act.project.by !== op.deviceId) return false;
-        this.projects.set(teamScopeKey(act.project), act.project);
-        push(this.shares, teamScopeKey(act.project), changeOf(op, true));
+        push(this.profileChanges, act.profileId, changeOf(op, act, null, act.cut));
         return true;
       default:
         return false;
@@ -318,31 +508,38 @@ export class TeamState {
 
   /** Accès aux projets : les administrateurs, puis celui qui a partagé, puis les responsables. Chacun est jugé sur ce qu'ont décidé les précédents. */
   private readAccess(all: readonly TeamActOp[], accepted: Set<TeamAct>): void {
+    type ProjectAct = Act<'access-set'> | Act<'project-unshare'> | Act<'project-share'>;
     const acts = all.flatMap((op) => {
-      const author = this.authorOf(refOf(op));
-      return author.ok ? op.acts.filter((act): act is Act<'access-set'> | Act<'project-unshare'> => act.kind === 'access-set' || act.kind === 'project-unshare').map((act) => ({ op, act, memberId: author.memberId })) : [];
+      const mine = op.acts.filter((act): act is ProjectAct => act.kind === 'access-set' || act.kind === 'project-unshare' || act.kind === 'project-share');
+      const author = mine.length > 0 && this.authorOf(refOf(op));
+      return author && author.ok ? mine.map((act) => ({ op, act, memberId: author.memberId })) : [];
     });
-    const rounds: ((o: (typeof acts)[number], project: string) => boolean)[] = [
-      (o) => this.isAdminFor(o.memberId, refOf(o.op)),
-      (o, project) => this.firstAccess(project, o.memberId).kind === 'owner' && this.accessFor(project, o.memberId, refOf(o.op)).kind === 'owner' && !(o.act.kind === 'access-set' && o.act.memberId === o.memberId),
+    type Item = (typeof acts)[number];
+    const isOwner = (o: Item, project: string): boolean => this.accessFor(project, o.memberId, refOf(o.op)).kind === 'owner';
+    const rounds: ((o: Item, project: string) => boolean)[] = [
+      (o) => o.act.kind !== 'project-share' && this.isAdminFor(o.memberId, refOf(o.op)),
       (o, project) =>
-        o.act.kind === 'access-set' && o.act.access.kind !== 'owner' && this.accessFor(project, o.memberId, refOf(o.op)).kind === 'owner' && latest(owners.get(pair(project, o.act.memberId)), this.firstAccess(project, o.act.memberId)).kind !== 'owner',
+        this.firstAccess(project, o.memberId).kind === 'owner' && isOwner(o, project) && (o.act.kind === 'project-share' ? o.act.project.by === o.op.deviceId : o.act.kind !== 'access-set' || o.act.memberId !== o.memberId),
+      (o, project) => o.act.kind === 'access-set' && o.act.access.kind !== 'owner' && isOwner(o, project) && this.accessFor(project, o.act.memberId, this.asKnownBy(o.op)).kind !== 'owner',
     ];
-    let owners = new Map<string, Change<TeamAccess>[]>();
-    for (const allowed of rounds) {
-      owners = new Map([...this.accessChanges].map(([k, v]) => [k, [...v]]));
+    rounds.forEach((allowed, round) => {
       const taken = acts.filter((o) => {
         const project = teamScopeKey(o.act.project);
         return !accepted.has(o.act) && this.projects.has(project) && allowed(o, project);
       });
       for (const { op, act } of taken) {
         const project = teamScopeKey(act.project);
-        if (act.kind === 'project-unshare') push(this.shares, project, changeOf(op, false, act.cut));
-        else if (this.members.has(act.memberId)) push(this.accessChanges, pair(project, act.memberId), changeOf(op, act.access, act.cut));
+        if (act.kind !== 'access-set') push(this.shares, project, act.kind === 'project-share' ? changeOf(op, act, true) : changeOf(op, act, false, act.cut));
+        else if (this.members.has(act.memberId)) push(round < 2 ? this.accessChanges : this.lesserAccessChanges, pair(project, act.memberId), changeOf(op, act, act.access, act.cut));
         else continue;
         accepted.add(act);
       }
-    }
+    });
+  }
+
+  /** Pour lire une règle telle que l'auteur d'un lot la connaissait : une portée qu'aucune coupure ne cite. */
+  private asKnownBy(op: TeamActOp): TeamOpRef {
+    return { deviceId: op.deviceId, seq: op.seq, scope: { kind: 'project', id: '', by: '' }, teamSeen: withOwn(op) };
   }
 
   /** Une clé neuve vient d'un administrateur ou d'un responsable ; remettre une clé connue est permis à qui a accès à la portée. */
@@ -365,5 +562,15 @@ export class TeamState {
     turns.forEach(({ act }, i) => {
       if (verdicts[i] === 'known' && this.keyIdsOf(act.scope).includes(act.keyId)) accepted.add(act);
     });
+  }
+
+  private readKeyHolders(all: readonly TeamActOp[], accepted: ReadonlySet<TeamAct>): void {
+    for (const act of all.flatMap((op) => op.acts)) {
+      if (act.kind !== 'key-turn' || !accepted.has(act)) continue;
+      const at = pair(teamScopeKey(act.scope), act.keyId);
+      const holders = this.keyHolders.get(at) ?? new Set();
+      for (const { deviceId } of act.for) holders.add(deviceId);
+      this.keyHolders.set(at, holders);
+    }
   }
 }

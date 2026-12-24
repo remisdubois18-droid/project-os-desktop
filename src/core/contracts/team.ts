@@ -80,7 +80,7 @@ export const teamHeaderSchema = z.strictObject({
   stamp: z.string().regex(HLC_PATTERN),
   /**
    * Lots de cette portée reçus par l'auteur (hors les siens) **depuis son lot d'avant** : les seuls ordinateurs qui ont avancé. La liste entière se
-   * reconstruit avec `extendSeen`.
+   * reconstruit avec `extendHeads`.
    */
   seen: teamHeadsSchema,
   /** De même pour la portée « équipe », les siens compris : droits qu'il connaissait. Vide dans un lot de la portée « équipe », où `seen` suffit. */
@@ -161,11 +161,14 @@ export const teamFileSchema = z.strictObject({ sha256, size: z.int().min(0) });
 
 const label = z.string().trim().min(1).max(200);
 /**
- * Coupure : par portée, dernier lot de chaque ordinateur jugé selon la règle **d'avant** l'acte ; la suite l'est selon l'acte. Un ordinateur absent d'une
- * portée citée y vaut 0. Une portée non citée : l'acte ne vaut que pour les lots dont l'auteur le connaissait. La portée « équipe » ne se cite pas :
- * sa coupure est ce que l'auteur de l'acte avait reçu.
+ * Coupure : par portée, dernier lot de chaque ordinateur jugé selon la règle **d'avant** l'acte ; la suite l'est selon l'acte. L'empreinte dit quelle
+ * version vaut si l'ordinateur en a écrit deux. Un ordinateur absent d'une portée citée y vaut 0. La portée « équipe » ne se cite pas : sa coupure
+ * est ce que l'auteur de l'acte avait reçu.
+ *
+ * Une portée non citée laisse un trou : l'acte n'y vaut que pour les lots dont l'auteur dit le connaître. Un retrait cite donc toutes les portées
+ * (`project` et `time` à part), d'après les `heads` du transport ; `TeamState.openCuts` dit ce qu'il reste à compléter.
  */
-export const teamCutSchema = z.record(z.string().regex(TEAM_SCOPE_KEY_PATTERN).refine((k) => k !== 'team', 'La portée « équipe » ne se cite pas.'), teamSeenSchema);
+export const teamCutSchema = z.record(z.string().regex(TEAM_SCOPE_KEY_PATTERN).refine((k) => k !== 'team', 'La portée « équipe » ne se cite pas.'), teamHeadsSchema);
 export type TeamCut = z.infer<typeof teamCutSchema>;
 
 export const teamProfileSchema = z.strictObject({ id: uuid, name: label, cells: z.partialRecord(z.enum(TEAM_RUBRICS), z.enum(TEAM_CELL_RIGHTS)) });
@@ -204,6 +207,7 @@ export const teamActSchema = z.discriminatedUnion('kind', [
   /** Premier acte du premier lot : le créateur et son ordinateur. L'invitation porte l'empreinte de ce lot, seul départ reconnu. */
   z.strictObject({ kind: z.literal('open'), name: label, member: memberSchema, device: teamDeviceSchema }),
   z.strictObject({ kind: z.literal('member-add'), member: memberSchema }),
+  /** Retrait et fin de nomination : toujours par quelqu'un de rang supérieur. Partir, c'est retirer ses propres ordinateurs. */
   z.strictObject({ kind: z.literal('member-admin'), memberId: uuid, admin: z.boolean(), cut: teamCutSchema }),
   z.strictObject({ kind: z.literal('member-remove'), memberId: uuid, cut: teamCutSchema }),
   z.strictObject({ kind: z.literal('device-add'), device: teamDeviceSchema }),
@@ -306,11 +310,12 @@ export interface TeamBlobRef {
 
 /**
  * Refus d'un transport, reconnu par `reason` : `retired` (lots retirés par le ménage : prendre un instantané), `gap` (trou dans la suite : renvoyer
- * depuis `last + 1`), `taken` (ce numéro porte déjà un autre contenu : identité copiée ou base restaurée), `away` (injoignable).
+ * depuis `last + 1`), `taken` (ce numéro porte déjà un autre contenu : identité copiée ou base restaurée), `damaged` (lot
+ * illisible chez le transport : un autre ordinateur peut le redéposer), `away` (injoignable).
  */
 export class TeamTransportError extends Error {
   constructor(
-    readonly reason: 'retired' | 'gap' | 'taken' | 'away',
+    readonly reason: 'retired' | 'gap' | 'taken' | 'damaged' | 'away',
     message: string,
     readonly last?: number,
   ) {

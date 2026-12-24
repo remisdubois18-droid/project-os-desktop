@@ -12,11 +12,11 @@
 .frise-name { display: grid; gap: 1px; min-width: 0; }
 .frise-name .link-button { color: var(--text); font-weight: var(--weight-medium); }
 .frise-track { position: relative; align-self: stretch; min-height: 24px; }
-.frise-bar { position: absolute; top: 50%; height: 14px; margin-top: -7px; border-radius: 7px; z-index: 1; background: var(--primary); }
-.frise-row:is(.is-late, .is-blocked) .frise-bar { border-radius: 7px 0 0 7px; background: var(--bar-planned); }
-.frise-row .frise-bar.frise-bar-late { border-radius: 0 7px 7px 0; background: var(--late-bg); }
-.frise-row.is-blocked .frise-bar { background: var(--danger); }
-.frise-row.is-blocked .frise-bar.frise-bar-late { background: var(--bar-blocked-late); }
+.frise-bar { position: absolute; min-width: 12px; top: 50%; height: 14px; margin-top: -7px; border-radius: 7px; z-index: 1; background: var(--primary); }
+.frise-row:is(.is-late, .is-blocked) .frise-bar { background: var(--bar-planned); }
+.frise-row .frise-bar.frise-bar-late { min-width: 0; height: 6px; margin-top: -3px; border-radius: 0 3px 3px 0; background: var(--late-bg); }
+.frise-row.is-blocked .frise-bar { border-radius: 7px 0 0 7px; background: var(--danger); }
+.frise-row.is-blocked .frise-bar.frise-bar-late { height: 14px; margin-top: -7px; border-radius: 0 7px 7px 0; background: var(--bar-blocked-late); }
 .frise-today { position: absolute; top: -4px; bottom: -5px; width: 0; border-left: 1.5px solid var(--text); }
 .frise-due { display: grid; gap: 1px; text-align: right; }
 .frise-row.is-late .frise-due strong { color: var(--warning); }
