@@ -546,7 +546,7 @@ export interface AskPreview {
 /**
  * Trace d'une demande de `providers.ask` : **aucun contenu** (ni
  * question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement libre, ni message du fournisseur) ;
- * seulement assistant, tâche, date, issue et compteurs.
+ * seulement assistant, tâche, date, auteur, destination, modèle, issue et compteurs.
  */
 export interface AskRun {
   id: string;
@@ -557,6 +557,11 @@ export interface AskRun {
   assistant: AskAssistantKind;
   task: AskTaskKey;
   at: string;
+  /** Nom de la personne qui a envoyé la demande. */
+  by: string;
+  /** Destination et modèle au moment de l'envoi (la connexion a pu changer depuis). */
+  destination: string;
+  model: string;
   outcome: 'answered' | 'failed';
   errorKind: AssistantErrorKind | null;
   counts: { sentChars: number; warnings: number; proposals: number };
