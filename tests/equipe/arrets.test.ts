@@ -181,9 +181,11 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       await ana.armer(etape);
       const coupe = await arrete(retrait(ana, id));
       await ana.tue();
-      await Promise.all([ana, bo, cleo].map((p) => p.demarre()));
+      await Promise.all([ana, cleo].map((p) => p.demarre()));
       // Coupé avant d'être enregistré : la personne le voit et le refait.
       if (await idDe(ana)) await ana.call('team.removeMember', { memberId: id });
+      // Bo rouvre après : encore membre, il enverrait à bon droit ce qu'il gardait, dès son ouverture.
+      await bo.demarre();
       await tour(ana, cleo, ana, cleo);
       await cleo.cree(projet, 'Sans Bo');
       await tour(cleo, ana);
