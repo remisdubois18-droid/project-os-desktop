@@ -858,7 +858,8 @@ sur ce poste contient ses bulletins, sans nom ni date : l’écran du sondage ou
 Gardez ces sauvegardes comme vous garderiez l’urne elle-même, ou faites vos sauvegardes après la clôture. L’**export des
 données de l’Espace de travail** (avec ou sans l’option qui masque les noms) ne contient pas les bulletins.
 
-Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sans les compter : l’écran le dit avant le retrait.
+Retirer un sondage anonyme ouvert garde ses bulletins : ils le suivent dans la corbeille et ne sont effacés qu’à sa suppression
+définitive. L’écran le dit avant le retrait.
 
 ### Synthèse et export
 
@@ -929,7 +930,7 @@ le compte rendu. Il n’apparaît qu’à qui peut lire les sondages du projet.
    méthode du projet déclare un type d'exigence). La synthèse s'ouvre ; chaque réponse choisie porte un bouton du même nom. Il ouvre
    la fenêtre **Proposer** de la réunion, avec l'extrait déjà rempli : le sondage, la question et la réponse choisie, sans le nom
    des répondants. Rien n'est enregistré tant que vous n'avez pas cliqué **Enregistrer la proposition** ; la proposition attend ensuite
-   son examen dans la rubrique « Propositions ». Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
+   son examen dans l'onglet « Propositions » de la réunion. Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
    pas être proposée ainsi : un résultat de sondage n'est pas une décision.
 
 Ce que le texte contient :
@@ -956,12 +957,10 @@ Limites :
 
 - un commentaire repris dans l’extrait d’une proposition est lisible par qui lit les propositions de la réunion, même sans lire les
   sondages ; raccourcissez l’extrait dans la fenêtre si besoin ;
-- **le compte rendu sort plus loin que la rubrique « Sondages »**. Tant que la section « Sondages » est dans le brouillon, les
-  invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word,
-  en page web, par courriel et avec le fichier du projet. Les textes des commentaires en font partie — avec le nom de leur
-  auteur pour un sondage nominatif. Relisez l’aperçu avant de confirmer ;
-- dès que la section « Sondages » est retirée du brouillon (son texte vidé), les invités reçoivent de nouveau le brouillon ;
-
+- **le compte rendu sort plus loin que la rubrique « Sondages »**. Rien n’est remis tout seul aux invités : une fois publié, le
+  compte rendu s’exporte en Word ou en page web, ou s’envoie par courriel, par un geste ; il part aussi avec le fichier du projet.
+  Les textes des commentaires en font partie — avec le nom de leur auteur pour un sondage nominatif. Relisez l’aperçu avant de
+  confirmer ;
 - dans Word et dans la page web, une ligne de suite d’un commentaire reste une ligne à part : seul son décalage la distingue
   d’une réponse. Si vous corrigez le texte dans le brouillon, gardez ce décalage ;
 - un commentaire anonyme peut révéler son auteur par ce qu’il dit, et une réponse unanime dit ce que chacun a répondu : les

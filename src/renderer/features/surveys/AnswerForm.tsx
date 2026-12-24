@@ -8,11 +8,15 @@
 import { useEffect, useRef } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FormLayoutDef } from '../../../core/contracts/method';
+import { isEmpty } from '../../../core/domain/fields';
 import { layoutSections } from '../../../core/domain/method-model';
 import { questionFields, type SurveyQuestion } from '../../../core/surveys';
 import { FieldInput } from '../../components/FieldInput';
 
 export type Answers = Record<string, FieldValue>;
+
+/** Au moins une question a une réponse : il y a une saisie à perdre. */
+export const hasAnswers = (values: Answers): boolean => Object.values(values).some((v) => !isEmpty(v));
 
 function ScaleInput({ id, q, value, onChange, disabled }: { id: string; q: SurveyQuestion; value: FieldValue | undefined; onChange: (v: FieldValue) => void; disabled?: boolean | undefined }) {
   const min = q.field.min ?? 1;

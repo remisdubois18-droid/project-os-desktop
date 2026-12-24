@@ -5,8 +5,8 @@
  * Lectures par `call` ; les gestes d'écriture ne sont proposés que sur un projet modifiable.
  * Un bulletin anonyme n'écrit aucun événement : l'écran recharge lui-même le nombre de bulletins après un dépôt.
  */
-import { useContext, useId, useRef, useState, type FormEvent } from 'react';
-import { surveyDefinition, type Survey, type SurveyDefinition, type SurveyExportContent, type SurveyExportFormat, type SurveyListEntry } from '../../../core/contracts/api/surveys';
+import { Fragment, useContext, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { surveyDefinition, type Survey, type SurveyDefinition, type SurveyExportContent, type SurveyExportFormat, type SurveyListEntry, type SurveyResponse } from '../../../core/contracts/api/surveys';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import {
   SURVEY_MIN_THRESHOLD,
@@ -17,26 +17,30 @@ import {
   checkAnswers,
   effectiveThreshold,
   fromTemplate,
+  responsesTable,
   type SurveyMode,
 } from '../../../core/surveys';
-import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
+import { hasTeamRight, projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
-import { afterLeaveGuards } from '../../components/leave-guard';
+import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
-import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
+import { AnswerForm, hasAnswers, issuesByPath, type Answers } from './AnswerForm';
 import { AnswerFileDialog, FilePanel } from './FileResponses';
 import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import {
+  CLOSE_WITHOUT_RESULTS,
   COPY_BALLOT_NOTE,
   NAMED_ENTRY_NOTE,
   OTHER_STATION_NOTE,
+  READ_RESPONSE_NOTE,
   REMOVE_OPEN_ANONYMOUS,
+  REMOVE_OPEN_ELSEWHERE,
   SEND_CANCELLED,
   THRESHOLD_HINT,
   URN_CODE_HINT,
@@ -192,6 +196,7 @@ export function EntryForm({
   onRecorded,
   start,
   replaceNote,
+  onTyping,
 }: {
   survey: Survey;
   onRecorded: () => void;
@@ -199,6 +204,8 @@ export function EntryForm({
   start?: { name: string } | null;
   /** Pourquoi remplacer une réponse déjà donnée sous ce nom n'est pas possible. */
   replaceNote?: string | undefined;
+  /** Facultatif (fenêtre d'une réunion) : une réponse non enregistrée est à l'écran, ou non. */
+  onTyping?: ((typing: boolean) => void) | undefined;
 }) {
   const id = useId();
   const toast = useToast();
@@ -210,6 +217,10 @@ export function EntryForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+  const typing = name !== (start?.name ?? '') || hasAnswers(values);
+  // Un bulletin anonyme en cours de recopie n'est jamais mis en copie de secours : elle porterait son heure.
+  useDirtyGuard(typing, undefined, anonymous ? 'refuse' : 'copy');
+  useEffect(() => onTyping?.(typing), [typing, onTyping]);
 
   /**
    * D-373 (recette du 16/12/2026) : saisies faites depuis le début de l'envoi. Le formulaire n'est vidé après
@@ -304,7 +315,27 @@ export function EntryForm({
   );
 }
 
-function ResponsesList({ survey, mayRemove }: { survey: Survey; mayRemove: boolean }) {
+/** Une réponse nominative, question par question : mêmes colonnes et mêmes mots que l'export « une ligne par réponse ». */
+function ResponseAnswers({ survey, response }: { survey: Survey; response: SurveyResponse }) {
+  const { header, rows } = responsesTable(survey.questions, [response]);
+  return (
+    <details>
+      <summary>
+        Voir la réponse<span className="sr-only"> de {response.respondentName}</span>
+      </summary>
+      <dl>
+        {survey.questions.map((q, i) => (
+          <Fragment key={q.field.key}>
+            <dt>{header[i + 1]}</dt>
+            <dd>{rows[0]![i + 1] || 'Sans réponse'}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+function ResponsesList({ survey, mayRead, mayRemove }: { survey: Survey; mayRead: boolean; mayRemove: boolean }) {
   const list = useQuery(() => call('survey.responses', { surveyId: survey.id }), [survey.id], isSurveyNotice);
   const [error, setError] = useState<ApiError | null>(null);
   if (!list.data) return list.error ? <ErrorBanner error={list.error} /> : <Spinner />;
@@ -320,15 +351,21 @@ function ResponsesList({ survey, mayRemove }: { survey: Survey; mayRemove: boole
     <section data-survey="reponses">
       <h4>Réponses reçues ({list.data.length})</h4>
       <ErrorBanner error={error} />
+      {!mayRead && (
+        <p className="small muted" role="note">
+          {READ_RESPONSE_NOTE}
+        </p>
+      )}
       {list.data.length === 0 ? (
         <p className="small muted">Aucune réponse pour l’instant.</p>
       ) : (
         <ul className="survey-responses">
           {list.data.map((r) => (
             <li key={r.id}>
-              <span>
+              <div>
                 {r.respondentName} <span className="small muted">— {formatDateTime(r.updatedAt)}</span>
-              </span>
+                {mayRead && <ResponseAnswers survey={survey} response={r} />}
+              </div>
               {mayRemove && survey.state === 'open' && (
                 <Button size="sm" variant="ghost" onClick={() => void remove(r.id, r.respondentName)}>
                   Retirer
@@ -451,6 +488,10 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
     // La clôture dit le sondage que cet écran montre : elle est refusée s'il a changé depuis.
     if (await run(() => call('survey.close', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }))) results.reload();
   };
+  const closeWithoutResults = async () => {
+    if (!(await askConfirm({ title: 'Clore ce sondage sans résultat ?', message: CLOSE_WITHOUT_RESULTS, confirmLabel: 'Clore sans résultat', cancelLabel: 'Le laisser ouvert' }))) return;
+    if (await run(() => call('survey.close', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey), withoutResults: true }))) results.reload();
+  };
   const reopen = () => run(() => call('survey.open', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }));
   const copy = async () => {
     const r = await run(() => call('survey.copy', { id: survey.id }));
@@ -460,7 +501,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
     }
   };
   const remove = async () => {
-    const message = `Le sondage passe à la corbeille avec ses réponses et sa synthèse : vous pourrez le restaurer depuis la rubrique « Éléments supprimés ».${anonymous && survey.state === 'open' ? ` ${REMOVE_OPEN_ANONYMOUS}` : ''}`;
+    const message = `Le sondage passe à la corbeille avec ses réponses et sa synthèse : vous pourrez le restaurer depuis la rubrique « Éléments supprimés ».${survey.urn === 'none' ? '' : ` ${survey.urn === 'here' ? REMOVE_OPEN_ANONYMOUS : REMOVE_OPEN_ELSEWHERE}`}`;
     if (!(await askConfirm({ title: 'Mettre ce sondage à la corbeille ?', message, confirmLabel: 'Mettre à la corbeille', cancelLabel: 'Garder le sondage', danger: false }))) return;
     if (await run(() => call('survey.remove', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }))) onGone();
   };
@@ -471,6 +512,17 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
     // L'urne vit dans sa propre racine, sur une copie figée : aucun rechargement de cet écran ne peut la démonter.
     openUrn({ survey, code, nav, onClosed: () => detail.reload() });
   };
+
+  const copyAndRemove = (
+    <>
+      <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void copy())}>
+        Copier
+      </Button>
+      <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove())}>
+        Retirer
+      </Button>
+    </>
+  );
 
   return (
     <article className="survey-detail" data-survey="detail" data-survey-state={survey.state} data-survey-mode={survey.mode}>
@@ -483,12 +535,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
       <ErrorBanner error={detail.error ?? error} />
       {state === 'draft' && (
         <DraftPanel survey={survey} writable={writable} busy={busy} onSave={save} onOpen={open} onKeepAsNew={keepAsNew} onTyping={setTyping}>
-          <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void copy())}>
-            Copier
-          </Button>
-          <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove())}>
-            Retirer
-          </Button>
+          {copyAndRemove}
         </DraftPanel>
       )}
 
@@ -506,9 +553,10 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
                 <Button variant="primary" disabled={busy || !mayAnswer} onClick={() => setAskCode(true)}>
                   Ouvrir l’urne
                 </Button>
-                <Button variant="danger" disabled={busy || !writable} onClick={() => void close()}>
+                <Button variant="danger" disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close())}>
                   Clore le sondage
                 </Button>
+                {copyAndRemove}
               </p>
               {mayAnswer && (
                 <details className="survey-recopy">
@@ -518,13 +566,18 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
               )}
             </>
           ) : (
-            <p className="banner banner-info" role="note" data-survey="urne-ailleurs">
-              {URN_ELSEWHERE_NOTE}
-            </p>
+            <>
+              <p className="banner banner-info" role="note" data-survey="urne-ailleurs">
+                {URN_ELSEWHERE_NOTE}
+              </p>
+              <p className="survey-actions">
+                <Button variant="danger" disabled={busy || !writable} onClick={() => void closeWithoutResults()}>
+                  Clore sans résultat
+                </Button>
+                {copyAndRemove}
+              </p>
+            </>
           )}
-          <p className="small muted" role="note">
-            {OTHER_STATION_NOTE}
-          </p>
         </section>
       )}
 
@@ -541,11 +594,12 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
           )}
           {mayAnswer && <FilePanel survey={survey} replaceNote={removeNote} />}
           <p className="survey-actions">
-            <Button disabled={busy || !writable} onClick={() => void close()}>
+            <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void close())}>
               Clore le sondage
             </Button>
+            {copyAndRemove}
           </p>
-          <ResponsesList survey={survey} mayRemove={mayRemove} />
+          <ResponsesList survey={survey} mayRead={hasTeamRight(project)} mayRemove={mayRemove} />
           <p className="small muted" role="note">
             {OTHER_STATION_NOTE}
           </p>
@@ -561,7 +615,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
 
       {state === 'closed' && (
         <>
-          {!anonymous && <ResponsesList survey={survey} mayRemove={mayRemove} />}
+          {!anonymous && <ResponsesList survey={survey} mayRead={hasTeamRight(project)} mayRemove={mayRemove} />}
           {results.data?.status === 'ok' && <ExportBar survey={survey} />}
           <p className="survey-actions">
             {!anonymous && (
@@ -569,12 +623,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
                 Rouvrir le sondage
               </Button>
             )}
-            <Button disabled={busy || !writable} onClick={() => void copy()}>
-              Copier
-            </Button>
-            <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => void remove()}>
-              Retirer
-            </Button>
+            {copyAndRemove}
           </p>
         </>
       )}
