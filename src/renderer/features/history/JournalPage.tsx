@@ -3,12 +3,13 @@
  * export CSV. Lecture seule : l'historique n'est modifiable par personne depuis l'application.
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { Fragment, useId, useMemo, useState } from 'react';
+import { Fragment, useContext, useId, useMemo, useState } from 'react';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { ENCRYPTED_EXPORT_ANCHOR, NavigationContext } from '../../shell/navigation';
 import { journalActionText } from '../projects/action-labels';
 import './history.css';
 import { plural } from '../../components/text';
@@ -152,6 +153,7 @@ export function JournalPage() {
   const [exportPw, setExportPw] = useState('');
   const [exportPw2, setExportPw2] = useState('');
   const toast = useToast();
+  const nav = useContext(NavigationContext);
   const params = useMemo(() => toParams(filters), [filters]);
   const facets = useQuery(() => call('backup.auditFacets'), []);
   // D-397 : empreinte notée plus tôt, comparée au maillon de sa ligne.
@@ -175,8 +177,9 @@ export function JournalPage() {
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
       const target = await call('shell.chooseSaveTarget', {
         title: 'Exporter le journal (CSV chiffré)',
-        defaultPath: 'journal.csv',
-        filters: [{ name: 'Fichier CSV chiffré', extensions: ['csv'] }],
+        // Pas « .csv » : un tableur n'ouvrirait que des signes illisibles.
+        defaultPath: 'journal.posexport',
+        filters: [{ name: 'Export chiffré Project OS', extensions: ['posexport'] }],
       });
       if (!target) return;
       const r = await call('backup.auditExportCsv', { ...params, destination: target.path, password, overwrite: target.replaceConfirmed });
@@ -252,6 +255,12 @@ export function JournalPage() {
           <p className="hint">
             Le CSV est toujours chiffré ; {WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’Espace de travail, mots de passe courants refusés. Sans ce mot de passe le fichier est
             illisible, aucune récupération possible.
+          </p>
+          <p className="hint" data-testid="journal-export-reopen">
+            Un tableur ne lit pas ce fichier tel quel. « Sauvegarde et restauration » le rouvre et en enregistre une copie en clair.{' '}
+            <Button size="sm" onClick={() => nav?.navigate({ kind: 'section', key: 'backup', anchor: ENCRYPTED_EXPORT_ANCHOR })}>
+              Ouvrir un export chiffré…
+            </Button>
           </p>
         </form>
       )}

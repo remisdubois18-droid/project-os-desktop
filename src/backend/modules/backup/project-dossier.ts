@@ -700,7 +700,7 @@ export const OVER_READ_DOSSIER = 'La copie déchiffrée ne peut pas remplacer l�
  * Refuse une destination située dans le dossier d'un espace Project OS, **ouvert ou non** : un dossier qui porte le manifeste
  * d'un espace (`MANIFEST_FILE`), sur le chemin réel de la destination ou de l'un de ses dossiers parents existants.
  */
-function refuseInsideAnyWorkspace(target: string): void {
+export function refuseInsideAnyWorkspace(target: string): void {
   let dir = realPathOf(target);
   for (;;) {
     const st = lstatOrNull(dir);
