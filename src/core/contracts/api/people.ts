@@ -10,7 +10,7 @@
  * - **aucun alias sans confirmation** : seul `people.merge` pose un alias, et il exige `confirmed: true`, posé par l'écran après la
  *   confirmation d'une personne ; l'alias garde qui a confirmé et quand. `people.add` et `people.rename` n'en posent jamais ;
  * - **une fusion ne déplace que l'écriture confirmée** : ni alias gardé ou absorbé, ni personne absorbée avec ses propres alias ;
- * - la liste est **propre au poste** : aucun événement au Journal. Chaque méthode d'écriture rend la liste à jour.
+ * - la liste n'écrit aucun événement au Journal ; dans une équipe, seules partent les fiches des membres et des personnes citées (D-539). Chaque méthode d'écriture rend la liste à jour.
  *
  * RES-PERS2 (suites de RES-PERS, D-255) :
  * - **refus mémorisé** : `people.markDistinct` enregistre « ce sont deux personnes différentes » pour deux écritures voisines — la fusion

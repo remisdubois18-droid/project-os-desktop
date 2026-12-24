@@ -62,8 +62,10 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   workcal_project_copies: new Set(['name']),
   // RES-PERS (relance 1, B1) : liste des personnes — nom d'une personne (souvent sans compte, citée dans aucun élément), ses autres écritures,
   // et qui a confirmé une fusion.
-  people: new Set(['name']),
+  people: new Set(['name', 'followed']),
   people_aliases: new Set(['alias', 'confirmed_by']),
+  // D-539 : personnes citées dans un projet partagé avec une équipe, et dernier nom suivi d'un membre.
+  people_cited: new Set(['name']),
   // RES-PERS2 : refus mémorisés (« deux personnes différentes ») — les deux noms de la paire (souvent cités dans aucun élément) et qui a décidé.
   people_distinct: new Set(['name_a', 'name_b', 'decided_by']),
   // SONDAGES (D1, D11) : nom saisi du répondant d'un sondage nominatif (souvent écrit nulle part ailleurs).

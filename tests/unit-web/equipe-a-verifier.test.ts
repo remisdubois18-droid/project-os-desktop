@@ -26,12 +26,14 @@ describe('« À vérifier »', () => {
 
   it('un clic ne range que des avis : jamais un choix à faire ni une saisie refusée', () => {
     const avis = entree({ id: 'avis', kind: 'moved', actions: ['seen'] });
-    expect(onlyToRead([avis, entree({}), entree({ kind: 'refused', actions: ['seen'] }), entree({ kind: 'removed', actions: ['seen', 'delete'] })])).toEqual([avis]);
+    expect(onlyToRead([avis, entree({}), entree({ kind: 'refused', actions: ['seen'] }), entree({ kind: 'removed', actions: ['seen', 'delete'] }), entree({ kind: 'late', mine: false, actions: ['seen'] })])).toEqual([avis]);
   });
 
   it('vos saisies d’abord, sans groupe vide', () => {
     const [a, b] = [entree({ id: 'a', mine: false }), entree({ id: 'b' })];
     expect(reviewGroups([a, b]).map((g) => [g.title, g.entries.map((e) => e.id)])).toEqual([['Vos saisies', ['b']], ['Entre d’autres personnes', ['a']]]);
+    const temps = entree({ id: 't', kind: 'late', mine: false });
+    expect(reviewGroups([a, temps]).map((g) => [g.title, g.entries.map((e) => e.id)])).toEqual([['Temps à ajouter ou à écarter', ['t']], ['Entre d’autres personnes', ['a']]]);
     expect(reviewGroups([b])).toHaveLength(1);
     expect(reviewGroups([])).toEqual([]);
   });

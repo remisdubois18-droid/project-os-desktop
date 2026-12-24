@@ -198,6 +198,46 @@ test('partager un projet, changer un accès, et le lire dans la Fiche projet', a
   }
 });
 
+test('reprendre le travail prévu d’un membre dont l’accès a été retiré (D-278, D-539)', async () => {
+  const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe({ projects: [] }) }, 'team.exchange': { data: echange() } });
+  await appelPont(page, 'people.add', { name: 'Hugo Bernard' });
+  const { people } = await appelPont<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Nadia Leroy' });
+  const de = (nom: string) => people.find((p) => p.name === nom)!.id;
+  const reste = [{ personId: de('Nadia Leroy'), name: 'Nadia Leroy', assignments: 1, items: 2 }];
+  await repondre(app, {
+    'team.project': { data: { projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: { kind: 'none' } }] } },
+    'resources.leftovers': { data: reste },
+    'resources.takeOver': { refus: 'Quelqu’un vient de changer ce projet. Relisez-le, puis recommencez.' },
+  });
+  try {
+    await rubrique(page, 'Projets');
+    await page.getByRole('button', { name: 'Refonte du portail', exact: true }).first().click();
+    await ongletProjet(page, 'Fiche projet');
+    const avis = page.locator('[data-resources="reprise"]');
+    await expect(avis).toContainText('Nadia Leroy n’a pas accès à ce projet et y garde du travail prévu : 2 éléments ouverts et 1 affectation.');
+    await avis.getByRole('button', { name: 'Choisir qui reprend le travail de Nadia Leroy' }).click();
+    const reprise = fenetre(page, 'Qui reprend le travail de Nadia Leroy ?');
+    await expect(reprise).toContainText('Les heures déjà faites restent au nom de Nadia Leroy.');
+    // Qui n'a plus l'accès n'est pas proposé.
+    await expect(reprise.getByLabel('Personne qui reprend').locator('option', { hasText: 'Nadia Leroy' })).toHaveCount(0);
+    await expect(reprise.getByRole('button', { name: 'Donner ce travail' })).toBeDisabled();
+    await reprise.getByLabel('Personne qui reprend').selectOption('Hugo Bernard');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-reprise', { hideNotifications: true });
+    // Un refus se lit et garde le choix.
+    await reprise.getByRole('button', { name: 'Donner ce travail' }).click();
+    await expect(reprise).toContainText('Quelqu’un vient de changer ce projet.');
+    await expect(reprise.getByLabel('Personne qui reprend')).toHaveValue(de('Hugo Bernard'));
+    await repondre(app, { 'resources.takeOver': { data: [] }, 'resources.leftovers': { data: [] } });
+    await reprise.getByRole('button', { name: 'Donner ce travail' }).click();
+    await expect(reprise).toBeHidden();
+    await expect(avis).toBeHidden();
+    expect(await dernierAppel(app, 'resources.takeOver')).toEqual({ projectId: projet, from: de('Nadia Leroy'), to: de('Hugo Bernard') });
+  } finally {
+    await app.close();
+  }
+});
+
 test('un profil : une case en Lecture n’est pas écrite', async () => {
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.saveProfile': { data: equipe() } });
   try {
