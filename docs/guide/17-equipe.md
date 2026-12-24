@@ -2,9 +2,6 @@
 
 [Retour au sommaire](README.md)
 
-> **À savoir.** Les fichiers joints d’un projet ne sont pas encore envoyés aux collègues. Pour les donner, passez le projet par un fichier
-> ([chapitre 16](16-partage-de-projet.md)).
-
 ## À quoi ça sert
 
 Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Les ordinateurs échangent leurs

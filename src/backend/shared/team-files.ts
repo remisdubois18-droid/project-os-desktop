@@ -205,7 +205,8 @@ export async function writeTeamSheet({ text, sheet, ...at }: TeamPlace & { devic
   const own = { ...at, sub: [] };
   await reach(own, true);
   const target = join(pathOf(own), SHEETS[sheet].name);
-  // Celui d'`equipe.json`, si la création n'a pas pu le retirer, puis ceux d'ici.
+  // Le témoin du contrôle et celui d'`equipe.json`, s'ils étaient tenus alors, puis ceux d'ici.
+  sweepLeftovers(at.folder);
   sweepLeftovers(join(at.folder, TEAM_DIR));
   sweepLeftovers(dirname(target));
   tick.alive();

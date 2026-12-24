@@ -30,6 +30,7 @@ vi.mock('node:fs/promises', async (o) => {
 import { teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_FOLDER_CAUSES } from '../../src/backend/modules/team/transport/folder/causes';
 import { BLOB_DIRS, HEAD_FILE, markerText, RECEIVED_FILE, runName, TEAM_DIR, TEAM_MARKER } from '../../src/backend/modules/team/transport/folder/layout';
+import { folderWritable } from '../../src/backend/shared/deposit';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { openTeamFolder } from '../../src/backend/shared/team-files';
 import { NO_TICK } from '../../src/backend/shared/tick';
@@ -149,14 +150,30 @@ describe('restes d’une création dans le dossier commun', () => {
     expect(restes()).toEqual([]);
   });
 
+  it('le témoin du contrôle, tenu quand la personne montre le dossier, part au premier dépôt', async () => {
+    const temoins = () => readdirSync(e.partage).filter((f) => f.endsWith(TEMP_SUFFIX));
+    Object.assign(partage, { racine: e.partage, sansRetrait: { code: 'EBUSY', fois: Infinity } });
+    expect(await folderWritable({ folder: e.partage })).toBeNull();
+    Object.assign(partage, { sansRetrait: { code: 'EBUSY', fois: 0 }, retenu: (path: string) => path.includes('.projectos-controle.') });
+    await openTeamFolder({ folder: e.partage, create: e.teamId }, NO_TICK);
+    const a = e.poste();
+    // Encore tenu : il reste, sans gêner le dépôt.
+    await a.transport.append('team', 1, lots(1, 1), jamais);
+    expect(temoins()).toEqual([expect.stringMatching(/^\.projectos-controle\./)]);
+    partage.retenu = null;
+    await a.transport.append('team', 2, lots(2, 2), jamais);
+    expect(temoins()).toEqual([]);
+  });
+
   it('après un arrêt : le reste de ce poste part, celui d’un autre poste reste', async () => {
     mkdirSync(join(e.partage, TEAM_DIR));
     writeFileSync(join(e.partage, TEAM_DIR, TEAM_MARKER), markerText(e.teamId));
     const reste = (poste: string) => `${TEAM_MARKER}.${poste}-${(2 ** 31 - 2).toString(36)}-0${TEMP_SUFFIX}`;
     const autre = reste(STATION === '0'.repeat(8) ? '1'.repeat(8) : '0'.repeat(8));
-    for (const nom of [reste(STATION), autre]) writeFileSync(join(e.partage, TEAM_DIR, nom), '');
+    for (const nom of [reste(STATION), autre]) for (const dir of [e.partage, join(e.partage, TEAM_DIR)]) writeFileSync(join(dir, nom), '');
     await e.poste().transport.acknowledge({ team: {} }, jamais);
     expect(restes()).toEqual([autre]);
+    expect(readdirSync(e.partage).sort()).toEqual([TEAM_DIR, autre].sort());
   });
 });
 
