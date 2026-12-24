@@ -10,6 +10,8 @@ export interface TeamDoor extends ServerDoor {
   /** Clé publique d'un ordinateur de l'équipe, même retiré ; `null` : inconnu ici. */
   signKeyOf(deviceId: string): string | null;
   isAdmin(): boolean;
+  /** Une demande d'entrée d'ici, ou une invitation faite ici, attend une réponse : elle arrive par un contenu, qu'aucune fiche n'annonce. */
+  isEntering(): boolean;
 }
 
 export function teamDoor(session: WorkspaceSession, ctx: ModuleContext, who: { teamId: string; deviceId: string } | null): TeamDoor {
@@ -36,7 +38,8 @@ export function teamDoor(session: WorkspaceSession, ctx: ModuleContext, who: { t
       const devices = team.listDevices().filter((d) => !d.removed).map(({ device: { id, memberId, signKey } }) => ({ id, memberId, signKey, admin: admins.has(memberId) }));
       return { memberId: self()!.member_id, seen, devices };
     },
-    signKeyOf: (deviceId) => state()?.listDevices().find((d) => d.device.id === deviceId)?.device.signKey ?? null,
+    isEntering: () => self() !== null && (entrance.offerName() !== null || entrance.invitations().length > 0),
+    signKeyOf: (deviceId) => state()?.listDevices().find((d) => d.device.id === deviceId)?.device.signKey ?? (self() === null ? null : entrance.inviterKeyOf(deviceId)),
     isAdmin: () => {
       const team = state();
       return team !== null && team.listMembers().some((m) => m.id === self()!.member_id && m.admin && !m.removed);

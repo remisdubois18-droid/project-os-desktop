@@ -210,7 +210,7 @@ describe('dossier falsifié ou qui coupe', () => {
     expect(await passage(ana)).toMatchObject({ toSend: 0 });
   }, 60_000);
 
-  it('des lots d’un autre posés dans un projet de Bo : ses autres projets partent quand même', async () => {
+  it('des lots d’un autre posés dans un projet de Bo : ils ne comptent pas, et tout part', async () => {
     const { bo, projet } = await projetPartage();
     await cree(bo, projet, 'Un');
     await bo.echange();
@@ -233,8 +233,10 @@ describe('dossier falsifié ou qui coupe', () => {
     await bo.demarre(false);
     const second = (await bo.call('projects.create', { name: 'Autre', code: 'AUTRE', methodKey: 'builtin.simple' })).id;
     await bo.call('team.shareProject', { projectId: second, access: [{ memberId: (await membre(ana)).id, access: { kind: 'owner' } }] });
-    expect((await passage(bo)).problem).toMatchObject({ kind: 'damaged' });
+    await cree(bo, projet, 'Deux');
+    expect(await passage(bo)).toMatchObject({ toSend: 0, problem: null });
     await passage(ana);
+    expect(await ana.fiches(projet)).toContain('Deux');
     expect((await ana.call('projects.list')).map((p) => p.name).sort()).toEqual(['Autre', 'Site public']);
   }, 60_000);
 
