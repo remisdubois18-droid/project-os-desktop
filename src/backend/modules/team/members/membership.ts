@@ -7,7 +7,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamHead, type TeamHeader, type TeamScope } from '../../../../core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamHead, type TeamHeader, type TeamHeads, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
 import { admittedDevices, boundedHeads, maybeAdmins, REFILLS, type Admitted } from '../../../../core/team/devices';
 import { formatHlc, parseHlc } from '../../../../core/team/hlc';
@@ -466,7 +466,7 @@ export class Membership {
       const { memberId } = device;
       const theirs = (id: string): boolean => devices.get(id)?.device.memberId === memberId;
       if (removed) {
-        if (what === 'removals' && mayComplete(device)) acts.set(deviceId, { kind: 'device-remove', deviceId, cut: this.cutInTime(deviceId, open.filter((c) => c.deviceId === deviceId).map((c) => c.scope)) });
+        if (what === 'removals' && mayComplete(device)) acts.set(deviceId, { kind: 'device-remove', deviceId, cut: cutAt(open.filter((c) => c.deviceId === deviceId).map((c) => c.scope), (id) => id === deviceId) });
       } else if (scope.kind === 'admins') {
         if (what === 'removals') acts.set(memberId, { kind: 'member-admin', memberId, admin: false, cut: cutAt([scope], theirs) });
       } else if (scope.kind !== 'team') {
@@ -523,36 +523,33 @@ export class Membership {
       }),
     );
   }
-  /** Ce que cet ordinateur-ci a reçu à temps de celui-là, projet par projet. */
+  /** Tout ce que cet ordinateur-ci a reçu de celui-là, projet par projet. */
   receivedFrom(deviceId: string): TeamCut {
-    return this.cutInTime(deviceId, scopesOf(this.state()!).filter((scope) => scope.kind !== 'team'));
+    return this.cutAt(scopesOf(this.state()!).filter((scope) => scope.kind !== 'team'), (id) => id === deviceId);
   }
   /**
-   * Coupure d'un ordinateur que la même personne avait déjà retiré : la suite a pu être écrite après, elle n'y est pas. Aucun retrait de cette sorte, ou la
-   * personne elle-même : tout ce qui est reçu. Les portées où cet ordinateur-ci était en retard n'y figurent pas : il effacerait du travail honnête que
-   * d'autres tiennent, et eux compléteront.
+   * Coupure d'un ordinateur que la même personne avait déjà retiré, pour en rendre le travail : la suite a pu être écrite après, elle n'y est pas. Elle cite
+   * tous ses projets, même tombés avec lui : aucun poste n'a ensuite à compléter, d'après ce qu'il a reçu depuis. `null` : cet ordinateur-ci a appris le
+   * premier retrait avant d'avoir lu ce que l'autre avait déjà envoyé ; il effacerait du travail honnête que d'autres tiennent.
    */
-  private cutInTime(deviceId: string, scopes: readonly TeamScope[]): TeamCut {
-    const cut = this.cutAt(scopes, (id) => id === deviceId);
+  cutInTime(deviceId: string): TeamCut | null {
+    const state = this.state()!;
     const inTime = this.inTime(deviceId);
-    if (!inTime || this.memberOf(deviceId) === this.self()!.member_id) return cut;
-    return Object.fromEntries(
-      Object.entries(cut).flatMap(([scope, { [deviceId]: last }]) => {
-        const { seq, isSure } = inTime(scope);
-        if (!isSure) return [];
-        if (!last || seq >= last.seq) return [[scope, last ? { [deviceId]: last } : {}]];
-        const sha256 = teamPort(this.s, 'log').digestOf(scope, { deviceId, seq });
-        return [[scope, sha256 === null ? {} : { [deviceId]: { seq, sha256 } }]];
-      }),
-    );
+    const projects = [...state.listProjects(), ...state.sharesToRestate(deviceId)];
+    const cut: TeamCut = {};
+    for (const scope of projects.flatMap((project) => [project, { ...project, kind: 'time' as const }]).map(teamScopeKey)) {
+      const { head, isSure } = inTime(scope);
+      if (!isSure) return null;
+      cut[scope] = head ? { [deviceId]: head } : {};
+    }
+    return { ...this.cutAt([{ kind: 'admins' }], (id) => id === deviceId), ...cut };
   }
   /**
    * Dernier lot écrit à temps par un ordinateur que la même personne a retiré : ce qui était tenu ici en apprenant ce retrait, ou ce qu'il cite s'il va plus
-   * loin. `isSure` : rien de plus n'était alors au dossier. `null` : aucun retrait de cette sorte.
+   * loin. `isSure` : rien de plus n'était alors au dossier.
    */
-  private inTime(deviceId: string): ((scope: string) => { seq: number; isSure: boolean }) | null {
+  private inTime(deviceId: string): (scope: string) => { head: TeamHeads[string] | null; isSure: boolean } {
     const own = this.state()!.ownCutsOf(deviceId);
-    if (own.length === 0) return null;
     const learnt = this.s.db
       .all<{ device_id: string; seq: number; held: string }>("SELECT device_id, seq, held FROM team_acts WHERE team_id = ? AND held <> '{}' ORDER BY n", this.self()!.team_id)
       .find((r) => own.some(({ by }) => by.deviceId === r.device_id && by.seq === r.seq));
@@ -560,16 +557,10 @@ export class Membership {
     return (scope) => {
       const mine = held?.then[scope]?.[deviceId];
       const isMine = mine !== undefined && teamPort(this.s, 'log').digestOf(scope, { deviceId, seq: mine.seq }) === mine.sha256;
-      const seq = Math.max(isMine ? mine.seq : 0, ...own.map((c) => c.cut[scope]?.[deviceId]?.seq ?? 0));
-      return { seq, isSure: held?.after != null && seq >= (held.after[scope] ?? 0) };
+      const heads = [...(isMine ? [mine] : []), ...own.flatMap((c) => c.cut[scope]?.[deviceId] ?? [])];
+      const head = heads.sort((a, b) => b.seq - a.seq)[0] ?? null;
+      return { head, isSure: held?.after != null && (head?.seq ?? 0) >= (held.after[scope] ?? 0) };
     };
-  }
-  /** Cet ordinateur-ci a appris le premier retrait avant d'avoir lu ce que l'autre avait déjà envoyé : il ne sait pas où s'arrête son travail. */
-  isBehindOn(deviceId: string): boolean {
-    const state = this.state()!;
-    const inTime = this.inTime(deviceId);
-    const projects = [...state.listProjects(), ...state.sharesToRestate(deviceId)];
-    return inTime !== null && projects.flatMap((project) => [project, { ...project, kind: 'time' as const }]).some((scope) => !inTime(teamScopeKey(scope)).isSure);
   }
   /** Le dossier vient d'être lu en entier : ce qui était déjà là en apprenant un retrait, et ce qui viendra plus tard, se distinguent désormais. */
   caughtUp(announced: readonly TeamHead[]): void {

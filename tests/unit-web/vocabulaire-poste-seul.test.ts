@@ -39,6 +39,7 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'features/history/JournalPage.tsx', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes du Journal (mode équipe retiré)' },
   { fichier: 'features/projects/history-text.ts', ligne: "sync: 'point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
   { fichier: 'features/projects/history-text.ts', ligne: "sync_point: 'Point de synchronisation'", raison: 'libellé d’entrées anciennes de l’historique' },
+  { fichier: 'features/search/gestures.ts', ligne: 'Travailler en équipe : créer ou rejoindre', raison: 'geste du mode équipe, facultatif (D-536)' },
 ];
 
 /** Texte sans les commentaires (`/* … *\/` et `// …`), lignes gardées à leur place. */
