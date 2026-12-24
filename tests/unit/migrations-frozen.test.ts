@@ -252,6 +252,8 @@ const INTEGRATED: Record<string, string> = {
   // BAO-21 étape 3 (2026-11-27, D-274) : circuit de visa d'un document, tables répliquées de portée projet (ajout seul).
   'docreviews.0001_init': '8acd0e06bb42cfb7df232440f525378625a3963c287eda1564a87498236e36a6',
   'docreviews.0002_visa_releve': 'c368b24450e36d8a9af040b23ddf916bffd565f134752c4815289d4d6efafcbf',
+  // D-610 (2026-12-24) : relecteurs l'un après l'autre, une colonne ajoutée.
+  'docreviews.0003_un_par_un': '55938f5f1a653e6a613ae68da6591e3c9c1fedc8e3d40ed8c77fa179fa5d38d5',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).

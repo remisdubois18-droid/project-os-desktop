@@ -170,9 +170,12 @@ aside { border: 1px solid #c7d2fe; background: #eef2ff; padding: 0.6em 1em; marg
 table { border-collapse: collapse; margin: 1em 0; } th, td { border: 1px solid #999; padding: 0.3em 0.6em; text-align: left; vertical-align: top; white-space: pre-wrap; } th { background: #f3f4f6; }
 li.case { list-style: none; } hr { border: 0; border-top: 1px solid #999; }`;
 
+/** Texte d'une page web : chaque saut de ligne a sa balise, lue par tout logiciel. */
+const htmlText = (text: string) => escapeXml(text).replaceAll('\n', '<br>');
+
 const htmlSpans = (spans: readonly NativeSpan[]) =>
   spans.map((s) => {
-    const text = spanFormats(s).reduceRight((inner, f) => `<${HTML_TAG[f]}>${inner}</${HTML_TAG[f]}>`, escapeXml(s.text));
+    const text = spanFormats(s).reduceRight((inner, f) => `<${HTML_TAG[f]}>${inner}</${HTML_TAG[f]}>`, htmlText(s.text));
     return s.kind === 'link' && s.href !== undefined ? `<a href="${escapeXml(s.href)}">${text}</a>` : text;
   }).join('');
 
@@ -205,11 +208,11 @@ export function pageHtml(documentTitle: string, blocks: readonly NativeBlock[]):
     }
     closeTo(0);
     if (isHeading(b)) out.push(`<h${(b.level ?? 1) + 1}>${escapeXml(b.text)}</h${(b.level ?? 1) + 1}>\n`);
-    else if (b.kind === 'field') out.push(`<p><strong>${escapeXml(b.label)} :</strong> ${escapeXml(b.text)}</p>\n`);
+    else if (b.kind === 'field') out.push(`<p><strong>${escapeXml(b.label)} :</strong> ${htmlText(b.text)}</p>\n`);
     else if (b.kind === 'divider') out.push(b.page ? '<hr style="break-after: page">\n' : '<hr>\n');
-    else if (b.kind === 'locked') out.push(`<blockquote>${escapeXml(lockedText(b))}</blockquote>\n`);
+    else if (b.kind === 'locked') out.push(`<blockquote>${htmlText(lockedText(b))}</blockquote>\n`);
     else if (b.kind === 'table') {
-      const row = (cells: readonly string[], tag: 'th' | 'td') => `<tr>${b.columns.map((_, c) => `<${tag}>${escapeXml(cells[c] ?? '')}</${tag}>`).join('')}</tr>\n`;
+      const row = (cells: readonly string[], tag: 'th' | 'td') => `<tr>${b.columns.map((_, c) => `<${tag}>${htmlText(cells[c] ?? '')}</${tag}>`).join('')}</tr>\n`;
       out.push(`<table>\n<thead>\n${row(b.columns, 'th')}</thead>\n<tbody>\n${b.rows.map((r) => row(r.cells, 'td')).join('')}</tbody>\n</table>\n`);
     } else {
       const tag = b.role === 'quote' ? 'blockquote' : b.role === 'callout' ? 'aside' : b.role === 'code' ? 'pre' : 'p';
