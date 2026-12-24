@@ -52,6 +52,12 @@ describe('regroupements', () => {
     expect(groups.map((g) => g.label)).toEqual(['Alix', 'Zoé', 'Sans responsable']);
     expect(groups.map((g) => g.preset)).toEqual([{ fields: { responsable: 'Alix' } }, { fields: { responsable: 'Zoé' } }, {}]);
   });
+  it('par « Plusieurs personnes » (D-613) : un élément est sous chacune ; une ligne ajoutée la cite', () => {
+    const many = { ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, { key: 'equipe', label: 'Participants', type: 'people' }] } : t)) } as MethodDefinition;
+    expect(groupChoices(many, view, false)).toContainEqual({ key: 'field:equipe', label: 'Participants' });
+    const groups = groupList({ def: many, view, items: [item(1, { fields: { equipe: ['Zoé', 'Alix'] } }), item(2, { fields: { equipe: ['Zoé'] } }), item(3)], by: 'field:equipe', today: TODAY, weekEnd: TODAY })!;
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.ref).join(' '), g.preset])).toEqual([['Alix', 'A-1', { fields: { equipe: ['Alix'] } }], ['Zoé', 'A-1 A-2', { fields: { equipe: ['Zoé'] } }], ['Sans participants', 'A-3', {}]]);
+  });
   it('par étiquette : un élément est dans chacun de ses groupes', () => {
     const labels = [{ id: 'l1', name: 'Urgent', color: 'rouge' }, { id: 'l2', name: 'Achat', color: 'bleu' }];
     expect(group([item(1), item(2)], 'label', { labels, labelsOf: (id: string) => (id === 'i1' ? labels : []) })).toEqual([['Urgent', 'A-1'], ['Achat', 'A-1'], ['Sans étiquette', 'A-2']]);

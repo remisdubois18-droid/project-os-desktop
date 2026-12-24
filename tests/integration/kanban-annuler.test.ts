@@ -155,6 +155,16 @@ describe('annuler un geste du tableau', () => {
     expect(back).toEqual([{ phase: 'cadrage' }, { attach: 'b', detach: 'a' }, { fields: { responsable: 'Nadia Benali', priorite: null } }]);
   });
 
+  it('une liste de personnes changée par le geste (D-613) revient ; changée depuis, elle reste', async () => {
+    const { card, move } = await setup();
+    const before = { ...card, fields: { ...card.fields, equipe: ['Nadia', 'Sam'] } };
+    const done = move(before, { changes: [{ fields: { equipe: ['Karim', 'Sam'] } }] });
+    const now = (equipe: string[]) => ({ item: { ...before, fields: { ...before.fields, equipe } }, column: null, labelIds: [] });
+    expect(untouchedSince(done, now(['Karim', 'Sam']))).toBe(true);
+    expect(untouchedSince(done, now(['Karim', 'Sam', 'Zoé']))).toBe(false);
+    expect(invertChanges(before, done.changes)).toEqual([{ fields: { equipe: ['Nadia', 'Sam'] } }]);
+  });
+
   it('un rangement refusé avec un passage de statut laisse l’ancienne colonne : le geste s’annule quand même', async () => {
     const { card, move } = await setup();
     const done = move(card, { rawColumn: 'a', toColumn: 'b', state: 'en_cours' });

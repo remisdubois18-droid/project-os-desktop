@@ -137,6 +137,20 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
     mesures.push(await mesurer(page, `Types d’éléments › ${String(volet)}`));
   }
 
+  // Section ajoutée : ouverte d'elle-même ; y ranger un champ d'une autre section n'en referme aucune.
+  await page.getByRole('button', { name: /^Décision/ }).first().click();
+  await volets.getByRole('tab', { name: 'Formulaire' }).click();
+  const section = (nom: string) => page.locator('.studio-form-layout').getByRole('group', { name: `Section ${nom}`, exact: true });
+  await expect(section('La décision')).toBeHidden();
+  await page.getByLabel('Intitulé de la nouvelle section').fill('Suivi');
+  await page.getByRole('button', { name: 'Ajouter la section' }).click();
+  await expect(section('Suivi')).toBeVisible();
+  await page.locator('.studio-form-layout summary', { hasText: 'Section La décision' }).click();
+  await section('La décision').getByRole('combobox').last().selectOption({ label: 'Suivi' });
+  await expect(section('Suivi').getByRole('listitem')).toHaveCount(2);
+  await expect(section('La décision')).toBeVisible();
+  await shot(page, 'refonte-07-sections');
+
   mkdirSync('test-results/studio-editeur-refonte', { recursive: true });
   writeFileSync('test-results/studio-editeur-refonte/mesures.json', JSON.stringify(mesures, null, 2));
   console.log(mesures.map((m) => `${m.vue} : ${m.ecrans} écran(s), ${m.champs} champ(s)`).join('\n'));
