@@ -47,7 +47,7 @@ function service(opts: { frequency?: ReminderSettings['frequency']; enabled?: bo
     today: () => state.today,
     workspaceId: () => state.workspace,
     lastDay: (id) => days.get(id) ?? null,
-    setLastDay: (id, day) => void days.set(id, day),
+    setLastDay: (id, day) => void (day === null ? days.delete(id) : days.set(id, day)),
     focusWindow: () => void focused++,
     title: 'Project OS',
   });

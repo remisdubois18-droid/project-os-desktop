@@ -108,7 +108,7 @@ describe('BAO-9 étape 2 — une seule fabrication, gardée dans les sources', (
 
   it('le dossier de travail, la limite et les types ne sont écrits que dans `minutes-piece.ts`', () => {
     expect(piece).toContain("temporaryFolder('pos-m365-cr-')");
-    expect(piece).toMatch(/finally \{\s*rmSync\(dir, \{ recursive: true, force: true \}\);/);
+    expect(piece).toMatch(/finally \{\s*await removeWorkDirectory\(dir\);/);
     for (const other of [microsoft, mailService]) {
       expect(other).not.toMatch(/mkdtempSync|temporaryFolder/);
       expect(other).not.toContain('pos-m365-cr-');

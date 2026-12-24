@@ -30,7 +30,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
 
   // Un livrable créé pendant le cadrage y est rattaché.
   const dialog = page.getByRole('dialog');
-  await ongletProjet(page, 'Livrables');
+  await ongletProjet(page, 'Livrables', { exact: true });
   await page.getByRole('button', { name: '+ Livrable' }).click();
   await dialog.getByLabel('Titre').fill('Note d’objectifs');
   await dialog.getByRole('button', { name: 'Créer' }).click();
