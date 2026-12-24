@@ -1,5 +1,5 @@
 /** Boucle d'échange de l'équipe (D-534) : deux Espaces de travail réels, un dossier partagé, et un journal des lots tenu en mémoire. */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { getEventListeners } from 'node:events';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -445,6 +445,42 @@ describe('fautes dans le dossier', () => {
     await interne(b).transport.putBlob(ref, Buffer.from('juste'), jamais);
     const lu = await (interne(b).transport as FolderTransport).getBlob(ref, jamais, (x) => Buffer.from(x).toString() === 'juste');
     expect(Buffer.from(lu!).toString()).toBe('juste');
+  });
+
+  it('contenu : un exemplaire tenu ou démesuré ne cache pas le bon, et n’est dit que faute de mieux', async () => {
+    const [a, b, c] = [await poste('a', A), await poste('b', B), await poste('c', C)];
+    const ref = { scope: 'team', kind: 'join', name: 'demande' } as const;
+    await interne(a).transport.putBlob(ref, Buffer.from('tenu'), jamais);
+    const fichier = (id: string) => join(partage, TEAM_DIR, id, 'team', 'entrees', 'c-demande.bin');
+    await interne(b).transport.putBlob(ref, Buffer.from('gros'), jamais);
+    truncateSync(fichier(B), 300 * 1024 * 1024);
+    const muet = new PartageMuet(partage);
+    try {
+      sharedFolders.stopAll();
+      sharedFolders.useProgram(muet.launch);
+      let apportes = 0;
+      muet.codeRefus = 'EACCES';
+      // Premier exemplaire refusé : celui de A, premier dans l'ordre.
+      muet.refus = (geste) => geste === 'bring' && ++apportes === 1;
+      await expect(interne(c).transport.getBlob(ref, jamais)).rejects.toMatchObject({ reason: 'away', why: 'noAccess' });
+      expect(apportes).toBe(1);
+      await interne(c).transport.putBlob(ref, Buffer.from('juste'), jamais);
+      apportes = 0;
+      expect(Buffer.from((await interne(c).transport.getBlob(ref, jamais))!).toString()).toBe('juste');
+      expect(apportes).toBe(2);
+    } finally {
+      muet.retire();
+    }
+    await expect(interne(c).transport.putBlob(ref, Buffer.alloc(8 * 1024 * 1024 + 1), jamais)).rejects.toMatchObject({ details: { reason: 'tooBig' } });
+  });
+
+  it('fichier d’un seul ordinateur refusé après les lots : les échanges ne sont pas arrêtés', async () => {
+    const a = await poste('a', A);
+    const journal = a.journal as TeamLedger;
+    journal.tend = () => Promise.reject(new TeamFolderAway('noAccess'));
+    a.journal.ecrit(1);
+    expect(await a.passe()).toMatchObject({ toSend: 0, problem: { kind: 'unreachable' } });
+    expect(interne(a).failures).toBe(0);
   });
 
   it('dernier signe des autres, sans réseau', async () => {
