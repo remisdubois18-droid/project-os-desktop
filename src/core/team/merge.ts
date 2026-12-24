@@ -101,14 +101,11 @@ export function readiness(op: OpRef & { seen: TeamSeen; teamSeen: TeamSeen }, re
  * Liste entière de ce que l'auteur avait reçu : celle de son lot d'avant, avancée par l'en-tête du lot. `null` : un numéro n'avance pas, le lot
  * est mal formé.
  */
-export function extendSeen(before: TeamSeen, news: TeamHeads): TeamSeen | null {
-  const next = { ...before };
-  for (const [deviceId, { seq }] of Object.entries(news)) {
-    if (seq <= (next[deviceId] ?? 0)) return null;
-    next[deviceId] = seq;
-  }
-  return next;
+export function extendHeads(before: TeamHeads, news: TeamHeads): TeamHeads | null {
+  return Object.entries(news).every(([deviceId, { seq }]) => seq > (before[deviceId]?.seq ?? 0)) ? { ...before, ...news } : null;
 }
+/** Les seuls numéros, pour comparer. */
+export const seqsOf = (heads: TeamHeads): TeamSeen => Object.fromEntries(Object.entries(heads).map(([deviceId, { seq }]) => [deviceId, seq]));
 
 /**
  * La date d'un lot dépasse celle du lot d'avant du même ordinateur et de tous ceux que son en-tête cite. Sinon le lot est refusé : il a été antidaté.
