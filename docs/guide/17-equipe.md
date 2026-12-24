@@ -463,9 +463,6 @@ Une personne a retiré trop tôt son autre ordinateur, et son travail a disparu 
 **Rendre le travail de…**. La question nomme les projets concernés. L’ordinateur retiré, lui, ne revient pas.
 Si votre ordinateur a appris ce retrait en retard, il demande d’abord si l’autre a été perdu ou volé. Dans le doute, laissez un autre administrateur le faire.
 
-Un ordinateur sorti par un autre de la même personne reste visible des administrateurs. **Retirer pour de bon…** l’empêche de revenir, et rend
-à l’équipe ce qu’il avait envoyé avant sa sortie. S’il a été volé, parlez-en d’abord avec la personne.
-
 ### Retirer un administrateur
 
 Un administrateur peut en retirer un autre, y compris la personne qui a créé l’équipe. Elle ne peut pas s’y opposer. Son écran lui dit qui l’a
