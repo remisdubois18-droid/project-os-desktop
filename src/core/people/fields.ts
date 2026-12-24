@@ -16,7 +16,7 @@
 import type { FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
-import { isPersonField, namesIn } from '../domain/fields';
+import { isPersonField, NAME_SEPARATOR, namesIn } from '../domain/fields';
 import { normalizeName, sameName } from '../domain/workcal-resolve';
 import { closeNames, type PeopleDirectory } from './index';
 
@@ -49,7 +49,7 @@ export function settlePersonValues(
     if (named) return normalizeName(named.name);
     const name = normalizeName(raw);
     if (!opts.lenient) {
-      const near = dir.people.filter((p) => closeNames(p.name, name) === 'writing');
+      const near = [...dir.people, ...register.map((n) => ({ name: n }))].filter((p) => !sameName(p.name, name) && closeNames(p.name, name) === 'writing');
       if (near.length > 0) {
         issues.push({
           path: `fields.${def.key}`,
@@ -67,7 +67,14 @@ export function settlePersonValues(
     if (Array.isArray(raw)) {
       // Plusieurs personnes (D-613) : seuls les noms ajoutés sont réglés ; une même personne n'y figure qu'une fois.
       const old = new Set(namesIn(before[def.key]));
-      const names = namesIn(raw).flatMap((n) => (old.has(n) || normalizeName(n) === '' ? [n] : (settle(def, n) ?? [])));
+      const names = namesIn(raw).flatMap((n) => {
+        if (old.has(n) || normalizeName(n) === '') return [n];
+        const name = settle(def, n);
+        if (name === null) return [];
+        // Contrôlé ici, sur le nom de la fiche, et jamais à la relecture : une valeur enregistrée se lit toujours.
+        if (NAME_SEPARATOR.test(name) && !opts.lenient) issues.push({ path: `fields.${def.key}`, message: `« ${def.label} » : ${separatorRefusal(name)}` });
+        return [name];
+      });
       values[def.key] = uniqueNames(names);
       continue;
     }
@@ -76,6 +83,16 @@ export function settlePersonValues(
     if (name !== null) values[def.key] = name;
   }
   return issues.length ? { ok: false, issues } : { ok: true, values, register };
+}
+
+/** Pourquoi un nom n'entre pas dans une liste de personnes (D-613) : un fichier la relirait comme plusieurs personnes. */
+export function separatorRefusal(name: string): string {
+  return `le nom « ${name} » contient une virgule, un point-virgule ou une barre. Dans une liste de personnes, ces signes séparent deux noms.`;
+}
+
+/** Vrai si une liste de personnes de `values` cite ce nom. */
+export function listsPerson(defs: readonly FieldDef[], values: FieldValues, name: string): boolean {
+  return defs.some((d) => d.type === 'people' && namesIn(values[d.key]).some((n) => sameName(n, name)));
 }
 
 /** Remplace `from` par `to` dans les champs « personne » de `values` ; `null` si aucun champ ne change. */

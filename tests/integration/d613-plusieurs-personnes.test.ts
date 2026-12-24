@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { classValuesOf } from '../../src/backend/modules/providers/contexts/classes';
+import { migrateFieldValues } from '../../src/core/domain/migration';
 import { normalizeFieldValue } from '../../src/core/domain/fields';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { parseDocumentValue } from '../../src/core/documents/sources';
@@ -54,6 +55,46 @@ describe('fiches uniques', () => {
     await expect(app.call('people.remove', { id: alex.id })).rejects.toBeTruthy();
     // L'ancienne écriture, choisie à nouveau, devient le nom de la fiche.
     expect((await create(['Alex Durand'])).fields.participants).toEqual(['Alex Martin']);
+  });
+
+  it('un nom à virgule n’entre jamais dans une liste, et une liste enregistrée se lit toujours', async () => {
+    const item = await create(['Alex Durand', 'Sam Petit']);
+    const people = (await app.call('people.list')).people;
+    const id = (name: string) => people.find((p) => p.name === name)!.id;
+    // Renommage et fusion refusés avec une raison, sans rien changer.
+    await expect(app.call('people.rename', { id: id('Alex Durand'), name: 'Durand, Alex' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('virgule') });
+    await app.call('people.add', { name: 'Martin, Zoe' });
+    await expect(app.call('people.merge', { keep: 'Martin, Zoe', absorb: 'Sam Petit', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await cited(item.id)).toEqual(['Alex Durand', 'Sam Petit']);
+    // Une fois hors de toute liste, la fiche se renomme ; son ancienne écriture est refusée dans une liste, et le projet reste lisible.
+    await app.call('items.update', { id: item.id, rev: (await app.call('items.get', { id: item.id })).rev, fields: { participants: ['Sam Petit'] } });
+    await app.call('people.rename', { id: id('Alex Durand'), name: 'Durand, Alex' });
+    await expect(create(['Alex Durand'])).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('items.list', { projectId })).toHaveLength(1);
+    // Une valeur déjà enregistrée avec ce signe se lit encore.
+    expect(normalizeFieldValue(CHAMP, ['Durand, Alex'])).toEqual({ value: ['Durand, Alex'] });
+  });
+
+  it('deux écritures voisines dans la même saisie : refusées, jamais deux fiches', async () => {
+    await expect(create(['Zoé Martin', 'ZOE MARTIN'])).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('people.list')).people).toEqual([]);
+  });
+
+  it('un champ de texte devenu « Plusieurs personnes » garde ses noms, et chacun entre dans la liste des personnes', async () => {
+    const avec = (type: 'text' | 'people', version: string): MethodDefinition => ({ ...methode(), key: 'essai.passage', version, objectTypes: methode().objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: t.fields.map((f) => (f.key === 'participants' ? { ...f, type } : f)) } : t)) });
+    await app.call('methods.importDefinition', { definition: avec('text', '1.0.0') });
+    await app.call('methods.importDefinition', { definition: avec('people', '1.1.0') });
+    const p = await app.call('projects.create', { name: 'Q', methodKey: 'essai.passage', methodVersion: '1.0.0' });
+    const item = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Revue', fields: { participants: 'Alex Durand, Sam Petit' } });
+    const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' });
+    expect(plan.dataLoss).toEqual([]);
+    await app.call('projects.migrate', { id: p.id, toVersion: '1.1.0', rev: p.rev });
+    expect(await cited(item.id)).toEqual(['Alex Durand', 'Sam Petit']);
+    expect((await app.call('people.list')).people.map((x) => x.name).sort()).toEqual(['Alex Durand', 'Sam Petit']);
+    const [texte, liste] = [{ ...CHAMP, type: 'text' as const }, { ...CHAMP, type: 'person' as const }];
+    expect(migrateFieldValues([CHAMP], [texte], { participants: ['A', 'B'] })).toEqual({ values: { participants: 'A, B' }, dropped: [] });
+    expect(migrateFieldValues([CHAMP], [liste], { participants: ['A'] })).toEqual({ values: { participants: 'A' }, dropped: [] });
+    expect(migrateFieldValues([CHAMP], [liste], { participants: ['A', 'B'] }).dropped).toHaveLength(1);
   });
 
   it('un fichier importé sépare les noms', async () => {

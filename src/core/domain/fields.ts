@@ -29,7 +29,7 @@ export const isWideField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'l
 export const namesIn = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && v.trim() !== '');
 
 /** Signes qui séparent les noms dans un tableur ou un document : un nom qui en contient serait relu comme deux personnes. */
-const NAME_SEPARATOR = /[,;|\r\n]/;
+export const NAME_SEPARATOR = /[,;|\r\n]/;
 
 export interface NormalizeResult {
   values: FieldValues;
@@ -99,8 +99,6 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
       if (!Array.isArray(names) || names.some((v) => typeof v !== 'string')) return { value: null, issue: `${label} doit être une liste de personnes.` };
       const list = [...new Set((names as string[]).map((n) => n.trim()).filter(Boolean))];
       if (list.some((n) => n.length > TEXT_MAX)) return { value: null, issue: `${label} dépasse ${TEXT_MAX} caractères pour un nom.` };
-      const cut = list.find((n) => NAME_SEPARATOR.test(n));
-      if (cut !== undefined) return { value: null, issue: `${label} : le nom « ${cut} » contient une virgule, un point-virgule ou une barre. Ajoutez les personnes une par une ; un nom de la liste ne doit pas contenir ces signes.` };
       if (list.length > PEOPLE_MAX) return { value: null, issue: `${label} cite plus de ${PEOPLE_MAX} personnes.` };
       return { value: list.length ? list : null };
     }
