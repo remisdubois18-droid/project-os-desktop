@@ -38,6 +38,8 @@ const OTHER_SYSTEMS_ENGINE: { file: string; text: RegExp }[] = [
   { file: 'core/providers/claude-code.ts', text: /votre compte Claude/ },
   { file: 'core/providers/protocols.ts', text: /votre compte Claude/ },
   { file: 'core/connectors/descriptors/glpi.ts', text: /votre compte GLPI/ },
+  { file: 'core/connectors/descriptors/glpi.ts', text: /avec le droit « api »/ },
+  { file: 'core/connectors/catalog/glpi.ts', text: /sur la page de GLPI, avec votre compte habituel/ },
   { file: 'core/connectors/descriptors/jira.ts', text: /votre compte Atlassian/ },
   { file: 'core/connectors/descriptors/trello-cards.ts', text: /pour votre compte, en lecture/ },
   { file: 'core/communications/library.ts', text: /ci-dessous le compte rendu/ },
