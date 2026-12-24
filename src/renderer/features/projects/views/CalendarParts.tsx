@@ -110,11 +110,44 @@ export function DayAdd({ iso, def, typeKeys, onAdd, onClose }: { iso: string; de
   );
 }
 
-/** Mode « Liste » : les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
-export function CalendarList({ days, def, late, blocked, today, onOpen }: { days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[]; def: MethodDefinition; late: ReadonlySet<string>; blocked: ReadonlyMap<string, string>; today: string; onOpen: (id: string) => void }) {
-  if (days.length === 0) return <p className="muted">{LIST_EMPTY}</p>;
+interface CalendarListProps {
+  days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[];
+  /** Éléments en cours pendant le mois qui finissent après : aucun jour du mois n'est le leur, le mois les dessine pourtant. */
+  later: { title: string; entries: CalendarEntry[] };
+  def: MethodDefinition;
+  late: ReadonlySet<string>;
+  blocked: ReadonlyMap<string, string>;
+  today: string;
+  onOpen: (id: string) => void;
+}
+
+/** Mode « Liste » : ce qui dépasse le mois, puis les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
+export function CalendarList({ days, later, def, late, blocked, today, onOpen }: CalendarListProps) {
+  if (days.length === 0 && later.entries.length === 0) return <p className="muted">{LIST_EMPTY}</p>;
+  const line = ({ item: i, end, person }: CalendarEntry, period: string | null) => {
+    const state = findState(findWorkflow(def, i.typeKey), i.state);
+    const closed = state?.category === 'done' || state?.category === 'cancelled';
+    return (
+      <li key={i.id} data-item-ref={i.ref}>
+        <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: typeColor(def, i.typeKey) }} onClick={() => onOpen(i.id)}>
+          <Avatar name={person} />
+          <span className="calendar-list-title">
+            {i.title} <span className="ref">{i.ref}</span>
+          </span>
+          {period !== null && <span className="muted">{period}</span>}
+          {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={end} /> : <span className="muted">{state?.label}</span>}
+        </button>
+      </li>
+    );
+  };
   return (
     <ol className="calendar-list" data-testid="calendar-list">
+      {later.entries.length > 0 && (
+        <li>
+          <h3>{later.title}</h3>
+          <ul>{later.entries.map((e) => line(e, `du ${formatDateFr(e.start)} au ${formatDateFr(e.end)}`))}</ul>
+        </li>
+      )}
       {days.map((d) => (
         <li key={d.iso} className={d.iso === today ? 'is-today' : undefined}>
           <h3>
@@ -123,24 +156,7 @@ export function CalendarList({ days, def, late, blocked, today, onOpen }: { days
             {d.mark?.holiday && <span className="muted">{d.mark.holiday}</span>}
             <DayAbsences mark={d.mark} />
           </h3>
-          <ul>
-            {d.entries.map(({ item: i, start, person }) => {
-              const state = findState(findWorkflow(def, i.typeKey), i.state);
-              const closed = state?.category === 'done' || state?.category === 'cancelled';
-              return (
-                <li key={i.id} data-item-ref={i.ref}>
-                  <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: typeColor(def, i.typeKey) }} onClick={() => onOpen(i.id)}>
-                    <Avatar name={person} />
-                    <span className="calendar-list-title">
-                      {i.title} <span className="ref">{i.ref}</span>
-                    </span>
-                    {start < d.iso && <span className="muted">depuis le {formatDateFr(start)}</span>}
-                    {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={d.iso} /> : <span className="muted">{state?.label}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <ul>{d.entries.map((e) => line(e, e.start < e.end ? `depuis le ${formatDateFr(e.start)}` : null))}</ul>
         </li>
       ))}
     </ol>
