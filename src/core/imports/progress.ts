@@ -12,6 +12,8 @@
  * - pourcentage lu comme Microsoft Project l'écrit (nombre de 0 à 100, « % » permis), arrondi à l'entier ; une fin réelle sans pourcentage vaut 100 %
  *   (`suggestProgress`) ; le reste est contrôlé par les règles du noyau (`checkProgress`) au jour du poste : un avancement refusé n'est **pas repris**,
  *   la ligne est importée sans lui avec un avertissement qui dit pourquoi (jamais corrigé en silence) ;
+ * - dates réelles remplies par notre export sur une tâche terminée (`exportedProgress`) et laissées telles quelles : personne ne les a saisies, elles ne
+ *   sont jamais écrites. Dans le projet d'origine il n'y a rien à dire ; ailleurs, un avertissement le dit ;
  * - référence : début et fin de référence de chaque ligne gardée (créée, mise à jour, inchangée) ; une seule date sert aux deux ; dates inversées
  *   remises dans l'ordre (comme `planningSpan`).
  */
@@ -20,6 +22,7 @@ import type { Item } from '../contracts/entities';
 import { checkProgress, progressOf, suggestProgress, type ActualProgress } from '../domain/actual-progress';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import type { CsvTable } from './csv';
+import { actualDates } from './planning-return';
 
 export const PERCENT_HEADER = '% achevé';
 export const ACTUAL_START_HEADER = 'Début réel';
@@ -107,6 +110,11 @@ export function assignProgress(rows: Row[], table: CsvTable, current: (itemId: s
     };
     if ('why' in read) return warn(progressNotTaken(read.why));
     const matched = row.status === 'create' ? undefined : row.match?.itemId;
+    const origin = table.planningOrigins?.[i];
+    if (origin?.filledActuals === actualDates(read.actualStart, read.actualEnd)) {
+      if (matched !== origin.id) warn(progressNotTaken('la tâche était terminée dans Project OS sans dates réelles saisies ; le fichier porte ses dates prévues.'));
+      return;
+    }
     if (plannedParents.has(i) || (matched !== undefined && hasChildren(matched))) {
       return warn(progressNotTaken('cette tâche a des sous-tâches : son avancement se calcule depuis elles.'));
     }

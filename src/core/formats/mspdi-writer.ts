@@ -14,8 +14,8 @@
  * de début du projet (`StartDate`) et, quand le modèle la donne, une contrainte « Ne pas commencer avant » (`ConstraintType` 4) : Microsoft Project
  * recalcule une tâche planifiée automatiquement à l'ouverture du fichier, la contrainte la garde à la date écrite (règle « seulement repousser » du
  * recalcul de Project OS). Durée : `DurationFormat` 7 (jours) quand le modèle la donne en jours de 8 h.
- * D-559 : référence et identifiant de l'élément de Project OS (`origin`) en champs texte personnalisés. Ordre du schéma de Microsoft : `ExtendedAttributes`
- * avant `Tasks` dans `Project` ; `ExtendedAttribute` entre `PredecessorLink` et `Baseline` dans `Task`.
+ * D-559 : référence et identifiant de l'élément de Project OS (`origin`), et dates réelles remplies par l'export, en champs texte personnalisés. Ordre du
+ * schéma de Microsoft : `ExtendedAttributes` avant `Tasks` dans `Project` ; `ExtendedAttribute` entre `PredecessorLink` et `Baseline` dans `Task`.
  */
 import type { MpxProject } from '../imports/mpx';
 import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
@@ -110,7 +110,11 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
           (t.baselineDurationHours === null || t.baselineDurationHours === undefined ? '' : `<Duration>${hours(t.baselineDurationHours)}</Duration>${inDays(t.baselineDurationHours) ? '<DurationFormat>7</DurationFormat>' : ''}`) +
           '</Baseline>'
         : '';
-    const origin = t.origin ? extendedAttribute(PROJECT_OS_FIELDS.ref.fieldId, t.origin.ref) + extendedAttribute(PROJECT_OS_FIELDS.id.fieldId, t.origin.id) : '';
+    const origin = t.origin
+      ? extendedAttribute(PROJECT_OS_FIELDS.ref.fieldId, t.origin.ref) +
+        extendedAttribute(PROJECT_OS_FIELDS.id.fieldId, t.origin.id) +
+        (t.origin.filledActuals ? extendedAttribute(PROJECT_OS_FIELDS.filledActuals.fieldId, t.origin.filledActuals) : '')
+      : '';
     return (
       '<Task>' +
       el('UID', taskUidAt(k)) + el('ID', t.id) + el('Name', t.name) + (t.inactive ? '<Active>0</Active>' : '') + el('WBS', t.wbs) + el('OutlineNumber', t.outlineNumber) + el('OutlineLevel', t.outlineLevel) +

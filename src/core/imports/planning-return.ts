@@ -6,10 +6,11 @@
  * que la tâche en vient. La référence seule ne le prouverait pas (chaque projet a son « A-1 »).
  *
  * L'export remplit aussi des dates que la fiche laisse vides : Microsoft Project veut un début et une fin. Au retour, seules les dates changées dans le
- * fichier sont reprises.
+ * fichier sont reprises. De même pour une tâche terminée sans dates réelles (`exportedProgress`) : un troisième champ garde celles que l'export a remplies.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
+import { progressOf, shownPercent, suggestProgress, type ActualProgress } from '../domain/actual-progress';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { isIsoDate } from '../domain/dates';
 import { isMilestoneType } from '../domain/link-timing';
@@ -19,16 +20,19 @@ import { buildWbsTree } from '../domain/wbs-tree';
 import { planningSpan } from '../domain/workday-spans';
 import { normalizeLabel } from './convert';
 
-/** Champs « Texte 1 » et « Texte 2 » des tâches (`PjCustomField` : pjCustomTaskText1, pjCustomTaskText2). Relus par leur alias, jamais par leur numéro seul. */
+/** Champs « Texte 1 » à « Texte 3 » des tâches (`PjCustomField` : pjCustomTaskText1 à pjCustomTaskText3). Relus par leur alias, jamais par leur numéro seul. */
 export const PROJECT_OS_FIELDS = {
   ref: { fieldId: '188743731', name: 'Text1', alias: 'Référence Project OS' },
   id: { fieldId: '188743734', name: 'Text2', alias: 'Identifiant Project OS' },
+  filledActuals: { fieldId: '188743737', name: 'Text3', alias: 'Dates réelles remplies par Project OS' },
 } as const;
 
 /** Élément de Project OS d'où vient une tâche du fichier. */
 export interface PlanningItemOrigin {
   ref: string;
   id: string;
+  /** Début et fin réels que l'export a remplis (`actualDates`), que personne n'a saisis ; absent : aucun. */
+  filledActuals?: string;
 }
 
 /** Colonnes de la table des tâches (`MSPDI_TASK_HEADERS`) qui portent la période et la personne d'une tâche. */
@@ -45,6 +49,19 @@ export interface Period {
 export function exportedPeriod(def: MethodDefinition, item: Item, hasChildren: boolean): Period | null {
   const span = planningSpan(def, item);
   return span && !hasChildren && isMilestoneType(def, item.typeKey) ? { start: span.end, end: span.end } : span;
+}
+
+/** Début et fin réels en un texte, pour reconnaître au retour ceux que l'export a remplis. */
+export const actualDates = (start: string | null, end: string | null): string => `${start ?? ''} ${end ?? ''}`;
+
+/**
+ * Avancement écrit dans le fichier. Une tâche terminée y est à 100 %, ce qui exige un début et une fin réels : ceux que personne n'a saisis reçoivent les
+ * dates prévues, jamais après `today` (`suggestProgress`, la règle du formulaire de saisie). `filled` : ces dates, à marquer dans le fichier.
+ */
+export function exportedProgress(def: MethodDefinition, item: Item, planned: Period, today: string): ActualProgress & { filled: string | null } {
+  const typed = progressOf(item);
+  const p = suggestProgress({ ...typed, percentComplete: shownPercent(def, item) }, planned, today);
+  return { ...p, filled: p.actualStart === typed.actualStart && p.actualEnd === typed.actualEnd ? null : actualDates(p.actualStart, p.actualEnd) };
 }
 
 export interface PlanningReturn {
@@ -93,6 +110,8 @@ export interface ReturnedTask {
   person: string | null;
   /** Tâche récapitulative : ses dates sont calculées par Microsoft Project. */
   summary: boolean;
+  /** Dates réelles que l'export a remplies : Microsoft Project ramène une tâche finie à ses dates réelles, sans que personne ne l'ait déplacée. */
+  filledActuals?: string | undefined;
 }
 
 /**
@@ -113,12 +132,12 @@ export function returnedFields(def: MethodDefinition, item: Item, task: Returned
  * Dates à écrire d'après la période du fichier : rien si c'est celle que l'export avait écrite. Un élément qui n'a qu'une date garde l'autre vide tant
  * que la tâche tient dans un jour ; au-delà, il faut les deux pour dire sa période.
  */
-function returnedDates(def: MethodDefinition, item: Item, hasChildren: boolean, read: { start: string | null; end: string | null }): Record<string, string> {
+function returnedDates(def: MethodDefinition, item: Item, hasChildren: boolean, read: Pick<ReturnedTask, 'start' | 'end' | 'filledActuals'>): Record<string, string> {
   const type = findType(def, item.typeKey);
   const was = exportedPeriod(def, item, hasChildren);
   const start = read.start ?? was?.start;
   const end = read.end ?? was?.end;
-  if (was && was.start === start && was.end === end) return {};
+  if ((was && was.start === start && was.end === end) || read.filledActuals === actualDates(read.start, read.end)) return {};
   const startKey = startKeyOf(type);
   const endKey = dueKeyOf(type);
   const dated = (key: string | null) => key !== null && isIsoDate(item.fields[key]);
