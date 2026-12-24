@@ -142,6 +142,7 @@ export class ProjectTakeOver {
         strangers: survey.strangers,
         continuations,
         unreadable: survey.unreadable,
+        newer: survey.newer,
         otherKey: survey.otherKey,
         more: survey.more,
         hereAt: here?.at ?? null,
