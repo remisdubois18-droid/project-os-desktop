@@ -320,6 +320,46 @@ describe('connexions', () => {
     expect(reponses).toContain(teamId);
   });
 
+  it('la présence se lit, se pose et se retire pendant de gros échanges de la même personne', async () => {
+    const p = projet();
+    await ana.transport.append(p, 1, lots(1, 14, 'ana', 800 * 1024), jamais);
+    const t = await jeton(ana);
+    const lues = await Promise.all(Array.from({ length: 6 }, () => sourd(`lots/${p}/${ana.deviceId}?de=1&a=99`, t)));
+    const envoyees = await Promise.all(Array.from({ length: 6 }, () => sourd('etat', t).then((s) => s.resume())));
+    for (const s of envoyees) s.write(`PUT /v1/recu HTTP/1.1\r\nhost: x\r\nauthorization: Bearer ${t}\r\ncontent-length: 1000\r\n\r\n{`);
+    const { answers, arrivals } = (serveur as unknown as { server: Record<'answers' | 'arrivals', { busy: Map<string, number> }> }).server;
+    await expect.poll(() => [answers, arrivals].map((f) => [...f.busy.values()])).toEqual([[4], [4]]);
+    const vite = () => AbortSignal.timeout(2_000);
+    await ana.transport.pulse(Buffer.from('ici'), vite());
+    expect(await ana.transport.pulses(vite())).toHaveLength(1);
+    await ana.transport.pulse(null, vite());
+    expect(await ana.transport.pulses(vite())).toEqual([]);
+    for (const s of [...lues, ...envoyees]) s.destroy();
+  });
+
+  it('un administrateur redevenu simple membre pendant l’attente n’a plus la liste des demandes d’entrée', async () => {
+    const bo = poste();
+    const nomme = async (admin: boolean) => {
+      ana.equipe = { seen: { [ana.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(admin)] };
+      await ana.transport.heads(jamais);
+    };
+    await nomme(true);
+    const p = projet();
+    await bo.transport.append(p, 1, lots(1, 14, 'bo', 800 * 1024), jamais);
+    const t = await jeton(bo);
+    const prises = await Promise.all(Array.from({ length: 4 }, () => sourd(`lots/${p}/${bo.deviceId}?de=1&a=99`, t)));
+    const { answers } = (serveur as unknown as { server: { answers: { busy: Map<string, number> } } }).server;
+    await expect.poll(() => [...answers.busy.values()]).toEqual([4]);
+    const s = await sourd('contenus/team/join', t);
+    const recu = new Promise<string>((fait) => s.once('data', (d: Buffer) => fait(d.toString())));
+    s.resume();
+    await attends(200);
+    await nomme(false);
+    for (const prise of prises) prise.destroy();
+    expect(await recu).toMatch(/^HTTP\/1\.1 403 /);
+    s.destroy();
+  });
+
   it('une demande servie ne laisse rien derrière elle', async () => {
     regle({ strangerMs: 29_987 });
     const posees = new Set<unknown>();
