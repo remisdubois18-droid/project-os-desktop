@@ -23,7 +23,7 @@ export function TeamBanner() {
         {first && <strong>{team.requests.length === 1 ? first.forMemberId === null ? `${first.name} demande à entrer dans l’équipe. ` : `${first.name} ajoute un ordinateur à l’équipe. ` : `${team.requests.length} demandes d’entrée dans l’équipe attendent. `}</strong>}
         {problem && (
           <>
-            <strong>{problemTitle(problem.kind)}.</strong> {problem.message}
+            <strong>{problemTitle(problem.kind, exchange.data?.place ?? null)}.</strong> {problem.message}
           </>
         )}
       </span>

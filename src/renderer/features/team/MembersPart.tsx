@@ -1,6 +1,6 @@
 /** Onglet « Membres » : qui est dans l'équipe, avec quels ordinateurs, et les invitations encore ouvertes. */
 import { useState } from 'react';
-import type { TeamActiveView, TeamDeviceView, TeamMemberView } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamDeviceView, TeamExchangeView, TeamMemberView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { Avatar } from '../../components/Avatar';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -107,7 +107,7 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
   );
 }
 
-export function MembersPart({ team, folderPath }: { team: TeamActiveView; folderPath: string | null }) {
+export function MembersPart({ team, place }: { team: TeamActiveView; place: TeamExchangeView['place'] }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
   const cancel = async (id: string, name: string) => {
@@ -156,7 +156,7 @@ export function MembersPart({ team, folderPath }: { team: TeamActiveView; folder
           </ul>
         </section>
       )}
-      {inviting && <InviteDialog team={team} folderPath={folderPath} member={inviting.member} onClose={() => setInviting(null)} />}
+      {inviting && <InviteDialog team={team} place={place} member={inviting.member} onClose={() => setInviting(null)} />}
     </>
   );
 }
