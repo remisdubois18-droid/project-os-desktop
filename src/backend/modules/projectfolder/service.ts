@@ -32,6 +32,7 @@ import { temporaryFolder } from '../../util/private-dir';
 import { presentSync, temporaryFor } from '../../util/temp-files';
 import { realPathOf } from '../../util/paths';
 import { refuseBroadFolder } from '../../util/system-folders';
+import { isUnproven } from '../../workspace/awaited-contents';
 import { documentsFolderOf, sharedDocumentPath } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { detectSyncedFolder } from '../backup/synced-folder';
@@ -541,7 +542,8 @@ export class ProjectFolderService {
    * n'est plus là, ou s'il est abîmé.
    */
   private async withOriginal(file: TrackedFile, use: (source: string) => Promise<unknown>): Promise<boolean> {
-    const { sha256 } = file.versions[0]!;
+    const { sha256, by } = file.versions[0]!;
+    if (isUnproven(this.s.db, { sha256, by })) return false;
     for (const aside of this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE rel = ?', file.rel)) {
       const path = join(this.s.info.directory, ...aside.path.split('/'));
       if ((await contentOf(path).catch(() => null))?.sha256 !== sha256) continue;
