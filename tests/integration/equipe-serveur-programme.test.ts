@@ -140,26 +140,53 @@ describe('programme', () => {
 
 /** Change la machine (tâche planifiée, pare-feu, Program Files) : sur les machines jetables de GitHub seulement. */
 describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true')('installation Windows', () => {
-  const powershell = (script: string, ...args: string[]): Promise<string> => new Promise((fait, rate) => {
-    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args], { timeout: 120_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
+  const depuis = (cwd: string, script: string, ...args: string[]): Promise<string> => new Promise((fait, rate) => {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args], { cwd, timeout: 120_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
   });
+  const powershell = (script: string, ...args: string[]): Promise<string> => depuis(racine, script, ...args);
   const lance = (commande: string): Promise<string> => new Promise((fait, rate) => {
     execFile('powershell.exe', ['-NoProfile', '-Command', commande], { timeout: 60_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
   });
-  it('installe, répond sous le compte de service, se met à jour, se retire en gardant les données', async () => {
+  it('refuse avant de rien créer, installe, répond sous le compte de service, se met à jour, se retire en gardant les données', async () => {
     const paquet = await buildForWindows(join(racine, 'Paquet à installer'));
+    const installer = join(paquet, 'installer.ps1');
+    // Sans espaces : PowerShell coupe ses erreurs à la largeur de la fenêtre.
+    const refusDe = (script: string, ...args: string[]): Promise<string> => powershell(script, ...args).then(() => 'accepté', (e: Error) => e.message.replace(/\s+/g, ''));
+    const refus = (...args: string[]): Promise<string> => refusDe(installer, ...args);
     const donnees = join(racine, 'Données serveur');
     mkdirSync(join(racine, 'sauvegardes'));
     const port = String(await portLibre());
-    const lien = (await powershell(join(paquet, 'installer.ps1'), '-Adresse', '127.0.0.1', '-Port', port, '-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes'))).trim().split(/\r?\n/).at(-1)!;
+
+    expect(await refus('-Donnees', donnees, '-Sauvegarde', donnees.toUpperCase())).toContain('endehorsdes');
+    const libre = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`))!;
+    expect(await refus('-Donnees', donnees, '-Sauvegarde', `${libre}:\\`)).toContain('estabsentouvide');
+    expect(await refus('-Donnees', join(process.env.ProgramFiles!, 'Project OS Serveur', 'donnees'))).toContain('estceluiduprogramme');
+    // Arrêt en route : le dossier créé, resté vide, repart. L'installation qui suit passe donc sans -Reprendre.
+    const incomplet = join(racine, 'Paquet incomplet');
+    cpSync(paquet, incomplet, { recursive: true });
+    rmSync(join(incomplet, 'LISEZ-MOI.txt'));
+    expect(await refusDe(join(incomplet, 'installer.ps1'), '-Donnees', donnees)).toContain('LISEZ-MOI.txt');
+    expect(existsSync(donnees)).toBe(false);
+
+    const sortie = await powershell(installer, '-Adresse', '127.0.0.1', '-Port', port, '-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes'));
+    const lien = sortie.trim().split(/\r?\n/).at(-1)!;
     const adresse = parseServerAddress(lien)!;
     expect(adresse).toMatchObject({ origin: `https://127.0.0.1:${port}` });
     const ana = posteDe(lien);
     ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
     await ana.transport.enter(jamais, adresse.code!);
     await ana.transport.append('team', 1, lots(1, 3), jamais);
-    const maj = (await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).trim().split(/\r?\n/).at(-1)!;
-    expect(maj).toBe(lien.replace(/&code=.*/, ''));
+    // Sans aucun réglage, comme le dit le guide : le serveur garde son dossier, qui n'est pas celui par défaut.
+    for (const reglages of [[], ['-Donnees', donnees]]) {
+      const maj = (await powershell(installer, ...reglages)).trim().split(/\r?\n/).at(-1)!;
+      expect(maj).toBe(lien.replace(/&code=.*/, ''));
+      expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
+    }
+    expect(existsSync(join(process.env.ProgramData!, 'Project OS Serveur'))).toBe(false);
+    // Un autre dossier mettrait un serveur vide à la place de celui de l'équipe : rien n'est créé, et le serveur continue.
+    const autre = join(racine, 'Autre dossier');
+    expect(await refus('-Donnees', autre)).toContain('desinstaller.ps1');
+    expect(existsSync(autre)).toBe(false);
     expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     // La copie de nuit, sous le compte de service, dans un dossier que les autres comptes ne lisent pas.
     const copies = join(racine, 'sauvegardes', 'Project OS Serveur');
@@ -174,13 +201,13 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     }
     await powershell(join(paquet, 'desinstaller.ps1'));
     // Dossier déjà là sans serveur : jamais repris sans le dire.
-    await expect(powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).rejects.toThrow('Reprendre');
-    await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees, '-Reprendre');
+    expect(await refus('-Donnees', donnees)).toContain('-Reprendre');
+    await powershell(installer, '-Donnees', donnees, '-Reprendre');
     expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     await powershell(join(paquet, 'desinstaller.ps1'));
     const client = new ServerClient(adresse);
     await expect(client.state(jamais)).rejects.toMatchObject({ why: 'unreachable' });
     expect(readFileSync(join(donnees, 'serveur', 'reglages.json'), 'utf8')).toContain(port);
     expect(existsSync(join(process.env.ProgramFiles!, 'Project OS Serveur'))).toBe(false);
-  }, 300_000);
+  }, 420_000);
 });

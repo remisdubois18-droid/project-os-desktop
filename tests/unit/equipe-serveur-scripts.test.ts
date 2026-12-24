@@ -1,0 +1,63 @@
+/**
+ * D-541 : garde des scripts d'installation du petit serveur, lisible sur toute machine. Ils tournent avec les droits d'administrateur à côté des
+ * données d'une équipe : rien n'est effacé ni remplacé, et tout refus vient avant la première écriture. L'installation pour de vrai est jouée sous
+ * Windows (`tests/integration/equipe-serveur-programme.test.ts`).
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const lire = (nom: string): string => readFileSync(`resources/serveur-equipe/${nom}`, 'utf8');
+/** Sans l'aide du haut ni les commentaires. */
+const code = (nom: string): string => lire(nom).replace(/^<#[\s\S]*?#>/, '').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+const installer = code('installer.ps1');
+const desinstaller = code('desinstaller.ps1');
+/** Vrai si chaque morceau est là, après le précédent. */
+const dansLOrdre = (texte: string, ...morceaux: string[]): void => {
+  let ici = -1;
+  for (const m of morceaux) {
+    const la = texte.indexOf(m, ici + 1);
+    expect(la, m).toBeGreaterThan(ici);
+    ici = la;
+  }
+};
+
+describe('installateur du petit serveur', () => {
+  it('mise à jour : reprend le dossier du serveur en place, et refuse d’en changer', () => {
+    dansLOrdre(installer,
+      '$ancienne = Get-ScheduledTask -TaskName $nom',
+      `[regex]::Match([string]$ancienne.Actions[0].Arguments, '--donnees "([^"]+)"')`,
+      'if (-not $lu.Success) { throw',
+      "if ($PSBoundParameters.ContainsKey('Donnees') -and $Donnees -ne $enPlace) {\n    throw",
+      'if (-not (Test-Path -LiteralPath $enPlace -PathType Container)) { throw',
+      '$Donnees = $enPlace',
+      "$gardes = Join-Path $Donnees 'serveur\\reglages.json'",
+      'Register-ScheduledTask -Force -TaskName $nom ');
+  });
+  it('tous les refus viennent avant la première écriture, dont les copies dans les données et le dossier du programme', () => {
+    dansLOrdre(installer,
+      "if ($copies -ne '' -and (SeMelent $copies $Donnees)) {\n  throw",
+      'if ($dossier -ne \'\' -and (SeMelent $dossier $programme)) { throw',
+      'Controler $Donnees $nom',
+      "if ($copies -ne '') { Controler $copies",
+      'try {\n  Proteger $Donnees $nom',
+      'Stop-ScheduledTask -TaskName $nom',
+      'Copy-Item');
+    const controle = installer.slice(installer.indexOf('function Controler'), installer.indexOf('function Proteger'));
+    expect(controle).toContain('.IsReady) { throw');
+    expect(controle).not.toMatch(/New-Item|icacls|Regler/);
+    // Comparaison sans les majuscules, dans les deux sens.
+    expect(installer).toContain('return "$un\\".StartsWith("$autre\\", $regle) -or "$autre\\".StartsWith("$un\\", $regle)');
+    expect(installer).toContain('$regle = [StringComparison]::OrdinalIgnoreCase');
+  });
+  it('arrêt en route : seul un dossier créé par ce lancement, et vide, repart ; rien d’autre n’est effacé', () => {
+    dansLOrdre(installer, 'New-Item -ItemType Directory -Path $dossier | Out-Null; $crees.Add($dossier)', '[void]$crees.Remove($Donnees)', '[void]$crees.Remove($copies)', 'finally {', '[IO.Directory]::Delete($dossier)');
+    expect(installer.match(/Delete\(/g)).toHaveLength(1);
+    expect(installer).not.toMatch(/Remove-Item|Clear-|Move-Item|Rename-Item|\brd\b|\bdel\b/i);
+  });
+  it('un chemin relu reste une donnée : jamais exécuté, jamais pris pour un motif', () => {
+    for (const script of [installer, desinstaller]) {
+      expect(script).not.toMatch(/Invoke-Expression|\biex\b|ScriptBlock|Start-Process|cmd(\.exe)? \/c/i);
+      for (const [appel] of script.matchAll(/(Test-Path|Get-Item|Get-ChildItem|Get-Content|Copy-Item|Remove-Item|Set-Location|Unblock-File) .*/g)) expect(appel).toContain('-LiteralPath');
+    }
+  });
+});

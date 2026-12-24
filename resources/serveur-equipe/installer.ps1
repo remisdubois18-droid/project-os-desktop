@@ -3,17 +3,17 @@
   Installe ou met à jour le petit serveur d'équipe de Project OS sur cette machine Windows.
 .DESCRIPTION
   À lancer dans une fenêtre PowerShell ouverte « en tant qu'administrateur ». Relancer ce script d'une version plus récente met le serveur à
-  jour : les données, l'adresse et le certificat restent.
+  jour : les données, l'adresse et le certificat restent. Aucun réglage n'est alors à redonner.
 .PARAMETER Adresse
   Nom ou adresse IP par lequel les ordinateurs de l'équipe joignent cette machine. Sans ce réglage : le nom de la machine.
 .PARAMETER Port
   Port d'écoute. Sans ce réglage : celui déjà en place, sinon 8743.
 .PARAMETER Donnees
-  Dossier des données de l'équipe, sur un disque de cette machine.
+  Dossier des données de l'équipe, sur un disque de cette machine. Une mise à jour garde celui du serveur en place.
 .PARAMETER Sauvegarde
   Dossier d'un disque de cette machine où copier les données chaque nuit à 2 h, dans un sous-dossier « Project OS Serveur » que seuls les
   administrateurs lisent. Un disque entier convient (D:\). Un autre dossier doit être réservé aux administrateurs, sinon quelqu'un pourrait le
-  remplacer par le sien. Sans ce réglage, aucune copie n'est faite.
+  remplacer par le sien. Jamais dans le dossier des données. Sans ce réglage, une copie déjà réglée continue ; sinon, aucune n'est faite.
 .PARAMETER Reprendre
   À donner quand ces dossiers existent déjà alors que le serveur n'est pas installé : réinstallation, ou données remises depuis une copie. Ne le
   donnez pas pour un dossier que vous ne connaissez pas : quelqu'un d'autre a pu le préparer.
@@ -47,22 +47,56 @@ function Chemin([string]$texte, [switch]$disqueAussi) {
   return $plein
 }
 $Donnees = Chemin $Donnees
-$copies = if ($Sauvegarde -ne '') { Join-Path (Chemin $Sauvegarde -disqueAussi) $nom } else { '' }
+$ancienne = Get-ScheduledTask -TaskName $nom -ErrorAction SilentlyContinue
+if ($ancienne) {
+  # Mise à jour : le serveur garde son dossier. En prendre un autre mettrait un serveur vide à la place de celui de l'équipe.
+  $lu = [regex]::Match([string]$ancienne.Actions[0].Arguments, '--donnees "([^"]+)"')
+  if (-not $lu.Success) { throw "La tâche « $nom » est en place, mais son dossier de données ne s'y lit pas. Lancez desinstaller.ps1 (les données restent), puis relancez avec -Donnees et -Reprendre." }
+  $enPlace = Chemin $lu.Groups[1].Value
+  if ($PSBoundParameters.ContainsKey('Donnees') -and $Donnees -ne $enPlace) {
+    throw "Le serveur en place garde ses données dans $enPlace. Pour le mettre à jour, relancez sans -Donnees. Pour changer de dossier, lancez d'abord desinstaller.ps1 : les données restent."
+  }
+  if (-not (Test-Path -LiteralPath $enPlace -PathType Container)) { throw "Le dossier des données du serveur en place est introuvable : $enPlace. Rebranchez son disque ou remettez une sauvegarde, puis relancez." }
+  $Donnees = $enPlace
+}
+$copies = if ($Sauvegarde -ne '') { [IO.Path]::Combine((Chemin $Sauvegarde -disqueAussi), $nom) } else { '' }
+# Vrai pour un même dossier, ou l'un dans l'autre. Windows ne distingue pas les majuscules.
+function SeMelent([string]$un, [string]$autre) {
+  $regle = [StringComparison]::OrdinalIgnoreCase
+  return "$un\".StartsWith("$autre\", $regle) -or "$autre\".StartsWith("$un\", $regle)
+}
+if ($copies -ne '' -and (SeMelent $copies $Donnees)) {
+  throw "La copie de nuit irait dans $copies, et les données sont dans $Donnees. Donnez à -Sauvegarde un dossier en dehors des données."
+}
+foreach ($dossier in @($Donnees, $copies)) {
+  if ($dossier -ne '' -and (SeMelent $dossier $programme)) { throw "Le dossier $programme est celui du programme, et desinstaller.ps1 l'efface. Choisissez-en un autre que $dossier." }
+}
 
 function Regler([string]$quoi) {
   & icacls.exe @args /C /L /Q | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Les accès du dossier $quoi n'ont pas pu être réglés." }
 }
+function EstConnu([string]$dossier, [string]$tache) {
+  $deja = Get-ScheduledTask -TaskName $tache -ErrorAction SilentlyContinue
+  return [bool]($deja -and $deja.Actions[0].Arguments.Contains("`"$dossier`""))
+}
+# Dossiers absents au contrôle, puis dossiers créés par ce lancement et pas encore confiés à une tâche.
+$absents = New-Object System.Collections.Generic.List[string]
+$crees = New-Object System.Collections.Generic.List[string]
+# Dit tout ce qui empêche de prendre ce dossier, sans rien créer ni changer.
+function Controler([string]$dossier, [string]$tache) {
+  $disque = [IO.Path]::GetPathRoot($dossier)
+  if (-not (New-Object IO.DriveInfo $disque).IsReady) { throw "Le disque $disque est absent ou vide. Donnez un dossier d'un disque en place." }
+  if (-not (Test-Path -LiteralPath $dossier)) { $absents.Add($dossier); return }
+  if (-not (EstConnu $dossier $tache) -and -not $Reprendre) { throw "Le dossier $dossier existe déjà. S'il vient de vous (réinstallation, copie remise), relancez avec -Reprendre. Sinon, choisissez-en un autre." }
+  $lien = @(Get-Item -Force -LiteralPath $dossier) + @(Get-ChildItem -Recurse -Force -LiteralPath $dossier) | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1
+  if ($lien) { throw "Le dossier $dossier contient un lien vers ailleurs : $($lien.FullName). Retirez-le d'abord." }
+}
 # Seuls le système, les administrateurs et le compte de service LOCAL SERVICE y entrent (donnés par leur identifiant : leur nom change avec la langue).
 function Proteger([string]$dossier, [string]$tache) {
-  $deja = Get-ScheduledTask -TaskName $tache -ErrorAction SilentlyContinue
-  $connu = $deja -and $deja.Actions[0].Arguments.Contains("`"$dossier`"")
-  if (Test-Path -LiteralPath $dossier) {
-    if (-not $connu -and -not $Reprendre) { throw "Le dossier $dossier existe déjà. S'il vient de vous (réinstallation, copie remise), relancez avec -Reprendre. Sinon, choisissez-en un autre." }
-    $lien = @(Get-Item -Force -LiteralPath $dossier) + @(Get-ChildItem -Recurse -Force -LiteralPath $dossier) | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1
-    if ($lien) { throw "Le dossier $dossier contient un lien vers ailleurs : $($lien.FullName). Retirez-le d'abord." }
-  }
-  else { New-Item -ItemType Directory -Path $dossier | Out-Null }
+  $connu = EstConnu $dossier $tache
+  # Absent au contrôle et là maintenant : quelqu'un d'autre vient de le créer, et la commande le refuse.
+  if ($absents.Contains($dossier)) { New-Item -ItemType Directory -Path $dossier | Out-Null; $crees.Add($dossier) }
   if (-not $connu) {
     # Ni le propriétaire d'avant, ni des accès donnés avant, ne restent.
     Regler $dossier $dossier /setowner '*S-1-5-32-544' /T
@@ -77,45 +111,54 @@ if ($Port -eq 0) {
   if (Test-Path -LiteralPath $gardes) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }
 }
 
-# Tout ce qui peut être refusé l'est avant d'arrêter le serveur en place.
-Proteger $Donnees $nom
-if ($copies -ne '') { Proteger $copies "$nom - sauvegarde" }
+# Tout ce qui peut être refusé l'est avant de créer un dossier et d'arrêter le serveur en place.
+Controler $Donnees $nom
+if ($copies -ne '') { Controler $copies "$nom - sauvegarde" }
+try {
+  Proteger $Donnees $nom
+  if ($copies -ne '') { Proteger $copies "$nom - sauvegarde" }
 
-# Arrêt de la version en place, le temps de remplacer ses fichiers.
-$ancienne = Get-ScheduledTask -TaskName $nom -ErrorAction SilentlyContinue
-if ($ancienne) {
-  Stop-ScheduledTask -TaskName $nom
-  for ($i = 0; $i -lt 50 -and (Get-ScheduledTask -TaskName $nom).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 200 }
-}
-New-Item -ItemType Directory -Force -Path $programme | Out-Null
-foreach ($fichier in @('node.exe', 'serveur.js', 'LICENCES.txt', 'LICENCE-NODE.txt', 'desinstaller.ps1', 'LISEZ-MOI.txt')) {
-  # Windows garde parfois l'ancien programme un instant après son arrêt.
-  for ($i = 0; ; $i++) {
-    try { Copy-Item -Force -LiteralPath (Join-Path $ici $fichier) -Destination $programme; break }
-    catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 500 }
+  # Arrêt de la version en place, le temps de remplacer ses fichiers.
+  if ($ancienne) {
+    Stop-ScheduledTask -TaskName $nom
+    for ($i = 0; $i -lt 50 -and (Get-ScheduledTask -TaskName $nom).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 200 }
   }
-  Unblock-File -LiteralPath (Join-Path $programme $fichier)
-}
+  New-Item -ItemType Directory -Force -Path $programme | Out-Null
+  foreach ($fichier in @('node.exe', 'serveur.js', 'LICENCES.txt', 'LICENCE-NODE.txt', 'desinstaller.ps1', 'LISEZ-MOI.txt')) {
+    # Windows garde parfois l'ancien programme un instant après son arrêt.
+    for ($i = 0; ; $i++) {
+      try { Copy-Item -Force -LiteralPath (Join-Path $ici $fichier) -Destination $programme; break }
+      catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 500 }
+    }
+    Unblock-File -LiteralPath (Join-Path $programme $fichier)
+  }
 
-$node = Join-Path $programme 'node.exe'
-$serveur = Join-Path $programme 'serveur.js'
-$reglages = "--donnees `"$Donnees`" --port $Port"
-if ($Adresse -ne '') { $reglages += " --adresse `"$Adresse`"" }
+  $node = Join-Path $programme 'node.exe'
+  $serveur = Join-Path $programme 'serveur.js'
+  $reglages = "--donnees `"$Donnees`" --port $Port"
+  if ($Adresse -ne '') { $reglages += " --adresse `"$Adresse`"" }
 
-$sansFin = New-TimeSpan -Seconds 0
-$options = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit $sansFin
-Register-ScheduledTask -Force -TaskName $nom -Description 'Petit serveur d''équipe de Project OS' `
-  -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" demarrer $reglages" -WorkingDirectory $programme) `
-  -Trigger (New-ScheduledTaskTrigger -AtStartup) `
-  -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited) `
-  -Settings $options | Out-Null
-
-if ($Sauvegarde -ne '') {
-  Register-ScheduledTask -Force -TaskName "$nom - sauvegarde" -Description 'Copie des données du petit serveur d''équipe' `
-    -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" sauvegarder `"$copies`" --donnees `"$Donnees`"" -WorkingDirectory $programme) `
-    -Trigger (New-ScheduledTaskTrigger -Daily -At '02:00') `
+  $sansFin = New-TimeSpan -Seconds 0
+  $options = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit $sansFin
+  Register-ScheduledTask -Force -TaskName $nom -Description 'Petit serveur d''équipe de Project OS' `
+    -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" demarrer $reglages" -WorkingDirectory $programme) `
+    -Trigger (New-ScheduledTaskTrigger -AtStartup) `
     -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited) `
-    -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null
+    -Settings $options | Out-Null
+  [void]$crees.Remove($Donnees)
+
+  if ($copies -ne '') {
+    Register-ScheduledTask -Force -TaskName "$nom - sauvegarde" -Description 'Copie des données du petit serveur d''équipe' `
+      -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" sauvegarder `"$copies`" --donnees `"$Donnees`"" -WorkingDirectory $programme) `
+      -Trigger (New-ScheduledTaskTrigger -Daily -At '02:00') `
+      -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited) `
+      -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null
+    [void]$crees.Remove($copies)
+  }
+}
+finally {
+  # Arrêt en route : un dossier créé ici et resté vide repart, sinon le lancement suivant le refuserait. `Delete` refuse un dossier qui contient quelque chose.
+  foreach ($dossier in $crees) { try { [IO.Directory]::Delete($dossier) } catch { } }
 }
 
 Get-NetFirewallRule -DisplayName $nom -ErrorAction SilentlyContinue | Remove-NetFirewallRule
