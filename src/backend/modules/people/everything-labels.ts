@@ -129,8 +129,12 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   packs_versions: ['autres', 'Pack'],
   workspace_meta: ['autres', 'Espace de travail'],
   automation_rules: ['autres', 'Règle automatique'],
+  flows: ['autres', 'Automatisme du projet'],
+  flow_runs: ['autres', 'Exécution d’un automatisme'],
   automation_buttons: ['autres', 'Bouton de carte'],
   board_models: ['autres', 'Modèle de tableau'],
+  ui_preferences: ['autres', 'Recherche enregistrée ou réglage d’affichage (de cet Espace de travail)'],
+  personal_reminders: ['autres', 'Votre rappel à une date et une heure'],
   ui_unsaved_copies: ['autres', 'Saisie non enregistrée (sur ce poste)'],
 };
 

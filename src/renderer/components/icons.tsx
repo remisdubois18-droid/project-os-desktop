@@ -209,6 +209,7 @@ const SIGNS = {
   folder: FolderOpen,
   lock: Lock,
   timer: Timer,
+  bell: Bell,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */

@@ -21,7 +21,7 @@ export interface SearchSource {
 
 export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'projects', owner: 'core', columns: ['id', 'name', 'code', 'description', 'fields', 'method_key', 'method_version', 'updated_at', 'deleted_at'] },
-  { table: 'items', owner: 'core', columns: ['id', 'project_id', 'type_key', 'ref', 'title', 'fields', 'updated_at', 'deleted_at'] },
+  { table: 'items', owner: 'core', columns: ['id', 'project_id', 'type_key', 'ref', 'title', 'state', 'fields', 'updated_at', 'deleted_at'] },
   { table: 'meeting_details', owner: 'meetings', columns: ['meeting_id', 'project_id', 'meeting_type', 'general_notes'] },
   { table: 'meeting_agenda', owner: 'meetings', columns: ['meeting_id', 'title', 'notes'] },
   // Audit du 2026-12-16, FUN-N22 : noms des participants d'une réunion (une seule liste depuis FUN-N21).
@@ -52,7 +52,7 @@ export const DOCUMENT_PAGE_SIZE = 100;
 export const SQL = {
   projects: 'SELECT id, name, code, description, fields, method_key, method_version, updated_at, deleted_at FROM projects ORDER BY id',
   project: 'SELECT id, name, code, description, fields, method_key, method_version, updated_at, deleted_at FROM projects WHERE id = ?',
-  itemsPage: 'SELECT id, type_key, ref, title, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? ORDER BY id LIMIT ?',
+  itemsPage: 'SELECT id, type_key, ref, title, state, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? ORDER BY id LIMIT ?',
   meetingTypes: 'SELECT meeting_id, meeting_type, general_notes FROM meeting_details WHERE project_id = ?',
   /** Points de l'ordre du jour des réunions d'un projet (joints à `items` avec ce projet : une ligne d'un autre projet est ignorée). */
   /** Participants des réunions d'un projet (FUN-N22), joints à `items` avec ce projet. */
@@ -123,7 +123,7 @@ export const SQL = {
  * (`json_each`), lue en plus des conditions d'origine, jamais à leur place. Mêmes colonnes, même ordre, mêmes pages.
  */
 export const SQL_CANDIDATES = {
-  itemsPage: 'SELECT id, type_key, ref, title, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? AND id IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT ?',
+  itemsPage: 'SELECT id, type_key, ref, title, state, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? AND id IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT ?',
   commentsPage: SQL.commentsPage.replace('AND c.id > ? ORDER BY', 'AND c.id > ? AND c.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   casesPage: SQL.casesPage.replace('AND c.id > ? ORDER BY', 'AND c.id > ? AND c.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   cardFilesPage: SQL.cardFilesPage.replace('AND f.id > ? ORDER BY', 'AND f.id > ? AND f.id IN (SELECT value FROM json_each(?)) ORDER BY'),

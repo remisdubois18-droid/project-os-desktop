@@ -23,6 +23,8 @@ export const commentsModule: BackendModule = {
   id: 'comments',
   /** Suppression définitive (D-326) : commentaires d'un élément effacé. */
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_comments', 'item_id', itemIds)),
+  /** Geste « commenter » des automatismes (D-603). */
+  itemGestures: { comment: (session, e) => void session.service('comments', (s) => new CommentService(s)).add(e.itemId, e.text) },
   migrations: commentsMigrations,
   createHandlers: createCommentHandlers,
   /**

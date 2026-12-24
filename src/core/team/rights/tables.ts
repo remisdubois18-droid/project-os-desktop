@@ -136,6 +136,10 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   automation_runs: { key: byId, derived: { from: ['source_kind', 'source_id', 'occurrence_on'], id: (kind, source, on) => runIdFor(kind as RunKind, source!, on!) }, place: at.some, remove: 'delete' },
   rule_runs: { key: byId, place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
   rule_fired: { key: ['rule', 'card', 'fire_key'], place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
+  flows: { key: byId, place: at.pilotage, remove: 'delete', hides: ['removed_at'] },
+  flow_runs: { key: byId, place: at.some, remove: 'delete', parents: { flow: 'flows', item: 'items' } },
+  // Partagée : une échéance déjà traitée sur un ordinateur ne l'est pas une seconde fois sur un autre.
+  flow_due: { key: ['flow', 'item', 'due_on'], place: at.some, remove: 'delete', parents: { flow: 'flows', item: 'items' } },
 
   /* Réunions */
   meeting_details: { key: ['meeting_id'], place: at.reunions, remove: 'delete', parents: { meeting_id: 'items' } },
@@ -293,6 +297,7 @@ export const KEPT_HERE_PREFIXES: Readonly<Record<string, string>> = {
   meeting_session_: 'séance en cours sur cet ordinateur',
   meeting_spoken_marks: 'repères liés au son, qui reste ici',
   meeting_unsaved_copies: 'saisies mises à l’abri ici',
+  personal_reminders: 'rappels posés par la personne pour elle-même',
   myday_: 'journée et tâches de la personne, minuteur compris',
   project_copies: 'copie chiffrée du projet, tenue par cet ordinateur',
   project_copy_: 'copie chiffrée du projet, tenue par cet ordinateur',
