@@ -37,7 +37,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
             </span>
             <span className="muted small">{d.here ? '' : d.lastSeenAt === null ? 'Aucun signe pour le moment' : `Vu ${agoText(d.lastSeenAt)}`}</span>
             {/* Retirer son propre dernier ordinateur, c'est quitter l'équipe : ce geste est dans le menu. */}
-            {(member.me ? member.devices.length > 1 : team.admin) && (
+            {(member.me ? member.devices.length > 1 && team.relink === null : team.admin) && (
               <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void remove(d)} aria-label={`Retirer l’ordinateur ${d.label}`}>
                 Retirer…
               </Button>
@@ -50,6 +50,8 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
 }
 
 function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void }) {
+  /** Ses propres gestes, sauf si cet ordinateur reste à relier. */
+  const mine = member.me && team.relink === null;
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
   const conflict = team.conflicts.some((c) => c.memberId === member.id);
   /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
@@ -80,13 +82,13 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
     if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), member.me ? 'Vous avez quitté l’équipe' : `${member.name} ne fait plus partie de l’équipe`);
   };
   const entries: MenuEntry[] = [
-    ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
+    ...(team.admin || mine ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
     ...(team.admin
       ? [
           ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
         ]
       : []),
-    ...(team.admin || member.me
+    ...(team.admin || mine
       ? [{ key: 'remove', label: member.me ? 'Quitter l’équipe…' : 'Retirer de l’équipe…', onSelect: () => void remove(), separatorBefore: true, ...(lastAdmin ? { disabled: why } : {}) }]
       : []),
   ];

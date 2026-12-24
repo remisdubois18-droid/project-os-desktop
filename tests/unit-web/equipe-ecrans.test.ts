@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, relinkText, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -56,6 +56,17 @@ describe('état des échanges : une seule réponse', () => {
 
 describe('personnes et ordinateurs', () => {
   const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+
+  it('ordinateur à relier : le travail continue, et la page dit qui peut donner un code', () => {
+    const moi = { ...member('Ana', true, [null]), admin: true };
+    const autre = { ...member('Bruno', false, [null]), admin: true };
+    const avec = relinkText({ relink: 'missing', members: [moi, autre] });
+    expect([avec.title, avec.lines[0]]).toEqual(['Cet ordinateur n’est pas relié à l’équipe', expect.stringContaining('Vous pouvez continuer à travailler')]);
+    expect(avec.lines[1]).toMatch(/^Demandez un code à un administrateur/);
+    // Un administrateur parti de l'équipe ne peut plus donner de code.
+    expect(relinkText({ relink: 'missing', members: [moi, { ...autre, devices: [] }] }).lines[1]).toMatch(/^Un autre de vos ordinateurs peut donner un code/);
+    expect(relinkText({ relink: 'damaged', members: [moi] }).title).toBe('Cet ordinateur n’est plus relié à l’équipe');
+  });
 
   it('vous d’abord, puis par nom ; le dernier signe est celui de l’ordinateur le plus récent', () => {
     expect(sortMembers([member('Zoé'), member('Élodie'), member('Hugo', true), member('Eric')]).map((m) => m.name)).toEqual(['Hugo', 'Élodie', 'Eric', 'Zoé']);

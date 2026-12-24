@@ -79,7 +79,7 @@ export const teamParams = {
 export interface TeamDeviceView {
   id: string;
   label: string;
-  /** Cet ordinateur-ci. */
+  /** Cet ordinateur-ci. Aucun quand il reste à relier (`relink`). */
   here: boolean;
   addedAt: string;
   /** Dernier signe reçu de lui ; `null` : rien encore. */
@@ -140,6 +140,11 @@ export interface TeamActiveView {
   name: string;
   /** La personne de cet ordinateur est administratrice de l'équipe. */
   admin: boolean;
+  /**
+   * Cet ordinateur n'a pas ses clés de l'équipe : jamais (`missing`, base remise d'un autre ordinateur ou coffre vidé), ou illisibles (`damaged`). Rien ne
+   * s'échange, aucun geste d'équipe ne passe : un code d'invitation le relie. Coffre seulement verrouillé : `null`.
+   */
+  relink: 'missing' | 'damaged' | null;
   members: TeamMemberView[];
   profiles: TeamProfileView[];
   /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */

@@ -140,6 +140,8 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const addedAt = new Map<string, string>();
   for (const op of membership.ops()) for (const act of op.acts) if ((act.kind === 'open' || act.kind === 'device-add') && !addedAt.has(act.device.id)) addedAt.set(act.device.id, instantOf(op.stamp));
   const members = state.listMembers().filter((m) => !m.removed);
+  const { state: keys } = membership.identityState();
+  const relink = keys === 'none' ? 'missing' : keys === 'damaged' ? 'damaged' : null;
   const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
   const shared = state.listProjects().map((project) => ({ project, access: new Map(members.map((m) => [m.id, state.accessOf(project, m.id)])) })).filter(({ access }) => admin || access.get(memberId)?.kind !== 'none');
@@ -152,6 +154,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     id: teamId,
     name: state.name,
     admin,
+    relink,
     members: members
       .map((m) => ({
         id: m.id,
@@ -159,7 +162,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         personId: m.personId,
         admin: m.admin,
         me: m.id === memberId,
-        devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label, here: d.id === deviceId, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
+        devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
       }))
       .sort(byName),
@@ -170,8 +173,9 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         return { id: project.id, name: names.get(project.id) ?? 'Projet pas encore reçu', here: names.has(project.id), ownerNames: inside.filter((m) => access.get(m.id)?.kind === 'owner').map((m) => m.name).sort((a, b) => a.localeCompare(b, 'fr')), memberCount: inside.length };
       })
       .sort(byName),
-    invitations: entrance.invitations(),
-    requests: entrance.requests(),
+    // À relier : la base remise porte les invitations de l'autre ordinateur, et lui seul peut y répondre.
+    invitations: relink === null ? entrance.invitations() : [],
+    requests: relink === null ? entrance.requests() : [],
     conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],
   };
 }

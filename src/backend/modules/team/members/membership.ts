@@ -5,6 +5,7 @@
  * Un geste est d'abord essayé à blanc : ce que les autres postes refuseraient est refusé ici, avant d'être écrit.
  */
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamCut, type TeamDevice, type TeamScope } from '../../../../core/contracts/team';
 import { TeamState, type TeamActOp } from '../../../../core/team/acts';
@@ -31,6 +32,9 @@ export interface TeamSelf {
   entry: string | null;
   welcome: string;
 }
+
+/** Place tenue avant une demande d'entrée (base remise sur un ordinateur neuf, ordinateur retiré) : gardée dans la demande, elle revient si la personne y renonce. */
+export const placeSchema = z.strictObject({ team_id: z.string(), name: z.string(), root: z.string(), member_id: z.string(), device_id: z.string(), next_device_id: z.string().nullable(), device_label: z.string(), since: z.string(), welcome: z.string() });
 
 /** Destinataires de clés dans un même lot (environ 230 octets chacun). Le reste part au passage suivant. */
 const WRAPS = 10_000;
@@ -80,15 +84,20 @@ export class Membership {
   private readonly seals = new Map<string, boolean>();
   private readonly tried = new Map<string, Buffer | null>();
 
+  /** `writing` : pendant une demande d'entrée, montre la place d'avant. C'est sous elle que ce poste écrit encore, jusqu'à son entrée. */
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
+    private readonly writing = false,
   ) {}
 
   /* ---------------------------------------------------------------- Lecture */
 
   self(): TeamSelf | null {
-    return this.s.db.get<TeamSelf>('SELECT * FROM team_self WHERE id = 1') ?? null;
+    const self = this.s.db.get<TeamSelf>('SELECT * FROM team_self WHERE id = 1') ?? null;
+    if (!this.writing || self?.status !== 'joining') return self;
+    const before = placeSchema.nullable().parse((JSON.parse(self.entry!) as { before: unknown }).before);
+    return before && { ...before, status: 'active', entry: null };
   }
 
   private load(): Known {
