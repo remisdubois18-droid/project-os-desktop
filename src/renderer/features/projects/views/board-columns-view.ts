@@ -27,8 +27,11 @@ export interface VisibleColumn {
   cardIds: string[];
 }
 
-/** Pourquoi les colonnes ne peuvent pas servir à regrouper les éléments d'une vue (`none` : pas de tableau, `several`, `mixed`). */
-export type ColumnsUnavailable = 'none' | 'several' | 'mixed';
+/**
+ * Pourquoi les colonnes ne peuvent pas servir à regrouper les éléments d'une vue (`none` : aucun tableau, `added` : seulement des tableaux
+ * ajoutés au projet, `partial` : le tableau ne montre pas tous les types de la vue, `several`, `mixed`).
+ */
+export type ColumnsUnavailable = 'none' | 'added' | 'partial' | 'several' | 'mixed';
 export type ColumnsSource = { ok: true; view: ViewDef } | { ok: false; reason: ColumnsUnavailable };
 
 /**
@@ -37,10 +40,10 @@ export type ColumnsSource = { ok: true; view: ViewDef } | { ok: false; reason: C
  */
 export function columnsSource(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): ColumnsSource {
   const boards = def.views.filter((v) => v.kind === 'kanban' && ownBoardOf(v) === null);
-  if (boards.length === 0) return { ok: false, reason: 'none' };
+  if (boards.length === 0) return { ok: false, reason: def.views.some((v) => v.kind === 'kanban') ? 'added' : 'none' };
   if (boards.length > 1) return { ok: false, reason: 'several' };
   const board = boards[0]!;
-  if (!view.typeKeys.every((k) => board.typeKeys.includes(k))) return { ok: false, reason: 'mixed' };
+  if (!view.typeKeys.every((k) => board.typeKeys.includes(k))) return { ok: false, reason: 'partial' };
   return boardMode(def, board).mode === 'mixed' ? { ok: false, reason: 'mixed' } : { ok: true, view: board };
 }
 

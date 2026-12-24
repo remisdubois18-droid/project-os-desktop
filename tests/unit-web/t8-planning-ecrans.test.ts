@@ -7,7 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PROVISIONAL_COLUMN_LABEL, boardMode } from '../../src/core/domain/board';
 import { intakeColumnId, withoutArchived } from '../../src/core/domain/board-archive';
-import type { Item } from '../../src/core/contracts/entities';
+import { withProjectBoards } from '../../src/core/domain/project-boards';
+import type { Item, ProjectBoard } from '../../src/core/contracts/entities';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { TimelineControls } from '../../src/renderer/features/projects/views/TimelineControls';
@@ -60,14 +61,18 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
   it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui couvre les éléments du Planning = actif', () => {
     const verdicts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'timeline').map((v) => columnsSource(m, v)).map((r) => (r.ok ? 'ok' : r.reason))]));
     for (const key of ['pret.agile', 'pret.cycle_v', 'pret.hybride', 'pret.iterations_courtes', 'pret.services']) expect(verdicts[key], key).toEqual(['several']);
-    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'mixed'), key).toBe(true);
+    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'partial'), key).toBe(true);
   });
-  it('mode mixte ou projet sans tableau : inactif', () => {
+  it('sans tableau, avec les seuls tableaux ajoutés au projet, ou avec un tableau qui ne montre pas tous les types : chaque cas a sa raison', () => {
     const m = structuredClone(methods.find((x) => x.key === 'pret.flux')!);
     const kanban = m.views.find((v) => v.kind === 'kanban')!;
     expect(columnsSource(m, { typeKeys: kanban.typeKeys })).toMatchObject({ ok: true });
-    expect(columnsSource({ ...m, views: m.views.filter((v) => v.kind !== 'kanban') }, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
-    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'mixed' });
+    const bare = { ...m, views: m.views.filter((v) => v.kind !== 'kanban') };
+    expect(columnsSource(bare, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
+    const added = { id: 'b1', viewKey: 'ajoute', name: 'Suivi', typeKeys: kanban.typeKeys, labelId: null, retiredAt: null } as unknown as ProjectBoard;
+    expect(columnsSource(withProjectBoards(bare, [added]), { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'added' });
+    expect(columnsSource(m, { typeKeys: [...kanban.typeKeys, 'inconnu'] })).toEqual({ ok: false, reason: 'partial' });
+    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'partial' });
   });
 });
 

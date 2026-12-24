@@ -50,7 +50,7 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const tab = await import('../../src/renderer/features/finance/WorkloadTab');
 const { watchDue, watchMeta } = await import('../../src/renderer/features/my-work/data');
-const { closesToMyWork, myWorkReturnOf, returnRoute } = await import('../../src/renderer/features/projects/ProjectPage');
+const { closesToMyWork, myWorkReturnOf, screenBehind } = await import('../../src/renderer/features/projects/ProjectPage');
 
 const ctx = { project: { id: 'p1', name: 'Travaux', status: 'active', rev: 3, fields: {}, methodKey: 'builtin.phases', methodVersion: '1.0.0' }, method: { definition: phasesMethod }, items: [], openItem: () => undefined, showTab: () => undefined } as never;
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
@@ -205,8 +205,8 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
   it('une fiche ouverte depuis « À vérifier » ramène à cet onglet de la page Équipe', () => {
     const route: Route = { kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'team-review' };
     expect(myWorkReturnOf(route, 'p1')).toBe('i1');
-    expect(returnRoute(route)).toEqual({ kind: 'section', key: 'team', anchor: 'a-verifier' });
-    expect(returnRoute({ ...route, returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
+    expect(screenBehind(route)).toEqual({ kind: 'section', key: 'team', anchor: 'a-verifier' });
+    expect(screenBehind({ ...route, returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
   });
 
   it('règle pure `myWorkReturnOf` : l’élément de la route seulement si elle vient de « Mon travail », pour ce projet, avec un élément', () => {
@@ -232,6 +232,10 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     expect(closesToMyWork({ mode: 'edit', itemId: 'i1' }, null)).toBe(false);
     // Aucune fiche ouverte.
     expect(closesToMyWork(null, 'i1')).toBe(false);
+  });
+  it('la fiche ramène à l’écran d’où elle vient', () => {
+    expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
+    expect(screenBehind({ kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'all-tasks' })).toEqual({ kind: 'section', key: 'all-tasks', anchor: 'i1' });
   });
 
   // Gardes de source (portée, non comportement) : la preuve du geste est l'e2e `mandat-suites-v2.spec.ts` (Échap, « Abandonner les
