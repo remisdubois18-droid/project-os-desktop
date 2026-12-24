@@ -1,12 +1,13 @@
 /** Feuille de secours (D-547) : le petit serveur, un arrêt à chaque étape, les clés changées depuis l'impression, et ce qu'elle ne doit jamais recevoir. */
-import { readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Rescue } from '../../src/backend/modules/team/members/rescue';
 import { SHEET_TIMES } from '../../src/backend/modules/team/members/sheets';
 import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { ServerTransport } from '../../src/backend/modules/team/transport/server/transport';
 import type { TeamAct } from '../../src/core/contracts/team';
-import { admet, ana, dossier, equipeAssemblee, membre, ordinateur, passage, projetPartage, renomme, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, projetPartage, renomme, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 import { etape, feuilleDe, imprime, postes, revient, termine } from '../helpers/equipe-feuille';
 import { ServeurEssai } from '../helpers/equipe-serveur';
 
@@ -174,6 +175,28 @@ describe('l’équipe a changé depuis l’impression', () => {
     expect([await postes(ana, 'Cy'), (await neuf.equipe()).admin]).toEqual([['Poste Neuf'], false]);
   });
 });
+
+it.each([true, false])('dossier perdu avec l’ordinateur d’Ana (même emplacement : %s) : refait par un autre, il y retrouve la feuille, qui sert', async (vide) => {
+  const { bo, projet } = await projetPartage();
+  const cy = await ordinateur('Cy');
+  await admet(ana, cy, true);
+  const feuille = await imprime(ana);
+  await tour(bo, cy, ana, bo, cy);
+  // Chacun vient de regarder ses copies : rien ne les ferait remettre avant longtemps.
+  SHEET_TIMES.everyMs = 10 * 60_000;
+  await tour(bo, cy);
+  rmSync(dossier, { recursive: true });
+  const folderPath = vide ? dossier : join(env.root, 'refait');
+  mkdirSync(folderPath);
+  await cy.call('team.movePlace', { folderPath, restart: true });
+  if (!vide) await bo.call('team.movePlace', { folderPath });
+  await tour(bo, cy);
+  const neuf = await revient(feuille, 'Neuf', undefined, { folderPath });
+  await neuf.echange();
+  await termine(neuf, true);
+  await tour(neuf, neuf, bo, cy, neuf, neuf);
+  expect([await postes(neuf), await postes(cy), await neuf.fiches(projet)]).toEqual([['Poste Neuf'], ['Poste Neuf'], ['Écrire le cahier des charges']]);
+}, 60_000);
 
 it('mot de passe de l’Espace de travail : exigé pour imprimer et pour annuler', async () => {
   const motDePasse = 'Un-mot-de-passe-solide-2026!';
