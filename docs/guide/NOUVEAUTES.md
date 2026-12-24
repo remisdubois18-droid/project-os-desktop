@@ -27,6 +27,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
   projets partagés et ce que chaque personne peut y faire.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
+- Équipe : une personne qui se servait déjà de Project OS entre avec sa propre capacité, et reçoit les jours de travail de l’équipe. Un projet
+  prêté ou donné par fichier ne se partage pas en double. « À vérifier » prévient si une copie était déjà là.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
