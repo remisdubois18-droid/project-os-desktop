@@ -30,8 +30,16 @@ export const reviewMigrations: Migration[] = [
           mark TEXT NOT NULL,
           PRIMARY KEY (scope, id)
         );
+
+        -- Une création refusée, proposée à nouveau, porte un identifiant neuf : ce qui citait l'ancien le suit.
+        CREATE TABLE team_review_redone (
+          scope TEXT NOT NULL REFERENCES team_scopes (scope) ON DELETE CASCADE,
+          before TEXT NOT NULL,
+          now TEXT NOT NULL,
+          PRIMARY KEY (scope, before)
+        );
       `);
     },
   },
 ];
-export const REVIEW_STATION_TABLES = ['team_review_kept', 'team_review_read'] as const;
+export const REVIEW_STATION_TABLES = ['team_review_kept', 'team_review_read', 'team_review_redone'] as const;

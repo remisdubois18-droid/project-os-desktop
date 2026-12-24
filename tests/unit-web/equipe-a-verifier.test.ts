@@ -4,7 +4,7 @@ import type { TeamReviewEntry } from '../../src/core/contracts/api/team-review';
 import { bannerText, onlyToRead, reviewGroups, reviewTabLabel, saidBy, valueText } from '../../src/renderer/features/team/review/review-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
-const entree = (plus: Partial<TeamReviewEntry>): TeamReviewEntry => ({ id: 'a', mark: 'm', kind: 'value', projectId: null, projectName: null, itemId: null, subject: 'A-1', field: null, message: '', shown: null, others: [], lines: [], at: '', mine: true, actions: ['shown', 'other'], ...plus });
+const entree = (plus: Partial<TeamReviewEntry>): TeamReviewEntry => ({ id: 'a', mark: 'm', kind: 'value', projectId: null, projectName: null, itemId: null, subject: 'A-1', field: null, message: '', shown: null, others: [], lines: [], more: false, at: '', mine: true, actions: ['shown', 'other'], ...plus });
 
 describe('« À vérifier »', () => {
   it('l’onglet compte tout, le bandeau seulement ce qui concerne la personne', () => {

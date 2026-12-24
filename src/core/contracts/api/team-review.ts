@@ -62,6 +62,8 @@ export interface TeamReviewEntry {
   others: TeamReviewValue[];
   /** Saisie refusée, ligne par ligne : ce qui avait été saisi, et ce qui est là maintenant (`null` : sans objet). */
   lines: { label: string; text: string; now: string | null }[];
+  /** La saisie refusée a d'autres modifications, qui ne sont pas dans `lines` ; « Proposer à nouveau » les reprend aussi. */
+  more: boolean;
   at: string;
   /** La personne de cet ordinateur a fait l'une des saisies. */
   mine: boolean;
@@ -72,7 +74,7 @@ export interface TeamReviewView {
   /** Les plus récentes d'abord, au plus `TEAM_REVIEW_MAX`. */
   entries: TeamReviewEntry[];
   total: number;
-  /** Combien concernent la personne de cet ordinateur. */
+  /** Combien attendent un geste de la personne de cet ordinateur. */
   mine: number;
 }
 export const TEAM_REVIEW_MAX = 200;

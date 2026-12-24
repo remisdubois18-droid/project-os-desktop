@@ -36,7 +36,7 @@ async function ouvrir(): Promise<Monde> {
   await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toBeVisible();
   const { id: projectId } = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Refonte du portail', methodKey: 'builtin.simple', fields: {} });
   const { id: itemId } = await appelPont<{ id: string }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Écrire le cahier des charges' });
-  const base = { mark: 'vu-1', projectId, projectName: 'Refonte du portail', itemId, subject: 'A-1 « Écrire le cahier des charges »', field: null, shown: null, others: [], lines: [], mine: true } satisfies Partial<TeamReviewEntry>;
+  const base = { mark: 'vu-1', projectId, projectName: 'Refonte du portail', itemId, subject: 'A-1 « Écrire le cahier des charges »', field: null, shown: null, others: [], lines: [], more: false, mine: true } satisfies Partial<TeamReviewEntry>;
   const desaccord: TeamReviewEntry = {
     ...base,
     id: 'valeur',

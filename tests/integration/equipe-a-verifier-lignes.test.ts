@@ -81,6 +81,32 @@ describe('choisir une valeur hors d’une fiche ordinaire', () => {
     expect(`${lire(b!, fiche).title}`).toBe('Écrire le cahier des charges');
   });
 
+  it('un rattachement devenu impossible est refusé avec sa raison, et rien ne s’écrit', async () => {
+    const { postes: [a, b], projet, fiche } = await partage('Ana', 'Bao');
+    const [un, deux] = [await creer(a!, projet, 'Lot un'), await creer(a!, projet, 'Lot deux')];
+    echanger([a!, b!]);
+    await a!.app.call('items.setParent', { id: fiche, parentId: un.id });
+    await b!.app.call('items.setParent', { id: fiche, parentId: deux.id });
+    echanger([a!, b!]);
+    const e = await seule(a!);
+    const montre = lire(a!, fiche).parentId;
+    const autre = montre === un.id ? deux.id : un.id;
+    await a!.app.call('items.setParent', { id: autre, parentId: fiche });
+    await expect(reprendre(a!, e)).rejects.toThrow();
+    expect(lire(a!, fiche).parentId).toBe(montre);
+    expect(await seule(a!)).toEqual(e);
+  });
+
+  it('contenu détaillé d’une analyse : chaque côté montre ce qui lui est propre', async () => {
+    const { postes: [a, b], projet } = await partage('Ana', 'Bao');
+    const { id } = await a!.app.call('analysis.create', { projectId: projet, kind: 'opportunity', title: 'Dossier' });
+    echanger([a!, b!]);
+    for (const [p, propre] of [[a!, 'Coût relu par Ana'], [b!, 'Gain chiffré par Bao']] as const) p.s.tx(() => p.s.db.run('UPDATE analyses SET data = ? WHERE id = ?', JSON.stringify({ commun: 'Le même', propre }), id));
+    echanger([a!, b!]);
+    const e = await seule(a!);
+    expect([e.shown!.text, e.others[0]!.text].sort()).toEqual(['Coût relu par Ana', 'Gain chiffré par Bao']);
+  });
+
   it('deux rattachements qui tournent en rond : l’auteur du plus récent l’apprend', async () => {
     const { postes: [a, b], projet } = await partage('Ana', 'Bao');
     const [x, y] = [await creer(a!, projet, 'X'), await creer(a!, projet, 'Y')];
