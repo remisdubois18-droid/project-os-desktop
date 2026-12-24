@@ -61,7 +61,7 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResul
   const row = session.db.get<{ id: string; file_name: string; relative_path: string; sha256: string }>('SELECT id, file_name, relative_path, sha256 FROM meeting_attachments WHERE id = ?', id);
   if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
   const root = resolve(session.info.directory);
-  const source = attachmentSource(session.db, root, row.relative_path);
+  const source = attachmentSource(session.db, root, { rel: row.relative_path, sha256: row.sha256, by: { source: 'meeting_attachments', owner: row.id } });
   if (source.kept !== undefined) return keptContentsOf(session.db)!.lend({ sha256: source.kept, fileName: row.file_name }, (copy) => deckOf(session, row, copy));
   const path = resolve(source.path);
   // La ligne peut venir d'un fichier de projet : un chemin qui sortirait du dossier de l'espace n'est jamais lu.
@@ -227,7 +227,7 @@ export const meetingsModule: BackendModule = {
    */
   replication: {
     replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
-    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: attachmentPlace }],
+    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id', locate: attachmentPlace('meeting_attachments') }],
     // Propres au poste, jamais dans le fichier de projet : choix du compte rendu, repères, journal de séance, notes privées de
     // l'animateur (D-299) et copies de secours des saisies non enregistrées (SAP-01).
     stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_unsaved_copies'],

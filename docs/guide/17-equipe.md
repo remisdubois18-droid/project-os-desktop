@@ -94,6 +94,15 @@ Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend,
 à vérifier, ou si un échange a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
 
+## Si l’application s’arrête ou si l’endroit d’échange coupe
+
+Vous n’avez rien à refaire. Si Project OS s’arrête d’un coup pendant un échange, rouvrez-le : l’échange reprend où il en était, sans perdre ni
+doubler une modification. Si le dossier ou le serveur coupe, continuez à travailler, puis laissez l’ordinateur ouvert quand il revient. La
+première ligne de la page dit quand tout est parti.
+
+**À savoir :** tant qu’une modification est « à envoyer », elle n’existe que sur votre ordinateur. Vos sauvegardes restent utiles
+([chapitre 2](02-espace-sauvegarde.md)).
+
 ## Changer d’endroit
 
 En bas de la page : **Dossier partagé de l’équipe** ou **Serveur de l’équipe**, puis **Changer d’endroit…**. Ce geste sert quand le dossier a été
@@ -138,6 +147,18 @@ L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule
 - **Deux décisions sur le même jalon** : la dernière compte. Pour en changer, prenez une nouvelle décision dans le projet.
 
 Une fiche en désaccord le dit aussi, juste sous son statut. **C’est vu** ne range l’avis que sur cet ordinateur.
+
+## Les fichiers et les documents
+
+Les documents et les pièces jointes d’un projet partagé arrivent chez chaque personne qui y a accès. Un gros fichier arrive après le
+reste : en attendant, l’écran dit **fichier en chemin**.
+
+Si deux personnes modifient le même document en même temps, **les deux versions sont gardées**. La plus récente devient la version en
+cours. L’autre porte la mention **à part**, et la page du document propose :
+
+- **Comparer et fusionner**, pour un document Word ;
+- **Consulter**, pour les autres fichiers ;
+- **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe.
 
 ## Quitter ou retirer
 

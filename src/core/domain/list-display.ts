@@ -6,8 +6,9 @@ import type { FieldValue, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef } from '../contracts/method';
 import { addDays } from './dates';
 import type { GroupLabel } from './card-groups';
-import { displayValue, isPersonField, namesIn } from './fields';
+import { isPersonField, namesIn } from './fields';
 import { findType, findWorkflow } from './method-model';
+import { citedPeople, withoutField } from './people-groups';
 import { moduleColumnsFor } from './view-columns';
 
 /** Regroupements qui ne dépendent pas d'un champ ; les autres s'écrivent `field:<clé>`. */
@@ -19,6 +20,10 @@ const fieldsOf = (def: MethodDefinition, view: ViewDef): FieldDef[] => {
   for (const key of view.typeKeys) for (const f of findType(def, key)?.fields ?? []) if (!seen.has(f.key)) seen.set(f.key, f);
   return [...seen.values()];
 };
+
+/** Le champ `key` dans chaque type de la vue : son genre peut changer d'un type à l'autre. */
+const fieldsNamed = (def: MethodDefinition, view: ViewDef, key: string): Map<string, FieldDef> =>
+  new Map(view.typeKeys.flatMap((t) => findType(def, t)?.fields.filter((f) => f.key === key).map((f): [string, FieldDef] => [t, f]) ?? []));
 
 /** Colonnes qu'une personne peut montrer : celles de la vue d'abord, puis les autres informations de ses types. */
 export function availableColumns(def: MethodDefinition, view: ViewDef): string[] {
@@ -145,15 +150,17 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
     const field = fieldsOf(def, view).find((f) => f.key === key);
     if (!field || (!isPersonField(field) && field.type !== 'enum')) return null;
     // Plusieurs personnes (D-613) : un élément est dans le groupe de chacune, comme pour les étiquettes.
-    // Lu dans la valeur même : un autre type de la vue peut porter cette clé avec une seule personne, ou plusieurs.
+    // Lu selon le type de l'élément : un autre type de la vue peut porter cette clé avec une seule personne, un choix, ou un texte (jamais un groupe).
     const many = field.type === 'people';
-    const values = (i: Item) => [...new Set(namesIn(i.fields[key]).map((v) => v.trim()))];
+    const sameKey = fieldsNamed(def, view, key);
+    const values = (i: Item) => (sameKey.get(i.typeKey)?.type === 'enum' ? namesIn(i.fields[key]) : citedPeople(def, i, key));
+    const optionLabels = new Map([...sameKey.values()].flatMap((f) => (f.options ?? []).map((o): [string, string] => [o.key, o.label])).reverse());
     const present = [...new Set(items.flatMap(values))];
     const known = field.type === 'enum' ? (field.options ?? []).map((o) => o.key) : [];
     const rest = present.filter((v) => !known.includes(v)).sort((x, y) => x.localeCompare(y, 'fr'));
-    for (const v of [...known, ...rest]) order.push({ key: v, label: (many ? v : displayValue(field, v)) || v, preset: { fields: { [key]: many ? [v] : v } } });
+    for (const v of [...known, ...rest]) order.push({ key: v, label: optionLabels.get(v) ?? v, preset: { fields: { [key]: many ? [v] : v } } });
     keysOf = (i) => (values(i).length > 0 ? values(i) : [NONE]);
-    order.push({ key: NONE, label: `Sans ${field.label.charAt(0).toLocaleLowerCase('fr')}${field.label.slice(1)}`, preset: {} });
+    order.push({ key: NONE, label: withoutField(field.label), preset: {} });
   } else return null;
 
   const members = new Map<string, Item[]>();

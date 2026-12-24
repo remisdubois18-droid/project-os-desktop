@@ -16,6 +16,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
 import { Arranger, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
+import { doubtReceived } from '../files/provenance';
 import type { Catalog, ExchangedTable, Row } from './catalog';
 import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
@@ -102,7 +103,7 @@ export interface Sealer {
    */
   share(projectId: string, how: { fresh: boolean; stoppedAt: string | null }): void;
   /** Note qu'un lot d'ici, refusé, portait fermée ; `null` : illisible, ou vide. */
-  noteIn(row: TeamRow): string | null;
+  noteIn(row: TeamRow, rows: readonly TeamRow[]): string | null;
   /** Le projet se suit maintenant sous une autre portée : rien de fermé sous l'ancienne n'y vaut. */
   moved(projectId: string): void;
   /** Cet ordinateur quitte l'équipe. */
@@ -141,6 +142,9 @@ export class TeamChanges {
         if (PosError.is(e)) return () => [];
         throw e;
       }
+    }, (table, row, isMadeHere) => {
+      doubtReceived(s.db, table, row);
+      catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
     });
     this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
     this.afterErasing = () => trash().removeNotedFiles();
@@ -299,8 +303,8 @@ export class TeamChanges {
   sealedAt(scope: string, table: string, key: readonly (string | number)[]): string | null {
     return foldRow(this.catalog.byName.get(table)!, this.register.writes(scope, table, keyText([...key])), this.register.text).since.get('sealed') ?? null;
   }
-  noteIn(row: TeamRow): string | null {
-    return this.sealer?.noteIn(row) ?? null;
+  noteIn(row: TeamRow, rows: readonly TeamRow[]): string | null {
+    return this.sealer?.noteIn(row, rows) ?? null;
   }
   /** Rangement propre à ce poste : rien de ce que `fn` écrit ne part. */
   locally(fn: () => void): void {

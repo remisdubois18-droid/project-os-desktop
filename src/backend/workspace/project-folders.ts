@@ -77,6 +77,8 @@ export interface ProjectFolderAccess {
    * devient suivi. `undo` retire la copie si cette transaction échoue.
    */
   place(projectId: string, attachment: { rel: string; wanted: string; source: string; sha256: string }): Promise<{ commit(): void; undo(): Promise<void> }>;
+  /** Le même contenu est déjà dans le dossier, rangé par un autre ordinateur de l'équipe (D-538) : `commit` le suit sans le recopier. `null` : il n'y est pas. */
+  adopt(projectId: string, attachment: { rel: string; wanted: string; sha256: string }): Promise<{ commit(): void; undo(): Promise<void> } | null>;
   /** Remet dans le dossier, sous le nom connu, une pièce jointe qui n'y est plus. */
   replace(rel: string, source: string): Promise<void>;
   /** Dans la transaction de l'appelant : ce fichier n'est plus suivi ; il est retiré du dossier s'il n'a pas été modifié. */

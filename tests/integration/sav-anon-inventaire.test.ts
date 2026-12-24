@@ -86,6 +86,8 @@ const TABLES_FIGEES = [
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
   // D-532 : registre des changements de l'équipe.
   'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent',
+  // D-538 : fichiers échangés avec l'équipe.
+  'team_files_sent', 'team_files_known', 'team_files_doubted', 'team_files_posed',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
   // D-537 : saisies à vérifier.
@@ -152,6 +154,10 @@ const HORS_EXPORT: Record<string, string> = {
   team_looked: 'projets de l’équipe lus en entier sur ce poste (D-532)',
   team_links: 'suite contrôlée des lots reçus, encore chiffrés (D-532)',
   team_unsent: 'saisies jamais parties, à redonner sous une identité neuve (D-532)',
+  team_files_sent: 'fichiers que ce poste a déposés pour l’équipe (D-538)',
+  team_files_known: 'fichiers déjà échangés par ce poste, par projet (D-538)',
+  team_files_doubted: 'fichiers cités par l’équipe et pas encore reçus sur ce poste, par empreinte',
+  team_files_posed: 'pièces jointes reçues de l’équipe et posées sur ce poste (D-538)',
   team_review_kept: 'lignes gardées malgré une suppression, à lire par la personne (D-537)',
   team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
   team_review_redone: 'identifiant neuf d’une création refusée puis proposée à nouveau (D-537)',
@@ -706,6 +712,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     currency: technique('devise du taux (le montant et sa valeur fermée sont retirés)'),
     unit: technique('unité de charge du taux'),
     updated_at: DATE,
+    due_at: DATE,
   },
   sealed_keys: {
     project_id: ID,

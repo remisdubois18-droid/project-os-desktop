@@ -496,12 +496,26 @@ export class SealedValues implements Sealer {
   }
 
   /** Voir `Sealer`. */
-  noteIn(row: TeamRow): string | null {
+  noteIn(row: TeamRow, rows: readonly TeamRow[]): string | null {
     const [project, item, person, day] = row.key.map(String);
     const cell = row.cells.find((c) => c.column === 'sealed');
     const at = this.ready();
     if (!at || row.table !== 'sealed_notes' || !cell || !('value' in cell) || typeof cell.value !== 'string') return null;
-    return soundNote(this.read(at.identity, noteAt({ project_id: project!, item_id: item!, person_id: person!, day: day! }), cell.value));
+    const place = noteAt({ project_id: project!, item_id: item!, person_id: person!, day: day! });
+    const keyId = keyIdOf(cell.value);
+    const key = keyId === null ? null : (this.keyOf(at.identity, { project: project!, person: person! }, keyId) ?? this.refusedKey(at.identity, { project: project!, person: person! }, keyId, rows));
+    return key && soundNote(open(at.identity.teamId, place, key, cell.value));
+  }
+  /** Clé tirée ici et refusée avec la saisie qu'elle ferme : elle ne sert qu'à relire celle-ci. */
+  private refusedKey(identity: DeviceIdentity, circle: Circle, keyId: string, rows: readonly TeamRow[]): Buffer | null {
+    const own = this.s.db.all<{ key: string; cells: string }>("SELECT key, cells FROM team_rows WHERE tbl = 'sealed_keys' AND device_id = ? AND instr(key, ?) > 0", identity.deviceId, keyId).map((r) => ({ key: JSON.parse(r.key) as TeamRow['key'], cells: JSON.parse(r.cells) as TeamRow['cells'] }));
+    for (const { key, cells } of [...rows.filter((r) => r.table === 'sealed_keys'), ...own]) {
+      const wrap = cells.find((c) => c.column === 'wrap');
+      if (!key.includes(keyId) || !key.includes(circle.person) || !wrap || !('value' in wrap) || typeof wrap.value !== 'string') continue;
+      const opened = unwrap(identity, circle, keyId, wrap.value);
+      if (opened) return opened;
+    }
+    return null;
   }
   private sealedAt(projectId: string, table: 'sealed_notes' | 'sealed_rates', key: readonly string[]): string | null {
     return this.changes.sealedAt(teamScopeKey(timeScopeOf(this.scopeOf(projectId)!)), table, key);

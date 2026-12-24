@@ -381,17 +381,7 @@ export class TeamReview {
   private refusal({ place, why, at, here, rows: read }: Lost, projectId: string | null): Found[] {
     const rows = read();
     const useful = rows.filter(isTold).filter((r) => this.changes.catalog.byName.has(r.table));
-    // Une note ou un taux changés seuls (D-544) : le contenu est fermé, la carte dit seulement ce qui est à refaire.
-    const sealed = useful.length > 0 ? undefined : rows.find((r) => r.table === 'sealed_notes' || r.table === 'sealed_rates');
-    if (sealed) {
-      const project = this.project(projectId);
-      const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet : si vous y avez de nouveau accès, refaites-la.`;
-      return [
-        this.make(place, markOf(why), project, { text: rowWord(sealed.table), itemId: null }, { kind: 'refused', message, lines: [{ label: rowWord(sealed.table), text: this.changes.noteIn(sealed) ?? 'Changement non retenu', now: null }], more: false, at, mine: true, actions: ['seen'] }, markOf(why)),
-      ];
-    }
-    // Une trace seule du Journal, ou un contenu effacé pour de bon depuis : rien à reprendre.
-    if (useful.length === 0) return [];
+    if (useful.length === 0) return this.sealedRefusal(place, why, at, rows, projectId);
     const project = this.project(projectId);
     const main = useful.find((r) => r.table === 'items') ?? useful[0]!;
     const lines: TeamReviewEntry['lines'] = [];
@@ -400,14 +390,14 @@ export class TeamReview {
       if (lines.length > MAX_LINES) break;
       lines.push(...this.lines(r, this.rowFor(r), project, r !== main));
     }
-    if (lines.length === 0) return [];
+    if (lines.length === 0) return this.sealedRefusal(place, why, at, rows, projectId);
     // La note partie fermée avec ces heures : son auteur la relit (D-544).
     for (const r of rows) {
-      const note = r.table === 'sealed_notes' ? this.changes.noteIn(r) : null;
+      const note = r.table === 'sealed_notes' ? this.changes.noteIn(r, rows) : null;
       if (note !== null) lines.push({ label: rowWord(r.table), text: note, now: null });
     }
     // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
-    if (useful.every((r) => r.table === HOURS && !['delete', 'purge'].includes(r.kind) && this.rowFor(r).quantity === this.rowOf(HOURS, keyText(r.key))?.quantity)) return [];
+    if (useful.every((r) => r.table === HOURS && this.isDecided(place, r))) return [];
     if (lines.length > MAX_LINES) {
       more = true;
       lines.length = MAX_LINES;
@@ -418,6 +408,29 @@ export class TeamReview {
     return [
       this.make(place, markOf(why, now, barred), project, this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
     ];
+  }
+  /** Une note ou un taux changés seuls (D-544) : la carte dit ce qui est à refaire. Une trace seule du Journal, un contenu effacé depuis : rien à reprendre. */
+  private sealedRefusal(place: Place, why: string, at: string, rows: readonly TeamRow[], projectId: string | null): Found[] {
+    const [kind, scope, , of] = place;
+    const sealed = rows.find((r) => isSealedTable(r.table) && r.table !== 'sealed_keys');
+    if (!sealed || (kind === 'lot' && this.changes.register.writes(scope, sealed.table, keyText(sealed.key)).some((w) => sawOp(w, refOf(of))))) return [];
+    const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet : si vous y avez de nouveau accès, refaites-la.`;
+    const word = rowWord(sealed.table);
+    return [
+      this.make(place, markOf(why), this.project(projectId), { text: word, itemId: null }, { kind: 'refused', message, lines: [{ label: word, text: this.changes.noteIn(sealed, rows) ?? 'Changement non retenu', now: null }], more: false, at, mine: true, actions: ['seen'] }, markOf(why)),
+    ];
+  }
+  /** Ces heures refusées ne demandent plus rien : elles sont dans le projet telles quelles, ou une saisie retenue, faite en les connaissant, en a décidé. */
+  private isDecided([kind, scope, , of]: Place, r: TeamRow): boolean {
+    const key = keyText(r.key);
+    const cells = new Map(r.cells.map((c) => [c.column, this.valueOf(c)]));
+    const removes = r.kind === 'delete' || r.kind === 'purge';
+    // La note seule a changé : elle ne se reprend pas ici.
+    if (!removes && !cells.has('quantity') && !cells.has('unit')) return true;
+    if (kind === 'lot' && this.changes.register.writes(scope, HOURS, key).some((w) => sawOp(w, refOf(of)))) return true;
+    const now = this.rowOf(HOURS, key);
+    if (removes || now === null) return removes && now === null;
+    return ['quantity', 'unit'].every((c) => !cells.has(c) || cells.get(c) === now[c]);
   }
   /** La personne peut-elle encore écrire des temps dans ce projet ? */
   private mayGive(project: Project | null): boolean {

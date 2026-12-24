@@ -295,7 +295,7 @@ export const documentsParams = {
       projectId: idSchema,
       viewKey: z.string().min(1).max(120),
       scale: z.enum(['day', 'week', 'month']),
-      groupBy: z.enum(['none', 'assignee', 'label', 'column']),
+      groupBy: z.union([z.enum(['none', 'assignee', 'label', 'column']), z.templateLiteral(['field:', z.string().max(120)]).refine((v) => KEY_PATTERN.test(v.slice('field:'.length)), 'Regroupement inconnu.')]),
       groups: z
         .array(
           z.strictObject({
@@ -304,7 +304,7 @@ export const documentsParams = {
               .max(200)
               .refine((v) => !CONTROL_CHARS.test(v), 'Le nom d’un groupe ne peut pas contenir de saut de ligne ni de caractère de contrôle.')
               .nullable(),
-            itemIds: z.array(idSchema).max(TIMELINE_PRINT_MAX_IDS_PER_GROUP, `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS_PER_GROUP} éléments dans un groupe.`),
+            itemIds: z.array(idSchema).max(TIMELINE_PRINT_MAX_IDS_PER_GROUP, `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS_PER_GROUP} lignes dans un groupe.`),
           }),
         )
         .max(TIMELINE_PRINT_MAX_GROUPS, `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_GROUPS} groupes à la fois.`),
@@ -314,7 +314,7 @@ export const documentsParams = {
     })
     .superRefine((v, ctx) => {
       const total = v.groups.reduce((n, g) => n + g.itemIds.length, 0) + v.unplannedIds.length;
-      if (total > TIMELINE_PRINT_MAX_IDS) ctx.addIssue({ code: 'custom', message: `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS.toLocaleString('fr-FR')} éléments à la fois : filtrez davantage.`, path: ['groups'] });
+      if (total > TIMELINE_PRINT_MAX_IDS) ctx.addIssue({ code: 'custom', message: `On n’imprime pas plus de ${TIMELINE_PRINT_MAX_IDS.toLocaleString('fr-FR')} lignes à la fois : filtrez davantage.`, path: ['groups'] });
     }),
   /**
    * SCHEMAS (UC-16, UC-21) — **crée un schéma** (carte d'idées, procédure ou, TABLEAU-BLANC TB-3, tableau blanc) : nouveau document du
@@ -694,6 +694,8 @@ export const documentsParams = {
   'documents.oneStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
   'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
+  /** D-538 : garde la version en cours `versionId` après avoir vu les versions à part `seen` ; elles restent dans la liste. */
+  'documents.keepCurrentVersion': z.strictObject({ documentId: idSchema, versionId: idSchema, seen: z.array(idSchema).min(1).max(100) }),
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
    * Plan de reprise des valeurs d'un document (B3, lecture seule, aucune écriture, non captée) : ce qui serait repris du
@@ -825,6 +827,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.oneStatus': OneReaderStatus;
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
+  'documents.keepCurrentVersion': DocumentDetail;
   'documents.divergences': DivergenceReport;
   'documents.reusePlan': ReusePlan;
   'documents.reuseSources': ReuseSources;

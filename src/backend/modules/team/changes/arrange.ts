@@ -28,6 +28,8 @@ export interface Place {
   table: string;
   key: string;
 }
+/** `isMadeHere` : aucun autre ordinateur n'a créé cette ligne. */
+type Received = (table: string, row: Row, isMadeHere: () => boolean) => void;
 type Reason = 'taken' | 'parent' | 'reference' | 'number' | 'text' | 'twin' | 'cycle' | 'invalid';
 
 interface Entry {
@@ -67,6 +69,8 @@ export class Arranger {
     private readonly notify: (notice: ChangeNotice) => void,
     private readonly mine: () => string | null,
     private readonly unknownFields: UnknownFields,
+    /** Une ligne de l'équipe vient d'être écrite, ou change de projet ou de contenu. */
+    private readonly received: Received = () => undefined,
   ) {}
 
   dispose(): void {
@@ -75,7 +79,7 @@ export class Arranger {
   }
 
   private pass(everything: boolean): Pass {
-    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, this.mine, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.unknownFields);
+    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, this.mine, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.unknownFields, this.received);
   }
 
   /** Ce que l'équipe montre d'une portée, sans rien écrire. */
@@ -182,6 +186,7 @@ class Pass {
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
     private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
     private readonly unknownFields: UnknownFields,
+    private readonly received: Received,
   ) {
     this.projects = new Map(register.scopes().map((s) => [s.key, s.project]));
   }
@@ -198,6 +203,8 @@ class Pass {
   run(places: Iterable<Place>): Place[] {
     const first = !this.started;
     for (const d of this.deferred) this.foreign.delete(`${d.scope} ${d.table} ${d.key}`);
+    // Une ligne de temps dit elle-même son projet : la vraie, écrite au passage d'avant, change la réponse pour qui tenait la case à tort.
+    for (const id of [...this.foreign.keys()]) if (id.startsWith('time.')) this.foreign.delete(id);
     this.deferred = [];
     this.readers.clear();
     this.todo.clear();
@@ -707,6 +714,7 @@ class Pass {
     const out = { ...row };
     if (!fresh) return out;
     if (table.hasRev) out.rev = 1;
+    for (const [column, valueOf] of Object.entries(table.received?.own ?? {})) out[column] = valueOf(row);
     if (table.revisionOf) {
       const { column, item } = table.revisionOf;
       out[column] = row[item] == null ? null : (this.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', row[item])?.rev ?? null);
@@ -765,6 +773,7 @@ class Pass {
       if (columns.some((c) => table.frozen.has(c))) this.lift();
       this.db.run(`UPDATE ${q(table.name)} SET ${columns.map((c) => `${q(c)} = ?`).join(', ')}${table.hasRev ? ', rev = rev + 1' : ''} WHERE ${where}`, ...columns.map((c) => changed[c]), ...keyValues(e.key));
       if (table.name === 'events') forgetChainCheck(this.db);
+      if (columns.some((c) => ['id', 'project_id', 'sha256', 'action', 'data'].includes(c))) this.received(table.name, e.show!, () => this.isMadeHere(e));
       this.wroteRow(e, e.show!);
     }
     // Le Journal reçoit ses lignes dans l'ordre où elles ont été écrites.
@@ -773,8 +782,14 @@ class Pass {
       insertRow(this.db, table.name, this.complete(table, e.show!, true));
       // Des heures reviennent : leur note, gardée ici, aussi (D-544).
       if (table.name === 'timesheets_entries') this.db.run('UPDATE timesheets_entries AS e SET note = d.shown FROM team_shown_notes d WHERE d.item_id = e.item_id AND d.person_id = e.person_id AND d.day = e.day AND d.project_id = e.project_id AND e.item_id = ? AND e.person_id = ? AND e.day = ?', ...keyValues(e.key));
+      this.received(table.name, e.show!, () => this.isMadeHere(e));
       this.wroteRow(e, e.show!);
     }
+  }
+
+  private isMadeHere({ scope, table, key }: Entry): boolean {
+    const own = this.register.writer()?.deviceId;
+    return this.register.writes(scope, table.name, key).every((w) => w.kind !== 'insert' || w.deviceId === own);
   }
 
   /** Un projet que cet ordinateur garde pour lui suit cette version : personne d'autre ne répondrait de ses fiches. */
