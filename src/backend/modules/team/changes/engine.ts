@@ -4,6 +4,11 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import type { FieldValues } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { applyFormulas } from '../../../../core/domain/expressions';
+import { findType } from '../../../../core/domain/method-model';
+import { budgetToolFields } from '../../../../core/finance/budget-outlook';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
 import type { TeamActOp } from '../../../../core/team/acts';
@@ -13,7 +18,7 @@ import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
-import { Arranger, type Place } from './arrange';
+import { Arranger, NO_METHOD, type FieldReader, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import { doubtReceived } from '../files/provenance';
 import type { Catalog, Row } from './catalog';
@@ -119,11 +124,10 @@ export class TeamChanges {
     this.capture = new Capture(s.db, catalog, this.register);
     this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => {
       try {
-        const definition = s.methods.definition(method.key, method.version);
-        return (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
+        return readerOf(s.methods.definition(method.key, method.version));
       } catch (e) {
         // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
-        if (PosError.is(e)) return () => [];
+        if (PosError.is(e)) return NO_METHOD;
         throw e;
       }
     }, (table, row, isMadeHere) => {
@@ -1117,6 +1121,16 @@ export class TeamChanges {
     return view.presence === 'present' ? view.values : null;
   }
 }
+
+/** Avec les champs que l'outil Budget ajoute, comme à l'enregistrement d'une fiche. */
+const readerOf = (definition: MethodDefinition): FieldReader => ({
+  unknown: (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null,
+  computed: (typeKey, values, title) => {
+    const type = typeKey === null ? undefined : findType(definition, typeKey);
+    const defs = typeKey === null ? definition.projectFields : [...(type?.fields ?? []), ...budgetToolFields(definition, typeKey)];
+    return { names: defs.flatMap((d) => (d.formula ? [d.key] : [])), values: applyFormulas(defs, values as FieldValues, title) };
+  },
+});
 
 /** Ce que l'auteur d'un geste avait reçu dans une portée : la sienne, ou l'équipe. */
 const viewpoint = (scope: string, lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): OpRef & { seen: TeamSeen } => (scope === teamScopeKey(lot.scope) ? { ...lot.refs[0]!, seen: lot.seen } : { deviceId: '', seq: 0, seen: lot.teamSeen });

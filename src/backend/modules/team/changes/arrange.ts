@@ -44,6 +44,8 @@ interface Entry {
   readable: Row | null;
   /** Colonnes découpées déjà relues (`readableKeys`). */
   kept: Map<string, string | null>;
+  /** Cases calculées par la méthode (`fields/clé`), et la colonne avec leurs valeurs du moment. */
+  computed?: { names: ReadonlySet<string>; text: string };
   /** Ce que la base montre ; `null` : la ligne est cachée ou absente. */
   show: Row | null;
   aside: { reason: Reason; by: string | null } | null;
@@ -53,8 +55,15 @@ interface Entry {
 const parking = (): number => 8e15 + Math.floor(Math.random() * 1e15);
 const MAX_PASSES = 50;
 
-/** Champs que cette version de méthode ne sait pas lire dans une fiche ; `null` : elle n'a pas ce type. */
-export type UnknownFields = (method: { key: string; version: string }) => (typeKey: string, values: Record<string, unknown>) => readonly string[] | null;
+/** Lecture des champs selon une version de méthode. `typeKey` `null` : les champs du projet lui-même. */
+export interface FieldReader {
+  /** Champs qu'elle ne sait pas lire ; `null` : elle n'a pas ce type. */
+  unknown: (typeKey: string, values: Record<string, unknown>) => readonly string[] | null;
+  /** Champs que la méthode calcule, et les valeurs avec ces champs recalculés. */
+  computed: (typeKey: string | null, values: Record<string, unknown>, title: string) => { names: readonly string[]; values: Record<string, unknown> };
+}
+export type ReadFields = (method: { key: string; version: string }) => FieldReader;
+export const NO_METHOD: FieldReader = { unknown: () => [], computed: (_type, values) => ({ names: [], values }) };
 
 export class Arranger {
   private checker: SqliteDb | null = null;
@@ -69,7 +78,7 @@ export class Arranger {
     private readonly trash: () => TrashPort,
     private readonly notify: (notice: ChangeNotice) => void,
     private readonly mine: () => string | null,
-    private readonly unknownFields: UnknownFields,
+    private readonly readFields: ReadFields,
     /** Une ligne de l'équipe vient d'être écrite, ou change de projet ou de contenu. */
     private readonly received: Received = () => undefined,
   ) {}
@@ -80,7 +89,7 @@ export class Arranger {
   }
 
   private pass(everything: boolean): Pass {
-    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, this.mine, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.unknownFields, this.received);
+    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, this.mine, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.readFields, this.received);
   }
 
   /** Ce que l'équipe montre d'une portée, sans rien écrire. */
@@ -162,7 +171,7 @@ class Pass {
   private readonly written = new Set<string>();
   private readonly told = new Set<string>();
   /** Méthode de chaque projet, le temps d'un passage : projets et méthodes sont écrits avant les fiches. */
-  private readonly readers = new Map<string, ReturnType<UnknownFields>>();
+  private readonly readers = new Map<string, FieldReader>();
   private readonly erasedScopes = new Map<string, boolean>();
   private readonly projects: Map<string, string | null>;
   private readonly purged = new Map<string, Purged>();
@@ -186,7 +195,7 @@ class Pass {
     private readonly everything: boolean,
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
     private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
-    private readonly unknownFields: UnknownFields,
+    private readonly readFields: ReadFields,
     private readonly received: Received,
   ) {
     this.projects = new Map(register.scopes().map((s) => [s.key, s.project]));
@@ -431,15 +440,33 @@ class Pass {
       e.aside = { reason: 'invalid', by: null };
     }
   }
+  /**
+   * Une valeur calculée ne se choisit pas entre deux saisies : elle suit ce que la ligne montre. Chaque ordinateur la calcule, rien ne repart.
+   */
+  private compute(e: Entry): void {
+    const { name } = e.table;
+    if ((name !== 'items' && name !== 'projects') || typeof e.show!.fields !== 'string') return;
+    if (!e.computed) {
+      const values = JSON.parse(e.show!.fields) as Record<string, unknown>;
+      const type = name === 'items' ? String(e.show!.type_key) : null;
+      const { names, values: now } = this.reader(e).computed(type, values, String((name === 'items' ? e.show!.title : e.show!.name) ?? ''));
+      e.computed = { names: new Set(names.map((n) => `fields/${n}`)), text: jsonEqual(values, now) ? e.show!.fields : JSON.stringify(now) };
+    }
+    e.show!.fields = e.computed.text;
+  }
   private unknownIn(e: Entry, values: Record<string, unknown>): readonly string[] | null {
-    if (e.table.name !== 'items') return [];
+    return e.table.name === 'items' ? this.reader(e).unknown(String(e.show!.type_key), values) : [];
+  }
+  /** Selon la méthode du projet ; un projet se lit avec celle qu'il va montrer. */
+  private reader(e: Entry): FieldReader {
+    if (e.table.name === 'projects') return this.readFields({ key: String(e.show!.method_key), version: String(e.show!.method_version) });
     const project = String(e.show!.project_id);
     let read = this.readers.get(project);
     if (!read) {
       const method = this.db.get<{ key: string; version: string }>('SELECT method_key AS "key", method_version AS version FROM projects WHERE id = ?', project);
-      this.readers.set(project, (read = method ? this.unknownFields(method) : () => []));
+      this.readers.set(project, (read = method ? this.readFields(method) : NO_METHOD));
     }
-    return read(String(e.show!.type_key), values);
+    return read;
   }
 
   private hide(e: Entry, reason: Reason, by: string | null): void {
@@ -454,6 +481,7 @@ class Pass {
     if (!e.show) return;
     this.keepReadableKeys(e);
     if (!e.show) return;
+    this.compute(e);
     if (this.isMisplaced(e.table, e.show)) return this.hide(e, 'taken', null);
     for (const r of e.table.references) {
       const wanted = r.from.map((c) => e.show![c] ?? null);
@@ -886,7 +914,7 @@ class Pass {
           e.show ? only(e.show) : '{}',
         );
       }
-      if (e.show) for (const c of e.view.conflicts) this.db.run('INSERT INTO team_conflicts (scope, tbl, key, cell, shown, others) VALUES (?, ?, ?, ?, ?, ?)', e.scope, table.name, e.key, c.cell, JSON.stringify(c.shown), JSON.stringify(c.others));
+      if (e.show) for (const c of e.view.conflicts) if (!e.computed?.names.has(c.cell)) this.db.run('INSERT INTO team_conflicts (scope, tbl, key, cell, shown, others) VALUES (?, ?, ?, ?, ?, ?)', e.scope, table.name, e.key, c.cell, JSON.stringify(c.shown), JSON.stringify(c.others));
     }
   }
 }
