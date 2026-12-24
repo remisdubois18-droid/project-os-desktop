@@ -5,7 +5,7 @@
  *   identification demandée) ;
  * - `AUTH LOGIN` en trois temps (334 nom, 334 mot de passe, 235) et `AUTH PLAIN` en une ligne ;
  * - pannes : identification refusée (535), relais refusé à `RCPT TO` (550 5.7.1), coupure pendant l'identification ;
- * - liaison TLS directe avec le certificat d'essai auto-signé (jamais reconnu par le client).
+ * - liaison TLS directe avec le certificat d'essai auto-signé (jamais reconnu par le client), ou avec celui donné au lancement.
  * Le journal remplace toute ligne d'identification par « *** » ; les messages reçus sont gardés.
  */
 import { readFileSync } from 'node:fs';
@@ -46,7 +46,7 @@ export interface SimulatedRelay {
   close(): Promise<void>;
 }
 
-export async function startSimulatedRelay(): Promise<SimulatedRelay> {
+export async function startSimulatedRelay(tls?: { key: string; cert: string }): Promise<SimulatedRelay> {
   const state: Omit<SimulatedRelay, 'port' | 'tlsPort' | 'close'> = {
     user: 'relais-projet-a',
     password: 'Qx7-fictif-9wz-42',
@@ -64,7 +64,7 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
   const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
   const unb64 = (s: string) => Buffer.from(s, 'base64').toString('utf8');
 
-  const tlsOpts = { key: readFileSync(join(TLS_DIR, 'serveur-essai.key')), cert: readFileSync(join(TLS_DIR, 'serveur-essai.crt')) };
+  const tlsOpts = tls ?? { key: readFileSync(join(TLS_DIR, 'serveur-essai.key')), cert: readFileSync(join(TLS_DIR, 'serveur-essai.crt')) };
   const session = (sock: Socket | TLSSocket, greet = true, secure = sock instanceof TLSSocket) => {
     let buf = '';
     let inData = false;
