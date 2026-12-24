@@ -315,8 +315,9 @@ it('un collègue parti à un autre endroit n’empêche pas d’annuler, ni de r
   const autre = join(env.root, 'autre');
   cpSync(dossier, autre, { recursive: true });
   await bo.call('team.movePlace', { folderPath: autre });
-  expect(JSON.stringify(((await ana.call('team.exchange')) as { problem: unknown }).problem)).toMatch(/à un autre endroit/);
-  await imprime(ana);
+  expect(JSON.stringify(await ana.call('team.exchangeNow'))).toMatch(/à un autre endroit/);
+  const { mark } = await ana.call('team.sheetPrepare', {});
+  await ana.call('team.sheetConfirm', { mark });
   await ana.call('team.sheetCancel', { sheetId: (await feuilleDe(ana))!.id });
   expect(await feuilleDe(ana)).toBeNull();
 }, 60_000);
