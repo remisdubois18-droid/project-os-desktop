@@ -429,7 +429,7 @@ function LastBackup() {
   const freshness = useQuery(() => call('backup.freshness'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   if (freshness.failed) return <ErrorBanner error={freshness.error} title="La date de la dernière sauvegarde n’a pas pu être lue" />;
   const { data } = freshness;
-  return data ? <LastBackupLine lastSuccessAt={data.lastSuccessAt} stale={data.stale} configured={data.configured} /> : null;
+  return data ? <LastBackupLine lastSuccessAt={data.lastSuccessAt} stale={data.stale || data.unscheduled !== null} configured={data.configured} /> : null;
 }
 
 /** Copies de sécurité d'avant mise à jour gardées après une mise à jour réussie (`BEFORE_UPDATE_KEEP` du module de sauvegarde). */

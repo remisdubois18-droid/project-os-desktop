@@ -10,7 +10,7 @@ import { dayNumber, formatDateFr } from '../../../core/domain/dates';
 import { shortDay } from '../../components/dates';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
-import { friseWindow, frisePlace, type FriseSpan, type FriseWindow } from './frise-window';
+import { axisMarks, friseWindow, frisePlace, type FriseSpan, type FriseWindow } from './frise-window';
 import { dateOf } from './views/common';
 import './dashboard-frise.css';
 
@@ -54,8 +54,7 @@ export function FriseAxis({ w, today }: { w: FriseWindow; today: string }) {
   return (
     <div className="frise-axis" aria-hidden="true">
       <div className="frise-track">
-        {/* Un lundi trop près d'aujourd'hui passerait sous le mot. */}
-        {w.marks.filter((m) => Math.abs(frisePlace(w, m) - frisePlace(w, today)) >= 12).map((m) => (
+        {axisMarks(w, today).map((m) => (
           <span key={m} style={{ left: `${frisePlace(w, m)}%` }}>
             {shortDay(m)}
           </span>
