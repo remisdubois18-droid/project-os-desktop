@@ -171,6 +171,10 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
       if (isIsoDate(here) && [...shifted.values()].some((date) => date <= here)) {
         throw new PosError('VALIDATION', 'Ce décalage placerait une réunion suivante avant celle-ci, ou le même jour. Choisissez moins de jours.');
       }
+      // Une réunion posée un jour non travaillé et la suivante arriveraient le même jour de travail.
+      if (new Set(shifted.values()).size < new Set(next.filter((m) => shifted.has(m.id)).map((m) => m.date)).size) {
+        throw new PosError('VALIDATION', 'Ce décalage placerait deux réunions le même jour : l’une d’elles tombe un jour non travaillé. Déplacez-la d’abord à la main.');
+      }
       for (const m of next) {
         const item = this.s.items.get(m.id);
         const fields = dateKey && shifted.has(m.id) ? { [dateKey]: shifted.get(m.id)! } : undefined;

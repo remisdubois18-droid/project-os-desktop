@@ -13,14 +13,15 @@ import type { PrintDocument } from '../documents/print-html';
 export interface MinutesHead {
   /** « R-1 — Point d'équipe ». */
   title: string;
-  project: string;
+  /** `null` : tête d'avant (ni projet, ni jour), pour reconnaître un fichier déjà écrit dans un dossier. */
+  project: string | null;
   /** Date civile (AAAA-MM-JJ) ; `null` : réunion sans date. */
   date: string | null;
   /** « 14 h 00 – 15 h 30 » ; `null` : heures non données. */
   hours: string | null;
 }
 
-const occasion = (h: MinutesHead): string => `Projet « ${h.project} »${h.date ? `, réunion du ${formatDateFr(h.date)}${h.hours ? `, ${h.hours}` : ''}` : ''}`;
+const occasion = (h: MinutesHead & { project: string }): string => `Projet « ${h.project} »${h.date ? `, réunion du ${formatDateFr(h.date)}${h.hours ? `, ${h.hours}` : ''}` : ''}`;
 
 /** Un paragraphe par ligne non vide du corps ; section vide : mention « Aucun élément. » (comme le brouillon). */
 function paragraphs(body: string): string[][] {
@@ -35,10 +36,11 @@ function publishedDay(at: string): string {
 }
 
 export function minutesPrintDocument(head: MinutesHead, version: Pick<MinutesVersion, 'version' | 'publishedAt' | 'publishedBy' | 'reason'>, sections: MinutesSection[]): PrintDocument {
+  const subject = head.project === null ? '' : `${occasion({ ...head, project: head.project })} — `;
   const published = `version ${version.version}, publiée le ${publishedDay(version.publishedAt)} par ${version.publishedBy}`;
   return {
     title: `Compte rendu — ${head.title}`,
-    subtitle: `${occasion(head)} — ${published}${version.reason ? ` — correction : ${version.reason}` : ''}`,
+    subtitle: `${subject}${published}${version.reason ? ` — correction : ${version.reason}` : ''}`,
     tables: sections.map((s) => ({ heading: s.title, columns: ['Contenu'], rows: paragraphs(s.body) })),
     footer: `Compte rendu figé, ${published}.`,
     orientation: 'portrait',

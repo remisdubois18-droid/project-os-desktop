@@ -8,7 +8,7 @@ import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
-import { exportMinutes, minutesFile } from './minutes-export';
+import { exportMinutes, minutesFile, olderMinutesFile } from './minutes-export';
 import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { onShares, shareRootOf, withShareScope } from '../../workspace/share-run';
@@ -205,6 +205,7 @@ export const meetingsModule: BackendModule = {
           )
           .map((m) => ({ id: m.id, meetingId: m.meetingId, wanted: folderFileName(m, `Compte rendu v${m.version}.docx`) })),
       minutesContent: (id) => minutesFile(session, toVersion(session.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
+      minutesOlderContent: (id) => olderMinutesFile(session, toVersion(session.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
     }),
   /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */
   afterItemTransition: (session, e) => session.service('meetings', (s) => new MeetingService(s)).generateMinutesOnClosure(e.item.id, e.to),

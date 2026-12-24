@@ -114,6 +114,19 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   repris dans les réunions suivantes, et la série s’arrête d’un clic.
 - Un point se marque « Traité » ou « Reporté » en séance. Les points laissés de côté sont proposés à la réunion suivante, et
   « Suites des réunions » réunit tout ce qui en est sorti, avec le responsable et l’échéance.
+- Prochaine réunion : le tableau de bord, le calendrier, les rappels et Ma journée montrent la même, avec son heure. « Suites
+  des réunions » reprend aussi les éléments saisis pendant la réunion et les décisions prises.
+- Répétition « Chaque jour de travail » : elle évite les fins de semaine, les jours fériés et les jours fermés de l’équipe.
+- Invitations : l’horaire, le lieu et les participants sont déjà remplis. Un fichier d’agenda importé remplit l’heure de début
+  et l’heure de fin.
+- Participants : l’application propose les noms connus et n’inscrit pas deux fois la même personne. « Reprendre ces noms »
+  ajoute ceux déjà notés dans la fiche.
+- Saisie en réunion : une note, un point ou un horaire commencé ne se perd plus. L’application demande avant de quitter, et
+  avant de retirer un point ou une pièce.
+- Enregistrement d’une réunion : il continue quand vous changez d’écran. Un bandeau reste visible en haut, avec la pause et
+  l’arrêt. La transcription sur ce poste accepte les fichiers de plus de 100 Mo.
+- Compte rendu exporté : il dit en tête le projet, le jour et l’heure de la réunion.
+- Sondages : un sondage se copie, se retire et se ferme sans résultat. Chaque réponse nominative se lit à l’écran.
 - Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
   Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits. Un écran
   encore vide porte un petit dessin au lieu d’un cadre en pointillé.

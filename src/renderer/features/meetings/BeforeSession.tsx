@@ -171,6 +171,7 @@ function AccessEditor({ detail }: { detail: MeetingDetail }) {
   const [link, setLink] = useState(detail.accessLink ?? '');
   const { run, error, busy } = useRunner();
   const problem = accessLinkProblem(link);
+  useStepGuard(editing && (modality !== (detail.modality ?? '') || link !== (detail.accessLink ?? '')));
   const start = () => {
     setModality(detail.modality ?? '');
     setLink(detail.accessLink ?? '');
@@ -266,6 +267,7 @@ function HoursEditor({ detail }: { detail: MeetingDetail }) {
   const [end, setEnd] = useState(detail.hours?.end ?? '');
   const { run, error, busy } = useRunner();
   const problem = hoursProblem(start, end);
+  useStepGuard(editing && (start !== (detail.hours?.start ?? '') || end !== (detail.hours?.end ?? '')));
   const begin = () => {
     setStart(detail.hours?.start ?? '');
     setEnd(detail.hours?.end ?? '');

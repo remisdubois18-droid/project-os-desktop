@@ -23,6 +23,7 @@ import {
 import { hasTeamRight, projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { mayCoverWindow } from '../../components/before-close';
 import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
@@ -509,6 +510,8 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
     setAskCode(false);
     // Projet modifiable vérifié AVANT l'urne : un refus arrive ici, jamais au milieu d'un passage.
     if (!(await run(() => call('survey.checkUrn', { id: survey.id })))) return;
+    // L'urne couvre toute la fenêtre : un enregistrement en cours se met d'abord en pause, avec l'accord de la personne.
+    if (!(await mayCoverWindow())) return;
     // L'urne vit dans sa propre racine, sur une copie figée : aucun rechargement de cet écran ne peut la démonter.
     openUrn({ survey, code, nav, onClosed: () => detail.reload() });
   };
