@@ -129,7 +129,12 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   await expect(outcomeA.locator('[data-scenario="refus"]')).toContainText('n’est pas en retard');
   await expect(claireWeek.locator('[data-scenario-col="1"]')).toContainText('5 j');
 
+  // Scénarios composés à la main : Échap ne les jette pas sans question.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(outcomeA).toContainText('jours de travail');
   await dialog.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
   await expect(dialog).toHaveCount(0);
 
   // EXT-C-b : depuis le reste en retard de Claire, la reprise de cette semaine est simulée d'emblée : 6 j + 2 j repris = 8 j, en surcharge.

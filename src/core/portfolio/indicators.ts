@@ -93,6 +93,9 @@ interface TypeSlot {
   work: boolean;
 }
 
+/** Ce que la méthode d'un projet suit : des échéances, des statuts « bloqué ». Un projet clos les suit toujours, même s'il n'alerte plus. */
+export const methodFollows = (def: MethodDefinition): { late: boolean; blocked: boolean } => ({ late: prepare(def).hasDue, blocked: prepare(def).hasBlocked });
+
 /** Échelles d'une config de risque, clé d'option → rang (1..n), comme `scale`/`optionOf` du registre. */
 interface RiskSlot {
   cfg: RiskTypeConfig;
@@ -470,6 +473,9 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   overdue.sort(byDateThenRef);
   blocked.sort(byDateThenRef);
   decisions.sort(byDateThenRef);
+  // Ce qui reste ouvert dans un projet clôturé ou archivé n'alerte plus personne (D-578) : l'avancement et les montants, eux, restent.
+  const over = project.status === 'active' ? null : `Sans objet : projet ${project.status === 'closed' ? 'clôturé' : 'archivé'}.`;
+  const alerts = (followed: boolean, list: PortfolioItemRef[], why: string): Indicator<PortfolioItemRef[]> => (over ? na(over) : followed ? ok(list) : na(why));
 
   return {
     projectId: project.id,
@@ -482,12 +488,12 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     phase: phaseIndicator(def, input.phases),
     nextMilestone: milestoneIndicator(def, project, input.phases, nextMilestone, prep.noMilestoneType, today),
     progress: progressIndicator(prep, progressBuckets, def),
-    overdue: prep.hasDue ? ok(overdue) : na('Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
-    blocked: prep.hasBlocked ? ok(blocked) : na('Sans objet : la méthode n’a pas d’état « bloqué ».'),
-    pendingDecisions: prep.hasDecision ? ok(decisions) : na('Sans objet : la méthode n’a pas de type de décision.'),
+    overdue: alerts(prep.hasDue, overdue, 'Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
+    blocked: alerts(prep.hasBlocked, blocked, 'Sans objet : la méthode n’a pas d’état « bloqué ».'),
+    pendingDecisions: alerts(prep.hasDecision, decisions, 'Sans objet : la méthode n’a pas de type de décision.'),
     risks: risksIndicator(prep, riskRows),
     budget: budgetIndicator(prep, budgetLines, moves.transfers, project),
-    dependencyConflicts: input.dependencyConflicts,
+    dependencyConflicts: over ? 0 : input.dependencyConflicts,
     lastActivity: activity(input.lastEvent, input.lastEventSummary),
     program: input.classification?.program ?? null,
     direction: input.classification?.direction ?? null,
@@ -517,6 +523,12 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   const exclusionText = (n: number) =>
     n ? `${plural(n, 'projet est exclu', 'projets sont exclus')} (indicateur non applicable à ${n > 1 ? 'leur' : 'sa'} méthode).` : '';
   const exclusion = (n: number): { exclusion?: string } => (n ? { exclusion: exclusionText(n) } : {});
+  // Retards, blocages, décisions et conflits d'un projet clos ne comptent plus : dit à part, la méthode n'y est pour rien.
+  const finished = rows.filter((r) => r.status !== 'active').length;
+  const alertExclusion = (n: number): { exclusion?: string } => {
+    const said = [exclusionText(n - finished), finished ? `${plural(finished, 'projet clôturé ou archivé ne compte plus', 'projets clôturés ou archivés ne comptent plus')}.` : ''].filter(Boolean).join(' ');
+    return said ? { exclusion: said } : {};
+  };
 
   totals.push({ key: 'projects', label: 'Projets', value: String(rows.length), rule: 'Projets retenus par le filtre.', projectIds: rows.map((r) => r.projectId) });
 
@@ -544,7 +556,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
       label,
       value: String(n),
       rule: `${what}, tous projets ; même règle que le tableau de bord de chaque projet.`,
-      ...exclusion(notApplicable(key)),
+      ...alertExclusion(notApplicable(key)),
       projectIds: list.filter((r) => r[key].value.length > 0).map((r) => r.projectId),
     });
   }
@@ -612,7 +624,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'dependencyConflicts',
     label: 'Dépendances en conflit',
     value: String(rows.reduce((a, r) => a + r.dependencyConflicts, 0)),
-    rule: 'Dépendances (« dépend de ») dont l’élément amont est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément aval ; comptées dans le projet de l’élément aval.',
+    rule: 'Dépendances (« dépend de ») dont l’élément amont est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément aval ; comptées dans le projet de l’élément aval, s’il est actif.',
     projectIds: deps.map((r) => r.projectId),
   });
   return totals;
@@ -624,7 +636,7 @@ export function portfolioRules(includeClosed: boolean): string[] {
   return [
     includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus ; les projets clôturés ou archivés sont exclus (filtre pour les inclure).',
     'Chaque indicateur est recalculé à partir des objets du projet source, selon la méthode du projet ; aucune donnée n’est recopiée.',
-    '« Non applicable » : la méthode du projet ne permet pas cet indicateur (ce n’est pas une valeur nulle) ; le projet est alors exclu de la synthèse correspondante.',
+    '« Sans objet » : la méthode du projet ne permet pas cet indicateur, ou le projet est clôturé ou archivé. Ce n’est pas zéro : le projet est laissé hors de la synthèse.',
     'Avancement, retards, blocages et décisions : mêmes règles que le tableau de bord du projet (l’avancement ne compte que le travail : actions, livrables, jalons et documents, quand la méthode en déclare) ; risques : niveaux du registre des risques de la méthode ; budget : totaux du budget du projet.',
   ];
 }

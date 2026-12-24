@@ -84,8 +84,9 @@ export const SCENARIO_RULES: readonly string[] = [
   'Reprise du retard : le reste d’un élément en retard est replacé du jour du serveur à la fin de la période en cours (ou des suivantes) ; la surcharge qui en résulte tient compte des autres charges de la personne.',
 ];
 
+/** Un élément commencé ne se repousse seul que sans toucher aux autres tâches ni à la fin du projet (D-274) : sinon, la personne confirme. */
 const D274_STARTED =
-  'Élément déjà commencé : la réponse 7 du propriétaire (D-274) ne permet de le repousser que sans toucher aux autres tâches ni à la fin du projet ; ce report les touche.';
+  'Élément déjà commencé : ce report repousse d’autres tâches ou la fin du projet.';
 
 type Assign = { resource: string; percent: number };
 

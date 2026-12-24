@@ -5,10 +5,13 @@ import { parseNumber } from '../../../../core/domain/values';
 import { similarRequests } from '../../../../core/portfolio/request-follow';
 import { call } from '../../../api/client';
 import { Sign } from '../../../components/icons';
+import { useFormDraft } from '../../../components/leave-guard';
 import { usePeople } from '../../../components/people-context';
 import { PersonInput } from '../../../components/PersonInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { closeForm } from '../programs/close-form';
+import { useEditElsewhere } from '../programs/edit-elsewhere';
 
 interface FormValues {
   title: string;
@@ -50,6 +53,38 @@ const valuesOf = (r: PortfolioRequest | null): FormValues => ({
   programId: r?.programId ?? '',
 });
 
+/** Valeurs telles qu'elles s'enregistrent ; les nombres sont lisibles à ce stade. */
+const bodyOf = (v: FormValues) => ({
+  ...v,
+  cost: optionalNumber(v.cost).value,
+  currency: v.currency.trim() || '€',
+  loadDays: optionalNumber(v.loadDays).value,
+  desiredDate: v.desiredDate || null,
+  answerBy: v.answerBy || null,
+  programId: v.programId || null,
+});
+
+const FIELD_LABELS: Record<keyof FormValues, string> = {
+  title: 'Intitulé',
+  requester: 'Demandeur',
+  direction: 'Direction ou service',
+  sponsor: 'Sponsor pressenti',
+  need: 'Besoin exprimé',
+  expectedResult: 'Résultat attendu et bénéfices',
+  constraints: 'Contraintes connues',
+  desiredDate: 'Date souhaitée',
+  urgency: 'Urgence',
+  estimate: 'Première estimation',
+  cost: 'Coût prévu',
+  currency: 'Devise',
+  loadDays: 'Charge prévue',
+  owner: 'Responsable',
+  answerBy: 'Réponse promise pour le',
+  programId: 'Programme',
+};
+/** Un coût n'a de sens qu'avec sa devise. */
+const TOGETHER = ['cost', 'currency'] as const;
+
 /** Nombre facultatif : vide → `null` ; illisible ou négatif → la phrase à montrer sous le champ. */
 export function optionalNumber(text: string): { value: number | null; error?: string } {
   if (!text.trim()) return { value: null };
@@ -75,7 +110,11 @@ export function RequestFormDialog({
   /** Ouvrir une demande proche ; absent : elle est seulement citée. */
   onOpen?: (id: string) => void;
 }) {
-  const [v, setV] = useState<FormValues>(valuesOf(request ?? null));
+  const { value: v, set: setV, dirty } = useFormDraft<FormValues>(valuesOf(request ?? null));
+  // Demande lue à l'ouverture : ce qui a changé ailleurs depuis ne s'écrase pas sans être nommé.
+  const [opened] = useState(request);
+  const elsewhere = useEditElsewhere(FIELD_LABELS, TOGETHER);
+  const close = () => closeForm(dirty, onClose);
   const { run, error, busy } = useRunner({ once: true });
   const people = usePeople();
   const set = <K extends keyof FormValues>(k: K, value: FormValues[K]) => setV((x) => ({ ...x, [k]: value }));
@@ -85,19 +124,24 @@ export function RequestFormDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (cost.error || load.error) return;
-    const body = { ...v, cost: cost.value, currency: v.currency.trim() || '€', loadDays: load.value, desiredDate: v.desiredDate || null, answerBy: v.answerBy || null, programId: v.programId || null };
-    const saved = await run(() => (request ? call('portfolio.updateRequest', { id: request.id, rev: request.rev, ...body }) : call('portfolio.createRequest', body)));
+    const saved = await run(async () => {
+      if (!opened) return call('portfolio.createRequest', bodyOf(v));
+      // Seuls les champs touchés partent, sur la version du moment ; un champ changé aussi ailleurs se confirme.
+      const current = (await call('portfolio.requests', undefined)).requests.find((r) => r.id === opened.id) ?? opened;
+      const patch = elsewhere.patchFor(bodyOf(valuesOf(opened)), bodyOf(v), bodyOf(valuesOf(current)));
+      return patch && call('portfolio.updateRequest', { id: opened.id, rev: current.rev, ...patch });
+    });
     if (saved) onSaved(saved);
   };
   const activePrograms = (programs?.programs ?? []).filter((p) => p.archivedAt === null || p.id === v.programId);
   return (
     <Modal
       title={request ? `Modifier la demande ${request.ref}` : 'Nouvelle demande'}
-      onClose={onClose}
+      onClose={close}
       wide
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={close}>Annuler</Button>
           <Button data-shortcut="save" variant="primary" type="submit" form="demand-form" disabled={busy || !v.title.trim() || !!cost.error || !!load.error}>
             {request ? 'Enregistrer' : 'Enregistrer la demande'}
           </Button>
@@ -106,8 +150,9 @@ export function RequestFormDialog({
     >
       <form id="demand-form" className="demand-form" onSubmit={submit}>
         <ErrorBanner error={error} />
+        {elsewhere.notice}
         <FormField label="Intitulé" htmlFor="dm-title" required>
-          <input id="dm-title" value={v.title} onChange={(e) => set('title', e.target.value)} autoFocus />
+          <input id="dm-title" value={v.title} onChange={(e) => set('title', e.target.value)} data-autofocus="" />
         </FormField>
         <div role="status">
           {similar.length > 0 && (
@@ -119,7 +164,7 @@ export function RequestFormDialog({
                   {similar.map((r) => (
                     <li key={r.id}>
                       {onOpen ? (
-                        <button type="button" className="link-button" onClick={() => onOpen(r.id)}>
+                        <button type="button" className="link-button" onClick={() => closeForm(dirty, () => onOpen(r.id))}>
                           {r.ref} · {r.title}
                         </button>
                       ) : (

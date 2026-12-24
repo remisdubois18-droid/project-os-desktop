@@ -82,6 +82,72 @@ describe('choix selon le budget (D-576)', () => {
     expect(await app.call('portfolio.arbitrations', {})).toHaveLength(2);
   });
 
+  it('demande devenue projet : ses notes, son coût, ses jours et le choix de chaque essai la suivent', async () => {
+    const { app, a, r, base } = await world();
+    const forced = (kind: 'project' | 'request', id: string, mode: 'in' | 'out') => ({ kind, id, mode, cost: null, loadDays: null });
+    const s = await app.call('portfolio.saveSelection', { ...base, name: 'E', entries: [forced('request', r.id, 'in'), forced('project', a, 'out')] });
+    const read = async () => {
+      const { selections, candidates } = await app.call('portfolio.selections', { today: TODAY });
+      return { selection: selections[0]!, candidates, outcome: solveSelection(selections[0]!, candidates) };
+    };
+    const before = await read();
+    const live = (await app.call('portfolio.requests', undefined)).requests.find((x) => x.id === r.id)!;
+    const accepted = await app.call('portfolio.decideRequest', { id: r.id, rev: live.rev, outcome: 'accepted', note: 'Oui.' });
+    const project = await app.call('projects.create', { name: 'Archivage', methodKey: 'builtin.simple' });
+    await app.call('portfolio.convertRequest', { id: r.id, rev: accepted.rev, projectId: project.id });
+    const after = await read();
+    expect(after.candidates.find((c) => c.id === project.id)).toMatchObject({ kind: 'project', score: 75, cost: 4000, currency: '€', loadDays: 10, costFrom: accepted.ref });
+    expect([after.outcome.cost, after.outcome.score, after.outcome.kept]).toEqual([before.outcome.cost, before.outcome.score, before.outcome.kept]);
+    expect(after.selection.entries).toEqual([forced('project', project.id, 'in'), forced('project', a, 'out')]);
+    expect(after.selection.rev).toBe(s.rev + 1);
+    // Le budget saisi dans le projet prend la place du coût de la demande ; les jours restent les siens.
+    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Ligne', fields: { montant_prevu: 4500 } } as never);
+    const own = (await read()).candidates.find((c) => c.id === project.id)!;
+    expect([own.cost, own.loadDays, own.costFrom]).toEqual([4500, 10, undefined]);
+  });
+
+  it('demande devenue projet : une note ou un choix déjà donnés au projet restent les siens', async () => {
+    const { app, r, base } = await world();
+    const live = (await app.call('portfolio.requests', undefined)).requests.find((x) => x.id === r.id)!;
+    const accepted = await app.call('portfolio.decideRequest', { id: r.id, rev: live.rev, outcome: 'accepted', note: 'Oui.' });
+    const project = await app.call('projects.create', { name: 'Archivage', methodKey: 'builtin.simple' });
+    await app.call('portfolio.setScore', { projectId: project.id, criterionId: Object.keys(live.scores)[0]!, score: 1 });
+    await app.call('portfolio.saveSelection', { ...base, name: 'E', entries: [{ kind: 'request', id: r.id, mode: 'in', cost: 1, loadDays: null }, { kind: 'project', id: project.id, mode: 'out', cost: null, loadDays: null }] });
+    await app.call('portfolio.convertRequest', { id: r.id, rev: accepted.rev, projectId: project.id });
+    const { selections, candidates } = await app.call('portfolio.selections', { today: TODAY });
+    expect(candidates.find((c) => c.id === project.id)!.score).toBe(0);
+    expect(selections[0]!.entries).toEqual([{ kind: 'project', id: project.id, mode: 'out', cost: null, loadDays: null }]);
+  });
+
+  it('deux essais n’ont pas le même nom : ni à la création, ni en renommant, ni en remettant', async () => {
+    const { app, base } = await world();
+    const one = await app.call('portfolio.saveSelection', { ...base, name: 'Été prudent' });
+    const refused = { code: 'VALIDATION', message: 'Un essai porte déjà le nom « ete PRUDENT ».' };
+    await expect(app.call('portfolio.saveSelection', { ...base, name: 'ete PRUDENT' })).rejects.toMatchObject(refused);
+    const two = await app.call('portfolio.saveSelection', { ...base, name: 'Autre' });
+    await expect(app.call('portfolio.saveSelection', { ...base, id: two.id, rev: two.rev, name: 'ete PRUDENT' })).rejects.toMatchObject(refused);
+    // Le sien, écrit autrement, reste permis ; un nom mis de côté est libre, et ne revient pas en double.
+    expect((await app.call('portfolio.saveSelection', { ...base, id: one.id, rev: one.rev, name: 'ÉTÉ PRUDENT' })).name).toBe('ÉTÉ PRUDENT');
+    await app.call('portfolio.archiveSelection', { id: one.id, archived: true });
+    await app.call('portfolio.saveSelection', { ...base, name: 'Été prudent' });
+    await expect(app.call('portfolio.archiveSelection', { id: one.id, archived: false })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('projet né d’une demande puis effacé : l’essai rend le choix à la demande, sans les nombres saisis pour le projet', async () => {
+    const { app, a, r, base } = await world();
+    const live = (await app.call('portfolio.requests', undefined)).requests.find((x) => x.id === r.id)!;
+    const accepted = await app.call('portfolio.decideRequest', { id: r.id, rev: live.rev, outcome: 'accepted', note: 'Oui.' });
+    const born = await app.call('projects.create', { name: 'Archivage', methodKey: 'builtin.simple' });
+    await app.call('portfolio.convertRequest', { id: r.id, rev: accepted.rev, projectId: born.id });
+    const other = { kind: 'project' as const, id: a, mode: 'out' as const, cost: null, loadDays: null };
+    await app.call('portfolio.saveSelection', { ...base, name: 'E', entries: [{ kind: 'project', id: born.id, mode: 'in', cost: 7777, loadDays: 3 }, other] });
+    const { project } = await app.call('projects.get', { id: born.id });
+    await app.call('projects.delete', { id: born.id, rev: project.rev });
+    await app.call('trash.purgeProject', { projectId: born.id, confirmName: 'Archivage' });
+    const { selections } = await app.call('portfolio.selections', { today: TODAY });
+    expect(selections[0]!.entries).toEqual([{ kind: 'request', id: r.id, mode: 'in', cost: null, loadDays: null }, other]);
+  });
+
   it('export de l’essai : mêmes valeurs que le calcul', async () => {
     const { app, printer, base } = await world();
     const s = await app.call('portfolio.saveSelection', { ...base, name: 'Essai <1>' });

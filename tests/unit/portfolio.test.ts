@@ -152,6 +152,20 @@ describe('indicateurs par projet', () => {
     expect(get('budget:€').projectIds).toEqual([a.id]);
     expect(get('pendingDecisions').exclusion).toContain('non applicable');
   });
+
+  it('projet clôturé ou archivé : l’avancement et les montants restent, ce qui n’est pas fini n’alerte plus, et le total le dit', () => {
+    const items = (p: Project) => [item(p, 'action', 'terminee'), item(p, 'action', 'bloquee', { echeance: '2026-01-01' }), item(p, 'ligne_budgetaire', 'demande', { montant_prevu: 500 })];
+    const rows = (['active', 'closed', 'archived'] as const).map((status) => {
+      const p = { ...project(status, simpleMethod.key, simpleMethod.version), status };
+      return computeProjectRow({ ...input(p, simpleMethod, items(p)), dependencyConflicts: 2 }, TODAY);
+    });
+    expect(rows.map((r) => (r.overdue.applicable ? r.overdue.value.length : r.overdue.reason))).toEqual([1, 'Sans objet : projet clôturé.', 'Sans objet : projet archivé.']);
+    expect(rows.map((r) => [r.blocked.applicable, r.pendingDecisions.applicable, r.dependencyConflicts])).toEqual([[true, true, 2], [false, false, 0], [false, false, 0]]);
+    expect(rows.map((r) => [r.progress, r.budget])).toEqual([0, 1, 2].map(() => [rows[0]!.progress, rows[0]!.budget]));
+    const get = (k: string) => computeTotals(rows).find((t) => t.key === k)!;
+    expect([get('overdue').exclusion, get('blocked').exclusion, get('budget:€').exclusion]).toEqual(['2 projets clôturés ou archivés ne comptent plus.', '2 projets clôturés ou archivés ne comptent plus.', undefined]);
+    expect([get('overdue').value, get('blocked').value]).toEqual(['1', '1']);
+  });
 });
 
 describe('conflits de dépendance', () => {
