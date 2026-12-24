@@ -40,7 +40,7 @@ pour la forme en clair).
 | `cartes/<dossier>/pj<N><.ext>`, `reunions/<dossier>/pj<N><.ext>` | pièce jointe N d'une carte ou d'une réunion (s36a2), telle qu'enregistrée. `<dossier>` vient de la référence de la carte ou de la réunion (même règle que les documents, `documentFolders`) ; N : rang de la pièce jointe dans son élément (ordre d'ajout). Écrites après les pièces des documents. |
 | `journal.csv` | journal du projet : BOM UTF-8, séparateur `;`, fins de ligne Windows, une ligne par événement collecté, dans l'ordre. Colonnes : `N°`, `Date (UTC)`, `Auteur`, `Genre`, `Élément` (référence et titre de l'objet du projet, sinon vide), `Action` (libellé de l'écran Journal), `Changements`, `Données` (JSON), `Identifiant de l’élément`, `Code de l’action`. Produit depuis les événements **collectés** (citations neutralisées), jamais depuis le CSV brut du Journal. Une cellule qui commence par `=`, `+`, `-`, `@` est préfixée d'une apostrophe (`csvCell`). |
 | `dossier.json` | données du projet, ci-dessous. |
-| `index.html` | page lisible dans un navigateur, sans connexion : aucun script, politique de contenu `PRINT_CSP` (aucune ressource chargée), textes saisis échappés, liens relatifs vers les seules entrées de l'archive. |
+| `index.html` | page lisible dans un navigateur, sans connexion : aucun script, politique de contenu `PRINT_CSP` (aucune ressource chargée), textes saisis échappés, liens relatifs vers les seules entrées de l'archive. Parties : projet, éléments par type (`dossier-elements.ts` : champs remplis en mots, contrainte et date limite ; corbeille comptée seulement), réunions (participants, ordre du jour, notes, dernier compte rendu publié), documents (dossier, versions, visas), pièces jointes, journal, ce qui manque. Seules les colonnes gardées par la collecte y paraissent. |
 | `LISEZMOI.txt` | ce qu'est le dossier, comment l'ouvrir et vérifier une pièce, ce qu'il ne contient pas (fins de ligne Windows). |
 
 ## `dossier.json`
@@ -99,7 +99,7 @@ Non repris (comptés dans `notCarried` et dans l'index, section « Ce qui n'est 
 | `meeting_access_links` | liens d'accès des réunions retenus (valeurs non vides retirées) : colonne `meeting_details.access_link`, jamais reprise (voir « Colonnes retenues ») |
 | `document_templates` | modèles de documents (portée de l'espace) : seul leur nom est cité |
 | `links` | liens vers d'autres projets |
-| `station:<table>` | autres données propres au poste liées au projet |
+| `station:<table>` | autres données propres au poste liées au projet, chacune avec sa phrase (`notCarriedText`) ; ce qui resterait inconnu tient en une ligne |
 
 Une proposition tirée d'un enregistrement garde une mention neutre à la place de la citation, jusque dans les événements
 (règle de `collectProject`) : ni `dossier.json` ni `journal.csv` ni l'index ne la reproduisent.
