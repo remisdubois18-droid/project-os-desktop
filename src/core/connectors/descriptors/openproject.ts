@@ -32,7 +32,7 @@ export const OPENPROJECT_DESCRIPTOR: RestSourceDescriptor = {
   family: 'Gestion de projet',
   baseUrl: { suggested: null, hint: 'Adresse de votre OpenProject (par exemple https://openproject.mon-organisation.fr), sans « /api/v3 ».' },
   auth: ['basic'],
-  tokenHint: 'Adresse de base : celle de votre OpenProject (par exemple https://openproject.mon-organisation.fr). Identifiant : le mot « apikey », tel quel. Jeton : votre clé d’API OpenProject (Mon compte, Jetons d’accès, Clé d’API) ; l’administrateur doit autoriser l’authentification Basic de l’API. Rien n’est renvoyé à OpenProject.',
+  tokenHint: 'Adresse de base : celle de votre OpenProject (par exemple https://openproject.mon-organisation.fr). Identifiant : le mot « apikey », tel quel. Jeton : votre clé d’API OpenProject (Mon compte, Jetons d’accès, Clé d’API) ; l’administrateur doit autoriser l’authentification Basic de l’API. La lecture n’écrit rien dans OpenProject ; le renvoi, à activer ensuite, demande des droits d’écriture.',
   resource: {
     path: 'api/v3/work_packages',
     params: [],

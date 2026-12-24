@@ -71,6 +71,10 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.mailAccounts',
   'connectors.mailSends',
   'connectors.syncs',
+  // D-589 : réglages et trace du renvoi, choix lus dans l'outil ; aucune écriture.
+  'connectors.writebackGet',
+  'connectors.writebackOptions',
+  'connectors.writebackSends',
   // Registre unique des décisions (D-317) : lecture seule.
   'decisions.register',
   // Corbeille commune (D-326) : lecture seule.

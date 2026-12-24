@@ -59,6 +59,8 @@ const TABLES_FIGEES = [
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
+  // D-589 : réglages et trace du renvoi vers un outil, propres au poste.
+  'connector_writeback', 'connector_writeback_sends',
   // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
   'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
@@ -234,6 +236,30 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     at: DATE,
     counts: technique('JSON de compteurs'),
     lines: technique('JSON des issues par événement : référence, date et message, jamais de titre ni de lieu'),
+  },
+  connector_writeback: {
+    connection_id: ID,
+    project_id: ID,
+    enabled: ETAT,
+    fields: technique('JSON des clés de champs permis'),
+    statuses: libre('JSON des statuts de l’outil choisis (nom de statut ou de liste)'),
+    create_choices: technique('JSON des identifiants choisis dans l’outil pour une création (type, projet, liste)'),
+    scope: SHA,
+    rev: REV,
+    updated_at: DATE,
+  },
+  connector_writeback_sends: {
+    id: ID,
+    connection_id: ID,
+    project_id: ID,
+    at: DATE,
+    kind: ETAT,
+    item_id: ID,
+    row_key: technique('identifiant de l’enregistrement dans l’outil'),
+    outcome: ETAT,
+    targets: technique('JSON des libellés de champs envoyés, sans valeur'),
+    cause: technique('cause écrite par Project OS, jamais le texte de l’outil'),
+    settled: ETAT,
   },
   connector_connections: {
     id: ID,

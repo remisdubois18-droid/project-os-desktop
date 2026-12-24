@@ -26,7 +26,7 @@ export const REDMINE_DESCRIPTOR: RestSourceDescriptor = {
   family: 'Gestion de projet',
   baseUrl: { suggested: null, hint: 'Adresse de votre Redmine (par exemple https://redmine.mon-organisation.fr), sans « /issues.json ».' },
   auth: ['bearer'],
-  tokenHint: 'Adresse de base : celle de votre Redmine (par exemple https://redmine.mon-organisation.fr). Jeton : votre clé d’API Redmine (Mon compte, Clé d’accès API) ; l’administrateur de l’instance doit avoir activé « API REST ». Rien n’est renvoyé à Redmine.',
+  tokenHint: 'Adresse de base : celle de votre Redmine (par exemple https://redmine.mon-organisation.fr). Jeton : votre clé d’API Redmine (Mon compte, Clé d’accès API) ; l’administrateur de l’instance doit avoir activé « API REST ». La lecture n’écrit rien dans Redmine ; le renvoi, à activer ensuite, demande des droits d’écriture.',
   tokenHeader: 'X-Redmine-API-Key',
   resource: {
     path: 'issues.json',

@@ -2,8 +2,8 @@
 
 [Retour au sommaire](README.md)
 
-Ce chapitre décrit comment relier un projet à des fichiers d’échange (tableur CSV ou Excel, agenda ICS), à des outils lus en
-lecture seule (Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps Server, Jira Cloud, Trello), à un serveur WebDAV ou
+Ce chapitre décrit comment relier un projet à des fichiers d’échange (tableur CSV ou Excel, agenda ICS), à des outils
+(Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps Server, Jira Cloud, Trello), à un serveur WebDAV ou
 CalDAV, à une messagerie, à Outlook et Microsoft 365, puis comment brancher des assistants d’IA. Jira Data Center et
 Microsoft Project Server n’ont pas de connexion directe : passez par l’import d’un fichier (voir le [chapitre 10](10-import.md)).
 
@@ -84,8 +84,8 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 ## Redmine (auto-hébergé)
 
-**Redmine** est le premier outil lu par connexion directe (« Depuis un outil »), en **lecture seule** : les demandes de votre
-instance (`/issues.json`) deviennent des objets du projet ; **rien n’est jamais renvoyé à Redmine**. Comme pour tous les outils de ce chapitre, vérifiez la compatibilité avec votre instance par **Tester la connexion**.
+**Redmine** est le premier outil lu par connexion directe (« Depuis un outil ») : les demandes de votre
+instance (`/issues.json`) deviennent des objets du projet ; la lecture n’écrit rien dans Redmine (pour renvoyer vos changements : dernière section de ce chapitre). Comme pour tous les outils de ce chapitre, vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté Redmine** : l’administrateur de l’instance active « Activer l’API REST » (Administration, Configuration,
    API) ; vous relevez votre **clé d’API** (Mon compte, Clé d’accès API).
@@ -137,9 +137,9 @@ réalisée.
 
 ## GitLab (auto-hébergé)
 
-**GitLab** (Community ou Enterprise, installé chez vous) se lit par connexion directe (« Depuis un outil »), en **lecture seule** : les
-tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; **rien n’est jamais renvoyé à
-GitLab**. Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
+**GitLab** (Community ou Enterprise, installé chez vous) se lit par connexion directe (« Depuis un outil ») : les
+tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; la lecture n’écrit rien dans
+GitLab (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
 
 1. **Prérequis côté GitLab** : créez un jeton d’accès (personnel, de projet ou de groupe) avec la portée **`read_api`**.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
@@ -155,8 +155,8 @@ Un refus (jeton inconnu ou accès au projet interdit) est rendu comme « accès 
 
 ## OpenProject (auto-hébergé)
 
-**OpenProject** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **lots de travaux**
-de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; **rien n’est jamais renvoyé à OpenProject**.
+**OpenProject** se lit comme Redmine par connexion directe (« Depuis un outil ») : les **lots de travaux**
+de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; la lecture n’écrit rien dans OpenProject (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté OpenProject** : l’administrateur autorise l’authentification **Basic** de l’API ; vous créez votre **clé
@@ -178,8 +178,8 @@ Basic de l’API et vos droits de voir les lots de travaux. Le secret se saisit 
 
 ## Azure DevOps Server (sur site)
 
-**Azure DevOps Server** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **éléments de
-travail** d'un projet de votre collection deviennent des objets du projet ; **rien n'est jamais renvoyé à Azure DevOps**.
+**Azure DevOps Server** se lit comme Redmine par connexion directe (« Depuis un outil ») : les **éléments de
+travail** d'un projet de votre collection deviennent des objets du projet ; la lecture n’écrit rien dans Azure DevOps (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre serveur par **Tester la connexion** : ce que le serveur ne documente pas peut varier
 d'une version à l'autre.
 
@@ -207,8 +207,8 @@ le coffre du poste »).
 
 ### Jira Cloud
 
-**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les tickets d’**un
-projet** de votre site deviennent des objets du projet ; **rien n’est jamais renvoyé à Jira**. Vérifiez la compatibilité avec votre site par **Tester la connexion**.
+**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil ») : les tickets d’**un
+projet** de votre site deviennent des objets du projet ; la lecture n’écrit rien dans Jira (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre site par **Tester la connexion**.
 
 1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
    votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
@@ -255,7 +255,7 @@ Un ticket est retrouvé par son numéro interne : il reste le même ticket s’i
 
 ### Trello
 
-**Trello** se lit par connexion directe (« Depuis un outil »), en **lecture seule** : **rien n’est jamais renvoyé à Trello**.
+**Trello** se lit par connexion directe (« Depuis un outil »). La lecture n’écrit rien dans Trello (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre compte par **Tester la connexion**.
 
 Trois connecteurs, un par ressource :
@@ -986,3 +986,45 @@ de plus de 15 Mo. Le message reste dans la boîte.
 
 **Limites.** Une invitation envoyée par Outlook s’annule dans Outlook. Une pièce reçue devient un document, elle ne se joint pas
 à une proposition.
+
+## Renvoyer vos changements vers l’outil
+
+Sans réglage, rien ne part de Project OS. Vous pouvez activer le **renvoi** pour une connexion à Jira Cloud, GitLab,
+OpenProject, Redmine, GitHub, Trello (cartes) ou Azure DevOps Server. GLPI se lit seulement. Ce renvoi est **testé sur serveur
+simulé** : essayez-le d’abord sur un projet d’essai de votre outil.
+
+1. Appliquez une première lecture. Le renvoi compare avec le dernier état échangé.
+2. Ouvrez **Synchroniser**, puis **Activer le renvoi vers…**. Cochez les champs permis.
+3. Vérifiez les **statuts** proposés. Un statut qui se relirait autrement n’est pas offert, et un statut sans correspondance ne
+   part jamais.
+4. Cliquez **Renvoyer vers…**. Project OS relit l’outil et montre chaque ligne : ancienne valeur, nouvelle valeur. Rien n’est
+   encore envoyé.
+5. **Conflit** : si la valeur a changé des deux côtés, choisissez « Envoyer ma valeur » ou « Garder celle de l’outil ».
+6. Cliquez **Envoyer**. Le résultat est dit ligne par ligne, après une relecture dans l’outil.
+
+**Renvoyez avant de lire.** L’outil reste maître à la lecture : appliquer une lecture remplace vos changements non renvoyés.
+
+**Issue inconnue.** Si la liaison coupe pendant un envoi, Project OS ne le refait jamais tout seul. La préparation suivante relit
+l’enregistrement et dit s’il est arrivé.
+
+**Créer dans l’outil.** Sous l’aperçu, « éléments absents » liste ce qui n’existe que dans Project OS. Ajoutez à l’envoi ceux que
+vous voulez créer. Si l’outil a déjà un enregistrement de même titre, vous choisissez de le relier ou de créer quand même.
+
+| Outil | Champs renvoyés | Droits à demander |
+| --- | --- | --- |
+| Jira Cloud | titre, statut, échéance, étiquettes | voir le projet, modifier et faire passer les tickets ; en créer |
+| GitLab | titre, ouvert ou fermé, début, échéance, étiquettes | jeton avec la portée `api` |
+| OpenProject | titre, statut, début, échéance | modifier les lots et leur statut ; en ajouter |
+| Redmine | titre, statut, début, échéance | modifier les demandes ; en ajouter |
+| GitHub | titre, ouvert ou fermé, étiquettes, responsable (identifiant GitHub) | « Issues » en écriture |
+| Trello | titre, description, liste, début, échéance | jeton « read » et « write » |
+| Azure DevOps Server | titre, statut, étiquettes | éléments de travail, lecture et écriture |
+
+**À savoir.**
+
+- Un jeton plus large se demande souvent au service informatique ou à l’administrateur de l’outil.
+- Ailleurs que dans GitHub, le responsable n’est pas renvoyé : l’outil demande un compte, et Project OS ne devine pas la personne.
+- Jira ne laisse passer que les changements de statut offerts par le ticket. Un autre est refusé dès l’aperçu.
+- Jira, Redmine, GitHub et Trello n’ont pas de numéro de révision : Project OS relit juste avant d’envoyer. Un changement fait
+  dans la même seconde peut lui échapper.
+- Une préparation relit 100 éléments au plus. Les réglages et la trace des envois restent sur ce poste, sans les valeurs.

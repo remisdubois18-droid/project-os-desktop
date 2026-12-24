@@ -471,6 +471,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0017_canaux': '842196335328e5d90bc527b5779209d92af10ea224552c9b45812074a2f91c12',
   // D-588 : compte de messagerie par compte, événement d'une invitation, pièces reçues ; ajout seul, aucune lecture.
   'connectors.0018_messagerie_comptes': '502028971f0ac7df156569f9ac770614b8421f177506e3b888cf09bc4af8954e',
+  // D-589 : réglages et trace du renvoi vers un outil ; tables créées vides, aucune lecture.
+  'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
 };
 
 /**
