@@ -18,6 +18,7 @@ import { Button } from '../../../components/ui';
 import { Sign } from '../../../components/icons';
 import { LateWords, blockedWords, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
+import { hasItemRight } from '../../../../core/domain/project-writable';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { dateOf, typeColor } from './common';
 import { ArchiveMention } from './KanbanArchivePanel';
@@ -73,7 +74,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
   const blocked = useMemo(() => blockedWords(def, ctx.items, today), [def, ctx.items, today]);
   // Glisser une date (BAO-26, étape 3) : gestionnaires et message rendus par `calendar-move/`.
-  const move = useCalendarMove(ctx);
+  const move = useCalendarMove(ctx, view.typeKeys);
 
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
@@ -105,9 +106,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const [addDay, setAddDay] = useState<string | null>(null);
   /** Types que la case peut créer : ceux de la vue qui ont une date ; les actions d'abord. */
   const addTypes = useMemo(
-    () => view.typeKeys.filter((k) => dateKeyOf(k) !== null).sort((a, b) => Number(isAction(b)) - Number(isAction(a))),
+    () => view.typeKeys.filter((k) => dateKeyOf(k) !== null && hasItemRight(ctx.project, def, k)).sort((a, b) => Number(isAction(b)) - Number(isAction(a))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view.typeKeys, def],
+    [view.typeKeys, def, ctx.project],
   );
   function dateKeyOf(typeKey: string): string | null {
     const roles = findType(def, typeKey)?.roles;

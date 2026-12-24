@@ -44,8 +44,11 @@ export type CardGestures = {
   pick: (item: Item) => void;
 };
 
+/** Gestes d'une carte : dans un projet partagé, ils dépendent aussi de son type (D-535). */
+export type CardRights = Pick<CardCommon, 'readOnly' | 'canLabel' | 'canArchive' | 'menu'>;
+
 /** Ce qu'une carte montre, hors de l'élément lui-même. */
-export interface CardFacts {
+export interface CardFacts extends Partial<CardRights> {
   overdue: boolean;
   blocked: { label: string; days: number | null } | undefined;
   datePassed: boolean;
@@ -79,7 +82,7 @@ export interface CardCommon {
   menu: readonly CardMenuKey[];
 }
 
-interface CardSlotProps extends CardFacts, CardCommon {
+interface CardSlotProps extends Omit<CardFacts, keyof CardRights>, CardCommon {
   item: Item;
   columnKey: string;
   dragging: boolean;

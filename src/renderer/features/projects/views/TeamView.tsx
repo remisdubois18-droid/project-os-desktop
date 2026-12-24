@@ -45,7 +45,7 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const set = (change: Partial<TeamDisplay>) => setDisplay({ ...display, ...change });
   const monday = weekOf(display.anchor ?? today).monday;
   const isos = useMemo(() => Array.from({ length: display.weeks * 7 }, (_, k) => shiftDays(monday, k)), [monday, display.weeks]);
-  const move = useCalendarMove(ctx, T.TEAM_HINT);
+  const move = useCalendarMove(ctx, view.typeKeys, T.TEAM_HINT);
   const { calendars, failed } = useProjectCalendars(ctx.project.id);
   const directory = usePeople();
   const others = useQuery(() => (display.others ? readOtherTasks(ctx.project.id) : Promise.resolve([])), [display.others, ctx.project.id]);
@@ -128,12 +128,12 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         data-item-ref={item.ref}
         aria-label={T.barName(item.ref, item.title, task.person, formatDateFr(task.start), formatDateFr(task.end), word)}
         title={`${item.ref} — ${item.title}\n${formatDateFr(task.start)} → ${formatDateFr(task.end)}`}
-        draggable={move.can}
+        draggable={move.canMove(item)}
         onClick={() => ctx.openItem(item.id)}
         onKeyDown={(e) => onKey(e, item, rowIndex)}
         onDragStart={(e) => {
           const track = e.currentTarget.closest<HTMLElement>('.team-track');
-          if (!move.can || !track) return e.preventDefault();
+          if (!move.canMove(item) || !track) return e.preventDefault();
           held.current = { item, day: dayAt(track, e.clientX) };
           e.dataTransfer.effectAllowed = 'move';
           e.dataTransfer.setData(DRAG, item.id);
