@@ -18,7 +18,6 @@ import type { GestureResult } from '../../../shared/gestures';
 import { locationOf } from '../../../shared/location';
 import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
 import { relationOf } from '../../../util/folder-relation';
-import { AWAITED_CONTENTS_TABLE } from '../../../workspace/awaited-contents';
 import { DOCUMENT_USES, originalContents } from '../../../workspace/document-contents';
 import { documentsFolderOf, insideWorkspace, resolveDocumentPath } from '../../../workspace/integrity';
 import { citeTaken, keepContent } from '../../../workspace/keep-content';
@@ -174,31 +173,6 @@ export class TeamFiles {
     return true;
   }
 
-  /**
-   * Note les fichiers que cet ordinateur a lui-même mis dans un projet, et ceux qui viendront de l'équipe : ni perdus, ni abîmés, pas encore
-   * arrivés. Un partage arrêté avant l'arrivée les laisse notés. Un fichier que cet ordinateur a eu n'est jamais « en chemin » : s'il manque, il est perdu,
-   * et le contrôle des fichiers doit le dire. Écrit seulement ce qui change.
-   */
-  private writeStates(scopes: readonly Followed[]): void {
-    const { db } = this.s;
-    this.s.tx(() => noteOurs(db));
-    const missing = new Map<string, { size: number; coming: number }>();
-    for (const { project, files } of scopes) {
-      for (const file of files) if (!this.away.has(file.sha256) && !isKnown(db, project, file.sha256) && !this.isHere(file)) missing.set(file.sha256, { size: file.size, coming: 1 });
-    }
-    const known = new Map(db.all<{ content: string; size: number; coming: number }>(`SELECT content, size, coming FROM ${AWAITED_CONTENTS_TABLE}`).map((r) => [r.content, r]));
-    const cited = known.size > 0 ? this.cited() : new Set<string>();
-    const clear = new Set([...this.clear.keys()].map((at) => at.split(':')[0]!));
-    const isClear = (sha: string): boolean => clear.has(sha);
-    for (const [sha, { size }] of known) if (!missing.has(sha) && cited.has(sha) && !this.contents().holds(sha) && !isClear(sha) && !this.away.has(sha)) missing.set(sha, { size, coming: 0 });
-    const gone = [...known.keys()].filter((sha) => !missing.has(sha));
-    const changed = [...missing].filter(([sha, { coming }]) => known.get(sha)?.coming !== coming);
-    if (gone.length + changed.length === 0) return;
-    this.s.tx(() => {
-      for (const sha of gone) db.run(`DELETE FROM ${AWAITED_CONTENTS_TABLE} WHERE content = ?`, sha);
-      for (const [sha, { size, coming }] of changed) db.run(`INSERT INTO ${AWAITED_CONTENTS_TABLE} (content, size, coming) VALUES (?, ?, ?) ON CONFLICT (content) DO UPDATE SET coming = excluded.coming`, sha, size, coming);
-    });
-  }
   /** Tout ce que la base d'ici cite encore, dans un projet partagé ou non. */
   private cited(): Set<string> {
     return new Set(this.s.db.all<{ sha256: string }>('SELECT sha256 FROM stored_contents UNION SELECT sha256 FROM card_files UNION SELECT sha256 FROM meeting_attachments').map((r) => r.sha256));
@@ -238,9 +212,8 @@ export class TeamFiles {
     this.moved = 0;
     await this.findClear(seen.scopes, signal);
     seen = await local(() => {
-      const now = this.look();
-      this.writeStates(now.scopes);
-      return now;
+      this.s.tx(() => noteOurs(this.s.db));
+      return this.look();
     });
     let later = false;
     let refused: unknown = null;
@@ -284,6 +257,7 @@ export class TeamFiles {
     if (this.isHere(file) && (await local(() => isKnown(this.s.db, scope.project, file.sha256)))) {
       // La taille annoncée n'est pas la sienne : cette ligne ne désigne aucun fichier.
       if ((this.here.get(file.sha256) ?? file.size) !== file.size) return true;
+      await this.share(signal, local, scope, file);
       return this.deposit(transport, signal, local, scope, file, there, places[0] ?? null, how.until);
     }
     // Un fichier d'ici, mis dans ce projet par quelqu'un d'autre, se traite comme un fichier absent : le prendre prouve qu'il l'a.
@@ -299,12 +273,28 @@ export class TeamFiles {
       }
     }
     if (refused !== null) {
-      // Il est peut-être bon, là où cet ordinateur ne lit pas : la demande part, et la lecture se refait sans attendre.
+      // Il est peut-être bon, là où cet ordinateur ne lit pas : la demande part, et la lecture se refait sans attendre. Une liste écartée pour de faux
+      // morceaux redeviendra bonne avec ceux d'un autre.
+      this.forgetBadLists(scope, file);
       const { key } = scope.current ?? places[0]!;
       if (!there.has(unreadableName(scope, file, key))) await this.ask(transport, signal, local, scope, file, key);
       throw refused;
     }
     return this.sayUnreadable(transport, signal, local, scope, file, (scope.current ?? places[0]!).key);
+  }
+
+  /** Deux lignes du même contenu, en clair à la place d'une seule : le magasin le donne aux deux. */
+  private async share(signal: AbortSignal, local: InBase, scope: Followed, file: Wanted): Promise<void> {
+    if (file.clear.length < 2 || this.contents().holds(file.sha256)) return;
+    const target = join(this.contents().privateDir(), `equipe-${file.sha256}`);
+    try {
+      const path = this.clear.get(sizedKey(file));
+      if (!path || (await this.bring(path, target, file.size, signal)) !== 'copied' || (await digestOf(target, signal)) !== file.sha256) return;
+      const taken = await this.contents().take(target, { stopped: () => this.s.isClosed });
+      await local(() => citeTaken(this.s, taken, () => this.s.tx(() => this.arrived(scope, file))));
+    } finally {
+      await removePrivate(target);
+    }
   }
 
   /* ---------------------------------------------------------------- Déposer */
@@ -571,8 +561,6 @@ export class TeamFiles {
 
   private arrived({ project }: Followed, file: Wanted): void {
     noteKnown(this.s.db, project, file.sha256);
-    // Effacé entre-temps : plus rien ne le cite, et `keepContent` le retire.
-    this.s.db.run(`DELETE FROM ${AWAITED_CONTENTS_TABLE} WHERE content = ?`, file.sha256);
     const items = this.s.db.all<{ id: string }>(
       'SELECT document_id AS id FROM document_versions WHERE sha256 = ? UNION SELECT item_id FROM card_files WHERE sha256 = ? UNION SELECT meeting_id FROM meeting_attachments WHERE sha256 = ?',
       file.sha256, file.sha256, file.sha256,

@@ -132,7 +132,8 @@ it('la réponse d’un ordinateur ne dit pas s’il a un fichier cité par un au
   for (const [i, c] of [present, absent].entries()) {
     const { files } = await bo.call('cardfile.add', { itemId: fiche, sourcePath: fichier(`l${i}.pdf`, `leurre ${i}`) });
     bo.marque();
-    bo.s.tx(() => bo.s.db.run('UPDATE card_files SET sha256 = ?, size = ? WHERE id = ?', empreinte(c), taille, files.at(-1)!.id));
+    const id = newId();
+    bo.s.tx(() => bo.s.db.run('INSERT INTO card_files (id, item_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) SELECT ?, item_id, project_id, file_name, replace(relative_path, id, ?), ?, ?, added_at, added_by FROM card_files WHERE id = ?', id, id, taille, empreinte(c), files.at(-1)!.id));
   }
   const demandes: string[] = [];
   await aLaPlace(bo, async ({ transport, signal, portee }) => {

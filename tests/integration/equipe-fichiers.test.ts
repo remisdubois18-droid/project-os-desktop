@@ -53,9 +53,9 @@ async function deposeFaux(o: Ordinateur, vrai: Uint8Array, faux: Uint8Array, mor
 /** Bo cite dans le projet partagé un fichier dont il ne connaît que l'empreinte et la taille. */
 async function cite(o: Ordinateur, itemId: string, vrai: Uint8Array, taille = vrai.length): Promise<string> {
   const { files } = await o.call('cardfile.add', { itemId, sourcePath: fichier('leurre.pdf', octets(10, 99)) });
-  const { id } = files.at(-1)!;
+  const id = newId();
   o.marque();
-  o.s.tx(() => o.s.db.run('UPDATE card_files SET sha256 = ?, size = ? WHERE id = ?', empreinte(vrai), taille, id));
+  o.s.tx(() => o.s.db.run('INSERT INTO card_files (id, item_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) SELECT ?, item_id, project_id, file_name, replace(relative_path, id, ?), ?, ?, added_at, added_by FROM card_files WHERE id = ?', id, id, taille, empreinte(vrai), files.at(-1)!.id));
   return id;
 }
 const relance = async (o: Ordinateur) => {
@@ -155,9 +155,9 @@ describe('Fichiers d’un projet partagé', () => {
     await ana.echange();
     expect(deposes()).toEqual([]);
     // Bo cite cette empreinte dans le projet partagé, sans avoir le fichier.
-    await cite(bo, fiche, secret);
+    const id = await cite(bo, fiche, secret);
     await tour(bo, ana, bo, ana);
-    expect(ana.s.db.get('SELECT sha256 FROM card_files WHERE project_id = ?', projet)).toEqual({ sha256: empreinte(secret) });
+    expect(ana.s.db.get('SELECT sha256 FROM card_files WHERE id = ?', id)).toEqual({ sha256: empreinte(secret) });
     expect(deposesPar(ana)).toEqual([]);
     expect(a(bo, empreinte(secret))).toBe(false);
     // Un faux dépôt de la bonne taille ne prouve rien.
@@ -165,8 +165,7 @@ describe('Fichiers d’un projet partagé', () => {
     await relance(ana);
     await tour(ana, bo, ana);
     // Ana retire la pièce : son propre Journal porte alors cette empreinte.
-    const id = (await ana.call('cardfile.list', { itemId: fiche })).files[0]?.id;
-    await ana.call('cardfile.remove', { id: id! });
+    await ana.call('cardfile.remove', { id });
     await cite(bo, fiche, secret);
     await tour(bo, ana, bo, ana);
     // Partagé de nouveau par Ana, le projet repart avec les lignes de Bo, écrites cette fois par elle.
@@ -176,7 +175,7 @@ describe('Fichiers d’un projet partagé', () => {
     await tour(ana, bo, ana);
     // Seul le leurre de Bo a pu voyager, jamais le fichier d'Ana.
     expect(a(bo, empreinte(secret))).toBe(false);
-    expect(ana.s.db.all('SELECT * FROM team_files_known')).toEqual([]);
+    expect(ana.s.db.all('SELECT 1 AS x FROM team_files_known WHERE content = ?', empreinte(secret))).toEqual([]);
     for (const f of deposesPar(ana)) expect(statSync(f).size).toBeLessThan(secret.length);
   });
 
@@ -206,10 +205,9 @@ describe('Fichiers d’un projet partagé', () => {
     await tour(ana, bo);
     await ana.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: (await profil('Modification')).id } }] });
     await tour(ana, bo);
-    bo.marque();
-    bo.s.tx(() => bo.s.db.run('UPDATE card_files SET size = ? WHERE id = ?', secret.length, id));
+    const juste = await cite(bo, fiche, secret);
     await tour(bo, ana, bo, ana, bo);
-    expect(ana.s.db.get('SELECT size FROM card_files WHERE id = ?', id)).toEqual({ size: secret.length });
+    expect(ana.s.db.all('SELECT size FROM card_files WHERE id IN (?, ?) ORDER BY size', id, juste)).toEqual([{ size: secret.length }, { size: secret.length + 7 }]);
     expect(a(bo, empreinte(secret))).toBe(false);
     expect(deposesPar(ana)).toEqual([]);
   });
@@ -285,7 +283,7 @@ describe('Fichiers d’un projet partagé', () => {
     expect(empreinte(lu(bo, empreinte(contenu)))).toBe(empreinte(contenu));
   });
 
-  it.each(['change son empreinte', 'efface sa pièce'])('un collègue qui %s après coup ne lève pas le doute', async (geste) => {
+  it('un collègue qui efface sa pièce après coup ne lève pas le doute', async () => {
     const { bo, projet, fiche } = await projetPartage();
     await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: (await profil('Suppression')).id } });
     await tour(ana, bo);
@@ -294,11 +292,7 @@ describe('Fichiers d’un projet partagé', () => {
     await tour(bo, ana);
     await ana.call('cardfile.add', { itemId: fiche, sourcePath: fichier('meme.pdf', secret) });
     await tour(ana, bo);
-    if (geste === 'efface sa pièce') await bo.call('cardfile.remove', { id });
-    else {
-      bo.marque();
-      bo.s.tx(() => bo.s.db.run('UPDATE card_files SET sha256 = ? WHERE id = ?', empreinte(octets(9, 22)), id));
-    }
+    await bo.call('cardfile.remove', { id });
     await tour(bo, ana, bo, ana, bo);
     // Le geste est bien arrivé : il ne reste que la pièce d’Ana, et son contenu n’est pas parti.
     expect(ana.s.db.get<{ n: number }>('SELECT count(*) AS n FROM card_files WHERE sha256 = ?', empreinte(secret))!.n).toBe(1);
@@ -489,6 +483,44 @@ describe('Fichiers d’un projet partagé', () => {
     expect(ana.s.db.get('SELECT 1 AS x FROM document_versions WHERE document_id = ? AND version = 2', id)).toBeDefined();
   });
 
+  it('un collègue ne change ni le contenu ni la taille de la pièce d’une autre personne', async () => {
+    const { bo, fiche } = await projetPartage();
+    const contenu = octets(3000, 46);
+    const { files } = await ana.call('cardfile.add', { itemId: fiche, sourcePath: fichier('plan.pdf', contenu) });
+    await tour(ana, bo);
+    bo.marque();
+    bo.s.tx(() => bo.s.db.run('UPDATE card_files SET size = 12, sha256 = ? WHERE id = ?', empreinte(octets(12, 47)), files[0]!.id));
+    await tour(bo, ana);
+    expect(ana.s.db.get('SELECT size, sha256 FROM card_files WHERE id = ?', files[0]!.id)).toEqual({ size: 3000, sha256: empreinte(contenu) });
+  });
+
+  it('un document privé cité par un collègue reste exigé par la sauvegarde', async () => {
+    const { bo, fiche } = await projetPartage();
+    const commun = join(env.root, 'commun');
+    mkdirSync(commun);
+    await ana.call('documents.setFolder', { folderPath: commun });
+    const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+    const contenu = octets(3000, 49);
+    await document(ana, prive, 'prive.txt', contenu);
+    await cite(bo, fiche, contenu);
+    await tour(bo, ana, bo, ana);
+    expect(requiredFiles(ana.s.db).map((f) => f.sha256)).toEqual([empreinte(contenu)]);
+    expect(a(bo, empreinte(contenu))).toBe(false);
+  });
+
+  it('dossier des documents commun : le même fichier importé par deux personnes s’ouvre des deux côtés', async () => {
+    const { bo, projet } = await projetPartage();
+    const commun = join(env.root, 'commun');
+    mkdirSync(commun);
+    await ana.call('documents.setFolder', { folderPath: commun });
+    const contenu = octets(3000, 50);
+    const sien = await document(ana, projet, 'a.txt', contenu);
+    await tour(ana, bo);
+    const autre = await document(bo, projet, 'b.txt', contenu);
+    await tour(bo, ana);
+    for (const documentId of [sien, autre]) expect(readFileSync((await ana.call('documents.pathToOpen', { documentId })).path)).toEqual(contenu);
+  });
+
   it('des milliers de pièces sur une même empreinte ne ralentissent pas le contrôle des fichiers', async () => {
     const { bo, projet, fiche } = await projetPartage();
     await ana.call('cardfile.add', { itemId: fiche, sourcePath: fichier('vrai.pdf', octets(3000, 28)) });
@@ -514,9 +546,9 @@ describe('Fichiers d’un projet partagé', () => {
     const contenu = octets(3000, 29);
     const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
     await document(ana, prive, 'prive.txt', contenu);
-    await cite(bo, fiche, contenu);
+    const sha256 = empreinte(contenu);
+    const owner = await cite(bo, fiche, contenu);
     await tour(bo, ana);
-    const { sha256, owner } = ana.s.db.get<{ sha256: string; owner: string }>('SELECT sha256, id AS owner FROM card_files')!;
     const by = { source: 'card_files', owner } as const;
     expect(awaitedState(ana.s.db, sha256, by)).toBe('coming');
     await ana.call('team.unshareProject', { projectId: projet });
