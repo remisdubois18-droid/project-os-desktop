@@ -48,7 +48,7 @@ describe('ce que l’écran dit : ce qu’il joue, ce qu’il ne joue pas', () =
     expect(view.NOT_SHOWN.join(' ')).toMatch(/rappels/);
     expect(view.NOT_SHOWN.join(' ')).toMatch(/crochets|clôture/);
     expect(view.NOT_SHOWN.join(' ')).toMatch(/colonnes/);
-    expect(plain(html)).toContain('Pour les alertes de la méthode, voyez l’onglet « Simulation ».');
+    expect(plain(html)).toContain('Pour les alertes de la méthode, voyez « Simulation », dans les réglages avancés.');
   });
   it('le tableau de l’essai n’est pas le vrai tableau, la fenêtre le dit', () => {
     expect(plain(html)).toContain('Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel.');
@@ -140,9 +140,9 @@ describe('compteurs (fonction pure)', () => {
 });
 
 describe('fenêtre : pied de page', () => {
-  it('« Fermer », « Continuer à modifier », « Publier… » et « Archiver ce brouillon… »', () => {
+  it('« Continuer à modifier », « Publier… » et « Archiver ce brouillon… »', () => {
     const text = plain(renderToStaticMarkup(createElement(TrialPanel, { def: simpleMethod_1_6_0, onClose: noop, onPublish: noop, onAbandon: noop })));
-    for (const label of ['Essayer ma méthode', 'Fermer', 'Continuer à modifier', 'Publier…', 'Archiver ce brouillon…']) expect(text).toContain(label);
+    for (const label of ['Essayer ma méthode', 'Continuer à modifier', 'Publier…', 'Archiver ce brouillon…']) expect(text).toContain(label);
   });
 });
 

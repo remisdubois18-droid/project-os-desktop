@@ -431,7 +431,7 @@ export function ProjectPage({
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
             {phases.data && (
               <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
-                <PhaseStepper overview={phases.data} />
+                <PhaseStepper overview={phases.data} phases={def.phases} />
               </SmallWindowGroup>
             )}
           </div>

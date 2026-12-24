@@ -22,6 +22,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Une carte créée depuis un modèle garde les champs encore valables. Les champs non repris et chaque raison d’un refus sont affichés.
 - Un tableau dont les éléments n’existent plus dans la méthode reste dans « Tableaux du projet », où vous pouvez le retirer.
 - Studio : la simulation signale une condition qui cite un statut ou un choix retiré. L’éditeur le montre au lieu d’un autre choix.
+- Studio : après un arrêt brutal, un brouillon non enregistré est proposé à la réouverture. Rien n’est repris sans votre accord.
+- Studio, étape retirée : ses documents et réunions attendus passent à l’étape voisine. La confirmation le dit, et « Annuler » les remet.
+- Studio, règles : une case à cocher se compare à Oui ou Non. « Est renseigné » et « n’est pas renseigné » s’ajoutent aux comparaisons.
+- Studio, statuts : le lien entre deux éléments se choisit dans une liste. Une condition qu’un autre passage rend sans effet est signalée.
+- Méthodes prêtes à l’emploi : une carte par méthode, la plus récente. Les versions plus anciennes sont repliées dessous.
+- Compte rendu : une section peut lister les décisions et les actions issues de la réunion, quel que soit le sens du lien.
+- La couleur donnée à une étape se voit dans la frise du Studio et en haut du projet. Un nombre s’écrit partout avec une virgule.
 - « Essayer ma méthode » garde votre saisie quand une carte est refusée ou quand vous changez de type.
 - Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.
 - Vues : une méthode peut limiter une vue à une période, par exemple les échéances des 30 prochains jours, retards compris ou non.

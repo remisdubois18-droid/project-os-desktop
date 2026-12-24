@@ -69,7 +69,7 @@ describe('calcul', () => {
     const order = (dir: 1 | -1) => viewRows(def, v, lots, { ...DEFAULT_VIEW_TABLE_OPTIONS, sort: { key: 'rollup.budget', dir } }, cells).map((i) => i.id);
     expect(order(-1)).toEqual(['l3', 'l1', 'l2']);
     expect(order(1)).toEqual(['l1', 'l3', 'l2']);
-    expect(viewTable(def, v, lots, DEFAULT_VIEW_TABLE_OPTIONS, cells).rows[0]!.cells).toEqual(['L1', 'l1', '0.3', '33.33']);
+    expect(viewTable(def, v, lots, DEFAULT_VIEW_TABLE_OPTIONS, cells).rows[0]!.cells).toEqual(['L1', 'l1', '0,3', '33,33']);
   });
   it('proposé parmi les informations d’une carte, sans être montré d’office', () => {
     expect(extraFieldChoices(def, ['lot'])).toContainEqual({ key: 'rollup.budget', label: 'Budget des actions' });

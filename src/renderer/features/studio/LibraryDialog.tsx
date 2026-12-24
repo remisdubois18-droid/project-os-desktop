@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { METHOD_LIBRARY, type MethodLibraryEntry } from '../../../core/methods/library';
 import { libraryEntryState, librarySummary, type LibraryEntryState } from '../../../core/studio/library';
+import { compareSemver } from '../../../core/domain/semver';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Modal } from '../../components/ui';
@@ -18,6 +19,10 @@ const STATE_LABELS: Record<LibraryEntryState, { text: string; tone: string }> = 
   deprecated: { text: 'Dans l’Espace de travail, archivée', tone: 'warning' },
   key_taken: { text: 'Nom court déjà utilisé par une méthode de l’Espace de travail', tone: 'warning' },
 };
+
+/** La version la plus récente de chaque méthode ; les autres restent, repliées. */
+const LATEST = METHOD_LIBRARY.filter((e) => !METHOD_LIBRARY.some((o) => o.definition.key === e.definition.key && compareSemver(o.definition.version, e.definition.version) > 0));
+const OLDER = METHOD_LIBRARY.filter((e) => !LATEST.includes(e));
 
 /** État de chaque entrée : catalogue de l'espace, puis contenu comparé quand la même clé et version existent. */
 async function readStates(methods: MethodVersionSummary[]): Promise<LibraryEntryState[]> {
@@ -59,7 +64,7 @@ function EntryCard({ entry, state, failed, busy, onAdd, onReinstate }: {
         <li>Réunions : {summary.meetings.join(', ') || 'type générique'}</li>
         <li>{plural(summary.starters, 'élément de départ proposé, décochable,', 'éléments de départ proposés, décochables,', 'Aucun élément de départ proposé')} à la création d’un projet</li>
       </ul>
-      <details className="studio-details">
+      <details className="library-older">
         <summary>Description complète</summary>
         <p className="small">{def.description}</p>
       </details>
@@ -143,6 +148,17 @@ export function LibraryDialog({
     }
   };
 
+  const card = (entry: MethodLibraryEntry) => (
+    <EntryCard
+      key={`${entry.definition.key}@${entry.definition.version}`}
+      entry={entry}
+      state={states?.[METHOD_LIBRARY.indexOf(entry)]}
+      failed={states === null && error !== null}
+      busy={busy || states === null}
+      onAdd={() => void add(entry)}
+      onReinstate={() => void reinstate(entry)}
+    />
+  );
   return (
     <Modal title="Méthodes prêtes à l’emploi" onClose={onClose} wide footer={<Button onClick={onClose}>Fermer</Button>}>
       <ErrorBanner error={error} />
@@ -150,20 +166,17 @@ export function LibraryDialog({
         Méthodes complètes — actions, décisions, réunions, documents, risques, budget, charge, étapes et jalons — à ajouter à l’Espace de travail pour démarrer tout de suite.
         Toutes leurs valeurs sont des exemples, modifiables en copiant la méthode ; aucune n’est une règle de votre organisation.
       </p>
+      <p className="small muted">Les deux méthodes déjà fournies suivent aussi les hypothèses, la prochaine revue d’un risque et la date limite d’une décision. Celles de cette liste n’ont pas ces trois suivis.</p>
       <p className="small muted">L’ajout est définitif (une version ajoutée peut ensuite être archivée).</p>
       <ul className="studio-list" aria-label="Méthodes prêtes à l’emploi">
-        {METHOD_LIBRARY.map((entry, i) => (
-          <EntryCard
-            key={`${entry.definition.key}@${entry.definition.version}`}
-            entry={entry}
-            state={states?.[i]}
-            failed={states === null && error !== null}
-            busy={busy || states === null}
-            onAdd={() => void add(entry)}
-            onReinstate={() => void reinstate(entry)}
-          />
-        ))}
+        {LATEST.map(card)}
       </ul>
+      <details className="library-older">
+        <summary>{plural(OLDER.length, 'version plus ancienne', 'versions plus anciennes')}</summary>
+        <ul className="studio-list" aria-label="Versions plus anciennes">
+          {OLDER.map(card)}
+        </ul>
+      </details>
     </Modal>
   );
 }

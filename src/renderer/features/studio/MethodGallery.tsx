@@ -106,9 +106,9 @@ const ADD_NOTE_ID = 'gallery-add-note';
 function Cards({ section, onAction }: { section: GallerySection; onAction: (card: GalleryCard, action: CardAction) => void }) {
   return (
     <>
-      {/* Audit de simplicité (S4, D-448) : l'avertissement reste lu par chaque « Ajouter … à l’espace » (aria-describedby), sans être affiché. */}
+      {/* Audit de simplicité (S4, D-448) : l'ajout est définitif, l'écran le dit ; chaque « Ajouter … à l’espace » le relit (aria-describedby). */}
       {section.addNote && (
-        <p className="muted small" id={ADD_NOTE_ID} hidden>
+        <p className="muted small" id={ADD_NOTE_ID}>
           {GALLERY.addNote}
         </p>
       )}

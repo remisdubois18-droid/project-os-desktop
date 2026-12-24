@@ -355,14 +355,42 @@ function renewElementIds(phase: PhaseDef, taken: readonly string[]): void {
 export interface RemovedStep {
   step: PhaseDef;
   index: number;
+  /** Documents et réunions attendus de l'étape, passés à l'étape voisine (`heir`) ; `point` : le point de validation qui les demandait. */
+  attached?: { heir: string | null; items: { id: string; point?: string | undefined }[] };
 }
 
-/** Retire une étape ; `removed` est `null` si la clé est inconnue. Rien d'autre n'est modifié. */
+type Expected = { id: string; phase: string | null; point?: string | undefined };
+function mapExpected(def: MethodDefinition, change: <T extends Expected>(x: T) => T): MethodDefinition {
+  return { ...def, ...(def.deliverables ? { deliverables: def.deliverables.map(change) } : {}), ...(def.expectedMeetings ? { expectedMeetings: def.expectedMeetings.map(change) } : {}) };
+}
+
+/** Étape qui reçoit les documents et réunions attendus d'une étape retirée : la suivante, sinon la précédente ; `null` : la fin du projet. */
+export function stepHeir(def: MethodDefinition, key: string): PhaseDef | null {
+  const i = def.phases.findIndex((p) => p.key === key);
+  return i < 0 ? null : (def.phases[i + 1] ?? def.phases[i - 1] ?? null);
+}
+
+/**
+ * Retire une étape ; `removed` est `null` si la clé est inconnue. Ses documents et réunions attendus passent à l'étape voisine : restés sur une
+ * étape disparue, ils empêcheraient de publier sans se voir nulle part. Rien d'autre n'est modifié.
+ */
 export function removeStep(def: MethodDefinition, key: string): { def: MethodDefinition; removed: RemovedStep | null } {
   const index = def.phases.findIndex((p) => p.key === key);
   const step = def.phases[index];
   if (!step) return { def, removed: null };
-  return { def: { ...def, phases: def.phases.filter((_, i) => i !== index) }, removed: { step: structuredClone(step), index } };
+  const heir = stepHeir(def, key)?.key ?? null;
+  const items = [...(def.deliverables ?? []), ...(def.expectedMeetings ?? [])].filter((x) => x.phase === key).map((x) => ({ id: x.id, ...(x.point ? { point: x.point } : {}) }));
+  const next = { ...def, phases: def.phases.filter((_, i) => i !== index) };
+  const removed: RemovedStep = { step: structuredClone(step), index, ...(items.length > 0 ? { attached: { heir, items } } : {}) };
+  if (items.length === 0) return { def: next, removed };
+  return {
+    def: mapExpected(next, (x) => {
+      if (x.phase !== key) return x;
+      const { point: _point, ...rest } = x;
+      return { ...rest, phase: heir } as typeof x;
+    }),
+    removed,
+  };
 }
 
 /**
@@ -375,7 +403,15 @@ export function restoreStepKeyed(def: MethodDefinition, removed: RemovedStep | n
   const taken = def.phases.some((p) => p.key === removed.step.key);
   const step: PhaseDef = taken ? { ...structuredClone(removed.step), key: uniqueStepKey(removed.step.label || removed.step.key, def.phases, usedKeys) } : structuredClone(removed.step);
   const at = Math.min(removed.index, def.phases.length);
-  return { def: { ...def, phases: [...def.phases.slice(0, at), step, ...def.phases.slice(at)] }, key: step.key, renamed: taken };
+  const back = { ...def, phases: [...def.phases.slice(0, at), step, ...def.phases.slice(at)] };
+  const moved = removed.attached;
+  if (!moved) return { def: back, key: step.key, renamed: taken };
+  // Un document déplacé ou rattaché depuis par la personne reste où il est.
+  const restored = mapExpected(back, (x) => {
+    const was = moved.items.find((i) => i.id === x.id);
+    return was && x.phase === moved.heir && x.point === undefined ? { ...x, phase: step.key, ...(was.point ? { point: was.point } : {}) } : x;
+  });
+  return { def: restored, key: step.key, renamed: taken };
 }
 
 export function restoreStep(def: MethodDefinition, removed: RemovedStep | null, usedKeys: readonly string[] = []): MethodDefinition {

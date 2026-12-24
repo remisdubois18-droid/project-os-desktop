@@ -38,6 +38,18 @@ export function matchingTransitions(workflow: WorkflowDef, from: string | null, 
   );
 }
 
+/** Passage sans condition qui couvre déjà celui-ci : ses conditions n'arrêtent alors personne (un seul passage permis suffit). `null` : aucun. */
+export function openPassage(workflow: WorkflowDef, t: TransitionDef): TransitionDef | null {
+  if (!t.conditions?.length) return null;
+  const covers = (u: TransitionDef) =>
+    u !== t &&
+    u.to === t.to &&
+    !u.conditions?.length &&
+    (u.from === '*' || (t.from !== '*' && t.from.every((k) => u.from.includes(k)))) &&
+    (!u.typeKeys || (t.typeKeys?.every((k) => u.typeKeys!.includes(k)) ?? false));
+  return workflow.transitions?.find(covers) ?? null;
+}
+
 export function checkTransition(
   workflow: WorkflowDef,
   subject: ConditionSubject,
@@ -49,9 +61,9 @@ export function checkTransition(
 ): TransitionCheck {
   const labels = stateLabels(workflow);
   const target = workflow.states.find((s) => s.key === to);
-  if (!target) return { allowed: false, reasons: [`État inconnu : ${to}.`], transition: null, commentRequired: false, derogable: false };
+  if (!target) return { allowed: false, reasons: [`Statut inconnu : ${to}.`], transition: null, commentRequired: false, derogable: false };
   if (subject.state === to) {
-    return { allowed: false, reasons: [`L’élément est déjà à l’état « ${target.label} ».`], transition: null, commentRequired: false, derogable: false };
+    return { allowed: false, reasons: [`L’élément est déjà au statut « ${target.label} ».`], transition: null, commentRequired: false, derogable: false };
   }
   if (!workflow.transitions) return { allowed: true, reasons: [], transition: null, commentRequired: false, derogable: false };
 

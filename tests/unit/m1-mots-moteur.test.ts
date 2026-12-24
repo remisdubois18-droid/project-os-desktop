@@ -40,12 +40,12 @@ describe('checkTransition : phrases du moteur', () => {
 
   it('état inconnu : phrase inchangée', () => {
     const r = checkTransition(WORKFLOW, subject('a_faire'), 'nulle_part');
-    expect(r).toEqual({ allowed: false, reasons: ['État inconnu : nulle_part.'], transition: null, commentRequired: false, derogable: false });
+    expect(r).toEqual({ allowed: false, reasons: ['Statut inconnu : nulle_part.'], transition: null, commentRequired: false, derogable: false });
   });
 
   it('déjà à l’état : « L’élément … »', () => {
     const r = checkTransition(WORKFLOW, subject('a_faire'), 'a_faire');
-    expect(r).toEqual({ allowed: false, reasons: ['L’élément est déjà à l’état « À faire ».'], transition: null, commentRequired: false, derogable: false });
+    expect(r).toEqual({ allowed: false, reasons: ['L’élément est déjà au statut « À faire ».'], transition: null, commentRequired: false, derogable: false });
     sansMot(r.reasons);
   });
 
@@ -210,7 +210,7 @@ describe('décisions d’éléments (E1) : mêmes décisions, mots du moteur', (
   it('decideTransition : déjà à l’état, non prévu, exception, commentaire', () => {
     const move = (state: string | null, to: string, over: Partial<Parameters<typeof decideTransition>[0]> = {}) =>
       decideTransition({ workflow: WORKFLOW, type: TYPE, item: { title: 'T', state, fields: {} }, to, ...over });
-    expect(move('a_faire', 'a_faire')).toEqual({ allowed: false, message: 'L’élément est déjà à l’état « À faire ».', reasons: ['L’élément est déjà à l’état « À faire ».'], derogable: false });
+    expect(move('a_faire', 'a_faire')).toEqual({ allowed: false, message: 'L’élément est déjà au statut « À faire ».', reasons: ['L’élément est déjà au statut « À faire ».'], derogable: false });
     expect(move('en_cours', 'a_faire')).toMatchObject({ allowed: false, message: 'Le passage de « En cours » à « À faire » n’est pas prévu par les statuts du type.', derogable: false });
     expect(move('en_cours', 'termine')).toMatchObject({ allowed: false, reasons: ['Le responsable est obligatoire.'], derogable: true });
     expect(move('en_cours', 'termine', { derogation: { reason: 'Urgence' } })).toEqual({
