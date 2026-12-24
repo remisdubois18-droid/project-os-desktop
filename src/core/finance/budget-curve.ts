@@ -16,6 +16,8 @@ export interface BudgetCurve {
   forecast: (number | null)[];
   /** Montants sans date, par mesure. */
   undated: { planned: number; committed: number; actual: number };
+  /** Commandé et payé datés après le mois en cours, pas encore dessinés. */
+  later: { committed: number; actual: number };
 }
 
 const cents = (n: number | null | undefined) => Math.round((n ?? 0) * 100);
@@ -62,6 +64,7 @@ export function computeBudgetCurve(summary: BudgetSummary, today: string): Budge
   if (months.length < 2) return null;
   const upTo = (list: Dated[], m: string) => list.reduce((n, d) => (d.month !== null && d.month <= m ? n + d.amount : n), 0) / 100;
   const undated = (list: Dated[]) => list.reduce((n, d) => (d.month === null ? n + d.amount : n), 0) / 100;
+  const after = (list: Dated[]) => list.reduce((n, d) => (d.month !== null && d.month > now ? n + d.amount : n), 0) / 100;
   // Reste à payer d'une ligne : au mois prévu s'il est à venir, sinon au mois en cours.
   const toCome: Dated[] = lines
     .map((l) => ({ month: monthOf(l.plannedDate ?? l.date) ?? now, amount: Math.max(0, cents(l.forecast) - cents(l.actual)) }))
@@ -73,6 +76,7 @@ export function computeBudgetCurve(summary: BudgetSummary, today: string): Budge
     committed: months.map((m) => (m <= now ? upTo(committed, m) : null)),
     actual: months.map((m) => (m <= now ? upTo(actual, m) : null)),
     forecast: months.map((m) => (m < now ? null : Math.round((paidTotal + upTo(toCome, m)) * 100) / 100)),
+    later: { committed: after(committed), actual: after(actual) },
     undated: { planned: undated(planned), committed: undated(committed), actual: undated(actual) },
   };
 }

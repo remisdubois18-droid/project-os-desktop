@@ -17,7 +17,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import type { ModuleDeadline } from '../reminders/module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from '../reminders/work';
 import { resolveRisksConfig } from '../risks/config';
-import { cellScore, levelOf, optionOf, scale } from '../risks/register';
+import { cellScore, isOpportunity, levelOf, optionOf, scale } from '../risks/register';
 import { resolveRaidConfig, type RaidConfig, type RaidRiskReviewConfig } from './config';
 import { isOpenRow } from './overview';
 
@@ -39,6 +39,7 @@ export function residualOf(def: MethodDefinition, risks: RisksConfig, review: Ra
   const type = findType(def, item.typeKey);
   const cfg = risks.types.find((t) => t.typeKey === review.typeKey);
   if (!type || !cfg) return NONE;
+  if (isOpportunity(cfg, item.fields)) return NONE;
   const fieldOf = (k: string) => type.fields.find((f) => f.key === k);
   const p = optionOf(scale(fieldOf(cfg.probabilityField)), item.fields[review.residualProbabilityField]);
   const i = optionOf(scale(fieldOf(cfg.impactField)), item.fields[review.residualImpactField]);

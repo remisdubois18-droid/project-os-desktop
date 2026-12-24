@@ -159,7 +159,9 @@ export interface SavingLine {
   plannedField: string;
   planned: number;
   rev: number;
-  /** Peut porter l'économie : prévu ≥ montant (la baisse ne rend jamais le prévu négatif). */
+  /** D-571 : ce qui peut être retiré, virements validés compris : jamais plus que le prévu saisi, ni que le prévu actuel. */
+  available: number;
+  /** Peut porter l'économie : `available` ≥ montant (la baisse ne rend jamais le prévu négatif). */
   canGive: boolean;
 }
 
@@ -173,6 +175,7 @@ export function savingLineCandidates(
   setup: { types: readonly BudgetLineType[] },
   items: readonly Pick<Item, 'id' | 'ref' | 'title' | 'typeKey' | 'state' | 'fields' | 'rev' | 'deletedAt'>[],
   amount: number,
+  transferred: ReadonlyMap<string, number> = new Map(),
 ): SavingLine[] {
   const out: SavingLine[] = [];
   for (const i of items) {
@@ -184,7 +187,8 @@ export function savingLineCandidates(
     const planned = i.fields[t.plannedField];
     if (typeof planned !== 'number' || !Number.isFinite(planned)) continue;
     if (stateCategory(def, i.typeKey, i.state) === 'cancelled') continue;
-    out.push({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, plannedField: t.plannedField, planned, rev: i.rev, canGive: planned >= amount });
+    const available = roundCents(Math.min(planned, planned + (transferred.get(i.id) ?? 0)));
+    out.push({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, plannedField: t.plannedField, planned, rev: i.rev, available, canGive: available >= amount });
   }
   return out;
 }

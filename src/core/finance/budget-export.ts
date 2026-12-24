@@ -31,6 +31,7 @@ import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-w
 import { linkedPiecesText } from './budget';
 import { paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
+import { riskLevelText } from '../risks/register';
 import { formatMoney, roundAmount } from './format';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
@@ -412,7 +413,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       rows: r.rows.map((row) => [
         text(row.ref),
         text(row.title),
-        text(row.level?.label ?? 'Non coté'),
+        text(riskLevelText(row)),
         numeric(row.score),
         text(row.owner),
         text(row.stateLabel),
