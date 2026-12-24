@@ -109,7 +109,7 @@ export function etat(p: Poste, scope: TeamScope): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {};
   const key = teamScopeKey(scope);
   for (const t of p.changes.catalog.tables) {
-    if (t.scope !== (scope.kind === 'team' ? 'team' : 'project')) continue;
+    if (t.scope !== scope.kind) continue;
     const lignes = p.s.db.all<Record<string, string | number | null>>(`SELECT * FROM ${t.name}`).flatMap((r) => {
       const k = JSON.stringify(t.key.map((c) => r[c]));
       if (!p.changes.register.knows(key, t.name, k)) return [];

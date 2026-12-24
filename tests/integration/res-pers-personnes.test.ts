@@ -166,7 +166,7 @@ describe('RES-PERS : propre au poste', () => {
   it('le module déclare ses tables propres au poste (RES-PERS2 : les refus mémorisés aussi) et aucune méthode captée', async () => {
     const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
     const m = BACKEND_MODULES.find((x) => x.id === 'people')!;
-    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'] });
+    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_cited', 'people_distinct'] });
     expect(m.tableScopes).toBeUndefined();
   });
 });

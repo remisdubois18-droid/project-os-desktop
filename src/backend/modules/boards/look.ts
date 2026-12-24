@@ -29,7 +29,7 @@ import {
 } from '../../../core/domain/board-look';
 import { isLabelColor, displayColor } from '../../../core/domain/labels';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import type { PersonNameHolder } from '../../../core/people/fields';
+import type { PersonNameHolder, ProjectFilter } from '../../../core/people/fields';
 import { hasInvisibleChar } from '../../../core/domain/text';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -272,12 +272,12 @@ export class ViewPersonNames implements PersonNameHolder {
     return this.rows(name).length;
   }
 
-  replace(from: string, to: string, correlationId: string): number {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     for (const r of this.rows(from)) {
       const filter = r.config.filter!;
       const people = [...new Set(filter.people.map((p) => (sameName(p, from) ? to : p)))];
-      if (JSON.stringify(people) === JSON.stringify(filter.people) || this.s.handedBack(r.projectId)) continue;
+      if (JSON.stringify(people) === JSON.stringify(filter.people) || this.s.handedBack(r.projectId) || within?.(r.projectId) === false) continue;
       this.s.projects.assertLentConfirmed({ id: r.projectId });
       this.s.db.run('UPDATE board_views SET config = ?, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...r.config, filter: { ...filter, people } }), this.s.now(), this.s.actor.name, r.id);
       this.s.record({ projectId: r.projectId, entityKind: 'board', entityId: r.projectId, action: 'board.viewSaved', data: { summary: `Affichage « ${r.name} » : « ${from} » renommée « ${to} »` }, correlationId });

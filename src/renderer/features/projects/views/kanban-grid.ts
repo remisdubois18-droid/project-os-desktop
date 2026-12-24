@@ -3,7 +3,7 @@
  * pures : la grille à dessiner, et ce qu'un dépôt dans une de ses cases change sur la carte.
  */
 import type { Item } from '../../../../core/contracts/entities';
-import { axisGroups, groupKeysOf, mergeChanges, planAxisChange, type AxisCard, type AxisChange, type AxisContext, type AxisGroup, type BoardAxis } from '../../../../core/domain/board-axes';
+import { axisGroups, groupKeysOf, manyGroups, mergeChanges, planAxisChange, type AxisCard, type AxisChange, type AxisContext, type AxisGroup, type BoardAxis } from '../../../../core/domain/board-axes';
 import { orderColumn } from './kanban-order';
 import type { ShownColumn } from './kanban-scope';
 import { publishLabelPosed } from './rules-events';
@@ -33,6 +33,8 @@ export interface BoardGrid {
   lanesAxis: BoardAxis | null;
   columnsAxis: BoardAxis | null;
   columns: GridColumn[];
+  /** Une carte peut paraître dans plusieurs lignes : étiquettes, ou personnes citées (D-613). */
+  spread: boolean;
   /** Une seule ligne, sans titre, quand seules les colonnes changent. */
   lanes: GridLane[];
 }
@@ -59,6 +61,7 @@ export function buildGrid(args: { shownColumns: readonly ShownColumn[]; lanes: B
   return {
     lanesAxis: args.lanes,
     columnsAxis: args.columns,
+    spread: manyGroups(args.lanes, ctx),
     columns,
     lanes: lanes.map((lane) => {
       const own = new Set(lane.shown.map((i) => i.id));

@@ -2,6 +2,7 @@
 import { TEAM_LIMITS, type TeamCell, type TeamRow, type TeamScope } from '../../../../core/contracts/team';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import type { Catalog, ExchangedTable } from './catalog';
+import { projectOf } from './time-scope';
 
 /** `later` : écrit par une version plus récente ; le lot attend la mise à jour de ce poste. `wrong` : à refuser. */
 export type RowsProblem = 'later' | 'wrong';
@@ -30,14 +31,15 @@ export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly T
 const NAMES_FOLDER = new Set(['items', 'document_versions', 'document_templates', 'document_template_versions', 'card_files', 'meeting_attachments']);
 
 function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unknown: RowsProblem, highest: number): RowsProblem | null {
-  if (!(scope.kind === 'team' ? table.scope === 'team' : scope.kind === 'project' && table.scope === 'project')) return unknown;
+  if (table.scope !== scope.kind) return unknown;
+  const project = projectOf(scope);
   if (row.key.length !== table.key.length) return 'wrong';
-  if (table.name === 'projects' && scope.kind === 'project' && row.key[0] !== scope.id) return 'wrong';
+  if (table.name === 'projects' && row.key[0] !== project) return 'wrong';
   const direct = table.paths[0] && !table.paths[0].via && table.name !== 'projects' ? table.paths[0].column : null;
   // Un projet partagé ne quitte l'équipe qu'effacé pour de bon ; le Journal ne perd pas de ligne.
   if (row.kind === 'delete' && (table.name === 'projects' || table.name === 'events')) return 'wrong';
   // La clé porte parfois le projet : une ligne d'un autre projet n'a rien à faire ici.
-  if (direct !== null && scope.kind === 'project' && table.key.includes(direct) && row.key[table.key.indexOf(direct)] !== scope.id) return 'wrong';
+  if (direct !== null && table.key.includes(direct) && row.key[table.key.indexOf(direct)] !== project) return 'wrong';
   const whole = new Map<string, TeamCell>();
   for (const cell of row.cells) {
     if (!table.columns.includes(cell.column)) return unknown;
@@ -52,7 +54,7 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
     return cell && 'value' in cell ? cell.value : undefined;
   };
   if (table.key.some((c, i) => value(c) !== row.key[i])) return 'wrong';
-  return direct !== null && scope.kind === 'project' && value(direct) !== scope.id ? 'wrong' : null;
+  return direct !== null && value(direct) !== project ? 'wrong' : null;
 }
 
 /** Un nombre plus grand n'est pas une saisie : il empêcherait de donner le numéro ou le rang suivant. */

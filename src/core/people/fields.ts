@@ -138,10 +138,14 @@ export interface PersonUsage {
  * fiche est citée et réécrit son nom après un renommage ou une fusion, sans importer le noyau. Sans noyau : rien n'est cité ni réécrit.
  */
 export const PERSON_NAMES_SERVICE = 'core.personNames';
+export type ProjectFilter = (projectId: string) => boolean;
 export interface PersonNamesPort {
   usage(name: string): PersonUsage;
-  /** Réécrit `from` en `to` dans tous les champs « personne » (dans la transaction en cours) ; un événement par élément ou projet changé. */
-  replace(from: string, to: string, correlationId: string): PersonUsage;
+  /**
+   * Réécrit `from` en `to` dans tous les champs « personne » (dans la transaction en cours) ; un événement par élément ou projet changé.
+   * `within` : seulement dans ces projets (D-539, projets partagés que la personne peut modifier).
+   */
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): PersonUsage;
 }
 export const NO_PERSON_NAMES: PersonNamesPort = { usage: () => ({ items: 0, projects: 0 }), replace: () => ({ items: 0, projects: 0 }) };
 
@@ -168,8 +172,8 @@ export interface PersonNameHolder {
   /** Ce que compte `usage`, au singulier et au pluriel (« rôle de projet », « rôles de projet »). */
   readonly what: readonly [string, string];
   usage(name: string): number;
-  /** Réécrit `from` en `to` (dans la transaction en cours) ; rend le nombre d'endroits réécrits. */
-  replace(from: string, to: string, correlationId: string): number;
+  /** Réécrit `from` en `to` (dans la transaction en cours), dans les seuls projets de `within` s'il est donné ; rend le nombre d'endroits réécrits. */
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number;
 }
 export const PERSON_NAME_HOLDERS_SERVICE = 'people.nameHolders';
 export class PersonNameHolders {
