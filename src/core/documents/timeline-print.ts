@@ -54,7 +54,7 @@ export const LEVEL_WORDS: Readonly<Record<TimelinePrintLevel, string>> = { day: 
 export const GROUP_WORDS: Readonly<Record<Exclude<TimelinePrintGroupBy, 'none'>, { title: string; none: string }>> = {
   assignee: { title: 'Responsable', none: 'Sans responsable' },
   label: { title: 'Étiquette', none: 'Sans étiquette' },
-  column: { title: 'Colonne', none: 'Sans colonne' },
+  column: { title: 'Colonne', none: 'Dans aucune colonne' },
 };
 export const BAR = '█';
 
