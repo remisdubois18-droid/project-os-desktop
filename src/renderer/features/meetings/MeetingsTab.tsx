@@ -256,7 +256,7 @@ function plannedPhaseLabel(def: MethodDefinition, item: StarterItemDef): string 
 
 export const INVITATION_TEXTS = {
   button: 'Importer une invitation (.ics)…',
-  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heure et lien sont repris ci-dessous, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
+  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heures et lien qu’elle donne sont repris ci-dessous, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
 } as const;
 
 /** Résumé d'une invitation lue, dit dans le dialogue. */
@@ -264,6 +264,11 @@ export function invitationSummary(inv: MeetingInvitation): string {
   const when = [formatDateFr(inv.date), inv.time ? `à ${inv.time}${inv.fromUtc ? ' (heure du poste)' : inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}` : 'journée entière'].join(' ');
   const where = inv.platform ? `plateforme : ${MEETING_PLATFORM_LABELS[inv.platform]}` : 'aucun lien d’accès';
   return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
+}
+
+/** Les heures reprises dans les deux champs, ou ce qui manque ; `null` pour une journée entière. */
+export function invitationHoursSentence(inv: MeetingInvitation): string | null {
+  return inv.hours?.end ? `Horaire repris, à l’heure de ce poste : le ${formatDateFr(inv.hours.date)}, de ${inv.hours.start} à ${inv.hours.end}.` : inv.hoursNote;
 }
 
 /**
@@ -310,6 +315,11 @@ function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File
       {invitation && (
         <div role="status" data-invitation-summary>
           <p className="small">{invitationSummary(invitation)}</p>
+          {invitationHoursSentence(invitation) && (
+            <p className="small" data-invitation-hours>
+              {invitationHoursSentence(invitation)}
+            </p>
+          )}
           {invitation.problems.map((p) => (
             <p key={p} className="small muted">
               {p}
@@ -378,30 +388,38 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     setTypeKey(item.typeKey);
     setTitle(item.title);
     setMeetingType(item.meetingType ?? '');
+    // Une réunion prévue n'a pas de champs d'heure : une heure restée dans un champ caché bloquerait « Planifier » sans le dire.
+    setStartTime('');
+    setEndTime('');
   };
 
   const importInvitation = async (file: File) => {
     const r = await readInvitationFile(file);
     if (!r.ok) {
-      // Rien n'est repris ; l'invitation lue avant (résumé, heure) est oubliée pour ne pas partir avec cette réunion.
+      // Rien n'est repris ni changé dans les champs ; le résumé de l'invitation lue avant, et l'heure qu'il garderait dans la
+      // description, sont oubliés.
       setInvitationRefusal(r.refusal);
       setInvitation(null);
       return;
     }
-    const inv = r.invitation;
+    // Un type sans date n'a pas de champs d'heure à l'écran : l'heure reste alors dans la description.
+    const dated = !!(starter ? objectTypes[0] : objectType)?.roles?.date;
+    const inv = dated ? r.invitation : { ...r.invitation, hours: null, hoursNote: null };
     setInvitationRefusal(null);
     setInvitation(inv);
     // Une invitation crée une réunion libre : la réunion prévue éventuellement choisie est quittée.
     chooseStarter('');
     setTitle(inv.title);
-    setDate(inv.date);
+    setDate(inv.hours?.date ?? inv.date);
+    setStartTime(inv.hours?.start ?? '');
+    setEndTime(inv.hours?.end ?? '');
     // Sans lien permis, ni lien ni modalité d'une invitation précédente ne restent.
     setModality(inv.accessLink ? 'remote' : '');
     setAccessLink(inv.accessLink ?? '');
   };
-  // Heure de l'invitation reprise dans la description de la réunion (aucun champ d'heure dans la fiche), si le type en a une.
+  // Heure de l'invitation gardée dans la description, si le type en a une, seulement quand les deux champs d'heure ne la portent pas.
   const descriptionKey = objectType?.roles?.description;
-  const timeSentence = invitation ? invitationTimeSentence(invitation) : null;
+  const timeSentence = invitation && !hours ? invitationTimeSentence(invitation) : null;
   const invitationFields = !starter && descriptionKey && timeSentence ? { fields: { [descriptionKey]: timeSentence } } : {};
 
   const submit = async (e: FormEvent) => {
