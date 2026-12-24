@@ -22,6 +22,7 @@ import {
 } from '../contracts/project-file';
 import { METHOD_DEFINITION_MAX_BYTES, jsonByteLength } from '../contracts/api/common';
 import { isPortableSegment, portableFileName } from './archive-paths';
+import { plural } from './text';
 
 export type Refusal = { ok: false; reason: ProjectFileReason; message: string };
 const refuse = (reason: ProjectFileReason): Refusal => ({ ok: false, reason, message: PROJECT_FILE_PHRASES[reason] });
@@ -221,6 +222,14 @@ export function displayText(value: string): string {
   if (signs.length <= DISPLAY_MAX) return cleaned;
   return `${signs.slice(0, DISPLAY_MAX - 1).join('').trimEnd()}…`;
 }
+
+/** Trois titres au plus, puis le nombre des autres. */
+export const namedTitles = (titles: readonly string[]): string =>
+  titles.slice(0, 3).map((t) => `« ${displayText(t)} »`).join(', ') + (titles.length > 3 ? ` et ${plural(titles.length - 3, 'autre', 'autres')}` : '');
+
+/** Supprimé pour de bon dans l'autre suite, et encore ici : dit avant le choix. */
+export const erasedLines = (titles: readonly string[]): string[] =>
+  titles.length === 0 ? [] : [`Supprimé pour de bon dans cette copie : ${namedTitles(titles)}. ${titles.length === 1 ? 'Il disparaîtra aussi d’ici.' : 'Ils disparaîtront aussi d’ici.'}`];
 
 // Contrôles, direction d'écriture et séparateurs : un nom ne se fait jamais passer pour un autre (extension déguisée par un RLO).
 const LISTABLE_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\\/:*?"<>|]/;

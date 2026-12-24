@@ -17,6 +17,7 @@ import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
 import { projectFoldersOf } from '../../src/backend/workspace/project-folders';
 import { parseProjectCopyName, PROJECT_COPY_LIMITS, PROJECT_HOLDER_FILE, type ProjectCopyState } from '../../src/core/contracts/project-copy';
 import type { ProjectFileBody } from '../../src/core/contracts/project-file';
+import { newId } from '../../src/core/domain/ids';
 import { METHOD_KEY, poste, seedBigProject, sql, testEnv, type TestEnv } from './f1a-montage';
 
 type Station = { app: BackendApp; directory: string; secrets: MemorySecretStore };
@@ -235,6 +236,15 @@ describe('dossier absent, disque plein, coupure', () => {
     expect(await update()).toMatchObject({ status: 'upToDate', others: [] });
     expect(copies()).toEqual([placed]);
     expect(recorded()).toEqual([{ file_name: placed, state: 'placed' }]);
+  });
+
+  it('une donnée que personne ne pourrait relire : aucune copie n’est écrite, et la carte ne dit pas « à jour »', async () => {
+    const { copyAt } = await update();
+    const kept = copies();
+    const card = await work('Avec une étiquette perdue');
+    a.app.requireSession().db.run("INSERT INTO label_assignments (item_id, label_id, project_id, created_at, created_by) VALUES (?, ?, ?, '2026-12-22T10:00:00.000Z', 'Alice')", card, newId(), projectId);
+    expect(await update()).toMatchObject({ status: 'waiting', copyAt, waiting: { cause: 'unwritable' } });
+    expect(copies()).toEqual(kept);
   });
 
   it('copie qui ne se relit pas : retirée, jamais annoncée', async () => {
