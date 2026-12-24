@@ -1,0 +1,9 @@
+/* Chiffres de tête d'un écran (D-570 à D-574) : ce qu'il faut retenir en trois secondes, sans cadre. */
+@layer ecrans {
+.key-figures { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4) var(--space-6); margin: 0 0 var(--space-5); padding: 0; list-style: none; }
+.key-figure-label { display: block; color: var(--muted); font-size: var(--size-small); }
+.key-figure-value { display: block; font-size: var(--size-title); font-weight: var(--weight-strong); letter-spacing: -0.01em; white-space: nowrap; }
+.key-figure-note { display: block; max-width: 24ch; color: var(--text-2); font-size: var(--size-small); }
+.key-figure-warning .key-figure-value, .key-figure-warning .key-figure-note { color: var(--warning); }
+.key-figure-danger .key-figure-value, .key-figure-danger .key-figure-note { color: var(--danger); }
+}

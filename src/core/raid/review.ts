@@ -51,6 +51,18 @@ export function residualOf(def: MethodDefinition, risks: RisksConfig, review: Ra
   return { status: 'rated', probability: p, impact: i, score, level: levelOf(risks.levels, score) };
 }
 
+/** D-570 : options de probabilité et d'impact après traitement, par risque ; seulement les risques dont les deux sont saisies. */
+export function residualPlaces(raid: RaidConfig | null, items: readonly Item[]): Map<string, { probability: string; impact: string }> {
+  const out = new Map<string, { probability: string; impact: string }>();
+  for (const it of items) {
+    const cfg = raid?.riskReviews?.find((r) => r.typeKey === it.typeKey);
+    const probability = cfg?.residualProbabilityField ? it.fields[cfg.residualProbabilityField] : undefined;
+    const impact = cfg?.residualImpactField ? it.fields[cfg.residualImpactField] : undefined;
+    if (typeof probability === 'string' && typeof impact === 'string') out.set(it.id, { probability, impact });
+  }
+  return out;
+}
+
 /** Texte du résiduel tel que l'écran l'écrit. */
 export function residualText(r: Residual): string {
   if (r.status === 'rated') return r.level ? `${r.score} · ${r.level.label}` : `${r.score} · non classé`;

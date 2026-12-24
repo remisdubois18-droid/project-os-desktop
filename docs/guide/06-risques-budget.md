@@ -31,6 +31,23 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
 
+### Coût probable, réserve et évolution
+
+En tête de la section, des chiffres disent l’essentiel : risques ouverts, revues en retard, coût probable et réserve
+conseillée. Seuls ceux qui servent paraissent.
+
+- **Menace ou opportunité** : une opportunité (une aide, un gain de temps) porte le mot « Opportunité » à la place du niveau.
+  Elle ne figure pas dans la matrice et vient en moins dans le coût probable.
+- **Chiffrer un risque** : sur sa fiche, « Coût s’il arrive », « Jours de retard s’il arrive », puis le coût du traitement et ce
+  qui resterait après. Tout est facultatif.
+- **Avant et après traitement** : au-dessus de la matrice, deux boutons montrent où se trouve chaque risque aujourd’hui et où il
+  serait une fois traité.
+- **Coût probable** : la chance d’un risque multipliée par son coût. Un risque de 10 000 € qui a 60 % de chances d’arriver
+  compte pour 6 000 €. La chance de chaque niveau se règle dans le Studio, onglet **Modules**.
+- **Réserve conseillée** : le montant qui suffit 8 fois sur 10. Le calcul suppose que les risques ne dépendent pas les uns des
+  autres. **Ajouter cette réserve au budget** ouvre une ligne déjà remplie, à relire avant de l’enregistrer.
+- **Évolution sur douze mois** : le nombre de risques ouverts et leur coût probable, relus dans l’historique du projet.
+
 ## RAID : risques, actions, problèmes, décisions
 
 La rubrique **RAID** d’un projet (volet « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
@@ -116,6 +133,18 @@ n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une l
 d’une ligne vers une autre, sans changer le total.
 
 ![Budget](images/e03-budget.webp)
+
+### Virements, réserve et courbe des dépenses
+
+- **Virer un montant** déplace une partie du prévu d’une ligne vers une autre : choisissez les deux lignes et le montant. Le
+  virement compte seulement une fois **validé**, depuis la liste « Virements entre lignes » ou sa fiche. Le total du budget ne
+  change pas, et la ligne garde son montant « au départ ».
+- Un virement validé dont une ligne a été supprimée ou annulée n’est pas compté : une alerte le dit.
+- **Quantité et prix unitaire** : quand le montant prévu est vide, il est calculé en multipliant les deux.
+- **Réserve pour imprévus** : une ligne de cette catégorie est suivie à part. Une phrase dit ce qu’il en reste et ce que les
+  risques demandent.
+- **Dépenses cumulées, mois par mois**, sous « Détail des calculs » : le prévu, le commandé et le payé, puis en pointillé les
+  dépenses à venir. Un montant sans date est indiqué sous la courbe.
 
 ### Graphiques du budget
 

@@ -76,6 +76,25 @@ function dateOf(fields: FieldValues, key: string | undefined): string | null {
   return isIsoDate(v) ? v : null;
 }
 
+/**
+ * D-570 : la même matrice, chaque risque dans la case où il serait après traitement (`placed`, options de probabilité et d'impact) ;
+ * un risque sans « après » saisi garde sa case.
+ */
+export function matrixAfter(matrix: RiskMatrix, placed: ReadonlyMap<string, { probability: string; impact: string }>): RiskMatrix {
+  return {
+    ...matrix,
+    unratedIds: matrix.unratedIds.filter((id) => !placed.has(id)),
+    cells: matrix.cells.map((c) => ({
+      ...c,
+      itemIds: [
+        ...c.itemIds.filter((id) => !placed.has(id)),
+        ...[...placed].filter(([id, at]) => at.probability === c.probability && at.impact === c.impact && !c.itemIds.includes(id)).map(([id]) => id),
+        ...c.itemIds.filter((id) => placed.get(id)?.probability === c.probability && placed.get(id)?.impact === c.impact),
+      ],
+    })),
+  };
+}
+
 function describeScore(type: ObjectTypeDef, cfg: RiskTypeConfig): string {
   const pl = fieldOf(type, cfg.probabilityField)?.label ?? cfg.probabilityField;
   const il = fieldOf(type, cfg.impactField)?.label ?? cfg.impactField;
