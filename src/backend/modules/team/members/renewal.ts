@@ -11,6 +11,7 @@ import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { deviceCard, isSignedBy, readEnvelope } from '../keys/envelope';
 import { drawIdentity, forgetIdentity, readIdentity, type DeviceIdentity } from '../keys/identity';
+import { ServerTransport } from '../transport/server/transport';
 import type { Entrance } from './entrance';
 import type { Membership, TeamSelf } from './membership';
 import { teamPort } from './ports';
@@ -57,6 +58,8 @@ export class Renewal {
     // Un geste fait pendant l'envoi porte encore l'ancienne : il part avant le changement, sinon personne ne le recevrait jamais.
     for (let tries = 0; tries < 5; tries += 1) {
       await log.send(transport, signal);
+      // Un petit serveur doit connaître la neuve d'abord : l'ancienne peut encore la lui dire, la neuve ne pourrait pas se présenter seule.
+      if (transport instanceof ServerTransport && !(await transport.knows(next.deviceId, signal))) return false;
       if (await this.change(self, next)) return true;
     }
     return false;

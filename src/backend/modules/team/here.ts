@@ -2,8 +2,6 @@
  * Branche ensemble les lots du mode équipe sur un Espace de travail ouvert : registre des changements (D-532), membres et clés (D-533), dossier partagé
  * (D-534), droits (D-535). Aucune règle ici, seulement qui parle à qui, et quand les échanges commencent ou s'arrêtent.
  */
-import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { teamScopeKey } from '../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../core/team/acts';
@@ -18,9 +16,9 @@ import { attachTeamPorts, type TeamPlaces } from './members/ports';
 import { teamMembersOf } from './members/service';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
-import { openTeamTransport, startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
-import { teamFolderRefusal } from './transport/folder/causes';
-import { lookAtTeamPlace, storeTeamPlace, type LookedPlace } from './transport/place';
+import { startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
+import { storeTeamPlace } from './transport/place';
+import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/places';
 
 /** Avant l'arrivée du coffre : calculer l'équipe n'en demande aucun secret. */
 const NO_VAULT: SecretStore = { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] };
@@ -115,7 +113,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     const self = membership.self();
     const { state } = membership.identityState();
     // Une base venue d'un autre ordinateur n'écrit jamais dans le sous-dossier du premier.
-    // Équipe quittée : le poste oublie le dossier. Une création coupée le garde, pour se reprendre.
+    // Équipe quittée : le poste oublie la place. Une création coupée le garde, pour se reprendre.
     if (!self && forgetting) stopTeamExchange(ctx, session);
     forgetting = false;
     if (!self || (state !== 'ready' && state !== 'locked')) return void (exchange().deviceId !== null && exchange().stop());
@@ -134,33 +132,17 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
   });
 
-  /** Dossiers contrôlés par `open`, à retenir si le geste aboutit. */
-  const seen = new Map<string, LookedPlace>();
+  /** Places contrôlées par `open`, à retenir si le geste aboutit. */
+  const seen = new Map<string, OpenedPlace['setting']>();
   const places: TeamPlaces = {
-    open: async (folderPath, expect, { teamId, deviceId }) => {
-      const look = await lookAtTeamPlace(folderPath, session.info.directory);
-      if (expect === 'team' && look.teamId === null) throw teamFolderRefusal('noTeam');
-      if (look.teamId !== null && (expect === 'empty' || teamId !== null) && look.teamId !== teamId) throw teamFolderRefusal('otherTeam');
-      // Retenu avant de marquer le dossier : si la suite échoue, l'essai suivant reprend la même équipe. Sans équipe ici, ce réglage ne sert à rien d'autre.
-      if (expect === 'empty' && teamId !== null) storeTeamPlace(ctx.app.settings, session.info.id, { teamId, folder: look.folder, real: look.real, lastOkAt: null });
-      const place = look.teamId === null && teamId !== null ? await lookAtTeamPlace(folderPath, session.info.directory, teamId) : look;
-      seen.set(folderPath, place);
-      // Lire une invitation ne demande pas d'identité.
-      const transport = openTeamTransport(session, place, { teamId: place.teamId ?? randomUUID(), deviceId: deviceId ?? randomUUID() });
-      // Une création se reprend dans un dossier marqué, jamais dans celui où une équipe échange déjà.
-      if (expect === 'empty' && look.teamId !== null && (await transport.heads(new AbortController().signal)).length > 0) throw teamFolderRefusal('otherTeam');
+    open: async (place, expect, at) => {
+      const { transport, setting } = await openTeamPlace(ctx, session, place, expect, at);
+      seen.set(place, setting);
       return transport;
     },
-    adopt: (folderPath) => {
-      const { folder, real, teamId } = seen.get(folderPath)!;
-      if (teamId !== membership.self()!.team_id) throw teamFolderRefusal('otherTeam');
-      storeTeamPlace(ctx.app.settings, session.info.id, { teamId, folder, real, lastOkAt: null });
-    },
-    unfinished: (folderPath) => {
-      const kept = ctx.app.settings.get().teamPlaces[session.info.id];
-      return kept && kept.teamId !== membership.self()?.team_id && kept.folder === resolve(folderPath) ? kept.teamId : null;
-    },
-    // Après la transaction : annulée, l'équipe est encore là, et son dossier aussi.
+    adopt: (place) => storeTeamPlace(ctx.app.settings, session.info.id, seen.get(place)!(membership.self()!.team_id)),
+    unfinished: (place) => unfinishedTeam(ctx.app.settings, session.info.id, place, membership.self()?.team_id ?? null),
+    // Après la transaction : annulée, l'équipe est encore là, et sa place aussi.
     forget: () => {
       forgetting = true;
       setImmediate(() => align());
