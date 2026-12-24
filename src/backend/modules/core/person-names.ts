@@ -14,12 +14,13 @@ import type { FieldValues } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, listsPerson, replacePersonValues, separatorRefusal, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { closeNames } from '../../../core/people';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
+import { listsPerson, separatorRefusal } from '../../../core/people/fields';
 
 function registryOf(s: WorkspaceSession): PeopleRegistry {
   return s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY);
