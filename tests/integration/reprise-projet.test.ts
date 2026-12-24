@@ -21,11 +21,13 @@ import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { findOrphanFiles } from '../../src/backend/workspace/orphan-files';
 import { parseProjectCopyName, projectKeyFileName, type FolderChoice, type FolderOpened, type FolderProof, type FolderTaken } from '../../src/core/contracts/project-copy';
 import { PROJECT_FOLDER_MARKER } from '../../src/core/contracts/project-folder';
+import { newId } from '../../src/core/domain/ids';
 import { SPOKEN_SECTION_KEY } from '../../src/core/meetings/spoken';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { SEAL_PACE } from '../../src/backend/workspace/seal-existing';
 import { fichierGarde, lire, lireVersion, remettreEnClair } from '../helpers/magasin';
+import { fillProject } from './projet-entier-montage';
 import { demenagementMethod, METHOD_KEY, seedDemenagement, seedExtras, spaceFingerprint, sql, testEnv, type TestEnv } from './f1a-montage';
 
 type Station = { app: BackendApp; directory: string; secrets: MemorySecretStore; name: string };
@@ -113,6 +115,23 @@ afterEach(() => {
 });
 
 describe('ordinateur neuf', () => {
+  it('projet entier, chaque table et chaque identifiant remplis, et une couverture sans son image : repris de son dossier', async () => {
+    const a = await station('Alice', true);
+    const words = await sheetOf(a);
+    const { projectId } = await seedDemenagement(a.app, env);
+    fillProject(a.app, projectId);
+    a.app.requireSession().db.run('UPDATE board_card_covers SET file_id = ? WHERE file_id IS NOT NULL', newId());
+    await call(a, 'projectfolder.move', { projectId, folderPath: folder });
+    await deposit(a, projectId);
+    const b = await station('Bob');
+    const proof: FolderProof = { passphrase: words };
+    expect((await openAll(b, proof)).opened.continuations).toMatchObject([{ relation: 'new', problems: [] }]);
+    expect(await take(b, proof)).toMatchObject({ mode: 'created' });
+    const kept = (x: Station) => Object.fromEntries(Object.entries(rowsOf(x, projectId)).map(([t, rows]) => [t, rows.length]));
+    // Les jours portés par un prêt ne voyagent qu'avec lui.
+    expect(kept(b)).toMatchObject({ ...kept(a), events: expect.any(Number), workcal_project_copies: 0 });
+  });
+
   it('le dossier et la feuille de secours suffisent : tout est là, sauf ce qui ne voyage pas', async () => {
     const a = await station('Alice', true);
     const words = await sheetOf(a);

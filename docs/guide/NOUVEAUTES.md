@@ -704,6 +704,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   jusqu’à ce que vous supprimiez définitivement quelque chose dans ce projet (l’écran prévient).
 - « Partager ce projet… », dans la Fiche projet : un mot de passe permet à un collègue qui a accès au dossier d’ouvrir le projet chez lui.
   « Changer la clé du projet » empêche une personne qui l’a eu d’ouvrir les copies suivantes.
+- Reprise d’un projet, par un fichier ou depuis son dossier : elle n’est plus refusée à cause de réunions qui se répètent, d’une image de
+  couverture retirée ou d’une étiquette supprimée. Les fichiers déjà faits se reprennent aussi.
 - Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
