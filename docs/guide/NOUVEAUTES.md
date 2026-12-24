@@ -49,6 +49,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   dit à qui demander. Quand tous vos projets sont partagés, « Mon travail » s’ouvre sur ce qui vous concerne. Un membre
   de l’équipe porte la pastille « Équipe » dans la liste des personnes, et sa fiche ne s’y retire plus par erreur. Beaucoup d’éléments confiés d’un coup font une seule ligne dans « Pour vous ».
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
+- Équipe : deux méthodes de même nom court et de même version peuvent différer. Celle de l’équipe garde son nom, l’autre devient
+  « (autre contenu) ». Chaque projet suit toujours la sienne, avec tous ses champs.
+- Équipe : une valeur calculée, comme une durée, reste juste quand deux personnes changent les dates en même temps.
+- « À vérifier » nomme un champ que la méthode du projet n’a plus, avec la valeur saisie.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
@@ -58,6 +62,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   La page « Équipe » compte les fichiers à envoyer et à recevoir : elle ne dit « Tout est à jour » qu’une fois tous passés.
 - Dossier d’un projet partagé : toute l’équipe peut se servir du même dossier. Un collègue le montre une fois avec « Retrouver le
   dossier… », et y retrouve les mêmes fichiers. La liste des documents dit aussi qui en a un ouvert en ce moment.
+- Fiche qui ne peut pas être lue : le projet le dit en haut de l’écran, avec sa référence, la raison et quoi faire. Les autres fiches
+  restent utilisables. Les exports des vues, du budget et des registres attendent, et la création d’un point d’avancement aussi,
+  pour ne rien oublier. Le compte rendu d’une réunion qui la cite attend aussi. Le portefeuille et ses fichiers disent
+  combien de fiches ils ne comptent pas, et le tableau de bord imprimé porte l’avertissement.
 - Supprimer un projet partagé : la fenêtre dit chez qui il disparaîtra aussi, et ce que chacun perdrait à l’effacement. Un bouton
   arrête d’abord le partage, pour que chacun garde sa copie. Les durées de conservation n’effacent plus un projet partagé.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une

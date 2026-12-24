@@ -4,7 +4,7 @@
  * Toutes les vues lisent et écrivent ces mêmes objets : il n'existe aucune copie par vue.
  */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
+import type { FieldValues, Item, Project, Provenance, TransitionOption, UnreadableItem } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
@@ -26,6 +26,7 @@ import { decideCreation, decideTransition, rejectComputedFields } from '../../..
 import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
 import { checkProgress, progressOf } from '../../../core/domain/actual-progress';
 import { toIsoDate } from '../../../core/domain/dates';
+import { unreadableNames } from '../../../core/domain/unreadable-items';
 import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
@@ -171,12 +172,50 @@ export class ItemService {
     return this.rowsOf(params, (row, definition) => this.readListed(row, definition));
   }
 
-  /** Avant de figer ou d'écrire dans un fichier ce que l'API a rendu (`items.list`, qui montre) : refuse si une fiche abîmée y manquerait. */
-  requireWhole(projectId: string): void {
-    this.list({ projectId });
+  /** Fiches abîmées, hors corbeille sauf demande : absentes de `listReadable`, ou montrées sans ce qui ne se lit pas. `get` les refuse toutes. */
+  unreadable(params: ListParams): UnreadableItem[] {
+    return this.rowsOf(params, (row, definition) => {
+      try {
+        this.readItem(row, definition);
+        return [];
+      } catch (e) {
+        if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+        return [
+          {
+            id: row.id,
+            ref: row.ref,
+            title: row.title,
+            reason: findType(definition, row.type_key) ? 'values' : 'type',
+            shown: this.readListed(row, definition).length > 0,
+            ...(row.deleted_at ? { deleted: true as const } : {}),
+          },
+        ];
+      }
+    });
   }
 
-  private rowsOf(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => Item[]): Item[] {
+  /** `list`, dont le refus nomme les fiches abîmées : pour ce qui fige ou écrit dans un fichier. */
+  whole(params: ListParams): Item[] {
+    try {
+      return this.list(params);
+    } catch (e) {
+      const damaged = PosError.is(e) && e.code === 'WORKSPACE_INVALID' ? this.unreadable(params) : [];
+      if (damaged.length === 0) throw e;
+      const [who, forget] = damaged.length > 1 ? ['ces fiches ne se lisent pas', 'les oublier'] : ['cette fiche ne se lit pas', 'l’oublier'];
+      throw new PosError(
+        'WORKSPACE_INVALID',
+        `Projet « ${this.s.projects.get(params.projectId).name} », ${who} : ${unreadableNames(damaged)}. Rien n’a été écrit, pour ne pas ${forget} sans le dire.`,
+        { entityIds: damaged.map((i) => i.id) },
+      );
+    }
+  }
+
+  /** Avant de figer ou d'écrire dans un fichier ce que l'API a rendu (`items.list`, qui montre) : refuse si une fiche abîmée y manquerait. */
+  requireWhole(projectId: string): void {
+    this.whole({ projectId });
+  }
+
+  private rowsOf<T>(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => T[]): T[] {
     const project = this.s.projects.get(params.projectId);
     const definition = this.s.projects.methodOf(project);
     const rows = this.s.db.all<ItemRow>(

@@ -15,10 +15,11 @@ import type {
   SharedWorkload,
   WorkloadScenarioRequest,
 } from '../../../core/contracts/api/portfolio';
-import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance } from '../../../core/contracts/entities';
+import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance, UnreadableCount } from '../../../core/contracts/entities';
 import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../core/contracts/method';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
 import { toIsoDate } from '../../../core/domain/dates';
 import { assigneeOf } from '../../../core/reminders/work';
 import type { ConstraintType } from '../../../core/domain/task-constraint';
@@ -28,6 +29,7 @@ import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { foldText } from '../../../core/domain/text';
 import { toEvent } from '../core/history';
+import { fieldIssues, isFieldValue, ORIGIN_KINDS } from '../core/items';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
@@ -169,6 +171,32 @@ const toCachedItem = (r: ItemRow): Item => ({
   ...(r.deadline ? { deadline: r.deadline } : {}),
 });
 
+/** Méthode d'un projet : sa version (`clé@version`) et sa définition, `null` si elle manque (les calculs du projet le disent). */
+interface ProjectMethod {
+  key: string;
+  def: MethodDefinition | null;
+}
+/** Fiche qui ne se lit pas (D-532) : hors de tous les calculs, gardée pour dire combien n'y sont pas. */
+interface DamagedItem {
+  id: string;
+  projectId: string;
+  deleted: boolean;
+}
+
+/** Élément lu, ou `null` s'il ne se lit pas : mêmes règles que `items.get`, jugées une seule fois, à la lecture de la ligne. */
+function soundItem(r: ItemRow, def: MethodDefinition | null): Item | null {
+  try {
+    const item = toCachedItem(r);
+    const shaped = Object.values(item.fields).every(isFieldValue) && ORIGIN_KINDS.includes(item.origin.kind);
+    return shaped && (!def || fieldIssues(def, item.typeKey, item.fields)?.length === 0) ? item : null;
+  } catch (e) {
+    if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+    return null;
+  }
+}
+
+const damagedItem = (r: ItemRow): DamagedItem => ({ id: r.id, projectId: r.project_id, deleted: r.deleted_at !== null });
+
 /** Ligne `project_phases` (même lecture que `PhaseService.rows`, recopiée). */
 interface ProjectPhaseRow {
   project_id: string;
@@ -197,7 +225,7 @@ const marks = (n: number): string => new Array<number>(n).fill(0).map(() => '?')
  * Les éléments gardés ne sont jamais modifiés par leurs lecteurs (calculs purs) ; un essai le vérifie en les gelant.
  */
 export class ItemSnapshot {
-  private readonly byProject = new Map<string, { sig: string; items: Item[] }>();
+  private readonly byProject = new Map<string, { sig: string; method: string; items: Item[]; damaged: DamagedItem[] }>();
   private stamp = '';
   private dataVersion = -1;
   private signatures = new Map<string, string>();
@@ -227,22 +255,31 @@ export class ItemSnapshot {
     for (const [id, entry] of this.byProject) if (this.signatures.get(id) !== entry.sig) this.byProject.delete(id);
   }
 
-  /** Éléments des projets donnés (supprimés compris, ordre `type_key, seq`), relus seulement pour les projets changés. */
-  itemsOf(stamp: string, projectIds: readonly string[]): Map<string, Item[]> {
+  /**
+   * Éléments des projets donnés (supprimés compris, ordre `type_key, seq`) et fiches qui ne se lisent pas, relus seulement pour les projets
+   * changés ; un projet passé à une autre méthode l'est aussi : elle dit ce qui se lit.
+   */
+  itemsOf(stamp: string, projectIds: readonly string[], methodOf: (projectId: string) => ProjectMethod): Map<string, { items: Item[]; damaged: DamagedItem[] }> {
     this.refresh(stamp);
-    const out = new Map<string, Item[]>();
+    const out = new Map<string, { items: Item[]; damaged: DamagedItem[] }>();
     const missing: string[] = [];
     for (const id of projectIds) {
       const kept = this.byProject.get(id);
-      if (kept) out.set(id, kept.items);
+      if (kept && kept.method === methodOf(id).key) out.set(id, kept);
       else missing.push(id);
     }
     for (const ids of chunksOf(missing)) {
-      for (const id of ids) out.set(id, []);
+      const read = new Map(ids.map((id) => [id, { sig: this.signatures.get(id) ?? '', method: methodOf(id), items: [] as Item[], damaged: [] as DamagedItem[] }]));
       for (const r of this.db.all<ItemRow>(`SELECT * FROM items WHERE project_id IN (${marks(ids.length)}) ORDER BY project_id, type_key, seq`, ...ids)) {
-        out.get(r.project_id)!.push(toCachedItem(r));
+        const entry = read.get(r.project_id)!;
+        const item = soundItem(r, entry.method.def);
+        if (item) entry.items.push(item);
+        else entry.damaged.push(damagedItem(r));
       }
-      for (const id of ids) this.byProject.set(id, { sig: this.signatures.get(id) ?? '', items: out.get(id)! });
+      for (const [id, entry] of read) {
+        this.byProject.set(id, { ...entry, method: entry.method.key });
+        out.set(id, entry);
+      }
     }
     return out;
   }
@@ -253,6 +290,8 @@ class ReadCache {
   private readonly defs = new Map<string, MethodDefinition>();
   private readonly itemsByProject = new Map<string, Item[]>();
   private readonly itemById = new Map<string, Item | null>();
+  /** Fiches lues qui ne se lisent pas (D-532) : `null` dans `itemById`, absentes de `itemsByProject`. */
+  private readonly damagedById = new Map<string, DamagedItem>();
   private readonly endByLink = new Map<string, LinkEnd | null>();
   /** Type et états par clé, par définition (EC-19 : accès direct en place des `find` répétés). */
   private readonly typeLookups = new Map<MethodDefinition, Map<string, { type: ObjectTypeDef; states: Map<string, WorkflowStateDef> }>>();
@@ -275,6 +314,31 @@ class ReadCache {
     const key = `${project.methodKey}@${project.methodVersion}`;
     if (!this.defs.has(key)) this.defs.set(key, this.s.projects.methodOf(project));
     return this.defs.get(key)!;
+  }
+
+  private readonly methods = new Map<string, ProjectMethod>();
+  private readonly methodOf = (projectId: string): ProjectMethod => {
+    let m = this.methods.get(projectId);
+    if (!m) {
+      const project = this.project(projectId);
+      let def: MethodDefinition | null = null;
+      try {
+        if (project) def = this.def(project);
+      } catch {
+        // Méthode absente : refusée par le calcul qui la demande, comme avant.
+      }
+      m = { key: project ? `${project.methodKey}@${project.methodVersion}` : '', def };
+      this.methods.set(projectId, m);
+    }
+    return m;
+  };
+
+  /** Garde une ligne lue : l'élément, ou la fiche qui ne se lit pas. */
+  private keepRow(r: ItemRow): Item | null {
+    const item = soundItem(r, this.methodOf(r.project_id).def);
+    if (!item) this.damagedById.set(r.id, damagedItem(r));
+    this.itemById.set(r.id, item);
+    return item;
   }
 
   /** Accès par clé aux types et états d'une méthode (même résolution que `findType`/`findState`). */
@@ -305,9 +369,13 @@ class ReadCache {
     const missing = projectIds.filter((id) => !this.itemsByProject.has(id));
     if (this.snapshot) {
       // PERF-N03 : éléments gardés d'un appel à l'autre, seuls les projets changés sont relus.
-      for (const [id, items] of this.snapshot.items.itemsOf(this.snapshot.stamp, missing)) {
+      for (const [id, { items, damaged }] of this.snapshot.items.itemsOf(this.snapshot.stamp, missing, this.methodOf)) {
         this.itemsByProject.set(id, items);
         for (const item of items) this.itemById.set(item.id, item);
+        for (const d of damaged) {
+          this.itemById.set(d.id, null);
+          this.damagedById.set(d.id, d);
+        }
       }
       return;
     }
@@ -315,9 +383,8 @@ class ReadCache {
       for (const id of ids) this.itemsByProject.set(id, []);
       const rows = this.s.db.all<ItemRow>(`SELECT * FROM items WHERE project_id IN (${marks(ids.length)}) ORDER BY project_id, type_key, seq`, ...ids);
       for (const r of rows) {
-        const item = toCachedItem(r);
-        this.itemsByProject.get(r.project_id)!.push(item);
-        this.itemById.set(item.id, item);
+        const item = this.keepRow(r);
+        if (item) this.itemsByProject.get(r.project_id)!.push(item);
       }
     }
   }
@@ -330,10 +397,7 @@ class ReadCache {
     const missing = [...new Set(ids)].filter((id) => !this.itemById.has(id));
     for (const chunk of chunksOf(missing)) {
       const rows = this.s.db.all<ItemRow>(`SELECT * FROM items WHERE id IN (${marks(chunk.length)})`, ...chunk);
-      for (const r of rows) {
-        const item = toCachedItem(r);
-        this.itemById.set(item.id, item);
-      }
+      for (const r of rows) this.keepRow(r);
       for (const id of chunk) if (!this.itemById.has(id)) this.itemById.set(id, null);
     }
   }
@@ -346,6 +410,23 @@ class ReadCache {
 
   liveItems(projectId: string): Item[] {
     return this.allItems(projectId).filter((i) => !i.deletedAt);
+  }
+
+  /**
+   * Fiches qui ne se lisent pas, comptées par projet : celles de ces projets hors corbeille, et celles, corbeille comprise, que désignent ces
+   * extrémités de liens (leur dépendance n'est pas montrée). Absent s'il n'y en a pas. Rien n'est relu.
+   */
+  uncounted(projectIds: readonly string[], endIds: readonly string[]): { unreadable?: UnreadableCount[] } {
+    if (this.damagedById.size === 0) return {};
+    const projects = new Set(projectIds);
+    const ends = new Set(endIds);
+    const counts = new Map<string, number>();
+    for (const d of this.damagedById.values()) if ((!d.deleted && projects.has(d.projectId)) || ends.has(d.id)) counts.set(d.projectId, (counts.get(d.projectId) ?? 0) + 1);
+    const unreadable = [...counts].flatMap(([projectId, count]) => {
+      const project = this.project(projectId);
+      return project ? [{ projectId, projectName: project.name, count }] : [];
+    });
+    return unreadable.length ? { unreadable: unreadable.sort((a, b) => NAME_ORDER.compare(a.projectName, b.projectName)) } : {};
   }
 
   item(id: string): { item: Item; def: MethodDefinition; project: Project } | null {
@@ -621,7 +702,8 @@ export class PortfolioService {
     const seen = this.seenProjects(cache, candidates);
     const ids = seen.map((x) => x.project.id);
     const links = this.ownedLinks(ids);
-    cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+    const ends = links.flatMap((l) => [l.fromId, l.toId]);
+    cache.ensureItems(ends);
     const edges = buildEdges(links, this.edgeContext(cache, today), today);
     const conflictsByProject = new Map<string, number>();
     for (const e of edges) {
@@ -668,6 +750,7 @@ export class PortfolioService {
       totals: computeTotals(rows),
       excluded: { count: excluded.length, statuses: [...new Set(excluded.map((p) => p.status))] },
       rules: [...portfolioRules(includeClosed), ...editionNotes()],
+      ...cache.uncounted(ids, ends),
     };
   }
 
@@ -723,16 +806,19 @@ export class PortfolioService {
   private computeDependencies(today: string, projectId: string | undefined, includeClosed: boolean): DependencyOverview {
     const cache = this.readCache();
     let edges: DependencyEdge[];
+    let ends: string[];
     if (projectId) {
       this.s.projects.get(projectId);
       const links = this.s.links.list({ projectId, kind: DEPENDENCY_KIND, includeIncoming: true });
       cache.preloadItems([projectId]);
-      cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+      ends = links.flatMap((l) => [l.fromId, l.toId]);
+      cache.ensureItems(ends);
       edges = buildEdges(links, this.edgeContext(cache, today), today);
     } else {
       const ids = this.selected(cache, includeClosed).map((p) => p.id);
       const links = this.ownedLinks(ids);
-      cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+      ends = links.flatMap((l) => [l.fromId, l.toId]);
+      cache.ensureItems(ends);
       edges = buildEdges(links, this.edgeContext(cache, today), today);
     }
     return {
@@ -741,6 +827,7 @@ export class PortfolioService {
       edges,
       conflictCount: edges.filter((e) => e.conflicts.length > 0).length,
       rules: [...DEPENDENCY_RULES, ...(projectId ? [] : [includeClosed ? 'Tous les projets sont retenus.' : 'Dépendances dont l’élément aval appartient à un projet actif.'])],
+      ...cache.uncounted([], ends),
     };
   }
 
