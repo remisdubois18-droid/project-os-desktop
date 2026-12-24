@@ -112,7 +112,9 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await editor.getByTestId('native-start').click();
   await expect(editor.getByTestId('native-review')).toBeVisible();
   await expect(editor.getByTestId('native-edit')).toContainText('Passage verrouillé (révisions (suivi des modifications))');
-  await editor.getByRole('button', { name: /^Fermer/ }).click();
+  // Ouvrir la saisie ne change rien : la page se ferme sans question.
+  await expect(editor.getByText('ne se supprime pas ici')).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Fermer', exact: true }).click();
   expect(sha(await versionLue(page, cr.versions[0]!))).toBe(v1Sha);
   expect((await api<Detail>(page, 'documents.get', { documentId: cr.item.id })).versions).toHaveLength(1);
   // Relance 1 (R5) : la page du document liste aussi, à l'ouverture de sa section.

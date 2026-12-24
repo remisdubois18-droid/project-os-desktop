@@ -11,7 +11,7 @@ export const gitlabEntries: readonly ConnectorCatalogDescriptor[] = [
     family: 'Gestion de projet',
     standard: 'API REST v4 de GitLab (JSON), jeton d’accès',
     transport: 'network',
-    capabilities: ['tickets d’un projet → tâches, états (lecture seule : rien n’est renvoyé à GitLab)', 'jeton d’accès dans le coffre du poste', 'adresse de l’instance saisie par le client', 'projet désigné par son numéro ou son chemin'],
+    capabilities: ['tickets d’un projet → tâches, états', 'renvoi des changements vers GitLab, seulement si vous l’activez, après votre accord', 'jeton d’accès dans le coffre du poste', 'adresse de l’instance saisie par le client', 'projet désigné par son numéro ou son chemin'],
     status: 'simulated',
     evidence: 'tests/integration/connectors-gitlab.test.ts',
     descriptor: { id: 'gitlab-project-issues', version: 1 },

@@ -1,0 +1,49 @@
+/* Calendrier (D-557) : barres sur plusieurs jours, jours non travaillés, absences, ajout dans une case, liste du mois. */
+@layer apparence {
+.calendar-grid td.is-off { background: var(--surface-2); }
+.calendar-title { text-transform: none; }
+.calendar-title::first-letter { text-transform: uppercase; }
+.calendar-day-head { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.calendar-day-head > .calendar-day-number { margin: 0; }
+.calendar-holiday { overflow: hidden; color: var(--muted); font-size: var(--size-small); text-overflow: ellipsis; white-space: nowrap; }
+.calendar-absent { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; color: var(--muted); font-size: var(--size-small); }
+.calendar-absent > .avatar { width: 22px; height: 22px; opacity: 0.75; outline: 1px dashed var(--border-strong); }
+/* La barre traverse les cases : elle déborde du retrait et du trait de chaque jour. */
+.calendar-items > li.calendar-tail-line { overflow: visible; margin-inline: -5px; }
+.calendar-items > li.calendar-tail-line:has(> .is-first) { margin-left: 0; }
+.calendar-items > li.is-lane-end { margin-left: -5px; }
+.calendar-tail { display: block; min-height: 24px; padding: 3px 7px; background: var(--bar-planned); color: var(--text); font-size: var(--size-small); cursor: pointer; }
+.calendar-tail > span { position: relative; z-index: 1; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-tail.is-first { border-left: 3px solid var(--primary); border-radius: 6px 0 0 6px; }
+.calendar-tail.is-closed { background: var(--success-soft); color: var(--success); }
+.calendar-items > li.is-lane-end > .calendar-chip { border-left-width: 0; border-radius: 0 6px 6px 0; }
+.calendar-items > li.is-lane-end > .calendar-chip:not(.is-blocked, .is-overdue, .closed) { background: var(--bar-planned); }
+/* Au bout d'une barre, la pastille tient sur une ligne : les autres barres de la semaine gardent leur hauteur. */
+.calendar-items > li.is-lane-end > .calendar-chip { display: flex; align-items: center; gap: 6px; height: 24px; min-height: 24px; white-space: nowrap; }
+.calendar-items > li.is-lane-end > .calendar-chip .ref { display: none; }
+.calendar-items > li.is-lane-end .calendar-chip-title { overflow: hidden; text-overflow: ellipsis; }
+/* Le titre est déjà écrit au début de la barre, sur la même semaine : il reste lu, pas répété à l'œil. Un blocage ou un retard le garde. */
+.calendar-items > li.is-lane-end > .calendar-chip:not(.is-blocked, .is-overdue) .calendar-chip-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.calendar-items > li.calendar-gap { min-height: 24px; }
+.calendar-add { flex: none; width: 24px; height: 24px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: var(--size-body); line-height: 1; opacity: 0; cursor: pointer; }
+.calendar-absent + .calendar-add { margin-left: 0; }
+.calendar-grid td:hover .calendar-add, .calendar-add:focus-visible { opacity: 1; }
+.calendar-add:hover { background: var(--sidebar-active); }
+.calendar-wrap:has(.calendar-add-form) { overflow: visible; }
+.calendar-grid td:has(> .calendar-add-form) { position: relative; }
+/* Posé par-dessus la case : les barres de la semaine ne bougent pas pendant la saisie. */
+.calendar-add-form { position: absolute; top: 30px; left: 2px; z-index: 5; display: grid; gap: 6px; width: 260px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-pop); }
+.calendar-grid td:nth-child(n + 6) > .calendar-add-form { right: 2px; left: auto; }
+.calendar-add-form :is(input, select) { width: 100%; min-width: 0; min-height: 28px; padding: 2px 6px; font-size: var(--size-small); }
+.calendar-list { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.view:has(.calendar-list) .calendar-move-hint { display: none; }
+.calendar-list h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: var(--size-body); }
+.calendar-list h3::first-letter { text-transform: uppercase; }
+.calendar-list h3 > .calendar-absent { margin-left: 0; font-weight: var(--weight-normal); }
+.calendar-list ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.calendar-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 12px; border: 0; border-left: 3px solid var(--primary); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.calendar-list button:hover { background: var(--sidebar-active); }
+.calendar-list .closed .calendar-list-title { color: var(--muted); text-decoration: line-through; }
+.calendar-list-title { flex: 1 1 auto; min-width: 0; font-weight: var(--weight-medium); }
+.calendar-list .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+}

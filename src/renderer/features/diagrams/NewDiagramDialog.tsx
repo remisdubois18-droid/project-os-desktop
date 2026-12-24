@@ -4,7 +4,7 @@
  * du projet (version 1), ouvert aussitôt dans l'éditeur.
  */
 import { useRef, useState, type FormEvent } from 'react';
-import { emptyDiagram, emptyWhiteboard, type AnyDiagramKind } from '../../../core/diagrams';
+import { emptyDiagram, WHITEBOARD_TEMPLATES, whiteboardFromTemplate, type AnyDiagramKind } from '../../../core/diagrams';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -18,6 +18,7 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<AnyDiagramKind>(DIAGRAM_KIND_CHOICES[0]!.kind);
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
+  const [template, setTemplate] = useState(WHITEBOARD_TEMPLATES[0]!.key);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   // Un double clic ne crée qu'un schéma : le verrou est posé avant tout rendu.
@@ -32,7 +33,7 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
     setError(null);
     try {
       const choice = DIAGRAM_KIND_CHOICES.find((c) => c.kind === kind)!;
-      const created = await call('documents.createDiagram', { projectId: ctx.project.id, typeKey, title: title.trim(), content: kind === 'whiteboard' ? emptyWhiteboard() : emptyDiagram(kind, kind === 'mindmap' ? title.trim().slice(0, 300) : choice.firstNode) });
+      const created = await call('documents.createDiagram', { projectId: ctx.project.id, typeKey, title: title.trim(), content: kind === 'whiteboard' ? whiteboardFromTemplate(template) : emptyDiagram(kind, kind === 'mindmap' ? title.trim().slice(0, 300) : choice.firstNode) });
       onDone(created.item.id);
     } catch (err) {
       setError(toApiError(err));
@@ -69,6 +70,13 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
             </label>
           ))}
         </fieldset>
+        {kind === 'whiteboard' && (
+          <FormField label="Point de départ" htmlFor="diagrams-new-template">
+            <select id="diagrams-new-template" value={template} onChange={(e) => setTemplate(e.target.value)}>
+              {WHITEBOARD_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.label} : {t.hint}</option>)}
+            </select>
+          </FormField>
+        )}
         {types.length > 1 && (
           <FormField label="Type de document" htmlFor="diagrams-new-type">
             <select id="diagrams-new-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>

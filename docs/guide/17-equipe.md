@@ -1,0 +1,79 @@
+# 17. Travailler en équipe
+
+[Retour au sommaire](README.md)
+
+> **En construction.** Les écrans sont là, mais les échanges entre ordinateurs ne fonctionnent pas encore. Ce chapitre décrit ce que
+> chaque écran fera. En attendant, un projet se passe d’un poste à l’autre par un fichier ([chapitre 16](16-partage-de-projet.md)).
+
+## À quoi ça sert
+
+Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Les ordinateurs échangent leurs
+modifications par un **dossier partagé** que toute l’équipe peut ouvrir. Ce qui s’y trouve est chiffré.
+
+Rien n’est partagé d’office : vos projets restent à vous seul tant que vous ne les partagez pas, un par un.
+
+## Où le trouver
+
+Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après **Liste des personnes**.
+
+## Créer une équipe
+
+1. Cliquez sur **Créer une équipe…**.
+2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
+3. Choisissez un dossier partagé **vide**. Il est essayé tout de suite ; s’il ne convient pas, l’écran dit pourquoi.
+4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
+
+## Inviter une personne
+
+Inviter est réservé aux **administrateurs** de l’équipe.
+
+1. Onglet **Membres**, bouton **Inviter une personne…**, puis choisissez la personne.
+2. **Obtenir le code** montre un code, une seule fois. Il sert une fois et vaut sept jours.
+3. Donnez-le de vive voix ou par message, jamais dans le dossier partagé.
+4. La personne ouvre **Équipe**, clique sur **J’ai reçu un code…** et choisit le même dossier.
+5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
+   comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
+
+Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
+compare alors les mots entre ses deux ordinateurs.
+
+## Partager un projet
+
+Onglet **Projets partagés**, bouton **Partager un projet…**, ou carte **Partage avec l’équipe** de la **Fiche projet**. Pour chaque personne,
+choisissez :
+
+- **Aucun accès** : elle ne voit pas le projet ;
+- un **profil** : elle lit tout le projet, et change ce que le profil permet ;
+- **Responsable** : elle peut tout changer dans le projet, et l’ouvrir à d’autres. Seuls un administrateur et la personne qui a partagé le projet
+  peuvent nommer un responsable ou arrêter le partage.
+
+Un accès changé vaut tout de suite. L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
+retirer un accès.
+
+**À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
+
+## Les profils
+
+Un profil dit, pour chaque partie d’un projet (tâches, risques, budget…), si la personne peut seulement **lire**, aussi **modifier**, ou
+aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajoute dans l’onglet **Profils**. Un profil utilisé ne se supprime pas.
+
+## Est-ce que tout est à jour ?
+
+La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
+dossier partagé, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
+
+Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, ou si un échange a besoin
+de vous. Un dossier
+injoignable n’est annoncé qu’après une journée.
+
+Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **Il a changé de place…**. Chacun le refait sur son ordinateur.
+
+## Quitter ou retirer
+
+Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
+qu’un administrateur la retire. Pour revenir, il faut une nouvelle invitation. Le dernier
+administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sortir **tous** vos ordinateurs.
+
+Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
+d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
+lequel est perdu ; le travail de l’autre revient.

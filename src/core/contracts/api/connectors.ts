@@ -23,7 +23,12 @@
 import { z } from 'zod';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
+import { connectorsCanauxParams, mailLoginSchema, type ConnectorsCanauxResults, type MailLoginSummary } from './connectors-canaux';
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
+import { connectorsAgendaParams, type ConnectorsAgendaResults } from './connectors-agenda';
+import { connectorsLoginParams, type ConnectorsLoginResults, type ToolLoginSummary } from './connectors-login';
+import { connectorsGoogleParams, type ConnectorsGoogleResults } from './connectors-google';
+import { connectorsRenvoiParams, type ConnectorsRenvoiResults } from './connectors-renvoi';
 
 /** Genres de connecteur : tableur d'échange bidirectionnel (CSV ou classeur XLSX, écart EC-30) et agenda sortant (fichier ICS, RFC 5545). */
 export const CONNECTOR_KINDS = ['spreadsheet', 'calendar'] as const;
@@ -275,6 +280,8 @@ const mailMinutesInput = {
       location: z.string().max(500).optional(),
     })
     .optional(),
+  /** D-588 : annule l'invitation de la réunion `meetingId` pour les personnes de `to` (`METHOD:CANCEL`). Jamais avec `invitation` ni `minutes`. */
+  cancelInvitation: z.literal(true).optional(),
 };
 /** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
 const m365MailInput = {
@@ -333,6 +340,13 @@ const m365PlannerInput = {
 };
 
 export const connectorsParams = {
+  // D-586 : agenda dans les deux sens (`connectors-agenda.ts`).
+  ...connectorsAgendaParams,
+  // Google et documents hors du poste (D-587).
+  ...connectorsGoogleParams,
+  ...connectorsLoginParams,
+  // Renvoi vers l'outil (D-589).
+  ...connectorsRenvoiParams,
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
   'connectors.list': z
     .strictObject({
@@ -437,6 +451,8 @@ export const connectorsParams = {
      */
     imap: mailServerSchema.extend({ mailbox: z.string().trim().min(1).max(200) }).optional(),
     smtp: mailServerSchema.extend({ from: z.string().trim().min(3).max(320) }).optional(),
+    /** D-588 : connexion par compte Google ou Microsoft, à la place d'un mot de passe. */
+    login: mailLoginSchema.optional(),
   }),
   'connectors.mailArchive': z.strictObject({ id: idSchema, rev: revSchema }),
   /**
@@ -472,8 +488,8 @@ export const connectorsParams = {
     clientId: z.string().trim().min(1).max(100),
     /** Annuaire (locataire) : identifiant ou nom de domaine. */
     tenant: z.string().trim().min(1).max(253),
-    /** D-358 : `files` (OneDrive et SharePoint) et `planner` (lecture des tâches) facultatifs, « non » par défaut. */
-    uses: z.strictObject({ invitation: z.boolean(), mail: z.boolean(), files: z.boolean().optional(), planner: z.boolean().optional() }),
+    /** D-358 : `files` (OneDrive et SharePoint) et `planner` (lecture des tâches) ; D-586 : `agenda` (deux sens). Facultatifs, « non » par défaut. */
+    uses: z.strictObject({ invitation: z.boolean(), mail: z.boolean(), files: z.boolean().optional(), planner: z.boolean().optional(), agenda: z.boolean().optional() }),
     /** Origine du point de connexion et de Graph : celles de Microsoft par défaut (nuage national : les siennes). */
     authority: z.string().trim().min(1).max(500).optional(),
     graph: z.string().trim().min(1).max(500).optional(),
@@ -548,6 +564,8 @@ export const connectorsParams = {
   'connectors.m365PlannerPreview': z.strictObject(m365PlannerInput),
   /** Reprise confirmée des tâches retenues : actions créées tout ou rien ; une tâche déjà reprise dans ce projet est refusée. */
   'connectors.m365PlannerImport': z.strictObject({ ...m365PlannerInput, taskIds: z.array(graphIdParam).min(1).max(500), fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /* Canaux de discussion (D-588). */
+  ...connectorsCanauxParams,
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -617,6 +635,8 @@ export interface ConnectorSummary {
   hasSecret: boolean;
   /** Un secret existe sur ce poste mais pour une autre adresse ou un autre identifiant : jamais envoyé, à ressaisir. */
   secretToReEnter: boolean;
+  /** D-585 : connexion par la page de l'outil ; `null` ou absent pour toute autre authentification. */
+  login?: ToolLoginSummary | null;
   policy: ConnectorPolicy;
   /** Type d'objet synchronisé (tableur) ; `null` pour un agenda. */
   typeKey: string | null;
@@ -851,7 +871,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults {
+export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsLoginResults, ConnectorsCanauxResults, ConnectorsRenvoiResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;
@@ -916,7 +936,10 @@ export interface MailAccount {
   /** Boîte lue ; `null` : messagerie d'envoi seul (mandat D-288, tranche envois, L2bis-A7). */
   imap: (MailServerSummary & { mailbox: string }) | null;
   smtp: (MailServerSummary & { from: string }) | null;
+  /** Mot de passe au coffre, ou compte connecté (`login`). */
   hasSecret: boolean;
+  /** D-588 : connexion par compte Google ou Microsoft ; `null` ou absent : mot de passe. */
+  login?: MailLoginSummary | null;
   rev: number;
   createdAt: string;
   createdBy: string;
@@ -924,7 +947,7 @@ export interface MailAccount {
 }
 
 export interface MailMessageSummary {
-  /** Clé stable du message (`<uidvalidity>/<uid>`). */
+  /** Clé stable du message (`<uidvalidity>/<uid>`, suivie d'une marque du dossier quand il a été changé). */
   key: string;
   from: string;
   subject: string;
@@ -991,6 +1014,8 @@ export interface MailSendTrace {
    * d'avant `connectors.0012`). Facultatif dans la forme.
    */
   kind?: 'mail' | 'invitation';
+  /** D-588 : vrai si l'envoi annule une invitation. */
+  cancel?: boolean;
 }
 
 /* ------------------------------------------------------------------ Microsoft 365 (CONN-M365) */
@@ -1011,8 +1036,8 @@ export interface M365Account {
   tenant: string;
   authority: string;
   graph: string;
-  /** Usages cochés à la création ; `files` et `planner` depuis D-358. */
-  uses: { invitation: boolean; mail: boolean; files: boolean; planner: boolean };
+  /** Usages cochés à la création ; `files` et `planner` depuis D-358, `agenda` depuis D-586. */
+  uses: { invitation: boolean; mail: boolean; files: boolean; planner: boolean; agenda: boolean };
   /** Permissions déléguées demandées à la connexion (au plus juste, selon les usages). */
   scopes: string[];
   state: M365State;

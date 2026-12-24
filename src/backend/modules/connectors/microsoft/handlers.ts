@@ -34,6 +34,9 @@ export function ports(ctx: ModuleContext): MicrosoftPorts {
 
 const service = (s: WorkspaceSession, secrets: SecretStore, p: MicrosoftPorts) => s.service('connectors.m365', (x) => new MicrosoftSuiteService(x, secrets, p));
 
+/** Service du compte de l'espace ouvert, pour l'agenda dans les deux sens (D-586). */
+export const microsoftSuite = (ctx: ModuleContext): MicrosoftSuiteService => service(ctx.requireSession(), ctx.secrets, ports(ctx));
+
 export function microsoftHandlers(ctx: ModuleContext): Handlers<M365Method> {
   const links = ports(ctx);
   const svc = () => service(ctx.requireSession(), ctx.secrets, links);

@@ -16,8 +16,8 @@ export const SYNC_KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'T
 
 export const SYNC_MASTER_LABELS: Record<ConnectorMaster, string> = { project: 'Project OS', file: 'Fichier' };
 
-/** Genre d'une connexion à un outil (source REST ou standard) : l'outil n'est lu qu'en lecture seule. */
-export const SOURCE_KIND_LABEL = 'Connexion à un outil (lecture seule)';
+/** Genre d'une connexion à un outil (source REST ou standard) : la lecture n'écrit rien ; le renvoi (D-589) est un geste à part. */
+export const SOURCE_KIND_LABEL = 'Connexion à un outil';
 
 /**
  * Vocabulaire de la liste et de la fiche d'une connexion : celui d'un outil quand le transport est `webdav` et le genre

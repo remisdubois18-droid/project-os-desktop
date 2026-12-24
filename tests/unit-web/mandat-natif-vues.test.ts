@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NativeBlock, NativeDocument } from '../../src/core/contracts/api/documents';
 import { NativeBlockView, NativeReadView, NativeVersionsCompare } from '../../src/renderer/features/documents/NativeCompare';
-import { draftEdit, type DraftBlock } from '../../src/renderer/features/documents/NativeEditor';
+import { draftEdit, type DraftBlock } from '../../src/core/documents/native-draft';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import * as mergePanel from '../../src/renderer/features/documents/NativeMergePanel';
 // Sources lues en texte par Vite (`?raw`) : le projet TypeScript de l'interface n'a pas les types de Node.
@@ -111,7 +111,7 @@ describe('natif-vues — rendu de la comparaison, appelée comme dans chaque éc
   it('lecture d’une version entière (éditeur) : titres en titres, paragraphe vide omis ; un bloc seul (comparaison, fusion) : titre en gras, paragraphe vide dit', () => {
     const whole = renderToStaticMarkup(createElement(NativeReadView, { blocks: [{ kind: 'title', text: 'Note de cadrage', links: [] }, para(''), field(marker, true), locked] }));
     expect(whole).toContain('data-testid="native-read"');
-    expect(whole).toContain('<h3>Note de cadrage</h3>');
+    expect(whole).toMatch(/<h3[^>]*>Note de cadrage<\/h3>/);
     expect(whole).not.toContain('(paragraphe vide)');
     expect(whole).toContain('(à compléter)');
     expect(whole).toContain('Passage verrouillé</strong> (image ou objet) : gardé tel quel.');
@@ -124,7 +124,7 @@ describe('natif-vues — rendu de la comparaison, appelée comme dans chaque éc
 });
 
 describe('natif-vues — durcissement de `draftEdit` (passage verrouillé)', () => {
-  const lockedDraft = (from: number | null): DraftBlock => ({ key: 'b3', from, block: locked, marks: null, dirty: false });
+  const lockedDraft = (from: number | null): DraftBlock => ({ key: 'b3', from, block: locked, dirty: false });
 
   it('fusion sans rang dans la version arrivée : erreur, jamais le passage du rang 0 à sa place', () => {
     expect(() => draftEdit(lockedDraft(3), null)).toThrow(/Passage verrouillé.*jamais/);

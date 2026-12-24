@@ -1,0 +1,81 @@
+/**
+ * Défaire le déplacement d'une carte (D-605, UC-16) : règles et écritures, sans React, pour les essais du service. Tout ou rien, et
+ * seulement si la carte est encore telle que le geste l'a laissée : un changement fait depuis n'est jamais écrasé.
+ */
+import type { Item } from '../../../../core/contracts/entities';
+import type { AxisChange } from '../../../../core/domain/board-axes';
+import type { Atomic, CallFn } from '../../../api/atomic';
+
+/** Écrit les changements sur la carte, dans le lot du geste. */
+export async function writeChanges(call: CallFn, item: Item, changes: readonly AxisChange[]): Promise<void> {
+  let rev = item.rev;
+  for (const c of changes) {
+    if (c.fields || c.phase !== undefined) rev = (await call('items.update', { id: item.id, rev, ...(c.fields ? { fields: c.fields } : {}), ...(c.phase !== undefined ? { phase: c.phase } : {}) })).rev;
+    if (c.detach) await call('label.detach', { itemId: item.id, labelId: c.detach });
+    if (c.attach) await call('label.attach', { itemId: item.id, labelId: c.attach });
+  }
+}
+
+/** Un déplacement fait, avec ce qu'il faut pour le défaire. */
+export interface DoneMove {
+  viewKey: string;
+  /** La carte telle qu'elle était avant le geste. */
+  item: Item;
+  /** Rangement lu avant le geste (`null` : aucun) et colonne où la carte était affichée. */
+  rawColumn: string | null;
+  fromColumn: { key: string; label: string } | null;
+  /** Colonne d'arrivée ; `null` : la carte a gardé la sienne. */
+  toColumn: string | null;
+  /** Rang et statut écrits par le geste ; `null` : inchangés. */
+  rank: string | null;
+  state: string | null;
+  /** Valeurs du groupe d'arrivée écrites avec le geste (D-550). */
+  changes: readonly AxisChange[];
+}
+
+/** Changements qui remettent les valeurs de `item`, dans l'ordre inverse. */
+export function invertChanges(item: Pick<Item, 'fields' | 'phase'>, changes: readonly AxisChange[]): AxisChange[] {
+  return [...changes].reverse().map((c) => ({
+    ...(c.fields ? { fields: Object.fromEntries(Object.keys(c.fields).map((k) => [k, item.fields[k] ?? null])) as NonNullable<AxisChange['fields']> } : {}),
+    ...(c.phase !== undefined ? { phase: item.phase } : {}),
+    ...(c.attach ? { detach: c.attach } : {}),
+    ...(c.detach ? { attach: c.detach } : {}),
+  }));
+}
+
+/** La carte est-elle encore telle que le geste l'a laissée ? */
+export function untouchedSince(move: DoneMove, now: { item: Item; column: string | null; labelIds: readonly string[] }): boolean {
+  const { item } = move;
+  if (now.item.state !== (move.state ?? item.state)) return false;
+  if ((now.item.rank ?? null) !== (move.rank ?? item.rank ?? null)) return false;
+  // Avec un passage de statut, le rangement a pu être refusé : l'ancien reste alors en place.
+  const columns = move.toColumn === null ? [move.rawColumn] : move.state !== null ? [move.toColumn, move.rawColumn] : [move.toColumn];
+  if (!columns.includes(now.column)) return false;
+  return move.changes.every(
+    (c) =>
+      Object.entries(c.fields ?? {}).every(([k, v]) => (now.item.fields[k] ?? null) === (v ?? null)) &&
+      (c.phase === undefined || now.item.phase === c.phase) &&
+      (!c.attach || now.labelIds.includes(c.attach)) &&
+      (!c.detach || !now.labelIds.includes(c.detach)),
+  );
+}
+
+/** Défait le geste dans un seul lot ; `false` : la carte a changé depuis, rien n'est écrit. */
+export async function undoMove(move: DoneMove, batch: Atomic<CallFn>): Promise<boolean> {
+  const { item, viewKey, rawColumn, fromColumn, toColumn } = move;
+  return batch(async (inBatch) => {
+    let now = await inBatch('items.get', { id: item.id });
+    if (now.deletedAt) return false;
+    const board = await inBatch('board.get', { projectId: item.projectId, viewKey });
+    const labels = move.changes.some((c) => c.attach || c.detach) ? (await inBatch('label.get', { projectId: item.projectId })).assignments : [];
+    const column = board.placements.find((p) => p.itemId === item.id)?.columnId ?? null;
+    if (!untouchedSince(move, { item: now, column, labelIds: labels.filter((l) => l.itemId === item.id).map((l) => l.labelId) })) return false;
+    if (move.state !== null) now = await inBatch('items.undoTransition', { id: item.id, rev: now.rev });
+    // Un rangement ne se retire pas : une carte qui n'en avait pas est rangée dans la colonne où elle était affichée.
+    const back = rawColumn ?? fromColumn?.key ?? null;
+    if (toColumn !== null && back && column !== back) await inBatch('board.placeCard', { itemId: item.id, viewKey, columnId: back });
+    if (item.rank && now.rank !== item.rank) await inBatch('items.reorder', { id: item.id, rank: item.rank });
+    await writeChanges(inBatch, now, invertChanges(item, move.changes));
+    return true;
+  });
+}

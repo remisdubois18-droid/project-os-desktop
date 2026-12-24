@@ -4,7 +4,8 @@
  * clôture (`milestone_decisions`), et les réouvertures du projet (historique, FUN-N30). Lecture seule ; la mise en forme est la règle commune de `src/core/decisions`.
  */
 import { DECIDED_IN } from '../../../core/raid';
-import { itemDecisionEntries, milestoneDecisionEntries, reopeningDecisionEntry, type DecisionEntry } from '../../../core/decisions';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
+import { itemDecisionEntries, milestoneDecisionEntries, reopeningDecisionEntry, SUPERSEDES_LINK_KIND, type DecisionEntry } from '../../../core/decisions';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -13,10 +14,10 @@ export function readCoreDecisions(s: WorkspaceSession, scope: { projectIds: read
   for (const projectId of scope.projectIds) {
     const project = s.projects.get(projectId);
     const def = s.projects.methodOf(project);
-    // Seuls les types de trait `decision` et `meeting` servent (décisions et réunions où elles ont été prises).
-    const typeKeys = def.objectTypes.filter((t) => t.traits.includes('decision') || t.traits.includes('meeting')).map((t) => t.key);
+    // Seuls servent les décisions, les réunions où elles ont été prises et les actions qui les appliquent (D-572).
+    const typeKeys = def.objectTypes.some((t) => t.traits.includes('decision')) ? def.objectTypes.filter((t) => (['decision', 'meeting', 'action'] as const).some((x) => t.traits.includes(x))).map((t) => t.key) : [];
     const items = typeKeys.length ? s.items.list({ projectId, typeKeys }) : [];
-    const links = s.links.list({ projectId, kind: DECIDED_IN });
+    const links = typeKeys.length ? [DECIDED_IN, SUPERSEDES_LINK_KIND, CHAIN_LINK_KIND].flatMap((kind) => s.links.list({ projectId, kind })) : [];
     out.push(...itemDecisionEntries(def, projectId, items, links));
     out.push(...milestoneDecisionEntries(def, projectId, s.phases.listDecisions(projectId)));
     // FUN-N30 : réouvertures du projet (motif obligatoire, gardé dans l'historique), entre ses clôtures.

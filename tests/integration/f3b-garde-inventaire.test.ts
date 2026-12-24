@@ -73,7 +73,7 @@ const BY_SERVICE: Record<string, string[]> = {
   recordings: ['recordings.extractActions'],
   communications: ['communications.copyStandard', 'communications.update', 'communications.archive'],
   checklist: ['checklist.toggle', 'checklist.rename', 'checklist.remove', 'checklist.move', 'checklist.renameList', 'checklist.removeList', 'checklist.moveList', 'checklist.setDetails', 'checklist.markConverted'],
-  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'board.setStatusChoice'],
+  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'board.setStatusChoice', 'board.setColumnLook', 'board.setCover', 'board.saveView', 'board.removeView', 'board.setDefaultView', 'board.addBoard', 'board.updateBoard', 'board.retireBoard', 'board.restoreBoard'],
   label: ['label.update', 'label.remove', 'label.attach', 'label.detach', 'label.setOnCards'],
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
@@ -88,6 +88,19 @@ BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSen
 // Planner comme actions — `microsoft/service-suite.ts` passe par `assertWritable` avant tout envoi ou toute création (essais réels :
 // `conn-m365-suite.test.ts`).
 BY_SERVICE.connectors!.push('connectors.m365DepositSend', 'connectors.m365PlannerImport');
+// D-588 (ajout seul) : relier un canal et reprendre une pièce reçue comme document passent par `assertWritable` (`channels/service.ts`,
+// `mail/inbox.ts`).
+BY_SERVICE.connectors!.push('connectors.channelCreate', 'connectors.mailFileImport');
+
+// D-587 (ajout seul) : dépôt dans Google Drive ou un dossier WebDAV — `storage/service.ts` passe par `assertWritable` avant
+// tout échange (essai : `conn-storage-webdav.test.ts`, « projet clos »).
+BY_SERVICE.connectors!.push('connectors.storageDepositSend');
+
+// D-586 (ajout seul) : agenda dans les deux sens — `agenda/service.ts` passe par `assertWritable` avant tout changement.
+BY_SERVICE.connectors!.push('connectors.agendaCreate', 'connectors.agendaUpdate', 'connectors.agendaApply');
+
+// D-589 (ajout seul) : renvoi vers l'outil — `writeback/settings.ts` (`save`, `ready`) passe par `assertWritable` avant tout envoi.
+BY_SERVICE.connectors!.push('connectors.writebackSet', 'connectors.writebackPrepare', 'connectors.writebackApply');
 
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
@@ -96,7 +109,10 @@ BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.op
 
 // SCHEMAS (ajout seul) : créer un schéma et en enregistrer une version — le service (`documents/service.ts`, `createDiagram` et
 // `saveDiagramVersion`) passe par `assertWritable` / `assertDocWritable` avant toute écriture, comme `importFile` et `importVersion`.
-BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion');
+BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion', 'documents.createPage');
+
+// D-591 (ajout seul) : classement en dossiers — chaque geste (`documents/shelves.ts`) passe par `assertWritable`.
+BY_SERVICE.documents!.push('documents.createShelf', 'documents.updateShelf', 'documents.removeShelf', 'documents.shelve');
 
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
@@ -120,9 +136,13 @@ BY_SERVICE.core!.push('links.update');
 
 // BAO-2 (ajout seul) : `items.setParent` passe par `assertWritable` dans le service (`ItemService.setParent`).
 BY_SERVICE.core!.push('items.setParent');
+// D-605 (ajout seul) : `items.undoTransition` passe par `assertWritable` dans le service (`ItemService.undoTransition`).
+BY_SERVICE.core!.push('items.undoTransition');
 
 // D-333 (ajout seul) : `items.setProgress` passe par `assertWritable` dans le service (`ItemService.setProgress`).
 BY_SERVICE.core!.push('items.setProgress');
+// D-555 (ajout seul) : `items.setScheduling` passe par `assertWritable` dans le service (`ItemService.setScheduling`).
+BY_SERVICE.core!.push('items.setScheduling');
 
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
@@ -151,7 +171,8 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['extensions.install', 'extensions.disable', 'extensions.enable', 'extensions.uninstall', 'extensions.create', 'extensions.setPolicy'].map((m) => [m, 'gestion des extensions du poste, aucun projet'])),
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
-  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend', 'connectors.mailConnect', 'connectors.mailDisconnect', 'connectors.mailSetFolder'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
 };
@@ -189,7 +210,7 @@ for (const m of ['providers.localModelDownload', 'providers.localModelImport', '
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).
 MODULE_DIR.docReview = 'src/backend/modules/docreviews';
-BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw'];
+BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw', 'docReview.renew'];
 
 /**
  * Méthodes d'écriture sans effet sur une ligne de projet transmise : jusqu'à D-313 (retrait du travail en équipe), elles étaient
@@ -228,6 +249,25 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'connectors.m365DepositPreview',
   'connectors.m365PlannerPreview',
   'connectors.m365Fetch',
+  // D-587 : vie des comptes de ce poste, relevé et aperçu sans écriture dans un projet, reprise hors de l'espace.
+  // D-586 et D-585 : mot de passe au coffre, liaison du poste détachée, connexion par la page de l'outil ; aucune ligne de projet.
+  'connectors.agendaSetSecret',
+  'connectors.agendaArchive',
+  'connectors.toolConnect',
+  'connectors.toolDisconnect',
+  'connectors.googleCreate',
+  'connectors.googleSetSecret',
+  'connectors.googleArchive',
+  'connectors.googleConnect',
+  'connectors.googleDisconnect',
+  'connectors.googleTest',
+  'connectors.googleAgenda',
+  'connectors.storageCreate',
+  'connectors.storageSetSecret',
+  'connectors.storageArchive',
+  'connectors.storageTest',
+  'connectors.storageDepositPreview',
+  'connectors.storageFetch',
   'providers.create',
   'providers.update',
   'providers.archive',

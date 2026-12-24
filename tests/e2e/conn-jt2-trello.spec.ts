@@ -45,7 +45,7 @@ test('parcours Trello de bout en bout : clé d’API et jeton (UC-39)', async ()
     await page.getByLabel('Depuis un outil').click();
     await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'Trello : cartes d’un tableau' });
     await expect(page.getByText('Depuis un outil : Trello : cartes d’un tableau')).toBeVisible();
-    await expect(page.getByText('Lecture seule : rien n’est jamais écrit dans l’outil.')).toBeVisible();
+    await expect(page.getByText('La lecture n’écrit jamais rien dans l’outil.')).toBeVisible();
     await page.getByLabel(/^Tableau Trello/).fill(BOARD.shortLink);
     await page.getByLabel('Adresse de base de l’outil (API)').fill(trello.url);
     // Le descripteur n'offre que « Clé d'API et jeton » : ni identifiant, ni autre choix.

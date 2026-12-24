@@ -44,7 +44,7 @@ Repris : les tables de portée *projet* ou *lien* **déclarées par les modules*
 |---|---|
 | fichier | 64 Mio |
 | en-tête (première ligne) ; emplacement `relay` | 64 Kio ; 4 Kio |
-| tables ; colonnes par table | 64 ; 64 |
+| tables ; colonnes par table | 128 ; 64 |
 | lignes au total ; par table | 250 000 ; 150 000 |
 | chaîne | 2 Mio (unités UTF-16) |
 | identifiants de migration ; entrées d'inventaire | 2 000 ; 50 000 |

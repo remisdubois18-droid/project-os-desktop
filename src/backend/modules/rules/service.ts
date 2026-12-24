@@ -169,7 +169,7 @@ export class RuleService {
 
   /** Tableau Kanban du projet, colonnes et étiquettes citées : **de ce projet** (refus en entier sinon, même réponse qu'un identifiant inexistant). */
   private checkReferences(project: Project, viewKey: string, spec: NonNullable<ReturnType<typeof readRuleSpec>>): void {
-    const def = this.s.projects.methodOf(project);
+    const def = this.s.projects.boardMethodOf(project);
     if (!def.views.some((v) => v.key === viewKey && v.kind === 'kanban')) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey });
     const refs = referencesOf(spec);
     for (const c of refs.columns) if (!this.columnExists(project.id, viewKey, c)) throw new PosError('NOT_FOUND', UNKNOWN_REF);

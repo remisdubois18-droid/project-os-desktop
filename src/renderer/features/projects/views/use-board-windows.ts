@@ -25,6 +25,15 @@ export interface BoardWindows {
   board: 'copy' | 'model' | 'print' | 'export' | null;
   /** Archiver ou déplacer toutes les cartes d'une colonne. */
   bulk: { kind: 'archive' | 'move'; columnId: string } | null;
+  /** Affichage du tableau et mesures (D-551, D-553). */
+  display: boolean;
+  flow: boolean;
+  /** Tableaux du projet (D-606). */
+  boards: boolean;
+  /** Couleur, consigne et minimum d'une colonne. */
+  lookFor: string | null;
+  /** Fenêtre ouverte depuis le menu d'une carte (D-554). */
+  card: { kind: 'edit' | 'move' | 'cover'; itemId: string } | null;
   insertAt: { anchorId: string; side: 'before' | 'after' } | null;
 }
 
@@ -40,6 +49,11 @@ const CLOSED: BoardWindows = {
   templates: null,
   board: null,
   bulk: null,
+  display: false,
+  flow: false,
+  boards: false,
+  lookFor: null,
+  card: null,
   insertAt: null,
 };
 

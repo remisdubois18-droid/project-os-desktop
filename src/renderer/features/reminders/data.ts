@@ -4,7 +4,8 @@
  * en échec est **dite**, jamais une liste vide trompeuse.
  * Le centre et le déclencheur de la notification de bureau partagent un seul chargement en cours (`loadRemindersShared`).
  */
-import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
+import type { Link, PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
+import { decisionReviewDeadlines, SUPERSEDES_LINK_KIND } from '../../../core/decisions/follow-up';
 import { toIsoDate } from '../../../core/domain/dates';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { calendarOfPersons, computeReminders, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
@@ -86,10 +87,20 @@ export async function loadReminders(): Promise<RemindersLoad> {
           skipped.phases++;
         }
       }
+      // D-572 : liens de remplacement, lus seulement si une relecture approche ; lecture en échec : le rappel reste.
+      let links: Link[] = [];
+      if (decisionReviewDeadlines(detail.method.definition, items, today, null).length > 0) {
+        ensureLatest(isLatest);
+        try {
+          links = await call('links.list', { projectId: summary.id, kind: SUPERSEDES_LINK_KIND });
+        } catch {
+          links = [];
+        }
+      }
       // CAL-i : un projet tenu par un prêt se compte avec les jours portés (ou « jours non lus » : les lignes restent en jours du calendrier, avec la note).
       const own = carriedOf.has(summary.id) ? { calendarOf: carriedOf.get(summary.id) ?? null } : null;
       if (own) (own.calendarOf ? (skipped.carried ??= []) : (skipped.carriedUnread ??= [])).push(summary.name);
-      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, phases, ...(own ?? {}) });
+      inputs.push({ id: summary.id, name: summary.name, code: summary.code, definition: detail.method.definition, items, phases, links, ...(own ?? {}) });
       // Cartes du tableau : la marque « Terminé » n'est lue que s'il y a une carte candidate datée.
       // Lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);

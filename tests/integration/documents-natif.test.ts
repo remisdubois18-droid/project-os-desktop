@@ -128,6 +128,28 @@ describe('lecture en blocs du PV généré (L2.3-d, L2.3-e)', () => {
   });
 });
 
+describe('écrire une page (D-590)', () => {
+  it('créée en vrai fichier Word, relue bloc par bloc, trouvée par la recherche, modifiée en version 2', async () => {
+    const d = await app.call('documents.createPage', { projectId, typeKey: 'document', title: 'Choix du portail', blocks: [{ kind: 'heading', level: 1, text: 'Contexte' }, { kind: 'text', text: 'Accès simple', role: 'bullet' }, { kind: 'text', text: 'Prévenir', role: 'todo' }, { kind: 'table', columns: ['Critère', 'A'], rows: [{ cells: ['Prix', '12'] }] }] });
+    expect(d.versions).toMatchObject([{ version: 1, note: 'Page créée dans Project OS', intact: true }]);
+    expect(d.versions[0]!.fileName).toMatch(/\.docx$/);
+    const doc = await app.call('documents.readNative', { documentId: d.item.id });
+    expect(doc).toMatchObject({ editable: true, version: 1 });
+    expect(doc.blocks.slice(0, 5).map((b) => [b.kind, 'text' in b ? b.text : ''])).toEqual([['title', 'Choix du portail'], ['heading', 'Contexte'], ['text', 'Accès simple'], ['text', 'Prévenir'], ['table', '']]);
+    expect(doc.blocks[3]).toMatchObject({ role: 'todo' });
+    await app.call('documents.saveNativeVersion', { documentId: d.item.id, baseVersion: 1, blocks: [...keepAll(doc.blocks), { kind: 'text', text: 'Suite' }] });
+    const again = await app.call('documents.readNative', { documentId: d.item.id });
+    expect(again.version).toBe(2);
+    expect(again.blocks.at(-1)).toMatchObject({ kind: 'text', text: 'Suite' });
+  });
+
+  it('refus sans rien créer : titre vide, type inconnu, bloc repris d’une version qui n’existe pas', async () => {
+    const before = (await app.call('documents.list', { projectId })).length;
+    for (const bad of [{ typeKey: 'document', title: '' }, { typeKey: 'inconnu', title: 'Page' }, { typeKey: 'document', title: 'Page', blocks: [{ kind: 'keep', from: 40 }] }]) await expect(app.call('documents.createPage', { projectId, ...bad } as never)).rejects.toThrow();
+    expect(await app.call('documents.list', { projectId })).toHaveLength(before);
+  });
+});
+
 describe('compléter, enregistrer V2, viser V1, retrouver (L2.3-e, L2.3-g, L2.3-i)', () => {
   it('V2 immuable écrite en DOCX ; V1 intacte avec son visa ; valeurs reliées gardées (écarts relus) ; Journal', async () => {
     const documentId = await generatePv();
@@ -305,7 +327,7 @@ describe('relecture indépendante (réserves R1 à R3)', () => {
     expect(sha(detail.versions[1]!.absolutePath)).toBe(v2Sha);
   });
 
-  it('R2 — signet, zone de permission, police, couleur, propriétés de la marque de paragraphe : verrouillés et gardés à l’octet ; identifiant des contrôles recopié', async () => {
+  it('R2 — signet, police, couleur, propriétés de la marque de paragraphe : modifiables et gardés (D-590) ; zone de permission verrouillée ; identifiant des contrôles recopié', async () => {
     const body = [
       '<w:p><w:bookmarkStart w:id="0" w:name="renvoi"/><w:r><w:t>Paragraphe à signet</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>',
       '<w:p><w:permStart w:id="7" w:edGrp="everyone"/><w:r><w:t>Zone permise</w:t></w:r><w:permEnd w:id="7"/></w:p>',
@@ -321,15 +343,17 @@ describe('relecture indépendante (réserves R1 à R3)', () => {
     const documentId = d.item.id;
     const doc = await app.call('documents.readNative', { documentId });
     // Tranche word-langue (D-288, constat de Doc-F) : une langue seule, la même sur tout le paragraphe, ne verrouille plus ; elle est
-    // gardée à la réécriture (essais `mandat-word-langue`). Les autres propriétés restent verrouillées.
-    expect(doc.blocks.map((b) => b.kind)).toEqual(['locked', 'locked', 'text', 'locked', 'locked', 'locked', 'locked', 'text']);
-    expect(doc.blocks[0]).toMatchObject({ reason: expect.stringMatching(/signet/) });
-    expect(doc.blocks[4]).toMatchObject({ reason: expect.stringMatching(/police, couleur/) });
+    // gardée à la réécriture (essais `mandat-word-langue`). D-590 : signet autour du texte, police, couleur et marque de paragraphe
+    // sont gardés de même quand le texte change ; `styled` dit que l'écran ne les montre pas.
+    expect(doc.blocks.map((b) => b.kind)).toEqual(['text', 'locked', 'text', 'text', 'text', 'text', 'text', 'text']);
+    expect(doc.blocks[1]).toMatchObject({ reason: expect.stringMatching(/permission/) });
+    expect(doc.blocks[4]).toMatchObject({ styled: true });
     const edits = keepAll(doc.blocks);
+    for (const i of [0, 3, 4, 5, 6]) edits[i] = { kind: 'text', text: `Texte ${i}`, from: i };
     edits[7] = { kind: 'text', text: 'Paragraphe relu.', from: 7 };
     const saved = await app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: edits });
     const v2xml = readPart(saved.versions[1]!.absolutePath);
-    for (const fragment of ['<w:bookmarkStart w:id="0" w:name="renvoi"/>', '<w:permStart w:id="7" w:edGrp="everyone"/>', '<w:lang w:val="fr-FR"/>', '<w:noProof/>', '<w:color w:val="FF0000"/>', '<w:rFonts w:ascii="Arial"/>', '<w:pPr><w:rPr><w:b/></w:rPr></w:pPr>', 'Paragraphe relu.']) expect(v2xml).toContain(fragment);
+    for (const fragment of ['<w:bookmarkStart w:id="0" w:name="renvoi"/>', '<w:permStart w:id="7" w:edGrp="everyone"/>', '<w:lang w:val="fr-FR"/>', '<w:noProof/>', '<w:color w:val="FF0000"/>', '<w:rFonts w:ascii="Arial"/>', '<w:pPr><w:rPr><w:b/></w:rPr></w:pPr>', 'Paragraphe relu.', '>Texte 0</w:t></w:r><w:bookmarkEnd w:id="0"/>']) expect(v2xml).toContain(fragment);
 
     // Contrôles de contenu du PV généré : chaque valeur modifiée garde l'identifiant (`w:id`) posé par la génération.
     const pv = await generatePv();
@@ -375,19 +399,19 @@ function mixedDocx(path: string): string {
 }
 
 describe('contenu hors sous-ensemble (L2.3-e : lecture seule avec motif)', () => {
-  it('image, style, révision verrouillés avec motif ; gardés à l’octet ; les omettre est refusé ; PDF sans convertisseur refusé', async () => {
+  it('image, révision verrouillées avec motif, style gardé (D-590) ; gardés à l’octet ; les omettre est refusé ; PDF sans convertisseur refusé', async () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: mixedDocx(join(env.root, 'fournisseur.docx')), title: 'CR fournisseur' });
     const documentId = d.item.id;
     const doc = await app.call('documents.readNative', { documentId });
     expect(doc.blocks.map((b) => (b.kind === 'locked' ? `locked:${b.reason}` : b.kind))).toEqual([
       'title',
-      'locked:mise en forme de paragraphe (style, alignement, retrait, liste…)',
+      'text',
       'locked:image ou objet',
       'locked:révisions (suivi des modifications)',
       'field',
       'text',
     ]);
-    expect(doc.blocks[1]).toMatchObject({ preview: 'Chapitre stylé' });
+    expect(doc.blocks[1]).toMatchObject({ text: 'Chapitre stylé', styled: true });
     // Omettre un bloc verrouillé : refus, rien d'écrit.
     const withoutLocked: NativeEditBlock[] = [{ kind: 'keep', from: 0 }, { kind: 'keep', from: 4 }, { kind: 'keep', from: 5 }];
     await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: withoutLocked })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/verrouillé/) });

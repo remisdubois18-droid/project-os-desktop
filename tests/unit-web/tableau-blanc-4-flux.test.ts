@@ -80,8 +80,8 @@ describe('TABLEAU-BLANC TB-4 — nœuds et flèches de la brique', () => {
   });
 
   it('outils : liste fermée ; seuls les outils de forme posent un élément', () => {
-    expect([...WHITEBOARD_TOOLS]).toEqual(['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'arrow', 'pen', 'eraser']);
-    expect(WHITEBOARD_TOOLS.map(toolShape)).toEqual([null, 'rect', 'ellipse', 'diamond', 'note', 'text', null, null, null]);
+    expect([...WHITEBOARD_TOOLS]).toEqual(['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'section', 'arrow', 'pen', 'eraser', 'vote']);
+    expect(WHITEBOARD_TOOLS.map(toolShape)).toEqual([null, 'rect', 'ellipse', 'diamond', 'note', 'text', null, null, null, null, null]);
   });
 });
 

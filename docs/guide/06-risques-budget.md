@@ -31,6 +31,23 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
 
+### Coût probable, réserve et évolution
+
+En tête de la section, des chiffres disent l’essentiel : risques ouverts, revues en retard, coût probable et réserve
+conseillée. Seuls ceux qui servent paraissent.
+
+- **Menace ou opportunité** : une opportunité (une aide, un gain de temps) porte le mot « Opportunité » à la place du niveau.
+  Elle ne figure pas dans la matrice et vient en moins dans le coût probable.
+- **Chiffrer un risque** : sur sa fiche, « Coût s’il arrive », « Jours de retard s’il arrive », puis le coût du traitement et ce
+  qui resterait après. Tout est facultatif.
+- **Avant et après traitement** : au-dessus de la matrice, deux boutons montrent où se trouve chaque risque aujourd’hui et où il
+  serait une fois traité.
+- **Coût probable** : la chance d’un risque multipliée par son coût. Un risque de 10 000 € qui a 60 % de chances d’arriver
+  compte pour 6 000 €. La chance de chaque niveau se règle dans le Studio, onglet **Modules**.
+- **Réserve conseillée** : le montant qui suffit 8 fois sur 10. Le calcul suppose que les risques ne dépendent pas les uns des
+  autres. **Ajouter cette réserve au budget** ouvre une ligne déjà remplie, à relire avant de l’enregistrer.
+- **Évolution sur douze mois** : le nombre de risques ouverts et leur coût probable, relus dans l’historique du projet.
+
 ## RAID : risques, actions, problèmes, décisions
 
 La rubrique **RAID** d’un projet (volet « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
@@ -90,8 +107,8 @@ autre groupe (par exemple « Échéances proches » pour son échéance de trait
 planifier (sans date) reste seulement dans l’onglet RAID. La notification de bureau compte aussi ce groupe, par un
 nombre seulement (par exemple « 2 échéances de modules »), jamais par le titre d’un risque.
 
-**Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
-le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
+**Décisions.** Dans le même cadre du Studio, **Décisions : raison et suivi** désigne, pour un type de décision,
+le champ texte qui en donne la raison, puis les champs du suivi : date limite, date de relecture, options, conséquences. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
 (« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas signalée. Le
 nombre annoncé en tête de section ne compte que les décisions affichées (choisissez « Tous les états » pour voir les
 autres). La colonne **Réunion** montre la réunion où la décision a été prise : le lien est posé d’office quand une
@@ -99,8 +116,25 @@ décision naît d’une réunion ; **Lier à une réunion** propose les réunion
 lien posé ou retiré figure au Journal (« décision prise en réunion »).
 
 Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, l’onglet
-RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
-attente de validation).
+RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies règlent déjà la revue des risques et les
+décisions.
+
+### Registre des décisions
+
+Dans **Risques et décisions**, **Registre des décisions** réunit toutes les décisions du projet. En tête : celles à
+prendre, celles en retard et celles à relire.
+
+- **À décider avant le** et **À relire le** se remplissent sur la fiche de la décision. Une date limite passée se voit en
+  jaune, en jours. Une décision à relire paraît aussi dans les rappels.
+- **Détail** montre les options étudiées, les conséquences et les actions reliées.
+- **Créer une action**, dans le détail d’une décision prise, crée une action reliée qui reprend les conséquences.
+- **Remplacer cette décision** crée une nouvelle décision à prendre. L’ancienne reste valable tant que la nouvelle n’est
+  pas prise. Elle est ensuite marquée « Remplacée par », sans être modifiée.
+
+### Exporter un registre
+
+**Exporter…** écrit un fichier PDF ou Excel dans **RAID** (les risques), **Registre des décisions**, **Impacts et fins
+réelles** (les changements) et **Suivi des livrables**. Le fichier contient tout le registre, même si l’écran est filtré.
 
 ## Budget
 
@@ -116,6 +150,18 @@ n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une l
 d’une ligne vers une autre, sans changer le total.
 
 ![Budget](images/e03-budget.webp)
+
+### Virements, réserve et courbe des dépenses
+
+- **Virer un montant** déplace une partie du prévu d’une ligne vers une autre : choisissez les deux lignes et le montant. Le
+  virement compte seulement une fois **validé**, depuis la liste « Virements entre lignes » ou sa fiche. Le total du budget ne
+  change pas, et la ligne garde son montant « au départ ».
+- Un virement validé dont une ligne a été supprimée ou annulée n’est pas compté : une alerte le dit.
+- **Quantité et prix unitaire** : quand le montant prévu est vide, il est calculé en multipliant les deux.
+- **Réserve pour imprévus** : une ligne de cette catégorie est suivie à part. Une phrase dit ce qu’il en reste et ce que les
+  risques demandent.
+- **Dépenses cumulées, mois par mois**, sous « Détail des calculs » : le prévu, le commandé et le payé, puis en pointillé les
+  dépenses à venir. Un montant sans date est indiqué sous la courbe.
 
 ### Graphiques du budget
 

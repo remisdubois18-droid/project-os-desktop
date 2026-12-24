@@ -35,6 +35,10 @@ export type ScreenExportFormat = (typeof SCREEN_EXPORT_FORMATS)[number];
 export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'proposals', 'activity', 'documents', 'weather', 'procurement', 'budgetChart'] as const;
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
+/** Registres d'un projet exportés par `documents.exportRegister` (D-572 à D-574). */
+export const REGISTER_KEYS = ['risks', 'decisions', 'changes', 'deliverables'] as const;
+export type RegisterKey = (typeof REGISTER_KEYS)[number];
+
 /** Projets au plus par export du portefeuille (borne de l'appel, choix réversible). */
 export const PORTFOLIO_EXPORT_MAX_PROJECTS = 5_000;
 
@@ -87,6 +91,8 @@ export const documentsExportsParams = {
   }),
   /** Fiche d'une version de méthode (UC-07, D-598), en PDF (A4 portrait) ou en `.xlsx` : le serveur relit la version. */
   'documents.exportMethod': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
+  /** Un registre du projet en PDF (A4 paysage) ou en `.xlsx`, tous statuts compris ; le contenu est relu, jamais envoyé par l'écran. */
+  'documents.exportRegister': z.strictObject({ projectId: idSchema, register: z.enum(REGISTER_KEYS), today: isoDate, format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
   /**
    * Une page du portefeuille en PDF ou en Excel (D-575). `sheet` dit laquelle et porte les choix de l'écran ; les valeurs sont relues
    * par le noyau, un identifiant inconnu est ignoré.
@@ -113,5 +119,6 @@ export interface DocumentsExportsResults {
   'documents.exportDashboard': ScreenExportResult & { omitted: { label: string; reason: string }[] };
   'documents.exportPortfolio': ScreenExportResult & { projects: number };
   'documents.exportMethod': ScreenExportResult;
+  'documents.exportRegister': ScreenExportResult & { rows: number };
   'documents.exportSheet': ScreenExportResult & { count: number };
 }

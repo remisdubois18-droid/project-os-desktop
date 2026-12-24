@@ -1,8 +1,9 @@
 /** Client typé de l'API interne, via le pont `window.projectOs` exposé par le preload. */
-import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
+import type { ApiMethod, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/contracts/bridge';
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
 import { pathNotChosenOf } from '../../core/contracts/path-access';
+import type { Args, CallFn } from './atomic';
 import { translateValidationMessage } from './issue-text';
 import { forgetSharedReads, throughSharedReads } from './shared-reads';
 
@@ -45,7 +46,6 @@ export function hasBridge(): boolean {
   return !!window.projectOs;
 }
 
-type Args<M extends ApiMethod> = undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>];
 
 /**
  * Coffre applicatif verrouillé (CH-87) : une opération de secret rend `VALIDATION` avec
@@ -146,10 +146,7 @@ export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Pr
   return callOnce(method, args, true);
 }
 
-export { atomicWhy, notSavedSentence, runAtomically, undoNotSavedSentence, type Atomic } from './atomic';
-
-/** Appel typé injecté dans un geste en plusieurs appels (`call`, ou l'appel d'un lot rendu par `withBatch`). */
-export type CallFn = <M extends ApiMethod>(method: M, ...args: Args<M>) => Promise<ApiResult<M>>;
+export { atomicWhy, notSavedSentence, runAtomically, undoNotSavedSentence, type Atomic, type CallFn } from './atomic';
 
 /**
  * Geste en plusieurs appels enregistré **en entier ou pas du tout** (audit du 2026-12-11, DATA-01, D-314) : ouvre un lot

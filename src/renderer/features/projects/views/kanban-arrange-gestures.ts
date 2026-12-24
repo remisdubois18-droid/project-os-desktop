@@ -7,11 +7,11 @@ import { NO_EDGE_LEFT, NO_EDGE_RIGHT, arrangeFailed, arrangeFailedAfterIntake, a
 import type { BoardScope } from './kanban-scope';
 
 /** Cartes sans rangement du tableau (celles que la colonne des cartes nouvelles reçoit), comparées à l'état réel par le service. */
-export function unplacedIds({ board, allItems, view, archive, statusLayout }: Pick<BoardScope, 'board' | 'allItems' | 'view' | 'archive' | 'statusLayout'>): string[] {
+export function unplacedIds({ board, allItems, inBoard, archive, statusLayout }: Pick<BoardScope, 'board' | 'allItems' | 'inBoard' | 'archive' | 'statusLayout'>): string[] {
   const known = new Set((board.board?.columns ?? []).map((c) => c.id));
   const placed = new Map((board.board?.placements ?? []).map((p) => [p.itemId, p.columnId]));
   return allItems
-    .filter((i) => view.typeKeys.includes(i.typeKey) && !archive.archivedCards.has(i.id))
+    .filter((i) => inBoard(i) && !archive.archivedCards.has(i.id))
     .filter((i) => (statusLayout?.follows ? needsIntake({ ...statusLayout, raw: placed.get(i.id), state: i.state }) : !known.has(placed.get(i.id) ?? '')))
     .map((i) => i.id);
 }

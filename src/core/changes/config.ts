@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
-import { KEY_PATTERN, type MethodDefinition } from '../contracts/method';
+import { KEY_PATTERN, type FieldType, type MethodDefinition } from '../contracts/method';
 import { readDeclared } from '../domain/method-reader';
 import { TRAIT_LABELS } from '../domain/method-model';
 
@@ -20,6 +20,12 @@ export interface ChangeTypeConfig {
   delayField?: string | undefined;
   /** Champ `number` : impact sur le coût, dans la devise du budget. */
   costField?: string | undefined;
+  /** D-573 : champ `enum` de l'urgence, de la plus faible à la plus forte. */
+  urgencyField?: string | undefined;
+  /** D-573 : champ `date` avant laquelle une réponse est attendue. */
+  dueField?: string | undefined;
+  /** D-573 : champ `person` de qui décide. */
+  deciderField?: string | undefined;
 }
 
 export interface ChangesConfig {
@@ -40,6 +46,9 @@ export const ChangeTypeConfigSchema = z.strictObject({
   typeKey: keySchema,
   delayField: keySchema.optional(),
   costField: keySchema.optional(),
+  urgencyField: keySchema.optional(),
+  dueField: keySchema.optional(),
+  deciderField: keySchema.optional(),
 });
 
 export const ChangesConfigSchema = z.strictObject({
@@ -59,14 +68,17 @@ export function crossCheckChangesConfig(config: ChangesConfig, def: MethodDefini
       return;
     }
     if (!type.traits.includes('change')) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » doit porter l’usage « ${TRAIT_LABELS.change} ».` });
-    const check = (key: string | undefined, path: string, role: string) => {
+    const check = (key: string | undefined, path: string, role: string, kind: FieldType = 'number') => {
       if (!key) return;
       const f = type.fields.find((x) => x.key === key);
       if (!f) issues.push({ path, message: `${role} : champ « ${key} » inconnu dans le type « ${type.label} ».` });
-      else if (f.type !== 'number') issues.push({ path, message: `${role} : le champ « ${f.label} » doit être de type number (actuellement ${f.type}).` });
+      else if (f.type !== kind) issues.push({ path, message: `${role} : le champ « ${f.label} » doit être de type ${kind} (actuellement ${f.type}).` });
     };
     check(cfg.delayField, `${p}.delayField`, 'Impact sur le délai');
     check(cfg.costField, `${p}.costField`, 'Impact sur le coût');
+    check(cfg.urgencyField, `${p}.urgencyField`, 'Urgence', 'enum');
+    check(cfg.dueField, `${p}.dueField`, 'Réponse attendue avant le', 'date');
+    check(cfg.deciderField, `${p}.deciderField`, 'Qui décide', 'person');
   });
   return issues;
 }

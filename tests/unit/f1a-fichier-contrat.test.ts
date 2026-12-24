@@ -202,7 +202,7 @@ describe('F1A — familles de refus et bornes', () => {
     expect(L.headerBytes).toBeLessThan(L.fileBytes);
     expect(L.relayBytes).toBeLessThan(L.headerBytes);
     expect(L.stringChars).toBeLessThan(L.fileBytes);
-    expect(L.tables).toBe(64);
+    expect(L.tables).toBe(128); // 64 jusqu’à la version 2 (D-551)
     expect(L.columnsPerTable).toBe(64);
     expect(L.migrationIds).toBe(2000);
     expect(L.inventoryEntries).toBe(50_000);

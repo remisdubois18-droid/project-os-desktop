@@ -1,0 +1,259 @@
+/**
+ * Comportement de l'éditeur de page (D-590) : clavier, collage, dépôt, gardes de sécurité et de structure.
+ *
+ * Sécurité, comme `components/rich-editor/guards.ts` : seul `text/plain` entre ou sort ; ni HTML, ni fichier, ni format interne de
+ * Lexical. Ce qui est copié dans la page est gardé en mémoire (jamais dans le presse-papiers) : si le texte collé est exactement
+ * celui-là, les blocs reviennent avec leur mise en forme.
+ */
+import {
+  $addUpdateTag, $createRangeSelection, $getNearestNodeFromDOMNode, $getRoot, $getSelection, $isEventFromEmbeddedInput, $isNodeSelection, $isRangeSelection, $isTextNode, $setSelection,
+  COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND, CUT_COMMAND, DELETE_CHARACTER_COMMAND, DELETE_LINE_COMMAND, DELETE_WORD_COMMAND, DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
+  HISTORY_MERGE_TAG, INDENT_CONTENT_COMMAND, INSERT_TAB_COMMAND, KEY_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_SPACE_COMMAND, KEY_TAB_COMMAND, OUTDENT_CONTENT_COMMAND, PASTE_COMMAND, PASTE_TAG,
+  REDO_COMMAND, RootNode, SET_TEXT_FORMAT_COMMAND, TEXT_TYPE_TO_FORMAT, TextNode, UNDO_COMMAND, mergeRegister,
+  type LexicalEditor, type TextFormatType,
+} from 'lexical';
+import type { NativeBlock } from '../../../../core/contracts/api/documents';
+import { safeRichLink } from '../../../../core/domain/rich-text-links';
+import { RichLinkNode } from '../RichLinkNode';
+import { FORMATS, $nodeOf, type Placed } from './convert';
+import { $isPageTextNode, PageTextNode } from './nodes';
+import {
+  $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $restoreLocked, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
+} from './ops';
+
+/** Marque d'une mise à jour qui charge la page : jamais une écriture de la personne. */
+export const LOAD_TAG = 'page-editor-load';
+
+const allowed = (format: TextFormatType): boolean => FORMATS.some(([f]) => f === format);
+
+/** Dernière copie faite dans une page : le texte mis au presse-papiers, les blocs qu'il représente et la page d'où ils viennent. */
+let copied: { text: string; placed: Placed[]; inline: boolean; editor: LexicalEditor } | null = null;
+
+function plainTextOf(event: unknown): string {
+  const e = event as { clipboardData?: DataTransfer | null; dataTransfer?: DataTransfer | null; data?: string | null } | null;
+  const transfer = e?.clipboardData ?? e?.dataTransfer ?? null;
+  if (transfer) return transfer.getData('text/plain');
+  return typeof e?.data === 'string' ? e.data : '';
+}
+
+/** Colle un texte : la copie gardée en mémoire si c'est elle, une adresse, ou un texte lu ligne par ligne. */
+export function $pasteText(editor: LexicalEditor, raw: string): void {
+  const text = raw.replace(/\r\n?/g, '\n');
+  if (!text) return;
+  const selection = $getSelection();
+  const here = $isRangeSelection(selection) ? $pageNodeOf(selection.anchor.getNode()) : null;
+  const inCode = $isPageTextNode(here) && here.getShape().role === 'code';
+  if (copied && copied.text === text && !inCode) {
+    const present = new Set($pageNodes().map((n) => n.getOrigin().from));
+    const same = copied.editor === editor;
+    const placed = copied.placed.flatMap((p): Placed[] => {
+      if (p.block.kind === 'locked') return [];
+      if (same && p.from !== null && !present.has(p.from)) return [p];
+      const copy = copyOf(p.block, same ? p.from : null, same ? p.like : null);
+      return copy ? [copy] : [];
+    });
+    $insertPlaced(placed, copied.inline);
+    return;
+  }
+  if (inCode && $isRangeSelection(selection)) {
+    selection.insertRawText(text);
+    return;
+  }
+  if ($pasteLink(text)) return;
+  $insertPlaced(blocksOfText(text).map((block) => ({ block, from: null, like: null })), !text.trim().includes('\n') && !/^\s*(?:[-*•]|\d+[.)]|#{1,3}|>|\[[ xX]?\])\s/.test(text));
+}
+
+/** Copie la sélection : texte lisible au presse-papiers, blocs en mémoire. */
+function $copy(editor: LexicalEditor, event: unknown): boolean {
+  const transfer = (event as { clipboardData?: DataTransfer | null } | null)?.clipboardData ?? null;
+  const { placed, inline } = $readSelection();
+  if (!event || !transfer || placed.length === 0) return false;
+  const text = plainOf(placed.map((p) => p.block), inline);
+  if (!text) return false;
+  (event as Event).preventDefault();
+  transfer.setData('text/plain', text);
+  copied = { text, placed, inline, editor };
+  return true;
+}
+
+function $cut(): void {
+  const selection = $getSelection();
+  if ($isRangeSelection(selection)) selection.removeText();
+  else if ($isNodeSelection(selection)) for (const b of $selectedBlocks()) $removeBlock(b);
+}
+
+function $selectAtPoint(editor: LexicalEditor, x: number, y: number): void {
+  const doc = editor.getRootElement()?.ownerDocument;
+  const caret = doc?.caretRangeFromPoint?.(x, y);
+  const node = caret ? $getNearestNodeFromDOMNode(caret.startContainer) : null;
+  const block = $pageNodeOf(node);
+  if (!caret || !node || !block) return void $getRoot().selectEnd();
+  if (!$isTextNode(node)) return void ($isPageTextNode(block) ? block.selectEnd() : block.selectNext());
+  const selection = $createRangeSelection();
+  const offset = Math.min(caret.startOffset, node.getTextContentSize());
+  selection.anchor.set(node.getKey(), offset, 'text');
+  selection.focus.set(node.getKey(), offset, 'text');
+  $setSelection(selection);
+}
+
+const BITS = FORMATS.reduce((bits, [f]) => bits | (TEXT_TYPE_TO_FORMAT[f] ?? 0), 0);
+/** Texte : les quatre mises en forme connues, rien d'autre ; aucune dans un titre (le fichier Word n'en garderait pas). */
+function $cleanText(node: TextNode): void {
+  const block = $pageNodeOf(node);
+  const kept = $isPageTextNode(block) && block.getShape().kind !== 'text' ? 0 : node.getFormat() & BITS;
+  if (node.getFormat() !== kept) node.setFormat(kept);
+  if (node.getStyle() !== '') node.setStyle('');
+  if (node.getMode() !== 'normal') node.setMode('normal');
+}
+
+/** Lien : adresse sûre, dans un paragraphe, jamais dans un autre lien ; sinon son texte reste, sans adresse. */
+function $cleanLink(link: RichLinkNode): void {
+  const block = $pageNodeOf(link);
+  const fits = safeRichLink(link.getAddress()) && $isPageTextNode(block) && block.getShape().kind === 'text' && link.getParent()?.is(block);
+  if (fits && !link.isEmpty()) return;
+  for (const child of link.getChildren()) link.insertBefore(child);
+  link.remove();
+}
+
+export interface PageBehaviour {
+  /** Blocs de la version de départ. */
+  blocks: readonly NativeBlock[];
+  /** Ctrl+K. */
+  onLink(): void;
+  /** Un passage verrouillé avait été retiré avec le reste : il est revenu à sa place. */
+  onLockedKept(): void;
+  /** Un déplacement a été refusé : il croiserait deux passages qui vont ensemble. */
+  onTied(): void;
+}
+
+export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKept, onTied }: PageBehaviour): () => void {
+  const refuse = () => true;
+  const locked = blocks.flatMap((b, i) => (b.kind === 'locked' ? [i] : []));
+  let loaded = false;
+  /** Événement d'un champ de tableau ou de formulaire : il se traite dans ce champ, Lexical n'y touche pas. */
+  const embedded = (event: unknown) => !!event && $isEventFromEmbeddedInput(event as Event);
+  return mergeRegister(
+    editor.registerCommand(KEY_DOWN_COMMAND, (event) => {
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      const target = event.target as HTMLElement | null;
+      const inside = embedded(event) || !!target?.closest?.('.page-widget button, .page-widget select');
+      if (inside) {
+        // Annuler et rétablir valent pour toute la page, champs compris.
+        const undo = mod && !event.altKey && key === 'z';
+        const redo = mod && !event.altKey && (key === 'y' || (undo && event.shiftKey));
+        if (undo || redo) {
+          event.preventDefault();
+          editor.dispatchCommand(redo ? REDO_COMMAND : UNDO_COMMAND, undefined);
+        }
+        return true;
+      }
+      if (mod && !event.altKey && key === 'k') {
+        event.preventDefault();
+        event.stopPropagation();
+        onLink();
+        return true;
+      }
+      if (event.altKey && !mod && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        if ($moveBlocks($selectedBlocks(), event.key === 'ArrowUp' ? -1 : 1) === false) onTied();
+        return true;
+      }
+      return false;
+    }, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(KEY_ENTER_COMMAND, (event) => {
+      if (event && (event.ctrlKey || event.metaKey)) {
+        const done = $selectedBlocks().filter((b) => $toggleDone(b)).length > 0;
+        if (done) event.preventDefault();
+        return done;
+      }
+      if (event?.shiftKey || !$enter()) return false;
+      event?.preventDefault();
+      return true;
+    }, COMMAND_PRIORITY_HIGH),
+    ...[DELETE_CHARACTER_COMMAND, DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map((command) => editor.registerCommand(command, (isBackward) => $stopAtWidget(isBackward), COMMAND_PRIORITY_HIGH)),
+    editor.registerCommand(KEY_SPACE_COMMAND, (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || !$applyStart()) return false;
+      event.preventDefault();
+      return true;
+    }, COMMAND_PRIORITY_HIGH),
+    // Tab : le retrait dans une liste ; ailleurs, la touche passe au champ suivant comme partout dans l'application.
+    editor.registerCommand(KEY_TAB_COMMAND, (event) => {
+      if (event.ctrlKey || event.altKey || !$shiftDepth(event.shiftKey ? -1 : 1)) return false;
+      event.preventDefault();
+      return true;
+    }, COMMAND_PRIORITY_HIGH),
+    editor.registerCommand(INDENT_CONTENT_COMMAND, () => $shiftDepth(1) || true, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(OUTDENT_CONTENT_COMMAND, () => $shiftDepth(-1) || true, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(INSERT_TAB_COMMAND, refuse, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(FORMAT_TEXT_COMMAND, (format) => !allowed(format), COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(SET_TEXT_FORMAT_COMMAND, refuse, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(FORMAT_ELEMENT_COMMAND, refuse, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(PASTE_COMMAND, (event) => {
+      if (embedded(event)) return true;
+      event.preventDefault();
+      $addUpdateTag(PASTE_TAG);
+      $pasteText(editor, plainTextOf(event));
+      return true;
+    }, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(DROP_COMMAND, (event) => {
+      if (embedded(event)) return true;
+      event.preventDefault();
+      const text = plainTextOf(event);
+      if (!text) return true;
+      $selectAtPoint(editor, event.clientX, event.clientY);
+      $addUpdateTag(PASTE_TAG);
+      $pasteText(editor, text);
+      return true;
+    }, COMMAND_PRIORITY_CRITICAL),
+    // Aucun glisser depuis l'éditeur : le navigateur y joindrait le HTML de la sélection.
+    editor.registerCommand(DRAGSTART_COMMAND, (event) => {
+      event.preventDefault();
+      return true;
+    }, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(CONTROLLED_TEXT_INSERTION_COMMAND, (eventOrText) => {
+      if (typeof eventOrText === 'string') return false;
+      if (embedded(eventOrText)) return true;
+      const text = plainTextOf(eventOrText);
+      const selection = $getSelection();
+      if (!text || !$isRangeSelection(selection)) return true;
+      if (eventOrText.inputType === 'insertReplacementText') selection.insertText(text.replace(/\s*\n\s*/g, ' '));
+      else $pasteText(editor, text);
+      return true;
+    }, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(COPY_COMMAND, (event) => {
+      if (!embedded(event)) $copy(editor, event);
+      return true;
+    }, COMMAND_PRIORITY_CRITICAL),
+    editor.registerCommand(CUT_COMMAND, (event) => {
+      if (!embedded(event) && $copy(editor, event)) $cut();
+      return true;
+    }, COMMAND_PRIORITY_CRITICAL),
+    editor.registerNodeTransform(TextNode, $cleanText),
+    editor.registerNodeTransform(RichLinkNode, $cleanLink),
+    // Un bloc devenu titre : ses passages sont relus par les deux gardes ci-dessus.
+    editor.registerNodeTransform(PageTextNode, (node) => {
+      if (node.getShape().kind === 'text') return;
+      for (const child of node.getChildren()) {
+        if ($isTextNode(child)) $cleanText(child);
+        else if (child instanceof RichLinkNode) $cleanLink(child);
+      }
+    }),
+    editor.registerNodeTransform(RootNode, $keepPageBlocks),
+    // Passage verrouillé retiré avec le reste (tout choisir puis supprimer) : il revient, le fichier Word doit le garder.
+    editor.registerUpdateListener(({ editorState, tags }) => {
+      // Avant le chargement, la page est vide : rien n'y manque encore.
+      if (tags.has(LOAD_TAG)) loaded = true;
+      if (locked.length === 0 || !loaded || tags.has(LOAD_TAG)) return;
+      const present = editorState.read(() => new Set($pageNodes().map((n) => n.getOrigin().from)));
+      const missing = locked.filter((i) => !present.has(i));
+      if (missing.length === 0) return;
+      editor.update(() => {
+        for (const i of missing) {
+          $restoreLocked($nodeOf({ block: blocks[i]!, from: i, like: null }));
+        }
+      }, { tag: HISTORY_MERGE_TAG });
+      onLockedKept();
+    }),
+  );
+}

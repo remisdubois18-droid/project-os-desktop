@@ -24,6 +24,7 @@ import { LINK_REFUSAL } from '../util/bounded-file';
 import { relationOf } from '../util/folder-relation';
 import { isNetworkPath } from '../util/paths';
 import { TEMP_SUFFIX, writeRefusal } from '../util/temp-files';
+import { readZoneId } from '../util/zone-mark';
 import { temporaryFolder } from '../util/private-dir';
 
 /** `bring` : fichier apporté sur le poste ; `deliver` : export posé par le programme à part ; `probe` : le serveur répond-il ? ; `own` : le module s'en charge. */
@@ -64,6 +65,7 @@ const WAYS: Readonly<Record<string, PathWay>> = {
   'connectors.create.filePath': 'probe',
   'connectors.update.filePath': 'probe',
   'connectors.m365Agenda.filePath': 'probe',
+  'connectors.googleAgenda.filePath': 'probe',
   'imports.scanDocuments.directory': 'probe',
   'imports.recordDocuments.directory': 'probe',
   'providers.localModelImport.directory': 'probe',
@@ -177,7 +179,7 @@ export class ChosenFiles {
       const way = wayOf(method, key);
       if (way === 'own' || !this.isAway(path) || (way === 'bring' && readByModule(method, path, settled))) return [];
       // Dossiers des documents : cette reprise les refuse comme destination, sur leur chemin d'origine.
-      if (method === 'connectors.m365Fetch' && settled.documentsDir !== null && relationOf(path, settled.documentsDir) === 'inside') return [{ key, path, way: 'probe' }];
+      if ((method === 'connectors.m365Fetch' || method === 'connectors.storageFetch') && settled.documentsDir !== null && relationOf(path, settled.documentsDir) === 'inside') return [{ key, path, way: 'probe' }];
       return [{ key, path, way }];
     });
   }
@@ -247,6 +249,9 @@ export class ChosenFiles {
       } catch (e) {
         throw PosError.is(e) ? e : writeRefusal(e, target, `« ${name} » n’a pas pu être écrit à cet emplacement. Vérifiez vos droits sur ce dossier et la place libre, puis réessayez.`, before !== undefined);
       }
+      // Marque « venu d'Internet » (D-377) posée par le module sur l'image : le fichier livré la porte aussi, si le dossier la garde.
+      const zone = done === 'written' || done === 'replaced' ? readZoneId(source) : null;
+      if (zone !== null) await this.ask(path, 'markOrigin', { path: target, zone }, inBatch).catch(() => false);
       if (done === 'taken') throw new PosError('CONFLICT', `Le fichier « ${name} » existe déjà : rien n’a été remplacé.`, { path: target });
       if (done === 'edited') throw new PosError('CONFLICT', `Le fichier « ${name} » vient d’être modifié par quelqu’un d’autre : rien n’a été remplacé. Recommencez.`, { path: target });
     }

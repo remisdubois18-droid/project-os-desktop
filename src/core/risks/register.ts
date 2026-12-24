@@ -3,7 +3,7 @@
  * chaque risque du registre coté a exactement une case dans la matrice, les autres sont listés « non cotés ».
  * Fonctions pures : aucune date courante, aucun libellé métier codé (tout vient de la méthode).
  */
-import type { FieldValue, Item } from '../contracts/entities';
+import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type {
   RiskLevelConfig,
   RiskLevelRef,
@@ -18,6 +18,7 @@ import type {
 } from '../contracts/api/risks';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { evaluateExpression } from '../domain/expressions';
+import { isIsoDate } from '../domain/dates';
 import { displayValue, isEmpty } from '../domain/fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
@@ -57,6 +58,44 @@ export function cellScore(type: ObjectTypeDef, cfg: RiskTypeConfig, p: RiskOptio
   if (!formula) return null;
   const v = evaluateExpression(formula, { [cfg.probabilityField]: p.key, [cfg.impactField]: i.key });
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** D-570 : vrai si le risque est une opportunité (option désignée par la méthode) ; sans champ réglé, tout risque est une menace. */
+export function isOpportunity(cfg: Pick<RiskTypeConfig, 'natureField' | 'opportunityOption'>, fields: FieldValues): boolean {
+  return !!cfg.natureField && !!cfg.opportunityOption && fields[cfg.natureField] === cfg.opportunityOption;
+}
+
+/** Montant ou délai saisi : un nombre fini, sinon `null`. */
+export function amountOf(fields: FieldValues, key: string | undefined): number | null {
+  const v = key ? fields[key] : undefined;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function dateOf(fields: FieldValues, key: string | undefined): string | null {
+  const v = key ? fields[key] : undefined;
+  return isIsoDate(v) ? v : null;
+}
+
+/** Niveau écrit d'un risque dans un document : une opportunité n'a pas de niveau. */
+export const riskLevelText = (row: Pick<RiskRow, 'opportunity' | 'level'>): string => (row.opportunity ? 'Opportunité' : (row.level?.label ?? 'Non coté'));
+
+/**
+ * D-570 : la même matrice, chaque risque dans la case où il serait après traitement (`placed`, options de probabilité et d'impact) ;
+ * un risque sans « après » saisi garde sa case.
+ */
+export function matrixAfter(matrix: RiskMatrix, placed: ReadonlyMap<string, { probability: string; impact: string }>): RiskMatrix {
+  return {
+    ...matrix,
+    unratedIds: matrix.unratedIds.filter((id) => !placed.has(id)),
+    cells: matrix.cells.map((c) => ({
+      ...c,
+      itemIds: [
+        ...c.itemIds.filter((id) => !placed.has(id)),
+        ...[...placed].filter(([id, at]) => at.probability === c.probability && at.impact === c.impact && !c.itemIds.includes(id)).map(([id]) => id),
+        ...c.itemIds.filter((id) => placed.get(id)?.probability === c.probability && placed.get(id)?.impact === c.impact),
+      ],
+    })),
+  };
 }
 
 function describeScore(type: ObjectTypeDef, cfg: RiskTypeConfig): string {
@@ -127,6 +166,9 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
         score = typeof v === 'number' && Number.isFinite(v) ? v : null;
       } else if (rated) score = probability.rank * impact.rank;
       const owner = ownerKey ? it.fields[ownerKey] : undefined;
+      const opportunity = isOpportunity(cfg, it.fields);
+      const categoryDef = fieldOf(type, cfg.categoryField);
+      const categoryValue = categoryDef ? it.fields[categoryDef.key] : undefined;
       return {
         id: it.id,
         ref: it.ref,
@@ -139,7 +181,13 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
         impact,
         rated,
         score,
-        level: levelOf(config.levels, score),
+        // D-570 : une opportunité n'est pas « critique » ; sans niveau, elle ne compte nulle part comme un risque élevé.
+        level: opportunity ? null : levelOf(config.levels, score),
+        opportunity,
+        categoryLabel: typeof categoryValue === 'string' ? (categoryDef?.options?.find((o) => o.key === categoryValue)?.label ?? categoryValue) : null,
+        cost: amountOf(it.fields, cfg.costField),
+        delay: amountOf(it.fields, cfg.delayField),
+        proximity: dateOf(it.fields, cfg.proximityField),
         owner: typeof owner === 'string' && owner.trim() ? owner : null,
         treatment: treatmentDefs.map((f) => ({ key: f.key, label: f.label, value: isEmpty(it.fields[f.key]) ? '' : displayValue(f, it.fields[f.key]) })),
       };
@@ -156,7 +204,7 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
         impact: i.key,
         score,
         level: levelOf(config.levels, score),
-        itemIds: rows.filter((r) => r.probability?.key === p.key && r.impact?.key === i.key).map((r) => r.id),
+        itemIds: rows.filter((r) => !r.opportunity && r.probability?.key === p.key && r.impact?.key === i.key).map((r) => r.id),
       });
     }
   }
@@ -166,7 +214,7 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
     probabilityLabel: fieldOf(type, cfg.probabilityField)?.label ?? cfg.probabilityField,
     impactLabel: fieldOf(type, cfg.impactField)?.label ?? cfg.impactField,
     cells,
-    unratedIds: rows.filter((r) => !r.rated).map((r) => r.id),
+    unratedIds: rows.filter((r) => !r.opportunity && !r.rated).map((r) => r.id),
   };
 
   // Une échelle modifiée sans mettre à jour la formule laisse des cases et des risques sans criticité : le signaler.

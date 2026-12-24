@@ -595,6 +595,14 @@ export const coreMigrations: Migration[] = [
       db.exec('CREATE INDEX stored_contents_owner ON stored_contents (use, owner_id)');
     },
   },
+  {
+    id: 'core.0025_item_scheduling',
+    description:
+      'Contrainte de date et date limite des éléments (D-555, comme Microsoft Project) : colonnes facultatives `items.constraint_type`, `items.constraint_date` et `items.deadline` (AAAA-MM-JJ) ; nulles pour tout élément d’avant ; aucune ligne réécrite ; règles contrôlées par le service (`task-constraint.ts`)',
+    up(db) {
+      db.exec(`ALTER TABLE items ADD COLUMN constraint_type TEXT; ALTER TABLE items ADD COLUMN constraint_date TEXT; ALTER TABLE items ADD COLUMN deadline TEXT;`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

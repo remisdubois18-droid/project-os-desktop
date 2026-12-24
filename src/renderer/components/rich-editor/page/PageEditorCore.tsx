@@ -1,0 +1,498 @@
+/**
+ * Éditeur de page (D-590) : tout le document dans une seule zone d'écriture, comme dans un traitement de texte. Barre en haut, menu « / »
+ * sous le curseur, poignée à gauche de chaque bloc (glisser pour déplacer, cliquer pour les gestes), plan des titres à côté.
+ * Ce qui n'a pas changé garde les octets du fichier Word ; rien n'est enregistré ici.
+ */
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { $getNodeByKey, $getRoot, $getSelection, $isRangeSelection, $setSelection, CLEAR_HISTORY_COMMAND, COMMAND_PRIORITY_CRITICAL, FORMAT_TEXT_COMMAND, HISTORY_MERGE_TAG, KEY_DOWN_COMMAND, REDO_COMMAND, UNDO_COMMAND, createEditor, mergeRegister, type LexicalEditor, type TextFormatType } from 'lexical';
+import { createEmptyHistoryState, registerHistory } from '@lexical/history';
+import { registerRichText } from '@lexical/rich-text';
+import type { NativeBlock } from '../../../../core/contracts/api/documents';
+import { blockMark, listNumbers } from '../../../../core/documents/native-spans';
+import { Sign } from '../../icons';
+import { MenuButton, type MenuEntry } from '../../Menu';
+import { MoreHelp } from '../../MoreHelp';
+import { plural } from '../../text';
+import { $applyLink, $linkDraft, $removeLink, $selectedLink } from '../link-edit';
+import { LinkDialog, RichEditorBar, type LinkDraft } from '../RichEditorCore';
+import { LOAD_TAG, registerPage } from './behaviour';
+import { $loadPage, $readPage, FORMATS } from './convert';
+import type { DraftBlock } from '../../../../core/documents/native-draft';
+import { $isPageNode, $isPageTextNode, $isPageWidgetNode, PAGE_NODES, type PageNode, type WidgetData } from './nodes';
+import { $addChoice, $duplicate, $focusBlock, $moveBlocks, $newLine, $pageNodeOf, $pageNodes, $placeBefore, $removeBlock, $selectedBlocks, $toggleDone, $toggleShape, BLOCK_CHOICES, choiceOf, findChoices, type BlockChoice } from './ops';
+import { PagePlan } from './PagePlan';
+import './page-editor.css';
+
+/** Ce que l'écran peut demander à la page ouverte. */
+export interface PageEditorApi {
+  /** Change des blocs reliés aux données (`null` : inchangé) ; le texte écrit au fil de la page n'est jamais touché. */
+  mapLinked(change: (block: NativeBlock) => NativeBlock | null): void;
+}
+
+/** Bloc qui ne s'écrit pas au fil du texte, tel que l'écran le dessine. */
+export interface PageWidgetView extends WidgetData {
+  id: string;
+  /** Place du bloc dans la page, à partir de 0. */
+  index: number;
+  onChange(next: WidgetData): void;
+  /** Entrée dans un champ d'une ligne : une ligne de texte est ajoutée dessous, comme après un paragraphe. */
+  onBelow(): void;
+}
+
+export interface PageEditorProps {
+  /** Dessin des champs, tableaux, traits, valeurs reliées et passages verrouillés : il appartient à l'écran qui emploie l'éditeur. */
+  renderWidget(view: PageWidgetView): ReactNode;
+  /** Brouillon à l'ouverture ; ensuite la page fait foi. */
+  draft: readonly DraftBlock[];
+  /** Blocs de la version de départ. */
+  blocks: readonly NativeBlock[];
+  onChange(draft: DraftBlock[]): void;
+  label: string;
+  api?: MutableRefObject<PageEditorApi | null>;
+  /** Place le curseur dans la page à l'ouverture (page qui vient d'être créée). */
+  autoFocus?: boolean;
+}
+
+interface Bar {
+  formats: string;
+  choice: string;
+  link: boolean;
+  block: string | null;
+}
+const TIED_NOTICE = 'Ce passage va avec un autre (un sommaire, un signet) : leur ordre ne change pas ici.';
+const NO_BAR: Bar = { formats: '', choice: 'text', link: false, block: null };
+const FORMAT_LABELS: Record<string, string> = { bold: 'Gras', italic: 'Italique', underline: 'Souligné', strikethrough: 'Barré' };
+
+function $barOf(): Bar {
+  const selection = $getSelection();
+  const block = $selectedBlocks()[0] ?? null;
+  if (!block) return NO_BAR;
+  return {
+    formats: $isRangeSelection(selection) ? FORMATS.filter(([f]) => selection.hasFormat(f)).map(([f]) => f).join(' ') : '',
+    choice: $isPageTextNode(block) ? choiceOf(block.getShape()) : 'widget',
+    link: $selectedLink() !== null,
+    block: block.getKey(),
+  };
+}
+
+/** Le menu « / » : ce qui est écrit après la barre oblique, juste avant le curseur, en tête de bloc ou après un blanc. */
+interface Slash {
+  key: string;
+  query: string;
+  left: number;
+  top: number;
+}
+function $slashOf(): { key: string; query: string } | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed() || selection.anchor.type !== 'text') return null;
+  const node = selection.anchor.getNode();
+  const block = $pageNodeOf(node);
+  if (!$isPageTextNode(block) || block.getShape().role === 'code' || block.getShape().kind === 'title' || !node.getParent()?.is(block)) return null;
+  const query = /(?:^|\s)\/((?:\p{L}[\p{L}\d ]{0,23})?)$/u.exec(node.getTextContent().slice(0, selection.anchor.offset))?.[1];
+  return query === undefined || query.startsWith(' ') ? null : { key: node.getKey(), query };
+}
+
+/** Retire « /mot » et pose le bloc choisi. */
+function $chooseSlash(choice: BlockChoice): void {
+  const slash = $slashOf();
+  const selection = $getSelection();
+  if (!slash || !$isRangeSelection(selection)) return;
+  selection.anchor.set(slash.key, selection.anchor.offset - slash.query.length - 1, 'text');
+  selection.removeText();
+  const block = $selectedBlocks()[0];
+  if (block) $addChoice(block, choice);
+}
+
+/** Repères dessinés sur les blocs : place, puce ou numéro, ligne vide, bloc choisi. Des attributs seulement, jamais du contenu. */
+function decorate(editor: LexicalEditor, origins: readonly NativeBlock[]): string {
+  return editor.getEditorState().read(() => {
+    const nodes = $pageNodes();
+    const chosen = new Set($selectedBlocks().map((n) => n.getKey()));
+    const selection = $getSelection();
+    const caret = $isRangeSelection(selection) && selection.isCollapsed();
+    const light = nodes.map((n): NativeBlock => {
+      if (!$isPageTextNode(n)) return n.getWidget().block;
+      const { kind, role, depth } = n.getShape();
+      if (kind !== 'text') return { kind, text: '', links: [] };
+      const from = n.getOrigin().from;
+      const origin = from === null ? undefined : origins[from];
+      const list = role === 'number' && origin?.kind === 'text' ? origin.list : undefined;
+      return { kind, text: '', links: [], spans: [], ...(role ? { role } : {}), ...(depth ? { depth } : {}), ...(list ? { list } : {}) };
+    });
+    const numbers = listNumbers(light);
+    nodes.forEach((n, i) => {
+      const dom = editor.getElementByKey(n.getKey());
+      if (!dom) return;
+      dom.dataset.pageBlock = String(i + 1);
+      const b = light[i]!;
+      const mark = b.kind === 'text' && (b.role === 'bullet' || b.role === 'number') ? blockMark(b, numbers[i]!) : null;
+      if (mark) dom.dataset.mark = mark;
+      else delete dom.dataset.mark;
+      dom.classList.toggle('is-empty', $isPageTextNode(n) && n.isEmpty());
+      dom.classList.toggle('is-current', caret && chosen.has(n.getKey()));
+      dom.classList.toggle('is-chosen', !$isPageTextNode(n) && chosen.has(n.getKey()));
+    });
+    return nodes.map((n) => n.getKey()).join(' ');
+  });
+}
+
+const wordsIn = (blocks: readonly NativeBlock[]): number =>
+  blocks
+    .map((b) => (b.kind === 'table' ? [...b.columns, ...b.rows.flatMap((r) => r.cells)].join(' ') : b.kind === 'field' ? `${b.label} ${b.text}` : 'text' in b ? b.text : ''))
+    .join(' ')
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\d]/u.test(w)).length;
+
+export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, api, autoFocus }: PageEditorProps) {
+  const [editor] = useState(() =>
+    createEditor({
+      namespace: 'project-os-page',
+      nodes: [...PAGE_NODES],
+      theme: { text: { underline: 'page-u', strikethrough: 'page-s', underlineStrikethrough: 'page-us' } },
+      onError: (error) => console.error('Éditeur de page :', error),
+    }),
+  );
+  const input = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const start = useRef(draft);
+  const latestOnChange = useRef(onChange);
+  latestOnChange.current = onChange;
+  const [current, setCurrent] = useState<readonly DraftBlock[]>(draft);
+  const [widgets, setWidgets] = useState<Record<string, WidgetData>>({});
+  const [order, setOrder] = useState('');
+  const [bar, setBar] = useState<Bar>(NO_BAR);
+  const [link, setLink] = useState<LinkDraft | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [slash, setSlash] = useState<Slash | null>(null);
+  const [slashAt, setSlashAt] = useState(0);
+  /** Menu « / » fermé par Échap : il ne revient qu'avec une autre barre oblique. */
+  const dismissed = useRef<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ before: string | null; top: number } | null>(null);
+  const position = useMemo(() => new Map(order.split(' ').map((k, i) => [k, i])), [order]);
+  const choices = useMemo(() => (slash ? findChoices(slash.query) : []), [slash]);
+  const open = slash !== null && choices.length > 0;
+
+  const act = (fn: () => void): void => {
+    // Un champ de la page (titre relié, cellule) garderait la frappe : la zone de texte reprend d'abord la main.
+    if (input.current && document.activeElement !== input.current) input.current.focus({ preventScroll: true });
+    editor.update(() => {
+      if ($getSelection() === null) $getRoot().selectEnd();
+      fn();
+    });
+    editor.focus();
+  };
+  const openLink = (): void => {
+    editor.update(() => {
+      if ($getSelection() === null) $getRoot().selectEnd();
+    }, { discrete: true });
+    const inText = editor.getEditorState().read(() => $selectedBlocks().every((n) => $isPageTextNode(n) && n.getShape().kind === 'text' && n.getShape().role !== 'code'));
+    if (!inText) {
+      setNotice('Un lien se pose dans un paragraphe ou une liste, pas dans un titre, un tableau ou du code.');
+      return;
+    }
+    setNotice(null);
+    setLink(editor.getEditorState().read($linkDraft));
+  };
+  const closeLink = (): void => {
+    setLink(null);
+    window.setTimeout(() => editor.focus(), 0);
+  };
+  const choose = (choice: BlockChoice): void => {
+    setSlash(null);
+    act(() => $chooseSlash(choice));
+  };
+
+  // Ce que les gestionnaires posés une seule fois doivent lire à jour.
+  const live = useRef({ open, choices, slashAt, choose, openLink });
+  live.current = { open, choices, slashAt, choose, openLink };
+
+  useEffect(() => {
+    const root = input.current;
+    if (!root) return undefined;
+    const readSlash = (): void => {
+      const found = editor.getEditorState().read($slashOf);
+      const id = found && `${found.key}`;
+      if (!found) dismissed.current = null;
+      const rect = found && dismissed.current !== id && root.contains(document.activeElement) ? window.getSelection()?.getRangeAt(0).getBoundingClientRect() : null;
+      const frame = sheet.current?.getBoundingClientRect();
+      setSlash((prev) => {
+        if (!found || !rect || !frame) return null;
+        if (prev && prev.key === found.key && prev.query === found.query) return prev;
+        setSlashAt(0);
+        return { ...found, left: Math.max(0, Math.min(rect.left - frame.left, frame.width - 300)), top: rect.bottom - frame.top + 6 };
+      });
+    };
+    let loaded = false;
+    const stop = mergeRegister(
+      registerRichText(editor),
+      registerHistory(editor, createEmptyHistoryState(), 400),
+      registerPage(editor, {
+        blocks,
+        onLink: () => live.current.openLink(),
+        onTied: () => setNotice(TIED_NOTICE),
+        onLockedKept: () => setNotice('Un passage verrouillé ne se supprime pas ici : il a été gardé. Pour le retirer, ouvrez le document dans l’éditeur du poste.'),
+      }),
+      // Menu « / » ouvert : flèches, Entrée, Tab et Échap lui reviennent.
+      editor.registerCommand(KEY_DOWN_COMMAND, (event) => {
+        const { open: shown, choices: list, slashAt: at, choose: pick } = live.current;
+        if (!shown || event.isComposing) return false;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') setSlashAt((at + (event.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length);
+        else if (event.key === 'Enter' || event.key === 'Tab') pick(list[at] ?? list[0]!);
+        else if (event.key === 'Escape') {
+          dismissed.current = editor.getEditorState().read($slashOf)?.key ?? null;
+          setSlash(null);
+        } else return false;
+        event.preventDefault();
+        event.stopPropagation();
+        return true;
+      }, COMMAND_PRIORITY_CRITICAL),
+      editor.registerDecoratorListener((next) => setWidgets({ ...(next as Record<string, WidgetData>) })),
+      editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves, tags }) => {
+        setOrder(decorate(editor, blocks));
+        const next = editorState.read($barOf);
+        setBar((prev) => (prev.block === next.block && prev.choice === next.choice && prev.formats === next.formats && prev.link === next.link ? prev : next));
+        readSlash();
+        // L'éditeur se dessine une première fois vide, avant le chargement : cette page vide n'est pas une écriture de la personne.
+        if (tags.has(LOAD_TAG)) loaded = true;
+        if (!loaded || tags.has(LOAD_TAG) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
+        const page = editorState.read(() => $readPage(blocks));
+        setCurrent(page);
+        latestOnChange.current(page);
+      }),
+    );
+    editor.setRootElement(root);
+    editor.update(() => {
+      $loadPage(start.current);
+      $setSelection(null);
+    }, { discrete: true, tag: [LOAD_TAG, HISTORY_MERGE_TAG] });
+    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
+    if (autoFocus) {
+      editor.update(() => {
+        const first = $pageNodes().find((n) => $isPageTextNode(n) && n.getShape().kind === 'text') ?? $pageNodes()[0];
+        if (first) $focusBlock(first);
+      });
+      editor.focus();
+    }
+    const onBlur = (): void => setSlash(null);
+    root.addEventListener('blur', onBlur);
+    return () => {
+      root.removeEventListener('blur', onBlur);
+      stop();
+      editor.setRootElement(null);
+    };
+    // La page fait foi dès qu'elle est ouverte : une nouvelle version de départ ouvre un nouvel éditeur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  useEffect(() => {
+    if (!api) return undefined;
+    api.current = {
+      mapLinked: (change) =>
+        editor.update(() => {
+          for (const n of $pageNodes()) {
+            if (!$isPageWidgetNode(n)) continue;
+            const data = n.getWidget();
+            const next = change(data.block);
+            if (next) n.setWidget({ ...data, block: next });
+          }
+        }, { discrete: true }),
+    };
+    return () => {
+      api.current = null;
+    };
+  }, [api, editor]);
+
+  const go = (index: number): void => {
+    const key = order.split(' ')[index];
+    const dom = key ? editor.getElementByKey(key) : null;
+    if (!dom || !key) return;
+    dom.scrollIntoView({ block: 'start' });
+    act(() => {
+      const node = $getNodeByKey(key);
+      if ($isPageNode(node)) $focusBlock(node, 'start');
+    });
+  };
+
+  /** Bloc sous le pointeur (la marge de gauche compte). */
+  const blockAt = (y: number): HTMLElement | null => {
+    for (const dom of input.current?.children ?? []) {
+      const r = dom.getBoundingClientRect();
+      if (y >= r.top && y <= r.bottom + 4) return dom as HTMLElement;
+    }
+    return null;
+  };
+  const keyOf = (dom: HTMLElement | null): string | null => (dom?.dataset.pageBlock ? (order.split(' ')[Number(dom.dataset.pageBlock) - 1] ?? null) : null);
+
+  /** Menu de la poignée ouvert : elle reste sur son bloc, même si le pointeur passe au-dessus d'un autre pour atteindre un geste. */
+  const menuOpen = (): boolean => !!sheet.current?.querySelector('.page-grip [aria-expanded="true"]');
+  const onMove = (e: React.MouseEvent): void => {
+    if (drop || menuOpen()) return;
+    const next = keyOf(blockAt(e.clientY));
+    if (next) setHover(next);
+  };
+
+  const handleKey = hover && position.has(hover) ? hover : bar.block;
+  const handleDom = handleKey ? editor.getElementByKey(handleKey) : null;
+  /** Blocs que vise la poignée : tous ceux de la sélection si le bloc en fait partie. */
+  const $targets = (): PageNode[] => {
+    const chosen = $selectedBlocks();
+    if (chosen.some((n) => n.getKey() === handleKey)) return chosen;
+    const node = handleKey ? $getNodeByKey(handleKey) : null;
+    return $isPageNode(node) ? [node] : [];
+  };
+  /** Un déplacement refusé se dit ; au bord de la page, il n'y a rien à dire. */
+  const told = (done: boolean | null): void => {
+    if (done === false) setNotice(TIED_NOTICE);
+  };
+  const isLocked = handleKey !== null && widgets[handleKey]?.block.kind === 'locked';
+  const blockEntries: MenuEntry[] = [
+    { key: 'below', label: 'Ajouter une ligne dessous', onSelect: () => act(() => { const last = $targets().at(-1); if (last) { const fresh = last.insertAfter($newLine(last)) as PageNode; $focusBlock(fresh); } }) },
+    { key: 'copy', label: 'Dupliquer', onSelect: () => act(() => { for (const n of $targets().reverse()) $duplicate(n); }), ...(isLocked ? { disabled: 'Un passage verrouillé ne se copie pas ici.' } : {}) },
+    { key: 'up', label: 'Monter', onSelect: () => act(() => { told($moveBlocks($targets(), -1)); }) },
+    { key: 'down', label: 'Descendre', onSelect: () => act(() => { told($moveBlocks($targets(), 1)); }) },
+    { key: 'remove', label: 'Supprimer', separatorBefore: true, onSelect: () => act(() => { for (const n of $targets()) $removeBlock(n); }), ...(isLocked ? { disabled: 'Un passage verrouillé reste dans le document.' } : {}) },
+  ];
+
+  /** Glisser la poignée : un trait montre où le bloc sera posé. Sans mouvement, le clic ouvre le menu du bloc. */
+  const onGrip = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0 || !handleKey) return;
+    const from = e.clientY;
+    const dragged = handleKey;
+    let target: { before: string | null; top: number } | null = null;
+    let moving = false;
+    const move = (ev: PointerEvent): void => {
+      if (!moving && Math.abs(ev.clientY - from) < 5) return;
+      moving = true;
+      const frame = sheet.current!.getBoundingClientRect();
+      const doms = [...(input.current?.querySelectorAll<HTMLElement>(':scope > [data-page-block]') ?? [])];
+      const next = doms.find((dom) => { const r = dom.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+      const last = doms[doms.length - 1]!.getBoundingClientRect();
+      target = { before: keyOf(next ?? null), top: (next ? next.getBoundingClientRect().top : last.bottom) - frame.top };
+      setDrop(target);
+    };
+    const end = (ev: PointerEvent): void => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      setDrop(null);
+      if (!moving) return;
+      // Le relâchement après un glisser n'est pas un clic sur la poignée.
+      const swallow = (c: MouseEvent): void => { c.stopPropagation(); c.preventDefault(); };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      window.setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+      if (ev.type === 'pointercancel' || !target) return;
+      const { before } = target;
+      act(() => {
+        const node = $getNodeByKey(dragged);
+        const at = before ? $getNodeByKey(before) : null;
+        if ($isPageNode(node)) told($placeBefore(node, $isPageNode(at) ? at : null));
+      });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+
+  /** Clic sur la case d'un élément à cocher : elle est dessinée dans la marge du bloc. */
+  const onBoxClick = (e: React.MouseEvent<HTMLDivElement>): void => {
+    const dom = (e.target as HTMLElement).closest<HTMLElement>('.page-todo, .page-done');
+    const box = dom?.getBoundingClientRect();
+    if (!dom || !box || e.clientX > box.left + parseFloat(getComputedStyle(dom).paddingLeft)) return;
+    const key = keyOf(dom);
+    editor.update(() => { $toggleDone(key ? ($getNodeByKey(key) as PageNode | null) : null); });
+  };
+
+  const shown = BLOCK_CHOICES.filter((c) => c.shape);
+  const list = 'page-slash';
+  const words = wordsIn(current.map((d) => d.block));
+  const formats = bar.formats.split(' ');
+  return (
+    <div className="page-editor">
+      <div className="page-editor-bar">
+        <MenuButton size="sm" ariaLabel="Forme du bloc" label={shown.find((c) => c.key === bar.choice)?.label ?? (bar.choice === 'title' ? 'Titre du document' : 'Forme')} testId="page-shape" entries={shown.map((c) => ({ key: c.key, label: c.label, onSelect: () => act(() => $toggleShape(c.shape!)) }))} />
+        <RichEditorBar
+          label={label}
+          items={[
+            ...FORMATS.map(([format]) => ({ key: format as string, label: FORMAT_LABELS[format]!, pressed: formats.includes(format), run: () => act(() => void editor.dispatchCommand(FORMAT_TEXT_COMMAND, format as TextFormatType)) })),
+            { key: 'link', label: 'Lien', pressed: bar.link, run: openLink },
+          ]}
+        />
+        <MenuButton size="sm" label="Insérer" testId="page-insert" entries={BLOCK_CHOICES.filter((c) => c.key !== 'text').map((c) => ({ key: c.key, label: c.label, onSelect: () => act(() => { const at = $selectedBlocks().at(-1) ?? $pageNodes().at(-1); if (at) $addChoice(at, c); }) }))} />
+        <span className="page-editor-steps">
+          <button type="button" className="btn btn-sm btn-ghost" aria-label="Annuler la dernière modification" title="Annuler (Ctrl+Z)" onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}><Sign kind="undo" /></button>
+          <button type="button" className="btn btn-sm btn-ghost" aria-label="Rétablir la modification annulée" title="Rétablir (Ctrl+Y)" onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}><Sign kind="redo" /></button>
+        </span>
+      </div>
+      {notice && <p className="banner banner-info small" role="status">{notice}</p>}
+      <div className="page-editor-body">
+        <PagePlan blocks={current.map((d) => d.block)} onGo={go} />
+        <div ref={sheet} className="page-sheet" onMouseMove={onMove} onMouseLeave={() => { if (!menuOpen()) setHover(null); }}>
+          {handleKey && handleDom && (
+            <div className="page-grip" style={{ top: handleDom.offsetTop }} onPointerDown={onGrip} title="Glisser pour déplacer, cliquer pour les gestes">
+              <MenuButton key={handleKey} size="sm" bare floating label={<Sign kind="grip" />} ariaLabel={`Gestes sur le bloc ${(position.get(handleKey) ?? 0) + 1}`} testId="page-grip" entries={blockEntries} />
+            </div>
+          )}
+          <div
+            ref={input}
+            className="page-input"
+            data-testid="page-input"
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Texte de la page"
+            aria-describedby="page-editor-help"
+            aria-controls={open ? list : undefined}
+            aria-activedescendant={open ? `${list}-${slashAt}` : undefined}
+            tabIndex={0}
+            spellCheck
+            // Lexical gère seul le contenu de cette zone : React n'y rend aucun enfant.
+            contentEditable
+            suppressContentEditableWarning
+            onClick={onBoxClick}
+          />
+          {drop && <div className="page-drop" style={{ top: drop.top }} />}
+          {open && slash && (
+            <ul className="page-slash" id={list} role="listbox" aria-label="Ajouter un bloc" style={{ left: slash.left, top: slash.top }}>
+              {choices.map((c, i) => (
+                <li key={c.key} id={`${list}-${i}`} role="option" aria-selected={i === slashAt} ref={i === slashAt ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => setSlashAt(i)} onClick={() => choose(c)}>
+                  <strong>{c.label}</strong>
+                  <span className="small muted">{c.hint}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <div className="page-editor-foot small muted" id="page-editor-help">
+        <span>{plural(words, 'mot', 'mots')}</span>
+        <span>Tapez « / » pour ajouter un titre, une liste ou un tableau.</span>
+        <MoreHelp label="Raccourcis">
+          <p>Ctrl+B gras, Ctrl+I italique, Ctrl+U souligné, Ctrl+K lien. Alt et les flèches haut ou bas déplacent un bloc. Tab décale un élément de liste. Ctrl+Entrée coche une case.</p>
+        </MoreHelp>
+      </div>
+      {Object.entries(widgets).map(([key, data]) => {
+        const host = editor.getElementByKey(key);
+        if (!host || !position.has(key)) return null;
+        return createPortal(
+          renderWidget({ ...data, id: `page-${key}`, index: position.get(key)!, onChange: (next) => editor.update(() => { const n = $getNodeByKey(key); if ($isPageWidgetNode(n)) n.setWidget(next); }, { discrete: true }), onBelow: () => act(() => { const n = $getNodeByKey(key); if ($isPageNode(n)) $focusBlock(n.insertAfter($newLine(n)) as PageNode); }) }),
+          host,
+          key,
+        );
+      })}
+      {link && (
+        <LinkDialog
+          draft={link}
+          onApply={(text, address) => {
+            let done = false;
+            editor.update(() => { done = $applyLink(text, address); }, { discrete: true });
+            if (done) closeLink();
+            return done;
+          }}
+          onRemove={() => { editor.update($removeLink, { discrete: true }); closeLink(); }}
+          onClose={closeLink}
+        />
+      )}
+    </div>
+  );
+}

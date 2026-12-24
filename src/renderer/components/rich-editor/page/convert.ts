@@ -1,0 +1,98 @@
+/**
+ * Passage entre les blocs du document et les nœuds de l'éditeur de page (D-590). Lire puis relire une page ne change rien : un bloc
+ * que la personne n'a pas touché garde le bloc même de la version de départ, donc les octets de Word.
+ */
+import { $createLineBreakNode, $createTextNode, $getRoot, $isElementNode, $isLineBreakNode, $isTextNode, type ElementNode, type LexicalNode, type TextFormatType, type TextNode } from 'lexical';
+import type { NativeBlock, NativeFormat, NativeSpan } from '../../../../core/contracts/api/documents';
+import { spanFormats, spanOf } from '../../../../core/documents/native-spans';
+import { safeRichLink } from '../../../../core/domain/rich-text-links';
+import { $createRichLinkNode, $isRichLinkNode } from '../RichLinkNode';
+import { differs, flowSpans, type DraftBlock } from '../../../../core/documents/native-draft';
+import { $createPageTextNode, $createPageWidgetNode, $isPageNode, $isPageTextNode, type Origin, type PageNode, type TextShape, type WidgetData } from './nodes';
+
+export const FORMATS: ReadonlyArray<[TextFormatType, NativeFormat]> = [['bold', 'strong'], ['italic', 'em'], ['underline', 'u'], ['strikethrough', 's']];
+
+/** Bloc prêt à entrer dans la page. */
+export interface Placed extends WidgetData, Origin {}
+
+/** Le bloc s'écrit-il au fil du texte ? Un champ, un tableau, un trait, un passage verrouillé ou une valeur reliée ont leur propre dessin. */
+export const isWritten = (b: NativeBlock): b is Extract<NativeBlock, { kind: 'title' | 'heading' | 'text' }> => (b.kind === 'title' || b.kind === 'heading' || b.kind === 'text') && b.links.length === 0;
+
+export function $textNodes(text: string, formats: readonly NativeFormat[] = []): LexicalNode[] {
+  return text.split('\n').flatMap((piece, i) => {
+    const out: LexicalNode[] = i > 0 ? [$createLineBreakNode()] : [];
+    if (!piece) return out;
+    const node = $createTextNode(piece);
+    for (const [format, f] of FORMATS) if (formats.includes(f)) node.toggleFormat(format);
+    return [...out, node];
+  });
+}
+
+export function $spanNodes(spans: readonly NativeSpan[]): LexicalNode[] {
+  return spans.flatMap((s) => {
+    const nodes = $textNodes(s.text, spanFormats(s));
+    const link = s.href === undefined ? null : $createRichLinkNode(s.href);
+    return link && nodes.length ? [link.append(...nodes)] : nodes;
+  });
+}
+
+export const shapeOf = (b: Extract<NativeBlock, { kind: 'title' | 'heading' | 'text' }>): TextShape =>
+  b.kind === 'text' ? { kind: 'text', ...(b.role ? { role: b.role } : {}), ...(b.depth ? { depth: b.depth } : {}) } : { kind: b.kind, ...(b.kind === 'heading' && b.level ? { level: b.level } : {}) };
+
+export function $nodeOf(p: Placed): PageNode {
+  const { from, like, ...data } = p;
+  if (!isWritten(p.block)) return $createPageWidgetNode(data, { from, like });
+  const node = $createPageTextNode(shapeOf(p.block), { from, like });
+  return node.append(...(p.block.kind === 'text' ? $spanNodes(p.block.spans) : $textNodes(p.block.text)));
+}
+
+/** Remplace toute la page par le brouillon donné. */
+export function $loadPage(draft: readonly DraftBlock[]): void {
+  const root = $getRoot().clear();
+  root.append(...draft.map(({ from, like, block, rowsFrom, columnsFrom }) => $nodeOf({ block, from, like: like ?? null, ...(rowsFrom ? { rowsFrom } : {}), ...(columnsFrom ? { columnsFrom } : {}) })));
+  if (root.isEmpty()) root.append($createPageTextNode());
+}
+
+const formatsOf = (node: TextNode): NativeFormat[] => FORMATS.filter(([f]) => node.hasFormat(f)).map(([, f]) => f);
+
+/** Part d'un nœud de feuille à lire : tout le texte, une tranche, ou rien (`null`). */
+export type Pick = (node: LexicalNode, text: string) => string | null;
+const WHOLE: Pick = (_node, text) => text;
+
+export function $spansOf(element: ElementNode, pick: Pick = WHOLE, href?: string): NativeSpan[] {
+  const out = element.getChildren().flatMap((child): NativeSpan[] => {
+    if ($isLineBreakNode(child)) return pick(child, '\n') === null ? [] : [spanOf('\n', [], href)];
+    if ($isTextNode(child)) return [spanOf(pick(child, child.getTextContent()) ?? '', formatsOf(child), href)];
+    // L'adresse est rejugée à l'écriture : jamais une adresse non sûre n'est écrite comme un lien.
+    if ($isRichLinkNode(child)) return $spansOf(child, pick, safeRichLink(child.getAddress())?.href);
+    return $isElementNode(child) ? $spansOf(child, pick, href) : [];
+  });
+  return flowSpans(out);
+}
+
+/** Bloc du document que porte un nœud de la page. */
+export function $blockOf(node: PageNode, pick: Pick = WHOLE): NativeBlock {
+  if (!$isPageTextNode(node)) return node.getWidget().block;
+  const { kind, level, role, depth } = node.getShape();
+  const spans = $spansOf(node, pick);
+  const text = spans.map((s) => s.text).join('');
+  if (kind === 'text') return { kind, text, links: [], spans, ...(role ? { role } : {}), ...(role && depth ? { depth } : {}) };
+  return { kind, text, links: [], ...(kind === 'heading' && level ? { level } : {}) };
+}
+
+/** La page en brouillon. Un même rang de départ ne sert qu'une fois : le premier bloc qui le porte le garde, un autre n'en prend que la forme. */
+export function $readPage(blocks: readonly NativeBlock[]): DraftBlock[] {
+  const taken = new Set<number>();
+  return $getRoot().getChildren().filter($isPageNode).map((node): DraftBlock => {
+    const origin = node.getOrigin();
+    const from = origin.from !== null && !taken.has(origin.from) ? origin.from : null;
+    if (from !== null) taken.add(from);
+    const like = from === null ? (origin.from ?? origin.like) : null;
+    const { rowsFrom, columnsFrom }: Partial<WidgetData> = $isPageTextNode(node) ? {} : node.getWidget();
+    const table = { ...(rowsFrom ? { rowsFrom } : {}), ...(columnsFrom ? { columnsFrom } : {}) };
+    const block = $blockOf(node);
+    const start = from === null ? undefined : blocks[from];
+    const dirty = differs({ block, ...table }, start);
+    return { key: node.getKey(), from, ...(like === null ? {} : { like }), block: dirty ? block : start!, dirty, ...table };
+  });
+}

@@ -14,10 +14,11 @@
  * son texte de remplacement celui du plan (`whiteboardImageText`). Une image n'a aucune poignée : aucune flèche n'y arrive.
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
-import { displayLabel, NOTE_PADDING, whiteboardImageDataUrl, whiteboardImageText, whiteboardNodeBox, whiteboardNodeColor, whiteboardOutlineEntries, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
+import { plural } from '../../../core/domain/text';
+import { displayLabel, NOTE_PADDING, whiteboardImageDataUrl, whiteboardImageText, whiteboardNodeBox, whiteboardNodeColor, whiteboardOutlineEntries, whiteboardSectionsInOrder, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardShape } from '../../../core/diagrams';
 
 /** Outils du tableau blanc : liste fermée. */
-export const WHITEBOARD_TOOLS = ['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'arrow', 'pen', 'eraser'] as const;
+export const WHITEBOARD_TOOLS = ['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'section', 'arrow', 'pen', 'eraser', 'vote'] as const;
 export type WhiteboardTool = (typeof WHITEBOARD_TOOLS)[number];
 
 /** Forme posée par un outil, ou `null` pour un outil qui ne pose pas d'élément. */
@@ -40,7 +41,14 @@ export interface WhiteboardNodeData extends Record<string, unknown> {
   task: string | null;
   connectable: boolean;
   resizable: boolean;
+  /** Votes d'une note (D-592), ou `null`. */
+  votes: string | null;
+  locked: boolean;
 }
+
+/** Choix à l'écran : un identifiant, plusieurs (D-592), ou aucun. */
+export type WhiteboardChosen = string | null | readonly string[];
+const isChosen = (chosen: WhiteboardChosen, id: string) => (typeof chosen === 'string' ? chosen === id : (chosen?.includes(id) ?? false));
 
 export type WhiteboardFlowNode = Node<WhiteboardNodeData, 'whiteboard'>;
 
@@ -56,7 +64,7 @@ export function textAlign(shape: WhiteboardShape): 'start' | 'middle' {
   return shape === 'note' || shape === 'text' ? 'start' : 'middle';
 }
 
-export function toWhiteboardFlowNodes(model: WhiteboardModel, selectedId: string | null, taskLabelOf: (itemId: string) => string, readOnly: boolean): WhiteboardFlowNode[] {
+export function toWhiteboardFlowNodes(model: WhiteboardModel, chosen: WhiteboardChosen, taskLabelOf: (itemId: string) => string, readOnly: boolean): WhiteboardFlowNode[] {
   const names = accessibleNames(model);
   return model.nodes.map((n) => {
     const box = whiteboardNodeBox(n);
@@ -66,14 +74,14 @@ export function toWhiteboardFlowNodes(model: WhiteboardModel, selectedId: string
       id: n.id,
       type: 'whiteboard',
       position: { x: box.x, y: box.y },
-      data: { lines, shape: n.shape, color: whiteboardNodeColor(n), colored: n.color !== undefined, align: textAlign(n.shape), padding: n.shape === 'note' ? NOTE_PADDING : null, task, connectable: !readOnly, resizable: !readOnly },
+      data: { lines, shape: n.shape, color: whiteboardNodeColor(n), colored: n.color !== undefined, align: textAlign(n.shape), padding: n.shape === 'note' ? NOTE_PADDING : null, task, connectable: !readOnly, resizable: !readOnly && !n.locked, votes: n.votes === undefined ? null : plural(n.votes, 'vote', 'votes'), locked: n.locked === true },
       width: box.w,
       height: box.h,
-      draggable: !readOnly,
-      selected: n.id === selectedId,
+      draggable: !readOnly && !n.locked,
+      selected: isChosen(chosen, n.id),
       focusable: false,
       zIndex: 1,
-      ariaLabel: `${names.get(n.id) ?? displayLabel(n.label)}${task ? `, reliée à la tâche ${task}` : ''}`,
+      ariaLabel: `${names.get(n.id) ?? displayLabel(n.label)}${task ? `, reliée à la tâche ${task}` : ''}${n.locked ? ', position verrouillée' : ''}`,
     };
   });
 }
@@ -83,10 +91,40 @@ export interface WhiteboardImageData extends Record<string, unknown> {
   src: string;
   /** Texte de remplacement : la description de l'image, ou « Image sans description ». */
   alt: string;
+  locked: boolean;
 }
 
 export type WhiteboardImageFlowNode = Node<WhiteboardImageData, 'whiteboardImage'>;
-export type WhiteboardAnyFlowNode = WhiteboardFlowNode | WhiteboardImageFlowNode;
+
+export interface WhiteboardSectionData extends Record<string, unknown> {
+  label: string;
+  color: DiagramColor;
+  resizable: boolean;
+  locked: boolean;
+}
+export type WhiteboardSectionFlowNode = Node<WhiteboardSectionData, 'whiteboardSection'>;
+export type WhiteboardAnyFlowNode = WhiteboardFlowNode | WhiteboardImageFlowNode | WhiteboardSectionFlowNode;
+
+/** Nœuds des sections (D-592), sous tout le reste. Seul le bandeau du titre se prend : le fond laisse passer les gestes. */
+export function toWhiteboardFlowSections(model: WhiteboardModel, chosen: WhiteboardChosen, readOnly: boolean): WhiteboardSectionFlowNode[] {
+  // La plus grande d'abord : une section posée dans une autre reste au-dessus, donc prenable.
+  return whiteboardSectionsInOrder(model).map((s) => ({
+    id: s.id,
+    type: 'whiteboardSection',
+    position: { x: s.x, y: s.y },
+    data: { label: displayLabel(s.label), color: s.color ?? 'neutral', resizable: !readOnly && !s.locked, locked: s.locked === true },
+    width: s.w,
+    height: s.h,
+    draggable: !readOnly && !s.locked,
+    dragHandle: '.whiteboard-section__title',
+    connectable: false,
+    selected: isChosen(chosen, s.id),
+    focusable: false,
+    zIndex: -1,
+    style: { pointerEvents: 'none' },
+    ariaLabel: `Section : ${displayLabel(s.label)}`,
+  }));
+}
 
 /** Adresse `data:` d'une image, gardée par objet : une image non modifiée ne refait pas son adresse d'un rendu à l'autre. */
 const IMAGE_URLS = new WeakMap<WhiteboardImage, string | null>();
@@ -100,7 +138,7 @@ function imageUrl(image: WhiteboardImage): string | null {
 }
 
 /** Nœuds des images (TB-7), dans l'ordre du modèle, sous les éléments (`zIndex: 0`). Une image sans adresse valide n'est pas montrée. */
-export function toWhiteboardFlowImages(model: WhiteboardModel, selectedId: string | null, readOnly: boolean): WhiteboardImageFlowNode[] {
+export function toWhiteboardFlowImages(model: WhiteboardModel, chosen: WhiteboardChosen, readOnly: boolean): WhiteboardImageFlowNode[] {
   const out: WhiteboardImageFlowNode[] = [];
   for (const image of model.images ?? []) {
     const src = imageUrl(image);
@@ -110,12 +148,12 @@ export function toWhiteboardFlowImages(model: WhiteboardModel, selectedId: strin
       id: image.id,
       type: 'whiteboardImage',
       position: { x: image.x, y: image.y },
-      data: { src, alt },
+      data: { src, alt, locked: image.locked === true },
       width: image.w,
       height: image.h,
-      draggable: !readOnly,
+      draggable: !readOnly && !image.locked,
       connectable: false,
-      selected: image.id === selectedId,
+      selected: isChosen(chosen, image.id),
       focusable: false,
       zIndex: 0,
       ariaLabel: alt,

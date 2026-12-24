@@ -7,6 +7,7 @@
  *   est refusée (CONFLICT) ;
  * - toute écriture produit au moins un événement d'historique, dans la même transaction.
  */
+import type { ConstraintType } from '../domain/task-constraint';
 import type { TeamRight, TeamRubric } from '../team/profiles';
 import type { MethodDefinition, MethodOrigin, MethodStatus, StateCategory, Trait } from './method';
 
@@ -242,6 +243,20 @@ export interface ProjectDetail {
    * ne le configure plus. Seuls les modules qui savent le dire figurent ici.
    */
   moduleData: Record<string, boolean>;
+  /** Tableaux ajoutés au projet (D-606), retirés compris ; vide pour une copie partielle. */
+  boards: ProjectBoard[];
+}
+
+/** Tableau ajouté à un projet, en plus de ceux de sa méthode (D-606). */
+export interface ProjectBoard {
+  id: string;
+  /** Clé de vue sous laquelle colonnes, places et réglages du tableau sont rangés. */
+  viewKey: string;
+  name: string;
+  typeKeys: string[];
+  /** Étiquette qui réunit ses cartes ; `null` : toutes les cartes de ses types. */
+  labelId: string | null;
+  retiredAt: string | null;
 }
 
 /* ------------------------------------------- Colonnes calculées par un module */
@@ -473,6 +488,13 @@ export interface Item {
   percentComplete?: number;
   actualStart?: string;
   actualEnd?: string;
+  /**
+   * Contrainte de date et date limite de l'élément (D-555, comme Microsoft Project). Absents : aucune. Règles (`src/core/domain/task-constraint.ts`) :
+   * une contrainte porte une date, sauf « le plus tard possible ». Écrits par `items.setScheduling` seulement.
+   */
+  constraintType?: ConstraintType;
+  constraintDate?: string;
+  deadline?: string;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

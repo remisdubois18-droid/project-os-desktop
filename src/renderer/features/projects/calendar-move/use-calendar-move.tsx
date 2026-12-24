@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement } from 'react';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import { toIsoDate } from '../../../../core/domain/dates';
+import { findType } from '../../../../core/domain/method-model';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
@@ -25,7 +26,7 @@ import * as G from '../gantt/gantt-messages';
 import { buildGanttModel } from '../gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
 import { dueDaysRefresh, successorWrites, workspaceChanged, type ShiftContext } from '../gantt/gantt-shift';
-import { undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
+import { createItem, undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
 import { loadDueDays } from '../views/use-automations';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from './calendar-move-plan';
@@ -59,9 +60,16 @@ export interface CalendarMove {
   };
   /** Zone `aria-live`, « Annuler », « Repousser les suivantes » et la phrase de lecture seule : rendue à la fin de la vue. */
   bar: ReactElement;
+  /** Projet modifiable ici. */
+  can: boolean;
+  /** Dit un changement fait par la vue (élément ajouté), avec son « Annuler » (D-557). */
+  tell: (text: string, undo: GanttUndo | null) => void;
+  /** Décale un élément de `days` jours du calendrier, et le pose chez une personne si `person` est donné ; même écriture, même « Annuler ». */
+  place: (id: string, days: number, byKeyboard: boolean, person?: string | null) => void;
+  create: (payload: Parameters<typeof createItem>[1]) => ReturnType<typeof createItem>;
 }
 
-export function useCalendarMove(ctx: ProjectContext): CalendarMove {
+export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): CalendarMove {
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
@@ -93,7 +101,7 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
   const busyRef = useRef(false);
   const dragged = useRef<string | null>(null);
   /** Geste au clavier écrit : la pastille à reprendre au focus, dans la case de sa nouvelle date. */
-  const focusAfter = useRef<{ ref: string; iso: string } | null>(null);
+  const focusAfter = useRef<{ ref: string; iso: string; person?: string | null | undefined } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   // Éléments rendus par `items.update` : un second geste rapide part de leur `rev` (comme le Gantt, I1).
@@ -137,22 +145,38 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
     }
   };
 
-  const move = (id: string, target: string, byKeyboard: boolean) => {
+  /** `person` : responsable à écrire avec la date (plan de l'équipe, D-558) ; absent : il ne change pas. */
+  const move = (id: string, target: string | null, byKeyboard: boolean, person?: string | null) => {
     if (busyRef.current) return say(G.BUSY);
     if (!can) return refusal ? say(refusal) : undefined;
     const item = currentItem(id);
     if (!item) return say(G.ITEM_GONE);
-    const days = daysOf(item);
-    const plan = planCalendarMove(def, item, target, days.calendar);
-    if (!plan.ok) return plan.why === null ? undefined : say(plan.why);
+    const personKey = findType(def, item.typeKey)?.roles?.assignee;
+    const changes = person !== undefined && person !== assigneeOf(def, item);
+    if (changes && !personKey) return say(M.NO_PERSON);
+    const personFields: Record<string, string | null> = changes ? { [personKey!]: person } : {};
+    const personBefore: Record<string, string | null> = changes ? { [personKey!]: assigneeOf(def, item) } : {};
+    const days = daysOf({ ...item, fields: { ...item.fields, ...personFields } });
+    // Sans date montrée (une tâche qui n'a qu'un début) : seule la personne change.
+    const plan = target === null ? ({ ok: false, why: changes ? null : M.NO_DATE } as const) : planCalendarMove(def, item, target, days.calendar);
+    if (!plan.ok || target === null) {
+      if (!plan.ok && plan.why !== null) return say(plan.why);
+      if (!changes) return undefined;
+      return void run(async () => {
+        const r = await writeDates(gcall, item, personFields, personBefore, keep);
+        if (!r.ok) return G.announceFailed(r.why);
+        if (byKeyboard) focusAfter.current = { ref: item.ref, iso: target ?? '', person };
+        return { text: G.announcePerson(item.ref, person), undo: r.value, push: null };
+      });
+    }
     const key = shownDateKey(def, item)!;
     // Période de planning après le geste (comme « Repousser les suivantes »), jamais la seule date montrée.
     const late = lateSuccessors(id, spanAfterMove(def, item, plan.fields) ?? { start: plan.start, end: plan.end });
     void run(async () => {
-      const r = await writeDates(gcall, item, plan.fields, plan.before, keep);
+      const r = await writeDates(gcall, item, { ...plan.fields, ...personFields }, { ...plan.before, ...personBefore }, keep);
       if (!r.ok) return G.announceFailed(r.why);
-      if (byKeyboard) focusAfter.current = { ref: item.ref, iso: plan.fields[key]! };
-      const parts = [M.announceMoved(item.ref, plan.fields[key]!)];
+      if (byKeyboard) focusAfter.current = { ref: item.ref, iso: plan.fields[key]!, person };
+      const parts = [M.announceMoved(item.ref, plan.fields[key]!), ...(changes ? [G.announcePerson(item.ref, person)] : [])];
       if (plan.startMoved) {
         const start = Object.entries(plan.fields).find(([k]) => k !== key)?.[1];
         if (start) parts.push(plan.counted === 'calendar' ? M.START_CALENDAR_DAYS : M.startKept(start, days.origin));
@@ -163,6 +187,13 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
       parts.push(...report.parts);
       return { text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null };
     });
+  };
+
+  /** L'écart part de la date du dernier enregistrement : deux gestes rapides s'ajoutent, même avant la relecture de la liste. */
+  const place: CalendarMove['place'] = (id, byDays, byKeyboard, person) => {
+    const item = currentItem(id);
+    const shown = item && (item.fields[shownDateKey(def, item) ?? ''] as string | undefined);
+    move(id, shown ? shiftDays(shown, byDays) : null, byKeyboard, person);
   };
 
   /** « Repousser les suivantes » : plan refait sur les dates fraîches ; le geste et les suivantes ne font plus qu'un « Annuler ». */
@@ -206,14 +237,16 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
   useEffect(() => {
     const f = focusAfter.current;
     if (f === null || busy) return;
+    const listed = ctx.items.find((i) => i.ref === f.ref);
+    // Changée de personne : la barre passe dans une autre ligne à la relecture ; avant, l'ancienne serait prise.
+    if (f.person !== undefined && listed && assigneeOf(def, listed) !== f.person) return;
     const root = barRef.current?.closest('.view');
-    const chip = root?.querySelector<HTMLElement>(`td[data-date="${f.iso}"] li[data-item-ref="${CSS.escape(f.ref)}"] .calendar-chip`);
+    const chip = root?.querySelector<HTMLElement>(`td[data-date="${f.iso}"] li[data-item-ref="${CSS.escape(f.ref)}"] .calendar-chip, .team-bar[data-item-ref="${CSS.escape(f.ref)}"]`);
     if (chip) {
       focusAfter.current = null;
       chip.focus();
       return;
     }
-    const listed = ctx.items.find((i) => i.ref === f.ref);
     const key = listed ? shownDateKey(def, listed) : null;
     if (listed && key && listed.fields[key] === f.iso) {
       focusAfter.current = null;
@@ -264,7 +297,7 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
 
   const bar = (
     <div className="calendar-move" ref={barRef} data-testid="calendar-move">
-      <p className="muted small calendar-move-hint">{can ? M.HINT : refusal}</p>
+      <p className="muted small calendar-move-hint">{can ? hint : refusal}</p>
       <span role="status" aria-live="polite" aria-atomic="true" data-testid="calendar-move-announce">
         {message.text}
       </span>
@@ -280,5 +313,5 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
       )}
     </div>
   );
-  return { cellProps, chipProps, bar };
+  return { cellProps, chipProps, bar, can, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, create: (payload) => createItem(gcall, payload) };
 }

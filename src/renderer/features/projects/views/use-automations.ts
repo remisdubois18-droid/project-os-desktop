@@ -103,21 +103,23 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   const d = q.data;
   const me = d?.me ?? '';
   const today = useCallback(() => toIsoDate(new Date()), []);
-  const board = useCallback(() => readButtonContext(callAny, { projectId, viewKey, def, me }), [projectId, viewKey, def, me]);
+  // `at` : tableau du bouton ; la fiche montre aussi les boutons des autres tableaux de la carte (D-606).
+  const boardAt = useCallback((at: string) => readButtonContext(callAny, { projectId, viewKey: at, def, me }), [projectId, def, me]);
+  const board = useCallback(() => boardAt(viewKey), [boardAt, viewKey]);
   // Aperçu et appui : le tableau avec les jours de travail (lus seulement si le bouton pose une échéance en jours de travail).
   const boardWithDays = useCallback(
-    async (spec: ButtonSpec) => {
-      const ctx = await board();
+    async (spec: ButtonSpec, at: string) => {
+      const ctx = await boardAt(at);
       if (spec.steps.some((st) => st.kind === 'due' && st.days !== null)) ctx.dueDays = await loadDueDays(toIsoDate(new Date()), projectId);
       return ctx;
     },
-    [board, projectId],
+    [boardAt, projectId],
   );
 
   const preview = useCallback(
     async (button: ButtonRecord, pressedId: string | null): Promise<PreviewState | null> => {
       if (!button.spec) return null;
-      const ctx = await boardWithDays(button.spec);
+      const ctx = await boardWithDays(button.spec, button.viewKey);
       const plan = previewOf(ctx, button.spec, pressedId, today());
       return { button, spec: button.spec, pressedId, plan, ask: needsPreview(button.spec) };
     },
@@ -125,7 +127,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   );
   const press = useCallback(
     async (button: ButtonRecord, spec: ButtonSpec, pressedId: string | null) => {
-      const ctx = await boardWithDays(spec);
+      const ctx = await boardWithDays(spec, button.viewKey);
       const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId, today: today(), station: STATION, pressId: newId() });
       q.reload();
       return result;
@@ -134,7 +136,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   );
   const resume = useCallback(
     async (button: ButtonRecord, spec: ButtonSpec, run: RunRecord) => {
-      const ctx = await boardWithDays(spec);
+      const ctx = await boardWithDays(spec, button.viewKey);
       const result = await runButton(callAny, ctx, { buttonId: button.id, scope: button.scope, spec, pressedId: run.cardId, today: today(), station: STATION, pressId: run.occurrenceOn, resume: run });
       q.reload();
       return result;
@@ -150,7 +152,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
   );
   const undo = useCallback(
     async (run: RunRecord) => {
-      const ctx = await board();
+      const ctx = await boardAt(d?.state?.buttons.find((b) => b.id === run.sourceId)?.viewKey ?? viewKey);
       // T11b : l'avance d'une échéance qui se répète s'annule par sa propre suite (refusée sans rien écrire si une occurrence plus récente existe).
       // BAO-18 : sur une action à statuts, l'annulation de la fiche (action suivante à la corbeille, jamais archivée) ; sinon celle de T11b ou de T11a.
       const state = run.sourceKind === 'due' ? await call('automation.list', { projectId }) : null;
@@ -160,7 +162,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
       q.reload();
       return out;
     },
-    [board, q, projectId, def],
+    [boardAt, viewKey, d, q, projectId, def],
   );
   const save = useCallback(
     async (x: { id?: string; scope: ButtonScope; title: string; spec: ButtonSpec }) => {

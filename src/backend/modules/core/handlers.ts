@@ -161,9 +161,11 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.update': (p) => s().items.update(p),
     'items.availableTransitions': (p) => s().items.availableTransitions(p.id),
     'items.transition': (p) => s().items.transition(p),
+    'items.undoTransition': (p) => s().items.undoTransition(p),
     'items.reorder': (p) => s().items.reorder(p),
     'items.setParent': (p) => s().items.setParent(p),
     'items.setProgress': (p) => s().items.setProgress(p),
+    'items.setScheduling': (p) => s().items.setScheduling(p),
     'items.delete': (p) => s().items.delete(p),
     'items.restore': (p) => s().items.restore(p),
 

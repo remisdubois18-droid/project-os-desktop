@@ -134,6 +134,8 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
 - **Retrait ou baisse de droit** : l'acte porte le dernier lot reçu de chaque ordinateur concerné (la coupure). Ce qui vient après est jugé
   selon la **nouvelle** règle, partout de la même façon : refusé après un retrait, limité aux nouveaux droits après une baisse. Un retrait doit citer chaque portée :
   celles qu'il oublie se complètent d'elles-mêmes au passage d'un administrateur (`openCuts`).
+- **Un administrateur reçoit les lots de tous les projets partagés**, même sans en avoir la clé : il contrôle leur signature et leur suite, sans
+  pouvoir les ouvrir. C'est ce qui lui permet de compléter un retrait partout. Un lot reçu fermé s'ouvre plus tard si la clé lui est remise.
 - **Tâche répétée** (D-279) : l'archivage de la fiche avancée est accepté avec le seul droit de Modification quand le même lot crée la suivante de la
   même série. Le poste qui reçoit le lit dans les lignes, jamais dans le nom du geste.
 - Un lot refusé reste sur le poste de son auteur, lisible, à proposer à nouveau. Rien ne se perd en silence.

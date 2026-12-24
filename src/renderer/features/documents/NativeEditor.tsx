@@ -1,8 +1,8 @@
 /**
  * Éditeur natif d'un document Word (D-288, tranche Doc-A ; L2.3-e, L2.3-f, L2.3-g, L2.3-i, L2.3-k, S15-a) : la version est lue en
  * blocs par le service (`documents.readNative`), modifiée ici sans programme tiers, puis enregistrée comme **nouvelle version**
- * DOCX immuable (`documents.saveNativeVersion`, refus si une version plus récente existe, avec reprise du brouillon). Paragraphes
- * libres : éditeur riche (Lexical, `RichEditor`) ; champs, titres et cellules : texte simple ; valeur reliée à une donnée : signalée,
+ * DOCX immuable (`documents.saveNativeVersion`, refus si une version plus récente existe, avec reprise du brouillon). Depuis D-590, le
+ * document entier s'écrit dans une seule page (`components/rich-editor/page/`) ; champs et cellules : texte simple ; valeur reliée à une donnée : signalée,
  * son lien gardé tant que le texte fixe autour d'elle ne change pas ; contenu hors du sous-ensemble : verrouillé, montré avec son
  * motif, gardé tel quel. Le produit ne remplit jamais une décision, une date ni un signataire : un marqueur de valeur absente
  * s'affiche comme un champ vide à saisir par une personne. Exports DOCX (copie à l'identique) et PDF (impression interne).
@@ -14,22 +14,23 @@
  * `SheetCellEditor` ; les pertes sont dites en tête, avant toute saisie (`NativeLosses`) ; même enregistrement, même refus pour
  * version concurrente et même reprise ; comparer, fusionner, reprendre des données et exporter restent réservés au DOCX.
  */
-import { useEffect, useMemo, useState } from 'react';
-import type { NativeBlock, NativeDocument, NativeEditBlock, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
-import type { NativeMergeMine } from '../../../core/documents/native-merge';
-import { sectionsToWrite } from '../../../core/documents/sources';
+import { OPEN_FORMATS, OPEN_FORMAT_LABELS, type OpenFormat } from '../../../core/documents/open-formats';
+import { MenuButton } from '../../components/Menu';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { NativeBlock, NativeDocument } from '../../../core/contracts/api/documents';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { parseRichText, renderPlain } from '../../../core/domain/rich-text';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { useLockSave } from '../../components/leave-guard';
-import { RichEditor } from '../../components/rich-editor/RichEditor';
-import { spansToMarks } from '../../components/rich-editor/marks-text';
-import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { concernsDocuments } from './common';
 import { NativeMergePanel } from './NativeMergePanel';
 // D-288 (natif-vues, CH-389) : lecture, bloc verrouillé et comparaison partagés avec la page du document (une seule vue).
-import { isMarker, LockedBlock, NativeReadView, NativeVersionsCompare } from './NativeCompare';
+import { NativeReadView, NativeVersionsCompare } from './NativeCompare';
+import { draftChanged, draftEdit, draftForMerge, initialDraft, mergeDraft, nativeEdits, type DraftBlock } from '../../../core/documents/native-draft';
+import { PageWidget } from './PageWidget';
+import { PageEditor } from '../../components/rich-editor/page/PageEditor';
+import type { PageEditorApi } from '../../components/rich-editor/page/PageEditorCore';
 // D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
 import { cellEdits, SheetCellEditor } from './SheetCellEditor';
 import { slideEdits, slideOrderChange, SlideTextEditor } from './SlideTextEditor';
@@ -37,112 +38,6 @@ import './native-office.css';
 // D-288 (Doc-I, ajout) : commentaires et révisions d'un document Word reçu, en-tête et pied, lus en lecture seule.
 import { NativeReviewNotes } from './NativeReviewNotes';
 import { useRunner } from '../../components/use-runner';
-
-/** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
-export interface DraftBlock {
-  key: string;
-  from: number | null;
-  block: NativeBlock;
-  /** Paragraphe libre écrit avec les marques de l'éditeur riche. */
-  marks: string | null;
-  dirty: boolean;
-}
-
-type TableBlock = Extract<NativeBlock, { kind: 'table' }>;
-type DraftRow = TableBlock['rows'][number] & { from?: number };
-
-/** Marques d'un paragraphe libre, si leur relecture rend exactement ses passages (sinon il se modifie en texte simple). */
-function marksOf(b: Extract<NativeBlock, { kind: 'text' }>): string | null {
-  if (b.links.length > 0) return null;
-  const marks = spansToMarks(b.spans);
-  const read = parseRichText(marks);
-  if (b.spans.length === 0) return '';
-  if (read.length !== 1 || read[0]!.kind !== 'paragraph') return null;
-  const spans = read[0]!.spans;
-  const same = spans.length === b.spans.length && spans.every((s, i) => s.kind === b.spans[i]!.kind && s.text === b.spans[i]!.text);
-  return same ? marks : null;
-}
-
-/** Brouillon de départ d'une version lue (exporté pour l'essai unit-web de v4-suites, rendu réel d'un bloc). */
-export function initialDraft(doc: NativeDocument): DraftBlock[] {
-  return doc.blocks.map((block, i) => ({
-    key: `b${i}`,
-    from: i,
-    // Chaque ligne d'un tableau garde son rang de départ : ses valeurs reliées gardent leur lien.
-    block: block.kind === 'table' ? { ...block, rows: block.rows.map((r, n): DraftRow => ({ ...r, from: n })) } : block,
-    marks: block.kind === 'text' ? marksOf(block) : null,
-    dirty: false,
-  }));
-}
-
-/**
- * Demande d'un bloc du brouillon. Sans `at` : un bloc inchangé est gardé à l'octet (`keep`), un bloc modifié ou nouveau est réécrit
- * avec son rang de départ. Avec `at` (fusion, Doc-H) : le bloc est réécrit avec ce rang dans la version arrivée (tableau identique à
- * celui de départ : rangs de lignes gardés), ou sans aucun rang (`null` : valeurs reliées jamais rattachées à un autre texte).
- */
-export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
-  const merging = at !== undefined;
-  const start = merging ? at : d.from;
-  const from = start === null ? {} : { from: start };
-  if (!merging && !d.dirty && d.from !== null) return { kind: 'keep', from: d.from };
-  const b = d.block;
-  switch (b.kind) {
-    case 'title':
-    case 'heading':
-      return { kind: b.kind, text: b.text, ...from };
-    case 'field':
-      return { kind: 'field', label: b.label, text: b.text, ...from };
-    case 'text':
-      return d.marks !== null ? { kind: 'text', text: d.marks, marks: true, ...from } : { kind: 'text', text: b.text, ...from };
-    case 'table':
-      return { kind: 'table', columns: b.columns, rows: (b.rows as DraftRow[]).map((r) => ({ cells: r.cells, ...(r.from !== undefined && start !== null ? { from: r.from } : {}) })), ...from };
-    case 'locked':
-      // natif-vues (CH-389), comme `savedMergeEdit` de doc-h2 : un passage verrouillé n'est jamais réécrit ; sans rang, aucun
-      // autre passage (le rang 0) n'est gardé à sa place.
-      if (start === null) throw new Error('Passage verrouillé sans rang dans la version de départ : jamais recopié ni remplacé par un autre passage.');
-      return { kind: 'keep', from: start };
-  }
-}
-
-/** Demande d'enregistrement : un bloc inchangé est gardé à l'octet (`keep`), un bloc modifié ou nouveau est réécrit. */
-export function nativeEdits(draft: readonly DraftBlock[]): NativeEditBlock[] {
-  return draft.map((d) => draftEdit(d));
-}
-
-/** Passages d'un paragraphe écrit avec les marques de l'éditeur riche (lien : « texte (adresse) », comme à l'enregistrement). */
-function spansOfMarks(marks: string): { text: string; spans: NativeSpan[] } {
-  const read = parseRichText(marks);
-  if (read.length === 1 && read[0]!.kind === 'paragraph') {
-    const spans = read[0]!.spans.map((s): NativeSpan => (s.kind === 'link' ? { kind: 'text', text: `${s.text} (${s.href})` } : { kind: s.kind, text: s.text }));
-    return { text: spans.map((s) => s.text).join(''), spans };
-  }
-  const text = renderPlain(marks);
-  return { text, spans: text ? [{ kind: 'text', text }] : [] };
-}
-
-/** Le brouillon tel que la fusion le compare (Doc-H) : chaque bloc avec son rang de départ, lignes de tableau comprises. */
-export function draftForMerge(draft: readonly DraftBlock[]): NativeMergeMine[] {
-  return draft.map((d): NativeMergeMine => {
-    const b = d.block;
-    if (b.kind === 'table') {
-      const rows = b.rows as DraftRow[];
-      return { from: d.from, block: { kind: 'table', columns: b.columns, rows: rows.map((r) => ({ cells: r.cells, links: r.links })) }, rowsFrom: rows.map((r) => r.from ?? null) };
-    }
-    if (b.kind === 'text' && d.marks !== null && d.dirty) return { from: d.from, block: { kind: 'text', links: [], ...spansOfMarks(d.marks) } };
-    // Paragraphe modifié en texte simple : ses passages sont le texte saisi.
-    if (b.kind === 'text' && d.dirty) return { from: d.from, block: { ...b, spans: b.text ? [{ kind: 'text', text: b.text }] : [] } };
-    return { from: d.from, block: b };
-  });
-}
-
-function LinkedBadge({ links }: { links: readonly NativeLink[] }) {
-  if (links.length === 0) return null;
-  return (
-    <Badge tone="info" title="Valeur reliée à une donnée du projet : son lien est gardé tant que le texte fixe qui l’entoure ne change pas (écarts avec les données).">
-      reliée à la donnée
-    </Badge>
-  );
-}
 
 /** Doc-G : pertes dites en tête de l'éditeur d'une présentation ou d'un classeur, avant toute saisie. */
 function NativeLosses({ losses }: { losses: readonly string[] }) {
@@ -175,9 +70,11 @@ export interface NativeEditorProps {
   onClose: () => void;
   /** Ouverture volontaire dans l'éditeur du poste (toujours proposée). */
   onOpenExternal: () => void;
+  /** Page qui vient d'être créée (D-590) : ouverte en écriture, curseur dans la page. */
+  startInEdit?: boolean;
 }
 
-export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal }: NativeEditorProps) {
+export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit }: NativeEditorProps) {
   const [shown, setShown] = useState<string | undefined>(versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
   const d = doc.data;
@@ -185,19 +82,33 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
   useEffect(() => {
     if (!shown && d) setShown(d.versionId);
   }, [d, shown]);
+  const first = useRef<string | null>(null);
+  if (d) first.current ??= d.versionId;
   if (doc.error) return <ErrorBanner error={doc.error} />;
   if (!d) return <Spinner />;
-  return <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} />;
+  return <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={!!startInEdit && d.version === 1 && d.latestVersion === 1} />;
 }
 
-function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion }: { doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
+function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave }: { startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
   const runner = useRunner();
   const { run, busy, error } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => initialDraft(doc));
   const [note, setNote] = useState('');
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startInEdit && writable && doc.editable);
+  const page = useRef<PageEditorApi | null>(null);
+  /** L'écriture prend toute la place : à l'entrée comme à la sortie (version enregistrée comprise), l'écran revient en tête du texte. */
+  const top = useRef<HTMLElement>(null);
+  const wasEditing = useRef(!cameFromSave && editing);
+  useEffect(() => {
+    if (cameFromSave || wasEditing.current !== editing) top.current?.scrollIntoView?.({ block: 'start' });
+    wasEditing.current = editing;
+  }, [editing, cameFromSave]);
   /** Dernière version connue quand la modification a commencé : la base envoyée à l'enregistrement (refus si une autre est arrivée). */
   const [base, setBase] = useState(doc.latestVersion);
+  /** Pendant l'enregistrement, la page ne reçoit plus de frappe : ce qui s'écrirait alors serait perdu avec l'ancien éditeur. */
+  const [saving, setSaving] = useState(false);
+  /** De même pendant l'enregistrement d'une fusion. */
+  const [joining, setJoining] = useState(false);
   const [conflict, setConflict] = useState<{ message: string; latest: number } | null>(null);
   const [other, setOther] = useState<NativeDocument | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -205,7 +116,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const [merging, setMerging] = useState<NativeDocument | null>(null);
   /** Version précédente comparée en lecture seule à la version lue, ou rien. */
   const [previous, setPrevious] = useState<NativeDocument | null>(null);
-  const mergeInput = useMemo(() => draftForMerge(draft), [draft]);
+  /** Un bloc déplacé se compare comme retiré d'un endroit et ajouté à l'autre ; la même liste sert à écrire les blocs retenus. */
+  const mergeBlocks = useMemo(() => mergeDraft(draft), [draft]);
+  const mergeInput = useMemo(() => draftForMerge(mergeBlocks), [mergeBlocks]);
   /** Doc-G : présentation ou classeur reçus (sinon document Word, éditeur par blocs). */
   const office = doc.slides ? 'pptx' : doc.sheets ? 'xlsx' : null;
   const [slideDraft, setSlideDraft] = useState<Record<string, string>>({});
@@ -214,23 +127,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const [cellDraft, setCellDraft] = useState<Record<string, string>>({});
   const officeEdits = useMemo(() => (doc.slides ? slideEdits(doc.slides, slideDraft, slideOrder) : doc.sheets ? cellEdits(doc.sheets, cellDraft) : []), [doc.slides, doc.sheets, slideDraft, slideOrder, cellDraft]);
   const orderChange = useMemo(() => (doc.slides ? slideOrderChange(doc.slides, slideOrder) : undefined), [doc.slides, slideOrder]);
-  const dirty = useMemo(() => (office ? officeEdits.length > 0 || orderChange !== undefined : draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length), [office, officeEdits, orderChange, draft, doc.blocks.length]);
+  const dirty = useMemo(() => (office ? officeEdits.length > 0 || orderChange !== undefined : draftChanged(draft, doc.blocks)), [office, officeEdits, orderChange, draft, doc.blocks]);
   const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
   const canResume = writable && doc.editable;
-
-  const update = (key: string, change: (b: DraftBlock) => DraftBlock) => setDraft((all) => all.map((b) => (b.key === key ? { ...change(b), dirty: true } : b)));
-  const setText = (key: string, text: string) => update(key, (b) => (b.block.kind === 'title' || b.block.kind === 'heading' || b.block.kind === 'field' || b.block.kind === 'text' ? { ...b, block: { ...b.block, text } } : b));
-  const setCell = (key: string, row: number, col: number, text: string) =>
-    update(key, (b) => (b.block.kind === 'table' ? { ...b, block: { ...b.block, rows: b.block.rows.map((r, n) => (n === row ? { ...r, cells: r.cells.map((c, m) => (m === col ? text : c)) } : r)) } } : b));
-  const addRow = (key: string) => update(key, (b) => (b.block.kind === 'table' ? { ...b, block: { ...b.block, rows: [...b.block.rows, { cells: b.block.columns.map(() => ''), links: b.block.columns.map(() => []) }] } } : b));
-  const removeRow = (key: string, row: number) => update(key, (b) => (b.block.kind === 'table' ? { ...b, block: { ...b.block, rows: b.block.rows.filter((_, n) => n !== row) } } : b));
-  const addParagraph = (after: string) =>
-    setDraft((all) => {
-      const at = all.findIndex((b) => b.key === after);
-      const fresh: DraftBlock = { key: `n${Date.now()}${Math.random().toString(36).slice(2, 6)}`, from: null, block: { kind: 'text', text: '', links: [], spans: [] }, marks: '', dirty: true };
-      return [...all.slice(0, at + 1), fresh, ...all.slice(at + 1)];
-    });
-  const removeBlock = (key: string) => setDraft((all) => all.filter((b) => b.key !== key));
 
   const startEditing = () => {
     setPrevious(null);
@@ -243,6 +142,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
     // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
     const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
+    const writing = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSaving(true);
     const saved = await run(
       () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
       (r) => `Version ${r.currentVersion} enregistrée (les versions précédentes sont conservées)`,
@@ -251,6 +152,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         if (e.code === 'CONFLICT' && typeof latest === 'number') setConflict({ message: e.message, latest });
       },
     );
+    setSaving(false);
+    // Refusé : la frappe reprend là où elle était.
+    if (!saved) window.setTimeout(() => writing?.focus({ preventScroll: true }), 0);
     if (saved) {
       setEditing(false);
       setOther(null);
@@ -259,7 +163,11 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     return !!saved;
   };
   // Verrouillage de l'espace (FDP-04) : le texte en cours devient une version du document, les précédentes restent.
-  useLockSave(editing && dirty, () => save(base));
+  useDirtyGuard(editing && dirty, () => save(base), 'save');
+  const close = async () => {
+    if (editing && dirty && !(await confirmLeaveGuards())) return;
+    onClose();
+  };
 
   /** Doc-H : relit la dernière version et ouvre la comparaison avec le brouillon (rien n'est écrit avant le choix de la personne). */
   const openMerge = async () => {
@@ -299,52 +207,46 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     const changed = new Map(report.divergences.filter((x) => x.kind === 'data_changed' && x.referenceValue !== null).map((x) => [x.key, x.referenceValue!]));
     const rows = report.divergences.filter((x) => x.kind === 'row_added' || x.kind === 'row_removed').length;
     let n = 0;
-    setDraft((all) =>
-      all.map((b) => {
-        const blk = b.block;
-        if ((blk.kind === 'title' || blk.kind === 'heading' || blk.kind === 'field' || blk.kind === 'text') && blk.links.length === 1 && changed.has(blk.links[0]!.key)) {
-          const link = blk.links[0]!;
-          const value = changed.get(link.key)!;
-          if (!blk.text.includes(link.text)) return b;
+    page.current?.mapLinked((blk): NativeBlock | null => {
+      if ((blk.kind === 'title' || blk.kind === 'heading' || blk.kind === 'field' || blk.kind === 'text') && blk.links.length === 1 && changed.has(blk.links[0]!.key)) {
+        const link = blk.links[0]!;
+        const value = changed.get(link.key)!;
+        if (!blk.text.includes(link.text)) return null;
+        n++;
+        const text = blk.text.replace(link.text, () => value);
+        const links = [{ ...link, text: value }];
+        return blk.kind === 'text' ? { ...blk, text, links, spans: text ? [{ kind: 'text', text }] : [] } : { ...blk, text, links };
+      }
+      if (blk.kind !== 'table') return null;
+      let touched = false;
+      const rowsOut = blk.rows.map((r) => ({
+        ...r,
+        cells: r.cells.map((c, m) => {
+          const link = r.links[m]?.length === 1 ? r.links[m]![0]! : null;
+          if (!link || !changed.has(link.key) || c !== link.text) return c;
+          touched = true;
           n++;
-          return { ...b, dirty: true, block: { ...blk, text: blk.text.replace(link.text, value), links: [{ ...link, text: value }] } };
-        }
-        if (blk.kind === 'table') {
-          let touched = false;
-          const rowsOut = blk.rows.map((r) => ({
-            ...r,
-            cells: r.cells.map((c, m) => {
-              const link = r.links[m]?.length === 1 ? r.links[m]![0]! : null;
-              if (link && changed.has(link.key) && c === link.text) {
-                touched = true;
-                n++;
-                return changed.get(link.key)!;
-              }
-              return c;
-            }),
-          }));
-          return touched ? { ...b, dirty: true, block: { ...blk, rows: rowsOut } } : b;
-        }
-        return b;
-      }),
-    );
-    // Le compte est fait pendant la mise à jour : lu au tour suivant.
-    setTimeout(() => setNotice(`${n === 0 ? 'Aucune valeur reliée à reprendre' : `${n} valeur${n > 1 ? 's' : ''} reliée${n > 1 ? 's' : ''} reprise${n > 1 ? 's' : ''} des données`}${rows ? ` ; ${rows} ligne${rows > 1 ? 's' : ''} ajoutée${rows > 1 ? 's' : ''} ou retirée${rows > 1 ? 's' : ''} dans le projet depuis la génération : régénérez le document pour les reprendre` : ''}. Le texte saisi n’est pas modifié.`), 0);
+          return changed.get(link.key)!;
+        }),
+      }));
+      return touched ? { ...blk, rows: rowsOut } : null;
+    });
+    setNotice(`${n === 0 ? 'Aucune valeur reliée à reprendre' : `${n} valeur${n > 1 ? 's' : ''} reliée${n > 1 ? 's' : ''} reprise${n > 1 ? 's' : ''} des données`}${rows ? ` ; ${rows} ligne${rows > 1 ? 's' : ''} ajoutée${rows > 1 ? 's' : ''} ou retirée${rows > 1 ? 's' : ''} dans le projet depuis la génération : régénérez le document pour les reprendre` : ''}. Le texte saisi n’est pas modifié.`);
   };
 
-  const exportAs = async (format: 'docx' | 'pdf') => {
-    const label = format === 'pdf' ? 'PDF (.pdf)' : 'Document Word (.docx)';
+  const exportAs = async (format: 'docx' | 'pdf' | OpenFormat) => {
+    const label = format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format];
     const target = await run(() => call('shell.chooseSaveTarget', { title: `Exporter la version ${doc.version} en ${format.toUpperCase()}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${doc.version}.${format}`, filters: [{ name: label, extensions: [format] }] }));
     if (!target) return;
     await run(
       () => call('documents.exportNative', { documentId: doc.documentId, versionId: doc.versionId, format, targetPath: target.path, overwrite: target.replaceConfirmed }),
-      (r) => `Version ${r.version} exportée en ${r.format.toUpperCase()} par ${r.engine}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`,
+      (r) => `Version ${r.version} exportée en ${r.format.toUpperCase()} par ${r.engine}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}${r.losses?.length ? `. À savoir : ${r.losses.join(' ; ')}.` : ''}`,
     );
   };
 
   const headingId = `native-editor-${doc.documentId}`;
   return (
-    <section className="documents-block" aria-labelledby={headingId} data-testid="native-editor" data-native-version={doc.version} data-native-mode={editing ? 'edit' : 'read'}>
+    <section ref={top} className="documents-block" aria-labelledby={headingId} data-testid="native-editor" data-native-version={doc.version} data-native-mode={editing ? 'edit' : 'read'}>
       <h3 id={headingId}>
         {editing ? `Modifier dans Project OS — version ${doc.version}` : `Version ${doc.version} lue dans Project OS`}
         {doc.version !== doc.latestVersion && <span className="muted small"> (dernière version : {doc.latestVersion})</span>}
@@ -384,7 +286,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           base={doc}
           mine={mergeInput}
           theirs={merging}
-          mineEdit={(i, at) => draftEdit(draft[i]!, at)}
+          mineEdit={(i, at) => draftEdit(mergeBlocks[i]!, at)}
           note={note}
           writable={canResume}
           onSaved={(saved) => {
@@ -393,6 +295,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             setEditing(false);
             onShowVersion(saved.versions[saved.versions.length - 1]?.id);
           }}
+          onBusy={setJoining}
           onCompareAgain={() => void openMerge()}
           onCancel={() => setMerging(null)}
         />
@@ -425,12 +328,13 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           <>
             <Button disabled={busy} onClick={() => void exportAs('docx')} data-native-export="docx">Exporter en DOCX…</Button>
             <Button disabled={busy} onClick={() => void exportAs('pdf')} data-native-export="pdf">Exporter en PDF…</Button>
+            <MenuButton label="Autre format" entries={OPEN_FORMATS.map((f) => ({ key: f, label: OPEN_FORMAT_LABELS[f], onSelect: () => void exportAs(f) }))} />
           </>
         )}
         <Button variant="ghost" onClick={onOpenExternal} title="Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version">
           Ouvrir dans l’éditeur du poste
         </Button>
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
+        <Button variant="ghost" disabled={busy} onClick={() => void close()}>
           {editing && dirty ? 'Fermer sans enregistrer' : 'Fermer'}
         </Button>
       </div>
@@ -438,29 +342,13 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <NativeReadView blocks={doc.blocks} />)}
 
       {editing && (
-        <div className="native-edit" data-testid="native-edit">
+        <div className="native-edit" data-testid="native-edit" inert={saving || joining}>
           {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
-          {!office && draft.map((d, index) => (
-            <div key={d.key} className="native-block" data-native-kind={d.block.kind} style={{ margin: '0 0 12px' }}>
-              <DraftBlockEditor d={d} index={index} onText={(t) => setText(d.key, t)} onMarks={(m) => update(d.key, (b) => ({ ...b, marks: m }))} onCell={(r, c, t) => setCell(d.key, r, c, t)} onAddRow={() => addRow(d.key)} onRemoveRow={(r) => removeRow(d.key, r)} />
-              {d.block.kind !== 'locked' && (
-                <div className="documents-actions">
-                  <Button size="sm" variant="ghost" onClick={() => addParagraph(d.key)} aria-label={`Ajouter un paragraphe après le bloc ${index + 1}`}>
-                    Ajouter un paragraphe ici
-                  </Button>
-                  {d.block.kind === 'text' && (
-                    <Button size="sm" variant="ghost" onClick={() => removeBlock(d.key)} aria-label={`Supprimer le paragraphe ${index + 1}`}>
-                      Supprimer ce paragraphe
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-          <FormField label="Note de version" htmlFor={`${headingId}-note`} hint="Facultative. La nouvelle version s’ajoute ; aucune version n’est remplacée.">
-            <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
-          </FormField>
-          <div className="documents-actions">
+          {!office && <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} onChange={setDraft} label="Mise en forme du texte" api={page} autoFocus={startInEdit} />}
+          <div className="native-save-bar">
+            <FormField label="Note de version" htmlFor={`${headingId}-note`} hint="Facultative. La nouvelle version s’ajoute ; aucune version n’est remplacée.">
+              <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+            </FormField>
             <Button data-shortcut="save" variant="primary" disabled={busy || !dirty} onClick={() => void save(base)} data-testid="native-save">
               Enregistrer comme version {base + 1}
             </Button>
@@ -468,87 +356,5 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         </div>
       )}
     </section>
-  );
-}
-
-/** Éditeur d'un bloc du brouillon (exporté pour l'essai unit-web de v4-suites : libellé d'une section « à rédiger »). */
-export function DraftBlockEditor({ d, index, onText, onMarks, onCell, onAddRow, onRemoveRow }: { d: DraftBlock; index: number; onText: (t: string) => void; onMarks: (m: string) => void; onCell: (row: number, col: number, t: string) => void; onAddRow: () => void; onRemoveRow: (row: number) => void }) {
-  const b = d.block;
-  const id = `native-${d.key}`;
-  if (b.kind === 'locked') return <LockedBlock block={b} />;
-  if (b.kind === 'title' || b.kind === 'heading') {
-    return (
-      <FormField label={b.kind === 'title' ? 'Titre du document' : `Intertitre (bloc ${index + 1})`} htmlFor={id}>
-        <div className="input-row">
-          <input id={id} value={b.text} onChange={(e) => onText(e.target.value)} style={{ fontWeight: 'var(--weight-strong)' }} />
-          <LinkedBadge links={b.links} />
-        </div>
-      </FormField>
-    );
-  }
-  if (b.kind === 'field') {
-    const marker = isMarker(b) && !d.dirty;
-    return (
-      <FormField label={b.label} htmlFor={id} hint={marker ? 'À saisir par une personne : Project OS ne remplit jamais cette valeur.' : undefined}>
-        <div className="input-row">
-          <input id={id} value={marker ? '' : b.text} placeholder={marker ? b.text : undefined} onChange={(e) => onText(e.target.value)} data-native-field={b.label} />
-          <LinkedBadge links={b.links} />
-        </div>
-      </FormField>
-    );
-  }
-  if (b.kind === 'text') {
-    if (d.marks !== null) {
-      return (
-        <div>
-          <span id={`${id}-label`} className="small muted">Paragraphe {index + 1}</span>
-          <RichEditor id={id} value={d.marks} onChange={onMarks} toolbarLabel={`Mise en forme du paragraphe ${index + 1}`} aria-labelledby={`${id}-label`} />
-        </div>
-      );
-    }
-    const marker = isMarker(b) && !d.dirty;
-    // Mandat D-288, tranche v4-suites (C, doc-b3 et j2b P3) : une section « à rédiger » (marqueur reconnu par la règle unique de
-    // `sources.ts`, celle de l'encart « Visas » et de la preuve du jalon) est dite telle, sans le badge « reliée à la donnée ».
-    const toWrite = sectionsToWrite([b]) > 0;
-    return (
-      <FormField label={`Paragraphe ${index + 1}${toWrite ? ' (à rédiger)' : b.links.length ? ' (valeur reliée)' : ''}`} htmlFor={id}>
-        <div className="input-row">
-          <textarea id={id} rows={Math.min(8, Math.max(2, b.text.split('\n').length))} value={marker ? '' : b.text} placeholder={marker ? b.text : undefined} onChange={(e) => onText(e.target.value)} />
-          {!toWrite && <LinkedBadge links={b.links} />}
-        </div>
-      </FormField>
-    );
-  }
-  if (b.kind !== 'table') return null;
-  return (
-    <div className="table-wrap" data-native-table={index}>
-      <table aria-label={`Tableau du document, bloc ${index + 1}`} className="table">
-        <thead>
-          <tr>
-            {b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}
-            <th scope="col"><span className="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {b.rows.map((r, n) => (
-            <tr key={n}>
-              {r.cells.map((c, m) => (
-                <td key={m}>
-                  <input aria-label={`${b.columns[m] || `Colonne ${m + 1}`} — ligne ${n + 1} du tableau ${index + 1}`} value={c} onChange={(e) => onCell(n, m, e.target.value)} title={r.links[m]?.length ? 'Valeur reliée à une donnée du projet' : undefined} />
-                </td>
-              ))}
-              <td>
-                <Button size="sm" variant="ghost" onClick={() => onRemoveRow(n)} aria-label={`Supprimer la ligne ${n + 1} du tableau ${index + 1}`}>
-                  Supprimer
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <Button size="sm" onClick={onAddRow} aria-label={`Ajouter une ligne au tableau ${index + 1}`}>
-        Ajouter une ligne
-      </Button>
-    </div>
   );
 }

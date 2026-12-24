@@ -4,8 +4,9 @@
  * garde que les risques affichés par la section : la matrice et la liste portent toujours sur la même sélection. Les niveaux sont colorés
  * ET étiquetés ; chaque case indique son effectif et donne accès à la fiche de chacun de ses risques.
  */
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { RiskLevelRef, RiskMatrix, RiskRegister, RiskRow } from '../../../core/contracts/api/risks';
+import { matrixAfter } from '../../../core/risks/register';
 import { plural } from '../../components/text';
 import { FormField } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -155,8 +156,25 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
  * Matrice, anomalies de cotation et explication du calcul, pour les risques affichés par la section (`shownIds`). Rien si le registre
  * n'a pas de matrice (échelles absentes) : la liste reste seule.
  */
-export function RaidRiskMatrix({ register, rows, shownIds, ctx }: { register: RiskRegister; rows: Map<string, RiskRow>; shownIds: readonly string[]; ctx: ProjectContext }) {
-  const shown = new Set(shownIds);
+export function RaidRiskMatrix({
+  register,
+  rows,
+  shownIds,
+  after,
+  ctx,
+}: {
+  register: RiskRegister;
+  rows: Map<string, RiskRow>;
+  shownIds: readonly string[];
+  /** D-570 : case après traitement, par risque ; le choix « avant / après » n'est montré que si un risque affiché en a une. */
+  after?: ReadonlyMap<string, { probability: string; impact: string }>;
+  ctx: ProjectContext;
+}) {
+  // Une opportunité n'est pas une menace : elle est dans la liste, pas dans la matrice.
+  const shown = new Set(shownIds.filter((id) => !rows.get(id)?.opportunity));
+  const placed = new Map([...(after ?? [])].filter(([id]) => shown.has(id) && rows.get(id)?.typeKey === register.typeKey));
+  const [showAfter, setShowAfter] = useState(false);
+  const isAfter = showAfter && placed.size > 0;
   return (
     <div className="raid-risk-matrix">
       {register.issues.length > 0 && (
@@ -170,7 +188,17 @@ export function RaidRiskMatrix({ register, rows, shownIds, ctx }: { register: Ri
         </div>
       )}
       {/* Audit de simplicité (S3, « rien de vide ») : pas de matrice sans aucun risque affiché. */}
-      {register.matrix && shown.size > 0 && <Matrix register={register} matrix={register.matrix} rows={rows} shown={shown} ctx={ctx} />}
+      {placed.size > 0 && (
+        <div className="risks-when" role="group" aria-label="Moment montré par la matrice">
+          <button type="button" className={`btn btn-sm ${isAfter ? 'btn-ghost' : 'btn-secondary'}`} aria-pressed={!isAfter} onClick={() => setShowAfter(false)}>
+            Avant traitement
+          </button>
+          <button type="button" className={`btn btn-sm ${isAfter ? 'btn-secondary' : 'btn-ghost'}`} aria-pressed={isAfter} onClick={() => setShowAfter(true)}>
+            Après traitement
+          </button>
+        </div>
+      )}
+      {register.matrix && shown.size > 0 && <Matrix register={register} matrix={isAfter ? matrixAfter(register.matrix, placed) : register.matrix} rows={rows} shown={shown} ctx={ctx} />}
       <details className="risks-explain" data-risks="explications">
         <summary>Comment la cotation et le niveau sont calculés</summary>
         <ul>

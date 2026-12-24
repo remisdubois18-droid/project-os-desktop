@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import type { ImportPreview, ImportSettings } from '../../../../core/contracts/api/imports';
 import { offersHierarchy } from './ImportHierarchyField';
 
-export const KEEP_PROGRESS_LABEL = 'Reprendre l’avancement et la référence';
+export const KEEP_PROGRESS_LABEL = 'Reprendre l’avancement, les dates imposées et la référence';
 export const KEEP_PROGRESS_HINT =
   'Pourcentage achevé, début et fin réels de chaque tâche (une tâche récapitulative calcule le sien) ; les dates de référence du fichier deviennent une nouvelle référence du projet.';
 

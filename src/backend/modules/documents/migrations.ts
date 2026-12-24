@@ -218,4 +218,34 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0009_dossiers',
+    description: 'Documents : classement en dossiers et place de chaque document (D-591)',
+    up(db) {
+      // Pas de nom unique imposé par la base : deux postes peuvent créer le même dossier en même temps, le service refuse le doublon.
+      db.exec(`
+        CREATE TABLE document_folders (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          parent_id TEXT REFERENCES document_folders (id),
+          name TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX document_folders_project ON document_folders (project_id);
+        CREATE INDEX document_folders_parent ON document_folders (parent_id);
+        CREATE TABLE document_shelves (
+          document_id TEXT PRIMARY KEY REFERENCES items (id),
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          folder_id TEXT NOT NULL REFERENCES document_folders (id),
+          placed_at TEXT NOT NULL,
+          placed_by TEXT NOT NULL
+        );
+        CREATE INDEX document_shelves_folder ON document_shelves (folder_id);
+        CREATE INDEX document_shelves_project ON document_shelves (project_id);
+      `);
+    },
+  },
 ];

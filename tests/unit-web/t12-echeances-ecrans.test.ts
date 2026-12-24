@@ -70,7 +70,7 @@ describe('T12c : décision d’écrire', () => {
 
 /* ------------------------------------------------------------------------------------------------ un tour contre un faux serveur */
 
-const def = { objectTypes: [{ key: 'action', fields: [], roles: { due: 'echeance' } }, { key: 'etapes', workflow: 'w', fields: [], roles: { due: 'echeance' } }] } as unknown as MethodDefinition;
+const def = { objectTypes: [{ key: 'action', fields: [], roles: { due: 'echeance' } }, { key: 'etapes', workflow: 'w', fields: [], roles: { due: 'echeance' } }], views: [{ key: 'kanban', label: 'Kanban', kind: 'kanban', typeKeys: ['action', 'etapes'] }] } as unknown as MethodDefinition;
 const item = (id: string, due: string | null, typeKey = 'action') => ({ id, ref: id, title: `T-${id}`, typeKey, fields: due ? { echeance: due } : {}, deletedAt: null });
 const rule = (id: string, position: number, when: RuleSpec['when'], then: RuleSpec['then'] = [{ kind: 'archive' }]) => ({ id, viewKey: 'kanban', name: id, spec: { when, only: [], then }, enabled: true, position, archivedAt: null, problem: null });
 

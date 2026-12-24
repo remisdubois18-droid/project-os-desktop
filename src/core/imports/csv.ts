@@ -3,6 +3,7 @@
  * et retours à la ligne dans les champs), fins de ligne Windows, Unix ou Mac, lignes vides ignorées et comptées.
  * Chaque enregistrement garde le numéro de sa première ligne physique, pour des erreurs localisables.
  */
+import type { TaskScheduling } from '../domain/task-constraint';
 import type { PlanningTaskLinks } from './planning-links';
 import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
@@ -309,6 +310,8 @@ export interface CsvTable {
    * ligne, dans l'ordre de `rows` ; absent pour tout autre tableau. Lu par l'import quand `keepLinks` est vrai.
    */
   planningLinks?: PlanningTaskLinks[];
+  /** D-559 : contrainte et date limite de chaque ligne, dans l'ordre de `rows` (XML de projet seulement). */
+  planningScheduling?: (TaskScheduling | null)[];
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
 }

@@ -1,6 +1,6 @@
 /** Document sélectionné : statut, ouverture, versions, compte rendu de génération, divergences. */
 import { useMemo, useState, type FormEvent } from 'react';
-import type { Divergence, DocumentDetail, DocumentVersion, NativeBlock, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
+import type { Divergence, DocumentDetail, DocumentVersion, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -17,13 +17,16 @@ import { ExportCopyAction, ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
 import { PreviewFileAction } from './PreviewFileAction';
+import { FolderChoice } from './DocumentsTree';
+import { RelatedDocuments } from './RelatedDocuments';
 import { GenerateDialog } from './GenerateDialog';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
 // SCHEMAS (ajout) : un schéma s'ouvre dans l'onglet « Schémas », pas dans un programme du poste.
 import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
-import { draftEdit, initialDraft, NativeEditor, type DraftBlock } from './NativeEditor';
+import { NativeEditor } from './NativeEditor';
+import { draftEdit, initialDraft, type DraftBlock } from '../../../core/documents/native-draft';
 // D-288 (doc-h2, ajout) : comparer deux versions quelconques, fusionner deux versions enregistrées (règle du noyau, même écran de fusion).
 import { mergeSavedVersions, type NativeMergeMine } from '../../../core/documents/native-merge';
 import { NativeBlockView, NativeMergePanel, NativeVersionsCompare } from './NativeMergePanel';
@@ -369,10 +372,7 @@ export function savedMergeEdit(doc: NativeDocument, mine: readonly NativeMergeMi
 function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): DraftBlock[] {
   return initialDraft(doc).map((dr, i): DraftBlock => {
     const m = mine[i]!;
-    const b = dr.block;
-    const at = (n: number) => m.rowsFrom?.[n] ?? null;
-    const block: NativeBlock = b.kind === 'table' ? { ...b, rows: b.rows.map((r, n) => ({ cells: r.cells, links: r.links, ...(at(n) === null ? {} : { from: at(n)! }) })) } : b;
-    return { ...dr, from: m.from, block, dirty: true };
+    return { ...dr, from: m.from, dirty: true, ...(dr.block.kind === 'table' ? { rowsFrom: dr.block.rows.map((_, n) => m.rowsFrom?.[n] ?? null) } : {}) };
   });
 }
 
@@ -380,7 +380,7 @@ function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): Dra
  * `openNative` (Doc-B3, facultative) : l'éditeur natif de la page est ouvert d'office au montage (livrable tout juste généré
  * par « Créer ce livrable »), avec la même garde que « Modifier dans Project OS » ; toujours le seul `NativeEditor`.
  */
-export function DocumentView({ documentId, ctx, openNative, initialVersionId }: { documentId: string; ctx: ProjectContext; openNative?: boolean; initialVersionId?: string | undefined }) {
+export function DocumentView({ documentId, ctx, openNative, startInEdit, initialVersionId, onOpenDocument }: { documentId: string; ctx: ProjectContext; /** Ouvre un document lié ; absent : sa fiche. */ onOpenDocument?: (documentId: string) => void; openNative?: boolean; /** D-590 : page tout juste créée, ouverte en écriture. */ startInEdit?: boolean; initialVersionId?: string | undefined }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   // `initialVersionId` (mandat D-288, X-S, passage PI-3) : version trouvée par la recherche globale, choisie et ouverte dans la
   // visionneuse à l'arrivée ; une version qui n'existe plus retombe sur la dernière (rien n'est restauré).
@@ -448,6 +448,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
             {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
             {d.archived && <Badge tone="muted">Archivé le {formatDateTime(d.archivedAt!)}</Badge>}
             {d.templateName && <span className="muted small">Modèle « {d.templateName} »</span>}
+            <FolderChoice documentId={documentId} projectId={ctx.project.id} writable={writable} />
           </div>
         </div>
         <div className="documents-actions">
@@ -561,7 +562,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
       )}
 
       {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
-        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
+        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
@@ -688,6 +689,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
 
       {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
 
+      <RelatedDocuments doc={d} projectId={ctx.project.id} writable={writable} onOpen={onOpenDocument ?? ctx.openItem} />
       <CardComments itemId={d.item.id} projectId={ctx.project.id} typeKey={d.item.typeKey} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (
