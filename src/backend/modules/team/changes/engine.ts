@@ -92,6 +92,9 @@ const CHUNK_ROWS = 2_000;
 const NOBODY: Head = { seq: 0, sha256: null, stamp: '', seen: {}, teamSeen: {} };
 const TRASHED = new Set(['items', 'progress_reports', 'survey_defs', 'projects']);
 
+/** Empreinte des migrations appliquées ici (`TeamOp.schema`). */
+export const schemaOf = (db: WorkspaceSession['db']): string => sha256(JSON.stringify(db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
+
 export class TeamChanges {
   readonly register: Register;
   private readonly capture: Capture;
@@ -125,7 +128,7 @@ export class TeamChanges {
         throw e;
       }
     });
-    this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
+    this.schema = schemaOf(s.db);
     this.afterErasing = () => trash().removeNotedFiles();
     if (this.register.writer()) this.start();
   }
