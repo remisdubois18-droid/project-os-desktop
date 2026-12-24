@@ -119,7 +119,7 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
 - Le créateur ouvre l'équipe : son ordinateur signe l'acte de départ. Toute la suite (invitation, profil, retrait) est une chaîne de lots
   signés, contrôlée par chaque poste (`src/core/team/acts.ts`). L'invitation porte l'empreinte du lot d'ouverture.
 - **Rang des administrateurs** : on ne retire, ne nomme ou n'équipe que quelqu'un nommé après soi. Deux retraits croisés n'ont donc qu'une issue, même
-  si l'un antidate. Conséquence : personne d'autre ne retire le créateur. **[ouvert]**
+  si l'un antidate. Conséquence : personne d'autre ne retire le créateur. **[confirmé]** le 2026-12-24 : un autre administrateur doit pouvoir le retirer ; à faire (D-545)
 - Personne ne se retire ni ne se démet lui-même comme membre (un voleur le ferait) : on part en retirant ses ordinateurs.
 - Un ordinateur retiré n'exclut plus personne. Entre deux ordinateurs d'une même personne qui se retirent l'un l'autre sans s'être vus, les deux
   sortent. Un administrateur retire le volé : ce que le voleur a fait ensuite tombe, le travail écarté revient.
@@ -186,7 +186,7 @@ Même contrat (`TeamTransport`) : dernier numéro de chaque ordinateur, lire une
 | Temps, affectations, capacités | `time`, à part du projet | US-054 ; jamais dans le dossier du projet ; chacun modifie les siens, la rubrique Temps couvre ceux des autres |
 | Taux des personnes du projet, notes des temps | `time`, fermés pour leurs seuls lecteurs | D-544 : taux aux responsables ; note à la personne et à qui gère les temps |
 | Fichiers des documents et des pièces | projet | chiffrés par contenu ; rangés lisibles dans le dossier du projet quand le poste y a accès |
-| Demandes et arbitrages du portefeuille | `admins` | **[ouvert]** : la Lecture d'un projet ne doit pas les ouvrir |
+| Demandes et arbitrages du portefeuille | `admins` | **[confirmé]** le 2026-12-24 : administrateurs seulement, la Lecture d'un projet ne les ouvre pas ; à faire (D-543) |
 | Son, transcriptions, notes privées, préférences, connexions et secrets | jamais | |
 
 Un dossier de projet n'est tenu aujourd'hui que par un Espace de travail à la fois. En équipe, tous les postes s'en servent : un seul écrit
@@ -223,6 +223,7 @@ Un seul lot modifie le contrat : le 1. Un autre lot qui a besoin d'un changement
 
 ## Points ouverts
 
-- Créateur parti ou ordinateur volé, sans autre administrateur au-dessus : seule issue, une nouvelle équipe ou la clé de secours imprimée.
-- Arbitrages du portefeuille : au plus prudent, ils ne partent pas tant que le propriétaire n'a rien dit.
+- Seul administrateur parti ou ordinateur volé, sans autre administrateur : une nouvelle équipe ou la clé de secours imprimée.
+- Deux administrateurs qui se retirent l'un l'autre sans s'être vus : règle à écrire (D-545).
+- Arbitrages : décidés, ils ne partent pas tant que D-543 n'est pas faite.
 - Mise à jour de Project OS dans une équipe : tous les postes doivent suivre ; jusque-là, les plus anciens attendent.
