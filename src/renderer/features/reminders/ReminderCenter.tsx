@@ -25,12 +25,11 @@ import {
   WORKDAYS_NOTE,
   SETTINGS_UNAVAILABLE,
   STATION_NOTE,
-  buttonCount,
   centerGroups,
   lineMeta,
   lineRoute,
   skippedMessages,
-  type ButtonCount,
+  totalBreakdown,
   type Skipped,
 } from './reminders-model';
 import './reminders.css';
@@ -81,8 +80,6 @@ export function ReminderPanel({
   onBoardEnabled,
   extra,
   personal,
-  count = buttonCount(reminders),
-  forYou = 0,
 }: {
   reminders: Reminders;
   today: string;
@@ -105,10 +102,6 @@ export function ReminderPanel({
   extra?: ReactNode;
   /** Rappels posés par la personne (D-602), avant tout le reste. */
   personal?: ReactNode;
-  /** Nombre du bouton et sa phrase, rappels de la personne compris. */
-  count?: ButtonCount;
-  /** Nouveautés « Pour vous » que le bouton compte à part. */
-  forYou?: number;
 }) {
   const groups = centerGroups(reminders);
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
@@ -159,10 +152,10 @@ export function ReminderPanel({
           {m}
         </div>
       ))}
-      {count.total + boardTotal + forYou === 0 && missing.length === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
-      {count.text && (
+      {groups.length === 0 && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
+      {totalBreakdown(reminders) && (
         <p className="muted small" data-testid="reminders-breakdown">
-          {count.text}
+          {totalBreakdown(reminders)}
         </p>
       )}
       {groups.map((g) => (
@@ -432,7 +425,7 @@ export function ReminderCenter() {
   // Rappels posés par la personne (D-602) : ceux dont l'heure est venue comptent dans le nombre du bouton.
   const personal = useDueReminders((route) => (route ? navigate(route) : setOpen(true)));
   const personalSection = <PersonalSection reminders={personal} onOpen={(route) => { setOpen(false); navigate(route); }} />;
-  const count = buttonCount(view.reminders, personal.due.length);
+  const total = view.reminders.total + personal.due.length;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
   const cases = useMemo(() => computeCaseReminders(view.caseProjects, view.today), [view.caseProjects, view.today]);
   const boardAll = board.total + cases.total;
@@ -465,9 +458,9 @@ export function ReminderCenter() {
             réservé aux lecteurs d'écran (et non un `aria-label` qui remplaçait le mot visible), les compteurs restent masqués. */}
         <MenuIcon entryKey="partie:rappels" />
         {VISIBLE_WORD}
-        <span className="sr-only">{readNameRest(withActivityName(boardBadgeName(count.total, boardAll), forYou))}</span>
+        <span className="sr-only">{readNameRest(withActivityName(boardBadgeName(total, boardAll), forYou))}</span>
         <span className="reminders-count" aria-hidden="true">
-          {count.total}
+          {total}
         </span>
         {boardAll > 0 && (
           <span className="reminders-cards-count" aria-hidden="true">
@@ -504,8 +497,6 @@ export function ReminderCenter() {
               }}
               extra={activitySection}
               personal={personalSection}
-              count={count}
-              forYou={forYou}
             />
           ) : (
             !error && <div className="reminders-panel">Chargement…</div>

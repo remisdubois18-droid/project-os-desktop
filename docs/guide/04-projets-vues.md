@@ -1757,7 +1757,7 @@ par **Personnaliser** comme les autres ; une disposition enregistrée avant son 
 Sous la liste, **À venir (30 jours)**, replié à l’ouverture, montre les échéances qui suivent la semaine, jusqu’à trente jours ;
 **Tous mes éléments ouverts** (« Tous les éléments ouverts » en « Tous mes projets ») ouvre la liste de tous les éléments à
 échéance non terminés : en retard, à venir, plus lointains ou sans date. Le panneau **Rappels** dit de quoi est fait son nombre
-(« 3 en retard, 1 jalon, 1 rappel demandé… ») : il compte tous vos projets actifs, pas seulement ce qui vous concerne.
+(« 3 en retard, 1 jalon… ») : il compte tous vos projets actifs, pas seulement ce qui vous concerne.
 
 Dans **Décisions à prendre**, chaque décision dit son **décideur** et sa **date attendue** ; un projet à étapes y ajoute une ligne
 **fin d’étape à décider** (jalon de l’étape en cours, décideur attendu, date prévue), qui ouvre « Étapes et jalons ». « Ce qui me

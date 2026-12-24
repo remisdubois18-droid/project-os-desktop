@@ -14,7 +14,6 @@ import {
   SETTINGS_NOTE,
   STATION_NOTE,
   badgeName,
-  buttonCount,
   centerGroups,
   dueLabel,
   lineRoute,
@@ -73,26 +72,6 @@ describe('groupes du centre', () => {
   });
 });
 
-describe('nombre du bouton et phrase du panneau : un seul calcul', () => {
-  const of = (key: ReminderLine['group'], n: number) => Array.from({ length: n }, (_, i) => line({ group: key, itemId: `${key}${i}` }));
-  it('rappels demandés compris dans le nombre et dans la phrase ; seuls, sans parler des projets', () => {
-    expect(buttonCount(reminders([...of('overdue', 309), ...of('meetings', 2), ...of('soon', 50), ...of('decisions', 4)]), 1)).toEqual({
-      total: 366,
-      text: 'Le nombre 366 du bouton additionne : 309 en retard, 2 réunions, 50 échéances proches, 4 décisions à prendre, 1 rappel demandé. Il compte tous vos projets actifs, pas seulement ce qui vous concerne.',
-    });
-    expect(buttonCount(reminders([]), 2)).toEqual({ total: 2, text: 'Le nombre 2 du bouton additionne : 2 rappels demandés.' });
-    expect(buttonCount(reminders([]))).toEqual({ total: 0, text: null });
-  });
-  it('toutes les combinaisons : la somme écrite est le nombre du bouton', () => {
-    const keys = ['overdue', 'milestones', 'meetings', 'soon', 'decisions'] as const;
-    for (let mask = 1; mask < 64; mask += 1) {
-      const { total, text } = buttonCount(reminders(keys.flatMap((k, i) => ((mask >> i) & 1 ? of(k, i + 1) : []))), (mask >> 5) & 1 ? 7 : 0);
-      const [said, ...parts] = [...text!.matchAll(/\d+/g)].map(Number);
-      expect([said, parts.reduce((a, b) => a + b, 0)], text!).toEqual([total, total]);
-    }
-  });
-});
-
 describe('panneau « Rappels du jour » (rendu statique)', () => {
   const settings = { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false };
   const render = (r: Reminders, s = settings, extra: { skipped?: { failed: number; phases: number } } = {}) =>
@@ -113,14 +92,6 @@ describe('panneau « Rappels du jour » (rendu statique)', () => {
     expect(html).toContain(REMINDERS_EMPTY);
     expect(REMINDERS_EMPTY).toBe('Rien à signaler aujourd’hui.');
     expect(html).toContain('mercredi 28 octobre 2026');
-  });
-
-  it('un rappel demandé ou une nouveauté « Pour vous » : jamais « Rien à signaler »', () => {
-    const props = { reminders: reminders([]), today: '2026-10-28', settings, skipped: { failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null };
-    const asked = renderToStaticMarkup(createElement(ReminderPanel, { ...props, count: buttonCount(reminders([]), 1) }));
-    expect(asked).toContain('Le nombre 1 du bouton additionne : 1 rappel demandé.');
-    expect(asked).not.toContain(REMINDERS_EMPTY);
-    expect(renderToStaticMarkup(createElement(ReminderPanel, { ...props, forYou: 2 }))).not.toContain(REMINDERS_EMPTY);
   });
 
   it('lignes : référence et titre, projet, échéance en toutes lettres', () => {
