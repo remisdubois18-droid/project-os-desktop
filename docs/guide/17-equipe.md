@@ -24,7 +24,7 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 1. Cliquez sur **Créer une équipe…**.
 2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
-3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide** ; il est essayé tout de suite. **Un petit serveur** :
+3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide**, qui est sauvegardé ; il est essayé tout de suite. **Un petit serveur** :
    collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
 
@@ -105,6 +105,30 @@ administrateur passe le premier.
 
 Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
 serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
+
+## Si le dossier partagé est perdu ou vidé
+
+**Pour l’éviter :** faites sauvegarder ce dossier avec les autres fichiers de l’équipe. Ne le videz jamais, et n’y effacez rien, même ce qui paraît
+ancien.
+
+Si cela arrive, chacun garde tout sur son ordinateur et continue à travailler. Si une sauvegarde du dossier existe, remettez-la à la même place :
+les ordinateurs y ajoutent ce qui manque. Sinon :
+
+1. Un **administrateur**, et un seul, prépare un dossier **vide** que toute l’équipe peut ouvrir et modifier. Si l’ancien dossier est toujours là,
+   mais vidé, il garde celui-là.
+2. Il clique sur **Changer d’endroit…**, choisit ce dossier, puis **Échanger à cet endroit**. L’écran pose une question :
+   **Faire repartir l’équipe ici**.
+3. Les autres choisissent ensuite ce même dossier avec **Changer d’endroit…**. S’il n’a pas changé de place, ils n’ont rien à faire.
+
+Chaque ordinateur y remet ce qu’il avait envoyé, et ce qu’il avait reçu des collègues partis ou absents. Un ordinateur resté éteint rejoint l’équipe
+plus tard, sans rien perdre. Un serveur perdu se remplace de la même façon par un dossier vide.
+
+**À savoir :**
+
+- Vérifiez d’abord que le dossier est vraiment perdu. Un lecteur débranché se rebranche, et tout reprend.
+- Deux administrateurs qui choisissent deux dossiers coupent l’équipe en deux. Rien n’est perdu : l’un choisit alors le dossier de l’autre.
+- Si le dossier a changé de place, une personne qui avait déjà demandé à entrer a besoin d’un nouveau code.
+- Ce qu’un collègue avait envoyé, et que personne n’a eu le temps de recevoir, n’existe que sur son ordinateur.
 
 ## Qui est là, qui modifie cette fiche
 
