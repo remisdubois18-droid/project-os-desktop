@@ -96,9 +96,9 @@ describe('panneau « Rappels du jour » (rendu statique)', () => {
   });
 
   it('un rappel demandé et arrivé à l’heure (D-602) : cité dans la phrase du nombre, et le panneau ne dit plus « Rien à signaler »', () => {
-    expect(render(reminders([line({ group: 'overdue' })]), settings, { personalDue: 2 })).toContain('Le nombre 3 du bouton additionne : 1 en retard, dans tous vos projets actifs (pas seulement ce qui vous concerne), et 2 rappels demandés pour maintenant.');
+    expect(render(reminders([line({ group: 'overdue' })]), settings, { personalDue: 2 })).toContain('Le nombre 3 du bouton additionne : 1 en retard, 2 rappels pour maintenant. Tous vos projets actifs comptent, pas seulement ce qui vous concerne.');
     const alone = render(reminders([]), settings, { personalDue: 1 });
-    expect(alone).toContain('Le nombre 1 du bouton additionne : 1 rappel demandé pour maintenant.');
+    expect(alone).toContain('Le nombre 1 du bouton additionne : 1 rappel pour maintenant.');
     expect(alone).not.toContain(REMINDERS_EMPTY);
   });
 
