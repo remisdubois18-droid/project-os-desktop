@@ -495,8 +495,10 @@ normal ; une invitation envoyée avant cette version, ou dont Microsoft n’a pa
 
 Dans l’écran d’une réunion, le panneau **Outlook** n’apparaît que si un compte Microsoft 365 est connecté sur ce poste.
 
-- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. Le jour est celui de la réunion ; une réunion
-  n’a pas d’heure dans Project OS, les heures sont donc à saisir (aucune n’est proposée d’office). **Voir l’invitation exacte** montre la demande
+- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. La date, les heures (dans le fuseau de la réunion), le
+  lieu et le lien d’accès sont repris de la réunion et la suivent tant que vous ne les changez pas. Sans lieu, le lien prend sa place ;
+  sinon, il est écrit dans le texte. Seule une réunion sans heure demande de la saisir. Le panneau **Inviter par la messagerie du
+  projet** fait de même. **Voir l’invitation exacte** montre la demande
   telle qu’elle sera remise à Microsoft ; cochez l’accord, puis **Envoyer l’invitation**. Outlook crée l’événement dans
   votre agenda et envoie lui-même l’invitation aux invités.
 - **Envoyer un courriel depuis mon compte** : destinataires, objet, texte (en texte brut). **Compte rendu à joindre**
