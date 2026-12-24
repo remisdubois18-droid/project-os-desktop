@@ -9,7 +9,7 @@ import { moduleColumns } from '../domain/view-columns';
 import { plural } from '../domain/text';
 import { resolveMeetingsConfig } from '../meetings/config';
 import { describeConditions } from '../studio/condition-builder';
-import { BUILTIN_COLUMNS, CATEGORY_LABELS, describeEffect, FIELD_TYPE_LABELS, fieldDetails, VIEW_KIND_LABELS, viewStartWords } from '../studio/method-words';
+import { BUILTIN_COLUMNS, CATEGORY_LABELS, describeEffect, FIELD_TYPE_LABELS, fieldDetails, rollupDetails, VIEW_KIND_LABELS, viewStartWords } from '../studio/method-words';
 import { describeCheck } from '../studio/milestone-editing';
 import { ruleSentence } from '../studio/rule-editing';
 import { starterItems } from '../studio/starter-items';
@@ -121,6 +121,7 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
         ]),
       );
     }
+    add(`${t.pluralLabel} : totaux`, ['Total', 'Calcul'], (t.rollups ?? []).map((r) => [r.label, rollupDetails(def, r)]));
     add(`${t.pluralLabel} : contrôles`, ['Contrôle', 'Effet'], (t.rules ?? []).map((r) => [r.message, r.severity === 'error' ? 'Empêche d’enregistrer' : 'Alerte']));
   }
 
