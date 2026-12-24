@@ -56,11 +56,11 @@ export const sealedMigrations: Migration[] = [
           device_id TEXT NOT NULL
         );
       `);
-      // Un Espace de travail peut ne pas avoir les temps.
+      // Notes d'avant : sans date, elles ne remplacent aucune note déjà échangée. Un Espace de travail peut ne pas avoir les temps.
       if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'timesheets_entries'")) return;
       db.exec(`
-        INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due)
-          SELECT item_id, person_id, day, project_id, 1 FROM timesheets_entries WHERE note IS NOT NULL AND project_id IN (SELECT of_project FROM team_scopes WHERE closed_at IS NULL);
+        INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due, due_note, due_at)
+          SELECT item_id, person_id, day, project_id, 1, note, '' FROM timesheets_entries WHERE note IS NOT NULL AND project_id IN (SELECT of_project FROM team_scopes WHERE closed_at IS NULL);
       `);
     },
   },

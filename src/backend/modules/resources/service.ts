@@ -111,8 +111,8 @@ export class ResourcesService {
       const id = resolve(r.person_id);
       if (id === null) continue;
       const known = out.get(id) ?? [];
-      // Projet partagé : une fusion d'ici n'y est pas écrite, et le même taux s'y lit sous chaque fiche (`writeProjectRate`).
-      if (r.of_project !== 1 || !known.some((k) => k.amount === r.amount && k.currency === r.currency && k.unit === r.unit)) out.set(id, [...known, r]);
+      // Projet partagé : une fusion d'ici n'y est pas écrite. De deux taux de ses fiches, le dernier saisi (`rows` en suit l'ordre).
+      out.set(id, r.of_project === 1 ? [r] : [...known, r]);
     }
     return out;
   }
@@ -220,7 +220,7 @@ export class ResourcesService {
       const [r, other] = rows;
       const person = dir.people.find((p) => p.id === personId);
       if (!r || other || !person || seen.has(personId) || !(cited.has(personId) || isNamed([person.name, ...person.aliases]))) return [];
-      return [{ personId, amount: r.amount, currency: r.currency, unit: r.unit, updatedAt: r.updated_at, updatedBy: r.updated_by }];
+      return [{ personId, amount: r.amount, currency: r.currency, unit: r.unit, updatedAt: r.updated_at, updatedBy: r.updated_by, cards: this.cardsOf(projectId, personId, resolve), isCard: (id) => resolve(id) === personId }];
     });
   }
 
@@ -461,21 +461,22 @@ export class ResourcesService {
    */
   setRate(personId: string, amount: number | null, currency: string, unit: string, projectId?: string): PersonRate {
     return this.s.tx(() => {
-      const at = projectId === undefined ? null : this.ratesIn(projectId);
-      if (projectId !== undefined && at?.shared) {
+      if (projectId !== undefined && this.ratesIn(projectId).shared) {
         this.s.projects.assertWritable(this.s.projects.get(projectId));
-        if (at.hidden) throw new PosError('FORBIDDEN', RATES_OF_OWNERS);
+        if (this.ratesIn(projectId).hidden) throw new PosError('FORBIDDEN', RATES_OF_OWNERS);
       }
       const dir = this.directory();
       const person = dir.people.find((p) => p.id === personId);
       if (!person) throw new PosError('NOT_FOUND', UNKNOWN_PERSON, { id: personId });
       this.reconcile(dir);
+      // Lus après le rangement d'une fusion, qui peut avoir déplacé un taux.
+      const at = projectId === undefined ? null : this.ratesIn(projectId);
       const resolve = this.resolver(dir);
       const shared = at?.shared ? projectId! : null;
       const before = this.ratesByPerson(resolve, at?.rows).get(personId) ?? [];
       const same = before.length === 1 && amount !== null && before[0]!.amount === amount && before[0]!.currency === currency && before[0]!.unit === unit;
       // Dans un projet partagé, chaque fiche encore citée le porte (`writeProjectRate`).
-      const everywhere = shared === null || this.cardsOf(shared, personId, resolve).every((id) => at!.rows.some((r) => r.person_id === id));
+      const everywhere = shared === null || this.cardsOf(shared, personId, resolve).every((id) => at!.rows.some((r) => r.person_id === id && r.amount === amount && r.currency === currency && r.unit === unit));
       if ((same && everywhere) || (amount === null && before.length === 0)) return ResourcesService.toPersonRate(personId, before);
       if (shared !== null) this.writeProjectRate(shared, personId, resolve, amount, currency, unit);
       else for (const r of before) this.s.db.run('DELETE FROM resources_rates WHERE person_id = ?', r.person_id);
