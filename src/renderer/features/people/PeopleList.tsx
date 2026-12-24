@@ -61,7 +61,7 @@ function PersonRow({
   const remove = async () => {
     const ok = await askConfirm({
       title: 'Retirer cette personne de la liste ?',
-      message: `« ${p.name} » ne sera plus proposée dans les champs « personne »${p.aliases.length ? ', et ses autres écritures ne seront plus comptées avec elle' : ''}. Une personne encore responsable d’éléments ne peut pas être retirée.`,
+      message: `« ${p.name} » ne sera plus proposée dans les champs « personne »${p.aliases.length ? ', et ses autres écritures ne seront plus comptées avec elle' : ''}. Son taux et sa capacité seront effacés aussi. Une personne encore citée quelque part ne peut pas être retirée.`,
       confirmLabel: 'Retirer de la liste',
       cancelLabel: 'Garder',
     });
