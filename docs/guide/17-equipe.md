@@ -72,6 +72,8 @@ Si la création s’arrête en route, choisissez de nouveau le même dossier pou
 **À savoir :**
 
 - Le dossier partagé ne peut pas être dans un Espace de travail.
+- En rejoignant une équipe, vous ne réglez plus seul les jours de travail et les méthodes publiées
+  ([qui peut quoi](#ce-qui-est-réglé-pour-toute-léquipe)).
 - Un Espace de travail n’a qu’une équipe. Pour une seconde équipe, créez un autre Espace de travail
   ([chapitre 2](02-espace-sauvegarde.md)).
 
@@ -208,6 +210,22 @@ Pour un réglage plus fin, un administrateur ouvre l’onglet **Profils** :
 
 **À savoir :** archiver, supprimer ou faire revenir un élément demande **Suppression**. Retirer un détail, comme une étiquette ou une case,
 demande seulement **Modification**.
+
+### Ce qui est réglé pour toute l’équipe
+
+Dès votre entrée dans l’équipe, certains réglages deviennent communs. Ils ne dépendent plus de vous seul, même pour les projets que vous ne
+partagez pas.
+
+| Geste | Qui peut le faire |
+|---|---|
+| Changer les jours de travail de l’équipe | Un administrateur |
+| Changer les critères du portefeuille | Un administrateur |
+| Publier une méthode ou un modèle de document | Un administrateur, ou une personne qui peut modifier un projet partagé |
+| Archiver une méthode ou un modèle publié | Un administrateur |
+
+Si personne ne vous a encore ouvert de projet en modification, vous pouvez préparer un brouillon de méthode, mais pas le publier. L’écran répond
+« Ce geste est réservé aux administrateurs de l’équipe. » Demandez alors à l’un d’eux. Vous notez toujours vos propres jours
+([chapitre 13](13-jours-de-travail.md)).
 
 ## Est-ce que tout est à jour ?
 
