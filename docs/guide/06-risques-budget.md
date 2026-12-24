@@ -359,6 +359,9 @@ traitement d’un risque), un libellé reste du texte (un libellé qui commence 
 jamais une formule). Le PDF écrit les mêmes valeurs, mises en forme.
 Un montant absent est écrit « — », jamais 0.
 
+Le PDF tient toujours dans la largeur de la page : l’écriture diminue quand le tableau est large. Une colonne vide pour
+toutes les lignes n’y est pas écrite, sauf les montants ; le classeur garde toutes les colonnes.
+
 La case **Inclure les risques** : cochée, le fichier ajoute le registre (tous les risques, un tableau par type de risque).
 
 L’export suit les règles de l’écran : le coût final estimé et son origine par ligne, le reste à commander et le reste à

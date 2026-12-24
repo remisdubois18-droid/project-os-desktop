@@ -289,6 +289,26 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     expect(JSON.stringify(doc)).not.toContain('Risque');
   });
 
+  it('PDF : ni colonne vide pour toutes les lignes, ni « Type » unique ; les montants restent, et le classeur garde tout (registres-4)', () => {
+    const { doc } = budgetExportDocument(input);
+    const { t } = tableOf(doc, /^Lignes/);
+    const empty = ['Type', 'Origine du coût final estimé', 'Dépassement du commandé', 'Cause du dépassement', 'Coût du dépassement', 'Origine du coût du dépassement', 'Dépassement vu', 'Alerte'];
+    const printed = printHtml({ ...doc, tables: [t] });
+    const heads = [...printed.matchAll(/<th>([^<]*)<\/th>/g)].map((m) => m[1]!);
+    expect(heads).toEqual(t.columns.filter((c) => !empty.includes(c)));
+    expect(printed.match(/<td/g)).toHaveLength(heads.length * t.rows.length);
+    const sheet = printWorkbook(doc, 'Budget').parts.find((p) => p.name === 'xl/worksheets/sheet1.xml')!.text;
+    for (const c of empty) expect(sheet).toContain(c);
+    // Payé non suivi : la colonne reste, avec « — » partout (D-269).
+    const none = summary();
+    none.lines = none.lines.map((l) => ({ ...l, actual: null }));
+    const kept = tableOf(budgetExportDocument({ ...input, summary: none }).doc, /^Lignes/).t;
+    expect(kept.skip).not.toContain(kept.columns.indexOf('Réalisé'));
+    // Deux types de ligne : « Type » distingue de nouveau les lignes.
+    const two = tableOf(budgetExportDocument({ ...input, summary: { ...summary(), types: [...summary().types, { typeKey: 'autre', label: 'Autre' }] } }).doc, /^Lignes/).t;
+    expect(two.skip).not.toContain(two.columns.indexOf('Type'));
+  });
+
   it('chaque montant : texte mis en forme pour le PDF, nombre pour le classeur (même cellule)', () => {
     const { doc, typed } = budgetExportDocument(input);
     const { i, t } = tableOf(doc, /^Lignes/);

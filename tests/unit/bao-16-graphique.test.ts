@@ -273,7 +273,7 @@ describe('E5 — figure « graphique » de `printHtml`', () => {
     expect(table).toBeGreaterThan(html.indexOf('</svg>'));
     const equivalent = html.slice(table, html.indexOf('</table>', table));
     expect(equivalent).toContain('<th>Mesure</th><th>Montant</th>');
-    expect(equivalent).toContain(`<td>Enveloppe</td><td>${formatMoney(20000)} EUR</td>`);
+    expect(equivalent).toContain(`<td>Enveloppe</td><td class="n">${formatMoney(20000)} EUR</td>`);
     expect(html).not.toMatch(/<script|foreignObject|href=|url\(|<img/i);
     // Un document sans figure est inchangé.
     expect(printHtml(baseDoc(undefined))).toBe(printHtml(baseDoc([])));
