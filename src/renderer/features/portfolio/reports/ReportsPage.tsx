@@ -1,0 +1,389 @@
+/**
+ * Rubrique « Rapports » (D-577) : des pages composées sur tous les projets. À la lecture, un clic sur une barre filtre toute la page et
+ * chaque valeur montre les lignes d'où elle vient. « Modifier » ouvre la composition ; tout s'y enregistre au fur et à mesure.
+ */
+import { useState } from 'react';
+import {
+  REPORT_DIM_LABELS,
+  REPORT_SHARED_DIMS,
+  REPORT_WIDGETS_MAX,
+  type PortfolioReport,
+  type ReportDefinition,
+  type ReportDim,
+  type ReportReading,
+  type ReportWidget,
+  type ReportWidgetResult,
+} from '../../../../core/contracts/api/portfolio-reports';
+import { emptyReport, REPORT_TEMPLATES } from '../../../../core/portfolio/report-templates';
+import { call } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
+import { OtherActions } from '../../../components/OtherActions';
+import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
+import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
+import { useRunner } from '../../../components/use-runner';
+import { useSaveQueue } from '../../../components/use-save-queue';
+import { todayIso } from '../shared';
+import { RowsDialog, type RowsTarget } from './RowsDialog';
+import { WidgetCard } from './WidgetCard';
+import { WidgetDialog } from './WidgetDialog';
+import '../demand.css';
+import '../demand-frise.css';
+import './reports-frise.css';
+
+/** Dernier rapport ouvert sur ce poste ; sans mémoire disponible, le premier. */
+const LAST_KEY = 'project-os.rapports.dernier';
+const remembered = (): string | null => {
+  try {
+    return window.localStorage.getItem(LAST_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const newWidget = (def: ReportDefinition): ReportWidget => {
+  const taken = new Set(def.widgets.map((w) => w.id));
+  let n = def.widgets.length + 1;
+  while (taken.has(`c${n}`)) n += 1;
+  return { id: `c${n}`, title: '', kind: 'bar', source: 'items', measures: ['count'], group: 'project', split: null, filters: [], wide: false };
+};
+
+export function ReportsPage() {
+  const today = todayIso();
+  const q = useQuery(() => call('portfolio.reports', undefined), []);
+  const edits = useSaveQueue<PortfolioReport>((r) => call('portfolio.saveReport', { id: r.id, rev: r.rev, name: r.name, definition: r.definition }), q.reload);
+  const actions = useRunner({ once: true });
+  const [chosenId, setChosenId] = useState<string | null>(remembered);
+  const [editing, setEditing] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const all = (q.data ?? []).map(edits.shown);
+  const active = all.filter((r) => r.archivedAt === null);
+  const archived = all.filter((r) => r.archivedAt !== null);
+  const current = active.find((r) => r.id === chosenId) ?? active[0] ?? null;
+
+  const choose = (id: string) => {
+    setChosenId(id);
+    setEditing(false);
+    try {
+      window.localStorage.setItem(LAST_KEY, id);
+    } catch {
+      // Sans mémoire disponible, le premier rapport s'ouvrira.
+    }
+  };
+  const create = (name: string, definition: ReportDefinition, edit: boolean) =>
+    actions.run(async () => {
+      await edits.settled();
+      const names = new Set(all.map((r) => r.name));
+      const stem = name.slice(0, 114);
+      let free = stem;
+      for (let n = 2; names.has(free); n += 1) free = `${stem} ${n}`;
+      const r = await call('portfolio.saveReport', { name: free, definition });
+      choose(r.id);
+      setCreating(false);
+      setEditing(edit);
+    });
+  const archive = (id: string, value: boolean) =>
+    actions.run(async () => {
+      await edits.settled();
+      await call('portfolio.archiveReport', { id, archived: value });
+      setEditing(false);
+    });
+  const starters = <Starters busy={actions.busy} onPick={create} />;
+
+  return (
+    <div className="page demands reports">
+      <header className="page-header">
+        <div>
+          <h1>Rapports</h1>
+          <p className="page-subtitle">Tous les projets en une page. Cliquez une barre pour filtrer, un nombre pour voir d’où il vient.</p>
+        </div>
+        {current && !editing && (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Nouveau rapport
+          </Button>
+        )}
+      </header>
+      <ErrorBanner error={q.error} />
+      <ErrorBanner error={edits.error} />
+      <ErrorBanner error={actions.error} />
+      {!q.data ? (
+        !q.error && <Spinner />
+      ) : !current ? (
+        <EmptyState title="Par quel rapport commencer ?">{starters}</EmptyState>
+      ) : (
+        <>
+          {active.length > 1 && (
+            <div role="group" aria-label="Choisir un rapport" className="report-tabs">
+              {active.map((r) => (
+                <Button key={r.id} size="sm" aria-pressed={r.id === current.id} onClick={() => choose(r.id)}>
+                  {r.name}
+                </Button>
+              ))}
+            </div>
+          )}
+          <ReportView
+            key={current.id}
+            report={current}
+            today={today}
+            editing={editing}
+            onEditing={setEditing}
+            onChange={(patch) => edits.change(q.data!.find((r) => r.id === current.id)!, patch)}
+            settled={edits.settled}
+            onArchive={() => void archive(current.id, true)}
+            onCopy={() => void create(`${current.name.slice(0, 106)} (copie)`, current.definition, true)}
+          />
+        </>
+      )}
+      {archived.length > 0 && (
+        <OtherActions label={`Rapports mis de côté (${archived.length})`} testId="rapports-de-cote">
+          <ul className="demand-program-list">
+            {archived.map((r) => (
+              <li key={r.id}>
+                {r.name}{' '}
+                <Button size="sm" disabled={actions.busy} onClick={() => void archive(r.id, false)} aria-label={`Remettre ${r.name}`}>
+                  Remettre
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </OtherActions>
+      )}
+      {creating && (
+        <Modal title="Nouveau rapport" onClose={() => setCreating(false)}>
+          {starters}
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Starters({ busy, onPick }: { busy: boolean; onPick: (name: string, definition: ReportDefinition, edit: boolean) => Promise<unknown> }) {
+  return (
+    <div className="report-starters">
+      {REPORT_TEMPLATES.map((t) => (
+        <button key={t.key} type="button" disabled={busy} onClick={() => void onPick(t.name, emptyReport('€', t.widgets), false)}>
+          <strong>{t.name}</strong>
+          <span>{t.hint}</span>
+        </button>
+      ))}
+      <button type="button" disabled={busy} onClick={() => void onPick('Mon rapport', emptyReport('€'), true)}>
+        <strong>Rapport vide</strong>
+        <span>Choisissez vous-même chaque cadre.</span>
+      </button>
+    </div>
+  );
+}
+
+function ReportView({
+  report,
+  today,
+  editing,
+  onEditing,
+  onChange,
+  settled,
+  onArchive,
+  onCopy,
+}: {
+  report: PortfolioReport;
+  today: string;
+  editing: boolean;
+  onEditing: (on: boolean) => void;
+  onChange: (patch: Partial<PortfolioReport>) => void;
+  settled: (id: string) => Promise<{ refused: unknown }>;
+  onArchive: () => void;
+  onCopy: () => void;
+}) {
+  const def = report.definition;
+  const [reading, setReading] = useState<ReportReading[]>([]);
+  const [rows, setRows] = useState<RowsTarget | null>(null);
+  const [setting, setSetting] = useState<{ widget: ReportWidget; isNew: boolean } | null>(null);
+  const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([def, reading])]);
+  // Chaque résultat garde le cadre qui l'a donné : pendant un nouveau calcul, l'ancien dessin garde ses propres réglages.
+  const results = new Map((run.data?.widgets ?? []).map((r, i) => [r.id, { r, of: run.data!.of.widgets[i]! }]));
+  const labelOf = (dim: ReportDim, keys: readonly string[]) => keys.map((k) => picked[`${dim}:${k}`] ?? run.data?.options[dim]?.find((o) => o.key === k)?.label ?? 'Valeur absente').join(', ');
+  const [picked, setPicked] = useState<Record<string, string>>({});
+
+  const setDef = (patch: Partial<ReportDefinition>) => onChange({ definition: { ...def, ...patch } });
+  const setFilter = (dim: ReportDim, key: string | null) => setReading((list) => [...list.filter((f) => f.dim !== dim), ...(key === null ? [] : [{ dim, keys: [key] }])]);
+  const isShared = (d: ReportDim) => (REPORT_SHARED_DIMS as readonly ReportDim[]).includes(d);
+
+  const pick = (w: ReportWidget, r: ReportWidgetResult, index: number) => {
+    const g = r.groups[index];
+    if (!g || w.group === null) return;
+    if (g.others) return setRows({ widgetId: w.id, group: g.key });
+    const dim = w.group;
+    const same = (f: ReportReading) => f.dim === dim && (isShared(dim) || f.source === w.source);
+    setPicked((p) => ({ ...p, [`${dim}:${g.key}`]: g.label }));
+    // Un second clic sur la même valeur remet tout.
+    setReading((list) => (list.some((f) => same(f) && f.keys.join() === g.key) ? list.filter((f) => !same(f)) : [...list.filter((f) => !same(f)), { dim, keys: [g.key], ...(isShared(dim) ? {} : { source: w.source }) }]));
+  };
+  const saveWidget = (w: ReportWidget) => {
+    setDef({ widgets: setting!.isNew ? [...def.widgets, w] : def.widgets.map((x) => (x.id === w.id ? w : x)) });
+    setSetting(null);
+  };
+  const move = (i: number, step: -1 | 1) => {
+    const next = [...def.widgets];
+    [next[i], next[i + step]] = [next[i + step]!, next[i]!];
+    setDef({ widgets: next });
+  };
+  const keepable = reading.filter((f) => isShared(f.dim) && f.dim !== 'person');
+  const usesAmounts = def.widgets.some((w) => w.measures.some((m) => ['planned', 'committed', 'actual', 'cost'].includes(m)));
+  const currencies = [...new Set([def.currency, ...(run.data?.currencies ?? [])])];
+
+  return (
+    <div data-rapport={report.name}>
+      <div className="report-toolbar">
+        {REPORT_SHARED_DIMS.map((d) => {
+          const options = run.data?.options[d] ?? [];
+          const value = reading.find((f) => f.dim === d)?.keys[0];
+          if (options.length < 2 && value === undefined) return null;
+          return (
+            <select key={d} aria-label={REPORT_DIM_LABELS[d]} value={value === undefined ? 'tous' : `=${value}`} onChange={(e) => setFilter(d, e.target.value === 'tous' ? null : e.target.value.slice(1))}>
+              <option value="tous">{`${REPORT_DIM_LABELS[d]} : tout`}</option>
+              {options.map((o) => (
+                <option key={o.key} value={`=${o.key}`}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          );
+        })}
+        {reading
+          .filter((f) => !isShared(f.dim))
+          .map((f) => (
+            <button key={`${f.dim}${f.source}`} type="button" className="report-chip" onClick={() => setReading((list) => list.filter((x) => x !== f))} aria-label={`Retirer le filtre ${labelOf(f.dim, f.keys)}`}>
+              {labelOf(f.dim, f.keys)} ×
+            </button>
+          ))}
+        {reading.length > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => setReading([])}>
+            Tout afficher
+          </Button>
+        )}
+        <span className="report-end">
+          {editing ? (
+            <>
+              <Button size="sm" onClick={() => onEditing(false)}>
+                Terminer
+              </Button>
+              {def.widgets.length < REPORT_WIDGETS_MAX && (
+                <Button variant="primary" onClick={() => setSetting({ widget: newWidget(def), isNew: true })}>
+                  Ajouter un cadre
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              {def.widgets.length > 0 && (
+                <ScreenExportButton
+                  testId="rapport"
+                  title="Exporter le rapport"
+                  intro={`Les valeurs du rapport « ${report.name} », avec les filtres affichés.`}
+                  fileStem={`${report.name} ${today}`}
+                  onExport={async (format, target) => {
+                    const { refused } = await settled(report.id);
+                    if (refused) throw refused;
+                    return call('documents.exportSheet', { sheet: { kind: 'report', id: report.id, reading }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed });
+                  }}
+                />
+              )}
+              <Button size="sm" onClick={() => onEditing(true)}>
+                Modifier
+              </Button>
+            </>
+          )}
+        </span>
+      </div>
+      {def.filters.length > 0 && (
+        <p className="report-kept">
+          Ce rapport ne montre que : {def.filters.map((f) => labelOf(f.dim, f.keys)).join(' ; ')}.{' '}
+          {editing && (
+            <button type="button" className="link-button" onClick={() => setDef({ filters: [] })}>
+              Tout reprendre
+            </button>
+          )}
+        </p>
+      )}
+      {editing && (
+        <div className="report-edit">
+          <NameField key={report.name} value={report.name} onCommit={(name) => onChange({ name })} />
+          {usesAmounts && currencies.length > 1 && (
+            <FormField label="Devise des montants" htmlFor="rep-currency">
+              <select id="rep-currency" value={def.currency} onChange={(e) => setDef({ currency: e.target.value })}>
+                {currencies.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </FormField>
+          )}
+          <label className="report-wide">
+            <input type="checkbox" checked={def.includeClosed} onChange={(e) => setDef({ includeClosed: e.target.checked })} /> Compter aussi les projets clôturés et archivés
+          </label>
+          {keepable.length > 0 && (
+            <Button
+              size="sm"
+              onClick={() => {
+                const kept = new Set(keepable.map((f) => f.dim));
+                setDef({ filters: [...def.filters.filter((f) => !kept.has(f.dim)), ...keepable.map(({ dim, keys }) => ({ dim, keys }))] });
+                setReading((list) => list.filter((f) => !kept.has(f.dim)));
+              }}
+            >
+              Garder ces filtres dans le rapport
+            </Button>
+          )}
+        </div>
+      )}
+      <ErrorBanner error={run.error} />
+      {def.widgets.length === 0 ? (
+        <EmptyState title="Ce rapport est vide">{editing ? 'Ajoutez un premier cadre : un nombre, des barres, une courbe ou un tableau.' : 'Choisissez « Modifier » pour y ajouter des cadres.'}</EmptyState>
+      ) : !run.data ? (
+        !run.error && <Spinner />
+      ) : (
+        <div className="report-grid">
+          {def.widgets.map((w, i) => {
+            const known = results.get(w.id);
+            // Un cadre à peine ajouté attend son premier calcul.
+            if (!known) return null;
+            const { r, of } = known;
+            return (
+              <WidgetCard
+                key={w.id}
+                widget={of}
+                result={r}
+                currency={run.data!.of.currency}
+                onPick={(index) => pick(of, r, index)}
+                onRows={(group, split) => setRows({ widgetId: w.id, ...(group === undefined ? {} : { group }), ...(split === undefined ? {} : { split }) })}
+                edit={editing ? { first: i === 0, last: i === def.widgets.length - 1, onSettings: () => setSetting({ widget: w, isNew: false }), onMove: (step) => move(i, step), onRemove: () => setDef({ widgets: def.widgets.filter((x) => x.id !== w.id) }) } : undefined}
+              />
+            );
+          })}
+        </div>
+      )}
+      {editing && (
+        <OtherActions testId="rapport-gestes">
+          <Button size="sm" onClick={onCopy}>
+            Copier ce rapport
+          </Button>{' '}
+          <Button size="sm" onClick={onArchive}>
+            Mettre ce rapport de côté
+          </Button>
+        </OtherActions>
+      )}
+      {setting && <WidgetDialog widget={setting.widget} isNew={setting.isNew} definition={def} today={today} onClose={() => setSetting(null)} onSave={saveWidget} />}
+      {rows && <RowsDialog target={rows} definition={def} reading={reading} today={today} onClose={() => setRows(null)} />}
+    </div>
+  );
+}
+
+function NameField({ value, onCommit }: { value: string; onCommit: (name: string) => void }) {
+  const [text, setText] = useState(value);
+  const commit = () => {
+    const next = text.trim();
+    if (!next) setText(value);
+    else if (next !== value) onCommit(next);
+  };
+  return (
+    <FormField label="Nom du rapport" htmlFor="rep-name">
+      <input id="rep-name" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
+    </FormField>
+  );
+}

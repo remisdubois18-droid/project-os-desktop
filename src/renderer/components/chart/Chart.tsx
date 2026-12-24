@@ -22,7 +22,7 @@ export type ChartStatus = 'loading' | 'ready' | 'failed';
 export const CHART_FAILED_TEXT = 'Le graphique n’a pas pu s’afficher ; les données sont dans le tableau.';
 
 /** Tableau équivalent du graphique. */
-export function ChartTable({ model, open }: { model: ChartModel; open?: boolean }) {
+export function ChartTable({ model, open, onSelect }: { model: ChartModel; open?: boolean; onSelect?: ((index: number) => void) | undefined }) {
   const rows = tableRows(model);
   const notes = hasNotes(model);
   return (
@@ -45,7 +45,15 @@ export function ChartTable({ model, open }: { model: ChartModel; open?: boolean 
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                <th scope="row">{r.label}</th>
+                <th scope="row">
+                  {onSelect ? (
+                    <button type="button" className="link-button" onClick={() => onSelect(i)}>
+                      {r.label}
+                    </button>
+                  ) : (
+                    r.label
+                  )}
+                </th>
                 {r.cells.map((c, k) => (
                   <td key={k} className="chart-num">
                     {c}
@@ -72,7 +80,7 @@ export function ChartTable({ model, open }: { model: ChartModel; open?: boolean 
 }
 
 /** Présentation sans effet (rendu serveur, essais) : zone du dessin, description, message d'état, tableau. */
-export function ChartView({ model, name, status, height, compact, canvasRef }: { model: ChartModel; name: string; status: ChartStatus; height: number; compact?: boolean; canvasRef?: Ref<HTMLDivElement> }) {
+export function ChartView({ model, name, status, height, compact, canvasRef, onSelect }: { model: ChartModel; name: string; status: ChartStatus; height: number; compact?: boolean; canvasRef?: Ref<HTMLDivElement>; onSelect?: ((index: number) => void) | undefined }) {
   const descId = useId();
   const empty = model.categories.length === 0;
   return (
@@ -88,7 +96,7 @@ export function ChartView({ model, name, status, height, compact, canvasRef }: {
           {CHART_FAILED_TEXT}
         </p>
       )}
-      {!empty && <ChartTable model={model} open={status === 'failed'} />}
+      {!empty && <ChartTable model={model} open={status === 'failed'} onSelect={onSelect} />}
     </figure>
   );
 }
@@ -99,7 +107,7 @@ export interface ChartProps {
   name: string;
   height: number;
   compact?: boolean;
-  /** Clic sur une barre : rang de la catégorie. Le même geste existe toujours ailleurs au clavier. */
+  /** Clic sur une barre : rang de la catégorie. Au clavier, le même geste est sur les lignes du tableau équivalent. */
   onSelect?: (index: number) => void;
 }
 
@@ -232,5 +240,5 @@ export function Chart({ model, name, height, compact = false, onSelect }: ChartP
     handle.current?.draw();
   }, [key]);
 
-  return <ChartView model={model} name={name} status={status} height={height} compact={compact} canvasRef={canvas} />;
+  return <ChartView model={model} name={name} status={status} height={height} compact={compact} canvasRef={canvas} onSelect={onSelect} />;
 }
