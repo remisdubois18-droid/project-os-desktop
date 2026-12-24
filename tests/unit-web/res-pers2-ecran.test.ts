@@ -68,7 +68,7 @@ describe('rendu réel de la liste', () => {
   });
   it('garde de source : le menu garde « C’est moi », « Tout ce qui la concerne » et « Retirer de la liste… »', () => {
     for (const label of ['C’est moi', 'Tout ce qui la concerne', 'Retirer de la liste…']) expect(count(pageSource, `label: '${label}'`), label).toBe(1);
-    expect(pageSource).toContain("...(p.me ? [] : [{ key: 'moi', label: 'C’est moi'");
+    expect(pageSource).toContain("...(p.me || knownMe ? [] : [{ key: 'moi', label: 'C’est moi'");
   });
   it('liste non lue : l’écran le dit et n’affiche aucune personne', () => {
     const closed = render(undefined, { code: 'INTERNAL', message: 'Fichier verrouillé.' });
