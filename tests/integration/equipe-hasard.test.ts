@@ -9,6 +9,8 @@ import { hasard, type Hasard } from '../helpers/hasard';
 import { echanger, etat, ouvrirPoste, suivre, type Envoi, type Poste } from '../helpers/postes';
 
 const GESTES = Number(process.env.EQUIPE_GESTES ?? 240);
+/** Un geste sur combien est suivi d'une relecture complète ; zéro n'en fait qu'à la fin. */
+const RELECTURE = Number(process.env.EQUIPE_RELECTURE ?? Math.max(1, Math.round(GESTES / 240)));
 const GRAINES = process.env.EQUIPE_GRAINE ? [Number(process.env.EQUIPE_GRAINE)] : [1, 2];
 
 const ouverts: Poste[] = [];
@@ -74,6 +76,15 @@ function verifier(p: Poste, scope: TeamScope): void {
   void scope;
 }
 
+/** Une réception ne relit que ce qu'elle peut changer : tout relire ne doit rien y changer. */
+function toutRelire(p: Poste, scope: TeamScope): void {
+  const cote = (): unknown[] => p.s.db.all('SELECT * FROM team_aside ORDER BY scope, tbl, key');
+  const avant = { etat: etat(p, scope), cote: cote() };
+  const moteur = p.changes as unknown as { asReceiver(fn: () => void): void; arranger: { settle(places: []): void } };
+  moteur.asReceiver(() => moteur.arranger.settle([]));
+  expect({ etat: etat(p, scope), cote: cote() }, p.nom).toEqual(avant);
+}
+
 describe('trois postes au hasard', () => {
   it.each(GRAINES)('graine %i : le même état partout, et chez qui arrive après', async (graine) => {
     const h = hasard(graine);
@@ -104,6 +115,7 @@ describe('trois postes au hasard', () => {
         const pris = file.splice(0, h.nombre(file.length + 1));
         attente.set(p, file);
         p.recevoir([...pris, ...pris.slice(0, 2)]);
+        if (RELECTURE > 0 && i % RELECTURE === 0) toutRelire(p, scope);
       }
     }
     for (let tour = 0; tour < 3; tour++) {
@@ -121,7 +133,10 @@ describe('trois postes au hasard', () => {
     tard.recevoir(h.melanger(tout));
 
     const reference = etat(a, scope);
-    for (const p of [...postes, tard]) verifier(p, scope);
+    for (const p of [...postes, tard]) {
+      verifier(p, scope);
+      toutRelire(p, scope);
+    }
     for (const p of [...postes.slice(1), tard]) expect(etat(p, scope), `${p.nom}, graine ${graine}`).toEqual(reference);
     const deCote = a.s.db.all<{ reason: string; n: number }>('SELECT reason, count(*) AS n FROM team_aside GROUP BY reason');
     const desaccords = a.s.db.all<{ tbl: string; cell: string; n: number }>('SELECT tbl, cell, count(*) AS n FROM team_conflicts GROUP BY tbl, cell');
