@@ -221,7 +221,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     const ecarts = essai.getByRole('region', { name: 'Différences entre les scénarios' });
     await expect(ecarts).toContainText('Point « Revue des risques » : obligatoire seulement dans Scénario 2 (absent dans Scénario 1). Rôle qui décide : Commanditaire.');
     await expect(ecarts).toContainText('Document « Plan de retour arrière » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1). Règle de la méthode : « Projet critique ».');
-    await expect(ecarts).toContainText('Réunion « Réunion de décision d’intervention » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
+    await expect(ecarts).toContainText('Réunion « Réunion de décision d’intervention » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
     await expect(ecarts).not.toContainText('Procès-verbal');
     // Indicateurs calculables.
     const indicateurs = essai.getByRole('region', { name: 'Indicateurs de ce projet' });

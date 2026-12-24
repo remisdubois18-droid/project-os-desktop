@@ -307,8 +307,8 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await deux.getByLabel('Le projet contient des données personnelles').selectOption({ label: 'Non' });
     await deux.getByLabel('Fournisseur externe').selectOption({ label: 'Oui' });
     await expect(essai).toContainText('Document « Analyse des données personnelles » : obligatoire seulement dans Scénario 1 (facultatif dans Scénario 2).');
-    await expect(essai).toContainText('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
-    await expect(essai).toContainText('Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1).');
+    await expect(essai).toContainText('Réunion « Réunion de lancement » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
+    await expect(essai).toContainText('Réunion « Réunion de bilan » : obligatoire seulement dans Scénario 2 (facultative dans Scénario 1).');
     await sansDefilementHorizontal(page);
     await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
