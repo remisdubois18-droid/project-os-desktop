@@ -208,9 +208,10 @@ describe('relance 1 de la mission 3 (M3-L-1, M3-L-2, M3-L-4, M3-L-7)', () => {
       const want = await expected('notes_courte', options);
       expect(csvTable(target)).toEqual(want);
     }
-    // L'ordre dépend bien de la colonne calculée : « Note A » (à examiner) d'abord en tri croissant.
-    expect(csvTable(join(env.root, 'tri-1.csv'))[1]![1]).toBe('Note A');
-    expect(csvTable(join(env.root, 'tri--1.csv')).slice(1).map((r) => r[1])).not.toEqual(csvTable(join(env.root, 'tri-1.csv')).slice(1).map((r) => r[1]));
+    // L'ordre dépend bien de la colonne calculée : seule « Note A » porte une valeur (à examiner). D-611 : une case sans valeur reste
+    // en dernier dans les deux sens, donc « Note A » vient d'abord les deux fois, alors que la vue sans ce tri commence autrement.
+    for (const dir of [1, -1]) expect(csvTable(join(env.root, `tri-${dir}.csv`))[1]![1]).toBe('Note A');
+    expect((await expected('notes_courte', { query: '', hideClosed: false, sort: { key: 'title', dir: -1 } }))[1]![1]).not.toBe('Note A');
   });
 
   it('M3-L-2, M3-L-4 : caractères interdits en XML 1.0 et cellule de plus de 32 767 caractères (formats:ods:export, formats:xlsx:export)', async () => {
