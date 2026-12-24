@@ -265,6 +265,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'resources.person',
   'resources.capacities',
   'resources.project',
+  'resources.leftovers',
   'risks.config',
   'risks.register',
   'risks.trend',

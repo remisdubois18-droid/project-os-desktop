@@ -17,7 +17,10 @@ import type { Capture } from './capture';
 import type { Catalog, ExchangedTable, Row, UniqueRule, Value } from './catalog';
 import { foldRow, type RowView } from './fold';
 import { homeOf, isForeign } from './ownership';
+import { beforeWriting, CITED, isCardTable } from './people-cards';
 import { keyOf, keyText, keyValues, type Register } from './register';
+import { erasuresOf } from './time-scope';
+import { keepApart } from './visa-periods';
 import { isReadable, readableKeys, withoutUnreadable } from './sound';
 
 export interface Place {
@@ -64,6 +67,7 @@ export class Arranger {
     private readonly capture: Capture,
     private readonly trash: () => TrashPort,
     private readonly notify: (notice: ChangeNotice) => void,
+    private readonly mine: () => string | null,
     private readonly unknownFields: UnknownFields,
     /** Une ligne de l'équipe vient d'être écrite, ou change de projet ou de contenu. */
     private readonly received: Received = () => undefined,
@@ -75,7 +79,7 @@ export class Arranger {
   }
 
   private pass(everything: boolean): Pass {
-    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.unknownFields, this.received);
+    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, this.mine, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.unknownFields, this.received);
   }
 
   /** Ce que l'équipe montre d'une portée, sans rien écrire. */
@@ -177,6 +181,7 @@ class Pass {
     private readonly register: Register,
     private readonly trash: () => TrashPort,
     private readonly notify: (notice: ChangeNotice) => void,
+    private readonly mine: () => string | null,
     private readonly everything: boolean,
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
     private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
@@ -263,7 +268,7 @@ class Pass {
     this.erasedScopes.set(scope, false);
     const project = this.projects.get(scope);
     if (!project) return false;
-    const purge = this.db.get<{ purge_id: string }>('SELECT purge_id FROM team_purged WHERE id = ? AND scope = ? ORDER BY stamp LIMIT 1', project, scope);
+    const purge = this.db.get<{ purge_id: string }>('SELECT purge_id FROM team_purged WHERE id = ? AND scope = ? ORDER BY stamp LIMIT 1', project, erasuresOf(scope));
     if (!purge) return false;
     this.erasedScopes.set(scope, true);
     for (const t of ['team_aside', 'team_conflicts']) this.db.run(`DELETE FROM ${t} WHERE scope = ?`, scope);
@@ -275,12 +280,16 @@ class Pass {
   }
 
   private runTable(table: ExchangedTable): void {
+    const wants = isCardTable(table.name) || table.name === CITED ? [...this.todo.get(table.name)!].map(([key, scope]) => this.entryOf(table, scope, key).want).filter((want) => want !== null) : [];
+    const settled = wants.length > 0 ? beforeWriting(this.db, this.register, table, wants, this.mine) : null;
     const entries = this.evaluate(table);
     if (table.name === 'items') this.dropOwned('item', table, entries);
     if (table.name === 'survey_defs') this.dropOwned('survey', table, entries);
     const arrived = [...entries.values()].some((e) => e.want === null || (e.show !== null && !this.rowAt(table, e.key)));
     this.write(table, entries);
-    this.wakeChildren(table, arrived);
+    settled?.();
+    // Une personne citée fait entrer sa fiche dans la liste d'ici : ce qui l'attendait se relit.
+    this.wakeChildren(table.name === CITED ? this.catalog.byName.get('people')! : table, arrived || table.name === CITED);
     if (table.name === 'items') this.raiseCounters(entries);
     this.note(table, entries);
   }
@@ -359,6 +368,8 @@ class Pass {
     let view = foldRow(table, kept, this.register.text);
     const rowOf = (v: RowView): Row | null => {
       if (v.presence !== 'present' || !table.travels(v.values)) return null;
+      // Les temps d'une fiche effacée pour de bon partent avec elle, même écrits sans l'avoir su.
+      if (table.scope === 'time' && this.purgedIn(erasuresOf(scope)).has(String(v.values.item_id))) return null;
       const row = table.name === 'events' ? this.withoutErased(scope, v.values) : { ...v.values };
       if (table.scrubbed.length > 0) {
         const ids = new Set(this.purgedIn(scope).keys());
@@ -466,6 +477,10 @@ class Pass {
   /* ---------------------------------------------------------------- Valeurs uniques */
 
   private settleUnique(table: ExchangedTable, rule: UniqueRule, entries: ReadonlyMap<string, Entry>): void {
+    if (rule.kind === 'apart') {
+      const there = (row: Row): string[] => this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE ${rule.per.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...rule.per.map((c) => row[c])).map((r) => keyOf(table, r));
+      return keepApart(rule, entries, there, (key) => void this.enlist(table, key), (e, winner) => this.hide(e, 'twin', winner));
+    }
     const claimOf = (row: Row): string | null => (rule.columns.some((c) => (row[c] ?? null) === null) || ('when' in rule && rule.when && !rule.when(row)) ? null : JSON.stringify(rule.columns.map((c) => row[c])));
     /** Ligne de la base, hors calcul, qui porte déjà cette valeur. */
     const holder = (row: Row): string | null => {
@@ -758,7 +773,8 @@ class Pass {
 
   /** Le contenu d'une version de méthode change (publiée deux fois, par deux membres) : les projets qui la suivent se relisent. */
   private addFollowers(method: Row): void {
-    for (const [scope, id] of this.projects) if (id !== null && this.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND method_key = ? AND method_version = ?', id, method.method_key, method.version)) this.addItems(scope, { id });
+    // La portée des temps porte le même projet, mais pas ses fiches.
+    for (const [scope, id] of this.projects) if (id !== null && erasuresOf(scope) === scope && this.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND method_key = ? AND method_version = ?', id, method.method_key, method.version)) this.addItems(scope, { id });
   }
 
   /** La méthode du projet change : ce que ses fiches montrent en dépend. */
@@ -804,8 +820,9 @@ class Pass {
   private wroteRow(e: Entry, row: Row): void {
     this.written.add(`${e.table.name} ${e.key}`);
     const projectId = this.projects.get(e.scope) ?? null;
-    const kind = e.table.name === 'events' ? String(row.entity_kind) : 'project';
-    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: 'project', entityId: projectId ?? 'team', projectId, action: 'updated' };
+    // Les écrans relisent la liste des personnes quand l'Espace de travail change.
+    const kind = e.table.name === 'events' ? String(row.entity_kind) : isCardTable(e.table.name) || e.table.name === CITED ? 'workspace' : 'project';
+    const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: kind as EntityKind, entityId: projectId ?? 'team', projectId, action: 'updated' };
     const text = JSON.stringify(notice);
     if (this.told.has(text)) return;
     this.told.add(text);

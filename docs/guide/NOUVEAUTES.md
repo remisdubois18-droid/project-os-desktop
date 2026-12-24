@@ -10,7 +10,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 ## 0.9.1 — en préparation
 
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
-  « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui.
+  « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste et un Kanban se regroupent par ce champ.
+- Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.
 - Vues : une méthode peut limiter une vue à une période, par exemple les échéances des 30 prochains jours, retards compris ou non.
   La période avance avec le calendrier. « Tout montrer » lève la limite. Une liste prévient quand elle cache ce que vous venez d’ajouter.
 - Totaux : une méthode peut additionner ou compter les éléments liés, par exemple le budget des actions d’un lot. Le total se lit dans
@@ -782,6 +783,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   les tâches concernées. Partez d’un modèle, puis ajoutez vos propres graphiques et tableaux.
 - Portefeuille, « Programmes et objectifs » : chaque programme a sa fiche, avec son enveloppe, ses dates et ses projets. Donnez-lui
   des objectifs à atteindre, notez les mesures : l’application dit si vous êtes dans les temps.
+- Équipe, temps et charge : dans un projet partagé, les temps passés, les affectations et les capacités arrivent chez vos collègues.
+  Les taux et les notes des temps restent sur votre ordinateur. Un visa se rouvre si des temps changent après lui. Quand une
+  personne n’a plus accès au projet, « Choisir qui reprend… » donne à quelqu’un d’autre son travail encore ouvert.
 
 ## 0.9.0
 

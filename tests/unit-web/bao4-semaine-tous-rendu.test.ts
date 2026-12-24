@@ -150,7 +150,7 @@ const beta = () => shown('b', 'Beta', 'j', [row('b1', 'B-1', 'Cadrage', [[MON, 0
 describe('BAO-4 étape 3 : panneau replié', () => {
   it('une ligne de totaux par unité, la phrase fixe, le bouton « Saisir mes temps de la semaine » ; aucune grille', () => {
     const html = view(all([alpha(), beta()]), { open: false });
-    expect(html).toContain('Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.');
+    expect(html).toContain('Seuls vos temps des projets actifs sont montrés.');
     expect(html).toContain('Saisir mes temps de la semaine');
     expect(html).toMatch(/data-timesheets="tous-total-semaine"[^>]*>7 h · 0,5 j</);
     expect(html).toContain('aria-expanded="false"');

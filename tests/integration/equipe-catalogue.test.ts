@@ -22,8 +22,9 @@ const ECHANGEES = [
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_versions', 'document_templates', 'document_versions', 'events', 'flow_due', 'flow_runs', 'flows',
   'import_batches', 'import_mappings', 'import_rows', 'items', 'label_assignments', 'labels', 'links', 'mailsend_phrases', 'meeting_agenda',
   'meeting_attachments', 'meeting_details', 'meeting_minutes', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'method_versions',
-  'migration_resolutions', 'milestone_decisions', 'portfolio_criteria', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases',
-  'projects', 'proposals', 'rule_fired', 'rule_runs', 'rule_settings', 'survey_defs', 'survey_responses', 'trash_purges', 'workcal_people',
+  'migration_resolutions', 'milestone_decisions', 'people', 'people_cited', 'portfolio_criteria', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases',
+  'projects', 'proposals', 'resources_assignments', 'resources_capacities', 'rule_fired', 'rule_runs', 'rule_settings', 'survey_defs', 'survey_responses', 'timesheets_entries',
+  'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas', 'trash_purges', 'workcal_people',
   'workcal_person_days', 'workcal_person_rhythms', 'workcal_team', 'workcal_team_days', 'workcal_team_rhythms',
 ];
 
@@ -57,18 +58,23 @@ describe('classement des tables échangées', () => {
         if (colonnes.join() !== t.key.join()) attendues.push(`${t.name}(${colonnes.join()})`);
       }
     }
-    const regles = Object.entries(UNIQUE_RULES).flatMap(([t, l]) => l.map((r) => `${t}(${r.columns.join()})`));
+    const regles = Object.entries(UNIQUE_RULES).flatMap(([t, l]) => l.filter((r) => r.kind !== 'apart').map((r) => `${t}(${r.columns.join()})`));
     const sansRegle = attendues.filter((v) => !regles.includes(v));
     expect(sansRegle, `Valeur unique sans règle d’échange (D-532) : ${sansRegle.join(', ')}. Dites dans UNIQUE_RULES (\`modules/team/changes/catalog.ts\`) laquelle de deux lignes la garde.`).toEqual([]);
     expect(regles.sort()).toEqual(attendues.sort());
   });
 
   it('chaque table protégée est connue comme figée', () => {
-    const protegees = new Set(p.s.db.all<{ tbl_name: string; sql: string }>("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%RAISE%' AND name NOT LIKE '%json_guard%'").map((r) => r.tbl_name));
+    const protegees = new Set(p.s.db.all<{ tbl_name: string; sql: string }>("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%RAISE%' AND name NOT LIKE '%json_guard%' AND name NOT LIKE '%no_overlap%'").map((r) => r.tbl_name));
     // La copie d'état d'un changement de méthode ne change jamais non plus, sans que la base le dise.
     const regle = catalogue.tables.filter((t) => t.frozen.size > 0 && !(t.name in FROZEN_COLUMNS)).map((t) => t.name);
     expect(regle.sort()).toEqual(catalogue.tables.filter((t) => protegees.has(t.name)).map((t) => t.name).sort());
     expect([...FROZEN].filter((t) => !catalogue.byName.has(t))).toEqual([]);
+  });
+
+  it('chaque période qui ne peut en chevaucher une autre a sa règle', () => {
+    const gardees = p.s.db.all<{ tbl_name: string }>("SELECT DISTINCT tbl_name FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%no_overlap%'").map((r) => r.tbl_name);
+    expect(Object.entries(UNIQUE_RULES).filter(([, l]) => l.some((r) => r.kind === 'apart')).map(([t]) => t)).toEqual(gardees);
   });
 
   it('les colonnes qu’un contrôle lie partent ensemble', () => {

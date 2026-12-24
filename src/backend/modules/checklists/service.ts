@@ -29,7 +29,7 @@ import { isBlankText } from '../../../core/domain/text';
 import { findType } from '../../../core/domain/method-model';
 import { checklistTemplateOf } from '../../../core/domain/checklist-templates';
 import type { WorkspaceSession } from '../../workspace/session';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
 
 /**
@@ -452,11 +452,11 @@ export class ChecklistAssigneeNames implements PersonNameHolder {
     return this.rows(name).length;
   }
 
-  replace(from: string, to: string, correlationId: string): number {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     const byItem = new Map<string, { project: string; ids: string[] }>();
     for (const r of this.rows(from)) {
-      if (r.assignee === to || this.s.handedBack(r.project_id)) continue;
+      if (r.assignee === to || this.s.handedBack(r.project_id) || within?.(r.project_id) === false) continue;
       const entry = byItem.get(r.item_id) ?? { project: r.project_id, ids: [] };
       entry.ids.push(r.id);
       byItem.set(r.item_id, entry);
