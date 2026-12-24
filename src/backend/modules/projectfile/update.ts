@@ -28,13 +28,16 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { notePendingFiles } from '../trash/pending-files';
 import { purgeableFile, withProtectionsLifted } from '../trash/purge';
+import { dropItemData } from '../trash/purge-project';
 import { asideContent, asideEvents, asidePlace, eventContent, FILE_TABLES, keepFileAside, keepRowAside, keepValueAside, liveEvent, moveAside, purgeAside, returnFiles, returnRows } from '../../workspace/aside-events';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
 import { fileError } from './read';
+import { ownerColumns } from './references';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
 import { collectProject, orderByDependencies, outgoingRefs, type OutgoingRef, type Value } from './select';
 import { isSameState } from './older-file';
 import { primaryKeyOf, readSchema, type Schema } from './schema-info';
+import { isStationHistory, stationDataOf } from './station-data';
 
 export interface UpdateCounts {
   inserted: number;
@@ -65,13 +68,18 @@ export interface UpdatePlan {
   aside: { back: string[]; out: { id: string; content: string }[] };
   /** Événements d'ici dont le contenu a été effacé pour de bon dans l'autre suite : le jeton qui le remplace. */
   erased: { id: string; data: string }[];
-  /** Éléments d'ici que l'autre suite a supprimés pour de bon, et ce qui part avec eux. */
+  /** Objets d'ici que l'autre suite a supprimés pour de bon, et les lignes qui partent avec eux. */
   erasedItems: ReadonlySet<string>;
+  /** Parmi eux, ceux que la personne a supprimés : éléments, points d'avancement, sondages. */
+  erasedRoots: { table: string; id: string }[];
   /** Leurs titres : dits avant le choix. */
   erasedTitles: string[];
   /** Brouillons d'ici, jamais dans une copie, dont la réunion reçoit un autre brouillon : mis de côté. */
   displaced: string[];
-  /** Ce qui reste ici sans être dans le projet mis à jour, par table : attaché à un élément retiré. `files` : documents et pièces jointes. */
+  /**
+   * Ce que seul ce poste garde d'un élément retiré, par table. Copie du dossier : il reste ici, hors du projet (`files` : documents et pièces
+   * jointes). Retour d'un prêt : il part avec l'élément supprimé pour de bon.
+   */
   left: Record<string, number>;
   /** Titres des éléments supprimés pour de bon ici, que l'autre suite contient encore. */
   returning: string[];
@@ -103,6 +111,10 @@ const ATTACHED: readonly (readonly [table: string, column: string])[] = [
   ['recording_transcripts', 'meeting_id'],
 ];
 const DRAFTS = 'meeting_minutes_drafts';
+/** Bulletins anonymes d'un sondage, gardés sur ce poste seulement. */
+const BALLOTS = ['survey_ballot_answers', 'survey_ballot_counts'];
+/** Ce que la corbeille supprime pour de bon. */
+const TRASHED_TABLES: ReadonlySet<string> = new Set(['items', 'progress_reports', 'survey_defs']);
 
 const hostile = (): PosError => fileError('hostile');
 /** Tout identifiant cité dans un texte. */
@@ -225,8 +237,8 @@ export function planUpdate(input: PlanInput): Planned {
   /** Ce que l'autre suite a effacé, d'après le Journal qu'elle porte. */
   const purgedThere = new Set<string>();
   /** Ce que désignait et citait ici chaque événement que l'autre suite a effacé. */
-  const forgotten: string[][] = [];
-  const retired: { table: string; protectedRow: boolean; columns: readonly string[]; row: Value[] }[] = [];
+  const forgotten: { entity: string; cited: string[] }[] = [];
+  const retired: Retired[] = [];
   const protectedChanges: { mine: Value; theirs: Value }[] = [];
   const displaced = new Set<string>();
   const left: Record<string, number> = {};
@@ -267,7 +279,7 @@ export function planUpdate(input: PlanInput): Planned {
         if (!erasures.accepts(theirs)) return false;
         erased.push({ id: String(mine[idAt]), data: theirs[dataAt] as string });
         purgedThere.add(String(mine[entityAt]));
-        forgotten.push(mine.flatMap((v) => (typeof v === 'string' ? (v.match(UUID_IN_TEXT) ?? []) : [])));
+        forgotten.push({ entity: String(mine[entityAt]), cited: mine.flatMap((v) => (typeof v === 'string' ? (v.match(UUID_IN_TEXT) ?? []) : [])) });
         return true;
       };
       for (const [k, r] of localByKey) {
@@ -354,33 +366,46 @@ export function planUpdate(input: PlanInput): Planned {
     }
   }
 
-  const erasedItems = erasedRows(retired, purgedThere);
-  // Un prêt n'efface du Journal d'ici que ce qui parlait d'un élément parti pour de bon : le passé d'un élément qui reste ne se réécrit pas.
-  if (!input.folder && forgotten.some((ids) => !ids.some((id) => erasedItems.has(id)))) throw hostile();
-  const erasedTitles = retired.filter((r) => erasedItems.has(String(r.row[r.columns.indexOf('id')]))).flatMap(titleOf);
-  // U7 : une ligne en ajout seul ne part qu'avec un élément supprimé pour de bon dans l'autre suite, et ne change que de ce qui le citait.
-  const scrubbed = (v: Value): Value => (typeof v !== 'string' ? v : erasedItems.has(v) ? null : (scrubPurgedJson(v, erasedItems) ?? v));
-  if (!replace && (protectedChanges.some((c) => scrubbed(c.mine) !== c.theirs) || retired.some((r) => r.protectedRow && !r.row.some((v) => typeof v === 'string' && erasedItems.has(v))))) throw hostile();
+  const { roots: erasedRoots, all: erasedItems, leaves } = erasedRows(retired, purgedThere);
+  const rootIds = new Set(erasedRoots.map((r) => r.id));
+  // Un prêt n'efface du Journal d'ici que ce qui parlait d'un objet parti pour de bon : le passé de ce qui reste ne se réécrit pas.
+  if (!input.folder && forgotten.some(({ entity, cited }) => !erasedItems.has(entity) && !cited.some((id) => rootIds.has(id)))) throw hostile();
+  const erasedTitles = retired.filter((r) => TRASHED_TABLES.has(r.table) && rootIds.has(String(r.row[r.columns.indexOf('id')]))).flatMap(titleOf);
+  // U7 : une ligne en ajout seul ne part qu'avec l'objet supprimé pour de bon qui la possède, et ne change que de ce qui le citait.
+  const scrubbed = (v: Value): Value => (typeof v !== 'string' ? v : rootIds.has(v) ? null : (scrubPurgedJson(v, rootIds) ?? v));
+  if (!replace && (protectedChanges.some((c) => scrubbed(c.mine) !== c.theirs) || retired.some((r) => r.protectedRow && !leaves(r)))) throw hostile();
 
+  const count = (table: string, n: number) => {
+    if (n > 0) left[table] = (left[table] ?? 0) + n;
+  };
+  const rowsOn = (from: string, id: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${from} = ?`, id)!.n;
+  const countAttached = (id: string) => {
+    for (const [table, column] of ATTACHED) if (schema.has(table)) count(table, rowsOn(`${q(table)} WHERE ${q(column)}`, id));
+  };
+  const countPersonal = (id: string) => {
+    count('personal_reminders', rowsOn('personal_reminders WHERE item_id', id));
+    count('links', rowsOn('links l JOIN items i ON i.id = l.to_id AND i.project_id <> l.project_id WHERE l.from_id', id));
+    count('links', db.get<{ n: number }>('SELECT count(*) AS n FROM links WHERE to_id = ? AND project_id <> ?', id, P)!.n);
+  };
   if (input.folder) {
     const gone = new Set(retired.filter((r) => r.table === 'items').map((r) => String(r.row[r.columns.indexOf('id')])));
-    const count = (table: string, n: number) => {
-      if (n > 0) left[table] = (left[table] ?? 0) + n;
-    };
-    const rowsOn = (from: string, id: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${from} = ?`, id)!.n;
     for (const id of gone) {
-      for (const [table, column] of ATTACHED) if (schema.has(table)) count(table, rowsOn(`${q(table)} WHERE ${q(column)}`, id));
+      countAttached(id);
       if (erasedItems.has(id)) continue;
-      count('personal_reminders', rowsOn('personal_reminders WHERE item_id', id));
-      count('links', rowsOn('links l JOIN items i ON i.id = l.to_id AND i.project_id <> l.project_id WHERE l.from_id', id));
-      count('links', db.get<{ n: number }>('SELECT count(*) AS n FROM links WHERE to_id = ? AND project_id <> ?', id, P)!.n);
+      countPersonal(id);
       if (!localTables.get(DRAFTS)?.rows.some((r) => r.includes(id))) count(DRAFTS, rowsOn(`${DRAFTS} WHERE meeting_id`, id));
     }
     count(DRAFTS, displaced.size);
     const others = (table: string, column: string, inGone: boolean | null) =>
-      retired.filter((r) => r.table === table && !r.row.some((v) => typeof v === 'string' && erasedItems.has(v)) && (inGone === null || gone.has(String(r.row[r.columns.indexOf(column)])) === inGone)).length;
+      retired.filter((r) => r.table === table && !leaves(r) && (inGone === null || gone.has(String(r.row[r.columns.indexOf(column)])) === inGone)).length;
     for (const [table, column] of [['document_details', 'document_id'], ['card_files', 'item_id'], ['meeting_attachments', 'meeting_id']] as const) count('files', others(table, column, null));
     count('document_versions', others('document_versions', 'document_id', false));
+  } else {
+    for (const { table, id } of erasedRoots) {
+      if (table !== 'items') continue;
+      countAttached(id);
+      countPersonal(id);
+    }
   }
 
   // Synthèse « pendant votre absence » : les événements du fichier absents d'ici, par jour et par personne, sans texte saisi.
@@ -391,7 +416,7 @@ export function planUpdate(input: PlanInput): Planned {
     return { ...e, ...takeOverOf(e.action, r[col('changes')]) };
   });
   const absence = summarizeAbsence(events, localIds, line ? (line.closed_at ?? line.opened_at) : null);
-  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, aside, erased, erasedItems, erasedTitles, displaced: [...displaced], left, returning, newDocumentVersions } };
+  return { blockers: [], plan: { line, counts, tables: plans, eventColumns, newEvents, absence, aside, erased, erasedItems, erasedRoots, erasedTitles, displaced: [...displaced], left, returning, newDocumentVersions } };
 }
 
 /** Titre de ce que la corbeille sait supprimer pour de bon : élément, point d'avancement, sondage. */
@@ -401,17 +426,31 @@ function titleOf({ table, columns, row }: { table: string; columns: readonly str
   return table === 'progress_reports' ? [`Point d’avancement du ${formatDateFr(of('report_date'))}`] : [];
 }
 
-/** Éléments supprimés pour de bon dans l'autre suite, et les lignes qui partent avec eux (versions, comptes rendus, pièces). */
-function erasedRows(retired: readonly { table: string; columns: readonly string[]; row: Value[] }[], purged: ReadonlySet<string>): Set<string> {
-  const idOf = (r: { columns: readonly string[]; row: Value[] }) => r.row[r.columns.indexOf('id')];
-  const out = new Set(retired.map((r) => String(idOf(r))).filter((id) => purged.has(id)));
-  if (out.size === 0) return out;
-  const others = retired.filter((r) => r.table !== 'items' && typeof idOf(r) === 'string');
-  for (let before = -1; before !== out.size; ) {
-    before = out.size;
-    for (const r of others) if (r.row.some((v) => typeof v === 'string' && out.has(v))) out.add(String(idOf(r)));
+interface Retired {
+  table: string;
+  protectedRow: boolean;
+  columns: readonly string[];
+  row: Value[];
+}
+
+/**
+ * Objets supprimés pour de bon dans l'autre suite, et les lignes qui partent avec eux : celles qu'ils possèdent (`ownerColumns`), jamais celles qui
+ * ne font que les citer. `leaves` : cette ligne part avec l'un d'eux.
+ */
+function erasedRows(retired: readonly Retired[], purged: ReadonlySet<string>): { roots: UpdatePlan['erasedRoots']; all: ReadonlySet<string>; leaves(r: Retired): boolean } {
+  const cell = (r: Retired, column: string) => r.row[r.columns.indexOf(column)];
+  const idOf = (r: Retired) => String(cell(r, 'id'));
+  const roots = retired.filter((r) => TRASHED_TABLES.has(r.table) && purged.has(idOf(r))).map((r) => ({ table: r.table, id: idOf(r) }));
+  // Proposition encore en attente ici, acceptée là-bas : l'élément qu'elle y a créé, inconnu d'ici, l'a emportée.
+  const decidedThere = retired.filter((r) => r.table === 'proposals' && cell(r, 'status') === 'pending' && purged.has(idOf(r))).map(idOf);
+  const all = new Set([...roots.map((r) => r.id), ...decidedThere]);
+  const leaves = (r: Retired) => ownerColumns(r.table, r.columns).some((c) => all.has(String(cell(r, c))));
+  const others = retired.filter((r) => !TRASHED_TABLES.has(r.table) && r.columns.includes('id'));
+  for (let before = -1; before !== all.size; ) {
+    before = all.size;
+    for (const r of others) if (leaves(r)) all.add(idOf(r));
   }
-  return out;
+  return { roots, all, leaves };
 }
 
 /** Champ écrit au Journal par une reprise depuis un dossier : le compte qui y était passé avant. */
@@ -474,7 +513,8 @@ function writeRows(input: WriteInput): { cleared: number } {
   // Retraits d'abord (enfants avant parents), puis modifications, puis ajouts (parents avant enfants).
   if (plan.line !== null && plan.counts.links && plan.counts.links.retired > 0 && db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'link_ends'") && db.get('SELECT 1 AS x FROM link_ends LIMIT 1')) throw fileError('changed_here');
   const folder = plan.line === null;
-  keepFiles(input);
+  if (folder) keepFiles(input);
+  else dropErased(input);
   for (const id of plan.displaced) setRowAside(db, P, DRAFTS, 'meeting_id = ?', id, session.now());
   for (const t of [...plan.tables].reverse()) {
     for (const key of t.retire) db.run(`DELETE FROM ${q(t.name)} WHERE ${where(t.key)}`, ...key);
@@ -524,12 +564,37 @@ function writeRows(input: WriteInput): { cleared: number } {
 }
 
 /**
- * Avant les retraits : les fichiers d'un élément supprimé pour de bon partent avec lui. Reprise d'un dossier : ceux des autres lignes retirées,
+ * Retour d'un prêt, avant les retraits : ce que ce poste garde des objets supprimés pour de bon part comme par sa corbeille (temps passés, notes
+ * privées, enregistrements, fichiers), et le contenu des événements que le fichier ne porte pas s'efface aussi.
+ */
+function dropErased({ session, modules, plan, projectId }: WriteInput): void {
+  const { db } = session;
+  const token = plan.erased.at(-1)?.data;
+  if (plan.erasedRoots.length === 0 || token === undefined) return;
+  const roots = plan.erasedRoots.map((r) => r.id);
+  const items = plan.erasedRoots.filter((r) => r.table === 'items').map((r) => r.id);
+  for (const id of roots) for (const table of BALLOTS) db.run(`DELETE FROM ${table} WHERE survey_id = ?`, id);
+  const foreignLinks = items.flatMap((id) => db.all<{ id: string }>('SELECT id FROM links WHERE to_id = ?1 OR from_id = ?1', id)).map((l) => l.id);
+  const owned = items.length === 0 ? [] : dropItemData(session, modules, projectId, newId(), items);
+  const kinds = new Set(stationDataOf(modules).eventKinds);
+  const aside = asideEvents(db, projectId);
+  const erase = (where: string, ...values: Value[]) => {
+    for (const e of db.all<{ id: string; project_id: string | null; action: string; entity_kind: string; data: string | null }>(`SELECT id, project_id, action, entity_kind, data FROM events WHERE ${where}`, ...values)) {
+      // Les autres sont dans le fichier : leur contenu y est déjà jugé, événement par événement.
+      if (isErased(e.data) || (e.project_id === projectId && !aside.has(e.id) && !isStationHistory(e, kinds))) continue;
+      db.run("UPDATE events SET changes = '[]', data = ? WHERE id = ?", token, e.id);
+    }
+  };
+  for (const id of new Set([...plan.erasedItems, ...owned, ...foreignLinks])) erase('entity_id = ?', id);
+  for (const id of roots) erase('(project_id = ?1 OR project_id IS NULL) AND (instr(data, ?2) > 0 OR instr(changes, ?2) > 0)', projectId, id);
+}
+
+/**
+ * Reprise d'un dossier, avant les retraits : les fichiers d'un élément supprimé pour de bon partent avec lui ; ceux des autres lignes retirées,
  * et leurs valeurs du poste, restent à la suite d'ici.
  */
 function keepFiles({ session, modules, plan, projectId }: WriteInput): void {
   const { db } = session;
-  const folder = plan.line === null;
   /** Avec un dossier de documents commun (D-33), les fichiers ne sont pas à cet Espace de travail : aucun n'est déplacé. */
   const own = documentsFolderOf(db) === null;
   const purgeId = newId();
@@ -545,13 +610,13 @@ function keepFiles({ session, modules, plan, projectId }: WriteInput): void {
     drop(id, [...aside.files, ...(working ? [working] : [])], aside.contents);
   }
   for (const t of plan.tables) {
-    for (const column of folder ? stationColumns(modules, t.name) : []) {
+    for (const column of stationColumns(modules, t.name)) {
       for (const [id] of t.retire) {
         const value = db.get<{ v: string | number | null }>(`SELECT ${q(column)} AS v FROM ${q(t.name)} WHERE id = ?`, id!)?.v ?? null;
         if (value !== null) keepValueAside(db, projectId, { table: t.name, column }, String(id), value, session.now());
       }
     }
-    if (folder && t.name === 'import_batches') {
+    if (t.name === 'import_batches') {
       for (const [id] of t.retire) {
         const row = db.get<{ path: string; sha256: string }>('SELECT stored_path AS path, file_sha256 AS sha256 FROM import_batches WHERE id = ? AND stored_path IS NOT NULL AND file_sha256 IS NOT NULL', id!);
         if (row) keepFileAside(db, projectId, { ...row, origin: null }, session.now());
@@ -569,7 +634,6 @@ function keepFiles({ session, modules, plan, projectId }: WriteInput): void {
         drop(String(owner), [path, ...originals.map((o) => o.rel)], [content, ...originals.map((o) => o.sha256)]);
         continue;
       }
-      if (!folder) continue;
       // Un contenu du magasin n'a pas de place à quitter : sa note en prend une à elle, que la suite suivante ne remplacera pas.
       const moves = t.name === 'document_versions' && (own || keptDocument(db, { rel: path, sha256: content, by: { source: 'document_versions', owner: String(row.id) } }) !== null);
       keepFileAside(db, projectId, { path: moves ? asidePlace(String(row.document_id), String(row.id)) : path, sha256: content, origin: moves ? path : null }, session.now());

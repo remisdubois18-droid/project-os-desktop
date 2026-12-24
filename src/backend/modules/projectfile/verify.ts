@@ -11,7 +11,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
-import { displayText, erasedLines, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
+import { displayText, erasedLines, historyRelation, leavingLines, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
 import { plural } from '../../../core/domain/text';
 import { isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { SqliteDb, type Db } from '../../db/sqlite';
@@ -419,7 +419,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       `La méthode de ce projet est à vérifier : elle a été publiée avant les contrôles actuels et ${plural(methodProblems.length, 'point doit', 'points doivent')} être corrigé${methodProblems.length > 1 ? 's' : ''} (par exemple : ${displayText(methodProblems[0]!.message)}). Le projet est repris tel quel ; pour corriger, publiez une nouvelle version de la méthode, puis faites-y passer le projet.`,
     );
   }
-  if (!input.folder) warnings.push(...erasedLines(plan?.erasedTitles ?? []));
+  if (!input.folder) warnings.push(...erasedLines(plan?.erasedTitles ?? []), ...leavingLines(plan?.left ?? {}));
   if (deletedItems > 0) warnings.push(`${plural(deletedItems, 'élément supprimé voyage', 'éléments supprimés voyagent')} avec le projet, avec leur contenu.`);
   const missing = files.filter((f) => f.state === 'missing' || f.state === 'size-differs' || f.state === 'unreachable').length;
   if (missing > 0) warnings.push(`${plural(missing, 'fichier', 'fichiers')} du projet ${missing > 1 ? 'ne sont pas retrouvés' : 'n’est pas retrouvé'} sur ce poste : ${missing > 1 ? 'ils apparaîtront' : 'il apparaîtra'} comme manquant${missing > 1 ? 's' : ''} jusqu’à ce que ${missing > 1 ? 'les fichiers soient rangés' : 'le fichier soit rangé'} dans le Dossier des documents.`);

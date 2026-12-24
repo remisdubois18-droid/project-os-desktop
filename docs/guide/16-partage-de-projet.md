@@ -145,7 +145,8 @@ date de fin **de ce poste seulement** : l’autre personne garde la date qu’el
 Quand la personne vous rend le projet, son fichier de retour **met à jour** le projet que vous avez gardé. L’aperçu dit ce qui change
 (lignes ajoutées, modifiées, retirées) et **Pendant votre absence** : par jour et par personne, le nombre de modifications, de
 commentaires, de décisions…, la reprise de l’autre à part — **jamais le texte de ce qu’elle a écrit**. Ce que l’autre personne a supprimé
-pour de bon est nommé : cela disparaîtra aussi chez vous. **Reprendre** applique la mise à jour, tout ou rien. Chaque action garde le nom de la personne qui l’a faite.
+pour de bon est nommé : cela disparaîtra aussi chez vous, avec ce que seul votre poste en garde. L’aperçu compte alors ces temps passés, notes
+privées et enregistrements sonores. **Reprendre** applique la mise à jour, tout ou rien. Chaque action garde le nom de la personne qui l’a faite.
 
 La mise à jour n’a lieu que si le projet **n’a pas changé ici depuis qu’il a été donné** (Project OS compare les lignes, pas
 seulement l’historique) ; sinon le fichier est refusé et reste dans le dossier. Sont aussi refusés : un fichier dont l’historique
