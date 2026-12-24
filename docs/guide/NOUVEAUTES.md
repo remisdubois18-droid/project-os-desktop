@@ -702,6 +702,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
 - Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
+- Équipe (en construction) : une nouvelle rubrique du Portefeuille montre les personnes, les projets partagés et l’état des échanges. Les
+  échanges entre ordinateurs ne fonctionnent pas encore.
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,
