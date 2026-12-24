@@ -41,6 +41,8 @@ export function copyOutcome(result: CopyResult, opts: { placementWanted: boolean
   const ref = result.item.ref;
   const parts: string[] = [copied(ref)];
   if (opts.placementWanted && !result.placed) parts[0] = `${copied(ref)} · la nouvelle carte n’a pas pu être mise sous la carte d’origine : elle est restée où arrivent les cartes nouvelles.`;
+  const imposed = result.failures.find((x) => x.stage === 'scheduling');
+  if (imposed) parts.push(`Ses dates imposées n’ont pas pu être reprises (${reasonOf(imposed)}).`);
   const labels = result.failures.find((x) => x.stage === 'labels');
   if (labels) parts.push(`Les étiquettes n’ont pas pu être posées : ${labelsMissing(result.labelsDone, result.labelsTotal, reasonOf(labels))}`);
   const entries = result.failures.find((x) => x.stage === 'entries');

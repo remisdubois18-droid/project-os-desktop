@@ -5,7 +5,8 @@
  * boucle, type inconnu), rien n'est créé.
  *
  * Ce que l'on copie d'un élément est la recette de T5 (`copyRecipe`, `card-copy.ts`) : titre, champs saisis (ni calculés ni vides), noms des
- * étiquettes, listes à cocher décochées. Seules les étiquettes posées sur un élément copié sont recréées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées), l'étape de rattachement
+ * étiquettes, listes à cocher décochées. Seules les étiquettes posées sur un élément copié sont recréées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées)
+ * et, selon le même choix, la contrainte de date et la date limite (D-555), l'étape de rattachement
  * et le document attendu repris, le parent (BAO-2) et les champs `reference` réécrits vers l'élément **copié**, les dépendances internes avec leur
  * type et leur décalage (GANTT-LIENS). Jamais copiés : statuts (chaque élément part au statut de départ), historique, commentaires, pièces
  * jointes, documents et leurs versions, réunions, décisions de jalon, références (lignes de base), budget, temps passés, automatisations et
@@ -20,6 +21,7 @@ import { copyRecipe, type CopyList } from './card-copy';
 import { dependentIssues, isRequiredNow } from './field-rules';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { compareItemsByRank } from './rank';
+import { checkScheduling, hasScheduling, redateScheduling, type TaskScheduling } from './task-constraint';
 
 /** Borne [H] : éléments copiés d'un projet (la copie d'un tableau libre, T9, en garde 200). */
 export const PROJECT_COPY_ITEMS_MAX = 500;
@@ -106,6 +108,8 @@ export interface SourceItem {
   deletedAt: string | null;
   methodElement?: string | undefined;
   parentId?: string | undefined;
+  /** Contrainte de date et date limite (D-555) ; absent : aucune. */
+  scheduling?: TaskScheduling | undefined;
 }
 
 export interface ProjectCopyInput {
@@ -141,6 +145,8 @@ export interface PlanItem {
   fields: FieldValues;
   phase: string | null;
   methodElement?: string | undefined;
+  /** Contrainte de date et date limite (D-555), selon le choix des dates ; absent : rien à écrire. */
+  scheduling?: TaskScheduling | undefined;
   /** Parent source (déjà créé plus haut dans le plan), ou `null` : à la racine. */
   parentSourceId: string | null;
   labelNames: string[];
@@ -193,6 +199,7 @@ export type ProjectPlanResult = { ok: true; plan: ProjectCopyPlan } | { ok: fals
 export const TOO_MANY_ITEMS = (n: number): string => `Ce projet compte ${n} éléments des types choisis : on en duplique ${PROJECT_COPY_ITEMS_MAX} au plus. Rien n’a été créé ; décochez des types.`;
 export const UNKNOWN_TYPE = 'Un élément a un type que la méthode ne connaît plus : rien n’a été créé.';
 export const PARENT_LOOP = 'Le découpage du projet a une boucle (un élément est son propre parent) : rien n’a été créé.';
+export const SCHEDULING_OUT_OF_BOUNDS = 'Avec ce décalage, une contrainte de date ou une date limite sort des années 2000 à 2999 : rien n’a été créé.';
 export const MEETING_CHOSEN = 'Les réunions ne se dupliquent pas : rien n’a été créé.';
 
 /** Le plan d'écriture, vérifié en entier avant la première écriture. Ordre des éléments : **parents d'abord**, puis l'ordre du projet (rang). */
@@ -261,6 +268,14 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
     sequence.push(next);
   }
 
+  const imposed = new Map<string, TaskScheduling>();
+  for (const i of sequence) {
+    if (!i.scheduling) continue;
+    const next = redateScheduling(i.scheduling, (iso) => applyDate(iso, input.dates));
+    if (!checkScheduling(next).ok) return { ok: false, message: SCHEDULING_OUT_OF_BOUNDS };
+    if (hasScheduling(next)) imposed.set(i.id, next);
+  }
+
   const labelName = new Map(input.labels.map((l) => [l.id, l.name]));
   const created = new Set<string>();
   let parentsAtRoot = 0;
@@ -301,6 +316,7 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
     const parentSourceId = parentOf(item);
     if (item.parentId !== undefined && parentSourceId === null) parentsAtRoot += 1;
     created.add(item.id);
+    const scheduling = imposed.get(item.id);
     return {
       sourceId: item.id,
       typeKey: item.typeKey,
@@ -308,6 +324,7 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       fields,
       phase: item.phase,
       ...(item.methodElement !== undefined ? { methodElement: item.methodElement } : {}),
+      ...(scheduling ? { scheduling } : {}),
       parentSourceId,
       labelNames: recipe.labelNames,
       lists: recipe.lists,
