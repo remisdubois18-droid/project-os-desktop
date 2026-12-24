@@ -196,6 +196,27 @@ describe.each([
     expect(pont.de('providers.ask')).toHaveLength(0);
   });
 
+  it('réglage de l’IA changé pendant qu’un aperçu attend : l’aperçu périmé s’en va, sa question revient dans le champ', async () => {
+    const e = await ouvrir(montrer());
+    await e.ecrire(CHAMP, 'Et le budget ?');
+    await e.clic('Envoyer');
+    e.quitter();
+    pont.emettre('data.changed', [{ entityKind: 'item', entityId: 'i1', projectId: 'p1' }]);
+    pont.emettre('data.changed', [{ entityKind: 'provider', entityId: 'data-classes', projectId: null }]);
+    const retour = await ouvrir(montrer());
+    expect(apercuMontre(retour)).toBe(false);
+    expect(retour.champ(CHAMP).props.value).toBe('Et le budget ?');
+    // Une question proposée d'un clic n'était pas dans le champ : elle y vient aussi.
+    await retour.ecrire(CHAMP, '');
+    await retour.clic(retour.balises((b) => b.type === 'button' && b.props.disabled !== true && retour.texte(b).startsWith('Faire le point'))[0]!);
+    expect(apercuMontre(retour)).toBe(true);
+    pont.emettre('data.changed', [{ entityKind: 'provider', entityId: LOCALE.id, projectId: null }]);
+    await retour.calme();
+    expect(apercuMontre(retour)).toBe(false);
+    expect(retour.champ(CHAMP).props.value).not.toBe('');
+    expect(pont.de('providers.ask')).toHaveLength(0);
+  });
+
   it('une conversation par connexion : chacune se retrouve, avec son propre accord', async () => {
     const deux = [LOCALE, EN_LIGNE];
     const e = await ouvrir(montrer(deux));
