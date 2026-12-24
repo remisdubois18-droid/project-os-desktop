@@ -565,8 +565,8 @@ export class TeamFiles {
       'SELECT document_id AS id FROM document_versions WHERE sha256 = ? UNION SELECT item_id FROM card_files WHERE sha256 = ? UNION SELECT meeting_id FROM meeting_attachments WHERE sha256 = ?',
       file.sha256, file.sha256, file.sha256,
     );
-    for (const { id } of items) this.s.notify({ entityKind: 'item', entityId: id, projectId: project, action: 'file_arrived' });
-    for (const { id } of this.s.db.all<{ id: string }>('SELECT DISTINCT template_id AS id FROM document_template_versions WHERE sha256 = ?', file.sha256)) this.s.notify({ entityKind: 'document_template', entityId: id, projectId: null, action: 'file_arrived' });
+    for (const { id } of items) this.s.notify({ entityKind: 'item', entityId: id, projectId: project, action: 'updated' });
+    for (const { id } of this.s.db.all<{ id: string }>('SELECT DISTINCT template_id AS id FROM document_template_versions WHERE sha256 = ?', file.sha256)) this.s.notify({ entityKind: 'document_template', entityId: id, projectId: null, action: 'updated' });
   }
 
   /* ---------------------------------------------------------------- Pièces jointes à leur place */
