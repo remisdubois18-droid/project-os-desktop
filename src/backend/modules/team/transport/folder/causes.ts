@@ -12,7 +12,7 @@ export const TEAM_FOLDER_CAUSES = {
   noAnswer: PROJECT_FOLDER_CAUSES.noAnswer.message,
   notChecked: PROJECT_FOLDER_CAUSES.notChecked.message,
   noAccess: PROJECT_FOLDER_CAUSES.noAccess.message,
-  busy: 'Un autre logiciel tient un fichier du dossier de l’équipe. Project OS réessaiera.',
+  busy: 'Dans le dossier de l’équipe, un fichier est tenu par un autre logiciel, ou protégé. Project OS réessaiera. Si cela dure, prévenez la personne qui gère ce dossier.',
   gone: 'Le dossier de l’équipe n’est plus à sa place. S’il a été déplacé ou renommé, montrez où il est.',
   noTeam: `Ce dossier ne contient pas les échanges de l’équipe (« ${TEAM_DIR} »). Vérifiez que le bon lecteur est branché et que c’est le bon dossier. S’il a été vidé, un administrateur peut y faire repartir l’équipe.`,
   otherTeam: 'Ce dossier sert déjà à une autre équipe. Choisissez-en un autre.',

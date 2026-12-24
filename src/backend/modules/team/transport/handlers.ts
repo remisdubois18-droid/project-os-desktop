@@ -2,6 +2,7 @@
 import type { TeamApi } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../../types';
+import { teamPort } from '../members/ports';
 import { teamExchangeOf } from './exchange';
 import { lookAtTeamPlace } from './place';
 import { addressOf, isServerPlace, lookAtServer, placeText } from './places';
@@ -18,6 +19,9 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
         const place = placeText(p);
         if (!isServerPlace(place)) {
           const seen = await lookAtTeamPlace(place, ctx.requireSession().info.directory);
+          // Dossier marqué d'ici par une création arrêtée en route : elle s'y reprend, et personne n'y échange encore.
+          const isUnfinished = seen.teamId !== null && seen.teamId === teamPort(ctx.requireSession(), 'places').unfinished(place) && exchange().strange(seen.teamId).isOther !== true;
+          if (isUnfinished) return { state: 'empty', message: null };
           return seen.teamId === null ? { state: 'empty', ...exchange().restartAt(seen) } : { state: 'team', message: null, ...exchange().strange(seen.teamId) };
         }
         const { teamId } = await lookAtServer(addressOf(place), AbortSignal.timeout(CHECK_MS));
