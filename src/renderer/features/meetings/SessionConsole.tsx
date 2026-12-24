@@ -53,6 +53,11 @@ export function formatElapsed(totalSeconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** Secondes réellement passées depuis l'ancre : compter les battements prendrait du retard (fenêtre réduite, poste occupé ou en veille). */
+export function elapsedSince(anchor: { base: number; at: number }, running: boolean): number {
+  return Math.floor(anchor.base + (running ? Math.max(0, Date.now() - anchor.at) / 1000 : 0));
+}
+
 /** Index du point courant : celui de l'identifiant retenu, sinon le premier (point retiré ou jamais choisi). */
 export function currentIndex(points: AgendaPoint[], currentId: string | null): number {
   const i = currentId ? points.findIndex((p) => p.id === currentId) : -1;
@@ -281,10 +286,8 @@ export function SessionConsole({
   const [currentId, setCurrentId] = useState<string | null>(() => memory?.pointId ?? null);
   const [seconds, setSeconds] = useState(() => memory?.secondes ?? 0);
   const [running, setRunning] = useState(false);
-  // Ancre du minuteur, relayée aussi à l'écran public : même calcul des deux côtés.
+  // Relayée aussi à l'écran public, qui fait le même calcul.
   const [anchor, setAnchor] = useState(() => ({ base: memory?.secondes ?? 0, at: Date.now() }));
-  /** Temps réellement passé sur le point ; compter les battements prendrait du retard (fenêtre réduite, poste occupé ou en veille). */
-  const elapsed = () => Math.floor(anchor.base + (running ? Math.max(0, Date.now() - anchor.at) / 1000 : 0));
   const [reprise, setReprise] = useState<SeanceMemory | null>(() => (worthResuming(memory, points) ? memory : null));
   const [slidePos, setSlidePos] = useState<SlidePosition | null>(() => memory?.diapo ?? null);
   const [resume, setResume] = useState<SlideResume | null>(null);
@@ -294,7 +297,7 @@ export function SessionConsole({
   const outcomes = useRunner();
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => setSeconds(elapsed()), 500);
+    const t = setInterval(() => setSeconds(elapsedSince(anchor, true)), 500);
     return () => clearInterval(t);
   }, [running, anchor]);
   // Écrite à chaque changement (un plantage ne perd au plus qu'une seconde du minuteur) ; rien au montage sans changement.
@@ -479,14 +482,14 @@ export function SessionConsole({
   const next = points[index + 1];
   const go = (to: number) => {
     if (to === index) return;
-    spent.current.set(point.id, elapsed());
+    spent.current.set(point.id, elapsedSince(anchor, running));
     const base = spent.current.get(points[to]!.id) ?? 0;
     setCurrentId(points[to]!.id);
     setSeconds(base);
     setAnchor({ base, at: Date.now() });
   };
   const startOrPause = () => {
-    const base = elapsed();
+    const base = elapsedSince(anchor, running);
     setSeconds(base);
     setAnchor({ base, at: Date.now() });
     setRunning(!running);
