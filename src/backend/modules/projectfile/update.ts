@@ -33,7 +33,7 @@ import { asideContent, asideEvents, asidePlace, eventContent, FILE_TABLES, keepF
 import { keptDocument, originalContents } from '../../workspace/document-contents';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
-import { collectProject, commonStateTables, orderByDependencies, type Value } from './select';
+import { collectProject, commonStateTables, orderByDependencies, outgoingRefs, type OutgoingRef, type Value } from './select';
 import { primaryKeyOf, readSchema, type Schema } from './schema-info';
 
 export interface UpdateCounts {
@@ -110,9 +110,12 @@ const blocker = (reason: 'handed_back_update' | 'update_unknown' | 'changed_here
 
 const stationColumns = (modules: readonly BackendModule[], table: string): string[] => modules.flatMap((m) => (m.replication?.stationColumns ?? []).filter((c) => c.table === table).map((c) => c.column));
 
-/** Colonnes propres au poste d'une table : jamais comparées ni écrites sur une ligne existante. */
-function ignoredColumns(modules: readonly BackendModule[], table: string): Set<string> {
-  const out = new Set<string>(stationColumns(modules, table));
+/**
+ * Colonnes propres au poste ou à l'Espace de travail d'une table : jamais comparées ni écrites sur une ligne existante. Un lien vers un modèle de
+ * document se vide là où le modèle manque : au retour d'un prêt, celui d'ici reste, dans une table en ajout seul comme dans une autre.
+ */
+function ignoredColumns(modules: readonly BackendModule[], table: string, models: readonly OutgoingRef[]): Set<string> {
+  const out = new Set<string>([...stationColumns(modules, table), ...models.filter((r) => r.table === table).map((r) => r.column)]);
   if (table === 'project_migrations') out.add('event_seq');
   return out;
 }
@@ -189,6 +192,7 @@ export function planUpdate(input: PlanInput): Planned {
 
   const schema: Schema = readSchema(db);
   const appendOnly = appendOnlyTables(session);
+  const models = outgoingRefs(schema, local.classes).clearable;
   const localTables = new Map(local.tables.map((t) => [t.name, t]));
   const items = localTables.get('items');
   const localItems = new Set(items?.rows.map((r) => String(r[items.columns.indexOf('id')])));
@@ -219,7 +223,7 @@ export function planUpdate(input: PlanInput): Planned {
     const keyIdx = key.map((c) => lt.columns.indexOf(c));
     const toLocal = (row: readonly Value[]): Value[] => lt.columns.map((c) => row[ft.columns.indexOf(c)] as Value);
     const keyOf = (row: readonly Value[]): Value[] => keyIdx.map((i) => row[i] as Value);
-    const ignored = ignoredColumns(modules, name);
+    const ignored = ignoredColumns(modules, name, models);
     const compared = lt.columns.map((c, i) => [c, i] as const).filter(([c]) => !ignored.has(c));
     const localByKey = new Map(lt.rows.map((r) => [keyText(keyOf(r)), r] as const));
     const fileRows = ft.rows.map(toLocal);
