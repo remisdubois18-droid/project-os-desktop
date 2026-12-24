@@ -177,6 +177,8 @@ export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: Rul
                   setRow(i, { kind: 'answer', field: v.slice(2), op: 'eq', value: firstValue(f) });
                 }}
               >
+                {/* « Titre », ou une question retirée : la liste montre ce que la règle lit, jamais la première question. */}
+                {c.kind === 'answer' && !questions.some((f) => f.key === c.field) && <option value={`q:${c.field}`}>{c.field === 'title' ? 'Titre' : `« ${c.field} » (n’existe plus)`}</option>}
                 {questions.map((f) => (
                   <option key={f.key} value={`q:${f.key}`}>
                     {f.label}

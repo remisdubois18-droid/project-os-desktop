@@ -66,6 +66,11 @@ describe('G-studio-3 : passage sans condition qui rend les autres sans effet', (
     const open: TransitionDef = { from: '*', to: 'b' };
     expect(openPassage(wf(done, open), open)).toBeNull();
   });
+  it('la condition qui choisit ce qui est demandé sert encore : rien, sauf si le passage libre est essayé avant', () => {
+    const open: TransitionDef = { from: '*', to: 'b', commentRequired: true };
+    expect(openPassage(wf(done, open), done)).toBeNull();
+    expect(openPassage(wf(open, done), done)).toBe(open);
+  });
 });
 
 describe('G-studio-5, 6, 7 et 26 : listes, réponses Oui / Non, valeurs', () => {

@@ -43,6 +43,10 @@ test('arrêt brutal : le brouillon de méthode se retrouve, se reprend et s’en
   await annonce.getByRole('button', { name: /^Ouvrir/ }).click();
   const frise = page.getByRole('region', { name: 'Frise des étapes' });
   await expect(frise).not.toContainText('Étape écrite avant la coupure');
+  // Publier sans répondre rendrait le texte gardé introuvable : l'écran le demande d'abord.
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await expect(page.getByText('Publication impossible')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.locator('[data-waiting-draft]').getByRole('button', { name: 'Reprendre ce brouillon' }).click();
   await expect(frise).toContainText('Étape écrite avant la coupure');
   await expect(page.locator('[data-waiting-draft]')).toBeHidden();

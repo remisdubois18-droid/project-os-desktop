@@ -204,7 +204,7 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
 
   const insert = page.getByTestId('procurement-studio');
-  await insert.getByText('Marchés et achats (bloc « modules.procurement »)').click();
+  await insert.getByText('Marchés et achats', { exact: true }).click();
   await expect(insert).toContainText('aucun seuil ni procédure d’une organisation n’est fourni');
   await insert.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
   await expect(insert.getByLabel('Montant initial')).toHaveValue('montant_initial');

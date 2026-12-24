@@ -25,6 +25,7 @@ import type { BudgetAlert, BudgetAmounts, BudgetGroup, BudgetLine, BudgetOutlook
 import type { RiskRegister } from '../contracts/api/risks';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
+import { parseNumber } from '../domain/values';
 import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
@@ -179,7 +180,9 @@ function treatmentCell(type: string | undefined, value: string | undefined): Cel
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
     if (m) return { text: value, typed: { kind: 'date', value: `${m[3]}-${m[2]}-${m[1]}` } };
   }
-  if (type === 'number' && value.trim() !== '' && Number.isFinite(Number(value))) return { text: value, typed: { kind: 'number', value: Number(value) } };
+  // Écrit à la française par `displayValue` (« 12,5 »).
+  const n = type === 'number' ? parseNumber(value) : null;
+  if (n?.ok) return { text: value, typed: { kind: 'number', value: n.value } };
   return text(value);
 }
 

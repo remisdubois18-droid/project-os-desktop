@@ -5,6 +5,7 @@
  */
 import type { FieldDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import type { FieldValues, TransitionOption } from '../contracts/entities';
+import { canonicalJson } from './canonical';
 import { conditionFields, evaluateAll, type ConditionSubject, type LinkedResolver } from './conditions';
 import { isEmpty } from './empty';
 import { applyFormulas } from './expressions';
@@ -38,11 +39,17 @@ export function matchingTransitions(workflow: WorkflowDef, from: string | null, 
   );
 }
 
-/** Passage sans condition qui couvre déjà celui-ci : ses conditions n'arrêtent alors personne (un seul passage permis suffit). `null` : aucun. */
+/**
+ * Passage sans condition qui couvre déjà celui-ci et rend ses conditions sans aucun effet : il est essayé avant, ou il demande et écrit la même
+ * chose. Sinon la condition choisit au moins ce qui est demandé (commentaire, champs) : rien n'est signalé. `null` : aucun.
+ */
 export function openPassage(workflow: WorkflowDef, t: TransitionDef): TransitionDef | null {
   if (!t.conditions?.length) return null;
-  const covers = (u: TransitionDef) =>
+  const rank = workflow.transitions?.indexOf(t) ?? -1;
+  const demands = (u: TransitionDef) => canonicalJson([u.commentRequired ?? false, u.ask ?? [], u.set ?? []]);
+  const covers = (u: TransitionDef, i: number) =>
     u !== t &&
+    (i < rank || demands(u) === demands(t)) &&
     u.to === t.to &&
     !u.conditions?.length &&
     (u.from === '*' || (t.from !== '*' && t.from.every((k) => u.from.includes(k)))) &&

@@ -166,7 +166,7 @@ export function LibraryDialog({
         Méthodes complètes — actions, décisions, réunions, documents, risques, budget, charge, étapes et jalons — à ajouter à l’Espace de travail pour démarrer tout de suite.
         Toutes leurs valeurs sont des exemples, modifiables en copiant la méthode ; aucune n’est une règle de votre organisation.
       </p>
-      <p className="small muted">Les deux méthodes déjà fournies suivent aussi les hypothèses, la prochaine revue d’un risque et la date limite d’une décision. Celles de cette liste n’ont pas ces trois suivis.</p>
+      <p className="small muted">Les deux méthodes déjà fournies vont plus loin sur trois points : hypothèses et problèmes, revue et coût probable des risques, date limite des décisions.</p>
       <p className="small muted">L’ajout est définitif (une version ajoutée peut ensuite être archivée).</p>
       <ul className="studio-list" aria-label="Méthodes prêtes à l’emploi">
         {LATEST.map(card)}
