@@ -79,6 +79,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.exportRegister',
   'documents.exportProjectXml',
   'documents.exportProjectPlanXml',
+  'documents.exportSheet',
   'documents.exportTemplateFile',
   'documents.exportTimelinePdf',
   'documents.exportView',

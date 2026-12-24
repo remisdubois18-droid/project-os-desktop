@@ -3,8 +3,8 @@
  * (`withPeopleList`) ; aucune saisie libre (D-319) : on choisit une personne ou on en ajoute une (`PersonInput`). La valeur
  * enregistrée reste le nom (champ `person` en texte, `core/contracts/method.ts`).
  *
- * Le contexte est posé par le cadre de l'espace (`WorkspaceLayout`) autour des écrans des projets, de « Mon travail » et des
- * réunions seulement ; le Studio ne le reçoit pas : aucun nom réel n'entre dans une définition de méthode
+ * Le contexte est posé par le cadre de l'espace (`WorkspaceLayout`) autour des écrans des projets, de « Mon travail », des
+ * réunions et des rubriques de `PEOPLE_SECTIONS` ; le Studio ne le reçoit pas : aucun nom réel n'entre dans une définition de méthode
  * (D-PIL-13). Sans contexte, un champ « personne » reste une simple saisie de texte.
  */
 import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
