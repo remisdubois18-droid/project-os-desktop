@@ -2,17 +2,20 @@
 import type { DragEvent, KeyboardEvent, RefObject } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
+import type { AxisChange } from '../../../../core/domain/board-axes';
 import { dropIntent } from '../../../../core/domain/board-status';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
 import { planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { FOLD_SKIPPED } from './kanban-fold-messages';
 import { announceEdge, announcePosition } from './kanban-messages';
+import { UNDO_MOVE } from './kanban-undo-messages';
 import { indexInColumn, insertionIndex, type KeyDirection } from './kanban-order';
 import type { BoardScope, DoneColumn } from './kanban-scope';
 import { publishCardMoved } from './rules-events';
 import type { BoardFocus } from './use-board-focus';
 import type { LimitGuard } from './use-limit-guard';
+import type { MoveUndo } from './use-move-undo';
 import type { useStatusDrop } from './use-status-follow';
 
 export const ARROWS: Readonly<Record<string, KeyDirection | undefined>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -23,6 +26,8 @@ const KEY_BUSY = 'Déplacement en cours : réessayez dans un instant.';
 export interface SideWrite {
   write: (call: CallFn, item: Item) => Promise<void>;
   written: () => void;
+  /** Les mêmes valeurs, pour les remettre si le geste est annulé (D-605). */
+  changes: readonly AxisChange[];
 }
 
 export interface CardMove {
@@ -57,28 +62,48 @@ export interface MoveTools {
   limitNote: (to: DoneColumn | undefined, itemId: string) => string | null;
   limitAskFor: (to: DoneColumn | undefined, item: Item) => string | null;
   say: (announce: string | null, note: string | null) => void;
+  undo: MoveUndo;
 }
 
 export function cardMoves(scope: BoardScope, tools: MoveTools) {
   const { projectId, view, board, allItems, items, columns, shownColumns, statusLayout, moveLocked, toast, setLive } = scope;
-  const { guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say } = tools;
+  const { guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, undo } = tools;
   const { dragging, setDragging, setOver, setDrop, pointerY } = tools.drag;
   const { byKeyboard, claimFocus, keyLock, pendingFocus } = tools.focus;
 
   /** Rangement brut d'une carte dans ce tableau (`null` : aucun). */
   const rawPlacement = (itemId: string): string | null => board.board?.placements.find((p) => p.itemId === itemId)?.columnId ?? null;
 
+  /** Retient le geste validé ; rend de quoi porter « Annuler » sur son annonce. */
+  const keep = ({ item, column, plan, also }: CardMove, state: string | null = null) => {
+    const from = columns.find((c) => c.cards.some((x) => x.id === item.id));
+    const run = undo.remember({
+      viewKey: view.key,
+      item,
+      rawColumn: rawPlacement(item.id),
+      fromColumn: from && !from.provisional ? { key: from.key, label: from.label } : null,
+      toColumn: column && column.key !== from?.key ? column.key : null,
+      rank: plan.rank,
+      state,
+      changes: also?.changes ?? [],
+    });
+    return { group: 'kanban-move', actions: [{ label: UNDO_MOVE, run }] };
+  };
+
   /** Change la place d'une carte dans sa colonne, et ses valeurs quand elle change de groupe. */
-  const reorder = async ({ item, plan: { rank }, label, also }: CardMove, announce: string): Promise<boolean> => {
+  const reorder = async (move: CardMove, announce: string): Promise<boolean> => {
+    const { item, plan: { rank }, label, also } = move;
     try {
-      if (!also) await call('items.reorder', { id: item.id, rank: rank! });
-      else {
+      if (!also) {
+        await call('items.reorder', { id: item.id, rank: rank! });
+        keep(move); // même colonne : pas d'annonce à l'écran, Ctrl + Z seulement
+      } else {
         await withBatch(async (inBatch) => {
           await also.write(inBatch, item);
           if (rank) await inBatch('items.reorder', { id: item.id, rank });
         });
         also.written();
-        toast.success(`${item.ref} → ${label}`);
+        toast.success(`${item.ref} → ${label}`, keep(move));
         if (byKeyboard.current) claimFocus(item.id);
       }
       setLive(announce);
@@ -95,7 +120,8 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
    * passe jamais par les règles d'étape, D-66) : la carte garde son étape, le tableau de bord et les rappels ne bougent pas.
    * Rend `true` si la carte a bougé.
    */
-  const place = async ({ item, plan: { rank }, label, also }: CardMove, to: DoneColumn, announce: string): Promise<boolean> => {
+  const place = async (move: CardMove, to: DoneColumn, announce: string): Promise<boolean> => {
+    const { item, plan: { rank }, label, also } = move;
     if (moveLocked || to.provisional) return false;
     try {
       const limitAsk = limitAskFor(to, item);
@@ -110,7 +136,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       also?.written();
       publishCardMoved(projectId, item.id); // T12a : réveille les règles de la personne (jamais celles d'un geste groupé, d'une copie ni d'un tri)
       statusDrop.dismiss(); // l3-6 : un panneau de refus d'une autre carte n'a plus lieu d'être
-      toast.success(`${item.ref} → ${label}`);
+      toast.success(`${item.ref} → ${label}`, keep(move));
       say(announce, limitNote(to, item.id));
       if (byKeyboard.current) claimFocus(item.id);
       return true;
@@ -130,7 +156,7 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
     const intent = statusLayout ? dropIntent({ state: item.state, columnId: from?.key ?? null }, column.key, statusLayout) : null;
     if (intent?.kind !== 'transition') return place(move, column, announce);
     const note = [move.note, limitNote(column, item.id)].filter(Boolean).join(' ') || null;
-    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also });
+    return statusDrop.start({ item, to: intent.to, stateLabels, column: { key: column.key, label }, fromColumnLabel: from?.label ?? '', rawColumn: rawPlacement(item.id), rank: plan.rank, position: plan.position, total: plan.total, limitAsk: limitAskFor(column, item), note, also, onWritten: () => toast.success(`${item.ref} → ${label}`, keep(move, intent.to)) });
   };
 
   const failure = (e: unknown) => toast.error(e instanceof Error && e.message === RANK_OVERFLOW_MESSAGE ? RANK_OVERFLOW_MESSAGE : 'Cette carte ne peut pas être placée ici.');

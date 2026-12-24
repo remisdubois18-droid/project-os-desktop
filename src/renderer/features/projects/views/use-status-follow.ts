@@ -126,6 +126,8 @@ export interface StatusDropRequest {
   note: string | null;
   /** Écrit avec le passage : les valeurs du groupe d'arrivée d'un tableau regroupé (D-550) ; un refus annule tout. */
   also?: { write: (call: CallFn, item: Item) => Promise<void>; written: () => void } | undefined;
+  /** Une fois le passage validé : le geste peut être annulé (D-605). */
+  onWritten?: () => void;
 }
 
 interface Pending {
@@ -207,6 +209,7 @@ export function useStatusDrop(opts: {
       publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
       publishCardMoved(opts.projectId, moved.id);
       req.also?.written();
+      req.onWritten?.();
       const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
       if (outcome.error) opts.toastError(outcome.error);
       opts.say(outcome.say);

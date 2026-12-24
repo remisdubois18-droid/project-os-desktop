@@ -64,6 +64,8 @@ import { KanbanColumnDialogs } from './KanbanColumnDialogs';
 import { cardIdOf, useBoardFocus } from './use-board-focus';
 import { useBoardWindows } from './use-board-windows';
 import { useBoardWork } from './use-board-work';
+import { useMoveUndo } from './use-move-undo';
+import { UNDO_HINT } from './kanban-undo-messages';
 import { followMode, layoutFromBoard, useStatusChoice, useStatusDrop } from './use-status-follow';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { KanbanModeNote } from './KanbanModeNote';
@@ -214,6 +216,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       if (byKeyboard.current) focus.claimFocus(itemId);
     },
     onClosed: (itemId) => focus.focusCardSoon(itemId),
+  });
+  const moveUndo = useMoveUndo({
+    projectId: ctx.project.id,
+    viewKey: view.key,
+    active: !moveLocked,
+    say: setLive,
+    info: (text) => toast.success(text, { group: 'kanban-move' }),
+    error: (title, lines) => toast.error(title, lines),
+    onBack: (itemId) => {
+      if (byKeyboard.current) focus.claimFocus(itemId);
+    },
   });
   // Le composant est réutilisé d'un tableau à l'autre du même projet : l'annonce, le focus en attente et les gestes commencés sur le premier
   // ne restent pas dans le second (D3, K-LIBRE leçon 6). Les fenêtres et les écritures en cours se referment d'elles-mêmes.
@@ -388,7 +401,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   const scope: BoardScope = { projectId: ctx.project.id, view, def, allItems: ctx.items, items, board, visibleBoard, visibleIds, archive, statusLayout, columns, shownColumns, doneIds, intakeKey, moveLocked, toast, setLive };
   const drag: CardDrag = { dragging, setDragging, setOver, setDrop, pointerY };
-  const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say });
+  const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, undo: moveUndo });
   const { onDragOverColumn, onDrop, onCardKey } = moves;
   const inGrid = grid && gridMoves(scope, { grid, ctx: axisCtx, moves, drag, source: dragSource, closedLanes: lanesFold.ids, cardCell: focus.cardCell });
   const { arrangeColumns, moveNow } = arrangeGestures(scope, { busy: work.arranging, setBusy: (arranging) => setWork({ arranging }), focusUi });
@@ -983,7 +996,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       </div>
       <DueRepeatLayer projectId={ctx.project.id} viewKey={view.key} def={def} skip={copy} writable={!moveLocked && !copy} />
       <AutomationOpenBanner projectId={ctx.project.id} viewKey={view.key} def={def} skip={copy} writable={!moveLocked && !copy} />
-      {!moveLocked && <p className="kanban-hint small muted">{[KEYBOARD_HINT, lanesAxis ? LANES_HINT : null, filterKeys.keys.enabled ? CARD_KEYS_HINT : null].filter(Boolean).join(' ')}</p>}
+      {!moveLocked && <p className="kanban-hint small muted">{[KEYBOARD_HINT, UNDO_HINT, lanesAxis ? LANES_HINT : null, filterKeys.keys.enabled ? CARD_KEYS_HINT : null].filter(Boolean).join(' ')}</p>}
       {foldedNow.size > 0 && (
         <p className="kanban-fold-help small muted" data-testid="kanban-fold-help">
           {FOLD_HELP}

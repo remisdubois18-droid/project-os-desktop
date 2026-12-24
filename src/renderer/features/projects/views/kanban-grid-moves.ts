@@ -45,7 +45,7 @@ export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, c
       const plan = planFilteredDrop(to.full, to.shown, item, index);
       if (plan.noop && changes.length === 0) return false;
       const column = grid.columns.find((c) => c.key === to.column)?.board ?? null;
-      return await moves.commit({ item, column, plan, label: cellLabel(grid, to), also: changes.length > 0 ? { write: (call, card) => writeChanges(call, card, changes), written: () => publishChanges(scope.projectId, item.id, changes) } : undefined });
+      return await moves.commit({ item, column, plan, label: cellLabel(grid, to), also: changes.length > 0 ? { write: (call, card) => writeChanges(call, card, changes), written: () => publishChanges(scope.projectId, item.id, changes), changes } : undefined });
     } catch (err) {
       moves.failure(err);
       return false;

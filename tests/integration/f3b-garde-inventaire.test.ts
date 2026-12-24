@@ -120,6 +120,8 @@ BY_SERVICE.core!.push('links.update');
 
 // BAO-2 (ajout seul) : `items.setParent` passe par `assertWritable` dans le service (`ItemService.setParent`).
 BY_SERVICE.core!.push('items.setParent');
+// D-605 (ajout seul) : `items.undoTransition` passe par `assertWritable` dans le service (`ItemService.undoTransition`).
+BY_SERVICE.core!.push('items.undoTransition');
 
 // D-333 (ajout seul) : `items.setProgress` passe par `assertWritable` dans le service (`ItemService.setProgress`).
 BY_SERVICE.core!.push('items.setProgress');
