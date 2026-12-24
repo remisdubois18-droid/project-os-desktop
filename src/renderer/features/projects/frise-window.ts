@@ -36,6 +36,20 @@ export function friseWindow(spans: readonly FriseSpan[], today: string): FriseWi
   return { from, days: weeks * WEEK, marks: Array.from({ length: Math.ceil(weeks / step) }, (_, i) => addDays(from, i * step * WEEK)) };
 }
 
+/** Largeur prise par une date et par le mot « Aujourd’hui », en part de la frise (environ 90 px et 50 px sur 450). */
+const ROOM_BEFORE = 20;
+const ROOM_AFTER = 12;
+
+/** Lundis à écrire en tête : ceux qui ne toucheraient pas le mot « Aujourd’hui ». Une date s'écrit à droite de son repère : elle
+ *  demande plus de place avant ce mot qu'après. */
+export function axisMarks(w: FriseWindow, today: string): string[] {
+  const now = frisePlace(w, today);
+  return w.marks.filter((m) => {
+    const gap = frisePlace(w, m) - now;
+    return gap < 0 ? -gap >= ROOM_BEFORE : gap >= ROOM_AFTER;
+  });
+}
+
 /** Place d'un jour dans la fenêtre, de 0 à 100. `end` : la fin de ce jour, et non son début. */
 export function frisePlace(w: FriseWindow, iso: string, end = false): number {
   const day = daysBetween(w.from, iso) + (end ? 1 : 0);
