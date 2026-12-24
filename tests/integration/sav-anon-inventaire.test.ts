@@ -52,6 +52,8 @@ const TABLES_FIGEES = [
   'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies',
   'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
+  // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
+  'connector_channels', 'connector_channel_sends',
   // Vagues D-258 et D-259 (intégration D-260).
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
@@ -222,6 +224,27 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     decision_confirmation: ETAT,
     mode: ETAT,
     policy: libre('JSON de la politique appliquée, avec le nom de son auteur (compte connu : remplacé)'),
+  },
+  connector_channels: {
+    id: ID,
+    project_id: ID,
+    tool: ETAT,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
+  connector_channel_sends: {
+    id: ID,
+    channel_id: ID,
+    project_id: ID,
+    at: DATE,
+    kind: ETAT,
+    item_id: ID,
+    size: SHA,
+    content_sha256: SHA,
+    outcome: ETAT,
+    error: technique('phrase du produit : jamais la réponse de l’outil ni l’adresse du canal'),
   },
   connector_mail_accounts: {
     id: ID,

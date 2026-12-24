@@ -836,3 +836,28 @@ Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez 
   « Administration » ni « Réunion — résumé ». Il ne couvre pas la transcription audio, qui a son propre accord.
 - **Sans assistant, rien ne change.** Aucune IA n’est nécessaire ; tout le reste de l’application fonctionne sans
   connexion.
+
+## Envoyer un message dans un canal de discussion
+
+Project OS peut écrire dans un canal de Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Il ne lit
+jamais le canal. Ces envois sont **testés sur serveur simulé** : faites un premier essai dans un canal de test.
+
+1. Dans l’outil, créez l’adresse d’un **webhook entrant** pour le canal. Dans Teams, c’est un flux « Workflows » : les
+   anciens connecteurs Office 365 sont arrêtés depuis mai 2026. Votre service informatique peut devoir l’autoriser.
+2. Section **Connecteurs**, **Nouvelle connexion**, « Un canal de discussion ». Choisissez le projet et l’outil, nommez le
+   canal, collez l’adresse, puis **Relier le canal**.
+3. Dans le projet, **Envoyer dans un canal…** paraît à trois endroits : **Communications** (point d’avancement ou texte
+   libre), une réunion dont le compte rendu est publié, la fiche d’un élément.
+4. **Voir le message** montre ce qui sera publié. Cochez votre accord, puis **Envoyer**.
+
+**L’adresse est un mot de passe** : qui la connaît peut écrire dans le canal. Elle reste dans le coffre de ce poste et n’est
+plus jamais montrée. Le canal n’existe que sur ce poste : chaque personne relie le sien. Si l’adresse a fuité, supprimez le
+webhook dans l’outil, puis **Remplacer l’adresse**.
+
+**Ce qui part.** Le point d’avancement donne ce qui est bloqué, en retard, et les cinq prochains jalons. Le compte rendu
+donne le résumé, les décisions et les actions ; jamais les présences ni les notes de séance. Un message trop long est
+raccourci, et l’aperçu le dit ; votre texte libre, lui, n’est jamais coupé.
+
+**Limites.** Un titre qui contient « @channel » ou « @everyone » ne prévient personne : la mention est neutralisée. Aucun
+envoi n’est automatique. Après une coupure, Project OS dit « issue inconnue » : regardez le canal avant de recommencer. La
+trace garde la date, l’auteur et le résultat, pas le texte.

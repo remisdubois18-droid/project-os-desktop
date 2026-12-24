@@ -23,6 +23,7 @@
 import { z } from 'zod';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
+import { connectorsCanauxParams, type ConnectorsCanauxResults } from './connectors-canaux';
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
 
 /** Genres de connecteur : tableur d'échange bidirectionnel (CSV ou classeur XLSX, écart EC-30) et agenda sortant (fichier ICS, RFC 5545). */
@@ -548,6 +549,8 @@ export const connectorsParams = {
   'connectors.m365PlannerPreview': z.strictObject(m365PlannerInput),
   /** Reprise confirmée des tâches retenues : actions créées tout ou rien ; une tâche déjà reprise dans ce projet est refusée. */
   'connectors.m365PlannerImport': z.strictObject({ ...m365PlannerInput, taskIds: z.array(graphIdParam).min(1).max(500), fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /* Canaux de discussion (D-588). */
+  ...connectorsCanauxParams,
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -851,7 +854,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults {
+export interface ConnectorsResults extends ConnectorsCanauxResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;

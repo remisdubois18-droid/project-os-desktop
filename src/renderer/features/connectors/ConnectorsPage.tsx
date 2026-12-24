@@ -18,6 +18,7 @@ import { SYNC_FAILURE_LABELS, connectionFacts } from './labels';
 import { MailPanel } from './MailPanel';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu de l'espace (messagerie du projet et Outlook).
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
+import { ChannelsPanel } from './channels/ChannelsPanel';
 import { MicrosoftPanel } from './microsoft';
 import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
@@ -25,7 +26,7 @@ import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 import { plural } from '../../components/text';
 
-type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-channel' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
 
 /**
  * Audit de simplicité (S4, D-450) : un seul bouton « Nouvelle connexion », qui demande d'abord ce que l'on relie. Le
@@ -36,9 +37,10 @@ export const NEW_CONNECTION_GENRES = [
   { mode: 'new', label: 'Un fichier ou un outil (tableur, agenda, GitHub, Jira…)' },
   { mode: 'new-mail', label: 'Un compte de messagerie' },
   { mode: 'new-m365', label: 'Un compte Microsoft 365' },
+  { mode: 'new-channel', label: 'Un canal de discussion (Teams, Slack…)' },
 ] as const;
 
-function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: 'new' | 'new-mail' | 'new-m365') => void }) {
+function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: (typeof NEW_CONNECTION_GENRES)[number]['mode']) => void }) {
   const uid = useId();
   return (
     <fieldset className="connectors-fieldset connectors-new-genre" data-connection-genre>
@@ -109,7 +111,7 @@ export function ConnectorsPage() {
         </Button>
       </header>
 
-      {(mode.kind === 'new' || mode.kind === 'new-mail' || mode.kind === 'new-m365') && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
+      {(mode.kind === 'new' || mode.kind === 'new-mail' || mode.kind === 'new-m365' || mode.kind === 'new-channel') && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
       {mode.kind === 'new' && <ConnectionForm onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
 
       {list.loading && !list.data && <Spinner />}
@@ -252,6 +254,7 @@ export function ConnectorsPage() {
 
       <MailPanel creating={mode.kind === 'new-mail'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-mail' } : { kind: 'none' })} />
       <MicrosoftPanel creating={mode.kind === 'new-m365'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-m365' } : { kind: 'none' })} />
+      <ChannelsPanel creating={mode.kind === 'new-channel'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-channel' } : { kind: 'none' })} />
       {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}
       <OtherActions label="Texte d’envoi des comptes rendus">
         <MinutesPhraseSettings level="workspace" />
