@@ -74,6 +74,14 @@ export function projectChanges(p: ProjectWeek, draft: Draft): DraftChanges {
   return draftChanges(p.week, free);
 }
 
+/** Une saisie à perdre : au moins une case changée, ou illisible, dans un projet qui se modifie. */
+export function anyChange(projects: readonly ProjectWeek[], drafts: Drafts): boolean {
+  return projects.some((p) => {
+    const c = projectChanges(p, drafts.get(p.projectId) ?? NO_DRAFT);
+    return c.entries.length + c.invalid.length > 0;
+  });
+}
+
 /** Cases vidées qui portent une note enregistrée : retirer le temps retire aussi sa note — dit avant l'envoi. */
 export function noteRemovals(p: ProjectWeek, changes: Pick<DraftChanges, 'entries'>): { ref: string; title: string; day: string }[] {
   return changes.entries.flatMap((e) => {
