@@ -67,6 +67,10 @@
   margin: 0 0 6px;
   font-size: var(--size-body);
 }
+/* Un titre ou une ligne de boutons ne touche jamais ce qui précède. */
+.diagrams-panel h3:not(:first-child) { margin-top: 18px; }
+.diagrams-panel > .diagrams-row-inline { flex-wrap: wrap; margin-top: 8px; }
+.diagrams-panel > details { margin-top: 10px; }
 .diagrams-plan {
   list-style: none;
   margin: 0;

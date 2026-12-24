@@ -20,7 +20,7 @@ export interface AgendaCaldav {
     /** Prochaine écriture : `after` = faite puis connexion coupée ; `before` = coupée sans rien faire. */
     cutWrite: 'after' | 'before' | null;
     /** Appelé avant chaque écriture (modification concurrente). */
-    beforeWrite: ((path: string) => void) | null;
+    beforeWrite: ((path: string) => void | Promise<void>) | null;
     /** Réponse de `calendar-query` coupée au milieu. */
     truncate: boolean;
     readOnly: boolean;
@@ -97,7 +97,7 @@ export async function startAgendaCaldav(): Promise<AgendaCaldav> {
       return r ? end(200, r.text, { etag: r.etag, 'content-type': 'text/calendar' }) : end(404);
     }
     if (method === 'PUT' || method === 'DELETE') {
-      sim.options.beforeWrite?.(path);
+      await sim.options.beforeWrite?.(path);
       const cut = sim.options.cutWrite;
       sim.options.cutWrite = null;
       if (cut === 'before') return void req.socket.destroy();

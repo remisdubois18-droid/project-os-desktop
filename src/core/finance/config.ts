@@ -68,6 +68,7 @@ export const WorkloadConfigSchema = z.strictObject({
   types: z.array(WorkloadTypeConfigSchema).min(1, 'Au moins un type d’élément portant une charge.').max(20),
   period: z.enum(WORKLOAD_PERIODS),
   unit: z.string().trim().min(1, 'Unité de charge obligatoire.').max(20),
+  /** Sans effet depuis D-265 (la charge ne compte que ce qui reste à faire) ; encore accepté dans les méthodes qui le portent. */
   includeDone: z.boolean().optional(),
 });
 

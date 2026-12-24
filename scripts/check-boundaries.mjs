@@ -78,6 +78,8 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : une suite préférée à celle d'ici retire de l'historique affiché les lignes de l'autre, par la même levée des protections que
   // l'effacement définitif.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge.ts', names: ['purgeableFile', 'withProtectionsLifted'] },
+  // D-559 (G-planning-1) : annuler un import retire la référence du planning qu'il a créée, par la même levée des protections.
+  { from: 'backend/modules/core/baselines.ts', to: 'backend/modules/trash/purge.ts', names: ['withProtectionsLifted'] },
   // D-485 : les fichiers d'un élément supprimé pour de bon dans la suite reprise partent par la liste d'effacement de la corbeille.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
@@ -181,6 +183,12 @@ function guideTextAllowed(layer, fromFile, spec, file) {
   const target = resolve(dirname(file), spec.slice(0, -'?raw'.length));
   return dirname(target) === GUIDE_DIR && target.endsWith('.md');
 }
+// `import.meta.glob` (Vite) importe par motif, sans nom de fichier : permis seulement pour les chapitres du guide, texte seul.
+const GLOB_RE = /\bimport\.meta\.glob\b[^(]*\(([^)]*)\)/g;
+function guideGlobAllowed(layer, fromFile, args, file) {
+  const m = /^\s*'([^']+)'\s*,\s*\{[^}]*\bquery:\s*'\?raw'/.exec(args);
+  return m !== null && guideTextAllowed(layer, fromFile, `${m[1]}?raw`, file);
+}
 const NAMED_IMPORT = /^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]+['"]/;
 /** Noms réellement importés par exception (`from → to` → noms) : une exception ou un nom jamais servi est signalé. */
 const exceptionUse = new Map();
@@ -242,6 +250,9 @@ for (const file of walk(ROOT)) {
   const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   if (layer === 'core') {
     for (const g of CORE_FORBIDDEN_GLOBALS) if (g.test(code)) errors.push(`${relative('.', file)} : le noyau pur ne doit pas utiliser ${g}`);
+  }
+  for (const m of code.matchAll(GLOB_RE)) {
+    if (!guideGlobAllowed(layer, segments(file).join('/'), m[1], file)) errors.push(`${relative('.', file)} : \`import.meta.glob\` n'est permis que dans l'Aide, pour les chapitres du guide (texte seul)`);
   }
   for (const m of code.matchAll(IMPORT_RE)) {
     const spec = m[1] ?? m[2] ?? m[3] ?? m[4];

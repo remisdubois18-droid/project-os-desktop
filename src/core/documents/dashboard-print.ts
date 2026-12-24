@@ -303,10 +303,15 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
     }
     case 'prochaine-reunion':
       return [c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date')];
-    case 'prochain-jalon':
-      return [milestoneTable(input)];
+    case 'prochain-jalon': {
+      // Règle de l'écran : un jalon dont la date est passée est dit pour un projet actif, avant le prochain.
+      const late = input.projectActive ? c.lateMilestones : [];
+      return [...(late.length > 0 ? [entries(counted('Jalons dépassés', late.length), late, 'Date')] : []), milestoneTable(input)];
+    }
     case 'retards':
       return [entries(counted('En retard', c.overdue.length), c.overdue, 'Échéance')];
+    case 'a-venir':
+      return [entries(counted('À venir', c.upcoming.length), c.upcoming, 'Échéance')];
     case 'blocages':
       return [entries(counted('Blocages', c.blocked.length), c.blocked, 'Échéance')];
     case 'decisions':

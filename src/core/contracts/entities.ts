@@ -334,8 +334,8 @@ export interface MigrationPlan {
   }[];
   /** Objets qui ne respecteraient pas un contrôle bloquant de la nouvelle version. */
   ruleViolations: { itemId: Id; ref: string; messages: string[] }[];
-  /** Valeurs qui seraient perdues (conservées dans l'instantané et l'historique). */
-  dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown }[];
+  /** Valeurs qui seraient perdues (conservées dans l'instantané et l'historique) ; `shown` : la valeur telle qu'elle se lit à l'écran. */
+  dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown; shown?: string }[];
   /** Motifs empêchant la migration. */
   blocking: string[];
   /**
@@ -354,6 +354,15 @@ export interface MigrationPlan {
    * Absent d'une réponse d'une version plus ancienne.
    */
   impacts?: string[];
+  /** Ce qui marche aujourd'hui et que la version visée arrête, sans rien supprimer. Absent d'une réponse d'une version plus ancienne. */
+  stops?: MigrationStop[];
+}
+
+/** Automatisme du projet (D-603) ou tableau ajouté (D-606) qui ne servira plus après le changement de version, et pourquoi. */
+export interface MigrationStop {
+  kind: 'flow' | 'board';
+  name: string;
+  why: string;
 }
 
 /** Ce qu'une personne décide d'un élément resté derrière le projet. */
@@ -406,6 +415,8 @@ export interface MigrationRecord {
   revertedBy: string | null;
   /** Vrai si aucune modification n'a eu lieu depuis : le retour arrière est possible. */
   revertible: boolean;
+  /** Personnes retirées de la liste depuis, que le retour arrière y remettrait avec leurs valeurs ; absent : aucune. */
+  peopleBack?: string[];
 }
 
 /* ------------------------------------------------------------------ Objets */

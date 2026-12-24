@@ -67,8 +67,8 @@ describe('alertes', () => {
     const annule = item('marche', { date_fin: '2026-12-01', preavis_jours: 30 }, 'annule');
     const a = alertsOf(d, [proche, loin, passe, solde, annule]);
     expect(a).toEqual([
-      { level: 'warning', kind: 'notice', itemId: proche.id, message: 'X-1 « Objet 1 » : date limite de préavis le 2026-11-29, dans 10 jours du calendrier.' },
-      { level: 'danger', kind: 'notice', itemId: passe.id, message: 'X-3 « Objet 3 » : date limite de préavis passée (2026-11-01).' },
+      { level: 'warning', kind: 'notice', itemId: proche.id, message: 'X-1 « Objet 1 » : date limite de préavis le 29/11/2026, dans 10 jours du calendrier.' },
+      { level: 'danger', kind: 'notice', itemId: passe.id, message: 'X-3 « Objet 3 » : date limite de préavis passée (01/11/2026).' },
     ]);
     // Sans horizon : la limite passée seule est signalée.
     expect(alertsOf(base, [proche, passe]).map((x) => x.itemId)).toEqual([passe.id]);

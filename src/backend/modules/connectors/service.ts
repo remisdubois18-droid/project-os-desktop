@@ -35,9 +35,10 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages, type ErrorCode } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { buildIcs, buildSheetFile, policyVerdict, serverNotice, sheetText, countRows, itemValue, planCalendar, planSheetSync, writtenDuplicateKeys, settleReferences, settleCreations, explainCreationClashes, columnIndex, predictedItem, type CalendarLinkBase, type PlannedSheetRow, type SheetLink, type TargetValue } from '../../../core/connectors';
-import { toIsoDate } from '../../../core/domain/dates';
+import { toIsoDate, formatDateFr } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { SOURCE_CELL_MAX } from '../../../core/connectors/descriptor';
+import { LOOKUP_DESCRIPTORS } from '../../../core/connectors/descriptors/index';
 import { findType } from '../../../core/domain/method-model';
 import { formatCount } from '../../../core/imports/csv';
 import { removeWorkDirectory } from '../../util/files';
@@ -50,6 +51,7 @@ import { requireRev } from '../core/errors';
 import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
 import { remotePut, remoteRestore } from './remote';
 import { backupFileName, DEFAULT_SHEET_NAME, encodeExchange, exchangeFormat, readBytes, readExchange, readExchangeBytes, renderWorkbook, truncatedSheetProblem, writeExchange, type ExchangeFile, type ExchangeFormat } from './files';
+import { PROJECT_TRASHED_PHRASE, isProjectTrashed } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 import { type Analysis, type ApplyIo, type ApplyParams, CONNECTOR_SYNC_ENTITY, type ConnectionRow, DeferredFailure, DryRun, EMPTY_COUNTS, INCOMING_MANUAL, type LinkRow, POLICY_WITHOUT_ACCOUNT, type RenderedSheet, RollbackSimulation, SOURCE_MANUAL, type Snapshot, type WriteAccount, calendarSheet, fileNameOf, formulaProblem, incomingCalendar, pathPart, publicRow, readIncomingCalendar, removedRowProblem, sameBytes, verdictCounts } from './service-support';
 import { ConnectorSettings } from './service-settings';
@@ -124,10 +126,11 @@ export class ConnectorService extends ConnectorSettings {
     const summary = this.summary(conn);
     const fileName = fileNameOf(conn.file_path);
     const writable = project.status === 'active';
-    // Contrôle refait à chaque analyse (donc à chaque application) : le dossier a pu changer depuis la création.
-    const insideWorkspace = !remote && isWithinDirectory(this.s.info.directory, conn.file_path)
-      ? ['Le fichier d’échange se trouve désormais dans le dossier de l’Espace de travail (lien ou dossier déplacé) : rien n’est écrit. Choisissez un fichier hors de l’Espace de travail.']
-      : [];
+    // Contrôles refaits à chaque analyse (donc à chaque application) : le projet et le dossier ont pu changer depuis la création.
+    const refusals = isProjectTrashed(project) ? [PROJECT_TRASHED_PHRASE] : [];
+    if (!remote && isWithinDirectory(this.s.info.directory, conn.file_path)) {
+      refusals.push('Le fichier d’échange se trouve désormais dans le dossier de l’Espace de travail (lien ou dossier déplacé) : rien n’est écrit. Choisissez un fichier hors de l’Espace de travail.');
+    }
     let result: Analysis;
 
     if ('spreadsheet' in cfg || incoming) {
@@ -165,7 +168,8 @@ export class ConnectorService extends ConnectorSettings {
         table: problems.length ? { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } : agenda?.table ?? reading?.table ?? file?.table ?? null,
         unreadable: problems.length > 0,
         items,
-        links: links.map((l) => ({ itemId: l.item_id!, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) })),
+        links: links.flatMap((l) => (l.item_id === null ? [] : [{ itemId: l.item_id, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) }])),
+        erasedKeys: links.flatMap((l) => (l.item_id === null && l.row_key !== null ? [l.row_key] : [])),
         // Outil connecté remplacé (D-310 Q9) : un objet encore suivi par une autre connexion active n'est pas rapproché par titre.
         ...(isSrc ? { followedElsewhere: this.followedElsewhere(conn) } : {}),
         projectLinks: this.s.links.list({ projectId: project.id }),
@@ -176,7 +180,7 @@ export class ConnectorService extends ConnectorSettings {
         fileName,
         currentPhase: project.currentPhase,
       });
-      const allProblems = [...insideWorkspace, ...problems, ...plan.problems];
+      const allProblems = [...refusals, ...problems, ...plan.problems];
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
       if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
@@ -243,6 +247,7 @@ export class ConnectorService extends ConnectorSettings {
         }
       }
       const remoteSource = isSrc ? this.remoteOf(conn)?.source : undefined;
+      const lookup = !!remoteSource && LOOKUP_DESCRIPTORS.has(remoteSource.descriptor);
       result = {
         conn,
         project,
@@ -293,7 +298,10 @@ export class ConnectorService extends ConnectorSettings {
             dataRows: agenda?.table.rows.length ?? file?.table.rows.length ?? 0,
             changedOutside: !!(lastApplied?.file_after && (agenda || file) && lastApplied.file_after !== (agenda?.sha256 ?? file?.sha256)),
           },
-          rows: rows.map(publicRow),
+          rows: rows.map((r) => {
+            const remoteId = lookup && r.fileIndex !== null ? reading?.table.rows[r.fileIndex]?.cells[0] : undefined;
+            return { ...publicRow(r), ...(remoteId ? { remoteId } : {}) };
+          }),
           valueChoices: plan.valueChoices,
           counts: allProblems.length ? EMPTY_COUNTS : counts,
           decisionsTaken: allProblems.length ? 0 : decisionsTaken,
@@ -314,7 +322,7 @@ export class ConnectorService extends ConnectorSettings {
     } else {
       const config = cfg.calendar;
       if (config.direction === 'incoming') throw new PosError('INTERNAL', 'Configuration entrante sans plan.');
-      const problems: string[] = [...insideWorkspace];
+      const problems: string[] = [...refusals];
       if (!writable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
       let bytes: Uint8Array | null = null;
       try {
@@ -600,7 +608,7 @@ export class ConnectorService extends ConnectorSettings {
             summary:
               this.summaryText(a, counts, pending) +
               (decisionConfirmation ? ` — dont ${plural(decisionConfirmation.count, 'décision arrivant', 'décisions arrivant')} dans un état terminé, confirmation distincte de ${decisionConfirmation.confirmedBy}` : '') +
-              (policyApplied ? ` — appliquée sans confirmation selon la politique configurée par ${policyApplied.configuredBy} le ${policyApplied.configuredAt.slice(0, 10)}` : ''),
+              (policyApplied ? ` — appliquée sans confirmation selon la politique configurée par ${policyApplied.configuredBy} le ${formatDateFr(toIsoDate(new Date(policyApplied.configuredAt)))}` : ''),
             connectionId: a.conn.id,
             counts,
             fileBefore: a.fileSha,
@@ -671,7 +679,7 @@ export class ConnectorService extends ConnectorSettings {
       if (sheet!.incomingUids && !sourceUid) throw new PosError('INTERNAL', 'UID absent du lien entrant : synchronisation annulée.');
       this.s.db.run(
         `INSERT INTO connector_links (connection_id, entry_key, item_id, row_key, base, sync_id) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (connection_id, entry_key) DO UPDATE SET row_key = excluded.row_key, base = excluded.base, sync_id = excluded.sync_id`,
+         ON CONFLICT (connection_id, entry_key) DO UPDATE SET item_id = excluded.item_id, row_key = excluded.row_key, base = excluded.base, sync_id = excluded.sync_id`,
         conn.id,
         sourceUid ?? item.id,
         item.id,

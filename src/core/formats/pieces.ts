@@ -29,11 +29,11 @@ export const PIECES_FORMATS: readonly FormatDeclaration[] = [
     format: 'one', module: 'documents',
     operations: {
       import: { state: 'covered', fidelity: 1,
-        partial: 'Sections textuelles ONE sur Linux x64 avec lecteur préparé et sonde concluante ; Windows et ONEPKG non qualifiés.',
+        partial: 'Texte des sections .one, si le lecteur OneNote est disponible sur ce poste ; fichiers .onepkg non lus.',
         proofs: ['tests/integration/documents-one.test.ts'],
         detail: 'pages Unicode et tableau fictifs lus par le moteur existant audité, original binaire conservé à l’identique, texte indexé et versions contrôlées ; aucune lecture silencieusement vide' },
       preview: { state: 'covered', fidelity: 1,
-        partial: 'Texte des pages seulement sur Linux x64 avec lecteur préparé ; mise en forme et pièces jointes non rendues.',
+        partial: 'Texte des pages, si le lecteur OneNote est disponible sur ce poste ; mise en forme et pièces jointes non rendues.',
         proofs: ['tests/integration/documents-one.test.ts'],
         detail: 'paragraphes par page, ordre et niveaux conservés ; tableau aplati avec perte annoncée, texte échappé dans l’interface ; contenu non pris en charge refusé sans aperçu tronqué' },
     },

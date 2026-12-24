@@ -119,7 +119,8 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     setup({ profile: 'Bruno' });
     const w = await loadMyWork(currentPerson);
     expect(hasMine(w, ['overdue'])).toBe(true);
-    expect(hasMine(w, ['decisions'])).toBe(false); // seule la décision (non désignée) serait affichée
+    expect(hasMine(w, ['decisions'])).toBe(true); // décision à son nom (rôle « responsable », tout type)
+    expect(hasMine(w, ['meetings-week'])).toBe(false); // m1 : « Bruno D. » ≠ « Bruno »
   });
 
   it('réunion source à la corbeille : aucune phrase d’incomplétude ; une vraie lecture en échec est dite', async () => {

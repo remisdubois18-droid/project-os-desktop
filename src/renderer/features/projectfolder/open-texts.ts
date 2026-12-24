@@ -4,6 +4,7 @@
  */
 import type { FolderContinuation, FolderOpened, FolderProject, FolderStranger, FolderTaken } from '../../../core/contracts/project-copy';
 import { PROJECT_FOLDER_MARKER } from '../../../core/contracts/project-folder';
+import { MOTIVE_LENGTH, RELAY_LIMITS } from '../../../core/contracts/project-relay';
 import { plural } from '../../../core/domain/text';
 
 type DateText = (iso: string) => string;
@@ -42,6 +43,9 @@ export const NO_PROOF = [
   'Ouvrez cet Espace de travail sur l’autre ordinateur, puis créez sa clé de secours dans « Paramètres », « Coffre à mots de passe ».',
   'S’il est perdu, restaurez une de ses sauvegardes. Les documents du dossier se lisent toujours.',
 ];
+
+/** Projet déjà ici : sans preuve, la carte « Dossier du projet » garde la main. `gesture` : le bouton qu'elle montre alors. */
+export const noProofHere = (gesture: string): string => `Sans rien pour l’ouvrir, le projet reste ici. Fermez cette fenêtre, puis cliquez « ${gesture} » dans la carte « Dossier du projet ».`;
 
 export const strangerLines = (s: FolderStranger, date: DateText): string[] => [
   `Une copie de ce projet a été faite le ${date(s.at)} par ${s.name}, sur un ordinateur que cet Espace de travail ne connaît pas.`,
@@ -111,7 +115,9 @@ export const MOTIVE_LEAD = 'Ce dossier sert à un autre Espace de travail. Si vo
 /** La fiche du dossier est déjà passée à cet Espace de travail, et la suite a été coupée. */
 export const BEGUN_LEAD = 'Une reprise de ce dossier a commencé ici et n’est pas allée au bout. Dites de nouveau pourquoi : la première réponse n’a pas été gardée.';
 export const MOTIVE_LABEL = 'Pourquoi reprenez-vous ce projet ?';
-export const MOTIVE_HINT = 'De 2 à 500 caractères. Votre réponse est écrite dans le Journal du projet.';
+export const MOTIVE_HINT = `De ${MOTIVE_LENGTH}. Votre réponse est écrite dans le Journal du projet.`;
+/** Le bouton attend la longueur que la reprise accepte (`judgeMotive`), comptée comme elle. */
+export const motiveLongEnough = (motive: string): boolean => [...motive.trim()].length >= RELAY_LIMITS.motiveMin;
 export const TAKE = 'Reprendre ce projet';
 export const TAKING = 'Reprise en cours… Ne débranchez pas le dossier.';
 

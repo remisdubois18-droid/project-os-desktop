@@ -1,7 +1,7 @@
 /**
  * Documents — édition native des documents Word, PowerPoint et Excel et leurs exports (US-053).
  */
-import { statSync, writeFileSync } from '../../util/fs';
+import { lstatSync, statSync, writeFileSync } from '../../util/fs';
 import { basename, extname, join } from 'node:path';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
@@ -35,6 +35,7 @@ import { DocumentShelving } from './shelves';
 import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
 const PAGE_EXTENSION = '.docx';
+const emptyFile = () => new PosError('VALIDATION', 'Ce fichier est vide.');
 /** Octets nuls sans être de l'UTF-16 : une image ou un programme renommé, jamais du texte. */
 const decodedAsBinary = (bytes: Buffer): boolean => !(bytes[0] === 0xff && bytes[1] === 0xfe) && !(bytes[0] === 0xfe && bytes[1] === 0xff) && detectUtf16WithoutBom(bytes) === null && hasNulBytes(bytes);
 
@@ -371,22 +372,33 @@ export abstract class DocumentNative extends DocumentSync {
     let page: ImportedPage;
     if (extension === 'odt') page = this.pageFromOdt(sourcePath);
     else {
-      const bytes = this.readNoFollow(sourcePath, PAGE_FILE_MAX_BYTES, 'Le fichier choisi');
+      const bytes = this.pageBytes(sourcePath, PAGE_FILE_MAX_BYTES);
       if (decodedAsBinary(bytes)) throw new PosError('VALIDATION', 'Ce fichier ne contient pas de texte lisible.');
       const { text } = decodeBytes(bytes);
+      if (!text.trim()) throw emptyFile();
       if (extension === 'txt') page = pageFromText(text);
       else if (extension === 'html' || extension === 'htm') {
         const { root, title } = parseHtml(text);
         page = pageFromTree(root, title);
       } else page = pageFromMarkdown(text);
     }
+    if (page.blocks.length === 0 && page.title === null) throw new PosError('VALIDATION', 'Ce fichier ne contient aucun texte à reprendre.');
     const refusal = pageTooLong(page.blocks);
     if (refusal) throw new PosError('VALIDATION', refusal);
     return { ...page, fileName: basename(sourcePath) };
   }
 
+  /** Octets du fichier choisi. Sa taille est jugée d'abord, pour dire la limite ; la lecture la contrôle de nouveau. */
+  private pageBytes(sourcePath: string, max: number): Buffer {
+    const found = lstatSync(sourcePath, { throwIfNoEntry: false });
+    if (found?.isFile() && found.size > max) throw new PosError('VALIDATION', `Ce fichier dépasse ${max / 1024 / 1024} Mio. Partagez-le en plusieurs fichiers, puis recommencez.`);
+    const bytes = this.readNoFollow(sourcePath, max, 'Le fichier choisi');
+    if (bytes.length === 0) throw emptyFile();
+    return bytes;
+  }
+
   private pageFromOdt(sourcePath: string): ImportedPage {
-    if (this.readNoFollow(sourcePath, PAGE_PACKAGE_MAX_BYTES, 'Le fichier choisi').length === 0) throw invalidOdt('fichier vide');
+    this.pageBytes(sourcePath, PAGE_PACKAGE_MAX_BYTES);
     const entries = readPackageEntries(sourcePath, invalidOdt, ['content.xml']);
     const root = (name: string) => {
       const entry = entries.find((e) => e.name === name);

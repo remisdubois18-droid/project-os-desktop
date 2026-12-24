@@ -22,6 +22,7 @@ import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
+import { afterLeaveGuards } from '../../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner } from '../../../components/ui';
 import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
@@ -179,7 +180,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       lastPicked.current = id;
     },
     check: (item, done) => void tasks.check([item], done),
-    edit: (row, column) => setEditing({ row, column }),
+    // Une case dont la valeur a été refusée garde son texte : en ouvrir une autre demande d'abord.
+    edit: (row, column) => (editing ? afterLeaveGuards(() => setEditing({ row, column })) : setEditing({ row, column })),
     save: (item, { column, value, from }) => {
       if (column === 'state') return tasks.status([item], String(value), typeof from === 'string' ? from : undefined);
       const label = `« ${viewColumn(def, view, column).label} » changé`;
@@ -233,7 +235,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
               Masquer les éléments terminés ou annulés
             </label>
-            <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
+            {/* Le nombre du projet est déjà sous son nom : celui de la liste n'est écrit que s'il diffère. */}
+            {(copy || rows.length !== ctx.items.length) && <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>}
             {!copy && (
               <Button size="sm" aria-haspopup="dialog" onClick={() => setDialog(true)}>
                 Affichage…

@@ -10,7 +10,7 @@ import { rateText, REMOVED_PERSON_LABEL } from '../../../core/resources';
 export const RESOURCES_TAB_LABEL = 'Ressources';
 
 export const RESOURCES_INTRO =
-  'Cet onglet sert à prévoir une charge et un coût : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne.';
+  'Cette rubrique sert à prévoir une charge et un coût : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne.';
 
 export const RESOURCES_STATION_NOTE =
   'Les taux restent toujours sur cet ordinateur. Les affectations suivent un projet partagé avec votre équipe, mais elles ne sont pas dans le fichier d’un projet : passé à quelqu’un par fichier, il arrive sans elles.';

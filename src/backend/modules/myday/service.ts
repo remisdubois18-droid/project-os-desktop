@@ -6,6 +6,7 @@ import type { DayEntry, DayKind, MyDay, OwnTask, PlannedItem, RunningTimer } fro
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { newId } from '../../../core/domain/ids';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -156,10 +157,14 @@ export class MyDayService {
   /* ---------------------------------------------------------------- lectures internes */
 
   private timer(): RunningTimer | null {
-    const row = this.s.db.get<{ item_id: string; started_at: string }>('SELECT item_id, started_at FROM myday_timer');
-    const item = row ? this.plannedItem(row.item_id, new Map()) : null;
-    // Élément supprimé ou projet clos depuis : le minuteur n'a plus d'objet et ne se montre plus.
-    return row && item ? { itemId: row.item_id, projectId: item.projectId, projectName: item.projectName, ref: item.ref, title: item.title, startedAt: row.started_at } : null;
+    const row = this.s.db.get<{ item_id: string; started_at: string; project_id: string; ref: string; title: string; deleted_at: string | null }>(
+      'SELECT t.item_id, t.started_at, i.project_id, i.ref, i.title, i.deleted_at FROM myday_timer t JOIN items i ON i.id = t.item_id',
+    );
+    if (!row) return null;
+    const project = this.s.projects.get(row.project_id);
+    // Le projet d'abord : tant qu'il est arrêté, son élément ne se restaure pas.
+    const blocked = project.deletedAt ? 'project-trashed' : project.status !== 'active' ? 'project-closed' : row.deleted_at !== null ? 'item-trashed' : null;
+    return { itemId: row.item_id, projectId: row.project_id, projectName: project.name, ref: row.ref, title: row.title, startedAt: row.started_at, blocked };
   }
 
   private plannedItem(id: string, projects: Map<string, { project: Project; def: MethodDefinition } | null>): PlannedItem | null {
@@ -183,7 +188,7 @@ export class MyDayService {
       title: item.title,
       typeKey: item.typeKey,
       dueOn: typeof value === 'string' ? value : null,
-      closed: category === 'done' || category === 'cancelled',
+      closed: category === 'done' || category === 'cancelled' || (cardHasDoneBox(home.def, item.typeKey) && this.s.db.get('SELECT 1 FROM board_done WHERE item_id = ?', id) !== undefined),
     };
   }
 

@@ -206,7 +206,7 @@ export function RaidRiskMatrix({
           {register.explanations.slice(0, 2).map((e, k) => (
             <li key={k}>{e}</li>
           ))}
-          <li>La matrice et la liste portent sur les mêmes risques : ceux de la sélection choisie en haut de l’onglet.</li>
+          <li>La matrice et la liste portent sur les mêmes risques : ceux de la sélection choisie en haut de la page.</li>
         </ul>
       </details>
     </div>

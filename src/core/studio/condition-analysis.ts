@@ -99,6 +99,37 @@ function valueProblem(field: string, value: Scalar, scope: ConditionScope, order
   return null;
 }
 
+/** Conditions simples d'une condition, dans l'ordre d'écriture. */
+function leaves(c: Condition): Condition[] {
+  if (c.op === 'all' || c.op === 'any') return c.conditions.flatMap(leaves);
+  return c.op === 'not' ? leaves(c.condition) : [c];
+}
+
+/** Statut ou choix cité et absent de la méthode ; `words` : « le statut « bloquee » », « le choix « rouge » de « Couleur » ». */
+export interface GoneValue {
+  field: string;
+  value: string;
+  words: string;
+}
+export function goneValues(condition: Condition, scope: Pick<ConditionScope, 'fields' | 'states'>): GoneValue[] {
+  return leaves(condition).flatMap((c) => {
+    if (c.op === 'filled' || c.op === 'linked' || !('field' in c) || 'otherField' in c) return [];
+    const s: ConditionScope = { ...scope, typeLabel: '', fromState: null };
+    const domain = domainOf(c.field, s);
+    if (!domain) return [];
+    return (c.op === 'in' ? c.values : 'value' in c ? [c.value] : [])
+      // Une valeur vide n'est pas une valeur retirée : rien n'est encore choisi.
+      .filter((v): v is string => typeof v === 'string' && v !== '' && !domain.includes(v))
+      .map((value) => ({ field: c.field, value, words: c.field === 'state' ? `le statut « ${value} »` : `le choix « ${value} » de « ${fieldLabel(c.field, s)} »` }));
+  });
+}
+
+/** Champs cités et absents de la liste donnée. */
+export function unknownFields(condition: Condition, fields: readonly FieldDef[]): string[] {
+  const known = (key: string) => key === 'title' || key === 'state' || fields.some((f) => f.key === key);
+  return leaves(condition).flatMap((c) => (c.op === 'linked' || !('field' in c) ? [] : [c.field, ...('otherField' in c ? [c.otherField] : [])])).filter((k) => !known(k));
+}
+
 function cmp(a: number | string, b: number | string): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   const sa = String(a);

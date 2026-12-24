@@ -53,7 +53,7 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
         Exporter en PDF…
       </Button>
       {/\.docx$/i.test(fileName) && (
-        <Button size="sm" disabled={busy} onClick={() => void exportInternal()} data-export-pdf-internal={version} title="PDF imprimé par Project OS depuis le texte et les tableaux du document, sans LibreOffice ; un document avec image, style ou révision est refusé (utilisez alors « Exporter en PDF… »)">
+        <Button size="sm" disabled={busy} onClick={() => void exportInternal()} data-export-pdf-internal={version} title="PDF imprimé par Project OS, sans LibreOffice : texte, tableaux et images seules sur leur ligne. Une image dans le texte, une mise en forme de Word ou une révision le fait refuser : utilisez alors « Exporter en PDF… »">
           PDF sans LibreOffice…
         </Button>
       )}

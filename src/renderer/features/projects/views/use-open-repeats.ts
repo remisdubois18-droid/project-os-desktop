@@ -1,5 +1,5 @@
 /**
- * Cartes qui se répètent, côté écran (T11c, UC-16, UC-37, UC-42) : à l'**affichage** d'un tableau (la première fois dans cette session pour ce projet),
+ * Cartes qui se répètent, côté écran (T11c, UC-16, UC-37, UC-42) : à l'**affichage** d'un tableau (la première fois dans cette session pour ce tableau),
  * cet écran — sur ce poste seulement — crée la carte des répétitions dont une date est venue (`automation-open.ts`). **Rien ne tourne seul** : pas de
  * minuterie, rien application fermée, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit. Avant d'écrire, tout se lit
  * d'abord : pause du projet, projet clos ou archivé, projet
@@ -18,10 +18,30 @@ import { blockedAtOpening, countedDateSaid, createdAtOpening, dueSaid, incomplet
 import { loadDueDays, STATION } from './use-automations';
 import { readScreenScope } from './use-current-person';
 
-/** Projets dont l'ouverture a déjà été traitée dans cette session d'écran : un tableau rouvert dans la même session ne recommence rien (la clé d'exécution le refuserait de toute façon). */
+/**
+ * Tableaux dont l'ouverture a déjà été traitée dans cette session d'écran : un tableau rouvert dans la même session ne recommence rien (la
+ * clé d'exécution le refuserait de toute façon). Par tableau, pas par projet : une répétition appartient à un tableau, et un projet peut en
+ * avoir plusieurs (D-606).
+ */
 const opened = new Set<string>();
+/** Bandeau d'un tableau quitté pendant l'écriture : ce qu'elle a créé se dit au retour sur ce tableau, jamais sur un autre. */
+const waiting = new Map<string, OpenNote>();
+/** Tableaux à l'écran, et de quoi y montrer un bandeau : la personne a pu quitter la page et y revenir pendant l'écriture. */
+const showing = new Map<string, (note: OpenNote) => void>();
+type Board = { projectId: string; viewKey: string };
+const boardOf = (b: Board): string => `${b.projectId} ${b.viewKey}`;
+/** Montre le bandeau sur son tableau : tout de suite, ou quand la personne y revient. */
+const tell = (b: Board, note: OpenNote): void => {
+  const show = showing.get(boardOf(b));
+  if (show) show(note);
+  else waiting.set(boardOf(b), note);
+};
 /** Essais seulement : repartir d'une session neuve. */
-export const resetOpenedForTests = (): void => opened.clear();
+export const resetOpenedForTests = (): void => {
+  opened.clear();
+  waiting.clear();
+  showing.clear();
+};
 
 export interface OpenNote {
   /** Phrases du bandeau, annoncées (une zone `role="status"`). */
@@ -77,10 +97,16 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
   const [busy, setBusy] = useState(false);
   const live = useRef({ projectId, viewKey, def, skip, writable });
   live.current = { projectId, viewKey, def, skip, writable };
-  // État propre à chaque projet (L6) : rien de l'ancien projet ne reste affiché.
+  // État propre à chaque tableau (L6) : rien de l'ancien ne reste affiché ; ce qui attendait ici se montre.
   useEffect(() => {
-    setNote(null);
+    const board = boardOf({ projectId, viewKey });
+    showing.set(board, setNote);
+    setNote(waiting.get(board) ?? null);
+    waiting.delete(board);
     setBusy(false);
+    return () => {
+      if (showing.get(board) === setNote) showing.delete(board);
+    };
   }, [projectId, viewKey]);
 
   const open = useCallback(async (): Promise<void> => {
@@ -88,7 +114,8 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     try {
       const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
-      if (live.current.projectId !== cur.projectId) return;
+      // Tableau quitté avant d'avoir rien écrit : il aura son ouverture la prochaine fois qu'il s'affiche.
+      if (!showing.has(boardOf(cur))) return void opened.delete(boardOf(cur));
       const today = toIsoDate(new Date());
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '' });
@@ -110,21 +137,22 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       };
       const why = due > 0 ? await blocked() : null;
       if (why !== null) {
-        setNote({ lines: [blockedAtOpening(due, why)], created: [], missed: [] });
+        tell(cur, { lines: [blockedAtOpening(due, why)], created: [], missed: [] });
         return;
       }
+      if (!showing.has(boardOf(cur))) return void opened.delete(boardOf(cur));
       const result = await runOpening(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION });
-      if (live.current.projectId !== cur.projectId) return;
       const lines = linesOf(result, () => '');
-      if (lines.length > 0) setNote({ lines, created: result.created, missed: result.missed });
+      if (lines.length > 0) tell(cur, { lines, created: result.created, missed: result.missed });
     } catch (e) {
-      setNote({ lines: [toApiError(e).message], created: [], missed: [] });
+      tell(cur, { lines: [toApiError(e).message], created: [], missed: [] });
     }
   }, []);
 
   useEffect(() => {
-    if (skip || opened.has(projectId)) return;
-    opened.add(projectId);
+    const board = boardOf({ projectId, viewKey });
+    if (skip || opened.has(board)) return;
+    opened.add(board);
     void open();
   }, [skip, projectId, viewKey, open]);
 
@@ -146,9 +174,9 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
         for (const k of out.kept) kept.push(`${k.ref} : ${k.why}`);
         if (out.failure) kept.push(out.failure);
       }
-      setNote({ lines: [undoneOpening(restored), ...(kept.length > 0 ? [undoKept(kept.length, kept.join(' ; '))] : [])], created: [], missed: note?.missed ?? [] });
+      tell(cur, { lines: [undoneOpening(restored), ...(kept.length > 0 ? [undoKept(kept.length, kept.join(' ; '))] : [])], created: [], missed: note?.missed ?? [] });
     } catch (e) {
-      setNote({ lines: [toApiError(e).message], created: [], missed: note?.missed ?? [] });
+      tell(cur, { lines: [toApiError(e).message], created: [], missed: note?.missed ?? [] });
     } finally {
       setBusy(false);
     }
@@ -168,9 +196,9 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       if (needsDaysForMissed(state.cardRepeats, wanted)) ctx.dueDays = await loadDueDays(today, cur.projectId);
       const out = await createMissed(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION, missed: wanted });
       const lines = missedLinesOf(out);
-      setNote({ lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });
+      tell(cur, { lines: lines.length > 0 ? lines : [missedCreated([])], created: [...(note?.created ?? []), ...out.created], missed: [] });
     } catch (e) {
-      setNote({ lines: [toApiError(e).message], created: note?.created ?? [], missed: [] });
+      tell(cur, { lines: [toApiError(e).message], created: note?.created ?? [], missed: [] });
     } finally {
       setBusy(false);
     }

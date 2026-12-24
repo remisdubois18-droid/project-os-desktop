@@ -91,7 +91,8 @@ export function SharingPage() {
   };
 
   const folderSet = data.folder.data?.folder != null;
-  const hasEntries = (data.list.data?.entries.length ?? 0) > 0;
+  /** Dossier partagé choisi : ce qu'il contient se lit dans la page, « injoignable » et « vide » compris. Sans dossier, rien à lire. */
+  const listShown = folderSet || (data.list.data?.entries.length ?? 0) > 0;
   const openPanel = (
     <OpenProjectPanel
       list={data.list.data}
@@ -143,8 +144,8 @@ export function SharingPage() {
       <ErrorBanner error={relays.error ?? people.signers.error ?? people.self.error} title="Les prêts ou les personnes reconnues n’ont pas pu être lus" />
       {/* Prêts et dons : en vue seulement s'il y en a (S4, rien de vide affiché). */}
       {(relays.data?.length ?? 0) > 0 && <RelaysPanel relays={relays.data} loading={relays.loading} name={name} confirmName={confirmName} reload={relays.reload} />}
-      {/* Projets reçus dans le dossier partagé : en vue dès qu'il y en a un. */}
-      {hasEntries && openPanel}
+      {/* Projets reçus dans le dossier partagé : en vue dès qu'un dossier est choisi, avec « Actualiser ». */}
+      {listShown && openPanel}
       {showSigners(people.signers.data, data.list.data?.entries, people.self.data) && <SignersPanel signers={people.signers.data} self={people.self.data} reload={people.reload} />}
       <details className="sharing-more" data-sharing-more>
         <summary>Autres gestes</summary>
@@ -159,7 +160,7 @@ export function SharingPage() {
             data.name.reload();
           }}
         />
-        {!hasEntries && openPanel}
+        {!listShown && openPanel}
         <ExportProjectSection projects={data.projects.data} />
         <NameBlock status={name} onChange={openChange} />
       </details>

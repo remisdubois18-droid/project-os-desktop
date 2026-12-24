@@ -46,7 +46,7 @@ function decimalKey(value: string): string {
   return `${m[1]}${digits}e${exponent}`;
 }
 export function typedCellDisplay(c: TypedCell): string {
-  if (c === null) return 'NULL (valeur absente)';
+  if (c === null) return 'Valeur absente';
   if (c.kind === 'excluded') return 'Colonne exclue';
   if (c.kind === 'unsupported') return 'Type non représentable';
   if (c.kind === 'text' && c.value === '') return 'Texte vide ("")';

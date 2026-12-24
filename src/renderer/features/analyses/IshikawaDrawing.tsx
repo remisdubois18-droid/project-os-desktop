@@ -5,10 +5,11 @@
  * l'image. Le dessin lit **seulement le contenu validé** : la saisie passe par le nettoyage de l'enregistrement
  * (`cleanIshikawa`) puis par le schéma strict de BAO-22 (`ishikawaSchema`) ; un contenu refusé n'est pas dessiné.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ishikawaDrawing, type IshikawaDrawing as Drawing } from '../../../core/analyses/ishikawa-drawing';
 import { ishikawaSchema, type IshikawaData } from '../../../core/analyses/model';
 import { plural } from '../../../core/domain/text';
+import { Button } from '../../components/ui';
 import { cleanIshikawa } from './analyses-text';
 
 export const DRAWING_SHORTENED_NOTE = 'Un texte trop long est raccourci dans le dessin (« … ») : texte complet dans le tableau.';
@@ -31,6 +32,7 @@ export function validatedIshikawaDrawing(data: IshikawaData): { drawing: Drawing
 
 export function IshikawaDrawing({ data }: { data: IshikawaData }) {
   const result = useMemo(() => validatedIshikawaDrawing(data), [data]);
+  const [full, setFull] = useState(false);
   if (result === null) {
     return (
       <p className="muted" role="status" data-ishikawa="dessin-refuse">
@@ -45,8 +47,11 @@ export function IshikawaDrawing({ data }: { data: IshikawaData }) {
   return (
     <figure className="analyses-dessin-figure" data-ishikawa="dessin">
       <div className="analyses-dessin-scroll">
-        <img src={svgImageSource(drawing.svg)} alt={alt} width={drawing.width} height={drawing.height} className="analyses-dessin-img" />
+        <img src={svgImageSource(drawing.svg)} alt={alt} width={drawing.width} height={drawing.height} className={full ? 'analyses-dessin-img is-full' : 'analyses-dessin-img'} />
       </div>
+      <Button size="sm" aria-pressed={full} onClick={() => setFull(!full)}>
+        Taille réelle
+      </Button>
       <figcaption className="small muted">
         {ISHIKAWA_DRAWING_LIMIT}
         {drawing.shortened && (

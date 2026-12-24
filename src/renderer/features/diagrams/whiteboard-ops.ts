@@ -213,9 +213,10 @@ export function addStroke(model: WhiteboardModel, id: string, points: readonly n
 }
 
 /** Gomme : retire un tracé entier. */
-export function eraseStroke(model: WhiteboardModel, strokeId: string): WhiteboardOpResult {
-  if (!model.strokes.some((s) => s.id === strokeId)) return refuse('Tracé introuvable.');
-  return finish({ ...model, strokes: model.strokes.filter((s) => s.id !== strokeId) }, null, 'Tracé effacé.');
+export function eraseStroke(model: WhiteboardModel, ids: readonly string[]): WhiteboardOpResult {
+  const kept = model.strokes.filter((s) => !ids.includes(s.id));
+  if (kept.length === model.strokes.length) return refuse('Tracé introuvable.');
+  return finish({ ...model, strokes: kept }, null, model.strokes.length - kept.length > 1 ? 'Tracés effacés.' : 'Tracé effacé.');
 }
 
 /* ------------------------------------------------------------------ Images (étape TB-7) */

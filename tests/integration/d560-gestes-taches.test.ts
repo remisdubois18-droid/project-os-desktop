@@ -6,12 +6,14 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import type { Atomic, CallFn } from '../../src/renderer/api/atomic';
-import { cellPatch, fieldPatch, rolePatch, shiftDue } from '../../src/renderer/features/projects/tasks/list-edit';
+import { cellPatch, dueShifted, fieldPatch, rolePatch, shiftDue } from '../../src/renderer/features/projects/tasks/list-edit';
 import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, type GestureResult } from '../../src/renderer/features/projects/tasks/task-gestures';
 import { planNextAction } from '../../src/core/domain/status-repeat';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 
+// Chemin calculé : le client de l'écran tire les types du DOM, absents du projet node.
+const CLIENT = '../../src/renderer/api/client';
 const def = simpleMethod as MethodDefinition;
 let env: TestEnv;
 let app: BackendApp;
@@ -81,6 +83,23 @@ describe('relecture : rien de perdu, rien d’écrasé', () => {
     expect(r.changed.map((i) => i.id)).toEqual([c.id]);
     expect(r.skipped.map((s) => s.ref)).toEqual([a.ref]);
     expect((await get(a)).parentId ?? null).toBeNull();
+  });
+  it('échéance avant le début : la vraie raison, champ par champ, et les autres sont décalés', async () => {
+    const [a, b] = [await make('A', { debut: '2026-12-28', echeance: '2026-12-30' }), await make('B', { echeance: '2026-12-30' })];
+    // L'erreur telle que l'écran la reçoit : la classe du client, qui lit le détail.
+    const { ApiError } = (await import(CLIENT)) as { ApiError: new (code: string, message: string, details?: unknown) => Error };
+    const asScreen: Atomic<CallFn> = (fn) =>
+      atomic((c) =>
+        fn(((m: never, p: never) =>
+          (c as (m: never, p: never) => Promise<unknown>)(m, p).catch((e: { code: string; message: string; details?: unknown }) => {
+            throw new ApiError(e.code, e.message, e.details);
+          })) as unknown as CallFn),
+      );
+    const r = await changeValues(asScreen, [a, b], shiftDue(def, -6));
+    expect(r.changed.map((i) => i.id)).toEqual([b.id]);
+    expect(r.skipped).toEqual([{ ref: a.ref, why: expect.stringMatching(/début/i) }]);
+    expect(dueShifted(-6)).toBe('échéance avancée de 6 jours');
+    expect(dueShifted(1)).toBe('échéance repoussée de 1 jour');
   });
   it('un statut changé ailleurs n’est pas écrasé par la case restée ouverte', async () => {
     const a = await make('A');

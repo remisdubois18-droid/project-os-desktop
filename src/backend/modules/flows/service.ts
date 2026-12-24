@@ -15,7 +15,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { COMMENT_TEXT_MAX } from '../../../core/domain/card-notes';
 import { addDays } from '../../../core/domain/dates';
-import { conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, isClosed } from '../../../core/domain/flows';
+import { conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, flowSentence, isClosed, type StoppedFlows } from '../../../core/domain/flows';
 import { newId } from '../../../core/domain/ids';
 import { findType, roleField } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, writesSomething } from '../../../core/domain/project-writable';
@@ -378,6 +378,13 @@ export class FlowService {
       return spec ? [{ row, spec }] : [];
     });
   }
+
+  /** Voir `STOPPED_FLOWS_SERVICE`. */
+  readonly stopped: StoppedFlows = (projectId, from, to) =>
+    this.ready(projectId).flatMap(({ row, spec }) => {
+      const why = flowProblem(spec, from) === null ? flowProblem(spec, to) : null;
+      return why === null ? [] : [{ name: row.name || `Quand ${flowSentence(spec, from).when}`, why }];
+    });
 
   private places(projectId: string): TeamPlaces | null {
     return this.s.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, () => NO_TEAM_PLACES)(projectId);

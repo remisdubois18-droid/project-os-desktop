@@ -24,7 +24,7 @@ const TODAY = '2026-10-28';
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
 const noop = () => undefined;
-const actions = { addCard: noop, move: noop, place: noop, addColumns: noop };
+const actions = { addCard: () => true, move: noop, place: noop, addColumns: () => true };
 
 const add = (p: TrialProject, typeKey: string, title: string, fields: Record<string, unknown> = {}): { project: TrialProject; id: string } => {
   const r = addTrialCard(p, { typeKey, title, fields });
@@ -52,8 +52,9 @@ describe('ce que l’écran dit : ce qu’il joue, ce qu’il ne joue pas', () =
   });
   it('le tableau de l’essai n’est pas le vrai tableau, la fenêtre le dit', () => {
     expect(plain(html)).toContain('Le tableau de l’essai n’est pas le vrai tableau : pas de glisser, pas d’ordre manuel.');
-    // K-LIBRE : l'essai range les cartes par étape pour montrer les passages ; un vrai projet a des colonnes libres qui ne changent jamais l'étape.
-    expect(plain(html)).toContain('Il range les cartes par statut pour montrer les passages ; dans un vrai projet, les colonnes sont libres et ne changent jamais le statut d’une carte.');
+    // Un vrai projet suit le statut par défaut (US-029) : l'essai ne dit plus l'inverse (studio-3).
+    expect(plain(html)).toContain('Dans un vrai projet, déplacer une carte change son statut ; le projet peut aussi choisir des colonnes libres.');
+    expect(plain(html)).not.toMatch(/changent jamais/);
   });
   it('rien n’est dit « vérifié » ni garanti au-delà de la parité prouvée', () => {
     expect(plain(html)).toMatch(/mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes libres/);

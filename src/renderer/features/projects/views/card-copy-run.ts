@@ -3,7 +3,7 @@
  * injecté (un essai d'intégration la joue contre le vrai module ; aucune méthode de copie n'existe côté serveur).
  *
  * Ordre fixe : (a) lire avant d'écrire (étiquettes et liste à cocher de la carte) ;
- * (b) `items.create` ; (c) rangement juste sous l'original (`items.reorder` dans la colonne qui reçoit les cartes nouvelles,
+ * (b) `items.create`, puis la contrainte de date et la date limite (`items.setScheduling`, D-555) ; (c) rangement juste sous l'original (`items.reorder` dans la colonne qui reçoit les cartes nouvelles,
  * `board.placeCard` avec rang sinon) ; (d) `label.attach` pour chaque étiquette ; (e) `checklist.addList` puis `checklist.add` pour chaque liste et chaque case, dans l'ordre (T7a ; cases décochées).
  * Ni commentaires, ni pièces jointes, ni « Terminé », ni archive : la recette (`card-copy.ts`) ne les contient pas. L'écran l'exécute dans
  * un lot (`copyCards`, DATA-01, D-314) : une carte incomplète n'écrit rien. Sans lot (essais), un échec laisse la carte créée et le résultat
@@ -11,6 +11,7 @@
  * cases) : un refus de confirmation de prêt se répéterait pour chaque appel.
  */
 import type { Atomic } from '../../../api/atomic';
+import { refusalText } from '../../../api/refusal';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
@@ -19,6 +20,7 @@ import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { copyRecipe, planCopyRanks, type CopyList } from '../../../../core/domain/card-copy';
 import { compareItemsByRank } from '../../../../core/domain/rank';
+import { hasScheduling, schedulingOf, type TaskScheduling } from '../../../../core/domain/task-constraint';
 
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
 export type CopyCall = (method: string, params: unknown) => Promise<unknown>;
@@ -32,7 +34,7 @@ export interface CopyPlacement {
   rank: string | null;
 }
 
-export type CopyStage = 'create' | 'place' | 'labels' | 'entries';
+export type CopyStage = 'create' | 'scheduling' | 'place' | 'labels' | 'entries';
 
 export interface CopyFailure {
   stage: CopyStage;
@@ -62,19 +64,43 @@ export interface CopyResult {
 /** Options de la copie. `keepParent` : reprendre l'élément parent de l'original (passé seulement par l'action suivante d'une action à statuts). */
 export interface CopyOptions {
   keepParent?: boolean | undefined;
+  /** Contrainte de date et date limite de la copie, quand elles ne sont pas celles de l'original (échéance qui se répète). */
+  scheduling?: TaskScheduling | undefined;
 }
 
-/** Refus de `items.create` portant sur le parent seul (`checkParent` du module : code `VALIDATION`, détail au chemin `parentId`). */
-function isParentRefusal(e: unknown): boolean {
+/** Refus portant sur cette saisie (code `VALIDATION`, détail à ce chemin) : `parentId` à la création (`checkParent` du module), `constraint` ensuite. */
+function isRefusalOn(path: string, e: unknown): boolean {
   const err = e as { code?: unknown; details?: unknown };
-  return err?.code === 'VALIDATION' && Array.isArray(err.details) && err.details.some((d) => (d as { path?: unknown } | null)?.path === 'parentId');
+  return err?.code === 'VALIDATION' && Array.isArray(err.details) && err.details.some((d) => (d as { path?: unknown } | null)?.path === path);
+}
+
+/**
+ * Écrit la contrainte de date et la date limite (D-555) d'un élément qui vient d'être recopié ; rien à écrire : aucun appel. Un automatisme (D-603) a
+ * pu lui donner un sous-élément dès sa création : sa contrainte, qui n'aurait aucun effet, est refusée ; seule la date limite est alors écrite.
+ */
+export async function writeScheduling(call: CopyCall, id: string, s: TaskScheduling): Promise<void> {
+  if (!hasScheduling(s)) return;
+  try {
+    await call('items.setScheduling', { id, ...s });
+  } catch (e) {
+    if (s.constraint === null || !isRefusalOn('constraint', e)) throw e;
+    await writeScheduling(call, id, { constraint: null, deadline: s.deadline });
+  }
+}
+
+/** Ce que dit un refus reçu du service ou d'un essai : son message et ses raisons, écrits comme partout (`api/refusal.ts`). */
+export function refusalOf(e: unknown): string {
+  const err = e as { message?: unknown; issues?: unknown; details?: unknown } | null;
+  const list = Array.isArray(err?.issues) ? err.issues : Array.isArray(err?.details) ? err.details : [];
+  const issues = list.filter((d): d is { message: string } => typeof (d as { message?: unknown } | null)?.message === 'string');
+  return refusalText({ message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', issues });
 }
 
 function failureOf(stage: CopyStage, e: unknown): CopyFailure {
-  const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
+  const err = e as { code?: unknown; details?: { reason?: unknown } | null };
   return {
     stage,
-    message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.',
+    message: refusalOf(e),
     code: typeof err?.code === 'string' ? err.code : null,
     reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
   };
@@ -122,7 +148,7 @@ export async function runCardCopy(
     copy = (await call('items.create', parentId ? { ...base, parentId } : base)) as Item;
   } catch (e) {
     // Parent refusé (supprimé, ou refusé par `checkParent`) : un seul second essai, sans parent ; tout autre refus reste un échec.
-    if (!parentId || !isParentRefusal(e)) {
+    if (!parentId || !isRefusalOn('parentId', e)) {
       result.failures.push(failureOf('create', e));
       return result;
     }
@@ -135,6 +161,11 @@ export async function runCardCopy(
     }
   }
   result.item = copy;
+  try {
+    await writeScheduling(call, copy.id, options.scheduling ?? schedulingOf(item));
+  } catch (e) {
+    result.failures.push(failureOf('scheduling', e));
+  }
   if (placement && placement.rank !== null) {
     try {
       if (placement.columnId === null) await call('items.reorder', { id: copy.id, rank: placement.rank });
@@ -252,6 +283,8 @@ export interface TemplateRecipe {
   fields: Record<string, unknown>;
   labelNames: readonly string[];
   entries: readonly string[];
+  /** Champs du modèle que la carte ne reprend pas (`BoardTemplateRecord.leftFields`). */
+  leftFields?: readonly { label: string; partly?: true }[] | undefined;
 }
 
 export interface TemplateResult {
@@ -260,6 +293,8 @@ export interface TemplateResult {
   placed: boolean;
   /** Étiquettes du modèle qu'on n'a pas retrouvées par leur nom exact (renommées ou retirées). */
   missingLabels: string[];
+  /** Champs du modèle que la méthode n'accepte plus : ils ne sont pas repris (studio-4). */
+  missingFields: readonly { label: string; partly?: true }[];
   labelsDone: number;
   entriesTotal: number;
   entriesDone: number;
@@ -279,7 +314,7 @@ export async function runTemplateCard(
   title: string,
   place: { viewKey: string; columnId: string | null; labelId?: string | null } | null,
 ): Promise<TemplateResult> {
-  const out: TemplateResult = { item: null, placed: false, missingLabels: [], labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
+  const out: TemplateResult = { item: null, placed: false, missingLabels: [], missingFields: recipe.leftFields ?? [], labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
   let item: Item;
   try {
     item = (await call('items.create', { projectId, typeKey: recipe.typeKey, title, fields: recipe.fields })) as Item;
@@ -360,9 +395,9 @@ export interface PasteOutcome {
 }
 
 const reasonOf = (e: unknown): string => {
-  const err = e as { reasons?: unknown; message?: unknown };
+  const err = e as { reasons?: unknown; message?: unknown; issues?: { message: string }[] };
   if (Array.isArray(err?.reasons) && typeof err.reasons[0] === 'string') return err.reasons[0];
-  return typeof err?.message === 'string' ? err.message : 'échec inattendu';
+  return typeof err?.message === 'string' ? refusalText({ message: err.message, issues: err.issues ?? [] }) : 'échec inattendu';
 };
 
 /**

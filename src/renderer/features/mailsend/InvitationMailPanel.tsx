@@ -7,18 +7,20 @@
  *
  * Aucune voie nouvelle : `connectors.mailPreviewSend` puis `connectors.mailSend` avec le champ `invitation`, aperçu exact
  * et accord explicite (boîte commune `components/send-by-mail/consent.ts`, mêmes règles que l'envoi du compte rendu).
- * Le panneau ne rend rien sans messagerie du projet. Date, heures, lieu et lien suivent la réunion tant que la personne n'y a
- * pas touché (`invitationFields`, la même règle que pour Outlook).
+ * Le panneau ne rend rien sans messagerie du projet.
  */
 import { useEffect, useId, useRef, useState } from 'react';
-import { invitationFields, invitationHoursHint, invitationMeeting, invitationSpan, typeInvitation, type InvitationField, type InvitationMeeting, type InvitationTyped } from '../../../core/connectors/microsoft/invitation';
+import { invitationText, meetingWhen } from '../../../core/connectors/invitation-when';
+import { invitationSpan } from '../../../core/connectors/microsoft/invitation';
 import { recipientsOf, type SendRoute } from '../../../core/connectors/send-choice';
+import type { MeetingHours } from '../../../core/contracts/api/meetings';
 import { findType } from '../../../core/domain/method-model';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { AddParticipants } from '../../components/send-by-mail/AddParticipants';
 import { ExactPreview } from '../../components/send-by-mail/ExactPreview';
+import { InvitationGap, postZone, useInvitationTimes, useMeetingForInvitation } from '../../components/send-by-mail/invitation-when';
 import { useRecipientsTarget } from '../../components/send-by-mail/recipients-reuse';
 import { loadSendRoutes, routesNotice } from '../../components/send-by-mail/routes';
 import '../../components/send-by-mail/send-by-mail.css';
@@ -31,26 +33,26 @@ export function InvitationMailPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const routes = useQuery(() => loadSendRoutes(projectId), [projectId], routesNotice);
   const smtp = (routes.data?.routes ?? []).filter((r) => r.kind === 'smtp');
   if (smtp.length === 0) return null;
-  return <MeetingInvitationMail ctx={ctx} routes={smtp} />;
+  return <Invite ctx={ctx} routes={smtp} />;
 }
 
-/** Lit la réunion (heures, lien) seulement quand le panneau a une voie d'envoi. */
-function MeetingInvitationMail({ ctx, routes }: { ctx: MeetingPanelContext; routes: SendRoute[] }) {
-  const item = ctx.project.items.find((i) => i.id === ctx.meetingId);
-  const detail = useQuery(() => call('meetings.get', { meetingId: ctx.meetingId }), [ctx.meetingId]);
-  const meeting = invitationMeeting(item && findType(ctx.project.method.definition, item.typeKey), item, detail);
+/** La réunion n'est lue que si une messagerie peut envoyer. */
+function Invite({ ctx, routes }: { ctx: MeetingPanelContext; routes: SendRoute[] }) {
+  const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
+  const own = useMeetingForInvitation({ meetingId: ctx.meetingId, type: meeting ? findType(ctx.project.method.definition, meeting.typeKey) : undefined, fields: meeting?.fields });
   return (
     <InvitationMailForm
       projectId={ctx.project.project.id}
       meetingId={ctx.meetingId}
-      meetingTitle={item?.title ?? ''}
-      meetingDate={meeting.date}
-      hours={meeting.hours}
-      place={meeting.place}
-      accessLink={meeting.accessLink}
+      meetingTitle={meeting?.title ?? ''}
+      meetingDate={own.date}
+      meetingHours={own.hours}
+      meetingReading={own.reading}
+      meetingPlace={own.place}
+      accessLink={own.accessLink}
       editable={ctx.editable}
       routes={routes}
-      timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
+      timeZone={postZone()}
     />
   );
 }
@@ -60,22 +62,28 @@ export function InvitationMailForm(props: {
   projectId?: string | undefined;
   meetingId: string;
   meetingTitle: string;
-  /** Valeur du champ de date de la réunion. */
+  /** Valeur du champ de date de la réunion, ses heures, leur lecture et son lieu (`invitation-when.ts`). */
   meetingDate: unknown;
-  hours?: InvitationMeeting['hours'];
-  place?: string;
+  meetingHours?: MeetingHours | null;
+  meetingReading?: 'reading' | 'unreadable' | null;
+  meetingPlace?: string;
   accessLink?: string | null;
   editable: boolean;
   routes: SendRoute[];
-  /** Fuseau de ce poste ; celui de la réunion passe avant. */
+  /** Fuseau de ce poste. */
   timeZone: string;
 }) {
   const uid = useId();
-  const meeting: InvitationMeeting = { date: props.meetingDate, hours: props.hours ?? null, place: props.place ?? '', accessLink: props.accessLink ?? null };
+  const times = useInvitationTimes(meetingWhen({ date: props.meetingDate, hours: props.meetingHours, reading: props.meetingReading, stationZone: props.timeZone }), props.timeZone);
+  const { date, start, end, timeZone } = times.when;
   const [chosen, setChosen] = useState('');
   const [toText, setToText] = useState('');
   const [subject, setSubject] = useState(props.meetingTitle);
-  const [typed, setTyped] = useState<InvitationTyped>({});
+  // `null` : lieu de la réunion, suivi tant que la personne n'y touche pas.
+  const [typedPlace, setTypedPlace] = useState<string | null>(null);
+  const location = typedPlace ?? props.meetingPlace ?? '';
+  // `null` : texte proposé, qui suit l'horaire et le lieu tant que la personne n'y touche pas.
+  const [typedBody, setTypedBody] = useState<string | null>(null);
   const [state, setState] = useState<SendState>(NOTHING);
   const currentKey = useRef('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -84,9 +92,8 @@ export function InvitationMailForm(props: {
 
   const route = props.routes.find((r) => r.accountId === chosen) ?? props.routes[0]!;
   const to = recipientsOf(toText);
-  const { date, start, end, timeZone, location, body } = invitationFields(meeting, typed, props.timeZone);
-  const edit = (field: InvitationField, value: string) => setTyped((t) => typeInvitation(t, field, value, timeZone));
   const span = invitationSpan(date, start, end);
+  const body = typedBody ?? invitationText({ subject, span, timeZone, location, accessLink: props.accessLink ?? null });
   const ready = subject.trim() !== '' && date !== '' && start !== '' && end !== '' && to.length > 0;
   const what: SendInput = {
     kind: 'smtp',
@@ -141,7 +148,7 @@ export function InvitationMailForm(props: {
     <section className="card" aria-label="Messagerie du projet : invitation à cette réunion" data-mailsend-invite={props.meetingId}>
       <h3>Inviter par la messagerie du projet</h3>
       {!props.editable ? (
-        <p className="small">Cette réunion est annulée : aucun envoi n’est proposé.</p>
+        <p className="small">Cette réunion est annulée : aucune nouvelle invitation.</p>
       ) : (
         <div className="send-mail" role="group" aria-label="Inviter par la messagerie du projet">
           <p className="small">Les invités reçoivent une invitation qu’ils peuvent accepter ou refuser dans leur agenda (Outlook, Thunderbird, Gmail…). Rien n’est envoyé sans l’aperçu exact et votre accord.</p>
@@ -166,19 +173,20 @@ export function InvitationMailForm(props: {
             <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
           </FormField>
           <FormField label="Date" htmlFor={`${uid}-date`}>
-            <input id={`${uid}-date`} type="date" value={date} onChange={(e) => edit('date', e.target.value)} />
+            <input id={`${uid}-date`} type="date" value={date} onChange={(e) => times.set({ date: e.target.value })} />
           </FormField>
-          <FormField label="Début" htmlFor={`${uid}-start`} hint={invitationHoursHint(meeting, timeZone, props.timeZone)}>
-            <input id={`${uid}-start`} type="time" value={start} onChange={(e) => edit('start', e.target.value)} />
+          <FormField label="Début" htmlFor={`${uid}-start`} hint={times.hint}>
+            <input id={`${uid}-start`} type="time" value={start} onChange={(e) => times.set({ start: e.target.value })} />
           </FormField>
           <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
-            <input id={`${uid}-end`} type="time" value={end} onChange={(e) => edit('end', e.target.value)} />
+            <input id={`${uid}-end`} type="time" value={end} onChange={(e) => times.set({ end: e.target.value })} />
           </FormField>
+          <InvitationGap times={times} disabled={busy} />
           <FormField label="Lieu" htmlFor={`${uid}-location`} hint="Salle, adresse ou lien de la visioconférence.">
-            <input id={`${uid}-location`} value={location} onChange={(e) => edit('location', e.target.value)} />
+            <input id={`${uid}-location`} value={location} onChange={(e) => setTypedPlace(e.target.value)} />
           </FormField>
           <FormField label="Texte de l’invitation" htmlFor={`${uid}-body`}>
-            <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => edit('body', e.target.value)} />
+            <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => setTypedBody(e.target.value)} />
           </FormField>
           <div className="send-mail-actions">
             <Button disabled={busy || !ready} onClick={() => void requestPreview()}>
@@ -194,7 +202,7 @@ export function InvitationMailForm(props: {
           <ErrorBanner error={error} />
         </div>
       )}
-      {props.projectId && <InvitationGuests key={route.accountId} accountId={route.accountId} meetingId={props.meetingId} />}
+      {props.projectId && <InvitationGuests key={route.accountId} accountId={route.accountId} meetingId={props.meetingId} onCancelling={() => setNotice(null)} />}
     </section>
   );
 }

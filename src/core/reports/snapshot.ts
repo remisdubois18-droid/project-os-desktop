@@ -21,7 +21,7 @@ import {
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { snapshotItems } from '../domain/baselines';
-import { computeCockpit, type CockpitEntry, type CockpitMeetings, type ProgressMeasures } from '../domain/cockpit';
+import { computeCockpit, shownNextAction, type CockpitEntry, type CockpitMeetings, type ProgressMeasures } from '../domain/cockpit';
 import { stateCategory } from '../domain/method-model';
 
 export type SnapshotResult = { ok: true; snapshot: ReportSnapshotItem[] } | { ok: false; message: string };
@@ -88,6 +88,7 @@ export function buildReportFrozen(
   // Toujours gardé (vide sans édition) : sa présence marque aussi un point qui garde le responsable de ses retards (relecture, constat 1).
   const excluded = [...(p.progressExcluded ?? [])].filter((id) => known.has(id)).sort();
   const c = computeCockpit(def, [...items], p.reportDate, new Set(excluded), p.meetings);
+  const next = shownNextAction(c, true) ?? c.nextAction;
   return {
     asOf: p.reportDate,
     phase: cutOrNull(p.phase, LABEL_MAX),
@@ -95,9 +96,10 @@ export function buildReportFrozen(
     overdue: c.overdue.map((e) => frozenEntry(e, true)),
     blocked: c.blocked.map((e) => frozenEntry(e)),
     pendingDecisions: c.pendingDecisions.map((e) => frozenEntry(e)),
-    nextAction: c.nextAction ? frozenEntry(c.nextAction) : null,
+    // Les retards sont listés à part : la prochaine action est la première qui n'y est pas, sinon la première tout court.
+    nextAction: next ? frozenEntry(next) : null,
     nextMeeting: c.nextMeeting ? frozenEntry(c.nextMeeting) : null,
-    risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score })) : null,
+    risks: p.risks ? p.risks.slice(0, REPORT_SNAPSHOT_MAX).map((r) => ({ id: r.id, ref: cut(r.ref, REPORT_REF_MAX), title: cut(r.title, REPORT_TITLE_MAX), level: cutOrNull(r.level, LABEL_MAX), score: r.score, ...(r.opportunity ? { opportunity: true } : {}) })) : null,
     baselineGaps: p.baselineGaps ? { unit: p.baselineGaps.unit, lines: p.baselineGaps.lines.map((l) => ({ id: l.id, text: cut(l.text, GAP_TEXT_MAX) })) } : null,
     incompleteParts: [],
     ...(p.measures ? { measures: frozenMeasures(p.measures) } : {}),

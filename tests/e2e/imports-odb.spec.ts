@@ -60,7 +60,7 @@ for (const unavailable of [false, true]) test(unavailable ? 'ODB refuses when th
     const table = page.getByLabel('Table de la base ODB');
     await expect(table).toBeVisible({ timeout: 30_000 });
     await table.selectOption('PEOPLE');
-    await expect(page.locator('.imports-columns tr[data-column="NULLABLE"]')).toContainText('NULL (valeur absente)', { timeout: 30_000 });
+    await expect(page.locator('.imports-columns tr[data-column="NULLABLE"]')).toContainText('Valeur absente', { timeout: 30_000 });
     for (const name of ['ID', 'NULLABLE', 'EMPTY', 'AMOUNT', 'ACTIVE', 'DAY']) await page.getByLabel(`Destination de la colonne « ${name} »`).selectOption('');
     await page.getByLabel('Destination de la colonne « NAME »').selectOption('title');
     await page.getByRole('button', { name: 'Voir l’aperçu' }).click();

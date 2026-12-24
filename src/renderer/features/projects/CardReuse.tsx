@@ -68,7 +68,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
       const text = copyOutcome(result, { placementWanted: plan !== null, hidden: false }).text;
       setOutcome({ text, copyId: result.item?.id ?? null, ref: result.item?.ref ?? '' });
     } catch (e) {
-      setOutcome({ text: e instanceof Error ? e.message : 'La carte n’a pas été copiée.', copyId: null, ref: '' });
+      setOutcome({ text: e instanceof Error ? e.message : 'L’élément n’a pas été copié.', copyId: null, ref: '' });
     } finally {
       refocusCopy.current = true;
       setBusy(false);

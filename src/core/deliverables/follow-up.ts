@@ -9,9 +9,11 @@ import { dayNumber } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, roleField, stateCategory, typesWithTrait } from '../domain/method-model';
 import { checkTransition } from '../domain/workflow';
+import { withoutUndoneMoves } from '../domain/undone-moves';
 import { actionTypeKeys, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
 import { DELIVERABLE_LINK_KIND } from '../documents/deliverable-item';
 import { resolveQualityConfig } from '../quality/config';
+import { allReserveLines } from '../quality/reserve-lines';
 import type { DeliverablesConfig, DeliverableTypeConfig } from './config';
 
 /** Lien « réserve sur un livrable » : de la réserve vers le livrable. */
@@ -121,7 +123,7 @@ export interface DeliverableStep {
 
 /** Remises, validations et refus d'un livrable, d'après ses changements de statut. */
 export function deliverableSteps(cfg: DeliverableTypeConfig, events: readonly HistoryEvent[]): DeliverableStep[] {
-  return [...events]
+  return withoutUndoneMoves(events)
     .sort((a, b) => b.seq - a.seq)
     .flatMap((e): DeliverableStep[] => {
       const change = e.changes.find((c) => c.field === 'state');
@@ -141,13 +143,11 @@ function reserveDraft(def: MethodDefinition, row: DeliverableRef, line: string):
 /** Type des réserves ; `null` : la méthode n'a aucun type pour les suivre. */
 export const reserveTypeKey = (def: MethodDefinition): string | null => reserveDraft(def, { id: '', ref: '', title: '' }, 'x')?.typeKey ?? null;
 
-/** Une réserve par ligne écrite ; le texte entier est gardé dans la description. */
-export const reserveDrafts = (def: MethodDefinition, row: DeliverableRef, text: string): ItemDraft[] =>
-  text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l !== '')
-    .flatMap((line) => reserveDraft(def, row, line) ?? []);
+/**
+ * Une réserve par ligne écrite, puces et doublons retirés comme pour un jalon ; le texte entier est gardé dans la description. Aucune limite
+ * de nombre : le livrable validé n'offre plus ce geste, une ligne laissée de côté serait perdue.
+ */
+export const reserveDrafts = (def: MethodDefinition, row: DeliverableRef, text: string): ItemDraft[] => allReserveLines(text).flatMap((line) => reserveDraft(def, row, line) ?? []);
 
 /** Comment un livrable peut passer à un statut : d'un clic, avec un commentaire, par sa fiche (condition à remplir), ou pas du tout. */
 export type DeliverableMove = 'direct' | 'comment' | 'sheet' | 'none';

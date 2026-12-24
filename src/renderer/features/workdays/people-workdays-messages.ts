@@ -11,7 +11,7 @@ export const MY_DAYS_SECTION = 'workdays';
 
 export const MY_DAYS_LEAD = 'Notez ici les jours où vous ne travaillez pas, les jours travaillés exceptionnels et votre rythme de semaine. Aucun motif n’est demandé.';
 export const ONLY_RECORDED_NOTE =
-  'Pour l’instant, seules les règles d’échéance du tableau comptent ces jours, avec les rappels du projet, les rappels du tableau, les messages, les boutons d’échéance et les répétitions « tous les N jours de travail » (pour les cartes et les éléments dont vous êtes le responsable), la charge (dont vous êtes la ressource) et le planning (les barres dont vous êtes le responsable) : les autres alertes ne les utilisent pas, et les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois » restent comptées en jours du calendrier.';
+  'Ces jours comptent pour ce dont vous êtes responsable : règles et boutons d’échéance, rappels, messages, planning, répétitions « tous les N jours de travail ». Ils comptent aussi pour votre charge, la revue de vos risques, le préavis de vos marchés et vos jalons à surveiller. Les autres répétitions restent en jours du calendrier : tous les N jours, semaines, mois ou années, jours de la semaine choisis, rang dans le mois.';
 export const SAVED_MESSAGE = 'Jours enregistrés.';
 export const PICK_LABEL = 'Personne';
 export const OTHER_PERSON = 'Une autre personne…';

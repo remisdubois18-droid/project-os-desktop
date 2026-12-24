@@ -31,6 +31,7 @@ import { databaseKeyBySheet } from './sheet';
 import { AwayPlaces, requireOpen } from './away';
 import { OperationTracker, cleanStaleTemps, throwIfAborted, yieldToLoop } from './operation';
 import { AuditService } from './audit';
+import { OPEN_EXPORT_PHASE, openEncryptedExport } from './encrypted-export';
 import { exportData, writePosencExport } from './export';
 import { exportProjectDossier, INSIDE_ANY_WORKSPACE, INSIDE_OPEN_WORKSPACE, OVER_READ_DOSSIER, verifyProjectDossier, type DossierCheckRun } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
@@ -604,6 +605,8 @@ export const backupModule: BackendModule = {
             });
           });
         }),
+      // Relire un export écrit chiffré, avec ou sans Espace de travail ouvert ; aucune trace (rien n'y est lu ni écrit).
+      'backup.openEncryptedExport': (p) => ops.run('inspect', OPEN_EXPORT_PHASE, (ctl) => openEncryptedExport(p, places, ctx.app.currentSession?.info.directory ?? null, ctl)),
       // Mandat D-288, x-b4 (EXT-B4 sans Q9) : rejouer le diagnostic des pièces sur l'espace ouvert, en lecture seule.
       'backup.diagnoseDocuments': async () => {
         const s = ctx.requireSession();

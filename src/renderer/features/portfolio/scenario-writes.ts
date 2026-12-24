@@ -52,8 +52,8 @@ export const NOT_RENDERED = 'La simulation n’a pas pu être relue : rien n’e
 export const CHANGED_SINCE_SHOWN =
   'Les données ont changé depuis la simulation montrée : rien n’est écrit. La nouvelle simulation est affichée ; relisez-la avant d’appliquer.';
 export const D274_CHECK =
-  'Je confirme ce report : un élément déjà commencé est repoussé en touchant d’autres tâches ou la fin du projet (la réponse 7 du propriétaire, D-274, ne le permet sinon que sans les toucher).';
-export const D274_REQUIRED = 'Rien n’est écrit : cochez d’abord la case qui confirme le report d’un élément déjà commencé (D-274).';
+  'Je confirme ce report : un élément déjà commencé est repoussé, et d’autres tâches ou la fin du projet avec lui.';
+export const D274_REQUIRED = 'Rien n’est écrit : cochez d’abord la case qui confirme le report d’un élément déjà commencé.';
 export const DECISION_NO_LINK = 'Les éléments sont cités par leur référence : aucun lien n’est créé.';
 
 export const projectRefused = (name: string, why: string): string => `Rien n’est écrit : ${why} (« ${name} »).`;

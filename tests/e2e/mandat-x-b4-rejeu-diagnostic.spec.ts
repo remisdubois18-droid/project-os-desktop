@@ -137,7 +137,7 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
       await replay.click();
       await expect(card.getByTestId('documents-replay-unreachable')).toContainText('Le dossier partagé des documents est encore injoignable');
       await expect(card.getByTestId('restore-diagnostic')).toHaveCount(0);
-      await expect(card).not.toContainText('Demandez à la DSI');
+      await expect(card).not.toContainText('Demandez à votre service informatique');
     } finally {
       renameSync(cut, share);
     }
@@ -155,7 +155,7 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
     await expect(list).toContainText(/École des Tilleuls — PV de recette \(N-\d+\), version 1 : introuvable/);
     await expect(list).toContainText(/École des Tilleuls — Plan de câblage \(N-\d+\), version 1 : autre contenu que la version enregistrée/);
     await expect(card.getByTestId('restore-diagnostic-request-from')).toContainText(
-      /^Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/,
+      /^Demandez à votre service informatique une restauration du dossier partagé depuis une sauvegarde faite après le \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/,
     );
     await expect(card.getByTestId('documents-replay-unreachable')).toHaveCount(0);
     expect(snapshot(share)).toEqual(before);

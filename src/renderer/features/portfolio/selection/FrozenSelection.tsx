@@ -35,7 +35,7 @@ export function FrozenSelection({ selection: s }: { selection: ArbitrationSelect
                 <td>{r.kept ? 'Oui' : 'Non'}</td>
                 <th scope="row">{r.name}</th>
                 <td>{r.score === null ? '—' : `${Math.round(r.score)} %`}</td>
-                <td className="portfolio-num">{r.cost !== null ? `${formatMoney(r.cost)} ${s.currency}` : r.foreign ? `${formatMoney(r.foreign.cost)} ${r.foreign.currency}` : '—'}</td>
+                <td className="portfolio-num">{r.cost !== null ? `${formatMoney(r.cost)} ${s.currency}${r.costFrom ? ` (d’après ${r.costFrom})` : ''}` : r.foreign ? `${formatMoney(r.foreign.cost)} ${r.foreign.currency}` : '—'}</td>
                 <td>{SELECTION_REASON_LABELS[r.reason]}</td>
               </tr>
             ))}

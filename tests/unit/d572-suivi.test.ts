@@ -9,8 +9,20 @@ import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
 import { deliverableCounts, deliverableMove, deliverableRows, reserveDrafts, reserveTypeKey } from '../../src/core/deliverables/follow-up';
 import { changesTables } from '../../src/core/documents/register-print';
 import { phasesMethod as def, simpleMethod } from '../../src/core/methods/builtin';
-import { raidBlockOf, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
+import { computeRaidOverview, raidBlockOf, resolveRaidConfig, setDecisionReason, validateRaidConfig } from '../../src/core/raid';
+import { reserveLines } from '../../src/core/quality/reserve-follow';
 import { setDecisionField } from '../../src/core/raid/edit';
+import { deliverablesToAccept } from '../../src/core/deliverables/for-acceptor';
+import { resolveFinanceConfig } from '../../src/core/finance/config';
+import { compareBaseline } from '../../src/core/domain/baselines';
+import { actualEndRows } from '../../src/core/changes/actual-ends';
+import { computeReminders } from '../../src/core/reminders/compute';
+import { referenceSpans } from '../../src/core/domain/reference-spans';
+import { isMilestoneType } from '../../src/core/domain/link-timing';
+import { planningSpan } from '../../src/core/domain/workday-spans';
+import { planSpan } from '../../src/renderer/features/projects/gantt/gantt-model';
+import { computeCockpit } from '../../src/core/domain/cockpit';
+import { searchFacts } from '../../src/core/domain/search-filters';
 
 const TODAY = '2026-06-15';
 let n = 0;
@@ -42,6 +54,44 @@ describe('décisions', () => {
     expect(decisionCounts(all, TODAY)).toEqual({ pending: 3, late: 1, review: 1 });
     expect(sortDecisions(all).slice(0, 3).map((e) => e.ref)).toEqual([late.ref, soon.ref, far.ref]);
     expect(filterDecisions(all, { alert: 'late', today: TODAY }).map((e) => e.ref)).toEqual([late.ref]);
+  });
+
+  it('la date limite se lit partout pareil : registre, tableau de bord, rappels, RAID, recherche', () => {
+    const late = item('decision', 'a_instruire', { date_limite: '2026-06-12', date_decision: '2026-06-30' });
+    const next = item('decision', 'a_instruire', { date_limite: '2026-07-30' });
+    const taken = item('decision', 'prise', { date_limite: '2026-06-01', date_decision: '2026-06-04' });
+    const items = [late, next, taken];
+    const board = computeCockpit(def, items, TODAY);
+    expect(board.overdue.map((e) => [e.id, e.date])).toEqual([[late.id, '2026-06-12']]);
+    expect(board.pendingDecisions.map((e) => [e.id, e.date])).toEqual([[late.id, '2026-06-12'], [next.id, '2026-07-30']]);
+    const { groups } = computeReminders([{ id: 'p', name: 'P', definition: def, items }], TODAY);
+    expect(groups.flatMap((g) => g.lines.map((l) => [g.key, l.itemId, l.date]))).toEqual([['overdue', late.id, '2026-06-12'], ['decisions', next.id, '2026-07-30']]);
+    expect(searchFacts(def, late, TODAY)).toMatchObject({ late: true, due: '2026-06-12' });
+    // Prise : le jour de la décision, et aucun retard.
+    const raid = computeRaidOverview(def, resolveRaidConfig(def), items, { scope: 'all', sort: 'ref' }).sections.find((s) => s.key === 'decisions')!;
+    expect(raid.rows.map((r) => r.date)).toEqual(['2026-06-12', '2026-07-30', '2026-06-04']);
+    expect(entries(items).map((e) => decisionAlert(e, TODAY)?.kind ?? null)).toEqual(['late', null, null]);
+  });
+
+  it('au planning, une décision reste un seul jour : le sien, sinon sa date limite', () => {
+    const both = item('decision', 'a_instruire', { date_limite: '2026-06-30', date_decision: '2026-06-12' });
+    const limit = item('decision', 'a_instruire', { date_limite: '2026-06-30' });
+    expect(planningSpan(def, both)).toEqual({ start: '2026-06-12', end: '2026-06-12' });
+    expect(planningSpan(def, limit)).toEqual({ start: '2026-06-30', end: '2026-06-30' });
+    expect(isMilestoneType(def, 'decision')).toBe(true);
+    // Référence prise, rien n'a changé : la même période, aucun faux écart.
+    expect(referenceSpans(def, { added: [], changed: [] }, [both]).get(both.id)).toEqual(planningSpan(def, both));
+    // Déplacer écrit la date montrée, jamais l'autre.
+    expect(planSpan(def, both, { start: '2026-06-15', end: '2026-06-15' })).toMatchObject({ ok: true, fields: { date_decision: '2026-06-15' } });
+    expect(planSpan(def, limit, { start: '2026-07-01', end: '2026-07-01' })).toMatchObject({ ok: true, fields: { date_limite: '2026-07-01' } });
+  });
+
+  it('projet clôturé : la décision reste écrite, sans retard ni compte', () => {
+    const closed = entries([item('decision', 'a_instruire', { date_limite: '2026-06-12' }), item('decision', 'prise', { date_revue: '2026-06-01' })]).map((e) => ({ ...e, closed: true as const }));
+    expect(closed.map((e) => decisionAlert(e, TODAY))).toEqual([null, null]);
+    expect(decisionCounts(closed, TODAY)).toEqual({ pending: 0, late: 0, review: 0 });
+    const [open] = entries([item('decision', 'a_instruire')]);
+    expect(sortDecisions([...closed, open!])[0]).toBe(open);
   });
 
   it('un remplacement abandonné ne compte pas ; une décision sans suite garde la forme d’avant', () => {
@@ -89,9 +139,17 @@ describe('décisions', () => {
 
   it('changer le champ du « pourquoi » garde les autres réglages (défaut corrigé)', () => {
     const cfg = (m: typeof def) => raidBlockOf(m).decisions?.[0];
-    expect(cfg(setDecisionReason(def, 'decision', 'description'))).toMatchObject({ reasonField: 'description', dueField: 'date_limite', reviewField: 'date_revue' });
-    expect(cfg(setDecisionField(def, 'decision', 'dueField', ''))).not.toHaveProperty('dueField');
-    expect(cfg(setDecisionReason(def, 'decision', ''))).toMatchObject({ dueField: 'date_limite', consequencesField: 'consequences' });
+    expect(cfg(setDecisionReason(def, 'decision', 'description'))).toMatchObject({ reasonField: 'description', reviewField: 'date_revue' });
+    // La date limite est l'échéance du type : une seule date pour le registre, le tableau de bord et les rappels.
+    const due = (d: typeof def) => d.objectTypes.find((t) => t.key === 'decision')!.roles;
+    expect(due(def)).toMatchObject({ due: 'date_limite' });
+    const none = setDecisionField(def, 'decision', 'dueField', '');
+    expect(due(none)).toEqual({ date: 'date_decision', assignee: 'decideur', description: 'description' });
+    expect(cfg(none)).toEqual(cfg(def));
+    const again = setDecisionField(none, 'decision', 'dueField', 'date_revue');
+    expect(due(again)).toMatchObject({ due: 'date_revue' });
+    expect(cfg(again)).not.toHaveProperty('dueField');
+    expect(cfg(setDecisionReason(def, 'decision', ''))).toMatchObject({ consequencesField: 'consequences' });
     expect(validateRaidConfig(raidBlockOf(setDecisionReason(def, 'decision', '')), def).issues).toEqual([]);
   });
 });
@@ -125,8 +183,22 @@ describe('changements', () => {
     expect(changeEffect(partial, follow)).toMatchObject({ cost: null, delay: null });
     // Un report au planning n'est pas un report au budget.
     expect(outlook([link(ok, act, 'changes.reported')])).toMatchObject({ toReport: 1000 });
-    const tables = changesTables({ rows: impacts.rows, follow, effect, stateLabel: () => '', envelope: outlook([]), currency: '€' });
+    const tables = changesTables({ def, rows: impacts.rows, follow, effect, envelope: outlook([]), currency: '€' });
     expect(tables[1]!.rows.at(-1)![1]!.replace(/\s/g, ' ')).toBe('6 200,00 €');
+  });
+
+  it('le classement suit le nom du statut, sauf s’il le répète', () => {
+    const states = ['approuvee', 'demandee', 'rejetee'].map((s) => item('changement', s));
+    const impacts = computeChangeImpacts(def, config, states);
+    const follow = changeFollowUps(def, config, impacts.rows, states, [], TODAY);
+    const status = (m: typeof def) => changesTables({ def: m, rows: impacts.rows, follow, effect: changeEffect(impacts, follow), envelope: null, currency: '€' }).at(-1)!.rows.map((r) => r[2]);
+    expect(status(def)).toEqual(['Approuvée', 'Demandée (en attente)', 'Rejetée (non comptée)']);
+    const m = structuredClone(def);
+    const names = m.workflows.find((w) => w.key === m.objectTypes.find((t) => t.key === 'changement')!.workflow)!.states;
+    const rename = (from: string, to: string) => (names.find((s) => s.key === from)!.label = to);
+    rename('approuvee', 'Acceptée');
+    rename('demandee', 'EN ATTENTE');
+    expect(status(m).slice(0, 2)).toEqual(['Acceptée (approuvée)', 'EN ATTENTE']);
   });
 });
 
@@ -155,6 +227,21 @@ describe('livrables', () => {
     expect(reserveTypeKey(m)).not.toBeNull();
   });
 
+  it('réserves collées depuis une liste : même nettoyage que celles d’un jalon, sans limite cachée, texte entier gardé', () => {
+    const l = { id: 'l', ref: 'L-1', title: 'Cahier de paramétrage' };
+    const titles = (text: string) => reserveDrafts(def, l, text).map((d) => d.title);
+    const pasted = '- Page de garde\n- Sommaire à corriger\n- Page de garde\n• Annexe B ; Annexe C';
+    expect(titles(pasted)).toEqual(['Page de garde', 'Sommaire à corriger', 'Annexe B ; Annexe C']);
+    expect(titles(pasted)).toEqual(reserveLines(pasted).lines);
+    expect(titles('Logo flou ; Menu trop long')).toEqual(['Logo flou', 'Menu trop long']);
+    // Le livrable validé n'offre plus ce geste : aucune ligne n'est laissée de côté.
+    expect(titles(Array.from({ length: 25 }, (_, i) => `${i + 1}. Point ${i + 1}`).join('\n'))).toHaveLength(25);
+    const long = `Reprendre ${'x'.repeat(600)}`;
+    const [draft] = reserveDrafts(def, l, `- ${long}`);
+    expect(draft!.title).toHaveLength(500);
+    expect(draft!.fields.description).toContain(long);
+  });
+
   it('un geste suit les passages que la méthode prévoit', () => {
     const l = item('livrable', 'a_produire');
     expect(deliverableMove(def, l, 'a_valider')).toBe('direct');
@@ -162,5 +249,27 @@ describe('livrables', () => {
     m.workflows.find((w) => w.key === 'livrable')!.transitions = [{ from: ['en_redaction'], to: 'a_valider', commentRequired: true }];
     expect(deliverableMove(m, l, 'a_valider')).toBe('none');
     expect(deliverableMove(m, { ...l, state: 'en_redaction' }, 'a_valider')).toBe('comment');
+  });
+
+  it('livrable remis : annoncé à la personne qui valide, et dans les rappels ; plus rien une fois validé', () => {
+    const mine = item('livrable', 'a_valider', { valideur: 'Camille', echeance: '2026-07-01' });
+    const other = item('livrable', 'a_valider', { valideur: 'Dominique' });
+    const done = item('livrable', 'valide', { valideur: 'Camille' });
+    const items = [mine, other, done];
+    expect(deliverablesToAccept(def, items, 'Camille').map((e) => [e.id, e.date])).toEqual([[mine.id, '2026-07-01']]);
+    const late = item('livrable', 'a_valider', { valideur: 'Camille', echeance: '2026-06-01' });
+    const pressed = computeReminders([{ id: 'p', name: 'P', definition: def, items: [late] }], TODAY).groups;
+    expect(pressed.flatMap((g) => g.lines.map((l) => [g.key, l.title]))).toEqual([['overdue', `Livrable à valider par Camille : ${late.title}`]]);
+    const { groups } = computeReminders([{ id: 'p', name: 'P', definition: def, items }], TODAY);
+    expect(groups.find((g) => g.key === 'modules')!.lines.map((l) => l.title)).toEqual([`Livrable à valider par Camille : ${mine.title}`, `Livrable à valider par Dominique : ${other.title}`]);
+  });
+
+  it('un virement de budget n’est ni un ajout au périmètre, ni un travail terminé', () => {
+    const t = resolveFinanceConfig(def).config!.budget!.transfers!;
+    const wf = def.workflows.find((w) => w.key === def.objectTypes.find((x) => x.key === t.typeKey)!.workflow)!;
+    const move = item(t.typeKey, wf.states.find((x) => x.category === 'done')!.key);
+    const work = item('action', 'terminee');
+    expect(compareBaseline(def, [], [move, work]).added.map((x) => x.id)).toEqual([work.id]);
+    expect(actualEndRows(def, [move, work], null, null, null).map((x) => x.id)).toEqual([work.id]);
   });
 });

@@ -57,6 +57,9 @@ export function sectionAnchorOf(route: Route, key: string): string | null {
   return route.kind === 'section' && route.key === key ? (route.anchor ?? null) : null;
 }
 
+/** Repère de « Ouvrir un export chiffré » (rubrique Sauvegarde), où le Journal conduit aussi. */
+export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';
+
 export const NavigationContext = createContext<NavigationApi | null>(null);
 
 export function useNavigation(): NavigationApi {

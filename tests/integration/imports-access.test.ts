@@ -202,7 +202,7 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect(preview.problems).toEqual([]); expect(preview.counts).toMatchObject({ create: 2, error: 1 });
     const row = preview.rows.find((r) => r.title === 'Note absente')!;
     expect(row).toMatchObject({ status: 'error', proposed: null, decision: null, state: null, decisionTaken: false });
-    expect(row.errors).toContainEqual(expect.objectContaining({ column: 'Note', message: expect.stringMatching(/statut NULL.*Excluez cette colonne/) }));
+    expect(row.errors).toContainEqual(expect.objectContaining({ column: 'Note', message: expect.stringMatching(/statut est sans valeur.*« Ne pas importer » pour cette colonne/) }));
     expect(await app.call('items.list', { projectId })).toEqual([]);
     const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
     expect(batch.counts).toMatchObject({ created: 2, error: 1 });

@@ -66,6 +66,7 @@ export interface AgendaPort {
   list(p: { calendarId: string; from: string; to: string }): Promise<AgendaEvent[]>;
   /** Un événement par son identifiant ; `null` : il n'existe plus. */
   get(p: { calendarId: string; id: string }): Promise<AgendaEvent | null>;
+  /** Un événement qui porte déjà cette clé, même hors de la période lue, rend `AgendaExistsError` : jamais de doublon. */
   create(p: { calendarId: string; draft: AgendaDraft }): Promise<AgendaWritten>;
   update(p: { calendarId: string; id: string; etag: string; draft: AgendaDraft }): Promise<AgendaWritten>;
   remove(p: { calendarId: string; id: string; etag: string }): Promise<void>;
@@ -79,9 +80,17 @@ export class AgendaConflictError extends Error {
   }
 }
 
+/** L'agenda a déjà l'événement de cet objet : rien n'a été écrit, il reste à le relier. */
+export class AgendaExistsError extends AgendaConflictError {
+  constructor(readonly event: AgendaEvent) {
+    super('Cet événement était déjà dans l’agenda : il est de nouveau relié, sans rien y changer. Cliquez sur « Comparer » pour voir les différences.');
+    this.name = 'AgendaExistsError';
+  }
+}
+
 /** Écriture partie sans réponse : elle a peut-être abouti. */
 export class AgendaUnknownOutcomeError extends Error {
-  constructor(message = 'L’agenda n’a pas répondu : l’événement a peut-être été écrit. Relancez l’analyse pour le savoir.') {
+  constructor(message = 'L’agenda n’a pas répondu : l’événement a peut-être été écrit. Cliquez sur « Comparer » pour le savoir.') {
     super(message);
     this.name = 'AgendaUnknownOutcomeError';
   }
