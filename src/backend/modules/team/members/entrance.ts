@@ -15,7 +15,7 @@ import { awayFromQueue } from '../../../shared/call-place';
 import { deviceCard, isDeviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity, readIdentity } from '../keys/identity';
 import {
-  commitmentOf, digestOf, drawNonce, entryRef, isAnswerOf, offerSchema, openEntry, requestSchema, sealEntry, signAnswer, wordsOf,
+  commitmentOf, digestOf, drawNonce, entryRef, isAnswerOf, isEndOf, isLeaveOf, offerSchema, openEntry, requestSchema, sealEntry, signAnswer, signClosing, wordsOf,
   type EntryAnswer, type EntryContents, type EntryOffer, type EntryRequest, type EntryStep,
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
@@ -66,6 +66,7 @@ function readRevealed(text: string | null): z.infer<typeof revealedSchema> | nul
 
 const EXPIRED = 'Ce code d’invitation n’est plus valable. Demandez-en un autre à un administrateur de l’équipe.';
 const REFUSED = 'Un administrateur a refusé cette demande. Demandez-lui un nouveau code si c’est une erreur.';
+const CANCELLED = 'Cette invitation a été annulée. Demandez un nouveau code à la personne qui vous a invité.';
 const TAKEN = 'Un autre ordinateur a déjà utilisé ce code. Prévenez l’administrateur, et demandez-lui un nouveau code.';
 
 /** Le contenu de cette étape qui convient, parmi ceux déposés sous le même nom : un faux ne doit pas masquer le vrai. */
@@ -196,17 +197,22 @@ export class Entrance {
     this.requireFree();
     const places = teamPort(this.s, 'places');
     // Une offre écrite avec un autre code, ou mal signée, ne cache pas la bonne ; si rien d'autre n'est là, on dit qu'elle est abîmée.
-    const seen = { broken: false };
+    const seen = { broken: false, ended: false };
     const isOffer = (bytes: Uint8Array): boolean => {
       const found = openEntry(code, 'offer', bytes);
       const good = found !== null && isDeviceCard(found.teamId, found.by);
       seen.broken ||= !good;
       return good;
     };
-    const bytes = await awayFromQueue(async () => (await places.open(folderPath, 'team', { teamId: null, deviceId: null })).getBlob(entryRef(code, 'offer'), signal, isOffer));
+    const bytes = await awayFromQueue(async () => {
+      const transport = await places.open(folderPath, 'team', { teamId: null, deviceId: null });
+      const offer = await transport.getBlob(entryRef(code, 'offer'), signal, isOffer);
+      if (offer === null) seen.ended = (await readEntry(transport, code, 'end', () => true, signal)) !== null;
+      return offer;
+    });
     const offer = bytes && openEntry(code, 'offer', bytes);
     if (!offer && seen.broken) throw new PosError('VALIDATION', 'Cette invitation est abîmée. Demandez un nouveau code.', { reason: 'teamBadOffer' });
-    if (!offer) throw new PosError('NOT_FOUND', 'Aucune invitation ne correspond à ce code à cet endroit. Vérifiez le dossier ou l’adresse du serveur, ou attendez une minute : l’invitation vient peut-être d’être faite.', { reason: 'teamNoOffer' });
+    if (!offer) throw new PosError('NOT_FOUND', seen.ended ? 'Ce code a déjà servi, ou l’invitation a été annulée. Demandez un nouveau code.' : 'Aucune invitation ne correspond à ce code ici. S’il vient d’être fait, attendez une minute et réessayez. Sinon, vérifiez l’endroit choisi, ou demandez un nouveau code : celui-ci a peut-être déjà servi.', { reason: 'teamNoOffer' });
     const now = this.s.clockNow();
     if (offer.expiresAt <= now) throw new PosError('VALIDATION', EXPIRED, { reason: 'teamCodeExpired' });
     const identity = drawIdentity(this.secrets, offer.teamId);
@@ -282,6 +288,17 @@ export class Entrance {
     return text ? entrySchema.parse(JSON.parse(text)) : null;
   }
 
+  /** Avant de renoncer, si la place répond : la demande s'en va, et l'ordinateur qui invite apprend qu'elle n'attend plus. Sinon, elle s'y périme. */
+  async withdraw(): Promise<void> {
+    const entry = this.readEntry();
+    const identity = this.team.identityState();
+    if (!entry?.placed || entry.refused !== null || identity.state !== 'ready') return;
+    const { code, request } = entry;
+    await teamPort(this.s, 'places').aside(async (transport, signal) => {
+      await transport.putBlob(entryRef(code, 'leave'), sealEntry(code, 'leave', signClosing(identity.identity, 'leave', request)), signal);
+      await transport.removeBlob(entryRef(code, 'request'), signal);
+    });
+  }
   /**
    * Renonce à la demande, ou à une entrée acceptée que l'équipe n'a jamais confirmée ici (invitation retirée entre-temps, fausse équipe). La place d'avant
    * revient. Entrée déjà acceptée : le registre a changé de main ; ce que l'équipe partageait ici redevient un travail ordinaire.
@@ -367,13 +384,17 @@ export class Entrance {
   private async passInvitation(row: InvitationRow, transport: TeamTransport, signal: AbortSignal): Promise<void> {
     const now = this.s.clockNow();
     const request = row.request === null ? null : (JSON.parse(row.request) as EntryRequest);
+    // Close et dite : elle ne reste que pour ne pas laisser croire que le code attend encore.
+    if (row.placed === 'end' && row.expires_at > now) return;
     const arrived = row.status === 'answered' && row.placed === 'answer' && (await transport.signs(signal)).some((sign) => sign.deviceId === request?.device.id);
     const until = new Date(Date.parse(row.expires_at) + (row.status === 'answered' ? ANSWER_DAYS * DAY_MS : 0)).toISOString();
     if (row.status === 'closed' || until <= now || arrived) {
-      for (const step of ['offer', 'reveal', 'answer'] as const) await transport.removeBlob(entryRef(row.code, step), signal);
+      const said = await this.sayEnd(row, now, transport, signal);
+      for (const step of ['offer', 'reveal', 'answer', ...(said ? [] : ['end' as const])] as const) await transport.removeBlob(entryRef(row.code, step), signal);
       await quietTx(this.s, () => {
-        this.s.db.run('DELETE FROM team_invitations WHERE id = ?', row.id);
-        this.tell('invitation_end', { name: row.name });
+        if (said) this.s.db.run("UPDATE team_invitations SET status = 'closed', placed = 'end', request = NULL, answer = NULL WHERE id = ?", row.id);
+        else this.s.db.run('DELETE FROM team_invitations WHERE id = ?', row.id);
+        if (row.placed !== 'end') this.tell('invitation_end', { name: row.name });
       });
       return;
     }
@@ -394,12 +415,28 @@ export class Entrance {
       if (kept) await this.passInvitation({ ...row, status: 'asked', request: JSON.stringify(asked), placed: 'offer' }, transport, signal);
       return;
     }
+    if (row.status === 'asked' && (await readEntry(transport, row.code, 'leave', (found) => isLeaveOf(request!, found), signal))) {
+      await quietTx(this.s, () => {
+        // La personne a pu répondre pendant la lecture.
+        const { changes } = this.s.db.run(`UPDATE team_invitations SET status = 'closed' WHERE id = ? AND status = 'asked'`, row.id);
+        if (changes > 0) this.tell('join_withdrawn', { name: row.name });
+      });
+      return;
+    }
     if (row.placed === 'offer' && !this.mayReveal(row, digestOf(request))) {
       await quietTx(this.s, () => this.s.db.run(`UPDATE team_invitations SET status = 'closed' WHERE id = ?`, row.id));
       return this.passInvitation({ ...row, status: 'closed' }, transport, signal);
     }
     if (row.placed === 'offer') await this.place(row, 'reveal', sealEntry(row.code, 'reveal', { v: 1, nonce: row.nonce, request: digestOf(request) }), transport, signal);
     if (row.status === 'answered' && row.placed !== 'answer') await this.place(row, 'answer', sealEntry(row.code, 'answer', JSON.parse(row.answer!) as EntryAnswer), transport, signal);
+  }
+  /** Laisse à la place de l'offre un mot signé : l'invité qui attend, ou qui essaie le code plus tard, sait qu'il ne sert plus. Faux : rien à dire. */
+  private async sayEnd(row: InvitationRow, now: string, transport: TeamTransport, signal: AbortSignal): Promise<boolean> {
+    const offer = JSON.parse(row.offer) as EntryOffer;
+    const found = this.team.identityState();
+    if (row.placed === null || row.expires_at <= now || found.state !== 'ready' || found.identity.deviceId !== offer.by.id) return false;
+    await transport.putBlob(entryRef(row.code, 'end'), sealEntry(row.code, 'end', signClosing(found.identity, 'end', offer)), signal);
+    return true;
   }
   /**
    * Un tirage ne se dévoile que pour une demande. Le coffre s'en souvient, pas la base : restaurée, elle le dévoilerait pour une seconde demande, choisie
@@ -451,7 +488,9 @@ export class Entrance {
     }
     const answer = await readEntry(transport, code, 'answer', (found) => isAnswerOf(offer, request, found), signal);
     if (!answer) {
-      if (entry.refused === null && offer.expiresAt <= this.s.clockNow()) await keep({ refused: EXPIRED }, 'join_refused');
+      if (entry.refused !== null) return;
+      if (offer.expiresAt <= this.s.clockNow()) await keep({ refused: EXPIRED }, 'join_refused');
+      else if (await readEntry(transport, code, 'end', (found) => isEndOf(offer, found), signal)) await keep({ refused: CANCELLED }, 'join_refused');
       return;
     }
     // La demande a servi : elle ne reste pas dans le dossier.

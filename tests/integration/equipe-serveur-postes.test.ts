@@ -40,6 +40,7 @@ class Poste extends TestPost {
         unfinished: () => null,
         forget: () => storeTeamPlace(settings, this.session.info.id, null),
         soon: () => undefined,
+        aside: async (work) => void (await work(this.transport(), AbortSignal.timeout(5_000)).catch(() => undefined)),
         lastSeenAt: () => null,
       },
     });
