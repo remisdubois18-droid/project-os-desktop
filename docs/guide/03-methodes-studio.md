@@ -200,7 +200,7 @@ personnes : renommer ou fusionner une fiche les met à jour. Une personne citée
 Le **responsable** reste un champ **Personne** : une seule personne répond de l’élément. La charge et le coût ne comptent que lui.
 
 Une liste et un Kanban se **regroupent** par ce champ : l’élément paraît sous chaque personne citée. Glisser une carte d’une personne à
-l’autre échange ces deux noms et garde les autres.
+l’autre échange ces deux noms et garde les autres. La frise du **Planning** se regroupe de la même façon, à l’écran et dans son PDF.
 
 ### Totaux sur les éléments liés
 

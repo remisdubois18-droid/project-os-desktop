@@ -14,10 +14,12 @@
 import { PosError } from '../contracts/errors';
 import { dayNumber, fromDayNumber } from '../domain/dates';
 import { longDate, printColumnLabel } from '../domain/board-print';
+import { isPeopleGroup, labelInSentence, withoutField, type PeopleGroupKey } from '../domain/people-groups';
 import type { PrintDocument, PrintTable } from './print-html';
 
 export type TimelinePrintLevel = 'day' | 'week' | 'month';
-export type TimelinePrintGroupBy = 'none' | 'assignee' | 'label' | 'column';
+type FixedGroup = 'assignee' | 'label' | 'column';
+export type TimelinePrintGroupBy = 'none' | FixedGroup | PeopleGroupKey;
 
 /** Bornes de l'appel (le contrat les applique en entier). */
 export const TIMELINE_PRINT_MAX_GROUPS = 100;
@@ -44,6 +46,8 @@ export interface TimelinePrintInput {
   viewLabel: string;
   level: TimelinePrintLevel;
   groupBy: TimelinePrintGroupBy;
+  /** Libellé du champ, pour un regroupement par un champ « Plusieurs personnes » (D-613). */
+  groupField?: string | undefined;
   groups: readonly TimelinePrintGroup[];
   unplanned: readonly { ref: string; title: string }[];
   footer: string;
@@ -51,7 +55,7 @@ export interface TimelinePrintInput {
 
 const SHORT_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 export const LEVEL_WORDS: Readonly<Record<TimelinePrintLevel, string>> = { day: 'par jour', week: 'par semaine', month: 'par mois' };
-export const GROUP_WORDS: Readonly<Record<Exclude<TimelinePrintGroupBy, 'none'>, { title: string; none: string }>> = {
+export const GROUP_WORDS: Readonly<Record<FixedGroup, { title: string; none: string }>> = {
   assignee: { title: 'Responsable', none: 'Sans responsable' },
   label: { title: 'Étiquette', none: 'Sans étiquette' },
   column: { title: 'Colonne', none: 'Sans colonne' },
@@ -89,9 +93,11 @@ export function shortDate(iso: string): string {
   return `${Number(d)}/${Number(m)}/${y}`;
 }
 
-export function groupHeading(by: TimelinePrintGroupBy, label: string | null, count: number): string {
+const wordsOf = (by: Exclude<TimelinePrintGroupBy, 'none'>, field = 'Personnes'): { title: string; none: string } => (isPeopleGroup(by) ? { title: field, none: withoutField(field) } : GROUP_WORDS[by]);
+
+export function groupHeading(by: TimelinePrintGroupBy, label: string | null, count: number, field?: string): string {
   if (by === 'none') return '';
-  const w = GROUP_WORDS[by];
+  const w = wordsOf(by, field);
   const name = label === null ? w.none : `${w.title} : ${printColumnLabel(label)}`;
   return `${name} (${count})`;
 }
@@ -100,7 +106,7 @@ export function groupHeading(by: TimelinePrintGroupBy, label: string | null, cou
 export function timelinePrintDocument(input: TimelinePrintInput): PrintDocument {
   const dated = input.groups.flatMap((g) => g.rows);
   const tables: PrintTable[] = [];
-  const subtitle = `${input.viewLabel} — frise ${LEVEL_WORDS[input.level]}${input.groupBy === 'none' ? '' : `, regroupée par ${GROUP_WORDS[input.groupBy].title.toLowerCase()}`}`;
+  const subtitle = `${input.viewLabel} — frise ${LEVEL_WORDS[input.level]}${input.groupBy === 'none' ? '' : `, regroupée par ${labelInSentence(wordsOf(input.groupBy, input.groupField).title)}`}`;
   if (dated.length > 0) {
     const first = Math.min(...dated.map((r) => unitOf(input.level, dayNumber(r.start))));
     const last = Math.max(...dated.map((r) => unitOf(input.level, dayNumber(r.end))));
@@ -116,7 +122,7 @@ export function timelinePrintDocument(input: TimelinePrintInput): PrintDocument 
       for (const g of input.groups) {
         const rows = g.rows.filter((r) => unitOf(input.level, dayNumber(r.end)) >= from && unitOf(input.level, dayNumber(r.start)) <= to);
         if (rows.length === 0) continue;
-        if (input.groupBy !== 'none') body.push([groupHeading(input.groupBy, g.label, g.rows.length), '', '', ...cols.map(() => '')]);
+        if (input.groupBy !== 'none') body.push([groupHeading(input.groupBy, g.label, g.rows.length, input.groupField), '', '', ...cols.map(() => '')]);
         for (const r of rows) {
           const a = unitOf(input.level, dayNumber(r.start));
           const b = unitOf(input.level, dayNumber(r.end));
