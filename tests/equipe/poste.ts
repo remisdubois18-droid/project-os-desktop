@@ -11,6 +11,7 @@ import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchang
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { sharedFolders } from '../../src/backend/shared/folders';
 import { programLauncher } from '../../src/backend/shared/runner';
+import type { PosError } from '../../src/core/contracts/errors';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import '../helpers/backend';
 import { etat } from '../helpers/etat-equipe';
@@ -70,7 +71,13 @@ const ORDRES: Record<string, (a: never) => unknown> = {
       rememberWithoutProtection: true, secrets: new CoffreFichier(join(a.racine, `${a.nom}-coffre.json`)),
     });
     const directory = join(a.racine, `${a.nom}-espace`);
-    await (existsSync(directory) ? app.call('workspace.open', { directory }) : app.call('workspace.create', { directory, name: a.nom }));
+    if (existsSync(directory)) {
+      // Windows redonne vite le numéro d'un programme arrêté net : l'application propose alors de reprendre l'Espace de travail, et la personne accepte.
+      await app.call('workspace.open', { directory }).catch((e: PosError) => {
+        const { canTakeOver, host, since } = (e.details ?? {}) as { canTakeOver?: boolean; host: string; since: string };
+        return canTakeOver ? app.call('workspace.open', { directory, takeOverLock: { host, since } }) : Promise.reject(e);
+      });
+    } else await app.call('workspace.create', { directory, name: a.nom });
     if (a.etapes) surveillerBase((app.requireSession().db as unknown as { db: { exec(sql: string): unknown } }).db);
   },
   appeler: (a: { methode: string; params: unknown }) => appeler(a.methode, a.params),

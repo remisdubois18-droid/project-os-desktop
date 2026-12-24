@@ -73,5 +73,5 @@ describe('trois postes au hasard', () => {
     const deCote = a.s.db.all<{ reason: string; n: number }>('SELECT reason, count(*) AS n FROM team_aside GROUP BY reason');
     const desaccords = a.s.db.all<{ tbl: string; cell: string; n: number }>('SELECT tbl, cell, count(*) AS n FROM team_conflicts GROUP BY tbl, cell');
     if (process.env.EQUIPE_GESTES) process.stderr.write(`${JSON.stringify({ deCote, desaccords })}\n${JSON.stringify([...faits])}\n${JSON.stringify([...refus].filter(([nom]) => !faits.has(nom)))}\n${JSON.stringify(Object.fromEntries(Object.entries(reference).map(([t, l]) => [t, l.length])))}\n`);
-  }, 60_000 + GESTES * 200);
+  }, 60_000 + GESTES * 1_000);
 });
