@@ -22,6 +22,7 @@ import { decideCreation, decideTransition, rejectComputedFields } from '../../..
 import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
 import { checkProgress, progressOf } from '../../../core/domain/actual-progress';
 import { toIsoDate } from '../../../core/domain/dates';
+import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
@@ -54,6 +55,10 @@ interface ItemRow {
   percent_complete?: number | null;
   actual_start?: string | null;
   actual_end?: string | null;
+  /** Contrainte de date et date limite (D-555) ; nuls : aucune. */
+  constraint_type?: string | null;
+  constraint_date?: string | null;
+  deadline?: string | null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -88,6 +93,9 @@ export function toItem(r: ItemRow): Item {
     ...(r.percent_complete !== null && r.percent_complete !== undefined && Number(r.percent_complete) !== 0 ? { percentComplete: Number(r.percent_complete) } : {}),
     ...(r.actual_start ? { actualStart: r.actual_start } : {}),
     ...(r.actual_end ? { actualEnd: r.actual_end } : {}),
+    ...(r.constraint_type ? { constraintType: r.constraint_type as ConstraintType } : {}),
+    ...(r.constraint_type && r.constraint_date ? { constraintDate: r.constraint_date } : {}),
+    ...(r.deadline ? { deadline: r.deadline } : {}),
   };
 }
 
@@ -559,6 +567,46 @@ export class ItemService {
       const changes = (['percentComplete', 'actualStart', 'actualEnd'] as const)
         .filter((k) => before[k] !== wanted[k])
         .map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'updated',
+        changes,
+        data: { ref: current.ref },
+        correlationId: params.correlationId ?? null,
+      });
+      return this.get(current.id);
+    });
+  }
+
+  /**
+   * Contrainte de date et date limite (D-555), écrites ensemble. Comme `setProgress` : ni `rev`, ni dates, ni auteur de la fiche ; mêmes valeurs : rien
+   * d'écrit, rien d'inscrit. Aucune date de la tâche ne bouge : c'est « Recalculer le planning… » qui les applique, après accord.
+   */
+  setScheduling(params: { id: string; constraint: TaskConstraint | null; deadline: string | null; correlationId?: string | undefined }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de changer ses contraintes de date.');
+      const project = this.s.projects.get(current.projectId);
+      this.s.projects.assertWritable(project);
+      const verdict = checkScheduling({ constraint: params.constraint, deadline: params.deadline });
+      if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
+      const was = schedulingOf(current);
+      const before = { constraintType: was.constraint?.type ?? null, constraintDate: was.constraint?.date ?? null, deadline: was.deadline };
+      const wanted = { constraintType: params.constraint?.type ?? null, constraintDate: params.constraint?.date ?? null, deadline: params.deadline };
+      const changes = (['constraintType', 'constraintDate', 'deadline'] as const).filter((k) => before[k] !== wanted[k]).map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      if (changes.length === 0) return current;
+      // Tâche parente : sa barre suit ses sous-éléments, une contrainte n'y aurait aucun effet (la retirer reste permis).
+      const child =
+        wanted.constraintType !== null && changes.some((c) => c.field !== 'deadline')
+          ? this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id)
+          : undefined;
+      if (child) {
+        const message = `Les dates de ${current.ref} suivent ses sous-éléments (dont ${child.ref}) : posez la contrainte sur l’un d’eux.`;
+        throw new PosError('VALIDATION', message, [{ path: 'constraint', message }]);
+      }
+      this.s.db.run('UPDATE items SET constraint_type = ?, constraint_date = ?, deadline = ? WHERE id = ?', wanted.constraintType, wanted.constraintDate, wanted.deadline, current.id);
       this.s.record({
         projectId: project.id,
         entityKind: 'item',

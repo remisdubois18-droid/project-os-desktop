@@ -27,6 +27,10 @@
  *   déplacements marqués `late`, successeurs qui suivent ; une tâche à venir n'est jamais avancée ;
  * - tâche annulée ou sans dates : hors du calcul (comme le chemin critique) ; liens vers un autre projet, vers une tâche hors du calcul, ou en double
  *   entre les deux mêmes tâches : ignorés et comptés ;
+ * - contrainte de date (D-555, `task-constraint.ts`, les huit sortes de Microsoft Project), sans effet sur une tâche commencée ou finie : « ne pas
+ *   commencer / finir avant » est une borne de plus ; « commencer / finir au plus tard » plafonne la place trouvée ; « exactement » la fixe ; un lien
+ *   que le plafond ou la date fixe ne laisse pas tenir est dit (`constraint`), la contrainte gagne ; « le plus tard possible » se place, une fois
+ *   tout le reste calculé, juste avant ce que demandent ses suivantes, sans dépasser la fin du planning ni sa date limite ;
  * - placement : le jour qui porte la tâche est calé sur un jour de travail de son calendrier, sa durée en jours de travail est gardée (au moins 1) ;
  *   une tâche bien placée telle qu'écrite n'est touchée que si elle peut commencer plus tôt (sans « début au plus tôt ») ;
  * - dépendances en boucle : refus, aucun plan ; jours de l'équipe non lus : aucun calcul (jamais de repli sur les jours du calendrier).
@@ -35,6 +39,7 @@ import type { StateCategory } from '../contracts/method';
 import { cycleMembers } from './critical-path';
 import { isIsoDate } from './dates';
 import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyType, type TimedTask } from './link-timing';
+import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
 import { workdayGap } from './workday-spans';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
@@ -55,6 +60,10 @@ export interface RescheduleTask {
   locked?: boolean;
   /** « Début au plus tôt le » (AAAA-MM-JJ) ; `null` ou absent : aucune. */
   notBefore?: string | null;
+  /** Contrainte de date (D-555) ; `null` ou absente : dès que possible. */
+  constraint?: TaskConstraint | null;
+  /** Date limite (D-555) : borne seulement une tâche « le plus tard possible ». */
+  deadline?: string | null;
   /** Début réel (D-333) ; `null` ou absent : pas commencée au réel. */
   actualStart?: string | null;
   /** Fin réelle (D-333), seulement avec un début réel ; `null` ou absent : pas finie au réel. */
@@ -88,7 +97,7 @@ export interface RescheduleInput {
   statusDate?: string | null;
 }
 
-export type FixedReason = 'done' | 'started' | 'parent' | 'locked' | 'out_of_range' | 'actual';
+export type FixedReason = 'done' | 'started' | 'parent' | 'locked' | 'out_of_range' | 'actual' | 'constraint';
 
 export interface RescheduleMove {
   id: string;
@@ -96,6 +105,8 @@ export interface RescheduleMove {
   actual?: true;
   /** D-337 : travail en retard reporté après le jour d'état (`statusDate`). */
   late?: true;
+  /** D-555 : placée par sa contrainte de date (plafond, date exacte ou « le plus tard possible »). */
+  constrained?: true;
   /** Jours de travail de la tâche (son calendrier) : positif = repoussée, négatif = avancée. */
   days: number;
   before: { start: string; end: string };
@@ -202,6 +213,28 @@ function actualSpan(t: RescheduleTask, d: TimedTask, cal: WorkCalendar, days: nu
   return end === null ? null : { start: s, end, milestone: false };
 }
 
+/** Période de `days` jours de travail qui commence à `iso` (ou au premier jour de travail suivant) ; jalon : ce seul jour. */
+function spanFrom(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
+  const start = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, 1);
+  const end = start === null || milestone || days <= 1 ? start : shiftWorkdays(cal, start, days - 1);
+  return start === null || end === null ? null : { start, end, milestone };
+}
+/** Période de `days` jours de travail qui finit à `iso` (ou au dernier jour de travail d'avant). */
+function spanUntil(cal: WorkCalendar, iso: string, days: number, milestone: boolean): TimedTask | null {
+  const end = isWorkday(cal, iso) ? iso : shiftWorkdays(cal, iso, -1);
+  const start = end === null || milestone || days <= 1 ? end : shiftWorkdays(cal, end, -(days - 1));
+  return start === null || end === null ? null : { start, end, milestone };
+}
+/** Période qui respecte juste un plafond ou une date exacte (D-555). */
+function hardSpan(cal: WorkCalendar, c: TaskConstraint, days: number, milestone: boolean): TimedTask | null {
+  if (c.date === null) return null;
+  if (c.type === 'mso') return spanFrom(cal, c.date, days, milestone);
+  if (c.type === 'mfo' || c.type === 'fnlt' || milestone) return spanUntil(cal, c.date, days, milestone);
+  // « Commencer au plus tard le » : le dernier jour de travail qui ne dépasse pas la date.
+  const start = isWorkday(cal, c.date) ? c.date : shiftWorkdays(cal, c.date, -1);
+  return start === null ? null : spanFrom(cal, start, days, milestone);
+}
+
 export function reschedule(a: RescheduleInput): ReschedulePlan {
   if (a.calendar === null) return { status: 'no_calendar' };
   const team = a.calendar;
@@ -305,6 +338,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     return f;
   };
   const finishBefore = finishOf();
+  const written = new Map(dates);
   const moves: RescheduleMove[] = [];
   const fixed: { id: string; reason: FixedReason; days: number }[] = [];
   const projectStart = isIsoDate(a.projectStart) ? a.projectStart : null;
@@ -379,9 +413,18 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     // Seulement une tâche en retard (son jour avant la reprise) : une tâche à venir n'en reçoit aucune borne (elle ne serait jamais avancée par elle).
     const resumeDay = resume !== null && fixedReason(task) === null ? calResume(cal) : null;
     const lateFloor = resumeDay !== null && anchorOf(d) < resumeDay ? resumeDay : null;
-    const floors = [task.notBefore, projectStart, lateFloor].filter((f): f is string => isIsoDate(f));
+    const why = fixedReason(task);
+    // D-555 : la contrainte ne compte pas pour une tâche qui ne bouge pas (commencée, finie, non modifiable).
+    const constraint = why === null ? (task.constraint ?? null) : null;
+    const startFloor = constraint?.type === 'snet' ? constraint.date : null;
+    const endFloor = constraint?.type === 'fnet' ? constraint.date : null;
+    // « Le plus tard possible » : sa date écrite n'est pas un début au plus tôt (sinon elle ne reculerait jamais) ; elle est replacée à la fin du calcul.
+    const notBefore = constraint?.type === 'alap' ? null : task.notBefore;
+    const floors = [notBefore, startFloor, projectStart, lateFloor].filter((f): f is string => isIsoDate(f));
     // Aucune borne (ni lien entrant, ni contrainte, ni début du projet) : la tâche reste où elle est.
-    if (linksIn.length === 0 && floors.length === 0) continue;
+    const bounded = linksIn.length > 0 || floors.length > 0 || endFloor !== null;
+    const ceiling = constraint !== null && isCeiling(constraint.type) ? constraint : null;
+    if (!bounded && ceiling === null) continue;
     /** Toutes les bornes respectées par ces dates ? `null` : une date hors de 2000 à 2999. */
     const fits = (t: TimedTask): boolean | null => {
       for (const e of linksIn) {
@@ -389,7 +432,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
         if (g === null) return null;
         if (g < 0) return false;
       }
-      return floors.every((f) => anchorOf(t) >= f);
+      return floors.every((f) => anchorOf(t) >= f) && (endFloor === null || t.end >= endFloor);
     };
     // Placement à k jours de travail de la tâche : le jour qui la porte est calé sur un jour de travail, puis sa durée en jours de travail est gardée
     // (comme Microsoft Project : une tâche écrite à partir d'un samedi garde ses 5 jours de travail).
@@ -403,16 +446,36 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
       return e0 === null ? null : { start: s0, end: e0, milestone: false };
     };
     const asWritten = fits(d);
-    const k = smallestK((x) => {
+    // Sans aucune borne basse (seulement un plafond), la tâche part de sa place : la recherche descendrait sans fin.
+    const k = !bounded ? null : smallestK((x) => {
       const t = placed(x);
       return t === null ? null : fits(t);
     });
-    const target = k === null ? null : placed(k);
+    const target = !bounded ? d : k === null ? null : placed(k);
     const lateBy = (t: TimedTask) => workdayGap(cal, anchorOf(d), anchorOf(t)) ?? 0;
-    const why = fixedReason(task);
     if (why !== null) {
       if (asWritten !== true) fixed.push({ id, reason: why, days: target ? Math.max(lateBy(target), 1) : 0 });
       continue;
+    }
+    if (ceiling !== null) {
+      const exact = ceiling.type === 'mso' || ceiling.type === 'mfo';
+      const keepsPlace = asWritten === true && target !== null && anchorOf(target) >= anchorOf(d);
+      const wanted = keepsPlace ? d : target;
+      const held = exact || wanted === null || constraintBreach(ceiling, wanted) !== null ? hardSpan(cal, ceiling, days, d.milestone) : null;
+      if (held !== null) {
+        // Liens, début du projet et travail en retard que la contrainte ne laisse pas tenir : dits en jours de travail, jamais appliqués.
+        let missing = 0;
+        for (const e of linksIn) {
+          const g = linkGap(linkCalendar(e, calOf(e.pred), cal), e.type, e.lag, dates.get(e.pred)!, held);
+          if (g !== null && -g > missing) missing = -g;
+        }
+        for (const f of [projectStart, lateFloor]) if (f !== null && anchorOf(held) < f) missing = Math.max(missing, workdayGap(cal, anchorOf(held), f) ?? 0);
+        if (missing > 0) fixed.push({ id, reason: 'constraint', days: missing });
+        if (held.start === d.start && held.end === d.end) continue;
+        dates.set(id, held);
+        moves.push({ id, constrained: true, days: lateBy(held), before: { start: d.start, end: d.end }, start: held.start, end: held.end });
+        continue;
+      }
     }
     if (target === null) {
       if (asWritten !== true) fixed.push({ id, reason: 'out_of_range', days: 0 });
@@ -431,5 +494,48 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
       end: target.end,
     });
   }
+  // D-555 : « le plus tard possible », en remontant l'ordre des liens (une tâche après toutes celles qui la suivent).
+  const leaves = (id: string): string[] => (kids.has(id) ? kids.get(id)!.flatMap(leaves) : [id]);
+  /** Période d'une tâche si `moved` prenait la période `t` (une tâche récapitulative suit ses sous-tâches). */
+  const spanIf = (id: string, moved: string, t: TimedTask): TimedTask =>
+    id === moved ? t : kids.has(id) ? rollup(kids.get(id)!.map((x) => spanIf(x, moved, t)))! : dates.get(id)!;
+  const latest = finishOf();
+  for (const id of [...topo].reverse()) {
+    const task = byId.get(id)!;
+    if (task.constraint?.type !== 'alap' || kids.has(id) || fixedReason(task) !== null || isIsoDate(task.actualStart) || latest === null) continue;
+    const now = dates.get(id)!;
+    const cal = calOf(id);
+    const limit = isIsoDate(task.deadline) && task.deadline < latest && task.deadline >= now.end ? task.deadline : latest;
+    const out = [id, ...ancestors.get(id)!].flatMap((p) => edges.filter((e) => e.pred === p));
+    // Une contrainte entre deux tâches : `succ` tenu par le lien `e` ; déjà manqué, il ne doit pas l'être davantage.
+    const checks = out.flatMap((e) =>
+      (e.type === 'fs' || e.type === 'ss' ? leaves(e.succ) : [e.succ]).map((succId) => {
+        const gap = (t: TimedTask) => linkGap(linkCalendar(e, calOf(e.pred), calOf(succId)), e.type, e.lag, spanIf(e.pred, id, t), spanIf(succId, id, t));
+        return { gap, floor: Math.min(0, gap(now) ?? 0) };
+      }),
+    );
+    const days = now.milestone ? 0 : Math.max(1, countWorkdays(cal, now.start, now.end));
+    const at = (k: number): TimedTask | null => {
+      const s = k === 0 ? now.start : shiftWorkdays(cal, now.start, k);
+      return k === 0 ? now : s === null ? null : spanFrom(cal, s, days, now.milestone);
+    };
+    // Plus petit recul qui ne convient plus, moins un.
+    const over = smallestK((k) => {
+      if (k <= 0) return false;
+      const t = at(k);
+      return t === null || t.end > limit || checks.some((c) => (c.gap(t) ?? -Infinity) < c.floor);
+    });
+    const best = over === null ? null : at(over - 1);
+    if (best === null || (best.start === now.start && best.end === now.end)) continue;
+    dates.set(id, best);
+    const from = written.get(id)!;
+    const i = moves.findIndex((m) => m.id === id);
+    if (i >= 0) moves.splice(i, 1);
+    if (best.start !== from.start || best.end !== from.end)
+      moves.push({ id, constrained: true, days: workdayGap(cal, anchorOf(from), anchorOf(best)) ?? 0, before: { start: from.start, end: from.end }, start: best.start, end: best.end });
+  }
+  const rank = new Map(topo.map((id, i) => [id, i]));
+  moves.sort((x, y) => rank.get(x.id)! - rank.get(y.id)!);
+  for (const id of topo) if (kids.has(id)) dates.set(id, rollup(kids.get(id)!.map((k) => dates.get(k)!))!);
   return { status: 'ok', moves, fixed, ignoredLinks, finishBefore, finishAfter: finishOf() };
 }

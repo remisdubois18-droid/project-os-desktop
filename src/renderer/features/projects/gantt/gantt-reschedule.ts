@@ -15,6 +15,7 @@
 import type { Item } from '../../../../core/contracts/entities';
 import { reschedule, type FixedReason, type RescheduleTask } from '../../../../core/domain/reschedule';
 import { planningSpan } from '../../../../core/domain/workday-spans';
+import { schedulingOf } from '../../../../core/domain/task-constraint';
 import * as M from './gantt-messages';
 import { planMove } from './gantt-model';
 import { daysNote, type ShiftContext } from './gantt-shift';
@@ -32,6 +33,8 @@ export interface RescheduleLine {
   actual?: true;
   /** Travail en retard reporté après aujourd'hui (D-337). */
   late?: true;
+  /** Placée par sa contrainte de date (D-555). */
+  constrained?: true;
 }
 
 export type RescheduleProposal =
@@ -79,6 +82,8 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       parentId: parentOf(item),
       locked: !writable,
       notBefore: mode === 'push' ? (t.milestone ? end : start) : null,
+      // Contrainte de date et date limite (D-555) : sans effet sur un parent, dont la barre suit ses sous-éléments.
+      ...(item && !ctx.parentIds.has(t.id) ? schedulingOf(item) : {}),
       // Avancement réel (D-333) : le réel fait foi (dates alignées, successeurs repoussés d'après lui).
       actualStart: ctx.parentIds.has(t.id) ? null : (item?.actualStart ?? null),
       actualEnd: ctx.parentIds.has(t.id) ? null : (item?.actualEnd ?? null),
@@ -99,7 +104,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
     // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
     if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
     writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });
-    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(m.actual ? { actual: true as const } : {}), ...(m.late ? { late: true as const } : {}) });
+    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(m.actual ? { actual: true as const } : {}), ...(m.late ? { late: true as const } : {}), ...(m.constrained ? { constrained: true as const } : {}) });
   }
   const mentions = plan.moves.map((m) => ({ mention: ctx.rowDays.get(m.id)?.mention ?? null }));
   return { ok: true, mode, writes, lines, kept, ignoredLinks: plan.ignoredLinks, finishBefore: plan.finishBefore, finishAfter: plan.finishAfter, note: daysNote(mentions) };

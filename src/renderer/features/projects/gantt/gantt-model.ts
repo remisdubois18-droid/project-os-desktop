@@ -23,6 +23,7 @@ import { isIsoDate } from '../../../../core/domain/dates';
 import { findType, stateCategory } from '../../../../core/domain/method-model';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../../core/reminders/compute';
+import { schedulingOf, type TaskConstraint } from '../../../../core/domain/task-constraint';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { computeWbsRollups } from '../../../../core/domain/wbs-rollup';
 import { buildWbsTree, type WbsNode } from '../../../../core/domain/wbs-tree';
@@ -94,7 +95,7 @@ export interface GanttModel {
    * GANTT-LIENS : entrée du plan de repoussement — tous les éléments du Planning (annulés compris, avec leur catégorie : le plan ne déplace ni un
    * terminé ni un annulé), leur période (`planningSpan`) et s'ils sont des jalons.
    */
-  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null }[];
+  planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null; constraint?: TaskConstraint }[];
   /** Éléments qui ont des sous-éléments dans le Planning (tâches récapitulatives : jamais déplacées par le recalcul, D-323). */
   parentIds: ReadonlySet<string>;
 }
@@ -216,7 +217,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   const cpmTasks: GanttModel['cpmTasks'] = [];
   for (const item of a.viewItems) {
     const span0 = planningSpan(a.def, item);
-    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state) });
+    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), ...(item.constraintType ? { constraint: schedulingOf(item).constraint! } : {}) });
     if (stateCategory(a.def, item.typeKey, item.state) === 'cancelled') {
       cancelled.add(item.id);
       continue;
@@ -225,7 +226,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     const roll = tree.byId.get(item.id)?.children.length ? rollups?.byId.get(item.id)?.dates : undefined;
     const span = roll ? { start: roll.start, end: roll.end } : planningSpan(a.def, item);
     const parent = !!roll;
-    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item) });
+    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item), ...(item.deadline ? { deadline: item.deadline } : {}) });
   }
   const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
   // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `parent-links.ts`).

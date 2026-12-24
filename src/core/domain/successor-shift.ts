@@ -19,7 +19,10 @@
 import type { StateCategory } from '../contracts/method';
 import { isIsoDate } from './dates';
 import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyType, type TimedTask } from './link-timing';
+import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
 import type { WorkCalendar } from './workdays';
+
+const isCeilingBroken = (c: TaskConstraint | null | undefined, span: { start: string; end: string }): boolean => !!c && isCeiling(c.type) && constraintBreach(c, span) === 'late';
 
 /** Borne d'un geste (fiche GANTT-LIENS) : au-delà, rien n'est écrit et la phrase le dit. */
 export const SHIFT_MAX = 200;
@@ -35,6 +38,8 @@ export interface ShiftTask {
   calendar: WorkCalendar | null;
   /** Repli sur l'équipe faute de lire les jours de la personne : la mention de la ligne, rendue avec le repoussement. */
   mention?: string | null;
+  /** Contrainte de date (D-555) : la tâche n'est jamais repoussée au-delà de « au plus tard » ou « exactement ». */
+  constraint?: TaskConstraint | null;
 }
 
 export interface ShiftLink {
@@ -61,7 +66,7 @@ export interface ShiftInput {
   max?: number;
 }
 
-export type KeptReason = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range';
+export type KeptReason = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
 
 export interface ShiftStep {
   id: string;
@@ -172,6 +177,7 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
       if (k > 0) {
         const next = shifted(calOf(id), dates.get(id)!, k);
         if (next === null) keep(id, 'out_of_range');
+        else if (isCeilingBroken(byId.get(id)?.constraint, next)) keep(id, 'constraint');
         else {
           dates.set(id, next);
           changed.add(id);

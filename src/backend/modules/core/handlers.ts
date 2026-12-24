@@ -157,6 +157,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.reorder': (p) => s().items.reorder(p),
     'items.setParent': (p) => s().items.setParent(p),
     'items.setProgress': (p) => s().items.setProgress(p),
+    'items.setScheduling': (p) => s().items.setScheduling(p),
     'items.delete': (p) => s().items.delete(p),
     'items.restore': (p) => s().items.restore(p),
 

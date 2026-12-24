@@ -127,7 +127,7 @@ export const announceLinkChanged = (succ: string, pred: string, type: Dependency
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
   steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
-export type KeptWhy = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range';
+export type KeptWhy = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
   done: 'est terminé',
   cancelled: 'est annulé',
@@ -135,6 +135,7 @@ const KEPT_WORDS: Record<KeptWhy, string> = {
   outside_view: 'est hors de cette vue',
   other_project: 'est dans un autre projet',
   out_of_range: 'sortirait de 2000 à 2999',
+  constraint: 'est tenu par sa contrainte de date',
 };
 /** « 1 élément non déplacé : R-14 est terminé. » ; une raison libre (refus du plan d'écriture) est écrite telle quelle. */
 export const keptSentence = (kept: readonly { ref: string; why: KeptWhy | { text: string } }[]): string =>
@@ -209,6 +210,7 @@ const FIXED_WORDS: Record<string, string> = {
   locked: 'n’a pas de dates modifiables ici',
   out_of_range: 'sortirait de 2000 à 2999',
   actual: 'suit ses dates réelles',
+  constraint: 'est tenu par sa contrainte de date',
 };
 /** « R-14 est terminé, ses dépendances demandent 2 jours de travail plus tard : ses dates ne changent pas. » */
 export const rescheduleKept = (k: { ref: string; why: string | { text: string }; days: number }) =>
@@ -275,6 +277,7 @@ export const RESCHEDULE_LATE = 'Reporter après aujourd’hui le travail en reta
 export const RESCHEDULE_LATE_HINT =
   'Une tâche commencée garde son début réel ; le reste de sa durée (selon son pourcentage achevé) reprend le premier jour de travail après aujourd’hui. Une tâche non commencée ne commence pas avant ce jour-là.';
 export const LATE_MOVE = 'travail en retard reporté';
+export const CONSTRAINED_MOVE = 'placé par sa contrainte de date';
 export const EXPORT_MSP = 'Exporter vers MS Project…';
 export const EXPORT_MSP_TITLE = 'Exporter le planning en XML de projet (Microsoft Project)';
 export const EXPORT_MSP_HINT =
