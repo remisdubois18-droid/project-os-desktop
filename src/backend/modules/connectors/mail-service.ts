@@ -66,8 +66,8 @@ const SHORT_SECRET = `Mot de passe trop court : ${MAIL_SECRET_MIN} caractères a
 
 const secretKey = (id: string) => `connectors/mail-${id}`;
 
-/** `marked` (D-588) : le dossier a été changé ; la clé d'un message porte alors une marque de son dossier. */
-type ImapConfig = MailServer & { mailbox: string; marked?: boolean };
+/** `first` (D-588) : dossier lu à la création, gardé quand il change ; dans un autre, la clé d'un message porte la marque du dossier. */
+type ImapConfig = MailServer & { mailbox: string; first?: string };
 type SmtpConfig = MailServer & { from: string };
 
 interface AccountRow {
@@ -157,6 +157,8 @@ const SEND_ONLY = 'Ce compte est une messagerie d’envoi seul : il n’a aucune
 
 export class MailService {
   private readonly logins: MailLogins;
+  /** Révision montrée par chaque aperçu d'invitation, par empreinte : l'envoi remet la même, ou est refusé si une autre est partie. */
+  private readonly shown = new Map<string, number>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -238,7 +240,7 @@ export class MailService {
   }
 
   private keyOf(imap: ImapConfig, uidValidity: string, uid: number): string {
-    return `${uidValidity}/${uid}${imap.marked ? `/${folderMark(imap.mailbox)}` : ''}`;
+    return `${uidValidity}/${uid}${imap.first !== undefined && imap.first !== imap.mailbox ? `/${folderMark(imap.mailbox)}` : ''}`;
   }
 
   /** Lecture de la boîte, erreurs sans secret. */
@@ -268,7 +270,7 @@ export class MailService {
       requireRev(Number(r.rev), p.rev);
       const imap = this.mailboxOf(r);
       if (imap.mailbox === p.mailbox) return;
-      this.s.db.run('UPDATE connector_mail_accounts SET imap = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...imap, mailbox: p.mailbox, marked: true }), this.s.now(), this.s.actor.name, r.id);
+      this.s.db.run('UPDATE connector_mail_accounts SET imap = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...imap, mailbox: p.mailbox, first: imap.first ?? imap.mailbox }), this.s.now(), this.s.actor.name, r.id);
       this.record(r, 'updated', `Messagerie « ${r.label} » : dossier lu « ${p.mailbox} » (avant : « ${imap.mailbox} »), toujours en lecture seule`);
     });
     return this.toAccount(this.row(p.id));
@@ -317,11 +319,12 @@ export class MailService {
   }
 
   /** Révision d'une invitation ou d'une annulation : la minute de l'aperçu, et toujours plus que la dernière envoyée. */
-  private nextSequence(r: AccountRow, meetingId: string | undefined, minute: string): number {
+  private nextSequence(r: AccountRow, meetingId: string | undefined, minute: string, shown: number | undefined): number {
+    if (shown !== undefined) return shown;
     return Math.max(invitationSequence(minute), meetingId ? this.invitationHistory(r.id, meetingId).sequence + 1 : 0);
   }
 
-  private cancellationOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; meetingId?: string | undefined }, minute: string): { calendar: string; event: SentEvent } {
+  private cancellationOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; meetingId?: string | undefined }, minute: string, shown: number | undefined): { calendar: string; event: SentEvent } {
     if (!p.meetingId) throw new PosError('VALIDATION', 'Une annulation concerne une réunion : ouvrez-la depuis cette réunion. Rien n’a été envoyé.');
     const h = this.invitationHistory(r.id, p.meetingId);
     const { invited } = invitedState(h.traces);
@@ -329,7 +332,7 @@ export class MailService {
     const stranger = p.to.filter((a) => !invited.some((i) => low(i) === low(a)));
     if (!h.last || stranger.length) throw new PosError('VALIDATION', `${stranger.length ? `Pas d’invitation en cours pour ${stranger.join(', ')}` : 'Aucune invitation en cours'} : il n’y a rien à annuler. Rien n’a été envoyé.`);
     if (new Set(p.to.map(low)).size !== p.to.length) throw new PosError('VALIDATION', 'Un invité figure deux fois. Rien n’a été envoyé.');
-    const sequence = Math.max(invitationSequence(minute), h.sequence + 1);
+    const sequence = this.nextSequence(r, p.meetingId, minute, shown);
     const event: SentEvent = { method: 'CANCEL', sequence, when: h.last.when };
     return { event, calendar: cancellationIcs({ uid: h.uid, sequence, stamp: minute, organizer: smtp.from, attendees: p.to, subject: h.last.subject, whole: p.to.length === invited.length, when: h.last.when }) };
   }
@@ -571,7 +574,7 @@ export class MailService {
     return { proposalId, key: p.key };
   }
 
-  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null): { smtp: SmtpConfig; mail: OutgoingMail; event: SentEvent | null } {
+  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null, shown?: number): { smtp: SmtpConfig; mail: OutgoingMail; event: SentEvent | null } {
     const smtp = this.smtpOf(r);
     if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
     const to = p.to.map((x) => x.trim());
@@ -580,7 +583,7 @@ export class MailService {
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
     // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (minute de l'aperçu).
     const joined = piece ? { attachment: { fileName: piece.info.fileName, contentType: MINUTES_CONTENT_TYPES[piece.info.format], content: piece.content }, boundary: stamp.boundary } : {};
-    const made = p.invitation ? this.calendarOf(r, smtp, { ...p, to }, p.invitation, stamp.date) : p.cancelInvitation ? this.cancellationOf(r, smtp, { ...p, to }, stamp.date) : null;
+    const made = p.invitation ? this.calendarOf(r, smtp, { ...p, to }, p.invitation, stamp.date, shown) : p.cancelInvitation ? this.cancellationOf(r, smtp, { ...p, to }, stamp.date, shown) : null;
     const calendar = made ? { calendar: made.calendar, boundary: stamp.boundary } : {};
     return { smtp, event: made?.event ?? null, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId, ...joined, ...calendar } };
   }
@@ -590,12 +593,12 @@ export class MailService {
    * fin après le début, invités valides et sans doublon), fuseau connu de ce poste. Identifiant de l'événement stable
    * pour ce compte et cette réunion : un nouvel envoi met à jour l'événement déjà reçu au lieu d'en créer un second.
    */
-  private calendarOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined }, inv: InvitationAsk, minute: string): { calendar: string; event: SentEvent } {
+  private calendarOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined }, inv: InvitationAsk, minute: string, shown: number | undefined): { calendar: string; event: SentEvent } {
     const problems = invitationProblems({ subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '', attendees: p.to });
     if (!problems.length && !isKnownTimeZone(inv.timeZone)) problems.push('Fuseau horaire inconnu de ce poste.');
     if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} Rien n’a été envoyé.`);
     const uid = this.invitationUid(r, smtp, { ...p, start: inv.start });
-    const sequence = this.nextSequence(r, p.meetingId, minute);
+    const sequence = this.nextSequence(r, p.meetingId, minute, shown);
     const event: SentEvent = { method: 'REQUEST', sequence, when: { start: inv.start, end: inv.end, timeZone: inv.timeZone } };
     return { event, calendar: invitationIcs({ uid, sequence, stamp: minute, organizer: smtp.from, attendees: p.to, subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '' }) };
   }
@@ -612,11 +615,11 @@ export class MailService {
    * **projet du compte** (contrôle sans lecture par l'API, même phrase pour une réunion inconnue) ; puis seulement la
    * pièce (`minutes-piece.ts`). Le message montré est celui qui sera remis. `minute` : celle de l'aperçu.
    */
-  private async prepared(p: SendAsk, minute: string): Promise<{ preview: MailSendPreview; ready: Ready; content: string }> {
+  private async prepared(p: SendAsk, minute: string, shown?: number): Promise<{ preview: MailSendPreview; ready: Ready; content: string }> {
     const r = this.active(p.id);
     if (p.invitation && p.minutes) throw new PosError('VALIDATION', 'Une invitation ne porte pas de compte rendu en pièce jointe : envoyez-les séparément. Rien n’a été envoyé.');
     if (p.cancelInvitation && (p.invitation || p.minutes)) throw new PosError('VALIDATION', 'Une annulation part seule, sans invitation ni compte rendu. Rien n’a été envoyé.');
-    const plain = this.outgoing(r, p, this.stampOf(r, p, minute));
+    const plain = this.outgoing(r, p, this.stampOf(r, p, minute), null, shown);
     if (p.meetingId) this.assertMeeting(r, p.meetingId);
     const piece = p.minutes ? await minutesPiece(this.ports, p.meetingId, p.minutes) : null;
     const { smtp, mail, event } = piece ? this.outgoing(r, p, this.stampOf(r, p, minute, piece), piece) : plain;
@@ -647,7 +650,9 @@ export class MailService {
 
   async previewSend(p: SendAsk): Promise<MailSendPreview> {
     const minute = minuteOf(this.s.now());
-    const { preview, content } = await this.prepared(p, minute);
+    const { preview, ready, content } = await this.prepared(p, minute);
+    if (ready.event) this.shown.set(preview.fingerprint, ready.event.sequence);
+    if (this.shown.size > 500) this.shown.delete(this.shown.keys().next().value!);
     rememberPreview(preview.fingerprint, content, minute, this.s.now());
     return preview;
   }
@@ -655,7 +660,7 @@ export class MailService {
   async send(p: SendAsk & { fingerprint: string; consent: true }): Promise<MailSendTrace> {
     // Message refait avec la minute de son aperçu, pas avec celle de l'horloge (`accord.ts`).
     const minute = previewMinute(p.fingerprint, this.s.now());
-    const { preview, ready, content } = await this.prepared(p, minute ?? minuteOf(this.s.now()));
+    const { preview, ready, content } = await this.prepared(p, minute ?? minuteOf(this.s.now()), this.shown.get(p.fingerprint));
     assertAccord(p.fingerprint, minute, preview.fingerprint, 'Le message ou le compte');
     const reservation = reserveAccord(p.fingerprint, content, minute, this.s.now(), ACCORD);
     try {
@@ -669,7 +674,7 @@ export class MailService {
    * Refus tirés de la trace, donc valables après un redémarrage : même contenu (pièce et invitation comprises) envoyé, ou
    * d'issue inconnue, à la minute de l'aperçu ou depuis (MC11-M-1).
    */
-  private assertNotSent(r: AccountRow, p: { meetingId?: string | undefined }, mail: OutgoingMail, content: string): void {
+  private assertNotSent(r: AccountRow, p: { meetingId?: string | undefined }, mail: OutgoingMail, content: string, event: SentEvent | null): void {
     const now = this.s.now();
     const minute = mail.date.slice(0, 16);
     const already = this.s.db.get<{ outcome: string; at: string }>(
@@ -681,17 +686,9 @@ export class MailService {
       now.slice(0, 16),
     );
     if (already) throw usedError({ fate: already.outcome === 'sent' ? 'sent' : 'unknown', minute: minuteOf(already.at) }, now, ACCORD);
-    // Invitation : son numéro de révision est la minute de l'aperçu. Partie après une plus récente de la même réunion, elle
-    // serait ignorée par les agendas des invités, ou remplacerait la bonne.
-    if (mail.calendar === undefined || !p.meetingId) return;
-    const newer = this.s.db.get(
-      "SELECT 1 FROM connector_mail_sends WHERE account_id = ? AND meeting_id = ? AND kind = 'invitation' AND (outcome = 'sent' OR error LIKE ?) AND substr(at, 1, 16) > ? AND substr(at, 1, 16) <= ?",
-      r.id,
-      p.meetingId,
-      `${OUTCOME_UNKNOWN}%`,
-      minute,
-      now.slice(0, 16),
-    );
+    // Partie après une plus récente de la même réunion, une invitation serait ignorée par les agendas des invités, ou
+    // remplacerait la bonne.
+    const newer = event !== null && p.meetingId !== undefined && this.invitationHistory(r.id, p.meetingId).sequence >= event.sequence;
     if (newer) throw new PosError('CONFLICT', 'Une autre invitation est partie pour cette réunion depuis l’aperçu : revoyez l’aperçu. Rien n’a été envoyé.');
   }
 
@@ -701,7 +698,7 @@ export class MailService {
     // pièce — rien n'est recalculé ni refabriqué ici (ni second export).
     const { smtp, mail, piece, event } = ready;
     const secret = smtp.username ? await this.authOf(r) : null;
-    this.assertNotSent(r, p, mail, content);
+    this.assertNotSent(r, p, mail, content, event);
     const id = newId();
     const base = (at: string) => ({ id, account_id: r.id, at, by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size });
     // Pièce de l'envoi (BAO-9-D11) : nom, taille et empreinte du fichier joint, jamais son contenu ; `NULL` sans pièce.
