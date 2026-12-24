@@ -40,6 +40,8 @@ export interface TeamLaw {
    * identifiants (`birthFacts`) : le reste d'une ligne effacée pour de bon arrive vide quand on la juge de nouveau.
    */
   judge(lot: JudgedLot): string | null;
+  /** Colonne que ces règles réservent : confirmer une ligne n'en écrit aucune. */
+  guards(table: string, column: string): boolean;
   /** Ce lot est déjà écarté : double reconnu, ou coupure. */
   isOut(scope: TeamScope, ref: OpRef): boolean;
   /** Après un lot de l'équipe : lots déjà jugés à juger de nouveau, à partir de `from`. */
@@ -335,7 +337,7 @@ export class TeamChanges {
       const scope = row ? homeOf(this.s.db, this.register, t, key, row) : null;
       if (!t || !row || scope === null) throw new PosError('NOT_FOUND', 'Cette ligne n’est plus là.');
       const out: TeamCell[] = [];
-      const loud = t.columns.find((c) => !t.quiet.has(c) && !t.split.has(c) && c !== t.trash && !t.key.includes(c) && !t.frozen.has(c) && c !== 'project_id');
+      const loud = t.columns.find((c) => !t.quiet.has(c) && !t.split.has(c) && c !== t.trash && !t.key.includes(c) && !t.frozen.has(c) && c !== 'project_id' && !this.requireLaw().guards(table, c));
       for (const cell of cells) {
         const at = cell.indexOf('/');
         const column = cell === '' ? loud : at < 0 ? cell : cell.slice(0, at);
@@ -587,8 +589,7 @@ export class TeamChanges {
     if (large.some((c) => !isLargeFit(c, this.register.text(c.large)))) return this.refuse(key, parts, head, 'malformed', lists);
     let previous = head.stamp || null;
     for (const p of parts) {
-      const cited = [...Object.entries(p.news.seen).map(([d, h]) => this.register.op(key, { deviceId: d, seq: h.seq })), ...Object.entries(p.news.teamSeen).map(([d, h]) => this.register.op(TEAM, { deviceId: d, seq: h.seq }))];
-      if (!isWellDated(p.stamp, previous, cited.flatMap((o) => (o ? [o.stamp] : [])))) return this.refuse(key, parts, head, 'dated', lists);
+      if (!isWellDated(p.stamp, previous, this.citedStamps(key, p.news))) return this.refuse(key, parts, head, 'dated', lists);
       previous = p.stamp;
     }
     const refs = parts.map(({ seq }) => ({ deviceId, seq }));
@@ -602,6 +603,11 @@ export class TeamChanges {
     return places;
   }
 
+  private citedStamps(key: string, news: WaitingOp['news']): string[] {
+    const of = (scope: string, heads: TeamHeads): string[] => Object.entries(heads).flatMap(([deviceId, { seq }]) => this.register.op(scope, { deviceId, seq })?.stamp ?? []);
+    return [...of(key, news.seen), ...of(TEAM, news.teamSeen)];
+  }
+
   private wait(op: WaitingOp, reason: WaitReason): null {
     if (op.reason !== reason && op.reason !== 'malformed') this.s.db.run('UPDATE team_ops SET reason = ? WHERE scope = ? AND device_id = ? AND seq = ?', reason, op.scope, op.deviceId, op.seq);
     return null;
@@ -612,14 +618,19 @@ export class TeamChanges {
     return [];
   }
 
-  /** Le tour de ce geste est passé, accepté ou non. */
+  /**
+   * Le tour de ce geste est passé, accepté ou non. La date gardée est la plus grande qu'il ait connue : après un lot antidaté, le suivant doit
+   * encore dépasser tout ce que leur auteur a cité.
+   */
   private close(key: string, parts: readonly WaitingOp[], lists: readonly { seen: TeamSeen; teamSeen: TeamSeen }[], state: 'accepted' | 'refused', reason: string | null): void {
     const writer = this.requireWriter();
     let clock = parseHlc(writer.stamp);
+    let latest = this.register.heads(key).get(parts[0]!.deviceId)?.stamp ?? '';
     parts.forEach((p, i) => {
       const { seen, teamSeen } = lists[i]!;
+      latest = [p.stamp, ...this.citedStamps(key, p.news)].reduce(later, latest);
       this.register.settleOp(key, p, seen, teamSeen, state, reason);
-      this.register.setHead(key, p.deviceId, { seq: p.seq, sha256: p.sha256, stamp: p.stamp, seen, teamSeen });
+      this.register.setHead(key, p.deviceId, { seq: p.seq, sha256: p.sha256, stamp: latest, seen, teamSeen });
       clock = receive(clock, parseHlc(p.stamp), this.wallClock());
     });
     this.register.setStamp(formatHlc(clock));
@@ -636,12 +647,20 @@ export class TeamChanges {
       for (const r of this.s.db.all<{ seq: number }>('SELECT DISTINCT seq FROM team_purged WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push(...this.forgetPurges(scope, [{ deviceId, seq: r.seq }]));
       this.s.db.run('DELETE FROM team_ops WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq);
       const last = seq > 0 ? this.register.op(scope, { deviceId, seq }) : null;
-      if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: last.stamp, ...this.register.seensOf(scope, last)! });
+      if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: this.latestOf(scope, last), ...this.register.seensOf(scope, last)! });
       else this.s.db.run('DELETE FROM team_heads WHERE scope = ? AND device_id = ?', scope, deviceId);
       places.push(...this.reciteAfter(scope, deviceId, seq));
       this.faulty.clear();
       this.arranger.settle(places);
     });
+  }
+
+  /** Plus grande date connue de cet ordinateur jusqu'à ce lot, comme `close` l'aurait gardée. */
+  private latestOf(scope: string, { deviceId, seq }: OpRef): string {
+    const { seen, teamSeen } = this.register.seensOf(scope, { deviceId, seq })!;
+    const upTo = (key: string, heads: TeamSeen): string[] =>
+      Object.entries(heads).flatMap(([d, n]) => this.s.db.get<{ s: string | null }>('SELECT max(stamp) AS s FROM team_ops WHERE scope = ? AND device_id = ? AND seq <= ?', key, d, n)?.s ?? []);
+    return [...upTo(scope, { ...seen, [deviceId]: seq }), ...upTo(TEAM, teamSeen)].reduce(later, '');
   }
 
   /** Lots d'ici pas encore partis qui citaient la version oubliée : ils ne citent plus que ce qui reste, et se jugent de nouveau. */
@@ -707,7 +726,7 @@ export class TeamChanges {
       const state = refusal === null ? 'accepted' : 'refused';
       for (const r of refs) this.register.setVerdict(scope, r, state, refusal === null ? null : `rights:${refusal}`);
       if (state === first.state) continue;
-      if (rows.some((r) => r.table !== 'events')) changed.push({ scope, ref: refs.at(-1)! });
+      if (rows.some((r) => r.table !== 'events')) changed.push({ scope, ref: refs[0]! });
       places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
       if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
       else places.push(...this.forgetPurges(scope, refs));
@@ -792,6 +811,7 @@ const comesFromContent = (e: unknown): boolean => {
   return !code.startsWith('SQLITE_') || /^SQLITE_(CONSTRAINT|MISMATCH|TOOBIG)/.test(code);
 };
 const MAX_PARTS = 64;
+const later = (a: string, b: string): string => (b > a ? b : a);
 /** `extendHeads` sur les seuls numéros : hors de la portée « équipe », les empreintes citées ne se gardent pas. */
 const advanced = (before: TeamSeen, news: TeamHeads): TeamSeen | null =>
   Object.entries(news).every(([deviceId, { seq }]) => seq > (before[deviceId] ?? 0)) ? { ...before, ...Object.fromEntries(Object.entries(news).map(([deviceId, { seq }]) => [deviceId, seq])) } : null;

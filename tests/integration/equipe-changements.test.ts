@@ -166,6 +166,7 @@ describe('ce que l’équipe refuse', () => {
     let ouvert = false;
     const law: TeamLaw = {
       judge: (lot) => (lot.deviceId === b!.deviceId && lot.scope.kind === 'project' && !ouvert ? 'lecture' : null),
+      guards: () => false,
       isOut: () => false,
       reopened: (lot) => {
         ouvert = lot.acts.length > 0;

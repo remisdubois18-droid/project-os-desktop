@@ -284,8 +284,9 @@ class ProjectJudge {
     if (rule.key.length !== 1 || (rule.key[0] !== 'id' && rule.key[0] !== 'series') || rule.derived === true) return true;
     const id = String(row.key[0]);
     if (this.facts.made(id)) return true;
-    const from = rule.derived ? valueOf(row, rule.derived.from) : null;
-    return typeof from === 'string' && rule.derived?.id(from) === id;
+    if (!rule.derived) return false;
+    const from = rule.derived.from.map((c) => valueOf(row, c));
+    return from.every((v) => typeof v === 'string') && rule.derived.id(...(from as string[])) === id;
   }
 
   /** Les lignes citées à la création sont du même projet. Dans la portée des temps, l'élément n'est pas forcément connu : l'application le contrôle. */

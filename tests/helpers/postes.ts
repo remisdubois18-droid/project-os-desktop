@@ -38,7 +38,7 @@ export interface Poste {
 }
 
 /** Règles d'essai : `refuse` rend une raison, ou `null`. */
-export const regles = (refuse: (lot: JudgedLot) => string | null = () => null): TeamLaw => ({ judge: refuse, isOut: () => false, reopened: () => [] });
+export const regles = (refuse: (lot: JudgedLot) => string | null = () => null): TeamLaw => ({ judge: refuse, guards: () => false, isOut: () => false, reopened: () => [] });
 
 export async function ouvrirPoste(nom: string, law: TeamLaw = regles()): Promise<Poste> {
   const env = testEnv();
