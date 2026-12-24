@@ -233,15 +233,20 @@ function milestoneIndicator(
   project: Project,
   phases: PortfolioPhasesView | null,
   next: PortfolioItemRef | null,
+  /** Jalon ouvert dont la date est passée, le plus ancien (`Cockpit.lateMilestones`). */
+  oldestLate: PortfolioItemRef | null,
   noMilestoneType: boolean,
   today: string,
 ): Indicator<PortfolioMilestone | null> {
+  // Comme au tableau de bord : un jalon dépassé passe devant un jalon à venir ; plus rien n'alerte dans un projet clôturé.
+  const passed = project.status === 'active' ? oldestLate : null;
   if (phases && phases.current && phases.milestoneLabel) {
     // Date prévue du jalon planifiée pour le projet (demande F-3), sinon aucune ; dépassée : règle du tableau de bord.
     const date = phases.phases.find((p) => p.key === phases.current)?.plannedEnd ?? null;
-    return ok({ label: phases.milestoneLabel, date, late: !!date && date < today && project.status === 'active', item: null, source: 'phase' });
+    const late = !!date && date < today && project.status === 'active';
+    if (late || !passed) return ok({ label: phases.milestoneLabel, date, late, item: null, source: 'phase' });
   }
-  // Prochain objet jalon : le tableau de bord ne retient que les dates à venir (jamais dépassé ici).
+  if (passed) return ok({ label: passed.title, date: passed.date, late: true, item: passed, source: 'item' });
   if (!noMilestoneType) return ok(next ? { label: next.title, date: next.date, late: false, item: next, source: 'item' } : null);
   if (def.phases.length > 0) return ok(null);
   return na('Sans objet : la méthode n’a pas de jalons.');
@@ -404,6 +409,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   const blocked: PortfolioItemRef[] = [];
   const decisions: PortfolioItemRef[] = [];
   let nextMilestone: PortfolioItemRef | null = null;
+  let lateMilestone: PortfolioItemRef | null = null;
   const riskRows = new Map<string, RiskRowLite[]>();
   const moves = prep.finance.config?.budget ? computeTransfers(def, prep.finance.config.budget, items) : { transfers: null, net: new Map<string, number>() };
   const budgetLines: BudgetLineLite[] = [];
@@ -431,9 +437,11 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'date', 'due') });
       if (t?.traits.includes('milestone')) {
         const d = roleDateOf(slot, i.fields, 'date', 'due', 'start');
-        if (d !== null && d >= today) {
+        if (d !== null) {
           const cand: PortfolioItemRef = { id: i.id, ref: i.ref, title: i.title, date: d };
-          if (nextMilestone === null || byDateThenRef(cand, nextMilestone) < 0) nextMilestone = cand;
+          if (d < today) {
+            if (lateMilestone === null || byDateThenRef(cand, lateMilestone) < 0) lateMilestone = cand;
+          } else if (nextMilestone === null || byDateThenRef(cand, nextMilestone) < 0) nextMilestone = cand;
         }
       }
       const risk = prep.riskSlots.get(i.typeKey);
@@ -471,6 +479,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   blocked.sort(byDateThenRef);
   decisions.sort(byDateThenRef);
 
+  const milestone = milestoneIndicator(def, project, input.phases, nextMilestone, lateMilestone, prep.noMilestoneType, today);
   return {
     projectId: project.id,
     code: project.code,
@@ -480,7 +489,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     methodName: input.methodName,
     methodVersion: project.methodVersion,
     phase: phaseIndicator(def, input.phases),
-    nextMilestone: milestoneIndicator(def, project, input.phases, nextMilestone, prep.noMilestoneType, today),
+    nextMilestone: milestone,
     progress: progressIndicator(prep, progressBuckets, def),
     overdue: prep.hasDue ? ok(overdue) : na('Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
     blocked: prep.hasBlocked ? ok(blocked) : na('Sans objet : la méthode n’a pas d’état « bloqué ».'),
@@ -493,7 +502,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     direction: input.classification?.direction ?? null,
     tabs: {
       phase: 'phases',
-      nextMilestone: def.phases.length > 0 ? 'phases' : 'cockpit',
+      nextMilestone: def.phases.length > 0 && !(milestone.applicable && milestone.value?.source === 'item') ? 'phases' : 'cockpit',
       progress: 'cockpit',
       overdue: 'cockpit',
       blocked: 'cockpit',
@@ -601,9 +610,9 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   const late = rows.filter((r) => r.nextMilestone.applicable && r.nextMilestone.value?.late);
   totals.push({
     key: 'lateMilestones',
-    label: 'Jalons d’étape dépassés',
+    label: 'Jalons dépassés',
     value: String(late.length),
-    rule: 'Projets actifs dont la date prévue du jalon de l’étape en cours est passée (jalon sans date non compté) ; même règle que le tableau de bord.',
+    rule: 'Projets actifs dont un jalon non terminé, ou la fin prévue de l’étape en cours, a une date passée ; même règle que le tableau de bord.',
     projectIds: late.map((r) => r.projectId),
   });
 

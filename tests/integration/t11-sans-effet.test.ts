@@ -51,9 +51,12 @@ describe('T11a : les boutons ne font pas avancer le projet', () => {
     // les compteurs (avancement, retards, blocages, décisions, jalon, réunion) doivent être identiques.
     const cockpitOf = async (items: typeof itemsBefore) => {
       // ERG-11 (audit du 21/12) : `nextActionOnTime` est la même ligne vue autrement ; seul son choix (identifiant) compte.
-      // D-513 : `openActions` est la liste montrée « À venir » ; seuls ses éléments comptent, pas leur date ni leur ordre.
-      const { nextAction, nextActionOnTime, openActions, ...counters } = computeCockpit((await w.app.call('projects.get', { id: w.projectId })).method.definition, items, TODAY);
-      return JSON.stringify({ ...counters, openActionIds: openActions.map((a) => a.id).sort(), nextActionId: nextAction?.id ?? null, nextActionOnTimeId: nextActionOnTime?.id ?? null });
+      // D-513 : `openActions` est la liste des actions ouvertes ; seuls ses éléments comptent, pas leur date ni leur ordre. `upcoming` (« À venir »)
+      // suit la date posée par le geste : ses éléments doivent être des actions ouvertes, sans plus.
+      const { nextAction, nextActionOnTime, openActions, upcoming, ...counters } = computeCockpit((await w.app.call('projects.get', { id: w.projectId })).method.definition, items, TODAY);
+      const openActionIds = openActions.map((a) => a.id).sort();
+      expect(upcoming.filter((a) => !openActionIds.includes(a.id))).toEqual([]);
+      return JSON.stringify({ ...counters, openActionIds, nextActionId: nextAction?.id ?? null, nextActionOnTimeId: nextActionOnTime?.id ?? null });
     };
     const cockpitBefore = await cockpitOf(itemsBefore);
     const spec: ButtonSpec = {
