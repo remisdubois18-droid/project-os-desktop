@@ -110,16 +110,16 @@ test('audit du 21/12, fiches et vues : erreur au champ, création, références,
     await ouvrirProjet(page, 'Alpha');
     await ongletProjet(page, 'RAID', { exact: true });
     const risques = page.locator('[data-raid-section="risks"]');
-    await expect(risques.locator('.raid-table thead th')).toHaveCount(5);
+    await expect(risques.locator('.raid-table').first().locator('thead th')).toHaveCount(5);
     await risques.locator('[data-raid="colonnes"] > summary').click();
     await risques.getByRole('checkbox', { name: 'Probabilité', exact: true }).check();
-    await expect(risques.locator('.raid-table thead th')).toHaveCount(6);
+    await expect(risques.locator('.raid-table').first().locator('thead th')).toHaveCount(6);
     await shot(page, 'audit2112-fiches-04-risques');
     await ongletProjet(page, 'Budget', { exact: true });
     // --- Montants : deux décimales partout.
     await expect(page.locator('[data-finance="lignes"]')).toContainText(/24\s000,50\s€/);
     await ongletProjet(page, 'RAID', { exact: true });
-    await expect(risques.locator('.raid-table thead th', { hasText: 'Probabilité' })).toBeVisible(); // choix gardé
+    await expect(risques.locator('.raid-table').first().locator('thead th', { hasText: 'Probabilité' })).toBeVisible(); // choix gardé
     await risques.getByRole('button', { name: /Retard du fournisseur/ }).first().click();
     const traitement = dialog.getByTestId('risk-sheet-treatment');
     await expect(traitement.getByRole('button', { name: /^Créer une action de traitement/ })).toBeVisible();

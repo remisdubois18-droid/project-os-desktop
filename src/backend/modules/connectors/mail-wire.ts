@@ -22,6 +22,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
+import { isCertificateRefusal } from './certificate';
 
 export type MailSecurity = 'tls' | 'starttls' | 'none';
 
@@ -181,7 +182,7 @@ async function session<T>(s: MailServer, what: string, fn: (w: Wire, deadline: n
     const m = e instanceof Error ? e.message : String(e);
     const code = (e as { code?: string }).code;
     // Certificat refusé (non reconnu, expiré, autre nom) : cause exacte, jamais « injoignable » (MC11-M-3).
-    if (code && /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME|UNABLE_TO_GET_ISSUER/i.test(code)) {
+    if (isCertificateRefusal(code ?? null)) {
       throw new PosError('CONFLICT', `${what} « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
     throw new PosError('CONFLICT', `${what} « ${s.host} » : ${code ? `injoignable (${code})` : m}. Rien n’a été modifié.`);
@@ -300,7 +301,7 @@ export async function imapSession<T>(s: MailServer, password: MailAuth, fn: (c: 
     if (PosError.is(e)) throw e;
     const err = e as { code?: string; authenticationFailed?: boolean; tlsFailed?: boolean; responseText?: string; message?: string; cause?: { code?: string } };
     const code = (linkError as { code?: string } | null)?.code ?? err.code ?? err.cause?.code;
-    if (code && /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME|UNABLE_TO_GET_ISSUER/i.test(code)) {
+    if (isCertificateRefusal(code ?? null)) {
       throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
     if (code === 'LiteralTooLarge' || code === 'ResponseTooLarge' || code === 'LineTooLarge') throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
