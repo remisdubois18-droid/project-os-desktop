@@ -15,7 +15,7 @@ import { DECISION_LABELS, RESOLUTION_LABELS, grouped, runLine, summaryLine } fro
 function Changes({ row, choices, onResolve }: { row: AgendaRow; choices: AgendaChoices; onResolve: (key: string, r: AgendaResolution) => void }) {
   const uid = useId();
   return (
-    <ul className="connectors-changes">
+    <ul className="connectors-lines">
       {row.changes.map((c) => {
         const key = conflictKey(row.id, c.field);
         return (
@@ -73,7 +73,7 @@ function Row({ row, choices, onDecide, onResolve }: { row: AgendaRow; choices: A
       </td>
       <td>
         {act && row.allowed.length === 2 ? (
-          <label>
+          <label className="connectors-check">
             <input type="checkbox" checked={decision !== 'skip'} aria-label={`${DECISION_LABELS[act]} : ${name}`} onChange={(e) => onDecide(e.target.checked ? act : 'skip')} /> {DECISION_LABELS[act]}
           </label>
         ) : act ? (
@@ -98,7 +98,7 @@ export function RunResult({ run }: { run: AgendaRun }) {
     <div data-agenda-result>
       <p>{runLine(run.counts)}.</p>
       {kept.length > 0 && (
-        <ul className="connectors-changes">
+        <ul className="connectors-lines">
           {kept.map((l, i) => (
             <li key={i} className={l.outcome === 'failed' ? 'connectors-error' : 'connectors-warning'}>
               {l.title ?? l.ref ?? l.what} ({l.date}) : {l.message}
@@ -149,8 +149,8 @@ export function AgendaReview({ connection, onClose, onApplied }: { connection: A
   return (
     <section className="connectors-card" aria-labelledby={`${uid}-t`} aria-busy={busy} data-agenda-review>
       <div className="connectors-head">
-        <h3 id={`${uid}-t`}>Agenda « {connection.label} »</h3>
-        <Button variant="ghost" onClick={onClose}>
+        <h4 id={`${uid}-t`}>Comparaison</h4>
+        <Button size="sm" variant="ghost" onClick={onClose}>
           Fermer
         </Button>
       </div>
@@ -206,7 +206,7 @@ export function AgendaReview({ connection, onClose, onApplied }: { connection: A
           ))}
           {doing > 0 && !analysis.problem && (
             <>
-              <label>
+              <label className="connectors-check">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> J’ai lu ces changements et je les accepte.
               </label>
               <div className="connectors-actions">

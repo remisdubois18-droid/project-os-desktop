@@ -61,10 +61,10 @@ export function pdfRefusal(doc: Pick<NativeDocument, 'header' | 'footer'> & Part
   return o ? `L’export PDF de Project OS est refusé : cette version ${o.why}. Utilisez l’export PDF par LibreOffice ou l’éditeur du poste.` : null;
 }
 
-/** Bouton de l'export PDF de Project OS, selon l'endroit : l'éditeur a le sien ; la page, celui de la ligne d'une version. */
+/** Bouton de l'export PDF de Project OS, selon l'endroit : l'éditeur a le sien ; la page, celui du menu d'une version. */
 const PDF_BUTTONS = {
-  editor: '« Exporter en PDF… » dans cet éditeur, ou « PDF sans LibreOffice… » sur la ligne d’une version',
-  page: '« PDF sans LibreOffice… » sur la ligne de la version',
+  editor: '« Exporter », puis « PDF » dans cet éditeur, ou « PDF sans LibreOffice… » dans le menu d’une version',
+  page: '« PDF sans LibreOffice… » dans le menu de la version',
 } as const;
 
 /** Liste des commentaires et révisions, puis en-tête et pied ; rien si le document n'en porte aucun. */

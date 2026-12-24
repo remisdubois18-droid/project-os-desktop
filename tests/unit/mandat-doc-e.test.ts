@@ -156,10 +156,10 @@ describe('matrice réelle', () => {
 
 describe('textes des cases fidèles au produit (relecture de la tranche, réserves R2 et R3)', () => {
   const rows = buildMatrix();
-  it('R2 — « Diffuser » nomme le geste de l’écran : bouton « Exporter une copie… » de la version, dont le libellé réel commence ainsi', () => {
+  it('R2 — « Diffuser » nomme le geste de l’écran : « Exporter une copie… » dans le menu de la version, dont le libellé réel commence ainsi', () => {
     const distribute = rows.filter((r) => r.cells.distribute.state === 'partial');
     expect(distribute.map((r) => r.format.key)).toEqual(['docx', 'odt', 'xlsx', 'pptx', 'pdf']);
-    for (const r of distribute) expect(r.cells.distribute.partial, r.format.key).toMatch(/^Bouton « Exporter une copie… » de la version : copie à l’identique/u);
+    for (const r of distribute) expect(r.cells.distribute.partial, r.format.key).toMatch(/^Geste « Exporter une copie… » du menu de la version : copie à l’identique/u);
     const action = readFileSync(join(ROOT, 'src', 'renderer', 'features', 'documents', 'ExportOfficeAction.tsx'), 'utf8');
     expect(action).toContain('const label = extension ? `Exporter une copie (${extension})…` : \'Exporter une copie…\';');
   });

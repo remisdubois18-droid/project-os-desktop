@@ -61,12 +61,14 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
         <FormField label="Titre du schéma" htmlFor="diagrams-new-title" required>
           <input id="diagrams-new-title" value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} data-autofocus />
         </FormField>
-        <fieldset className="form-field">
+        <fieldset className="form-field diagrams-kinds">
           <legend>Sorte de schéma</legend>
           {DIAGRAM_KIND_CHOICES.map((c) => (
-            <label key={c.kind} className="radio-line">
-              <input type="radio" name="diagrams-new-kind" value={c.kind} checked={kind === c.kind} onChange={() => setKind(c.kind)} /> {c.label}
-              <span className="muted small"> — {c.hint}</span>
+            <label key={c.kind} className="diagrams-kind">
+              <input type="radio" name="diagrams-new-kind" value={c.kind} checked={kind === c.kind} onChange={() => setKind(c.kind)} />{' '}
+              <span>
+                {c.label} <span className="muted small diagrams-kind-hint">{c.hint}</span>
+              </span>
             </label>
           ))}
         </fieldset>

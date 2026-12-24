@@ -87,6 +87,36 @@ export function spanDays(tasks: readonly { start?: Date | null; end?: Date | nul
   return Math.max(1, Math.round((max - min) / DAY_MS));
 }
 
+export interface DateRange {
+  start: Date;
+  end: Date;
+}
+
+/** Premier et dernier jour montrés, bornés aux semaines entières ; `null` sans date. */
+export function shownRange(tasks: readonly { start?: Date | null; end?: Date | null }[]): DateRange | null {
+  const times = tasks.flatMap((t) => [t.start, t.end]).flatMap((d) => (d ? [d.getTime()] : []));
+  if (times.length === 0) return null;
+  const last = mondayOf(new Date(Math.max(...times)));
+  last.setDate(last.getDate() + 7);
+  return { start: mondayOf(new Date(Math.min(...times))), end: last };
+}
+
+/** Largeur (px) laissée au nom du mois de `d` : ses jours montrés seulement. */
+function monthRoom(d: Date, dayWidth: number, range?: DateRange | null): number {
+  const from = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  const to = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+  const shown = range ? Math.min(to, range.end.getTime()) - Math.max(from, range.start.getTime()) : to - from;
+  return Math.round(shown / DAY_MS) * dayWidth;
+}
+
+/** Nom d'un mois selon la place : « novembre 2026 », « nov. 2026 », « nov. », rien plutôt qu'un mot coupé. */
+export function monthLabel(d: Date, room: number): string {
+  const short = MONTHS_SHORT[d.getMonth()] ?? '';
+  if (room >= 130) return `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`;
+  if (room >= 90) return `${short} ${d.getFullYear()}`;
+  return room >= 50 ? short : '';
+}
+
 /** Largeur d'un jour à chaque niveau du Gantt (colonne du bas ÷ jours qu'elle couvre, arrondi pour les mois). */
 const GANTT_DAY_WIDTH: Readonly<Record<TimelineLevel, number>> = { day: 32, week: 10, month: 4 };
 
@@ -100,9 +130,10 @@ export function ganttScaleAvailable(scale: TimelineScale, days: number): boolean
 
 /**
  * Échelles de SVAR pour une durée de `days` jours. `scale` (D-440, choix de la personne, comme la Frise) : « auto » suit la durée ;
- * un niveau trop fin pour la durée (`ganttScaleAvailable`) retombe sur « auto ».
+ * un niveau trop fin pour la durée (`ganttScaleAvailable`) retombe sur « auto ». `range` : dates montrées, pour abréger le nom d'un mois
+ * dont on ne voit que quelques jours au bord du diagramme.
  */
-export function ganttScalePlan(days: number, scale: TimelineScale = 'auto'): GanttScalePlan {
+export function ganttScalePlan(days: number, scale: TimelineScale = 'auto', range?: DateRange | null): GanttScalePlan {
   const level = scale !== 'auto' && ganttScaleAvailable(scale, days) ? scale : autoLevel(days);
   if (level === 'day') {
     return {
@@ -110,7 +141,7 @@ export function ganttScalePlan(days: number, scale: TimelineScale = 'auto'): Gan
       cellWidth: 32,
       dayWidth: GANTT_DAY_WIDTH.day,
       scales: [
-        { unit: 'month', step: 1, format: (d) => `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` },
+        { unit: 'month', step: 1, format: (d) => monthLabel(d, monthRoom(d, GANTT_DAY_WIDTH[level], range)) },
         { unit: 'day', step: 1, format: (d) => String(d.getDate()) },
       ],
     };
@@ -121,7 +152,7 @@ export function ganttScalePlan(days: number, scale: TimelineScale = 'auto'): Gan
       cellWidth: 70,
       dayWidth: GANTT_DAY_WIDTH.week,
       scales: [
-        { unit: 'month', step: 1, format: (d) => `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` },
+        { unit: 'month', step: 1, format: (d) => monthLabel(d, monthRoom(d, GANTT_DAY_WIDTH[level], range)) },
         // Date du lundi de la semaine (« 14 » = semaine du lundi 14).
         { unit: WEEK_UNIT, step: 1, format: (d) => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}` },
       ],

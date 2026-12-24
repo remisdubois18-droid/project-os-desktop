@@ -12,6 +12,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { gesteVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -45,7 +46,7 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
-  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
+  await gesteVersion(doc, 1, 'Aperçu du texte');
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('.documents-preview')).toContainText('Objet : Compte rendu du comité');
   await expect(dialog.locator('.documents-preview')).toContainText('Le comité a validé la phase 2.');
@@ -82,7 +83,7 @@ test('planning MPX trop long importé comme pièce : coupure annoncée en tête 
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
-  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
+  await gesteVersion(doc, 1, 'Aperçu du texte');
   const dialog = page.getByRole('dialog');
   // Annonce visible au-dessus du texte, avant les 20 000 lignes montrées.
   await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(Tâches : 20\s000 premières lignes sur 20\s001\)\.$/);
@@ -114,7 +115,7 @@ test('planning coupé par la lecture partagée de R : coupure annoncée dans le 
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
-  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
+  await gesteVersion(doc, 1, 'Aperçu du texte');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(lecture : Ligne 5 : valeur de 100\D?001 caractères.*coupée à la lecture\)\.$/u);
   await expect(dialog.locator('.documents-preview p').nth(2)).toHaveText('Tâches (2 lues)');
@@ -144,7 +145,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
-  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en XML de projet…' }).click();
+  await gesteVersion(doc, 1, 'Exporter en XML de projet…');
   await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâches, 1 ressource\)/)).toBeVisible();
   const xml = readFileSync(target, 'utf8');
   expect(xml).toContain('<Project xmlns="http://schemas.microsoft.com/project">');
@@ -152,7 +153,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await expect(doc.locator('tr[data-version]')).toHaveCount(1);
   // Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé (R-41), transmis au module (MC18-L-3).
   writeFileSync(target, 'ancien contenu');
-  await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en XML de projet…' }).click();
+  await gesteVersion(doc, 1, 'Exporter en XML de projet…');
   await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâches, 1 ressource, fichier existant remplacé\)/)).toBeVisible();
   expect(readFileSync(target, 'utf8')).toContain('<Name>Étude préalable</Name>');
 

@@ -66,9 +66,9 @@ Excel, PowerPoint, texte…) :
   `.pptx`) ; sans convertisseur, l’ajout est refusé avec une explication et rien n’est créé. Project OS
   n’installe pas LibreOffice : avec Word, Excel et PowerPoint sur le poste, vous n’en avez pas besoin.
 - **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine
-  gardé : « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement
+  gardé : « cadrage.doc » ») et, dans son menu « … », **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement
   choisi (jamais dans l’Espace de travail ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour
-  une version importée ensuite par **Importer une version…**. Si le fichier gardé a été altéré sur le disque, l’export
+  une version importée ensuite par **Importer une version…** (menu « … » en haut du document). Si le fichier gardé a été altéré sur le disque, l’export
   est refusé et rien n’est écrit. Une version ajoutée avant cette fonction n’a pas d’original gardé.
 - Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
   par la fenêtre comme par l’assistant « Importer des documents… » et par l’interface de programmation : l’ouvrir le
@@ -83,7 +83,8 @@ Excel, PowerPoint, texte…) :
 
 ## Essayer avec le modèle d’exemple
 
-Tant qu’aucun modèle n’est publié pour la méthode du projet, la rubrique **Documents** propose **Ajouter le modèle d’exemple**.
+Tant qu’aucun modèle n’est publié pour la méthode du projet, la rubrique **Documents** propose **Ajouter le modèle d’exemple**
+(en une simple ligne dès que le projet a des documents).
 Il ajoute à l’Espace de travail une copie du « Tableau de suivi » (modèle générique), le relie aux données du projet, le publie, puis
 ouvre **Générer un document** avec ce modèle : vous obtenez un Word qui liste les actions du projet avec leur
 responsable, leur échéance et leur statut (une ligne « Aucun élément » s’il n’y a pas d’action).
@@ -275,7 +276,7 @@ réserves restent saisis par une personne : un champ du document s’il existe, 
 document s’ouvre **d’office** dans Project OS (le même éditeur que **Modifier dans Project OS**) : cliquez **Modifier dans
 Project OS** en tête de cet éditeur (le bouton de même nom de la barre du document revient quand l’éditeur est fermé),
 rédigez, remplissez le tableau (**Ajouter une ligne**), puis **Enregistrer comme version 2** ; les exports DOCX et PDF
-et les commentaires de la page sont ceux de tout document. **Régénérer** repart du modèle : les sections rédigées ne sont
+et les commentaires de la page sont ceux de tout document. **Régénérer depuis le modèle** (menu « … » en haut du document) repart du modèle : les sections rédigées ne sont
 pas reprises (elles restent dans la version enregistrée). Le geste s’arrête encore, en nommant les emplacements, **avant
 toute écriture**, quand une donnée de même nom existe mais ne peut pas être reprise seule (plusieurs données de ce nom, une
 saisie réservée à une personne qui n’est pas un champ du document, un tableau dont une colonne ne se relie pas), ou quand
@@ -319,17 +320,17 @@ lien **Remplir la fiche projet**.
 
 ## Modifier dans Project OS (document Word généré)
 
-Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**, **Ajouter une colonne**), écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image flottante ou rognée, passages de polices différentes, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
+Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**, **Ajouter une colonne**), écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image flottante ou rognée, passages de polices différentes, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire la version N dans Project OS** (menu « … » d’une version) relit n’importe quelle version, et le menu **Exporter** (**Document Word (.docx)…**, **PDF (.pdf)…**), ou **PDF sans LibreOffice…** dans le menu « … » d’une version, écrit une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
 
-**Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
+**Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (menu « … » d’une version ouverte en lecture) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
 
 **Comparer ou fusionner deux versions** (page du document, sous la liste des versions, dès qu’un document Word a deux versions lisibles dans Project OS) : choisissez deux versions quelconques, consécutives ou non. **Comparer** montre, sans rien changer, ce qui diffère de la plus ancienne à la plus récente, bloc par bloc et ligne par ligne dans un tableau. **Fusionner ces deux versions…** les réunit à partir d’une **version commune** (par défaut celle qui précède la plus ancienne des deux ; vous pouvez en choisir une plus ancienne) : ce qu’une seule des deux versions a changé est repris, ce que les deux ont changé est un conflit que vous tranchez vous-même (**Garder la version A**, **Garder la version B**), et l’enregistrement reste grisé tant qu’un choix manque. Les passages que Project OS ne sait pas modifier (image, mise en forme particulière, révision) sont gardés tels quels ; si chacune des deux versions en ajoute, en change ou en retire un, la fusion n’est pas proposée et se fait dans l’éditeur du poste. **Enregistrer la fusion comme version N** crée une nouvelle version, notée « Fusion dans Project OS des versions A et B (version commune C) », avec le badge **Fusion des versions A et B** ; les versions existantes ne changent pas. Si une version arrive pendant la fusion, rien n’est enregistré : **Relire les versions** garde vos choix, et la fusion s’enregistre après la version arrivée, qui n’y est pas reprise et reste une version à part.
 
-**Document Word reçu annoté, en-tête et pied de page.** Un document Word annoté par un partenaire (commentaires de relecture, révisions suivies non acceptées) s’ouvre aussi par **Lire dans Project OS** ou **Modifier dans Project OS**, sans Word : la liste **Commentaires et révisions du fichier** donne pour chaque commentaire son auteur, sa date, le passage visé et son texte, et pour chaque révision sa nature (« Insertion », « Suppression », « Déplacement », « Mise en forme modifiée »), son auteur, sa date et le texte concerné. Sur la page du document, la section **Commentaires et révisions (version N)** donne la même liste pour la version montrée : **Lire les commentaires et révisions de la version N** la lit à la demande. Project OS ne les accepte, ne les refuse ni ne les retire : les passages qui en portent restent verrouillés, le disent, et sont gardés tels quels dans la version enregistrée ; traitez-les dans l’éditeur du poste. L’en-tête et le pied de page du document sont montrés en dessous (« [n° de page] », « [nombre de pages] ») et l’export PDF de Project OS (**Exporter en PDF…** dans l’éditeur, **PDF sans LibreOffice…** sur la ligne d’une version) les imprime sur chaque page, numéro de page compris — pour un document dont aucun passage n’est verrouillé et dont l’en-tête et le pied ne portent pas de révision, ce que l’écran dit d’avance (un fichier annoté n’est donc pas concerné) ; seuls l’en-tête et le pied « par défaut » de la dernière section sont repris, en texte, 5 lignes de 200 caractères au plus (« … » au-delà ; une image ou un logo d’en-tête n’est pas imprimé).
+**Document Word reçu annoté, en-tête et pied de page.** Un document Word annoté par un partenaire (commentaires de relecture, révisions suivies non acceptées) s’ouvre aussi par **Lire dans Project OS** ou **Modifier dans Project OS**, sans Word : la liste **Commentaires et révisions du fichier** donne pour chaque commentaire son auteur, sa date, le passage visé et son texte, et pour chaque révision sa nature (« Insertion », « Suppression », « Déplacement », « Mise en forme modifiée »), son auteur, sa date et le texte concerné. Sur la page du document, la section **Commentaires et révisions (version N)** donne la même liste pour la version montrée : **Lire les commentaires et révisions de la version N** la lit à la demande. Project OS ne les accepte, ne les refuse ni ne les retire : les passages qui en portent restent verrouillés, le disent, et sont gardés tels quels dans la version enregistrée ; traitez-les dans l’éditeur du poste. L’en-tête et le pied de page du document sont montrés en dessous (« [n° de page] », « [nombre de pages] ») et l’export PDF de Project OS (**Exporter**, puis **PDF (.pdf)…** dans l’éditeur ; **PDF sans LibreOffice…** dans le menu « … » d’une version) les imprime sur chaque page, numéro de page compris — pour un document dont aucun passage n’est verrouillé et dont l’en-tête et le pied ne portent pas de révision, ce que l’écran dit d’avance (un fichier annoté n’est donc pas concerné) ; seuls l’en-tête et le pied « par défaut » de la dernière section sont repris, en texte, 5 lignes de 200 caractères au plus (« … » au-delà ; une image ou un logo d’en-tête n’est pas imprimé).
 
 ## Modifier dans Project OS (présentation ou classeur reçu)
 
-Une présentation PowerPoint (.pptx) ou un classeur Excel (.xlsx) reçu d’un partenaire et importé se corrige aussi sans quitter Project OS : **Modifier dans Project OS** (en haut de la page du document) ou **Lire dans Project OS** (sur la ligne d’une version). Un bandeau dit d’abord, avant toute saisie, ce qui ne se modifie pas ici ou n’est pas gardé : la disposition n’est pas recalculée (un texte plus long peut déborder de sa zone), les marques de vérification orthographique des paragraphes réécrits sont retirées, le texte hérité du masque ne se modifie pas ; pour un classeur, les résultats des formules ne sont recalculés qu’à l’ouverture dans Excel ou LibreOffice Calc, les listes de validation ne sont pas contrôlées et les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs).
+Une présentation PowerPoint (.pptx) ou un classeur Excel (.xlsx) reçu d’un partenaire et importé se corrige aussi sans quitter Project OS : **Modifier dans Project OS** (en haut de la page du document) ou **Lire la version N dans Project OS** (menu « … » d’une version). Un bandeau dit d’abord, avant toute saisie, ce qui ne se modifie pas ici ou n’est pas gardé : la disposition n’est pas recalculée (un texte plus long peut déborder de sa zone), les marques de vérification orthographique des paragraphes réécrits sont retirées, le texte hérité du masque ne se modifie pas ; pour un classeur, les résultats des formules ne sont recalculés qu’à l’ouverture dans Excel ou LibreOffice Calc, les listes de validation ne sont pas contrôlées et les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs).
 
 Les notes de l’orateur se corrigent ici, sous chaque diapositive ; le titre de chaque diapositive apparaît comme «
 Titre de la diapositive ».
@@ -343,13 +344,13 @@ sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édit
 
 **Enregistrer comme version N** crée une nouvelle version (.pptx ou .xlsx) ; la version reçue reste intacte, à l’octet, et seules les parties touchées du fichier sont réécrites. Une version plus récente arrivée entre-temps, ou une copie de travail modifiée dans l’éditeur du poste, fait refuser l’enregistrement comme pour un document Word : votre brouillon reste à l’écran et **Enregistrer mon brouillon comme version N+1** le reprend (**Comparer et fusionner** est réservé au document Word). Une présentation ou un classeur avec macros (.pptm, .xlsm), un modèle (.potx, .xltx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici : le motif est dit et **Ouvrir pour modifier** reste le chemin.
 
-**Exporter une copie (.xlsx)…** (l’extension est celle de la version : .docx, .pptx, .pdf…), sur la ligne d’une version, écrit une copie à l’identique de cette version à l’emplacement choisi, pour un destinataire, sans programme tiers ; seule une présentation générée sort sans ses repères invisibles. Le bloc **Commentaires** de la page du document est le fil de la fiche : un commentaire peut y être rattaché à une version (« À propos de la version N : … »).
+**Exporter une copie (.xlsx)…** (l’extension est celle de la version : .docx, .pptx, .pdf…), dans le menu « … » d’une version, écrit une copie à l’identique de cette version à l’emplacement choisi, pour un destinataire, sans programme tiers ; seule une présentation générée sort sans ses repères invisibles. Le bloc **Commentaires** de la page du document est le fil de la fiche : un commentaire peut y être rattaché à une version (« À propos de la version N : … »).
 
 ## Modifier avec l’éditeur du poste
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
 l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’Espace de travail. Les
+**Vérifier les fichiers modifiés**, dans le menu « … » en haut de l’écran). Dans le menu « … » d’une version (par exemple la version 1), **Consulter la version 1** ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’Espace de travail. Les
 versions ne sont jamais remplacées.
 
 - Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
@@ -365,8 +366,8 @@ versions ne sont jamais remplacées.
 
 ## Voir un document dans l’application
 
-Dans la page d’un document, **Voir dans l’application** (en haut, pour la dernière version) ou **Voir** (sur la ligne
-d’une version) ouvre un panneau « Visionneuse » sous la barre d’outils : vous lisez le fichier sans quitter Project OS ni
+Dans la page d’un document, **Voir** (en haut pour la dernière version, ou sur la ligne d’une version) ouvre un
+panneau « Visionneuse » sous la barre d’outils : vous lisez le fichier sans quitter Project OS ni
 ouvrir PowerPoint, Word ou Excel. **Fermer la visionneuse** le referme ; un seul fichier est ouvert à la fois, et changer
 de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Modifier dans Project OS** (document Word généré, présentation ou classeur reçu) ou
 **Ouvrir pour modifier** (l’éditeur du poste).
@@ -389,7 +390,7 @@ de version ou de document ferme le panneau. La visionneuse ne modifie jamais le 
   Project OS. Les PDF et les images s’affichent sans LibreOffice. Le même texte d’aide figure dans « Formats pris en
   charge » et dans le bandeau d’erreur des diapositives de la séance.
 - **Si ça ne s’affiche pas** : chaque échec donne une phrase et la suite possible. Les secours restent : **Ouvrir dans
-  l’éditeur du poste**, **Aperçu du texte** (texte seul), **Aperçu fidèle (PDF)** et **Exporter en PDF…**. Un fichier plus
+  l’éditeur du poste**, **Aperçu du texte** (texte seul), **Aperçu fidèle (PDF)** et **Exporter en PDF…** (menu « … » de la version). Un fichier plus
   gros que la capacité de l’outil de lecture (50 Mo) n’est pas affiché ; le document reste conservé en entier. Une version
   dont le fichier a été altéré sur le disque n’a pas de bouton **Voir** actif.
 - **Copie de travail modifiée** : la visionneuse montre la version enregistrée et le dit (« Vous voyez la version N
@@ -408,7 +409,7 @@ sans que vous le voyiez dans ce bloc, ligne par ligne, **avant** de cliquer sur 
 
 **Trois cas sont disponibles.**
 
-- **La version précédente du même document** (« Régénérer depuis le modèle », puis « La version précédente de ce
+- **La version précédente du même document** (« Régénérer depuis le modèle », dans le menu « … » du document, puis « La version précédente de ce
   document »). Le bloc propose les valeurs que vous avez **saisies dans le fichier** (par exemple dans Word) à la place
   de celles des données du projet. Elles sont cochées : décochez une ligne pour que la nouvelle version reprenne la donnée.
   Cette fenêtre n’a pas de formulaire de champs, car les champs du document sont déjà ceux du document.
@@ -483,7 +484,7 @@ incorporé dans la présentation n’est pas nettoyé. Les présentations `.pptm
 
 ## Ce qui a changé d’une version à l’autre (Word, Excel, PowerPoint)
 
-Sur la ligne d’une version 2 ou suivante d’un `.docx`, `.xlsx` ou `.pptx`, **Ce qui a changé depuis la version N-1** montre,
+Dans le menu « … » d’une version 2 ou suivante d’un `.docx`, `.xlsx` ou `.pptx`, **Ce qui a changé depuis la version N-1** montre,
 partie par partie du fichier, si elle est **identique**, **modifiée**, **ajoutée** ou **retirée** : texte, styles et thème,
 en-têtes et pieds de page, commentaires, médias (images, graphiques, objets), propriétés du document, structure et réglages du
 paquet. Les parties non identiques sont nommées (par exemple `word/header1.xml : modifiée`). C’est une **lecture** : rien n’est
@@ -498,7 +499,7 @@ dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-tê
 
 ## Classer les documents dans des dossiers
 
-- **Créer un dossier.** Dans **Autres gestes**, choisissez **Nouveau dossier…**. Le bouton « … » d’un dossier permet d’en créer
+- **Créer un dossier.** Dans le menu « … » en haut de l’écran, choisissez **Nouveau dossier…**. Le bouton « … » d’un dossier permet d’en créer
   un dedans, de le renommer, de le déplacer ou d’y écrire une page.
 - **Ranger un document.** Glissez-le sur un dossier, ou ouvrez-le et cliquez **Ranger dans un dossier…** sous
   le titre. Pour l’en sortir, glissez-le sur la zone qui apparaît sous la liste.
@@ -520,7 +521,7 @@ examiner », dans l’onglet et au tableau de bord.
 ## Formats ouverts
 
 Une page est un fichier Word. Elle s’enregistre aussi dans un format qui se lit partout. Ouvrez-la dans Project OS, puis choisissez
-**Autre format** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
+**Exporter** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
 Le message final dit ce que le format ne reprend pas, par exemple une image, un commentaire ou un pied de page.
 
 Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier…** reprend un fichier de Notion, de Confluence ou d’un autre
@@ -821,8 +822,8 @@ Project OS et diffuser, format par format, avec son état (« pris en charge »,
 « écart bloquant »). Une opération indispensable que Project OS ne sait pas encore faire serait marquée « écart bloquant » ; la
 ligne au-dessus des tableaux dit aujourd’hui « Aucun écart bloquant » : modifier un classeur Excel et une présentation
 PowerPoint est « partiellement pris en charge » (valeurs des cellules sans formule ; texte des diapositives, des tableaux et
-des notes). « Diffuser » est pour l’instant le bouton « Exporter une
-copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
+des notes). « Diffuser » est pour l’instant le geste « Exporter une
+copie… » du menu « … » de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
 l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
 révisions sont listés en lecture seule (auteur, date, texte) et les passages qui en portent sont montrés verrouillés avec leur
 motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran fait foi.
