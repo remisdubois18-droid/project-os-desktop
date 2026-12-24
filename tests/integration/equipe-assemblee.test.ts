@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { vaultLockedError } from '../../src/backend/app/secrets';
 import { VAULT_LOOK } from '../../src/backend/modules/team/here';
+import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_LIMITS } from '../../src/core/contracts/team';
 import { Ordinateur, admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, projetPartage, renomme, tour } from '../helpers/equipe-assemblee';
 import { lotOf } from '../helpers/lot-ecran';
@@ -111,6 +112,31 @@ describe('une équipe par un dossier partagé', () => {
     expect(await ana.fiches(projet)).toEqual(['Chez Ana', 'Écrire le cahier des charges']);
     expect(await bo.fiches(projet)).toEqual(['Chez Bo', 'Écrire le cahier des charges']);
     expect(await ana.call('team.exchange')).toMatchObject({ toSend: 0, waiting: 0 });
+  }, 60_000);
+
+  it('partage, accès, profil, membre : chaque réglage part de lui-même, sans attendre une saisie', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
+    const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!;
+    const memberId = (await membre(bo)).id;
+    await tour(ana, bo, ana);
+    EXCHANGE_TIMES.soonMs = 20;
+    const part = async (quoi: string, geste: () => Promise<unknown>): Promise<void> => {
+      await geste();
+      await vi.waitFor(async () => expect([quoi, await ana.call('team.exchange')]).toMatchObject([quoi, { toSend: 0, running: false, problem: null }]), 5_000);
+    };
+    await part('partage', () => ana.call('team.shareProject', { projectId: projet, access: [{ memberId, access: { kind: 'profile', profileId: modification.id } }] }));
+    await bo.echange();
+    expect(await bo.fiches(projet)).toEqual([]);
+    await part('profil créé', () => ana.call('team.saveProfile', { profileId: null, name: 'Relecture', cells: modification.cells }));
+    const relecture = (await ana.equipe()).profiles.find((p) => p.name === 'Relecture')!;
+    await part('profil changé', () => ana.call('team.saveProfile', { profileId: relecture.id, name: 'Relecteurs', cells: relecture.cells }));
+    await part('profil retiré', () => ana.call('team.removeProfile', { profileId: relecture.id }));
+    await part('accès retiré', () => ana.call('team.setAccess', { projectId: projet, memberId, access: { kind: 'none' } }));
+    await part('partage arrêté', () => ana.call('team.unshareProject', { projectId: projet }));
+    await part('administrateur nommé', () => ana.call('team.setAdmin', { memberId, admin: true }));
+    await part('personne retirée', () => ana.call('team.removeMember', { memberId }));
   }, 60_000);
 
   it('second ordinateur de la même personne : il reçoit ses projets', async () => {

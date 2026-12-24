@@ -7,9 +7,14 @@
  * le nombre d'éléments distincts se compte à part (`distinctCount`). Les noms sont coupés par `cutColumnName` (idempotente).
  */
 import { cutColumnName } from './board';
+import type { PeopleGroupKey } from './people-groups';
+import { foldText } from './text';
 
 export type CardGroupBy = 'none' | 'assignee' | 'label' | 'column';
 export type CardGroupKind = Exclude<CardGroupBy, 'none'>;
+
+/** Regroupement de la frise du Planning : les groupes d'une carte, ou un champ « Plusieurs personnes » (`people-groups.ts`). */
+export type TimelineGroupBy = CardGroupBy | PeopleGroupKey;
 
 export interface GroupLabel {
   id: string;
@@ -119,6 +124,13 @@ export function groupCards(input: GroupCardsInput): CardGroup[] {
   }
   for (const id of ids) if (!seen.has(id)) none.push(id);
   return finish(order, names, members, none);
+}
+
+/** Par personne citée : la règle des étiquettes, chaque élément est dans le groupe de chacune ; noms dans l'ordre alphabétique. */
+export function groupByPeople<T extends { id: string }>(cards: readonly T[], peopleOf: (card: T) => readonly string[]): CardGroup[] {
+  const cited = new Map(cards.map((c) => [c.id, peopleOf(c).map((name) => ({ id: name, name }))]));
+  const labels = [...new Map([...cited.values()].flat().map((l) => [l.id, l])).values()].sort((a, b) => foldText(a.name).localeCompare(foldText(b.name)) || a.name.localeCompare(b.name));
+  return groupCards({ cards, by: 'label', labels, labelsOf: (id) => cited.get(id) ?? [] });
 }
 
 /** Nombre d'éléments distincts dans des groupes (une carte à plusieurs étiquettes ne compte qu'une fois). */
