@@ -524,7 +524,7 @@ statut** fait passer la réunion à **Tenue** (l’ordre du jour est alors figé
 L’enregistrement n’est jamais fait par défaut. Il exige, pour chaque réunion, un **accord d’enregistrement** tracé.
 Dans l’écran de la réunion, le panneau **Transcription** réunit tout le parcours : prévenir les participants, enregistrer
 avec le micro ou importer un fichier audio, transcrire. La rubrique **Enregistrements** du menu garde les réglages
-(conservation, notice) et le partage des transcriptions. La suite de ce chapitre décrit ces gestes (voir « Transcrire depuis l’écran de la réunion », plus bas).
+(conservation, notice). La suite de ce chapitre décrit ces gestes (voir « Transcrire depuis l’écran de la réunion », plus bas).
 
 ### Régler la conservation et la notice
 
@@ -631,7 +631,7 @@ bout de 30 secondes, ou sur **Arrêter le test** ; le micro est alors libéré. 
 système, le panneau le dit.
 
 **Propos non recueillis.** Project OS note les moments où il n’a pas capté le son : une pause, l’arrêt du micro, une capture
-interrompue (fermeture ou arrêt brutal de l’application). Le panneau les liste pendant la capture, puis la carte de
+interrompue (arrêt brutal de l’application). Le panneau les liste pendant la capture, puis la carte de
 l’enregistrement, par exemple : *Propos non recueillis de 10:12 à 10:19 (pause)*, *Propos non recueillis à partir de 10:12
 (capture interrompue)*. Quand l’heure n’est pas connue, la phrase dit la durée déjà enregistrée (*Propos non recueillis après
 00:42:10 d’enregistrement (capture interrompue)*) : aucune heure n’est inventée. Une capture faite avant cette version ne dit rien.
