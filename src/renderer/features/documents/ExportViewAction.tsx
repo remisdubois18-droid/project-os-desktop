@@ -12,7 +12,7 @@ import { call } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ViewActionContext, ViewExportScope } from '../types';
-import { EXPORT_CHOICE_LEGEND, EXPORT_FILE_ORDER, EXPORT_NO_CHOICE, effectiveChoice, exportChoiceOffered, exportSentences, itemIdsFor, restrictionPhrase, type ExportChoice } from './export-scope';
+import { EXPORT_CHOICE_LEGEND, EXPORT_NO_CHOICE, effectiveChoice, exportChoiceOffered, exportFileText, exportSentences, itemIdsFor, restrictionPhrase, type ExportChoice } from './export-scope';
 import { useRunner } from '../../components/use-runner';
 
 const FORMAT_LABELS: Record<ViewExportFormat, string> = {
@@ -89,7 +89,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
           }
         >
           <p className="muted small">
-            {ctx.view.kind === 'list' ? `Colonnes, ordre et valeurs de la vue telle qu’affichée${restrictionText ? `, avec ${restrictionText} en cours` : ''}.` : EXPORT_FILE_ORDER} {format === 'pdf'
+            {ctx.view.kind === 'list' ? `Colonnes, ordre et valeurs de la vue telle qu’affichée${restrictionText ? `, avec ${restrictionText} en cours` : ''}.` : exportFileText(ctx.project.method.definition, ctx.view)} {format === 'pdf'
               ? 'Toutes les valeurs sont imprimées comme du texte (A4 paysage, en-tête répété à chaque page).'
               : 'Toutes les valeurs sont écrites comme du texte : aucune formule n’est créée dans le fichier.'}
           </p>

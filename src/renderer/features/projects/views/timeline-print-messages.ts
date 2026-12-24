@@ -9,7 +9,7 @@ import { plural } from '../../../components/text';
 export const TIMELINE_PRINT_ENTRY = 'Exporter la frise en PDF…';
 export const TIMELINE_PRINT_ENTRY_HINT = 'Imprime la frise telle que vous la voyez, dans un PDF : barres, échelle et regroupement.';
 export const TIMELINE_PRINT_TITLE = 'Exporter la frise en PDF';
-export const TIMELINE_PRINT_INTRO = 'La frise est imprimée dans un PDF A4 en paysage : une ligne par élément, une barre sur les jours, semaines ou mois qu’il couvre selon l’échelle choisie à l’écran. Chaque page porte le titre du projet, la date de production et son numéro.';
+export const TIMELINE_PRINT_INTRO = 'La frise est imprimée dans un PDF A4 en paysage : une ligne par élément, une barre sur les jours, semaines ou mois qu’il couvre selon l’échelle choisie à l’écran. Un jalon est un losange, à sa date. Chaque page porte le titre du projet, la date de production et son numéro.';
 /** Dites avant le clic, vraies (comparées par `plan-pdf-api` et l'e2e). */
 export const TIMELINE_PRINT_PROMISES: readonly string[] = ['Les éléments masqués par le filtre ne sont pas imprimés.', 'Les éléments sans date sont listés à la fin, sous « Non planifiés ».', 'Une frise plus large qu’une page est coupée en plusieurs pages, dans l’ordre du temps.'];
 export const TIMELINE_PRINT_SUBMIT = 'Choisir l’emplacement et imprimer';
