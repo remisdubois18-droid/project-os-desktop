@@ -27,6 +27,7 @@ import { connectorsCanauxParams, mailLoginSchema, type ConnectorsCanauxResults, 
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
 import { connectorsAgendaParams, type ConnectorsAgendaResults } from './connectors-agenda';
 import { connectorsGoogleParams, type ConnectorsGoogleResults } from './connectors-google';
+import { connectorsRenvoiParams, type ConnectorsRenvoiResults } from './connectors-renvoi';
 
 /** Genres de connecteur : tableur d'échange bidirectionnel (CSV ou classeur XLSX, écart EC-30) et agenda sortant (fichier ICS, RFC 5545). */
 export const CONNECTOR_KINDS = ['spreadsheet', 'calendar'] as const;
@@ -342,6 +343,8 @@ export const connectorsParams = {
   ...connectorsAgendaParams,
   // Google et documents hors du poste (D-587).
   ...connectorsGoogleParams,
+  // Renvoi vers l'outil (D-589).
+  ...connectorsRenvoiParams,
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
   'connectors.list': z
     .strictObject({
@@ -864,7 +867,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsCanauxResults {
+export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsCanauxResults, ConnectorsRenvoiResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;
