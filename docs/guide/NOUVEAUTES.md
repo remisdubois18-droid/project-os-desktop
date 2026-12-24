@@ -25,6 +25,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
+- Dossier d’équipe et Dossier des documents : si vous pouvez y créer des fichiers, mais pas les renommer ni les retirer, le dossier est
+  refusé et l’écran dit pourquoi.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
