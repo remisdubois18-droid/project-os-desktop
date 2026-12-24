@@ -34,7 +34,7 @@ export function selectionPrintDocument({ selection: s, outcome: o, today, footer
           r.name,
           r.kind === 'project' ? 'Projet' : 'Demande',
           r.score === null ? NO_VALUE : `${Math.round(r.score)} %`,
-          r.cost !== null ? `${formatMoney(r.cost)} ${s.currency}` : r.foreign ? `${formatMoney(r.foreign.cost)} ${r.foreign.currency}` : NO_VALUE,
+          r.cost !== null ? `${formatMoney(r.cost)} ${s.currency}${r.costFrom ? ` (d’après ${r.costFrom})` : ''}` : r.foreign ? `${formatMoney(r.foreign.cost)} ${r.foreign.currency}` : NO_VALUE,
           r.loadDays === null ? NO_VALUE : formatAmount(r.loadDays),
           SELECTION_REASON_LABELS[r.reason],
         ]),

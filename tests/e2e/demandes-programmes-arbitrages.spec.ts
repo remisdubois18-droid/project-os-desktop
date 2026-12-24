@@ -73,7 +73,9 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   await page.getByRole('button', { name: 'Nouvelle demande' }).click();
   await form.getByLabel('Intitulé').fill('Prendre rendez-vous en ligne');
   await expect(form.locator('[data-demandes-proches]')).toContainText('DEM-001');
+  // Une demande commencée ne se perd pas sans le dire.
   await form.getByRole('button', { name: 'Annuler' }).click();
+  await page.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
   // Déposer dans « Acceptées » ouvre la fiche sur la décision, le choix déjà coché : rien n'est décidé sans justification.
   await board.locator('li[data-demande="DEM-001"]').dragTo(board.locator('[data-colonne="accepted"]'));
 

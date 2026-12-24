@@ -47,7 +47,7 @@ export const SLIP_RULES: readonly string[] = [
   `Glissement : l’élément de départ est repoussé de ${SLIP_MIN_DAYS} à ${SLIP_MAX_DAYS} jours de travail de sa personne responsable (sinon de l’équipe de son projet), comme dans le Gantt ; seulement repousser, jamais avancer ; un jalon glisse d’un bloc.`,
   'Les éléments qui en dépendent, dans son projet et dans les autres projets liés, sont repoussés juste assez, lien par lien, par la règle du Gantt (type et décalage du lien, jours de travail de chaque élément comme une ligne du Gantt) ; un élément qui a assez de marge ne bouge pas.',
   `Jamais déplacés, et dits : élément terminé ou annulé, sans dates, supprimé, d’un projet dont les jours de l’équipe ne sont pas lus (aucun repli sur un autre calendrier), élément ou projet qui n’a pas été lu (« ${SLIP_UNREAD} », sans titre ni projet).`,
-  'Fin de chaque projet : la dernière fin des éléments lus non annulés, avant et après le glissement. Les fins prévues des étapes (onglet « Étapes ») ne sont pas déplacées.',
+  'Fin de chaque projet : la dernière fin des éléments lus non annulés, avant et après le glissement. Les fins prévues des étapes (rubrique « Étapes et jalons ») ne sont pas déplacées.',
   `Refusé : départ terminé, annulé, sans dates ou qui a des sous-éléments ; dépendances en boucle ; plus de ${SHIFT_MAX} éléments à repousser. Au-delà de ${SLIP_MAX_PROJECTS} projets liés, les suivants ne sont pas lus.`,
   `Charge : la charge portée par les éléments déplacés est celle d’aujourd’hui (Portefeuille > « Charge partagée »). ${SLIP_LOAD_AFTER_RULE}`,
 ];

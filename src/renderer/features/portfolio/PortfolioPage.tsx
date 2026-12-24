@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { DependencyOverview, PortfolioOverview } from '../../../core/contracts/api/portfolio';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { IndicatorsPanel } from './IndicatorsPanel';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
@@ -103,6 +104,8 @@ export function PortfolioPage() {
   });
   const [panel, setPanel] = useState<PanelKey>(opening ? 'arbitrations' : 'indicators');
   const [includeClosed, setIncludeClosed] = useState(false);
+  // Une saisie que l'écran ne peut pas enregistrer (nombre illisible) ne part pas sans question en changeant de vue.
+  const show = (next: PanelKey) => afterLeaveGuards(() => setPanel(next));
   const today = todayIso();
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today, includeClosed }), [today, includeClosed]);
   // BAO-16 (ajout) : projets affichés par « Projets à surveiller » (recherche et filtres appliqués), pour l'export.
@@ -113,12 +116,12 @@ export function PortfolioPage() {
       <header className="page-header">
         <div>
           <h1>Vue d’ensemble du portefeuille</h1>
-          <p className="muted">Les projets qui demandent votre attention. Cliquez une valeur pour ouvrir le projet.</p>
+          {panel === 'indicators' && <p className="muted">Les projets qui demandent votre attention. Cliquez une valeur pour ouvrir le projet.</p>}
         </div>
       </header>
       <div className="portfolio-toolbar">
         {panel !== 'indicators' && (
-          <Button size="sm" variant="ghost" onClick={() => setPanel('indicators')} data-print-hide="">
+          <Button size="sm" variant="ghost" onClick={() => show('indicators')} data-print-hide="">
             ← {MAIN_VIEW_LABEL}
           </Button>
         )}
@@ -139,7 +142,7 @@ export function PortfolioPage() {
               <PrintButton root="portfolio" />
             </span>
           )}
-          <OtherViews panel={panel} onChoose={setPanel} />
+          <OtherViews panel={panel} onChoose={show} />
         </span>
       </div>
       <div className="tab-panel" role="region" aria-labelledby="portfolio-view-title" data-portfolio-view={panel}>
@@ -151,10 +154,10 @@ export function PortfolioPage() {
         )}
         {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
-        {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}
+        {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => show('dependencies')} />}
         {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
         {panel === 'programs' && <ProgramsPanel today={today} />}
-        {panel === 'selection' && <SelectionPanel today={today} onRecorded={() => setPanel('arbitrations')} onShowPriorities={() => setPanel('priorities')} />}
+        {panel === 'selection' && <SelectionPanel today={today} onRecorded={() => setPanel('arbitrations')} onShowPriorities={() => show('priorities')} />}
         {panel === 'arbitrations' && <ArbitrationsPanel anchor={opening} />}
       </div>
     </div>

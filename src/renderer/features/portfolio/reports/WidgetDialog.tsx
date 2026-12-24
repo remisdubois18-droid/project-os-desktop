@@ -1,5 +1,5 @@
 /** Réglages d'un cadre (D-577). Chaque choix ne propose que ce qui va avec les précédents : on ne peut pas composer un cadre impossible. */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   REPORT_DIM_LABELS,
   REPORT_MEASURE_DEFS,
@@ -14,10 +14,12 @@ import {
   type ReportWidget,
   type ReportWidgetKind,
 } from '../../../../core/contracts/api/portfolio-reports';
-import { isMonthDim, widgetTitle } from '../../../../core/portfolio/reporting';
+import { filterLabel, isMonthDim, widgetTitle } from '../../../../core/portfolio/reporting';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useFormDraft } from '../../../components/leave-guard';
 import { Button, FormField, Modal } from '../../../components/ui';
+import { closeForm } from '../programs/close-form';
 import { WidgetCard } from './WidgetCard';
 
 const KINDS: Record<ReportWidgetKind, string> = { number: 'Un nombre', bar: 'Des barres', line: 'Une courbe', table: 'Un tableau' };
@@ -38,7 +40,8 @@ export function settle(w: ReportWidget, before: ReportSource = w.source): Report
 }
 
 export function WidgetDialog({ widget, definition, today, isNew, onClose, onSave }: { widget: ReportWidget; definition: ReportDefinition; today: string; isNew: boolean; onClose: () => void; onSave: (w: ReportWidget) => void }) {
-  const [w, setW] = useState(widget);
+  const { value: w, set: setW, dirty } = useFormDraft(widget);
+  const close = () => closeForm(dirty, onClose);
   const set = (patch: Partial<ReportWidget>) => setW((prev) => settle({ ...prev, ...patch }, prev.source));
   const src = REPORT_SOURCE_DEFS[w.source];
   // Un filtre sans valeur choisie n'est pas encore un filtre : il n'est ni calculé, ni gardé.
@@ -51,7 +54,7 @@ export function WidgetDialog({ widget, definition, today, isNew, onClose, onSave
   const optionsOf = (f: ReportWidget['filters'][number]) => {
     const present = shown?.run.options[f.dim] ?? [];
     // Une valeur choisie qui n'existe plus reste visible, pour pouvoir la décocher.
-    return [...present, ...(shown ? f.keys.filter((k) => !present.some((o) => o.key === k)).map((key) => ({ key, label: 'Valeur absente' })) : [])];
+    return [...present, ...(shown ? f.keys.filter((k) => !present.some((o) => o.key === k)).map((key) => ({ key, label: filterLabel(shown.run, f.dim, key) })) : [])];
   };
   const groups = w.kind === 'line' ? src.dims.filter(isMonthDim) : src.dims;
   const toggle = (m: ReportMeasure, on: boolean) => set({ measures: on ? [...w.measures, m] : w.measures.filter((x) => x !== m) });
@@ -62,11 +65,11 @@ export function WidgetDialog({ widget, definition, today, isNew, onClose, onSave
   return (
     <Modal
       title={isNew ? 'Ajouter un cadre' : 'Régler le cadre'}
-      onClose={onClose}
+      onClose={close}
       wide
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={close}>Annuler</Button>
           <Button variant="primary" disabled={!valid} onClick={() => onSave(ready)}>
             {isNew ? 'Ajouter' : 'Enregistrer'}
           </Button>
@@ -76,7 +79,7 @@ export function WidgetDialog({ widget, definition, today, isNew, onClose, onSave
       <div className="report-settings">
         <div>
           <FormField label="Présentation" htmlFor="rep-kind">
-            <select id="rep-kind" value={w.kind} autoFocus onChange={(e) => set({ kind: e.target.value as ReportWidgetKind })}>
+            <select id="rep-kind" value={w.kind} data-autofocus="" onChange={(e) => set({ kind: e.target.value as ReportWidgetKind })}>
               {(Object.keys(KINDS) as ReportWidgetKind[]).map((k) => (
                 <option key={k} value={k}>
                   {KINDS[k]}

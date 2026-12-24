@@ -10,6 +10,7 @@ import { programFigures } from '../../../../core/portfolio/goals';
 import { groupTotals } from '../../../../core/portfolio/programs';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useCommitField } from '../../../components/commit-field';
 import { Sign } from '../../../components/icons';
 import { OtherActions } from '../../../components/OtherActions';
 import { ProgressBar } from '../../../components/progress-bar';
@@ -65,7 +66,18 @@ function DirectionTotals({ rows }: { rows: readonly PortfolioProjectRow[] }) {
 function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; programs: PortfolioProgram[]; run: (fn: () => Promise<unknown>) => Promise<boolean>; busy: boolean }) {
   const open = useOpenProject();
   const [direction, setDirection] = useState(row.direction ?? '');
+  // Saisie en cours : enregistrée en quittant le champ, gardée si l'application se ferme avant.
+  const [typing, setTyping] = useState(false);
+  const [refused, setRefused] = useState(false);
   const save = (programId: string | null, dir: string) => run(() => call('portfolio.classifyProject', { projectId: row.projectId, programId, direction: dir.trim() || null }));
+  const differs = direction.trim() !== (row.direction ?? '');
+  const commit = async () => {
+    if (!differs) return setTyping(false);
+    // Refusée : le texte reste, et sortir de l'écran le demande.
+    if (await save(row.program?.id ?? null, direction)) setTyping(false);
+    else setRefused(true);
+  };
+  const leave = useCommitField({ pending: typing && differs, valid: !refused, commit });
   const choices = programs.filter((p) => p.archivedAt === null || p.id === row.program?.id);
   return (
     <tr data-classement={row.name}>
@@ -90,10 +102,12 @@ function ClassifyRow({ row, programs, run, busy }: { row: PortfolioProjectRow; p
           aria-label={`Direction de ${row.name}`}
           list="prog-directions"
           value={direction}
-          onChange={(e) => setDirection(e.target.value)}
-          onBlur={() => {
-            if (direction.trim() !== (row.direction ?? '')) void save(row.program?.id ?? null, direction);
+          onChange={(e) => {
+            setTyping(true);
+            setRefused(false);
+            setDirection(e.target.value);
           }}
+          onBlur={leave}
           onKeyDown={(e) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
           }}

@@ -3,16 +3,19 @@
  * (`portfolio_reports`). Les valeurs ne sont jamais stockées : `core/portfolio/reporting.ts` les calcule à chaque lecture. Retards,
  * blocages, avancement et budget d'un projet sont ceux de la synthèse (`PortfolioService.overview`), jamais recomptés autrement.
  */
-import type { ReportDefinition, ReportFilter, ReportKey, ReportReading, ReportRows, ReportRun, PortfolioReport } from '../../../core/contracts/api/portfolio-reports';
+import type { ReportDefinition, ReportDim, ReportFilter, ReportKey, ReportReading, ReportRows, ReportRun, PortfolioReport } from '../../../core/contracts/api/portfolio-reports';
 import { REPORTS_MAX } from '../../../core/contracts/api/portfolio-reports';
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../core/contracts/api/portfolio-demand';
+import type { ProjectStatus } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import type { StateCategory } from '../../../core/contracts/method';
 import { progressTypeFilter } from '../../../core/domain/cockpit';
 import { isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { codedRef } from '../../../core/domain/qualified-ref';
+import { foldText } from '../../../core/domain/text';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectorySource } from '../../../core/people';
-import { monthLabel, reportRows, runReport, type ReportFact } from '../../../core/portfolio/reporting';
+import { methodFollows } from '../../../core/portfolio/indicators';
+import { monthLabel, REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, reportRows, runReport, type ReportFact, type ReportLookup } from '../../../core/portfolio/reporting';
+import { nameTaken } from '../../../core/portfolio/names';
 import { answerLateDays } from '../../../core/portfolio/request-follow';
 import { assigneeOf } from '../../../core/reminders/work';
 import { parseJson } from '../../util/json';
@@ -20,11 +23,12 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { listRequests } from './demand';
 import type { PortfolioService } from './service';
 
-const CATEGORY: Record<StateCategory, string> = { todo: 'À faire', active: 'En cours', done: 'Terminé', cancelled: 'Annulé' };
-const SITUATION = { blocked: 'Bloqué', late: 'En retard', ontime: 'Dans les temps', nodate: 'Sans échéance', closed: 'Terminé ou annulé' } as const;
-const situation = (key: keyof typeof SITUATION): ReportKey => ({ key, label: SITUATION[key] });
+const situation = (key: keyof typeof REPORT_SITUATION_LABELS): ReportKey => ({ key, label: REPORT_SITUATION_LABELS[key] });
 const named = (value: string | null | undefined): ReportKey | null => (value ? { key: value, label: value } : null);
 const month = (date: string | null): ReportKey | null => (date ? { key: date.slice(0, 7), label: monthLabel(date.slice(0, 7)) } : null);
+
+/** Une direction est la même sans tenir compte des accents ni de la casse, comme dans les programmes. */
+const directionKey = (name: string): string => foldText(name.trim());
 
 /** Mois du poste, pas celui de Greenwich : une demande créée le 1er à minuit et demi est de ce mois. */
 const monthOf = (at: string) => month(toIsoDate(new Date(at)));
@@ -37,14 +41,26 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
     // Les autres écritures d'un nom comptent pour la même personne, comme dans la charge partagée.
     const people = personResolver(s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
     const person = (name: string | null) => named(name ? people.canonical(name) : null);
+    // La première écriture rencontrée nomme la direction.
+    const directions = new Map<string, ReportKey>();
+    const direction = (name: string | null): ReportKey | null => {
+      const label = name?.trim();
+      if (!label) return null;
+      const key = directionKey(label);
+      if (!directions.has(key)) directions.set(key, { key, label });
+      return directions.get(key)!;
+    };
     for (const { project, def, items } of svc.seenForPlanning(includeClosed)) {
       const row = rows.get(project.id);
       if (!row) continue;
       const shared = {
         project: { key: project.id, label: project.name },
         program: row.program ? { key: row.program.id, label: row.program.name } : null,
-        direction: named(row.direction),
+        direction: direction(row.direction),
       };
+      // La synthèse ne rend plus d'alerte pour un projet clôturé ou archivé (D-578) ; ce que la méthode ne suit pas n'est pas zéro.
+      const open = project.status === 'active';
+      const follows = methodFollows(def);
       const late = new Set(row.overdue.applicable ? row.overdue.value.map((x) => x.id) : []);
       const blocked = new Set(row.blocked.applicable ? row.blocked.value.map((x) => x.id) : []);
       const progress = row.progress.applicable ? row.progress.value : null;
@@ -58,8 +74,8 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
         title: project.name,
         project: project.name,
         due: null,
-        late: late.size,
-        blocked: blocked.size,
+        late: follows.late ? late.size : null,
+        blocked: follows.blocked ? blocked.size : null,
         done: progress?.done ?? 0,
         counted: progress?.counted ?? 0,
         nums: {
@@ -74,13 +90,14 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
           ...shared,
           phase: named(row.phase.applicable ? row.phase.value.label : null),
           method: named(row.methodName),
-          situation: situation(project.status !== 'active' ? 'closed' : blocked.size ? 'blocked' : late.size ? 'late' : 'nodate'),
+          situation: situation(!open ? 'closed' : blocked.size ? 'blocked' : late.size ? 'late' : 'nodate'),
           created_month: monthOf(project.createdAt),
         },
       };
       facts.push(own);
       const types = new Map(def.objectTypes.map((t) => [t.key, t]));
       const flows = new Map(def.workflows.map((w) => [w.key, new Map(w.states.map((st) => [st.key, st]))]));
+      const blockable = new Set(def.workflows.filter((w) => w.states.some((x) => x.blocked)).map((w) => w.key));
       const inProgress = progressTypeFilter(def);
       const excluded = svc.progressExcluded(project.id, def, items);
       const phases = new Map(def.phases.map((p) => [p.key, p.label]));
@@ -104,8 +121,8 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
           title: i.title,
           project: project.name,
           due,
-          late: late.has(i.id) ? 1 : 0,
-          blocked: blocked.has(i.id) ? 1 : 0,
+          late: type.roles?.due ? Number(late.has(i.id)) : null,
+          blocked: type.workflow && blockable.has(type.workflow) ? Number(blocked.has(i.id)) : null,
           done: counts && category === 'done' ? 1 : 0,
           counted: counts && category !== 'cancelled' ? 1 : 0,
           nums: {},
@@ -115,8 +132,8 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
             person: person(assigneeOf(def, i)),
             type: named(type.label),
             state: named(state?.label),
-            category: category ? { key: category, label: CATEGORY[category] } : null,
-            situation: situation(blocked.has(i.id) ? 'blocked' : closed ? 'closed' : late.has(i.id) ? 'late' : due ? 'ontime' : 'nodate'),
+            category: category ? { key: category, label: REPORT_CATEGORY_LABELS[category] } : null,
+            situation: situation(blocked.has(i.id) ? 'blocked' : closed ? 'closed' : !open ? 'over' : late.has(i.id) ? 'late' : due ? 'ontime' : 'nodate'),
             phase: named(i.phase ? (phases.get(i.phase) ?? i.phase) : null),
             due_month: month(due),
             created_month: monthOf(i.createdAt),
@@ -142,7 +159,7 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
         currency: r.cost === null ? null : r.currency,
         dims: {
           program: r.programId && programs.has(r.programId) ? { key: r.programId, label: programs.get(r.programId)! } : null,
-          direction: named(r.direction),
+          direction: direction(r.direction),
           person: person(r.owner),
           state: { key: r.status, label: REQUEST_STATUS_LABELS[r.status] },
           urgency: { key: r.urgency, label: REQUEST_URGENCY_LABELS[r.urgency] },
@@ -155,8 +172,43 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
   });
 }
 
+/** Statuts, types et étapes que proposent les méthodes des projets, même sans aucun élément : une valeur prévue n'est pas « disparue ». */
+function offered(svc: PortfolioService, includeClosed: boolean): Partial<Record<ReportDim, ReadonlySet<string>>> {
+  return svc.remember(`report-offered|${includeClosed}`, () => {
+    const defs = svc.seenForPlanning(includeClosed).map((x) => x.def);
+    return {
+      state: new Set(defs.flatMap((d) => d.workflows.flatMap((w) => w.states.map((x) => x.label)))),
+      type: new Set(defs.flatMap((d) => d.objectTypes.map((t) => t.label))),
+      phase: new Set(defs.flatMap((d) => d.phases.map((x) => x.label))),
+    };
+  });
+}
+
+/** Nom d'une valeur filtrée qu'aucune ligne comptée ne porte, lu là où elle existe encore, avec la raison. */
+function lookupOf(s: WorkspaceSession, svc: PortfolioService, today: string, includeClosed: boolean): ReportLookup {
+  return (dim, key) => {
+    if (dim === 'project') {
+      const p = s.db.get<{ name: string; status: ProjectStatus; deleted_at: string | null }>('SELECT name, status, deleted_at FROM projects WHERE id = ?', key);
+      if (!p) return { label: 'Projet effacé', why: 'gone' };
+      if (p.deleted_at !== null) return { label: `${p.name} (à la corbeille)`, why: 'trash' };
+      return p.status === 'active' ? { label: p.name, why: null } : { label: `${p.name} (${p.status === 'closed' ? 'clôturé' : 'archivé'})`, why: 'closed' };
+    }
+    if (dim === 'person') return { label: key, why: null };
+    // Portée par une demande ou un projet compté, même si ce cadre n'en montre aucune ligne : la valeur vit. Sinon, seulement chez les clos.
+    for (const closed of includeClosed ? [true] : [false, true]) {
+      const label = offered(svc, closed)[dim]?.has(key) ? key : reportFacts(s, svc, today, closed).find((f) => f.dims[dim]?.key === key)?.dims[dim]?.label;
+      if (label !== undefined) return closed && !includeClosed ? { label: `${label} (projets clôturés)`, why: 'closed' } : { label, why: null };
+    }
+    const program = dim === 'program' ? s.db.get<{ name: string }>('SELECT name FROM portfolio_programs WHERE id = ?', key) : undefined;
+    // Une direction que plus rien ne porte n'a gardé que sa clé, sans accents ni majuscules.
+    const last = dim === 'direction' ? key.charAt(0).toLocaleUpperCase('fr') + key.slice(1) : key;
+    return program ? { label: program.name, why: null } : { label: dim === 'program' ? 'Programme effacé' : `${last} (n’existe plus)`, why: 'gone' };
+  };
+}
+
 export function computeReport(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[] }): ReportRun {
-  return runReport(reportFacts(s, svc, p.today, p.definition.includeClosed), p.definition, p.reading);
+  const { includeClosed } = p.definition;
+  return runReport(reportFacts(s, svc, p.today, includeClosed), p.definition, p.reading, lookupOf(s, svc, p.today, includeClosed));
 }
 
 export function computeReportRows(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[]; widgetId: string; group?: string | undefined; split?: string | undefined }): ReportRows {
@@ -178,10 +230,16 @@ interface ReportTableRow {
 }
 
 const EMPTY: ReportDefinition = { includeClosed: false, currency: '€', filters: [], widgets: [] };
+/** Une direction gardée avec une autre écriture désigne la même : sa clé est ramenée à celle des lignes. */
+const sameDirections = (fs: ReportFilter[]): ReportFilter[] => fs.map((f) => (f.dim === 'direction' ? { ...f, keys: [...new Set(f.keys.map(directionKey))] } : f));
+const definitionOf = (raw: string): ReportDefinition => {
+  const def = parseJson<ReportDefinition>(raw, EMPTY);
+  return { ...def, filters: sameDirections(def.filters), widgets: def.widgets.map((w) => ({ ...w, filters: sameDirections(w.filters) })) };
+};
 const toReport = (r: ReportTableRow): PortfolioReport => ({
   id: r.id,
   name: r.name,
-  definition: parseJson<ReportDefinition>(r.definition, EMPTY),
+  definition: definitionOf(r.definition),
   archivedAt: r.archived_at,
   updatedAt: r.updated_at,
   updatedBy: r.updated_by,
@@ -196,6 +254,11 @@ function reportRow(s: WorkspaceSession, id: string): ReportTableRow {
 
 export const listReports = (s: WorkspaceSession): PortfolioReport[] => s.db.all<ReportTableRow>('SELECT * FROM portfolio_reports ORDER BY created_at, id').map(toReport);
 
+function checkName(s: WorkspaceSession, name: string, exceptId: string | null): void {
+  const refused = nameTaken('Un rapport', name, s.db.all<{ id: string; name: string }>('SELECT id, name FROM portfolio_reports WHERE archived_at IS NULL'), exceptId);
+  if (refused) throw new PosError('VALIDATION', refused);
+}
+
 function checkRoom(s: WorkspaceSession): void {
   const n = s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM portfolio_reports WHERE archived_at IS NULL')!.n;
   if (n >= REPORTS_MAX) throw new PosError('VALIDATION', `Au plus ${REPORTS_MAX} rapports : mettez-en d’abord un de côté.`);
@@ -208,6 +271,7 @@ export function saveReport(s: WorkspaceSession, p: { id?: string | undefined; re
     const by = s.actor.name;
     if (!p.id) {
       checkRoom(s);
+      checkName(s, p.name, null);
       const id = s.newEntityId();
       s.db.run(
         'INSERT INTO portfolio_reports (id, name, definition, archived_at, created_at, created_by, updated_at, updated_by, rev) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 1)',
@@ -220,6 +284,7 @@ export function saveReport(s: WorkspaceSession, p: { id?: string | undefined; re
     if (p.rev !== Number(before.rev)) throw new PosError('CONFLICT', 'Ce rapport a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: Number(before.rev), expectedRev: p.rev ?? null });
     if (before.archived_at !== null) throw new PosError('FORBIDDEN', 'Ce rapport est mis de côté : remettez-le pour le modifier.');
     if (before.name === p.name && before.definition === definition) return toReport(before);
+    if (before.name !== p.name) checkName(s, p.name, p.id);
     s.db.run('UPDATE portfolio_reports SET name = ?, definition = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', p.name, definition, at, by, p.id);
     s.record({
       projectId: null,
@@ -237,7 +302,10 @@ export function archiveReport(s: WorkspaceSession, id: string, archived: boolean
   return s.tx(() => {
     const before = reportRow(s, id);
     if ((before.archived_at !== null) === archived) return toReport(before);
-    if (!archived) checkRoom(s);
+    if (!archived) {
+      checkRoom(s);
+      checkName(s, before.name, id);
+    }
     const at = s.now();
     s.db.run('UPDATE portfolio_reports SET archived_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', archived ? at : null, at, s.actor.name, id);
     s.record({
