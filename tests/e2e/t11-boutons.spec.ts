@@ -28,7 +28,7 @@ test('bouton de carte : le créer dans la fiche, l’appuyer, attendre l’état
   const section = page.getByTestId('card-automations');
   await expect(section).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Boutons' })).toBeVisible();
-  await expect(section).toContainText('Aucun bouton pour cette carte.');
+  await expect(section).toContainText('Aucun bouton pour cet élément.');
   await section.getByTestId('card-automation-new').click();
   const editor = page.getByTestId('automation-editor');
   await expect(editor).toBeVisible();

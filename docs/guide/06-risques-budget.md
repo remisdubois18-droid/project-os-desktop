@@ -697,6 +697,9 @@ pendant que vous travaillez. Il se voit en haut de tous les écrans et continue 
 que vous pouvez corriger avant de l’enregistrer. Un seul minuteur tourne à la fois. Si le projet compte en jours, une journée vaut
 sept heures ; changez ce nombre dans la fenêtre si besoin.
 
+Avant de supprimer l’élément, ou de clôturer ou supprimer son projet, l’application dit que le minuteur tourne et propose d’enregistrer le
+temps d’abord. Sinon, le minuteur reste affiché : restaurez l’élément pour garder ce temps, ou arrêtez-le sans enregistrer.
+
 La rubrique **Temps** d’un projet est affichée quand la méthode du projet configure la charge. Elle sert à suivre l’**avancement** et le **reste à faire** des
 éléments, pas à évaluer les personnes : il n’y a ni classement, ni alerte de feuille non remplie, ni total comparé entre personnes.
 
@@ -706,6 +709,9 @@ la semaine du » changent de semaine. Rien n’est enregistré avant **Enregistr
 de chaque jour et de chaque élément. Au clavier, Tab passe d’une case à la suivante, et les flèches haut et bas changent de ligne dans le même jour.
 
 Les flèches sautent une case désactivée.
+
+Un temps enregistré peut changer pendant votre saisie, par exemple quand vous arrêtez le minuteur. La grille le dit sous le tableau. Vous
+choisissez alors : **Garder ma saisie** ou **Prendre le temps enregistré**. La feuille tous projets de « Mon travail » fait de même.
 
 Un temps saisi un **jour non travaillé** de la personne (jours de travail : week-end, fermeture, absence) est accepté ; l’écran le signale seulement.
 
@@ -865,7 +871,7 @@ Ce que le bloc ne fait pas, et ses limites :
 - les **notes** ne se saisissent pas ici : une case qui en porte une le signale (✎), et vider cette case retire aussi sa note — le bloc le dit
   avant l’envoi ; pour écrire une note, passez par la rubrique « Temps » du projet ;
 - un temps saisi un jour non travaillé est accepté et signalé, comme dans l’onglet ;
-- les cases **non enregistrées** ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail » ou fermez l’application ;
+- une case tapée n’est gardée qu’**une fois enregistrée** : l’application vous prévient avant de changer de semaine ou de quitter « Mon travail » ;
 - le bloc est placé **après les encarts** de « Mon travail » ; « Personnaliser » ne le déplace pas et ne le masque pas ; il se replie à chaque
   ouverture de l’écran. Il n’apparaît pas quand il n’a rien à montrer (aucun projet actif qui suive les temps, et aucun temps de la semaine) ;
 - les projets clôturés ou archivés n’y figurent pas ; une copie rendue non plus ; les projets dont la méthode ne configure pas la charge sont

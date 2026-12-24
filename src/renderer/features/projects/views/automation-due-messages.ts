@@ -106,6 +106,8 @@ export function dueOffNote(ctx: Pick<ButtonContext, 'def' | 'dueDays'>, next: It
 /** Message après l'avance : où est passée l'occurrence, quelle est la date suivante, « Annuler » reste affiché à côté. */
 export const dueAdvanced = (due: string, skipped: number, archived: boolean, offNote = '', counted?: { every: number; origin: string }): string =>
   `${archived ? 'Occurrence rangée telle quelle. ' : ''}Échéance avancée au ${formatDateFr(due)}${counted ? ` (${plural(counted.every, 'jour', 'jours')} de travail après la précédente, ${counted.origin})` : ''}.${dueSkipped(skipped)}${offNote ? ` ${offNote}` : ''}`;
+/** La carte propre d'une avance annulée était revenue sur le tableau : aucune autre n'est créée (D-564). */
+export const dueReused = (ref: string, archived: boolean): string => `${archived ? 'Occurrence rangée telle quelle. ' : ''}La carte ${ref}, revenue sur le tableau, prend la suite.`;
 /** Phrases du geste « Changer la façon de compter… » d'une échéance qui se répète (CAL-l, D-184 QL-3). */
 export const dueModeNext = (target: 'workday' | 'calendar', origin: string | null, dueOn: string): string =>
   `La prochaine échéance comptera en ${target === 'workday' ? `jours de travail${origin ? ` (${origin})` : ''}` : 'jours du calendrier'}, à partir de l’échéance de cette carte, le ${formatDateFr(dueOn)}, qui ne bouge pas.`;

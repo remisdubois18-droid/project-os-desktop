@@ -6,6 +6,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import type { AxisChange } from '../../../../core/domain/board-axes';
 import type { Atomic, CallFn } from '../../../api/atomic';
+import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 
 /** Écrit les changements sur la carte, dans le lot du geste ; rend la carte telle qu'elle est après. */
 export async function writeChanges(call: CallFn, item: Item, changes: readonly AxisChange[]): Promise<Item> {
@@ -66,6 +67,8 @@ export interface DoneMove {
   changes: readonly AxisChange[];
   /** La carte juste avant l'écriture de `changes`, donc après le passage de statut ; absente : `item`. */
   base?: Pick<Item, 'fields' | 'phase'> | undefined;
+  /** Action suivante que le geste a fait créer (tâche qui se répète) : elle part avec lui (D-564). */
+  next?: Promise<StatusUndoInfo | null> | undefined;
 }
 
 /** Changements qui remettent les valeurs de `item`, dans l'ordre inverse. */

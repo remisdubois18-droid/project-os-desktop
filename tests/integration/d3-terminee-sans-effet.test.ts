@@ -113,6 +113,7 @@ const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts', 'src/backend/
 /** Où la lecture de la marque est permise : le module `boards`, son contrat, le calcul du tableau et les écrans attribués. */
 const READERS = [
   'src/backend/modules/boards/',
+  'src/backend/modules/myday/service.ts', // lot Tâches : cocher depuis « Mon plan du jour » avance aussi une répétition
   'src/core/contracts/api/boards.ts',
   'src/core/domain/board-done.ts',
   'src/renderer/features/projects/views/KanbanDoneBox.tsx',

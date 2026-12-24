@@ -60,7 +60,7 @@ describe('bloc « Commentaires »', () => {
   });
   it('état vide : la phrase de la fiche', () => {
     const html = plain(render(model({ thread: { itemId: 'i1', count: 0, comments: [] } })));
-    expect(html).toContain('Aucun commentaire. Écrivez ici ce qu’il faut savoir sur cette carte : une décision, une question, un point d’attention.');
+    expect(html).toContain('Aucun commentaire. Écrivez ici ce qu’il faut savoir sur cet élément : une décision, une question, un point d’attention.');
   });
   it('aucun formulaire ni bouton sans droit d’écriture, ni sur une carte supprimée ni dans un projet clos ; la raison est dite', () => {
     for (const note of [null, text.commentsDeleted('card'), text.COMMENTS_PROJECT_CLOSED]) {
@@ -74,7 +74,7 @@ describe('bloc « Commentaires »', () => {
   });
   it('confirmation sur place avant de supprimer, avec la phrase sur le Journal ; modification sur place', () => {
     const del = render(model({ confirming: 'c1' }));
-    expect(plain(del)).toContain('Supprimer ce commentaire ? Il disparaîtra de la carte, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.');
+    expect(plain(del)).toContain('Supprimer ce commentaire ? Il disparaîtra de l’élément, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.');
     expect(del).toContain('data-testid="comment-delete-confirm"');
     const edit = render(model({ editing: { id: 'c1', text: 'Nouveau' } }));
     expect(edit).toMatch(/<label[^>]*>Modifier votre commentaire<\/label>/);

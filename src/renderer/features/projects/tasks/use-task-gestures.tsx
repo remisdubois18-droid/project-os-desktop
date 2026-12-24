@@ -1,6 +1,6 @@
 /**
  * Gestes sur les tâches, côté écran (D-560, D-561) : lance `task-gestures.ts`, dit ce qui a été fait, propose « Annuler » et demande le motif
- * d'un statut qui en exige un. Un statut atteint est annoncé (`publishStatusReached`) : une tâche qui se répète avance d'où qu'on la termine.
+ * d'un statut qui en exige un. Un statut atteint est annoncé (`publishUndoable`) : une tâche qui se répète avance d'où qu'on la termine.
  */
 import { useRef, useState, type ReactNode } from 'react';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
@@ -14,10 +14,11 @@ import { QueryView } from '../../../components/query-state';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { linkAdvance, publishStatusReached, takeAdvance } from '../status-repeat/status-events';
+import { publishUndoable } from '../status-repeat/status-events';
 import { TransitionAskFields, useTransitionAnswers } from '../transition-ask';
-import { undoStatus } from '../status-repeat/status-repeat-screen';
-import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, isChecked, setLabel, stateByLabel, undoGesture, undoneIds, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
+import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
+import { undoWithGesture } from '../status-repeat/status-repeat-screen';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, undoneIds, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
 
@@ -51,27 +52,32 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
   const asked = useRef(new Set<string>());
   const [ask, setAsk] = useState<(NeedsAnswers & { error?: string; answer: ((answers: StatusAnswers | null) => void) | null }) | null>(null);
 
-  const undo = (u: TaskUndo) => {
+  /** `next` : actions suivantes que le geste a fait créer (tâches qui se répètent) ; elles partent avec lui. */
+  const undo = (u: TaskUndo, next: ReadonlyMap<string, Promise<StatusUndoInfo | null>>) => {
     // À son tour, après les gestes déjà demandés.
     const turn = queue.current
-      .then(() => undoGesture(withBatch, u))
-      .then(async (r) => {
-        // Une tâche qui se répète avait créé la suivante : elle part avec.
-        const next = u.kind === 'status' ? await Promise.all(r.restoredIds.map((id) => takeAdvance(id))) : [];
-        const said: string[] = [];
-        for (const info of next) if (info) said.push(await undoStatus(projectId, info));
-        if (r.restored > 0) toast.success(['C’est annulé.', ...new Set(said), skippedLine(r.skipped)].filter(Boolean).join(' '));
+      .then(async () => {
+        // Avant d'ouvrir le lot : une création encore en cours attendrait sa fin.
+        const made = new Map(await Promise.all([...next].map(async ([id, info]) => [id, await info] as const)));
+        return withBatch(async (inBatch) => {
+          const r = await undoGesture((fn) => fn(inBatch), u);
+          // Seulement pour les tâches dont le statut est bien revenu : ailleurs, la suivante a encore sa raison d'être.
+          return { ...r, said: await undoWithGesture(inBatch, projectId, r.restoredIds.map((id) => made.get(id) ?? null)) };
+        });
+      })
+      .then((r) => {
+        if (r.restored > 0) toast.success(['C’est annulé.', ...r.said, skippedLine(r.skipped)].filter(Boolean).join(' '));
         else toast.error('Rien n’a été annulé', [skippedLine(r.skipped)]);
       })
       .catch((e: unknown) => toast.error('Rien n’a été annulé', [undoNotSavedSentence(toApiError(e).message)]));
     queue.current = turn;
   };
-  const tell = (r: GestureResult, text: string): boolean => {
+  const tell = (r: GestureResult, text: string, next: ReadonlyMap<string, Promise<StatusUndoInfo | null>> = new Map()): boolean => {
     if (r.changed.length === 0) {
       toast.error('Rien n’a changé', [skippedLine(r.skipped)]);
       return false;
     }
-    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), r.undo ? { actions: [{ label: 'Annuler', run: () => undo(r.undo!) }], about: undoneIds(r.undo) } : undefined);
+    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), r.undo ? { actions: [{ label: 'Annuler', run: () => undo(r.undo!, next) }], about: undoneIds(r.undo) } : undefined);
     return true;
   };
   /** Les gestes s'écrivent l'un après l'autre, dans l'ordre où la personne les fait : aucun n'est oublié. */
@@ -117,13 +123,9 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
           setAsk(null);
         }
       }
-      for (const i of r.changed) {
-        const unlink = isChecked(def, i) ? linkAdvance(i.id) : null;
-        publishStatusReached({ projectId, itemId: i.id, state: i.state });
-        unlink?.();
-      }
+      const next = new Map(r.changed.flatMap((i) => (i.state === null ? [] : [[i.id, publishUndoable({ projectId, itemId: i.id, state: i.state })] as const])));
       const first = r.changed[0];
-      return tell(r, first ? `${nameOf(r.changed)} : ${findState(findWorkflow(def, first.typeKey), first.state)?.label ?? first.state}.` : '');
+      return tell(r, first ? `${nameOf(r.changed)} : ${findState(findWorkflow(def, first.typeKey), first.state)?.label ?? first.state}.` : '', next);
     });
 
   return {
