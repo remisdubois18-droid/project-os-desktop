@@ -1,5 +1,5 @@
 // Contrôle des documents de référence (D-381, constat ARCH-N04 de l'audit du 2026-12-16) :
-// 1. aucun fichier .md de docs/ au-delà de 150 Ko (sauf exceptions listées, qui ne doivent pas grossir) ;
+// 1. aucun fichier .md de docs/ au-delà de 150 Ko ;
 // 2. aucune ligne de plus de 1 000 caractères dans l'index des décisions (docs/DECISIONS.md) : une décision longue va dans
 //    docs/decisions/ (node scripts/docs/decouper-decisions.mjs) ;
 // 3. aucun renvoi mort dans README.md, CLAUDE.md, AGENTS.md et docs/ : lien Markdown relatif ou chemin cité entre
@@ -14,8 +14,6 @@ import { fileURLToPath } from 'node:url';
 
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MAX = 150 * 1024;
-/** Fichiers tolérés au-delà de 150 Ko, avec leur taille d'aujourd'hui (ils ne doivent pas grossir). */
-const EXCEPTIONS = { 'docs/guide/04-projets-vues.md': 240 * 1024 };
 const HISTORIQUES = ['docs/archive/', 'docs/decisions/', 'docs/contrats/', 'docs/guide/archive/'];
 const erreurs = [];
 
@@ -33,8 +31,7 @@ const docs = fichiers(join(racine, 'docs'));
 for (const f of docs) {
   const rel = relative(racine, f).replaceAll('\\', '/');
   const taille = statSync(f).size;
-  const plafond = EXCEPTIONS[rel] ?? MAX;
-  if (taille > plafond) erreurs.push(`${rel} : ${Math.round(taille / 1024)} Ko, au-delà de ${Math.round(plafond / 1024)} Ko`);
+  if (taille > MAX) erreurs.push(`${rel} : ${Math.round(taille / 1024)} Ko, au-delà de ${MAX / 1024} Ko`);
 }
 
 readFileSync(join(racine, 'docs', 'DECISIONS.md'), 'utf8')

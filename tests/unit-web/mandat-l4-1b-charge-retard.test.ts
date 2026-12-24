@@ -212,14 +212,14 @@ describe('mandat-l4-1b — guide 06', () => {
     const nodeFs = 'node:fs';
     const fs = (await import(nodeFs)) as { readFileSync(p: URL, e: string): string };
     const guide = fs.readFileSync(new URL('../../docs/guide/06-risques-budget.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-    expect(guide).toContain('Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre la rubrique « Temps », section « À replanifier »');
-    expect(guide).toContain('« Charge non planifiée (en retard ou sans date) »');
+    expect(guide).toContain('Il est listé à part, sous **En retard, à replanifier** : voyez « Replanifier un élément en retard »');
+    expect(guide).toContain('Charge non planifiée (sans date)');
     expect(guide).not.toContain('garde son titre « éléments sans date »');
     // Suites-v2 : la marque vient de la charge du projet ; la phrase sur la charge partagée « non permise » est retirée.
-    expect(guide).toContain('l’onglet ne lit jamais la charge partagée du portefeuille');
+    expect(guide).toContain('Les surcharges de cette rubrique comptent ce projet seul.');
     expect(guide).not.toContain('la charge partagée du portefeuille n’est pas permise à votre compte');
     // Suites-v2 (EXT-D4) : montants du rapprochement figé au PDF (application locale, D-313 : plus de mode équipe).
-    expect(guide).toContain('Le PDF du dossier imprime aussi le rapprochement figé, avec ses montants');
+    expect(guide).toContain('Il contient aussi le rapprochement figé, avec ses montants');
     expect(guide).not.toContain('le PDF n’imprime que cette mention');
   });
 });

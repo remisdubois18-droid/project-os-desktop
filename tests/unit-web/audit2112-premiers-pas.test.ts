@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { workspacePasswordProblem } from '../../src/core/domain/workspace-password';
 import { displayNameFromAccount } from '../../src/core/domain/account-name';
 import { HOW_TO, PASSWORD_FORGOTTEN_TEXT } from '../../src/core/ui/how-to';
+import { SPACES } from '../../src/core/ui/spaces';
 import { findGestures } from '../../src/renderer/features/search/gestures';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
 import { onHelpTopic, requestHelpTopic, takeHelpTopic } from '../../src/renderer/shell/menu/help-request';
@@ -33,7 +34,8 @@ describe('NOV-02 — fiches « Comment faire… »', () => {
   });
 
   it('« Y aller » mène à une rubrique connue ; la fiche s’ouvre d’emblée depuis sa rubrique', () => {
-    for (const t of HOW_TO) if (t.entry) expect(routeOf(t.entry), t.id).toBeTruthy();
+    const rubriques = SPACES.flatMap((s) => s.groups.flatMap((g) => [...g.entries]));
+    for (const t of HOW_TO) if (t.entry) expect(rubriques, t.id).toContain(t.entry);
     expect(howToFor('backup')?.id).toBe('sauvegarde');
     expect(howToFor('shell:meetings')?.id).toBe('preparer-reunion');
     expect(howToFor('journal')).toBeUndefined();

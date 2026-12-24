@@ -2,522 +2,780 @@
 
 [Retour au sommaire](README.md)
 
+Un projet avance par **étapes**. Chaque étape se termine par un **jalon** : une personne décide si le projet passe à la suite.
+Ce chapitre montre comment suivre les étapes, décider un jalon et réunir ce qu’il demande.
+Il explique ensuite les demandes de changement, les références, la recette, les livrables et la clôture.
 
-Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses étapes,
-livrables et prérequis sont des exemples : une méthode fournie ne se modifie pas, copiez-la dans le Studio pour les
-changer (voir ci-dessous).
+Les exemples viennent de la **Méthode par phases** : Cadrage, puis Réalisation, puis Clôture. Votre méthode peut avoir d’autres étapes.
 
-## Régler les jalons dans le Studio
+Cette méthode ne prévoit ni points de validation, ni documents ou réunions attendus, ni rôles. Pour en avoir, vous avez deux choix :
 
-Dans **Méthodes**, ouvrez un brouillon, onglet **Étapes**. Pour chaque étape :
-
-- **Éléments attendus dans l’étape** : cochez les types d’éléments à produire pendant l’étape (livrables, activités).
-- **Jalon de sortie** : un **libellé** facultatif, la case **Exception justifiée permise** (passage motivé quand des prérequis
-  manquent), et des **prérequis** ajoutés par **+ Tous les éléments…**, **+ Au moins N éléments…** ou **+ Fiche du
-  projet…**. Pour chaque prérequis, choisissez les types concernés, les éléments comptés (ceux de l’étape ou tout le
-  projet), la condition (par exemple « Catégorie de statut est égal à Terminé ») et le **texte affiché**, que verra la
-  personne qui décide.
-
-Après la liste des étapes, le **Jalon de clôture du projet** se règle de la même façon (les éléments comptés sont alors
-tous ceux du projet). Sans prérequis, un jalon se franchit
-par simple décision. L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli (par exemple
-« terminé » exigé d’un type dont les étapes n’ont pas de statut terminé). La consultation d’une méthode publiée liste les
-éléments attendus et les prérequis de chaque jalon.
-
-Limites : un problème de validation sur le jalon de clôture ouvre l’onglet **Général** du brouillon, pas l’onglet
-**Étapes**. Retirer un type, un champ, un statut ou une option ne retire pas les prérequis qui le citent : un type ou un
-champ disparu est signalé par la validation ; un statut ou une option disparus ne sont signalés par la **Simulation** que
-si le prérequis ne peut plus du tout être rempli. Relisez les prérequis après un tel retrait.
+- prendre une méthode prête à l’emploi qui en a, par exemple « Étapes contrôlées » ;
+- copier une méthode et y ajouter ce qu’il vous faut. Voir le [chapitre 3](03-methodes-studio.md).
 
 ## Suivre les étapes
 
-Le bandeau des étapes, en haut du projet, montre l’étape courante. Les livrables (**+ Livrable**, onglet **Livrables**) et les
-autres éléments sont rattachés à une étape.
+Le bandeau en haut du projet montre les étapes. Celles qui sont passées sont cochées, et l’étape en cours est mise en valeur.
 
-Onglet **Étapes et jalons** : chaque étape se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
-« Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
+Pour le détail, ouvrez le volet **Planning**, puis la rubrique **Étapes et jalons**. Vous y trouvez, dans l’ordre :
 
-**Éléments restés ouverts dans une étape passée.** Un élément est rattaché à l’étape en cours au moment de sa
-création (champ **Étape** de sa fiche). S’il n’est ni terminé ni annulé quand son étape est passée, le jalon de l’étape en
-cours le compte avec les siens pour les prérequis « tous les éléments… » : une action créée pendant le cadrage et restée
-ouverte empêche **Validé** au jalon « Fin de réalisation ». L’onglet les cite sous **Éléments ouverts restés dans une étape
-passée**. Pour décider le jalon sans eux, **Reporter les N éléments ouverts à l’étape « … »…** rattache d’un geste, à
-l’étape suivante, tous les éléments encore ouverts que ce jalon regarde (leur statut ne change pas) ; le jalon suivant, puis
-la clôture du projet, les comptent.
+1. l’étape en cours : ce qu’elle attend, ses documents, ses réunions, ses points de validation et son jalon ;
+2. **Planning des jalons** : la date prévue de chaque jalon ;
+3. **Rôles du projet** : qui décide et qui pilote, si la méthode prévoit des rôles ;
+4. **Décisions de jalon** : toutes les décisions déjà prises.
 
-**Date prévue** du jalon (colonne de l’onglet) : facultative, modifiable, tracée. Une date dépassée est signalée au tableau de bord et au
-portefeuille. Si la méthode donne une **durée indicative** à l’étape, l’application **suggère** une date, sans
-jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date suggérée), puis modifiez-la librement.
+Sous le jalon, chaque **prérequis** est marqué « Rempli » ou « Non rempli ». Un prérequis est une condition à remplir avant de valider.
+Exemple : « Au moins un livrable du cadrage est validé. » Les éléments en cause sont cités : cliquez sur l’un d’eux pour ouvrir sa fiche.
 
-![Date suggérée retenue](images/ec38-01-date-suggeree.webp)
+![L’étape en cours, ses prérequis et la date suggérée du jalon](images/img-etapes.webp)
 
-## Rôles de projet — information seulement
+**À savoir :**
 
-Dans le Studio, onglet **Étapes** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
-de projet », « Sponsor »). Chaque étape peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
-projet, rubrique **Étapes et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
-l’étape rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
-Le panneau d’une étape, sous **Décideurs attendus**, désigne aussi le **Rôle décideur du point « … »** de chaque point de validation
-et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. L’écart entre l’auteur d’une décision et le décideur attendu se compare par le nom.
+- La rubrique n’apparaît que si la méthode du projet a des étapes.
+- Un nouvel élément est rattaché à l’étape en cours. Pour en changer, utilisez le champ **Étape** de sa fiche.
+- Dans un projet partagé, décider un jalon, le dater ou nommer un rôle demande le droit « Modification » sur « Projet et étapes ».
+  Voir le [chapitre 17](17-equipe.md).
 
-Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations.
+### Donner une date à un jalon
 
-**Approbation réservée** : si la méthode réserve un jalon au rôle décideur, l’écran du jalon rappelle la personne qui tient ce rôle et
-les délégataires prévus par la méthode. Vous décidez depuis votre poste ; l’historique note si le décideur attendu est une autre
-personne, ou si le rôle n’est attribué à personne.
+Une date prévue vous prévient quand un jalon approche ou prend du retard. Elle est facultative.
 
-Dans **Rôles du projet**, la colonne **Dans la méthode** dit ce que chaque rôle pilote et décide : le jalon de fin d’une étape,
-les points de validation et la clôture, suivis de « (approbation réservée) » quand la méthode lui réserve l’approbation. Quand la fin de l’étape courante est réservée, **Mon travail → Décisions à prendre** le dit
-(« réservée à « Responsable du budget » ») et, pendant l’absence déclarée du titulaire, dit qui peut décider à sa place.
+1. Dans **Planning des jalons**, écrivez la date dans la colonne **Date prévue**.
+2. Appuyez sur Entrée, ou cliquez ailleurs : la date est enregistrée.
 
-**Absence du titulaire** : dans **Rôles du projet**, la ligne d’un rôle attribué propose **Absence du
-titulaire…**. La fenêtre dit d’abord le délégataire prévu (par exemple « Délégataire prévu : Luc Petit (« Suppléant ») ») ; saisissez
-les deux dates (**Du**, **Au**, dates comprises), puis **Enregistrer** ; aucun motif n’est demandé. La ligne dit alors « absence de
-Marie Martin du 10/12 au 20/12 — délégataire prévu : Luc Petit (« Suppléant ») ». Vous ne choisissez jamais le délégataire : ce sont les
-rôles que la méthode prévoit comme délégataires des jalons réservés à ce rôle, avec les personnes qui les tiennent le jour de la
-déclaration ; elles restent celles de l’absence même si le rôle change ensuite de personne (la note du jalon le dit alors). Une méthode
-qui n’en prévoit pas le dit : « aucun délégataire prévu par la méthode pour ce rôle ». Les absences sont listées par date de début,
-chacune précédée de son état (en vigueur, à venir, passée, retirée, sans effet) ; **Retirer** marque l’absence « retirée », sans
-l’effacer. Si une autre personne prend le rôle, ou si le rôle est vidé, l’absence reste listée « sans effet » et revaut si la même
-personne reprend le rôle. Une absence déjà déclarée aux mêmes dates est refusée : pour mettre à jour ses délégataires, retirez-la puis
-déclarez-la de nouveau. Une date manquante ou invalide, ou un début après la fin, sont refusés, et la fenêtre reste ouverte ; un rôle non
-attribué n’a pas de bouton **Absence du titulaire…**. L’historique dit « Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12 », puis
-« … retirée ». Pendant l’absence, la note d’un jalon réservé à ce rôle dit qui peut décider à la place du titulaire, et la décision prise
-ce jour-là le rappelle à l’historique (« pendant l’absence de … ») ; la règle de décision ne change pas.
+Si la méthode donne une durée à l’étape, une **date suggérée** s’affiche avec son calcul. **Utiliser cette date** la reprend.
+Vous pouvez ensuite la changer.
 
-**Visa par délégation au jalon** : quand un document exige le visa d’un rôle (« Visas nominatifs »),
-le visa d’un délégataire prévu compte à la place de celui du titulaire, si trois conditions sont réunies : une absence du titulaire,
-non retirée, est déclarée dans **Rôles du projet** ; le visa est daté dans cette absence (dates comprises ; pour un visa reçu, la date
-du visa saisie à l’inscription, sinon le jour où il a été inscrit) ; la personne qui vise est le délégataire nommé dans l’absence,
-d’un rôle que la méthode prévoit comme délégataire **du jalon qui contrôle ce document**, quand ce jalon est réservé au rôle du visa.
-**Documents à fournir** dit alors « Fourni (version 2) — visé par Luc Petit pour Marie Martin, absence du 10/12 au 20/12 ». Sinon la
-ligne dit pourquoi le visa ne vaut pas, puis le visa du titulaire qui manque : « visa de Luc Petit (« Suppléant ») du 21/12, hors de
-l’absence de Marie Martin (du 10/12 au 20/12) : il ne vaut pas pour « Responsable du budget » », « … aucune absence de Marie Martin
-déclarée à cette date dans « Rôles du projet » », « visa de Paul Durand : cette personne ne tient aucun rôle délégataire prévu par la
-méthode pour « Responsable du budget » », ou « la méthode ne prévoit aucun délégataire pour le visa du rôle « … » sur ce document »
-(jalon indicatif, ou rôle du visa qui ne décide pas ce jalon). Un visa défavorable ou avec réserves du délégataire se lit comme celui
-du titulaire, « pour Marie Martin ». Le visa du titulaire, s’il en a donné un sur la version, prime. Le délégataire reste celui nommé
-dans l’absence même si le rôle délégataire change ensuite de personne. Si deux absences du titulaire couvrent le jour du visa, la
-première (par date de début) compte. Quand vous décidez le jalon, la délégation est gardée avec la
-preuve (ligne d’historique « Preuve », lue par qui lit les documents), jamais dans la ligne de la décision. La règle de décision du
-jalon ne change pas.
+**À savoir :**
+
+- La date s’affiche aussi dans le bandeau du projet et dans le Gantt.
+- Une date dépassée est signalée au tableau de bord, au portefeuille et dans les rappels.
+- **Mon travail** montre les jalons proches ou dépassés, sous **Jalons à surveiller**.
+- Pour retirer une date, videz la case. La date d’une étape passée ne se modifie plus.
+
+### Les éléments restés ouverts
+
+Une action ouverte pendant le cadrage peut rester ouverte après cette étape. Elle compte alors dans le jalon de l’étape en cours.
+Elle peut donc empêcher de choisir **Validé**.
+
+Ces éléments sont listés sous **Éléments ouverts restés dans une étape passée**. Vous avez deux choix :
+
+- les terminer ou les annuler ;
+- les confier à l’étape suivante, avec **Reporter les N éléments ouverts à l’étape « … »…**, puis confirmer.
+
+**À savoir :** le report concerne tous les éléments encore ouverts que ce jalon compte, ceux de l’étape en cours compris.
+Leur statut ne change pas.
+Le bouton n’existe pas à la dernière étape.
 
 ## Décider un jalon
 
-**Décider le jalon…** ouvre une décision humaine :
+La décision fait passer le projet à l’étape suivante, ou la refuse. C’est toujours une personne qui décide.
 
-- **Validé** et **Validé avec réserves** (réserves à écrire) : proposés seulement si les prérequis sont satisfaits ;
-- **Refusé** (motif obligatoire ; l’étape ne change pas) ;
-- **Passage par exception justifiée** (motif obligatoire) : proposé seulement si les prérequis ne sont pas satisfaits et si la
-  méthode l’autorise.
+1. Dans **Étapes et jalons**, sous le jalon, cliquez sur **Décider le jalon…**.
+2. Choisissez la décision.
+3. Écrivez les réserves ou le motif, s’ils sont demandés.
+4. Cliquez sur **Enregistrer la décision**.
 
-Chaque décision est conservée, avec son auteur, sa date, son motif et l’état des prérequis. Elle ne se modifie plus.
+![Décider un jalon : validé avec une réserve et un commentaire](images/img-jalon-decision.webp)
+
+| Décision | Quand elle est proposée | Ce qu’il faut écrire | Effet |
+|---|---|---|---|
+| **Validé** | Tout est rempli | Rien d’obligatoire | L’étape passe |
+| **Validé avec réserves** | Tout est rempli | Les réserves | L’étape passe |
+| **Refusé** | Toujours | Le motif | L’étape ne change pas |
+| **Passage par exception justifiée** | Un prérequis manque, et la méthode le permet | Le motif | L’étape passe |
+
+Si « Validé » n’est pas proposé, la fenêtre dit pourquoi. Elle cite les prérequis non remplis et les points obligatoires à décider.
+La clôture du projet cite aussi les étapes non passées.
+
+**À savoir :**
+
+- Une décision ne se modifie plus. Elle garde son auteur, sa date, son motif et l’état des prérequis.
+- Un jalon sans prérequis se passe par simple décision.
+- Passer un jalon par exception justifiée ne dispense pas de décider les points obligatoires de l’étape.
+- Après la dernière étape, le projet se clôture dans la rubrique **Fiche projet**.
+- **Mon travail** liste les jalons à décider, sous **Décisions à prendre**. **Ce qui me concerne** garde ceux où votre décision est
+  attendue, **Tous mes projets** les montre tous.
+
+### Demander la décision à quelqu’un
+
+Project OS écrit pour vous le message à envoyer à la personne qui décide. Vous l’envoyez depuis votre messagerie.
+
+1. Cliquez sur **Préparer la demande de décision…**, sous le jalon, sur un point de validation ou à la clôture.
+2. Vérifiez le destinataire et le texte : jalon, documents à joindre, preuve demandée, ce qui manque.
+3. Pour chaque document à joindre, cliquez sur **Ouvrir le document**. La fenêtre cite le bouton qui en exporte la bonne version.
+4. Choisissez le **Format de copie**, puis cliquez sur **Copier**.
+5. Collez le texte dans votre messagerie et joignez les documents.
+
+**À savoir :**
+
+- Rien n’est envoyé ni enregistré par Project OS.
+- Le bouton apparaît si la méthode dit quel rôle décide. La **Méthode par phases** ne le dit pas.
+- Si personne ne tient ce rôle, l’écran vous demande de nommer le décideur dans **Rôles du projet**.
+- Un point déjà accordé n’a plus ce bouton.
+
+Le message est décrit au [chapitre 15](15-communications.md).
 
 ### Suivre les réserves une à une
 
-Après un **Validé avec réserves** (sortie d’étape ou point de validation), Project OS ouvre d’office **Suivre ces réserves ?** :
-une ligne par réserve écrite dans la décision (puces et numéros retirés ; une seule ligne avec des « ; » est découpée sur les
-« ; » ; 20 lignes à suivre au plus à la fois, les suivantes étant offertes une fois les premières suivies), préremplie et
-modifiable. Décochez ce qui ne mérite pas de suivi, ou choisissez **Ne rien suivre** : rien n’est créé avant **Suivre les N
-réserves**. Chaque ligne cochée donne :
+Une réserve est une remarque à traiter après l’accord. Project OS peut la transformer en une fiche à suivre et une action à faire.
 
-- une **réserve**, à l’état initial de ses statuts (jamais « bloquante » d’office), dont la description dit de quelle décision
-  elle vient (« Réserve de la décision « Validé avec réserves » du 08/12/2026 à 14:32:05 (Claire Martin), point « Go MEP » de
-  l’étape « Recette » ») ;
-- une **action** « Lever la réserve : … », à l’état initial, sans personne ni échéance, visible au tableau et reliée à la
-  réserve. Le lien se lit dans la rubrique **Recette**, sous la décision : « RS-1 (ouverte) — 1 action : A-1 » ; la description de
-  l’action nomme aussi sa réserve et la décision.
+Après un **Validé avec réserves**, la fenêtre **Suivre ces réserves ?** s’ouvre toute seule :
 
-Si un enregistrement échoue, la fenêtre s’arrête et dit ce qui n’a pas abouti ; **Reprendre** (ou **Relier à nouveau** pour un
-lien) continue sans rien créer en double ; fermer la fenêtre ou changer d’onglet ne perd pas ce déroulé (« Suivre ces
-réserves… » le rouvre), seule une relance de l’application le perd. **Annuler** met les réserves et les actions créées à la
-corbeille et retire leurs liens ; si la réserve ou son action a été modifiée depuis, les deux sont gardées, avec leur lien (la
-fenêtre le dit). 
+1. Relisez la liste : une ligne par réserve. Vous pouvez corriger chaque texte.
+2. Décochez ce qui n’a pas besoin de suivi.
+3. S’il vous est demandé, choisissez le **Type de l’action**.
+4. Cliquez sur **Suivre les N réserves**, ou sur **Ne rien suivre**.
 
-L’historique des décisions dit ensuite **Réserves suivies : RS-1 (ouverte), RS-2 (levée)** et offre **Suivre ces réserves…**
-tant qu’une ligne n’est pas suivie (une ligne déjà suivie est dite « déjà suivie » et ne se recrée pas). Une décision ancienne
-avec réserves l’offre aussi. La réserve est retrouvée par la phrase de provenance : si vous l’effacez de sa description, elle
-n’est plus rattachée à la décision. La méthode doit avoir un type de réserve avec un champ de description (Studio, « Recette et
-qualité ») et un type d’action affiché au tableau ; sinon un avis dit pourquoi et les réserves restent en texte. Les actions
-créées comptent comme les autres, par exemple dans le prérequis de clôture « Aucune action ne reste ouverte ».
-La fiche d’une action née d’une réserve montre la section **Éléments reliés** : la réserve, avec un lien vers sa fiche, et la
-décision « Validé avec réserves » dont elle vient (décision d’une étape, d’un point ou de la clôture) ; un clic sur la décision
-ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôture). La fiche de la réserve montre l’action en retour.
+Chaque ligne cochée crée deux fiches reliées :
 
-**Méthodes fournies**. La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
-1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent depuis leurs versions 2.3.0 (Étapes contrôlées,
-Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
-Équipes d’équipes agiles, Hybride) : vous les ajoutez à l’Espace de travail par **Méthodes prêtes à l’emploi…**, jamais
-d’office. Un projet existant garde sa version : s’il est en cours, l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
-un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton
-« Examiner le passage à la version 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’Espace de travail, l’avis dit que
-vous pouvez l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, la rubrique **Recette** apparaît (réserves
-et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
-réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. Une réserve ne compte pas
-dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, documents) : l’action qui la lève y compte déjà ; les points déjà enregistrés gardent leurs valeurs. Un projet en cours resté en 1.3.0 de la Méthode par phases
-affiche dans « Fiche projet » « La version 1.4.0 existe… » et le bouton **Examiner le passage à la version 1.4.0** ; rien ne change
-tant que personne ne change de version. Une copie de la Méthode par phases faite au Studio part désormais de la 1.4.0, avec le type
-« Réserve » et le rôle « réserves ». La personne et l’échéance se
-règlent sur l’action qui lève la réserve. Le PV de mise en production créé par **Créer ce livrable** reprend ces réserves dans sa liste « réserves
-suivies » (référence, intitulé, statut ; l’action qui lève chaque réserve, son responsable et son échéance n’y sont pas encore). Si
-ce modèle était déjà prêt dans l’Espace de travail, il est repris tel quel quand ses liens valent pour la version de la méthode du projet : un
-modèle préparé avant cette version de Project OS, ou pour une version de la méthode sans type « Réserve », garde sa liste « à
-remplir ». Sinon **Créer ce livrable** s’arrête sans rien écrire et dit quoi faire dans **Modèles de documents**.
+- une **réserve**, qui rappelle la décision dont elle vient ;
+- une **action** « Lever la réserve : … ». Donnez-lui ensuite une personne et une échéance.
 
-Une **clôture** avec réserves ne crée rien : le projet clôturé est en lecture, et la fiche dit « Projet clôturé : ces réserves
-restent en texte. Rouvrez le projet pour les suivre une à une. » Après réouverture, **Suivre ces réserves…** est offert sous la
-décision de clôture.
+Dans **Décisions de jalon**, la ligne **Réserves suivies** montre où en est chacune. **Suivre ces réserves…** reprend celles qui restent.
+La rubrique **Recette** les liste aussi. La section **Éléments reliés** d’une fiche mène à la réserve, à l’action et à la décision.
 
-Pour demander la décision à la personne qui décide, **Préparer la demande de décision…** (sous le jalon, sur un point de validation
-qui a un décideur, ou à la clôture) prépare un message prêt à copier : destinataire, jalon, documents et version à transmettre,
-preuve exigée et ce qui manque. Rien n’est envoyé ni enregistré ; voir le [chapitre 15](15-communications.md). Si personne n’est
-nommé au rôle décideur, l’écran dit « Nommez le décideur dans « Rôles du projet » ».
+**À savoir :**
 
-![Projet passé en Réalisation après validation avec réserves](images/12-phases.webp)
+- La fenêtre suit 20 réserves au plus à la fois. Les suivantes sont proposées ensuite.
+- Si vous avez tout écrit sur une seule ligne, séparez les réserves par des « ; » pour qu’elles soient découpées.
+- **Annuler** met à la corbeille ce qui vient d’être créé, sauf ce que vous avez déjà modifié.
+- Si l’enregistrement échoue, rien n’est créé. Cliquez sur **Recommencer**.
+- Gardez, dans la description de la réserve, la phrase qui cite la décision. Sans elle, la réserve n’est plus rattachée.
+- Une réserve bloquante compte dans les blocages. L’avancement compte l’action, pas la réserve.
+- Une clôture avec réserves ne crée rien. Rouvrez le projet pour les suivre une à une.
+
+Si la méthode n’a pas de type de fiche pour les réserves, elles restent en texte. Un avis dit pourquoi et ce que vous pouvez faire.
+La **Méthode par phases** et les méthodes prêtes à l’emploi en ont un. Voir le [chapitre 3](03-methodes-studio.md).
 
 ## Points de validation d’une étape
 
-Une étape peut avoir **plusieurs points de validation**, décidés à n’importe quel moment de l’étape, en plus de son jalon de sortie.
-Chaque point a l’un de **deux niveaux** :
+Un point de validation est une décision à prendre pendant l’étape, avant son jalon de sortie. Une étape peut en avoir plusieurs.
 
-- **Pour information** : le point n’arrête rien. Ses prérequis sont montrés, jamais bloquants ; il peut être validé (avec ou sans
-  réserves) ou refusé (motif obligatoire) ; il n’a pas d’exception justifiée.
-- **Obligatoire** : le passage de l’étape est refusé tant que le point n’est pas décidé (validé, validé avec réserves ou passé par
-  exception justifiée). Pour être validé, ses prérequis doivent être remplis ; l’**exception justifiée** n’est possible que si la
-  méthode la permet **pour ce point** (motif obligatoire, tracé). Un point refusé ne permet pas le passage.
+| Niveau | Effet | Décisions possibles |
+|---|---|---|
+| **Obligatoire** | L’étape ne se passe pas tant qu’il n’est pas accordé | Les mêmes que pour un jalon |
+| **Pour information** | Il n’arrête rien, même si un prérequis manque | Validé, Validé avec réserves, Refusé |
 
-Dans la rubrique **Étapes et jalons** du projet, la liste **Points de validation de l’étape** montre pour chaque point son niveau,
-son état (Non décidé, Validé, Validé avec réserves, Refusé, Passé par exception justifiée), la personne et la date de la dernière
-décision, et les prérequis. **Décider le point « … »…** (le nom du point est repris dans le bouton) enregistre une décision (jamais modifiable ; la dernière fait l’état, les
-précédentes restent dans l’historique). Quand « Validé » n’est pas proposé, la fenêtre de décision dit pourquoi, sous
-« Décision » : documents ou visa manquants, prérequis non remplis, points obligatoires non décidés, étapes non passées (clôture),
-ou décision réservée à un autre rôle. Il en va de même pour **Décider le jalon…**, et pour **Clôturer le projet…** depuis la fiche
-du projet comme depuis le menu du tableau. Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
-décidé, le jalon de sortie ne peut ni être validé ni passé par exception justifiée ; il peut seulement être refusé. L’exception
-justifiée du jalon de sortie ne couvre que ses propres prérequis.
+1. Dans **Étapes et jalons**, cherchez le point dans la liste **Points de validation de l’étape**.
+2. Lisez son état et ses prérequis.
+3. Cliquez sur **Décider le point « … »…** et choisissez votre décision.
 
-Au Studio, le panneau de l’étape permet d’**ajouter**, de **monter**, de **descendre** et de **retirer** des points, de choisir leur
-niveau, d’écrire leur description et leurs prérequis, et de choisir la **couleur de l’étape** : son nom (Bleu, Vert, Orange…) est
-toujours écrit à côté de l’échantillon. Un point neuf est « obligatoire ». Passer un point à « pour information » est refusé tant
-qu’un document obligatoire le demande. Une méthode qui n’a aucun point garde sa forme d’avant, et les projets existants ne changent pas.
+L’état d’un point est « Non décidé », « Validé », « Validé avec réserves », « Refusé » ou « Passé par exception justifiée ».
 
-À la clôture, si la méthode désigne un **décideur attendu** pour la clôture, il est indiqué dans le panneau de clôture ; une clôture
-décidée par une autre personne est acceptée et la ligne de l’historique le dit, sauf si la méthode réserve l’approbation de la clôture
-au rôle (voir « Approbation réservée » plus haut) : le bouton reste alors grisé, avec la raison.
+**À savoir :**
+
+- Décider un point ne fait pas avancer l’étape. Il reste à décider le jalon de sortie.
+- Vous pouvez décider un point plusieurs fois : la dernière décision compte. Les autres restent dans l’historique.
+- Un point obligatoire refusé bloque l’étape jusqu’à une nouvelle décision. Le jalon de sortie peut seulement être refusé.
+- L’exception justifiée d’un point n’est possible que si la méthode la permet pour ce point.
+- Seuls les points de l’étape en cours se décident.
 
 ## Documents attendus
 
-Une méthode peut **nommer des documents attendus**, à une étape ou à la fin du projet, avec une **catégorie** et une **obligation**
-(« Obligatoire » ou « Facultatif »). Un document est **fourni** quand un élément qui le porte est dans un statut « fait » (par exemple
-« Validé »). « Abandonné », « Annulé », un document encore en cours, la coche « Terminé » d’une carte du tableau et l’archivage d’une
-carte **ne comptent jamais**.
+La méthode peut demander des documents à une étape ou à la fin du projet. La liste **Documents à fournir** dit où en est chacun.
 
-Dans la rubrique **Étapes et jalons**, la liste **Documents à fournir** montre chaque document de l’étape : son obligation, sa catégorie,
-où il est contrôlé et s’il est fourni. **Créer ce document** crée l’élément qui le porte ; rien n’est créé d’office à la création du
-projet. Un document obligatoire est contrôlé au point de validation qui le demande, sinon à la sortie de l’étape, et à la clôture
-pour un document de la fin du projet : le passage est refusé tant qu’il manque, sauf **exception justifiée** si le point la permet
-(motif obligatoire, gardé dans l’historique). Une étape qui n’a aucun point de validation ne fait qu’un **rappel**, sans rien
-empêcher. 
+1. À côté du document, cliquez sur **Créer ce document**. Sa fiche est créée dans le projet et s’ouvre.
+2. Travaillez le document : déposez son fichier, faites-le relire.
+3. Passez sa fiche à un statut terminé, par exemple « Validé ». La ligne dit alors « Fourni ».
 
-**Preuve exigée au jalon**. L’auteur de la méthode peut exiger, document par document, plus qu’un statut
-« fait » : une **pièce** (au moins un fichier déposé), une **version identifiée** (une version validée, sans version plus récente à
-examiner) ou, en plus de la version identifiée, des **visas nominatifs** des rôles choisis (favorables, avec ou sans réserves, posés
-ou reçus et inscrits) sur la version courante ou sur la version validée. La ligne de **Documents à fournir** dit alors ce qui manque
-(« aucun fichier déposé », « visa de … manquant sur la version 2, visé en version 1 seulement », « rôle « Sponsor » non attribué »…) et
-où le fournir ; le prérequis du jalon dit la même chose. Un visa reste attaché à la version visée : après une version 2, une méthode qui
-exige le visa de la version courante attend que la version 2 soit validée et visée. La décision cite le document qui a fait preuve ; une
-ligne « Preuve » de l’historique, lue avec le module Documents, garde sa version (« « PV de recette » version 2 »). Le texte
-gardé avec une décision ne dit que la preuve exigée. Sans ce réglage, rien ne change ; une version de méthode déjà publiée et les
-projets qui la suivent ne changent pas.
+Chaque ligne donne l’obligation, la catégorie et l’endroit du contrôle : un point de validation, la sortie de l’étape ou la clôture.
+Un document **Obligatoire** qui manque bloque ce contrôle, sauf exception justifiée. Un document **Facultatif** ne bloque rien.
 
-**Visa avec réserves**. Quand la méthode indique qu’un visa « Favorable avec réserves » ne suffit pas, la
-ligne le dit (« preuve exigée : Visas nominatifs (Sponsor) sur la version courante — Un visa « Favorable avec réserves » ne suffit
-pas ») ; avec un tel visa, elle dit « visa de Marie Martin (« Sponsor ») avec réserves sur la version 2 : la méthode demande un visa
-favorable sans réserve » et où agir : faire changer le visa en « Favorable » dans l’encart **Visas** de la fiche du document (l’ancien
-visa et la cause du changement restent dans l’historique). Tant que le manque demeure, seule l’**exception justifiée** reste
-possible ; une fois le visa changé, le jalon passe et la version qui fait preuve est gardée avec la décision. Si vous faites passer le
-projet à une version de la méthode qui change ce réglage, l’aperçu du changement le dit (« Le document « PV de recette » : un visa
-« Favorable avec réserves » ne suffit plus, pour les points à venir ; un point déjà décidé n’est pas rouvert. », ou « suffit de
-nouveau ») et la comparaison des versions dit « visa avec réserves : accepté → exclu ».
+**À savoir :**
 
-**Sections à rédiger**. Pour un document qui exige une pièce, une version ou des visas, la ligne dit
-aussi combien de sections restent « à rédiger » dans la version qui fait preuve, sinon dans la version courante (« 11 sections à
-rédiger dans la version 2 (pour information : le jalon n’en dépend pas) »). L’encart **Visas** le dit près de la version à viser et
-sur chaque circuit (« 13 sections à rédiger dans la version 1 — le visa reste possible »). Ce nombre ne bloque rien. Il n’est dit
-que pour une version Word (.docx) intacte : si le fichier a été altéré ou n’est pas un
-DOCX, rien n’est dit (jamais « 0 »). Rien n’est dit non plus quand une section « à rédiger » peut se trouver dans un paragraphe que
-Project OS ne lit qu’en aperçu (paragraphe stylé, centré, en retrait ou en liste, fréquent dans un modèle Word importé) : un nombre
-trop bas serait trompeur. Le nombre s’affiche après l’état de la preuve, sans le retarder. Rien n’est lu de plus pour un document en
-« déclaration simple ».
+- Rien n’est créé d’office au début du projet.
+- Un document abandonné ou annulé ne compte pas. Vous pouvez en créer un autre.
+- La coche « Terminé » d’une carte et l’archivage ne comptent pas non plus : seul le statut compte.
+- Si l’étape n’a ni jalon de sortie réglé ni point de validation, le document est un simple rappel.
 
-Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des documents, de choisir leur obligation, leur
-catégorie et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. Les méthodes qui
-n’ont aucun document attendu gardent leur forme d’avant, et les projets existants ne changent pas.
+### La preuve demandée
+
+La méthode peut demander plus qu’un statut terminé. La ligne du document dit alors « preuve exigée », puis ce qui manque et où le fournir.
+
+| Preuve | Ce qu’il faut en plus du statut |
+|---|---|
+| **Déclaration simple** | Rien |
+| **Pièce obligatoire** | Un fichier déposé |
+| **Version identifiée** | Une version validée, sans version plus récente à examiner |
+| **Visas nominatifs** | Une version validée, et le visa favorable de chaque rôle demandé |
+
+**À savoir :**
+
+- Un visa vaut pour une seule version. Si la méthode demande la version courante, une nouvelle version doit être validée et visée à son tour.
+- La méthode peut refuser un visa « Favorable avec réserves ». Il faut alors le changer en « Favorable » dans la fiche du document.
+- L’historique garde la version qui a servi de preuve.
+- La ligne peut aussi compter les sections encore « à rédiger » dans un fichier Word. C’est une information : elle ne bloque rien.
+
+Les visas sont décrits au [chapitre 8](08-documents-modeles.md).
 
 ## Réunions attendues
 
-Une méthode peut aussi **nommer des réunions attendues**, à une étape ou à la fin du projet, avec un **objectif**, un **type de réunion**,
-des **rôles** attendus et une **obligation** (« Obligatoire » ou « Facultative »). Une réunion est **tenue** quand une réunion du projet
-qui la porte est dans un statut « fait » (par exemple « Tenue »). Une réunion « Annulée », une réunion seulement planifiée, la coche
-« Terminé » d’une carte du tableau et l’archivage d’une carte **ne comptent jamais**.
+La méthode peut aussi demander des réunions à une étape ou à la fin du projet, par exemple un « Comité de suivi ».
 
-Dans la rubrique **Étapes et jalons**, la liste **Réunions à tenir** montre chaque réunion de l’étape : son obligation, où elle est contrôlée
-et si elle est tenue. **Planifier cette réunion** crée la réunion (avec la date, si la méthode en demande une) ; une réunion annulée peut
-être planifiée de nouveau. Rien n’est créé d’office à la création du projet. Une réunion obligatoire est contrôlée au point de
-validation qui la demande, sinon à la sortie de l’étape, et à la clôture pour une réunion de la fin du projet : le passage est refusé
-tant qu’elle n’est pas tenue, sauf **exception justifiée** si le point la permet (motif obligatoire, gardé dans l’historique). La
-vérification se lit à côté de celle des documents : « Réunions obligatoires tenues ». 
+1. Dans la liste **Réunions à tenir**, donnez la date de la réunion. Les méthodes fournies la rendent obligatoire.
+2. Cliquez sur **Planifier cette réunion**. La réunion est créée dans le projet et sa fiche s’ouvre.
+3. Après la réunion, passez-la à un statut terminé. La ligne dit alors « Tenue ».
 
-Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des réunions, de choisir leur obligation, leur type, leurs
-rôles et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. La case **Contrôler les présences
-à la fin d’une réunion**, dans le panneau de la première étape, est cochée par défaut : décochée, une réunion se termine sans que la
-présence de chaque participant soit indiquée. Les méthodes qui n’ont aucune réunion attendue gardent leur forme d’avant, et les projets
-existants ne changent pas.
+Chaque ligne rappelle l’objectif de la réunion et les rôles attendus. Une réunion **Obligatoire** est contrôlée comme un document.
+Tant qu’elle n’est pas tenue, le passage est bloqué, sauf exception justifiée.
+
+**À savoir :**
+
+- Une réunion seulement planifiée ou annulée ne compte pas. Une réunion annulée peut être planifiée de nouveau.
+- La coche « Terminé » d’une carte et l’archivage ne comptent pas.
+
+Pour tenir la réunion et noter les présences, voir le [chapitre 9](09-reunions-enregistrements.md).
+
+## Rôles du projet
+
+Un rôle dit qui pilote une étape et qui est attendu pour décider, par exemple « Sponsor ». C’est une information : il ne donne aucun droit.
+
+1. Dans **Étapes et jalons**, allez à **Rôles du projet**.
+2. Sur la ligne du rôle, choisissez ou écrivez la personne.
+3. Cliquez sur **Enregistrer**.
+
+La colonne **Dans la méthode** dit ce que le rôle pilote et ce qu’il décide. L’étape en cours affiche ensuite son pilote et le décideur
+attendu.
+
+La mention « approbation réservée » veut dire que la méthode attend la décision de ce rôle. L’écran le rappelle, avec les
+**délégataires prévus** : les personnes qui peuvent le remplacer.
+
+**À savoir :**
+
+- L’approbation réservée ne bloque aucune décision, même à la clôture. Si une autre personne décide, l’historique le note.
+- L’historique note aussi quand personne ne tient le rôle.
+- Un rôle retiré de la méthode reste affiché, avec un bouton **Retirer**.
+
+### Déclarer une absence
+
+Déclarez l’absence d’une personne pour savoir qui peut décider à sa place.
+
+1. Dans **Rôles du projet**, sur la ligne du rôle, cliquez sur **Absence du titulaire…**.
+2. Donnez les dates **Du** et **Au**. Les deux jours sont compris.
+3. Cliquez sur **Enregistrer**.
+
+La fenêtre montre le délégataire prévu, par exemple « Hugo Bernard ». La méthode choisit le rôle qui remplace. Le délégataire est la
+personne qui tient ce rôle : nommez-la avant de déclarer l’absence.
+
+Pendant l’absence, le jalon et **Mon travail** disent qui peut décider.
+
+**À savoir :**
+
+- Chaque absence affiche son état : « En vigueur », « À venir », « Passée », « Retirée » ou « Sans effet ».
+- « Sans effet » veut dire que la personne ne tient plus le rôle. L’absence compte de nouveau si elle le reprend.
+- **Retirer** annule une absence. Elle reste affichée, marquée « Retirée ».
+- Seul un rôle dont l’approbation est réservée peut avoir un délégataire. Si la méthode n’en prévoit pas, la fenêtre le dit.
+- Aucun motif n’est demandé.
+- Le bouton **Absence du titulaire…** n’apparaît que si une personne tient le rôle.
+- Les délégataires sont ceux du jour de la déclaration. Pour les mettre à jour, retirez l’absence puis déclarez-la de nouveau.
+
+### Quand un délégataire vise un document
+
+Le visa d’un délégataire peut remplacer celui du titulaire absent. Il faut trois conditions :
+
+- l’absence du titulaire est déclarée et n’a pas été retirée ;
+- le visa est daté pendant cette absence ;
+- la personne est un délégataire nommé dans l’absence, et le jalon qui contrôle le document est réservé à ce rôle.
+
+La ligne du document le dit : « Fourni (version 2) — visé par Hugo Bernard pour Nadia Leroy, absence du 10/12 au 20/12 ».
+Si le visa ne compte pas, la ligne dit pourquoi.
+
+**À savoir :** pour un visa reçu, la date retenue est celle que vous avez saisie. Si le titulaire a visé la même version, son visa l’emporte.
+
+## Régler les jalons dans le Studio
+
+Les étapes, les jalons et les rôles se règlent dans la méthode. Une méthode fournie ne se modifie pas : copiez-la d’abord.
+
+Dans **Studio**, rubrique **Méthodes**, ouvrez un brouillon. Deux endroits se complètent :
+
+| Où | Ce que vous y réglez |
+|---|---|
+| **Vue simple**, panneau de l’étape | Documents, réunions, points de validation, couleur, qui décide les points et la clôture |
+| **Réglages avancés**, onglet **Étapes** | Jalon de sortie, clôture du projet, rôles, durées |
+
+Le [chapitre 3](03-methodes-studio.md) décrit la **Vue simple**. Voici l’onglet **Étapes**.
+
+### Le jalon de sortie d’une étape
+
+1. Choisissez l’étape dans la liste de gauche.
+2. Dépliez **Éléments attendus dans l’étape**, puis cochez les types à produire, par exemple les livrables.
+3. Donnez un **Libellé** au jalon, si vous voulez.
+4. Cochez **Exception justifiée permise** pour autoriser le passage quand un prérequis manque.
+5. Ajoutez les prérequis, puis cliquez sur **Enregistrer le brouillon**.
+
+| Prérequis | Exemple |
+|---|---|
+| **+ Tous les éléments…** | Toutes les actions de l’étape sont terminées ou annulées |
+| **+ Au moins N éléments…** | Au moins un livrable est validé |
+| **+ Fiche du projet…** | Le budget du projet est renseigné |
+
+Pour chaque prérequis, choisissez les types comptés et la condition à remplir. Comptez les éléments de l’étape, ou ceux de tout le projet.
+Le **Texte affiché** est la phrase que lira la personne qui décide.
+
+La fiche **Clôture du projet** se règle de la même façon. Ses prérequis comptent les éléments de tout le projet.
+
+**À savoir :**
+
+- Après le retrait d’un type, d’un champ, d’un statut ou d’une option, relisez les prérequis qui le citaient.
+- L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli.
+
+### Les rôles et les durées
+
+- **Rôles de projet** : écrivez un nom, puis cliquez sur **Ajouter le rôle**. Un rôle utilisé dans la méthode ne se retire pas.
+- Dans la fiche d’une étape, choisissez ensuite le rôle pilote et le rôle décideur du jalon.
+- **Approbation** : gardez le rôle indicatif, ou choisissez **Approbation réservée au rôle** et cochez les délégataires prévus.
+- **Durées des étapes** : comptez en jours du calendrier ou en jours de travail.
+- La durée indicative d’une étape sert à suggérer la date de son jalon. En jours de travail, le calcul suit le calendrier de la
+  personne qui pilote l’étape, sinon celui de l’équipe.
 
 ## Règles de la méthode « Si… alors… »
 
-Une **règle de la méthode** se lit comme une phrase : **Si** une réponse du projet est telle (« Le projet contient des données personnelles » est
-« Oui », ou « Criticité du projet » est **au moins** « Élevée »), **alors** un document, une réunion, une question ou un point **devient
-obligatoire**, **devient facultatif**, **est ajouté** ou **est retiré**. Pour lire la décision d’un point, la règle dit « est accordé », « est
-refusé », « est passé par exception » ou « n’est pas encore décidé ». « Et » et « ou » n’apparaissent qu’après **Ajouter une condition**. Rien ne
-s’écrit avec une syntaxe : tout se choisit dans des listes, et la ligne **En clair** redit la règle de la méthode.
+Une règle adapte la méthode à chaque projet. Exemple : si le projet contient des données personnelles, alors un document devient obligatoire.
 
-Au Studio, les règles de la méthode se trouvent sous **Champs du projet** : **Ajouter une règle de la méthode**, **Choisir un modèle**
-(criticité, type de projet, budget, fournisseur, données personnelles, décision d’un point), **Dupliquer**, **Retirer**. Un point lu par une
-règle de la méthode ne peut pas être ajouté ou retiré par une autre ; une question lue par une règle de la méthode ne peut pas être retirée
-(« modifiez-la d’abord »). Si deux règles de la méthode se contredisent, **« obligatoire » l’emporte** et l’écran le dit.
+Une règle lit une réponse de la fiche du projet, ou la décision prise sur un point, un jalon de sortie ou la clôture.
+Elle peut avoir plusieurs effets :
 
-Les obligations se **calculent** à chaque lecture depuis les réponses du projet : rien n’est enregistré, et une règle de la méthode ne change
-jamais l’étape d’un projet ni une décision déjà prise. Si une réponse change **après** qu’un point a été décidé, le passé est gardé : l’étape
-validée reste validée, rien n’est rouvert, et l’élément devenu obligatoire s’ajoute au **prochain point**, écrit « manquant, devenu obligatoire
-le ‹date› ». Ce point ne passe qu’avec cet élément, ou par exception justifiée si le point la permet. Les méthodes sans règle et les projets
-existants ne changent pas.
+| Élément visé | Ce que la règle peut faire |
+|---|---|
+| Un document ou une réunion | Le rendre obligatoire ou facultatif, l’ajouter, le retirer |
+| Une question de la fiche du projet | La rendre obligatoire ou facultative |
+| Un point de validation | L’ajouter, le retirer |
 
-Quelques précisions de lecture :
+Dans le projet, les règles s’appliquent seules. Quand vous changez une réponse, les documents, les réunions et les points demandés
+se mettent à jour.
 
-- Une règle peut lire le **titre** du projet (« Titre est renseigné ») ; elle le lit tel qu’il est au moment du calcul.
-- **« n’est pas »** sur une question **sans réponse** est **vrai** : « Fournisseur n’est pas Non » se vérifie tant que la question n’a pas reçu
-  de réponse. C’est la même lecture que celle des conditions de passage d’étape (une seule fonction d’évaluation). Pour exiger une réponse
-  donnée, utilisez « est » ; pour ne rien déclencher sans réponse, ajoutez « est renseigné » avec **et**.
-- Une valeur de nombre ou de case à cocher est enregistrée au type de la question ; une valeur d’un autre type est signalée sous la règle.
-- Un document ou une réunion **ajouté** par une règle après la décision de son point de contrôle est demandé au prochain point, comme un
-  élément devenu obligatoire. Une règle introduite par un **nouveau changement de version** de la méthode du projet compte à partir de
-  l’instant du changement de version.
-- La date « devenu obligatoire le » est le **jour local** (celui de votre poste), pas le jour UTC.
+**À savoir :**
 
-## Changements majeurs et références
+- Une règle ne change jamais l’étape du projet ni une décision déjà prise.
+- Un élément devenu obligatoire après la décision de son point est demandé au contrôle suivant : point obligatoire, jalon ou clôture.
+  Sa ligne dit « devenu obligatoire le », avec la date.
+- Si deux règles se contredisent, « obligatoire » l’emporte sur « facultatif » et sur « retiré ». « Ajouté » l’emporte sur « retiré ».
 
-- Onglet **Références**, **Créer une référence…** : enregistre l’état du projet (dates, périmètre, jalons). Une
-  référence ne se modifie jamais. Une référence de simple constat est permise à tout moment, sans demande de changement :
-  Marc peut en prendre une sur le projet Alpha avant les congés, puis une autre à son retour. Les suivantes peuvent
-  s’appuyer sur une **demande de changement approuvée** : la référence garde alors le lien avec cette demande.
+### Écrire une règle
 
-- Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
-  **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
-- La rubrique **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
-  (« +10 jours de travail » pour deux semaines lundi à vendredi ; les dates restent celles du calendrier, et une demi-journée
-  compte pour un jour), éléments ajoutés ou retirés, jalons. Si les jours de travail ne se lisent pas depuis votre poste,
-  les écarts restent en jours du calendrier et la page le dit.
+Les règles s’écrivent dans le Studio : **Réglages avancés**, onglet **Règles de la méthode**. Tout se choisit dans des listes.
+Le [chapitre 3](03-methodes-studio.md) montre chaque étape.
 
-![Références et comparaison](images/14-references.webp)
+- **Choisir un modèle…** part d’une règle courante : criticité, type de projet, budget, fournisseur, données personnelles, décision d’un point.
+- Pour une décision, choisissez « est accordé », « est refusé », « est passé par exception » ou « n’est pas encore décidé ».
+- **En clair** redit la règle en une phrase. Relisez-la avant d’enregistrer.
+- **Dupliquer** copie une règle, **Retirer** l’enlève.
+
+**À savoir :**
+
+- Un point lu par une règle ne peut être ni ajouté ni retiré par une autre.
+- Une question citée par une règle ne se retire pas : modifiez d’abord la règle.
+
+## Demander un changement
+
+Une demande de changement garde ce qui est demandé, son effet sur le projet et la décision prise.
+La **Méthode par phases** est déjà réglée pour cela.
+
+1. Dans **Risques et décisions**, ouvrez **Changements**, puis cliquez sur **+ Demande de changement**.
+2. Donnez un titre. Juste dessous, indiquez **Qui décide** et **Réponse attendue avant le** : le suivi signale les réponses en retard.
+3. Sous **La demande**, écrivez qui demande, quoi, pourquoi, et avec quelle **Urgence**.
+4. Sous **Les impacts**, écrivez l’effet sur le délai, le coût et le périmètre. Le délai se compte en jours de travail.
+5. Cliquez sur **Créer**.
+
+La demande avance ensuite depuis sa fiche :
+
+| Vous cliquez sur | La demande devient | Ce qu’il faut |
+| --- | --- | --- |
+| **Instruire** | En instruction | Rien de plus |
+| **Approuver** | Approuvée | Une demande en instruction, au moins un impact rempli (délai, coût ou périmètre) et un commentaire |
+| **Rejeter** | Rejetée | Un commentaire |
+
+Une demande approuvée ou rejetée ne change plus de statut. Pour revenir sur la décision, créez une autre demande.
+
+**À savoir :** la méthode « Management de projet » a aussi des demandes de changement. Leurs impacts restent à régler dans le Studio, comme
+expliqué plus bas. Une méthode sans demande de changement ne montre ni **Changements**, ni **Impacts et fins réelles**, ni **Références**.
+
+### Suivre les demandes et leur effet
+
+Dans **Risques et décisions**, **Impacts et fins réelles** montre ce qui attend une réponse et ce que les changements coûtent.
+
+En tête :
+
+- **À décider** : les demandes en attente, dont celles qui ont dépassé la date de réponse.
+- **Coût accepté** et **Délai accepté** : le total des demandes approuvées, puis ce que les demandes en attente ajouteraient.
+- **Enveloppe** : l’enveloppe du projet, et son montant si toutes les hausses étaient acceptées et reportées au budget.
+  Ce chiffre paraît quand **Budget envisagé** est rempli dans la **Fiche projet**.
+
+Dessous, les demandes en attente viennent en premier : la réponse la plus en retard, puis la plus urgente.
+Chaque ligne rappelle l’urgence, qui décide, l’âge de la demande et les actions reliées.
+Une étiquette signale une réponse en retard, ou attendue dans les trois jours.
+
+![Demandes de changement : coût, délai, enveloppe et réponse en retard](images/img-changements.webp)
+
+- **Montrer** ne garde que les demandes en attente, approuvées, ou refusées et annulées.
+- **Détail du cumul** montre le calcul, avec les demandes en attente à part.
+- **Éléments concernés** : choisissez un élément du projet, puis **Lier**. **Délier** le retire.
+- **Créer une action**, sous une demande approuvée, crée une action reliée pour l’appliquer.
+- **Exporter…** écrit toutes les demandes en PDF ou en Excel, quel que soit le choix fait dans **Montrer**.
+
+**À savoir :**
+
+- Un impact laissé vide est dit « non chiffré ». Il n’est jamais compté comme zéro.
+- Une économie ou un gain de délai se saisit avec un nombre négatif. Il est déduit des totaux en tête, et nommé à part dans le détail.
+- Les montants sont dans la devise du budget.
+- Cette page ne décide rien : vous approuvez ou rejetez sur la fiche de la demande.
+
+### Comparer deux options
+
+Quand un problème a deux solutions, comparez-les avant de décider. Il faut au moins deux demandes dans le projet.
+
+1. Créez une demande par option. Par exemple : « Décaler la recette » pour 10 jours de plus, « Renfort externe » pour 1 000 € de plus.
+2. Si une option allonge le délai, liez-lui les éléments à repousser, dans **Éléments concernés**.
+3. Sous **Comparer deux options**, choisissez **Option A** et **Option B**.
+4. Lisez les deux colonnes, puis cliquez sur **Ouvrir C-1 pour décider** dans la colonne de l’option retenue.
+5. Approuvez-la, puis rejetez l’autre sur sa fiche : elle garde ainsi la trace « non retenue ».
+
+Le tableau montre chaque option comme si elle était approuvée :
+
+- les éléments et les jalons repoussés, et la nouvelle fin du projet ;
+- la ligne de budget à créer et la nouvelle enveloppe ;
+- qui approuve : la personne qui porte la lettre « A » dans la **Matrice RACI** ;
+- ce qui manque pour décider.
+
+**À savoir :**
+
+- La comparaison ne change rien au projet. Vos deux choix ne sont pas gardés quand vous quittez la page.
+- La **Matrice RACI** se remplit dans **Réunions et communication**, **Parties prenantes**. Voir [Communications](15-communications.md),
+  aussi pour ajouter une matrice à une méthode qui n’en a pas.
+- Tant que rien n’est décidé, les deux options comptent dans les demandes en attente.
+
+### Reporter un délai au planning
+
+Une fois la demande approuvée, **Report au planning** repousse d’un coup les éléments concernés et ceux qui en dépendent.
+
+1. Liez les éléments touchés dans **Éléments concernés**.
+2. Sous **Report au planning**, cliquez sur **Aperçu du report**.
+3. Relisez les nouvelles dates, et la raison pour chaque élément qui ne bouge pas.
+4. Cliquez sur **Confirmer le report**. **Annuler** remet les dates.
+
+Le début et l’échéance sont repoussés ensemble, du nombre de jours de la demande.
+Les éléments qui en dépendent sont repoussés juste assez.
+Le calcul suit les [jours de travail](13-jours-de-travail.md) de la personne en charge, sinon ceux de l’équipe.
+
+**À savoir :**
+
+- L’impact sur le délai doit être un nombre entier de jours, supérieur à zéro. Le report ne rapproche jamais une date.
+- Les éléments terminés, annulés ou sans date ne bougent pas. Les jalons d’étape et les références non plus.
+- Un report va jusqu’à 200 éléments. Il est enregistré en entier ou pas du tout.
+- **Annuler** est proposé tant que vous restez sur la page. Un élément modifié entre-temps garde ses dates.
+- Une demande ne se reporte qu’une fois au planning.
+
+### Reporter un coût au budget
+
+**Report au budget** ajoute au budget le coût d’une demande approuvée et relève l’enveloppe du même montant.
+
+1. Sous **Report au budget**, cliquez sur **Aperçu du report au budget**.
+2. Relisez la ligne à créer et l’effet sur l’enveloppe. Remplissez le type de ligne et les champs obligatoires, si la page les demande.
+3. Cliquez sur **Confirmer le report au budget**. **Annuler** met la ligne à la corbeille et remet l’enveloppe.
+
+Exemple : une demande de 1 000 € sur une enveloppe de 10 000 € crée la ligne « Changement C-1 : Renfort externe », prévue à 1 000 €.
+L’enveloppe passe à 11 000 €. Les autres lignes du [budget](06-risques-budget.md) ne changent pas.
+
+**À savoir :**
+
+- Si l’enveloppe du projet n’est pas remplie, seule la ligne est créée. La page le dit.
+- **Annuler** est proposé tant que vous restez sur la page. Une ligne modifiée depuis est gardée, avec l’enveloppe relevée.
+- Une enveloppe changée à la main entre-temps n’est pas touchée.
+- Une demande ne se reporte qu’une fois au budget.
+
+### Choisir l’effet d’une économie
+
+Une demande approuvée au coût négatif fait gagner de l’argent. Sous **Report au budget**, **Choisir l’effet** propose trois choix :
+
+| Choix | Effet |
+| --- | --- |
+| **Constater plus tard** | Rien ne change. C’est le choix coché au départ. |
+| **Libérer** | L’enveloppe baisse du montant économisé. Vous désignez la ligne qui porte l’économie. |
+| **Réaffecter** | Le prévu d’une ligne baisse et celui d’une autre monte. L’enveloppe ne change pas. |
+
+L’aperçu donne chaque montant. Rien n’est enregistré avant **Confirmer l’effet**.
+
+**À savoir :**
+
+- **Choisir l’effet** demande au moins une ligne de budget avec un montant prévu.
+- Avec **Libérer**, le prévu de la ligne reste le même, sauf si vous cochez **Baisser aussi le prévu de …**.
+- **Libérer** demande une enveloppe remplie, au moins égale à l’économie.
+- **Réaffecter** demande deux lignes de budget. Le prévu de la première doit couvrir l’économie.
+- Aucun montant ne devient négatif. Quand un choix n’est pas possible, la page dit pourquoi.
+- **Annuler** est proposé tant que vous restez sur la page. Une économie ne reçoit qu’un seul effet.
+
+### Expliquer les écarts au budget
+
+**Écarts au budget et décisions**, sous **Report au budget**, compare le budget d’aujourd’hui à celui de la première référence.
+Le bloc paraît dès qu’une demande est approuvée.
+
+Pour chaque montant, il donne la valeur initiale, la valeur actuelle et l’écart. Il sépare ensuite deux parts de cet écart :
+
+- **Dont décisions posées depuis** : ce qui vient des changements approuvés ;
+- **Reste sans décision** : ce qu’aucun changement approuvé n’explique.
+
+Sous le tableau, une ligne par demande approuvée dit ce qui a été fait au budget.
+Sans référence, le bloc vous invite à en prendre une.
+
+### Voir les dates réelles de fin
+
+**Dates réelles de fin**, en bas de la même page, compare la date de fin de chaque élément terminé à sa date prévue.
+
+- La fin réelle est le jour où une personne a passé l’élément à un statut terminé pour la dernière fois.
+- La date prévue est donnée deux fois : dans la dernière référence et dans le planning actuel. Les écarts sont en jours de travail.
+- Un élément importé déjà terminé est marqué « date réelle inconnue ».
+
+### Régler les impacts dans le Studio
+
+Faites-le une fois si votre méthode affiche « Impacts non réglés pour cette méthode ». La page liste alors les demandes, sans leurs chiffres.
+
+1. Dans le brouillon de la méthode, ouvrez **Réglages avancés**, onglet **Types d’éléments**.
+2. En bas, dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**.
+3. Cliquez sur **Impacts des demandes de changement…**.
+4. Choisissez les champs du délai, du coût, de l’urgence, de la réponse attendue et de la personne qui décide.
+5. Cliquez sur **Appliquer au brouillon**, puis sur **Enregistrer le brouillon**, et publiez.
+
+Les choix du champ d’urgence doivent aller du plus faible au plus fort : le suivi s’en sert pour ranger les demandes.
+
+[Méthodes et Studio](03-methodes-studio.md) explique comment copier une méthode et faire passer un projet à sa nouvelle version.
+
+## Garder une référence
+
+Une référence est une photo du projet à une date : périmètre, dates, statuts, jalons et budget. Elle sert à mesurer les écarts par la suite.
+
+1. Dans **Planning**, ouvrez **Références**.
+2. Cliquez sur **Créer une référence…**.
+3. Sous **Demande de changement approuvée**, gardez la demande proposée, ou choisissez « Aucune ».
+4. Relisez le **Libellé**, ou écrivez-le s’il est vide. Cliquez sur **Enregistrer la référence**.
+
+Prenez la première référence quand le planning est arrêté.
+Les suivantes peuvent s’appuyer sur une **demande de changement approuvée**, dont elles gardent le lien.
+
+Une référence de simple constat est permise à tout moment, sans demande de changement.
+Par exemple, Camille Martin en prend une sur « Refonte du site » avant ses congés, puis une autre à son retour.
+
+![Deux références, puis les écarts entre la première et aujourd’hui](images/img-references.webp)
+
+La plus récente est comparée d’office à l’état actuel. **Comparer** en choisit une autre. Vous voyez :
+
+- le budget de la référence, à côté de celui d’aujourd’hui ;
+- les dates des jalons qui ont changé ;
+- les éléments modifiés, ajoutés ou retirés ;
+- les écarts en jours de travail : « +10 jours de travail » veut dire deux semaines. Une demi-journée compte pour un jour.
+
+**À savoir :**
+
+- Une référence ne se modifie pas et ne se supprime pas.
+- Une demande approuvée ne sert qu’à une seule référence. Un bandeau nomme celles qui n’en ont pas encore.
+- Si les jours de travail ne sont pas lisibles, les écarts sont en jours du calendrier. La page le dit.
 
 ## La recette
 
-La rubrique **Recette** apparaît quand la méthode du projet dit quels types jouent les rôles de la recette (exigences, cas de
-test, campagnes, exécutions, anomalies, réserves). Rien n’y est imposé : chaque méthode déclare ses propres types et ses
-propres états « réussi » et « en échec ».
+La recette vérifie que ce qui est livré fonctionne.
+La rubrique **Recette**, dans **Documents**, réunit les campagnes, les anomalies et les réserves.
 
-- **Méthodes fournies** : la Méthode par phases (1.4.0) et les méthodes prêtes à l’emploi depuis leurs versions 2.3.0 ou 1.3.0 déclarent
-  d’office le rôle « réserves » (voir « Suivre les réserves une à une ») ; l’onglet n’a alors que les réserves. Cycle en V
-  (depuis la 2.3.0) et Agile à échéance fixe (depuis la 1.3.0) déclarent aussi le rôle « exigences » sur leur type Exigence : une réunion peut alors
-  proposer une exigence (chapitre 9) ; sans cas de test déclaré, l’onglet ne montre pas de matrice pour autant. Pour toute
-  méthode qui déclare un type réserve, une réserve ne compte pas dans l’avancement (l’action qui la lève compte) ; « Bloquante »,
-  elle compte dans les blocages.
-- **Dans le Studio**, onglet **Types d’objets**, **Recette et qualité** : choisissez le type de chaque rôle et cochez les
-  états qui valent « réussi » ou « en échec ». Pour la campagne, l’exécution et la réserve, vous pouvez ajouter un type
-  d’exemple, marqué « exemple, à valider » : relisez-le avant de publier. Une méthode dont ce réglage est faux ne se publie
-  pas ; le Studio dit pourquoi.
-- **Campagnes** : pour chaque campagne, le nombre d’exécutions réussies, en échec, à exécuter et abandonnées, et les
-  anomalies ouvertes par gravité. Si la méthode relie une anomalie à une **exécution**, elle compte dans la campagne de
-  cette exécution seulement. Si elle la relie au **cas de test**, on ne sait pas dans quelle campagne elle a été ouverte :
-  la colonne s’intitule alors « Anomalies ouvertes sur ses cas de test (toutes campagnes) » et une anomalie compte dans
-  chaque campagne qui exécute son cas de test ; le total du projet la compte une seule fois.
-- **Préparer une campagne** crée une exécution par cas de test coché ; un cas de test qui a déjà une exécution dans la
-  campagne n’en reçoit pas une seconde (la page le dit ; pour le rejouer, créez l’exécution vous-même). **Annuler** met
-  les exécutions créées à la corbeille, sauf celles déjà modifiées (la page le dit). 
-- **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
-  Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
-  dans une décision de jalon « validé avec réserves » sont citées telles quelles, avec les réserves déjà suivies, leur état et
-  leurs actions reliées ; **Suivre ces réserves…** en fait des réserves suivies une à une (voir « Suivre les réserves une à
-  une » plus haut).
-- **Exécutions en échec** : chaque exécution en échec, son cas de test, sa campagne et les réserves déjà reliées.
-  **Ouvrir une réserve** crée une réserve à l’état initial de ses statuts, reliée à l’exécution et, si la méthode relie
-  une réserve à sa campagne, à cette campagne (sinon la page le dit). La rendre bloquante ou la lever se fait dans sa
-  fiche. Le bouton n’apparaît pas sur un projet clôturé ou archivé.
-- **Matrice de traçabilité** : une ligne par exigence, ses cas de test, le dernier résultat (celui de la campagne la plus
-  récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées (à l’exigence, à un cas de test ou à l’une de ses
-  exécutions). La campagne la plus
-  récente est celle dont la date de fin est la plus tardive ; une campagne sans date de fin est rangée par sa date de
-  début, et une campagne sans aucune date passe après les autres. Une exigence sans cas de test et un cas de test sans
-  exigence sont signalés ; un cas de test dont l’exigence n’est pas visible (hors de votre périmètre ou à la corbeille)
-  est signalé à part. La matrice s’imprime avec l’onglet.
-- **Procès-verbal** : depuis une campagne, **Procès-verbal** ouvre la génération d’un document avec le modèle issu du
-  procès-verbal générique (s’il y en a un seul ; sinon choisissez-le). Les listes du document ne portent que sur la
-  campagne : ses exécutions, ses cas de test, ses anomalies et ses réserves ; une valeur absente est signalée, jamais
-  inventée. La décision, la date de la décision et les signataires se saisissent dans la fenêtre : le logiciel n’en
-  propose aucune, même s’il existe un procès-verbal précédent. Chaque procès-verbal est un nouveau document ;
-  « Régénérer » garde les éléments retenus la première fois. Reliez « signataires » à un champ de type « personne » du
-  document, sinon les noms ne sont pas remplacés dans un export anonymisé (la fenêtre le rappelle). Une liste du modèle
-  que la recette ne limite pas à une campagne (réserves sans rôle « réserves » déclaré, exigences…) est **laissée vide**
-  pour le modèle proposé dont les correspondances sont lues, et la fenêtre le dit ; déclarez le rôle « réserves » pour la
-  rétablir. Si vous choisissez vous-même le modèle, ou si la lecture du modèle est refusée, les autres listes ne sont pas
-  limitées et la fenêtre le dit. Si la méthode relie une anomalie au cas de test, elle figure dans le procès-verbal de
-  chaque campagne qui exécute ce cas de test. Le bouton n’apparaît pas sur un projet clôturé ou archivé. Limites : après la version 2 du
-  modèle, générez un nouveau procès-verbal ; un modèle déjà ajouté en version 1 reste en version 1, sans liste des
-  réserves (sa fiche signale la version 2) : ajoutez de nouveau le procès-verbal générique depuis la bibliothèque. 
-  Si la campagne a une **réserve bloquante** ouverte, **Procès-verbal** n’ouvre pas la fenêtre : un avis nomme les
-  réserves et propose **Procès-verbal de refus ou d’ajournement** (la décision reste à écrire par vous) ; levez la réserve
-  dans sa fiche pour générer un procès-verbal favorable. Une réserve reliée à la campagne seulement par un lien (méthode
-  qui ne relie pas une réserve à sa campagne) compte aussi : le tableau des campagnes l’indique à côté de « Réserves
-  ouvertes » (« + 1 reliée par lien, dont 1 bloquante »). 
+Ce que la rubrique contient dépend de la méthode :
 
-Le logiciel n’écrit
-jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.
+| Méthode | Recette |
+| --- | --- |
+| **Méthode par phases** | Complète : cas de test, campagnes, exécutions, anomalies et réserves |
+| Autres méthodes prêtes à l’emploi | Les réserves seulement |
+| Méthode simple, Méthode vierge, Tableau libre | Pas de rubrique **Recette** |
 
-### Impacts, report et dates réelles
+### Les mots de la recette
 
-- **Régler les impacts** (une fois par méthode) : dans le Studio, onglet **Types d’éléments** du brouillon,
-  **Impacts des demandes de changement…** : pour chaque type de demande de changement, choisissez le champ nombre qui
-  porte l’**impact sur le délai** et celui qui porte l’**impact sur le coût**, puis **Appliquer au brouillon**,
-  **Enregistrer le brouillon** et publiez. Trois autres champs se choisissent au même endroit : l’urgence, la date de
-  réponse attendue et la personne qui décide. La **Méthode par phases** les règle déjà, à partir de
-  sa version 1.14.0. L’impact sur le délai est
-  compté en **jours de travail**.
-- Onglet **Impacts et fins réelles** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
-  approuvées** et, à part, celui des demandes **en attente**. Sans aucune demande, la page propose seulement d’en
-  créer une ; les cumuls paraissent avec la première. Une demande compte « approuvée » quand son statut est de
-  catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
-  impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit
-  « Impacts non réglés pour cette méthode » et liste quand même les demandes.
-- **En tête** : les demandes à décider, le coût et le délai acceptés, et l’enveloppe du projet. Dessous, l’enveloppe si
-  toutes les hausses étaient acceptées et reportées au budget. Le cumul s’ouvre avec **Détail du cumul**.
-- **Ordre des demandes** : la réponse en retard d’abord, puis la plus urgente. **Montrer** ne garde qu’un statut.
-- **Créer une action**, sous une demande approuvée, crée une action reliée pour l’appliquer.
-- **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. 
-- L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
-- **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
-  un changement de statut fait par une personne, lue dans l’historique, à côté de l’échéance prévue à la **dernière
-  référence** et de l’échéance actuelle, avec les écarts en jours de travail. Un statut changé par le passage du projet
-  à une autre version de méthode (ou par son retour arrière) ne compte pas comme une fin. Un élément marqué terminé en
-  retard montre la date du marquage ; un élément créé déjà terminé (import) montre « date réelle inconnue ».
-- **Limite d’ordre** : « dernier » passage = l’heure la plus tardive inscrite dans l’historique, celle de l’ordinateur où
-  le statut a été changé.
-- **Comparer deux options** (situation 21) : quand une demande urgente laisse plusieurs choix, décrivez chaque option comme
-  une demande de changement (par exemple A « Décaler la recette de deux semaines », impact sur le délai 10, liée à la
-  recette ; B « Renfort externe », impact sur le coût 8 000). Dans la section **Comparer deux options** de la même page,
-  choisissez **Option A** et **Option B** : Project OS les montre côte à côte, **comme si chacune était approuvée**, avec
-  les mêmes calculs que **Aperçu du report** et **Aperçu du report au budget** : éléments et jalons repoussés, fin du
-  projet avant et après (en jours de travail de l’équipe), montant, ligne budgétaire nouvelle et enveloppe, **qui
-  approuve** (la lettre « A » de la matrice RACI de la demande) et **ce qui manque pour
-  décider** (impact non chiffré, élément concerné à lier, personne qui approuve non désignée…). **Rien n’est écrit** :
-  la comparaison ne fait que lire. La décision reste la transition de la demande, sur sa fiche (**Ouvrir C-1 pour
-  décider**, puis **Approuver** ou **Rejeter** avec le motif). Une fois une option approuvée, la comparaison dit
-  « C-1 est approuvée ; C-2 reste « En instruction ». Si C-2 était une autre option de la même demande, rejetez-la sur sa
-  fiche pour garder la trace « non retenue ». » : Project OS ne sait pas si les deux demandes sont deux options d’une même
-  demande, il ne la déclare donc jamais « non retenue » de lui-même. Une fois C-2 rejetée, la comparaison dit « C-2 non
-  retenue » (son statut et son motif restent dans l’historique). L’option retenue suit ensuite le chemin habituel
-  ci-dessous (aperçu, confirmation, **Annuler**). Les deux options choisies ne sont pas gardées : rechoisissez-les après
-  un changement d’onglet ou une relance.
-- **Faire apparaître qui approuve** : une méthode fournie ne se modifie pas ; dans **Méthodes**, **Copier** la méthode du
-  projet, puis, au Studio, dans la partie des parties prenantes de la copie, **Partir de l’exemple recommandé** (il met
-  les demandes de changement dans les lignes de la matrice RACI, sans poser de lettre) et publiez. Un projet déjà créé
-  garde sa méthode : dans sa **Fiche projet**, **Changer pour une copie de cette méthode**, **Examiner le passage à
-  « … »**, puis **Passer à « … »** (voir le guide 03). Enfin, dans la rubrique **Parties prenantes** du projet, **Matrice
-  RACI**, posez la lettre « A » à la personne qui approuve chaque demande. Tant que ces gestes ne sont pas faits, la
-  comparaison dit « La matrice RACI ne couvre pas ce type de demande » (ou « Aucun « A » » si seule la lettre manque).
-  Limite : une méthode dont la matrice RACI est déjà réglée garde ses lignes ; l’exemple recommandé n’y ajoute pas les
-  demandes de changement.
-- Limites de la comparaison : tant que l’une n’est pas rejetée, les deux options en attente comptent toutes deux dans le
-  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si la matrice RACI ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
-- **Report au planning** : section **Report au planning** de la même page. Pour une demande **approuvée** dont l’impact
-  sur le délai est un nombre entier positif, **Aperçu du report** montre, sans rien écrire, chaque élément concerné
-  (non terminé, non annulé, daté) repoussé de ce nombre de **jours de travail** de sa personne en charge (sinon de
-  l’équipe, et la page le dit), début et échéance ensemble, puis ses successeurs repoussés juste assez, avec la règle du
-  Gantt (un successeur atteint depuis plusieurs éléments concernés prend le plus grand repoussement). **Confirmer le
-  report** écrit les dates, un élément à la fois, et dit « N éléments repoussés » ; **Annuler** remet tout en un geste
-  (un élément changé à la main depuis est gardé, et la page le dit). Rien n’est jamais avancé ; un impact nul, négatif,
-  décimal ou vide ne bouge rien, et la page le dit. Les jalons d’étape ne bougent pas. L’état de la demande et les
-  références ne changent pas (une nouvelle référence reste **Prendre une référence**).
-- Limites du report : au plus **200 éléments repoussés** sur le total d’un report (au-delà, rien n’est écrit) ; des
-  dépendances en boucle arrêtent l’aperçu ; un élément changé entre l’aperçu et la confirmation, ou refusé, arrête le report (ce qui est déjà écrit reste annulable). La demande garde la trace des éléments repoussés :
-  un second report de la même demande est refusé tant que cette trace existe (**Annuler** la retire).
-- **Report au budget** : section **Report au budget** de la même page. Pour une demande **approuvée** dont l’impact sur
-  le coût est positif, **Aperçu du report au budget** montre, sans rien écrire ni lire le budget, une **ligne budgétaire
-  nouvelle** : titre « Changement <référence> : <titre de la demande> », **montant prévu = impact**, aucun autre montant
-  (ni commandé, ni payé, ni devis) et aucune date, sauf un champ que le type rend obligatoire, demandé dans l’aperçu.
-  Si la méthode a plusieurs types de lignes qui suivent le prévu, vous choisissez le type. **Confirmer le report au
-  budget** crée la ligne et dit « Ligne budgétaire créée : prévu 1 000 € » ; elle est comptée par la rubrique **Budget**
-  comme toute autre ligne. Les autres lignes ne changent jamais ; l’enveloppe monte du même montant (voir plus bas). Une économie (impact négatif) n’est
-  jamais reportée en ligne nouvelle : son effet se choisit à part (voir « Effet d’une économie approuvée ») ; un impact nul est
-  montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
-  et retire la trace ; une ligne modifiée depuis le report est gardée, et la page le dit. Un second report de la même
-  demande est refusé tant que la trace existe. Si le budget de la méthode ne suit pas le prévu, la page dit « Le budget de la méthode ne suit pas le prévu :
-  rien à reporter. ».
-- **Devise** : les montants des impacts sur le coût sont maintenant affichés dans la **devise du budget** de la méthode
-  (« € » si le budget n’en règle pas).
-- **L’enveloppe monte avec le report** : le report au budget relève aussi l’**enveloppe**
-  du projet du même montant, dans la même action. Une enveloppe de 10 000 € et une demande de +1 000 € donnent une
-  ligne prévue à 1 000 € et une enveloppe de 11 000 € ; l’aperçu le dit avant (« Enveloppe : 10 000 € → 11 000 € ») et
-  le message après (« Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € »). Les autres lignes ne
-  changent pas ; une économie n’est jamais reportée : son effet sur l’enveloppe se choisit à part (voir « Effet d’une économie approuvée »). Si la fiche du projet a changé depuis
-  l’ouverture de l’aperçu, rien n’est écrit : « La fiche du projet a changé : rouvrez l’aperçu. ».
-- **Quand seule la ligne est créée** : si le budget de la méthode n’a pas de champ d’enveloppe (« Pas d’enveloppe dans
-  la méthode : seule la ligne est créée. ») ; si l’enveloppe du projet n’est pas saisie (« Enveloppe non saisie : rien
-  à relever. » : elle n’est jamais comptée comme 0).
-- **Annuler le report et l’enveloppe** : le même **Annuler** met la ligne à la corbeille, retire la trace et remet
-  l’enveloppe à sa valeur d’avant, **seulement si** elle vaut encore la valeur relevée ; si quelqu’un l’a changée depuis,
-  elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ). Une ligne gardée (changée
-  depuis le report) garde aussi l’enveloppe relevée.
+- Un **cas de test** dit ce qu’il faut vérifier et le résultat attendu.
+- Une **campagne** est la période où vous passez une série de cas de test, par exemple sur une version livrée.
+- Une **exécution** est le passage d’un cas de test dans une campagne, avec le résultat obtenu.
+- Une **anomalie** est un écart constaté pendant une exécution.
 
-- **Effet d’une économie approuvée** : sur la rangée d’une économie
-  approuvée, la phrase « Impact sur le coût négatif (économie) : montré, jamais reporté. » reste, et **Choisir l’effet** ouvre un panneau
-  à trois choix. **Constater plus tard** est coché par défaut : rien n’est écrit (« Rien n’est écrit : l’économie reste à constater plus
-  tard. »). **Libérer** baisse l’enveloppe du projet du montant de l’économie ; vous choisissez la ligne qui porte la trace de l’effet, et
-  son prévu ne change pas, sauf si vous cochez **Baisser aussi le prévu de …** (case décochée par défaut). Une économie de 500 €, une
-  enveloppe de 11 000 € et une ligne « Licences » prévue à 2 000 € donnent « Enveloppe : 11 000 € → 10 500 € » et, case cochée,
-  « B-1 Licences : prévu 2 000 € → 1 500 € ». Si cette ligne est répartie par année, l’aperçu annonce le signal « Répartition supérieure
-  au prévu » que la rubrique **Budget** montrera ; la répartition n’est pas changée. **Réaffecter** baisse le prévu d’une ligne qui couvre
-  l’économie et monte d’autant une autre ligne existante ; l’enveloppe et le prévu total ne changent pas. L’aperçu dit chaque montant avant
-  toute écriture ; seul **Confirmer l’effet** écrit. Aucun montant ne devient négatif : **Libérer** n’est pas offert sans enveloppe dans
-  la méthode, avec une enveloppe non saisie, ou avec une enveloppe inférieure à l’économie,
-  et la page dit pourquoi ; un prévu ne baisse que s’il couvre l’économie. La demande garde une trace de chaque écriture : si une écriture
-  échoue en cours, la page dit ce qui a été écrit et la décision le montre ; un second effet est refusé tant qu’une trace existe (« Effet
-  déjà posé (…) »), et la même trace refuse le report au budget de cette demande. **Annuler**, aussitôt après le geste, remet ce qui a été
-  écrit, retire les traces et remet l’enveloppe si elle n’a pas changé depuis ; une ligne modifiée depuis l’effet est gardée, avec ses
-  traces et l’enveloppe, et la page le dit. Si la fiche du projet a changé entre l’aperçu et la confirmation, rien n’est écrit. Limite : après une relance, l’effet ne s’annule plus depuis cette page.
+### Préparer et dérouler une campagne
+
+Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau de bord** du projet, avec **Autre…**, à côté de **+ Action**.
+
+1. Créez vos **Cas de test** : ce qui est vérifié, le scénario et le **Résultat attendu**.
+2. Créez une **Campagne de recette**, avec ses dates et son périmètre.
+3. Dans **Recette**, sous **Préparer une campagne**, choisissez la campagne et cochez les cas de test.
+4. Cliquez sur **Préparer 5 exécutions**. Le bouton dit le nombre. La page donne ensuite leurs références, par exemple « EX-1, EX-2 ».
+5. Ouvrez chaque exécution : cliquez sur **Rechercher ou demander**, en haut à gauche, et tapez sa référence.
+6. Écrivez le **Résultat obtenu**, puis cliquez sur **Réussie** ou **En échec**.
+7. En cas d’échec, créez une **Anomalie** reliée à l’exécution, avec sa gravité.
+
+Le tableau **Campagnes** compte alors les exécutions réussies, en échec, à exécuter et abandonnées.
+Il compte aussi les anomalies et les réserves ouvertes.
+
+**À savoir :**
+
+- **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.
+- Pour retrouver toutes les exécutions, choisissez le type **Exécution** dans la fenêtre de recherche.
+- Un cas de test déjà présent dans la campagne n’est pas ajouté une seconde fois.
+- **Annuler**, après la préparation, met les exécutions à la corbeille, sauf celles déjà modifiées.
+
+### Suivre les réserves de la recette
+
+Une réserve est un point qui reste à corriger. Le tableau **Réserves** les montre ouvertes, bloquantes et levées, avec leur origine.
+
+- **Exécutions en échec** liste ce qui a échoué. **Ouvrir une réserve** crée une réserve reliée à l’exécution et à sa campagne.
+- Pour lever une réserve ou la rendre bloquante, ouvrez sa fiche et cliquez sur **Levée** ou **Bloquante**.
+- **Réserves des décisions de jalon** reprend les réserves écrites dans une décision.
+  **Suivre ces réserves…** en fait des réserves à lever une à une, chacune avec son action.
+
+Une réserve ne compte pas dans l’avancement du projet. Une réserve bloquante compte dans les blocages.
+
+### Faire le procès-verbal
+
+1. Dans le tableau **Campagnes**, cliquez sur **Procès-verbal** sur la ligne de la campagne.
+2. Écrivez la décision, sa date et les signataires.
+3. Générez le document. Il ne liste que les exécutions, les anomalies et les réserves de cette campagne.
+
+Le modèle « Procès-verbal de recette » est préparé tout seul la première fois. Voir [Documents et modèles](08-documents-modeles.md).
+
+**À savoir :**
+
+- Une réserve bloquante ouverte empêche le procès-verbal favorable. Levez-la, ou choisissez **Procès-verbal de refus ou d’ajournement**.
+- Chaque procès-verbal est un nouveau document. Aucune décision n’est proposée à votre place.
+- Une liste du modèle sans rapport avec la campagne reste vide. La fenêtre le dit.
+- Vous comptez faire un export anonymisé ? Dans le modèle, reliez « signataires » à un champ « personne » du document.
+  Sinon, les noms restent visibles. La fenêtre le rappelle.
+- Sur un projet clôturé ou archivé, la recette se lit seulement.
+
+### Régler la recette dans le Studio
+
+Votre méthode peut avoir sa propre recette.
+
+1. Dans le brouillon, ouvrez **Réglages avancés**, onglet **Types d’éléments**.
+2. En bas, dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**, puis **Recette et qualité**.
+3. Choisissez le type qui tient chaque rôle : exigences, cas de test, campagnes, exécutions, anomalies, réserves.
+4. Cochez les statuts qui valent réussi et ceux qui valent en échec.
+5. S’il vous manque un type de campagne, d’exécution ou de réserve, ajoutez un type d’exemple et relisez-le.
+6. Cliquez sur **Insérer dans le brouillon**, enregistrez et publiez. Un réglage incomplet est refusé, avec la raison.
+
+Pour changer un réglage déjà en place, choisissez de nouveau tous les rôles : le nouveau réglage remplace l’ancien en entier.
+
+### Lire la matrice de traçabilité
+
+Une exigence est ce que le projet doit respecter. La **Matrice de traçabilité** montre si chaque exigence est vérifiée.
+Elle paraît dans **Recette** quand la méthode règle à la fois des exigences et des cas de test.
+
+Pour chaque exigence, vous y lisez les cas de test, le dernier résultat, les anomalies, les actions et les réserves.
+Elle signale aussi les exigences sans cas de test et les cas de test sans exigence.
+
+**À savoir :**
+
+- Le dernier résultat vient de la campagne la plus récente, d’après sa date de fin, sinon sa date de début.
+- Votre méthode peut relier les anomalies au cas de test, et non à l’exécution. Une anomalie compte alors dans chaque campagne qui a ce cas.
+  La colonne le dit : « Anomalies ouvertes sur ses cas de test (toutes campagnes) ».
+
+## Suivre les livrables
+
+Dans **Documents**, **Suivi des livrables** montre où en est chaque livrable : à produire, à valider, validé, avec des réserves.
+Vous y remettez et validez un livrable sans ouvrir sa fiche.
+
+### Préparer un livrable
+
+1. Cliquez sur **+ Livrable** et donnez-lui un titre.
+2. Remplissez **Responsable** (qui le produit), **Échéance** et **Qui valide**.
+3. Vérifiez l’**Étape** : c’est son jalon qui attendra ce livrable. Sans choix, le livrable va dans l’étape en cours.
+4. Dans **Critères de validation**, écrivez ce que le livrable doit respecter pour être accepté.
+5. Cliquez sur **Créer**.
+
+Les critères sont rappelés au moment de valider.
+
+### Lire la liste
+
+En tête, vous voyez les livrables **À valider** et **Validés** et, s’il y en a, ceux **En retard** et les **Réserves à lever**.
+
+La liste commence par les livrables à valider. Viennent ensuite ceux à produire, par échéance, puis les livrables validés et abandonnés.
+
+![Suivi des livrables : un à valider, un en retard, une réserve](images/img-livrables.webp)
+
+- **Montrer** ne garde que les livrables à valider, en retard, ou avec des réserves à lever.
+- **Détail** ouvre les critères, les documents et les réserves. Il garde chaque remise, validation et refus, avec date, auteur et commentaire.
+- **Exporter…** écrit tous les livrables en PDF ou en Excel.
+
+### Remettre, puis valider
+
+Quand le livrable est prêt, la personne qui le produit clique sur **Remettre**. Il passe à « À valider ».
+
+La personne qui valide a trois réponses :
+
+| Réponse | Ce que vous écrivez | Résultat |
+| --- | --- | --- |
+| **Valider** | Un commentaire, si vous voulez | Le livrable est « Validé ». |
+| **Avec réserves** | Les réserves, une par ligne | Le livrable est « Validé ». Chaque ligne devient une réserve à lever. |
+| **Refuser** | Ce qui doit être repris | Le livrable revient « En rédaction ». Il pourra être remis de nouveau. |
+
+Exemple : Camille Martin remet la « Maquette du site ». Nadia Leroy clique sur **Avec réserves** et écrit deux lignes.
+La maquette est validée, avec « 2 réserves à lever ».
+
+**À savoir :**
+
+- **Qui valide** dit qui est attendu. Une autre personne peut répondre à sa place : **Détail** garde le nom de celle qui a répondu.
+- Une réponse est enregistrée en entier, réserves comprises, ou pas du tout.
+- Pour corriger une erreur, changez le statut sur la fiche du livrable.
+- Un livrable validé, même avec réserves, compte comme validé dans les prérequis d’un jalon.
+
+### Lever les réserves
+
+Une réserve née d’un livrable a sa propre fiche, reliée au livrable. Vous la retrouvez aussi dans **Recette**.
+
+1. Dans **Détail**, cliquez sur la réserve.
+2. Sur sa fiche, cliquez sur **Levée**.
+
+La réserve ne compte plus dans les réserves à lever. Le livrable reste validé.
+
+Si votre méthode n’a pas de type Réserve, chaque ligne crée une action à la place.
+
+### Relier un livrable à son document
+
+Dans **Documents**, **Créer un livrable (note de cadrage…)** crée le document et le relie au livrable du même nom.
+Si ce livrable n’existe pas, il est créé.
+
+Quand tous les documents reliés sont terminés, le livrable passe seul à « Validé », même s’il n’a pas été remis.
+Voir [Documents et modèles](08-documents-modeles.md).
+
+### Dans une autre méthode
+
+La **Méthode par phases** est déjà réglée. Dans une autre méthode, le livrable peut porter un autre nom : Produit, Exigence, Fonctionnalité…
+La liste paraît, mais sans les boutons pour remettre et valider. Pour les avoir, réglez votre propre méthode dans le Studio :
+
+1. Dans le brouillon, ouvrez **Réglages avancés**, onglet **Types d’éléments**.
+2. En bas, dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**.
+3. Dans le cadre **Remise et validation des livrables**, cochez **Remettre et valider les « Livrables »**.
+4. Choisissez les trois statuts : remis et à valider, validé, à reprendre.
+5. Choisissez les champs **Qui valide** et **Critères de validation**, puis enregistrez et publiez.
+
+Une méthode sans livrables ne montre pas la rubrique : c’est le cas de la **Méthode simple**.
 
 ## Clôturer, archiver, rouvrir
 
-Onglet **Fiche projet** : le panneau de clôture liste les contrôles (par exemple « Aucune action ne reste ouverte. »).
-**Clôturer le projet…** demande un **Bilan de clôture**. Le projet clôturé passe **en lecture seule** et reste
-consultable (filtre « Clôturés » de la liste des projets).
+Clôturer enregistre la fin du projet et son bilan. Le projet reste consultable, mais plus rien ne s’y modifie.
 
-![Projet clôturé](images/13-cloture.webp)
+1. Dans la **Fiche projet**, descendez au cadre **Clôture du projet**.
+2. Lisez les contrôles, par exemple « Aucune action ne reste ouverte. ». Terminez ou annulez ce qui bloque.
+3. Cliquez sur **Clôturer le projet…**. La fenêtre rappelle ce qui est encore ouvert.
+4. Choisissez la décision et écrivez le **Bilan de clôture**, obligatoire.
+5. Cliquez sur **Enregistrer la décision**. Elle reste lisible sous **Décisions de clôture**, avec le bilan.
 
-**Rouvrir le projet…** demande un motif, inscrit à l’historique. **Archiver** retire le projet de la liste courante
-(filtre « Archivés ») ; **Sortir des archives** le fait revenir.
+![Clôturer un projet : ce qui reste ouvert, la décision, le bilan](images/img-cloture.webp)
 
-## Suivi des livrables
+Toutes les étapes doivent avoir passé leur jalon, et chaque contrôle doit être rempli.
+Sinon, la **Méthode par phases** propose seulement **Passage par exception justifiée**. La fenêtre dit pourquoi.
+Si votre méthode ne permet pas d’exception, le bouton reste grisé et l’écran dit ce qui manque.
 
-Dans **Documents**, **Suivi des livrables** montre où en est chaque livrable : ce qui attend une validation d’abord, puis
-ce qui reste à produire. En tête : livrables à valider, en retard, validés, et réserves à lever.
+Une fois le projet clôturé, vous avez deux boutons au même endroit :
 
-- **Remettre** : le livrable passe à « À valider ».
-- **Valider** : le livrable est validé. Un commentaire est possible.
-- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable.
-- **Refuser** : dites ce qui doit être repris ; le livrable revient en rédaction.
-- **Détail** : critères de validation, documents, réserves, puis chaque remise et chaque refus avec sa date.
+| Bouton | Ce qu’il fait |
+| --- | --- |
+| **Rouvrir le projet…** | Le projet redevient modifiable. Vous écrivez le motif, gardé dans l’historique. |
+| **Archiver** | Le projet passe des projets clôturés aux projets archivés. |
 
-La personne qui valide et les critères se remplissent sur la fiche du livrable. Dans le Studio, onglet **Types
-d’éléments**, **Remise et validation des livrables** choisit les statuts et les champs. La **Méthode par phases** est déjà
-réglée, à partir de sa version 1.14.0. La **Méthode simple** n’a pas de livrables : l’onglet n’y paraît pas.
+**À savoir :**
+
+- Dans **Portefeuille**, rubrique **Projets**, les boutons **Actifs**, **Clôturés**, **Archivés** et **Tous** retrouvent ces projets.
+- **Sortir des archives** remet le projet parmi les projets clôturés. Rouvrez-le ensuite pour y travailler.
+- Les éléments d’un projet clôturé ne paraissent plus dans **Mon travail** ni dans les rappels.
+- Dans un [projet partagé](17-equipe.md), seule la personne responsable peut clôturer, rouvrir ou archiver.
+- Le menu du tableau [Kanban](19-kanban.md) permet aussi de clôturer et de rouvrir le projet.
+- Pour remettre le projet à lire, ou régler combien d’années le garder, voir [Espace de travail et sauvegarde](02-espace-sauvegarde.md).

@@ -32,20 +32,19 @@ describe('guide 16 : l’échéance d’un prêt en jours de travail (CAL-j)', (
     expect(guide).toContain('la date n’est jamais déplacée');
   });
   it('la section « Jours de travail portés par un prêt » cite l’échéance du prêt dans une phrase à part, sans toucher les phrases gardées [rouge attendu]', () => {
-    expect(sectionPret).toContain('L’échéance d’un prêt et son retard se comptent aussi en jours de travail : avec les jours de l’équipe de son poste chez celui qui prête, avec les jours portés par le prêt chez celui qui le tient, et jamais avec les jours d’une personne.');
+    expect(sectionPret).toContain('L’échéance du prêt suit les jours de l’équipe de la personne qui prête, pas les jours notés pour chacun.');
     // Phrases gardées par `guide-cal-pret-jours.test.ts`.
     expect(sectionPret).toContain('la charge du projet, le planning (en-tête, colonnes et barres) et les écarts des références comptent avec **ces jours-là et eux seuls**');
     expect(sectionPret).toContain('le planning n’est ni grisé ni hachuré, les écarts des références restent en jours du calendrier');
   });
   it('la copie illisible garde l’échéance du prêt en jours du calendrier, avec la phrase [rouge attendu]', () => {
-    // D-182 : seul le retard se compte en jours du calendrier, et la ligne le dit ; « tombe un jour non travaillé » n’y est pas dit.
-    expect(sectionPret).toContain('le retard d’un prêt se compte alors en jours du calendrier, et la ligne le dit (« En retard de 4 jours (jours du calendrier) ») ; « tombe un jour non travaillé » n’y est pas dit');
+    // D-182 : seul le retard se compte en jours du calendrier, et la ligne le dit.
+    expect(sectionPret).toContain('Le retard du prêt s’écrit alors « En retard de 4 jours (jours du calendrier) ».');
     expect(sectionPret).not.toContain('l’échéance du prêt reste en jours du calendrier, et la ligne le dit');
   });
-  it('« Limites connues » : deux nombres possibles (instantané), prêt d’avant la mise à jour compté avec l’équipe de l’emprunteur [rouge attendu]', () => {
-    expect(limites).toContain('Échéance d’un prêt (CAL-j).');
+  it('« Limites connues » : les deux ordinateurs peuvent dire deux nombres différents si les jours changent après le prêt', () => {
+    expect(limites).toContain('**Retard d’un prêt.**');
     expect(limites).toContain('les deux postes peuvent dire deux nombres différents');
-    expect(limites).toContain('avec les jours de l’équipe du poste de l’emprunteur');
   });
   it('aucune clé technique dans la section (ni `projectfile.*`, ni rien entre accents graves)', () => {
     expect(sectionPret).not.toContain('projectfile');

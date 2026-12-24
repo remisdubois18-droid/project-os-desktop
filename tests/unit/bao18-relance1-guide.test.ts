@@ -7,16 +7,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('BAO-18 relance 1 : guide', () => {
-  it('le guide le dit aussi, et nomme « ailleurs que dans la fiche »', () => {
-    const guide = readFileSync(join(__dirname, '../../docs/guide/04-projets-vues.md'), 'utf8');
-    const start = guide.indexOf('### L\'échéance qui se répète sur une action à statuts');
-    const section = guide.slice(start, guide.indexOf('### Cartes qui se répètent', start));
+  it('le guide le dit aussi, et nomme ce qui ne crée rien tout seul', () => {
+    const guide = readFileSync(join(__dirname, '../../docs/guide/19-kanban.md'), 'utf8').replace(/\r\n/g, '\n');
+    const start = guide.indexOf('### Quand vous terminez une action à statuts');
+    const section = guide.slice(start, guide.indexOf('\n### ', start + 1)).replace(/\s+/g, ' ');
     expect(start).toBeGreaterThan(0);
-    for (const w of ['ne reprend pas', 'étape courante du projet', 'pièces jointes', 'dépendances', 'commentaires']) expect(section).toContain(w);
+    for (const w of ['Elle ne reprend pas', 'l’étape courante du projet', 'Les pièces jointes', 'Les dépendances', 'Les commentaires']) expect(section).toContain(w);
     // FINITIONS-D280 F3 (BAO-18-D4) : l'élément parent est repris, et le guide dit le cas du parent supprimé.
-    expect(section).toContain('Une sous-tâche garde son élément parent');
+    expect(section).toMatch(/\| L’action suivante reprend \| Elle ne reprend pas \|.*\| L’élément parent \| [^|]+ \|/);
     expect(section).toContain('créée sans parent');
-    expect(section).not.toContain('une sous-tâche redevient une action sans parent');
-    expect(section).toContain('ailleurs que dans la fiche (tableau de réunion, proposition acceptée');
+    expect(section).toContain('Une action terminée pendant une réunion, par une proposition acceptée ou par un import ne crée rien.');
   });
 });

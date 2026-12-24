@@ -2,123 +2,240 @@
 
 [Retour au sommaire](README.md)
 
-Une extension n’est **jamais obligatoire** : l’application fonctionne sans.
+Une extension est un fichier `.posext` que vous ajoutez à votre Espace de travail. Elle n’est **jamais obligatoire** : toutes les
+fonctions de Project OS marchent sans extension.
+
+| Sorte d’extension | Ce qu’elle apporte | Où elle s’installe |
+|---|---|---|
+| Extension de contenu | Des méthodes, des modèles de documents, des éléments réutilisables | Windows, macOS et Linux |
+| Extension à code | Un petit programme qui lit vos projets ou vous propose des changements | Linux seulement |
+
+Ouvrez **Paramètres**, groupe **Avancé**, rubrique **Extensions**. La liste montre les extensions installées et leur état.
+En équipe, les extensions ne s’échangent pas : chaque personne installe les siennes.
 
 ## Installer une extension de contenu
 
-Une extension de contenu apporte des méthodes et des modèles de documents, sans code.
+Vous ajoutez d’un coup les méthodes et les modèles préparés par quelqu’un d’autre.
 
-1. Rubrique **Extensions** (partie **Paramètres**), **Installer une extension…**, puis **Parcourir…** (fichier `.posext`).
-2. L’application inspecte le fichier **sans rien écrire** et affiche le rapport d’inspection : nom, version,
-   « Permissions demandées : aucune », « Code exécutable : aucun signalé », contenu ajouté.
+1. Cliquez sur **Installer une extension…**, puis sur **Parcourir…**, et choisissez le fichier `.posext`.
+2. Lisez le rapport d’inspection : nom, version, éditeur, signature et liste des ajouts. Rien n’est encore installé.
+3. Cliquez sur **Installer l’extension**. Elle apparaît dans la liste avec l’état **Active**.
 
-![Rapport d’inspection](images/extensions-02-inspection.webp)
+![Rapport d’inspection : éditeur vérifié, une méthode et deux modèles à ajouter](images/img-extension-installer.webp)
 
-3. **Installer l’extension**. Elle apparaît « Active » ; ses méthodes portent la mention « Issue de l’extension … ».
+### Si le bouton « Installer l’extension » reste grisé
 
-![Extension installée](images/extensions-03-installee.webp)
+Un encadré « Bloquant » en donne la raison. Les plus courantes :
 
-Une extension de contenu qui contiendrait du code, un script ou un modèle à macros est **refusée dès l’inspection** :
-le bouton d’installation reste désactivé.
+- L’extension n’est pas signée. Suivez « Autoriser une extension non signée », plus bas.
+- Elle contient un script ou un modèle à macros. Tout le fichier est refusé : demandez une version corrigée.
+- Elle demande une version plus récente de Project OS. Mettez d’abord l’application à jour.
 
-![Extension de contenu refusée : code signalé](images/extensions-01-refus-code.webp)
+Aucun encadré « Bloquant » ? Il reste une case à cocher : voir « Approuver un nouvel éditeur », plus bas.
 
-La méthode apportée se choisit ensuite dans l’assistant **Nouveau projet**, comme les autres.
+### Se servir de ce qu’elle apporte
+
+- **Une méthode** : choisissez-la dans l’assistant **Nouveau projet**, comme les autres. Elle porte la mention « issue de l’extension ».
+- **Un modèle** : ouvrez **Studio**, rubrique **Modèles de documents**. Pour l’utiliser dans vos projets, cliquez sur **Copier…** et
+  choisissez une méthode. Voir [Documents et modèles](08-documents-modeles.md).
+- **Un ensemble d’éléments réutilisables** : ouvrez **Studio**, rubrique **Méthodes**. En bas, dépliez **Autres gestes**, puis cliquez
+  sur **Éléments réutilisables**. Voir [Méthodes et Studio](03-methodes-studio.md).
+
+Le bouton **Détails** montre la fiche de l’extension et tout ce qu’elle a apporté.
+
+![Liste des extensions et fiche de l’extension active, avec ses ajouts](images/img-extension.webp)
+
+**À savoir :**
+
+- Vos méthodes et vos modèles ne sont jamais remplacés. Un contenu déjà présent n’est pas ajouté en double.
+- Une extension de contenu ne demande aucune permission.
+
+## Signature et éditeur
+
+L’éditeur est la personne ou la société qui publie l’extension. Il peut la signer avec sa clé, comme on pose un cachet. La signature
+prouve que le fichier n’a pas été modifié depuis. Elle ne prouve pas le nom de l’éditeur : c’est à vous de vérifier à qui est la clé.
+
+Regardez la ligne **Signature** du rapport d’inspection :
+
+| Ce que dit l’écran | Ce que cela veut dire | Ce que vous faites |
+|---|---|---|
+| « Éditeur vérifié » | Vous avez déjà approuvé cette clé | Rien de plus |
+| « éditeur non reconnu » | Vous n’avez jamais approuvé cette clé | Comparez son empreinte, puis approuvez-la |
+| « Non signée — non vérifiée » | Rien ne garantit l’éditeur ni le contenu | Autorisez-la si vous savez d’où elle vient |
+| « Signature invalide » | Le contrôle de la signature a échoué, l’extension est refusée | Demandez une nouvelle copie |
+
+### Approuver un nouvel éditeur
+
+L’empreinte est la suite de 64 caractères qui identifie la clé de l’éditeur. Le rapport la montre par groupes de quatre.
+
+1. Demandez son empreinte à l’éditeur par un autre moyen que le fichier : courrier, site officiel ou téléphone.
+2. Comparez-la à celle du rapport d’inspection.
+3. Si les deux sont identiques, cochez « L’empreinte est identique à celle que l’éditeur m’a communiquée ».
+4. Vérifiez **Nom sous lequel approuver cette clé** : mettez le nom de l’éditeur à qui vous avez demandé l’empreinte.
+5. Cliquez sur **Installer l’extension**. Les extensions suivantes signées par cette clé seront reconnues.
+
+### Autoriser une extension non signée
+
+Une extension créée avec Project OS n’est pas signée. Au départ, votre Espace de travail la refuse. Pour installer celle d’un
+collègue, changez ce réglage :
+
+1. En bas de la rubrique **Extensions**, dépliez **Politique de signature de l’Espace de travail**.
+2. Décochez **Exiger une signature valide pour toute extension installée dans cet Espace de travail**.
+3. Recommencez l’installation.
+
+Vous pouvez ensuite recocher la case : les méthodes et les modèles installés restent utilisables.
+
+La même partie liste les **Éditeurs approuvés** :
+
+- Pour approuver une clé à l’avance, remplissez **Empreinte de la clé** et **Nom de l’éditeur**. Cliquez ensuite sur
+  **Approuver l’éditeur**.
+- **Retirer** enlève une clé. Tant que la signature est exigée, les extensions à code de cet éditeur ne s’exécutent plus.
+
+## Mettre à jour une extension
+
+Installez le nouveau fichier comme la première fois. Le rapport affiche « Mise à jour » et la version déjà installée.
+
+- Les nouvelles versions des méthodes s’ajoutent aux anciennes. Vos projets gardent leur version tant que vous ne la changez pas.
+- Une version plus ancienne que celle installée est refusée.
+- Si la version installée est signée, la nouvelle doit l’être par la même clé.
+- Une extension désactivée doit être réactivée avant sa mise à jour.
+- Si la liste indique « installation incomplète », réinstallez le même fichier.
 
 ## Désactiver ou désinstaller
 
-Bouton **Détails** de l’extension :
+Aucun des deux gestes n’efface de méthode, de modèle ni de donnée. Les projets existants continuent de fonctionner. Cliquez d’abord
+sur **Détails**.
 
-- **Désactiver…** (avec un **Motif**) : la méthode n’est plus proposée pour les nouveaux projets ; les projets
-  existants restent intacts. La désactivation est réversible.
-- **Désinstaller…** : « Aucune méthode, version, modèle ni donnée n’est retiré ». Les éléments restent disponibles.
+| Bouton | Effet | Pour revenir en arrière |
+|---|---|---|
+| **Désactiver…** | Ses méthodes ne sont plus proposées aux nouveaux projets, ses modèles sont archivés | **Réactiver** |
+| **Désinstaller…** | L’extension est marquée **Désinstallée**, mais ses méthodes et ses modèles restent proposés | Réinstaller le fichier |
 
-![Extension désinstallée, éléments conservés](images/extensions-04-desinstallee.webp)
+- La désactivation demande un **Motif**. Il est facultatif pour la désinstallation.
+- Pour ne plus voir ses méthodes, désactivez l’extension avant de la désinstaller.
+- Les éléments réutilisables restent dans le Studio, même après une désactivation.
 
-Chaque opération est inscrite au **Journal**.
+Chaque opération est inscrite au **Journal** (**Paramètres**, groupe **Avancé**).
 
-## Créer une extension depuis l’Espace de travail
+## Créer une extension à partager
 
-**Créer une extension…** (sous **Autres gestes**, en bas de la page) : cochez les méthodes et modèles à partager, donnez un **Nom de l’extension**, un
-**Identifiant** et un **Fichier de destination**, puis **Créer le fichier**. Les métadonnées identifiantes des modèles
-sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application vous invite à relire le contenu visible
-(texte, en-têtes, images) avant de partager.
+Vous réunissez vos méthodes et vos modèles dans un seul fichier, à remettre à une autre personne.
+
+1. En bas de la rubrique **Extensions**, dépliez **Autres gestes**, puis cliquez sur **Créer une extension…**.
+2. Donnez un **Nom de l’extension**.
+3. Donnez un **Identifiant**, en minuscules, sans espace ni accent. Par exemple : `partage.suivi_simple`.
+4. Laissez la **Version** proposée. La licence, l’éditeur et la description sont facultatifs.
+5. Cochez les **Méthodes publiées** et les **Modèles de documents** à partager.
+6. Pour chaque modèle, dépliez « Relire le contenu visible ». Vérifiez les textes et la liste des images.
+7. À **Fichier de destination**, cliquez sur **Choisir le fichier…**. Choisissez un dossier hors de l’Espace de travail.
+8. Cliquez sur **Créer le fichier**.
+
+Pour remettre plus tard une version corrigée, gardez le même **Identifiant** et augmentez la **Version**.
+
+**À savoir :**
+
+- Le fichier ne contient aucune donnée de projet, ni votre nom de profil.
+- L’auteur et la société inscrits dans un modèle sont retirés, sauf si vous décochez la case.
+- Ce retrait **ne rend pas un modèle anonyme** : son texte, ses logos et ses images sont copiés tels quels.
+- Ne se partagent pas : un brouillon, une méthode fournie avec Project OS, un modèle à macros.
+- Un ensemble d’éléments réutilisables s’exporte à part, depuis **Éléments réutilisables** dans le **Studio**.
+- La personne qui reçoit le fichier doit avoir la même version de Project OS que vous, ou une plus récente. Elle suit d’abord
+  « Autoriser une extension non signée ».
 
 ## Extensions qui exécutent du code
 
-> **Réservé aux postes qui disposent d’un environnement isolé.** N’installez que des extensions dont vous
-> connaissez l’auteur. Sur un poste sans environnement isolé (c’est le cas sous Windows et macOS),
-> l’exécution est **refusée explicitement, sans repli**. Les captures ci-dessous montrent ce refus.
+> **Sous Linux seulement.** Sous Windows et macOS, l’inspection refuse ces extensions et rien n’est installé : vous pouvez sauter
+> cette partie. N’installez que des extensions dont vous connaissez l’auteur.
 
-À l’inspection, l’application affiche la **signature** (« Signée par … » ou « Non signée — non vérifiée ») et les
-**permissions demandées**. Vous accordez chaque permission une à une ; celles qui en ont une demandent une **Portée** (tout
-l’Espace de travail, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie.
+Le programme tourne à part du reste de l’ordinateur, dans un environnement isolé. Il n’obtient que les permissions que vous accordez.
 
-**Par défaut, une extension non signée est refusée**. Pour en installer une, décochez « Exiger une signature
-valide » dans la **Politique de signature de l’Espace de travail** ; elle exige alors une case d’acceptation supplémentaire et reste
-marquée « non vérifiée ».
+Un Espace de travail venu d’un poste Linux peut déjà contenir une telle extension. Sous Windows ou macOS, elle affiche « Désactivée
+sur ce poste ». Vous pouvez la désactiver ou la désinstaller, mais pas l’exécuter.
 
-**Éditeur vérifié ou non reconnu.** Une signature prouve que le paquet n’a pas été modifié et qu’il est signé
-par une certaine clé ; elle ne prouve pas le nom d’éditeur que le paquet déclare (n’importe qui peut signer sous le nom
-« Société … »). Seule une clé **approuvée** dans l’Espace de travail vaut « Éditeur vérifié », sous le nom donné à
-l’approbation. Une autre clé est présentée comme « Signée par la clé … — **éditeur non reconnu** (nom déclaré par le
-paquet, non prouvé) ». Tant que la signature est exigée, l’installation d’une extension signée par une clé inconnue
-montre son **empreinte** (64 caractères, par groupes de quatre) et une case « L’empreinte est identique à celle que
-l’éditeur m’a communiquée », avec le **nom sous lequel l’approuver** (proposé : le nom déclaré ; mettez celui de
-l’éditeur à qui vous avez demandé l’empreinte) : demandez cette empreinte à l’éditeur par un autre moyen que le fichier (courrier, site
-officiel, téléphone) et comparez-la avant de cocher. La clé rejoint alors les **éditeurs approuvés** de la politique de
-signature (approbation inscrite au Journal) ; les extensions suivantes de la même clé sont reconnues d’emblée. Retirer
-une clé de la liste arrête ses extensions à code jusqu’à une nouvelle approbation.
+### Installer et accorder les permissions
 
-![Accord des permissions](images/extensions-code-01-accord.webp)
+1. Lancez l’installation comme pour une extension de contenu. Le rapport liste les permissions demandées.
+2. Sous **Accord explicite**, cochez celles que vous accordez. Aucune n’est cochée d’avance.
+3. Précisez chaque accord. Selon la permission, c’est une **Portée** (un projet, par exemple), des adresses ou un intervalle.
+4. Pour une extension non signée, cochez aussi « J’accepte d’installer cette extension non signée ». Elle restera marquée **Non vérifiée**.
+5. Cliquez sur **Installer l’extension**. Le bouton reste grisé tant qu’un choix manque.
 
-Permissions possibles, telles que les écrans les présentent :
+![Quatre permissions demandées, deux accordées avec leur portée ou leur intervalle](images/img-extension-accord.webp)
 
-- **Lire des données** (dans la portée accordée). Une extension qui demande aussi l’accès au réseau pourrait envoyer ce
-  qu’elle lit : elle ne lit qu’**un seul projet à la fois**, jamais tout l’Espace de travail. Pour un autre projet,
-  **Choisir le projet à lire…** demande un nouvel accord, qui remplace le précédent et arrête l’exécution en cours. Un accord
-  donné avant cette règle sur tout l’Espace de travail, ou sur plusieurs projets, n’ouvre plus rien : choisissez un projet ;
-- **Proposer des écritures** : l’extension crée des **propositions**, qu’une personne valide ;
-- **Lire un fichier choisi** : chaque fichier est choisi par vous ;
-- **Réseau : hôtes déclarés** : hôte par hôte ; le réseau local demande un accord à part ;
-- **Panneaux** : afficher un panneau dans les écrans **Mon travail** et **Projets** de l’Espace de travail, ou dans l’écran d’un
-  projet (texte, listes, tableaux, liens vers des objets lisibles) ;
-- **Planification** : exécutions à intervalle, de 15 minutes à 7 jours, sans valeur par défaut (le parcours testé
-  choisit 30 minutes) ;
-- **Appliquer sans confirmation** (`data.apply`) : cette permission ne peut pas être demandée avec l’accès au réseau,
-  car tout ce que l’extension recevrait du réseau, y compris la réponse d’un assistant (IA), serait appliqué sans
-  confirmation. Une extension qui demande les deux est refusée à l’inspection : « L’extension ne peut pas être installée
-  tant que les points bloquants ne sont pas corrigés par son auteur. »
+Vous pouvez changer d’avis dans **Détails** :
 
-![Extension refusée : appliquer sans confirmation avec l’accès au réseau](images/extensions-apply-01-refus.webp)
+- Un bouton « Accorder » ajoute une permission qui manque.
+- **Retirer** enlève une permission et arrête aussitôt une exécution en cours.
+- Pour changer une portée ou un intervalle, retirez la permission, puis accordez-la de nouveau.
+- Désinstaller l’extension retire toutes ses permissions.
 
-**Texte d’un panneau.** Un panneau n’accepte aucun caractère invisible ou trompeur : caractères de contrôle (le saut de
-ligne n’est permis que dans un paragraphe ou une note, et jamais le retour chariot), marques de direction, trait d’union
-conditionnel, caractères de largeur nulle, étiquettes, non-caractères. Une extension qui envoie un tel texte reçoit un
-refus qui nomme le caractère (par exemple « caractère interdit (U+00AD) ») et rien n’est affiché. Un panneau déjà publié
-pendant la séance est revérifié à chaque affichage : s’il ne respecte plus ces règles, il n’est plus montré. Les emoji
-composés (une famille, un drapeau, une touche) sont admis et affichés entiers, dans le panneau comme dans le nom de
-l’extension et le message de fin d’une exécution ; dans ce nom et ce message, un caractère invisible est remplacé par « ? ». La même règle vaut pour ce que vous tapez ou collez dans
-un champ texte d’un panneau : une valeur qui porte un tel caractère est refusée avec le même motif.
+### Les permissions possibles
 
-Sans environnement isolé, **Exécuter** échoue avec un message clair, tracé dans l’« Activité de l’extension ».
+| Permission | Nom court | Ce qu’elle permet à l’extension |
+|---|---|---|
+| **Lire des données** | `data.read` | Lire les projets et leurs éléments, dans la portée choisie |
+| **Proposer des écritures** | `data.write` | Proposer de créer ou de modifier un élément, jamais de le supprimer |
+| **Appliquer sans confirmation** | `data.apply` | Appliquer ses propositions sans attendre une personne |
+| **Lire un fichier choisi** | `files.choose` | Lire un fichier que vous choisissez vous-même, à chaque fois |
+| **Réseau : hôtes déclarés** | `network.hosts` | Joindre les seules adresses Internet que vous cochez |
+| **Panneaux** | `ui.panel` | Afficher un panneau dans l’application |
+| **Planification** | `schedule` | S’exécuter à intervalle régulier, de 15 minutes à 7 jours |
 
-![Exécution refusée sans environnement isolé](images/extensions-code-02-echec-explicite.webp)
+- **Proposer des écritures** : vous validez dans le projet, volet **Tableau de bord**, rubrique **Propositions**. Pour modifier un élément
+  existant, l’extension doit aussi pouvoir le lire.
+- **Appliquer sans confirmation** exige aussi **Proposer des écritures**. Un passage à un statut de fin attend toujours une personne.
+- **Réseau** : le réseau local demande une case de plus.
+- **Panneaux** : la portée est un projet ou tout l’Espace de travail.
+- **Planification** : tapez l’intervalle en minutes. Rien ne s’exécute quand l’application est fermée, et rien n’est rattrapé.
+- Une planification ne tourne que sous le profil qui l’a accordée. Sur un autre poste, retirez-la, puis accordez-la de nouveau.
 
-Quand une extension a reçu l’accord `data.apply`, ses écritures appliquées sans confirmation sont rendues visibles dans
-son **Activité** (« appliquées sans confirmation » (« appliquée » à 1)), avec un rappel de son accès au réseau et un lien vers
-l’historique du projet. La capture montre l’Activité
-d’une extension : « 1 appliquée sans confirmation — accès au réseau », le compte rendu « 1 écriture appliquée sans
-confirmation » avec l’élément modifié (A-1), le bouton **Voir l’historique du projet** et le rappel de l’accès au réseau.
+### Extension qui lit vos données et joint Internet
 
-![Activité d’une extension : compte rendu d’une écriture appliquée sans confirmation, lien vers l’historique et rappel de l’accès au réseau](images/extensions-applied-01-activite.webp)
+L’inspection vous prévient et nomme les adresses jointes. Ce que l’extension envoie n’est ni masqué ni montré avant le départ.
+N’accordez la lecture que si vous faites confiance à ces adresses.
 
-Les accords et les planifications d’une extension valent **pour ce poste seulement** : un accord donné sur un autre
-poste n’ouvre aucun droit ici.
+- Cette extension ne lit qu’**un seul projet à la fois**, jamais tout l’Espace de travail.
+- Pour en changer, ouvrez **Détails** et cliquez sur **Choisir le projet à lire…**. Le nouvel accord remplace le précédent.
+- Une extension qui demande à la fois le réseau et **Appliquer sans confirmation** est refusée à l’inspection.
 
-La **Politique de signature de l’Espace de travail** permet de fixer un plafond des permissions accordables.
+### Exécuter une extension et suivre son activité
 
-![Politique de l’Espace de travail](images/extensions-x3-02-politique.webp)
+1. Dans **Détails**, allez à **Exécuter** et choisissez le **Projet transmis au code**, ou laissez « Aucun ».
+2. Cliquez sur **Exécuter**. Si l’extension a besoin d’un fichier, une fenêtre s’ouvre pour le choisir.
+3. Lisez le résultat, affiché en dessous. Pendant l’exécution, **Arrêter** interrompt le programme.
 
-Lors d’une mise à jour, les accords à reconduire sont listés ; un accord `data.apply` est retiré si la nouvelle
-version relaie une IA. Un accord de lecture sur plusieurs projets est retiré si la nouvelle version joint le réseau.
+Le tableau **Activité sur ce poste** montre les vingt dernières exécutions. Si des changements ont été appliqués sans confirmation, il
+liste les éléments touchés. Le bouton **Voir l’historique du projet** mène au détail.
+
+**À savoir :**
+
+- Une exécution dure dix secondes au plus, sans compter le choix d’un fichier. Au-delà, elle est « Arrêtée à une limite ».
+- « Aucun environnement isolé vérifié sur ce poste » : l’extension ne s’exécute pas, et l’écran dit pourquoi. Par exemple,
+  l’application a été lancée en administrateur : rouvrez-la avec votre compte habituel.
+
+### Utiliser un panneau
+
+Un panneau montre des textes, des listes, des tableaux et des liens fournis par l’extension, dont il porte toujours le nom. Il peut
+aussi avoir des champs et des boutons : ce que vous y tapez est remis à l’extension.
+
+- Accordé pour tout l’Espace de travail, il apparaît dans **Mon travail**, dans **Projets** et dans le **Tableau de bord** de chaque projet.
+- Accordé pour un projet, il n’apparaît que dans le **Tableau de bord** de ce projet.
+- Cliquez sur **Afficher**, puis sur **Actualiser** pour le remettre à jour. Le panneau ne se remplit jamais tout seul.
+- Un texte qui contient des caractères invisibles est refusé, dans le panneau comme dans vos champs. Dans ce cas, retapez le vôtre.
+
+### Fixer un plafond aux permissions
+
+Le plafond limite ce que l’on peut accorder à toutes les extensions de l’Espace de travail.
+
+1. Dépliez **Politique de signature de l’Espace de travail** et allez à **Plafond des accords**.
+2. Cliquez sur **Fixer un plafond (vide : aucune permission)**. À ce stade, plus aucune permission n’a d’effet.
+3. Choisissez une permission admise et sa portée, puis cliquez sur **Ajouter au plafond**. Recommencez pour les autres.
+
+Un accord déjà donné qui dépasse le plafond n’a plus d’effet. **Retirer le plafond** supprime la limite.
+
+### Permissions après une mise à jour
+
+- Si les deux versions sont signées par la même clé, vos accords sont gardés. Sinon, cochez **Reconduire** devant chaque accord à garder.
+- Une permission demandée en plus n’est jamais accordée d’office.
+- **Appliquer sans confirmation** est retiré si la nouvelle version transmet les réponses d’un assistant IA.
+- Un accord de lecture sur plusieurs projets est retiré si la nouvelle version joint Internet.

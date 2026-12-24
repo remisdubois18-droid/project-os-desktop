@@ -2,185 +2,615 @@
 
 [Retour au sommaire](README.md)
 
-## Calendrier, Planning, Liste et tableau de bord : semaine, échelle du temps, regrouper, étiquettes, répartitions
+Ces deux vues montrent les dates de votre projet.
 
-Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le projet, l'avancement, les rappels, le fichier exporté et les nombres du projet restent exactement ce qu'ils étaient.
+| Vue | Où la trouver, dans le menu du projet | À quoi elle sert |
+|---|---|---|
+| **Planning** | Volet **Planning**, rubrique **Planning** | Voir les durées, les retards et ce qui s’enchaîne |
+| **Calendrier** | Volet **Tâches**, rubrique **Calendrier** | Voir ce qui tombe tel jour, ajouter un élément, changer une date |
 
-**Calendrier : mois, semaine ou liste.** Trois boutons, « Mois », « Semaine » et « Liste », choisissent l'affichage. La **liste** montre les jours du mois qui portent quelque chose, dans l'ordre, avec la personne en charge et ce qui est bloqué ou en retard. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
+Une date changée dans une vue change partout : dans l’autre vue, dans la liste et dans la fiche.
 
-**Planning : échelle du temps et regroupement.** Le bouton **Affichage**, à côté du filtre, ouvre deux séries
-de choix, et dit celles que vous avez faites (« Affichage · Par semaine »). « Échelle du temps » : «
-Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par
-mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se
-trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable
-», « Étiquette », « Colonne ». Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4
-éléments ») ; « Sans responsable », « Sans étiquette » ou « Dans aucune colonne » viennent en dernier ; un groupe sans
-élément n'existe pas. Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes ; l'export et le
-nombre d'éléments de la vue le comptent une seule fois. « Colonne » n'est proposé que si le projet a un seul tableau
-pour ces éléments ; sinon l'entrée est inactive et dit pourquoi. « Non planifiés » reste une liste unique en bas.
-**Jours non travaillés.** À l'échelle « Par jour » (celle d'« Automatique » pour une durée courte), l'**en-tête** et
-les **colonnes** grisent les jours non travaillés de l'**équipe**, tels que vous les avez réglés ; sans réglage, l'équipe compte lundi à vendredi hors fériés, jours de départ : le samedi et le dimanche sont donc grisés.
-Les jours fériés et les fermetures de l'équipe sont grisés aussi ; une demi-journée est grisée sur une moitié de la
-case. Sur chaque **barre**, les jours non travaillés de la **personne responsable** de l'élément sont **hachurés**,
-pendant la période de l'élément seulement (en dehors, ce sont les colonnes de l'équipe) ; sans responsable, ou pour un
-nom dont aucun jour n'est noté, ce sont ceux de l'équipe. Le titre et l'étiquette de la barre disent d'où viennent les
-jours (« jours de Claire », « jours de l'équipe », « lundi à vendredi hors fériés, jours de départ ») et listent les
-plages. Si les jours de travail ne se lisent pas depuis ce poste, rien
-n'est grisé et la phrase le dit. À l'échelle « Par semaine » ou « Par mois », rien n'est grisé. **Jalon posé un jour
-non travaillé.** Un jalon (losange) dont la date tombe un jour où l'on ne travaille pas — jours de la personne
-responsable, sinon ceux de l'équipe : week-end, fermeture, férié — porte le mot « Jour non travaillé » devant son
-titre, à toutes les échelles ; son infobulle le dit aussi (« jalon le 3 mars 2027, jour non travaillé »). C'est la
-même règle que « Mon travail » (« tombe un jour non travaillé ») ; un jour où l'on travaille une demi-journée n'est
-pas signalé. La date n'est jamais déplacée. Si les jours de travail ne se lisent pas depuis ce poste, ou si les jalons
-s'étalent sur plus de 1 200 jours, rien n'est signalé.
+La méthode du projet choisit ce que chaque vue montre. Avec la **Méthode simple**, le Planning montre les actions et les mises en production.
+Le Calendrier y ajoute les réunions. Si une de ces rubriques manque, la méthode ne la prévoit pas (voir le [chapitre 3](03-methodes-studio.md)).
 
-**Liste : étiquettes.** Une colonne « Étiquettes » s'ajoute après les colonnes de la méthode, à l'écran seulement : on
-ne peut pas trier dessus et le fichier exporté de la Liste n'a pas cette colonne. Elle n'apparaît que si un élément
-affiché porte une étiquette.
+Le Planning a trois affichages. Vous passez de l’un à l’autre avec les boutons en haut à droite :
 
-**Tableau de bord : répartition des cartes du tableau.** Sous les encarts, une section (un bloc par tableau Kanban de
-la méthode ; rien si la méthode n'en a pas) compte les cartes du tableau par colonne, par responsable et par
-étiquette. Ces nombres sont propres au tableau : ils ne changent ni l'avancement, ni les rappels, ni les nombres du
-projet, et aucun nombre des encarts n'est modifié. Les cartes archivées ne sont pas comptées. Le filtre commun des vues ne restreint pas cette section. Une carte
-à plusieurs étiquettes compte dans chacune. La section est **repliée** quand vous ouvrez le tableau de bord, et ne lit
-rien tant qu'elle l'est : le bouton « Afficher la répartition des cartes du tableau » la déplie, « Replier la
-répartition des cartes » la replie.
+- **Frise** : une lecture rapide, sans risque de déplacer une barre. C’est l’affichage de départ.
+- **Gantt** : les liens entre les tâches, et des barres que vous déplacez.
+- **Équipe** : une ligne par personne, avec ses tâches et ses absences.
 
-**Ce que compte l'avancement.** Quand la méthode a des actions, des livrables, des jalons ou des documents, l'avancement ne compte qu'eux (terminés parmi les non annulés) : parties prenantes, marchés et pièces d'achat, décisions, réunions, cas de test… n'y entrent pas. L'encart « Avancement » donne un **Total**, le même que le Portefeuille et la carte du projet dans « Projets » ; le survol dit ce qui est compté.
+Ce chapitre décrit la frise, puis le calendrier. Le Gantt, l’affichage **Équipe** et les sprints viennent plus bas.
 
-**Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans la rubrique « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que la rubrique « Temps », d'où vient le reste à faire.
+## Lire la frise
 
-**Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
+La frise dessine une ligne par élément, sous un calendrier qui défile. Elle s’ouvre sur aujourd’hui.
 
-**Calendrier : plusieurs jours, jours non travaillés, absences.** Un élément qui a un début est une **barre**, du début à l'échéance ; la pastille à glisser est au bout, le jour de l'échéance. Les jours non travaillés de l'équipe sont grisés et un jour férié porte son nom. Les initiales entourées de pointillés, en haut d'une case, sont les responsables du projet qui ne travaillent pas ce jour-là.
+![La frise par semaine : une ligne par tâche, un retard, aujourd’hui](images/img-frise.webp)
 
-**Ajouter depuis le calendrier.** Passez sur un jour et cliquez sur **+** : tapez un titre, puis Entrée. L'élément est créé à cette date, avec un « Annuler ». Au clavier, le bouton + du jour courant s'atteint avec Tab.
+| Ce que vous voyez | Ce que cela veut dire |
+|---|---|
+| Une barre | Un élément, de son début à son échéance. S’il n’a qu’une date, la barre dure un jour. |
+| Un losange | Un jalon, par exemple une mise en production |
+| Le trait vertical | Aujourd’hui |
+| Du jaune | Un retard, avec son nombre de jours. Un trait jaune va de l’échéance à aujourd’hui. |
+| Du rouge et une main | Un élément bloqué, avec son statut. S’il est aussi en retard, seul le blocage est écrit. |
+| Une barre verte | Un élément terminé |
+| Une barre grise | Un élément annulé |
+
+- Cliquez un titre ou une barre pour ouvrir la fiche.
+- Passez la souris sur une barre pour lire ses dates.
+- **Filtrer** ne garde que les éléments choisis, comme dans le Kanban (voir le [chapitre 19](19-kanban.md)).
+- **Non planifiés**, sous la frise, liste les éléments sans date. Cliquez-en un pour lui donner une date.
+- **+ Action**, en haut à droite, crée une action. Donnez-lui un début ou une échéance pour la voir ici.
+
+**À savoir :**
+
+- Selon la méthode, le bouton de création s’appelle autrement, par exemple **+ Tâche**.
+- Les jalons de la rubrique **Étapes et jalons** ne sont ni dans la frise, ni dans le calendrier. Le Gantt les montre.
+- Pour vos propres jalons, par exemple une livraison, ajoutez le type **Jalon** à votre méthode (voir le [chapitre 3](03-methodes-studio.md)).
+
+### Changer l’échelle et regrouper
+
+Le bouton **Affichage**, à côté de **Filtrer**, règle la frise. Il paraît dès qu’un élément a une date.
+
+1. Cliquez **Affichage**.
+2. Sous **Échelle du temps**, choisissez **Automatique**, **Par jour**, **Par semaine** ou **Par mois**.
+3. Sous **Regrouper par**, choisissez **Aucun regroupement**, **Responsable**, **Étiquette** ou **Colonne**.
+
+Le bouton rappelle ensuite vos choix, par exemple « Affichage · Par semaine · Responsable ».
+
+**À savoir :**
+
+- **Automatique** montre des jours jusqu’à 120 jours, des semaines jusqu’à un an, puis des mois.
+- Un choix impossible reste inactif et dit pourquoi : par exemple, une échelle trop fine pour un projet de plusieurs années.
+- La date placée au bord gauche ne bouge pas quand vous changez d’échelle.
+- Chaque groupe donne son nombre d’éléments : « Responsable : Camille Martin · 4 éléments ».
+  Le dernier réunit le reste, par exemple **Sans responsable**.
+- Un élément qui porte deux étiquettes paraît dans deux groupes. Un tableau exporté ne l’écrit qu’une fois.
+- **Colonne** range les éléments comme dans le Kanban de la méthode. Il en faut un seul, qui contient tout ce que montre le Planning.
+  C’est le cas avec le **Tableau libre**, pas avec la **Méthode simple**.
+- La frise s’exporte en PDF, avec votre échelle, votre regroupement et votre filtre (voir le [chapitre 4](04-projets-vues.md)).
+
+### Voir les jours non travaillés
+
+Quand l’échelle est en jours, la frise montre les jours où l’on ne travaille pas :
+
+- **En gris**, de haut en bas : les jours où l’équipe ne travaille pas.
+  Sans réglage, ce sont le samedi, le dimanche et les jours fériés.
+- **En hachures**, sur une barre : les jours où le responsable ne travaille pas. S’il n’a rien noté, ce sont ceux de l’équipe.
+
+Une demi-journée est marquée sur la moitié de la case. Passez la souris sur une barre pour lire la liste de ces jours.
+
+Un jalon posé un jour non travaillé porte la mention **Jour non travaillé** à côté de son titre, à toutes les échelles.
+Sa date n’est pas déplacée.
+
+**À savoir :**
+
+- Ces jours se règlent dans **Mes jours de travail** (voir le [chapitre 13](13-jours-de-travail.md)).
+- Le lien **Que montrent les jours grisés ?**, sous la frise, rappelle la règle.
+- Si les jours de travail ne peuvent pas être lus, une phrase le dit et rien n’est grisé.
+
+## Lire le calendrier
+
+Le calendrier range chaque élément au jour de son échéance. Une réunion ou une mise en production est à sa date.
+
+![Le calendrier du mois : tâches, réunions, un retard et une absence](images/img-calendrier.webp)
+
+Trois boutons changent l’affichage :
+
+- **Mois** : une case par jour.
+- **Semaine** : du lundi au dimanche, avec plus de place dans chaque case.
+- **Liste** : les échéances du mois, jour par jour.
+  Chaque ligne donne la personne en charge, le début s’il y en a un, puis le statut, le blocage ou le retard.
+
+Les boutons ‹ et › changent de mois ou de semaine. **Aujourd’hui** revient au jour courant.
+Quand vous changez d’affichage, vous restez à la même période.
+
+| Ce que vous voyez | Ce que cela veut dire |
+|---|---|
+| Une pastille | Un élément, au jour de son échéance. Le trait à gauche a la couleur de son type, donnée par la légende en haut. |
+| Une barre sur plusieurs jours | Un élément, de son début à son échéance. La pastille est au bout. |
+| Le mot **Jalon** | Un jalon, par exemple une mise en production |
+| Du rouge et une main | Un élément bloqué, même s’il est aussi en retard |
+| Du jaune | Un retard, avec son nombre de jours |
+| Un titre barré ou une barre verte | Un élément terminé ou annulé |
+| Une case grisée | Un jour que l’équipe ne travaille pas. Un jour férié porte son nom. Les jours d’un autre mois sont aussi un peu gris. |
+| Des initiales entourées de pointillés | Un responsable absent ce jour-là. Passez la souris dessus pour lire son nom. |
+
+- Cliquez une pastille, une barre ou une ligne pour ouvrir la fiche.
+- **+3 autres** paraît quand la case est pleine. Cliquez dessus pour voir tous les éléments du jour. **Échap** referme la liste.
+- **Filtrer** agit sur les trois affichages, et sur la liste du jour.
+
+**À savoir :**
+
+- Un élément sans échéance ni date n’est pas placé. S’il n’a qu’un début, vous le voyez dans le Planning.
+- Le nombre d’éléments absents est écrit en haut : « 2 éléments sans date non affichés ».
+- Les absences montrées sont celles des responsables des éléments de ce calendrier.
+- Le jour de repos habituel d’un temps partiel n’est pas une absence. Il n’est pas montré ici.
+- **Exporter…** prend tous les mois, pas seulement celui que vous voyez.
+
+### Ajouter un élément
+
+L’ajout se fait en **Mois** ou en **Semaine**.
+
+1. Passez la souris sur un jour, puis cliquez le bouton « + » qui paraît.
+2. Si une liste est proposée sous le titre, choisissez le type : action, réunion…
+3. Cliquez dans la case du titre et tapez-le.
+4. Appuyez sur **Entrée**.
+
+L’élément est créé à cette date. **Annuler**, sous le calendrier, le met à la corbeille.
+Avant **Entrée**, la touche **Échap** referme sans rien créer. Au clavier, **Tab** mène au bouton « + » du jour courant.
+
+Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en haut à droite, comme **+ Action** et **Autre…**.
 
 ## Glisser une date dans le calendrier
 
-Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou **au clavier** ; la phrase sous la grille le rappelle.
+En **Mois** et en **Semaine**, vous changez une date sans ouvrir la fiche.
 
-- **À la souris** : glissez la pastille sur un autre jour (en mois comme en semaine). Un clic sur la pastille ouvre toujours sa fiche.
-- **Au clavier** : placez-vous sur la pastille, puis **Alt + flèche gauche / droite** la déplace d'un jour, **Alt + flèche haut / bas** d'une semaine (le même geste que pour déplacer une carte du Kanban). Le curseur reste sur la pastille à sa nouvelle place ; si la nouvelle date sort du mois ou de la semaine affichés, il va sur « Annuler » et la phrase le dit.
+- **À la souris** : glissez la pastille sur un autre jour. Pour une barre, prenez la pastille au bout.
+- **Au clavier** : placez-vous sur la pastille. **Alt + ←** ou **Alt + →** la déplace d’un jour.
+  **Alt + ↑** ou **Alt + ↓** la déplace d’une semaine.
 
-**Quelle date change.** Celle que le calendrier montre : la date de l'élément (une réunion, une décision, un jalon), sinon son échéance. Elle prend **exactement** le jour choisi, même un jour qui n'est pas travaillé : la date n'est jamais déplacée par le logiciel, et la phrase le dit (« Le 13/03/2027 n’est pas un jour de travail (…) : la date est gardée telle quelle. »). Si l'élément a aussi une **date de début**, elle suit : sa **durée en jours de travail est gardée**, comptée sur les jours de la personne responsable de l'élément, sinon sur ceux de l'équipe (la phrase dit lesquels, comme dans le Gantt) ; si les jours de l'équipe ne se lisent pas depuis ce poste, la durée est gardée en jours du calendrier, et la phrase le dit.
+Une phrase confirme la nouvelle date, sous le calendrier. **Annuler** remet l’ancienne.
+Au clavier, si la pastille sort de la période affichée, la phrase le dit aussi.
 
-**Chaque changement** est enregistré dans l'élément (il figure à l'historique du projet), annoncé par une phrase lue par les lecteurs d'écran, et suivi d'un bouton **« Annuler »**, atteignable au clavier. « Annuler » remet la date d'avant, sauf si quelqu'un l'a changée entre-temps : il le dit et ne touche à rien. La Liste, le Planning et la fiche montrent la nouvelle date sous la même référence.
+### Ce qui bouge avec la date
 
-**Les éléments qui suivent.** **Dans le calendrier, les suivantes ne bougent que par le bouton** (dans le Gantt, elles sont repoussées dans le même geste). Si l'élément déplacé a des éléments qui en dépendent et que leurs liens ne sont plus respectés, la phrase le dit (« 1 suivante ne respecte plus son lien : A-2. ») et un bouton **« Repousser les suivantes »** les repousse, avec les règles du Gantt (repoussées juste assez, jamais avancées, durée gardée, terminées et annulées jamais déplacées). Le geste et les suivantes repoussées forment alors **une seule action** : un seul « Annuler » remet tout. Sans ce bouton, aucune autre date ne change.
+- **La date choisie** est gardée telle quelle, même un jour non travaillé. Une phrase vous prévient.
+- **Le début** suit : la durée reste la même, en jours de travail du responsable, sinon de l’équipe.
+- **Les éléments qui en dépendent** ne bougent pas seuls. Si leur lien n’est plus respecté, une phrase donne leurs références.
 
-**Lecture seule.** Dans un projet qui n'est pas modifiable (clos, par exemple), les pastilles ne se glissent pas et Alt + flèches ne change rien : une phrase le dit sous la grille. Un élément masqué par le filtre commun n'est pas sur la grille et ne se glisse donc pas ; glisser ne change pas le filtre.
+Cliquez alors **Repousser les suivantes** :
+
+- Chaque élément est repoussé juste assez, avec la même durée. Rien n’est avancé.
+- Un élément terminé, annulé ou tenu par une date imposée ne bouge pas.
+- Un seul **Annuler** remet toutes les dates.
+
+**À savoir :**
+
+- Une barre ne s’allonge pas ici. Changez la durée dans le Gantt ou dans la fiche.
+- **Annuler** ne touche pas à une date que quelqu’un a changée entre-temps, et le dit.
+- Chaque changement figure dans l’historique du projet.
+- Dans un projet clôturé ou archivé, ou sans le droit de modifier, rien ne se glisse ni ne s’ajoute. Une phrase le dit sous le calendrier.
+
+## Ce que l’application retient
+
+- L’échelle et le regroupement de la frise, l’affichage et le jour du calendrier restent en place quand vous changez de rubrique.
+  Ils reviennent au départ si vous changez de projet ou fermez l’application.
+- Le choix entre **Frise**, **Gantt** et **Équipe** est gardé pour chaque projet, jusqu’à la fermeture de l’application.
+- Ces choix sont pour vous seul. Ils ne changent rien dans le projet.
 
 ## Le Gantt
 
-Chaque vue **Planning** propose trois affichages, au choix par les boutons « Frise », « Gantt » et « Équipe » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.
+Le Gantt montre ce qui s’enchaîne et ce qui décide de la date de fin. Vous y changez les dates, les durées et les liens.
 
-**Ce que montre le Gantt.** Une barre par élément daté (sa période est la même que sur la frise : début, échéance, date) ; un **jalon** (losange) pour un élément qui n'a qu'une date ou dont le type est un jalon ; les **jalons d'étape** prévus, en lecture (leurs dates se changent dans la rubrique « Étapes et jalons ») ; une **flèche** pour chaque dépendance (« dépend de ») entre deux éléments du projet. Les jours non travaillés de l'**équipe** sont hachurés (une demi-journée plus légèrement). Les éléments sans date sont listés sous « Non planifiés ». Le filtre commun des vues s'applique aussi au Gantt.
+Pour l’ouvrir, cliquez **Gantt**, en haut à droite du Planning. Il s’ouvre sur aujourd’hui.
+Un tableau donne une ligne par élément. À droite, des barres montrent les dates.
 
-**Échelle.** Par défaut (« Automatique »), le diagramme choisit son échelle selon la durée montrée, comme la frise : jours jusqu'à 120 jours, semaines (qui commencent le lundi) jusqu'à un an, mois au-delà. La liste **« Échelle »**, en haut du tableau, permet de choisir **Par jour**, **Par semaine** ou **Par mois** ; une échelle trop fine pour la durée (un projet de trois ans jour par jour, par exemple) est marquée « trop fine pour cette durée » et ne se choisit pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque. Les gestes déplacent toujours les barres de jours entiers.
+![Un Gantt : tâches liées, chemin critique, retard, marges et jalon](images/img-gantt.webp)
 
-**Le tableau à gauche des barres.** Chaque ligne donne le titre, la personne, le début, la fin, la durée et l'avancement, à la hauteur de sa barre. Cliquez sur une valeur pour la changer, puis Entrée ; Échap abandonne. Une durée tapée déplace la fin, en jours de travail. Tirez le trait entre le tableau et les barres pour montrer plus ou moins de colonnes (au clavier : flèches gauche et droite). La dernière ligne ajoute une tâche : un titre, puis Entrée. « Planifier » donne des dates à une tâche qui n'en a pas. Une barre **rouge avec une main** est bloquée ; un **trait jaune** va de la fin prévue à aujourd'hui quand la tâche est en retard ; une **flèche** marque la date limite.
+| Ce que vous voyez | Ce que cela veut dire |
+|---|---|
+| Une barre | Un élément, de son début à sa fin |
+| Un losange | Un jalon. Ceux des étapes sont verts et se changent dans la rubrique **Étapes et jalons**. |
+| Une flèche entre deux barres | Une dépendance : une tâche en attend une autre |
+| Une barre rouge, et une main dans le tableau | Un élément bloqué |
+| Un trait jaune après la barre | Un retard, de la fin prévue à aujourd’hui. Le tableau donne le nombre de jours. |
+| Une barre verte | Un élément terminé |
+| Une barre grisée, un titre barré | Un élément annulé |
+| Un bord épais et un « ! » sur la barre | Un élément critique : il n’a aucune marge |
+| Un trait sombre en bas de la barre | La part déjà faite |
+| Un trait pointillé après la barre | La marge : le retard possible sans repousser la fin |
+| Une flèche vers le bas | Une date limite, verte si elle est tenue, rouge si elle est dépassée |
+| Un « ! » rouge dans le tableau | Une date limite dépassée, ou une contrainte de date qui n’est pas tenue |
+| Une barre grise sous la barre | Les dates de la référence choisie |
+| Des hachures | Un jour que l’équipe ne travaille pas. Elles paraissent quand l’échelle est en jours. |
 
-**Chemin critique et marges.** Sous le diagramme, une liste donne pour chaque ligne le début, la fin, la durée en
-jours de travail, la **marge totale**, la **marge libre**, « critique » (oui ou non) et les prédécesseurs. Un élément
-**critique** (marge nulle ou négative) a une barre à bord épais marquée « ! », pas seulement une couleur. Les marges
-se comptent en **jours de travail de la personne en charge** de chaque élément (son responsable), au plus près de la
-réalité : ses jours de la semaine, ses absences, ses demi-journées et ses changements de rythme datés. La colonne **«
-Jours comptés »** dit d'où viennent les jours de chaque ligne (« jours de Paule », « jours de l'équipe », « jours du
-projet » pour un projet prêté). Un élément sans responsable, ou dont le responsable n'a pas de jours renseignés,
-compte sur les jours de l'équipe. Dans une chaîne, la marge de chaque élément se compte sur ses propres jours, et un
-retard sur une dépendance se compte sur les jours de l'élément dont on dépend. Si les jours de l'équipe ne se lisent
-pas depuis ce poste, aucune marge n'est affichée et une phrase le dit. Les hachures du diagramme restent celles de
-l'équipe. Le calcul **ne déplace aucune date** : il compare les dates prévues. Une marge négative veut dire qu'un
-élément commence avant la fin de celui dont il dépend : la section « Retards sur une dépendance » le dit. Règles
-proposées, écrites aussi à l'écran : les éléments **annulés** sont hors du calcul ; les éléments **terminés** gardent
-leurs dates et comptent ; une dépendance vers un autre projet, dans un sens comme dans l'autre (« dépend de » un
-élément d'ailleurs, ou un élément d'ailleurs en dépend), est montrée comme une mention sous la liste et n'entre pas
-dans le calcul ; des dépendances en boucle sont écartées et listées.
+Le tableau ne montre qu’une marque par ligne, la plus grave.
 
-**Déplacer et allonger.** À la souris : glissez une barre pour la déplacer, tirez son bord droit pour l'allonger ou la raccourcir ; la barre se pose sur un **jour de travail de la personne en charge** (lâchée sur un jour qu'elle ne travaille pas, elle va au jour de travail suivant dans le sens du geste). Au clavier : placez-vous sur un élément de la liste, puis **Alt + flèche droite / gauche** le déplace d'un jour de travail de la personne en charge, **Alt + Maj + flèche droite / gauche** l'allonge ou le raccourcit d'un jour de travail (mêmes touches que pour déplacer une carte du Kanban). Plusieurs appuis de suite s'enchaînent. Seules les dates réellement écrites changent : un élément qui n'a qu'une échéance garde un début vide. Un type d'élément sans date de début ne s'allonge pas, et l'écran le dit. Chaque changement est enregistré dans l'élément (il figure à l'historique du projet), annoncé par une phrase lue par les lecteurs d'écran, et suivi d'un bouton **« Annuler »**, atteignable au clavier. « Annuler » remet les dates d'avant, sauf si quelqu'un les a changées entre-temps : il le dit et ne touche à rien. Un geste refusé ou qui échoue laisse « Annuler » sur le changement précédent.
+- **Aujourd’hui**, au-dessus du diagramme, ramène à la date du jour.
+- **Filtrer** agit aussi sur le Gantt.
+- **Comment lire le planning ?** rappelle ces règles à l’écran.
+- **Exporter…** enregistre un tableau. Pour un dessin à imprimer, passez en **Frise** : elle s’exporte en PDF (voir le [chapitre 4](04-projets-vues.md)).
+- **Non planifiés**, sous la liste, réunit les éléments sans date. **Planifier** place un élément à partir d’aujourd’hui.
 
-**Dépendances.** À la souris : tirez d'un rond au bout d'une barre vers un bout d'une autre barre ; le type du lien vient des bouts choisis : du bout droit vers le début (**fin → début**, « B dépend de A » : B commence après la fin de A), du début vers le début (**début → début**), du bout droit vers le bout droit (**fin → fin**), du début vers le bout droit (**début → fin**). Au clavier : le formulaire « Ajouter une dépendance » sous la liste (« Élément », « Dépend de », « Type », « Décalage (jours de travail) », « Ajouter le lien ») ; le bouton « Changer… » d'un prédécesseur ouvre les deux mêmes champs pour changer le type ou le décalage d'un lien existant ; le bouton « × » retire le lien. Une dépendance en boucle est refusée, quel que soit son type. « Annuler » retire le lien ajouté, remet le type et le décalage d'avant d'un lien changé, ou recrée le lien retiré avec son type et son décalage.
+### Choisir l’échelle
 
-**Types de lien et décalage.** Quatre types : **fin → début** (B commence après la fin de A), **début → début** (B commence au plus tôt quand A commence), **fin → fin** (B finit au plus tôt quand A finit), **début → fin** (B ne finit pas avant que A commence ; B peut finir la veille du début de A). Le **décalage** se compte en jours de travail, de −365 à 365 : positif, c'est une attente (« fin → début, + 2 j » : B commence au plus tôt le deuxième jour de travail après la fin de A) ; négatif, un chevauchement permis (« fin → début, − 2 j » : B peut commencer deux jours de travail avant la fin de A). Les jours du décalage sont ceux de la **personne en charge de l'élément qui attend** (B), sinon ceux de l'équipe ; un lien « fin → début » sans décalage se compte comme avant, sur les jours de l'élément dont on dépend. Un jalon est à la fin de sa journée : un élément « début → début » après un jalon commence le jour de travail suivant. Dans la liste, chaque prédécesseur écrit son type et son décalage en toutes lettres, par exemple « R-12 (début → début, + 2 j) » ; un lien « fin → début, 0 jour » s'écrit seulement « R-12 », comme avant. Le diagramme dessine la flèche du bon type mais ne dessine pas le décalage : la liste le dit. Les marges, le chemin critique et les « Retards sur une dépendance » tiennent compte du type et du décalage. Les liens existants valent « fin → début, 0 jour ». Il n'y a qu'**un lien entre deux mêmes éléments** : pour en changer le type, employez « Changer… » (ajouter le même lien avec un autre type est refusé : « Ce lien existe déjà : changez son type par « Changer… » »).
+Une liste, en haut à gauche du tableau, règle la largeur d’un jour à l’écran.
 
-**Successeurs repoussés.** Quand un geste du Gantt bouge un élément (souris, Alt + flèches), ou quand vous ajoutez ou
-changez un lien dans le Gantt, les éléments qui en dépendent (directement ou en chaîne), **non terminés et non
-annulés**, sont **repoussés juste assez** pour respecter leurs liens, et rien de plus. Ils ne sont **jamais avancés**
-: si l'élément recule, ses successeurs gardent leurs dates (avancer reste un geste à faire vous-même). Chaque successeur garde sa durée en jours de travail : il est repoussé de jours de travail de **sa**
-personne en charge, sinon de l'équipe, avec la mention de la colonne « Jours comptés » quand les jours de la personne
-ne se lisent pas. Un successeur atteint par plusieurs liens prend le plus grand repoussement. Ne bougent jamais, et la
-phrase le dit : un élément terminé ou annulé (ses propres successeurs suivent alors ses dates réelles ; un retard qui
-reste est montré dans « Retards sur une dépendance »), un élément hors de cette vue, un élément d'un autre projet, un
-élément sans dates. La phrase annoncée dit tout, par exemple : « R-12 déplacé : du … au …. 3 éléments repoussés : R-13
-(+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). 1 élément non déplacé : R-14 est terminé. » Des dépendances en boucle entre les
-successeurs, ou plus de 200 éléments à repousser, refusent le geste entier : rien n'est écrit, et la phrase le dit. Si
-les jours de l'équipe ne se lisent pas, aucun successeur n'est repoussé (la phrase le dit). Le repoussement ne vient
-que du Gantt : une date changée dans la fiche, la liste, le Kanban ou le calendrier ne repousse rien (le Gantt montre
-alors le retard).
+- **Automatique** montre des jours jusqu’à 120 jours, des semaines jusqu’à un an, puis des mois.
+- **Par jour**, **Par semaine** et **Par mois** gardent la même échelle.
+- Une échelle marquée « trop fine pour cette durée » ne se choisit pas.
 
-**Recalculer le planning.** Le bouton **« Recalculer le planning… »**, au-dessus du diagramme, place chaque tâche d'après ses dépendances (type et décalage de chaque lien), en gardant sa durée en jours de travail de la personne en charge, selon les règles de calcul de Microsoft Project (touche F9). Il montre d'abord ce qui changerait : pour chaque tâche, ses dates avant et après et l'écart, la fin du planning avant et après, les tâches non déplacées et pourquoi, et le nombre de liens ignorés. **Rien n'est écrit avant « Appliquer »** ; « Appliquer » écrit tout d'un coup (ou rien, en cas d'échec), et un seul « Annuler » remet toutes les dates. Deux façons de recalculer, au choix à chaque fois : **« Les laisser à leur date »** (par défaut : seules les tâches en retard sur leurs dépendances sont repoussées, aucune n'est avancée, comme les gestes du Gantt) ; **« Les avancer aussi »** (« dès que possible », comme Microsoft Project : une tâche qui a des prédécesseurs se place dès que ses liens le permettent, plus tôt s'il le faut, jamais avant la première date du planning). Une tâche sans prédécesseur reste à sa date. Une tâche écrite à partir d'un jour non travaillé commence au jour de travail suivant, avec le même nombre de jours de travail. Ne sont jamais déplacées, et la liste le dit : les tâches **terminées** ou **commencées** (leur début réel est acquis ; leurs successeurs partent de leurs dates), les tâches qui ont des **sous-éléments** (leur barre suit ses sous-éléments), les tâches dont les dates ne se changent pas ici, les jalons d'étape. Les tâches **annulées** sont hors du calcul. Si le planning a changé entre l'ouverture de la fenêtre et « Appliquer », rien n'est écrit : la proposition à jour est remontrée. Les liens vers un autre projet ou vers un élément hors de cette vue sont ignorés. Des dépendances en boucle empêchent le recalcul, et la phrase nomme les éléments de la boucle. Après « Appliquer », les marges et le chemin critique se recalculent sur les nouvelles dates.
+L’échelle reste en place jusqu’à ce que vous changiez de projet ou fermiez l’application.
 
-**Lien posé sur une tâche qui a des sous-éléments (comme Microsoft Project).** Un lien « fin → début » ou « début → début » posé sur un parent vaut pour **chacun de ses sous-éléments**, à toute profondeur : au recalcul, ceux qui commencent trop tôt sont repoussés (le parent, lui, n'est jamais écrit : sa barre suit ses sous-éléments). Un parent placé **avant** un autre élément finit avec son dernier sous-élément : son successeur part de là, et la marge de chaque sous-élément en tient compte. Un lien « fin → fin » ou « début → fin » vers un parent ne contraint que sa barre ; s'il n'est pas tenu, la proposition le dit. Un lien entre un parent et l'un de ses propres sous-éléments est ignoré, de même qu'un lien posé sur un élément annulé. Un **jalon relié au début** d'une tâche (« début → début » ou « début → fin ») se place le jour où elle commence, et non plus la veille. Dans « Retards sur une dépendance », seul le lien écrit sur le parent est listé.
+### Changer une ligne dans le tableau
 
-**Marges, chemin critique et référence dans le diagramme.** Au-dessus du diagramme, une phrase donne la **fin du planning** et le nombre d'éléments critiques. Un **trait pointillé** après une barre montre sa marge totale (jusqu'à sa fin au plus tard). La case **« Chemin critique seulement »** ne montre que les éléments critiques, dans le diagramme et dans la liste (un élément sous un parent replié reste caché : dépliez-le). **« Enregistrer une référence… »** garde l'état actuel du projet comme référence (planning de référence de Microsoft Project), sous le nom de votre choix ; elle n'est jamais modifiée et se retrouve dans la rubrique « Références » quand elle existe. Dès qu'une référence existe, **« Comparer à la référence »** (la plus récente par défaut, ou « aucune ») dessine une **barre grise** sous chaque barre aux dates de la référence, ajoute à la liste les colonnes **« Début réf. »**, **« Fin réf. »** et **« Écart de fin »** (en jours de travail : « 2 jours de retard », « à l'heure », « 1 jour d'avance » ; « ajouté depuis » pour un élément créé après la référence), et la phrase du haut dit la fin à la référence et l'écart. La barre grise d'un parent va de son premier à son dernier sous-élément à la référence. Un **jalon** a lui aussi son trait de marge et, sous le losange, un petit **repère gris** au jour du jalon à la référence ; la barre d'un parent montre sa barre grise et son trait comme une tâche.
+C’est la façon la plus rapide de corriger une date.
 
-**Suivre le réel (comme Microsoft Project).** Dans la liste sous le diagramme, les colonnes **« % achevé »**, **« Début réel »** et **« Fin réelle »** donnent l'avancement de chaque élément. Le bouton **« Avancement »** de la colonne « % achevé » ouvre la saisie : pourcentage achevé (0 à 100), début réel, fin réelle (AAAA-MM-JJ). Dès que vous tapez un pourcentage, les dates exigées sont **proposées**, comme Microsoft Project : au-dessus de 0 %, le début réel au début prévu ; à 100 %, la fin réelle à la fin prévue (jamais après aujourd'hui) ; changez-les si la réalité est autre (une date que vous tapez n'est jamais remplacée). Règles, dites au bon champ : une fin réelle exige un début réel, le même jour ou avant, et vaut 100 % ; 100 % exige une fin réelle ; un pourcentage au-dessus de 0 exige un début réel ; aucune date réelle après aujourd'hui ni hors de 2000 à 2999. « Annuler » remet l'avancement d'avant (si personne ne l'a changé entre-temps). Dans le diagramme, un **trait sombre en bas de la barre** montre la part achevée. L'avancement d'une tâche qui a des **sous-éléments** n'est pas saisi : il est **calculé** (pondéré par la durée en jours de travail de chacun, annulés exclus), avec le début réel le plus tôt et la fin réelle quand tous sont finis. Avec une référence, **« Écart de fin »** compare la référence à la **fin réelle** quand elle est saisie (sinon à la fin prévue). **« Recalculer le planning… »** respecte le réel, quel que soit le mode : une tâche qui a un début réel est placée à ses dates réelles (« aligné sur le réel » dans la proposition, même vers le passé) — avec sa fin réelle si elle est finie, sinon avec sa durée en jours de travail depuis son début réel — et ses successeurs partent de là ; un lien qui voudrait la repousser ne la déplace pas, la proposition le dit. L'avancement saisi n'est jamais changé par le recalcul ni par les gestes du Gantt. Limites : le reste d'une tâche en retard n'est pas reporté après aujourd'hui (comme Microsoft Project par défaut) ; la saisie se fait dans la liste du Gantt, pas dans la fiche de l'élément ; l'avancement d'un fichier MS Project importé n'est pas repris ; la valeur acquise de la rubrique Budget ne lit pas encore le pourcentage achevé ; glisser une barre au Gantt peut encore repousser une tâche commencée qui n'est pas « terminée » (le recalcul la remet sur son réel) ; la phrase « Référence n° … : fin le … » compare la fin prévue du planning.
+1. Cliquez la valeur à changer.
+2. Tapez la nouvelle valeur.
+3. Appuyez sur **Entrée**, ou cliquez ailleurs. La touche **Échap** garde l’ancienne valeur.
 
-**Un seul « Annuler ».** Un geste et ses successeurs repoussés (ou un lien ajouté ou changé et ses successeurs repoussés) forment **une seule action** : un seul « Annuler » remet toutes les dates, en commençant par le dernier élément écrit, puis le lien. Un élément que quelqu'un a changé entre-temps n'est pas touché, et la phrase le dit (« 3 remis, 1 gardé : R-15 changé à la main depuis. »). Les éléments s'écrivent un par un ; si une écriture échoue en cours de route (élément changé entre-temps, droit), l'écriture s'arrête, la phrase dit ce qui n'a pas été écrit et pourquoi, et « Annuler » remet ce qui a été écrit.
+| Vous changez | Ce qui se passe |
+|---|---|
+| **Début** | La barre se déplace. Sa durée reste la même. |
+| **Fin** | Le début ne bouge pas. La durée change. |
+| **Durée** | Le début ne bouge pas. La fin se déplace, en jours de travail. |
+| **%** | L’avancement réel change (voir « Suivre l’avancement réel », plus bas). |
+| Les initiales | Vous choisissez la personne en charge. |
 
-**Limites des liens typés.** Un type ou un décalage ne se donne qu'à une dépendance entre deux éléments du **même
-projet** : une dépendance vers un autre projet reste « fin → début, 0 jour ». La rubrique « Dépendances » et le
-portefeuille ne comparent pas les dates d'un lien typé (« dates contrôlées dans le Gantt du projet ») ; ils signalent
-toujours un amont supprimé, annulé ou en retard. La fiche d'un élément ne montre pas le type d'un lien. Les « types »
-et « décalages » des liens d'un fichier MS Project importé restent des colonnes de texte : ils ne deviennent pas des
-liens typés. Deux liens de types différents entre les deux mêmes éléments sont impossibles. Un fichier du projet fait
-par une version plus ancienne du logiciel est refusé (« version plus ancienne ») : demandez à son auteur de mettre son
-logiciel à jour et de refaire le fichier.
+Une colonne manque, par exemple **Durée** ou **%** ? Tirez vers la droite le trait entre le tableau et les barres.
+Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
 
-**Sous-éléments (Gantt en arbre).** Quand des éléments du Planning ont des sous-éléments (voir « Sous-éléments et découpage du projet »), le Gantt les montre en arbre : chaque parent est suivi de ses sous-éléments, **en retrait** dans la liste sous le diagramme, et une phrase le rappelle au-dessus du diagramme. Entre frères, l'ordre reste celui du Gantt (numéro de la référence). La **barre d'un parent est calculée** à partir de ses sous-éléments : début le plus tôt, fin la plus tardive, sous-éléments annulés exclus (même règle que la colonne « Dates cumulées » de la vue Arbre). Elle est dessinée à part (barre sombre aux bouts en crochet) et, dans la liste, la colonne « Fin » dit « dates calculées des sous-éléments » avec les **dates propres** du parent (celles de sa fiche, ou « sans dates propres »). Quand ces dates propres ne couvrent pas les sous-éléments, la barre et la liste portent la mention **« dates propres plus courtes »**. Ces dates calculées ne sont **jamais écrites** dans le parent. La barre d'un parent **ne se déplace pas et ne s'allonge pas** : à la souris comme au clavier (Alt + flèches, Alt + Maj + flèches), le geste est refusé, rien n'est écrit, et une phrase dit de changer les dates des sous-éléments, ou les dates propres du parent dans sa fiche. Un parent sans aucune date (ni propre, ni sous-élément daté) est listé sous « Non planifiés ».
+Cliquez le titre d’une ligne pour ouvrir la fiche.
 
-Un bouton en forme de chevron devant chaque parent plie ou déplie ses sous-éléments (atteignable au clavier : Tab, puis Entrée ou Espace ; il dit « Replier R-12 » ou « Déplier R-12 » et s'il est ouvert). Le pli ne vaut que pour l'écran ouvert : il n'est enregistré nulle part. La barre d'un parent plié reste celle de tous ses sous-éléments. Aucun raccourci nouveau : abaisser ou remonter un élément se fait dans la vue Arbre de la Liste, pas dans le Gantt. Avec le filtre, un élément retenu garde ses parents visibles, marqués « hors filtre » ; la barre d'un parent reste celle de tous ses sous-éléments, filtrés ou non.
+**Ajouter une tâche** : sous le tableau, écrivez un titre sur la ligne qui commence par « + », puis appuyez sur **Entrée**.
+La tâche est placée aujourd’hui, ou au jour de travail suivant.
 
-Les liens ne changent pas : un lien vers ou depuis un parent reste une flèche, comme avant. Le **chemin critique et les marges** se calculent toujours sur les **dates propres** de chaque élément, parent compris : la durée, les marges et « critique » de la ligne d'un parent sont celles de ses dates propres, pas de sa barre calculée. Un parent **successeur** d'un lien voit ses **dates propres repoussées** comme tout successeur ; sa **barre affichée reste celle de ses sous-éléments**, qui, eux, ne sont pas repoussés par ce lien. Un projet sans sous-élément s'affiche exactement comme avant.
+### Déplacer une barre
 
-Les dates d'un parent sont calculées et montrées, jamais écrites : elles ne se modifient pas toutes seules quand les sous-éléments bougent.
+- **À la souris** : glissez la barre pour la déplacer. Tirez son bord droit pour l’allonger ou la raccourcir.
+- **Au clavier**, sur un élément de la liste sous le diagramme : **Alt + →** ou **Alt + ←** le déplace d’un jour de travail.
+  **Alt + Maj + →** ou **Alt + Maj + ←** l’allonge ou le raccourcit d’un jour.
 
-**Lecture seule.** Dans un projet qui n'est pas modifiable (clos, par exemple), le Gantt se lit sans rien changer et une phrase le dit.
+La barre se pose toujours sur un jour de travail de la personne en charge, sinon de l’équipe.
+Une phrase confirme les nouvelles dates. **Annuler**, en bas du diagramme, remet les anciennes.
 
-Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que les polices du logiciel. Il suit le thème clair ou sombre.
+**À savoir :**
+
+- Un élément qui n’a pas de date de début ne s’allonge pas. L’écran le dit.
+- Un seul **Annuler** remet tout ce que le geste a changé.
+- **Annuler** ne touche pas à un élément changé entre-temps. Une phrase le dit.
+- Dans un projet clôturé, ou sans le droit de modifier, le Gantt se lit sans rien changer.
+
+### Relier deux tâches
+
+Un lien dit qu’une tâche en attend une autre.
+
+- **À la souris** : tirez le rond au bout d’une barre jusqu’à un bout d’une autre barre.
+- **Au clavier** : allez à **Ajouter une dépendance**, sous la liste. Choisissez **Élément**, **Dépend de** et **Type**,
+  puis cliquez **Ajouter le lien**.
+
+Le bout de départ et le bout d’arrivée décident du type. Voici ce que chaque type veut dire, si B dépend de A :
+
+| Type | Règle |
+|---|---|
+| **fin → début** | B commence après la fin de A. C’est le lien le plus courant. |
+| **début → début** | B ne commence pas avant le début de A. |
+| **fin → fin** | B ne finit pas avant la fin de A. |
+| **début → fin** | B ne finit pas avant que A commence. Elle peut finir la veille. |
+
+Le **Décalage (jours de travail)** ajuste le lien, de −365 à 365 :
+
+- **+ 2** ajoute une attente : B commence deux jours de travail plus tard.
+- **− 2** permet un chevauchement : B peut commencer deux jours de travail plus tôt.
+
+La colonne **Prédécesseurs** de la liste donne les tâches attendues. Pour changer un lien :
+
+1. Cliquez **Changer…** à côté du lien.
+2. Choisissez le type et le décalage.
+3. Cliquez **Enregistrer le lien**.
+
+Le bouton « × » retire le lien.
+
+**À savoir :**
+
+- Le décalage se compte sur les jours de la personne qui attend, sinon de l’équipe. Il est écrit dans la liste, pas sur la flèche.
+- Deux éléments n’ont qu’un lien entre eux. Pour en changer le type, utilisez **Changer…**.
+- Des dépendances en boucle sont refusées.
+- Le type et le décalage ne se règlent qu’entre deux éléments du même projet.
+- La rubrique **Dépendances** ne compare pas les dates d’un lien réglé ainsi : elle renvoie au Gantt.
+  Elle signale toujours un élément attendu qui est supprimé, annulé ou en retard.
+
+### Ce qui est repoussé avec une tâche
+
+Quand vous changez une date ou un lien dans le Gantt, les tâches qui suivent sont repoussées si leur lien l’exige.
+
+- Elles sont repoussées juste assez, et gardent leur durée.
+- Elles ne sont jamais avancées. Si vous avancez une tâche, les suivantes gardent leurs dates.
+- Une phrase donne la liste : « 2 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j). »
+
+Certains éléments ne bougent pas, et la phrase dit pourquoi :
+
+- un élément terminé, annulé ou sans dates ;
+- un élément d’un autre projet, ou qui n’est pas dans cette vue ;
+- un élément tenu par une date imposée.
+
+**À savoir :**
+
+- Un déplacement n’est pas enregistré si les liens forment une boucle, ou si plus de 200 éléments sont à repousser.
+- Une date changée dans la fiche, la liste ou le Kanban ne repousse rien.
+  Le Gantt montre alors le retard sous **Retards sur une dépendance**.
+- Le calendrier et l’affichage **Équipe** proposent le bouton **Repousser les suivantes**.
+
+### Les tâches et leurs sous-éléments
+
+Une tâche découpée est suivie de ses sous-éléments, en retrait. Le [chapitre 4](04-projets-vues.md) explique ce découpage.
+
+- Sa barre est sombre, avec des bouts en crochet. Elle va du premier début à la dernière fin de ses sous-éléments.
+- Cette barre ne se déplace pas. Changez les dates des sous-éléments.
+- Le chevron devant le titre replie ou déplie les sous-éléments.
+
+**À savoir :**
+
+- Les sous-éléments annulés ne comptent pas dans la barre.
+- La fiche garde les dates propres de la tâche découpée.
+  « dates propres plus courtes » veut dire qu’elles ne couvrent pas tous les sous-éléments.
+- Avec un filtre, la tâche découpée reste visible, marquée « hors filtre ».
+- Un lien « fin → début » ou « début → début » posé sur elle vaut pour chaque sous-élément au recalcul.
+  Les deux autres types ne concernent que sa barre.
+- Un geste du Gantt ne repousse pas ses sous-éléments. Utilisez **Recalculer le planning…**.
+
+## Chemin critique et marges
+
+Le chemin critique réunit les tâches qui décident de la date de fin. Si l’une d’elles prend du retard, la fin est repoussée.
+Au-dessus du diagramme, une phrase donne la fin du planning et le nombre d’éléments critiques.
+
+- Cochez **Chemin critique seulement** pour ne voir que ces éléments.
+- Sous le diagramme, la liste **Éléments du Gantt** donne les marges, ligne par ligne.
+
+| Colonne | Ce qu’elle dit |
+|---|---|
+| **Marge totale** | Le retard possible sans repousser la fin du planning ni dépasser une date limite |
+| **Marge libre** | Le retard possible sans gêner la tâche suivante |
+| **Critique** | « oui » quand la marge est nulle ou négative |
+| **Jours comptés** | Les jours utilisés : ceux de la personne en charge, sinon ceux de l’équipe |
+
+Une marge négative veut dire qu’un lien ou une date limite n’est pas tenu.
+Les liens non tenus sont listés plus bas, sous **Retards sur une dépendance**.
+
+**À savoir :**
+
+- Ce calcul ne déplace aucune date.
+- Il tient compte des absences et des demi-journées de chacun (voir le [chapitre 13](13-jours-de-travail.md)).
+- Les éléments annulés ne comptent pas. Les éléments terminés gardent leurs dates et comptent.
+- Un lien vers un autre projet est montré sous la liste, mais n’entre pas dans les marges.
+- Des liens en boucle sont écartés et listés sous **Hors du calcul des marges**.
+- Si les jours de l’équipe ne peuvent pas être lus, aucune marge n’est affichée. Une phrase le dit.
 
 ## Dates imposées et date limite
 
-Dans la fiche d'un élément du planning, le cadre **« Dates imposées »** règle deux choses, comme dans Microsoft Project.
+Une contrainte dit au recalcul quelle date respecter. Une date limite vous prévient en cas de dépassement.
 
-- **La contrainte** dit ce que le recalcul a le droit de faire : dès que possible (aucune contrainte), le plus tard possible, ne pas commencer ou ne pas finir **avant** une date, commencer ou finir **au plus tard** à une date, commencer ou finir **exactement** à une date.
-- **La date limite** est un repère. Elle ne bloque rien, mais elle réduit la marge, et son dépassement est signalé.
+1. Ouvrez la fiche d’un élément qui a des dates.
+2. Dans le cadre **Dates imposées**, à droite, cliquez **Imposer une date…**.
+3. Choisissez une **Contrainte** et la **Date de la contrainte**, ou seulement une **Date limite**.
+4. Cliquez **Enregistrer**.
 
-Régler une contrainte ne déplace rien : les dates changent au prochain **« Recalculer le planning… »**, qui montre d'abord le résultat. Si une dépendance demande plus tard qu'une date imposée, la date imposée est tenue et le conflit est dit. Une tâche qui a des sous-éléments accepte une date limite, pas une contrainte.
+| Contrainte | Ce que fait le recalcul |
+|---|---|
+| **Dès que possible (aucune contrainte)** | Il suit seulement les liens. |
+| **Le plus tard possible** | Il place la tâche aussi tard que possible, sans repousser les suivantes ni la fin du planning. |
+| **Ne pas commencer avant le…** | Il ne la fait pas commencer avant cette date. |
+| **Ne pas finir avant le…** | Il ne la fait pas finir avant cette date. |
+| **Commencer au plus tard le…** | Il ne la fait pas commencer après cette date. |
+| **Finir au plus tard le…** | Il ne la fait pas finir après cette date. |
+| **Commencer exactement le…** | Il la fait commencer ce jour-là. |
+| **Finir exactement le…** | Il la fait finir ce jour-là. |
 
-**« Pourquoi cette date ? »**, dans le même cadre, dit ce qui retient la tâche : la tâche dont elle dépend, sa contrainte, ou un choix fait à la main.
+Enregistrer une contrainte ne déplace rien. Cliquez ensuite **Recalculer le planning…** dans le Gantt.
 
-## Le plan de l'équipe
+**À savoir :**
 
-Le bouton **« Équipe »** du Planning montre **une ligne par personne**, avec ses tâches dans le temps. Sous chaque nom : les jours pris sur les jours travaillés, les tâches bloquées, les tâches en retard. « Sans responsable » vient en premier. Rien n'est à régler dans la méthode.
+- La **Date limite** ne bloque rien. Elle réduit la marge et se voit sur le diagramme.
+- Une contrainte « au plus tard » ou « exactement » l’emporte sur un lien qui demande une date plus tardive.
+  L’écran signale le conflit.
+- Avec les autres contraintes, la tâche suit le lien.
+- Un geste qui ne respecte plus une contrainte est accepté, avec une phrase « Attention ».
+- Une tâche qui a des sous-éléments accepte une date limite, pas une contrainte.
+  Si elle en avait une avant d’être découpée, cliquez **Retirer la contrainte**.
+- Une contrainte n’agit plus sur une tâche commencée ou terminée.
 
-- **Donner une tâche à quelqu'un d'autre** : glissez-la sur sa ligne, au jour voulu. La personne et la date changent ensemble, et un seul « Annuler » remet les deux. Au clavier, sur une tâche : **Alt + flèche gauche / droite** change le jour, **Alt + flèche haut / bas** change la personne.
-- **Une absence** est hachurée ; un jour que l'équipe ne travaille pas est grisé.
-- **Un chiffre au-dessus des barres** compte les tâches de la personne ce jour-là, quand il y en a plusieurs. Ce n'est pas forcément trop : une tâche peut ne demander qu'une heure.
-- **« Autres projets »** ajoute les tâches de ces personnes dans les autres projets en cours, en pointillés. Elles se changent dans leur projet.
-- **« Personnes sans tâche »** ajoute le reste de la liste des personnes.
+### Pourquoi cette date ?
 
-Limite : le plan compte des jours, pas des heures. Pour une charge en jours ou en heures par personne, la méthode doit la prévoir (rubrique « Charge »).
+Dans le même cadre, **Pourquoi cette date ?** dit ce qui retient la tâche :
+
+- la tâche attendue qui décide de la date ;
+- les autres tâches attendues, avec les jours de marge que chacune laisse ;
+- ce qui n’est pas tenu : un lien, une contrainte ou une date limite ;
+- ou rien : « cette date a été choisie ».
+
+## Recalculer le planning
+
+Le recalcul replace les tâches d’après leurs liens et leurs dates imposées. Chaque tâche garde sa durée en jours de travail.
+
+1. Dans le Gantt, cliquez **Recalculer le planning…**.
+2. Choisissez quoi faire des tâches qui pourraient commencer plus tôt.
+3. Relisez les dates avant et après, tâche par tâche, et la nouvelle fin du planning.
+4. Cliquez **Appliquer**. Rien n’est enregistré avant.
+
+| Choix | Effet |
+|---|---|
+| **Les laisser à leur date** | Seules les tâches en retard sur leurs liens sont repoussées. C’est le choix de départ. |
+| **Les avancer aussi** | Les tâches sont placées dès que possible, jamais avant la première date du planning. |
+| **Reporter après aujourd’hui le travail en retard** | Case en plus. Le travail qui reste reprend au premier jour de travail après aujourd’hui. |
+
+Après **Appliquer**, un seul **Annuler** remet toutes les dates.
+
+Ces éléments ne sont pas déplacés, et la fenêtre le dit :
+
+- les tâches terminées ou commencées, sauf pour les placer sur leurs dates réelles ou reporter leur reste ;
+- les tâches qui ont des sous-éléments : ce sont les sous-éléments qui bougent ;
+- les jalons d’étape.
+
+**À savoir :**
+
+- Les tâches annulées ne comptent pas.
+- Les liens vers un autre projet, ou vers un élément absent de cette vue, sont ignorés. Leur nombre est affiché.
+- Des liens en boucle empêchent le recalcul. La phrase nomme les éléments à corriger.
+- Si le planning a changé pendant votre lecture, rien n’est enregistré. La fenêtre montre la proposition à jour.
+- **Appliquer** reste grisé si vous ne pouvez pas modifier l’une des tâches. Passez la souris dessus pour lire la raison.
+
+## Suivre l’avancement réel
+
+L’avancement réel dit ce qui est fait, et à quelles dates. Vous le saisissez à l’un de ces endroits :
+
+- la colonne **%** du tableau ;
+- le bouton **Avancement**, dans la liste sous le diagramme ;
+- la fiche, cadre **Avancement réel**, bouton **Saisir l’avancement…**.
+
+Dans la liste et dans la fiche :
+
+1. Tapez le **% achevé**, de 0 à 100.
+2. Vérifiez **Début réel** et **Fin réelle**. Les dates prévues y sont proposées, jamais après aujourd’hui.
+3. Cliquez **Enregistrer**.
+
+Pour changer une date réelle, tapez l’année, le mois et le jour, par exemple 2027-01-15.
+La colonne **%** du tableau, elle, remplit ces dates toute seule.
+
+| Avancement | Dates demandées |
+|---|---|
+| 0 % | Aucune |
+| De 1 à 99 % | **Début réel** |
+| 100 % | **Début réel** et **Fin réelle** |
+
+**À savoir :**
+
+- Une date réelle ne peut pas être après aujourd’hui. La fin réelle ne peut pas précéder le début réel.
+- L’avancement d’une tâche découpée est calculé d’après la durée et l’avancement de ses sous-éléments.
+- **Recalculer le planning…** place une tâche commencée sur ses dates réelles. Les suivantes partent de là.
+- Le recalcul et les gestes du Gantt ne changent jamais l’avancement saisi.
+- La valeur acquise du budget suit une autre règle (voir le [chapitre 6](06-risques-budget.md)).
+
+## Comparer à une référence
+
+Une référence garde les dates d’un jour donné. Vous voyez ensuite ce qui a glissé.
+
+1. Dans le Gantt, cliquez **Enregistrer une référence…**.
+2. Gardez le nom proposé ou tapez le vôtre.
+3. Cliquez **Enregistrer**.
+
+Une barre grise paraît sous chaque barre, aux dates de la référence. Pour un jalon, c’est un petit repère.
+
+- **Comparer à la référence** choisit la référence montrée. La plus récente est prise au départ ; « aucune » retire la comparaison.
+- La phrase du haut donne la fin prévue par la référence, et l’écart avec la fin actuelle.
+- La liste ajoute **Début réf.**, **Fin réf.** et **Écart de fin** : « 2 jours de retard », « à l’heure » ou « 1 jour d’avance ».
+
+**À savoir :**
+
+- **Écart de fin** utilise la fin réelle quand elle est saisie, sinon la fin prévue.
+- « ajouté depuis » marque un élément créé après la référence.
+- Une référence enregistrée ne change plus. Les autres usages sont au [chapitre 5](05-phases-jalons.md).
+- Dans un projet partagé, il faut le droit de modifier **Projet et étapes** pour en enregistrer une.
+
+## Échanger avec Microsoft Project
+
+Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, puis reprendre son fichier.
+
+**Pour envoyer :**
+
+1. Dans le Gantt, choisissez la référence à joindre, si vous en avez une.
+2. Cliquez **Exporter vers MS Project…**, puis choisissez où enregistrer le fichier.
+3. Dans Microsoft Project, ouvrez-le par « Fichier > Ouvrir », avec le type « Format XML ».
+
+**Pour reprendre un fichier**, suivez le [chapitre 10](10-import.md).
+
+| Sont dans le fichier | N’y sont pas |
+|---|---|
+| Les tâches qui ont des dates et leurs sous-éléments | Les éléments sans date |
+| Les liens, avec leur type et leur décalage | Les liens vers un autre projet |
+| La personne en charge | Les absences et la charge de chacun |
+| L’avancement réel, les contraintes et les dates limites | Les coûts |
+| Les dates de la référence choisie | Les autres références |
+
+## Le plan de l’équipe
+
+L’affichage **Équipe** montre qui fait quoi, et quand. Il aide à répartir le travail et à voir les absences.
+
+Dans le Planning, cliquez **Équipe**. Chaque personne a une ligne. **Sans responsable** vient en premier.
+Cliquez une tâche pour ouvrir sa fiche. Aucun réglage n’est nécessaire.
+
+![Le plan de l’équipe : Nadia a trois tâches le même jour](images/img-planning-equipe.webp)
+
+| Ce que vous voyez | Ce que cela veut dire |
+|---|---|
+| « 3 j pris sur 20 » | Les jours où la personne a une tâche à faire, sur ses jours de travail |
+| « Libre » | Aucune tâche à faire sur la période |
+| Une barre rouge, jaune ou verte | Une tâche bloquée (rouge), en retard (jaune), terminée ou annulée (verte) |
+| « 1 tâche bloquée », « 2 tâches en retard » | Ce qui demande votre attention, même hors de la période affichée |
+| Un chiffre au-dessus des barres, « 6 j à plusieurs tâches » | Plusieurs tâches à faire le même jour. Ce n’est pas forcément trop : une tâche peut durer une heure. |
+| Des hachures | Un jour où cette personne ne travaille pas, alors que l’équipe travaille |
+| Une colonne grise | Un jour que l’équipe ne travaille pas |
+| Une barre en pointillés | Une tâche d’un autre projet |
+
+Les réglages sont au-dessus des lignes :
+
+- Les boutons ‹ et › reculent ou avancent d’une semaine. **Aujourd’hui** revient au jour courant.
+- La durée affichée est de 2, 4 ou 8 semaines.
+- **Autres projets** ajoute les tâches de ces personnes dans les autres projets en cours. Elles se changent dans leur projet.
+- **Personnes sans tâche** ajoute les autres personnes de votre liste.
+
+### Donner une tâche à quelqu’un d’autre
+
+- **À la souris** : glissez la tâche sur la ligne de la personne, au jour voulu.
+- **Au clavier**, sur la tâche : **Alt + ↑** ou **Alt + ↓** change la personne. **Alt + ←** ou **Alt + →** change le jour.
+
+La personne et la date changent ensemble. Un seul **Annuler** remet les deux.
+
+**À savoir :**
+
+- La durée reste la même, en jours de travail de la nouvelle personne.
+- Une tâche posée un jour sans travail garde cette date, et l’écran le dit. Le Gantt, lui, prend un jour de travail.
+- Les tâches qui en dépendent ne bougent pas seules. Cliquez **Repousser les suivantes** si l’écran le propose.
+- Une tâche découpée n’est pas montrée : ce sont ses sous-éléments qui le sont.
+- Le nombre d’éléments sans date est écrit en haut. Le filtre agit aussi sur ce plan.
+- Ce plan compte des jours, pas des heures. Pour une charge en heures, voyez la rubrique **Charge** au [chapitre 6](06-risques-budget.md).
 
 ## Les sprints
 
-La rubrique **« Suivi des sprints »** (volet « Tâches » du menu du projet) apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, la rubrique reste masquée, sans erreur.
+Un sprint est une courte période de travail avec un objectif. La rubrique **Suivi des sprints** compte ce qui est fait.
 
-**Totaux.** Pour chaque sprint : ses dates, son avancement, les points **engagés** (éléments rangés dans le sprint), **faits** (statut de catégorie « terminé ») et **restants**, et le nombre d'éléments sans points. Un élément **annulé** sort des totaux, et une phrase le dit. Sous le tableau, la liste des éléments de chaque sprint ; un clic sur un sprint ou un élément ouvre sa fiche. Pour ranger un élément dans un sprint, remplissez son champ « Sprint » dans sa fiche : la rubrique ne modifie rien. **Carnet hors sprint** : les points des éléments ni faits ni annulés qui ne sont rangés dans aucun sprint.
+Elle paraît dans le volet **Tâches** quand le suivi est réglé dans la méthode du projet (voir « Préparer la méthode », plus bas).
+Ce réglage est à faire aussi avec la méthode fournie **Scrum : itérations courtes**.
 
-**Vélocité.** Points faits des sprints **terminés** (statut de catégorie « terminé »), en tableau et en barres « engagé / fait » (avec le tableau équivalent sous « Voir les données du graphique »), et la moyenne des derniers sprints terminés (leur nombre vient de la méthode). La vélocité se calcule d'après l'appartenance **actuelle** des éléments aux sprints.
+1. Créez un élément pour le sprint, avec un début et une fin.
+2. Ouvrez la fiche de chaque élément à y faire. Remplissez le champ qui désigne le sprint.
+3. Donnez ses points à l’élément : un nombre qui estime l’effort.
 
-**Burndown.** Choisissez un sprint (par défaut, celui en cours) : la courbe donne les points restants à la fin de chaque **jour de travail de l'équipe**, du début à la fin du sprint, et la **ligne idéale** (en pointillé, nommée dans la légende) descend du total à zéro. L'état de chaque jour est relu dans l'historique du projet : une transition, une migration de méthode, un retour arrière, une suppression ou une restauration comptent le jour où elles ont eu lieu (jour de votre poste). Les jours à venir ne sont pas dessinés (« À venir » dans le tableau). Une phrase sous le graphique résume le sprint et rappelle que le calcul porte sur les éléments et les points **actuels** du sprint. Si les jours de l'équipe ne se lisent pas, les jours calendaires sont pris et la phrase le dit. Un statut que la méthode actuelle ne connaît plus est compté comme restant, et la phrase le dit.
+### Lire les totaux
 
-La rubrique fonctionne sans réseau et suit le thème clair ou sombre ; à l'impression, les tableaux des graphiques sont ouverts.
+Le tableau **Totaux par sprint** donne une ligne par sprint, avec ses dates et son avancement.
+Cliquez un sprint pour ouvrir sa fiche. Sous le tableau, dépliez **Éléments de…** pour voir ce qu’il contient.
+
+| Colonne | Ce qu’elle compte |
+|---|---|
+| **Engagé** | Les points de tous les éléments du sprint |
+| **Fait** | Les points des éléments terminés |
+| **Restant** | Les points encore à faire |
+| **Sans points** | Le nombre d’éléments sans points |
+
+**Carnet hors sprint** compte le travail à faire qui n’est dans aucun sprint. Les éléments annulés ne comptent nulle part.
+
+### Vélocité et burndown
+
+- **Burndown** : le travail qui reste, jour après jour. La **Ligne idéale**, en pointillé, descend régulièrement jusqu’à zéro.
+  Si la courbe reste au-dessus, le sprint prend du retard.
+- **Vélocité** : les points faits dans chaque sprint terminé, et la moyenne des derniers. Elle aide à prévoir le sprint suivant.
+
+Le sprint en cours est choisi au départ. **Sprint du burndown** permet d’en prendre un autre.
+
+**À savoir :**
+
+- Le burndown compte les jours de travail de l’équipe. Il demande un début et une fin au sprint.
+- Un sprint compte dans la vélocité dès que son statut est terminé.
+- Ces calculs partent des éléments et des points actuels du sprint. Une phrase sous le graphique le rappelle.
+- Sous chaque graphique, **Voir les données du graphique** ouvre un tableau des mêmes chiffres.
+
+### Préparer la méthode
+
+Ce réglage se fait une fois, dans le Studio de méthodes (voir le [chapitre 3](03-methodes-studio.md)).
+
+1. Ouvrez un brouillon de la méthode, puis **Réglages avancés**.
+2. Dans l’onglet **Types d’éléments**, dépliez **Suivi agile (sprints et points)**.
+3. Choisissez le type qui représente le sprint. Il lui faut un début, une fin et des statuts.
+4. Choisissez le type qui porte les points, son champ de points et le champ qui le relie au sprint.
+5. Vérifiez l’unité et le nombre de sprints de la moyenne. Les valeurs proposées sont des exemples.
+6. Cliquez **Écrire le suivi agile dans le brouillon**, puis **Enregistrer le brouillon**.
+7. Publiez la méthode, puis faites passer le projet à cette version.
+
+**À savoir :**
+
+- Un réglage incomplet empêche la publication. Le bouton **Vérifier la méthode** mène à ce qui manque.
+- **Retirer le suivi agile du brouillon** enlève la rubrique. Vos éléments ne changent pas.

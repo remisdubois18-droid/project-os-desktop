@@ -9,6 +9,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { nouveauProjet, rubrique } from './helpers/espaces';
+import { reposer } from './helpers/guide-exemple';
 import { cardIn, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
@@ -43,11 +44,10 @@ async function ouvrir(personne: string): Promise<Ordinateur> {
   await ensureTestVault(page);
   return { s, app, page };
 }
-async function creerProjet(page: Page, avant: () => Promise<void> = async () => undefined): Promise<void> {
+async function creerProjet(page: Page): Promise<void> {
   await nouveauProjet(page);
   const nouveau = page.getByRole('dialog');
   await expect(nouveau.getByRole('radio', { name: /^Méthode simple/ })).toBeChecked();
-  await avant();
   await nouveau.getByRole('button', { name: 'Continuer' }).click();
   await nouveau.getByLabel('Nom du projet').fill('Refonte du site');
   await nouveau.getByRole('button', { name: 'Créer le projet' }).click();
@@ -70,7 +70,7 @@ test('départ rapide, seul : un Espace de travail, un projet, des actions, le Ka
     await remplirAccueil(page, 'Camille Martin');
     await photoGuide(page, 'dr-01-espace');
     await creerEspace(page);
-    await creerProjet(page, () => photoGuide(page, 'dr-02-projet'));
+    await creerProjet(page);
     await ongletProjet(page, 'Actions', { exact: true });
     for (const titre of ACTIONS)
       await ajouterAction(page, titre, async () => {
@@ -82,6 +82,7 @@ test('départ rapide, seul : un Espace de travail, un projet, des actions, le Ka
     await ongletProjet(page, 'Kanban', { exact: true });
     await dragCardToColumn(page, 'A-1', { name: 'En cours' });
     await expect(page.locator(cardIn({ name: 'En cours' }, 'A-1'))).toBeVisible();
+    await reposer(page);
     await photoGuide(page, 'dr-04-kanban');
 
     await rubrique(page, 'Sauvegarde et restauration');
@@ -160,7 +161,6 @@ test('départ rapide, à plusieurs : créer une équipe, inviter une collègue, 
     await expect(n.getByTestId('team-control-word')).toBeVisible(ATTENTE);
     await expect(demande).toContainText((await n.getByTestId('team-control-word').innerText()).trim());
     await photo(c, 'eq-04-mots');
-    await photo(n, 'eq-04-mots-invitee');
     await demande.getByRole('button', { name: 'Faire entrer Nadia Leroy' }).click();
     await c.getByRole('button', { name: 'Oui, faire entrer' }).click();
     await expect(n.getByRole('heading', { name: 'Équipe « Projets communs »' })).toBeVisible(ATTENTE);

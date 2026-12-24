@@ -2,318 +2,353 @@
 
 [Retour au sommaire](README.md)
 
-Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
+Project OS s’utilise **sur votre PC**, même sans connexion à Internet. Il ne demande ni serveur, ni abonnement. L’assistant IA et le
+travail en équipe sont facultatifs.
 
 ## Installer sous Windows
 
-1. Double-cliquez sur le fichier d’installation que l’on vous a remis (`Project-OS-Setup-<version>.exe`). S’il vous a été
-   remis en plusieurs morceaux (`.part1`, `.part2`…) avec un fichier `assembler-installateur.cmd`, placez-les tous dans
-   un même dossier et double-cliquez `assembler-installateur.cmd` : il vérifie qu’aucun morceau ne manque, reconstitue
-   l’installateur et contrôle qu’il est intact.
-2. L’installateur **n’est pas signé** : si Windows affiche « Windows a protégé votre ordinateur », cliquez
-   **Informations complémentaires**, puis **Exécuter quand même**. L’installation se fait dans votre profil, sans
-   droits d’administrateur.
-3. Lancez « Project OS » depuis le menu Démarrer.
+1. Double-cliquez sur le fichier qu’on vous a remis : `Project-OS-Setup-<version>.exe`.
+2. Si Windows affiche « Windows a protégé votre ordinateur », cliquez **Informations complémentaires**, puis **Exécuter quand même**.
+3. Suivez l’assistant. Gardez l’installation pour votre compte : elle ne demande pas de droits d’administrateur.
+4. Lancez « Project OS » depuis le Bureau ou le menu Démarrer.
 
-**Pourquoi Windows affiche une alerte.** Windows avertit pour tout programme qui n’est pas signé par un éditeur
-reconnu. L’alerte ne dit donc rien du contenu du fichier. Installez seulement un fichier que vous a remis une personne
-de confiance.
+**Pourquoi cette alerte ?** Windows avertit pour tout programme qui n’est pas signé par un éditeur reconnu, comme celui-ci.
+Installez seulement un fichier remis par une personne de confiance.
 
-La désinstallation propose une case, décochée, pour effacer aussi les réglages du poste ; vos Espaces de travail et vos
-sauvegardes ne sont jamais touchés. Au démarrage, la nouvelle version rouvre seule le dernier Espace de travail utilisé et le met
-à jour si besoin : un Espace de travail mis à jour ne s’ouvre plus avec l’ancienne version.
+**Votre fichier est en plusieurs morceaux ?** Rangez dans un même dossier les morceaux (`.part1`, `.part2`…) et le fichier
+`assembler-installateur.cmd`. Double-cliquez sur ce fichier : il reconstitue l’installateur et vérifie qu’il est intact.
+
+### Installer une nouvelle version
+
+1. Faites une sauvegarde ([chapitre 2](02-espace-sauvegarde.md)).
+2. Quittez Project OS : menu **Fichier**, puis **Quitter**. La croix ne suffit pas (voir [Fermer Project OS](#fermer-project-os)).
+3. Lancez le nouvel installateur et acceptez de continuer. Il remplace l’installation et garde vos données.
+4. Relancez Project OS : il rouvre le dernier Espace de travail utilisé, et le met à jour si besoin.
+
+**À savoir :**
+
+- La version installée est affichée dans **Paramètres**, rubrique **Mises à jour**.
+- Un Espace de travail mis à jour ne s’ouvre plus avec une version plus ancienne de Project OS.
+- La désinstallation propose une case, décochée, pour effacer aussi les réglages et les clés gardées sur ce poste.
+  Vos Espaces de travail et vos sauvegardes ne sont jamais touchés.
 
 ## Premier lancement : créer un Espace de travail
 
-Au premier lancement, l’écran d’accueil s’affiche avec le bouton **Créer mon Espace de travail**. Aucune connexion n’est demandée.
+L’**Espace de travail** est le dossier de votre PC où sont rangés vos projets. Au premier lancement, l’accueil montre la carte
+**Créer mon Espace de travail**.
 
-![Écran d’accueil](images/01-accueil.webp)
+1. **Nom de l’Espace de travail** : gardez le nom proposé, ou écrivez le vôtre.
+2. **Votre nom** : écrivez votre prénom et votre nom, comme vos collègues les connaissent. Ils disent qui a fait quoi.
+3. **Mot de passe de l’Espace de travail** : choisissez-le, puis retapez-le dans **Confirmer le mot de passe**.
+4. Cliquez **Créer l’Espace de travail**. L’application s’ouvre sur **Mon travail**.
 
-Renseignez **Nom de l’Espace de travail** et **Votre nom** : écrivez votre prénom et votre nom tels que vos collègues les
-connaissent ; ils disent qui a fait quoi dans l’historique et dans les fichiers que vous échangez (modifiable plus tard par
-« Modifier mon nom »). Choisissez aussi le **Mot de passe de l’Espace de travail** et retapez-le dans **Confirmer le mot de passe**
-(notez-le sur papier : personne ne pourra le retrouver), puis cliquez **Créer l’Espace de travail**. Un dossier est proposé d’office pour
-ranger l’Espace de travail ; pour le changer, ouvrez **Changer l’emplacement** (replié), qui montre **Dossier de l’Espace de travail** et la
-case **Se souvenir sur ce poste**, décochée par défaut. Vous avez le dossier d’un projet ? Voir
-[Ouvrir le projet d’un dossier](08-documents-modeles.md#ouvrir-le-projet-dun-dossier). Vous changez de poste et vous avez une sauvegarde ? Le lien
-**Restaurer une sauvegarde…**, sous le bouton, reprend vos projets. Le mot de passe fait au moins **12 caractères**, comptés pendant la saisie (« 5 caractères sur 12 ») ; un mot de passe
-trop courant (« motdepasse2024 », « azertyuiop12 », une suite du clavier) est refusé, et un indicateur dit sa
-robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartable orage velours ») est la plus simple à
-retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de
-l’Espace de travail serait gardée (protégée par votre compte Windows) ; sur un poste qui ne sait pas la protéger, la case est désactivée et le mot de passe est demandé à chaque ouverture. Après trois essais manqués du mot
-de passe, l’ouverture impose une attente qui s’allonge à chaque nouvel échec. Ce mot de passe chiffre les données de vos projets (projets,
-actions, décisions, notes, journal). Il **ne chiffre pas tous les fichiers** du dossier de l’Espace de travail : les
-documents en cours, les pièces jointes et les fichiers échangés restent lisibles par qui ouvre ce dossier. Les anciennes
-versions, le son des réunions et les fichiers importés sont chiffrés. Pour les autres, activez le chiffrement du disque de Windows et ne rangez pas l’Espace de travail dans un dossier
-synchronisé. Un Espace de travail créé avant que Project OS ne protège les Espaces de travail n’est protégé qu’avec votre accord : à son
-ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un Espace de travail
-déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’Espace de travail apparaît
-dans la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
-ci-dessous). L’Espace de travail
-est détaillé au [chapitre 2](02-espace-sauvegarde.md).
+![Créer mon Espace de travail : nom, mot de passe et dossier](images/img-accueil.webp)
 
-À l’arrivée dans un Espace de travail neuf, une phrase propose une **clé de secours** à imprimer : **Créer la clé de secours…**, ou
-**Plus tard**. Cette feuille rouvre l’Espace de travail si vous oubliez son mot de passe (voir
-[Clé de secours à imprimer](02-espace-sauvegarde.md#clé-de-secours-à-imprimer)).
+**Le dossier.** Il est proposé d’office. Pour en choisir un autre, ouvrez **Changer l’emplacement**. Le dossier choisi doit être vide.
+Si un service en ligne le synchronise, comme OneDrive, l’accueil vous le dit et propose un dossier du PC. Pour garder le vôtre, cochez
+la case qui le confirme.
 
-Au premier lancement, le lien **J’ai déjà un Espace de travail**, **replié**, sert à ouvrir un Espace de travail existant (**Choisir le dossier
-d’un Espace de travail…** ou son chemin, puis **Ouvrir**). Une personne qui commence n’a pas besoin de l’ouvrir. Une fois un Espace de travail
-créé, le même lien s’appelle **Ouvrir un autre Espace de travail ou en créer un**.
+**La clé de secours.** À l’arrivée, une phrase propose **Créer la clé de secours…** ou **Plus tard**. C’est une feuille à imprimer :
+elle rouvre l’Espace de travail si vous oubliez le mot de passe. Voir le [chapitre 2](02-espace-sauvegarde.md).
+
+### Choisir le mot de passe
+
+- Il fait au moins **12 caractères**, comptés pendant la saisie (« 5 caractères sur 12 »). Un mot de passe trop courant est refusé.
+- Le plus simple à retenir est une **phrase de quatre mots** sans lien entre eux, comme « girafe cartable orage velours ».
+- Notez-le sur papier et gardez-le en lieu sûr : personne ne peut le retrouver à votre place.
+- **Se souvenir sur ce poste**, sous **Changer l’emplacement**, évite de le retaper. Ne cochez pas cette case sur un poste prêté ou partagé.
+
+**À savoir :** ce mot de passe chiffre les données de vos projets, les anciennes versions, le son des réunions et les fichiers importés.
+Les documents en cours, les pièces jointes et les fichiers échangés restent lisibles dans le dossier. Pour eux, activez le chiffrement
+du disque de Windows et ne choisissez pas un dossier synchronisé.
+
+### Vous avez déjà des projets
+
+| Ce que vous avez | Ce qu’il faut cliquer |
+|---|---|
+| Une sauvegarde | **Restaurer une sauvegarde…** ([chapitre 2](02-espace-sauvegarde.md)) |
+| Le dossier d’un projet | **Ouvrir le projet d’un dossier…** ([chapitre 8](08-documents-modeles.md)) |
+| Le dossier d’un Espace de travail | **J’ai déjà un Espace de travail**, puis **Choisir le dossier d’un Espace de travail…** |
+
+**À savoir :** pour le dossier d’un projet, créez ou ouvrez d’abord votre Espace de travail. Project OS vous demande le dossier juste après.
 
 ## Rouvrir son Espace de travail
 
-Aux lancements suivants, l’accueil montre **Mes Espaces de travail** : un clic sur votre Espace de travail l’ouvre. Son mot de passe est
-demandé, sauf si vous avez coché **Se souvenir sur ce poste**. La case **Afficher le mot de passe** montre ce que vous
-tapez. Après un mot de passe refusé, **Mot de passe oublié ?** explique quoi faire : personne ne peut retrouver ce mot de
-passe, ni l’application ni le service informatique. Si l’Espace de travail a une **clé de secours**, cette aide est proposée d’emblée :
-cliquez **J’ai ma clé de secours** et recopiez les mots de la feuille. Sinon, vérifiez les majuscules et la langue du clavier, ou restaurez une
-sauvegarde (**Restaurer une sauvegarde…**) avec son mot de passe, ou avec la clé de secours si elle a été faite après sa création. Au cinquième essai refusé, cette aide
-s’ouvre d’elle-même.
+Au lancement, Project OS rouvre le dernier Espace de travail utilisé. Il demande son mot de passe, sauf si vous avez coché
+**Se souvenir sur ce poste**.
 
-Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste ouverte jusqu’à ce que
-vous la fermiez ; les trois plus récentes sont affichées, les plus anciennes sont comptées. Les autres messages
-disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout fermer** les ferme ensemble.
+- **En ouvrir un autre** : cliquez sur son nom dans **Mes Espaces de travail**.
+- **La liste n’est pas là ?** Ouvrez le lien **Ouvrir un autre Espace de travail ou en créer un**.
+- **Retirer** enlève un Espace de travail de cette liste. Rien n’est effacé dans son dossier.
+
+### Mot de passe oublié
+
+1. Vérifiez les majuscules et la langue du clavier. **Afficher le mot de passe** montre ce que vous tapez.
+2. Ouvrez **Mot de passe oublié ?**. Ce lien apparaît après un refus, ou tout de suite si une clé de secours existe.
+3. Cliquez **J’ai ma clé de secours** et recopiez les mots de la feuille. Choisissez ensuite un nouveau mot de passe.
+4. Sans clé de secours, cliquez **Restaurer une sauvegarde…**. Il faut connaître le mot de passe de cette sauvegarde.
+
+**À savoir :** après plusieurs essais refusés, il faut attendre entre deux essais. L’attente s’allonge à chaque erreur, jusqu’à
+30 secondes.
+
+### Fermer Project OS
+
+Au départ, la croix de la fenêtre ne quitte pas l’application. Elle la range près de l’horloge de Windows, pour que vos rappels
+continuent d’arriver. Project OS démarre aussi avec votre session Windows.
+
+- **Revenir dans l’application** : cliquez sur son icône près de l’horloge.
+- **Quitter vraiment** : menu **Fichier**, puis **Quitter**. Ou un clic droit sur l’icône, puis **Quitter Project OS**.
+- **Changer ce comportement** : ouvrez **Rappels** et décochez **Garder Project OS dans la zone de notification et le lancer à l’ouverture
+  de session Windows**.
+
+Si une saisie n’est pas enregistrée quand vous quittez, une question vous laisse la continuer ou l’abandonner. Elle propose aussi de
+l’enregistrer quand c’est possible.
 
 ## L’écran d’arrivée : « Mon travail »
 
-À l’ouverture d’un Espace de travail — y compris au démarrage, quand l’application rouvre le dernier Espace de travail utilisé — vous
-arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même écran d’arrivée). Cet
-écran réunit ce qui demande votre attention dans vos projets actifs. En tête, la date et trois nombres au plus : ce qui
-est bloqué, en retard, à rendre aujourd’hui. Dessous, les **sept prochains jours** en cases, avec leurs échéances, leurs
-réunions et vos jours non travaillés ; cliquez un jour pour voir ce qui y tombe. Puis, en rouge avec une main, **ce qui est
-bloqué** : le projet, depuis quand, et le motif s’il a été écrit.
+**Mon travail** réunit ce qui demande votre attention dans tous vos projets actifs. C’est toujours le premier écran à l’ouverture.
 
-**Mon plan du jour** vient ensuite. C’est ce que vous choisissez de faire aujourd’hui, dans votre ordre. Il reste sur ce poste :
-personne d’autre ne le voit.
+- En haut : ce qui est bloqué, en retard ou à rendre aujourd’hui, puis les sept prochains jours.
+- Au milieu : **Mon plan du jour**, puis **À faire aujourd’hui** et **Plus tard cette semaine**.
+- À droite : vos réunions, vos décisions à prendre, vos jalons (les moments clés), ce que des collègues vous ont confié et
+  l’avancement de vos projets.
 
-- **Ajouter une tâche** : écrivez une phrase, puis Entrée. L’application reconnaît une date (« demain », « lundi », « le 12 janvier »,
-  « dans 3 jours », « fin du mois ») et une durée (« 30 min », « 1h30 »). Elle reconnaît aussi un projet (`#` et son nom ou son
-  code), un responsable (`@` et son nom) et `!haute`.
-- Ce qui est compris s’affiche sous la phrase. Un clic dessus laisse le mot dans le titre.
-- Sans projet, c’est une **tâche personnelle**. Avec un projet, la tâche est créée dans le projet, à votre nom.
-- Le bouton « … » d’une ligne la place demain ou un autre jour, la monte, la descend ou la retire du plan. Vous pouvez aussi la
-  faire glisser. La durée s’écrit au bout de la ligne ; le total est en haut.
-- Une tâche pas faite est encore là le lendemain, avec « prévu hier ».
+**Ce qui me concerne** montre les actions dont le champ « personne » porte votre nom et les réunions dont vous êtes participant.
+**Tous mes projets** montre tout. Si rien ne vous concerne, l’écran passe à **Tous mes projets** et vous le dit.
 
-**À faire aujourd’hui** vient après. La case devant un élément le termine. Son bouton « … » le met dans votre plan ou reporte son
-échéance. **Reporter les retards** donne une même échéance à tous les retards ; « Annuler » les remet. On y trouve : les éléments en retard, du plus ancien au plus récent, avec leur nombre de jours, puis
-ceux à rendre le jour même. Un élément bloqué n’y est pas répété. Juste dessous, **Plus tard cette semaine** donne la suite des sept jours, par date. Dans ces listes, le code du projet précède la
-référence (« SIRH · A-3 ») ; sans code, c’est le nom du projet. À droite (en dessous dans une petite fenêtre) ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
-**Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,
-des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)). **Mes projets** ferme la colonne : pour chaque projet
-actif, les éléments terminés, une barre, les blocages et les retards. Quand rien ne demande votre attention,
-une seule phrase le dit.
-Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
-être lu en entier est signalé en bas de page.
-« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
-dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que
-vos projets contiennent. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
-Plus bas, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
-projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
+![Mon travail : le plan du jour, les retards et la semaine](images/img-mon-travail.webp)
 
-![Mon travail](images/u3-02-mon-travail.webp)
+Le détail est au chapitre [Ma journée et rappels](21-ma-journee-rappels.md).
 
-Tant qu’aucun projet n’existe, l’écran affiche « Aucun projet pour l’instant » avec le bouton **Créer mon premier
-projet** ; ensuite, un nouveau projet se crée depuis Portefeuille › **Projets**.
-
-Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque famille peut être retirée (case à cocher) ou
-réordonnée (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
-fournie. « À faire aujourd’hui : bloqué et en retard » et « À faire aujourd’hui : cette semaine » règlent ces deux familles,
-affichées ensemble. Une famille retirée n’est plus comptée dans les cases des sept jours. « Mes projets » se retire et se déplace
-de même. **À faire aujourd’hui** reste toujours à gauche, quel que soit son rang.
-
-Une liste montre douze lignes au plus (trois pour les blocages) et propose **Voir les N éléments** : un dialogue
-liste alors **tous** les éléments de la catégorie, avec le périmètre rappelé en haut. Vous pouvez **rechercher**
-(par référence, titre ou nom de projet), **filtrer par projet**, puis **Réinitialiser les filtres**. Le total est
-toujours lisible : « 25 éléments » sans filtre, « 12 éléments affichés sur 25 » avec un filtre. Une recherche sans
-résultat dit « Aucun élément ne correspond aux filtres. » — distinct du « Aucun élément dans ce périmètre. » d’une
-liste réellement vide. Cliquez un élément pour ouvrir sa fiche dans son projet : le dialogue se ferme, le même
-chemin que les cartes du tableau de bord est suivi.
-
-![Dialogue complet d’un encart de « Mon travail »](images/ui-d-03-mon-travail-liste.webp)
+Tant que vous n’avez pas de projet, l’écran propose **Créer mon premier projet**. Ensuite, il vous demande une fois où garder une copie de
+l’Espace de travail (voir le [chapitre 2](02-espace-sauvegarde.md)).
 
 ## Les cinq parties de l’application
 
-L’application est rangée en **cinq parties**, choisies dans la barre de gauche, ou en haut dans une petite fenêtre (« Parties de l’application ») :
+L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujours à la même place.
 
-| Partie | Ce qu’on y trouve | Rubriques du menu de gauche |
+| Partie | Ce qu’on y trouve | Rubriques |
 |---|---|---|
-| **Ma journée** | Ce que vous faites aujourd’hui. C’est la partie ouverte à l’arrivée. | **Mon travail**, **Assistant IA**, puis **Projets en cours** (vos projets actifs, ouverts d’un clic) |
-| **Portefeuille** | Ce qui relie tous les projets. | groupe **Projets** : **Vue d’ensemble**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Liste des personnes**, **Équipe** (en construction) ; groupe **Réunions** : **Réunions**, **Enregistrements** |
-| **Projet** | Le projet ouvert, avec son propre menu. | **Projet ouvert** (son nom, **Changer de projet**), puis ses huit volets (**Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet**) ; seul le volet ouvert montre ses rubriques ([chapitre 4](04-projets-vues.md#le-menu-du-projet)) |
-| **Studio** | La façon de gérer les projets. | **Méthodes**, **Modèles de documents** |
-| **Paramètres** | L’application et ce qu’on y branche ; s’ouvre sur **Sauvegarde et restauration**. | groupe **Application** : **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** ; groupe **Services branchés** : **Services d’IA**, **Connecteurs**, **Import** ; groupe **Avancé** (réglages rares) : **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** |
+| **Ma journée** | Ce que vous faites aujourd’hui | **Mon travail**, **Assistant IA**, puis vos **Projets en cours** |
+| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
+| **Projet** | Le projet ouvert | **Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet** |
+| **Studio** | Votre façon de gérer les projets | **Méthodes**, **Modèles de documents** |
+| **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
 
-![Ma journée, la partie ouverte à l’arrivée](images/d348-01-ma-journee.webp)
+### La barre de gauche
 
-Le menu de gauche change avec la partie choisie : il ne montre que les rubriques de cette partie, dans l’ordre du tableau. Une
-rubrique ajoutée par une extension, que ce rangement ne connaît pas, va dans **Paramètres**, groupe **Autres rubriques** : elle
-n’est jamais perdue. Les menus ne se personnalisent plus : chaque rubrique a une seule place, la même pour tout le monde.
+Tout le menu tient dans une seule barre, à gauche de la page. De haut en bas :
 
-Le bouton **Menu**, en haut à gauche, masque ou montre le menu de gauche ; ce choix est retenu sur ce poste. Dans une fenêtre
-étroite ou au grand zoom, le menu se replie seul, les outils d’une page se rangent sous un bouton (**Outils**) et, au très grand
-zoom, les cinq parties se rangent sous un bouton qui porte le nom de la partie ouverte.
+- Le bouton à trois traits (**Menu**), à côté du nom « Project OS », masque la barre pour élargir la page. Votre choix est retenu sur ce
+  poste.
+- **Rechercher ou demander** trouve un écran, un geste ou un contenu : voir [Chercher partout](#chercher-partout).
+- **Ma journée**, **Portefeuille** et **Projet**, puis **Rappels** avec le nombre de rappels du jour.
+- Les rubriques de la partie ouverte. Cette zone défile si elle est longue.
+- **Studio**, **Paramètres** et **Aide**.
+- Le nom de l’Espace de travail, avec **Changer** pour en ouvrir un autre. Votre nom, avec **Modifier** pour le corriger.
 
-![Portefeuille : les projets, les demandes, les décisions, les personnes et les réunions](images/d348-02-portefeuille.webp)
+Quand vous revenez dans une partie, vous retrouvez le dernier écran que vous y aviez ouvert. Après une fermeture complète, l’application
+s’ouvre de nouveau sur **Mon travail**.
 
-**Le projet ouvert.** Sans projet ouvert, la partie **Projet** affiche **Choisir un projet** : la liste de vos projets actifs
-(« Aucun projet actif. » s’il n’y en a pas encore) et le bouton **Tous les projets**, qui mène à la rubrique **Projets** du
-portefeuille. Ouvrir un projet, d’où que ce soit (**Projets en cours** de « Ma journée », rubrique **Projets**, résultat de
-recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le haut du menu rappelle le projet ouvert ;
-**Changer de projet** revient au choix d’un projet. Le menu du projet est décrit au [chapitre 4](04-projets-vues.md#le-menu-du-projet).
+### Dans une petite fenêtre
 
-![Un projet ouvert et son menu](images/d348-03-projet-menu.webp)
+Le menu se partage en deux quand la fenêtre est petite, quand vous agrandissez l’affichage ou quand vous masquez la barre :
 
-**Retour au dernier écran.** Chaque partie garde, pendant la session, le dernier écran que vous y avez ouvert : passer de la
-rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture
-complète de l’application, vous arrivez de nouveau sur **Mon travail**.
+- Les cinq parties, la recherche et **Rappels** passent en haut de l’écran.
+- Les rubriques sont repliées. Le bouton à trois traits (**Menu**) les montre à gauche, puis les masque.
+- Dans une fenêtre étroite, le menu s’ouvre par-dessus la page. **Échap** ou un clic à côté le referme.
+- Au très grand zoom, les cinq parties se rangent sous un bouton qui porte le nom de la partie ouverte.
 
-**Le reste de la barre de gauche.** En haut, le bouton **Rechercher ou demander**
-([voir « Chercher partout »](#chercher-partout)). Sous les parties **Ma journée**, **Portefeuille** et **Projet**, le bouton **Rappels**
-montre le nombre de rappels du jour. En bas, toujours visibles : **Studio**, **Paramètres** et **Aide**, puis le nom de l’Espace de
-travail (**Changer** en ouvre un autre) et le vôtre (**Modifier** change votre nom). Chaque entrée du menu porte une petite icône, à
-côté de son libellé ; la couleur ne remplace jamais le texte. Dans une petite fenêtre, les cinq parties, la recherche et
-**Rappels** sont dans une barre en haut ; le nom de l’Espace de travail est alors en tête du menu, et le bouton du bas dit
-**Changer d’Espace de travail**.
+### Portefeuille
 
-Sur une fenêtre étroite (moins d’environ 720 px de large), la barre latérale se replie derrière un bouton **Menu**
-en haut du contenu : ouvrez-le (ou appuyez sur Entrée) pour déplier le menu par-dessus la page ; **Échap** ou un
-clic sur le voile grisé le replie. Les tableaux larges défilent dans leur cadre, sans rapetisser le texte.
+Cette partie montre tous vos projets à la fois. Le [chapitre 7](07-portefeuille.md) la décrit. Les rubriques à connaître d’abord :
 
-**Aide** ouvre ses pages sans changer de partie : **Pour commencer** (les cinq parties et le menu du projet, en quelques
-lignes), **Comment faire…** (les tâches de base, pas à pas), **Les fonctions principales** (où trouver les fonctions les plus
-utiles, avec un bouton **Y aller**), **Comprendre les champs**, **Raccourcis**, **Guide complet**, **Nouveautés** (ce qui a changé
-d’une version à l’autre) et **Logiciels libres**. L’Aide s’ouvre sur la page qui répond à la rubrique d’où vous venez.
+- **Projets** : la liste de vos projets, où vous en créez un nouveau.
+- **Toutes les tâches** : un seul Kanban pour les tâches de tous vos projets actifs. Filtrez-le par projet, responsable ou échéance.
+- **Équipe** : créez une équipe, invitez vos collègues et partagez des projets avec eux ([chapitre 17](17-equipe.md)).
+- **Réunions** et **Enregistrements** : ceux de tous vos projets, réunis ([chapitre 9](09-reunions-enregistrements.md)).
 
-![Aide, ouverte depuis « Réunions » : la fiche « Préparer une réunion »](images/s-02-aide-pour-commencer.webp)
+### Projet
+
+Cette partie montre le projet ouvert et son menu de huit volets. Seul le volet ouvert montre ses rubriques.
+
+- Ouvrir un projet, d’où que ce soit, vous amène ici.
+- **Changer**, à côté du nom du projet, revient à la page **Choisir un projet**.
+- **Tous les projets**, sur cette page, mène à la liste complète.
+
+Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 ### Studio et Paramètres
 
-**Studio** réunit ce qui règle la façon de gérer les projets : les **Méthodes** ([chapitre 3](03-methodes-studio.md)) et les
-**Modèles de documents** ([chapitre 8](08-documents-modeles.md)).
+**Studio** contient les **Méthodes** ([chapitre 3](03-methodes-studio.md)) et les **Modèles de documents**
+([chapitre 8](08-documents-modeles.md)).
 
-![Studio : méthodes et modèles de documents](images/d348-02-studio.webp)
+**Paramètres** s’ouvre sur **Sauvegarde et restauration**. Ses rubriques sont en trois groupes :
 
-**Paramètres** réunit les réglages de l’application et de ce poste : services d’IA et connecteurs
-([chapitre 12](12-connecteurs-assistants.md)), extensions ([chapitre 11](11-extensions.md)), import
-([chapitre 10](10-import.md)), dossiers et partage ([chapitre 8](08-documents-modeles.md),
-[chapitre 16](16-partage-de-projet.md)), sauvegarde ([chapitre 2](02-espace-sauvegarde.md)), jours de travail, coffre à mots
-de passe, journal.
+| Groupe | Rubriques | Pour en savoir plus |
+|---|---|---|
+| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md) |
+| **Services branchés** | **Services d’IA**, **Connecteurs**, **Import** | [12](12-connecteurs-assistants.md), [10](10-import.md) |
+| **Avancé** | **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** | [11](11-extensions.md), [16](16-partage-de-projet.md), [8](08-documents-modeles.md) |
 
-![Paramètres, rangés en trois groupes](images/d348-02-parametres.webp)
+### Aide
 
-### Thème : clair, sombre ou comme le système
+**Aide** s’ouvre sur la page qui correspond à l’écran d’où vous venez. Ses onglets :
 
-La rubrique **Apparence** (partie **Paramètres**, groupe **Application**) propose trois choix : **Clair** (par défaut),
-**Sombre** et **Comme le système** (l’application suit le thème de votre ordinateur, y compris s’il change pendant que vous
-travaillez). Le choix s’applique tout de suite et est **gardé sur ce poste** : il ne change pas vos données. Si l’application
-est ouverte dans deux fenêtres sur ce poste, l’autre fenêtre suit le changement. Les pages de document (aperçus, images de
-diapositives) restent claires dans le thème sombre : c’est la page, pas l’interface.
+| Onglet | Ce qu’il contient |
+|---|---|
+| **Pour commencer** | Les cinq parties et le menu du projet, en quelques lignes |
+| **Comment faire…** | Les gestes courants, pas à pas |
+| **Les fonctions principales** | Où se trouve chaque fonction, avec un bouton **Y aller** |
+| **Comprendre les champs** | Le sens des mots et des champs |
+| **Raccourcis** | Tous les raccourcis clavier |
+| **Guide complet** | Ce guide |
+| **Nouveautés** | La version installée et ce qu’elle apporte |
+| **Logiciels libres** | Les composants libres utilisés |
 
-*Limite connue* : au démarrage, la fenêtre peut s’afficher un très bref instant sur fond clair avant que le thème sombre ne
-s’applique (le fond de la fenêtre native est fixe).
+En bas de l’Aide, **Autres gestes** contient **Exporter le journal technique**, utile si l’on vous le demande pour un dépannage.
 
-### Taille du texte
+![Aide, onglet « Comment faire… » : la fiche « Préparer une réunion » dépliée](images/img-aide.webp)
 
-Dans la même rubrique **Apparence**, **Taille du texte** propose **Normale**, **Grande** et **Très grande**. Le choix
-s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fenêtre, et pas seulement le texte : **Ctrl** et **+**,
-**Ctrl** et **-**, puis **Ctrl + 0** pour revenir (menu **Affichage**).
+### Les messages en bas à droite
+
+L’application vous répond par de petits messages, en bas à droite.
+
+- Une erreur reste affichée jusqu’à ce que vous la fermiez.
+- Une réussite disparaît seule. Si elle porte un bouton **Annuler**, elle reste au moins dix secondes.
+- Dès deux messages, **Tout fermer** les ferme ensemble.
+
+### Thème et taille du texte
+
+Ces réglages sont dans **Paramètres**, rubrique **Apparence**. Ils s’appliquent tout de suite et restent sur ce poste.
+
+- **Thème** : **Clair** (au départ), **Sombre** ou **Comme le système**, qui suit le réglage de Windows.
+- **Taille du texte** : **Normale**, **Grande** ou **Très grande**.
+
+![Paramètres, rubrique Apparence : le thème et la taille du texte](images/img-parametres.webp)
+
+Pour agrandir toute la fenêtre, utilisez **Ctrl** et **+**, ou **Ctrl** et **-**. **Ctrl + 0** revient à la taille réelle.
+
+**À savoir :** les pages de document restent claires dans le thème sombre.
 
 ### Raccourcis clavier
 
 | Touches | Effet |
 | --- | --- |
 | Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
-| Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
-| Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
-| Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre du menu |
-| Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir une rubrique de son menu, dans l’ordre |
-| Ctrl + / | Voir tous les raccourcis, sans quitter l’écran |
+| Ctrl + N | Créer un projet dans **Projets**, ou un élément dans un projet ouvert |
+| Ctrl + S | Enregistrer la saisie en cours, mais jamais une décision, un visa (l’avis d’un relecteur) ou un vote |
+| Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
+| Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |
+| Ctrl + / | Voir et chercher tous les raccourcis, sans quitter l’écran |
+| Échap | Fermer la fenêtre ou le menu ouvert |
 
-Sur un clavier français, **Ctrl + /** se fait avec **Ctrl + Maj + :** ou avec la touche **/** du pavé numérique. La liste
-complète est aussi dans l’**Aide**, onglet **Raccourcis**.
+**À savoir :** sur un clavier français, **Ctrl + /** se fait avec **Ctrl + Maj + :** ou avec la touche **/** du pavé numérique.
 
 ## Chercher partout
 
-Le bouton **Rechercher ou demander**, en haut de la barre de gauche, ouvre une petite fenêtre ; la combinaison
-**Ctrl + K** (**Cmd + K** sur Mac) fait de même. Écrivez ce que vous voulez **faire** ou ce que vous **cherchez**.
+**Rechercher ou demander** trouve un écran, un geste ou un contenu dans tous vos projets. Cliquez ce bouton, ou faites **Ctrl + K**.
 
-- **Aller à.** En tête de la liste, les gestes qui répondent à ce que vous avez écrit, trouvés sans IA : « ajouter une
-  tâche », « budget », « note de cadrage », « faire une sauvegarde », « brancher l’assistant »…
-  Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › RAID ») ; un clic ou **Entrée** y va. Dans un projet
-  ouvert, les gestes du projet viennent d’abord ; ailleurs, les pages de l’application.
-- **Aide.** Les fiches « Comment faire… » de l’Aide qui répondent sont proposées aussi, sous la forme « Aide : Ajouter
-  une tâche (une action) » : un clic ouvre l’Aide sur cette fiche. Écrire « aide » mène à l’Aide.
-- **Demander à l’assistant.** Quand l’assistant IA est branché, le bouton **Demander à l’assistant : « … »** recopie ce
-  que vous avez écrit dans la rubrique **Assistant IA** : vous relisez la question et voyez ce qui part avant de l’envoyer.
-  Rien n’est envoyé tout seul.
+1. Écrivez ce que vous voulez **faire** ou ce que vous **cherchez**, en deux lettres au moins.
+2. Cliquez la ligne voulue. Au clavier, choisissez-la avec les flèches **↑** et **↓**, puis appuyez sur **Entrée**.
 
-Les éléments trouvés apparaissent ensuite, rangés par famille —
-**Projets**, **Éléments**, **Réunions**, **Commentaires**, **Cases à cocher**, **Documents**, **Pièces jointes**. Un élément est tout ce qui a une fiche (action, décision, risque, marché, carte du tableau…) ; son type est
-écrit sur la ligne.
+**Échap** ferme la fenêtre. Pendant que vous écrivez un commentaire ou un texte long, utilisez le bouton plutôt que **Ctrl + K**.
 
-- **Ce qui est cherché.** Un projet : son nom, son code, sa description. Un élément : son titre, sa référence, sa description,
-  son responsable et ses autres champs texte (le numéro d’un marché, par exemple « 2026-DSI-014 », une référence…). Une réunion : son titre, sa référence, son type, ses notes générales et les points de son ordre du jour (titre et
-  notes) — les comptes rendus ne sont pas cherchés. Un commentaire : son texte (jamais le nom de son auteur) ; la ligne
-  dit « sur l’élément « … » » et un clic ouvre sa fiche ; un commentaire supprimé ne se trouve plus, un commentaire modifié se
-  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur l’élément « … » », un clic ouvre sa fiche, et que la case soit cochée ou non ne change rien. Un document : le texte de **chacune de ses versions**, pas seulement de la dernière (le texte d’un **PDF** importé compris ; un PDF fait d’images scannées, protégé par un mot de passe ou illisible est gardé sans texte, et la note de sa version le dit), avec son titre pour aider (le titre ne fait pas trouver une version à lui seul) ; une ligne par version trouvée, qui dit « Version 1 · 1 visa sur 1 » : le numéro de la version et le décompte des visas de **cette** version (« aucun circuit de visa » s’il n’y en a pas), jamais « validé » — une phrase changée en version 2 se retrouve ainsi sur la version 1 qui la portait. Une pièce jointe d’un élément ou d’une réunion : son nom tout de suite, et son texte (PDF, Word, Excel, PowerPoint, OpenDocument, courriel, texte brut…) une fois lu, quelques instants après l’ouverture de l’Espace de travail ; la ligne dit « sur l’élément « … » » ou « sur la réunion « … » », et un clic ouvre sa fiche ou la réunion. Ce texte est lu en mémoire seulement, jamais recopié dans vos fichiers. La rubrique **Documents** d’un projet garde sa propre recherche, sur la dernière version ; les enregistrements et leurs transcriptions, les noms de colonnes,
-  les étiquettes et les modèles de carte ne sont pas cherchés.
-- **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
-  description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
-  (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien
-  d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
-- **Trouver sans rien taper.** Quatre listes sous le champ gardent un type, un statut (**À faire ou en cours**, **Bloqué**,
-  **En retard**, **Terminé**), un responsable ou une date. Elles se combinent entre elles et avec les mots tapés. **Plus de
-  critères** ajoute le projet et les mots à écarter. Chaque ligne montre ce qui bloque, le retard, la date et la personne.
-  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions.
-- **Enregistrer une recherche.** **Enregistrer cette recherche** la garde sous le nom de votre choix, sur cet Espace de travail.
-  À l’ouverture, la fenêtre montre vos recherches et quatre recherches prêtes, comme **Ce qui est bloqué**. « Moi » désigne
-  toujours la personne qui utilise l’application. 40 recherches au plus.
-- **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Sous **Plus de critères**, après les résultats, les
-  deux cases **Chercher aussi dans les éléments archivés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
-  porte le mot **Archivée** ou **Dans la corbeille**. La première case ajoute aussi les versions d’un document archivé, la seconde
-  celles d’un document supprimé. Cliquer un résultat de la corbeille ou des archivées ouvre l’élément sans rien restaurer ni désarchiver : la restauration reste le geste de la rubrique **Éléments supprimés** ou de la liste des projets supprimés. Rien
-  n’est jamais effacé pour de bon.
-- **L’ordre.** **Les plus utiles d’abord** (un mot trouvé dans le titre passe avant un mot trouvé dans la description, un mot
-  entier avant un morceau de mot, puis le plus récemment modifié), **Les plus récents**, **Par projet**, **Par titre**, **Par échéance**.
-- **Ouvrir un résultat.** Un clic, ou **Entrée** sur la ligne choisie avec les flèches **↑** et **↓**, ouvre la fiche, la
-  réunion (rubrique **Réunions** du projet), le projet, ou pour un document la rubrique **Documents** de son projet, et ferme la fenêtre. **Échap** ferme sans rien faire et rend le
-  clavier à l’endroit d’où vous veniez. Si un formulaire est commencé et pas enregistré (par exemple une méthode en brouillon dans le
-  Studio), l’ouverture est refusée avec une phrase (« Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat. ») plutôt que de le
-  perdre. **Ctrl + K** n’est pas pris dans un commentaire ou un champ de texte long, ni quand une autre fenêtre est
-  ouverte : le bouton **Rechercher ou demander** reste le chemin sûr.
-- **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
-  bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Seules les recherches que vous
-  enregistrez sont gardées** : pas de recherches récentes, et la fenêtre se rouvre vide.
-- **Les grands Espaces de travail.** Quelques secondes après l’ouverture d’un Espace de travail, Project OS prépare un index de tout le texte cherché,
-  gardé en mémoire seulement (rien n’est ajouté à vos fichiers, et il disparaît à la fermeture) : une recherche répond alors en
-  quelques centièmes de seconde, même sur des dizaines de milliers d’éléments. Il suit chaque modification aussitôt : la
-  recherche est toujours à jour. Une recherche faite seulement de mots de deux lettres relit les projets, comme avant. La
-  recherche s’arrête à 5 000 lignes qui correspondent : elle le dit (« Affinez votre recherche pour voir la suite. »).
+### Ce que la fenêtre propose
+
+- **Aller à** : les écrans et les gestes qui répondent à vos mots, six au plus. Chaque ligne dit où elle mène.
+  Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
+- **Aide** : les fiches pas à pas, sous la forme « Aide : … ».
+- **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
+- **Les contenus trouvés**, rangés par famille. Un élément montre son statut, sa date, son responsable et ce qui le bloque.
+
+![Recherche « budget » : un geste, un écran, l’aide, puis les éléments](images/img-recherche.webp)
+
+### Ce qui est cherché
+
+| Famille | Ce qui est lu |
+|---|---|
+| **Projets** | Le nom, le code, la description et les textes de la fiche |
+| **Éléments** | Le titre, la référence, la description, le responsable et les autres champs de texte |
+| **Réunions** | Le titre, la référence, le type, les participants, l’ordre du jour et les notes générales |
+| **Commentaires** | Le texte du commentaire |
+| **Cases à cocher** | Le texte de chaque case, cochée ou non |
+| **Documents** | Le texte de chaque version, pas seulement de la dernière |
+| **Pièces jointes** | Le nom, puis le texte du fichier peu après l’ouverture de l’Espace de travail |
+
+Un élément est tout ce qui a une fiche : une action, une décision, un risque, un marché.
+
+**À savoir :**
+
+- Tous les mots tapés doivent se trouver. Les accents et les majuscules ne comptent pas, et un morceau de mot suffit.
+- Un document trouvé montre sa version et ses visas, par exemple « Version 1 · 1 visa sur 1 ».
+- Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
+- Un PDF fait d’images scannées n’a pas de texte à chercher.
+- Les enregistrements, leurs transcriptions et les étiquettes ne sont pas cherchés.
+- Les demandes reçues se cherchent dans **Portefeuille**, rubrique **Demandes**.
+
+### Filtrer et trier
+
+Quatre listes, sous le champ, gardent un **type**, un **statut**, un **responsable** ou une **échéance**. Elles se combinent, et
+fonctionnent même sans taper un mot.
+
+- Les statuts proposés sont **À faire ou en cours**, **Bloqué**, **En retard** et **Terminé**.
+- Le responsable peut être **Moi**, **Sans responsable** ou une personne.
+- **Plus de critères**, après les résultats, ajoute **Projet** et **Sans les mots**.
+- **Ordre des résultats**, au même endroit, range par utilité, date, projet, titre ou échéance.
+- Au même endroit, cochez **Chercher aussi dans les éléments archivés** ou **Chercher aussi dans la corbeille**.
+  Ouvrir un tel résultat ne le restaure pas.
+- **Tout effacer** retire tous les critères. **Voir la suite**, en bas, montre les résultats suivants.
+
+**À savoir :** dès qu’une des quatre listes est réglée, ou qu’un mot est écarté, seuls des éléments et des réunions sont montrés.
+
+### Garder une recherche
+
+1. Tapez vos mots et choisissez vos critères.
+2. Cliquez **Enregistrer cette recherche**, donnez-lui un nom, puis cliquez **Enregistrer**.
+3. Retrouvez-la sous **Mes recherches**, dès l’ouverture de la fenêtre.
+
+Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes éléments en retard**, **À faire dans les 7 jours** et
+**Ouverts sans responsable**.
+
+**À savoir :**
+
+- Vous pouvez renommer ou supprimer vos recherches. Un Espace de travail en garde 40 au plus.
+- Une recherche que vous n’enregistrez pas n’est pas gardée.
+- **Moi** désigne toujours la personne qui utilise l’application.
+- Si vous avez une saisie non enregistrée, terminez-la ou annulez-la avant d’ouvrir un résultat.
 
 ## Créer un premier projet
 
-1. **Nouveau projet** (en haut de la rubrique **Projets** de la partie **Portefeuille** ; ou **Créer mon
-   premier projet** tant qu’aucun projet n’existe).
-2. Choisissez une méthode (**Méthode simple** est présélectionnée). Chaque méthode est présentée en une phrase ; **Voir le
-   détail**, sous la méthode choisie, dit ce qu’elle contient (types d’éléments, vues, étapes). Méthodes fournies :
-   - **Méthode simple** : actions, décisions, réunions, sans étape imposée ;
-   - **Méthode par phases** : étapes Cadrage → Réalisation → Clôture, livrables et jalons ;
-   - **Méthode vierge** : aucune étape imposée, à compléter ;
-   - **Tableau libre** : un tableau Kanban dont vous créez vous-même les colonnes, sans étapes imposées.
+1. Dans **Portefeuille**, ouvrez **Projets**, puis cliquez **Nouveau projet**. Pour le tout premier, **Mon travail** propose aussi
+   **Créer mon premier projet**.
+2. Choisissez une méthode. **Méthode simple** est déjà choisie, et **Voir le détail** montre ce qu’elle contient.
+3. Cliquez **Continuer**, puis écrivez le **Nom du projet**. Avec les quatre méthodes ci-dessous, lui seul est obligatoire.
+4. Si la méthode les propose, indiquez le responsable et la date de fin.
+5. Cliquez **Créer le projet**.
 
-   Ces méthodes sont des points de départ, pas des règles : vous pouvez les copier et les modifier (chapitre 3).
+Le projet s’ouvre sur son **Tableau de bord**. Tant qu’il est vide, un cadre **Commencez par** propose trois gestes : ajouter un
+élément, planifier une réunion, compléter la fiche du projet.
 
-![Choix de la méthode](images/02-choix-methode.webp)
+| Méthode | Pour quoi faire |
+|---|---|
+| **Méthode simple** | Suivre des actions, des décisions et des réunions, sans étape imposée |
+| **Méthode par phases** | Avancer par étapes, du cadrage à la réalisation puis à la clôture, avec des livrables et des jalons |
+| **Méthode vierge** | Partir d’une base sans étape imposée, à compléter vous-même |
+| **Tableau libre** | Créer vous-même les colonnes d’un tableau Kanban |
 
-3. **Continuer**, puis **Nom du projet** : le nom seul suffit.
-4. Facultatif : le responsable et la date de fin, affichés directement. La **Description** et les autres champs de la
-   fiche du projet (objectif, contexte…) sont sous **Compléter le cadrage maintenant (facultatif)** : vous pouvez aussi les
-   remplir plus tard dans la **Fiche projet**. **Paramètres avancés** garde le **Code du projet** et la **Version de la
-   méthode**.
-5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
-   exemple « Méthode simple · v1.10.0 »). Le projet reste sur cette version tant que vous n’acceptez pas un changement de version.
-   Tant que le projet est vide, le tableau de bord propose **Commencez par** : ajouter un premier élément, planifier
-   une réunion, compléter la fiche du projet.
+![Nouveau projet : quatre méthodes proposées, « Méthode simple » déjà choisie](images/img-nouveau-projet.webp)
+
+**À savoir :**
+
+- **Plus de méthodes prêtes à l’emploi**, sous ces quatre choix, en propose d’autres. Le bouton devient alors **Ajouter la méthode et
+  continuer**, et l’écran peut demander quelques informations de plus.
+- Vous pouvez aussi copier et adapter une méthode ([chapitre 3](03-methodes-studio.md)).
+- **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
+  dans la **Fiche projet**.
+- **Paramètres avancés** contient le **Code du projet** et la **Version de la méthode**.
+- **Autres façons de créer**, dans la rubrique **Projets**, propose un tableau seul, un modèle, la copie d’un projet ou le dossier
+  d’un projet.
+- Le projet garde la même version de sa méthode tant que vous n’acceptez pas un changement de version.
 
 La suite : [projets, actions et vues](04-projets-vues.md).
