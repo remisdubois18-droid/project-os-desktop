@@ -836,3 +836,45 @@ Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez 
   « Administration » ni « Réunion — résumé ». Il ne couvre pas la transcription audio, qui a son propre accord.
 - **Sans assistant, rien ne change.** Aucune IA n’est nécessaire ; tout le reste de l’application fonctionne sans
   connexion.
+
+## Google Agenda, Google Drive et dossiers Nextcloud
+
+Ces connexions ont été essayées sur des serveurs simulés, jamais avec un vrai compte. Elles restent sur ce poste et ne servent
+qu’à vous.
+
+**Relier un compte Google.** Demandez d’abord un identifiant d’application à l’administrateur Google de votre organisation :
+Project OS n’en fournit aucun. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis choisissez **Un compte Google**.
+Saisissez l’identifiant et le code secret reçus. Choisissez ce que Project OS pourra faire :
+
+- **Google Agenda** : lire votre agenda, ou le lire et y écrire. L’écriture sert seulement à l’agenda dans les deux sens.
+- **Google Drive** : seulement les fichiers que Project OS y dépose, ou tout votre Drive et vos Drive partagés. Le second choix
+  demande souvent l’accord de votre administrateur.
+
+La page **À demander à l’administrateur Google** liste ce qu’il doit régler. Créez le compte, puis cliquez sur **Se connecter** :
+votre navigateur s’ouvre chez Google. Laissez cochées les cases demandées. Votre mot de passe Google n’est jamais saisi dans
+Project OS.
+
+**Proposer des réunions.** Cliquez sur **Voir mes agendas**, choisissez un agenda et une période, puis le fichier du relevé.
+Les événements privés sont écartés. Cochez les réunions à garder, puis acceptez : rien n’entre dans le projet avant.
+
+**Relier un dossier Nextcloud ou WebDAV.** Choisissez **Un dossier Nextcloud ou WebDAV**. Dans Nextcloud, l’adresse se trouve dans
+**Fichiers**, puis **Paramètres**. Créez un mot de passe d’application dans la page **Sécurité** : c’est celui-là qu’il faut
+saisir. Il reste dans le coffre de ce poste.
+
+**Déposer un document.** Cliquez sur **Voir mes documents** et ouvrez le dossier voulu. Choisissez le projet et le document, puis
+**Voir ce qui sera déposé**. Cochez votre accord et cliquez sur **Déposer**. Un fichier du même nom n’est jamais remplacé.
+L’historique du projet garde le nom du fichier et du dossier.
+
+**Reprendre un fichier.** Cliquez sur **Reprendre sur ce poste** et choisissez où l’enregistrer. Un document Google se reprend en
+Word, Excel, PowerPoint ou PDF. Windows traite ce fichier comme venu d’Internet : Word l’ouvre en mode protégé.
+
+**Se déconnecter.** **Déconnecter** efface l’accès de ce poste et demande à Google de l’annuler. **Retirer** enlève aussi la
+connexion. Rien n’est supprimé dans Drive ni sur le serveur.
+
+**Limites.**
+
+- 50 Mo au plus par fichier. Google limite à 10 Mo la reprise d’un de ses documents.
+- La liste « Partagés avec moi » de Drive n’est pas montrée.
+- Avec « Seulement les fichiers que Project OS y dépose », vos dossiers Drive restent invisibles. Le dépôt va dans « Mon Drive »,
+  et Project OS ne voit pas si un de vos propres fichiers porte déjà ce nom.
+- Si votre organisation garde l’application Google en mode « Test », la connexion est à refaire tous les 7 jours.

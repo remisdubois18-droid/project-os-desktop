@@ -651,6 +651,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Google Agenda, Google Drive et dossiers Nextcloud se relient depuis « Connecteurs ». Proposez des réunions à un projet, déposez un document
+  après un aperçu, reprenez un fichier. Votre organisation doit d’abord déclarer l’application chez Google. Essayé seulement sur des serveurs simulés.
 
 ## 0.9.0
 
