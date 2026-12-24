@@ -11,6 +11,8 @@ import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
 
 const CAPTURES = process.env.D600_CAPTURES;
+/** L'application installée ignore `PROJECT_OS_FAKE_NOTIFICATION` (comme dans `rappels.spec.ts`) : le reste du parcours y est joué, sans lire de notification. */
+const SANS_DOUBLE_NOTIFICATION = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
 
 test('D-602 : poser, recevoir, reporter et retirer un rappel', async () => {
   test.setTimeout(180_000);
@@ -72,9 +74,11 @@ test('D-602 : poser, recevoir, reporter et retirer un rappel', async () => {
     await page.reload();
     await partie(page, 'Ma journée');
     await expect(page.getByText('Rappel : Appeler le fournisseur')).toBeVisible();
-    await expect.poll(() => demandes().length).toBe(1);
-    expect(demandes()[0]).toContain('1 rappel pour maintenant');
-    expect(demandes()[0]).not.toContain('fournisseur');
+    if (!SANS_DOUBLE_NOTIFICATION) {
+      await expect.poll(() => demandes().length).toBe(1);
+      expect(demandes()[0]).toContain('1 rappel pour maintenant');
+      expect(demandes()[0]).not.toContain('fournisseur');
+    }
     await page.reload();
     await partie(page, 'Ma journée');
     await page.getByTestId('reminders-button').click();
@@ -82,7 +86,7 @@ test('D-602 : poser, recevoir, reporter et retirer un rappel', async () => {
     await expect(vos.locator('[data-reminder-due="true"]')).toHaveCount(1);
     await expect(vos).toContainText('Maintenant');
     await capture('rappels-panneau');
-    expect(demandes()).toHaveLength(1);
+    if (!SANS_DOUBLE_NOTIFICATION) expect(demandes()).toHaveLength(1);
 
     // Plus tard, puis Fait, défait par « Annuler ».
     await vos.locator('[data-reminder-due="true"]').getByRole('button', { name: /^Plus tard/ }).click();
