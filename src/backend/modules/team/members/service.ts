@@ -140,8 +140,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const addedAt = new Map<string, string>();
   for (const op of membership.ops()) for (const act of op.acts) if ((act.kind === 'open' || act.kind === 'device-add') && !addedAt.has(act.device.id)) addedAt.set(act.device.id, instantOf(op.stamp));
   const members = state.listMembers().filter((m) => !m.removed);
-  const { state: keys } = membership.identityState();
-  const relink = keys === 'none' ? 'missing' : keys === 'damaged' ? 'damaged' : null;
+  const relink = membership.relink();
   const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
   const shared = state.listProjects().map((project) => ({ project, access: new Map(members.map((m) => [m.id, state.accessOf(project, m.id)])) })).filter(({ access }) => admin || access.get(memberId)?.kind !== 'none');
@@ -155,6 +154,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     name: state.name,
     admin,
     relink,
+    closable: membership.isAlone(),
     members: members
       .map((m) => ({
         id: m.id,

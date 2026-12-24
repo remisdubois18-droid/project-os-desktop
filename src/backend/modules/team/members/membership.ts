@@ -239,6 +239,17 @@ export class Membership {
     return self ? readIdentity(this.secrets, self.team_id, self.device_id) : { state: 'none' };
   }
 
+  /** Dans l'équipe, mais sans clés : base remise d'un autre ordinateur, coffre vidé (`missing`) ou abîmé (`damaged`). `null` : il les a, ou le coffre ne peut pas le dire. */
+  relink(): 'missing' | 'damaged' | null {
+    const { state } = this.identityState();
+    return state === 'none' ? 'missing' : state === 'damaged' ? 'damaged' : null;
+  }
+  /** Aucun autre ordinateur dans l'équipe, ni deux à départager. Une personne sans ordinateur n'y compte pas. */
+  isAlone(): boolean {
+    const state = this.state();
+    return state !== null && this.rivals().length === 0 && state.listDevices().every((d) => d.removed || d.device.id === this.self()!.device_id);
+  }
+
   /** Clés de cet ordinateur, ou une erreur que la personne peut comprendre. */
   identity(): DeviceIdentity {
     const found = this.identityState();

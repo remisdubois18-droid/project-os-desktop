@@ -116,6 +116,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
   const review = useReview();
   const exchange = useExchange(team);
   const place = exchange.data?.place ?? null;
+  const toCheck = review.data?.total ?? 0;
   const linked = team.relink === null;
   // Tant que cet ordinateur n'est pas relié, aucun geste d'équipe ne passerait : la page montre, sans rien proposer d'autre que de le relier.
   const shown = linked ? team : { ...team, admin: false };
@@ -128,10 +129,10 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
           <RequestsPart team={team} />
         </>
       ) : (
-        <RelinkPart team={team} />
+        <RelinkPart team={team} toCheck={toCheck} />
       )}
       <Tabs tabs={[...PARTS, { key: 'review', label: reviewTabLabel(review.data) }]} active={part} onChange={setPart} label="Équipe" panelClassName="tab-panel team-part">
-        {part === 'members' && <MembersPart team={shown} place={place} />}
+        {part === 'members' && <MembersPart team={shown} place={place} toCheck={toCheck} />}
         {part === 'projects' && <ProjectsPart team={shown} />}
         {part === 'profiles' && <ProfilesPart team={shown} />}
         {part === 'review' && <ReviewPart review={review} />}

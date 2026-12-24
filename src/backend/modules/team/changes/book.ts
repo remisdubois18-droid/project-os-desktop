@@ -171,10 +171,11 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   end(): void {
+    // Une saisie mise de côté pendant un changement d'identité ne se montre plus : elle revient d'abord.
+    if (this.isIn()) this.giveAgain();
     if (this.changes.register.writer()) this.changes.leave();
     this.chain.clear();
     for (const t of ['team_sent', 'team_unsent', 'team_book']) this.s.db.run(`DELETE FROM ${t}`);
-    this.halted = true;
   }
 
   draft(): Pick<TeamActOp, 'seq' | 'stamp' | 'seen'> {
