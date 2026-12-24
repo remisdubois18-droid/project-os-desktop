@@ -33,6 +33,8 @@ export interface LotAuthor {
   name: string;
   /** Administrateur de l'équipe. Dans un projet, il n'a que l'accès qui lui est donné : il peut se nommer responsable, et cela se voit. */
   admin: boolean;
+  /** Noms des autres membres (`memberNameKey`) : une ligne ne se signe pas de l'un d'eux. */
+  otherNames: ReadonlySet<string>;
   /** Droit dans chaque projet partagé qui lui est ouvert, par `projectKey`. */
   projects: ReadonlyMap<string, ProjectRight>;
 }
@@ -43,8 +45,14 @@ export interface MethodRef {
   version: string;
 }
 
-/** Ce que le relevé sait de plus que le lot, **sans compter les lignes de ce lot**, et sans dépendre de l'ordre d'arrivée. `null` : inconnu ici. */
+/**
+ * Ce que l'auteur savait en écrivant le lot, **sans compter les lignes de ce lot** : les lignes nées dans les lots de la même portée que son
+ * en-tête cite (`seen`), et dans ses propres lots d'avant. Jamais ce que cet ordinateur a reçu d'autre : deux ordinateurs rendraient sinon des
+ * verdicts différents. `null` : inconnu de l'auteur. Une même clé née deux fois avec des colonnes fixes différentes est inconnue elle aussi.
+ */
 export interface RightsFacts {
+  /** Une ligne de cette clé a existé, même retirée ou supprimée définitivement depuis. */
+  known(table: string, key: RowKey): boolean;
   /** Valeur de naissance d'une colonne de `FACT_COLUMNS`. */
   value(table: string, key: RowKey, column: string): TeamValue;
   /** Type de naissance d'un élément, gardé après sa suppression définitive. */
@@ -77,8 +85,12 @@ export type Refusal =
   | { code: 'people' }
   /** Ligne signée du nom d'une autre personne, ou commentaire d'une autre personne. */
   | { code: 'notYours' }
+  /** Ligne qui affiche le nom d'un autre membre. */
+  | { code: 'otherName' }
   /** Valider ses propres temps. */
   | { code: 'ownVisa' }
+  /** Valider des temps sans être relié à une personne de la liste : rien ne dirait que ce ne sont pas les siens. */
+  | { code: 'noPerson' }
   /** Écriture qu'aucun écran ne produit dans un projet partagé : autre projet, colonne qui ne change jamais, table non échangée. */
   | { code: 'unexpected'; table: string }
   /** Un fait nécessaire est inconnu ici. */
@@ -117,12 +129,25 @@ class LotReader {
     return this.byId.get(rowId(table, key));
   }
 
+  known(row: TeamRow): boolean {
+    return this.facts.known(row.table, row.key);
+  }
+
   /** Valeur de naissance : celle de la clé, sinon celle de la création dans ce lot, sinon celle du relevé. */
   birth(table: string, keyColumns: readonly string[], key: RowKey, column: string): TeamValue {
     const inKey = keyColumns.indexOf(column);
     if (inKey >= 0) return key[inKey] ?? null;
     const row = this.find(table, key);
     return row?.kind === 'insert' ? (valueOf(row, column) ?? null) : this.facts.value(table, key, column);
+  }
+
+  /** Projet de naissance d'une ligne, lu à travers la ligne qu'elle cite quand elle n'a pas de colonne pour lui. */
+  projectOf(table: string, key: RowKey): TeamValue {
+    const rule = PROJECT_TABLE_RULES[table]!;
+    if (rule.project === 'self') return key[0] ?? null;
+    if (!rule.project) return this.birth(table, rule.key, key, 'project_id');
+    const parent = this.birth(table, rule.key, key, rule.project.column);
+    return typeof parent === 'string' ? this.projectOf(rule.project.table, [parent]) : null;
   }
 
   itemProject(itemId: TeamValue): TeamValue {
@@ -151,6 +176,8 @@ class ProjectJudge {
   private readonly dueArchived = new Set<string>();
   private readonly dueReturned = new Set<string>();
   private readonly dueWithdrawn = new Set<string>();
+  /** Éléments que ce lot supprime définitivement. */
+  private readonly purgedItems = new Set<string>();
   private traits: ReadonlyMap<string, readonly string[]> | null | undefined;
 
   constructor(
@@ -161,7 +188,10 @@ class ProjectJudge {
     private readonly facts: RightsFacts,
   ) {
     this.purging = lot.rows.some((r) => r.table === 'trash_purges' && r.kind === 'insert');
-    for (const row of lot.rows) if (row.table === 'automation_due_occurrences') this.readOccurrence(row);
+    for (const row of lot.rows) {
+      if (row.table === 'automation_due_occurrences') this.readOccurrence(row);
+      if (this.purging && row.table === 'items' && isGone(row)) this.purgedItems.add(String(row.key[0]));
+    }
   }
 
   /**
@@ -180,15 +210,15 @@ class ProjectJudge {
   }
 
   judge(): Refusal | null {
+    if (this.purging && !this.purgeHolds()) return { code: 'unexpected', table: 'trash_purges' };
     const missing = new Map<TeamRubric, TeamCellRight>();
     for (const row of this.lot.rows) {
       const wrong = this.structure(row);
       if (wrong) return wrong;
-      if (row.table === 'events' || row.table === 'card_comments') {
-        const refusal = this.signature(row);
-        if (refusal) return refusal;
-      }
       if (this.right.owner) continue;
+      // Partager un projet, ou y reprendre un fichier de projet, envoie des lignes écrites avant l'équipe : le responsable seul signe pour un autre.
+      if (!this.signed(row)) return { code: 'notYours' };
+      if (this.takesName(row)) return { code: 'otherName' };
       const need = this.need(row);
       if ('code' in need) return need;
       // Plusieurs façons d'avoir le droit : aucune ne suffit, la première est dite.
@@ -199,6 +229,19 @@ class ProjectJudge {
     if (missing.size > 0) return { code: 'right', missing: TEAM_RUBRICS.flatMap((rubric) => (missing.has(rubric) ? [{ rubric, right: missing.get(rubric)! }] : [])) };
     // Une trace seule, signée de son auteur, se dépose même en Lecture : exporter ou sauvegarder s'inscrit au Journal sans rien changer au projet.
     return this.right.owner || editsSomething(this.right) || this.lot.rows.every((r) => r.table === 'events') ? null : { code: 'readOnly' };
+  }
+
+  /** Une suppression définitive retire vraiment quelque chose, et n'efface pas plus de lignes du Journal qu'elle ne le dit. */
+  private purgeHolds(): boolean {
+    let said = 0;
+    let erased = 0;
+    let gone = 0;
+    for (const row of this.lot.rows) {
+      if (row.table === 'trash_purges' && row.kind === 'insert') said += Number(valueOf(row, 'events') ?? 0);
+      else if (isGone(row)) gone += 1;
+      else if (row.table === 'events' && row.kind === 'update') erased += 1;
+    }
+    return gone > 0 && erased <= said;
   }
 
   /* ---- Ce qui se contrôle pour tout le monde, responsable compris */
@@ -221,30 +264,39 @@ class ProjectJudge {
         const known = this.facts.value(row.table, row.key, column);
         if (known !== null && known !== (valueOf(row, column) ?? null)) return unexpected;
       }
+      const cited = this.cited(row, rule);
+      if (cited) return cited;
       // Recréer une ligne connue la changerait sans passer par sa règle (sortir de la corbeille, réécrire une ligne figée). Seul un nouveau
       // partage du projet le fait.
-      if (!this.right.owner && (rule.hides || rule.frozen || rule.addAnywhere) && fixed.some((c) => this.facts.value(row.table, row.key, c) !== null)) return unexpected;
+      if (!this.right.owner && (rule.once || rule.hides || rule.frozen || rule.addAnywhere) && this.facts.known(row.table, row.key)) return unexpected;
     }
     if (row.table === 'events' && isGone(row)) return unexpected;
+    // Un circuit terminé ou retiré ne se rouvre pas.
+    if (row.table === 'doc_review_circuits' && row.kind === 'update' && valueOf(row, 'state') === 'open') return unexpected;
     if (row.kind === 'update' && rule.frozen) {
       if (!this.erasesOnly(row)) return unexpected;
       // Hors d'une suppression définitive : l'effacement de ce qui concerne une personne.
       if (!this.purging && !this.right.owner) return { code: 'owner' };
     }
-    if (row.table === 'links') return this.linkEnds(row).length > 0 ? null : { code: 'unknown', table: row.table };
-    const project = this.projectOf(row, rule);
+    // Un lien part toujours d'un élément de son projet ; l'autre bout peut être d'un projet que l'auteur est seul à connaître.
+    if (row.table === 'links' && this.lot.itemProject(this.lot.birth('links', rule.key, row.key, 'from_id')) !== this.scope.id) return { code: 'unknown', table: row.table };
+    const project = this.lot.projectOf(row.table, row.key);
     if (project === null) return { code: 'unknown', table: row.table };
     return project === this.scope.id ? null : unexpected;
   }
 
-  private projectOf(row: TeamRow, rule: ProjectTableRule): TeamValue {
-    if (rule.project === 'self') return row.key[0] ?? null;
-    if (!rule.project) return this.lot.birth(row.table, rule.key, row.key, 'project_id');
-    const parent = this.lot.birth(row.table, rule.key, row.key, rule.project.column);
-    return typeof parent === 'string' ? this.lot.birth(rule.project.table, ['id'], [parent], 'project_id') : null;
+  /** Les lignes citées à la création sont du même projet. Dans la portée des temps, l'élément n'est pas forcément connu : l'application le contrôle. */
+  private cited(row: TeamRow, rule: ProjectTableRule): Refusal | null {
+    for (const [column, table] of Object.entries(rule.parents ?? {})) {
+      const parent = this.lot.birth(row.table, rule.key, row.key, column);
+      if (parent === null) continue;
+      const project = this.lot.projectOf(table, [parent]);
+      if (project !== this.scope.id) return { code: project === null ? 'unknown' : 'unexpected', table: row.table };
+    }
+    return null;
   }
 
-  /** Les bouts d'un lien qui sont dans ce projet : l'autre projet, s'il y en a un, n'est pas forcément connu ici. */
+  /** Les bouts d'un lien qui sont dans ce projet, d'après ce que l'auteur en savait. */
   private linkEnds(row: TeamRow): TeamValue[] {
     return ['from_id', 'to_id'].map((c) => this.lot.birth('links', ['id'], row.key, c)).filter((id) => this.lot.itemProject(id) === this.scope.id);
   }
@@ -254,19 +306,27 @@ class ProjectJudge {
     if (row.table === 'events') {
       return row.cells.every((c) => c.key === undefined && (c.column === 'changes' ? shown(c) === '[]' : c.column === 'data' && isPurgedToken(shown(c))));
     }
-    return this.purging && row.table === 'project_baselines' && row.cells.every((c) => c.column === 'snapshot' || (c.column === 'change_id' && shown(c) === null));
+    return this.purgedItems.size > 0 && row.table === 'project_baselines' && row.cells.every((c) => c.column === 'snapshot' || (c.column === 'change_id' && shown(c) === null));
   }
 
   /* ---- Au nom de qui */
 
-  private signature(row: TeamRow): Refusal | null {
-    if (this.purging && row.kind !== 'insert') return null;
+  private signed(row: TeamRow): boolean {
     const rule = PROJECT_TABLE_RULES[row.table]!;
-    const author = this.lot.birth(row.table, rule.key, row.key, rule.author!);
-    if (author === this.author.memberId) return null;
-    // Partager un projet, ou y reprendre un fichier de projet, envoie des lignes écrites avant l'équipe : le responsable seul le fait.
-    if (row.kind === 'insert') return this.right.owner ? null : { code: 'notYours' };
-    return this.right.owner ? null : { code: 'notYours' };
+    const mine = (value: TeamValue | undefined): boolean => value === undefined || value === null || value === this.author.memberId;
+    if (!isGone(row) && rule.actors?.some((c) => !mine(valueOf(row, c)))) return false;
+    if (!rule.author) return true;
+    // Une suppression définitive efface le Journal de ce qu'elle retire, et emporte les commentaires des éléments retirés.
+    if (this.purging && row.table === 'events' && row.kind === 'update') return true;
+    if (isGone(row) && this.purgedItems.has(String(this.lot.birth(row.table, rule.key, row.key, 'item_id')))) return true;
+    return this.lot.birth(row.table, rule.key, row.key, rule.author) === this.author.memberId;
+  }
+
+  /** Le nom affiché s'écrit à côté de l'identifiant : il ne peut pas être celui d'un autre membre. */
+  private takesName(row: TeamRow): boolean {
+    const column = PROJECT_TABLE_RULES[row.table]!.signer;
+    const name = row.kind === 'insert' && column ? valueOf(row, column) : null;
+    return typeof name === 'string' && this.author.otherNames.has(memberNameKey(name));
   }
 
   /* ---- Ce que demande une ligne */
@@ -285,10 +345,17 @@ class ProjectJudge {
     }
     if (row.table === 'timesheets_visas' || rule.person) {
       const mine = this.author.personId !== null && this.lot.birth(row.table, rule.key, row.key, 'person_id') === this.author.personId;
-      if (mine && row.table === 'timesheets_visas' && !gone) return { code: 'ownVisa' };
+      if (row.table === 'timesheets_visas' && !gone) {
+        if (mine) return { code: 'ownVisa' };
+        if (this.author.personId === null) return { code: 'noPerson' };
+      }
       if (mine && row.kind !== 'purge') return [[]];
     }
     if (rule.addAnywhere && row.kind === 'insert') return [[]];
+    // Sans la carte suivante créée ici, l'annuler mettrait plus tard à la corbeille une carte quelconque.
+    if (row.table === 'automation_due_occurrences' && row.kind === 'insert' && !this.dueArchived.has(String(valueOf(row, 'card')))) {
+      return this.ofTypes(row.table, ['card', 'next_card'].map((c) => this.lot.itemType(valueOf(row, c) ?? null)), 'delete');
+    }
     return this.place(row, rule, this.wanted(row, rule));
   }
 
@@ -303,6 +370,8 @@ class ProjectJudge {
     if (isGone(row)) return rule.remove;
     if (row.table === 'card_comments') return 'edit';
     if (row.table === 'doc_review_circuits' && valueOf(row, 'state') === 'withdrawn') return 'delete';
+    // Une avance par statut met à la corbeille la carte suivante quand on l'annule.
+    if (row.table === 'items' && row.kind === 'update' && this.dueWithdrawn.has(String(row.key[0])) && valueOf(row, 'deleted_at') !== null) return 'edit';
     const hides = row.cells.some((c) => rule.hides?.includes(c.column) && (row.kind === 'update' || shown(c) !== null));
     return hides ? 'delete' : 'edit';
   }
@@ -374,6 +443,18 @@ class ProjectJudge {
   }
 }
 
+/** Nom d'un membre, sans ce qui ne se voit pas : casse, espaces, composition des accents. */
+export const memberNameKey = (name: string): string => name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('fr');
+
+/**
+ * Effacer un projet efface aussi sa trace dans le Journal des autres projets. Hors du responsable, cet effacement reste sur l'ordinateur : il ne
+ * part pas, et le reste du geste se juge sans lui.
+ */
+export function withoutLocalErasures(lot: JudgedLot, author: LotAuthor): JudgedLot {
+  if (lot.scope.kind !== 'project' || author.projects.get(projectKey(lot.scope))?.owner || lot.rows.some((r) => r.table === 'trash_purges')) return lot;
+  return { scope: lot.scope, rows: lot.rows.filter((r) => !(r.table === 'events' && r.kind === 'update' && isPurgedToken(valueOf(r, 'data') ?? null))) };
+}
+
 /** Jeton laissé à la place du contenu d'un événement effacé (`PurgedEventData`). */
 function isPurgedToken(value: TeamValue): boolean {
   if (typeof value !== 'string' || value.length > 200) return false;
@@ -396,7 +477,13 @@ const ownsProject = (author: LotAuthor): boolean => [...author.projects.values()
 function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
   if (!rule || row.key.length !== rule.key.length || row.kind === 'purge') return { code: 'unexpected', table: row.table };
-  if (row.kind === 'update' && row.cells.some((c) => rule.key.includes(c.column))) return { code: 'unexpected', table: row.table };
+  const unexpected: Refusal = { code: 'unexpected', table: row.table };
+  if (row.kind === 'update' && row.cells.some((c) => rule.key.includes(c.column) || rule.published?.includes(c.column))) return unexpected;
+  if (row.kind === 'insert') {
+    if (rule.key.some((column, i) => (valueOf(row, column) ?? row.key[i]) !== row.key[i])) return unexpected;
+    // Recréer une ligne connue la réécrirait : une version publiée jamais, un modèle seulement par un administrateur.
+    if ((rule.published || (rule.who === 'add' && !author.admin)) && lot.known(row)) return unexpected;
+  }
   if (author.admin) return null;
   switch (rule.who) {
     case 'admin':
@@ -461,6 +548,10 @@ export function refusalMessage(refusal: Refusal): string {
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
     case 'notYours':
       return 'Seule la personne qui a écrit ce texte peut le changer.';
+    case 'otherName':
+      return 'Le nom de votre profil est celui d’un autre membre de l’équipe. Changez-le dans les Paramètres, puis recommencez.';
+    case 'noPerson':
+      return 'Pour valider des temps, demandez d’abord à un administrateur de vous relier à votre fiche de personne.';
     case 'ownVisa':
       return 'Une autre personne doit valider vos temps.';
     case 'unexpected':

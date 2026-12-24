@@ -5,12 +5,12 @@
 import { PosError } from '../../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { ProjectTeamRights } from '../../../../core/contracts/entities';
-import type { TeamProjectScope } from '../../../../core/contracts/team';
+import type { TeamProjectScope, TeamScope } from '../../../../core/contracts/team';
 import { teamScopeKey } from '../../../../core/contracts/team';
 import type { TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
 import { TEAM_RUBRICS } from '../../../../core/team/profiles';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { judgeLot, projectKey, projectRight, refusalMessage, rightOn, type JudgedLot, type MethodRef, type Refusal, type RightsFacts } from '../../../../core/team/rights/judge';
+import { judgeLot, projectKey, projectRight, refusalMessage, rightOn, withoutLocalErasures, type JudgedLot, type MethodRef, type Refusal, type RightsFacts } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { teamHere, type TeamHere } from './port';
 
@@ -32,38 +32,58 @@ const TEAM_REFUSALS: Readonly<Record<TeamRefusal, string>> = {
   access: refusalMessage({ code: 'noAccess' }),
 };
 
-/** Refuse un geste de la personne avant son enregistrement. */
-export function checkOwnLots(session: WorkspaceSession, lots: readonly JudgedLot[], facts: Omit<RightsFacts, 'typeTraits'>): void {
+/**
+ * Refuse un geste de la personne avant son enregistrement, et rend les lots à envoyer. Ils ne sont pas toujours ceux reçus : effacer un projet
+ * privé retire sa trace du Journal d'un projet partagé ici seulement (`withoutLocalErasures`). `factsOf` : ce que cet ordinateur sait de la portée.
+ */
+export function checkOwnLots(session: WorkspaceSession, lots: readonly JudgedLot[], factsOf: (scope: TeamScope) => Omit<RightsFacts, 'typeTraits'>): JudgedLot[] {
   const here = teamHere(session);
-  if (!here) return;
-  const all: RightsFacts = { value: facts.value.bind(facts), itemType: facts.itemType.bind(facts), projectMethod: facts.projectMethod.bind(facts), typeTraits: typeTraitsOf(session) };
-  for (const lot of lots) {
-    const refused = judgeReceived(here.state, here.nextRef(lot.scope), lot, all);
-    if (refused) throw new PosError('FORBIDDEN', refused.from === 'team' ? TEAM_REFUSALS[refused.reason] : refusalMessage(refused.refusal));
+  if (!here) return [];
+  const typeTraits = typeTraitsOf(session);
+  const kept: JudgedLot[] = [];
+  for (const whole of lots) {
+    const verdict = lotAuthor(here.state, here.nextRef(whole.scope));
+    if (!verdict.ok) throw new PosError('FORBIDDEN', TEAM_REFUSALS[verdict.reason]);
+    const lot = withoutLocalErasures(whole, verdict.author);
+    if (lot.rows.length === 0) continue;
+    const facts = factsOf(lot.scope);
+    const refusal = judgeLot(lot, verdict.author, {
+      known: facts.known.bind(facts),
+      value: facts.value.bind(facts),
+      itemType: facts.itemType.bind(facts),
+      projectMethod: facts.projectMethod.bind(facts),
+      typeTraits,
+    });
+    if (refusal) throw new PosError('FORBIDDEN', refusalMessage(refusal));
+    kept.push(lot);
   }
+  return kept;
 }
 
-/** Traits de chaque type d'une version de méthode installée ici ; une version publiée ne change plus. */
+/** Traits de chaque type d'une version de méthode installée ici. Une version publiée ne change plus ; un brouillon se relit. */
 export function typeTraitsOf(session: WorkspaceSession): RightsFacts['typeTraits'] {
   const known = session.service('team.rights.traits', () => new Map<string, ReadonlyMap<string, readonly string[]>>());
   return (method: MethodRef) => {
     const id = `${method.key} ${method.version}`;
     const cached = known.get(id);
     if (cached) return cached;
-    const row = session.db.get<{ definition: string }>('SELECT definition FROM method_versions WHERE method_key = ? AND version = ?', method.key, method.version);
+    const row = session.db.get<{ definition: string; status: string }>('SELECT definition, status FROM method_versions WHERE method_key = ? AND version = ?', method.key, method.version);
     if (!row) return null;
     const traits = new Map((JSON.parse(row.definition) as MethodDefinition).objectTypes.map((t) => [t.key, t.traits]));
-    known.set(id, traits);
+    if (row.status !== 'draft') known.set(id, traits);
     return traits;
   };
 }
 
 /* ------------------------------------------------------------------ Ce que la personne de cet ordinateur peut faire */
 
-/** La portée partagée d'un projet. Deux ordinateurs ont pu partager le même projet : celle ouverte à la personne d'abord. */
+/**
+ * La portée partagée d'un projet. Deux ordinateurs ont pu partager le même projet : celle ouverte à la personne d'abord. Un collègue qui partage
+ * sa copie sans rien ouvrir à la personne ne touche pas au projet qu'elle tient ici : `null`.
+ */
 export function sharedScope(here: TeamHere, projectId: string): TeamProjectScope | null {
   const scopes = here.state.listProjects().filter((p) => p.id === projectId).sort((a, b) => (teamScopeKey(a) < teamScopeKey(b) ? -1 : 1));
-  return scopes.find((p) => here.state.accessOf(p, here.memberId).kind !== 'none') ?? scopes[0] ?? null;
+  return scopes.find((p) => here.state.accessOf(p, here.memberId).kind !== 'none') ?? scopes.find((p) => here.state.tookPart(p, here.memberId)) ?? null;
 }
 
 /** Droits de la personne de cet ordinateur dans un projet ; `null` : projet non partagé, rien n'est limité. */

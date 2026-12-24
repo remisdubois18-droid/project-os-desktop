@@ -82,7 +82,7 @@ export class TeamStory {
     const check = (): void => {
       const { lots, facts } = takeLots(db);
       const shared = new Set(this.state.listProjects().map((p) => p.id));
-      checkOwnLots(this.session, lots.filter((l) => shared.has((l.scope as TeamProjectScope).id)), facts);
+      checkOwnLots(this.session, lots.filter((l) => shared.has((l.scope as TeamProjectScope).id)), () => facts);
     };
     const transaction = db.transaction.bind(db);
     db.transaction = (fn) => (db.inTransaction ? transaction(fn) : transaction(() => { const r = fn(); check(); return r; }));

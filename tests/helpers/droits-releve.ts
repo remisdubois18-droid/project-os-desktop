@@ -78,6 +78,7 @@ export function takeLots(db: Db): CapturedLots {
     return row ?? (table === 'items' ? (gone.get(String(key[0])) ?? null) : null);
   };
   const facts: RightsFacts = {
+    known: (table, key) => birth(table, key) !== null,
     value: (table, key, column) => {
       if (!FACT_COLUMNS[table]?.includes(column)) throw new Error(`Colonne non annoncée dans FACT_COLUMNS : ${table}.${column}`);
       return birth(table, key)?.[column] ?? null;

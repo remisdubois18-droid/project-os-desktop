@@ -232,6 +232,12 @@ export class TeamState {
     if (this.memberRemovals.has(memberId) || !latest(this.shares.get(key), false)) return { kind: 'none' };
     return this.settle(key, memberId, () => true);
   }
+  /** Cette personne a pris part à ce projet : son ordinateur l'a partagé, ou un accès lui a été donné un jour, même retiré depuis. */
+  tookPart(project: TeamProjectScope, memberId: string): boolean {
+    if (this.devices.get(project.by)?.device.memberId === memberId) return true;
+    const at = pair(teamScopeKey(project), memberId);
+    return [...(this.accessChanges.get(at) ?? []), ...(this.lesserAccessChanges.get(at) ?? [])].some((c) => c.value.kind !== 'none');
+  }
   /** Ordinateurs à qui remettre la clé d'une portée. */
   readersOf(scope: TeamScope): TeamDevice[] {
     return this.listDevices()

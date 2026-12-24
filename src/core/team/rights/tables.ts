@@ -48,6 +48,14 @@ export interface ProjectTableRule {
   addAnywhere?: true;
   /** Retirée avec la ligne citée, la ligne ne demande rien de plus. */
   goesWith?: { table: string; column: string };
+  /** Colonne du nom affiché de l'auteur : à la création, elle ne porte jamais le nom d'un autre membre. */
+  signer?: string;
+  /** Colonnes de l'identifiant de l'auteur d'un geste : la personne n'y met que le sien. */
+  actors?: readonly string[];
+  /** Une ligne déjà connue ne se recrée pas, même retirée depuis. Vaut aussi, sans l'écrire, pour `hides`, `frozen` et `addAnywhere`. */
+  once?: true;
+  /** Lignes citées à la création, qui doivent être du même projet : colonne → table. */
+  parents?: Readonly<Record<string, string>>;
   /** Comment le projet de la ligne se lit, quand elle n'a pas de colonne `project_id`. */
   project?: { column: string; table: string } | 'self';
 }
@@ -64,6 +72,8 @@ const at = {
 } as const satisfies Record<string, RowPlace>;
 
 const byId = ['id'] as const;
+const ofItem = { item_id: 'items' } as const;
+const ofCardTemplate = { card_template_id: 'board_card_templates' } as const;
 const ofMeeting = { column: 'meeting_id', table: 'items' } as const;
 
 /** Tables de la portée d'un projet. */
@@ -71,8 +81,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   /* Projet et étapes */
   projects: { key: byId, project: 'self', place: at.pilotage, remove: 'delete', ownerColumns: ['status', 'deleted_at', 'method_key', 'method_version'] },
   project_phases: { key: ['project_id', 'phase_key'], place: at.pilotage, remove: 'delete' },
-  milestone_decisions: { key: byId, place: at.pilotage, remove: 'delete', frozen: true },
-  project_baselines: { key: byId, place: at.pilotage, remove: 'delete', frozen: true },
+  milestone_decisions: { key: byId, place: at.pilotage, remove: 'delete', frozen: true, signer: 'decided_by' },
+  project_baselines: { key: byId, place: at.pilotage, remove: 'delete', frozen: true, signer: 'captured_by' },
   project_migrations: { key: byId, place: at.owner, remove: 'delete' },
   migration_resolutions: { key: byId, place: at.owner, remove: 'delete', frozen: true },
   progress_reports: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
@@ -80,32 +90,32 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   communications: { key: byId, place: at.pilotage, remove: 'delete', hides: ['archived_at'] },
   mailsend_phrases: { key: byId, place: at.pilotage, remove: 'edit' },
   survey_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
-  survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true },
+  survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true, parents: { survey_id: 'survey_defs' } },
 
   /* Éléments et ce qui s'y rattache */
   items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'] },
-  links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'delete' },
+  links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
-  card_comments: { key: byId, place: at.item, remove: 'delete', author: 'author_id' },
-  card_files: { key: byId, place: at.item, remove: 'delete' },
-  checklist_lists: { key: byId, place: at.item, remove: 'edit' },
-  checklist_items: { key: byId, place: at.item, remove: 'edit' },
-  label_assignments: { key: ['item_id', 'label_id'], place: at.item, remove: 'edit', goesWith: { table: 'labels', column: 'label_id' } },
+  card_comments: { key: byId, place: at.item, remove: 'delete', author: 'author_id', parents: ofItem, signer: 'created_by' },
+  card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
+  checklist_lists: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
+  checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
+  label_assignments: { key: ['item_id', 'label_id'], place: at.item, remove: 'edit', goesWith: { table: 'labels', column: 'label_id' }, parents: { ...ofItem, label_id: 'labels' } },
 
   /* Tableau et automatisations */
   labels: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true },
   board_columns: { key: byId, place: at.pilotage, remove: 'delete' },
-  board_archived_columns: { key: ['column_id'], place: at.pilotage, remove: 'delete', isArchive: true },
+  board_archived_columns: { key: ['column_id'], place: at.pilotage, remove: 'delete', isArchive: true, parents: { column_id: 'board_columns' } },
   board_limits: { key: ['project_id', 'view_key', 'column_key'], place: at.pilotage, remove: 'edit' },
   board_display: { key: ['project_id', 'view_key', 'state_key'], place: at.pilotage, remove: 'edit' },
   board_intake: { key: ['project_id', 'view_key'], place: at.pilotage, remove: 'edit' },
   board_status_choice: { key: ['project_id'], place: at.pilotage, remove: 'edit' },
-  board_placements: { key: ['item_id', 'view_key'], place: at.item, remove: 'edit' },
-  board_done: { key: ['item_id'], place: at.item, remove: 'edit' },
-  board_archived_cards: { key: ['item_id'], place: at.item, remove: 'delete', isArchive: true },
+  board_placements: { key: ['item_id', 'view_key'], place: at.item, remove: 'edit', parents: ofItem },
+  board_done: { key: ['item_id'], place: at.item, remove: 'edit', parents: ofItem },
+  board_archived_cards: { key: ['item_id'], place: at.item, remove: 'delete', isArchive: true, parents: ofItem },
   board_card_templates: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['archived_at'] },
-  board_card_template_labels: { key: ['card_template_id', 'label_name'], place: { at: 'type', column: 'type_key', via: { table: 'board_card_templates', column: 'card_template_id' } }, remove: 'edit' },
-  board_card_template_entries: { key: byId, place: { at: 'type', column: 'type_key', via: { table: 'board_card_templates', column: 'card_template_id' } }, remove: 'edit' },
+  board_card_template_labels: { key: ['card_template_id', 'label_name'], place: { at: 'type', column: 'type_key', via: { table: 'board_card_templates', column: 'card_template_id' } }, remove: 'edit', parents: ofCardTemplate },
+  board_card_template_entries: { key: byId, place: { at: 'type', column: 'type_key', via: { table: 'board_card_templates', column: 'card_template_id' } }, remove: 'edit', parents: ofCardTemplate },
   automation_buttons: { key: byId, place: at.pilotage, remove: 'delete', hides: ['archived_at'] },
   automation_card_repeats: { key: byId, place: at.pilotage, remove: 'delete', hides: ['archived_at'] },
   automation_settings: { key: ['project_id'], place: at.pilotage, remove: 'edit' },
@@ -113,25 +123,25 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   rule_settings: { key: ['project_id'], place: at.pilotage, remove: 'edit' },
   // La carte porteuse d'une série change à chaque avance (D-279) : aucune colonne fixe ne dit la rubrique, une Modification quelque part suffit.
   automation_due_repeats: { key: ['series'], place: at.some, remove: 'delete', hides: ['archived_at'] },
-  automation_due_occurrences: { key: byId, place: at.some, remove: 'delete' },
+  automation_due_occurrences: { key: byId, place: at.some, remove: 'delete', parents: { card: 'items', next_card: 'items', series: 'automation_due_repeats' } },
   automation_runs: { key: byId, place: at.some, remove: 'delete' },
-  rule_runs: { key: byId, place: at.some, remove: 'delete' },
-  rule_fired: { key: ['rule', 'card', 'fire_key'], place: at.some, remove: 'delete' },
+  rule_runs: { key: byId, place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
+  rule_fired: { key: ['rule', 'card', 'fire_key'], place: at.some, remove: 'delete', parents: { rule: 'automation_rules', card: 'items' } },
 
   /* Réunions */
-  meeting_details: { key: ['meeting_id'], place: at.reunions, remove: 'delete' },
+  meeting_details: { key: ['meeting_id'], place: at.reunions, remove: 'delete', parents: { meeting_id: 'items' } },
   meeting_agenda: { key: byId, project: ofMeeting, place: at.reunions, remove: 'edit' },
   meeting_participants: { key: byId, project: ofMeeting, place: at.reunions, remove: 'edit' },
   meeting_attachments: { key: byId, project: ofMeeting, place: at.reunions, remove: 'delete' },
-  meeting_proposals: { key: ['proposal_id'], project: ofMeeting, place: at.reunions, remove: 'edit' },
+  meeting_proposals: { key: ['proposal_id'], project: ofMeeting, place: at.reunions, remove: 'edit', parents: { proposal_id: 'proposals' } },
   meeting_minutes_drafts: { key: ['meeting_id'], project: ofMeeting, place: at.reunions, remove: 'edit' },
-  meeting_minutes: { key: byId, project: ofMeeting, place: at.reunions, remove: 'delete', frozen: true },
+  meeting_minutes: { key: byId, project: ofMeeting, place: at.reunions, remove: 'delete', frozen: true, signer: 'published_by' },
 
   /* Documents */
-  document_details: { key: ['document_id'], place: at.documents, remove: 'delete', hides: ['archived_at'] },
+  document_details: { key: ['document_id'], place: at.documents, remove: 'delete', hides: ['archived_at'], parents: { document_id: 'items' } },
   document_versions: { key: byId, project: { column: 'document_id', table: 'items' }, place: at.documents, remove: 'delete', frozen: true },
-  doc_review_circuits: { key: byId, place: at.documents, remove: 'delete' },
-  doc_review_reviewers: { key: byId, place: at.documents, remove: 'delete' },
+  doc_review_circuits: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { document_id: 'items', version_id: 'document_versions' }, actors: ['created_by_actor_id', 'ended_by_actor_id'] },
+  doc_review_reviewers: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { circuit_id: 'doc_review_circuits' }, actors: ['given_by_actor_id'] },
 
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
@@ -146,7 +156,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   import_rows: { key: ['batch_id', 'row_index'], project: { column: 'batch_id', table: 'import_batches' }, place: at.every, remove: 'delete', frozen: true },
 
   /* Journal et suppression définitive : règles propres, dans `judge.ts`. */
-  events: { key: byId, place: at.some, remove: 'delete', frozen: true, author: 'actor_id' },
+  events: { key: byId, place: at.some, remove: 'delete', frozen: true, author: 'actor_id', signer: 'actor_name' },
   trash_purges: { key: byId, place: at.every, remove: 'delete', isArchive: true, frozen: true },
 };
 
@@ -164,14 +174,16 @@ export interface TeamTableRule {
   who: TeamTableWho;
   /** Colonne du nom de la personne : chacun change aussi ses propres lignes. */
   ownName?: string;
+  /** Version publiée : elle ne se recrée jamais, et ces colonnes n'y changent plus, administrateur compris. */
+  published?: readonly string[];
 }
 
 export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
-  method_versions: { key: ['method_key', 'version'], who: 'add' },
+  method_versions: { key: ['method_key', 'version'], who: 'add', published: ['definition', 'checksum'] },
   method_draft_archive: { key: byId, who: 'admin' },
-  packs_versions: { key: ['pack_key', 'version'], who: 'add' },
+  packs_versions: { key: ['pack_key', 'version'], who: 'add', published: ['content', 'checksum'] },
   document_templates: { key: byId, who: 'add' },
-  document_template_versions: { key: byId, who: 'add' },
+  document_template_versions: { key: byId, who: 'add', published: ['template_id', 'version', 'relative_path', 'size', 'sha256', 'slots', 'bindings'] },
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'people' },
   people_aliases: { key: ['alias'], who: 'people' },
@@ -195,7 +207,7 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
     if (rule.project !== 'self') read.add(rule.project ? rule.project.column : 'project_id');
     if (rule.place.at === 'item') for (const c of rule.place.columns) read.add(c);
     if (rule.place.at === 'type') read.add(rule.place.via ? rule.place.via.column : rule.place.column);
-    for (const c of [rule.author, rule.person, rule.goesWith?.column]) if (c) read.add(c);
+    for (const c of [rule.author, rule.person, rule.goesWith?.column, ...Object.keys(rule.parents ?? {})]) if (c) read.add(c);
     if (table === 'proposals') read.add('source_kind');
     if (table === 'automation_due_occurrences') for (const c of ['card', 'next_card']) read.add(c);
     return [table, [...read].filter((c) => !rule.key.includes(c))];
