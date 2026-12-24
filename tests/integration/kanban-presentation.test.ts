@@ -109,12 +109,14 @@ describe('couvertures', () => {
   });
 
   it('la suppression définitive de la carte efface sa couverture', async () => {
-    const { app, card } = await setup();
+    const { app, card, project } = await setup();
     await app.call('board.setCover', { itemId: card.id, cover: { color: 'gris' } });
     const kept = await app.call('items.get', { id: card.id });
     await app.call('items.delete', { id: card.id, rev: kept.rev });
     await rejected(app.call('board.setCover', { itemId: card.id, cover: null }), 'IMMUTABLE');
     expect(app.requireSession().db.all('SELECT item_id FROM board_card_covers')).toHaveLength(1);
+    await app.call('trash.purge', { projectId: project.id, targets: [{ kind: 'item', id: card.id }] });
+    expect(app.requireSession().db.all('SELECT item_id FROM board_card_covers')).toHaveLength(0);
   });
 });
 

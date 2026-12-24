@@ -12,6 +12,7 @@ export const PASTE_CREATE = 'Créer';
 export const PASTE_CANCEL = 'Annuler';
 export const PASTE_STOP = 'Arrêter';
 export const PASTE_CLOSE = 'Fermer';
+export const PASTE_IN_GROUP = 'Dans un tableau regroupé, ajoutez les cartes une par une.';
 export const PASTE_TOP_FORM = 'Le collage de plusieurs lignes se fait dans « + Ajouter une carte », en bas de la colonne.';
 export const PASTE_NONE_CREATED = 'Aucune carte n’a été créée.';
 
