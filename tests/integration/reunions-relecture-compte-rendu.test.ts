@@ -43,7 +43,7 @@ async function published(hours: MeetingHours | null = { start: '14:00', end: '15
 const wordText = (docx: Buffer) => {
   const zip = ZipReader.fromBytes(docx);
   const xml = zip.read(zip.entries.find((e) => e.name === 'word/document.xml')!).toString('utf8');
-  return xml.replace(/^<\?xml.*\n/, '').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '');
+  return xml.replace(/^<\?xml.*\n/, '').replace(/<\/w:p>/g, '\n').split(/<[^>]+>/).join('');
 };
 let files = 0;
 async function exported(meetingId: string, format: 'docx' | 'html'): Promise<Buffer> {

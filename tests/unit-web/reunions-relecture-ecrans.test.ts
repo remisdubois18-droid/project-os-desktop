@@ -60,7 +60,7 @@ const summary = (ref: string, date: string | null, title: string, hours: Meeting
   ({ item: item(ref, date ?? '', title), meetingType: 'x', meetingTypeLabel: 'Réunion', date, category, agendaCount: 0, pendingProposals: 0, minutesVersion: null, hours }) as MeetingSummary;
 const project = (id: string, name: string) => ({ id, name, code: null, status: 'active', counts: { total: 0, todo: 0, active: 0, done: 0, cancelled: 0, none: 0 } }) as never;
 
-const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+const text = (html: string) => html.split(/<[^>]+>/).join('').replace(/\s+/g, ' ');
 const draw = (node: ReactElement) =>
   renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: { route: { kind: 'my-work' }, navigate: noop } as never }, node)));
 /** Titres dans l'ordre de l'écran. */

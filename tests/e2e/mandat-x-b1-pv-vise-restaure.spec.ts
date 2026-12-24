@@ -20,6 +20,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
+import { gesteVersion } from './helpers/documents';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
@@ -55,7 +56,7 @@ async function openPv(page: Page, ref: string) {
 async function expectPvVise(page: Page, ref: string) {
   const doc = await openPv(page, ref);
   await expect(doc.locator('.documents-header')).toContainText('Version 2');
-  await doc.getByRole('button', { name: 'Lire la version 2 dans Project OS' }).click();
+  await gesteVersion(doc, 2, 'Lire la version 2 dans Project OS');
   const editor = page.getByTestId('native-editor');
   await expect(editor.getByTestId('native-read')).toContainText('Décision : réception prononcée sans réserve');
   await page.keyboard.press('Escape');

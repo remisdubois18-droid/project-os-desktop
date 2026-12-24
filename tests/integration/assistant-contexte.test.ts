@@ -63,7 +63,8 @@ describe('assistant-18 : date limite d’une décision', () => {
     expect(lineOf(text, 'charte')).not.toContain('en retard');
     const all = (await sent(askAll(id, 'Quel hébergeur ?'))).split('\n');
     const pending = all.find((l) => l.startsWith('[E-') && l.includes('hébergeur'))!;
-    expect(pending).toContain('décision en attente, à décider avant le 2026-12-10, en retard');
+    expect(pending).toContain('décision en attente, à décider avant le 2026-12-10');
+    expect(pending.match(/en retard/g)).toHaveLength(1);
     const found = all.find((l) => l.startsWith('[T-') && l.includes('hébergeur'))!;
     expect(found).toContain('à décider avant le : 2026-12-10 | en retard');
   });

@@ -232,7 +232,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await expect(indicateurs).toContainText('En retard : calculable');
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 
-    await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
+    await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
     // Lectures de fond de l'application (dont `checklist.counts`, compteur de la barre latérale, et `team.review`, celui d’« À vérifier », D-537) : seule une écriture compterait.
     const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|counts|progress|review)$/.test(m);

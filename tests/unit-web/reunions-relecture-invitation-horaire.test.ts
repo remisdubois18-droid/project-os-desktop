@@ -24,7 +24,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
   call: (method: string, params: Props) => {
     S.asked = method;
-    if (!/preview|send$/i.test(method)) return new Promise(() => undefined);
+    if (!/(?:preview|send)$/i.test(method)) return new Promise(() => undefined);
     S.calls.push({ method, params });
     const when = (params.invitation ?? params) as { start: string; end: string; timeZone: string };
     return Promise.resolve({
