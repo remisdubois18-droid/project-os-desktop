@@ -13,13 +13,14 @@ const missing = (): never => {
  * passer cette absence pour des suppressions. Dans la transaction ouverte, s'il y en a une ; appeler ensuite `removeNotedFiles`.
  */
 export function dropCopy(s: WorkspaceSession, projectId: string): void {
-  const changes = teamChangesOf(s);
-  const trash = s.service<TrashPort>(TRASH_PORT, missing);
-  changes.locally(() => {
-    trash.eraseCopy(projectId, newId());
-    s.db.run("DELETE FROM team_scopes WHERE json_extract(descriptor, '$.id') = ?", projectId);
-    s.notify({ entityKind: 'project', entityId: projectId, projectId: null, action: 'purged' });
-  });
+  teamChangesOf(s).locally(() => eraseHere(s, projectId));
+}
+
+/** Le retrait lui-même, sous `locally`. `movedAside` : le contenu est déjà passé sous d'autres identifiants, ne reste à retirer que le Journal d'origine. */
+export function eraseHere(s: WorkspaceSession, projectId: string, movedAside = false): void {
+  s.service<TrashPort>(TRASH_PORT, missing).eraseCopy(projectId, newId(), movedAside);
+  s.db.run("DELETE FROM team_scopes WHERE json_extract(descriptor, '$.id') = ?", projectId);
+  s.notify({ entityKind: 'project', entityId: projectId, projectId: null, action: 'purged' });
 }
 
 export const removeNotedFiles = (s: WorkspaceSession): void => s.service<TrashPort>(TRASH_PORT, missing).removeNotedFiles();

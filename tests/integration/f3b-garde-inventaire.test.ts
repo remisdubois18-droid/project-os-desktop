@@ -464,6 +464,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.movePlace',
   'team.here',
   'team.setPresence',
+  // D-548 : met une copie à part ; refuse elle-même un projet prêté ou emprunté (equipe-prendre-copie.test.ts).
+  'team.takeTeamCopy',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */
