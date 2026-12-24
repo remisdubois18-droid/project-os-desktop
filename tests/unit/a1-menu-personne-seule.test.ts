@@ -23,7 +23,7 @@ describe('modèle « Personne seule »', () => {
     ]);
     expect(m.groups.map((g) => g.entries)).toEqual([
       [SHELL_KEYS.myWork, 'assistant-ia'],
-      [SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people', 'studio'],
+      [SHELL_KEYS.projects, 'requests', 'portfolio', 'reports', 'decisions', 'people', 'studio'],
       [SHELL_KEYS.meetings, 'recordings', 'documents'],
       ['backup', 'workdays', 'providers', 'connectors', 'imports', 'sharing', 'extensions', 'documents-folder', 'documents-formats', 'disques-montes', 'journal', 'vault', 'updates'],
     ]);
@@ -39,9 +39,9 @@ describe('modèle « Personne seule »', () => {
     expect(providedHome('personne-seule').encarts).toEqual(providedHome('complet').encarts);
   });
 
-  it('« Essentiel » et « Complet » : mêmes groupes par activité (D-340) ; « Complet » range les 23 rubriques, dépliées', () => {
+  it('« Essentiel » et « Complet » : mêmes groupes par activité (D-340) ; « Complet » range les 24 rubriques, dépliées', () => {
     const complet = providedMenu('complet');
-    expect(complet.groups.flatMap((g) => g.entries)).toHaveLength(24);
+    expect(complet.groups.flatMap((g) => g.entries)).toHaveLength(25);
     expect(complet.hidden).toEqual([]);
     expect(complet.groups.map((g) => g.label)).toEqual(['Au quotidien', 'Projets', 'Réunions et documents', 'Réglages et outils']);
     expect(complet.groups.some((g) => g.key === PLUS_GROUP.key)).toBe(false);
