@@ -342,6 +342,7 @@ export function planUpdate(input: PlanInput): Planned {
     for (const id of gone) {
       for (const [table, column] of ATTACHED) if (schema.has(table)) count(table, rowsOn(`${q(table)} WHERE ${q(column)}`, id));
       if (erasedItems.has(id)) continue;
+      count('personal_reminders', rowsOn('personal_reminders WHERE item_id', id));
       count('links', rowsOn('links l JOIN items i ON i.id = l.to_id AND i.project_id <> l.project_id WHERE l.from_id', id));
       count('links', db.get<{ n: number }>('SELECT count(*) AS n FROM links WHERE to_id = ? AND project_id <> ?', id, P)!.n);
       if (!localTables.get(DRAFTS)?.rows.some((r) => r.includes(id))) count(DRAFTS, rowsOn(`${DRAFTS} WHERE meeting_id`, id));
@@ -557,6 +558,7 @@ function settleStrays({ session, plan, projectId }: WriteInput): void {
   for (const id of plan.erasedItems) {
     db.run('DELETE FROM link_ends WHERE link_id IN (SELECT id FROM links WHERE to_id = ?)', id);
     db.run('DELETE FROM links WHERE to_id = ?', id);
+    db.run('DELETE FROM personal_reminders WHERE item_id = ?', id);
   }
   const gone = new Map(plan.tables.map((t) => [t.name, new Set(t.retire.map((k) => String(k[0])))]));
   for (;;) {

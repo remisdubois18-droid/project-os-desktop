@@ -1,0 +1,173 @@
+/**
+ * Gestes sur les tâches, côté écran (D-560, D-561) : lance `task-gestures.ts`, dit ce qui a été fait, propose « Annuler » et demande le motif
+ * d'un statut qui en exige un. Un statut atteint est annoncé (`publishStatusReached`) : une tâche qui se répète avance d'où qu'on la termine.
+ */
+import { useRef, useState, type ReactNode } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { findState, findWorkflow } from '../../../../core/domain/method-model';
+import { notSavedSentence, undoNotSavedSentence } from '../../../api/atomic';
+import { toApiError, withBatch } from '../../../api/client';
+import { plural } from '../../../components/text';
+import { useToast } from '../../../components/toast';
+import { Button, FormField, Modal } from '../../../components/ui';
+import { linkAdvance, publishStatusReached, takeAdvance } from '../status-repeat/status-events';
+import { undoStatus } from '../status-repeat/status-repeat-screen';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, isChecked, setLabel, stateByLabel, undoGesture, type GestureResult, type Skipped, type TaskPatch, type TaskUndo } from './task-gestures';
+
+const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
+
+/** « 2 éléments laissés de côté : A-3 (raison), A-7 (raison). » Trois exemples au plus. */
+export function skippedLine(skipped: readonly Skipped[]): string {
+  if (skipped.length === 0) return '';
+  const shown = skipped.slice(0, 3).map((s) => `${s.ref} (${s.why.replace(/\.$/, '')})`);
+  return `${plural(skipped.length, 'élément laissé de côté', 'éléments laissés de côté')} : ${shown.join(', ')}${skipped.length > 3 ? '…' : '.'}`;
+}
+
+export interface TaskGestures {
+  busy: boolean;
+  /** Coche ou décoche des tâches. */
+  check(items: readonly Item[], done: boolean): Promise<boolean>;
+  /** `from` : statut que la personne voyait ; s'il a changé depuis, rien n'est écrit. */
+  status(items: readonly Item[], label: string, from?: string): Promise<boolean>;
+  /** `what` : ce qui a changé, en quelques mots (« responsable changé »). */
+  values(items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }, what: string): Promise<boolean>;
+  parent(items: readonly Item[], parent: Item | null): Promise<boolean>;
+  label(items: readonly Item[], label: { id: string; name: string }, attached: boolean): Promise<boolean>;
+  remove(items: readonly Item[]): Promise<boolean>;
+  /** Fenêtre du motif, à poser dans l'écran. */
+  dialog: ReactNode;
+}
+
+export function useTaskGestures(projectId: string, def: MethodDefinition): TaskGestures {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
+  const asked = useRef(new Set<string>());
+  const [ask, setAsk] = useState<{ refs: string[]; answer: (comment: string | null) => void } | null>(null);
+
+  const undo = (u: TaskUndo) => {
+    // À son tour, après les gestes déjà demandés.
+    const turn = queue.current
+      .then(() => undoGesture(withBatch, u))
+      .then(async (r) => {
+        // Une tâche qui se répète avait créé la suivante : elle part avec.
+        const next = u.kind === 'status' ? await Promise.all(r.restoredIds.map((id) => takeAdvance(id))) : [];
+        const said: string[] = [];
+        for (const info of next) if (info) said.push(await undoStatus(projectId, info));
+        if (r.restored > 0) toast.success(['C’est annulé.', ...new Set(said), skippedLine(r.skipped)].filter(Boolean).join(' '));
+        else toast.error('Rien n’a été annulé', [skippedLine(r.skipped)]);
+      })
+      .catch((e: unknown) => toast.error('Rien n’a été annulé', [undoNotSavedSentence(toApiError(e).message)]));
+    queue.current = turn;
+  };
+  const tell = (r: GestureResult, text: string): boolean => {
+    if (r.changed.length === 0) {
+      toast.error('Rien n’a changé', [skippedLine(r.skipped)]);
+      return false;
+    }
+    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), r.undo ? { actions: [{ label: 'Annuler', run: () => undo(r.undo!) }] } : undefined);
+    return true;
+  };
+  /** Les gestes s'écrivent l'un après l'autre, dans l'ordre où la personne les fait : aucun n'est oublié. */
+  const guarded = async (fn: () => Promise<boolean>): Promise<boolean> => {
+    waiting.current += 1;
+    setBusy(true);
+    const mine = queue.current.then(fn);
+    queue.current = mine.catch(() => undefined);
+    try {
+      return await mine;
+    } catch (e) {
+      const err = toApiError(e);
+      toast.error('Rien n’a changé', err.reasons.length > 0 ? err.reasons : [notSavedSentence(err.message)]);
+      return false;
+    } finally {
+      waiting.current -= 1;
+      if (waiting.current === 0) setBusy(false);
+    }
+  };
+  const move = (items: readonly Item[], target: Parameters<typeof changeStatus>[3]) =>
+    guarded(async () => {
+      let r = await changeStatus(withBatch, def, items, target);
+      if ('needsComment' in r) {
+        const refs = r.needsComment;
+        const comment = await new Promise<string | null>((answer) => setAsk({ refs, answer }));
+        setAsk(null);
+        if (comment === null) return false;
+        r = await changeStatus(withBatch, def, items, target, comment);
+        if ('needsComment' in r) return false;
+      }
+      for (const i of r.changed) {
+        const unlink = isChecked(def, i) ? linkAdvance(i.id) : null;
+        publishStatusReached({ projectId, itemId: i.id, state: i.state });
+        unlink?.();
+      }
+      const first = r.changed[0];
+      return tell(r, first ? `${nameOf(r.changed)} : ${findState(findWorkflow(def, first.typeKey), first.state)?.label ?? first.state}.` : '');
+    });
+
+  return {
+    busy,
+    check: async (items, done) => {
+      // Un double clic demande deux fois la même chose : une seule écriture.
+      const key = `${String(done)} ${items.map((i) => i.id).join(' ')}`;
+      if (asked.current.has(key)) return false;
+      asked.current.add(key);
+      return move(items, (item, options) => doneTarget(def, item, options, done)).finally(() => asked.current.delete(key));
+    },
+    status: (items, label, from) => move(items, stateByLabel(def, label, from)),
+    values: (items, patchOf, what) =>
+      guarded(async () => {
+        const r = await changeValues(withBatch, items, patchOf);
+        return tell(r, `${nameOf(r.changed)} : ${what}.`);
+      }),
+    parent: (items, parent) =>
+      guarded(async () => {
+        const r = await changeParent(withBatch, items, parent?.id ?? null);
+        return tell(r, parent ? `${nameOf(r.changed)} : maintenant sous « ${parent.title} ».` : `${nameOf(r.changed)} : maintenant à la racine.`);
+      }),
+    label: (items, label, attached) =>
+      guarded(async () => {
+        const ids = items.map((i) => i.id);
+        const changedIds = await withBatch((inBatch) => setLabel(inBatch, projectId, label.id, ids, attached));
+        const touched = new Set(changedIds);
+        return tell(
+          {
+            changed: items.filter((i) => touched.has(i.id)),
+            skipped: items.filter((i) => !touched.has(i.id)).map((i) => ({ ref: i.ref, why: attached ? 'a déjà l’étiquette' : 'n’a pas l’étiquette' })),
+            undo: changedIds.length > 0 ? { kind: 'label', projectId, labelId: label.id, ids: changedIds, attached } : null,
+          },
+          `${nameOf(items.filter((i) => touched.has(i.id)))} : étiquette « ${label.name} » ${attached ? 'posée' : 'retirée'}.`,
+        );
+      }),
+    remove: (items) =>
+      guarded(async () => {
+        const r = await deleteItems(withBatch, items);
+        return tell(r, `${nameOf(r.changed)} : dans la corbeille.`);
+      }),
+    dialog: ask && <AskComment refs={ask.refs} onAnswer={ask.answer} />,
+  };
+}
+
+function AskComment({ refs, onAnswer }: { refs: string[]; onAnswer: (comment: string | null) => void }) {
+  const [comment, setComment] = useState('');
+  return (
+    <Modal
+      title="Pourquoi ce changement ?"
+      onClose={() => onAnswer(null)}
+      footer={
+        <>
+          <Button onClick={() => onAnswer(null)}>Annuler</Button>
+          <Button variant="primary" disabled={!comment.trim()} onClick={() => onAnswer(comment.trim())}>
+            Changer le statut
+          </Button>
+        </>
+      }
+    >
+      <FormField label="Motif" htmlFor="task-gesture-comment" required hint={`Ce statut demande un motif, gardé dans l’historique. Concerné : ${refs.slice(0, 5).join(', ')}${refs.length > 5 ? '…' : ''}.`}>
+        <textarea id="task-gesture-comment" rows={3} data-autofocus value={comment} onChange={(e) => setComment(e.target.value)} />
+      </FormField>
+    </Modal>
+  );
+}

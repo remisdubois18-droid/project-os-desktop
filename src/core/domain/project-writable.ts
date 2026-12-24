@@ -50,8 +50,15 @@ export function rubricOfType(def: Pick<MethodDefinition, 'objectTypes'>, typeKey
 
 /** Droit sur un élément d'après son type. Un type inconnu demande toutes les rubriques d'éléments, comme le jugement des lots. */
 export function hasItemRight(project: TeamInput, def: Pick<MethodDefinition, 'objectTypes'>, typeKey: string, right: TeamCellRight = 'edit'): boolean {
+  if (!project.teamRights) return true;
   const rubric = rubricOfType(def, typeKey);
   return rubric ? hasTeamRight(project, rubric, right) : ELEMENT_RUBRICS.every((r) => hasTeamRight(project, r, right));
+}
+
+/** Lier deux éléments : le droit sur les deux ; avec une réunion, sur l'un des deux (même règle que le jugement des lots). */
+export function canLinkTypes(project: TeamInput, def: Pick<MethodDefinition, 'objectTypes'>, one: string, other: string): boolean {
+  const may = [one, other].map((typeKey) => hasItemRight(project, def, typeKey));
+  return [one, other].some((typeKey) => rubricOfType(def, typeKey) === 'reunions') ? may.includes(true) : !may.includes(false);
 }
 
 export function itemRightNote(project: TeamInput, def: Pick<MethodDefinition, 'objectTypes'>, typeKey: string, right: TeamCellRight = 'edit'): string | null {

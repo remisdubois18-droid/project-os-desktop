@@ -2,9 +2,10 @@
  * Fenêtre « Rechercher ou demander » (T10, puis S8 de l'audit de simplicité, D-444) : un champ où l'on écrit ce qu'on veut faire
  * ou ce qu'on cherche. En tête, « Aller à » : les gestes et les pages qui répondent, trouvés sans IA (`findGestures`), y compris
  * les rubriques du projet affiché ; puis les éléments trouvés, rangés par famille ; enfin « Demander à l'assistant », qui recopie
- * la question dans l'assistant (rien ne part sans la relire). Deux cases (cartes archivées, corbeille) et un choix d'ordre. Entrée ou un clic ouvre l'élément et ferme la fenêtre ; Échap ferme sans rien faire et rend le focus au déclencheur.
- * Monté une seule fois par `WorkspaceLayout`, **démonté à la fermeture** : rien de ce qui a été cherché n'est conservé, la
- * fenêtre se rouvre vide.
+ * la question dans l'assistant (rien ne part sans la relire). Critères sous le champ (type, statut, responsable, date ; D-600), les autres
+ * repliés. Entrée ou un clic ouvre l'élément et ferme la fenêtre ; Échap ferme sans rien faire et rend le focus au déclencheur.
+ * Monté une seule fois par `WorkspaceLayout`, **démonté à la fermeture** : la fenêtre se rouvre vide, avec les recherches prêtes et celles
+ * que la personne a enregistrées (D-600) ; rien d'autre n'est conservé.
  */
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Modal } from '../../components/ui';
@@ -14,6 +15,14 @@ import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
 import { requestHelpTopic } from '../../shell/menu/help-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
+import { usePeople } from '../../components/people-context';
+import { useToast } from '../../components/toast';
+import { useQuery } from '../../api/hooks';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import { sameName } from '../../../core/domain/workcal-resolve';
+import { SaveSearch, SearchShelf, type SearchToRun } from './SavedSearches';
+import { SearchCriteriaBar } from './SearchCriteria';
+import { useSavedSearches } from './saved-searches';
 import { findGestures, type Gesture } from './gestures';
 import { SearchResults } from './SearchResults';
 import {
@@ -35,15 +44,21 @@ import {
   SEARCH_TRASH_LABEL,
   SORT_LABEL,
   noResultText,
+  ANY_PROJECT,
+  GONE_PROJECT,
+  UNREAD_PROJECT,
+  WITHOUT_LABEL,
   gesturesCountText,
   resultCountText,
 } from './search-messages';
-import { groupedHits, hasUnsavedDraft, requestOpening, useSearch } from './use-search';
+import { groupedHits, hasChoices, hasUnsavedDraft, requestOpening, useSearch } from './use-search';
+import type { SavedSearch } from '../../../core/domain/saved-searches';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { SEARCH_SORTS, type SearchSort } from '../../../core/domain/search-rank';
 import { Sign } from '../../components/icons';
 import './search.css';
 import './search-s8.css';
+import './search-criteres.css';
 
 /** Bouton « Rechercher ou demander » de la barre du haut (S8, D-444 ; avant : petit bouton de la barre de gauche). */
 export function SearchButton({ onOpen }: { onOpen(): void }) {
@@ -55,8 +70,29 @@ export function SearchButton({ onOpen }: { onOpen(): void }) {
   );
 }
 
+/** Un projet ou une méthode a changé ; le contenu d'un projet ne change ni les noms ni les types proposés. */
+const projectsChanged = (notices: readonly ChangeNotice[]): boolean => notices.some((n) => ['project', 'method', 'workspace'].includes(n.entityKind));
+
+/** Types des méthodes des projets, pour chercher par type avant toute réponse */
+async function readTypes(): Promise<string[]> {
+  const used = new Map((await call('projects.list', {})).map((p) => [`${p.methodKey}@${p.methodVersion}`, { key: p.methodKey, version: p.methodVersion }]));
+  const methods = await Promise.all([...used.values()].map((m) => call('methods.get', m)));
+  return [...new Set(methods.flatMap((m) => m.definition.objectTypes.map((t) => t.label)))].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** Rubriques de l'application présentes (S8). */ entries?: readonly { key: string; label: string }[] }) {
-  const { state, controller } = useSearch();
+  const people = usePeople() ?? [];
+  const { state, controller } = useSearch(undefined, (who) => {
+    const person = who === 'me' ? people.find((p) => p.self) : (people.find((p) => sameName(p.name, who.name)) ?? { name: who.name });
+    return person ? [person.name, ...(person.aliases ?? [])] : null;
+  });
+  const saved = useSavedSearches();
+  const toast = useToast();
+  const projects = useQuery(() => call('projects.list', {}), [], projectsChanged);
+  const allTypes = useQuery(readTypes, [], projectsChanged);
+  // Personnes arrivées après le clic sur une recherche : elle est refaite avec leurs noms.
+  const peopleKey = people.map((p) => [p.name, p.self, ...(p.aliases ?? [])].join('|')).join('\n');
+  useEffect(() => controller.peopleRead(), [controller, peopleKey]);
   const { navigate } = useNavigation();
   const listId = useId();
   const headId = `${listId}-head`;
@@ -161,6 +197,21 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     return false;
   };
 
+  const { choices } = state;
+  const asked = question !== '' || hasChoices(choices);
+  const current: SearchToRun = { query: question, ...choices, ...(state.includeArchived ? { includeArchived: true } : {}), ...(state.includeTrash ? { includeTrash: true } : {}), sort: state.sort };
+  const runSaved = (s: SearchToRun) => {
+    setRefusal('');
+    setActive(-1);
+    controller.apply(s);
+    document.getElementById(`${listId}-q`)?.focus();
+  };
+
+  const restore = async (s: SavedSearch) => {
+    const refused = await saved.put(s).catch(() => 'La recherche n’a pas pu être remise.');
+    if (refused) toast.error(refused);
+  };
+
   const count = state.status === 'ready' && state.total > 0 ? resultCountText(state.total) : '';
   // Des gestes proposés : « aucun résultat » ne contredit pas la liste ; l'annonce les compte.
   const empty =
@@ -196,9 +247,29 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
         <p id={`${listId}-hint`} className="small muted">
           {SEARCH_INTRO} {SEARCH_PLACEHOLDER_HINT} {SEARCH_NOT_KEPT}
         </p>
+        <SearchCriteriaBar
+          choices={choices}
+          types={state.types.length > 0 ? state.types : (allTypes.data ?? [])}
+          people={people}
+          onChange={(patch) => {
+            setActive(-1);
+            controller.setChoices(patch);
+          }}
+        />
+        <div className="search-found">
         <div role="status" aria-live="polite" className="search-status">
           {state.status === 'loading' ? SEARCH_LOADING : state.status === 'ready' ? count || empty : state.message}
         </div>
+        {asked && state.status === 'ready' && <SaveSearch saved={saved} search={current} onSaved={(name) => toast.success(`Recherche « ${name} » enregistrée`)} />}
+        </div>
+        {!asked && (
+          <SearchShelf
+            saved={saved}
+            onRun={runSaved}
+            onRemoved={(gone) => toast.success(`Recherche « ${gone.name} » supprimée`, { actions: [{ label: 'Annuler', run: () => void restore(gone) }] })}
+            onFailed={() => toast.error('La recherche n’a pas pu être supprimée.')}
+          />
+        )}
         {refusal && (
           <p role="alert" className="search-refusal">
             {refusal}
@@ -240,11 +311,20 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
         <details className="search-more-criteria" data-search-criteria>
           <summary>{SEARCH_MORE_CRITERIA}</summary>
           <div className="search-options">
-            <label className="check">
-              <input type="checkbox" checked={state.includeArchived} onChange={(e) => controller.setIncludeArchived(e.target.checked)} /> {SEARCH_ARCHIVED_LABEL}
+            <label className="search-sort">
+              Projet{' '}
+              <select aria-label="Projet" value={choices.projectId ?? ''} onChange={(e) => controller.setChoices({ projectId: e.target.value || undefined })}>
+                <option value="">{ANY_PROJECT}</option>
+                {choices.projectId && !projects.data?.some((p) => p.id === choices.projectId) && <option value={choices.projectId}>{projects.data ? GONE_PROJECT : UNREAD_PROJECT}</option>}
+                {(projects.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
             </label>
-            <label className="check">
-              <input type="checkbox" checked={state.includeTrash} onChange={(e) => controller.setIncludeTrash(e.target.checked)} /> {SEARCH_TRASH_LABEL}
+            <label className="search-sort">
+              {WITHOUT_LABEL} <input type="text" maxLength={200} value={choices.without ?? ''} onChange={(e) => controller.setChoices({ without: e.target.value })} />
             </label>
             <label className="search-sort">
               {SEARCH_SORT_LABEL}{' '}
@@ -255,6 +335,12 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={state.includeArchived} onChange={(e) => controller.setIncludeArchived(e.target.checked)} /> {SEARCH_ARCHIVED_LABEL}
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={state.includeTrash} onChange={(e) => controller.setIncludeTrash(e.target.checked)} /> {SEARCH_TRASH_LABEL}
             </label>
           </div>
         </details>
