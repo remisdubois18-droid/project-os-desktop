@@ -28,7 +28,7 @@ import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
-import { hasManagedPath, PATH_COLUMNS } from './managed-paths';
+import { hasManagedPath, PATH_COLUMNS } from '../../util/managed-paths';
 import { isErased, planUpdate, type UpdatePlan } from './update';
 import { fileStatesOf } from './file-states';
 import { signatureView } from './judge';

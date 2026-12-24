@@ -61,7 +61,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     const prep = buildPreparation({
       method: c.def,
       meeting: c.meeting,
-      items: this.s.items.list({ projectId: c.project.id }),
+      items: this.s.items.listReadable({ projectId: c.project.id }),
       pendingProposals: this.s.proposals.list({ projectId: c.project.id, status: ['pending'] }),
       links: this.s.links.list({ projectId: c.project.id, kind: 'produced_by' }),
       agendaItemIds: this.agenda(meetingId)

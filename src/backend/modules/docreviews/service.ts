@@ -220,7 +220,7 @@ export class DocReviewService {
         projectId,
       );
       if (rows.length === 0) continue;
-      const docs = new Map(this.s.items.list({ projectId, ids: [...new Set(rows.map((r) => r.document_id))] }).map((i) => [i.id, i]));
+      const docs = new Map(this.s.items.listReadable({ projectId, ids: [...new Set(rows.map((r) => r.document_id))] }).map((i) => [i.id, i]));
       for (const r of rows) {
         const doc = docs.get(r.document_id);
         if (!doc || doc.deletedAt || doc.copy || r.verdict === null) continue;
@@ -337,7 +337,7 @@ export class DocReviewService {
       projectId,
     );
     if (rows.length === 0) return [];
-    const kept = new Set(this.s.items.list({ projectId, ids: [...new Set(rows.map((r) => r.document_id))] }).filter((i) => !i.deletedAt).map((i) => i.id));
+    const kept = new Set(this.s.items.listReadable({ projectId, ids: [...new Set(rows.map((r) => r.document_id))] }).filter((i) => !i.deletedAt).map((i) => i.id));
     const out = new Map<string, DocReviewPending>();
     for (const r of rows) {
       if (!kept.has(r.document_id)) continue;

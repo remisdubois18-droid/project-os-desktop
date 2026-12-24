@@ -113,7 +113,7 @@ export abstract class MeetingServiceBase {
     const config = resolveMeetingsConfig(def).config;
     const typeKeys = typesWithTrait(def, 'meeting').map((t) => t.key);
     if (typeKeys.length === 0) return [];
-    const meetings = this.s.items.list({ projectId, typeKeys });
+    const meetings = this.s.items.listReadable({ projectId, typeKeys });
     const count = (sql: string, id: string) => Number(this.s.db.get<{ n: number }>(sql, id)?.n ?? 0);
     return meetings
       .map((item) => {
@@ -240,7 +240,7 @@ export abstract class MeetingServiceBase {
     const agendaOf = new Map(
       this.s.db.all<{ proposal_id: string; agenda_id: string | null }>('SELECT proposal_id, agenda_id FROM meeting_proposals WHERE meeting_id = ?', c.meeting.id).map((r) => [r.proposal_id, r.agenda_id]),
     );
-    const items = this.s.items.list({ projectId: c.project.id });
+    const items = this.s.items.listReadable({ projectId: c.project.id });
     const pending = this.s.proposals.list({ projectId: c.project.id, status: ['pending'] });
     return all.map((proposal) => ({
       proposal,
@@ -291,7 +291,7 @@ export abstract class MeetingServiceBase {
 
   protected produced(c: MeetingContext): Item[] {
     const ids = new Set(this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind: 'produced_by' }).filter((l) => l.toId === c.meeting.id).map((l) => l.fromId));
-    return ids.size ? this.s.items.list({ projectId: c.project.id, ids: [...ids] }) : [];
+    return ids.size ? this.s.items.listReadable({ projectId: c.project.id, ids: [...ids] }) : [];
   }
 
   protected draft(meetingId: string): MinutesDraft | null {

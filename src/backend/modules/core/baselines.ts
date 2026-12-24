@@ -179,7 +179,7 @@ export class BaselineService {
       milestones,
       budgetCaptured: cost.captured,
       budget: cost.comparison,
-      ...compareBaseline(def, snap.items, this.s.items.list({ projectId })),
+      ...compareBaseline(def, snap.items, this.s.items.listReadable({ projectId })),
     };
   }
 }
