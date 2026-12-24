@@ -1,0 +1,198 @@
+/**
+ * « Mon plan du jour » (D-563, UC-16) : ce que la personne choisit de faire aujourd'hui, dans son ordre, avec la durée prévue. Un élément de
+ * projet y reste un élément du projet (le cocher le termine) ; une tâche personnelle ne vit que là. Ce qui n'est pas fait suit au lendemain.
+ */
+import { useState, type DragEvent, type ReactNode } from 'react';
+import { dayView, reordered, type DayLine } from '../../../core/domain/day-plan';
+import { addDays } from '../../../core/domain/dates';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { qualifiedRef } from '../../../core/domain/qualified-ref';
+import { minutesText, readMinutes } from '../../../core/domain/quick-add';
+import { tracksTime } from '../../../core/timesheets/convert';
+import { toApiError } from '../../api/client';
+import { shortDay } from '../../components/dates';
+import { Sign } from '../../components/icons';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { plural } from '../../components/text';
+import { useToast } from '../../components/toast';
+import { canCheck } from '../projects/tasks/task-gestures';
+import { writeMyDay } from '../projects/time/my-day-store';
+import type { MyDay } from '../../../core/contracts/api/myday';
+import type { MyWork } from './data';
+import { DayDialog, OwnTaskDialog } from './DayDialogs';
+import { ItemCheck } from './ItemGestures';
+import { QuickAdd } from './QuickAdd';
+import './day-plan.css';
+
+const refOf = (l: DayLine) => ({ kind: l.kind, id: l.id });
+
+export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
+  const { today } = work;
+  const toast = useToast();
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [moving, setMoving] = useState<DayLine | null>(null);
+  const [editing, setEditing] = useState<DayLine | null>(null);
+  const view = dayView(data, today);
+  const defOf = (projectId: string): MethodDefinition | null => work.projects.find((p) => p.project.id === projectId)?.def ?? null;
+  const act = (fn: () => Promise<unknown>, failed: string) => void fn().catch((e: unknown) => toast.error(failed, [toApiError(e).message]));
+  const planFor = (l: DayLine, day: string) => act(() => writeMyDay('myday.plan', { day, targets: [refOf(l)] }), 'Votre plan n’a pas changé');
+  const order = (next: DayLine[] | null) => {
+    if (!next) return;
+    act(async () => {
+      // Une tâche arrivée à son échéance n'a pas encore de place dans le plan : elle en prend une avant d'être rangée.
+      const loose = next.filter((l) => l.day === null);
+      if (loose.length > 0) await writeMyDay('myday.plan', { day: today, targets: loose.map(refOf) });
+      await writeMyDay('myday.order', { targets: next.map(refOf) });
+    }, 'L’ordre n’a pas changé');
+  };
+  const remove = (l: DayLine) =>
+    act(async () => {
+      const t = await writeMyDay('myday.removeTask', { id: l.id });
+      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(() => writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day: l.day }), 'La tâche n’est pas revenue') }] });
+    }, 'Rien n’a été supprimé');
+
+  const entriesOf = (l: DayLine, list: readonly DayLine[], inPlan: boolean): MenuEntry[] => {
+    const at = list.indexOf(l);
+    const timed = l.item && !l.done && tracksTime(defOf(l.item.projectId) ?? NO_METHOD, l.item.typeKey);
+    return [
+      ...(inPlan ? [] : [{ key: 'today', label: 'Faire aujourd’hui', onSelect: () => planFor(l, today) }]),
+      ...(l.done ? [] : [{ key: 'tomorrow', label: 'Faire demain', onSelect: () => planFor(l, addDays(today, 1)) }, { key: 'day', label: 'Choisir un jour…', onSelect: () => setMoving(l) }]),
+      ...(timed ? [{ key: 'timer', label: 'Démarrer le minuteur', onSelect: () => act(() => writeMyDay('myday.startTimer', { itemId: l.id }), 'Le minuteur n’a pas démarré') }] : []),
+      ...(inPlan && at > 0 ? [{ key: 'up', label: 'Monter', separatorBefore: true, onSelect: () => order(reordered(list, l.id, list[at - 1]!.id)) }] : []),
+      ...(inPlan && at < list.length - 1 ? [{ key: 'down', label: 'Descendre', separatorBefore: at === 0, onSelect: () => order(reordered(list, l.id, list[at + 1]!.id)) }] : []),
+      ...(l.own ? [{ key: 'edit', label: 'Modifier…', separatorBefore: true, onSelect: () => setEditing(l) }] : []),
+      ...(l.day !== null ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: () => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé') }] : []),
+      ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: () => remove(l) }] : []),
+    ];
+  };
+  const row = (l: DayLine, list: readonly DayLine[], inPlan: boolean): ReactNode => {
+    const def = l.item ? defOf(l.item.projectId) : null;
+    const late = !l.done && l.dueOn !== null && l.dueOn < today;
+    const notes = [
+      l.item?.projectName,
+      l.day !== null && l.day < today ? (l.day === addDays(today, -1) ? 'prévu hier' : `prévu le ${shortDay(l.day)}`) : null,
+      !inPlan && l.day !== null && l.day > today ? (l.day === addDays(today, 1) ? 'prévu demain' : `prévu le ${shortDay(l.day)}`) : null,
+      l.dueOn ? (l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${shortDay(l.dueOn)}`) : null,
+    ].filter(Boolean);
+    const dragProps = inPlan && !l.done
+      ? {
+          draggable: true,
+          onDragStart: (e: DragEvent) => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', l.title);
+            setDragged(l.id);
+          },
+          onDragEnd: () => setDragged(null),
+        }
+      : {};
+    return (
+      <li
+        key={`${l.kind}:${l.id}`}
+        className={`day-line${l.done ? ' is-done' : ''}${dragged === l.id ? ' is-dragged' : ''}`}
+        data-day-line={l.item?.ref ?? 'own'}
+        {...dragProps}
+        onDragOver={(e) => {
+          if (dragged && inPlan) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          if (!dragged || !inPlan) return;
+          e.preventDefault();
+          order(reordered(list, dragged, l.id));
+          setDragged(null);
+        }}
+      >
+        {l.own ? (
+          <input
+            type="checkbox"
+            className="task-check"
+            aria-label={`Terminer « ${l.title} »`}
+            checked={l.done}
+            onChange={(e) => {
+              const done = e.target.checked;
+              act(async () => {
+                await writeMyDay('myday.setTaskDone', { id: l.id, done });
+                if (done && inPlan && l.day !== today) await writeMyDay('myday.plan', { day: today, targets: [refOf(l)] });
+              }, 'La tâche n’a pas changé');
+            }}
+          />
+        ) : (
+          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item)} name={l.item.ref} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
+        )}
+        <button type="button" className="link-button day-line-name" onClick={() => (l.item ? onOpen(l.item.projectId, l.id) : setEditing(l))}>
+          {l.item && <span className="ref">{qualifiedRef({ code: l.item.projectCode }, l.item.ref)}</span>} {l.title}
+        </button>
+        <span className="small muted day-line-notes">
+          {late && <strong className="my-work-late">En retard · </strong>}
+          {l.own?.high && !l.done && <strong className="day-line-high">Priorité haute{notes.length > 0 ? ' · ' : ''}</strong>}
+          {notes.join(' · ')}
+        </span>
+        {l.done ? <span className="small muted day-line-minutes">{l.minutes === null ? '' : minutesText(l.minutes)}</span> : <MinutesField key={l.minutes ?? 0} line={l} />}
+        <MenuButton size="sm" bare floating label={<Sign kind="more" />} ariaLabel={`Actions pour « ${l.title} »`} entries={entriesOf(l, list, inPlan)} />
+      </li>
+    );
+  };
+  const left = view.today.filter((l) => !l.done).length;
+  return (
+    <section className="day-plan" aria-labelledby="day-plan-title" data-testid="day-plan">
+      <h2 id="day-plan-title">
+        Mon plan du jour
+        {left > 0 && <span className="cockpit-count">{left}</span>}
+        {view.minutes > 0 && (
+          <span className="day-plan-total" data-testid="day-plan-total">
+            {minutesText(view.minutes)} à faire{view.unknown > 0 && `, ${view.unknown} sans durée`}
+          </span>
+        )}
+      </h2>
+      <QuickAdd work={work} people={people} today={today} onOpen={onOpen} />
+      {view.today.length > 0 && <ul className="day-lines">{view.today.map((l) => row(l, view.today, true))}</ul>}
+      {left === 0 && view.today.length > 0 && <p className="muted small">Tout est fait. Bravo.</p>}
+      {view.later.length > 0 && (
+        <details className="day-plan-fold">
+          <summary>Plus tard ({view.later.length})</summary>
+          <ul className="day-lines">{view.later.map((l) => row(l, view.later, false))}</ul>
+        </details>
+      )}
+      {view.done.length > 0 && (
+        <details className="day-plan-fold">
+          <summary>{plural(view.done.length, 'tâche personnelle terminée', 'tâches personnelles terminées')}</summary>
+          <ul className="day-lines">{view.done.map((l) => row(l, view.done, false))}</ul>
+        </details>
+      )}
+      {moving && <DayDialog title="Quel jour ?" subject={moving.title} from={today} confirm="Placer ce jour-là" onPick={(day) => planFor(moving, day)} onClose={() => setMoving(null)} />}
+      {editing?.own && <OwnTaskDialog task={editing.own} onClose={() => setEditing(null)} />}
+    </section>
+  );
+}
+
+const NO_METHOD = { modules: undefined } as unknown as MethodDefinition;
+
+/** Durée prévue, écrite sur place : « 45 min », « 1 h 30 » ; vide, elle s'efface. */
+function MinutesField({ line }: { line: DayLine }) {
+  const toast = useToast();
+  const [text, setText] = useState(line.minutes === null ? '' : minutesText(line.minutes));
+  const save = () => {
+    const minutes = text.trim() === '' ? null : readMinutes(text);
+    if (text.trim() !== '' && minutes === null) {
+      setText(line.minutes === null ? '' : minutesText(line.minutes));
+      return toast.error('Durée illisible', ['Écrivez par exemple 45 min ou 1 h 30.']);
+    }
+    if (minutes === line.minutes) return setText(minutes === null ? '' : minutesText(minutes));
+    writeMyDay('myday.setMinutes', { ...refOf(line), minutes }).catch((e: unknown) => toast.error('La durée n’a pas changé', [toApiError(e).message]));
+  };
+  return (
+    <input
+      type="text"
+      className="day-line-minutes"
+      aria-label={`Durée prévue de « ${line.title} »`}
+      placeholder="Durée"
+      autoComplete="off"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') setText(line.minutes === null ? '' : minutesText(line.minutes));
+      }}
+    />
+  );
+}

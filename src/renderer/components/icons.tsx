@@ -34,6 +34,7 @@ import {
   CircleX,
   ClipboardList,
   Clock,
+  Timer,
   Contact,
   Download,
   Ellipsis,
@@ -200,6 +201,7 @@ const SIGNS = {
   files: Paperclip,
   labels: Tag,
   archive: Archive,
+  timer: Timer,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */

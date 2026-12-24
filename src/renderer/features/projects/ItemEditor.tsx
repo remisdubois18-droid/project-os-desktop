@@ -49,6 +49,7 @@ import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePan
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
+import { ItemTimeSection } from './time/ItemTimeSection';
 import { Sign } from '../../components/icons';
 import { ItemProgressSection } from './ItemProgressSection';
 import { DescriptionField } from './DescriptionField';
@@ -932,6 +933,7 @@ export function ItemEditor({
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
               <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
             </fieldset>
+            <ItemTimeSection key={`time:${item.id}`} item={item} def={method.definition} projectId={projectId} writable={writable} />
             {/* D-564 : la répétition se voit sans ouvrir « Plus d'options ». */}
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
               <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
