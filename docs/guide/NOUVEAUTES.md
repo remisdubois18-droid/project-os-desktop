@@ -739,6 +739,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   précédente reste intacte.
 - Projet rangé dans un dossier : les anciennes versions de ses documents y sont aussi copiées, chiffrées. Repris sur un autre ordinateur,
   le projet retrouve donc l’historique de ses documents.
+- Page Sauvegarde : elle dit que vos tâches personnelles et votre plan du jour sont dans la sauvegarde, pas dans un export. Elle ne parle
+  plus des demandes de congé, retirées de l’application.
 - Le son des réunions et les fichiers importés sont maintenant chiffrés dans l’Espace de travail, le son dès l’enregistrement. Ceux d’avant
   le sont tout seuls, après l’ouverture. Les écrans ne changent pas.
 - Les mêmes mots partout. « Espace de travail » s’écrit en entier : c’est le dossier de votre PC qui contient tous vos projets. Les huit
