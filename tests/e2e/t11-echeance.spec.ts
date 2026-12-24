@@ -94,12 +94,24 @@ test('régler la répétition (clic puis attendre l’état), cocher « Terminé
   const st = await api<{ runs: { status: string; sourceKind: string }[]; dueRepeats: { cardId: string }[] }>(view, 'automation.list', { projectId });
   expect(st.runs.map((r) => [r.sourceKind, r.status])).toEqual([['due', 'undone']]);
   expect(st.dueRepeats[0]!.cardId).toBe(first.id);
+  // Décocher puis recocher : l'échéance avance de nouveau, sur une carte neuve (D-564). Puis annuler encore.
+  const box = card(view, 'Carte 1').getByTestId('kanban-done-box');
+  await box.click();
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(message).toContainText('Occurrence rangée telle quelle. Échéance avancée au');
+  await expect.poll(async () => (await shownTitles(view, projectId, 'Carte 1')).map((i) => i.id)).not.toContain(first.id);
+  const second = await shownTitles(view, projectId, 'Carte 1');
+  expect(second.map((i) => i.id)).not.toContain(next.id);
+  expect(second).toHaveLength(1);
+  await layer.getByTestId('automation-undo').click();
+  await expect.poll(async () => (await archivedIds(view, projectId)).sort()).toEqual([next.id, second[0]!.id].sort());
   // Relancer : la répétition est retrouvée.
   await running.close();
   ({ app: running, page: view } = await launch(s));
   const again = await api<{ dueRepeats: { cardId: string; unit: string; every: number }[]; dueOccurrences: { undone: boolean }[] }>(view, 'automation.list', { projectId });
   expect(again.dueRepeats).toEqual([expect.objectContaining({ cardId: first.id, unit: 'month', every: 1 })]);
-  expect(again.dueOccurrences.map((o) => o.undone)).toEqual([true]);
+  expect(again.dueOccurrences.map((o) => o.undone)).toEqual([true, true]);
   await running.close();
 });
 
