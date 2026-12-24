@@ -12,9 +12,13 @@
 .project-meta > .badge:first-child { padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: var(--weight-normal); }
 .project-meta .phase-stepper { border-color: transparent; }
 
+/* ---------- Une référence (« A-1 ») est un repère : le même texte calme sur tous les écrans ---------- */
+.ref:not(td) { padding: 0; }
+.ref { background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+
 /* ---------- Outils d'une vue : des boutons sans cadre, le champ de recherche en retrait ---------- */
-:is(.kanban-filter-row, .portfolio-toolbar-end) .btn-secondary:not([aria-pressed='true'], :disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
-:is(.kanban-filter-row, .portfolio-toolbar-end) .btn-secondary:not([aria-pressed='true'], :disabled):hover { background: var(--sidebar-active); }
+:is(.kanban-filter-row, .portfolio-toolbar-end, .screen-export-bar) .btn-secondary:not([aria-pressed='true'], :disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+:is(.kanban-filter-row, .portfolio-toolbar-end, .screen-export-bar) .btn-secondary:not([aria-pressed='true'], :disabled):hover { background: var(--sidebar-active); }
 .kanban-filter-row .view-toolbar-inline input[type='search'] { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
 .kanban-filter-row .checkbox { color: var(--text-2); font-size: var(--size-small); }
 
@@ -41,12 +45,10 @@
 /* ---------- Listes : le titre en noir, la référence en texte calme, la personne avec ses initiales ---------- */
 .view-list .table .link-button { color: var(--text); font-weight: var(--weight-medium); text-align: left; }
 .view-list .table .link-button:hover { color: var(--primary); }
-.view-list .table .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
 .view-list .table tbody tr:hover > td { background: var(--surface-2); }
 .view-list .table tbody td { vertical-align: middle; }
 .list-person { display: inline-flex; align-items: center; gap: 8px; }
 .timeline-label-col .link-button { color: var(--text); }
-.timeline-label-col .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
 
 /* ---------- Planning et Calendrier (D-520) : un blocage en rouge avec la main, un retard en jaune, de l'échéance à aujourd'hui ---------- */
 .blocked-tag { flex: none; gap: 5px; }
@@ -69,7 +71,6 @@
 .calendar-mode .btn { min-height: 28px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); font-weight: var(--weight-normal); }
 .calendar-mode .btn[aria-pressed='true'] { border-color: var(--border-strong); background: var(--surface); color: var(--text); font-weight: var(--weight-strong); }
 .calendar-chip { padding: 3px 7px; }
-.calendar-chip .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
 .calendar-chip.is-blocked { background: var(--danger-soft); }
 /* La marque sur sa ligne : le titre garde toute la largeur de la case. */
 .calendar-chip > :is(.overdue-word, .blocked-word) { display: flex; align-items: center; gap: 4px; }
