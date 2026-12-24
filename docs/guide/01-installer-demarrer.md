@@ -261,7 +261,8 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 - **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
   description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
   (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien
-  d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
+  d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. » La ponctuation, les guillemets et les parenthèses autour
+  d’un mot ne comptent pas, et une virgule sépare deux mots (« 3,5 » reste un nombre). Les mots à écarter suivent les mêmes règles.
 - **Trouver sans rien taper.** Quatre listes sous le champ gardent un type, un statut (**À faire ou en cours**, **Bloqué**,
   **En retard**, **Terminé**), un responsable ou une date. Elles se combinent entre elles et avec les mots tapés. **Plus de
   critères** ajoute le projet et les mots à écarter. Chaque ligne montre ce qui bloque, le retard, la date et la personne.

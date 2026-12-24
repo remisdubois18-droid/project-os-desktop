@@ -368,11 +368,11 @@ export class ItemService {
     title?: string | undefined;
     fields?: FieldValues | undefined;
     phase?: string | null | undefined;
+    undo?: boolean | undefined;
     correlationId?: string | undefined;
   }): Item {
     return this.s.tx(() => {
-      const current = this.get(params.id);
-      requireRev(current.rev, params.rev);
+      const current = this.target(params, Object.keys(params.fields ?? {}));
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le modifier.');
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
@@ -420,7 +420,7 @@ export class ItemService {
         correlationId: params.correlationId ?? null,
       });
       const updated = this.get(current.id);
-      for (const hook of this.s.itemHooks.updated) hook(this.s, { item: updated, before: current });
+      for (const hook of this.s.itemHooks.updated) hook(this.s, { item: updated, before: current, undo: params.undo === true });
       return this.get(current.id);
     });
   }
@@ -431,6 +431,15 @@ export class ItemService {
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
     return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item));
+  }
+
+  /** L'élément à écrire, sa révision vérifiée. Pour une annulation, les modules ont d'abord défait ce qu'ils avaient fait à cause du geste. */
+  private target(p: { id: string; rev: number; undo?: boolean | undefined }, fields: readonly string[] | null): Item {
+    const item = this.get(p.id);
+    requireRev(item.rev, p.rev);
+    if (!p.undo || item.deletedAt) return item;
+    for (const hook of this.s.itemHooks.undoing) hook(this.s, { item, fields });
+    return this.get(p.id);
   }
 
   /** `correlationId` : option de service, hors API publique (voir `update`). */
@@ -444,11 +453,11 @@ export class ItemService {
     fields?: FieldValues | undefined;
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank?: string | undefined;
+    undo?: boolean | undefined;
     correlationId?: string | undefined;
   }): Item {
     return this.s.tx(() => {
-      const current = this.get(params.id);
-      requireRev(current.rev, params.rev);
+      const current = this.target(params, null);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
       if (params.rank !== undefined) this.assertRank(params.rank);
       const { project, def, type } = this.context(current.projectId, current.typeKey);
@@ -492,7 +501,7 @@ export class ItemService {
         correlationId: params.correlationId ?? null,
       });
       const updated = this.get(current.id);
-      for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, from: current.state, to: params.to });
+      for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, from: current.state, to: params.to, undo: params.undo === true });
       return this.get(current.id);
     });
   }
@@ -501,11 +510,11 @@ export class ItemService {
    * Annule le dernier changement de statut (D-605) : un geste de trop sur le tableau, défait par la même personne. Le statut d'avant était
    * permis : ses conditions ne sont pas rejugées, et la méthode n'a pas à prévoir le chemin du retour. Refusé pour un document ou une
    * réunion, dont le passage a pu valider un livrable ou écrire un compte rendu, et pour un passage qui vient d'un import ou d'une proposition.
+   * `correlationId` (hors API publique) : l'opération d'ensemble qui avait fait ce passage défait le sien.
    */
-  undoTransition(params: { id: string; rev: number }): Item {
+  undoTransition(params: { id: string; rev: number; correlationId?: string }): Item {
     return this.s.tx(() => {
-      const current = this.get(params.id);
-      requireRev(current.rev, params.rev);
+      const current = this.target({ ...params, undo: params.correlationId === undefined }, null);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
       const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
@@ -516,7 +525,7 @@ export class ItemService {
       if (!last || !known || last.action !== 'transitioned' || change.after !== current.state) {
         throw new PosError('CONFLICT', UNDO_CHANGED);
       }
-      if (type.traits.includes('document') || type.traits.includes('meeting') || last.correlation_id !== null) throw new PosError('FORBIDDEN', UNDO_NOT_HERE);
+      if (type.traits.includes('document') || type.traits.includes('meeting') || last.correlation_id !== (params.correlationId ?? null)) throw new PosError('FORBIDDEN', UNDO_NOT_HERE);
       const age = Date.parse(this.s.now()) - Date.parse(last.at);
       if (last.actor_id !== this.s.actor.id || last.actor_name !== this.s.actor.name || !(age >= 0 && age <= UNDO_TRANSITION_MS)) throw new PosError('FORBIDDEN', UNDO_TOO_LATE);
       const before = change.before as string;
@@ -537,6 +546,7 @@ export class ItemService {
         action: 'transitioned',
         changes: [{ field: 'state', before: current.state, after: before }, ...diffRecords(current.fields, fields, 'fields.')],
         data: { ref: current.ref, comment: 'Déplacement annulé', undo: true },
+        correlationId: params.correlationId ?? null,
       });
       return this.get(current.id);
     });

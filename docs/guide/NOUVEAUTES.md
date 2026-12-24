@@ -68,7 +68,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   cartes. Une carte peut être dans deux tableaux et reste la même.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
 - « Rechercher ou demander » : vous pouvez filtrer par état, personne, échéance ou type, et écarter un mot. Une recherche
-  utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées.
+  utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées. Une virgule ou des
+  guillemets autour d’un mot ne gênent plus.
 - Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
   ouvre une rubrique de son menu.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de

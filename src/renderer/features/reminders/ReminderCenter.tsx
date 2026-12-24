@@ -25,6 +25,7 @@ import {
   WORKDAYS_NOTE,
   SETTINGS_UNAVAILABLE,
   STATION_NOTE,
+  buttonTotal,
   centerGroups,
   lineMeta,
   lineRoute,
@@ -80,6 +81,7 @@ export function ReminderPanel({
   onBoardEnabled,
   extra,
   personal,
+  personalDue = 0,
 }: {
   reminders: Reminders;
   today: string;
@@ -102,6 +104,8 @@ export function ReminderPanel({
   extra?: ReactNode;
   /** Rappels posés par la personne (D-602), avant tout le reste. */
   personal?: ReactNode;
+  /** Ceux dont l'heure est venue : ils comptent dans le nombre du bouton. */
+  personalDue?: number;
 }) {
   const groups = centerGroups(reminders);
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
@@ -119,6 +123,7 @@ export function ReminderPanel({
     }
   });
   const missing = skippedMessages(skipped);
+  const breakdown = totalBreakdown(reminders, personalDue);
   const name = useId();
   const off = !settings.available;
   return (
@@ -152,10 +157,10 @@ export function ReminderPanel({
           {m}
         </div>
       ))}
-      {groups.length === 0 && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
-      {totalBreakdown(reminders) && (
+      {!breakdown && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
+      {breakdown && (
         <p className="muted small" data-testid="reminders-breakdown">
-          {totalBreakdown(reminders)}
+          {breakdown}
         </p>
       )}
       {groups.map((g) => (
@@ -425,7 +430,7 @@ export function ReminderCenter() {
   // Rappels posés par la personne (D-602) : ceux dont l'heure est venue comptent dans le nombre du bouton.
   const personal = useDueReminders((route) => (route ? navigate(route) : setOpen(true)));
   const personalSection = <PersonalSection reminders={personal} onOpen={(route) => { setOpen(false); navigate(route); }} />;
-  const total = view.reminders.total + personal.due.length;
+  const total = buttonTotal(view.reminders, personal.due.length);
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
   const cases = useMemo(() => computeCaseReminders(view.caseProjects, view.today), [view.caseProjects, view.today]);
   const boardAll = board.total + cases.total;
@@ -497,6 +502,7 @@ export function ReminderCenter() {
               }}
               extra={activitySection}
               personal={personalSection}
+              personalDue={personal.due.length}
             />
           ) : (
             !error && <div className="reminders-panel">Chargement…</div>

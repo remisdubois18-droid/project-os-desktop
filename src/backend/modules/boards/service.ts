@@ -372,6 +372,7 @@ export class BoardService {
           this.s.db.run('DELETE FROM board_done WHERE item_id = ?', item.id);
         }
         this.s.record({ projectId: item.projectId, entityKind: 'board', entityId: item.id, action: p.done ? 'board.doneChecked' : 'board.doneUnchecked', data: { summary: doneSummary(item.ref, p.done), ref: item.ref } });
+        for (const hook of this.s.itemHooks.marked) hook(this.s, { item, done: p.done });
       }
       return this.getDone(item.projectId);
     });

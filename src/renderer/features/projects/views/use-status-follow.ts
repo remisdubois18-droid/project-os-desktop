@@ -21,7 +21,7 @@ import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
 import { publishCardMoved } from './rules-events';
-import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
+import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced, statusRelayed } from './kanban-status-messages';
 import type { KanbanTransitionDialogProps, TransitionDialogKind } from './KanbanTransitionDialog';
 
 /* -------------------------------------------------------------------------------------------------------------- Pur */
@@ -102,7 +102,9 @@ export function dropOutcome(
   req: Pick<StatusDropRequest, 'item' | 'column' | 'position' | 'total' | 'note'>,
   stateLabel: string,
   notPlaced: string | null,
+  relayed = false,
 ): { say: string; error: string | null } {
+  if (relayed) return { say: [statusRelayed(req.item.ref, stateLabel), req.note].filter(Boolean).join(' '), error: null };
   const main = notPlaced !== null ? statusNotPlaced(req.item.ref, stateLabel, notPlaced) : statusMoved(req.item.ref, stateLabel, req.position, req.total, req.column.label);
   return { say: [main, req.note].filter(Boolean).join(' '), error: notPlaced !== null ? main : null };
 }
@@ -127,9 +129,12 @@ export interface StatusDropRequest {
   /** Phrase ajoutée à l'annonce (limite atteinte, colonne repliée sautée). */
   note: string | null;
   /** Écrit avec le passage : les valeurs du groupe d'arrivée d'un tableau regroupé (D-550) ; un refus annule tout. */
-  also?: { write: (call: CallFn, item: Item) => Promise<void>; written: () => void } | undefined;
-  /** Une fois le passage validé : le geste peut être annulé (D-605). `before` : la carte dont le passage est parti, relue si elle avait changé. */
-  onWritten?: (before: Item) => void;
+  also?: { write: (call: CallFn, item: Item) => Promise<Item>; written: () => void } | undefined;
+  /**
+   * Une fois le passage validé : le geste peut être annulé (D-605). `before` : la carte dont le passage est parti, relue si elle avait changé ;
+   * `after` : telle qu'elle est arrivée, automatismes compris.
+   */
+  onWritten?: (before: Item, after: Item) => void;
 }
 
 interface Pending {
@@ -185,7 +190,7 @@ export function useStatusDrop(opts: {
         // statut mais mal rangée. Le rangement refusé reste sans effet sur le passage (comme avant) : son appel est annulé seul
         // (point de reprise du lot), le passage est validé.
         moved = await withBatch(async (inBatch) => {
-          const done = await inBatch('items.transition', {
+          const passed = await inBatch('items.transition', {
             id: req.item.id,
             rev: req.item.rev,
             to: req.to,
@@ -194,8 +199,9 @@ export function useStatusDrop(opts: {
             ...(text && derogation ? { derogation: { reason: text } } : {}),
             ...(fields ? { fields } : {}),
           });
-          await req.also?.write(inBatch, done);
-          if (req.rawColumn !== req.column.key) {
+          const done = req.also ? await req.also.write(inBatch, passed) : passed;
+          // Emmenée ailleurs par un automatisme : elle se montre dans la colonne de son vrai statut, pas rangée dans celle-ci.
+          if (done.state === req.to && req.rawColumn !== req.column.key) {
             try {
               await inBatch('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });
             } catch (e) {
@@ -226,8 +232,8 @@ export function useStatusDrop(opts: {
       publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
       publishCardMoved(opts.projectId, moved.id);
       req.also?.written();
-      req.onWritten?.(req.item);
-      const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
+      req.onWritten?.(req.item, moved);
+      const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced, moved.state !== req.to);
       if (outcome.error) opts.toastError(outcome.error);
       // Une réponse ou une mise à jour automatique a pu sortir la carte de la vue : ce que `note` ne pouvait pas prévoir.
       const left = opts.leavesView(req.item, moved);

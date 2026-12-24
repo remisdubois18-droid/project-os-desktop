@@ -33,10 +33,13 @@ export const flowsModule: BackendModule = {
   createHandlers: createFlowHandlers,
   onSessionOpen: (session) => {
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('flows', new FlowPersonNames(session));
+    flowsOf(session).memory.open();
   },
   afterItemCreate: (session, e) => flowsOf(session).created(e.item),
-  afterItemUpdate: (session, e) => flowsOf(session).updated(e.item, e.before),
-  afterItemTransition: (session, e) => flowsOf(session).moved(e.item, e.to),
+  afterItemUpdate: (session, e) => (e.undo ? undefined : flowsOf(session).updated(e.item, e.before)),
+  afterItemTransition: (session, e) => (e.undo ? undefined : flowsOf(session).moved(e.item, e.from, e.to)),
+  afterItemMarked: (session, e) => flowsOf(session).marked(e.item, e.done),
+  beforeItemUndo: (session, e) => flowsOf(session).undo(e.item, e.fields),
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'flow_runs', 'item', itemIds), deleteRowsWhere(session.db, 'flow_due', 'item', itemIds)),
   replication: { replicatedTables: ['flows', 'flow_runs', 'flow_due'] },
   tableScopes: { flows: scope, flow_runs: scope, flow_due: scope },

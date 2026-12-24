@@ -30,7 +30,7 @@ export interface TaskPatch {
 
 export type TaskUndo =
   | { kind: 'values'; rows: { id: string; ref: string; before: TaskPatch; after: TaskPatch }[] }
-  | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string; /** Champs changés par le passage (D-596) : réponses, mises à jour automatiques, choix dépendants vidés. */ values?: { before: FieldValues; after: FieldValues } }[] }
+  | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string; /** Emmené plus loin par un automatisme (D-603) : `to` est le statut où il est arrivé. */ relayed?: true; /** Champs changés par le passage (D-596) : réponses, mises à jour automatiques, choix dépendants vidés. */ values?: { before: FieldValues; after: FieldValues } }[] }
   | { kind: 'parent'; rows: { id: string; ref: string; before: string | null; after: string | null }[] }
   | { kind: 'deleted'; rows: { id: string; ref: string }[] }
   | { kind: 'label'; projectId: string; labelId: string; ids: string[]; attached: boolean };
@@ -161,7 +161,7 @@ export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition
         if (!saved) continue;
         changed.push(saved);
         const written = (findType(def, item.typeKey)?.fields ?? []).filter((f) => !f.formula && !same(item.fields[f.key], saved.fields[f.key])).map((f) => f.key);
-        rows.push({ id, ref: item.ref, from: item.state!, to, ...(written.length > 0 ? { values: { before: pick(item, written), after: pick(saved, written) } } : {}) });
+        rows.push({ id, ref: item.ref, from: item.state!, to: saved.state!, ...(saved.state === to ? {} : { relayed: true }), ...(written.length > 0 ? { values: { before: pick(item, written), after: pick(saved, written) } } : {}) });
       }
       if (waiting.length > 0) throw stop;
       return { changed, skipped, undo: rows.length > 0 ? { kind: 'status', rows } : null };
@@ -280,25 +280,30 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
         const { before, after } = row as (typeof undo.rows)[number];
         const intact = Object.entries(after.fields ?? {}).every(([k, v]) => same(item.fields[k], v)) && (after.phase === undefined || same(item.phase, after.phase));
         if (!intact) keep(CHANGED_SINCE);
-        else await put(() => call('items.update', { id: item.id, rev: item.rev, ...before }));
+        else await put(() => call('items.update', { id: item.id, rev: item.rev, ...before, undo: true }));
       } else if (undo.kind === 'parent') {
         const { before, after } = row as (typeof undo.rows)[number];
         if ((item.parentId ?? null) !== after) keep(CHANGED_SINCE);
         else await put(() => call('items.setParent', { id: item.id, parentId: before }));
       } else {
-        const { from, to, values } = row as (typeof undo.rows)[number];
+        const { from, to, values, relayed } = row as (typeof undo.rows)[number];
+        if (relayed && item.state === to) {
+          // Le chemin du retour part du statut demandé, que l'automatisme a quitté : le service défait les deux, champs compris.
+          await put(() => call('items.undoTransition', { id: item.id, rev: item.rev }));
+          continue;
+        }
         const back = item.state === to ? (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from) : undefined;
         if (item.state !== to) keep(CHANGED_SINCE);
         else if (!back?.allowed) keep(reasonOf(back));
         else {
-          const done = await attempt(skipped, row.ref, () => call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }));
+          const done = await attempt(skipped, row.ref, () => call('items.transition', { id: item.id, rev: item.rev, to: from, undo: true, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }));
           if (!done) continue;
           restoredIds.push(item.id);
           // Ce que le passage avait changé revient aussi, sauf ce qui a été changé depuis.
           const mine = values ? Object.keys(values.before).filter((k) => same(item.fields[k], values.after[k]) && !same(done.fields[k], values.before[k])) : [];
           if (mine.length === 0) continue;
           const refused: Skipped[] = [];
-          await attempt(refused, row.ref, () => call('items.update', { id: done.id, rev: done.rev, fields: Object.fromEntries(mine.map((k) => [k, values!.before[k] ?? null])) }));
+          await attempt(refused, row.ref, () => call('items.update', { id: done.id, rev: done.rev, fields: Object.fromEntries(mine.map((k) => [k, values!.before[k] ?? null])), undo: true }));
           for (const r of refused) keep(`son statut est remis, mais pas les champs changés avec lui : ${r.why}`);
         }
       }

@@ -3,10 +3,11 @@
  * fermée par `contracts/api/flows.ts` ; ici, on juge si la méthode du projet porte encore ce qu'il cite.
  */
 import type { FlowAction, FlowCondition, FlowSpec, FlowTrigger } from '../contracts/api/flows';
-import type { FieldValue, Item } from '../contracts/entities';
+import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { addDays } from './dates';
+import { addDays, formatDateFr } from './dates';
 import { displayValue, isEmpty, normalizeFieldValue } from './fields';
+import { decideCreation } from './item-decisions';
 import { findState, findType, findWorkflow, roleDate, roleField, stateCategory } from './method-model';
 import { plural } from './text';
 
@@ -19,8 +20,17 @@ export const FLOW_CAP = 100;
  */
 const DECIDED_BY_PEOPLE: ReadonlySet<string> = new Set(['meeting', 'decision', 'change', 'document', 'deliverable', 'milestone']);
 export const decidedByPeople = (type: ObjectTypeDef): boolean => type.traits.some((t) => DECIDED_BY_PEOPLE.has(t));
-/** Réunions et documents se créent par leur propre écran. */
-export const creatableTypes = (def: MethodDefinition): ObjectTypeDef[] => def.objectTypes.filter((t) => !t.traits.includes('meeting') && !t.traits.includes('document'));
+/** Un automatisme ne remplit que le titre, le responsable et l'échéance : ce que la création de ce type demande encore, sinon `null`. */
+function refusedCreation(t: ObjectTypeDef, def: MethodDefinition, given: { person: boolean; due: boolean }): string | null {
+  const fields: FieldValues = {};
+  const [who, due] = [roleField(t, 'assignee'), roleField(t, 'due')];
+  if (given.person && who?.type === 'person') fields[who.key] = 'Une personne';
+  if (given.due && due) fields[due.key] = '2026-01-01';
+  return decideCreation({ type: t, workflow: findWorkflow(def, t.key), title: 'Titre', fields, references: () => [], phaseIssues: [] }).issues[0]?.message ?? null;
+}
+/** Réunions et documents se créent par leur propre écran ; un type qui demande d'autres champs, à la main. */
+export const creatableTypes = (def: MethodDefinition): ObjectTypeDef[] =>
+  def.objectTypes.filter((t) => !t.traits.includes('meeting') && !t.traits.includes('document') && refusedCreation(t, def, { person: true, due: true }) === null);
 
 const editable = (f: FieldDef): boolean => !f.formula;
 export const watchableFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter(editable);
@@ -84,9 +94,11 @@ function actionProblem(a: FlowAction, def: MethodDefinition, type: ObjectTypeDef
     case 'date':
       return decidedByPeople(type) ? BY_HAND : on.among(dateFields(type), a.field);
     case 'create': {
-      const made = creatableTypes(def).find((t) => t.key === a.typeKey);
-      if (!made) return 'Le type d’élément à créer n’existe pas dans la méthode du projet, ou se crée par son propre écran.';
-      return a.days !== null && !roleField(made, 'due') ? 'Le type d’élément à créer n’a pas d’échéance.' : null;
+      const made = findType(def, a.typeKey);
+      if (!made || made.traits.includes('meeting') || made.traits.includes('document')) return 'Le type d’élément à créer n’existe pas dans la méthode du projet, ou se crée par son propre écran.';
+      if (a.days !== null && !roleField(made, 'due')) return 'Le type d’élément à créer n’a pas d’échéance.';
+      const missing = refusedCreation(made, def, { person: a.samePerson && !!roleField(type, 'assignee'), due: a.days !== null });
+      return missing && `Un élément « ${made.label} » ne peut pas être créé ainsi. ${missing}`;
     }
     default:
       return null;
@@ -109,6 +121,14 @@ export const isClosed = (def: MethodDefinition, item: Pick<Item, 'typeKey' | 'st
   return c === 'done' || c === 'cancelled';
 };
 
+/** Un sous-élément, avec la case « Terminé » du tableau pour un type sans statuts. */
+export interface SubItem extends Pick<Item, 'typeKey' | 'state'> {
+  marked: boolean;
+}
+/** « Tous ses sous-éléments sont terminés » : plus aucun d'ouvert, et un au moins vraiment terminé. Tous annulés, rien n'a été fait. */
+export const subItemsDone = (def: MethodDefinition, items: readonly SubItem[]): boolean =>
+  items.every((i) => i.marked || isClosed(def, i)) && items.some((i) => i.marked || stateCategory(def, i.typeKey, i.state) === 'done');
+
 /**
  * Vrai si l'automatisme d'échéance doit agir : le jour visé est venu. Jour manqué, application fermée : il agit à l'ouverture suivante.
  * « Avant l'échéance » n'a plus de sens une fois l'échéance passée. Le jour même ou après, rien de ce qui était déjà passé à `since`.
@@ -118,8 +138,11 @@ export function dueReached(days: number, due: string, today: string, since: stri
   return day <= today && (days < 0 ? due >= today : day >= since);
 }
 
-/** `{titre}` et `{référence}` d'un texte, remplacés par ceux de l'élément. */
-export const fillText = (text: string, item: Pick<Item, 'title' | 'ref'>): string => text.replaceAll('{titre}', () => item.title).replaceAll('{référence}', () => item.ref);
+/** `{titre}`, `{référence}` et `{échéance}` d'un texte, remplacés par ceux de l'élément, en une fois : un titre qui porte un repère reste tel quel. */
+export const fillText = (text: string, item: Pick<Item, 'title' | 'ref'>, due: string | null): string => {
+  const own: Record<string, string> = { '{titre}': item.title, '{référence}': item.ref, '{échéance}': due === null ? 'sans date' : formatDateFr(due) };
+  return text.replace(/\{(?:titre|référence|échéance)\}/g, (mark) => own[mark]!);
+};
 
 /* ------------------------------------------------------------------------------------------------ Phrases */
 
@@ -196,7 +219,7 @@ export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
   const due = roleField(type, 'due');
   const base = { typeKey: type.key, only: [] };
   const all: (FlowRecipe | false)[] = [
-    hasDue(type) && { key: 'due-soon', label: 'Me prévenir 3 jours avant une échéance', spec: { ...base, when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: 'Échéance dans 3 jours : {titre}' }] } },
+    hasDue(type) && { key: 'due-soon', label: 'Me prévenir 3 jours avant une échéance', spec: { ...base, when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: 'Échéance le {échéance} : {titre}' }] } },
     hasDue(type) && { key: 'late', label: 'Me prévenir le lendemain d’une échéance dépassée', spec: { ...base, when: { kind: 'due', days: 1 }, then: [{ kind: 'remind', text: 'En retard : {titre}' }] } },
     !!due && editable(due) && {
       key: 'default-due',

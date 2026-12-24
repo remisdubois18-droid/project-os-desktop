@@ -52,6 +52,8 @@ export const dialogTitle = (ref: string, to: string): string => `${ref} : passer
 /** Annonce d'un dépôt qui a changé le statut. */
 export const statusMoved = (ref: string, stateLabel: string, position: number, total: number, column: string): string =>
   `${ref} passe à « ${stateLabel} » ; position ${position} sur ${total} dans « ${column} ».`;
+/** Un automatisme a fait suivre un autre statut au même instant (D-603). */
+export const statusRelayed = (ref: string, stateLabel: string): string => `${ref} passe à « ${stateLabel} », par un automatisme.`;
 export const statusFailed = (ref: string, reason: string, column: string): string => `${ref} n’a pas changé de statut : ${reason} La carte reste dans « ${column} ».`;
 export const statusNotPlaced = (ref: string, stateLabel: string, reason: string): string =>
   `${ref} passe à « ${stateLabel} » ; statut changé, mais la carte n’a pas pu être rangée : ${reason}`;

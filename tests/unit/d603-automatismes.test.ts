@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import type { FlowSpec } from '../../src/core/contracts/api/flows';
-import { BY_HAND, conditionHolds, decidedByPeople, dueReached, dueText, fillText, flowProblem, flowRecipes, flowSentence, inDaysText } from '../../src/core/domain/flows';
+import { BY_HAND, conditionHolds, creatableTypes, decidedByPeople, dueReached, dueText, fillText, flowProblem, flowRecipes, flowSentence, inDaysText } from '../../src/core/domain/flows';
 import { actionChoices, checkSpec, newAction, newSpec, startValue, TO_COMPLETE, triggerChoices, withType } from '../../src/renderer/features/flows/flow-draft';
 
 const def = BUILTIN_METHODS.find((m) => m.key === 'builtin.simple')!;
@@ -33,7 +33,9 @@ describe('phrases', () => {
     expect(flowSentence(base, def)).toEqual({ when: `un élément « ${action.label} » est créé`, only: '', then: ['me prévenir : « {titre} »'] });
   });
   it('les repères sont remplacés, même avec un « $ » dans le titre', () => {
-    expect(fillText('{référence} : {titre}', { title: 'Coût $& total', ref: 'A-1' })).toBe('A-1 : Coût $& total');
+    expect(fillText('{référence} : {titre}', { title: 'Coût $& total', ref: 'A-1' }, null)).toBe('A-1 : Coût $& total');
+    expect(fillText('Échéance le {échéance} : {titre}', { title: 'Lire {référence}', ref: 'A-1' }, '2026-12-27')).toBe('Échéance le 27/12/2026 : Lire {référence}');
+    expect(fillText('{échéance}', { title: 'x', ref: 'A-1' }, null)).toBe('sans date');
   });
 });
 
@@ -66,6 +68,28 @@ describe('ce qu’un automatisme peut citer', () => {
       if (m.objectTypes.some((t) => t.traits.includes('action') && t.roles?.due)) expect(recipes.length, m.key).toBeGreaterThan(0);
       for (const r of recipes) expect(checkSpec(r.spec, m), `${m.key} ${r.key}`).toMatchObject({ ok: true });
     }
+  });
+});
+
+describe('créer un élément', () => {
+  it('un type qui demande d’autres champs n’est pas proposé, et l’enregistrement dit lequel manque', () => {
+    const phases = BUILTIN_METHODS.find((m) => m.key === 'builtin.phases')!;
+    const offered = new Set(creatableTypes(phases).map((t) => t.key));
+    const refused = phases.objectTypes.filter((t) => !offered.has(t.key) && !t.traits.includes('meeting') && !t.traits.includes('document'));
+    expect(refused.length).toBeGreaterThan(0);
+    for (const t of refused) {
+      const why = flowProblem({ ...newSpec('action'), then: [{ kind: 'create', typeKey: t.key, title: 'x', days: null, samePerson: true, child: false }] }, phases);
+      expect(why, t.label).toMatch(new RegExp(`^Un élément « ${t.label.replace(/[()]/g, '.')} » ne peut pas être créé ainsi\\. .+ obligatoire`));
+    }
+    expect(offered.has('action')).toBe(true);
+  });
+  it('une échéance obligatoire doit être donnée', () => {
+    const strict = structuredClone(def);
+    const due = strict.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'echeance')!;
+    due.required = true;
+    const make = (days: number | null): FlowSpec => ({ ...base, then: [{ kind: 'create', typeKey: 'action', title: 'x', days, samePerson: false, child: false }] });
+    expect(flowProblem(make(null), strict)).toContain(due.label);
+    expect(flowProblem(make(3), strict)).toBeNull();
   });
 });
 

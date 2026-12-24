@@ -8,7 +8,7 @@ import type { FieldValues } from '../contracts/entities';
 import { periodOf } from '../finance/workload';
 import { addDays } from './dates';
 import { findState, findType, findWorkflow, roleDate, roleValue } from './method-model';
-import { searchFold } from './search-text';
+import { queryWords, searchFold } from './search-text';
 import { sameName } from './workcal-resolve';
 
 export const SEARCH_STATUSES = ['open', 'blocked', 'late', 'done'] as const;
@@ -86,7 +86,5 @@ export function factsMatch(c: SearchCriteria, f: SearchFacts, today: string): bo
 
 export const typeMatches = (c: SearchCriteria, typeLabel: string): boolean => !c.type?.trim() || searchFold(c.type).trim() === searchFold(typeLabel).trim();
 
-/** Mots à écarter, pliés ; une lettre seule est ignorée, comme pour les mots cherchés. */
-export function excludedWords(c: SearchCriteria | undefined): string[] {
-  return searchFold(c?.without ?? '').split(' ').filter((w) => [...w].length >= 2);
-}
+/** Mots à écarter, découpés comme les mots cherchés. */
+export const excludedWords = (c: SearchCriteria | undefined): string[] => queryWords(c?.without ?? '');

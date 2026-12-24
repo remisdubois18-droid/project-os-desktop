@@ -30,10 +30,12 @@ interface Row {
   code: string | null;
   method_key: string | null;
   method_version: string | null;
+  /** Case « Terminé » du tableau, pour un type sans statuts. */
+  marked: number;
 }
 
-const SELECT = `SELECT r.*, i.title, i.ref, i.type_key, i.state, i.fields, p.name AS project_name, p.status AS project_status, p.code, p.method_key, p.method_version
-  FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id LEFT JOIN projects p ON p.id = r.project_id`;
+const SELECT = `SELECT r.*, i.title, i.ref, i.type_key, i.state, i.fields, p.name AS project_name, p.status AS project_status, p.code, p.method_key, p.method_version, d.item_id IS NOT NULL AS marked
+  FROM personal_reminders r LEFT JOIN items i ON i.id = r.item_id LEFT JOIN board_done d ON d.item_id = r.item_id LEFT JOIN projects p ON p.id = r.project_id`;
 const LIVE = '(r.item_id IS NULL OR (i.deleted_at IS NULL AND p.deleted_at IS NULL AND i.id IS NOT NULL AND p.id IS NOT NULL))';
 
 export class RemindersService {
@@ -93,6 +95,11 @@ export class RemindersService {
       this.s.db.run('DELETE FROM personal_reminders WHERE id = ?', id);
       return { id };
     });
+  }
+
+  /** Rappel d'un automatisme dont le geste est annulé ; déjà retiré : rien à faire. */
+  withdraw(id: string): void {
+    this.s.tx(() => void this.s.db.run('DELETE FROM personal_reminders WHERE id = ?', id));
   }
 
   markNotified(ids: readonly string[]): { marked: number } {
@@ -162,7 +169,7 @@ export class RemindersService {
   private waitingOf(r: Row, due: string | null): PersonalReminder['waiting'] {
     if (due === null) return 'no-due';
     if (r.project_status !== 'active') return 'project';
-    return isDoneStatus(this.s.methods.definition(r.method_key!, r.method_version!), r.type_key!, r.state) ? 'done' : undefined;
+    return r.marked === 1 || isDoneStatus(this.s.methods.definition(r.method_key!, r.method_version!), r.type_key!, r.state) ? 'done' : undefined;
   }
 
   private dueOf(r: Row): string | null {

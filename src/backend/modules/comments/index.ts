@@ -3,13 +3,16 @@
  * identifiants `comments.NNNN_nom`. Méthodes d'API : `comment.*` (contrat : src/core/contracts/api/comments.ts).
  */
 import type { CommentApi } from '../../../core/contracts/api';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { commentsMigrations } from './migrations';
 import { CommentService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
+const commentsOf = (session: WorkspaceSession): CommentService => session.service('comments', (s) => new CommentService(s));
+
 function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & string> {
-  const c = () => ctx.requireSession().service('comments', (s) => new CommentService(s));
+  const c = () => commentsOf(ctx.requireSession());
   return {
     'comment.list': (p) => c().list(p.itemId),
     'comment.add': (p) => c().add(p.itemId, p.text),
@@ -24,7 +27,12 @@ export const commentsModule: BackendModule = {
   /** Suppression définitive (D-326) : commentaires d'un élément effacé. */
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_comments', 'item_id', itemIds)),
   /** Geste « commenter » des automatismes (D-603). */
-  itemGestures: { comment: (session, e) => void session.service('comments', (s) => new CommentService(s)).add(e.itemId, e.text) },
+  itemGestures: {
+    comment: {
+      run: (session, e) => commentsOf(session).add(e.itemId, e.text).comments.at(-1)!.id,
+      undo: (session, id) => commentsOf(session).withdraw(id),
+    },
+  },
   migrations: commentsMigrations,
   createHandlers: createCommentHandlers,
   /**
