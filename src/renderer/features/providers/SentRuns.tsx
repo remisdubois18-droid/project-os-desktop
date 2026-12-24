@@ -2,13 +2,12 @@
  * « Envois » : tout ce qui est parti vers une IA pour un projet (questions, résumés, « Réunion — actions »), ou pour « Tous mes projets »
  * (UC-41). Deux traces du poste, réunies et triées de la plus récente à la plus ancienne ; aucun contenu, ni question ni réponse.
  */
-import { useEffect } from 'react';
 import type { AskRun, AssistantRun } from '../../../core/contracts/api/providers';
 import { askTask } from '../../../core/providers/ask';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { formatDateTime } from '../../components/ui';
-import { onUsageChanged } from './conversation-parts';
+import { useAskEnded } from './conversation-store';
 import { failureText } from './ProjectAssistantPanel';
 
 export interface SentRun {
@@ -46,12 +45,11 @@ export function sentRuns(runs: readonly AssistantRun[], asks: readonly AskRun[])
 
 /**
  * Cadre « Envois ». `scope` : ce que lit `read` (projet, ou « tous »). `quietWhenEmpty` : rien à l'écran tant que rien n'est parti.
- * Une question n'écrit rien au Journal : la conversation prévient quand elle finit (`onUsageChanged`).
+ * Une question n'écrit rien au Journal : la conversation prévient quand elle finit (`useAskEnded`).
  */
 export function SentRuns({ read, scope, title = 'Envois', unread, quietWhenEmpty = false }: { read: () => Promise<SentRun[]>; scope: string; title?: string; unread: string; quietWhenEmpty?: boolean }) {
   const runs = useQuery(read, [scope], (n) => n.some((x) => x.entityKind === 'provider_run'));
-  const { reload } = runs;
-  useEffect(() => onUsageChanged(reload), [reload]);
+  useAskEnded(runs.reload);
   const list = runs.data ?? [];
   const failed = !!runs.error && !runs.data;
   if (quietWhenEmpty && !failed && list.length === 0) return null;

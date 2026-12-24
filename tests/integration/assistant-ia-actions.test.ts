@@ -79,6 +79,26 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     expect(JSON.stringify(runs)).not.toContain('Préparer le comité');
   });
 
+  it('réponse gardée : elle rend les identifiants de ses changements proposés, sauf si elle est masquée ou si sa trace manque', async () => {
+    const { app, projectId, ask } = await workspace();
+    replyWith([
+      { nature: 'creer', type: 'Action', titre: 'Première' },
+      { nature: 'creer', type: 'Action', titre: 'Seconde' },
+    ]);
+    const { result } = await ask('Propose');
+    const kept = async () => (await app.call('providers.answers', undefined))[0]!;
+    expect((await app.call('providers.answers', { projectId }))[0]!.proposalIds).toEqual(result.proposals.map((p) => p.id));
+    expect(result.proposals).toHaveLength(2);
+
+    const { db } = app.requireSession();
+    db.run('UPDATE provider_runs SET proposal_ids = ? WHERE id = ?', 'illisible', result.run.id);
+    expect(await kept()).toMatchObject({ masked: false, proposalIds: [] });
+    db.run('DELETE FROM provider_runs WHERE id = ?', result.run.id);
+    expect(await kept()).toMatchObject({ masked: false, question: 'Propose', proposalIds: [] });
+    db.run(`UPDATE provider_answers SET scope_project_id = 'projet-absent-du-poste'`);
+    expect(await kept()).toMatchObject({ masked: true, proposalIds: [] });
+  });
+
   it('accepter crée l’élément et la décision entre au registre ; accepter le changement d’état change l’état ; rejeter ne change rien', async () => {
     const { app, projectId, action, ask } = await workspace();
     replyWith([

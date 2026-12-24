@@ -6,8 +6,8 @@
  *   fois), focus sur la réponse ; question suivante envoyée directement avec l'échange précédent (D-318) ;
  * - réponse rendue en texte brut (balisage, image piégée et lien markdown non interprétés) ; source vérifiée qui ouvre la
  *   fiche, source non vérifiée sans bouton ; sans aucune source vérifiée, refus de répondre (texte consultable) ;
- * - relance : les réponses gardées sont retrouvées (`providers.answers`) après avoir quitté l'onglet, « Reposer cette
- *   question », effacement avec confirmation ;
+ * - relance : la conversation est retrouvée après avoir quitté l'onglet, et les réponses gardées aussi (`providers.answers`) ;
+ *   « Reposer cette question », effacement avec confirmation (la conversation qui montrait la réponse se ferme) ;
  * - échec d'envoi : texte fixe, jamais le message du fournisseur ;
  * (Le cas du compte de portée partielle, équipe, a été retiré avec le travail en équipe, D-313 ; le message à la place du
  *   formulaire reste éprouvé en rendu, `tests/unit-web/assistant-projet.test.ts`.)
@@ -173,12 +173,12 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await expect(page.getByRole('button', { name: /Enregistrer|Fermer|Annuler/ }).first()).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // 7. Relance : après avoir quitté l'onglet, les réponses gardées sont retrouvées (`providers.answers`).
+    // 7. Relance : après avoir quitté l'onglet, la conversation est retrouvée, ainsi que les réponses gardées (`providers.answers`).
     const keptApi = await api<{ id: string; question: string; answer: { text: string } | null }[]>(page, 'providers.answers', { projectId: project.id });
     expect(keptApi).toHaveLength(2);
     await rubrique(nav, 'Services d’IA');
     await openTab();
-    await expect(panel.locator('[data-turn]')).toHaveCount(0);
+    await expect(panel.locator('[data-turn]')).toHaveCount(2);
     await panel.getByText('Réponses gardées sur ce poste').click();
     const list = panel.locator('[data-kept-answers] [data-kept-answer]');
     await expect(list).toHaveCount(2);
@@ -190,14 +190,15 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await expect(panel.getByLabel('Votre question')).toHaveValue('Quelles actions restent à faire ?');
     expect(chats()).toHaveLength(2);
 
-    // 8. Effacement avec confirmation : le contenu est vidé, la trace reste.
+    // 8. Effacement avec confirmation : le contenu est vidé, la trace reste ; la conversation qui montrait la réponse se ferme.
     await list.first().getByRole('button', { name: 'Effacer cette réponse' }).click();
-    await expect(list.first().getByRole('group', { name: 'Confirmation de l’effacement' })).toBeVisible();
+    await expect(list.first().getByRole('group', { name: 'Confirmation de l’effacement' })).toContainText('La conversation affichée, qui la montre, sera fermée.');
     await list.first().getByRole('button', { name: 'Annuler' }).click();
     await expect(list).toHaveCount(2);
     await list.first().getByRole('button', { name: 'Effacer cette réponse' }).click();
     await list.first().getByRole('button', { name: 'Confirmer l’effacement' }).click();
     await expect(list).toHaveCount(1);
+    await expect(panel.locator('[data-turn]')).toHaveCount(0);
     expect(await api<unknown[]>(page, 'providers.answers', { projectId: project.id })).toHaveLength(1);
     expect(await api<unknown[]>(page, 'providers.askRuns', { projectId: project.id })).toHaveLength(2);
 
@@ -210,6 +211,8 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await expect(failed).toContainText('Aucune réponse.');
     await expect(failed).not.toContainText('Panne simulée');
     await expect(panel).not.toContainText('Panne simulée');
+    // La question restée sans réponse revient dans le champ.
+    await expect(ask).toHaveValue('Quelles actions restent à faire ?');
     server.set({ mode: 'ok' });
     await shot(page, 'ap-t5-06-echec');
   } finally {
