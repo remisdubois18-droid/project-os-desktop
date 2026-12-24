@@ -27,7 +27,12 @@ export function useMoveUndo(a: { projectId: string; viewKey: string; active: boo
   }, [a.projectId, a.viewKey]);
 
   const undo = async (move: DoneMove | undefined): Promise<void> => {
-    if (!move || busy.current || !latest.current.active || !done.current.includes(move)) return;
+    if (!move || busy.current || !latest.current.active) return;
+    // L'annonce reste quelques secondes après un changement de tableau : son bouton répond toujours.
+    if (!done.current.includes(move)) {
+      latest.current.info(UNDO_GONE);
+      return;
+    }
     busy.current = true;
     done.current = done.current.filter((m) => m !== move);
     const ref = move.item.ref;

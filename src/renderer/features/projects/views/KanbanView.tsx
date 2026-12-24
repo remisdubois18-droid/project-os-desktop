@@ -355,7 +355,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const hiddenByFilter = (item: Item): boolean => filtering && !matchesFilter(item, filter, filterEnv);
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
   // D-550 : axes choisis, s'ils existent encore dans ce projet ; la grille n'est bâtie que si l'un des deux est choisi.
-  const axisCtx: AxisContext = { def, typeKeys: view.typeKeys, cards: shownColumns.flatMap((c) => c.cards), labels: known ?? [], labelIdsOf: filterEnv.labelIdsOf, late, today };
+  // L'étiquette d'un tableau ajouté n'est pas un groupe : quitter ce groupe ferait sortir la carte du tableau (D-606).
+  const boardLabel = boardLabelOf(view);
+  const axisCtx: AxisContext = {
+    def, typeKeys: view.typeKeys, cards: shownColumns.flatMap((c) => c.cards), late, today,
+    labels: (known ?? []).filter((l) => l.id !== boardLabel),
+    labelIdsOf: (id) => filterEnv.labelIdsOf(id).filter((l) => l !== boardLabel),
+  };
   const axes = axisChoices(axisCtx);
   const lanesAxis = knownAxis(display.lanes, axes);
   const columnsAxis = knownAxis(display.columns, axes);
@@ -687,7 +693,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     blocked: blockedStates.has(i.state ?? '') ? { label: blockedStates.get(i.state ?? '')!, days: blockedSince.get(i.id) ?? null } : undefined,
     datePassed: datePassed.has(i.id),
     // L'étiquette d'un tableau ajouté est sur toutes ses cartes : elle ne s'y répète pas.
-    labels: labels.labelsOf(i.id).filter((l) => l.id !== boardLabelOf(view)),
+    labels: labels.labelsOf(i.id).filter((l) => l.id !== boardLabel),
     counts: cardCounts.of(i.id),
     done: cardHasDoneBox(def, i.typeKey) ? { isDone: doneIds.has(i.id), doneAt: doneRows.get(i.id) ?? null, box: done.canSet ? { busy: done.busy(i.id), error: done.errorOf(i.id) } : null } : undefined,
     cover: covers.get(i.id),

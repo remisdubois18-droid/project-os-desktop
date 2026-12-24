@@ -31,7 +31,7 @@ import { calendarFor, type WorkcalCalendars } from '../../../../core/domain/work
 import { calendarsForProject } from '../../../../core/domain/workcal-lent';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
-import { LENT_REASON, planCard, readButtonContext, type ButtonContext } from './automation-run';
+import { LENT_REASON, heldBy, planCard, readButtonContext, type ButtonContext } from './automation-run';
 import { applyAction, cardViewOf, errOf, pendingActions, reasonOf, type RunCall } from './rules-run';
 import { DUE_CAP, DUE_LENT, DUE_NO_CALENDAR, DUE_PAUSED, DUE_READ_ONLY, DUE_STOPPED, dueActed, dueBlocked, dueDenied, duePartial } from './rules-due-messages';
 
@@ -78,6 +78,7 @@ export function planDue(
 ): DuePair[] {
   const pairs: DuePair[] = [];
   const cards = ctx.items
+    .filter(heldBy(ctx))
     .map((item) => ({ item, due: dueOf(ctx.def, item) }))
     .filter((c): c is { item: Item; due: string } => c.due !== null)
     .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0));
