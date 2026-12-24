@@ -35,6 +35,11 @@ export interface PersonEntry {
   readonly aliases: readonly string[];
   /** La fiche marquée « moi » (D-319) ; absent : elle ne l'est pas. */
   readonly me?: true;
+  /**
+   * D'où vient chaque autre écriture : '' (son ancien nom, laissé par un renommage), ou le nom de la fiche fusionnée avec laquelle elle est
+   * arrivée (ce nom même compris). Une écriture absente ne le dit pas : elle a été posée avant que ce soit noté.
+   */
+  readonly cameWith?: ReadonlyMap<string, string>;
   /** Fiches fusionnées dans celle-ci (D-539) : ce qui les cite encore est à elle. Absent : aucune. */
   readonly absorbed?: readonly string[];
 }
@@ -89,6 +94,11 @@ export interface PersonResolver {
   canonical(name: string): string;
   /** Le nom de la personne puis ses alias ; pour un nom hors liste : lui seul. */
   namesOf(name: string): readonly string[];
+  /**
+   * Les mêmes noms, rangés par fiche d'origine : d'abord la personne et ses anciens noms (le plus récent d'abord), puis les écritures sans origine
+   * connue, une à une, puis chaque fiche fusionnée avec ses anciens noms. Ce qui se choisit par nom se cherche dans cet ordre.
+   */
+  groupsOf(name: string): readonly (readonly string[])[];
   /** Vrai si la liste porte au moins un alias (sinon rien ne peut être regroupé). */
   readonly hasAliases: boolean;
 }
@@ -108,6 +118,11 @@ export function personResolver(dir: PeopleDirectory | null | undefined): PersonR
       hasAliases = true;
     }
   }
+  const namesOf = (name: string): string[] => {
+    const key = normalizeName(name);
+    const p = byName.get(key);
+    return p ? [normalizeName(p.name), ...p.aliases.map(normalizeName).filter((a) => a !== '' && byName.get(a) === p && a !== normalizeName(p.name))] : [key];
+  };
   return {
     hasAliases,
     canonical(name) {
@@ -115,10 +130,13 @@ export function personResolver(dir: PeopleDirectory | null | undefined): PersonR
       const p = byName.get(key);
       return p ? normalizeName(p.name) : key;
     },
-    namesOf(name) {
-      const key = normalizeName(name);
-      const p = byName.get(key);
-      return p ? [normalizeName(p.name), ...p.aliases.map(normalizeName).filter((a) => a !== '' && byName.get(a) === p && a !== normalizeName(p.name))] : [key];
+    namesOf,
+    groupsOf(name) {
+      const [today, ...others] = namesOf(name);
+      const cameWith = byName.get(normalizeName(name))?.cameWith;
+      const from = (origin: string | undefined): string[] => others.filter((a) => cameWith?.get(a) === origin).reverse();
+      const merged = [...new Set(others.map((a) => cameWith?.get(a)))].filter((o) => o !== undefined && o !== '');
+      return [[today!, ...from('')], ...from(undefined).map((a) => [a]), ...merged.map((o) => from(o).sort((a, b) => Number(b === o) - Number(a === o)))];
     },
   };
 }
