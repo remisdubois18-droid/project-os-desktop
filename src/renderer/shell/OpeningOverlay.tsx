@@ -27,9 +27,9 @@ export function OpeningOverlay({ opening }: { opening: WorkspaceOpening }) {
         <h2 id="opening-title">Mise à jour de l’Espace de travail</h2>
         <p className="opening-path">{opening.directory}</p>
         <p id="opening-help">
-          Cette version du logiciel fait évoluer la structure des données de l’Espace de travail. Une sauvegarde de sécurité est d’abord créée
-          dans le dossier <code>files/backup/auto</code> de l’Espace de travail ; elle permet de revenir à l’état d’avant. L’Espace de travail n’est
-          modifié qu’ensuite.
+          Cette version de Project OS change la façon dont vos données sont rangées. Une copie de sécurité est d’abord faite, dans le dossier{' '}
+          <code>files/backup/auto</code> de l’Espace de travail. Elle s’ouvre seulement sur cet ordinateur, ou avec la clé de secours imprimée.
+          Ensuite, l’ancienne version de Project OS ne pourra plus ouvrir cet Espace de travail.
         </p>
         <div className="opening-progress" role="group" aria-label="Ouverture en cours">
           <div className="opening-progress-head">

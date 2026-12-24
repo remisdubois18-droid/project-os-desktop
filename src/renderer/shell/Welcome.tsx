@@ -2,7 +2,8 @@
  * Accueil sans espace ouvert : créer, ouvrir ou rouvrir un espace de travail local (UC-02). Un seul chemin à l'écran (S1,
  * D-431) : créer son premier espace, rouvrir l'un de ses espaces, ou répondre à la question en cours ; le reste est replié.
  */
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import type { ApiParams } from '../../core/contracts/api';
 import type { PosErrorData } from '../../core/contracts/errors';
 import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
@@ -13,6 +14,7 @@ import { isCancelled } from '../features/backup/common';
 import { bindCreationPassword, dropCreationPassword, holdCreationPassword } from '../features/backup/creation-password';
 import { SyncedFolderNotice, useSyncedFolderCheck } from '../features/backup/SyncedFolderNotice';
 import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
+import { filesToLeave, UpdateWithoutFiles } from './UpdateWithoutFiles';
 import { welcomeActions } from '../features/registry';
 import { WelcomeActionList } from './welcome-actions';
 import './welcome-s1.css';
@@ -308,7 +310,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     setProtectPrompt(null);
     setProtecting(null);
     try {
-      return await call('workspace.open', { directory });
+      return await openCall({ directory });
     } catch (e) {
       const err = toApiError(e);
       // Espace chiffré venu d'un autre poste (D-315) : saisie du mot de passe de l'espace au lieu de l'impasse.
@@ -337,7 +339,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     if (!keyPrompt || !openPassword) return;
     void run(async () => {
       try {
-        await call('workspace.open', {
+        await openCall({
           directory: keyPrompt.directory,
           password: openPassword,
           ...(openRemember ? { rememberOnStation: true } : {}),
@@ -363,7 +365,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     const passphrase = words.join(' ');
     setAttempted(directory);
     try {
-      await call('workspace.openWithRecovery', { directory, passphrase, ...(takeOver ? { takeOverLock: takeOver } : {}) });
+      await openSheetCall({ directory, passphrase, ...(takeOver ? { takeOverLock: takeOver } : {}) });
       setSheetWords(null);
       setKeyPrompt(null);
     } catch (err) {
@@ -377,6 +379,28 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     }
   };
 
+  /**
+   * Dernière ouverture demandée, pour la refaire sans les fichiers que le refus vient de nommer (D-619). Tenue en mémoire de cet écran, avec
+   * le mot de passe ou les mots de la feuille déjà saisis.
+   */
+  const lastOpening = useRef<((updateWithoutFiles: number) => Promise<unknown>) | null>(null);
+  const openCall = (params: ApiParams<'workspace.open'>) => {
+    // Espace protégé avant le refus : c'est désormais son mot de passe.
+    const { protectWithPassword, ...rest } = params;
+    const again = protectWithPassword === undefined ? rest : { ...rest, password: protectWithPassword };
+    lastOpening.current = (updateWithoutFiles) => call('workspace.open', { ...again, updateWithoutFiles });
+    return call('workspace.open', params);
+  };
+  const openSheetCall = (params: ApiParams<'workspace.openWithRecovery'>) => {
+    lastOpening.current = (updateWithoutFiles) => call('workspace.openWithRecovery', { ...params, updateWithoutFiles });
+    return call('workspace.openWithRecovery', params);
+  };
+  const updateWithoutFiles = (count: number) => {
+    // Sans erreur d'une ouverture demandée ici, le refus montré est celui de la réouverture du démarrage.
+    const again = error ? lastOpening.current : (startupDirectory ? (n: number) => call('workspace.open', { directory: startupDirectory, updateWithoutFiles: n }) : null);
+    if (again) void run(() => again(count));
+  };
+
   /** Mot de passe choisi pour protéger un espace antérieur, gardé pour une reprise de verrou demandée ensuite (même dossier). */
   const [protecting, setProtecting] = useState<{ directory: string; password: string; remember: boolean } | null>(null);
   const openProtected = (password: string, remember: boolean) => {
@@ -386,7 +410,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     setProtecting({ directory, password, remember });
     void run(async () => {
       try {
-        await call('workspace.open', { directory, protectWithPassword: password, ...(remember ? { rememberOnStation: true } : {}) });
+        await openCall({ directory, protectWithPassword: password, ...(remember ? { rememberOnStation: true } : {}) });
         setProtectPrompt(null);
         setProtecting(null);
       } catch (err) {
@@ -413,8 +437,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     const common = { directory, ...documents, ...(takeOver ? { takeOverLock: takeOver } : {}) };
     void run(() =>
       passphrase
-        ? call('workspace.openWithRecovery', { ...common, passphrase })
-        : call('workspace.open', { ...common, ...(password ? { password } : {}), ...(remember ? { rememberOnStation: true } : {}) }),
+        ? openSheetCall({ ...common, passphrase })
+        : openCall({ ...common, ...(password ? { password } : {}), ...(remember ? { rememberOnStation: true } : {}) }),
     );
   };
 
@@ -452,7 +476,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       // Mots de la feuille déjà recopiés (D-485) : la reprise se fait avec eux.
       if (sheetWords && keyPrompt?.directory === lock.directory) return openWithSheet(lock.directory, sheetWords, takeOverLock);
       try {
-        await call('workspace.open', {
+        await openCall({
           directory: lock.directory,
           takeOverLock,
           // Espace antérieur dont la protection était demandée (SEC-N02) : le mot de passe choisi suit la reprise.
@@ -474,6 +498,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       }
     });
 
+  /** Fichiers sans lesquels la mise à jour refusée peut se faire (D-619) ; 0 : le refus affiché n'est pas celui-là. */
+  const leaving = filesToLeave(error ?? (keyPrompt || cancelled ? null : startupError));
   const desktop = info.data?.desktop ?? false;
   /** Liste des espaces récents lue (ou illisible) : l'écran peut choisir son chemin principal. */
   const recentDone = recentLoaded || recent.failed;
@@ -749,6 +775,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </>
         ))}
       <ErrorBanner error={error} />
+      {leaving > 0 && <UpdateWithoutFiles count={leaving} busy={busy} onUpdate={() => updateWithoutFiles(leaving)} />}
       {restoreAdvised(error) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (

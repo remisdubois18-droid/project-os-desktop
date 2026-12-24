@@ -184,6 +184,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         createdBy: null,
         reason: 'before-migration',
         pendingMigrations: input.pending,
+        ...(input.leftOut ? { leftOut: input.leftOut } : {}),
         sourceDatabase: await databaseFingerprint(workspacePaths(input.directory).db, input.signal),
         now,
         ...(encryption !== null ? { encryption } : {}),
