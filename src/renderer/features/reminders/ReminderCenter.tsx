@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { lineRef } from '../../../core/domain/qualified-ref';
-import { REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
+import { REMINDER_COUNT_MAX, REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
 import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
@@ -34,7 +34,7 @@ import {
 } from './reminders-model';
 import './reminders.css';
 import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data';
-import { activityBadgeCount, activityNoticesRelevant, withActivityName } from './activity-model';
+import { activityBadgeCount, activityNoticesRelevant, arrivedForYou, withActivityName } from './activity-model';
 import { ActivitySection } from './activity-section';
 import { PersonalSection, useDueReminders } from './PersonalSection';
 import type { ReactNode } from 'react';
@@ -272,12 +272,17 @@ export function ReminderCenter() {
   const activityRead = useRef<() => void>(() => undefined);
   useEffect(() => {
     let live = true;
+    let last: ActivityLoad | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const read = () => {
       loadActivity().then(
         (a) => {
           if (!live) return;
           setActivity(a);
+          // Un collègue a mentionné ou confié (D-540) : le poste le dit si la personne regarde ailleurs ; le nombre du bouton suffit sinon.
+          const arrived = arrivedForYou(last, a);
+          last = a;
+          if (arrived > 0 && !document.hasFocus()) call('shell.notifyForYou', { count: Math.min(REMINDER_COUNT_MAX, arrived) }).catch(() => undefined);
           setActivityError(null);
         },
         (e) => {

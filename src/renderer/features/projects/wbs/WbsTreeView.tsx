@@ -10,6 +10,8 @@ import type { MethodDefinition, ViewDef } from '../../../../core/contracts/metho
 import { formatDateFr } from '../../../../core/domain/dates';
 import { findWorkflow } from '../../../../core/domain/method-model';
 import { typesWritable } from '../../../../core/domain/project-writable';
+import { availableColumns } from '../../../../core/domain/list-display';
+import { startOptions } from '../../../../core/domain/view-start';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import type { WbsRollup, WbsRollups } from '../../../../core/domain/wbs-rollup';
@@ -17,6 +19,8 @@ import { call, toApiError } from '../../../api/client';
 import { Button, EmptyState } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
+import { ViewHidesAll } from '../views/FilterHidesAll';
+import { VIEW_EMPTY_FOUND, VIEW_EMPTY_LIST } from '../views/kanban-filter-messages';
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { useModuleColumnValues } from '../views/module-columns';
@@ -176,9 +180,9 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   const computed = useModuleColumnValues(ctx, copy ? [] : columns.filter((c) => isModuleColumn(c)));
   const cells = computed.data;
   // Recherche et masquage : les mêmes que la Liste (mémorisés pour la session par vue).
-  const { options, set: setOptions } = useViewTableOptions(ctx.project.id, view.key, columns);
+  const { options, set: setOptions } = useViewTableOptions(ctx.project.id, view.key, availableColumns(def, view), startOptions(def, view));
   const ownRows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
-  const filter = useViewFilter(ctx, view.typeKeys, ownRows);
+  const filter = useViewFilter(ctx, view, ownRows);
   const kept = useMemo(() => new Set(filter.kept.map((i) => i.id)), [filter.kept]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<TreeSort>(null);
@@ -307,7 +311,9 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
           </Button>
         )}
       </div>
-      {model.rows.length === 0 ? (
+      {model.rows.length === 0 && filter.viewEmpties() ? (
+        <ViewHidesAll text={options.query.trim() || options.hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
+      ) : model.rows.length === 0 ? (
         <EmptyState title="Aucun élément à afficher">La recherche, le masquage ou le filtre ne retiennent aucun élément.</EmptyState>
       ) : (
         <WbsTreeTable

@@ -1,6 +1,6 @@
 /** Inviter une personne, ou ajouter un ordinateur à un membre : le choix, puis le code, montré une seule fois. */
 import { useId, useState, type FormEvent } from 'react';
-import type { TeamActiveView, TeamMemberView, TeamResults } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamExchangeView, TeamMemberView, TeamResults } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -9,11 +9,13 @@ import { usePeopleChanged } from '../../components/people-context';
 import { PersonInput } from '../../components/PersonInput';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
+import { PlaceLine } from './PlaceLine';
 import { stay, useTeamRunner } from './use-team';
 
 type Invited = TeamResults['team.invite'];
 
-function CodeStep({ invited, folderPath, onClose }: { invited: Invited; folderPath: string | null; onClose: () => void }) {
+function CodeStep({ invited, place, onClose }: { invited: Invited; place: TeamExchangeView['place']; onClose: () => void }) {
+  const onServer = place?.kind === 'server';
   const toast = useToast();
   const runner = useTeamRunner();
   const copy = () =>
@@ -54,16 +56,16 @@ function CodeStep({ invited, folderPath, onClose }: { invited: Invited; folderPa
         <strong>Il ne sera plus montré.</strong> Il sert une seule fois, jusqu’au {formatDateTime(invited.invitation.expiresAt)}.
       </p>
       <ol className="team-steps">
-        <li>Donnez ce code de vive voix ou par message, jamais dans le dossier partagé.</li>
+        <li>Donnez ce code de vive voix ou par message{onServer ? '' : ', jamais dans le dossier partagé'}.</li>
         <li>
-          La personne ouvre « Équipe », puis « J’ai reçu un code », et choisit le dossier de l’équipe
-          {folderPath !== null ? (
+          La personne ouvre « Équipe », puis « J’ai reçu un code », et {onServer ? 'colle l’adresse du serveur' : 'choisit le dossier de l’équipe'}
+          {place === null ? (
+            '.'
+          ) : (
             <>
               {' '}
-              : <span className="team-path">{folderPath}</span>
+              : <PlaceLine place={place} />
             </>
-          ) : (
-            '.'
           )}
         </li>
         <li>Sa demande arrive ici, sur cet ordinateur seulement. Vous comparez les mots affichés, puis vous acceptez.</li>
@@ -72,7 +74,7 @@ function CodeStep({ invited, folderPath, onClose }: { invited: Invited; folderPa
   );
 }
 
-export function InviteDialog({ team, folderPath, member, onClose }: { team: TeamActiveView; folderPath: string | null; member: TeamMemberView | null; onClose: () => void }) {
+export function InviteDialog({ team, place, member, onClose }: { team: TeamActiveView; place: TeamExchangeView['place']; member: TeamMemberView | null; onClose: () => void }) {
   const id = useId();
   const runner = useTeamRunner();
   const list = useQuery(() => call('people.list', undefined), []);
@@ -81,7 +83,7 @@ export function InviteDialog({ team, folderPath, member, onClose }: { team: Team
   const [admin, setAdmin] = useState(false);
   const [invited, setInvited] = useState<Invited | null>(null);
   useLockGuard(name !== '' && invited === null, 'copy');
-  if (invited) return <CodeStep invited={invited} folderPath={folderPath} onClose={onClose} />;
+  if (invited) return <CodeStep invited={invited} place={place} onClose={onClose} />;
   // Lecture locale, très courte : la fenêtre s'ouvre avec sa liste, et le premier champ garde le focus.
   if (member === null && list.data === undefined && !list.failed) return null;
 

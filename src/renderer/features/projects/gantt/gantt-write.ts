@@ -13,7 +13,7 @@
  * `rev` frais ; si un champ a changé depuis, rien n'est réécrit et la raison est dite. Un lien créé s'annule en le retirant ; un lien retiré s'annule en
  * le recréant (le serveur refuse toujours un cycle).
  */
-import type { Item, Link } from '../../../../core/contracts/entities';
+import type { FieldValue, Item, Link } from '../../../../core/contracts/entities';
 import { progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
@@ -26,7 +26,7 @@ export type { Atomic };
 export type GanttCall = {
   (method: 'items.get', params: { id: string }): Promise<Item>;
   (method: 'items.update', params: { id: string; rev: number; fields: Record<string, string | null> }): Promise<Item>;
-  (method: 'items.create', params: { projectId: string; typeKey: string; title: string; fields: Record<string, string> }): Promise<Item>;
+  (method: 'items.create', params: { projectId: string; typeKey: string; title: string; fields: Record<string, FieldValue> }): Promise<Item>;
   (method: 'items.delete', params: { id: string; rev: number }): Promise<unknown>;
   (method: 'links.create', params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.delete', params: { id: string }): Promise<null>;
@@ -329,7 +329,7 @@ export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (sa
 const sameProgress = (a: ActualProgress, b: ActualProgress): boolean => a.percentComplete === b.percentComplete && a.actualStart === b.actualStart && a.actualEnd === b.actualEnd;
 
 /** Ajoute un élément daté au planning (D-555). */
-export async function createItem(call: GanttCall, a: { projectId: string; typeKey: string; title: string; fields: Record<string, string> }): Promise<Outcome<{ item: Item; undo: CreatedUndo }>> {
+export async function createItem(call: GanttCall, a: { projectId: string; typeKey: string; title: string; fields: Record<string, FieldValue> }): Promise<Outcome<{ item: Item; undo: CreatedUndo }>> {
   try {
     const item = await call('items.create', a);
     return { ok: true, value: { item, undo: { kind: 'created', itemId: item.id, rev: item.rev } } };

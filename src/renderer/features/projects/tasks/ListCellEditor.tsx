@@ -106,7 +106,7 @@ export function ListCellEditor({ item, def, column, onSave, onDone }: ListCellEd
         {field?.label ?? (column === 'state' ? 'Statut' : 'Étape')} de {item.ref}
       </label>
       {field ? (
-        <FieldInput id={id} def={field} value={draft} onChange={picks ? pick : setDraft} />
+        <FieldInput id={id} def={field} value={draft} siblings={item.fields} onChange={picks ? pick : setDraft} />
       ) : (
         <select id={id} value={typeof draft === 'string' ? draft : ''} onChange={(e) => pick(e.target.value || null)}>
           {options.map((o) => (

@@ -1,18 +1,40 @@
-/** Choix du dossier partagé de l'équipe : fenêtre du système, puis essai du dossier avant d'aller plus loin. */
-import { useState } from 'react';
+/** Où l'équipe échange : un dossier partagé, choisi puis essayé, ou l'adresse d'un petit serveur (D-541), essayée par le geste lui-même. */
+import { useId, useState } from 'react';
+import type { TeamExchangeView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
-import { Button, ErrorBanner } from '../../components/ui';
+import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { Sign } from '../../components/icons';
 import type { Runner } from '../../components/use-runner';
 import { placeRefusal } from './team-texts';
 
-const HINTS = {
-  create: 'Choisissez un dossier vide, que toute l’équipe peut ouvrir et modifier. Les échanges y sont chiffrés.',
-  join: 'C’est le dossier indiqué par la personne qui vous a invité.',
-  move: 'Choisissez le dossier à son nouvel emplacement.',
-} as const;
+export type PlaceKind = NonNullable<TeamExchangeView['place']>['kind'];
+/** Ce que les gestes de l'équipe attendent : l'un ou l'autre. */
+export type PlaceChoice = { folderPath: string } | { serverAddress: string };
 
-export function PlaceField({ purpose, folder, onChange, runner }: { purpose: keyof typeof HINTS; folder: string | null; onChange: (folder: string | null) => void; runner: Runner }) {
+const KINDS: readonly { kind: PlaceKind; label: string; detail: string }[] = [
+  { kind: 'folder', label: 'Un dossier partagé', detail: 'rien à installer' },
+  { kind: 'server', label: 'Un petit serveur', detail: 'installé par la personne qui gère vos machines' },
+];
+const HINTS = {
+  folder: {
+    create: 'Choisissez un dossier vide, que toute l’équipe peut ouvrir et modifier. Les échanges y sont chiffrés.',
+    join: 'C’est le dossier indiqué par la personne qui vous a invité.',
+    move: 'Si le dossier a changé d’emplacement, déplacez-le d’abord en entier. Choisissez-le ensuite ici.',
+  },
+  server: {
+    create: 'Collez l’adresse entière, avec son code. Le serveur l’affiche à la fin de son installation.',
+    join: 'C’est l’adresse donnée par la personne qui vous a invité.',
+    move: 'Un administrateur passe le premier, avec l’adresse et son code. Les autres collent ensuite l’adresse sans le code.',
+  },
+} as const;
+/** Quand l'équipe échange déjà par un serveur : elle est d'abord copiée dans le dossier (`exporter`), ou le serveur a changé d'adresse. */
+const FROM_SERVER = {
+  folder: 'La personne qui gère le serveur copie d’abord l’équipe dans ce dossier. Choisissez-le ensuite ici.',
+  server: 'Collez la nouvelle adresse. Si le serveur est neuf, un administrateur passe le premier, avec l’adresse et son code.',
+} as const;
+type Purpose = keyof (typeof HINTS)['folder'];
+
+function FolderChoice({ purpose, hint, folder, onChange, runner }: { purpose: Purpose; hint: string; folder: string | null; onChange: (place: PlaceChoice | null) => void; runner: Runner }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const choose = () =>
@@ -24,12 +46,11 @@ export function PlaceField({ purpose, folder, onChange, runner }: { purpose: key
       setChecking(true);
       const check = await call('team.checkPlace', { folderPath: chosen }).finally(() => setChecking(false));
       const reason = placeRefusal(check, purpose);
-      if (reason === null) onChange(chosen);
+      if (reason === null) onChange({ folderPath: chosen });
       else setRefusal(`${chosen} : ${reason}`);
     });
   return (
     <div className="form-field">
-      <span className="team-field-label">Dossier partagé</span>
       <div className="team-place">
         {folder !== null && (
           <span className="team-path" data-testid="team-place">
@@ -43,8 +64,53 @@ export function PlaceField({ purpose, folder, onChange, runner }: { purpose: key
       <div className="hint" role="status">
         {checking ? 'Vérification du dossier…' : ''}
       </div>
-      <div className="hint">{HINTS[purpose]}</div>
+      <div className="hint">{hint}</div>
       {refusal !== null && <ErrorBanner error={{ message: refusal }} />}
     </div>
+  );
+}
+
+export function PlaceField({ purpose, now = 'folder', place, onChange, runner }: { purpose: Purpose; now?: PlaceKind; place: PlaceChoice | null; onChange: (place: PlaceChoice | null) => void; runner: Runner }) {
+  const id = useId();
+  const [kind, setKind] = useState<PlaceKind>(now);
+  const hint = purpose === 'move' && now === 'server' ? FROM_SERVER[kind] : HINTS[kind][purpose];
+  return (
+    <>
+      <fieldset className="team-place-kinds" disabled={runner.busy}>
+        <legend>Où l’équipe échange</legend>
+        {KINDS.map((k) => (
+          <label key={k.kind} className="checkbox">
+            <input
+              type="radio"
+              name={`${id}-kind`}
+              checked={kind === k.kind}
+              onChange={() => {
+                setKind(k.kind);
+                onChange(null);
+                runner.setError(null);
+              }}
+            />
+            {k.label} <span className="muted small">({k.detail})</span>
+          </label>
+        ))}
+      </fieldset>
+      {kind === 'folder' ? (
+        <FolderChoice purpose={purpose} hint={hint} folder={place !== null && 'folderPath' in place ? place.folderPath : null} onChange={onChange} runner={runner} />
+      ) : (
+        <FormField label="Adresse du serveur" htmlFor={`${id}-address`} required hint={hint}>
+          {/* Avec son code, l'adresse ouvre une équipe : comme le code d'invitation, elle n'est jamais mise à l'abri au verrouillage. */}
+          <input
+            id={`${id}-address`}
+            data-typing-ignored
+            value={place !== null && 'serverAddress' in place ? place.serverAddress : ''}
+            maxLength={1000}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="https://…"
+            onChange={(e) => onChange(e.target.value.trim() === '' ? null : { serverAddress: e.target.value.trim() })}
+          />
+        </FormField>
+      )}
+    </>
   );
 }

@@ -32,7 +32,7 @@ test('partir d’un fichier Markdown, enregistrer dans un autre format', async (
 
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.getByRole('button', { name: 'Écrire une page' }).click();
-  await page.getByRole('button', { name: 'Partir d’un fichier Markdown ou texte…' }).click();
+  await page.getByRole('button', { name: 'Partir d’un fichier…' }).click();
   await expect(page.getByLabel('Titre de la page')).toHaveValue('Guide d’accueil');
   await expect(page.getByRole('radio', { name: /accueil\.md/ })).toBeChecked();
   await expect(page.getByRole('dialog')).toContainText('les images sont remplacées par leur description');

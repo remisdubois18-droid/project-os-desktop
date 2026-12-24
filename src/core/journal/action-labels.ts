@@ -36,6 +36,9 @@ export const ACTION_LABELS: Record<string, string> = {
   migrated: 'Changement de version de la méthode',
   migration_reverted: 'Annulation du changement de version',
   left_behind_decided: 'Élément resté derrière le projet tranché',
+  // D-537 : « À vérifier » de l'équipe ; ces deux lignes voyagent avec le projet.
+  'team.settled': 'Choix entre deux saisies',
+  'team.renumbered': 'Référence changée',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',

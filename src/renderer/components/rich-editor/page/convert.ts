@@ -4,7 +4,7 @@
  */
 import { $createLineBreakNode, $createTextNode, $getRoot, $isElementNode, $isLineBreakNode, $isTextNode, type ElementNode, type LexicalNode, type TextFormatType, type TextNode } from 'lexical';
 import type { NativeBlock, NativeFormat, NativeSpan } from '../../../../core/contracts/api/documents';
-import { spanFormats, spanOf } from '../../../../core/documents/native-spans';
+import { paintOf, spanFormats, spanOf, type Paint } from '../../../../core/documents/native-spans';
 import { safeRichLink } from '../../../../core/domain/rich-text-links';
 import { $createRichLinkNode, $isRichLinkNode } from '../RichLinkNode';
 import { differs, flowSpans, type DraftBlock } from '../../../../core/documents/native-draft';
@@ -12,32 +12,41 @@ import { $createPageTextNode, $createPageWidgetNode, $isPageNode, $isPageTextNod
 
 export const FORMATS: ReadonlyArray<[TextFormatType, NativeFormat]> = [['bold', 'strong'], ['italic', 'em'], ['underline', 'u'], ['strikethrough', 's']];
 
+/** Couleurs d'un passage dans le style d'un nœud de texte : deux propriétés à soi, dessinées par `page-editor.css` dans les deux thèmes. */
+export const inkStyle = ({ color, fill }: Paint): string => [color && `--ink: #${color}`, fill && `--fill: #${fill}`].filter(Boolean).join('; ');
+export function paintOfStyle(style: string): Paint {
+  const read = (name: string) => new RegExp(`(?:^|;)\\s*--${name}:\\s*#([\\dA-F]{6})\\s*(?:;|$)`, 'i').exec(style)?.[1]?.toUpperCase();
+  const [color, fill] = [read('ink'), read('fill')];
+  return paintOf({ ...(color ? { color } : {}), ...(fill ? { fill } : {}) });
+}
+
 /** Bloc prêt à entrer dans la page. */
 export interface Placed extends WidgetData, Origin {}
 
 /** Le bloc s'écrit-il au fil du texte ? Un champ, un tableau, un trait, un passage verrouillé ou une valeur reliée ont leur propre dessin. */
 export const isWritten = (b: NativeBlock): b is Extract<NativeBlock, { kind: 'title' | 'heading' | 'text' }> => (b.kind === 'title' || b.kind === 'heading' || b.kind === 'text') && b.links.length === 0;
 
-export function $textNodes(text: string, formats: readonly NativeFormat[] = []): LexicalNode[] {
+export function $textNodes(text: string, formats: readonly NativeFormat[] = [], paint: Paint = {}): LexicalNode[] {
   return text.split('\n').flatMap((piece, i) => {
     const out: LexicalNode[] = i > 0 ? [$createLineBreakNode()] : [];
     if (!piece) return out;
     const node = $createTextNode(piece);
     for (const [format, f] of FORMATS) if (formats.includes(f)) node.toggleFormat(format);
+    node.setStyle(inkStyle(paint));
     return [...out, node];
   });
 }
 
 export function $spanNodes(spans: readonly NativeSpan[]): LexicalNode[] {
   return spans.flatMap((s) => {
-    const nodes = $textNodes(s.text, spanFormats(s));
+    const nodes = $textNodes(s.text, spanFormats(s), s);
     const link = s.href === undefined ? null : $createRichLinkNode(s.href);
     return link && nodes.length ? [link.append(...nodes)] : nodes;
   });
 }
 
 export const shapeOf = (b: Extract<NativeBlock, { kind: 'title' | 'heading' | 'text' }>): TextShape =>
-  b.kind === 'text' ? { kind: 'text', ...(b.role ? { role: b.role } : {}), ...(b.depth ? { depth: b.depth } : {}) } : { kind: b.kind, ...(b.kind === 'heading' && b.level ? { level: b.level } : {}) };
+  ({ ...(b.kind === 'text' ? { kind: 'text' as const, ...(b.role ? { role: b.role } : {}), ...(b.depth ? { depth: b.depth } : {}) } : { kind: b.kind, ...(b.kind === 'heading' && b.level ? { level: b.level } : {}) }), ...(b.align ? { align: b.align } : {}) });
 
 export function $nodeOf(p: Placed): PageNode {
   const { from, like, ...data } = p;
@@ -62,7 +71,7 @@ const WHOLE: Pick = (_node, text) => text;
 export function $spansOf(element: ElementNode, pick: Pick = WHOLE, href?: string): NativeSpan[] {
   const out = element.getChildren().flatMap((child): NativeSpan[] => {
     if ($isLineBreakNode(child)) return pick(child, '\n') === null ? [] : [spanOf('\n', [], href)];
-    if ($isTextNode(child)) return [spanOf(pick(child, child.getTextContent()) ?? '', formatsOf(child), href)];
+    if ($isTextNode(child)) return [spanOf(pick(child, child.getTextContent()) ?? '', formatsOf(child), href, paintOfStyle(child.getStyle()))];
     // L'adresse est rejugée à l'écriture : jamais une adresse non sûre n'est écrite comme un lien.
     if ($isRichLinkNode(child)) return $spansOf(child, pick, safeRichLink(child.getAddress())?.href);
     return $isElementNode(child) ? $spansOf(child, pick, href) : [];
@@ -73,11 +82,12 @@ export function $spansOf(element: ElementNode, pick: Pick = WHOLE, href?: string
 /** Bloc du document que porte un nœud de la page. */
 export function $blockOf(node: PageNode, pick: Pick = WHOLE): NativeBlock {
   if (!$isPageTextNode(node)) return node.getWidget().block;
-  const { kind, level, role, depth } = node.getShape();
+  const { kind, level, role, depth, align } = node.getShape();
+  const aligned = align ? { align } : {};
   const spans = $spansOf(node, pick);
   const text = spans.map((s) => s.text).join('');
-  if (kind === 'text') return { kind, text, links: [], spans, ...(role ? { role } : {}), ...(role && depth ? { depth } : {}) };
-  return { kind, text, links: [], ...(kind === 'heading' && level ? { level } : {}) };
+  if (kind === 'text') return { kind, text, links: [], spans, ...(role ? { role } : {}), ...(role && depth ? { depth } : {}), ...aligned };
+  return { kind, text, links: [], ...(kind === 'heading' && level ? { level } : {}), ...aligned };
 }
 
 /** La page en brouillon. Un même rang de départ ne sert qu'une fois : le premier bloc qui le porte le garde, un autre n'en prend que la forme. */

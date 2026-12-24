@@ -224,7 +224,8 @@ function parentsFirst(tables: readonly ExchangedTable[]): ExchangedTable[] {
 }
 
 const QUIET = /_(at|by)$|_account_id$|_actor_id$/;
-const QUIET_NAMES = new Set(['rank', 'position', 'ref', 'seq', 'updated_at', 'updated_by']);
+/** `device` : l'ordinateur chargé d'un automatisme (D-603) ; le dernier réglage l'emporte, et personne n'a à choisir entre deux identifiants. */
+const QUIET_NAMES = new Set(['rank', 'position', 'ref', 'seq', 'updated_at', 'updated_by', 'device']);
 
 export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModule[]): Catalog {
   const schema = readSchema(db);

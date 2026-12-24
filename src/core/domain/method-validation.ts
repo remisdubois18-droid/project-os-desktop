@@ -12,6 +12,7 @@ import { isEmpty } from './empty';
 import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
 import { conditionReads } from './obligations';
 import { isModuleColumn, moduleColumns } from './view-columns';
+import { startGroups, startSorts } from './view-start';
 import { checkDashboard } from './dashboard';
 import type { Condition, Expression, LinkedCondition } from '../contracts/method';
 import { jsonByteLength } from '../contracts/api/common';
@@ -660,6 +661,19 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
         }
       }
     }
+    // Départ de la vue (D-597).
+    if (v.showWhen) {
+      forbidLinked([v.showWhen], `la condition de la vue « ${v.label} »`, `${p}.showWhen`, issues);
+      const readable = new Set(['title', ...(known.some((t) => t.workflow) ? ['state'] : []), ...known.flatMap((t) => t.fields.map((f) => f.key))]);
+      for (const f of new Set(conditionFields(v.showWhen))) if (!readable.has(f)) issues.push({ path: `${p}.showWhen`, message: `La condition de la vue « ${v.label} » utilise un champ inconnu : ${f}.` });
+    }
+    if (v.sort && !startSorts(def, v).includes(v.sort.key)) {
+      issues.push({ path: `${p}.sort`, message: v.kind === 'list' ? `La vue « ${v.label} » est triée sur une colonne inconnue : ${v.sort.key}.` : `Seule une liste a un tri de départ (vue « ${v.label} »).` });
+    }
+    if (v.groupBy && !startGroups(def, v).some((g) => g.key === v.groupBy)) {
+      issues.push({ path: `${p}.groupBy`, message: `La vue « ${v.label} » ne peut pas être regroupée ainsi : ${v.groupBy}.` });
+    }
+    if (v.hideClosed && v.kind !== 'list') issues.push({ path: `${p}.hideClosed`, message: `Seule une liste cache les éléments terminés au départ (vue « ${v.label} »).` });
   });
 
   // Tableau de bord composé (UC-08, écart EC-13).

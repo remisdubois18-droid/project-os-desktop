@@ -12,6 +12,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { MentionText, MentionTextarea } from '../../components/mentions';
+import { MentionReach } from './MentionReach';
 import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
@@ -55,6 +56,8 @@ const NO_TOPICS: readonly string[] = [];
 /** Ce que la fiche montre : le fil et la raison d'une lecture seule. */
 export interface CommentsModel {
   itemId: string;
+  /** Projet de l'élément : de quoi dire, dans une équipe, qui ne recevra pas d'avis (D-540). Absent : rien n'est dit. */
+  projectId?: string;
   thread: CommentThread | undefined;
   /** Formulaire et boutons proposés : carte non supprimée, projet actif. */
   canWrite: boolean;
@@ -158,6 +161,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 
   return {
     itemId,
+    projectId,
     thread: thread.data,
     canWrite,
     readOnlyNote,
@@ -283,6 +287,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
                       onChange={(e) => actions.setEditText(e.target.value)}
                       onKeyDown={onCtrlEnter(actions.saveEdit)}
                     />
+                    {model.projectId && <MentionReach projectId={model.projectId} text={model.editing!.text} />}
                     <div className="card-comment-actions">
                       <Button size="sm" variant="primary" disabled={model.busy || !model.editing!.text.trim()} onClick={actions.saveEdit}>
                         {COMMENT_SAVE}
@@ -351,6 +356,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
             onChange={(e) => actions.setDraft(e.target.value)}
             onKeyDown={onCtrlEnter(actions.publish)}
           />
+          {model.projectId && <MentionReach projectId={model.projectId} text={model.draft} />}
           <div className="card-comment-form-actions">
             <Button size="sm" variant="primary" type="submit" disabled={model.busy || !model.draft.trim()}>
               {COMMENT_PUBLISH}

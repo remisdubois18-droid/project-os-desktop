@@ -23,6 +23,8 @@ export const TEAM_LIMITS = {
   cellChars: 256 * 1024,
   devices: 512,
   acts: 1_000,
+  /** Signe passager d'un ordinateur (`TeamPulse`). */
+  pulseBytes: 16 * 1024,
 } as const;
 
 const uuid = z.uuid().refine((v) => v === v.toLowerCase(), 'Identifiant en minuscules attendu.');
@@ -332,6 +334,17 @@ export interface TeamSign {
 }
 
 /**
+ * Signe passager d'un ordinateur (D-540) : « je suis là, cette fiche est ouverte ». Le dernier remplace le précédent, rien n'est gardé, et il n'annonce
+ * aucun lot. Fermé et signé par son auteur (`modules/team/life/pulse.ts`) : le transport n'en lit rien.
+ */
+export interface TeamPulse {
+  deviceId: string;
+  /** À l'horloge de la place, comme `TeamSign`. */
+  at: string;
+  bytes: Uint8Array;
+}
+
+/**
  * Transport d'une équipe. Il garde et rend, sans rien lire ni juger : signature, suite des numéros, droits et déchiffrement sont contrôlés par le
  * poste qui reçoit. Ne répond pas ou répond faux : les gestes de la personne n'en dépendent jamais.
  */
@@ -344,6 +357,10 @@ export interface TeamTransport {
   /** Dit ce que cet ordinateur a reçu, même s'il n'écrit jamais. */
   acknowledge(received: Record<string, TeamSeen>, signal: AbortSignal): Promise<void>;
   signs(signal: AbortSignal): Promise<TeamSign[]>;
+  /** Remplace le signe passager de cet ordinateur, `TEAM_LIMITS.pulseBytes` au plus ; `null` : le retire. Ne réveille pas les autres (`watch`). */
+  pulse(bytes: Uint8Array | null, signal: AbortSignal): Promise<void>;
+  /** Le dernier signe de chacun, celui d'ici compris ; un signe trop gros ou illisible n'y est pas. */
+  pulses(signal: AbortSignal): Promise<TeamPulse[]>;
   /** Retire ses **propres** lots jusqu'à `upTo` compris, jamais le dernier, jamais dans la portée « équipe ». */
   retire(scope: string, upTo: number, signal: AbortSignal): Promise<void>;
   putBlob(ref: TeamBlobRef, bytes: Uint8Array, signal: AbortSignal): Promise<void>;
