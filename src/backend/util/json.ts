@@ -20,3 +20,12 @@ export function parseJson<T>(text: unknown, fallback: T): T {
   }
   return value as T;
 }
+
+/** Texte JSON venu d'ailleurs ; `null` : illisible. SQLite en accepte que `JSON.parse` refuse, par exemple suivi d'un caractère nul. */
+export function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}

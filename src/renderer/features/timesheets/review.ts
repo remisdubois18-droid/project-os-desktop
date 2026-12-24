@@ -25,5 +25,6 @@ export function lockedDays(review: TimesheetWeek['review']): ReadonlyMap<string,
 
 /** Phrase d'une période refusée, lue dans la feuille de la personne : le motif, et ce qu'il faut faire. */
 export function refusalText(r: { start: string; end: string; reason: string }): string {
+  if (r.reason === '') return `Les temps ${periodText(r)} ont été refusés.`;
   return `Vos temps ${periodText(r)} ont été refusés : « ${r.reason} ». Corrigez-les : la période repassera « à viser ».`;
 }
