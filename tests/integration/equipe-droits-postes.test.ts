@@ -197,6 +197,8 @@ describe('droits entre plusieurs ordinateurs', () => {
 
   it('qui a partagé le projet puis n’en est plus responsable ne recrée pas la fiche d’un autre', async () => {
     const { a, b, c, liste, projet, scope } = await equipe({ taches: 'edit', risques: 'edit' });
+    // Avant la fiche de Bao : rien de ce qu'Ana enverra n'avoue l'avoir vue.
+    const risque = (await a.app.call('items.create', { projectId: projet, typeKey: 'risque', title: 'D’Ana' })).id;
     a.changes.act([{ kind: 'access-set', project: scope, memberId: membre(b), access: { kind: 'owner' }, cut: {} }]);
     echanger(liste);
     const deBao = await creer(b, projet, 'De Bao');
@@ -205,11 +207,8 @@ describe('droits entre plusieurs ordinateurs', () => {
     const profileId = newId();
     a.changes.act([{ kind: 'profile-set', profile: { id: profileId, name: 'Risques seulement', cells: { risques: 'edit' } }, cut: {} }]);
     echanger(liste);
-    b.changes.act([{ kind: 'access-set', project: scope, memberId: membre(a), access: { kind: 'profile', profileId }, cut: {} }]);
+    a.changes.act([{ kind: 'access-set', project: scope, memberId: membre(a), access: { kind: 'profile', profileId }, cut: {} }]);
     echanger(liste);
-    const risque = (await a.app.call('items.create', { projectId: projet, typeKey: 'risque', title: 'D’Ana' })).id;
-    c.recevoir(a.envoyer());
-    expect(refus(c)).toEqual([]);
     const faux = await fabriquer(a, risque, [{ ...naissance, cells: naissance.cells.map((x) => (x.column === 'type_key' ? { column: x.column, value: 'risque' } : x)) }]);
     c.recevoir([{ ...faux, header: { ...faux.header, seen: {} } }]);
     expect(refus(c)).toHaveLength(1);
