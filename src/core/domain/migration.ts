@@ -7,7 +7,8 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../
 import { jsonEqual } from './canonical';
 import { applyFormulas } from './expressions';
 import { isRequiredNow, type FieldContext } from './field-rules';
-import { isEmpty, NAME_SEPARATOR, namesIn, normalizeFieldValue } from './fields';
+import { carryValue } from './field-carry';
+import { displayValue, isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
 import { evaluateRules } from './rules';
 import { plural } from './text';
@@ -21,18 +22,11 @@ export interface MigratedValues {
   dropped: { field: string; value: FieldValue }[];
 }
 
-/**
- * Valeur telle que le nouveau genre de champ la lit (D-613) : un texte devient une liste de personnes, avec la séparation d'un import ; une
- * liste redevient un texte, ou une personne si elle n'en cite qu'une. Tout autre changement garde la valeur d'origine.
- */
-function carried(from: FieldDef | undefined, to: FieldDef, value: FieldValue): FieldValue {
-  if (to.type === 'people' && (from?.type === 'text' || from?.type === 'longtext') && typeof value === 'string') {
-    return value.split(new RegExp(NAME_SEPARATOR.source, 'g')).map((n) => n.trim()).filter(Boolean);
-  }
-  if (from?.type !== 'people') return value;
-  const names = namesIn(value);
-  if (to.type === 'text' || to.type === 'longtext') return names.join(', ');
-  return to.type === 'person' && names.length === 1 ? names[0]! : value;
+/** Valeur telle que le champ de la nouvelle version la garde ; `null` : perdue. Seule règle de l'annonce et du passage. */
+function carried(from: FieldDef | undefined, to: FieldDef, value: FieldValue): FieldValue | null {
+  const next = from ? carryValue(from, to, value) : value;
+  const { value: kept, issue } = normalizeFieldValue(to, next);
+  return issue ? null : kept;
 }
 
 /** Transpose des valeurs d'une liste de champs vers une autre (même clé = même champ). */
@@ -46,12 +40,9 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
       continue;
     }
     if (def.formula) continue; // recalculé ci-dessous
-    const r = normalizeFieldValue(def, carried(fromDefs.find((d) => d.key === key), def, value));
-    if (r.issue || r.value === null) {
-      if (!isEmpty(value)) dropped.push({ field: key, value });
-      continue;
-    }
-    out[key] = r.value;
+    const kept = carried(fromDefs.find((d) => d.key === key), def, value);
+    if (kept !== null) out[key] = kept;
+    else if (!isEmpty(value)) dropped.push({ field: key, value });
   }
   const computed = applyFormulas(toDefs, out, title);
   // Une valeur saisie remplacée par un calcul différent est une perte à signaler.
@@ -104,7 +95,7 @@ function fieldChanges(fromDefs: FieldDef[], toDefs: FieldDef[], typeKey: string 
       changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'formula_changed', affectedItems: subjects.length });
     }
     if (t.type !== f.type) {
-      changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'type_changed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, carried(f, t, v[f.key]!)).issue) });
+      changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'type_changed', affectedItems: count((v) => !isEmpty(v[f.key]) && carried(f, t, v[f.key]!) === null) });
     } else if ((f.type === 'enum' || f.type === 'multienum') && (f.options ?? []).some((o) => !(t.options ?? []).some((x) => x.key === o.key))) {
       changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'options_removed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, v[f.key]).issue) });
     }
@@ -170,15 +161,28 @@ export function planMethodMigration(input: {
   const live = items.filter((i) => !i.deletedAt);
   const blocking: string[] = [];
   const dataLoss: MigrationPlan['dataLoss'] = [];
+  const byId = new Map(items.map((i) => [i.id, i]));
+  /** Valeur retirée, en mots de la version quittée : un élément lié se lit par sa référence et son titre, jamais par son identifiant. */
+  const shown = (defs: FieldDef[], key: string, value: FieldValue): string => {
+    const def = defs.find((f) => f.key === key);
+    if (def?.type !== 'reference') return displayValue(def, value);
+    const linked = byId.get(String(value));
+    return linked ? `${linked.ref} ${linked.title}` : 'élément effacé';
+  };
 
   const typeKeys = new Set([...from.objectTypes.map((t) => t.key), ...to.objectTypes.map((t) => t.key)]);
   const types: MigrationPlan['types'] = [...typeKeys].map((key) => {
     const a = findType(from, key);
     const b = findType(to, key);
-    const itemCount = items.filter((i) => i.typeKey === key).length;
+    const ofType = items.filter((i) => i.typeKey === key);
+    const itemCount = ofType.length;
     const change = a && b ? 'kept' : b ? 'added' : 'removed';
+    // Un élément supprimé bloque aussi : sans son type, il ne se lirait plus, ne se restaurerait plus et empêcherait le retour.
     if (change === 'removed' && itemCount > 0) {
-      blocking.push(`Le type « ${a!.label} » n’existe plus dans ${targetLabel(from, to)} alors que ${plural(itemCount, 'élément', 'éléments')} ${itemCount > 1 ? 'l’utilisent' : 'l’utilise'}.`);
+      const many = itemCount > 1;
+      const deleted = ofType.filter((i) => i.deletedAt).length;
+      const where = deleted === 0 ? '.' : deleted < itemCount ? `, dont ${deleted} dans « Éléments supprimés ».` : `${many ? ', tous' : ','} dans « Éléments supprimés ». Supprimez-${many ? 'les' : 'le'} définitivement pour pouvoir changer de version.`;
+      blocking.push(`Le type « ${a!.label} » n’existe plus dans ${targetLabel(from, to)} alors que ${plural(itemCount, 'élément', 'éléments')} ${many ? 'l’utilisent' : 'l’utilise'}${where}`);
     }
     return { typeKey: key, label: (b ?? a)!.label, change, itemCount };
   });
@@ -207,12 +211,12 @@ export function planMethodMigration(input: {
     }
   }
   for (const item of items) {
-    if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase });
+    if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase, shown: from.phases.find((p) => p.key === item.phase)?.label ?? item.phase });
   }
 
   const fields: MigrationPlan['fields'] = fieldChanges(from.projectFields, to.projectFields, null, [{ values: input.projectFields, title: input.projectName }]);
   const projectMigrated = migrateFieldValues(from.projectFields, to.projectFields, input.projectFields, input.projectName);
-  for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value });
+  for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value, shown: shown(from.projectFields, d.field, d.value) });
 
   const stateMappings: MigrationPlan['stateMappings'] = [];
   const ruleViolations: MigrationPlan['ruleViolations'] = [];
@@ -236,10 +240,11 @@ export function planMethodMigration(input: {
         });
       }
     }
+    const before = [...t.fields, ...budgetToolFields(from, t.key)];
     for (const item of ofType) {
-      const migrated = migrateFieldValues([...t.fields, ...budgetToolFields(from, t.key)], [...target.fields, ...budgetToolFields(to, target.key)], item.fields, item.title);
-      for (const d of migrated.dropped) dataLoss.push({ itemId: item.id, ref: item.ref, field: d.field, value: d.value });
-      if (item.state !== null && !newWf) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'state', value: item.state });
+      const migrated = migrateFieldValues(before, [...target.fields, ...budgetToolFields(to, target.key)], item.fields, item.title);
+      for (const d of migrated.dropped) dataLoss.push({ itemId: item.id, ref: item.ref, field: d.field, value: d.value, shown: shown(before, d.field, d.value) });
+      if (item.state !== null && !newWf) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'state', value: item.state, shown: findState(oldWf, item.state)?.label ?? item.state });
       if (item.deletedAt) continue;
       const withSuggestions: StateMappings = { ...mappings };
       for (const m of stateMappings.filter((x) => x.typeKey === t.key)) {

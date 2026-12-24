@@ -45,11 +45,34 @@ export function settleMigratedPersons(s: WorkspaceSession, from: readonly FieldD
   const texts = new Set(from.filter((d) => d.type === 'text' || d.type === 'longtext').map((d) => d.key));
   const defs = to.filter((d) => isPersonField(d) && texts.has(d.key));
   if (!defs.length) return values;
+  return keptPersons(s)(defs, values);
+}
+
+/**
+ * Règle sans refus les personnes de valeurs gardées, l'une après l'autre : nom d'aujourd'hui d'une fiche renommée ou fusionnée ; une personne
+ * absente de la liste y entre. Sert au changement de version et à son retour arrière, dans la transaction de l'écriture.
+ */
+export function keptPersons(s: WorkspaceSession): (defs: readonly FieldDef[], values: FieldValues) => FieldValues {
   const registry = registryOf(s);
-  const plan = settlePersonValues(defs, {}, values, registry.directory(), { lenient: true });
-  if (!plan.ok) return values;
-  if (plan.register.length) registry.register(plan.register);
-  return plan.values;
+  let directory = registry.directory();
+  return (defs, values) => {
+    const plan = settlePersonValues(defs, {}, values, directory, { lenient: true });
+    if (!plan.ok) return values;
+    if (plan.register.length) {
+      registry.register(plan.register);
+      directory = registry.directory();
+    }
+    return plan.values;
+  };
+}
+
+/** Personnes citées par des valeurs gardées et absentes de la liste : `keptPersons` les y remettrait. */
+export function absentPersons(s: WorkspaceSession, kept: readonly { defs: readonly FieldDef[]; values: FieldValues }[]): string[] {
+  const directory = registryOf(s).directory();
+  return [...new Set(kept.flatMap(({ defs, values }) => {
+    const plan = settlePersonValues(defs, {}, values, directory, { lenient: true });
+    return plan.ok ? plan.register : [];
+  }))];
 }
 
 /**
