@@ -2,9 +2,6 @@
 
 [Retour au sommaire](README.md)
 
-> **À savoir.** Les fichiers joints d’un projet ne sont pas encore envoyés aux collègues. Pour les donner, passez le projet par un fichier
-> ([chapitre 16](16-partage-de-projet.md)).
-
 ## À quoi ça sert
 
 Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Les ordinateurs échangent leurs
@@ -25,8 +22,8 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 1. Cliquez sur **Créer une équipe…**.
 2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
-3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide** ; il est essayé tout de suite. **Un petit serveur** :
-   collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
+3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide**, où chacun a le droit **Modification** ; il est essayé tout
+   de suite. **Un petit serveur** : collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
 
 ## Inviter une personne

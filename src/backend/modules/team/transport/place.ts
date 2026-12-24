@@ -67,6 +67,7 @@ async function ask<N extends GestureName>(folder: string, name: N, args: Gesture
     return await sharedFolders.ask(locationOf(folder), folder, name, args, { silenceMs: SHARED_FOLDER_RULES.gestureMs });
   } catch (e) {
     const cause = teamFolderCause(e, name !== 'lookAtPlace');
+    if (cause === 'busy') throw teamFolderRefusal('busyNow');
     throw cause === null || PosError.is(e) ? e : teamFolderRefusal(cause);
   }
 }
