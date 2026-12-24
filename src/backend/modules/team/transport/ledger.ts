@@ -64,8 +64,11 @@ export interface TeamLedger {
   /** Les lots attendus ont été retirés par le ménage : il faut un instantané, à prendre dans `tend`. */
   needsSnapshot(head: TeamHead): void;
 
-  /** Ce que cet ordinateur a reçu et jugé, par portée : dit aux autres après chaque passage qui a apporté quelque chose. */
-  received(): Record<string, TeamSeen>;
+  /**
+   * Ce que cet ordinateur a reçu et jugé, par portée : dit aux autres après chaque passage qui a apporté quelque chose. `null` : pas encore admis, il ne
+   * dit rien. Son premier signe apprend à qui l'a invité que la réponse est arrivée.
+   */
+  received(): Record<string, TeamSeen> | null;
   /** Pour l'écran, sans calcul long : lots faits ici et pas déposés ; lots reçus qui en attendent un autre. */
   counts(): { toSend: number; waiting: number };
 
