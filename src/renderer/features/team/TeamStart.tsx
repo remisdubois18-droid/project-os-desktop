@@ -44,11 +44,11 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
-            Créer l’équipe
-          </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+            Créer l’équipe
           </Button>
         </>
       }
@@ -96,11 +96,11 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
-            Demander à entrer
-          </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
+            Demander à entrer
           </Button>
         </>
       }

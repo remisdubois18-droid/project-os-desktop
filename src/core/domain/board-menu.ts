@@ -74,6 +74,8 @@ export type BoardMenuKey = 'columns' | 'boards' | 'flow' | 'foldAll' | 'unfoldAl
 
 export interface BoardMenuState {
   status: ProjectState;
+  /** Projet partagé : clôturer et rouvrir sont à la personne responsable ; absent : projet à soi. */
+  owner?: boolean;
   /** Les colonnes se règlent : projet actif, tableau lu, au moins une colonne. */
   canColumns: boolean;
   /** D-606 : « Tableaux du projet… » : projet actif, hors copie. */
@@ -128,8 +130,8 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (!s.copy && s.canExportProject === true) keys.push('exportProject');
   keys.push('history');
   if (!s.copy) {
-    if (s.status === 'active') keys.push('close');
-    if (s.status === 'closed') keys.push('reopen');
+    if (s.status === 'active' && s.owner !== false) keys.push('close');
+    if (s.status === 'closed' && s.owner !== false) keys.push('reopen');
   }
   return keys;
 }
