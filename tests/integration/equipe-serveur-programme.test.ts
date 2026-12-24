@@ -1,7 +1,7 @@
 /** Le programme du petit serveur d'équipe (D-541) tel qu'il est remis : construit, lancé à part, coupé net, copié. Sur GitHub sous Windows : installé pour de vrai. */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -148,7 +148,10 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     // La copie de nuit, sous le compte de service, dans un dossier que les autres comptes ne lisent pas.
     const copies = join(racine, 'sauvegardes', 'Project OS Serveur');
     await lance("Start-ScheduledTask -TaskName 'Project OS Serveur - sauvegarde'");
-    await vi.waitFor(() => expect(existsSync(join(copies, 'serveur', 'cle.pem'))).toBe(true), { timeout: 30_000, interval: 500 });
+    await vi.waitFor(async () => {
+      const issue = (await lance("$t = Get-ScheduledTask -TaskName 'Project OS Serveur - sauvegarde'; \"$($t.State) $(($t | Get-ScheduledTaskInfo).LastTaskResult)\"")).trim();
+      expect({ issue, copie: existsSync(copies) ? readdirSync(copies, { recursive: true }) : [] }).toEqual({ issue: 'Ready 0', copie: expect.arrayContaining([join('serveur', 'cle.pem')]) as unknown });
+    }, { timeout: 40_000, interval: 1_000 });
     for (const dossier of [donnees, copies]) {
       const acces = await lance(`(Get-Acl -LiteralPath '${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
       expect([...new Set(acces.trim().split(/\s+/))].sort()).toEqual(['S-1-5-18', 'S-1-5-19', 'S-1-5-32-544']);

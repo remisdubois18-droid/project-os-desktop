@@ -1,6 +1,6 @@
 /** Programme du petit serveur d'équipe (D-541). Mode d'emploi : `docs/guide/SERVEUR-EQUIPE.md`. */
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, realpath, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { request as askHttp, type IncomingMessage } from 'node:http';
 import { request as askHttps } from 'node:https';
 import { connect, createServer, type Server } from 'node:net';
@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { parseServerAddress, serverAddressText, TEAM_SERVER_FORMAT, TEAM_SERVER_PORT, TEAM_SERVER_VERSION } from '../core/contracts/team-server';
 import { Access, SERVER_DIR } from './access';
 import { serverCertificate } from './certificate';
-import { placeBytes } from './disk';
+import { placeBytes, TEMPORARY } from './disk';
 import { Refusal } from './refusal';
 import { TeamServer } from './server';
 import { TeamStore } from './store';
@@ -151,6 +151,12 @@ async function copy(data: string, target: string): Promise<number> {
   }
 }
 
+/** Clé, certificat, admis et réglages. Copiés un à un : le compte de service ne peut pas toujours lire les dossiers du dessus, que `cp` interroge. */
+async function copyOwn(from: string, to: string): Promise<void> {
+  await mkdir(to, { recursive: true, mode: 0o700 });
+  for (const name of await readdir(from)) if (!name.startsWith(TEMPORARY)) await placeBytes(to, name, [await readFile(join(from, name))]);
+}
+
 async function run(argv: string[]): Promise<void> {
   const text = { type: 'string' } as const;
   let args;
@@ -176,7 +182,7 @@ async function run(argv: string[]): Promise<void> {
       const at = await setup();
       const target = targetOf(at.data, folder);
       const files = await copy(at.data, target);
-      if (command === 'sauvegarder') await cp(join(at.data, SERVER_DIR), join(target, SERVER_DIR), { recursive: true });
+      if (command === 'sauvegarder') await copyOwn(join(at.data, SERVER_DIR), join(target, SERVER_DIR));
       return void console.log(`Copie faite dans ${target} : ${files} fichier(s) nouveau(x).`);
     }
     case 'verifier': {
