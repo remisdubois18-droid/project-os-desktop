@@ -4,7 +4,7 @@
  * Mandat D-288, tranche B-4 — « Dossier de séance » :
  * - L2bis-A1 : depuis un **point d'avancement** choisi (`report.list`, `report.get` : décisions attendues figées au jour du
  *   point) → points de l'ordre du jour, et diaporama du point joint à la réunion (`report.exportDeck` au chemin choisi, puis
- *   `meetings.addAttachment`) ; depuis la **réunion précédente** → participants et rôles repris (`meetings.addParticipant`).
+ *   `meetings.addAttachment`) ; depuis la **réunion précédente** → participants, rôles et adresses repris (`meetings.addParticipant`).
  * - L2bis-A1, C2 : **pièces versionnées** — une version choisie d'un document du projet (`documents.get`)
  *   est jointe telle quelle (fichier de la version, nommé « vN-… ») ; l'original et l'historique restent dans Documents.
  * - L2bis-D2, D10 : **Répéter** — chaque pièce projetable est ouverte comme en séance (pages, notes, effets non restitués,
@@ -28,7 +28,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import type { ProjectContext } from '../types';
-import { concernsProject } from './common';
+import { concernsProject, takeParticipants, type ParticipantToTake } from './common';
 import { AgendaEditor } from './AgendaEditor';
 import { Participants } from './Participants';
 import { SeriesPanel } from './SeriesPanel';
@@ -40,16 +40,16 @@ import { useRunner } from '../../components/use-runner';
 
 /**
  * Participants de la réunion précédente à reprendre : ceux dont le nom n'est pas déjà inscrit, sans tenir compte de la casse ;
- * rôle gardé. La présence n'est jamais reprise (elle se constate à la réunion).
+ * rôle et adresse électronique gardés. La présence n'est jamais reprise (elle se constate à la réunion).
  */
-export function participantsToCopy(previous: readonly Participant[], current: readonly Participant[]): Array<{ name: string; role?: string }> {
+export function participantsToCopy(previous: readonly Participant[], current: readonly Participant[]): ParticipantToTake[] {
   const names = new Set(current.map((p) => p.name.trim().toLocaleLowerCase('fr')));
-  const out: Array<{ name: string; role?: string }> = [];
+  const out: ParticipantToTake[] = [];
   for (const p of previous) {
     const key = p.name.trim().toLocaleLowerCase('fr');
     if (!key || names.has(key)) continue;
     names.add(key);
-    out.push({ name: p.name.trim(), ...(p.role?.trim() ? { role: p.role.trim() } : {}) });
+    out.push({ name: p.name.trim(), ...(p.role?.trim() ? { role: p.role.trim() } : {}), ...(p.email?.trim() ? { email: p.email.trim() } : {}) });
   }
   return out;
 }
@@ -291,15 +291,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
     run(async () => {
       if (!previousMeetingId) return 0;
       const previous = await call('meetings.get', { meetingId: previousMeetingId });
-      const toAdd = participantsToCopy(previous.participants, detail.participants);
-      // Un seul lot (DATA-01, D-351) : tous les participants sont repris, ou aucun.
-      if (toAdd.length > 0)
-        await withBatch(async (c) => {
-          for (const p of toAdd) await c('meetings.addParticipant', { meetingId, ...p });
-        }).catch((e: unknown) => {
-          throw new Error(`${atomicWhy(e).replace(/[.\s]+$/, '')}. Aucun participant n’a été repris.`);
-        });
-      return toAdd.length;
+      return takeParticipants(meetingId, participantsToCopy(previous.participants, detail.participants), detail.participants);
     }, (n) => (n ? `${plural(n, 'participant repris', 'participants repris')} de la réunion précédente` : 'Tous les participants de la réunion précédente sont déjà inscrits'));
   const attachVersion = () =>
     run(async () => {

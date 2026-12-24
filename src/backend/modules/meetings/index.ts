@@ -123,7 +123,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.removeFollowing': (p) => m().removeFollowing(p.meetingId),
     'meetings.followUps': (p) => m().followUps(p.projectId),
     'meetings.removeAgendaPoint': (p) => m().removeAgendaPoint(p.id),
-    'meetings.addParticipant': (p) => m().addParticipant(p),
+    'meetings.addParticipant': (p) => m().enterParticipant(p),
     'meetings.updateParticipant': (p) => m().updateParticipant(p),
     'meetings.removeParticipant': (p) => m().removeParticipant(p.id),
     'meetings.addAttachment': (p) => m().addAttachment(p),

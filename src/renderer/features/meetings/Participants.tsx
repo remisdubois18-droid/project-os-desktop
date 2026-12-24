@@ -1,15 +1,19 @@
 /**
  * Participants d'une réunion (UC-30 ; CH-53) : liste, rôle, présence et adresse électronique **facultative**, reprise par le
  * geste « Ajouter les participants » de l'envoi du compte rendu. Rendu en préparation et en tenue.
+ * Le nom propose la liste des personnes ; il se tape aussi librement, pour un invité extérieur, qui n'y entre pas.
  */
 import { useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { findType } from '../../../core/domain/method-model';
-import { notedParticipants } from '../../../core/meetings/noted-participants';
+import { notedNames, notedParticipants } from '../../../core/meetings/noted-participants';
+import { missingParticipants } from '../../../core/meetings/participant-names';
 import { call } from '../../api/client';
+import { usePeople } from '../../components/people-context';
+import { plural } from '../../components/text';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ATTENDANCE_LABELS } from './common';
+import { ATTENDANCE_LABELS, takeParticipants } from './common';
 import { useRunner } from '../../components/use-runner';
 
 /** `inSession` : pendant la tenue, la personne qu'on ajoute est là ; avant, sa présence n'est pas encore connue. */
@@ -21,12 +25,19 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
   const [attendance, setAttendance] = useState<Attendance>(start);
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
-  const noted = notedParticipants(findType(ctx.method.definition, detail.meeting.typeKey), detail.meeting.fields, detail.participants);
+  const type = findType(ctx.method.definition, detail.meeting.typeKey);
+  const noted = notedParticipants(type, detail.meeting.fields, detail.participants);
+  const people = usePeople() ?? [];
+  const suggested = missingParticipants({ people }, people, detail.participants);
+  const takeNoted = () => {
+    const names = notedNames(type, detail.meeting.fields, detail.participants);
+    return run(() => takeParticipants(detail.meeting.id, names.map((n) => ({ name: n })), detail.participants), (n) => plural(n, 'participant ajouté', 'participants ajoutés', 'Aucun nom à reprendre'));
+  };
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
     const sent = { name, role, email, attendance };
-    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent.name, attendance: sent.attendance, ...(sent.role.trim() ? { role: sent.role } : {}), ...(sent.email.trim() ? { email: sent.email.trim() } : {}) }));
+    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent.name, attendance: sent.attendance, ...(sent.role.trim() ? { role: sent.role } : {}), ...(sent.email.trim() ? { email: sent.email.trim() } : {}) }), (p) => (p.name === sent.name.trim() ? '' : `Participant inscrit sous le nom de sa fiche : ${p.name}`));
     // Chaque champ n'est remis à zéro que s'il n'a pas changé pendant l'envoi : le participant suivant, commencé avant la
     // réponse, est gardé (recette Windows du 2026-12-16) ; la présence choisie pour ce participant ne se reporte pas sur le
     // suivant (W3-3).
@@ -44,7 +55,14 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
       {noted ? (
         <p data-noted-participants>
           Notés dans la fiche : {noted}
-          {editable && <span className="muted small"> — Ajoutez ces personnes à la liste pour noter leur présence.</span>}
+          {editable && (
+            <>
+              <span className="muted small"> — Ajoutez ces personnes à la liste pour noter leur présence.</span>{' '}
+              <Button size="sm" disabled={busy} onClick={() => void takeNoted()} data-take-noted>
+                Reprendre ces noms
+              </Button>
+            </>
+          )}
         </p>
       ) : detail.participants.length === 0 ? (
         <p className="muted">Aucun participant renseigné.</p>
@@ -102,7 +120,12 @@ export function Participants({ detail, ctx, inSession = false }: { detail: Meeti
         <form className="meetings-inline-form" onSubmit={add}>
           <div>
             <label htmlFor="meetings-part-name">Nom du participant</label>
-            <input id="meetings-part-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+            <input id="meetings-part-name" list="meetings-part-people" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+            <datalist id="meetings-part-people">
+              {suggested.map((p) => (
+                <option key={p.name} value={p.name} />
+              ))}
+            </datalist>
           </div>
           <div>
             <label htmlFor="meetings-part-role">Rôle (facultatif)</label>
