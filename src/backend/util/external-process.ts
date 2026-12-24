@@ -22,6 +22,8 @@ export interface ExternalProcessOptions {
   maxStdinBytes?: number;
   /** false seulement pour la compatibilité des anciens diagnostics LibreOffice bornés. */
   stopOnOutputLimit?: boolean;
+  /** Arrêt demandé par la personne (D-582) : l'arbre du programme est arrêté, résultat marqué `cancelled`. */
+  signal?: AbortSignal | undefined;
 }
 export interface ExternalProcessResult {
   /** Une fermeture prématurée du pipe n’est jamais une erreur non gérée du parent. */
@@ -31,6 +33,8 @@ export interface ExternalProcessResult {
   stderr: string;
   timedOut: boolean;
   outputExceeded: boolean;
+  /** Vrai seulement si `signal` a arrêté le programme. */
+  cancelled?: boolean;
 }
 
 /**
@@ -141,13 +145,20 @@ export function runExternal(
     let timedOut = false;
     let outputExceeded = false;
     let stdinFailed = false;
+    let cancelled = false;
     let child: ChildProcessByStdio<Writable | null, Readable, Readable>;
     const result = (code: number | null, error = ''): ExternalProcessResult => ({
       code, stdout: new StringDecoder('utf8').write(Buffer.concat(stdout)),
       stderr: new StringDecoder('utf8').write(Buffer.concat([...stderr, Buffer.from(error)]).subarray(0, maxStderrBytes)),
       timedOut, outputExceeded,
       ...(stdinFailed ? { stdinFailed: true } : {}),
+      ...(cancelled ? { cancelled: true } : {}),
     });
+    if (options.signal?.aborted) {
+      cancelled = true;
+      resolve(result(null));
+      return;
+    }
     try {
       const plan = spawnPlan(executable, args, port.platform, options.env ?? port.env);
       child = port.spawn(plan.file, plan.args, {
@@ -169,6 +180,9 @@ export function runExternal(
       } catch { /* déjà terminé */ }
     };
     const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
+    const stop = () => { cancelled = true; kill(); };
+    options.signal?.addEventListener('abort', stop, { once: true });
+    const settled = () => { clearTimeout(timer); options.signal?.removeEventListener('abort', stop); };
     const capture = (data: Buffer | string, target: Buffer[], used: number, max: number): number => {
       const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data);
       const left = Math.max(0, max - used);
@@ -182,8 +196,8 @@ export function runExternal(
     };
     child.stdout.on('data', (d: Buffer) => { stdoutBytes = capture(d, stdout, stdoutBytes, maxStdoutBytes); });
     child.stderr.on('data', (d: Buffer) => { stderrBytes = capture(d, stderr, stderrBytes, maxStderrBytes); });
-    child.on('error', (e) => { clearTimeout(timer); resolve(result(null, e.message)); });
-    child.on('close', (code) => { clearTimeout(timer); resolve(result(code)); });
+    child.on('error', (e) => { settled(); resolve(result(null, e.message)); });
+    child.on('close', (code) => { settled(); resolve(result(code)); });
     if (input !== undefined) {
       if (!child.stdin) {
         stdinFailed = true;

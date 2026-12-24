@@ -77,7 +77,7 @@ function Recovered({ copy, person, old, onGone }: { copy: UnsavedCopy; person?: 
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const put = (text: string) =>
-    navigator.clipboard.writeText(text).then(
+    call('shell.copyText', { text }).then(
       () => toast.success('Copié : collez-le dans la page.'),
       () => toast.error('Copie impossible', ['Sélectionnez le texte ci-dessus et copiez-le avec Ctrl + C.']),
     );
