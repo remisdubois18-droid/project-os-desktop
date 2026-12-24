@@ -40,6 +40,13 @@ describe('F1A — fichiers forgés au-dessus des bornes', () => {
     await kit.refused(kit.put(joinFile({ ...header, schema: { migrations: Array.from({ length: PROJECT_FILE_LIMITS.migrationIds + 1 }, (_, i) => `m${i}`) } }, bodyText)), 'not_project_file');
     await kit.refused(kit.put(forge(kit.good, (body) => { for (let i = 0; i <= PROJECT_FILE_LIMITS.tables; i++) body.tables.push({ name: `t${i}`, columns: ['id'], rows: [] }); })), ['not_project_file', 'hostile']);
   });
+  it('fichier d’une version plus récente, avec plus de tables qu’ici : la réponse dit que le fichier est plus récent', async () => {
+    const path = kit.put(forge(kit.good, (body, h) => {
+      h.schema.migrations.push('exemple.9999_plus_recent');
+      for (let i = body.tables.length; i < 100; i++) body.tables.push({ name: `t${i}`, columns: ['id'], rows: [] });
+    }));
+    await expect(call(kit.b, 'projectfile.inspect', { filePath: path })).rejects.toMatchObject({ details: { reason: 'schema_differs', side: 'file-newer' } });
+  });
   it('trop de lignes au total (deux tables de 150 000 au plus chacune), trop d’entrées d’inventaire, chaîne trop longue : refusés', async () => {
     await kit.refused(
       kit.put(forge(kit.good, (body) => {
