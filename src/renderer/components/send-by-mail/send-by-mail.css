@@ -16,3 +16,20 @@
 /* Version reçue pendant une modification (BAO-9, R-2, relance 1, m4) : le brouillon est gardé. */
 .send-mail-phrase-newer { border-left: 4px solid var(--info); padding: 4px 8px; margin: 0; }
 }
+@layer apparence {
+/* Un bouton garde la largeur de son texte ; les champs courts vont côte à côte. */
+.send-mail > .btn, .send-mail-preview > .btn, .send-mail-part > .btn { justify-self: start; }
+.send-mail > :is(p, h4, ul, .form-field), .send-mail-part > .form-field, .send-mail-preview > p, .send-mail-readable > p { margin: 0; }
+/* Une partie de la section qui l'ouvre : un trait, pas un cadre dans un cadre. */
+.send-mail { gap: 12px; padding: 16px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.send-mail-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.send-mail-line { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.send-mail-line > .form-field { flex: 0 1 180px; margin: 0; }
+.send-mail .hint { color: var(--muted); font-size: var(--size-small); }
+.send-mail-guests { display: grid; margin: 0; padding: 0; list-style: none; }
+.send-mail-guests > li { padding: 6px 0; border-top: 1px solid var(--line); }
+.send-mail-guests > li:first-child { border-top: 0; }
+.send-mail-readable { display: grid; gap: 6px; }
+/* Dans une fenêtre, rien au-dessus à séparer. L'aperçu exact garde son bloc. */
+.send-mail.send-mail-plain { padding: 0; border: 0; }
+}

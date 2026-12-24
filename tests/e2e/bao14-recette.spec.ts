@@ -104,10 +104,10 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   await expect(tabPanel.locator(`tr[data-reserve="${r1.ref}"]`)).toHaveAttribute('data-status', 'lifted');
 
   // Thème sombre : les tableaux suivent les jetons du produit.
-  const bg = () => tabPanel.locator('.quality-block').first().evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { backgroundColor: string } }).getComputedStyle(el).backgroundColor);
-  const light = await bg();
+  const ink = () => tabPanel.locator('.quality-block').first().evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { color: string } }).getComputedStyle(el).color);
+  const light = await ink();
   await setTheme(page, 'dark');
-  expect(await bg()).not.toBe(light);
+  expect(await ink()).not.toBe(light);
   await shot(page, 'bao14-recette-sombre');
   await setTheme(page, 'light');
 

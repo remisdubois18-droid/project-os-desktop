@@ -144,7 +144,7 @@ function GroupTable({
             {g.resources.map((r) => (
               <tr key={r.label} data-resource={r.label}>
                 <th scope="row">
-                  {r.label}
+                  <span className="portfolio-workload-name">{r.label}</span>
                   {r.overloadedPeriods > 0 && <span className="portfolio-flag portfolio-flag-danger">Surcharge</span>}
                   {r.byProject.length > 1 && <span className="portfolio-flag portfolio-flag-warning">{r.byProject.length} projets : homonymie possible</span>}
                   {r.resource !== null && warned.has(r.resource) && <span className="portfolio-flag portfolio-flag-warning">écriture voisine</span>}
@@ -342,7 +342,7 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   usePeopleChanged(q.reload);
   return (
     <div className="portfolio-panel" data-portfolio="charge">
-      <p className="portfolio-applied" role="note" data-portfolio="capacite-appliquee">
+      <p className="portfolio-summary muted" role="note" data-portfolio="capacite-appliquee">
         <strong>Capacité : celle de la personne</strong>, une seule par unité et par période, la même que dans la rubrique « Charge » de chaque
         projet. La modifier ici la modifie partout. Les surcharges de cet écran lui comparent la charge de tous les projets retenus.
       </p>
@@ -402,13 +402,14 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
           )}
           <section className="portfolio-block" aria-labelledby="portfolio-wl-projects">
             <h3 id="portfolio-wl-projects">Projets retenus</h3>
-            <ul className="portfolio-plain">
+            <ul className="cockpit-list portfolio-kept">
               {w.projects.map((p) => (
                 <li key={p.projectId}>
                   <SourceLink projectId={p.projectId} tab={p.configured ? 'tab:workload' : 'cockpit'} label={`Ouvrir le projet ${p.projectName}`}>
                     {p.projectName}
-                  </SourceLink>{' '}
-                  : {p.configured ? <span>charge en {p.unit}</span> : <NotApplicable reason={p.reason ?? ''} />}
+                  </SourceLink>
+                  <span className="sr-only"> : </span>
+                  {p.configured ? <span className="small muted">charge en {p.unit}</span> : <NotApplicable reason={p.reason ?? ''} />}
                 </li>
               ))}
             </ul>

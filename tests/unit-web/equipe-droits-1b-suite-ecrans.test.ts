@@ -73,17 +73,24 @@ describe('nombres de la carte d’un projet', () => {
   };
   const noop = () => undefined;
   const blocks = (over: Partial<Parameters<typeof ProjectMarksBlocks>[0]> = {}) =>
-    renderToStaticMarkup(createElement(ProjectMarksBlocks, { favorites: [travaux], recent: [], lateOf: () => 0, canSave: true, onOpen: noop, onRemoveFavorite: noop, onClearRecent: noop, ...over }));
+    renderToStaticMarkup(createElement(ProjectMarksBlocks, { favorites: [travaux], recent: [], blockedOf: () => 0, lateOf: () => 0, canSave: true, onOpen: noop, onRemoveFavorite: noop, onClearRecent: noop, ...over }));
   /** Texte des nombres d'une carte (balises retirées). */
   const counts = (html: string): string => withoutTags(/<span class="project-card-counts">(.*?)<\/span><\/button>/.exec(html)?.[1] ?? 'ABSENT');
 
-  it('carte d’un projet : ses nombres, puis le retard', () => {
+  /** Texte de la ligne des signaux d'une carte (blocages, puis retards) ; absente : aucun signal. */
+  const signals = (html: string): string => withoutTags(/<span class="project-card-signals">(.*?)<\/span><span class="project-card-counts">/.exec(html)?.[1] ?? 'ABSENT');
+
+  it('carte d’un projet : ses nombres, précédés des blocages puis des retards', () => {
     expect(counts(blocks())).toBe('2 en cours ou à faire · 1 terminé');
-    expect(counts(blocks({ lateOf: () => 1 }))).toBe('2 en cours ou à faire · 1 terminé · 1 élément en retard');
+    expect(signals(blocks())).toBe('ABSENT');
+    expect(counts(blocks({ lateOf: () => 1 }))).toBe('2 en cours ou à faire · 1 terminé');
+    expect(signals(blocks({ lateOf: () => 1 }))).toBe('1 élément en retard. ');
+    expect(signals(blocks({ blockedOf: () => 2, lateOf: () => 1 }))).toBe('2 éléments bloqués, 1 élément en retard. ');
   });
 
   it('copie reçue : le nombre est celui de la copie', () => {
     const copy = { ...travaux, copy: true as const };
     expect(counts(blocks({ favorites: [copy] }))).toBe('3 éléments visibles dans votre périmètre');
+    expect(signals(blocks({ favorites: [copy], blockedOf: () => 1, lateOf: () => 1 }))).toBe('ABSENT');
   });
 });
