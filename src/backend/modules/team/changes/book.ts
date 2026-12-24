@@ -21,6 +21,7 @@ import { noteOurs } from '../files/provenance';
 import type { FilesPort } from '../../types';
 import type { TeamLog } from '../members/ports';
 import type { TeamMembers } from '../members/service';
+import { receiveInParts, type Incoming } from '../transport/incoming';
 import { isOneDevice } from '../transport/folder/causes';
 import type { InBase, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
@@ -613,13 +614,14 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   /** Lit ce qu'une inscription, un partage ou une clé vient de rendre lisible, jusqu'à ce que plus rien n'avance. */
-  private async pull(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
+  private async pull(transport: TeamTransport, signal: AbortSignal, local: InBase, incoming?: Incoming): Promise<void> {
     await this.judge(local);
     await local(() => this.followProjects());
     const troubled = new Set<string>();
     for (let moved = true; moved; ) {
       moved = false;
       const heads = (await transport.heads(signal)).sort((a, b) => Number(b.scope === TEAM) - Number(a.scope === TEAM));
+      await incoming?.count(this, local, heads);
       for (const head of heads) {
         const { scope, deviceId, seq } = head;
         try {
@@ -633,7 +635,7 @@ export class TeamBook implements TeamLedger, TeamLog {
               break;
             }
             before = from;
-            await local(() => this.receive(scope, deviceId, from, envelopes));
+            await receiveInParts(this, local, head, from, envelopes, incoming);
             if ((await local(() => this.next(head))) === from) {
               troubled.add(`${scope} ${deviceId}`);
               break;
@@ -648,6 +650,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       await this.judge(local);
       if (await local(() => this.followProjects())) moved = true;
     }
+    incoming?.end();
     await local(() => {
       const state = this.membership.state();
       const held = this.stillHeld(troubled);
@@ -693,7 +696,7 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   /* ---------------------------------------------------------------- Un passage */
 
-  async prepare(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
+  async prepare(transport: TeamTransport, signal: AbortSignal, local: InBase, incoming?: Incoming): Promise<void> {
     const { membership, entrance, renewal } = this.members;
     const status = await local(() => membership.self()?.status);
     if (status !== 'active') {
@@ -701,7 +704,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       if ((await local(() => membership.self()?.status)) === 'active') this.hooks.restart();
       return;
     }
-    await this.pull(transport, signal, local);
+    await this.pull(transport, signal, local, incoming);
     await this.fetchContents(transport, signal, local);
     await this.judge(local);
     if (await renewal.pass(transport, signal)) return this.hooks.restart();

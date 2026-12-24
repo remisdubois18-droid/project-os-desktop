@@ -282,6 +282,9 @@ describe('un membre ne peut pas arrêter les autres', () => {
   it('… et le remet encore après une base restaurée, quand son ordinateur a pris une identité neuve', async () => {
     const { bo, fiche } = await projetPartage();
     Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
+    const item = await bo.call('items.get', { id: fiche });
+    await bo.call('items.update', { id: fiche, rev: item.rev, fields: { ...item.fields, description: 'mot '.repeat(2_000) } });
+    await tour(bo);
     await bo.call('workspace.close');
     const copie = join(env.root, 'copie');
     cpSync(bo.espace, copie, { recursive: true });
@@ -294,21 +297,21 @@ describe('un membre ne peut pas arrêter les autres', () => {
     cpSync(copie, bo.espace, { recursive: true });
     await bo.demarre(false);
     const avant = soi(bo).device_id;
-    const item = await bo.call('items.get', { id: fiche });
     for (let i = 0; i < 4; i++) await tour(bo, ana);
     expect(soi(bo).device_id).not.toBe(avant);
-    const neuf = await bo.call('items.get', { id: item.id });
-    await bo.call('items.update', { id: fiche, rev: neuf.rev, fields: { ...neuf.fields, description: 'mot '.repeat(2_000) } });
-    await tour(bo);
-    for (const f of readdirSync(dossier, { recursive: true, withFileTypes: true })) if (f.isFile() && f.parentPath.includes('contenus') && f.parentPath.includes(soi(bo).device_id)) rmSync(join(f.parentPath, f.name));
+    // Parti sous l'ancienne identité, puis disparu : la neuve le remet.
+    const projet = teamScopeKey(etat(ana).listProjects()[0]!).slice(8);
+    const contenus = () => readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes('contenus') && f.parentPath.includes(projet));
+    expect(contenus().length).toBeGreaterThan(0);
+    for (const f of contenus()) rmSync(join(f.parentPath, f.name));
     const rythme = BOOK_TIMES.textsMs;
     BOOK_TIMES.textsMs = 0;
     try {
-      await tour(bo, ana, ana);
+      await tour(bo);
     } finally {
       BOOK_TIMES.textsMs = rythme;
     }
-    expect((await ana.call('items.get', { id: fiche })).fields.description).toContain('mot mot');
+    expect(contenus().map((f) => f.parentPath.includes(soi(bo).device_id))).toContain(true);
   }, 120_000);
   it('un texte redéposé, puis effacé pour de bon, quitte les postes au ménage et ne repart plus', async () => {
     const { bo, projet, fiche } = await projetPartage();

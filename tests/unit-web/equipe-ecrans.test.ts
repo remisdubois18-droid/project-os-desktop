@@ -20,8 +20,8 @@ describe('état des échanges : une seule réponse', () => {
 
   it('une longue réception dit où elle en est, et que l’arrêter ne perd rien', () => {
     const s = exchangeSummary(exchange({ running: true, incoming: { done: 1500, total: 8000 } }), NOW);
-    expect(s).toMatchObject({ tone: 'busy', title: 'Réception en cours : 18 %' });
-    expect(s.detail).toMatch(/^1\s500 modifications reçues sur 8\s000\. .*la suite reprendra là où elle en est\.$/);
+    expect(s).toMatchObject({ tone: 'busy', title: 'Réception en cours…' });
+    expect(s.detail).toMatch(/^1\s500 modifications reçues, 6\s500 encore à recevoir\. .*la suite reprendra là où elle en est\.$/);
   });
 
   it('la taille du dossier se lit, et n’alerte qu’au-delà d’un gigaoctet', () => {

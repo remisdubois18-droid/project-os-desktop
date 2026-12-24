@@ -167,7 +167,8 @@ fenêtre nomme les personnes concernées avant votre accord :
 
 - **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
 - **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
-  Les fichiers quittent aussi l’endroit où l’équipe échange. Les textes y restent **chiffrés** : Project OS ne les montre plus à personne.
+  Les fichiers quittent aussi l’endroit où l’équipe échange, à mesure que chaque ordinateur se connecte. Les textes y restent
+  **chiffrés** : Project OS ne les montre plus à personne.
 
 **Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
 ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.

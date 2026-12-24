@@ -381,8 +381,11 @@ export class FolderTransport implements TeamTransport {
   group(signal: AbortSignal): Promise<void> {
     return this.call(signal, async () => {
       const { deviceId } = this.o;
-      const scopes = Object.keys(this.mine?.scopes ?? {});
-      if (scopes.length === 0) return;
+      const all = Object.keys(this.mine?.scopes ?? {});
+      if (all.length === 0) return;
+      // Pas toujours les mêmes d'abord : quelques portées tenues useraient la part de toutes les autres.
+      const first = this.groupTurn++ % all.length;
+      const scopes = [...all.slice(first), ...all.slice(0, first)];
       const names = await this.ask('listTeamDirs', { ...this.place, dirs: scopes.map((scope) => ({ deviceId, sub: [scope] })) }, signal);
       // À chacun sa part : un fichier longtemps tenu ne doit pas empêcher de réunir les autres.
       const [left, dropping] = [{ opened: GROUP_RULES.opened }, { opened: GROUP_RULES.opened }];
@@ -393,6 +396,7 @@ export class FolderTransport implements TeamTransport {
       }
     });
   }
+  private groupTurn = 0;
   /** Suites de cet ordinateur qui ne comptent pas : abîmées, ou autres que ce que dit la grande. */
   private readonly damaged = new Set<string>();
   /** Celles qui sont assez grosses pour rester seules ; elles contiennent toujours leurs petites. */
