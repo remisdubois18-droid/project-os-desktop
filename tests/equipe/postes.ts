@@ -83,6 +83,8 @@ class Processus {
 
 export interface Etat {
   partage: Record<string, Record<string, string[]>>;
+  /** `null` chez qui n'administre pas l'équipe. */
+  portefeuille: Record<string, string[]> | null;
   /** Lignes à échanger que l'équipe ne connaît pas. */
   horsEquipe: string[];
   refuses: unknown[];
@@ -307,5 +309,8 @@ export async function memeEtat(...postes: Poste[]): Promise<Etat> {
     expect(e.partage, nom).toEqual(etats[0]!.partage);
     expect(await postes[i]!.call('team.exchange'), nom).toMatchObject({ toSend: 0, waiting: 0, problem: null });
   }
+  const tenus = etats.flatMap((e) => (e.portefeuille ? [e.portefeuille] : []));
+  for (const p of tenus) expect(p).toEqual(tenus[0]);
+  for (const [i, p] of postes.entries()) expect(etats[i]!.portefeuille !== null, p.nom).toBe((await p.equipeVue()).members.some((m) => m.me && m.admin));
   return etats[0]!;
 }

@@ -13,6 +13,8 @@ import type { ExchangedTable, Row } from './catalog';
 import type { Write } from './fold';
 import { projectOf } from './time-scope';
 
+const ADMINS = teamScopeKey({ kind: 'admins' });
+
 export const keyText = (key: readonly (string | number)[]): string => JSON.stringify(key);
 export const keyOf = (table: ExchangedTable, row: Row): string => keyText(table.key.map((c) => row[c] as string | number));
 export const keyValues = (key: string): (string | number)[] => JSON.parse(key) as (string | number)[];
@@ -286,6 +288,23 @@ export class Register {
         scope,
       )
       .map((r) => ({ deviceId: r.device_id, seq: r.seq, stamp: r.stamp, seen: this.seen(r.s, r.seen), kind: r.kind, cells: JSON.parse(r.cells) as TeamCell[], cleaning: r.method.startsWith('trash.') }));
+  }
+  /**
+   * Celles qui comptent pour montrer la ligne. Un administrateur peut taire l'arrivée d'une personne, et recréer sous le même identifiant ce qu'elle a
+   * décidé : la création venue de l'ordinateur qui a fait l'identifiant l'emporte. Un arbitrage emporte ses projets.
+   */
+  counted(scope: string, table: string, key: string, writes: readonly Write[]): readonly Write[] {
+    if (scope !== ADMINS || table === 'portfolio_request_scores') return writes;
+    const [id] = keyValues(key).map(String) as [string];
+    const births = table === 'portfolio_arbitration_projects' ? this.writes(scope, 'portfolio_arbitrations', keyText([id])) : writes;
+    const maker = births.find((w) => w.kind === 'insert' && isMadeBy(id, w.deviceId))?.deviceId;
+    return maker === undefined ? writes : writes.filter((w) => w.kind !== 'insert' || w.deviceId === maker);
+  }
+  /** Projets que des lots reçus rattachent à cet arbitrage. */
+  arbitrated(id: string): string[] {
+    // « - » suit « , » : toutes les clés qui commencent par cet identifiant, par l'index.
+    const start = JSON.stringify([id]).slice(0, -1);
+    return this.db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = 'portfolio_arbitration_projects' AND key >= ? AND key < ?", ADMINS, `${start},`, `${start}-`).map((r) => r.key);
   }
   /** Portées ouvertes où cette ligne est connue : une seule, sauf identifiant copié. */
   scopesOf(table: string, key: string): { key: string; project: string | null }[] {

@@ -339,6 +339,21 @@ describe('ranger, répéter, supprimer définitivement', () => {
     expect(judge(owner, row('purge', 'projects', [P]))).toBeNull();
     expect(judge(edits, row('purge', 'links', ['k2']))).toBeNull();
   });
+  it('le partage d’un projet emporte ses traces anciennes, sans rien supprimer', () => {
+    const everywhere = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, right])) as TeamProfileCells;
+    const project = row('insert', 'projects', [P], { id: P });
+    const trace = row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events: 1 });
+    const refused = { code: 'unexpected', table: 'trash_purges' };
+    expect(judge(owner, project, trace)).toBeNull();
+    // Partagé de nouveau, ou en plusieurs gestes : la trace part sans le projet.
+    expect(judge(owner, trace)).toBeNull();
+    // Un membre aussi, s'il aurait pu faire cette suppression ; elle n'efface alors rien au Journal.
+    expect(judge(author(everywhere('delete')), trace)).toBeNull();
+    expect(judge(author(everywhere('edit')), trace)).toMatchObject({ code: 'right' });
+    expect(judge(author(everywhere('delete')), trace, row('purge', 'events', ['e1']))).toEqual(refused);
+    expect(judge(author(everywhere('delete')), project, trace)).not.toBeNull();
+    expect(judge(owner, project, row('purge', 'items', ['t1']))).toEqual({ code: 'unexpected', table: 'items' });
+  });
   it('ne recrée pas une ligne d’import connue', () => {
     const all = author(Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, 'edit'])));
     expect(judge(all, row('insert', 'import_batches', ['b1'], { id: 'b1', project_id: P, reverted_at: null }), row('insert', 'import_rows', ['b1', 1], {}))).toEqual({ code: 'unexpected', table: 'import_rows' });

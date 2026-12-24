@@ -421,9 +421,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
     // De même pour les demandes et les arbitrages, chez qui n'administre plus l'équipe.
     const lost = this.roleIn(state, ADMINS) === 'read' ? '' : ADMINS;
-    const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND scope <> ? AND ${LIVE} GROUP BY device_id`, lost), ...this.chain.countClosed(lost).filter((l) => l.scope !== ADMINS || this.isAdminDevice(l.deviceId))];
+    const lots = [...this.s.db.all<{ scope: string; deviceId: string; n: number }>(`SELECT scope, device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND scope <> ? AND ${LIVE} GROUP BY scope, device_id`, lost), ...this.chain.countClosed(lost)].filter((l) => l.scope !== ADMINS || this.isAdminDevice(l.deviceId));
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND scope <> ? AND ${LIVE}`, lost).some(({ d }) => present === null || present.has(d));
+    const outdated = this.s.db.all<{ scope: string; d: string }>(`SELECT DISTINCT scope, device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND scope <> ? AND ${LIVE}`, lost).some(({ scope, d }) => (scope !== ADMINS || this.isAdminDevice(d)) && (present === null || present.has(d)));
     return { toSend, waiting, outdated };
   }
   /** N'importe qui peut déposer dans la portée des administrateurs ; seul ce qui vient de l'un d'eux s'attend. */
