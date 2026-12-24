@@ -197,10 +197,18 @@ describe('D-603 — automatismes en équipe', () => {
     echanger(liste);
     let f = (await etat(b, projet)).flows[0]!;
     await expect(b.app.call('flow.takeOver', { projectId: projet, id: f.id, rev: f.rev })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('« Tâches »') });
-    // Régler de nouveau le déclencheur sans ce droit : l'ordinateur qui a partagé le projet s'en charge.
-    await regler(b, projet, { ...JOUR_J, when: { kind: 'due', days: -1 } }, { id: f.id, rev: f.rev });
+    // Régler de nouveau le déclencheur demande aussi ce droit (D-535).
+    const veille = () => regler(b, projet, { ...JOUR_J, when: { kind: 'due', days: -1 } }, { id: f.id, rev: f.rev });
+    await expect(veille()).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('« Tâches »') });
     expect((await etat(b, projet)).flows[0]!.duty).toMatchObject({ by: 'other', owner: 'Ana' });
+    donner(partout('edit'));
     echanger(liste);
+    await veille();
+    echanger(liste);
+    // Ce droit retiré ensuite, l'ordinateur qui a partagé le projet reprend les échéances.
+    donner({ pilotage: 'edit' });
+    echanger(liste);
+    expect((await etat(b, projet)).flows[0]!.duty).toMatchObject({ by: 'other', owner: 'Ana' });
     donner(partout('edit'));
     echanger(liste);
     expect(liste.flatMap(refus)).toEqual([]);
