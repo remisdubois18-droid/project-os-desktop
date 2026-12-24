@@ -95,14 +95,14 @@ describe('UX-N11 — « À venir (30 jours) » et « Tous mes éléments ouverts
       counts: { overdue: 3, milestones: 1, meetings: 0, soon: 2, decisions: 0, modules: 0 },
       total: 6,
     } as never;
-    const projects = '3 en retard, 1 jalon, 2 échéances proches, dans tous vos projets actifs (pas seulement ce qui vous concerne)';
+    const projects = '3 en retard, 1 jalon, 2 échéances proches';
     const none = { groups: [], counts: {}, total: 0 } as never;
-    expect(totalBreakdown(reminders, 0)).toBe(`Le nombre 6 du bouton additionne : ${projects}.`);
+    expect(totalBreakdown(reminders, 0)).toBe(`Le nombre 6 du bouton additionne : ${projects}. Tous vos projets actifs comptent, pas seulement ce qui vous concerne.`);
     expect(totalBreakdown(none, 0)).toBeNull();
     // Les rappels demandés par la personne et arrivés à l'heure (D-602) comptent dans le bouton : la phrase les cite.
     expect(buttonTotal(reminders, 4)).toBe(10);
-    expect(totalBreakdown(reminders, 4)).toBe(`Le nombre 10 du bouton additionne : ${projects}, et 4 rappels demandés pour maintenant.`);
-    expect(totalBreakdown(none, 1)).toBe('Le nombre 1 du bouton additionne : 1 rappel demandé pour maintenant.');
+    expect(totalBreakdown(reminders, 4)).toBe(`Le nombre 10 du bouton additionne : ${projects}, 4 rappels pour maintenant. Tous vos projets actifs comptent, pas seulement ce qui vous concerne.`);
+    expect(totalBreakdown(none, 1)).toBe('Le nombre 1 du bouton additionne : 1 rappel pour maintenant.');
     // Les nombres cités font exactement celui du bouton.
     for (const [r, due] of [[reminders, 0], [reminders, 1], [reminders, 4], [none, 2]] as const) {
       const [total, ...parts] = totalBreakdown(r, due)!.match(/\d+/g)!.map(Number);

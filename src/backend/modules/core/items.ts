@@ -518,7 +518,8 @@ export class ItemService {
    * Annule le dernier changement de statut (D-605) : un geste de trop sur le tableau, défait par la même personne. Le statut d'avant était
    * permis : ses conditions ne sont pas rejugées, et la méthode n'a pas à prévoir le chemin du retour. Refusé pour un document ou une
    * réunion, dont le passage a pu valider un livrable ou écrire un compte rendu, et pour un passage qui vient d'un import ou d'une proposition.
-   * `correlationId` (hors API publique) : l'opération d'ensemble qui avait fait ce passage défait le sien.
+   * `correlationId` (hors API publique) : l'opération d'ensemble qui avait fait ce passage défait le sien, sans
+   * limite de temps : elle suit le geste qu'on annule.
    */
   undoTransition(params: { id: string; rev: number; correlationId?: string }): Item {
     return this.s.tx(() => {
@@ -535,7 +536,7 @@ export class ItemService {
       }
       if (type.traits.includes('document') || type.traits.includes('meeting') || last.correlation_id !== (params.correlationId ?? null)) throw new PosError('FORBIDDEN', UNDO_NOT_HERE);
       const age = Date.parse(this.s.now()) - Date.parse(last.at);
-      if (last.actor_id !== this.s.actor.id || last.actor_name !== this.s.actor.name || !(age >= 0 && age <= UNDO_TRANSITION_MS)) throw new PosError('FORBIDDEN', UNDO_TOO_LATE);
+      if (last.actor_id !== this.s.actor.id || last.actor_name !== this.s.actor.name || (params.correlationId === undefined && !(age >= 0 && age <= UNDO_TRANSITION_MS))) throw new PosError('FORBIDDEN', UNDO_TOO_LATE);
       const before = change.before as string;
       // Champs demandés ou mis à jour par le passage (D-596) : ils reviennent avec le statut, sauf si l'un d'eux a changé depuis.
       const fields = { ...current.fields };

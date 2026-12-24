@@ -264,7 +264,7 @@ export class FlowService {
     }).length;
     if (kept === 0) this.s.db.run('DELETE FROM flow_runs WHERE id = ?', f.run);
     else this.tell(f.item, 'flows.kept');
-    if (kept === total) return; // rien n'est revenu : rien à écrire
+    if (kept === total || !this.exists(f.item)) return; // rien n'est revenu : rien à écrire
     const item = this.s.items.get(f.item);
     this.s.record({
       projectId: item.projectId,
@@ -276,13 +276,20 @@ export class FlowService {
     });
   }
 
+  /** Faux une fois l'élément effacé de la corbeille : l'annulation du geste ne doit pas échouer pour lui. */
+  private exists(id: string): boolean {
+    return !!this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', id);
+  }
+
   private isDone(id: string): boolean {
+    if (!this.exists(id)) return false;
     const item = this.s.items.get(id);
     return stateCategory(this.s.projects.methodOf(this.s.projects.get(item.projectId)), item.typeKey, item.state) === 'done';
   }
 
   /** Avis à l'écran de cet ordinateur, sans rien écrire au Journal. */
   private tell(itemId: string, what: 'flows.finished' | 'flows.reopened' | 'flows.capped' | 'flows.kept'): void {
+    if (!this.exists(itemId)) return;
     this.s.notify({ entityKind: 'item', entityId: itemId, projectId: this.s.items.get(itemId).projectId, action: what });
   }
 

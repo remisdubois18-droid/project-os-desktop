@@ -1,5 +1,5 @@
 /** D-603, corrections de la relecture d'ensemble : annuler un geste, éléments créés par un automatisme, sous-éléments annulés, case « Terminé ». */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowAction, FlowSpec } from '../../src/core/contracts/api/flows';
 import type { ChangeNotice, Item } from '../../src/core/contracts/entities';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
@@ -210,7 +210,7 @@ describe('annuler : jamais plus, jamais moins que le geste', () => {
     expect(dits('flows.kept')).toEqual([a.id]);
   });
 
-  it.each(['commentaire', 'sous-élément', 'lien'])('l’élément créé reste dès qu’il porte un travail fait depuis : %s', async (quoi) => {
+  it.each(['commentaire', 'sous-élément', 'lien', 'temps passé'])('l’élément créé reste dès qu’il porte un travail fait depuis : %s', async (quoi) => {
     const { app, p, regle, action, cocher, defaire, titres, dits } = await ecran();
     await regle({ when: FINI, then: [VERIFIER] });
     const a = await action('Camion');
@@ -218,7 +218,11 @@ describe('annuler : jamais plus, jamais moins que le geste', () => {
     const made = (await app.call('items.list', { projectId: p.id })).find((i) => i.id !== a.id)!;
     if (quoi === 'commentaire') await app.call('comment.add', { itemId: made.id, text: 'Vu avec le loueur' });
     else if (quoi === 'lien') await app.call('links.create', { projectId: p.id, fromId: a.id, toId: made.id, kind: 'relates_to' });
-    else await action('Appeler', {}, { parentId: made.id });
+    else if (quoi === 'temps passé') {
+      const s = app.requireSession();
+      const cols = ['project_id', 'item_id', 'person_id', 'day', 'quantity', 'unit', 'updated_at', 'updated_by'];
+      s.tx(() => s.db.run(`INSERT INTO timesheets_entries (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, p.id, made.id, 'x', today, 1, 'day', s.now(), 'Essai'));
+    } else await action('Appeler', {}, { parentId: made.id });
     await defaire(r);
     expect(await titres()).toContain('Vérifier : Camion');
     expect(dits('flows.kept')).toEqual([a.id]);
@@ -246,6 +250,48 @@ describe('annuler : jamais plus, jamais moins que le geste', () => {
     await defaire(r);
     expect((await app.call('reminder.list')).map((x) => x.note)).toEqual(['Rappeler le loueur']);
     expect(dits('flows.kept')).toEqual([a.id]);
+  });
+
+  it('onze minutes après, le statut mis par l’automatisme revient encore', async () => {
+    const { app, regle, action, lire } = await ecran();
+    await regle({ when: { kind: 'field', field: 'priorite' }, then: [{ kind: 'state', to: 'en_cours' }] });
+    const a = await action('Devis', { priorite: 'basse' });
+    const b = await app.call('items.update', { id: a.id, rev: a.rev, fields: { priorite: 'haute' } });
+    expect(b.state).toBe('en_cours');
+    const s = app.requireSession();
+    const later = new Date(Date.now() + 11 * 60_000).toISOString();
+    const now = vi.spyOn(s, 'now').mockReturnValue(later);
+    await app.call('items.update', { id: a.id, rev: b.rev, fields: { priorite: 'basse' }, undo: true });
+    now.mockRestore();
+    expect(await lire(a.id)).toMatchObject({ state: a.state, fields: a.fields });
+  });
+
+  it('élément parent effacé de la corbeille entre-temps : le geste s’annule quand même', async () => {
+    const { app, regle, action, cocher, defaire, lire } = await ecran();
+    await regle({ when: { kind: 'children' }, then: [{ kind: 'state', to: 'terminee' }] });
+    const parent = await action('Lot');
+    const x = await action('Un', {}, { parentId: parent.id });
+    const r = await cocher(x);
+    const s = app.requireSession();
+    const get = s.db.get.bind(s.db);
+    // Effacé : plus aucune ligne ne le montre.
+    const find = s.items.get.bind(s.items);
+    vi.spyOn(s.items, 'get').mockImplementation((id) => find(id === parent.id ? 'efface' : id));
+    vi.spyOn(s.db, 'get').mockImplementation(((sql: string, ...p: never[]) => get(sql, ...((sql.includes('FROM items WHERE id = ?') && String(p[0]) === parent.id ? ['efface'] : p) as never[]))) as never);
+    await defaire(r);
+    vi.restoreAllMocks();
+    expect((await lire(x.id)).state).toBe(x.state);
+  });
+
+  it('deux champs remis d’un coup : les deux gestes sont défaits', async () => {
+    const { app, regle, action, lire, titres } = await ecran();
+    await regle({ when: { kind: 'field', field: 'priorite' }, then: [{ ...VERIFIER, title: 'P' }] });
+    await regle({ when: { kind: 'field', field: 'echeance' }, then: [{ ...VERIFIER, title: 'E' }] });
+    const a = await action('Devis', { priorite: 'basse' });
+    for (const fields of [{ priorite: 'haute' }, { echeance: today }] as Record<string, string>[]) await app.call('items.update', { id: a.id, rev: (await lire(a.id)).rev, fields });
+    expect(await titres()).toEqual(['Devis', 'E', 'P']);
+    await app.call('items.update', { id: a.id, rev: (await lire(a.id)).rev, fields: { priorite: 'basse', echeance: null }, undo: true });
+    expect(await titres()).toEqual(['Devis']);
   });
 
   it('deux gestes annulés l’un après l’autre depuis la liste ramènent au départ, effets compris', async () => {

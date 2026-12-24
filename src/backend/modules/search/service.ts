@@ -202,7 +202,7 @@ export class SearchService {
     const all = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     const split = splitQualified(p.query);
     const key = (prefix: string): string => trimPunctuation(searchFold(prefix));
-    const named = split ? all.filter((r) => key(projectPrefix(r)) === key(split.prefix)) : [];
+    const named = split ? all.filter((r) => key(projectPrefix(r)) === key(split.prefix)).filter((r) => !split.loose || this.s.db.get('SELECT 1 AS x FROM items WHERE project_id = ? AND ref = ?', r.id, split.rest.toUpperCase())) : [];
     const projects = named.length > 0 ? named : all;
     const filtered = hasCriteria(p.criteria);
     const parsed = parseQuery(split && named.length > 0 ? split.rest : p.query);

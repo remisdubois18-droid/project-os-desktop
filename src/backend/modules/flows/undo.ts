@@ -59,8 +59,12 @@ export class FlowMemory {
     // Un champ remis seul n'annule pas le changement de statut qui l'avait rempli.
     const barrier = keys.includes(STATE_KEY) ? -1 : rows.findIndex((r) => STATE_KEY in r.was);
     const mine = barrier < 0 ? rows : rows.slice(0, barrier);
-    const start = to === null ? -1 : mine.findIndex((r) => keys.every((k) => !(k in r.was) || jsonEqual(r.was[k] ?? null, goal[k] ?? null)));
-    const taken = mine.slice(0, Math.max(start, 0) + 1);
+    // Champ par champ : jusqu'à l'enregistrement qui partait de la valeur qui revient, sinon le dernier.
+    const reach = keys.map((k) => {
+      const back = to === null ? -1 : mine.findIndex((r) => k in r.was && jsonEqual(r.was[k] ?? null, goal[k] ?? null));
+      return back >= 0 ? back : mine.findIndex((r) => k in r.was);
+    });
+    const taken = mine.filter((r, i) => keys.some((k, n) => k in r.was && i <= reach[n]!));
     for (const r of taken) {
       const rest = to === null ? [] : Object.entries(r.was).filter(([k]) => !keys.includes(k));
       if (rest.length === 0) this.s.db.run('DELETE FROM flow_memory WHERE n = ?', r.n);
@@ -82,11 +86,12 @@ export class FlowMemory {
 export const changedKeys = (a: FieldValues, b: FieldValues): string[] => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !jsonEqual(a[k] ?? null, b[k] ?? null));
 export const pickFields = (item: Pick<Item, 'fields'>, keys: readonly string[]): FieldValues => Object.fromEntries(keys.map((k) => [k, item.fields[k] ?? null]));
 
-/** Une personne s'en est servie depuis : sous-élément, commentaire, lien, déplacement. Le supprimer emporterait son travail. */
+/** Une personne s'en est servie depuis : sous-élément, commentaire, lien, temps passé, déplacement. Le supprimer emporterait son travail. */
 const usedSince = (s: WorkspaceSession, id: string, flow: string): boolean =>
   !!s.db.get(
     `SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM events WHERE entity_id = ?1 AND correlation_id IS NOT ?2)
-     OR EXISTS (SELECT 1 FROM items WHERE parent_id = ?1 AND deleted_at IS NULL) OR EXISTS (SELECT 1 FROM links WHERE from_id = ?1 OR to_id = ?1)`,
+     OR EXISTS (SELECT 1 FROM items WHERE parent_id = ?1 AND deleted_at IS NULL) OR EXISTS (SELECT 1 FROM links WHERE from_id = ?1 OR to_id = ?1)
+     OR EXISTS (SELECT 1 FROM timesheets_entries WHERE item_id = ?1)`,
     id, flow,
   );
 

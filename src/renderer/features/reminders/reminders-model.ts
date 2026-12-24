@@ -5,6 +5,7 @@
 import type { ReminderGroupKey, ReminderLine, Reminders } from '../../../core/reminders/compute';
 import { plural } from '../../components/text';
 import type { Route } from '../../shell/navigation';
+import { remindersNow } from '../../../core/reminders/personal';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import { formatDate } from '../../components/dates';
 
@@ -66,7 +67,7 @@ const BREAKDOWN_WORDS: Record<ReminderGroupKey, [string, string]> = {
   meetings: ['réunion', 'réunions'],
   soon: ['échéance proche', 'échéances proches'],
   decisions: ['décision à prendre', 'décisions à prendre'],
-  modules: ['échéance des modules', 'échéances des modules'],
+  modules: ['risque, marché ou décision à revoir', 'risques, marchés ou décisions à revoir'],
 };
 
 /** Visa que la personne peut donner maintenant, dans un projet partagé (D-535). */
@@ -108,12 +109,12 @@ export function totalBreakdown(reminders: Reminders, personalDue: number, visas 
       return g.key === 'overdue' ? `${g.lines.length} ${one}` : plural(g.lines.length, one, many);
     });
   const terms = [
-    ...(parts.length > 0 ? [`${parts.join(', ')}, dans tous vos projets actifs (pas seulement ce qui vous concerne)`] : []),
+    ...parts,
     ...(visas > 0 ? [plural(visas, 'visa attendu de vous', 'visas attendus de vous')] : []),
-    ...(personalDue > 0 ? [`${plural(personalDue, 'rappel demandé', 'rappels demandés')} pour maintenant`] : []),
+    ...(personalDue > 0 ? [remindersNow(personalDue)] : []),
   ];
-  const last = terms.pop()!;
-  return `Le nombre ${total} du bouton additionne : ${terms.length > 0 ? `${terms.join(', ')}, et ` : ''}${last}.`;
+  const sum = `Le nombre ${total} du bouton additionne : ${terms.join(', ')}.`;
+  return parts.length > 0 ? `${sum} Tous vos projets actifs comptent, pas seulement ce qui vous concerne.` : sum;
 }
 
 /** Itinéraire d'une ligne : la fiche de l'élément, ou l'onglet « Phases et jalons » pour la sortie d'une phase. */

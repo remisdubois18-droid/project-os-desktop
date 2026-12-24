@@ -31,7 +31,7 @@ describe('RCD-19 — référence dans une vue qui mélange les projets', () => {
     expect(splitQualified(`SIRH${S}A-3`)).toEqual({ prefix: 'SIRH', rest: 'A-3' });
     expect(splitQualified(' SIRH · A-3 ')).toEqual({ prefix: 'SIRH', rest: 'A-3' });
     // automv-4 : le point central ne se tape pas facilement.
-    expect(splitQualified('SIRH a-3')).toEqual({ prefix: 'SIRH', rest: 'a-3' });
+    expect(splitQualified('SIRH a-3')).toEqual({ prefix: 'SIRH', rest: 'a-3', loose: true });
     expect(splitQualified('A-3')).toBeNull();
     expect(splitQualified('budget 2027')).toBeNull();
     expect(projectPrefix({ code: null, name: 'Paie' })).toBe('Paie');

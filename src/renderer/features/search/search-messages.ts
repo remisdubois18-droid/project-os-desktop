@@ -21,7 +21,7 @@ export const gesturesCountText = (n: number): string => `${plural(n, 'geste prop
 export const ELEMENTS_HEAD = 'Éléments trouvés';
 export const ASK_ASSISTANT = 'Demander à l’assistant';
 export const ASK_ASSISTANT_NOTE = 'La question est recopiée dans l’assistant : vous la relisez et voyez ce qui part avant de l’envoyer.';
-export const SEARCH_ARCHIVED_LABEL = 'Chercher aussi dans les éléments archivés';
+export const SEARCH_ARCHIVED_LABEL = 'Chercher aussi dans les éléments archivés et les projets clôturés';
 export const SEARCH_TRASH_LABEL = 'Chercher aussi dans la corbeille';
 export const SEARCH_SORT_LABEL = 'Ordre des résultats';
 export const SEARCH_NOT_KEPT = 'Seules les recherches que vous enregistrez sont gardées.';
@@ -55,7 +55,7 @@ export const SEARCH_LOADING = 'Recherche en cours…';
 export const SEARCH_ERROR = 'La recherche n’a pas pu se faire. Réessayez.';
 export const SEARCH_MORE = 'Voir la suite';
 export const SEARCH_DRAFT_REFUSAL = 'Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.';
-export const SEARCH_ALSO = 'Vous pouvez aussi chercher dans les archivées et dans la corbeille.';
+export const SEARCH_ALSO = 'Vous pouvez aussi chercher dans les archives, les projets clôturés et la corbeille.';
 export const SEARCH_PLACEHOLDER_HINT = 'Tapez au moins deux lettres.';
 
 export const STATE_LABEL: Record<Exclude<SearchState, null>, string> = { archived: 'Archivée', trash: 'Dans la corbeille' };
