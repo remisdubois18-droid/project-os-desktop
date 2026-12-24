@@ -1,9 +1,11 @@
-/** Quand l'équipe ne tient qu'à cet ordinateur (D-546) : le risque, et les deux gestes qui l'écartent. */
+/** Quand l'équipe ne tient qu'à cet ordinateur (D-546) : le risque, et les gestes qui l'écartent. La feuille de secours (D-547) ne demande personne d'autre. */
 import { useId, useState, type FormEvent } from 'react';
 import type { TeamActiveView, TeamExchangeView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { InviteDialog } from './InviteDialog';
+import { PrintSheetDialog } from './SheetPart';
+import { aloneRisk } from './sheet-texts';
 import { ADMIN_CAN, sortMembers } from './team-texts';
 import { stay, useTeamRunner } from './use-team';
 
@@ -51,15 +53,20 @@ function SecondAdminDialog({ team, onClose }: { team: TeamActiveView; onClose: (
 }
 
 export function AlonePart({ team, place }: { team: TeamActiveView; place: TeamExchangeView['place'] }) {
-  const [open, setOpen] = useState<'admin' | 'device' | null>(null);
+  const [open, setOpen] = useState<'sheet' | 'admin' | 'device' | null>(null);
   const me = team.members.find((m) => m.me);
   const close = () => setOpen(null);
   // Une fenêtre ouverte reste jusqu'au bout, même si la page relue n'a plus rien à dire.
-  if (!me || (!team.alone && open === null)) return null;
+  const risk = aloneRisk(team);
+  if (!me || (risk === 'none' && open === null)) return null;
+  if (risk === 'soon' && open === null) return <p className="team-alone" data-testid="team-alone">Votre feuille de secours vous protégera de la perte de cet ordinateur dès le prochain échange.</p>;
   return (
-    <section className="team-alone" aria-label="Second administrateur" data-testid="team-alone">
+    <section className="team-alone" aria-label="Si cet ordinateur se perd" data-testid="team-alone">
       <p>Si cet ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un.</p>
       <div className="team-request-actions">
+        <Button size="sm" onClick={() => setOpen('sheet')}>
+          Imprimer une feuille de secours…
+        </Button>
         <Button size="sm" onClick={() => setOpen('admin')}>
           Nommer un second administrateur…
         </Button>
@@ -67,6 +74,7 @@ export function AlonePart({ team, place }: { team: TeamActiveView; place: TeamEx
           Ajouter un ordinateur…
         </Button>
       </div>
+      {open === 'sheet' && <PrintSheetDialog place={place} replacing={me.sheet !== null} onClose={close} />}
       {open === 'admin' && <SecondAdminDialog team={team} onClose={close} />}
       {open === 'device' && <InviteDialog team={team} place={place} member={me} onClose={close} />}
     </section>
