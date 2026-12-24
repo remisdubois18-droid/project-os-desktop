@@ -38,7 +38,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
-  projets partagés et ce que chaque personne peut y faire.
+  projets partagés et ce que chaque personne peut y faire. Une longue réception dit où elle en est et reprend après un arrêt. La page
+  « Équipe » dit la taille du dossier partagé.
 - Équipe : un administrateur règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. La liste signale un
   projet qui n’a plus de responsable, un projet à la corbeille, ou une autre copie déjà présente sur l’ordinateur.
 - Équipe : avant de quitter l’équipe ou d’en retirer quelqu’un, l’écran demande qui reprend les projets qui n’auraient plus de responsable.

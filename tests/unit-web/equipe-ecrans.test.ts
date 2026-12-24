@@ -10,7 +10,7 @@ import { ToastProvider } from '../../src/renderer/components/toast';
 import { MemberProjects } from '../../src/renderer/features/team/MemberProjects';
 import { moveLabel } from '../../src/renderer/features/team/ExchangeLine';
 import { sameProfileName, withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, lateRestoreText, ofPerson, ownersText, placeRefusal, problemTitle, problemToAnnounce, profileLines, restoreText, rightsLines, sharedWithText, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, defaultDeviceLabel, exchangeSummary, isBigPlace, knownName, lastSeenOf, lateRestoreText, ofPerson, ownersText, placeRefusal, placeSizeText, problemTitle, problemToAnnounce, profileLines, restoreText, rightsLines, sharedWithText, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -35,6 +35,19 @@ describe('état des échanges : une seule réponse', () => {
     // Une modification à envoyer passe devant ; les fichiers se disent à la suite.
     expect(files(1, 0, 0, { toSend: 3 })).toMatchObject({ title: '3 modifications à envoyer', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
     expect(files(1, 0, 0, { running: true })).toMatchObject({ title: 'Échange en cours…', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
+  });
+
+  it('une longue réception dit où elle en est, et que l’arrêter ne perd rien', () => {
+    const s = exchangeSummary(exchange({ running: true, incoming: { done: 1500, total: 8000 } }), NOW);
+    expect(s).toMatchObject({ tone: 'busy', title: 'Réception en cours…' });
+    expect(s.detail).toMatch(/^1\s500 modifications reçues, 6\s500 encore à recevoir\. .*la suite reprendra là où elle en est\.$/);
+  });
+
+  it('la taille du dossier se lit, et n’alerte qu’au-delà d’un gigaoctet', () => {
+    expect(placeSizeText(exchange())).toBeNull();
+    expect(placeSizeText(exchange({ placeBytes: 5 * 1024 ** 2 }))).toBe('Taille du dossier : 5 Mo.');
+    expect(isBigPlace(exchange({ placeBytes: 1024 ** 3 }))).toBe(false);
+    expect(placeSizeText(exchange({ placeBytes: 1024 ** 3 + 1 }))).toContain('Rien n’est bloqué');
   });
 
   it('une panne passe avant tout, et dit que rien n’est perdu', () => {

@@ -140,6 +140,29 @@ describe('échanges entre deux ordinateurs', () => {
     expect(textes(a.journal.de(B))).toEqual(textes(b.journal.miens.team!));
   });
 
+  it('longue réception arrêtée en route : dit où elle en est, et reprend sans rien relire', async () => {
+    const [a, b] = [await poste('a', A), await poste('b', B)];
+    a.journal.tranche = 1_000;
+    a.journal.ecrit(1_000);
+    await a.echange.now();
+    const vus: (TeamExchangeView['incoming'] | null)[] = [];
+    const debuts: number[] = [];
+    const recevoir = b.journal.receive.bind(b.journal);
+    b.journal.receive = (scope, de, from, envois) => {
+      debuts.push(from);
+      vus.push(b.echange.view().incoming ?? null);
+      if (debuts.length === 3) throw new Error('arrêt');
+      recevoir(scope, de, from, envois);
+    };
+    await b.echange.now();
+    expect(vus).toEqual([null, { done: 200, total: 1_000 }, { done: 400, total: 1_000 }]);
+    expect(b.journal.de(A)).toHaveLength(400);
+    await b.echange.now();
+    expect(debuts).toEqual([1, 201, 401, 401, 601, 801]);
+    expect(textes(b.journal.de(A))).toEqual(textes(a.journal.miens.team!));
+    expect(b.echange.view().incoming).toBeUndefined();
+  });
+
   it('part tout seul après un geste, et l’autre est prévenu', async () => {
     Object.assign(EXCHANGE_TIMES, { soonMs: 10, againMs: 10, openMs: 10 });
     TEAM_WATCH.everyMs = 50;

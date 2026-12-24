@@ -9,6 +9,7 @@
 import type { TeamFilesLeft } from '../../../../core/contracts/api/team';
 import type { TeamHead, TeamSeen, TeamTransport } from '../../../../core/contracts/team';
 import type { TeamHeld } from './held';
+import type { Incoming } from './incoming';
 
 /** Suite de lots de cet ordinateur, dans une portée. */
 export interface OutgoingLots {
@@ -81,9 +82,9 @@ export interface TeamLedger {
 
   /**
    * Avant les dépôts : les contenus que citent les lots à déposer (`putBlob`). Un lot ne cite ainsi jamais un contenu absent. Toute lecture
-   * ou écriture de la base y passe par `local`.
+   * ou écriture de la base y passe par `local`. `incoming` : à qui dire où en est ce qui s'y lit encore, comme un projet qui vient de s'ouvrir ici.
    */
-  prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
+  prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase, incoming?: Incoming): Promise<void>;
   /** Après un passage : contenus reçus à prendre, demandes d'entrée, instantanés, ménage (`housekeeping.ts`). Mêmes règles. */
   tend?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
 }

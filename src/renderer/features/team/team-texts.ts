@@ -3,6 +3,7 @@ import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamFilesLeft, Team
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
+import { formatSize } from '../../../core/domain/text';
 import { ofPerson, plural } from '../../components/text';
 import { formatDateTime } from '../../components/dates';
 import type { PresentPerson } from './presence-store';
@@ -86,6 +87,12 @@ export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): 
     const kept = e.toSend > 0 ? ` ${records(e.toSend)} à envoyer, ${e.toSend > 1 ? 'gardées' : 'gardée'} ici en attendant.` : '';
     return { tone: 'problem', title: problemTitle(e.problem.kind, e.place), detail: `${e.problem.message}${kept} ${last}` };
   }
+  if (e.running && e.incoming)
+    return {
+      tone: 'busy',
+      title: 'Réception en cours…',
+      detail: `${e.incoming.done.toLocaleString('fr-FR')} modifications reçues, ${(e.incoming.total - e.incoming.done).toLocaleString('fr-FR')} encore à recevoir. Vous pouvez travailler, ou fermer Project OS : la suite reprendra là où elle en est.`,
+    };
   const files = e.files ? filesLine(e.files) : null;
   const also = files ? `${files.title}. ` : '';
   if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: `${also}${last}` };
@@ -94,6 +101,15 @@ export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): 
   if (e.lastOkAt === null) return { tone: 'busy', title: 'Premier échange à venir', detail: 'Il part tout seul.' };
   if (files) return { tone: 'busy', title: files.title, detail: `${files.detail} ${last}` };
   return { tone: 'ok', title: 'Tout est à jour', detail: last };
+}
+
+/** Au-delà, la page conseille de vérifier la place qui reste sur le serveur. */
+const BIG_PLACE_BYTES = 1024 ** 3;
+export const isBigPlace = (e: TeamExchangeView): boolean => (e.placeBytes ?? 0) > BIG_PLACE_BYTES;
+export function placeSizeText(e: TeamExchangeView): string | null {
+  if (e.placeBytes === undefined) return null;
+  const size = `Taille du dossier : ${formatSize(e.placeBytes)}.`;
+  return isBigPlace(e) ? `${size} Rien n’est bloqué, mais vérifiez qu’il reste assez de place sur ce serveur. Le dossier garde tous les échanges de l’équipe et grandit avec eux.` : size;
 }
 
 const DAY = 24 * 60 * MINUTE;

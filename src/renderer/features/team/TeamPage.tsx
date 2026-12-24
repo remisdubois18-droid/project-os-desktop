@@ -18,7 +18,7 @@ import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
 import { ReviewPart } from './review/ReviewPart';
 import { useReview } from './review/use-review';
 import { TeamJoining, TeamStart } from './TeamStart';
-import { carriedNote, quoted, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
+import { carriedNote, isBigPlace, placeSizeText, quoted, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
 import { useExchange, useTeam, stay, useTeamRunner } from './use-team';
 
 const PARTS = [
@@ -90,16 +90,19 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
 const PLACE_LABELS = { folder: 'Dossier partagé de l’équipe', server: 'Serveur de l’équipe' } as const;
 const PLACE_NOTES = { folder: 'Personne d’autre que l’équipe ne peut lire ce qui y passe. Ne changez pas son contenu à la main.', server: 'Personne d’autre que l’équipe ne peut lire ce qui y passe, pas même le serveur.' } as const;
 
-function PlacePart({ place }: { place: Place }) {
+function PlacePart({ exchange }: { exchange: TeamExchangeView }) {
+  const { place } = exchange;
+  const size = placeSizeText(exchange);
   const [moving, setMoving] = useState(false);
   return (
-    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={place === null}>
+    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={place === null || isBigPlace(exchange)}>
       {place === null ? (
         <p>Cet ordinateur ne sait pas où l’équipe échange. Indiquez le dossier partagé ou le serveur.</p>
       ) : (
         <>
           <PlaceLine place={place} />
           <p className="muted small">{PLACE_NOTES[place.kind]}</p>
+          {size !== null && <p className={isBigPlace(exchange) ? 'banner banner-warning' : 'muted small'}>{size}</p>}
         </>
       )}
       <Button onClick={() => setMoving(true)}>{place === null ? 'Indiquer l’endroit…' : 'Changer d’endroit…'}</Button>
@@ -125,7 +128,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         {part === 'profiles' && <ProfilesPart team={team} />}
         {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
-      {exchange.data && <PlacePart place={place} />}
+      {exchange.data && <PlacePart exchange={exchange.data} />}
     </>
   );
 }

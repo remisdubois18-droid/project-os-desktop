@@ -280,14 +280,19 @@ const ifUnfit = (e: unknown): null => {
 
 /**
  * Retire des fichiers du dossier de cet ordinateur, dans l'ordre donné. Le premier qui est tenu arrête le geste : il ne reste ainsi jamais de
- * trou entre deux suites de lots. Rend le nombre de fichiers qui ne sont plus là.
+ * trou entre deux suites de lots. Rend le nombre de fichiers qui ne sont plus là. `under` : fichier qui contient tout ce qui part ; s'il n'est plus là, ou plus
+ * le même (serveur remis à une sauvegarde), rien d'autre ne part.
  */
-export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<number> {
+export async function dropTeamFiles({ names, under, ...at }: TeamSub & { names: readonly string[]; under?: { name: string; size: number; at: number } }, tick: Tick): Promise<number> {
   await requireTeam(at);
   if (!(await reach(at, false))) return names.length;
   let gone = 0;
   for (const name of names) {
     tick.alive();
+    if (under !== undefined) {
+      const st = await lstatOrNull(join(pathOf(at), under.name));
+      if (!st?.isFile() || st.size !== under.size || st.mtimeMs !== under.at) return gone;
+    }
     try {
       await unlink(join(pathOf(at), name));
     } catch (e) {
@@ -298,6 +303,44 @@ export async function dropTeamFiles({ names, ...at }: TeamSub & { names: readonl
   }
   return gone;
 }
+
+/** Taille et date de fichiers de cet ordinateur ; `null` : absent. Un dossier ou un lien à cette place a une taille sans fin : il ne sera jamais réuni. */
+export async function sizeTeamFiles({ names, ...at }: TeamSub & { names: readonly string[] }, tick: Tick): Promise<({ size: number; at: number } | null)[]> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) return names.map(() => null);
+  const out: ({ size: number; at: number } | null)[] = names.map(() => null);
+  await sideBySide([...names.entries()], async ([i, name]) => {
+    tick.alive();
+    const st = await lstatOrNull(join(pathOf(at), name));
+    if (st !== null) out[i] = { size: st.isFile() ? st.size : Number.MAX_SAFE_INTEGER, at: st.mtimeMs };
+  });
+  return out;
+}
+
+/** Octets de tout ce qu'un ordinateur a déposé ; ce qui part ou se refuse pendant la mesure ne compte pas. */
+export async function weighTeamDevice(at: TeamSub, tick: Tick): Promise<number> {
+  await requireTeam(at);
+  if (!(await reach(at, false))) return 0;
+  let total = 0;
+  const dirs = [pathOf(at)];
+  for (let dir = dirs.pop(); dir !== undefined; dir = dirs.pop()) {
+    const path = dir;
+    tick.alive();
+    const entries = await readdir(path, { withFileTypes: true }).catch(ifAway);
+    // Un lien n'est ni un dossier ni un fichier : il n'est pas suivi.
+    dirs.push(...entries.filter((x) => x.isDirectory()).map((x) => join(path, x.name)));
+    await sideBySide(entries.filter((x) => x.isFile()), async ({ name }) => {
+      tick.alive();
+      const st = await lstat(join(path, name)).catch(ifAway);
+      if ('size' in st) total += st.size;
+    });
+  }
+  return total;
+}
+const ifAway = (e: unknown): never[] => {
+  if (isAbsent(e) || ['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) return [];
+  throw e;
+};
 
 /** Fichiers d'un même sous-dossier chez tous les ordinateurs, avec leur taille ; `name` : celui-là seulement. */
 export async function findTeamFiles({ prefer, sub, name, ...place }: TeamPlace & { prefer: readonly string[]; sub: readonly string[]; name: string | null }, tick: Tick): Promise<{ deviceId: string; name: string; size: number }[]> {
