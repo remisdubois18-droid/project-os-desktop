@@ -2,7 +2,7 @@
  * Ajout de colonnes au tableau (D1B, K-LIBRE, UC-16) : « + Ajouter une colonne » au bout du tableau, et, tant que le tableau n'a
  * aucune colonne, les invites « Commencer avec les étapes de la méthode » (quand les cartes ont des étapes, 10 au plus) et
  * « Commencer avec À faire, En cours, Fait » (un seul appel, une seule ligne au Journal). Les cartes ne changent pas d'étape : la
- * première colonne reçoit celles qui n'ont pas de rangement, et le focus passe à la première colonne créée. Un verrou
+ * colonne de leur statut les montre (studio-1), à défaut la première colonne, et le focus passe à la première colonne créée. Un verrou
  * pris à l'instant du clic évite le double envoi : un double clic donne trois colonnes, pas six. Le rang est envoyé en valeur
  * absolue : après la dernière colonne ; le service ne le calcule jamais.
  */
@@ -65,15 +65,21 @@ export function KanbanAddColumn({ projectId, viewKey, columns, allColumns, provi
     }
   };
 
-  const start = (names: readonly string[]) =>
+  const startFree = () =>
     locked(async () => {
       const ranks: string[] = [];
-      for (let i = 0; i < names.length; i++) {
+      for (let i = 0; i < FREE_START_COLUMNS.length; i++) {
         const next = rankForColumnMove(ranks, ranks.length);
         if (!next.ok) throw new Error(ORDER_IMPOSSIBLE);
         ranks.push(next.rank);
       }
-      await call('board.createColumns', { projectId, viewKey, columns: names.map((label, i) => ({ label, rank: ranks[i]! })) });
+      await call('board.createColumns', { projectId, viewKey, columns: FREE_START_COLUMNS.map((label, i) => ({ label, rank: ranks[i]! })) });
+      onStarted?.();
+    });
+  /** Studio-1 : les colonnes liées aux statuts de la méthode, écrites par le service (nom, place et identifiant). */
+  const startStatuses = () =>
+    locked(async () => {
+      await call('board.addStatusColumns', { projectId, viewKey });
       onStarted?.();
     });
 
@@ -103,11 +109,11 @@ export function KanbanAddColumn({ projectId, viewKey, columns, allColumns, provi
         <div className="kanban-add-column-invite">
           <p className="small">{FREE_EMPTY}</p>
           {stepNames && (
-            <Button size="sm" variant="primary" data-testid="kanban-start-steps" onClick={() => void start(stepNames)}>
+            <Button size="sm" variant="primary" data-testid="kanban-start-steps" onClick={() => void startStatuses()}>
               {FREE_START_STEPS}
             </Button>
           )}
-          <Button size="sm" variant={stepNames ? 'secondary' : 'primary'} data-testid="kanban-start-columns" onClick={() => void start(FREE_START_COLUMNS)}>
+          <Button size="sm" variant={stepNames ? 'secondary' : 'primary'} data-testid="kanban-start-columns" onClick={() => void startFree()}>
             {FREE_START}
           </Button>
         </div>

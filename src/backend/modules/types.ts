@@ -326,6 +326,13 @@ export interface BackendModule {
    */
   afterProjectCreate?(session: WorkspaceSession, e: { project: Project }): void;
   /**
+   * Crochets du changement de version de la méthode d'un projet (UC-14, studio-1), dans sa transaction. `afterProjectMigrate` : appelé quand les
+   * éléments et le projet sont passés, avant l'événement « migré » ; ce qu'il rend est gardé avec l'instantané (`undefined` : rien changé) et
+   * redonné à `afterProjectMigrationRevert` (`saved`), qui remet l'état d'avant sans effacer ce qui a été fait depuis.
+   */
+  afterProjectMigrate?(session: WorkspaceSession, e: ProjectMigrated): unknown;
+  afterProjectMigrationRevert?(session: WorkspaceSession, e: { projectId: string; migrationId: string; now: string; saved: unknown }): void;
+  /**
    * Garde d'un projet donné (F3B, D-87 (2)) : appelée par le noyau avant chaque écriture dans un projet (`assertWritable` et
    * les écritures de statut), **après** le refus d'un projet supprimé, clôturé ou archivé. Lève `FORBIDDEN` quand la personne
    * doit confirmer ; ne fait rien sinon. Le noyau n'importe aucun module : seule cette fonction de rappel facultative les relie.
@@ -364,6 +371,17 @@ export type ProjectDataProbes = ReadonlyMap<string, (session: WorkspaceSession, 
 
 /** Crochets après création d'un projet, par module (P1a). */
 export type ProjectCreateHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { project: Project }) => void>;
+/** Changement de version de la méthode d'un projet (studio-1) : la méthode d'avant, celle d'après, et le passage qui les relie. */
+export interface ProjectMigrated {
+  projectId: string;
+  from: MethodDefinition;
+  to: MethodDefinition;
+  toVersion: string;
+  migrationId: string;
+  now: string;
+}
+/** Crochets du changement de version, par module. */
+export type ProjectMigrationHooks = ReadonlyMap<string, Pick<BackendModule, 'afterProjectMigrate' | 'afterProjectMigrationRevert'>>;
 /** Crochets « après transition d'un objet » par module (fiche SCR-A2b) ; appelés dans la transaction de `items.transition`. */
 export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string }) => void>;
 

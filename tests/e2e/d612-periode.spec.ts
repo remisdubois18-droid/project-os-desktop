@@ -81,12 +81,14 @@ test('D-612 : une vue sur une période', async () => {
   await page.locator('.view-list').getByRole('button', { name: /^Ajouter/ }).first().click();
   await page.locator('#list-add-title').fill('Nouvelle action');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('L’élément a été ajouté, mais la condition de la vue le cache.')).toBeVisible();
+  const avis = page.getByText('L’élément a été ajouté, mais la condition de la vue le cache.');
+  await expect(avis).toBeVisible();
   // Même avis quand l'élément est créé par sa fiche, depuis cette vue.
   await page.getByRole('button', { name: /Action$/ }).first().click();
   await page.getByRole('dialog').getByLabel(/^Titre/).fill('Par la fiche');
+  await expect(avis).toBeHidden();
   await page.getByRole('dialog').getByRole('button', { name: /^Créer/ }).first().click();
-  await expect(page.getByText('L’élément a été ajouté, mais la condition de la vue le cache.')).toHaveCount(2);
+  await expect(avis).toBeVisible();
   await condition.getByRole('button', { name: 'Tout montrer' }).click();
   await expect(titres).toHaveCount(6);
   await app.close();

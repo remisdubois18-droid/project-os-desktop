@@ -30,7 +30,7 @@ import {
 } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
-import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
+import { DEFAULT_VIEW_CARD_LIMIT, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
@@ -255,9 +255,8 @@ const BUILTIN_LABELS: Record<DashboardBuiltinCard, string> = {
   propositions: 'Propositions à valider',
   activite: 'Dernières modifications',
 };
-const MODULE_CARD_LABELS: Record<string, string> = { risks: 'Risques principaux', finance: 'Budget', documents: 'Documents' };
 /** Libellé neutre d'un encart de module sans libellé connu : jamais sa clé technique (MC73-UB-8). */
-export const moduleCardLabel = (key: string): string => MODULE_CARD_LABELS[key] ?? 'Encart d’un module';
+export const moduleCardLabel = (key: string): string => MODULE_DASHBOARD_CARDS.find((c) => c.key === key)?.label ?? 'Encart d’un module';
 
 function cardLabel(card: DashboardCardDef, ctx: ProjectContext): string {
   if (card.kind === 'builtin') return BUILTIN_LABELS[card.key];
