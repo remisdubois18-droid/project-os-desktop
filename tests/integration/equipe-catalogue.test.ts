@@ -42,6 +42,9 @@ function controles(sql: string): string[] {
 
 describe('classement des tables échangées', () => {
   it('la liste est celle attendue', () => {
+    const nouvelles = catalogue.tables.map((t) => t.name).filter((t) => !ECHANGEES.includes(t));
+    const quoi = 'Ajoutez-la à ECHANGEES, avec dans `modules/team/changes/catalog.ts` ce qu’elle devient quand deux ordinateurs l’écrivent en même temps ; ou à KEPT_HERE si elle reste sur le poste.';
+    expect(nouvelles, `Table de projet nouvelle, pas encore prévue pour l’équipe (D-532) : ${nouvelles.join(', ')}. ${quoi}`).toEqual([]);
     expect(catalogue.tables.map((t) => t.name).sort()).toEqual(ECHANGEES);
     for (const nom of Object.keys(KEPT_HERE)) expect(p.s.db.get('SELECT 1 AS x FROM sqlite_master WHERE name = ?', nom), nom).toBeDefined();
   });
@@ -55,6 +58,8 @@ describe('classement des tables échangées', () => {
       }
     }
     const regles = Object.entries(UNIQUE_RULES).flatMap(([t, l]) => l.map((r) => `${t}(${r.columns.join()})`));
+    const sansRegle = attendues.filter((v) => !regles.includes(v));
+    expect(sansRegle, `Valeur unique sans règle d’échange (D-532) : ${sansRegle.join(', ')}. Dites dans UNIQUE_RULES (\`modules/team/changes/catalog.ts\`) laquelle de deux lignes la garde.`).toEqual([]);
     expect(regles.sort()).toEqual(attendues.sort());
   });
 

@@ -5,14 +5,17 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { LAYER_EXTERNAL, SCOPED_EXTERNAL } from './dependency-scopes.mjs';
 
 const ROOT = resolve('src');
-const LAYERS = ['core', 'backend', 'main', 'preload', 'renderer'];
+const LAYERS = ['core', 'backend', 'main', 'preload', 'renderer', 'team-server'];
 const INTERNAL = {
   core: ['core'],
   backend: ['core', 'backend'],
   main: ['core', 'backend', 'main'],
   preload: ['core', 'preload'],
   renderer: ['core', 'renderer'],
+  // Petit serveur d'équipe (D-541) : du moteur, il ne reprend que la forme des lots et leurs signatures (TEAM_SERVER_BACKEND).
+  'team-server': ['core', 'team-server', 'backend'],
 };
+const TEAM_SERVER_BACKEND = ['backend/modules/team/keys/curves', 'backend/modules/team/keys/envelope', 'backend/modules/team/transport/folder/layout'];
 const EXTERNAL = LAYER_EXTERNAL;
 // Bibliothèques reprises sur décision Q-23, permises seulement là où leur usage est prévu : `scripts/dependency-scopes.mjs`
 // (lu aussi par le contrôle après regroupement de `scripts/build.mjs`).
@@ -256,6 +259,9 @@ for (const file of walk(ROOT)) {
       }
       const from = segments(file);
       const to = segments(target);
+      if (layer === 'team-server' && to[0] === 'backend' && !TEAM_SERVER_BACKEND.includes(to.join('/'))) {
+        errors.push(`${where} : le petit serveur ne reprend du moteur que la forme des lots et leurs signatures (${spec})`);
+      }
       // Isolement des modules d'interface : features/<a> n'importe pas features/<b> (sauf projects, types, registry).
       if (layer === 'renderer' && from[1] === 'features' && to[1] === 'features' && from[2] !== 'registry.ts') {
         const a = from[2];

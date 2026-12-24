@@ -81,7 +81,7 @@ const TABLES_FIGEES = [
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
   // D-532 : registre des changements de l'équipe.
-  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged',
+  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
 ];
@@ -136,6 +136,11 @@ const HORS_EXPORT: Record<string, string> = {
   team_aside: 'lignes mises de côté en réunissant les changements (D-532)',
   team_conflicts: 'saisies faites en même temps, à vérifier (D-532)',
   team_purged: 'identifiants des objets effacés pour de bon (D-532)',
+  team_book: 'équipe à qui sont les lots échangés (D-532)',
+  team_sent: 'dernier lot déposé par ce poste (D-532)',
+  team_looked: 'projets de l’équipe lus en entier sur ce poste (D-532)',
+  team_links: 'suite contrôlée des lots reçus, encore chiffrés (D-532)',
+  team_unsent: 'saisies jamais parties, à redonner sous une identité neuve (D-532)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };

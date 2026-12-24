@@ -1,0 +1,167 @@
+/** Le programme du petit serveur d'équipe (D-541) tel qu'il est remis : construit, lancé à part, coupé net, copié. Sur GitHub sous Windows : installé pour de vrai. */
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { buildForWindows, buildTeamServer } from '../../scripts/build-team-server.mjs';
+import { ServerClient } from '../../src/backend/modules/team/transport/server/client';
+import { parseServerAddress } from '../../src/core/contracts/team-server';
+import { TeamStore } from '../../src/team-server/store';
+import { lots, textes } from '../helpers/equipe-dossier';
+import { jamais, PosteServeur, type ServeurEssai } from '../helpers/equipe-serveur';
+
+const racine = realpathSync.native(mkdtempSync(join(tmpdir(), 'pos-programme-')));
+const programme = join(racine, 'programme');
+const lances: ChildProcess[] = [];
+
+const portLibre = (): Promise<number> => new Promise((fait) => {
+  const s = createServer().listen(0, '127.0.0.1', () => {
+    const { port } = s.address() as { port: number };
+    s.close(() => fait(port));
+  });
+});
+const commande = (...args: string[]): Promise<{ code: number; sortie: string }> => new Promise((fait) => {
+  execFile(process.execPath, [join(programme, 'serveur.js'), ...args], (e, out, err) => fait({ code: e ? Number(e.code) : 0, sortie: `${out}${err}`.trim() }));
+});
+async function demarre(donnees: string, ...options: string[]): Promise<{ enfant: ChildProcess; journal: () => string }> {
+  const enfant = spawn(process.execPath, [join(programme, 'serveur.js'), 'demarrer', '--donnees', donnees, ...options]);
+  lances.push(enfant);
+  let journal = '';
+  await new Promise<void>((fait, rate) => {
+    const lit = (part: Buffer) => {
+      journal += part.toString();
+      if (journal.includes('Données :')) fait();
+    };
+    enfant.stdout.on('data', lit);
+    enfant.stderr.on('data', lit);
+    enfant.once('exit', () => rate(new Error(journal)));
+  });
+  return { enfant, journal: () => journal };
+}
+const arret = (enfant: ChildProcess, signal: NodeJS.Signals): Promise<number | null> => new Promise((fait) => {
+  enfant.once('exit', (code) => fait(code));
+  enfant.kill(signal);
+});
+const posteDe = (adresse: string, teamId: string = randomUUID()) => {
+  const { origin, pin } = parseServerAddress(adresse)!;
+  return new PosteServeur({ origine: origin, pin } as ServeurEssai, teamId);
+};
+
+beforeAll(async () => {
+  await buildTeamServer(programme);
+});
+afterEach(() => {
+  for (const enfant of lances.splice(0)) enfant.kill('SIGKILL');
+});
+afterAll(() => rmSync(racine, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+
+describe('programme', () => {
+  it('démarre, donne son adresse, tient à un arrêt brutal, se copie pendant qu’il tourne', async () => {
+    const donnees = join(racine, 'donnees');
+    const port = String(await portLibre());
+    const options = ['--port', port, '--adresse', '127.0.0.1', '--ecoute', '127.0.0.1'];
+    const premier = await demarre(donnees, ...options);
+    const lien = (await commande('lien', '--donnees', donnees)).sortie;
+    const { code } = parseServerAddress(lien)!;
+    expect(lien).toMatch(new RegExp(`^https://127\\.0\\.0\\.1:${port}/#empreinte=[0-9a-f]{64}&code=[0-9A-Z-]+$`));
+    expect(premier.journal()).not.toContain(code);
+    expect(await commande('verifier', '--donnees', donnees)).toMatchObject({ code: 0 });
+    expect(await commande('demarrer', '--donnees', donnees, '--port', String(await portLibre()))).toMatchObject({ code: 1, sortie: expect.stringContaining('tourne déjà') });
+
+    const ana = posteDe(lien);
+    ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
+    await ana.transport.enter(jamais, code!);
+    await ana.transport.append('team', 1, lots(1, 5), jamais);
+    await arret(premier.enfant, 'SIGKILL');
+    expect(await commande('verifier', '--donnees', donnees)).toMatchObject({ code: 1 });
+    // Sans redonner aucun réglage.
+    await demarre(donnees);
+    await ana.transport.append('team', 6, lots(6, 6), jamais);
+    expect(textes(await ana.transport.read({ scope: 'team', deviceId: ana.deviceId, from: 1, to: 9 }, jamais))).toEqual(textes(lots(1, 6)));
+    expect((await commande('lien', '--donnees', donnees)).sortie).toBe(lien.replace(/&code=.*/, ''));
+
+    const [copie, dossier] = [join(racine, 'copie'), join(racine, 'dossier')];
+    expect(await commande('sauvegarder', copie, '--donnees', donnees)).toMatchObject({ code: 0 });
+    expect(await commande('exporter', dossier, '--donnees', donnees)).toMatchObject({ code: 0 });
+    expect(await commande('sauvegarder', join(donnees, 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1 });
+    expect(existsSync(join(dossier, 'serveur'))).toBe(false);
+    expect((await TeamStore.open(dossier)).heads()).toMatchObject([{ deviceId: ana.deviceId, seq: 6 }]);
+
+    // La sauvegarde remise sur une autre machine : même adresse, même équipe, mêmes admis.
+    if (process.platform !== 'win32') expect(await arret(lances.at(-1)!, 'SIGTERM')).toBe(0);
+    else await arret(lances.at(-1)!, 'SIGKILL');
+    const neuve = join(racine, 'neuve');
+    cpSync(copie, neuve, { recursive: true });
+    await demarre(neuve);
+    expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 6 }]);
+
+    const nouveau = (await commande('nouveau-code', '--donnees', neuve)).sortie;
+    const bo = posteDe(nouveau, ana.teamId);
+    expect(await bo.transport.enter(jamais, parseServerAddress(nouveau)!.code!)).toBe('admin');
+  }, 60_000);
+
+  it('derrière un relais : sans certificat, adresse publique exigée', async () => {
+    const donnees = join(racine, 'relais');
+    const port = await portLibre();
+    expect(await commande('demarrer', '--donnees', donnees, '--sans-tls')).toMatchObject({ code: 1, sortie: expect.stringContaining('adresse publique') });
+    await demarre(donnees, '--sans-tls', '--port', String(port), '--ecoute', '127.0.0.1', '--adresse', 'equipe.exemple.fr');
+    expect(await (await fetch(`http://127.0.0.1:${port}/v1/etat`)).json()).toMatchObject({ format: 'project-os/team-server', teamId: null });
+    expect((await commande('lien', '--donnees', donnees)).sortie).toMatch(/^https:\/\/equipe\.exemple\.fr\/#code=/);
+    expect(await commande('verifier', '--donnees', donnees)).toMatchObject({ code: 0 });
+  });
+
+  it('mauvaise commande : dite, sans trace', async () => {
+    for (const args of [['danser'], ['demarrer'], ['demarrer', '--donnees', racine, '--port', '0'], ['demarrer', '--bidule'], ['exporter', '--donnees', join(racine, 'vide')]]) {
+      const { code, sortie } = await commande(...args);
+      expect(code, args.join(' ')).toBe(1);
+      expect(sortie).not.toMatch(/^\s+at /m);
+    }
+  });
+});
+
+/** Change la machine (tâche planifiée, pare-feu, Program Files) : sur les machines jetables de GitHub seulement. */
+describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true')('installation Windows', () => {
+  const powershell = (script: string, ...args: string[]): Promise<string> => new Promise((fait, rate) => {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args], { timeout: 120_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
+  });
+  const lance = (commande: string): Promise<string> => new Promise((fait, rate) => {
+    execFile('powershell.exe', ['-NoProfile', '-Command', commande], { timeout: 60_000 }, (e, out, err) => (e ? rate(new Error(`${out}\n${err}`)) : fait(out)));
+  });
+  it('installe, répond sous le compte de service, se met à jour, se retire en gardant les données', async () => {
+    const paquet = await buildForWindows(join(racine, 'Paquet à installer'));
+    const donnees = join(racine, 'Données serveur');
+    mkdirSync(join(racine, 'sauvegardes'));
+    const port = String(await portLibre());
+    const lien = (await powershell(join(paquet, 'installer.ps1'), '-Adresse', '127.0.0.1', '-Port', port, '-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes'))).trim().split(/\r?\n/).at(-1)!;
+    const adresse = parseServerAddress(lien)!;
+    expect(adresse).toMatchObject({ origin: `https://127.0.0.1:${port}` });
+    const ana = posteDe(lien);
+    ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
+    await ana.transport.enter(jamais, adresse.code!);
+    await ana.transport.append('team', 1, lots(1, 3), jamais);
+    const maj = (await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).trim().split(/\r?\n/).at(-1)!;
+    expect(maj).toBe(lien.replace(/&code=.*/, ''));
+    expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
+    // La copie de nuit, sous le compte de service, dans un dossier que les autres comptes ne lisent pas.
+    const copies = join(racine, 'sauvegardes', 'Project OS Serveur');
+    await lance("Start-ScheduledTask -TaskName 'Project OS Serveur - sauvegarde'");
+    await vi.waitFor(() => expect(existsSync(join(copies, 'serveur', 'cle.pem'))).toBe(true), { timeout: 30_000, interval: 500 });
+    for (const dossier of [donnees, copies]) {
+      const acces = await lance(`(Get-Acl -LiteralPath '${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
+      expect([...new Set(acces.trim().split(/\s+/))].sort()).toEqual(['S-1-5-18', 'S-1-5-19', 'S-1-5-32-544']);
+    }
+    await powershell(join(paquet, 'desinstaller.ps1'));
+    // Dossier déjà là sans serveur : jamais repris sans le dire.
+    await expect(powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees)).rejects.toThrow('Reprendre');
+    await powershell(join(paquet, 'installer.ps1'), '-Donnees', donnees, '-Reprendre');
+    expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
+    await powershell(join(paquet, 'desinstaller.ps1'));
+    const client = new ServerClient(adresse);
+    await expect(client.state(jamais)).rejects.toMatchObject({ why: 'unreachable' });
+    expect(readFileSync(join(donnees, 'serveur', 'reglages.json'), 'utf8')).toContain(port);
+    expect(existsSync(join(process.env.ProgramFiles!, 'Project OS Serveur'))).toBe(false);
+  }, 300_000);
+});

@@ -102,6 +102,11 @@ export class Register {
   isOpen(scope: string): boolean {
     return this.db.get('SELECT 1 AS x FROM team_scopes WHERE scope = ? AND closed_at IS NULL', scope) !== undefined;
   }
+  /** Portée sous laquelle ce projet s'est échangé ici en dernier, arrêtée ou non. */
+  lastScopeOf(project: string): TeamScope | null {
+    const found = this.db.get<{ descriptor: string }>('SELECT descriptor FROM team_scopes WHERE of_project = ? ORDER BY closed_at IS NULL DESC, closed_at DESC LIMIT 1', project);
+    return found ? (JSON.parse(found.descriptor) as TeamScope) : null;
+  }
   addScope(scope: TeamScope, at: string): void {
     this.db.run('INSERT INTO team_scopes (scope, descriptor, of_project, since) VALUES (?, ?, ?, ?)', teamScopeKey(scope), JSON.stringify(scope), scope.kind === 'project' ? scope.id : null, at);
   }
