@@ -2,13 +2,15 @@
  * Lectures de l'onglet « Changements » (BAO-15), par `call`. Aucune méthode d'API nouvelle : `links.list` existe.
  */
 import type { BaselineComparison, Link } from '../../../core/contracts/entities';
+import { REPORTED_LINK_KIND } from '../../../core/changes/follow-up';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { call } from '../../api/client';
 import type { QueryState } from '../../api/hooks';
 
 /** Genre du lien « la demande concerne cet élément » (de la demande vers l'élément). */
 export const AFFECTS_LINK = 'changes.affects';
 /** Genre du lien « le report de la demande a repoussé cet élément » (de la demande vers l'élément ; étape 3). */
-export const REPORTED_LINK = 'changes.reported';
+export const REPORTED_LINK = REPORTED_LINK_KIND;
 
 /** Lecture en échec sans donnée plus ancienne : l'écran le dit au lieu d'attendre ou de montrer une liste vide. */
 export const readFailed = (q: Pick<QueryState<unknown>, 'data' | 'error'>): boolean => q.error !== null && q.data === undefined;
@@ -16,6 +18,11 @@ export const readFailed = (q: Pick<QueryState<unknown>, 'data' | 'error'>): bool
 /** Liens « concerne » du projet. */
 export function loadAffectsLinks(projectId: string): Promise<Link[]> {
   return call('links.list', { projectId, kind: AFFECTS_LINK });
+}
+
+/** Actions qui appliquent une demande et reports déjà faits (D-573). */
+export async function loadFollowLinks(projectId: string): Promise<Link[]> {
+  return (await Promise.all([CHAIN_LINK_KIND, REPORTED_LINK].map((kind) => call('links.list', { projectId, kind })))).flat();
 }
 
 /** Liens « reporté » du projet (trace du report au planning). */

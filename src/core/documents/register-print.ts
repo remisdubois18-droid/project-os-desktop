@@ -1,0 +1,170 @@
+/**
+ * Registres d'un projet en document imprimable (D-572 à D-574 ; UC-17, UC-19, UC-09) : risques, décisions, changements, livrables. Mêmes
+ * calculs et mêmes mots que les écrans. Le document sert au PDF (`printHtml`) et au classeur (`printWorkbook`). Fonctions pures.
+ */
+import type { RegisterKey } from '../contracts/api/documents-exports';
+import type { RiskRegister } from '../contracts/api/risks';
+import type { ChangeEffect, ChangeFollowUp, EnvelopeOutlook } from '../changes/follow-up';
+import type { ChangeRow, ImpactValue } from '../changes/impacts';
+import { decisionAlert, type DecisionEntry } from '../decisions';
+import { deliverableCounts, type DeliverableRow } from '../deliverables/follow-up';
+import { formatDateFr } from '../domain/dates';
+import { plural } from '../domain/text';
+import { formatMoney } from '../finance/format';
+import { NO_VALUE } from './dashboard-print';
+import type { PrintDocument, PrintTable } from './print-html';
+
+export const REGISTER_TITLES: Record<RegisterKey, string> = {
+  risks: 'Registre des risques',
+  decisions: 'Registre des décisions',
+  changes: 'Registre des changements',
+  deliverables: 'Suivi des livrables',
+};
+
+const or = (v: string | null | undefined) => (v && v.trim() ? v : NO_VALUE);
+const date = (v: string | null | undefined) => (v ? formatDateFr(v) : NO_VALUE);
+const signed = (n: number, unit: string) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${unit === 'j' ? Math.abs(n) : formatMoney(Math.abs(n))} ${unit}`;
+const lines = (rows: readonly (readonly [string, string | null | undefined])[]) => rows.filter(([, v]) => v && v.trim()).map(([k, v]) => `${k} : ${v}`).join('\n');
+const refs = (list: readonly { ref: string }[]) => list.map((r) => r.ref).join(', ');
+
+/** Une table par type de risque ; une colonne vide pour tous n'est pas écrite. */
+export function risksTables(registers: readonly RiskRegister[], currency: string): PrintTable[] {
+  return registers.map((r) => {
+    const money = (n: number | null) => (n === null ? NO_VALUE : `${formatMoney(n)} ${currency}`);
+    const columns: { label: string; value: (row: RiskRegister['rows'][number]) => string }[] = [
+      { label: 'Réf.', value: (x) => x.ref },
+      { label: 'Risque', value: (x) => (x.opportunity ? `${x.title} (opportunité)` : x.title) },
+      { label: 'Statut', value: (x) => or(x.stateLabel) },
+      { label: 'Probabilité', value: (x) => or(x.probability?.label) },
+      { label: 'Impact', value: (x) => or(x.impact?.label) },
+      { label: 'Niveau', value: (x) => or(x.level?.label) },
+      { label: r.ownerLabel ?? 'Responsable', value: (x) => or(x.owner) },
+      { label: 'Coût ou gain', value: (x) => money(x.cost) },
+      { label: 'Délai (jours)', value: (x) => (x.delay === null ? NO_VALUE : String(x.delay)) },
+      ...r.treatmentColumns.map((c) => ({ label: c.label, value: (x: RiskRegister['rows'][number]) => or(x.treatment.find((t) => t.key === c.key)?.value) })),
+    ];
+    const kept = columns.filter((c, i) => i < 2 || r.rows.some((x) => c.value(x) !== NO_VALUE));
+    return { heading: r.types.find((t) => t.typeKey === r.typeKey)?.label ?? 'Risques', columns: kept.map((c) => c.label), rows: r.rows.map((x) => kept.map((c) => c.value(x))) };
+  });
+}
+
+export function decisionsTables(entries: readonly DecisionEntry[], today: string): PrintTable[] {
+  const late = (e: DecisionEntry) => {
+    const a = decisionAlert(e, today);
+    return a?.kind === 'late' ? ` (en retard de ${plural(a.days, 'jour', 'jours')})` : a?.kind === 'review' ? ' (à relire)' : '';
+  };
+  return [
+    {
+      columns: ['Date', 'Réf.', 'Décision', 'Issue', 'Qui a décidé', 'Pourquoi et suite'],
+      rows: entries.map((e) => {
+        const f = e.followUp;
+        return [
+          date(e.date),
+          or(e.ref),
+          e.title,
+          `${e.outcomeLabel}${late(e)}`,
+          or(e.decidedBy),
+          or(
+            lines([
+              ['Pourquoi', e.reason],
+              ['Réserves', e.reserves],
+              ['À décider avant le', e.outcome === 'pending' && f?.due ? formatDateFr(f.due) : null],
+              ['Options étudiées', f?.options],
+              ['Conséquences', f?.consequences],
+              ['À relire le', e.outcome === 'taken' && f?.review ? formatDateFr(f.review) : null],
+              ['Remplace', f ? refs(f.replaces) : null],
+              ['Remplacée par', f ? refs(f.replacedBy) : null],
+              ['Actions', f ? refs(f.actions) : null],
+            ]),
+          ),
+        ];
+      }),
+    },
+  ];
+}
+
+const CHANGE_STATUS: Record<ChangeRow['status'], string> = { approved: 'approuvée', pending: 'en attente', excluded: 'non comptée', unknown: 'état inconnu' };
+const impact = (v: ImpactValue, unit: string) => (v.kind === 'unset' ? 'Non réglé' : v.kind === 'empty' ? 'Non chiffré' : signed(v.value, unit));
+
+export interface ChangesPrintInput {
+  rows: readonly ChangeRow[];
+  follow: ReadonlyMap<string, ChangeFollowUp>;
+  effect: ChangeEffect;
+  stateLabel: (row: ChangeRow) => string;
+  envelope: EnvelopeOutlook | null;
+  currency: string;
+}
+
+export function changesTables({ rows, follow, effect, stateLabel, envelope, currency }: ChangesPrintInput): PrintTable[] {
+  return [
+    {
+      heading: 'Effet des demandes',
+      columns: ['', 'Accepté', 'En attente', 'Si tout est accepté'],
+      rows: [
+        ['Coût', signed(effect.cost.approved, currency), signed(effect.cost.pending, currency), signed(effect.cost.approved + effect.cost.pending, currency)],
+        ['Délai (jours de travail)', signed(effect.delay.approved, 'j'), signed(effect.delay.pending, 'j'), signed(effect.delay.approved + effect.delay.pending, 'j')],
+      ],
+    },
+    ...(envelope === null
+      ? []
+      : [
+          {
+            heading: 'Enveloppe du projet',
+            columns: ['', 'Montant'],
+            rows: [
+              ['Enveloppe actuelle', `${formatMoney(envelope.current)} ${currency}`],
+              ['Hausses approuvées, pas encore reportées au budget', signed(envelope.toReport, currency)],
+              ['Hausses en attente', signed(envelope.pending, currency)],
+              ['Enveloppe si tout est accepté et reporté', `${formatMoney(envelope.after)} ${currency}`],
+            ],
+          },
+        ]),
+    {
+      heading: 'Demandes',
+      columns: ['Réf.', 'Demande', 'Statut', 'Urgence', 'Réponse avant le', 'Qui décide', 'Coût', 'Délai', 'Actions'],
+      rows: rows.map((r) => {
+        const f = follow.get(r.id);
+        return [
+          r.ref,
+          r.title,
+          `${stateLabel(r)} (${CHANGE_STATUS[r.status]})`,
+          or(f?.urgency?.label),
+          f?.late ? `${date(f.due)} (en retard de ${plural(f.late, 'jour', 'jours')})` : date(f?.due),
+          or(f?.decider),
+          impact(r.cost, currency),
+          impact(r.delay, 'j'),
+          or(f ? f.actions.map((a) => `${a.ref}${a.done ? ' (terminée)' : ''}`).join(', ') : null),
+        ];
+      }),
+    },
+  ];
+}
+
+export function deliverablesTables(rows: readonly DeliverableRow[]): PrintTable[] {
+  return [
+    {
+      columns: ['Réf.', 'Livrable', 'Produit par', 'Qui valide', 'Échéance', 'Statut', 'Critères de validation', 'Documents', 'Réserves'],
+      rows: rows.map((r) => [
+        r.ref,
+        r.title,
+        or(r.owner),
+        or(r.acceptor),
+        r.late > 0 ? `${date(r.due)} (en retard de ${plural(r.late, 'jour', 'jours')})` : date(r.due),
+        r.stateLabel,
+        or(r.criteria),
+        or(refs(r.documents)),
+        or(r.reserves.map((x) => `${x.ref} ${x.title} (${x.done ? 'levée' : 'à lever'})`).join('\n')),
+      ]),
+    },
+  ];
+}
+
+/** Phrase de situation d'un suivi des livrables. */
+export function deliverablesSummary(rows: readonly DeliverableRow[]): string {
+  const c = deliverableCounts(rows);
+  return `${plural(c.accepted, 'validé', 'validés')} sur ${c.total}${c.late > 0 ? `, ${c.late} en retard` : ''}`;
+}
+
+export function registerDocument(p: { register: RegisterKey; project: string; today: string; summary: string; tables: PrintTable[]; footer: string }): PrintDocument {
+  return { title: `${REGISTER_TITLES[p.register]} : ${p.project}`, subtitle: `Situation au ${formatDateFr(p.today)}. ${p.summary}`, tables: p.tables, footer: p.footer, orientation: 'landscape' };
+}

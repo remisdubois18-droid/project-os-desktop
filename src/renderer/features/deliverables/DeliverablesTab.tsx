@@ -1,0 +1,274 @@
+/**
+ * Onglet « Suivi des livrables » (D-574, UC-09) : ce qui attend une validation d'abord, puis ce qui reste à produire. Remettre, valider,
+ * valider avec réserves ou refuser, sans quitter la liste. Rien n'est validé sans un clic d'une personne.
+ */
+import { useState } from 'react';
+import { answerDeliverable, type DeliverableAnswer } from '../../../core/deliverables/answer';
+import { resolveDeliverablesConfig, type DeliverableTypeConfig } from '../../../core/deliverables/config';
+import { deliverableConfigOf, deliverableCounts, deliverableRows, deliverableSteps, RESERVE_LINK_KIND, reserveTypeKey, type DeliverableRow, type DeliverableStep } from '../../../core/deliverables/follow-up';
+import type { Item } from '../../../core/contracts/entities';
+import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
+import { toIsoDate } from '../../../core/domain/dates';
+import { typesWithTrait } from '../../../core/domain/method-model';
+import { projectWritable } from '../../../core/domain/project-writable';
+import { call, withBatch } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { formatDate, formatDateTime } from '../../components/dates';
+import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
+import { plural } from '../../components/text';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
+import type { ProjectContext } from '../types';
+
+const STEP_LABELS: Record<DeliverableStep['kind'], string> = { submitted: 'Remis', accepted: 'Validé', refused: 'Refusé' };
+const TONES = { open: 'neutral', submitted: 'info', accepted: 'success', dropped: 'neutral' } as const;
+
+function figures(rows: readonly DeliverableRow[], configured: boolean): KeyFigure[] {
+  const c = deliverableCounts(rows);
+  return [
+    ...(configured ? [{ key: 'submitted', label: 'À valider', value: c.submitted }] : []),
+    ...(c.late > 0 ? [{ key: 'late', label: 'En retard', value: c.late, tone: 'warning' as const }] : []),
+    { key: 'accepted', label: 'Validés', value: `${c.accepted} sur ${c.total}` },
+    ...(c.reserves > 0 ? [{ key: 'reserves', label: 'Réserves à lever', value: c.reserves, tone: 'warning' as const }] : []),
+  ];
+}
+
+const ANSWERS: Record<DeliverableAnswer, { title: (ref: string) => string; label: string; hint: string; confirm: string; required: boolean }> = {
+  accept: { title: (r) => `Valider ${r}`, label: 'Commentaire', hint: 'Facultatif. Il reste dans l’historique.', confirm: 'Valider', required: false },
+  reserves: { title: (r) => `Valider ${r} avec réserves`, label: 'Réserves, une par ligne', hint: 'Chaque ligne crée une réserve à lever, reliée au livrable.', confirm: 'Valider avec réserves', required: true },
+  refuse: { title: (r) => `Refuser ${r}`, label: 'Ce qui doit être repris', hint: 'La personne qui produit le livrable lira ce texte.', confirm: 'Refuser', required: true },
+};
+
+function AnswerDialog({ ctx, row, item, cfg, first, onClose }: { ctx: ProjectContext; row: DeliverableRow; item: Item; cfg: DeliverableTypeConfig; first: DeliverableAnswer; onClose(): void }) {
+  const [text, setText] = useState('');
+  const { run, error, busy } = useRunner({ once: true });
+  const a = ANSWERS[first];
+  const send = async () => {
+    const done = await run(
+      () => withBatch((c) => answerDeliverable(c, ctx.method.definition, item, cfg, first, text)),
+      (r) => (first === 'refuse' ? `${row.ref} est à reprendre.` : `${row.ref} est validé${r.reserves > 0 ? `, avec ${plural(r.reserves, 'réserve', 'réserves')}` : ''}.`),
+    );
+    if (done) onClose();
+  };
+  return (
+    <Modal
+      title={a.title(row.ref)}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || (a.required && text.trim() === '')} onClick={() => void send()}>
+            {a.confirm}
+          </Button>
+        </>
+      }
+    >
+      <p>
+        <strong>{row.title}</strong>
+      </p>
+      {row.criteria && (
+        <p className="deliverables-criteria">
+          <strong>Critères de validation :</strong> {row.criteria}
+        </p>
+      )}
+      <FormField label={a.label} hint={a.hint} htmlFor="deliverable-answer" required={a.required}>
+        {/* 1 900 : la mention « Validé avec réserves » s'ajoute au commentaire, borné à 2 000. */}
+        <textarea id="deliverable-answer" rows={4} maxLength={1900} value={text} onChange={(e) => setText(e.target.value)} data-autofocus="" />
+      </FormField>
+      <ErrorBanner error={error} title="Rien n’a été enregistré." />
+    </Modal>
+  );
+}
+
+function Steps({ row, cfg }: { row: DeliverableRow; cfg: DeliverableTypeConfig }) {
+  const q = useQuery(() => call('history.list', { entityId: row.id, kinds: ['item'], limit: 1000 }), [row.id, row.stateLabel]);
+  if (q.failed) return <ErrorBanner error={q.error} title="Remises non lues." />;
+  if (!q.data) return <Spinner />;
+  const steps = deliverableSteps(cfg, q.data);
+  if (steps.length === 0) return <p className="muted small">Pas encore remis.</p>;
+  const refused = steps.filter((s) => s.kind === 'refused').length;
+  return (
+    <>
+      <p className="small">
+        {plural(steps.filter((s) => s.kind === 'submitted').length, 'remise', 'remises', 'Aucune remise')}
+        {refused > 0 && `, ${plural(refused, 'refus', 'refus')}`}
+      </p>
+      <ol className="small" reversed>
+        {steps.map((s, i) => (
+          <li key={i} data-step={s.kind}>
+            {STEP_LABELS[s.kind]} le {formatDateTime(s.at)}
+            {s.by && ` par ${s.by}`}
+            {s.comment && ` : ${s.comment}`}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Details({ ctx, row, cfg }: { ctx: ProjectContext; row: DeliverableRow; cfg: DeliverableTypeConfig | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!cfg && !row.criteria && row.documents.length + row.reserves.length === 0) return null;
+  const refs = (list: readonly { id: string; ref: string; title: string }[]) =>
+    list.map((d) => (
+      <li key={d.id}>
+        <button type="button" className="link-button" onClick={() => ctx.openItem(d.id)}>
+          {d.ref} {d.title}
+        </button>
+        {'done' in d && ((d as { done: boolean }).done ? ' (levée)' : ' (à lever)')}
+      </li>
+    ));
+  return (
+    <details className="deliverables-details" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        Détail<span className="sr-only"> de {row.ref}</span>
+      </summary>
+      {row.criteria && (
+        <p className="small">
+          <strong>Critères de validation :</strong> {row.criteria}
+        </p>
+      )}
+      {row.documents.length > 0 && <ul className="small" aria-label="Documents">{refs(row.documents)}</ul>}
+      {row.reserves.length > 0 && <ul className="small" aria-label="Réserves">{refs(row.reserves)}</ul>}
+      {open && cfg && <Steps row={row} cfg={cfg} />}
+    </details>
+  );
+}
+
+type Show = '' | 'submitted' | 'late' | 'reserves';
+
+export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
+  const def = ctx.method.definition;
+  const state = resolveDeliverablesConfig(def);
+  const projectId = ctx.project.id;
+  const links = useQuery(
+    async () => (await Promise.all([DELIVERABLE_LINK_KIND, RESERVE_LINK_KIND].map((kind) => call('links.list', { projectId, kind })))).flat(),
+    [projectId],
+    (n) => n.some((x) => x.projectId === projectId),
+  );
+  const [show, setShow] = useState<Show>('');
+  const [answer, setAnswer] = useState<{ id: string; kind: DeliverableAnswer } | null>(null);
+  const { run, error, busy } = useRunner({ once: true });
+  const rows = deliverableRows(def, state.config, ctx.items, links.data ?? [], toIsoDate(new Date()));
+  const items = new Map(ctx.items.map((i) => [i.id, i]));
+  const writable = projectWritable(ctx.project);
+  const type = typesWithTrait(def, 'deliverable')[0];
+  const shown = rows.filter((r) => (show === 'submitted' ? r.status === 'submitted' : show === 'late' ? r.late > 0 : show === 'reserves' ? r.reserves.some((x) => !x.done) : true));
+  const create = writable && type && (
+    <Button onClick={() => ctx.createItem(type.key)}>
+      Créer un livrable
+    </Button>
+  );
+  const answering = answer && { row: rows.find((r) => r.id === answer.id), item: items.get(answer.id) };
+  const answeringCfg = answering?.row && deliverableConfigOf(state.config, answering.row.typeKey);
+  return (
+    <section className="deliverables-tab" aria-labelledby="deliverables-title">
+      <h2 id="deliverables-title" className="sr-only">
+        Suivi des livrables
+      </h2>
+      {state.issues.length > 0 && (
+        <div className="banner banner-error" role="alert">
+          <strong>Réglage des livrables à corriger dans la méthode :</strong>
+          <ul>
+            {state.issues.map((i, n) => (
+              <li key={n}>{i.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {links.failed && <ErrorBanner error={links.error} title="Documents et réserves non lus." />}
+      <ErrorBanner error={error} title="Statut non changé." />
+      {rows.length === 0 ? (
+        <EmptyState title="Aucun livrable dans ce projet." action={create || undefined} />
+      ) : (
+        <>
+          <KeyFigures figures={figures(rows, !!state.config)} label="Livrables en bref" testId="livrables" />
+          <div className="deliverables-head">
+            <FormField label="Montrer" htmlFor="deliverables-show">
+              <select id="deliverables-show" value={show} onChange={(e) => setShow(e.target.value as Show)}>
+                <option value="">Tous les livrables</option>
+                {state.config && <option value="submitted">À valider</option>}
+                <option value="late">En retard</option>
+                {state.config && <option value="reserves">Avec réserves à lever</option>}
+              </select>
+            </FormField>
+            <RegisterExportButton register="deliverables" project={ctx.project} />
+          </div>
+          {shown.length === 0 && <p className="muted">Aucun livrable dans ce cas.</p>}
+          <div className="table-wrap" hidden={shown.length === 0}>
+            <table className="table deliverables-table">
+              <caption className="sr-only">Livrables du projet</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Livrable</th>
+                  <th scope="col">Échéance</th>
+                  <th scope="col">Statut</th>
+                  {writable && state.config && <th scope="col">Gestes</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((row) => {
+                  const cfg = deliverableConfigOf(state.config, row.typeKey);
+                  const item = items.get(row.id);
+                  const left = row.reserves.filter((r) => !r.done).length;
+                  return (
+                    <tr key={row.id} data-deliverable={row.ref} data-status={row.status}>
+                      <td>
+                        <button type="button" className="link-button" onClick={() => ctx.openItem(row.id)}>
+                          <span className="ref">{row.ref}</span> {row.title}
+                        </button>
+                        <div className="deliverables-people">
+                          {row.owner && <span>Responsable : {row.owner}</span>}
+                          {row.acceptor && <span>Qui valide : {row.acceptor}</span>}
+                        </div>
+                        <Details ctx={ctx} row={row} cfg={cfg} />
+                      </td>
+                      <td>
+                        {row.due ? formatDate(row.due) : <span className="muted">—</span>}
+                        {row.late > 0 && <div className="small deliverables-late">En retard de {plural(row.late, 'jour', 'jours')}</div>}
+                      </td>
+                      <td>
+                        <Badge tone={TONES[row.status]}>{row.stateLabel}</Badge>
+                        <div className="deliverables-signs">{left > 0 && <span className="deliverables-late">{plural(left, 'réserve à lever', 'réserves à lever')}</span>}</div>
+                      </td>
+                      {writable && state.config && (
+                        <td>
+                          {cfg && item && (
+                            <div className="deliverables-gestures">
+                              {row.status === 'open' && (
+                                <Button size="sm" disabled={busy} aria-label={`Remettre ${row.ref} pour validation`} onClick={() => void run(() => call('items.transition', { id: item.id, rev: item.rev, to: cfg.submittedState }), `${row.ref} est remis, à valider.`)}>
+                                  Remettre
+                                </Button>
+                              )}
+                              {row.status === 'submitted' && (
+                                <>
+                                  <Button size="sm" aria-label={`Valider ${row.ref}`} onClick={() => setAnswer({ id: row.id, kind: 'accept' })}>
+                                    Valider
+                                  </Button>
+                                  {reserveTypeKey(def) && (
+                                    <Button size="sm" variant="ghost" aria-label={`Valider ${row.ref} avec réserves`} onClick={() => setAnswer({ id: row.id, kind: 'reserves' })}>
+                                      Avec réserves
+                                    </Button>
+                                  )}
+                                  <Button size="sm" variant="ghost" aria-label={`Refuser ${row.ref}`} onClick={() => setAnswer({ id: row.id, kind: 'refuse' })}>
+                                    Refuser
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {answer && answering?.row && answering.item && answeringCfg && <AnswerDialog ctx={ctx} row={answering.row} item={answering.item} cfg={answeringCfg} first={answer.kind} onClose={() => setAnswer(null)} />}
+    </section>
+  );
+}

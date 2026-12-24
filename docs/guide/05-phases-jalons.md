@@ -389,7 +389,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
 - **Régler les impacts** (une fois par méthode) : dans le Studio, onglet **Types d’éléments** du brouillon,
   **Impacts des demandes de changement…** : pour chaque type de demande de changement, choisissez le champ nombre qui
   porte l’**impact sur le délai** et celui qui porte l’**impact sur le coût**, puis **Appliquer au brouillon**,
-  **Enregistrer le brouillon** et publiez. Aucune méthode fournie n’est réglée d’avance. L’impact sur le délai est
+  **Enregistrer le brouillon** et publiez. Trois autres champs se choisissent au même endroit : l’urgence, la date de
+  réponse attendue et la personne qui décide. La **Méthode par phases** est déjà réglée. L’impact sur le délai est
   compté en **jours de travail**.
 - Onglet **Impacts et fins réelles** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
   approuvées** et, à part, celui des demandes **en attente**. Sans aucune demande, la page propose seulement d’en
@@ -397,6 +398,10 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
   impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit
   « Impacts non réglés pour cette méthode » et liste quand même les demandes.
+- **En tête** : les demandes à décider, le coût et le délai acceptés, et l’enveloppe du projet. Dessous, l’enveloppe si
+  toutes les hausses étaient acceptées et reportées au budget. Le cumul s’ouvre avec **Détail du cumul**.
+- **Ordre des demandes** : la réponse en retard d’abord, puis la plus urgente. **Montrer** ne garde qu’un statut.
+- **Créer une action**, sous une demande approuvée, crée une action reliée pour l’appliquer.
 - **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. 
 - L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
 - **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
@@ -500,3 +505,18 @@ consultable (filtre « Clôturés » de la liste des projets).
 
 **Rouvrir le projet…** demande un motif, inscrit à l’historique. **Archiver** retire le projet de la liste courante
 (filtre « Archivés ») ; **Sortir des archives** le fait revenir.
+
+## Suivi des livrables
+
+Dans **Documents**, **Suivi des livrables** montre où en est chaque livrable : ce qui attend une validation d’abord, puis
+ce qui reste à produire. En tête : livrables à valider, en retard, validés, et réserves à lever.
+
+- **Remettre** : le livrable passe à « À valider ».
+- **Valider** : le livrable est validé. Un commentaire est possible.
+- **Avec réserves** : le livrable est validé, et chaque ligne écrite devient une réserve à lever, reliée au livrable.
+- **Refuser** : dites ce qui doit être repris ; le livrable revient en rédaction.
+- **Détail** : critères de validation, documents, réserves, puis chaque remise et chaque refus avec sa date.
+
+La personne qui valide et les critères se remplissent sur la fiche du livrable. Dans le Studio, onglet **Types
+d’éléments**, **Remise et validation des livrables** choisit les statuts et les champs. La **Méthode par phases** est déjà
+réglée. La **Méthode simple** n’a pas de livrables : l’onglet n’y paraît pas.

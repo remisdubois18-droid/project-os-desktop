@@ -61,11 +61,23 @@ export function newRiskReview(def: MethodDefinition, typeKey: string): RaidRiskR
   return cfg;
 }
 
-/** Désigne (ou retire, `''`) le champ du « pourquoi » d'un type de décision. */
+/** Désigne (ou retire, `''`) le champ du « pourquoi » d'un type de décision ; les autres champs choisis (D-572) sont gardés. */
 export function setDecisionReason(def: MethodDefinition, typeKey: string, reasonField: string): MethodDefinition {
   const block = raidBlockOf(def);
   const list = (block.decisions ?? []).filter((d) => d.typeKey !== typeKey);
-  return withRaidBlock(def, { ...block, decisions: reasonField ? [...list, { typeKey, reasonField }] : list });
+  const current = block.decisions?.find((d) => d.typeKey === typeKey);
+  return withRaidBlock(def, { ...block, decisions: reasonField ? [...list, { ...current, typeKey, reasonField }] : list });
+}
+
+/** D-572 : désigne (ou retire, `''`) un champ du suivi d'une décision ; sans effet tant que le « pourquoi » n'est pas choisi. */
+export function setDecisionField(def: MethodDefinition, typeKey: string, key: 'dueField' | 'reviewField' | 'optionsField' | 'consequencesField', field: string): MethodDefinition {
+  const block = raidBlockOf(def);
+  const decisions = (block.decisions ?? []).map((d) => {
+    if (d.typeKey !== typeKey) return d;
+    const { [key]: _, ...rest } = d;
+    return field ? { ...rest, [key]: field } : rest;
+  });
+  return withRaidBlock(def, { ...block, decisions });
 }
 
 /**
