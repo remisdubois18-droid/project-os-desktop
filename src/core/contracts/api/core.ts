@@ -145,6 +145,7 @@ export const HISTORY_KINDS = [
   'resource_rate',
   'survey',
   'sync_point',
+  'team',
   'timesheet',
   'timesheet_remaining',
   'ui_template',
