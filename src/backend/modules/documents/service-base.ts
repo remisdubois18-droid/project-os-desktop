@@ -32,6 +32,7 @@ import { keptContentsOf } from '../../workspace/kept-contents';
 import { freshTemporary } from '../../util/temp-files';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
+import { templateZone } from './origin-mark';
 import { type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, fileSize, identityOf, isAbsent, readDigest } from './service-support';
 import { type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenSourceLink, copyCheckedTo, copyFdToNewFile, copyWriteFailure, folderLinkRefusal, hasOtherName, linkTookPlace, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
 import { temporaryFolder } from '../../util/private-dir';
@@ -296,6 +297,19 @@ export abstract class DocumentServiceBase {
 
   protected templateVersions(templateId: string): TemplateVersionRow[] {
     return this.s.db.all<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE template_id = ? ORDER BY version', templateId);
+  }
+
+  /**
+   * Zone du modèle dont `path` est le fichier (`absolutePath` de sa fiche), la plus grande si deux versions ont ce contenu ; `null` : ce
+   * n'est pas un modèle.
+   */
+  templateZoneAt(path: string): number | null {
+    const zones = this.s.db
+      .all<{ id: string; relative_path: string; sha256: string }>('SELECT id, relative_path, sha256 FROM document_template_versions')
+      // Le nom d'abord : aucun dossier n'est interrogé pour un fichier qui n'est pas un modèle.
+      .filter((r) => basename(r.relative_path) === basename(path) && this.contentPath(r, 'document_template_versions') === path)
+      .map((r) => templateZone(this.s.db, r.id));
+    return zones.length > 0 ? Math.max(...zones) : null;
   }
 
   protected toTemplateVersion(r: TemplateVersionRow): TemplateVersion {

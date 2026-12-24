@@ -24,6 +24,7 @@ export interface StoredDiagram {
   versionId: string;
   version: number;
   latestVersion: number;
+  latestVersionId: string;
   title: string;
   ref: string;
   projectId: string;
@@ -58,6 +59,7 @@ function loadFrom(documents: DocumentService, documentId: string, versionId?: st
     versionId: row.id,
     version: row.version,
     latestVersion: detail.versions[detail.versions.length - 1]!.version,
+    latestVersionId: detail.versions[detail.versions.length - 1]!.id,
     title: detail.item.title,
     ref: detail.item.ref,
     projectId: detail.item.projectId,
@@ -72,6 +74,7 @@ export async function readDiagram(session: WorkspaceSession, p: ApiParams<'docum
     versionId: stored.versionId,
     version: stored.version,
     latestVersion: stored.latestVersion,
+    latestVersionId: stored.latestVersionId,
     title: stored.title,
     content: stored.model,
     outline: diagramOutline(stored.model),

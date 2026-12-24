@@ -8,9 +8,9 @@ import { branchTaskTypes, runTaskFromBranch, taskFromBranchSentence, type Branch
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { sampleMindmap } from '../fixtures/schemas/models';
 
-const base = { projectId: 'p1', documentId: 'doc-1', baseVersion: 3, model: sampleMindmap(), nodeId: 'n2', typeKey: 'action' };
+const base = { projectId: 'p1', documentId: 'doc-1', baseVersion: 3, baseVersionId: 'v3', model: sampleMindmap(), nodeId: 'n2', typeKey: 'action' };
 const created = { id: 'item-9', ref: 'A-9', title: 'Contenus' };
-const detail = { versions: [{ version: 3 }, { version: 4 }] };
+const detail = { versions: [{ version: 3, id: 'v3' }, { version: 4, id: 'v4' }] };
 
 function recorder(answers: Record<string, unknown | Error>): { call: BranchCall; calls: { method: string; params: unknown }[] } {
   const calls: { method: string; params: unknown }[] = [];
@@ -32,13 +32,13 @@ describe('SCHEMAS T2b — suite d’opérations', () => {
     const r = await runTaskFromBranch(call, base);
     expect(calls.map((c) => c.method)).toEqual(['items.create', 'documents.saveDiagramVersion']);
     expect(calls[0]!.params).toEqual({ projectId: 'p1', typeKey: 'action', title: 'Contenus' });
-    const saved = calls[1]!.params as { documentId: string; baseVersion: number; content: { nodes: { id: string; itemId?: string }[] } };
+    const saved = calls[1]!.params as { documentId: string; baseVersion: number; baseVersionId: string; content: { nodes: { id: string; itemId?: string }[] } };
     expect(saved.documentId).toBe('doc-1');
-    expect(saved.baseVersion).toBe(3);
+    expect([saved.baseVersion, saved.baseVersionId]).toEqual([3, 'v3']);
     expect(saved.content.nodes.find((n) => n.id === 'n2')!.itemId).toBe('item-9');
     // Rien d'autre ne change dans le schéma, et le titre de la tâche n'y est pas rangé à part.
     expect(saved.content.nodes.filter((n) => n.id !== 'n2')).toEqual(sampleMindmap().nodes.filter((n) => n.id !== 'n2'));
-    expect(r).toMatchObject({ item: created, linked: true, version: 4, failures: [] });
+    expect(r).toMatchObject({ item: created, linked: true, version: 4, versionId: 'v4', failures: [] });
     expect(r.model!.nodes.find((n) => n.id === 'n2')!.itemId).toBe('item-9');
     expect(taskFromBranchSentence(r)).toBe('Tâche A-9 créée et reliée à la branche ; version 4 du schéma enregistrée.');
   });
