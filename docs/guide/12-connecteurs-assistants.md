@@ -1086,8 +1086,9 @@ vous voulez créer. Si l’outil a déjà un enregistrement de même titre, vous
 Project OS reconnaît les certificats que le service informatique a installés dans Windows, comme Edge ou Chrome. Il les lit à
 son démarrage : après une installation, quittez Project OS puis relancez-le.
 
-**« Certificat du serveur non reconnu ».** Rien n’a été envoyé. Le certificat n’est pas installé dans Windows, il est périmé, ou
-il porte le nom d’un autre serveur. Donnez le message complet au service informatique. Project OS ne propose pas de passer outre.
+**« Certificat du serveur non reconnu ».** Rien n’a été envoyé. Le certificat n’est pas installé dans Windows, il est périmé, il
+porte le nom d’un autre serveur, ou il n’a pas été fait pour cet usage. Donnez le message complet au service informatique.
+Project OS ne propose pas de passer outre.
 
 **Proxy.** Certaines organisations font passer Internet par un serveur intermédiaire, le proxy. Project OS **ne lit pas** le proxy
 réglé dans Windows. Si votre réseau l’impose, Google, Microsoft 365, les canaux de discussion et les services d’IA en ligne

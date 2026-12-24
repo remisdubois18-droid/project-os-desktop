@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:https';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -14,8 +15,10 @@ import { buildSync } from 'esbuild';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configureTechLog } from '../../src/backend/app/tech-log';
 import { caldavPort } from '../../src/backend/modules/connectors/agenda/caldav-port';
+import { isCertificateRefusal } from '../../src/backend/modules/connectors/certificate';
 import { postToChannel } from '../../src/backend/modules/connectors/channels/post';
 import { googleSend } from '../../src/backend/modules/connectors/google/api';
+import { imapList } from '../../src/backend/modules/connectors/mail-wire';
 import { downloadPreauthorized, graphSend } from '../../src/backend/modules/connectors/microsoft/graph';
 import { refreshTokens } from '../../src/backend/modules/connectors/oauth';
 import { exchange, exchangeTyped } from '../../src/backend/modules/connectors/remote';
@@ -93,6 +96,8 @@ describe('autorités de Windows ajoutées à celles de Node', () => {
     expect(await ouvre(await serveur(inconnue.serveur()))).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
     expect(await ouvre(await serveur(organisation.serveur({ expire: true })))).toEqual(refuse('CERT_HAS_EXPIRED'));
     expect(await ouvre(await serveur(organisation.serveur({ autreNom: true })))).toEqual(refuse('ERR_TLS_CERT_ALTNAME_INVALID'));
+    // Refus que Node ne sait pas nommer : c'est encore un certificat refusé.
+    expect(await ouvre(await serveur(organisation.serveur({ extensionInconnue: true })))).toEqual(refuse('UNSPECIFIED'));
     expect(recues).toBe(0);
   });
 
@@ -156,6 +161,20 @@ describe('certificat refusé : dit comme tel, rien n’est parti', () => {
     expect(recues).toBe(0);
   });
 
+  it('un certificat refusé se reconnaît à son code, jamais une liaison coupée ni un serveur injoignable', () => {
+    const refuses = ['CERT_HAS_EXPIRED', 'ERROR_IN_CERT_NOT_AFTER_FIELD', 'HOSTNAME_MISMATCH', 'UNSPECIFIED', 'ERR_SSL_KEY_USAGE_BIT_INCORRECT'];
+    expect(refuses.filter((code) => !isCertificateRefusal(code))).toEqual([]);
+    const autres = [null, 'ECONNRESET', 'ECONNREFUSED', 'UND_ERR_SOCKET', 'ERR_SSL_WRONG_VERSION_NUMBER', 'ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR'];
+    expect(autres.filter((code) => isCertificateRefusal(code))).toEqual([]);
+  });
+
+  it('boîte aux lettres : même règle que les autres connecteurs', async () => {
+    trustWindowsAuthorities('win32', magasin(() => [organisation.cert]));
+    const { port } = new URL(await serveur(organisation.serveur({ extensionInconnue: true })));
+    const boite = { host: '127.0.0.1', port: Number(port), security: 'tls' as const, username: 'ana' };
+    expect(await message(imapList(boite, 'mot-de-passe', 'INBOX', 5))).toBe('Serveur IMAP « 127.0.0.1 » : certificat du serveur non reconnu (UNSPECIFIED) : rien n’a été envoyé.');
+  });
+
   it('outil, connexion, Google, Microsoft et canaux', async () => {
     const outil = { tool: 'Outil', remote: { kind: 'rest', url: `${interne}/api/`, auth: 'none' }, secret: null, descriptor: {} } as unknown as ToolAccess;
     expect(await askTool(outil, { method: 'POST', path: ['fiches'], body: { titre: 'x' } } as unknown as Parameters<typeof askTool>[1])).toEqual({ kind: 'not_sent', cause: `Outil : ${CAUSE}. Voyez avec votre service informatique.`, stop: true });
@@ -169,8 +188,8 @@ describe('certificat refusé : dit comme tel, rien n’est parti', () => {
   });
 });
 
-/** Vrai magasin de l'ordinateur, lu par un processus neuf : Node ne le lit qu'une fois par processus. */
-describe('vrai magasin de l’ordinateur', () => {
+/** Processus neuf : Node ne lit le magasin de l'ordinateur qu'une fois par processus, et l'application tourne avec le moteur d'Electron. */
+describe('processus neuf', () => {
   const programme = join(dossier, 'demande.cjs');
   beforeAll(() => {
     buildSync({
@@ -178,9 +197,9 @@ describe('vrai magasin de l’ordinateur', () => {
         contents: `
           import { exchangeTyped } from './src/backend/modules/connectors/remote';
           import { trustWindowsAuthorities } from './src/backend/process/authorities';
-          const [url, ajout] = process.argv.slice(2);
+          const [url, ajout, methode] = process.argv.slice(2);
           if (ajout === 'avec') trustWindowsAuthorities('win32');
-          void exchangeTyped({ kind: 'webdav', url, auth: 'none' }, null, 'GET').then((r) => process.stdout.write(JSON.stringify(r.ok ? r.response.status : r.failure)));`,
+          void exchangeTyped({ kind: 'webdav', url, auth: 'none' }, null, methode ?? 'GET').then((r) => process.stdout.write(JSON.stringify(r.ok ? r.response.status : r.failure)));`,
         resolveDir: resolve('.'),
         loader: 'ts',
       },
@@ -192,6 +211,14 @@ describe('vrai magasin de l’ordinateur', () => {
     execFile(commande, args, { timeout: 60_000, env }, (e, sortie, erreurs) => (e ? rate(new Error(`${commande} ${args.join(' ')}\n${sortie}\n${erreurs}`)) : fait(sortie)));
   });
   const demande = async (url: string, ajout: 'avec' | 'sans', env?: NodeJS.ProcessEnv): Promise<unknown> => JSON.parse(await lance(process.execPath, [programme, `${url}/suivi.csv`, ajout], env));
+
+  it('moteur d’Electron : usage de clé refusé pendant la mise en liaison, donc rien n’est parti, même en écriture', async () => {
+    const electron = createRequire(import.meta.url)('electron') as unknown as string;
+    const url = await serveur(organisation.serveur({ mauvaisUsage: true }));
+    const env = { ...process.env, NODE_OPTIONS: '', ELECTRON_RUN_AS_NODE: '1' };
+    expect(JSON.parse(await lance(electron, [programme, `${url}/suivi.csv`, 'sans', 'PUT'], env))).toEqual(refuse('ERR_SSL_KEY_USAGE_BIT_INCORRECT'));
+    expect(recues).toBe(0);
+  }, 90_000);
 
   it.runIf(process.platform === 'linux')('Linux : même lecture, autorité désignée par le système', async () => {
     // `NODE_OPTIONS` : l'application livrée ne la lit pas, elle peut déjà faire lire le magasin.
