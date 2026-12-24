@@ -63,6 +63,14 @@ describe('fiche d’un ordinateur', () => {
     expect(isDeviceCard(TEAM, { ...card, exchangeKey: other.exchange.publicKey })).toBe(false);
     expect(isDeviceCard(TEAM, { ...card, signKey: other.signing.publicKey })).toBe(false);
   });
+  it('dit si elle est celle d’une feuille de secours : ôter ou ajouter ce mot la rend fausse (D-547)', () => {
+    const me = draw();
+    const { rescue, ...without } = deviceCard(me, newId(), 'Feuille', true);
+    expect(rescue).toBe(true);
+    expect(isDeviceCard(TEAM, { ...without, rescue: true })).toBe(true);
+    expect(isDeviceCard(TEAM, without)).toBe(false);
+    expect(isDeviceCard(TEAM, { ...deviceCard(me, newId(), 'Portable'), rescue: true })).toBe(false);
+  });
   it('preuve d’un double : signée par l’ordinateur cité, sinon rien', () => {
     const [me, other] = [draw(), draw()];
     const { keyId, key } = drawScopeKey();
