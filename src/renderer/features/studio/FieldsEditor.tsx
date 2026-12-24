@@ -19,6 +19,7 @@ import { FormulaEditor } from './ExpressionEditor';
 import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
 import { MOTS } from './mots-methodes';
+import { isListField } from '../../../core/domain/fields';
 
 function numberOrUndefined(text: string): number | undefined {
   if (text.trim() === '') return undefined;
@@ -236,7 +237,7 @@ function FieldCard({
             </select>
           </div>
         )}
-        {field.type !== 'reference' && field.type !== 'multienum' && !field.formula && !field.visibleWhen && !field.optionsFrom && (
+        {field.type !== 'reference' && !isListField(field) && !field.formula && !field.visibleWhen && !field.optionsFrom && (
           <div className="studio-label">
             <label htmlFor={id('defaultValue')}>Valeur par défaut</label>
             <FieldInput

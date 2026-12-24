@@ -22,6 +22,7 @@ import type { ProjectContext } from '../types';
 import { pieceText } from './ReviewPanel';
 import { presentedPiece, type PresentedPiece } from './SlidesPane';
 import { useRunner } from '../../components/use-runner';
+import { isWideField } from '../../../core/domain/fields';
 
 /**
  * Note de provenance posée sur le point de l'élément (relance 1, R3) : la règle unique `pieceText` (pièce, dont le nom porte sa
@@ -150,7 +151,7 @@ export function QuickObjectDialog({
         {type && (
           <div className="form-grid">
             {fields.map((f) => (
-              <div key={`${type.key}-${f.key}`} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+              <div key={`${type.key}-${f.key}`} className={isWideField(f) ? 'span-2' : ''}>
                 <FormField label={f.label} htmlFor={`meetings-quick-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
                   <FieldInput
                     def={f}
