@@ -5,8 +5,11 @@
  * copies partielles ignorées, aucune troncature.
  */
 import { describe, expect, it } from 'vitest';
+import type { TeamProjectView } from '../../src/core/contracts/api/team';
 import type { ProjectSummary } from '../../src/core/contracts/entities';
+import { sharedReach, type SharedReach } from '../../src/core/team/reach';
 import * as T from '../../src/renderer/features/projects/project-trash-model';
+import { equipe, ID } from '../e2e/helpers/equipe';
 
 const INTERNAL = ['corbeille', 'deleted', 'revs?', 'objets?', 'workflows?', 'traits?', 'Studio', 'dérogations?', 'identifiants?', 'migrations?', 'statuts? techniques?'];
 const whole = new RegExp(`(?<![\\p{L}\\p{N}])(?:${INTERNAL.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
@@ -72,6 +75,46 @@ describe('phrases exactes (à ratifier par ORCH)', () => {
     }
     expect(many).toContain('garde son statut');
     expect(one).not.toContain('garde son statut');
+  });
+});
+
+/** Projet partagé avec une équipe : la suppression vaut chez tous, l'effacement leur prend tout. L'écran le dit avant, et nomme les personnes. */
+describe('projet partagé', () => {
+  const access = (...ids: string[]) => ids.map((memberId) => ({ memberId, access: { kind: 'owner' as const } }));
+  const view = (over: Partial<TeamProjectView> = {}): TeamProjectView => ({ projectId: 'p1', shared: true, mine: null, canManage: true, canNameOwners: true, access: access(ID.camille, ID.nadia, ID.hugo), ...over });
+  const seul = () => equipe({ members: equipe().members.map((m) => (m.me ? { ...m, devices: m.devices.filter((d) => d.here) } : m)) });
+
+  it('les personnes qui ont accès et vos autres ordinateurs ; ni vous, ni une personne sans accès ou partie', () => {
+    expect(sharedReach(view(), equipe())).toEqual({ names: ['Hugo Bernard', 'Nadia Leroy'], mine: true, canStop: true });
+    expect(sharedReach(view({ canNameOwners: false, access: [...access(ID.camille, ID.nadia), { memberId: ID.hugo, access: { kind: 'none' } }] }), seul())).toEqual({ names: ['Nadia Leroy'], mine: false, canStop: false });
+    const parti = seul();
+    expect(sharedReach(view(), { ...parti, members: parti.members.map((m) => (m.me ? m : { ...m, devices: [] })) })).toBeNull();
+    expect(sharedReach(view({ shared: false }), equipe())).toBeNull();
+    expect(sharedReach(view(), { kind: 'none' })).toBeNull();
+  });
+
+  it('la suppression dit chez qui le projet disparaît, et comment laisser à chacun sa copie', () => {
+    const reach = (names: string[] | null, mine = false, canStop = true): SharedReach => ({ names, mine, canStop });
+    const text = (r: SharedReach, gesture: 'delete' | 'erase') => Object.values(T.sharedWarning(r, gesture)).join(' ');
+    expect(text(reach(['Bo']), 'delete')).toBe('Ce projet est partagé avec Bo. Il disparaîtra aussi chez cette personne. Restauré, il reviendra partout.');
+    expect(text(reach(['Bo', 'Cy'], true), 'delete')).toBe('Ce projet est partagé avec Bo et Cy. Il disparaîtra aussi chez ces personnes et sur vos autres ordinateurs. Restauré, il reviendra partout.');
+    expect(text(reach([], true), 'delete')).toBe('Ce projet est aussi sur vos autres ordinateurs. Il y sera supprimé aussi. Restauré, il reviendra partout.');
+    expect(text(T.REACH_UNKNOWN, 'erase')).toBe('Ce projet est partagé avec votre équipe. Il sera effacé aussi chez les personnes qui y ont accès, avec tout le travail qui s’y trouve. Personne ne pourra le retrouver, sauf dans une sauvegarde faite avant.');
+    expect(text(reach(['A', 'B', 'C', 'D', 'E', 'F']), 'delete')).toContain('avec A, B, C, D, E et F.');
+    expect(text(reach(['A', 'B', 'C', 'D', 'E', 'F', 'G']), 'delete')).toContain('avec A, B, C, D, E et 2 autres personnes.');
+    expect(T.stopSharingAdvice(reach(['Bo']))).toBe('Pour que chacun garde sa copie, arrêtez d’abord le partage. Il s’arrête aussitôt, même si vous annulez ensuite.');
+    expect(T.stopSharingAdvice(reach([], true))).toMatch(/^Pour garder vos autres copies, arrêtez/);
+    // Lecture en cours ou en échec : rien ne dit encore si la personne peut arrêter le partage.
+    expect(T.stopSharingAdvice(T.REACH_UNKNOWN)).toBeNull();
+    expect([T.deleteEverywhere(reach(['Bo'])), T.eraseEverywhere(T.REACH_UNKNOWN), T.deleteEverywhere(reach([], true)), T.eraseEverywhere(reach([], true))]).toEqual(['Supprimer pour tout le monde', 'Effacer pour tout le monde', 'Supprimer partout', 'Effacer partout']);
+    expect(T.stopSharingAdvice(reach(['Bo'], false, false))).toContain('demandez d’abord à un administrateur de l’équipe');
+    for (const g of ['delete', 'erase'] as const) {
+      for (const r of [reach(['Bo']), reach(null), reach([], true)]) expect(bad(text(r, g)), text(r, g)).toBe(false);
+      expect(T.sharingStopped(g)).toContain('Chacun garde sa copie');
+    }
+    expect(T.projectDeletedMessage('Alpha', true)).toContain('ici et partout où il est partagé');
+    expect(T.projectPurgedMessage('Alpha', undefined, true)).toContain('ici et partout où il était partagé');
+    expect(T.projectRestoredMessage('Alpha', true)).toContain('et partout où il est partagé');
   });
 });
 
