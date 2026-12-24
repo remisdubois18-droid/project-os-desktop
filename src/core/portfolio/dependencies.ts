@@ -228,8 +228,11 @@ export const DEPENDENCY_RULES = [
 
 /**
  * Dépendances qui seront signalées en conflit si `removed` part à la corbeille (avertissement avant le geste) : règle de `dependencyConflicts`,
- * un aval terminé, annulé, supprimé ou retiré en même temps n'attend plus rien.
+ * un aval terminé, annulé, supprimé ou retiré en même temps n'attend plus rien, ni celui d'un projet clôturé ou archivé (le portefeuille ne
+ * retient que les dépendances dont l'aval est dans un projet actif).
  */
 export function conflictsAfterRemoval(edges: readonly DependencyEdge[], removed: ReadonlySet<string>): number {
-  return edges.filter((e) => removed.has(e.upstream.itemId) && !removed.has(e.downstream.itemId) && dependencyConflicts(e.downstream, { ...e.upstream, deleted: true }, '').length > 0).length;
+  return edges.filter(
+    (e) => removed.has(e.upstream.itemId) && !removed.has(e.downstream.itemId) && e.downstream.projectStatus === 'active' && dependencyConflicts(e.downstream, { ...e.upstream, deleted: true }, '').length > 0,
+  ).length;
 }
