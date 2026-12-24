@@ -390,7 +390,7 @@ export class TeamReview {
     }
     if (lines.length === 0) return [];
     // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
-    if (useful.every((r) => r.table === HOURS && !['delete', 'purge'].includes(r.kind) && this.rowFor(r).quantity === this.rowOf(HOURS, keyText(r.key))?.quantity)) return [];
+    if (useful.every((r) => r.table === HOURS && !['delete', 'purge'].includes(r.kind) && r.cells.some((c) => c.column === 'quantity' && this.valueOf(c) === this.rowOf(HOURS, keyText(r.key))?.quantity))) return [];
     if (lines.length > MAX_LINES) {
       more = true;
       lines.length = MAX_LINES;
