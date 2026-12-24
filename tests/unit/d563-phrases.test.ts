@@ -166,14 +166,14 @@ describe('périodes et délais', () => {
     Livrer le rapport le mois prochain → Livrer le rapport | 01/01/2027
     Livrer le rapport d'ici la fin de l'année → Livrer le rapport | 31/12/2026
     Livrer le rapport en fin d'année → Livrer le rapport | 31/12/2026
-    Répondre à la structure sous 8 jours → Répondre à la structure | 01/01/2027
-    Répondre à la structure sous trois jours → Répondre à la structure | 27/12/2026
-    Répondre à la structure d'ici 3 semaines → Répondre à la structure | 14/01/2027
-    Répondre à la structure d’ici deux jours → Répondre à la structure | 26/12/2026
-    Répondre à la structure dans une semaine → Répondre à la structure | 31/12/2026
-    Répondre à la structure dans quinze jours → Répondre à la structure | 08/01/2027
-    Répondre à la structure dans 1 mois → Répondre à la structure | 24/01/2027
-    Dans 3 jours, répondre à la structure → répondre à la structure | 27/12/2026
+    Répondre au client sous 8 jours → Répondre au client | 01/01/2027
+    Répondre au client sous trois jours → Répondre au client | 27/12/2026
+    Répondre au client d'ici 3 semaines → Répondre au client | 14/01/2027
+    Répondre au client d’ici deux jours → Répondre au client | 26/12/2026
+    Répondre au client dans une semaine → Répondre au client | 31/12/2026
+    Répondre au client dans quinze jours → Répondre au client | 08/01/2027
+    Répondre au client dans 1 mois → Répondre au client | 24/01/2027
+    Dans 3 jours, répondre au client → répondre au client | 27/12/2026
   `);
 });
 
