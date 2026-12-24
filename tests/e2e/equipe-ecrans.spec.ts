@@ -384,7 +384,7 @@ test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur
 
     // Son propre rôle ne se change pas.
     await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Ajouter un ordinateur…', 'Quitter l’équipe…']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Ajouter un ordinateur…', 'Renommer…', 'Quitter l’équipe…']);
   } finally {
     await app.close();
   }
