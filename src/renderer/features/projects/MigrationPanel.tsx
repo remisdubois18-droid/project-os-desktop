@@ -11,6 +11,7 @@ import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, 
 import { diffMethods } from '../../../core/domain/method-diff';
 import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
 import { formatDateFr } from '../../../core/domain/dates';
+import { joinReasons } from '../../../core/domain/text';
 import { findState, findWorkflow, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { displayValue } from '../../../core/domain/fields';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -428,7 +429,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               <ul className="reasons">
                 {p.ruleViolations.map((v) => (
                   <li key={v.itemId}>
-                    {v.ref} : {v.messages.join(' ; ')}
+                    {v.ref} : {joinReasons(v.messages)}
                   </li>
                 ))}
               </ul>
