@@ -282,7 +282,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
-  /** `onClose` pose lui-même la question avant de perdre la saisie, ou rien n'y est à garder : la fenêtre ne demande pas. */
+  /** `onClose` pose lui-même la question avant de perdre la saisie, ou rien n'y est à garder : la fenêtre ne demande pas. Une fonction ne vaut
+   * que pour la fermeture de la fenêtre : à celle de l'application, un texte tapé est toujours signalé. */
   ownQuestion?: boolean | (() => boolean);
   /** Saisie faite par des boutons ou des listes, qu'aucune frappe ne montre : à demander aussi. */
   unsaved?: boolean;
@@ -294,11 +295,11 @@ export function Modal({
   latest.current = { onClose, ownQuestion, unsaved };
   const asking = useRef(false);
   /** La fermeture perdrait-elle une saisie que personne d'autre ne garde ? */
-  const lost = useCallback((): boolean => {
+  const lost = useCallback((closingApp?: boolean): boolean => {
     const { ownQuestion: own, unsaved: chosen } = latest.current;
     const frame = ref.current;
     const watch = typingWatch.get();
-    if (!frame || !watch || (typeof own === 'function' ? own() : own)) return false;
+    if (!frame || !watch || (typeof own === 'function' ? !closingApp && own() : own)) return false;
     return chosen || watch.typedIn(frame);
   }, []);
   const leave = useCallback(
@@ -406,7 +407,7 @@ export function Modal({
     return () => document.removeEventListener('keydown', onKey);
   }, [me, dismiss]);
 
-  useLayoutEffect(() => watchWindow(lost), [lost]);
+  useLayoutEffect(() => watchWindow(() => lost(true)), [lost]);
   /** « Fermer » du pied de la fenêtre : même question que la croix, puis le geste du bouton. */
   const onFooterClick = (e: ReactMouseEvent) => {
     const button = (e.target as Element).closest('button');

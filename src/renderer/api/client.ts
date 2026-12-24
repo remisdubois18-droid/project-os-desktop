@@ -183,8 +183,8 @@ const defaultBatchInvoke = (method: string, params?: unknown, batch?: string): P
  * reconnaît une saisie déjà enregistrée. Un seul témoin ; il ne change ni l'appel ni sa réponse.
  */
 export interface CallWitness {
-  started(method: string, params: unknown): void;
-  /** `batch` : lot où l'appel a écrit ; ses données ne sont gardées qu'à `batch.commit`. */
+  /** `batch` : numéro du lot où l'appel écrit ; rien n'est gardé avant `batch.commit`. */
+  started(method: string, params: unknown, batch?: string): void;
   ended(method: string, params: unknown, ok: boolean, batch?: string): void;
 }
 let witness: CallWitness | null = null;
@@ -194,7 +194,7 @@ export function watchCalls(next: CallWitness | null): void {
 
 async function watched(method: string, params: unknown, batch: string | undefined): Promise<ApiResponse> {
   const seen = witness;
-  seen?.started(method, params);
+  seen?.started(method, params, batch);
   let ok = false;
   try {
     const r = await bridge().invoke(method, params, batch === undefined ? undefined : { batch });
