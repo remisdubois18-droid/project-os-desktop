@@ -79,7 +79,7 @@ export class FolderTransport implements TeamTransport {
       const runs = await this.runs(deviceId, scope, signal);
       const { envelopes, damaged } = await this.collect(deviceId, scope, runs, from, to, signal);
       if (envelopes.length > 0) return envelopes;
-      if (damaged) throw new PosError('STORAGE', 'Un envoi d’un ordinateur de l’équipe est abîmé dans le dossier partagé. Les envois suivants de cet ordinateur attendent.', { reason: 'damaged', scope, deviceId, seq: from });
+      if (damaged) throw new TeamTransportError('damaged', 'Un envoi d’un ordinateur de l’équipe est abîmé dans le dossier partagé. Les envois suivants de cet ordinateur attendent.', from - 1);
       if (runs.some((r) => r.from > from)) throw retired();
       return [];
     });

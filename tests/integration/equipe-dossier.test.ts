@@ -121,7 +121,7 @@ describe('fichiers abîmés ou perdus', () => {
     truncateSync(suite, readFileSync(suite).length - 5);
     const lire = (from: number) => b.transport.read({ scope: 'team', deviceId: a.deviceId, from, to: 3 }, jamais);
     expect(textes(await lire(1))).toEqual(textes(lots(1, 2)));
-    await expect(lire(3)).rejects.toMatchObject({ details: { reason: 'damaged', seq: 3 } });
+    await expect(lire(3)).rejects.toMatchObject({ reason: 'damaged', last: 2 });
     await a.transport.append('team', 1, lots(1, 3), jamais);
     expect(textes(await lire(1))).toEqual(textes(lots(1, 3)));
     writeFileSync(suite, 'x');
@@ -134,7 +134,7 @@ describe('fichiers abîmés ou perdus', () => {
     await a.transport.append('team', 1, lots(1, 1), jamais);
     mkdirSync(e.dossier(b.deviceId, 'team'), { recursive: true });
     cpSync(e.dossier(a.deviceId, 'team', runName(1, 1)), e.dossier(b.deviceId, 'team', runName(1, 1)));
-    await expect(a.transport.read({ scope: 'team', deviceId: b.deviceId, from: 1, to: 1 }, jamais)).rejects.toMatchObject({ details: { reason: 'damaged' } });
+    await expect(a.transport.read({ scope: 'team', deviceId: b.deviceId, from: 1, to: 1 }, jamais)).rejects.toMatchObject({ reason: 'damaged' });
   });
 
   it('fiche d’un ordinateur abîmée : les autres se lisent ; la sienne perdue se refait d’après ses fichiers', async () => {
