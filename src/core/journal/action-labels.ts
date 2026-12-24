@@ -29,6 +29,7 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_archived: 'Brouillon archivé',
   imported: 'Import',
   library_added: 'Méthode prête à l’emploi ajoutée',
+  kept_aside: 'Méthode gardée sous un autre nom : l’équipe en avait déjà une avec ce nom court',
   exported: 'Export',
   published: 'Publication',
   deprecated: 'Dépréciation',
