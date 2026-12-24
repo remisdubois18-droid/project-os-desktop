@@ -97,6 +97,8 @@ export interface ReminderLine {
   days: number | null;
   /** Clé de la phase pour une sortie de phase, sinon `null`. */
   phaseKey: string | null;
+  /** Élément au statut « bloqué » (règle du tableau de bord) ; absent sinon. */
+  blocked?: true;
   /** Compte en jours de travail (CAL-e) ; absent : les jours du calendrier, seuls, sont connus. */
   work?: ReminderWork;
   /** Heures d'une réunion ; absentes : journée entière, non lues, ou autre élément. */
@@ -154,6 +156,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     const items = p.items.filter((i) => !i.deletedAt && !i.copy);
     const cockpit = computeCockpit(def, [...items], today);
     const byId = new Map(items.map((i) => [i.id, i]));
+    const blocked = new Set(cockpit.blocked.map((e) => e.id));
     const placed = new Set<string>();
     const gap = (date: string | null) => (date === null ? null : dayNumber(date) - base);
     const workOf = (item: Item | null, date: string | null) => workFor(calOf, def, item, today, date);
@@ -161,7 +164,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     const afterOf = (item: Item | null, date: string): number => workOf(item, date).work?.after ?? dayNumber(date) - base;
     const add = (group: ReminderGroupKey, item: Item, date: string | null) => {
       placed.add(item.id);
-      lines[group].push({ group, projectId: p.id, projectName: p.name, ...withProjectCode(p), itemId: item.id, ref: item.ref, title: item.title, date, days: gap(date), phaseKey: null, ...workOf(item, date) });
+      lines[group].push({ group, projectId: p.id, projectName: p.name, ...withProjectCode(p), itemId: item.id, ref: item.ref, title: item.title, date, days: gap(date), phaseKey: null, ...(blocked.has(item.id) ? { blocked: true as const } : {}), ...workOf(item, date) });
     };
     const isOpen = (i: Item) => {
       const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;

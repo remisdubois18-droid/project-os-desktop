@@ -16,6 +16,7 @@ import { diagramSvg, type DiagramModel } from '../../src/core/diagrams';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { exporterSchema } from './helpers/schemas';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -110,7 +111,7 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   // --- PNG
   const pngPath = join(s.root, 'dossier.png');
   await saveDialogTo(app, pngPath);
-  await page.getByTestId('diagram-export-png').click();
+  await exporterSchema(page, 'png');
   await expect.poll(() => existsSync(pngPath), { timeout: 30_000 }).toBe(true);
   const png = readFileSync(pngPath);
   expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -136,7 +137,7 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   // --- PDF (impression réelle)
   const pdfPath = join(s.root, 'dossier.pdf');
   await saveDialogTo(app, pdfPath);
-  await page.getByTestId('diagram-export-pdf').click();
+  await exporterSchema(page, 'pdf');
   await expect.poll(() => existsSync(pdfPath), { timeout: 120_000 }).toBe(true);
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   const pdf = await pdfContent(pdfPath);
@@ -172,7 +173,7 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   await expect(page.getByTestId('diagram-canvas').locator('[data-diagram-node]')).toHaveCount(64);
   const bigPath = join(s.root, 'grande.png');
   await saveDialogTo(app, bigPath);
-  await page.getByTestId('diagram-export-png').click();
+  await exporterSchema(page, 'png');
   await expect.poll(() => existsSync(bigPath), { timeout: 60_000 }).toBe(true);
   const bigPng = readFileSync(bigPath);
   expect([bigPng.readUInt32BE(16), bigPng.readUInt32BE(20)]).toEqual([Math.round(bigDrawing.width / 2), Math.round(bigDrawing.height / 2)]);

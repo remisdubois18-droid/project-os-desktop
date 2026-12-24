@@ -1,6 +1,5 @@
 /**
- * Ligne du tableau (D1B, K-LIBRE, UC-16) : dit que les colonnes sont à la personne, avec un « Pourquoi ? » dépliable et le menu du
- * tableau (TL2), qui porte « Colonnes… » pour qui peut les régler. Une seule ligne pour tous les tableaux, quelle que soit la méthode du projet ; seul le
+ * Ligne du tableau (D1B, K-LIBRE, UC-16), sous les colonnes : dit que les colonnes sont à la personne, avec un « Pourquoi ? » dépliable. Une seule ligne pour tous les tableaux, quelle que soit la méthode du projet ; seul le
  * « Pourquoi ? » diffère, selon que les cartes ont des étapes (le tableau range, il ne fait jamais avancer le projet, D-66) ou non.
  * Aucun bouton ne change la nature d'un tableau.
  *
@@ -8,7 +7,7 @@
  * statut » ou non) avec « Changer… » pour qui peut le régler ; en « Oui », le « Pourquoi ? » prend un texte neuf. `data-board-mode`
  * reste `free` (lu par des essais) ; `data-status-follow` dit le mode.
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../../components/ui';
 import { COPY_FREE, COPY_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
 import { CHANGE_BUTTON, FOLLOW_LINE_NO, FOLLOW_LINE_YES, MODE_FOLLOW_WHY, NO_STATUS_COLUMN_WHY } from './kanban-status-messages';
@@ -32,15 +31,13 @@ export interface KanbanModeNoteProps {
   methodName: string;
   /** Copie partielle : repli en lecture seule, l'organisation du tableau n'est pas montrée. */
   copy: boolean;
-  /** Menu du tableau (TL2) ; absent : rien de plus. */
-  menu?: ReactNode;
   /** Pour l'essai de rendu statique : l'explication est ouverte d'emblée. */
   defaultWhyOpen?: boolean;
   /** l3-6 : choix du chef de projet ; absent : tableau sans statuts communs (aucune ligne de choix). */
   follow?: KanbanFollowInfo;
 }
 
-export function KanbanModeNote({ steps, methodName, copy, menu, defaultWhyOpen = false, follow }: KanbanModeNoteProps) {
+export function KanbanModeNote({ steps, methodName, copy, defaultWhyOpen = false, follow }: KanbanModeNoteProps) {
   const [open, setOpen] = useState(defaultWhyOpen);
   const whyId = useId();
   return (
@@ -52,7 +49,6 @@ export function KanbanModeNote({ steps, methodName, copy, menu, defaultWhyOpen =
         <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={whyId} data-testid="kanban-why" onClick={() => setOpen((v) => !v)}>
           {WHY_BUTTON}
         </Button>
-        {menu}
       </div>
       {follow && !follow.noStatusColumn && (
         <div className="kanban-status-follow">

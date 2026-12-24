@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { menuExporter } from './helpers/schemas';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -92,8 +93,9 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   await expect(canvas.getByRole('button', { name: 'Agrandir' })).toBeVisible();
   await expect(canvas.getByRole('button', { name: 'Tout afficher' })).toBeVisible();
   await expect(canvas.locator('.react-flow__attribution a')).toHaveAttribute('aria-label', 'Tableau blanc dessiné avec la bibliothèque React Flow');
+  await expect((await menuExporter(page)).getByTestId('diagram-export-svg')).toBeVisible();
   await expect(page.getByTestId('diagram-export-vsdx')).toHaveCount(0);
-  await expect(page.getByTestId('diagram-export-svg')).toBeVisible();
+  await page.keyboard.press('Escape');
   const announce = page.getByTestId('diagram-announce');
   await expect(announce).toHaveAttribute('aria-live', 'polite');
 
@@ -101,7 +103,7 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   // Ctrl + Entrée valide.
   await page.getByTestId('whiteboard-tool-select').focus();
   await page.keyboard.press('Alt+KeyN');
-  await expect(page.getByTestId('whiteboard-add-note')).toBeFocused();
+  await expect(page.getByTestId('whiteboard-tool-note')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(announce).toHaveText('« Nouvelle note » ajouté.');
   const text = page.locator('#whiteboard-element-text');
@@ -120,6 +122,11 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   const note = canvas.locator('[data-whiteboard-node="n1"]');
   await expect(note).toHaveClass(/diagram-color--yellow/);
   await expect(note.locator('.whiteboard-node__line')).toHaveText(['Appeler la banque', 'avant jeudi']);
+
+  // --- À la souris, le même bouton prend l'outil sans rien poser ; la place se choisit dans le dessin.
+  await page.getByTestId('whiteboard-tool-note').click();
+  await expect(page.getByTestId('whiteboard-tool-note')).toHaveAttribute('aria-pressed', 'true');
+  await expect(plan.getByRole('option')).toHaveCount(1);
 
   // --- Tracé à la souris avec le crayon.
   await page.getByTestId('whiteboard-tool-pen').click();

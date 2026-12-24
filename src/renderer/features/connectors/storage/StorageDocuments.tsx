@@ -61,7 +61,7 @@ function Deposit({ source, folder, onDone }: { source: Source; folder: StorageFo
       onDone();
     });
   return (
-    <div className="connectors-fieldset" data-storage-deposit>
+    <div className="connectors-part" data-storage-deposit>
       <h4>Déposer un document du projet ici</h4>
       <FormField label="Projet" htmlFor={`${uid}-project`}>
         <select id={`${uid}-project`} value={chosen} onChange={(e) => { setProjectId(e.target.value); setDocumentId(''); reset(); }}>
@@ -166,10 +166,10 @@ export function StorageDocuments({ source, title, hint }: { source: Source; titl
         </p>
       ))}
       {places && places.places.length > 1 && (
-        <ul aria-label="Emplacements" data-storage-places>
+        <ul className="connectors-places" aria-label="Emplacements" data-storage-places>
           {places.places.map((p) => (
             <li key={p.id}>
-              <Button disabled={busy} onClick={() => void open(p.id)}>
+              <Button size="sm" disabled={busy} onClick={() => void open(p.id)}>
                 Ouvrir {p.label}
               </Button>
             </li>
@@ -177,15 +177,15 @@ export function StorageDocuments({ source, title, hint }: { source: Source; titl
         </ul>
       )}
       {folder && (
-        <div aria-label="Dossier ouvert" data-storage-folder={folder.name}>
-          <p className="small">
-            <strong>{folder.name}</strong>{' '}
+        <div aria-label="Dossier ouvert" className="connectors-form" data-storage-folder={folder.name}>
+          <div className="connectors-folder">
+            <strong>{folder.name}</strong>
             {folder.parentId && (
-              <Button disabled={busy} onClick={() => void open(folder.placeId, folder.parentId!)}>
+              <Button size="sm" disabled={busy} onClick={() => void open(folder.placeId, folder.parentId!)}>
                 Remonter
               </Button>
             )}
-          </p>
+          </div>
           {folder.problems.map((p) => (
             <p key={p} role="status" className="small">
               {p}
@@ -194,7 +194,7 @@ export function StorageDocuments({ source, title, hint }: { source: Source; titl
           {folder.entries.length === 0 ? (
             <p className="small">Aucun fichier ici.</p>
           ) : (
-            <table className="table" aria-label="Contenu du dossier">
+            <table className="table connectors-files" aria-label="Contenu du dossier">
               <thead>
                 <tr>
                   <th>Nom</th>

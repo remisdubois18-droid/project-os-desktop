@@ -135,8 +135,8 @@ const words = await import('../../src/renderer/features/studio/mots-methodes');
 const { DraftEditor } = await import('../../src/renderer/features/studio/DraftEditor');
 const { PhaseTimeline } = await import('../../src/renderer/features/studio/PhaseTimeline');
 const { TrialPanel } = await import('../../src/renderer/features/studio/TrialPanel');
-const { Button, Modal } = await import('../../src/renderer/components/ui');
 const { MenuButton } = await import('../../src/renderer/components/Menu');
+const { Button, Modal } = await import('../../src/renderer/components/ui');
 const { ApiError } = await import('../../src/renderer/api/client');
 
 type El = { type: unknown; props: Record<string, unknown> };
@@ -159,6 +159,15 @@ const press = (tree: El, label: string) => {
   const button = findAll(tree, (e) => e.type === Button && e.props.children === label)[0];
   expect(button, `bouton « ${label} »`).toBeDefined();
   (button!.props.onClick as () => void)();
+};
+
+/** Choisit une entrée du menu « … » de la barre de l'éditeur (geste rare). */
+const choose = (tree: El, label: string) => {
+  const entries = findAll(tree, (e) => e.type === MenuButton).flatMap((e) => e.props.entries as MenuEntry[]);
+  const entry = entries.find((x) => x.label === label);
+  expect(entry, `entrée « ${label} »`).toBeDefined();
+  expect(entry!.disabled).toBeUndefined();
+  entry!.onSelect();
 };
 
 const editorRecord = (over: Partial<MethodVersionRecord> = {}): MethodVersionRecord =>
@@ -195,7 +204,7 @@ const openDirtyArchiveDialog = async (): Promise<El> => {
   expect(findAll(tree, (e) => e.type === PhaseTimeline), 'éditeur chargé').toHaveLength(1);
   (findAll(tree, (e) => e.type === PhaseTimeline)[0]!.props.onAdd as () => void)();
   tree = renderEditor();
-  press(tree, words.ABANDON_LABEL);
+  choose(tree, words.ABANDON_LABEL);
   return renderEditor();
 };
 
@@ -360,7 +369,7 @@ describe('relance 1 — archiver un brouillon modifié (constat 12)', () => {
 describe('relance 2 — la correction du constat 12 dans l’éditeur lui-même (éditeur rendu)', () => {
   it('brouillon non modifié : « Archiver ce brouillon… » ouvre la fenêtre sans phrase ni « Enregistrer puis archiver »', async () => {
     let tree = await settle();
-    press(tree, words.ABANDON_LABEL);
+    choose(tree, words.ABANDON_LABEL);
     tree = renderEditor();
     const dialog = archiveDialogOf(tree);
     expect(dialog, 'fenêtre d’archivage').toBeDefined();

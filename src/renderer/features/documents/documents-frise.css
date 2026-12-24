@@ -6,6 +6,7 @@
 .documents-bar { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
 .documents-bar-create, .documents-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .documents-bar-tools { gap: var(--space-2) var(--space-4); }
+.documents-bar-tools > .checkbox { margin: 0; }
 .documents-bar-tools .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .documents-bar-tools .form-field label { margin: 0; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
 .documents-bar-tools input[type='search'] { width: 260px; min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
@@ -14,7 +15,16 @@
 
 /* La colonne des fichiers, sans cadre. */
 .documents-list { padding: 0; border: 0; box-shadow: none; background: transparent; }
-.documents-layout { grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-5); }
+.documents-list:empty { display: none; }
+.documents-layout { grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-5); }
+/* À côté d'un document ouvert, la liste reste sous les yeux pendant la lecture et défile seule. */
+@media (min-width: 1181px) {
+  .documents-layout:not(.documents-layout-single) .documents-list { position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto; border-radius: 0; scrollbar-width: thin; }
+  .documents-list .documents-row:focus-visible { outline-offset: -2px; }
+}
+/* À côté de la liste, le plan du document se resserre pour laisser la largeur au texte. */
+.documents-layout:not(.documents-layout-single) .native-read-body { gap: var(--space-4); }
+.documents-layout:not(.documents-layout-single) .native-read-body > .page-plan { flex-basis: 150px; }
 /* Fenêtre étroite : la liste passe au-dessus du document ouvert, sur une hauteur bornée, et lui laisse toute la largeur. */
 @media (max-width: 1180px) {
   .documents-layout { grid-template-columns: minmax(0, 1fr); }
@@ -40,13 +50,34 @@
 .documents .documents-block { padding: var(--space-4) 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; background: transparent; }
 .documents-header .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
 .documents-detail > * + * { margin-top: var(--space-4); }
-.documents-versions tr[aria-current='true'] .documents-version-actions .btn-secondary:not(:disabled) { background: var(--surface); }
+.documents-versions tr[aria-current='true'] .documents-version-actions .btn-secondary:not(:disabled):not(.btn-bare) { background: var(--surface); }
+.documents-versions :is(td, th) { padding-inline: 10px; }
+.documents-versions :is(td, th):nth-child(4) { min-width: 6.25rem; }
 .documents-versions .documents-version-actions .btn { font-weight: var(--weight-normal); }
-/* Les gestes d'une version restent visibles à droite quand le tableau défile (cellule simple : une cellule en `flex` ne se fixe pas). */
+/* Les gestes d'une version restent visibles à droite quand le tableau défile ; la ligne dont le menu est ouvert passe devant. */
 .table-wrap .documents-versions tr > :last-child { position: sticky; right: 0; z-index: 1; }
 .table-wrap .documents-versions thead th:last-child { z-index: 3; }
-.documents-versions td.documents-version-actions { display: table-cell; min-width: 12rem; background: inherit; }
-.documents-versions .documents-version-actions > .btn { margin: 0 4px 4px 0; }
+.table-wrap .documents-versions tr > :last-child:has([aria-expanded='true']) { z-index: 4; }
+.documents-versions td.documents-version-actions { display: table-cell; background: inherit; }
+/* Comparer ou fusionner : chaque liste sous son nom, le bouton aligné sur les listes. */
+.documents-two { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.documents-two > label { display: grid; gap: 4px; margin: 0; color: var(--muted); font-size: var(--size-small); }
+.documents-two select { width: auto; max-width: 300px; }
+/* « … » : rond et sans fond, comme dans les autres écrans, à la hauteur des boutons voisins. */
+:is(.documents-bar, .documents-actions, .documents-version-gestures) .btn.btn-bare:not(:hover) { background: transparent; }
+:is(.documents-bar-create, .documents-actions) .btn.btn-bare { min-width: 36px; min-height: 36px; }
+/* Modèle d'exemple : sous l'état vide sans cadre ; une ligne discrète quand le projet a des documents. */
+.documents-example { display: grid; justify-items: center; gap: var(--space-2); max-width: 60ch; margin: 0 auto; text-align: center; }
+.documents-example p { margin: 0; }
+.documents-example-title { font-weight: var(--weight-strong); }
+.documents-example-line { display: flex; flex-wrap: wrap; align-items: center; justify-items: start; max-width: none; margin: 0; text-align: left; }
+/* « Créer un livrable » : une ligne par livrable, le bouton en face de son texte. */
+.deliverable-rows { display: grid; margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.deliverable-rows > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-5); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.deliverable-rows > li:last-child { border-bottom: 1px solid var(--border); }
+.deliverable-rows p { margin: 0; }
+.deliverable-rows .deliverable-name { margin-bottom: 2px; font-weight: var(--weight-strong); }
+.deliverable-rows > li > .banner { grid-column: 1 / -1; margin: 0; }
 /* Dossiers (D-591) : une ligne par dossier, son contenu en retrait. */
 .documents-folder-line { display: flex; align-items: center; gap: var(--space-1); }
 .documents-folder-name { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); text-align: left; cursor: pointer; }
@@ -62,5 +93,7 @@
 .documents-related { display: grid; gap: var(--space-1); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
 .documents-related > li { display: flex; align-items: center; gap: var(--space-2); }
 .documents-related .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; }
+/* « Ce document cite » et « Cité par » : des repères sous le titre du bloc, pas deux titres de même poids. */
+.documents-related-title { margin: 0 0 var(--space-1); color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
 .documents-related-choices { max-height: 320px; overflow: auto; }
 }

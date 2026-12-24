@@ -72,7 +72,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
 
   await ouvrirProjet(page, 'Alpha');
   await ongletProjet(page, 'Planning', { exact: true });
-  await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' })).toBeChecked();
+  await expect(page.getByTestId('timeline-display')).toHaveText('Affichage'); // échelle automatique, aucun regroupement
   // En-tête grisé exactement à J+1 et J+2 (ni samedi ni dimanche, ni férié).
   await expect(page.locator('.timeline-day[data-off]')).toHaveCount(2);
   await expect(page.locator(`.timeline-day[data-day="${j1}"]`)).toHaveAttribute('data-off', 'day');
@@ -94,8 +94,10 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await page.getByRole('region', { name: 'Planning' }).scrollIntoViewIfNeeded();
   await page.evaluate(() => (globalThis as unknown as { scrollBy(x: number, y: number): void }).scrollBy(0, 250));
   await shot(page, 'cal-h-01-planning-jours');
-  // Réglage au clavier seul : Tab jusqu'au groupe « Échelle du temps » (le choix coché a le focus), flèches jusqu'à « Par semaine » : rien n'est grisé ; retour à « Automatique ».
+  // Réglage au clavier seul : Entrée sur « Affichage », Tab jusqu'au groupe « Échelle du temps » (le choix coché a le focus), flèches jusqu'à « Par semaine » : rien n'est grisé ; retour à « Automatique ».
   const scale = (name: string) => page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name });
+  await tabUntilFocused(page, page.getByTestId('timeline-display'));
+  await page.keyboard.press('Enter');
   await tabUntilFocused(page, scale('Automatique'));
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');

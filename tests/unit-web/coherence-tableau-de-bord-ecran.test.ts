@@ -91,7 +91,7 @@ describe('« En retard » : même nombre à l’écran et dans le fichier', () =
 });
 
 describe('encart « Prochain jalon » : un jalon dont la date est passée', () => {
-  const said = `le ${formatDateFr(addDays(TODAY, -5))} — date dépassée`;
+  const said = `le ${formatDateFr(addDays(TODAY, -5))} 5 j de retard`;
   it('est dit, avec le prochain à venir', () => {
     const next = item('mise_en_production', 'preparee', { debut: addDays(TODAY, 20) }, 'Deuxième ouverture');
     const text = card(screen(simpleMethod, [MEP, next]), 'prochain-jalon');
@@ -109,7 +109,7 @@ describe('encart « Prochain jalon » : un jalon dont la date est passée', () =
   });
 
   it('projet clôturé : plus d’alerte', () => {
-    expect(card(screen(simpleMethod, [MEP], 'closed'), 'prochain-jalon')).not.toContain('date dépassée');
+    expect(card(screen(simpleMethod, [MEP], 'closed'), 'prochain-jalon')).not.toContain('de retard');
   });
 });
 

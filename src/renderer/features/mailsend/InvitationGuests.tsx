@@ -74,7 +74,7 @@ export function InvitationGuests({ accountId, meetingId, onCancelling }: { accou
       {invited.length > 0 && (
         <>
           <h4>Invités ({invited.length})</h4>
-          <ul className="small">
+          <ul className="small send-mail-guests">
             {invited.map((a) => {
               const r = replies?.replies.find((x) => x.address === a);
               return (
@@ -125,7 +125,7 @@ export function InvitationGuests({ accountId, meetingId, onCancelling }: { accou
         </>
       )}
       {cancelling && invited.length > 0 && (
-        <div role="group" aria-label="Annuler l’invitation">
+        <div role="group" aria-label="Annuler l’invitation" className="send-mail-part">
           <FormField label="Personnes à prévenir" htmlFor={`${uid}-who`} hint="La réunion est retirée de leur agenda. Elle reste dans Project OS.">
             <select id={`${uid}-who`} value={who} onChange={(e) => setWho(e.target.value)}>
               <option value="all">Tous les invités ({invited.length})</option>

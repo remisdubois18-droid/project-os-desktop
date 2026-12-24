@@ -676,6 +676,7 @@ export function DraftEditor({
           <Button onClick={back}>Retour aux méthodes</Button>
           {problems.length > 0 && (
             <Button
+              data-bar-review
               onClick={() => {
                 // La région peut ne pas encore être à l'écran (validation en cours) : le focus est repris au rendu qui la montre.
                 pendingProblemsFocus.current = true;
@@ -686,10 +687,10 @@ export function DraftEditor({
             </Button>
           )}
           <Button disabled={busy || !canUndo(history.current)} aria-label="Annuler la dernière modification" title="Annuler la dernière modification (Ctrl+Z)" onClick={() => stepBack('undo')}>
-            <Sign kind="undo" /> Annuler
+            <Sign kind="undo" /> <span className="studio-bar-word">Annuler</span>
           </Button>
           <Button disabled={busy || !canRedo(history.current)} aria-label="Rétablir la modification annulée" title="Rétablir la modification annulée (Ctrl+Y)" onClick={() => stepBack('redo')}>
-            <Sign kind="redo" /> Rétablir
+            <Sign kind="redo" /> <span className="studio-bar-word">Rétablir</span>
           </Button>
           <span className="sr-only" role="status" data-history-note>
             {historyNote}
@@ -703,15 +704,18 @@ export function DraftEditor({
           <Button variant={dirty ? 'secondary' : 'primary'} disabled={busy} onClick={() => void openPublish()}>
             Publier…
           </Button>
+          {/* Geste rare : dans le menu de la barre, qui tient sur une ligne. */}
           <MenuButton
-            label="…"
+            floating
+            bare
+            label={<Sign kind="more" />}
             ariaLabel="Autres gestes sur ce brouillon"
             testId="draft-more"
             entries={[
               {
-                key: 'archive',
+                key: 'archiver',
                 label: ABANDON_LABEL,
-                ...(busy ? { disabled: 'Un enregistrement est en cours.' } : {}),
+                ...(busy ? { disabled: 'Patientez : un enregistrement est en cours.' } : {}),
                 onSelect: () => {
                   setWork({ error: null });
                   setWindows({ archiveError: null, archiving: true });

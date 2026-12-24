@@ -30,9 +30,10 @@ describe('réglages du Planning', () => {
     for (const t of ['Automatique', 'Par jour', 'Par semaine', 'Par mois', 'Aucun regroupement', 'Responsable', 'Étiquette', 'Colonne']) expect(html).toContain(t);
     expect((html.match(/checked=""/g) ?? []).length).toBe(2);
   });
-  it('un choix de plus par champ « Plusieurs personnes » (D-613)', () => {
+  it('un choix de plus par champ « Plusieurs personnes », dit sur le bouton (D-613)', () => {
     const html = render({ groupBy: 'field:equipe', peopleFields: [{ key: 'field:equipe', label: 'Participants' }] });
     expect((html.match(/type="radio"/g) ?? []).length).toBe(9);
+    expect(html).toContain('Affichage · Participants');
     expect(html).toMatch(/checked=""[^>]*\/><span>Participants/);
   });
   it('une entrée inactive reste focalisable (aria-disabled, jamais disabled), sa raison est un texte visible relié par aria-describedby, jamais un title', () => {
@@ -46,8 +47,9 @@ describe('réglages du Planning', () => {
   it('une région aria-live annonce les changements', () => {
     expect(render({ announcement: 'Échelle du temps : par jour.' })).toMatch(/role="status" aria-live="polite"[^>]*>Échelle du temps : par jour\.</);
   });
-  it('tient dans une seule ligne de réglages (une view-toolbar)', () => {
-    expect((render().match(/view-toolbar/g) ?? []).length).toBe(1);
+  it('tient sous un seul bouton « Affichage », fermé au départ, qui dit les choix faits (D-522)', () => {
+    expect(render()).toMatch(/aria-expanded="false"[^>]*>Affichage<[\s\S]*class="timeline-panel"[^>]*hidden/);
+    expect(render({ scale: 'week', groupBy: 'assignee' })).toContain('Affichage · Par semaine · Responsable');
     expect(controlsSource).not.toMatch(/\(s\)/);
   });
 });

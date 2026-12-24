@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { PAGE_STARTERS } from '../../../core/documents/page-docx';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
+import { Sign } from '../../components/icons';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
@@ -90,7 +91,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
               </span>
             </label>
           ))}
-          {file && (
+          {file ? (
             <label className="page-starter">
               <input type="radio" name="documents-page-starter" value={FILE} checked={starter === FILE} onChange={() => setStarter(FILE)} />
               <span>
@@ -98,10 +99,23 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
                 <span className="small muted">{fileNote(file, title)}</span>
               </span>
             </label>
+          ) : (
+            <button type="button" className="page-starter" disabled={busy} onClick={() => void chooseFile()}>
+              <Sign kind="files" />
+              <span>
+                <strong>Partir d’un fichier…</strong>
+                <span className="small muted">Markdown, texte, page web ou OpenDocument.</span>
+              </span>
+            </button>
           )}
-          <Button size="sm" disabled={busy} onClick={() => void chooseFile()}>{file ? 'Choisir un autre fichier…' : 'Partir d’un fichier…'}</Button>
-          {!file && <span className="small muted">Markdown, texte, page web ou OpenDocument.</span>}
         </fieldset>
+        {file && (
+          <p className="page-starter-other">
+            <Button size="sm" disabled={busy} onClick={() => void chooseFile()}>
+              Choisir un autre fichier…
+            </Button>
+          </p>
+        )}
         {types.length > 1 && (
           <FormField label="Type de document" htmlFor="documents-page-type">
             <select id="documents-page-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>

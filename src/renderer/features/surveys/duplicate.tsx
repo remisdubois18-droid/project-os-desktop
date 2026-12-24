@@ -19,12 +19,12 @@ export function DuplicateDialog({ onChoice, replaceNote }: { replaceNote?: strin
       onClose={() => onChoice(null)}
       footer={
         <>
-          <Button variant="danger" disabled={replaceNote !== undefined} title={replaceNote} onClick={() => onChoice('replace')}>
-            Remplacer la réponse
-          </Button>
-          <Button onClick={() => onChoice('keep')}>Garder les deux</Button>
           <Button onClick={() => onChoice(null)} data-autofocus>
             Annuler l’envoi
+          </Button>
+          <Button onClick={() => onChoice('keep')}>Garder les deux</Button>
+          <Button variant="danger" disabled={replaceNote !== undefined} title={replaceNote} onClick={() => onChoice('replace')}>
+            Remplacer la réponse
           </Button>
         </>
       }

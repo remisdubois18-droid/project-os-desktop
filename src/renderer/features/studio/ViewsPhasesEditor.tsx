@@ -377,11 +377,11 @@ export function PhasesEditor({
   };
   return (
     <div id="studio-phases">
-      <div className="banner banner-info">
+      <p className="muted">
         Étapes : le déroulement des projets de cette méthode. Chaque projet passe d’une étape à la suivante par une décision de jalon (rubrique
         « Étapes et jalons » du projet) ; les éléments attendus, les prérequis de chaque jalon, l’exception justifiée et le jalon de clôture se règlent ici. La
         durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
-      </div>
+      </p>
       <div className="studio-split">
         <nav className="studio-side" aria-label="Étapes et réglages communs">
           {def.phases.length === 0 && <p className="muted">Aucune étape : la méthode n’impose pas de déroulement.</p>}
