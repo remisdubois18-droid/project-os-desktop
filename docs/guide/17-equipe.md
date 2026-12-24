@@ -151,6 +151,9 @@ projet.
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
 dossier ou le serveur, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
+Une longue réception, par exemple à l’entrée dans l’équipe, dit où elle en est. Vous pouvez travailler pendant ce temps, ou fermer
+Project OS : la suite reprend là où elle en est.
+
 Si un projet n’a plus de responsable, vos modifications peuvent y attendre. La même ligne le dit, avec le nom du projet. Elles partent quand un
 administrateur a échangé ou nommé un responsable.
 
@@ -180,6 +183,9 @@ administrateur passe le premier.
 
 Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
 serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
+
+La **taille du dossier** partagé s’affiche au même endroit. Il garde tous les échanges de l’équipe et grandit avec eux. Au-delà de 1 Go,
+vérifiez qu’il reste assez de place sur ce serveur. Rien n’est bloqué.
 
 ## Qui est là, qui modifie cette fiche
 
@@ -275,6 +281,8 @@ fenêtre nomme les personnes concernées avant votre accord :
 
 - **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
 - **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
+  Les fichiers quittent aussi l’endroit où l’équipe échange, à mesure que chaque ordinateur se connecte. Les textes y restent
+  **chiffrés** : Project OS ne les montre plus à personne.
 
 **Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
 ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.

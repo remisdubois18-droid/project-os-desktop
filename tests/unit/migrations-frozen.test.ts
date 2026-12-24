@@ -510,6 +510,8 @@ const INTEGRATED: Record<string, string> = {
   // Équipe : enveloppes gardées pour les redonner (D-533) : table nouvelle, aucune lecture.
   'team.0204_kept': '6e7fc7b73f0557b4fbb4b3f4df79d151505aeb5915c1a577b0c5512cbfb6808c',
   'team.0206_purged_rows': 'd30eaf44a92199e010d404d655b109e18e01ade43de919e61a6867a7fd3e4676',
+  // Équipe : deux index pour qu'un échange ne relise plus tout l'historique (D-532).
+  'team.0205_pace': 'fe54032c9ea122231c7eb215cfc98adb1d0c413a8528e634d55d4d4127d50e86',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   // Équipe : ce qui était tenu d'un ordinateur en apprenant son retrait (D-533) ; colonne vide, aucune lecture.

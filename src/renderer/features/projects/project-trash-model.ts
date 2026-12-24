@@ -82,6 +82,9 @@ export function sharedWarning(reach: SharedReach, gesture: 'delete' | 'erase'): 
         : `${mine ? 'Il y sera effacé aussi' : `Il sera effacé aussi ${alsoAt(reach)}`}, avec tout le travail qui s’y trouve. Personne ne pourra le retrouver, sauf dans une sauvegarde faite avant.`,
   };
 }
+/** Les échanges chiffrés d'un projet partagé restent là où l'équipe échange (D-534, limites). */
+export const ERASE_KEEPS_LOTS =
+  'Ses fichiers quittent aussi l’endroit où l’équipe échange, à mesure que chaque ordinateur se connecte. Ses textes y restent, chiffrés : Project OS ne les montre plus à personne.';
 export const STOP_SHARING_BUTTON = 'Arrêter le partage';
 /** `null` : on ne sait pas encore si la personne peut arrêter le partage. */
 export function stopSharingAdvice(reach: SharedReach): string | null {
