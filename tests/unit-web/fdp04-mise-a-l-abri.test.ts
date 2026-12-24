@@ -6,6 +6,7 @@
 import type { UnsavedAboutRef } from '../../src/core/contracts/api/ui';
 import { describe, expect, it } from 'vitest';
 import type { DirtyGuard } from '../../src/renderer/components/leave-guard';
+import { labelText } from '../../src/renderer/components/typing-fields';
 import { INCOMPLETE_INPUT, nextRank, TypingLedger, type FieldKind, type FieldSaving, type KeptField, type TrackedField } from '../../src/renderer/components/typing-ledger';
 import { shelterTyping, type ShelterSteps } from '../../src/renderer/components/typing-shelter';
 
@@ -315,5 +316,18 @@ describe('déroulé de la mise à l’abri', () => {
     type(s.ledger, new FakeField('Note'), 'À garder');
     expect((await s.run()).answer).toBe('busy');
     expect(s.copies).toEqual([]);
+  });
+});
+
+describe('nom d’un champ dans la copie', () => {
+  type N = { nodeName: string; textContent: string; childNodes: N[] };
+  const words = (textContent: string): N => ({ nodeName: '#text', textContent, childNodes: [] });
+  const el = (nodeName: string, ...childNodes: N[]): N => ({ nodeName, textContent: childNodes.map((c) => c.textContent).join(''), childNodes });
+
+  it('l’étiquette qui contient sa liste ne donne pas les choix de la liste', () => {
+    const list = el('SELECT', el('OPTION', words('Dès que possible')), el('OPTION', words('Ne pas commencer avant le…')));
+    expect(labelText(el('LABEL', words('Contrainte'), list))).toBe('Contrainte');
+    expect(labelText(el('LABEL', el('SPAN', words('Date limite'), el('ABBR', words(' *'))), el('BUTTON', words('?'))))).toBe('Date limite');
+    expect(labelText(null)).toBe('');
   });
 });
