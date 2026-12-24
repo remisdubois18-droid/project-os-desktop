@@ -7,9 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { TeamAct, TeamRow, TeamScope } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
 import { sha256 } from '../../src/backend/util/hash';
-import { teamHere } from '../../src/backend/modules/team/rights/port';
-import { equipe, idDe, membre, partout, refus } from '../helpers/equipe-droits';
-import { creer, echanger, etat, fermerPostes, postes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { teamLawOf } from '../../src/backend/modules/team/rights/law';
+import { provideTeam, teamHere, type TeamHere } from '../../src/backend/modules/team/rights/port';
+import { equipe, idDe, membre, ordinateur, partout, refus, stateOf } from '../helpers/equipe-droits';
+import { creer, echanger, etat, fermerPostes, ouvrir, postes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
 
 afterEach(fermerPostes);
 
@@ -237,4 +238,56 @@ it('deux demandes devenues le même projet : une seule se montre, la même parto
   for (const p of [x.b, x.c, tard]) expect(etat(p, ADMINS), p.nom).toEqual(etat(x.a, ADMINS));
   // Qui a saisi celle qui ne se montre plus le voit dit.
   expect(JSON.stringify((await x.a.app.call('team.review', {})).entries)).toContain('une autre demande est déjà devenue ce projet');
+}, 90_000);
+
+it('un simple membre dit sien l’ordinateur d’une autre : l’effacement de son projet se dit quand même', async () => {
+  const e = await equipe(partout('edit'));
+  for (const p of e.liste) p.changes.forAdmin(() => estAdmin(p));
+  nommer(e.a, e.b, true);
+  echanger(e.liste);
+  suivre([e.a, e.b], ADMINS);
+  const prive = (await e.a.app.call('projects.create', { name: 'Privé', methodKey: 'builtin.simple' })).id;
+  await e.a.app.call('portfolio.recordArbitration', { title: 'Budget', decidedOn: JOUR, decision: 'On garde.', projects: [{ projectId: prive, note: '' }] });
+  echanger(e.liste);
+  e.c.changes.useLaw(regles());
+  e.c.changes.act([{ kind: 'device-add', device: { ...ordinateur(e.a), memberId: membre(e.c) } }]);
+  echanger(e.liste);
+  await e.a.app.call('projects.delete', { id: prive, rev: (await e.a.app.call('projects.get', { id: prive })).project.rev });
+  await e.a.app.call('trash.purgeProject', { projectId: prive, confirmName: 'Privé' });
+  echanger(e.liste);
+  expect((await e.b.app.call('portfolio.arbitrations', {}))[0]!.projects).toEqual([]);
+}, 90_000);
+
+it('un homonyme invité par un administrateur ne récrit ni l’arbitrage ni la décision de l’autre', async () => {
+  const e = await equipe(partout('edit'));
+  for (const p of e.liste) p.changes.forAdmin(() => estAdmin(p));
+  nommer(e.a, e.b, true);
+  echanger(e.liste);
+  const [z] = (await ouvrir([{ nom: 'Ana' }])) as [Poste];
+  provideTeam(z.s, () => ({ state: stateOf(z.changes.teamOps()), memberId: membre(z), deviceId: z.deviceId, stateOf, nextRef: (scope: TeamScope) => ({ deviceId: z.deviceId, seq: 1, scope, teamSeen: z.changes.received().team ?? {} }) }) as unknown as TeamHere);
+  z.changes.useLaw(teamLawOf(z.s));
+  z.changes.forAdmin(() => true);
+  e.b.changes.act([{ kind: 'member-add', member: { id: membre(z), name: 'Ana', personId: null, admin: true } }, { kind: 'device-add', device: ordinateur(z) }]);
+  suivre([e.a, e.b, z], ADMINS);
+  const equipeLots = e.liste.flatMap((p) => p.changes.envelopes('team', 1, 100_000).map((x): Envoi => ({ ...(JSON.parse(x.envelope) as Envoi), sha256: x.sha256 })));
+  echanger([...e.liste, z]);
+  z.recevoir(equipeLots);
+  echanger([...e.liste, z]);
+  // Son lot est daté d'avant la décision d'Ana, et rempli après ; il dit n'avoir rien reçu.
+  z.changes.useLaw(regles());
+  await z.app.call('portfolio.createRequest', { title: 'Prétexte' });
+  const lot = z.envoyer().find((x) => x.header.scope.kind === 'admins')!;
+  const d = await e.a.app.call('portfolio.createRequest', { title: 'Toiture' });
+  await e.a.app.call('portfolio.decideRequest', { id: d.id, rev: d.rev, outcome: 'accepted', note: 'Utile.' });
+  await e.a.app.call('portfolio.recordArbitration', { title: 'Budget', decidedOn: JOUR, decision: 'On garde.', projects: [{ projectId: e.projet, note: '' }] });
+  const vrais = e.a.envoyer();
+  const autre: Record<string, V> = { decision: 'On arrête tout.', outcome: 'rejected' };
+  const rows = vrais.flatMap((l) => l.op.rows).filter((r) => r.kind === 'insert' && ['portfolio_arbitrations', 'portfolio_request_decisions'].includes(r.table)).map((r) => ({ ...r, cells: r.cells.map((c) => (c.column in autre ? { column: c.column, value: autre[c.column]! } : c)) }));
+  expect(rows).toHaveLength(2);
+  e.b.recevoir(vrais);
+  for (const p of [e.a, e.b]) {
+    p.recevoir([{ ...lot, op: { ...lot.op, rows, files: [] }, sha256: sha256(newId()) }]);
+    expect(refus(p), p.nom).toHaveLength(1);
+    expect(p.s.db.get('SELECT decision, outcome FROM portfolio_arbitrations, portfolio_request_decisions'), p.nom).toEqual({ decision: 'On garde.', outcome: 'accepted' });
+  }
 }, 90_000);

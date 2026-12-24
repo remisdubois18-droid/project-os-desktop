@@ -4,13 +4,14 @@
  */
 import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { formatHlc } from '../../src/core/team/hlc';
 import { ADMIN_TABLES } from '../../src/backend/modules/team/changes/admin-scope';
 import { sealOp } from '../../src/backend/modules/team/keys/envelope';
 import { Membership } from '../../src/backend/modules/team/members/membership';
 import { openTeamTransport } from '../../src/backend/modules/team/transport/exchange';
-import { admet, ana, dossier, equipeAssemblee, membre, ordinateur, passage, profil, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, profil, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 
@@ -91,6 +92,42 @@ describe('effacer une copie n’efface pas le projet', () => {
     await tour(ana, bo, ana, bo, ana);
     expect(etat(bo)).toEqual(etat(ana));
     expect(JSON.stringify(etat(ana))).not.toContain('Privé de Bo');
+  }, 120_000);
+
+  it.each(['après son retour', 'pendant son absence'])('une personne retirée puis admise de nouveau efface son projet %s : tous le retirent', async (quand) => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo, true);
+    const id = await projet(bo, 'Privé de Bo');
+    await arbitrer(bo, id);
+    await tour(bo, ana, bo, ana);
+    await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+    await tour(ana);
+    await passage(bo);
+    await passage(bo);
+    if (quand === 'pendant son absence') await effacer(bo, id);
+    await admet(ana, bo, true);
+    await tour(ana, bo, ana, bo, ana, bo);
+    if (quand === 'après son retour') await effacer(bo, id);
+    await tour(bo, ana, bo, ana, bo, ana);
+    expect(etat(bo)).toEqual(etat(ana));
+    expect(JSON.stringify(etat(ana))).not.toContain('Privé de Bo');
+  }, 120_000);
+
+  it('copie reçue par fichier d’un projet d’avant l’équipe, jamais partagé : effacée par l’autre, le projet reste cité', async () => {
+    const [bo, cleo] = [await ordinateur('Bo'), await ordinateur('Cléo')];
+    const id = await projet(bo, 'Ancien de Bo');
+    const filePath = join(env.root, 'copie.posprojet');
+    await bo.call('projectfile.build', { projectId: id, filePath, plain: true });
+    await cleo.call('projectfile.recognize', { filePath, name: 'Bo' });
+    const vu = await cleo.call('projectfile.inspect', { filePath });
+    await cleo.call('projectfile.apply', { filePath, expected: { bodySha256: vu.bodySha256, signerFingerprint: vu.signature.fingerprint! } });
+    await admet(ana, bo, true);
+    await admet(ana, cleo, true);
+    await arbitrer(bo, id);
+    await tour(bo, ana, cleo, bo, ana, cleo);
+    await effacer(cleo, id);
+    await tour(cleo, bo, ana, cleo, bo);
+    for (const o of [ana, bo, cleo]) expect(await cites(o), o.nom).toEqual([id]);
   }, 120_000);
 });
 

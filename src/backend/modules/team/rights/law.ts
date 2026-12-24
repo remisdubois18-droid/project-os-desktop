@@ -110,12 +110,18 @@ class RightsLaw implements TeamLaw {
       return births.get(id)!;
     };
     // Retirée puis admise de nouveau, une personne garde son nom sous une identité neuve : chez les administrateurs, elle redonne ce qu'elle avait fait.
-    const names = lot.scope.kind === 'admins' ? new Map(state.listMembers().map((m) => [m.id, memberNameKey(m.name)])) : null;
-    const isAuthor = (memberId: string): boolean => memberId === lot.memberId || (names !== null && names.get(memberId) === names.get(lot.memberId));
+    // Son retrait, connu de ce lot, le date d'après tout ce que l'autre identité avait écrit : un homonyme ne récrit rien.
+    const isAuthor = (memberId: string): boolean => {
+      if (memberId === lot.memberId) return true;
+      if (lot.scope.kind !== 'admins') return false;
+      const [other, author] = [memberId, lot.memberId].map((id) => state.listMembers().find((m) => m.id === id));
+      if (!other?.removed || !author || memberNameKey(other.name) !== memberNameKey(author.name)) return false;
+      return changes.teamOps().some((op) => op.acts.some((act, i) => act.kind === 'member-remove' && act.memberId === memberId && !state.refusedActs.get(`${op.deviceId} ${op.seq}`)?.includes(i)) && (lot.teamSeen[op.deviceId] ?? 0) >= op.seq);
+    };
     return {
       // Ou par un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
       made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf].some(([deviceId, memberId]) => memberId === lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
-      madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => !isAuthor(memberId) && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
+      madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => isMadeBy(id, deviceId) && !isAuthor(memberId) && isKnownTo(state, lot, deviceId)),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.

@@ -94,7 +94,7 @@ export class Capture {
       const project = String(keyValues(t.key)[0]);
       projectsGone.add(project);
       if (isErasureToTell(this.db, project)) {
-        if (!isWholeHere(this.db, project, this.register.writer()?.memberId ?? null)) copies.add(project);
+        if (!isWholeHere(this.db, this.register.owners(), project, this.register.writer()?.memberId ?? null)) copies.add(project);
         else if (open.admins) out.add(ADMINS, erasedProjectRow(project));
         else noteErasure(this.db, project);
       }

@@ -14,7 +14,8 @@ import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
-import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell } from './admin-scope';
+import { teamHere } from '../rights/port';
+import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell, projectOwners } from './admin-scope';
 import { Arranger, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import { doubtReceived } from '../files/provenance';
@@ -118,6 +119,7 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
+    this.register.owners = () => projectOwners(this.teamOps(), teamHere(s)?.state ?? null);
     this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => {
       try {
         const definition = s.methods.definition(method.key, method.version);
@@ -297,7 +299,7 @@ export class TeamChanges {
     const { db } = this.s;
     const mark = JSON.stringify([db.get('SELECT count(*) AS n FROM team_purged'), db.get("SELECT count(*) AS n, max(rowid) AS last FROM team_ops WHERE scope = 'admins'")]);
     if (mark === this.erasuresTold) return;
-    const due = erasedProjects(db, this.register.writer()?.memberId ?? null).filter((id) => isErasureToTell(db, id));
+    const due = erasedProjects(db, () => this.register.owners()).filter((id) => isErasureToTell(db, id));
     if (due.length > 0) this.s.tx(() => this.writeAll([{ scope: ADMINS, rows: due.map(erasedProjectRow), files: [] }]));
     this.erasuresTold = mark;
   }
