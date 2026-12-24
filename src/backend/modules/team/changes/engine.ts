@@ -633,6 +633,7 @@ export class TeamChanges {
   /** Juge et montre au plus `limit` lignes, ou un seul geste de `only`, en une transaction. Vrai : quelque chose a été jugé. */
   private judgeSome(limit: number, only?: { key: string; deviceId: string }): boolean {
     let judged = 0;
+    let settled = false;
     this.asReceiver(() => {
       const places: Place[] = [];
       for (let moved = true; moved && judged < limit; ) {
@@ -653,8 +654,9 @@ export class TeamChanges {
       if (places.length === 0) return;
       // Une fois par ouverture, tout : une version plus récente de l'application lit peut-être ce que l'ancienne avait mis de côté.
       this.arranger.settle(places, !this.examined);
+      settled = true;
     });
-    this.examined ||= judged > 0;
+    this.examined ||= settled;
     return judged > 0;
   }
 
@@ -882,6 +884,8 @@ export class TeamChanges {
   }
   /** Lignes que cet effacement avait emportées sans les connaître : rien ne les a mises de côté, leur parent ne devait pas revenir. */
   private orphans(scope: string, parents: readonly string[]): Place[] {
+    const project = this.register.scopes().find((x) => x.key === scope)?.project;
+    if (project && parents.includes(project)) return this.s.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope).map((r) => ({ scope, table: r.tbl, key: r.key }));
     const tables = this.catalog.tables.filter((t) => t.references.some((r) => r.required)).map((t) => t.name);
     return parents.flatMap((id) =>
       this.s.db
