@@ -15,7 +15,7 @@ import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValu
 import type { Item, Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
-import { hasItemRight, projectWritable } from '../../../core/domain/project-writable';
+import { canLinkTypes, projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -91,8 +91,7 @@ function AffectsCell({
   const linked = new Set(mine.map((l) => l.toId));
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
   const changeTypes = new Set(ctx.method.definition.objectTypes.filter((t) => t.traits.includes('change')).map((t) => t.key));
-  // Un lien se pose sur ses deux éléments : l'autre doit se modifier aussi.
-  const mayLink = (i: Item | undefined) => !i || hasItemRight(ctx.project, ctx.method.definition, i.typeKey);
+  const mayLink = (i: Item | undefined) => !i || canLinkTypes(ctx.project, ctx.method.definition, row.typeKey, i.typeKey);
   const candidates = ctx.items.filter((i) => mayLink(i) && !changeTypes.has(i.typeKey) && !linked.has(i.id));
   const run = async (f: () => Promise<unknown>, done: string) => {
     setBusy(true);

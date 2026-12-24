@@ -994,7 +994,7 @@ export function ItemEditor({
         )}
       </div>
     </Modal>
-    {item && writable && <ItemLabelsDialog item={item} projectId={projectId} labels={itemLabels} />}
+    {item && writable && <ItemLabelsDialog item={item} projectId={projectId} teamRights={teamRights} labels={itemLabels} />}
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {confirmExit && (
       <ConfirmClose

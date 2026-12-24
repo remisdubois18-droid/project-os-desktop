@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item, Project, ProjectTeamRights } from '../../src/core/contracts/entities';
 import type { DecisionEntry } from '../../src/core/decisions';
-import { teamRightNote } from '../../src/core/domain/project-writable';
+import { canLinkTypes, teamRightNote } from '../../src/core/domain/project-writable';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { TEAM_RUBRICS, type TeamCellRight, type TeamRubric } from '../../src/core/team/profiles';
 import { ToastProvider } from '../../src/renderer/components/toast';
@@ -12,6 +12,8 @@ import { ChangeAction } from '../../src/renderer/features/changes/ChangeFollow';
 import { DecisionDetails } from '../../src/renderer/features/decisions/DecisionFollow';
 import { DeliverablesTab } from '../../src/renderer/features/deliverables/DeliverablesTab';
 import { CalendarView } from '../../src/renderer/features/projects/views/CalendarView';
+import { ArchivePanel } from '../../src/renderer/features/projects/views/KanbanArchivePanel';
+import { KanbanLabelsDialog } from '../../src/renderer/features/projects/views/KanbanLabelsDialog';
 import { KanbanBoardsDialog } from '../../src/renderer/features/projects/views/KanbanBoardsDialog';
 import { KanbanDisplayDialog } from '../../src/renderer/features/projects/views/KanbanDisplayDialog';
 import { KanbanQuickAdd } from '../../src/renderer/features/projects/views/KanbanQuickAdd';
@@ -36,7 +38,7 @@ describe('Kanban', () => {
     draw(
       createElement(KanbanBoardsDialog, {
         ctx: context(team, [], {
-          method: { definition: { ...def, views: [{ ...view, key: 'tableau:b1', label: 'Achats' }] } },
+          method: { definition: { ...def, views: [{ ...view, key: 'tableau:b1', label: 'Achats', own: { id: 'b1', labelId: null } }] } },
           boards: [
             { id: 'b1', viewKey: 'tableau:b1', name: 'Achats', typeKeys: view.typeKeys, labelId: null, retiredAt: null },
             { id: 'b2', viewKey: 'tableau:b2', name: 'Ancien', typeKeys: view.typeKeys, labelId: null, retiredAt: '2026-12-01T00:00:00.000Z' },
@@ -52,6 +54,8 @@ describe('Kanban', () => {
     expect(button(html, 'Remettre')).toMatch(/disabled/);
     expect(button(html, 'Remettre')).toContain(note);
     expect(button(open, 'Remettre')).not.toMatch(/disabled/);
+    expect(button(html, 'Retirer')).toMatch(/disabled/);
+    expect(button(open, 'Retirer')).not.toMatch(/disabled/);
   });
   it('supprimer un affichage gardé est grisé avec sa raison, le renommer reste offert', () => {
     const props = { projectId: 'p1', viewKey: view.key, display: { hidden: [], fields: [], lanes: null, columns: null }, onChange: noop, axes: [], fields: [], sums: [], hasStates: false, views: [{ id: 'v1', name: 'Mien', isDefault: false, config: {} }], config: {}, canSave: true, onApply: noop, onClose: noop } as unknown as ComponentProps<typeof KanbanDisplayDialog>;
@@ -59,6 +63,21 @@ describe('Kanban', () => {
     expect(button(html, 'Supprimer « Mien »')).toMatch(/disabled.*Il manque un droit|Il manque un droit.*disabled/);
     expect(button(html, 'Renommer « Mien »')).not.toMatch(/disabled/);
     expect(button(draw(createElement(KanbanDisplayDialog, props)), 'Supprimer « Mien »')).not.toMatch(/disabled/);
+  });
+  it('étiquettes : en poser demande la carte, les régler demande le Pilotage', () => {
+    const state = { labels: [{ id: 'l1', name: 'Urgent', color: 'bleu' }], assignments: [] };
+    const dialog = (teamRights?: ProjectTeamRights) => draw(createElement(KanbanLabelsDialog, { item: { id: 'i', ref: 'A-1' }, projectId: 'p1', state, canEdit: true, project: { teamRights }, onClose: noop, onState: noop } as unknown as ComponentProps<typeof KanbanLabelsDialog>));
+    expect(button(dialog(), 'label-remove')).not.toMatch(/disabled/);
+    expect(button(dialog(rights({ taches: 'edit' })), 'label-create')).toBe('ABSENT');
+    expect(button(dialog(rights({ taches: 'edit' })), 'label-remove')).toBe('ABSENT');
+    expect(button(dialog(rights({ pilotage: 'edit' })), 'label-create')).not.toBe('ABSENT');
+    expect(button(dialog(rights({ pilotage: 'edit' })), 'label-remove')).toMatch(/disabled/);
+  });
+  it('restaurer une carte archivée est grisé selon son type', () => {
+    const cards = [{ itemId: 'i1', columnId: null, archivedBy: 'Nadia', archivedAt: '2026-12-01T00:00:00.000Z' }];
+    const panel = (note: string | null) => draw(createElement(ArchivePanel, { cards, items: [{ id: 'i1', ref: 'A-1', title: 'Une', typeKey: task.key }], columns: [], ready: true, failed: false, readOnly: false, restoreNote: () => note, onRestore: noop, onClose: noop } as unknown as ComponentProps<typeof ArchivePanel>));
+    expect(button(panel(null), 'archive-restore')).not.toMatch(/disabled/);
+    expect(button(panel('Il manque un droit.'), 'archive-restore')).toMatch(/disabled/);
   });
   it('ajouter une carte ne propose que les types permis', () => {
     const add = (team: ProjectTeamRights | undefined) =>
@@ -87,6 +106,12 @@ describe('calendrier', () => {
 });
 
 describe('livrables, décisions et changements', () => {
+  it('un lien demande les deux éléments, ou un seul avec une réunion', () => {
+    const meeting = typeWith('meeting').key;
+    const may = (team: ProjectTeamRights | undefined, other: string) => canLinkTypes({ teamRights: team }, def, decision.key, other);
+    const only = rights({ decisions: 'edit' });
+    expect([may(undefined, task.key), may(only, task.key), may(only, meeting), may(rights({}), meeting)]).toEqual([true, false, true, false]);
+  });
   it('créer un livrable demande sa rubrique', () => {
     const tab = (team: ProjectTeamRights | undefined) => draw(createElement(DeliverablesTab, { ctx: context(team) }));
     expect(tab(undefined)).toContain('Créer un livrable');
