@@ -1,5 +1,8 @@
 /** Gestes d'une équipe tirés au hasard (D-532, D-542) : chacun passe par la même porte que l'écran. Sans Vitest : un processus à part peut s'en servir. */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { PosError } from '../../src/core/contracts/errors';
+import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -107,9 +110,36 @@ export const GESTES_DU_PORTEFEUILLE: Gestes = [
   }],
 ];
 
-/** Un projet dont la méthode suit les temps, avec deux personnes de plus et leurs premières heures, à viser chaque semaine. */
+/** D-538 : documents et leurs versions, fichiers joints. Leur contenu passe à part : à jouer là où il voyage (`tests/equipe/`). */
+const depose = (p: PosteDeGestes, h: Hasard): string => {
+  const dossier = join(p.s.info.directory, '..', `${p.nom}-depot`);
+  mkdirSync(dossier, { recursive: true });
+  const chemin = join(dossier, `Note ${h.nombre(20)}.txt`);
+  writeFileSync(chemin, `Dépôt ${h.nombre(1e9)} de ${p.nom}`);
+  return chemin;
+};
+const unDocument = (p: PosteDeGestes, h: Hasard, projet: string): string => un<{ id: string }>(p, h, "SELECT id FROM items WHERE project_id = ? AND type_key = 'document' AND deleted_at IS NULL ORDER BY id", projet).id;
+export const GESTES_DE_FICHIERS: Gestes = [
+  [5, 'importer un document', (p, h, projectId) => appel(p, 'documents.importFile', { projectId, typeKey: 'document', title: `Note ${h.nombre(100)} de ${p.nom}`, sourcePath: depose(p, h) })],
+  [30, 'écrire dans un document', async (p, h, projet) => {
+    const documentId = unDocument(p, h, projet);
+    const { path } = (await appel(p, 'documents.pathToOpen', { documentId })) as { path: string };
+    writeFileSync(path, `Texte ${h.nombre(1e9)} de ${p.nom}`);
+    await appel(p, 'documents.syncExternal', { documentId });
+  }],
+  [4, 'garder la version en cours', async (p, h, projet) => {
+    const documentId = unDocument(p, h, projet);
+    const { versions, apart } = (await appel(p, 'documents.get', { documentId })) as { versions: { id: string }[]; apart?: { id: string }[] };
+    const seen = pris(apart).map((v) => v.id);
+    await appel(p, 'documents.keepCurrentVersion', { documentId, versionId: pris(versions.at(-1)).id, seen });
+  }],
+  [8, 'joindre un fichier', (p, h, projet) => appel(p, 'cardfile.add', { itemId: fiche(p, h, projet).id, sourcePath: depose(p, h) })],
+  [3, 'retirer un fichier joint', (p, h, projet) => appel(p, 'cardfile.remove', { id: un<{ id: string }>(p, h, 'SELECT id FROM card_files WHERE project_id = ? ORDER BY id', projet).id })],
+];
+
+/** Un projet dont la méthode suit les temps et a des documents, avec deux personnes de plus et leurs premières heures, à viser chaque semaine. */
 export async function preparerTemps(appeler: (methode: string, params: unknown) => Promise<unknown>): Promise<string> {
-  await appeler('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  await appeler('methods.importDefinition', { definition: withRecommendedDocuments(pilotageSimpleMethod()) });
   const { id: projectId } = (await appeler('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'exemple.simple_pilotage' })) as { id: string };
   const { id: itemId } = (await appeler('items.create', { projectId, typeKey: 'action', title: 'Écrire le cahier des charges' })) as { id: string };
   await appeler('people.add', { name: 'Marie' });
