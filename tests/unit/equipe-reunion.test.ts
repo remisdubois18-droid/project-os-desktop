@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamSeen } from '../../src/core/contracts/team';
 import { compareHlc, formatHlc, initialHlc, parseHlc, receive, tick, type Hlc } from '../../src/core/team/hlc';
-import { beyondCut, readiness, sawOp, viewCell, viewPresence, writeCell, writePresence, type Cell, type CellWrite, type Presence } from '../../src/core/team/merge';
+import { cellFrom, extendSeen, forkedDevices, isWellDated, presenceFrom, readiness, sawOp, viewCell, viewPresence, writeCell, writePresence, type Cell, type CellWrite, type Presence } from '../../src/core/team/merge';
 
 const w = <V>(deviceId: string, seq: number, stamp: string, value: V, seen: TeamSeen = {}): CellWrite<V> => ({ deviceId, seq, stamp, value, seen });
 
@@ -80,11 +80,37 @@ describe('ordre de réception', () => {
     expect(readiness(op, { a: 1, b: 2 }, { a: 1 })).toBe('waiting');
     expect(readiness(op, { a: 1, b: 3 }, {})).toBe('waiting');
   });
-  it('coupure : refuse la suite des seuls ordinateurs visés, tout si rien n’en avait été reçu', () => {
-    expect(beyondCut({ deviceId: 'a', seq: 4 }, new Set(['a']), { a: 4 })).toBe(false);
-    expect(beyondCut({ deviceId: 'a', seq: 5 }, new Set(['a']), { a: 4 })).toBe(true);
-    expect(beyondCut({ deviceId: 'a', seq: 1 }, new Set(['a']), {})).toBe(true);
-    expect(beyondCut({ deviceId: 'b', seq: 9 }, new Set(['a']), {})).toBe(false);
+  it('un lot refusé compte comme reçu : la suite de ceux qui l’avaient vu n’attend pas', () => {
+    const received = { a: 1, b: 3 }; // b:3 reçu, puis refusé
+    expect(readiness(op, received, { a: 1 })).toBe('ready');
+  });
+  it('« seen » n’avance que par le haut', () => {
+    const at = (seq: number, c = 'a') => ({ seq, sha256: c.repeat(64) });
+    expect(extendSeen({ a: 1, b: 2 }, { b: at(3), c: at(1) })).toEqual({ a: 1, b: 3, c: 1 });
+    expect(extendSeen({ a: 1 }, { a: at(1) })).toBeNull();
+  });
+  it('deux contenus sous le même numéro se voient, sauf si le double est écarté ou n’est plus gardé ici', () => {
+    const news = { a: { seq: 1, sha256: 'a'.repeat(64) }, b: { seq: 4, sha256: 'b'.repeat(64) } };
+    const here = (r: { deviceId: string }) => (r.deviceId === 'a' ? 'c'.repeat(64) : undefined);
+    expect(forkedDevices(news, here, () => false)).toEqual(['a']);
+    expect(forkedDevices(news, here, (r) => r.deviceId === 'a')).toEqual([]);
+  });
+  it('un lot antidaté se voit', () => {
+    expect(isWellDated('3', '1', ['2'])).toBe(true);
+    expect(isWellDated('3', null, ['4'])).toBe(false);
+    expect(isWellDated('3', '3', [])).toBe(false);
+  });
+});
+
+describe('un lot refusé après coup', () => {
+  it('la valeur qu’il avait dépassée revient, comme chez ceux qui ne l’ont jamais appliqué', () => {
+    const a1 = w('a', 1, '1', 'Lou');
+    const r8 = w('r', 8, '2', 'Camille', { a: 1 });
+    expect(viewCell(cellFrom([a1, r8]))!.shown).toBe(r8);
+    expect(cellFrom([a1])).toEqual([a1]);
+    const purge = w<Presence>('r', 9, '3', 'purged', { a: 1 });
+    expect(viewPresence(presenceFrom([w<Presence>('a', 1, '1', 'present')]))!.presence).toBe('present');
+    expect(viewPresence(presenceFrom([w<Presence>('a', 1, '1', 'present'), purge]))!.presence).toBe('purged');
   });
 });
 
@@ -115,7 +141,7 @@ describe('plusieurs postes, livraison au hasard', () => {
           if (state === 'waiting') continue;
           this.waiting.splice(this.waiting.indexOf(next), 1);
           if (state === 'already') continue;
-          this.clock = receive(this.clock, parseHlc(next.stamp), now, Number.MAX_SAFE_INTEGER);
+          this.clock = receive(this.clock, parseHlc(next.stamp), now);
           this.apply(next);
           again = true;
         }
@@ -136,6 +162,7 @@ describe('plusieurs postes, livraison au hasard', () => {
     const rnd = random(seed);
     const posts = ['a', 'b', 'c', 'd'].map((id) => new Post(id));
     const mail = posts.map(() => [] as Op[]);
+    const all: Op[] = [];
     let conflicts = 0;
     for (let step = 0; step < 1500; step += 1) {
       const i = Math.floor(rnd() * posts.length);
@@ -143,6 +170,7 @@ describe('plusieurs postes, livraison au hasard', () => {
       if (rnd() < 0.4) {
         const dice = rnd();
         const op = posts[i]!.write(`case-${Math.floor(rnd() * 25)}`, Math.floor(rnd() * 1000), dice < 0.01 ? 'purged' : dice < 0.15 ? 'gone' : 'present', now);
+        all.push(op);
         mail.forEach((box, j) => j !== i && box.push(op));
       } else {
         const box = mail[i]!;
@@ -159,6 +187,17 @@ describe('plusieurs postes, livraison au hasard', () => {
     for (const post of posts) {
       expect(post.waiting).toEqual([]);
       expect(post.state()).toEqual(posts[0]!.state());
+    }
+    // Refuser après coup la fin de « d » : recalculée dans un ordre tiré au hasard, chaque case ne dépend que des lots acceptés.
+    const kept = all.filter((op) => op.deviceId !== 'd' || op.seq <= 20);
+    const cells = (ops: Op[]) => [...new Set(ops.map((op) => op.cell))].sort().map((c) => [c, cellFrom(ops.filter((op) => op.cell === c)).map((x) => [x.deviceId, x.seq])]);
+    expect(cells([...kept].sort(() => rnd() - 0.5))).toEqual(cells(kept));
+    // Chaque valeur gardée n'a été vue par aucune autre écriture acceptée de la case : comparé à la définition, sans `writeCell`.
+    for (const [cell, held] of cells(all) as [string, unknown[]][]) {
+      const writes = all.filter((op) => op.cell === cell);
+      const tops = writes.filter((x) => !writes.some((y) => y !== x && sawOp(y, x)));
+      expect(held).toHaveLength(tops.length);
+      expect(held).toEqual(expect.arrayContaining(tops.map((x) => [x.deviceId, x.seq])));
     }
   });
 
