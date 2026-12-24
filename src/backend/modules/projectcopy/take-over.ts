@@ -104,8 +104,6 @@ const KEY_PROBLEMS: Record<Exclude<KeyFound['kind'], 'ok'>, string> = {
   tooNew: PROJECT_COPY_PHRASES.tooNew,
 };
 
-const ERASED_HERE = `Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir. Ouvrez-le depuis un autre Espace de travail. ${UNCHANGED}`;
-
 const changed = () => new PosError('CONFLICT', `Le dossier ou le projet a changé depuis son ouverture. ${UNCHANGED} Ouvrez de nouveau le dossier.`, { reason: 'changed' });
 const refusedBecause = (cause: ProjectFolderCause, folder: string) => new PosError('NOT_FOUND', `${PROJECT_FOLDER_CAUSES[cause].message} ${UNCHANGED}`, { reason: 'notReachable', cause, folder });
 
@@ -304,7 +302,7 @@ export class ProjectTakeOver {
   private refuseHeld(projectId: string): void {
     const refuse = (message: string) => new PosError('CONFLICT', message, { reason: 'held' });
     if (this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND deleted_at IS NOT NULL', projectId)) throw refuse(PROJECT_FILE_PHRASES.in_trash);
-    if (this.erased(projectId)) throw refuse(ERASED_HERE);
+    if (this.erased(projectId)) throw refuse(PROJECT_FILE_PHRASES.erased_here);
     if (openRelayOf(this.s, projectId)?.role === 'gave') throw refuse(`Ce projet est donné ou prêté à une autre personne. Reprenez d’abord la main dessus. ${UNCHANGED}`);
     if (this.s.handedBack(projectId)) throw refuse(PROJECT_FILE_PHRASES.handed_back_update);
   }

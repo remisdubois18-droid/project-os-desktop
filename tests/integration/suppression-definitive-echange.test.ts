@@ -1,5 +1,6 @@
 /**
- * Suppression définitive et fichiers du projet : ce que l'emprunteur a supprimé pour de bon disparaît aussi chez le prêteur, qui le lit avant.
+ * Suppression définitive et fichiers du projet : ce que l'emprunteur a supprimé pour de bon disparaît aussi chez le prêteur, qui le lit avant ;
+ * un projet supprimé pour de bon ici est dit tel, sans accuser son fichier.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -82,5 +83,23 @@ describe('prêt', () => {
     for (const file of [untold, invented, reused]) await expect(inspectAt(file, paul)).rejects.toMatchObject({ details: { reason: 'hostile' } });
     expect(kit.state(paul)).toBe(before);
     expect((await inspectAt(back, paul)).canApply).toBe(true);
+  });
+});
+
+describe('projet supprimé pour de bon ici', () => {
+  it('son fichier est refusé avec la vraie raison ; il s’ouvre ailleurs', async () => {
+    kit = await relayKit();
+    const { paul, marie } = kit;
+    const file = pathIn(kit, await call(paul.app, 'projectfile.deposit', { projectId: P(), plain: true }));
+    const { project } = await call(paul.app, 'projects.get', { id: P() });
+    await call(paul.app, 'projects.delete', { id: P(), rev: project.rev });
+    await call(paul.app, 'trash.purgeProject', { projectId: P(), confirmName: 'Déménagement' });
+    const before = kit.state(paul);
+    const seen = await inspectAt(file, paul);
+    expect(seen).toMatchObject({ canApply: false, blockers: [{ reason: 'erased_here' }] });
+    expect(seen.blockers[0].message).toMatch(/^Ce projet a été supprimé pour de bon de cet Espace de travail .* Ouvrez-le depuis un autre Espace de travail\./);
+    await expect(takeAt(file, paul, 'je le reprends')).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'erased_here' } });
+    expect(kit.state(paul)).toBe(before);
+    expect((await inspectAt(file, marie)).canApply).toBe(true);
   });
 });
