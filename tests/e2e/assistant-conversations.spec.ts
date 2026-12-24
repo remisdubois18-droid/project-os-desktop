@@ -91,6 +91,16 @@ test('assistant IA : quitter l’écran pendant une réponse lente, revenir, « 
     server.set({ mode: 'ok' });
     await shot(page, 'assistant-conversations-02-arret');
 
+    // La rubrique « Assistant IA » rouvre sur le projet interrogé, avec sa conversation, pas sur « Tous mes projets ».
+    await rubrique(nav, 'Assistant IA');
+    await page.getByRole('radio', { name: 'Un projet' }).check();
+    await expect(conv.locator('[data-turn]')).toHaveCount(2);
+    await rubrique(nav, 'Services d’IA');
+    await expect(conv).toHaveCount(0);
+    await rubrique(nav, 'Assistant IA');
+    await expect(page.getByRole('radio', { name: 'Un projet' })).toBeChecked();
+    await expect(conv.locator('[data-turn]')).toHaveCount(2);
+
     // 3. Rien dans le stockage de la page ; fermer l'Espace de travail oublie la conversation.
     const stored = await page.evaluate(() => JSON.stringify([{ ...globalThis.localStorage }, { ...globalThis.sessionStorage }]));
     expect(stored).not.toContain('relancer');

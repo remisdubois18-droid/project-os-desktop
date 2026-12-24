@@ -21,6 +21,7 @@ import { useNavigation } from '../../shell/navigation';
 import { AssistantConversation } from './AssistantConversation';
 import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
 import { projectAssistantConnections } from './AssistantsTab';
+import { useAskTarget } from './conversation-store';
 import { KeySetup } from './KeySetup';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { assistantsReads } from './reads';
@@ -82,17 +83,17 @@ export const PORTFOLIO_CONSENT_TEXT =
 function AskChooser({ connections, onConsentChanged }: { connections: readonly ProviderConfig[]; onConsentChanged: () => void }) {
   const uid = useId();
   const nav = useNavigation();
-  const [scope, setScope] = useState<'all' | 'one'>('all');
+  const [{ scope }, setTarget] = useAskTarget();
   const portfolio = portfolioConnections(connections);
   return (
     <>
       <fieldset className="assistant-scope" data-assistant-scope>
         <legend>Interroger</legend>
         <label className="checkbox-row">
-          <input type="radio" name={`${uid}-scope`} checked={scope === 'all'} onChange={() => setScope('all')} /> Tous mes projets
+          <input type="radio" name={`${uid}-scope`} checked={scope === 'all'} onChange={() => setTarget({ scope: 'all' })} /> Tous mes projets
         </label>
         <label className="checkbox-row">
-          <input type="radio" name={`${uid}-scope`} checked={scope === 'one'} onChange={() => setScope('one')} /> Un projet
+          <input type="radio" name={`${uid}-scope`} checked={scope === 'one'} onChange={() => setTarget({ scope: 'one' })} /> Un projet
         </label>
       </fieldset>
       {scope === 'one' ? (
@@ -163,7 +164,7 @@ function ProjectChooser({ connections }: { connections: readonly ProviderConfig[
   const uid = useId();
   const nav = useNavigation();
   const projects = useQuery(() => call('projects.list', {}), [], (n) => n.some((x) => x.entityKind === 'project'));
-  const [projectId, setProjectId] = useState('');
+  const [{ projectId }, setTarget] = useAskTarget();
   const list = (projects.data ?? []).filter((p) => p.status === 'active');
   const chosen = list.find((p) => p.id === projectId) ?? list[0] ?? null;
   const detail = useQuery(() => (chosen ? call('projects.get', { id: chosen.id }) : Promise.resolve(null)), [chosen?.id], (n) => n.some((x) => x.entityKind === 'project'));
@@ -174,7 +175,7 @@ function ProjectChooser({ connections }: { connections: readonly ProviderConfig[
       {/* Accepter ici une proposition qui termine une action répétée crée la suivante, comme dans le projet (D-564). */}
       <StatusRepeatWatcher defOf={(id) => (id === detail.data?.project.id ? detail.data.method.definition : null)} />
       <FormField label="Projet" htmlFor={`${uid}-project`}>
-        <select id={`${uid}-project`} value={chosen?.id ?? ''} onChange={(e) => setProjectId(e.target.value)}>
+        <select id={`${uid}-project`} value={chosen?.id ?? ''} onChange={(e) => setTarget({ projectId: e.target.value })}>
           {list.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
