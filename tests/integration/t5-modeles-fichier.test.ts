@@ -72,7 +72,7 @@ describe('fichier du projet (F1A, F1B version 2) et projet supprimé (A5)', () =
     await call(a, 'projectfile.build', { projectId: board.projectId, filePath: out, plain: true });
     const good = readFileSync(out);
     const body = JSON.parse(good.subarray(good.indexOf(10) + 1).toString('utf8'));
-    expect(JSON.parse(good.subarray(0, good.indexOf(10)).toString('utf8')).formatVersion).toBe(2);
+    expect(JSON.parse(good.subarray(0, good.indexOf(10)).toString('utf8')).formatVersion).toBe(3);
     expect(table(body, 'board_card_templates').rows).toHaveLength(2);
     expect(table(body, 'board_card_template_labels').rows).toHaveLength(2);
     expect(table(body, 'board_card_template_entries').rows).toHaveLength(3);
