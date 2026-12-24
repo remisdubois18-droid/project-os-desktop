@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { lisibleClairEtSombre } from './helpers/accessibilite';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -34,7 +35,9 @@ test('plan de l’équipe : une tâche change de personne et de jour, à la sour
   const creer = (projectId: string, title: string, responsable: string, a: number, b: number) => appelPont<Item>(page, 'items.create', { projectId, typeKey: 'action', title, fields: { responsable, debut: j(a), echeance: j(b) } });
   const maquettes = await creer(site, 'Dessiner les maquettes', 'Camille Martin', 7, 9);
   await creer(site, 'Rédiger les textes', 'Nadia Benali', 7, 8);
-  await creer(autre, 'Trier les archives', 'Nadia Benali', 8, 10);
+  // Un parent d'un autre projet résume son sous-élément : il n'est pas compté en plus.
+  const cartons = await creer(autre, 'Préparer les cartons', 'Nadia Benali', 8, 10);
+  await appelPont(page, 'items.create', { projectId: autre, typeKey: 'action', parentId: cartons.id, title: 'Trier les archives', fields: { responsable: 'Nadia Benali', debut: j(8), echeance: j(10) } });
   const lire = async () => (await appelPont<Item>(page, 'items.get', { id: maquettes.id })).fields;
 
   await ouvrirProjet(page, 'Nouveau site');
@@ -69,8 +72,21 @@ test('plan de l’équipe : une tâche change de personne et de jour, à la sour
   });
   await test.step('les autres projets s’ajoutent, sans pouvoir être déplacés d’ici', async () => {
     await page.getByRole('checkbox', { name: 'Autres projets' }).check();
+    await expect(ligne('Nadia Benali').locator('.team-bar.is-other')).toHaveCount(1);
     await expect(ligne('Nadia Benali').locator('.team-bar.is-other')).toContainText('Déménagement : Trier les archives');
     await expect(ligne('Nadia Benali')).toContainText('3 j à plusieurs tâches');
+    await lisibleClairEtSombre(page, 'plan de l’équipe');
+  });
+  await test.step('une tâche qui n’a qu’un début change de personne, sans gagner de date', async () => {
+    const releves = await appelPont<Item>(page, 'items.create', { projectId: site, typeKey: 'action', title: 'Faire les relevés', fields: { responsable: 'Camille Martin', debut: j(7) } });
+    const debut = page.locator(`.team-bar[data-item-ref="${releves.ref}"]`);
+    await debut.focus();
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect.poll(async () => (await appelPont<Item>(page, 'items.get', { id: releves.id })).fields.responsable).toBe('Nadia Benali');
+    expect((await appelPont<Item>(page, 'items.get', { id: releves.id })).fields.echeance ?? null).toBeNull();
+    await expect(debut).toBeFocused();
+    await page.keyboard.press('Alt+ArrowRight');
+    await expect(page.getByTestId('calendar-move')).toContainText('n’a pas de date');
   });
   await app.close();
 });

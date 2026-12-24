@@ -320,7 +320,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     const start = shiftWorkdays(cal, cur.start, k);
     const end = shiftWorkdays(cal, cur.end, k);
     if (start === null || end === null) return 'stop';
-    if (constraintBreach(taskById.get(id)?.constraint ?? null, { start, end }) === 'late') return 'stop';
+    if (constraintBreach(taskById.get(id)?.constraint ?? null, { start, end }, cal) === 'late') return 'stop';
     const plan = planSuccessorShift({
       moved: { id, start, end },
       tasks: [...taskById.values()].map((t) => ({

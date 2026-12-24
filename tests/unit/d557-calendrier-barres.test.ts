@@ -57,5 +57,8 @@ describe('jours à montrer autrement', () => {
       { name: 'Julien Morel', part: true },
     ]);
     expect(dayMark('2029-03-06', team, calendars, people).absent).toEqual([]);
+    // Un jour travaillé par exception au milieu d'une absence : la personne est là.
+    const back = { ...calendars, people: calendars.people.map((p) => ({ ...p, worked: [{ from: '2029-03-07', to: '2029-03-07', part: 'day' as const }] })) };
+    expect(dayMark('2029-03-07', team, back, people).absent.map((a) => a.name)).not.toContain('Nadia Benali');
   });
 });

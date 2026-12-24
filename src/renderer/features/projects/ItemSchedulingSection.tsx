@@ -8,7 +8,7 @@ import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { dateDrivers, type DateDrivers } from '../../../core/domain/date-drivers';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { effectiveTiming, timingLong } from '../../../core/domain/link-timing';
+import { effectiveTiming, timingLong, type TimedTask } from '../../../core/domain/link-timing';
 import { checkScheduling, CONSTRAINT_LABELS, CONSTRAINT_TYPES, needsDate, NO_CONSTRAINT_LABEL, schedulingOf, type ConstraintType, type TaskScheduling } from '../../../core/domain/task-constraint';
 import { planningSpan } from '../../../core/domain/workday-spans';
 import { DEPENDENCY_KIND, timedTaskOf } from '../../../core/portfolio/dependencies';
@@ -24,6 +24,7 @@ export const SCHEDULING_NONE = 'Aucune contrainte, aucune date limite.';
 export const SCHEDULING_EDIT = 'Imposer une date…';
 export const SCHEDULING_WHY = 'Pourquoi cette date ?';
 const SCHEDULING_HINT = 'Enregistrer ne déplace pas la tâche. « Recalculer le planning… » applique ensuite la contrainte, après votre accord.';
+const SCHEDULING_IDLE = 'Cette contrainte n’agit plus : les dates suivent les sous-éléments.';
 const SCHEDULING_PARENT = 'Ses dates suivent ses sous-éléments : seule une date limite se pose ici.';
 
 /** Texte de ce qui est imposé : « Ne pas commencer avant le 04/01/2027. Date limite : 01/02/2027. » */
@@ -39,7 +40,7 @@ const days = (n: number): string => `${n} jour${n > 1 ? 's' : ''} de travail`;
 export function whyLines(d: DateDrivers, s: TaskScheduling): string[] {
   const out: string[] = [];
   for (const l of d.links) {
-    const name = `${l.ref} « ${l.title} »`;
+    const name = `${l.ref} « ${l.title} »${l.via ? `, par ${l.via},` : ''}`;
     const link = l.type === 'fs' && l.lag === 0 ? '' : ` (${timingLong(l.type, l.lag)})`;
     if (l.gap === null) out.push(`${name}${link} n’a pas de dates : ce lien n’est pas compté.`);
     else if (l.gap < 0) out.push(`${name}${link} demande ${days(-l.gap)} de plus : ce lien n’est pas tenu.`);
@@ -61,13 +62,25 @@ async function readWhy(item: Item, def: MethodDefinition, items: readonly Item[]
     loadDueDays(toIsoDate(new Date()), item.projectId),
   ]);
   const byId = new Map(items.map((i) => [i.id, i]));
-  const mine = rowDaysOf(assigneeOf(def, item), daysOf, team ? { calendar: team.calendar, origin: team.origin } : null);
+  const daysFor = (i: Item) => rowDaysOf(assigneeOf(def, i), daysOf, team ? { calendar: team.calendar, origin: team.origin } : null).calendar ?? team?.calendar ?? null;
+  // Un parent est à la période de ses sous-éléments, comme dans le planning.
+  const spanOf = (i: Item): TimedTask | null => {
+    const spans = items.filter((c) => c.parentId === i.id && !c.deletedAt).flatMap((c) => spanOf(c) ?? []);
+    if (spans.length === 0) return timedTaskOf(i, def);
+    return { start: spans.map((x) => x.start).sort()[0]!, end: spans.map((x) => x.end).sort().at(-1)!, milestone: false };
+  };
+  // Les liens « fin → début » et « début → début » d'un parent valent pour ses sous-éléments (D-329).
+  const parents: Item[] = [];
+  for (let p = item.parentId ? byId.get(item.parentId) : undefined; p && !parents.includes(p); p = p.parentId ? byId.get(p.parentId) : undefined) parents.push(p);
   const s = schedulingOf(item);
   const preds = links.flatMap((l) => {
-    const pred = l.fromId === item.id && l.toId ? byId.get(l.toId) : undefined;
-    return pred && !pred.deletedAt ? [{ ref: pred.ref, title: pred.title, span: timedTaskOf(pred, def), ...effectiveTiming({ type: l.dependencyType, lag: l.lagDays }) }] : [];
+    const via = parents.find((p) => p.id === l.fromId);
+    const pred = (l.fromId === item.id || via) && l.toId ? byId.get(l.toId) : undefined;
+    const timing = effectiveTiming({ type: l.dependencyType, lag: l.lagDays });
+    if (!pred || pred.deletedAt || (via && timing.type !== 'fs' && timing.type !== 'ss')) return [];
+    return [{ ref: pred.ref, title: pred.title, span: spanOf(pred), calendar: daysFor(pred), ...timing, ...(via ? { via: via.ref } : {}) }];
   });
-  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: mine.calendar ?? team?.calendar ?? null }), s);
+  return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: daysFor(item) }), s);
 }
 
 export function ItemSchedulingSection({ item, def, items }: { item: Item; def: MethodDefinition; items: readonly Item[] }) {
@@ -106,6 +119,14 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
       <p className="small" data-testid="item-scheduling-value">
         {schedulingSummary(now)}
       </p>
+      {parent && now.constraint && (
+        <p className="small">
+          {SCHEDULING_IDLE}{' '}
+          <button type="button" className="btn btn-link btn-sm" disabled={busy} onClick={() => void act(async () => void (await call('items.setScheduling', { id: item.id, constraint: null, deadline: now.deadline })))}>
+            Retirer la contrainte
+          </button>
+        </p>
+      )}
       {draft === null ? (
         <p className="item-scheduling-actions">
           {!item.deletedAt && (
@@ -143,7 +164,7 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
               </select>
             </label>
           )}
-          {draft.type !== '' && needsDate(draft.type) && (
+          {!parent && draft.type !== '' && needsDate(draft.type) && (
             <label className="field">
               Date de la contrainte
               <input type="date" min="2000-01-01" max="2999-12-31" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />

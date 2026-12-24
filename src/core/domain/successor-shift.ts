@@ -22,7 +22,8 @@ import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyT
 import { constraintBreach, isCeiling, type TaskConstraint } from './task-constraint';
 import type { WorkCalendar } from './workdays';
 
-const isCeilingBroken = (c: TaskConstraint | null | undefined, span: { start: string; end: string }): boolean => !!c && isCeiling(c.type) && constraintBreach(c, span) === 'late';
+const isCeilingBroken = (c: TaskConstraint | null | undefined, span: { start: string; end: string }, cal: WorkCalendar): boolean =>
+  !!c && isCeiling(c.type) && constraintBreach(c, span, cal) === 'late';
 
 /** Borne d'un geste (fiche GANTT-LIENS) : au-delà, rien n'est écrit et la phrase le dit. */
 export const SHIFT_MAX = 200;
@@ -177,7 +178,7 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
       if (k > 0) {
         const next = shifted(calOf(id), dates.get(id)!, k);
         if (next === null) keep(id, 'out_of_range');
-        else if (isCeilingBroken(byId.get(id)?.constraint, next)) keep(id, 'constraint');
+        else if (isCeilingBroken(byId.get(id)?.constraint, next, calOf(id))) keep(id, 'constraint');
         else {
           dates.set(id, next);
           changed.add(id);

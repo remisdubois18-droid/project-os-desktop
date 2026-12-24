@@ -217,7 +217,8 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   const cpmTasks: GanttModel['cpmTasks'] = [];
   for (const item of a.viewItems) {
     const span0 = planningSpan(a.def, item);
-    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), ...(item.constraintType ? { constraint: schedulingOf(item).constraint! } : {}) });
+    planTasks.push({ id: item.id, start: span0?.start ?? null, end: span0?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), category: stateCategory(a.def, item.typeKey, item.state), // Un parent suit ses sous-éléments : sa contrainte, posée avant qu'il en ait, n'agit plus.
+      ...(item.constraintType && !tree.byId.get(item.id)?.children.length ? { constraint: schedulingOf(item).constraint! } : {}) });
     if (stateCategory(a.def, item.typeKey, item.state) === 'cancelled') {
       cancelled.add(item.id);
       continue;

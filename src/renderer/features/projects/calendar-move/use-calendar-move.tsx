@@ -64,8 +64,8 @@ export interface CalendarMove {
   can: boolean;
   /** Dit un changement fait par la vue (élément ajouté), avec son « Annuler » (D-557). */
   tell: (text: string, undo: GanttUndo | null) => void;
-  /** Pose un élément à une date, et chez une personne si `person` est donné ; même écriture, même « Annuler ». */
-  place: (id: string, target: string, byKeyboard: boolean, person?: string | null) => void;
+  /** Décale un élément de `days` jours du calendrier, et le pose chez une personne si `person` est donné ; même écriture, même « Annuler ». */
+  place: (id: string, days: number, byKeyboard: boolean, person?: string | null) => void;
   create: (payload: Parameters<typeof createItem>[1]) => ReturnType<typeof createItem>;
 }
 
@@ -146,7 +146,7 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
   };
 
   /** `person` : responsable à écrire avec la date (plan de l'équipe, D-558) ; absent : il ne change pas. */
-  const move = (id: string, target: string, byKeyboard: boolean, person?: string | null) => {
+  const move = (id: string, target: string | null, byKeyboard: boolean, person?: string | null) => {
     if (busyRef.current) return say(G.BUSY);
     if (!can) return refusal ? say(refusal) : undefined;
     const item = currentItem(id);
@@ -157,14 +157,15 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
     const personFields: Record<string, string | null> = changes ? { [personKey!]: person } : {};
     const personBefore: Record<string, string | null> = changes ? { [personKey!]: assigneeOf(def, item) } : {};
     const days = daysOf({ ...item, fields: { ...item.fields, ...personFields } });
-    const plan = planCalendarMove(def, item, target, days.calendar);
-    if (!plan.ok) {
-      if (plan.why !== null) return say(plan.why);
+    // Sans date montrée (une tâche qui n'a qu'un début) : seule la personne change.
+    const plan = target === null ? ({ ok: false, why: changes ? null : M.NO_DATE } as const) : planCalendarMove(def, item, target, days.calendar);
+    if (!plan.ok || target === null) {
+      if (!plan.ok && plan.why !== null) return say(plan.why);
       if (!changes) return undefined;
       return void run(async () => {
         const r = await writeDates(gcall, item, personFields, personBefore, keep);
         if (!r.ok) return G.announceFailed(r.why);
-        if (byKeyboard) focusAfter.current = { ref: item.ref, iso: target, person };
+        if (byKeyboard) focusAfter.current = { ref: item.ref, iso: target ?? '', person };
         return { text: G.announcePerson(item.ref, person), undo: r.value, push: null };
       });
     }
@@ -186,6 +187,13 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
       parts.push(...report.parts);
       return { text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null };
     });
+  };
+
+  /** L'écart part de la date du dernier enregistrement : deux gestes rapides s'ajoutent, même avant la relecture de la liste. */
+  const place: CalendarMove['place'] = (id, byDays, byKeyboard, person) => {
+    const item = currentItem(id);
+    const shown = item && (item.fields[shownDateKey(def, item) ?? ''] as string | undefined);
+    move(id, shown ? shiftDays(shown, byDays) : null, byKeyboard, person);
   };
 
   /** « Repousser les suivantes » : plan refait sur les dates fraîches ; le geste et les suivantes ne font plus qu'un « Annuler ». */
@@ -305,5 +313,5 @@ export function useCalendarMove(ctx: ProjectContext, hint: string = M.HINT): Cal
       )}
     </div>
   );
-  return { cellProps, chipProps, bar, can, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place: move, create: (payload) => createItem(gcall, payload) };
+  return { cellProps, chipProps, bar, can, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, create: (payload) => createItem(gcall, payload) };
 }

@@ -19,7 +19,10 @@ export async function readOtherTasks(projectId: string): Promise<OtherTask[]> {
     projects.map(async (p) => {
       const [detail, items] = await Promise.all([call('projects.get', { id: p.id }), call('items.list', { projectId: p.id })]);
       const def = detail.method.definition;
+      // Un parent résume ses sous-éléments : le compter en plus d'eux doublerait la charge.
+      const parents = new Set(items.map((i) => i.parentId).filter(Boolean));
       return items.flatMap((i): OtherTask[] => {
+        if (parents.has(i.id)) return [];
         const person = assigneeOf(def, i);
         const span = planningSpan(def, i);
         const category = stateCategory(def, i.typeKey, i.state);
