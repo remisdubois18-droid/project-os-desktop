@@ -38,7 +38,8 @@ import { redactionName } from '../../../core/documents/missing-marker';
 import { isRedactionMissing } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
-import { openedNotice, useOpenedDocuments } from './opened-documents';
+import { useOpenedDocuments } from './opened-documents';
+import { openedNotice } from './opened-texts';
 import { useOpenSheet } from '../../components/open-sheets';
 import { CardComments, versionTopic } from '../projects/CardComments';
 // D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.

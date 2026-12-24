@@ -29,7 +29,8 @@ import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
 import { NewPageDialog } from './NewPageDialog';
 import { MOTS } from './mots-modeles';
-import { openedLabel, useOpenedDocuments } from './opened-documents';
+import { useOpenedDocuments } from './opened-documents';
+import { openedLabel } from './opened-texts';
 import './documents-frise.css';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 
