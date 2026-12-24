@@ -255,3 +255,6 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-605 | Kanban : annuler un déplacement, dix au plus | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-605.md) |
 | D-606 | Kanban : tableaux ajoutés à un projet, dix au plus | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-606.md) |
 | D-607 | Kanban : fond de tableau écarté, contraire aux règles d'apparence du propriétaire | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-607.md) |
+| D-608 | Documents : images, alignement et couleurs dans la page Word | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-608.md) |
+| D-609 | Documents : partir d'une page web ou d'un fichier OpenDocument, ce qui n'est pas repris étant dit avant | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-609.md) |
+| D-610 | Visas : relecteurs consultés l'un après l'autre | Demande du propriétaire (« compléter »), forme choisie par la session, 2026-12-24. [détail](decisions/D-610.md) |

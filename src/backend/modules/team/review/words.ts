@@ -101,7 +101,7 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   board_views: { config: 'Réglages de l’affichage' },
   checklist_items: { list_id: 'Liste', done: 'Case cochée' },
   communications: { body: 'Message' },
-  doc_review_circuits: { state: 'État du circuit' },
+  doc_review_circuits: { state: 'État du circuit', in_turn: 'Relecteurs l’un après l’autre' },
   document_shelves: { folder_id: 'Dossier' },
   document_folders: { parent_id: 'Rangé dans' },
   flow_runs: { flow: 'Automatisme', flow_name: 'Automatisme', item: 'Fiche', status: 'Résultat', detail: 'Détail' },
@@ -230,5 +230,5 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'timesheets_visas.state': { approved: 'Visé', refused: 'Refusé' },
 };
 /** Colonnes de 0 et de 1. */
-const YES_NO = new Set(['hidden', 'is_default', 'follows_status', 'enabled', 'paused', 'done', 'uncertain', 'alsace_moselle', 'inscribed']);
+const YES_NO = new Set(['hidden', 'is_default', 'follows_status', 'enabled', 'paused', 'done', 'uncertain', 'alsace_moselle', 'inscribed', 'in_turn']);
 export const codeWord = (table: string, column: string, value: string | number): string | null => (YES_NO.has(column) ? (Number(value) === 1 ? 'Oui' : 'Non') : (CODE_WORDS[`${table}.${column}`]?.[String(value)] ?? null));
