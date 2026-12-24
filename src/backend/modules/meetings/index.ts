@@ -8,7 +8,7 @@ import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
-import { exportMinutes, minutesFile } from './minutes-export';
+import { exportMinutes, minutesFile, olderMinutesFile } from './minutes-export';
 import { attachmentPlace, attachmentSource } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { onShares, shareRootOf, withShareScope } from '../../workspace/share-run';
@@ -104,6 +104,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.validateConfig': (p) => ({ issues: validateMeetingsConfig(p.block).issues }),
     'meetings.examples': () => exampleMeetingsConfig(),
     'meetings.list': (p) => m().list(p.projectId),
+    'meetings.hours': (p) => m().hours(p.projectId),
     'meetings.get': (p) => onShares(ctx.requireSession(), () => m().get(p.meetingId)),
     'meetings.schedule': (p) => m().schedule(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
@@ -123,8 +124,9 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.updateFollowing': (p) => m().updateFollowing(p),
     'meetings.removeFollowing': (p) => m().removeFollowing(p.meetingId),
     'meetings.followUps': (p) => m().followUps(p.projectId),
+    'meetings.names': (p) => m().names(p.projectId),
     'meetings.removeAgendaPoint': (p) => m().removeAgendaPoint(p.id),
-    'meetings.addParticipant': (p) => m().addParticipant(p),
+    'meetings.addParticipant': (p) => m().enterParticipant(p),
     'meetings.updateParticipant': (p) => m().updateParticipant(p),
     'meetings.removeParticipant': (p) => m().removeParticipant(p.id),
     'meetings.addAttachment': (p) => m().addAttachment(p),
@@ -207,10 +209,8 @@ export const meetingsModule: BackendModule = {
             projectId,
           )
           .map((m) => ({ id: m.id, meetingId: m.meetingId, wanted: folderFileName(m, `Compte rendu v${m.version}.docx`) })),
-      minutesContent: (id) => {
-        const row = db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!;
-        return minutesFile(db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', row.meeting_id)!, toVersion(row));
-      },
+      minutesContent: (id) => minutesFile(session, toVersion(db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
+      minutesOlderContent: (id) => olderMinutesFile(session, toVersion(db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
     });
   },
   /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */

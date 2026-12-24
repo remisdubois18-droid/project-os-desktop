@@ -156,7 +156,7 @@ export class PetitElement extends PetitNode {
       const classes = [...one.replace(/\[[^\]]*\]/g, '').matchAll(/\.([\w-]+)/g)].map((m) => m[1]!);
       const attributes = [...one.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)];
       const own = (this.getAttribute('class') ?? '').split(' ');
-      return (!tag || tag.toUpperCase() === this.tagName) && classes.every((c) => own.includes(c)) && attributes.every(([, k, v]) => (v === undefined ? this.hasAttribute(k!) : this.getAttribute(k!) === v));
+      return (!/:disabled/.test(one) || this.disabled) && (!tag || tag.toUpperCase() === this.tagName) && classes.every((c) => own.includes(c)) && attributes.every(([, k, v]) => (v === undefined ? this.hasAttribute(k!) : this.getAttribute(k!) === v));
     });
   }
   closest(selector: string): PetitElement | null {

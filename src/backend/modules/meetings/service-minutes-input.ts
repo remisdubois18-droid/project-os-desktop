@@ -10,6 +10,7 @@ import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { dayStateChanges, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
+import { notedParticipants } from '../../../core/meetings/noted-participants';
 import { effectiveMinutesMode, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { sha256 } from '../../util/hash';
@@ -330,6 +331,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     const resultItems = this.resultItemsOf(proposals);
     const lifts = this.agendaLifts(c);
     const decidedHere = this.decidedHereOf(c, resultItems);
+    const participants = this.participants(meetingId);
+    const noted = notedParticipants(findType(c.def, c.meeting.typeKey), c.meeting.fields, participants);
     const dayItems = this.dayItems(meetingId)?.sections ?? null;
     // Mandat D-288, suites-cr (relances 2 et 3, D-311) : avant la version 1, les sections « éléments » lisent les éléments tels
     // qu'au jour de la réunion (titre, état, champs ; supprimés depuis compris), jamais tels qu'au moment de la publication ;
@@ -342,7 +345,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       meetingType,
       meeting: c.meeting,
       agenda: this.agenda(meetingId),
-      participants: this.participants(meetingId),
+      participants,
+      ...(noted ? { notedParticipants: noted } : {}),
       generalNotes,
       proposals,
       resultItems: rebuilt?.resultItems ?? resultItems,

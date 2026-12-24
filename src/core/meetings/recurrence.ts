@@ -4,6 +4,8 @@
  */
 import type { MeetingRepeat } from '../contracts/api/meetings';
 import { addDays, formatDateFr, isIsoDate } from '../domain/dates';
+import { shiftWorkdays } from '../domain/link-timing';
+import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../domain/workdays';
 
 /** Au plus autant de réunions dans une série (un an chaque semaine, avec une marge). */
 export const SERIES_MAX = 60;
@@ -19,10 +21,9 @@ export function weekdayRank(date: string): number {
   return rank === 5 ? -1 : rank;
 }
 
-/** Date de la n-ième réunion après `first` (n = 0 : la première). */
+/** Date de la n-ième réunion après `first` (n = 0 : la première). Le rythme « jour de travail » se compte dans `seriesDates`. */
 function occurrence(first: string, repeat: MeetingRepeat, n: number): string {
   const step = n * repeat.interval;
-  if (repeat.unit === 'day') return addDays(first, step);
   if (repeat.unit === 'week') return addDays(first, step * 7);
   const y = Number(first.slice(0, 4));
   const m = Number(first.slice(5, 7)) - 1 + step;
@@ -53,13 +54,25 @@ export function patternDate(date: string, origin: string | null | undefined, uni
 /**
  * Dates de la série, la première comprise : au plus `count` réunions, et jamais après `until`. Sans l'un ni l'autre, ou sur une date
  * invalide : la première seule. `origin` : première date d'une série que l'on prolonge (voir `patternDate`).
+ *
+ * `calendar` : jours de travail du projet, nécessaires au rythme « chaque jour de travail » (ni samedi, ni dimanche, ni jour fermé ou férié
+ * selon le réglage de l'équipe). Sans eux, la première seule : aucune date n'est devinée. La première reste celle qui a été choisie.
  */
-export function seriesDates(first: string, repeat: MeetingRepeat, origin?: string | null): string[] {
+export function seriesDates(first: string, repeat: MeetingRepeat, origin?: string | null, calendar?: WorkCalendar | null): string[] {
   if (!isIsoDate(first)) return [];
   const from = patternDate(first, origin, repeat.unit);
   const skipped = from === first ? 0 : monthsBetween(from, first);
   const max = Math.min(repeat.count ?? (repeat.until ? SERIES_MAX : 1), SERIES_MAX);
   const out: string[] = [];
+  if (repeat.unit === 'day') {
+    out.push(first);
+    while (calendar && out.length < max) {
+      const next = shiftWorkdays(calendar, out.at(-1)!, repeat.interval);
+      if (next === null || (repeat.until && next > repeat.until)) break;
+      out.push(next);
+    }
+    return out;
+  }
   for (let n = 0; n < max; n++) {
     const d = skipped ? occurrence(from, { unit: repeat.unit, interval: 1 }, skipped + n * repeat.interval) : occurrence(first, repeat, n);
     if (repeat.until && d > repeat.until) break;
@@ -68,11 +81,16 @@ export function seriesDates(first: string, repeat: MeetingRepeat, origin?: strin
   return out.length ? out : [first];
 }
 
+/** Dates qui tombent un jour non travaillé du projet, à annoncer avant de créer la série. Hors de 2000 à 2999 (année en cours de frappe) : non jugées. */
+export function nonWorkedDates(dates: readonly string[], calendar: WorkCalendar): string[] {
+  return dates.filter((d) => d >= MIN_DATE && d <= MAX_DATE && !isWorkday(calendar, d));
+}
+
 /** « chaque semaine, le mardi », « tous les 2 mois, le dernier vendredi ». */
 export function repeatWords(first: string, repeat: Pick<MeetingRepeat, 'unit' | 'interval'>): string {
   const n = repeat.interval;
   const day = WEEKDAYS[weekdayOf(first)]!;
-  if (repeat.unit === 'day') return n === 1 ? 'chaque jour' : `tous les ${n} jours`;
+  if (repeat.unit === 'day') return n === 1 ? 'chaque jour de travail' : `tous les ${n} jours de travail`;
   if (repeat.unit === 'week') return `${n === 1 ? 'chaque semaine' : `toutes les ${n} semaines`}, le ${day}`;
   const every = n === 1 ? 'chaque mois' : `tous les ${n} mois`;
   if (repeat.unit === 'month') return `${every}, le ${Number(first.slice(8, 10)) === 1 ? '1er' : Number(first.slice(8, 10))}`;

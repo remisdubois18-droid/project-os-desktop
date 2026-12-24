@@ -121,7 +121,7 @@ export function ConnectorsPage() {
             </p>
           </MoreHelp>
         </div>
-        <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
+        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setMode({ kind: 'new' })}>
           Nouvelle connexion
         </Button>
       </header>

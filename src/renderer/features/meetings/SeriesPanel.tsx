@@ -9,14 +9,15 @@ import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { timerWarning } from '../projects/time/StopTimer';
-import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, type RepeatChoice } from './RepeatFields';
+import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, useWorkdays, type RepeatChoice } from './RepeatFields';
 import './agenda.css';
 
 function RepeatDialog({ detail, onClose }: { detail: MeetingDetail; onClose: () => void }) {
   const [choice, setChoice] = useState<RepeatChoice>({ ...NO_REPEAT, rhythm: rhythmOf(detail.series) });
   const { run, error, busy } = useRunner();
   const date = detail.date ?? '';
-  const repeat = repeatToSend(choice, date, detail.series?.origin);
+  const workdays = useWorkdays(detail.meeting.projectId);
+  const repeat = repeatToSend(choice, date, detail.series?.origin, workdays.calendar);
   const submit = async () => {
     if (!repeat) return;
     if (await run(() => call('meetings.repeat', { meetingId: detail.meeting.id, repeat }), (r) => plural(r.created, 'réunion créée', 'réunions créées'))) onClose();
@@ -36,7 +37,7 @@ function RepeatDialog({ detail, onClose }: { detail: MeetingDetail; onClose: () 
     >
       <ErrorBanner error={error} />
       <p className="small">Chaque réunion reprend le titre, les heures, le lien, les participants et les points libres de celle-ci. Les notes ne sont pas reprises.</p>
-      <RepeatFields idPrefix="meetings-repeat" date={date} origin={detail.series?.origin ?? null} choice={choice} onChange={setChoice} optional={false} />
+      <RepeatFields idPrefix="meetings-repeat" date={date} origin={detail.series?.origin ?? null} choice={choice} onChange={setChoice} optional={false} workdays={workdays} />
     </Modal>
   );
 }
@@ -96,12 +97,20 @@ function FollowingDialog({ detail, count, onClose }: { detail: MeetingDetail; co
         ))}
       </fieldset>
       <div className="form-field">
-        <label htmlFor="meetings-shift">Décaler les dates (en jours, facultatif)</label>
+        <label htmlFor="meetings-shift">{detail.series?.unit === 'day' ? 'Décaler les dates (en jours de travail, facultatif)' : 'Décaler les dates (en jours, facultatif)'}</label>
         <input id="meetings-shift" type="number" min={-60} max={60} value={shift} onChange={(e) => setShift(e.target.value)} aria-invalid={valid ? undefined : true} />
       </div>
     </Modal>
   );
 }
+
+/** Ce que fait « Arrêter la série » ; les cas gardés sont ceux de `removeFollowing` (service des réunions). */
+export const stopSeriesWords = (next: number): string =>
+  [
+    `${plural(next, 'réunion suivante part à la corbeille, sauf si elle a déjà un contenu à garder', 'réunions suivantes partent à la corbeille, sauf celles qui ont déjà un contenu à garder')}.`,
+    'Est gardée une réunion qui a des notes, même privées, une pièce jointe, une proposition, un enregistrement ou un compte rendu.',
+    'Est aussi gardée celle dont un point est traité, reporté, incertain, repris d’une autre réunion ou lié à un élément du projet.',
+  ].join('\n');
 
 export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?: ((meetingId: string) => void) | undefined }) {
   const [dialog, setDialog] = useState<'repeat' | 'following' | null>(null);
@@ -115,14 +124,14 @@ export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?
   const stop = async () => {
     const ok = await askConfirm({
       title: 'Arrêter la série ?',
-      message: `${plural(next.length, 'réunion suivante part', 'réunions suivantes partent')} à la corbeille. Celles où il y a déjà des notes, un enregistrement ou un compte rendu sont gardées.${await timerWarning({ itemIds: next.map((m) => m.id) }, 'ces réunions supprimées')}`,
+      message: `${stopSeriesWords(next.length)}${await timerWarning({ itemIds: next.map((m) => m.id) }, 'ces réunions supprimées')}`,
       confirmLabel: 'Mettre à la corbeille',
       cancelLabel: 'Garder la série',
     });
     if (!ok) return;
     void run(
       () => call('meetings.removeFollowing', { meetingId: detail.meeting.id }),
-      (r) => `${plural(r.removed, 'réunion mise à la corbeille', 'réunions mises à la corbeille', 'Aucune réunion mise à la corbeille')}${r.kept ? ` ; ${plural(r.kept, 'réunion gardée', 'réunions gardées')} car on y a déjà écrit` : ''}`,
+      (r) => `${plural(r.removed, 'réunion mise à la corbeille', 'réunions mises à la corbeille', 'Aucune réunion mise à la corbeille')}${r.kept ? ` ; ${plural(r.kept, 'réunion gardée, qui a déjà un contenu', 'réunions gardées, qui ont déjà un contenu')}` : ''}`,
     );
   };
 

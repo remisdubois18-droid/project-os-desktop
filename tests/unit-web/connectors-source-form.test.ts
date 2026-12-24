@@ -54,7 +54,7 @@ const entry = (over: Partial<ConnectorCatalogEntry> = {}): ConnectorCatalogEntry
   status: 'simulated',
   evidence: null,
   descriptor: { id: 'essai-tickets', version: 1 },
-  statusLabel: 'testé sur serveur simulé',
+  statusLabel: 'à essayer avec votre compte',
   activatable: true,
   ...over,
 });

@@ -47,7 +47,7 @@ function world(w: W): Fn {
       case 'projects.get':
         return { project: { id: 'a' }, method: { definition: simpleMethod } };
       case 'items.list':
-        return [item('1'), item('2'), item('3'), item('4', { deletedAt: 't' })];
+        return [...['1', '2', '3'].map((id) => item(id)), item('4', { deletedAt: 't' })];
       case 'checklist.counts':
         if (w.countsFail) throw new Error('boom');
         return { projectId: 'a', counts: w.counts ?? {} };

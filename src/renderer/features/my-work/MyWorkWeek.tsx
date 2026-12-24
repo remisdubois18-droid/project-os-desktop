@@ -4,7 +4,9 @@
  */
 import { useId, useState } from 'react';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
+import { compareSummaries } from '../../../core/meetings/order';
 import { dayInWords, weekdayOf } from '../../components/dates';
+import { MeetingTime } from '../../components/MeetingTime';
 import { plural } from '../../components/text';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { weekDays, workRows, type MyWork, type MyWorkRow, type ProjectWork } from './data';
@@ -16,9 +18,12 @@ export interface WeekDay {
   off: boolean;
 }
 
+/** Réunions de la semaine de tous les projets, dans l'ordre commun : date, heure de début, référence. */
+export const weekMeetings = (w: MyWork): WeekDay['meetings'] => w.projects.flatMap((p) => p.meetings.map((m) => ({ p, m }))).sort((a, b) => compareSummaries(a.m, b.m));
+
 export function weekOf(w: MyWork, show: { due: boolean; meetings: boolean }): WeekDay[] {
   const due = show.due ? workRows(w, 'week') : [];
-  const meetings = show.meetings ? w.projects.flatMap((p) => p.meetings.map((m) => ({ p, m }))) : [];
+  const meetings = show.meetings ? weekMeetings(w) : [];
   return weekDays(w.today).map((date) => ({
     date,
     due: due.filter(({ e }) => e.date === date),
@@ -82,6 +87,7 @@ export function WeekStrip({
               {open.meetings.map(({ p, m }) => (
                 <li key={m.item.id} className="cockpit-entry">
                   <button type="button" className="link-button" onClick={() => onMeeting(p.project.id, m.item.id)}>
+                    <MeetingTime hours={m.hours} />
                     <span className="ref">{qualifiedRef(p.project, m.item.ref)}</span> {m.item.title}
                   </button>
                   <span className="small muted">Réunion · {p.project.name}</span>

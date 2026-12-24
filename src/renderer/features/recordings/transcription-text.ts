@@ -3,6 +3,7 @@
  * Mots du glossaire : « poste » (jamais « machine » ou « ordinateur »), « rubrique » (jamais « section »). Les noms du
  * moteur (`sherpa-onnx`, `Whisper`, `ONNX`) n'apparaissent que dans les blocs repliés « Détails techniques ».
  */
+import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 
 export const DEFAULT_LANGUAGE = 'fr';
 
@@ -27,6 +28,19 @@ export const REVIEW_SENTENCE = 'Relisez le texte : une transcription automatique
 export const EMPTY_RESULT = 'Aucune parole n’a été reconnue dans cet enregistrement. Vérifiez que le son est audible, puis recommencez, éventuellement avec une autre langue.';
 
 export const ONLINE_CANNOT_CANCEL = 'Un service en ligne ne peut pas être arrêté une fois l’envoi parti.';
+
+/** Limite d'un service en ligne, dite avant d'enregistrer ou d'importer (G-reunions-5) ; le moteur du poste n'envoie rien. */
+const ONLINE_MAX_MB = TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024;
+export const ONLINE_LIMIT_NOTE = `Un service de transcription en ligne accepte ${ONLINE_MAX_MB} Mo au plus. La transcription sur ce poste n’a pas cette limite.`;
+
+/** Son trop gros pour un service en ligne : ce qui est possible à la place ; `null` s'il peut partir. */
+export function onlineTooBig(sizeBytes: number | undefined): string | null {
+  if (sizeBytes === undefined || sizeBytes <= TRANSCRIPTION_MAX_UPLOAD_BYTES) return null;
+  return `Cet enregistrement pèse ${Math.ceil(sizeBytes / 1024 / 1024)} Mo. Un service en ligne accepte ${ONLINE_MAX_MB} Mo au plus. Transcrivez-le sur ce poste, ou découpez-le.`;
+}
+
+/** Délai dépassé sans aucun passage gardé (G-reunions-4). */
+export const NOTHING_KEPT = 'Rien n’a été conservé.';
 
 export const PREPARING_ENGINE = 'Préparation du moteur (une seule fois)';
 export const PREPARING_SOUND = 'Préparation du son';
@@ -58,7 +72,7 @@ export const FAILURES: Record<string, FailureText> = {
   bad_job: { message: 'La demande n’a pas pu être transmise au moteur.', advice: 'Recommencez la transcription.' },
   too_long: { message: 'L’enregistrement dépasse la durée que le moteur accepte (4 h).', advice: 'Découpez l’enregistrement en parties plus courtes, puis transcrivez chaque partie.' },
   inference_failed: { message: 'Le moteur s’est arrêté en cours de transcription.', advice: 'Recommencez. Si cela se répète, fermez les autres applications pour libérer de la mémoire, ou découpez l’enregistrement.' },
-  timeout: { message: 'La transcription a pris trop de temps et a été arrêtée.', advice: 'Rien n’a été conservé. Découpez l’enregistrement en parties plus courtes, ou recommencez quand le poste est moins chargé.' },
+  timeout: { message: 'La transcription a pris trop de temps et a été arrêtée.', advice: 'Découpez l’enregistrement en parties plus courtes, ou recommencez quand le poste est moins chargé.' },
   busy: { message: 'Une autre transcription est déjà en cours sur ce poste.', advice: 'Attendez qu’elle se termine, puis recommencez.' },
   crashed: { message: 'Le moteur s’est arrêté brutalement.', advice: 'Recommencez. Si cela se répète, la mémoire du poste est peut-être insuffisante pour un enregistrement de cette durée : découpez-le.' },
   spawn_failed: { message: 'Le moteur de transcription n’a pas pu démarrer.', advice: 'Vérifiez que l’installation est complète (réinstallez si besoin), puis recommencez.' },

@@ -13,7 +13,7 @@ import './meeting-tools.css';
 import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { isDirectTransition } from '../../../core/domain/workflow';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -25,14 +25,15 @@ import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
 import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
 import type { MeetingProposalSource, ProjectContext } from '../types';
-import { concernsProject, meetingProposeOffered } from './common';
+import { concernsProject, leaveStep, meetingProposeOffered } from './common';
 import { ProposalDialog } from './ProposalDialog';
 import type { PassageRange } from '../../../core/meetings/proposal-source';
+import { notedParticipants } from '../../../core/meetings/noted-participants';
 import { MinutesPanel } from './MinutesPanel';
 import { ClosurePrompt } from './MinutesProcessing';
 import { requestPassage } from './SpokenText';
 import { PreparationPanel } from './PreparationPanel';
-import { ReviewPanel } from './ReviewPanel';
+import { pendingCount, ReviewPanel, useAssistantProposals } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
 import { useRunner } from '../../components/use-runner';
 
@@ -187,7 +188,8 @@ export function MeetingContent({
   const { run, error } = useRunner();
   const m = d.meeting;
   const meetingId = m.id;
-  const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
+  const assistant = useAssistantProposals(meetingId, ctx.project.id);
+  const pending = pendingCount(d.proposals.map((p) => p.proposal)) + pendingCount(assistant);
   const panels = meetingPanels();
   // Geste « Proposer » offert aux panneaux (synthèse d'un sondage) : rien sur une réunion non modifiable ou sans type proposable.
   const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
@@ -197,6 +199,9 @@ export function MeetingContent({
   const readPassage = (recordingId: string, range: PassageRange) => {
     requestPassage(meetingId, recordingId, range);
     setStep('minutes');
+  };
+  const goTo = (next: Step) => {
+    if (next !== step) leaveStep(() => setStep(next));
   };
 
   return (
@@ -212,7 +217,7 @@ export function MeetingContent({
             <Badge title="Type de réunion : sections du compte rendu">{d.meetingType.label}</Badge>
             {/* UI-13 : participants et état de saisie lisibles sans ouvrir une zone. */}
             <Badge title="Participants inscrits à la réunion (zone « Avant », onglet « Préparation »)">
-              {plural(d.participants.length, 'participant', 'participants', 'Aucun participant')}
+              {plural(d.participants.length, 'participant', 'participants', notedParticipants(findType(ctx.method.definition, m.typeKey), m.fields, d.participants) ? 'Participants notés dans la fiche' : 'Aucun participant')}
             </Badge>
             {!d.editable.content && (
               <Badge tone="neutral" title="Contenu en lecture seule : réunion annulée, projet clôturé, archivé ou rendu depuis ce poste, ou « Réunions » en Lecture">
@@ -262,7 +267,7 @@ export function MeetingContent({
       )}
       {/* Mandat D-288, r2-source (RD-3a, D-300) : réunion tenue et enregistrée, un clic propose la transcription et le brouillon ;
           l'avancement se suit dans « Compte rendu ». Rien n'est lancé sans ce clic. */}
-      {d.category === 'done' && step !== 'minutes' && <ClosurePrompt detail={d} onFollow={() => setStep('minutes')} />}
+      {d.category === 'done' && step !== 'minutes' && <ClosurePrompt detail={d} onFollow={() => goTo('minutes')} />}
       {d.category === 'cancelled' && (
         <div className="banner banner-warning meetings-state" role="status" data-meeting-state="cancelled">
           <strong>Réunion annulée.</strong> Son contenu est en lecture seule. Les propositions déjà faites peuvent encore être acceptées ou
@@ -276,7 +281,7 @@ export function MeetingContent({
       <TabGroups<Step>
         label="Zones de la réunion — avant : préparation ; pendant : notes ; après : compte rendu et suites"
         active={step}
-        onChange={setStep}
+        onChange={goTo}
         groups={[
           { key: 'avant', label: 'Avant', tabs: [{ key: 'preparation', label: `Préparation (${d.agenda.length})` }] },
           { key: 'pendant', label: 'Pendant', tabs: [{ key: 'session', label: 'Tenue' }] },

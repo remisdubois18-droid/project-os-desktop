@@ -14,7 +14,7 @@ export const NOT_A_ROW: Readonly<Record<string, string>> = {
   decided_by_account_id: 'compte',
   reviewer_account_id: 'compte',
   respondent_account_id: 'compte de l’ancien mode équipe',
-  source_id: 'origine d’une proposition ou d’une automatisation, qui a pu disparaître',
+  source_id: 'origine d’une proposition ou d’un automatisme, qui a pu disparaître',
   entity_id: 'objet d’un événement, qui a pu disparaître',
   correlation_id: 'groupe d’événements d’un même geste',
   series_id: 'groupe de réunions qui se répètent (D-566)',

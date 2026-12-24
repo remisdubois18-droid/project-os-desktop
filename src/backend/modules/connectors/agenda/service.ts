@@ -16,7 +16,6 @@ import type { FieldValues, Item, Project } from '../../../../core/contracts/enti
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { isKnownTimeZone } from '../../../../core/connectors/ics';
-import { placeField } from '../../../../core/connectors/invitation-when';
 import { OWN_SUFFIX } from '../../../../core/connectors/agenda/ics-resource';
 import { hasHours, whenKey } from '../../../../core/connectors/agenda/moments';
 import {
@@ -45,6 +44,7 @@ import {
   type AgendaRowSource,
 } from '../../../../core/connectors/agenda/plan';
 import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider } from '../../../../core/connectors/agenda/port';
+import { meetingPlaceField } from '../../../../core/meetings/place';
 import { addDays, toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow, roleDate, typesWithTrait } from '../../../../core/domain/method-model';
@@ -55,6 +55,7 @@ import { scrubSecrets } from '../../../../core/providers/transport';
 import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
+import { meetingHoursOf } from '../../../workspace/meeting-hours';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
 import { remoteProblems } from '../remote';
@@ -427,11 +428,7 @@ export class AgendaService {
     const objects: AgendaObject[] = [];
     const gone: AgendaGone[] = [];
     const items = new Map<string, Item>();
-    const hours = new Map(
-      this.s.db
-        .all<MeetingHoursColumns & { meeting_id: string }>('SELECT meeting_id, start_time, end_time, time_zone FROM meeting_details WHERE project_id = ? AND start_time IS NOT NULL', project.id)
-        .map((r) => [r.meeting_id, meetingHoursOfRow(r)]),
-    );
+    const hours = meetingHoursOf(this.s.db, project.id);
     for (const item of this.s.items.list({ projectId: project.id, includeDeleted: true })) {
       const type = findType(def, item.typeKey);
       const kind = type?.traits.includes('action') ? 'action' : type?.traits.includes('meeting') ? 'meeting' : null;
@@ -446,7 +443,7 @@ export class AgendaService {
         continue;
       }
       const h = kind === 'meeting' ? hours.get(item.id) : null;
-      const field = kind === 'meeting' ? placeField(type) : null;
+      const field = kind === 'meeting' ? meetingPlaceField(type) : null;
       const place = field ? item.fields[field] : null;
       objects.push({
         ...base,
@@ -693,7 +690,7 @@ export class AgendaService {
       const role = o.kind === 'action' ? 'due' : roleDate(type, seen.fields, 'date') ? 'date' : 'start';
       patch[type.roles![role]!] = next.when.date;
     }
-    if (fields.includes('place')) patch[placeField(type)!] = next.place;
+    if (fields.includes('place')) patch[meetingPlaceField(type)!] = next.place;
     const title = fields.includes('title') ? next.title : undefined;
     const hours = (w: AgendaObject['when']): MeetingHours | null => (hasHours(w) ? { start: w.start, end: w.end, timeZone: w.timeZone } : null);
     // Contrôle avant la première écriture : l'élément est celui que l'analyse a montré.
@@ -720,7 +717,7 @@ export class AgendaService {
   private async createMeeting(a: Prepared, e: AgendaEvent): Promise<void> {
     if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', CLOSED);
     const when = createdWhen(e, a.zone);
-    const field = placeField(typesWithTrait(a.def, 'meeting')[0]);
+    const field = meetingPlaceField(typesWithTrait(a.def, 'meeting')[0]);
     const place = field ? (e.private ? '' : e.location.replace(/\s+/gu, ' ').trim().slice(0, 500)) : null;
     const title = createdTitle(e);
     const itemId = await this.meetings.schedule({

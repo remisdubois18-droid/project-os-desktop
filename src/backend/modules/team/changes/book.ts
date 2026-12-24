@@ -591,8 +591,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private follow(state: TeamState, scope: TeamProjectScope): boolean {
     const memberOf = (id: string): string | undefined => state.listDevices().find(({ device }) => device.id === id)?.device.memberId;
     const before = this.changes.register.lastScopeOf(scope.id);
-    // Partagé de nouveau par la même personne : la copie d'ici vient d'elle.
-    if (before?.kind === 'project' && memberOf(before.by) === memberOf(scope.by)) return this.changes.resume(scope, before);
+    // Partagé de nouveau par la même personne : la copie d'ici vient d'elle. Effacée d'ici, elle se reprend du début.
+    if (this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', scope.id) && before?.kind === 'project' && memberOf(before.by) === memberOf(scope.by)) return this.changes.resume(scope, before);
     try {
       this.s.tx(() => {
         this.changes.follow(scope, this.hooks.isMine(scope.by));

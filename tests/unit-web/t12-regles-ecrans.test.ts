@@ -1,5 +1,5 @@
 /**
- * T12a — logique de l'écran « Règles automatiques », sans .tsx ni jsdom : entrée du menu (jamais la clôture du projet : la clé a sa branche), libellé calculé
+ * T12a — logique de l'écran « Règles des cartes sans statut », sans .tsx ni jsdom : entrée du menu (jamais la clôture du projet : la clé a sa branche), libellé calculé
  * « (en pause) », brouillon ↔ règle (aller-retour, valeurs incomplètes refusées par le noyau, jamais l'échéance ni le responsable), phrase d'une règle « à corriger »
  * qui nomme ce qui manque, aucun stockage navigateur. Le focus, le clavier et l'instance réutilisée sont prouvés par l'e2e `t12-regles`.
  * Note honnête : écrits dans la même passe que le code.
@@ -20,10 +20,10 @@ const base: BoardMenuState = { status: 'active', canColumns: false, copy: false,
 describe('T12a : entrée du menu du tableau', () => {
   it('libellés statique et calculé « en pause »', () => {
     expect(BOARD_ENTRY.rules).toBe(RULES_ENTRY);
-    expect(RULES_ENTRY).toBe('Règles automatiques…');
-    expect(RULES_ENTRY_PAUSED).toBe('Règles automatiques (en pause)…');
+    expect(RULES_ENTRY).toBe('Règles des cartes sans statut…');
+    expect(RULES_ENTRY_PAUSED).toBe('Règles des cartes sans statut (en pause)…');
   });
-  it('« Règles automatiques… » seulement si le compte lit les règles et hors copie reçue ; offerte même projet clos', () => {
+  it('« Règles des cartes sans statut… » seulement si le compte lit les règles et hors copie reçue ; offerte même projet clos', () => {
     expect(boardMenuEntries({ ...base, canRules: true })).toContain('rules');
     expect(boardMenuEntries({ ...base })).not.toContain('rules');
     expect(boardMenuEntries({ ...base, canRules: true, copy: true })).not.toContain('rules');

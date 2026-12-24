@@ -12,8 +12,9 @@ import { diffMethods } from '../../../core/domain/method-diff';
 import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
 import { brokenTemplates, stopWords } from '../../../core/studio/method-projects';
 import { formatDateFr } from '../../../core/domain/dates';
+import { joinReasons } from '../../../core/domain/text';
 import { findState, findWorkflow, TRAIT_LABELS } from '../../../core/domain/method-model';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, itemNames, type ItemNames } from '../../../core/domain/fields';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
@@ -63,14 +64,14 @@ export function recordWords(r: Pick<LeftBehindRecord, 'decision' | 'version' | '
  * préfixe de sa référence (« A-3 »). La valeur en mots vient du plan (`shown`) ; une réponse d'une version plus ancienne ne l'a pas : l'ancienne
  * version la traduit ; pas (encore) lue, la valeur reste telle quelle.
  */
-export function lossWords(loss: MigrationPlan['dataLoss'][number], before: MethodDefinition | null, planFields: MigrationPlan['fields']): string {
+export function lossWords(loss: MigrationPlan['dataLoss'][number], before: MethodDefinition | null, planFields: MigrationPlan['fields'], names?: ItemNames): string {
   const type = loss.itemId === null ? undefined : before?.objectTypes.find((t) => t.refPrefix === loss.ref.slice(0, loss.ref.lastIndexOf('-')));
   const raw = Array.isArray(loss.value) ? loss.value.join(', ') : String(loss.value);
   if (loss.field === 'state' && loss.itemId !== null) return `${loss.ref} — Statut : ${loss.shown || (before && type && findState(findWorkflow(before, type.key), raw)?.label) || raw}`;
   if (loss.field === 'phase' && loss.itemId !== null) return `${loss.ref} — Étape : ${loss.shown ?? before?.phases.find((x) => x.key === raw)?.label ?? raw}`;
   const def = (loss.itemId === null ? before?.projectFields : type?.fields)?.find((f) => f.key === loss.field);
   const planned = planFields.find((f) => f.fieldKey === loss.field && (loss.itemId === null ? f.typeKey === null : !type || f.typeKey === type.key));
-  return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${loss.shown ?? (def ? displayValue(def, loss.value as FieldValue) : raw)}`;
+  return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def?.type === 'reference' && names ? displayValue(def, loss.value as FieldValue, names) : (loss.shown ?? (def ? displayValue(def, loss.value as FieldValue, names) : raw))}`;
 }
 
 /** Message du retour arrière ; une personne retirée de la liste depuis y revient, et c'est dit avant d'accepter. */
@@ -191,6 +192,8 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     [project.methodKey, project.methodVersion, target.key, toVersion],
     exceptProjectContent,
   );
+  // Un lien retiré se dit par l'élément qu'il désignait.
+  const names = useQuery(() => call('items.list', { projectId: project.id }).then(itemNames), [project.id]);
   // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible. Après un
   // changement de méthode, les modèles de l'ancienne méthode ne servent plus à ce projet (limite, demande STU-5 b à SD).
   const documents = useQuery(
@@ -458,7 +461,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               <ul className="reasons">
                 {p.ruleViolations.map((v) => (
                   <li key={v.itemId}>
-                    {v.ref} : {v.messages.join(' ; ')}
+                    {v.ref} : {joinReasons(v.messages)}
                   </li>
                 ))}
               </ul>
@@ -471,7 +474,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
                 {p.dataLoss.map((d, i) => (
                   <li key={i}>
                     {/* STU-04, V-21 : le libellé du champ et de la valeur, jamais leur clé (« Priorité : Haute », pas « haute »). */}
-                    {lossWords(d, changes.data?.before ?? null, p.fields)}
+                    {lossWords(d, changes.data?.before ?? null, p.fields, names.data)}
                   </li>
                 ))}
               </ul>

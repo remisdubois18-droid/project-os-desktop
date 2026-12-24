@@ -96,7 +96,8 @@ export type AgendaOutcome = (typeof AGENDA_OUTCOMES)[number];
 export const AGENDA_DURATION_MAX = 600;
 
 /**
- * D-566 : répétition d'une réunion. `month` : le même quantième ; `month_weekday` : le même jour au même rang (« le 2e mardi »).
+ * D-566 : répétition d'une réunion. `day` : jour de travail du projet (ni fin de semaine, ni jour fermé ou férié, selon ses réglages) ;
+ * `month` : le même quantième ; `month_weekday` : le même jour au même rang (« le 2e mardi »).
  * `count` compte la première réunion ; `until` : dernière date possible.
  */
 export const REPEAT_UNITS = ['day', 'week', 'month', 'month_weekday'] as const;
@@ -368,7 +369,7 @@ export interface MeetingDetail {
   participants: Participant[];
   attachments: Attachment[];
   proposals: MeetingProposal[];
-  /** Objets produits par la réunion (liens `produced_by`). */
+  /** Objets produits par la réunion (liens `produced_by`), puis décisions qui y ont été prises (liens `decided_in`). */
   produced: Item[];
   minutesDraft: MinutesDraft | null;
   minutesVersions: MinutesVersion[];
@@ -514,10 +515,16 @@ export function meetingHoursOfRow(row: MeetingHoursColumns | undefined): Meeting
 
 /** Mise en forme lisible, sans conversion : « 14 h 00 – 15 h 30 ». Le fuseau est nommé seulement s'il diffère de `stationZone`. */
 export function meetingHoursLabel(h: MeetingHours | null | undefined, stationZone?: string): string {
-  if (!h) return 'Journée entière';
-  const f = (t: string) => t.replace(':', ' h ');
-  return `${f(h.start)} – ${f(h.end)}${stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : ''}`;
+  return h ? `${clockLabel(h.start)} – ${clockLabel(h.end)}${zoneLabel(h, stationZone)}` : 'Journée entière';
 }
+
+/** Heure de début seule, écrite devant un titre : « 14 h 00 ». Même règle de fuseau que `meetingHoursLabel`. */
+export function meetingStartLabel(h: MeetingHours, stationZone?: string): string {
+  return `${clockLabel(h.start)}${zoneLabel(h, stationZone)}`;
+}
+
+const clockLabel = (t: string) => t.replace(':', ' h ');
+const zoneLabel = (h: MeetingHours, stationZone?: string) => (stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : '');
 
 /* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */
 
@@ -539,10 +546,11 @@ export interface MeetingPrivateNotes {
 /* ------------------------------------------------------------------ Copie de secours d'une saisie (constat SAP-01, audit du 21/12/2026) */
 
 /**
- * Clé d'une copie de secours : notes générales (`general:<réunion>`), notes d'un point (`notes:<point>`) ou corrections du
- * brouillon du compte rendu (`minutes:<réunion>`, valeur JSON `{ clé de section: texte }`).
+ * Clé d'une copie de secours : notes générales (`general:<réunion>`), notes d'un point (`notes:<point>`), corrections du
+ * brouillon du compte rendu (`minutes:<réunion>`, valeur JSON `{ clé de section: texte }`), note privée d'un point (`private:<point>`)
+ * ou de la réunion (`private-general:<réunion>`).
  */
-export const RECOVERY_KEY_PATTERN = /^(general|minutes|notes):([^\s:]{1,64})$/u;
+export const RECOVERY_KEY_PATTERN = /^(general|minutes|notes|private|private-general):([^\s:]{1,64})$/u;
 /** Longueur maximale d'une copie de secours : toutes les sections d'un brouillon de compte rendu, avec la marge du JSON. */
 export const RECOVERY_COPY_MAX = 12_000_000;
 
@@ -670,6 +678,8 @@ export const meetingsParams = {
   'meetings.examples': noParams,
 
   'meetings.list': z.strictObject({ projectId: idSchema }),
+  /** Heures des réunions du projet, par identifiant, lues en une fois ; une réunion d'une journée entière n'y est pas. */
+  'meetings.hours': z.strictObject({ projectId: idSchema }),
   'meetings.get': z.strictObject({ meetingId: idSchema }),
   /** Planifie une réunion : crée l'objet réunion et ses compléments. */
   'meetings.schedule': z.strictObject({
@@ -768,13 +778,15 @@ export const meetingsParams = {
     access: z.literal(true).optional(),
     participants: z.literal(true).optional(),
     agenda: z.literal(true).optional(),
-    /** Décale les suivantes d'autant de jours. */
+    /** Décale les suivantes d'autant de jours ; de jours de travail pour une série « chaque jour de travail ». */
     shiftDays: z.number().int().min(-60).max(60).optional(),
   }),
   /** D-566 : met à la corbeille les réunions suivantes de la série où rien n'a encore été écrit. */
   'meetings.removeFollowing': z.strictObject({ meetingId: idSchema }),
   /** D-566 : suites de toutes les réunions du projet. */
   'meetings.followUps': z.strictObject({ projectId: idSchema }),
+  /** Noms écrits dans les réunions du projet, tels que saisis : participants et intervenants, réunions à la corbeille comprises. */
+  'meetings.names': z.strictObject({ projectId: idSchema }),
   'meetings.moveAgendaPoint': z.strictObject({ id: idSchema, direction: z.enum(['up', 'down']) }),
   'meetings.removeAgendaPoint': z.strictObject({ id: idSchema }),
 
@@ -960,6 +972,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.validateConfig': { issues: Issue[] };
   'meetings.examples': MeetingsConfig;
   'meetings.list': MeetingSummary[];
+  'meetings.hours': Record<string, MeetingHours>;
   'meetings.get': MeetingDetail;
   'meetings.schedule': MeetingDetail;
   'meetings.setMeetingType': MeetingDetail;
@@ -978,6 +991,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.updateFollowing': { updated: number };
   'meetings.removeFollowing': { removed: number; kept: number };
   'meetings.followUps': MeetingFollowUp[];
+  'meetings.names': string[];
   'meetings.moveAgendaPoint': AgendaPoint[];
   'meetings.removeAgendaPoint': null;
   'meetings.addParticipant': Participant;

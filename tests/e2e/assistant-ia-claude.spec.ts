@@ -70,7 +70,7 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     // 2. Accord : rien n'est activé sans la case.
     const consent = setup.locator('[data-claude-consent]');
     await expect(consent.getByRole('button', { name: 'Activer l’assistant' })).toBeDisabled();
-    await expect(consent.getByLabel(/Descriptions et textes longs/)).toBeChecked();
+    await expect(consent.getByLabel(/Textes longs/)).toBeChecked();
     await consent.getByLabel(/J’accepte que mes questions/).check();
     await shot(page, 'assistant-ia-02-accord');
     await consent.getByRole('button', { name: 'Activer l’assistant' }).click();
@@ -145,6 +145,9 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     const tab = page.locator('[data-project-assistant]');
+    await expect(tab.locator('[data-turn]')).toHaveCount(2);
+    await expect(tab.getByLabel('Votre question')).toHaveValue('Et après ?');
+    await tab.getByRole('button', { name: 'Nouvelle conversation' }).click();
     await tab.getByLabel('Votre question').fill('Où en est-on ?');
     await tab.getByRole('button', { name: 'Envoyer', exact: true }).click();
     await tab.locator('[data-pending-preview]').getByRole('button', { name: 'Envoyer à Claude' }).click();

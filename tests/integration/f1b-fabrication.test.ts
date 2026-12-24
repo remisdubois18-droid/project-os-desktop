@@ -19,7 +19,7 @@ afterEach(() => kit?.env.cleanup());
 /** Vérification indépendante : message recalculé par `signedMessage` à partir de l'en-tête brut, clé et signature lues dans le fichier. */
 function independentlyValid(path: string): string {
   const h = headerOf(path);
-  expect(h.formatVersion).toBe(2);
+  expect(h.formatVersion).toBe(3);
   const der = Buffer.from(h.signature.publicKey, 'base64');
   const ok = verify(null, Buffer.from(signedMessage(h), 'utf8'), createPublicKey({ key: der, format: 'der', type: 'spki' }), Buffer.from(h.signature.signature, 'base64'));
   expect(ok).toBe(true);

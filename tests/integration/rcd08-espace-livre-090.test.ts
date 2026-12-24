@@ -21,40 +21,19 @@ import { DOCUMENT_USES } from '../../src/backend/workspace/document-contents';
 import { workspacePaths } from '../../src/backend/workspace/layout';
 import { PENDING_WRITES_KEY_META } from '../../src/backend/workspace/pending-writes-key';
 import { AUTO_BACKUP_DIR } from '../../src/core/backup/format';
-import { openWorkspaceDbWithPassword, testEnv, type TestEnv } from '../helpers/backend';
+import { testEnv, type TestEnv } from '../helpers/backend';
+import { lireTout, manquantes, projeter } from '../helpers/espace-livre';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espaces-livres');
 const ARCHIVE = join(DOSSIER, '0.9.0.posbackup');
 interface Description { version: string; commit: string; espace: string; motDePasseEspace: string; motDePasseSauvegarde: string; migrations: string[]; tables: Record<string, number> }
 const description = JSON.parse(readFileSync(join(DOSSIER, '0.9.0.json'), 'utf8')) as Description;
 
-type Ligne = Record<string, unknown>;
-interface Base { colonnes: Record<string, string[]>; lignes: Record<string, Ligne[]> }
-
 let env: TestEnv;
 beforeEach(() => {
   env = testEnv();
 });
 afterEach(() => env.cleanup());
-
-function lireTout(directory: string): Base {
-  const db = openWorkspaceDbWithPassword(directory, description.motDePasseEspace, { readOnly: true });
-  try {
-    const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map((t) => t.name);
-    const base: Base = { colonnes: {}, lignes: {} };
-    for (const t of tables) {
-      base.colonnes[t] = db.all<{ name: string }>(`SELECT name FROM pragma_table_info('${t.replace(/'/g, "''")}')`).map((c) => c.name);
-      base.lignes[t] = db.all<Ligne>(`SELECT * FROM "${t.replace(/"/g, '""')}"`);
-    }
-    return base;
-  } finally {
-    db.close();
-  }
-}
-
-/** Lignes projetées sur des colonnes, en texte trié : comparaison sans dépendre de l'ordre de lecture. */
-const projeter = (lignes: Ligne[], colonnes: string[]) =>
-  lignes.map((l) => JSON.stringify(colonnes.map((c) => (Buffer.isBuffer(l[c]) ? `octets:${(l[c] as Buffer).toString('base64')}` : l[c])))).sort();
 
 /**
  * Colonnes retirées par des migrations postérieures à 0.9.0 (V1 sans comptes, D-313 et D-428 : identifiants de compte
@@ -81,18 +60,6 @@ const TABLES_RETIREES = ['ui_meta', 'ui_station_preferences', 'ui_team_templates
  */
 const AJOUTS_ADMIS = new Set(['_migrations', 'events', 'actors', 'method_versions', 'workspace_meta']);
 
-/** Multiensemble : chaque ligne d'avant compte autant de fois après. */
-function manquantes(avant: string[], apres: string[]): string[] {
-  const reste = new Map<string, number>();
-  for (const x of apres) reste.set(x, (reste.get(x) ?? 0) + 1);
-  return avant.filter((x) => {
-    const n = reste.get(x) ?? 0;
-    if (n === 0) return true;
-    reste.set(x, n - 1);
-    return false;
-  });
-}
-
 const poste = (nom: string) => env.makeApp({ settingsDir: join(env.root, `poste-${nom}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Poste de recette' });
 
 describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version courante', () => {
@@ -100,7 +67,7 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
     const app = poste('recette');
     const directory = join(env.root, 'espace-090');
     await app.call('backup.restore', { path: ARCHIVE, directory, password: description.motDePasseSauvegarde });
-    const avant = lireTout(directory);
+    const avant = lireTout(directory, description.motDePasseEspace);
     // Garde contre un essai vide : c'est bien l'espace livré décrit, peuplé, aux migrations de 0.9.0.
     expect(Object.fromEntries(Object.entries(avant.lignes).map(([t, l]) => [t, l.length]))).toEqual(description.tables);
     expect(avant.lignes._migrations!.map((m) => m.id)).toEqual(description.migrations);
@@ -116,7 +83,7 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
     const retour = join(env.root, 'retour-arriere');
     await app.call('backup.restore', { path: join(directory, AUTO_BACKUP_DIR, auto[0]!), directory: retour });
     app.dispose();
-    const apres = lireTout(directory);
+    const apres = lireTout(directory, description.motDePasseEspace);
 
     // Toutes les migrations de la version courante sont appliquées.
     const attendu = BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id));
@@ -159,7 +126,7 @@ describe('RCD-08 — espace réel de la version 0.9.0 mis à jour par la version
     expect(nouvellesMethodes.every((r) => r.origin === 'builtin' || r.origin === 'library' || String(r.method_key).startsWith('builtin.')), JSON.stringify(nouvellesMethodes.map((r) => [r.method_key, r.version, r.origin]))).toBe(true);
 
     // Retour arrière : la copie de sécurité restaurée a les migrations et les lignes d'avant.
-    const restaure = lireTout(retour);
+    const restaure = lireTout(retour, description.motDePasseEspace);
     expect(restaure.lignes._migrations!.map((m) => m.id)).toEqual(description.migrations);
     for (const t of Object.keys(avant.lignes)) {
       if (t === 'events' || t === 'actors') continue; // la restauration elle-même est tracée, et ajoute le poste qui restaure

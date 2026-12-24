@@ -10,7 +10,7 @@
  * Le panneau ne rend rien sans messagerie du projet.
  */
 import { useEffect, useId, useRef, useState } from 'react';
-import { meetingWhen } from '../../../core/connectors/invitation-when';
+import { invitationText, meetingWhen } from '../../../core/connectors/invitation-when';
 import { invitationSpan } from '../../../core/connectors/microsoft/invitation';
 import { recipientsOf, type SendRoute } from '../../../core/connectors/send-choice';
 import type { MeetingHours } from '../../../core/contracts/api/meetings';
@@ -49,6 +49,7 @@ function Invite({ ctx, routes }: { ctx: MeetingPanelContext; routes: SendRoute[]
       meetingHours={own.hours}
       meetingReading={own.reading}
       meetingPlace={own.place}
+      accessLink={own.accessLink}
       editable={ctx.editable}
       routes={routes}
       timeZone={postZone()}
@@ -66,6 +67,7 @@ export function InvitationMailForm(props: {
   meetingHours?: MeetingHours | null;
   meetingReading?: 'reading' | 'unreadable' | null;
   meetingPlace?: string;
+  accessLink?: string | null;
   editable: boolean;
   routes: SendRoute[];
   /** Fuseau de ce poste. */
@@ -80,7 +82,8 @@ export function InvitationMailForm(props: {
   // `null` : lieu de la réunion, suivi tant que la personne n'y touche pas.
   const [typedPlace, setTypedPlace] = useState<string | null>(null);
   const location = typedPlace ?? props.meetingPlace ?? '';
-  const [body, setBody] = useState('');
+  // `null` : texte proposé, qui suit l'horaire et le lieu tant que la personne n'y touche pas.
+  const [typedBody, setTypedBody] = useState<string | null>(null);
   const [state, setState] = useState<SendState>(NOTHING);
   const currentKey = useRef('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,6 +93,7 @@ export function InvitationMailForm(props: {
   const route = props.routes.find((r) => r.accountId === chosen) ?? props.routes[0]!;
   const to = recipientsOf(toText);
   const span = invitationSpan(date, start, end);
+  const body = typedBody ?? invitationText({ subject, span, timeZone, location, accessLink: props.accessLink ?? null });
   const ready = subject.trim() !== '' && date !== '' && start !== '' && end !== '' && to.length > 0;
   const what: SendInput = {
     kind: 'smtp',
@@ -182,7 +186,7 @@ export function InvitationMailForm(props: {
             <input id={`${uid}-location`} value={location} onChange={(e) => setTypedPlace(e.target.value)} />
           </FormField>
           <FormField label="Texte de l’invitation" htmlFor={`${uid}-body`}>
-            <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+            <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => setTypedBody(e.target.value)} />
           </FormField>
           <div className="send-mail-actions">
             <Button disabled={busy || !ready} onClick={() => void requestPreview()}>

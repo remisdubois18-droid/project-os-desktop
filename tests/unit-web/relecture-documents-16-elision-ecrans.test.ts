@@ -33,7 +33,7 @@ describe('documents-16 — « d’ » devant un nom, à l’écran', () => {
 
   it('participants d’une réunion : champ de l’adresse et présence', () => {
     const detail = { meeting: { id: 'm1' }, editable: { content: true }, participants: [{ id: 'p1', name: INES, role: null, email: null, attendance: 'present' }] } as unknown as MeetingDetail;
-    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(Participants, { detail })));
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(Participants, { detail, ctx: { project: { id: 'p1' }, items: [], method: { definition: { objectTypes: [], workflows: [] } } } as never })));
     expect(html).toContain('Adresse d’Inès Moreau');
     expect(html).toContain('Présence d’Inès Moreau');
   });

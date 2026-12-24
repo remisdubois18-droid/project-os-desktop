@@ -12,7 +12,7 @@ import type { Item, ModuleColumnValues } from '../../../core/contracts/entities'
 import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
 import { csvVerbatim, toCsv } from '../../../core/domain/csv';
 import { toIsoDate } from '../../../core/domain/dates';
-import { groupList, weekEndOf } from '../../../core/domain/list-display';
+import { groupList } from '../../../core/domain/list-display';
 import { isModuleColumn } from '../../../core/domain/view-columns';
 import { rollsDates } from '../../../core/domain/view-role-columns';
 import { DEFAULT_VIEW_TABLE_OPTIONS, isLinkColumn, viewColumnKeys, viewTable } from '../../../core/domain/view-table';
@@ -103,7 +103,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const today = toIsoDate(new Date());
   const labelsOf = (id: string) => (tags?.assignments ?? []).flatMap((a) => (a.itemId === id ? (tagById.get(a.labelId) ?? []) : []));
   const arrange = (sorted: Item[]): Item[] => {
-    const groups = groupList({ def, view, items: sorted, by, today, weekEnd: weekEndOf(today), labels: tags?.labels ?? [], labelsOf });
+    const groups = groupList({ def, view, items: sorted, by, today, labels: tags?.labels ?? [], labelsOf });
     return groups ? [...new Set(groups.flatMap((g) => g.items))] : sorted;
   };
   // Un PDF se lit : mêmes textes qu'à l'écran. Un classeur ou un CSV garde les nombres exacts (D-595).

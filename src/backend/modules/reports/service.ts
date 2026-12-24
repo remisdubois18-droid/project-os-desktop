@@ -72,6 +72,7 @@ import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
+import { meetingHoursOf } from '../../workspace/meeting-hours';
 import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
@@ -585,6 +586,7 @@ export class ReportService {
       measures: await this.measuresAtCreation(project, items, progressExcluded),
       ...(pieces.length > 0 ? { pieces } : {}),
       progressExcluded,
+      meetings: { hours: meetingHoursOf(this.s.db, project.id), now: new Date(this.s.now()) },
     });
     const params = reportRecordSchema.parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: null, baselineId, budget, frozen });
     const id = this.apply(params);

@@ -17,6 +17,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { consentAssistants } from '../../../core/providers/consent';
+import { AnonymizedPreview } from './AnonymizedPreview';
 import { AnswerView } from './AnswerView';
 import { failureText } from './ProjectAssistantPanel';
 import { plural } from '../../components/text';
@@ -82,6 +83,7 @@ export function AdminPreviewView({ preview }: { preview: AskPreview }) {
         ))}
         {!preview.notices.some((n) => n.includes('tels que saisis')) && <li>{ADMIN_RAW_TEXT_REMINDER}</li>}
       </ul>
+      <AnonymizedPreview preview={preview} />
       <p className="small muted">
         {preview.request.method} {preview.request.url} · {preview.size} caractères · coûts et limites : {preview.costs || 'inconnu'}
       </p>

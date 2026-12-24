@@ -90,10 +90,30 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await expect(premier.getByRole('switch')).toBeFocused();
     const seconde = (await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Sans échéance', fields: {} })) as { fields: Record<string, unknown> };
     expect(seconde.fields.echeance ?? null).toBe(null);
-    await ecran.getByRole('button', { name: 'Tout mettre en pause' }).click();
+    await ecran.getByRole('button', { name: 'Mettre les automatismes en pause' }).click();
     await expect(ecran.getByRole('status')).toContainText('En pause');
-    await ecran.getByRole('button', { name: 'Reprendre' }).click();
+    await ecran.getByRole('button', { name: 'Reprendre les automatismes' }).click();
     await expect(ecran.getByRole('status')).toHaveCount(0);
+
+    // Arrêté, puis changé ailleurs pendant la saisie : la fenêtre enregistre quand même, sans rien faire retaper.
+    const liste = async () => ((await appelPont(page, 'flow.list', { projectId: projet.id })) as { flows: { id: string; rev: number; name: string; spec: unknown; enabled: boolean }[] }).flows;
+    const change = page.getByRole('dialog', { name: 'Modifier l’automatisme' });
+    await ecran.getByRole('button', { name: 'Modifier : Vérification' }).click();
+    await change.getByLabel('Nom (facultatif)').fill('Contrôle');
+    const ouvert = (await liste()).find((f) => f.name === 'Vérification')!;
+    await appelPont(page, 'flow.setEnabled', { projectId: projet.id, id: ouvert.id, rev: ouvert.rev, enabled: false });
+    await change.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(change).toHaveCount(0);
+    expect((await liste()).find((f) => f.id === ouvert.id)).toMatchObject({ name: 'Contrôle', enabled: false });
+    await ecran.getByRole('button', { name: 'Modifier : Contrôle' }).click();
+    await change.getByLabel('Nom (facultatif)').fill('Ma version');
+    const encore = (await liste()).find((f) => f.id === ouvert.id)!;
+    await appelPont(page, 'flow.save', { projectId: projet.id, id: encore.id, rev: encore.rev, name: 'Autre version', spec: encore.spec });
+    await change.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(change.getByRole('alert')).toContainText('a changé ailleurs');
+    await change.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(change).toHaveCount(0);
+    expect((await liste()).find((f) => f.id === ouvert.id)).toMatchObject({ name: 'Ma version' });
 
     // Supprimé, puis remis.
     await premier.getByRole('button', { name: /^Supprimer/ }).click();

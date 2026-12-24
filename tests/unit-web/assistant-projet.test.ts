@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AskPreview } from '../../src/core/contracts/api/providers';
 import { AnswerView, UNSOURCED_REFUSAL } from '../../src/renderer/features/providers/AnswerView';
-import { previewSignature } from '../../src/renderer/features/providers/AssistantConversation';
+import { previewSignature } from '../../src/renderer/features/providers/conversation-store';
 import { PreviewView, failureText } from '../../src/renderer/features/providers/ProjectAssistantPanel';
 
 const noop = () => undefined;
@@ -86,6 +86,7 @@ const preview = (over: Partial<AskPreview> = {}): AskPreview => ({
     { key: 'project.summary', label: 'Résumé du projet' },
     { key: 'project.items', label: 'Objets du projet' },
   ],
+  classes: [],
   sent: [{ label: 'Action', count: 2 }],
   notSent: [
     { label: 'Risque', reason: 'limit', count: 7 },
@@ -157,5 +158,6 @@ describe('aperçu accepté une fois par conversation', () => {
     expect(sig({ config: { ...base.config, model: 'claude-sonnet-x' } })).not.toBe(sig());
     expect(sig({ config: { ...base.config, sendsOutside: false } })).not.toBe(sig());
     expect(sig({ dataKinds: [{ label: 'Textes longs' }, { label: 'Personnes' }] })).not.toBe(sig());
+    expect(sig({ classes: ['project.amounts'] })).not.toBe(sig({ classes: [] }));
   });
 });

@@ -133,6 +133,8 @@ export interface ProjectFolderSources {
   /** Comptes rendus validés d'un projet, dans l'ordre de leur validation. */
   minutes?: (projectId: string) => ValidatedMinutes[];
   minutesContent?: (id: string) => Buffer;
+  /** Le même compte rendu tel qu'une version précédente l'écrivait : reconnu, jamais écrit. */
+  minutesOlderContent?: (id: string) => Buffer;
 }
 const sources = new WeakMap<Db, ProjectFolderSources>();
 export const attachFolderSources = (db: Db, more: ProjectFolderSources): void => void sources.set(db, { ...sources.get(db), ...more });

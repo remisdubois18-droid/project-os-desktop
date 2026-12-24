@@ -1066,6 +1066,7 @@ de plus de 15 Mo. Le message reste dans la boîte.
 
 - Le jour, les heures, leur fuseau et le lieu sont ceux de la réunion. Un lien d’accès est ajouté après le lieu.
 - Le fuseau est écrit sous **Début**. L’aperçu montre l’heure, le fuseau et le lieu qui partent.
+- Le texte proposé dit la date, l’heure, le fuseau et le lieu. Il suit la réunion tant que vous ne le changez pas.
 - Une réunion sans heure le dit : saisissez alors le début et la fin.
 - Une heure que vous changez est gardée, dans le fuseau affiché. Si la réunion est prévue à un autre moment, l’écran le dit.
   **Reprendre l’horaire de la réunion** remet ses heures.

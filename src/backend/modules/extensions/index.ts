@@ -42,8 +42,8 @@ export const extensionsModule: BackendModule = {
   keepsWorkspaceOpen: (session) => session.db.get("SELECT 1 AS live FROM extension_runs WHERE outcome = 'running' LIMIT 1") !== undefined,
   migrations: extensionsMigrations,
   /**
-   * Accords, planifications, exécutions et journal des appels sont propres au poste : jamais dans un fichier de projet. Un accord
-   * venu d'un autre poste (sauvegarde restaurée ailleurs) reste inerte (colonne `node`).
+   * Accords, planifications, exécutions et journal des appels sont propres au poste : jamais dans un fichier de projet, ni échangés dans
+   * une équipe. Un accord porte le poste où il a été donné (`node`, `station.ts`) et n'a d'effet que là.
    */
   replication: { stationTables: ['extension_grants', 'extension_schedule_state', 'extension_runs', 'extension_calls'] },
   /** Portées : registre, versions, contributions et politique valent pour tout l'espace. */

@@ -39,7 +39,10 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
       })
     : [];
   const excluded = editionsOutOfProgress(def, items, editionIdsOf(editions));
-  const cockpit = computeCockpit(def, items, p.today, excluded);
+  // « Prochaine réunion » : heures lues si l'encart est repris, pour écrire la même réunion que l'écran.
+  const nextMeetingShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'prochaine-reunion');
+  const hours = nextMeetingShown ? await ctx.app.call('meetings.hours', { projectId: p.projectId }) : {};
+  const cockpit = computeCockpit(def, items, p.today, excluded, { hours: new Map(Object.entries(hours)), now: new Date() });
   // Tranche l3-4b : quatre mesures en indicateurs de comité, arrêtées à la date de situation ; tableau « Temps » lu seulement si l'encart
   // « Avancement » est repris et la méthode suit la charge. Lecture en échec : réalisé et reste dits non lus (jamais 0).
   const tracksLoad = !!resolveFinanceConfig(def).config?.workload;

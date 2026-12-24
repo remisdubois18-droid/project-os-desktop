@@ -44,12 +44,13 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    séance**, bloc **Horaire**, et apparaît dans la liste des réunions. Une réunion ne peut pas passer minuit : l’heure de fin
    est celle du même jour, après l’heure de début. Pour une séance qui se prolonge au-delà de minuit, planifiez deux réunions.
    **Invitation d’un partenaire.** Si vous avez reçu l’invitation d’un partenaire (Teams, Zoom, Meet ou autre),
-   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, la
+   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, les heures, la
    modalité « À distance » et le lien d’accès sont repris dans le dialogue, avec la plateforme reconnue d’après le lien
-   (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. L’heure de l’invitation est
-   reprise dans la description de la réunion (« Heure de l’invitation : 14:00 (fuseau …). ») ; une heure écrite en temps
-   universel (UTC) est convertie à l’heure de votre poste, et la date suit (une réunion à 23 h 30 UTC passe au lendemain à
-   Paris) ; une heure écrite avec un fuseau nommé est reprise telle quelle. Le lien est cherché dans les champs prévus pour
+   (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. Les heures de début et
+   de fin sont converties à l’heure de votre poste, et la date suit (une réunion à 23 h 30 UTC passe au lendemain à
+   Paris). Si l’invitation ne donne pas de fin, ou si la réunion finit un autre jour, l’écran le dit : donnez l’heure de fin, ou
+   effacez l’heure de début. L’heure de l’invitation reste alors dans la description de la réunion (« Heure de l’invitation :
+   14:00 (fuseau …). »), comme pour un fuseau que Project OS ne connaît pas. Le lien est cherché dans les champs prévus pour
    lui, puis dans le texte de l’invitation, où seul un lien de Teams, Zoom, Meet ou Webex est pris (jamais un lien d’aide).
    Un fichier qui n’est pas une
    invitation, trop gros (plus de 512 Kio), qui annule la réunion ou qui en contient plusieurs est refusé, et rien n’est
@@ -94,7 +95,7 @@ précédente n’a été marqué. Un compte rendu en préparation, ou une réuni
 ### Une réunion qui se répète
 
 Dans **Planifier une réunion**, choisissez une **Répétition** : chaque semaine, toutes les deux semaines, chaque mois à la
-même date, chaque mois le même jour (« le deuxième mardi »), tous les trois mois ou chaque jour. Donnez un nombre de
+même date, chaque mois le même jour (« le deuxième mardi »), tous les trois mois ou chaque jour de travail. Donnez un nombre de
 réunions, ou une dernière date. L’écran dit combien de réunions seront créées et de quand à quand. Une série compte 60 réunions au plus.
 
 Chaque réunion de la série est une vraie réunion, avec son ordre du jour, ses notes et son compte rendu. Dans l’onglet
@@ -103,10 +104,11 @@ Chaque réunion de la série est une vraie réunion, avec son ordre du jour, ses
 - **Répéter cette réunion…** ou **Prolonger la série…** ;
 - **Reprendre dans les suivantes…** : l’ordre du jour, les participants, l’horaire, le lien ou le titre de cette réunion.
   Les points et les personnes qui manquent sont ajoutés, aucun n’est retiré. Vous pouvez aussi décaler les dates ;
-- **Arrêter la série…** : les réunions suivantes vont à la corbeille. Celles où l’on a déjà écrit, ou qui ont un
-  enregistrement, sont gardées.
+- **Arrêter la série…** : les réunions suivantes vont à la corbeille. Celles qui ont déjà un contenu sont gardées : notes,
+  point traité, reporté, incertain, repris ou lié à un élément, pièce jointe, proposition, enregistrement ou compte rendu.
 
-Un jour férié n’est pas évité : déplacez la réunion concernée comme n’importe quelle autre.
+**Chaque jour de travail** suit les jours travaillés de l’équipe : ni fin de semaine, ni jour férié ou fermé. Avec les autres
+rythmes, ces jours ne sont pas évités : l’écran les annonce, et vous déplacez la réunion concernée comme n’importe quelle autre.
 
 ### Préparation : horaire, lieu et enregistrement
 
@@ -173,9 +175,9 @@ Onglet **Tenue** de la réunion :
   (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
   jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le
   Journal, la recherche ni une demande à l’IA ; elle n’a pas de bouton **Proposer…**. Elle est relue à la réouverture
-  et gardée par la sauvegarde complète de ce poste. Exception à la reprise d’une saisie décrite plus bas : une note privée
-  **non enregistrée** n’est gardée nulle part et se perd si l’application se ferme ; enregistrez-la. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
-  fait le compte rendu : ne confondez pas les deux zones. 
+  et gardée par la sauvegarde complète de ce poste. Une note privée pas encore enregistrée est retrouvée comme les autres
+  saisies (plus bas) ; elle aussi reste sur ce poste. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
+  fait le compte rendu : ne confondez pas les deux zones.
 - **Pièces jointes** : indiquez le **Chemin du fichier à joindre**, puis **Joindre**. Le fichier est copié dans
   l’Espace de travail. Un fichier introuvable est signalé (« Fichier introuvable ou illisible. »).
 - Si l’application se ferme avant l’enregistrement d’une saisie, elle la retrouve au retour : « Saisie non enregistrée
@@ -522,7 +524,7 @@ statut** fait passer la réunion à **Tenue** (l’ordre du jour est alors figé
 L’enregistrement n’est jamais fait par défaut. Il exige, pour chaque réunion, un **accord d’enregistrement** tracé.
 Dans l’écran de la réunion, le panneau **Transcription** réunit tout le parcours : prévenir les participants, enregistrer
 avec le micro ou importer un fichier audio, transcrire. La rubrique **Enregistrements** du menu garde les réglages
-(conservation, notice) et le partage des transcriptions. La suite de ce chapitre décrit ces gestes (voir « Transcrire depuis l’écran de la réunion », plus bas).
+(conservation, notice). La suite de ce chapitre décrit ces gestes (voir « Transcrire depuis l’écran de la réunion », plus bas).
 
 ### Régler la conservation et la notice
 
@@ -629,7 +631,7 @@ bout de 30 secondes, ou sur **Arrêter le test** ; le micro est alors libéré. 
 système, le panneau le dit.
 
 **Propos non recueillis.** Project OS note les moments où il n’a pas capté le son : une pause, l’arrêt du micro, une capture
-interrompue (fermeture ou arrêt brutal de l’application). Le panneau les liste pendant la capture, puis la carte de
+interrompue (arrêt brutal de l’application). Le panneau les liste pendant la capture, puis la carte de
 l’enregistrement, par exemple : *Propos non recueillis de 10:12 à 10:19 (pause)*, *Propos non recueillis à partir de 10:12
 (capture interrompue)*. Quand l’heure n’est pas connue, la phrase dit la durée déjà enregistrée (*Propos non recueillis après
 00:42:10 d’enregistrement (capture interrompue)*) : aucune heure n’est inventée. Une capture faite avant cette version ne dit rien.
@@ -856,7 +858,8 @@ sur ce poste contient ses bulletins, sans nom ni date : l’écran du sondage ou
 Gardez ces sauvegardes comme vous garderiez l’urne elle-même, ou faites vos sauvegardes après la clôture. L’**export des
 données de l’Espace de travail** (avec ou sans l’option qui masque les noms) ne contient pas les bulletins.
 
-Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sans les compter : l’écran le dit avant le retrait.
+Retirer un sondage anonyme ouvert garde ses bulletins : ils le suivent dans la corbeille et ne sont effacés qu’à sa suppression
+définitive. L’écran le dit avant le retrait.
 
 ### Synthèse et export
 
@@ -927,7 +930,7 @@ le compte rendu. Il n’apparaît qu’à qui peut lire les sondages du projet.
    méthode du projet déclare un type d'exigence). La synthèse s'ouvre ; chaque réponse choisie porte un bouton du même nom. Il ouvre
    la fenêtre **Proposer** de la réunion, avec l'extrait déjà rempli : le sondage, la question et la réponse choisie, sans le nom
    des répondants. Rien n'est enregistré tant que vous n'avez pas cliqué **Enregistrer la proposition** ; la proposition attend ensuite
-   son examen dans la rubrique « Propositions ». Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
+   son examen dans l'onglet « Propositions » de la réunion. Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
    pas être proposée ainsi : un résultat de sondage n'est pas une décision.
 
 Ce que le texte contient :
@@ -954,12 +957,10 @@ Limites :
 
 - un commentaire repris dans l’extrait d’une proposition est lisible par qui lit les propositions de la réunion, même sans lire les
   sondages ; raccourcissez l’extrait dans la fenêtre si besoin ;
-- **le compte rendu sort plus loin que la rubrique « Sondages »**. Tant que la section « Sondages » est dans le brouillon, les
-  invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word,
-  en page web, par courriel et avec le fichier du projet. Les textes des commentaires en font partie — avec le nom de leur
-  auteur pour un sondage nominatif. Relisez l’aperçu avant de confirmer ;
-- dès que la section « Sondages » est retirée du brouillon (son texte vidé), les invités reçoivent de nouveau le brouillon ;
-
+- **le compte rendu sort plus loin que la rubrique « Sondages »**. Rien n’est remis tout seul aux invités : une fois publié, le
+  compte rendu s’exporte en Word ou en page web, ou s’envoie par courriel, par un geste ; il part aussi avec le fichier du projet.
+  Les textes des commentaires en font partie — avec le nom de leur auteur pour un sondage nominatif. Relisez l’aperçu avant de
+  confirmer ;
 - dans Word et dans la page web, une ligne de suite d’un commentaire reste une ligne à part : seul son décalage la distingue
   d’une réponse. Si vous corrigez le texte dans le brouillon, gardez ce décalage ;
 - un commentaire anonyme peut révéler son auteur par ce qu’il dit, et une réponse unanime dit ce que chacun a répondu : les

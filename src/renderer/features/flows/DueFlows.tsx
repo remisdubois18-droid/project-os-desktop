@@ -1,10 +1,11 @@
 /**
  * Automatismes d'échéance (D-603) : vérifiés à l'ouverture, après un réglage, puis tous les quarts d'heure, donc aussi quand le jour change.
- * Le service ne fait jamais deux fois la même chose. Ne montre rien, sauf un échec.
+ * Le service ne fait jamais deux fois la même chose. Ne montre rien, sauf un échec et les suites d'un automatisme (`after-flows.ts`).
  */
 import { useEffect, useRef } from 'react';
 import { call, onAppEvent, toApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
+import { useAfterFlows } from './after-flows';
 
 const EVERY_MS = 15 * 60_000;
 const SETTLE_MS = 400;
@@ -13,6 +14,7 @@ const WAIT_MS = 60_000;
 
 export function DueFlows() {
   const toast = useToast();
+  useAfterFlows(toast);
   // Les notifications changent d'objet à chaque message : la dernière, sans relancer l'effet.
   const tell = useRef(toast);
   tell.current = toast;

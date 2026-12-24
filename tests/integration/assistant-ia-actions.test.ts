@@ -79,6 +79,26 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     expect(JSON.stringify(runs)).not.toContain('Préparer le comité');
   });
 
+  it('réponse gardée : elle rend les identifiants de ses changements proposés, sauf si elle est masquée ou si sa trace manque', async () => {
+    const { app, projectId, ask } = await workspace();
+    replyWith([
+      { nature: 'creer', type: 'Action', titre: 'Première' },
+      { nature: 'creer', type: 'Action', titre: 'Seconde' },
+    ]);
+    const { result } = await ask('Propose');
+    const kept = async () => (await app.call('providers.answers', undefined))[0]!;
+    expect((await app.call('providers.answers', { projectId }))[0]!.proposalIds).toEqual(result.proposals.map((p) => p.id));
+    expect(result.proposals).toHaveLength(2);
+
+    const { db } = app.requireSession();
+    db.run('UPDATE provider_runs SET proposal_ids = ? WHERE id = ?', 'illisible', result.run.id);
+    expect(await kept()).toMatchObject({ masked: false, proposalIds: [] });
+    db.run('DELETE FROM provider_runs WHERE id = ?', result.run.id);
+    expect(await kept()).toMatchObject({ masked: false, question: 'Propose', proposalIds: [] });
+    db.run(`UPDATE provider_answers SET scope_project_id = 'projet-absent-du-poste'`);
+    expect(await kept()).toMatchObject({ masked: true, proposalIds: [] });
+  });
+
   it('accepter crée l’élément et la décision entre au registre ; accepter le changement d’état change l’état ; rejeter ne change rien', async () => {
     const { app, projectId, action, ask } = await workspace();
     replyWith([
@@ -103,12 +123,15 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     expect(left).toEqual([]);
   });
 
-  it('un élément changé depuis la proposition : la proposition est périmée et ne s’accepte pas', async () => {
+  it('la valeur proposée a changé depuis : la proposition est périmée et ne s’accepte pas ; un autre changement ne la périme pas (D-584)', async () => {
     const { app, action, ask } = await workspace();
     replyWith([{ nature: 'echeance', reference: 'A-1', echeance: '2027-03-01' }]);
     const { result } = await ask('Repousse');
-    await app.call('items.update', { id: action.id, rev: action.rev, title: 'Relancer le prestataire (fait)' });
-    const [p] = await app.call('proposals.list', { projectId: action.projectId, status: ['pending'] });
+    const pending = async () => (await app.call('proposals.list', { projectId: action.projectId, status: ['pending'] }))[0];
+    const renamed = await app.call('items.update', { id: action.id, rev: action.rev, title: 'Relancer le prestataire (fait)' });
+    expect((await pending())!.stale).toBe(false);
+    await app.call('items.update', { id: action.id, rev: renamed.rev, fields: { echeance: '2027-02-15' } });
+    const p = await pending();
     expect(p!.id).toBe(result.proposals[0]!.id);
     expect(p!.stale).toBe(true);
     await expect(app.call('proposals.accept', { id: p!.id })).rejects.toThrow(/périmée/);

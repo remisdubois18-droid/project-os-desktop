@@ -85,14 +85,9 @@ export interface GroupListInput {
   items: readonly Item[];
   by: string;
   today: string;
-  /** Dernier jour de la semaine en cours (dimanche). */
-  weekEnd: string;
   labels?: readonly GroupLabel[];
   labelsOf?: (id: string) => readonly GroupLabel[];
 }
-
-/** Dimanche de la semaine d'une date (la semaine commence le lundi). */
-export const weekEndOf = (iso: string): string => addDays(iso, (7 - (new Date(`${iso}T00:00:00Z`).getUTCDay() || 7)) % 7);
 
 /** Groupes non vides, dans l'ordre de la méthode ; « Sans … » en dernier. `null` : pas de regroupement. */
 export function groupList(a: GroupListInput): ListGroup[] | null {

@@ -27,7 +27,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
   {
     id: 'data.read',
     label: 'Lire des données',
-    description: 'Lire des données dans la portée choisie : tout l’Espace de travail, un projet (fiche et objets), un type d’objet ou un objet. Aucune écriture.',
+    description: 'Lire des données dans la portée choisie : tout l’Espace de travail, un projet (fiche et éléments), un type d’élément ou un élément. Aucune écriture.',
     available: true,
     scoped: true,
   },
@@ -35,7 +35,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'data.write',
     label: 'Proposer des écritures',
     description:
-      'Proposer, dans la portée choisie, la création d’objets (Espace de travail, projet ou type d’objet) et la modification ou le changement d’état d’objets existants (aussi un objet précis) ; une modification ou un changement d’état n’est proposé que sur la révision de l’objet lue par l’extension pendant l’exécution (il faut donc aussi « Lire des données » sur cet objet). Chaque proposition attend la validation d’une personne. Aucune suppression.',
+      'Proposer, dans la portée choisie, la création d’éléments (Espace de travail, projet ou type d’élément) et la modification ou le changement d’état d’éléments existants (aussi un élément précis) ; une modification ou un changement d’état n’est proposé que sur la révision de l’élément lue par l’extension pendant l’exécution (il faut donc aussi « Lire des données » sur cet élément). Chaque proposition attend la validation d’une personne. Aucune suppression.',
     available: true,
     scoped: true,
   },
@@ -65,7 +65,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'ui.panel',
     label: 'Panneaux',
     description:
-      'Afficher un panneau dans l’accueil de l’Espace de travail ou dans l’écran d’un projet (selon la portée choisie : l’Espace de travail ou un projet), sur votre demande : texte, listes, tableaux et liens vers des objets que l’extension peut lire ; aucun autre élément d’interface.',
+      'Afficher un panneau dans l’accueil de l’Espace de travail ou dans l’écran d’un projet (selon la portée choisie : l’Espace de travail ou un projet), sur votre demande : texte, listes, tableaux et liens vers des éléments que l’extension peut lire ; aucun autre élément d’interface.',
     available: true,
     scoped: true,
   },
@@ -82,6 +82,9 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
 export function permissionDef(id: string): ExtensionPermissionDef | undefined {
   return EXTENSION_PERMISSIONS.find((p) => p.id === id);
 }
+
+/** Nom d'une permission tel que la personne le lit ; une permission inconnue garde son identifiant, faute de mieux. */
+export const permissionName = (id: string): string => permissionDef(id)?.label ?? id;
 
 /** Capacités du courtier (appels permis au code d'une extension) et permission qui les ouvre. */
 export const BROKER_CAPABILITIES: Readonly<Record<string, string>> = {
@@ -229,7 +232,7 @@ export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;
 export const readsAndSends = (permissions: readonly string[]): boolean => permissions.includes('data.read') && permissions.includes('network.hosts');
 export const ONE_PROJECT_RULE = 'Cette extension peut envoyer des données sur le réseau : elle ne lit qu’un seul projet à la fois.';
 /** Description de « Lire des données » pour une telle version : tout l'espace n'y est pas proposé. */
-export const ONE_PROJECT_READ_DESCRIPTION = 'Lire des données d’un seul projet à la fois : le projet (fiche et objets), un de ses types d’objet ou un objet. Aucune écriture.';
+export const ONE_PROJECT_READ_DESCRIPTION = 'Lire des données d’un seul projet à la fois : le projet (fiche et éléments), un de ses types d’élément ou un élément. Aucune écriture.';
 
 /**
  * FDP-12 (audit du 21/12/2026) : « Lire des données » et « Réseau : hôtes déclarés » ensemble. Les envois d'une extension ne

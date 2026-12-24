@@ -19,6 +19,7 @@ import { z } from 'zod';
 import type { SearchField, SearchSort } from '../../domain/search-rank';
 import { SEARCH_DUES, SEARCH_PEOPLE_MAX, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX, type SearchFacts } from '../../domain/search-filters';
 import { UUID_PATTERN } from '../../domain/ids';
+import type { ProjectStatus } from '../entities';
 import type { ModuleApi } from './common';
 
 /**
@@ -34,6 +35,8 @@ import type { ModuleApi } from './common';
 export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
+/** Projet qui n'est plus actif : écrit sur chaque ligne qui en vient ; absent pour un projet actif. */
+export type SearchProjectState = Exclude<ProjectStatus, 'active'>;
 
 /** Marge de transport : la règle de la requête (200 signes, 10 mots) est celle de `search-text.ts`. */
 const QUERY_TRANSPORT_MAX = 2000;
@@ -54,6 +57,7 @@ export const searchParams = {
     query: z.string().max(QUERY_TRANSPORT_MAX),
     kinds: z.array(z.enum(SEARCH_KINDS)).max(SEARCH_KINDS.length).optional(),
     projectId: projectId.optional(),
+    /** Avec un statut ou une échéance, seuls les projets actifs sont lus, sauf cette case ou `projectId`. */
     includeArchived: z.boolean().default(false),
     includeTrash: z.boolean().default(false),
     /** Critères (D-600) : ne gardent que des éléments et des réunions ; avec au moins un critère, `query` peut être vide. */
@@ -88,6 +92,7 @@ export interface SearchRawRow {
   /** Libellé du type de l'objet (« Action », « Risque »…) ; vide pour un projet ; « Version n · … » pour une version d'un document. */
   typeLabel: string;
   state: SearchState;
+  projectState?: SearchProjectState;
   /** Vrai si le projet de la ligne est à la corbeille (A5). */
   projectDeleted: boolean;
   updatedAt: string;
@@ -122,6 +127,7 @@ export interface SearchHit {
   ref: string;
   typeLabel: string;
   state: SearchState;
+  projectState?: SearchProjectState;
   /** Extrait d'un champ lisible (120 signes au plus) ; vide si le mot est dans le titre ou le nom. */
   snippet: string;
   snippetField: SearchField | null;

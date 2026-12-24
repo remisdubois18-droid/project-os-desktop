@@ -21,6 +21,8 @@ export interface PersonChoice {
   aliases?: readonly string[];
   /** La personne qui utilise l'application (sa fiche « moi », sinon le nom du profil) : montrée « Moi (nom) » en tête de liste (NOV-10, audit du 21/12/2026). */
   self?: true;
+  /** Montrée, mais pas à choisir ici, avec cette raison : « Bo Lambert (déjà dans l’équipe) ». Un nom presque pareil la propose quand même. */
+  off?: string;
 }
 
 export const PeopleContext = createContext<readonly PersonChoice[] | null>(null);

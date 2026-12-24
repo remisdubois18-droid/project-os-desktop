@@ -168,7 +168,7 @@ test('la version 2 installée par-dessus la version principale garde tout, et le
       const phases = await suivreOuverture(page);
       await attendreOuverture(page, espace, NOM);
       // Ouvert tout seul au lancement, l'écran de la mise à jour peut être passé avant que l'essai ne regarde.
-      if (!INSTALLEE) expect((await phases()).join('\n')).toMatch(/Mise à jour de l’Espace de travail[^]*Une sauvegarde de sécurité est d’abord créée dans le dossier files\/backup\/auto/);
+      if (!INSTALLEE) expect((await phases()).join('\n')).toMatch(/Mise à jour de l’Espace de travail[^]*Une copie de sécurité est d’abord faite, dans le dossier files\/backup\/auto/);
       const copies = copiesAvantMiseAJour(espace);
       expect(copies).toHaveLength(1);
       const listees = await appelPont<AutomaticBackup[]>(page, 'backup.listAutomatic');

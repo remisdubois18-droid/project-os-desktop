@@ -1,5 +1,5 @@
 /**
- * Section « Cartes qui se répètent » de la fenêtre « Automatisations » (T11c, UC-16) : choisir un modèle de carte de T5b, la colonne (par défaut celle des
+ * Section « Cartes qui se répètent » de la fenêtre « Boutons et cartes qui se répètent » (T11c, UC-16) : choisir un modèle de carte de T5b, la colonne (par défaut celle des
  * cartes nouvelles), la cadence (tous les N jours, semaines ou mois), la première date et l'échéance de la carte créée (aucune, le jour même, ou N jours
  * après) ; mettre en pause ; mettre de côté (jamais supprimer). Lecture seule (projet clos) : la
  * section se lit, rien ne se règle. La création elle-même se fait à l'ouverture du tableau (`use-open-repeats.ts`), pas ici. Affichage seul : l'écran
@@ -202,7 +202,7 @@ export function RepeatModeChangeDialog({
   );
 }
 
-export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi; editorBoard: () => Promise<ButtonContext> }) {
+export function AutomationRepeatsPanel({ ui, canManage, editorBoard }: { ui: AutomationsUi; canManage: boolean; editorBoard: () => Promise<ButtonContext> }) {
   const [editor, setEditor] = useState<{ board: ButtonContext; initial?: CardRepeatRecord } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,7 +214,7 @@ export function AutomationRepeatsPanel({ ui, editorBoard }: { ui: AutomationsUi;
   const all = st.cardRepeats;
   const active = all.filter((r) => r.archivedAt === null);
   const aside = all.filter((r) => r.archivedAt !== null);
-  const canEdit = ui.writable;
+  const canEdit = ui.writable && canManage;
   const nameOf = (r: CardRepeatRecord): string => ui.templateTitle(r.templateId);
   const columnLabel = (r: CardRepeatRecord): string => (r.column === '' ? REPEAT_COLUMN_INTAKE : (ui.columnLabel(r.column) ?? '—'));
   const run = async (fn: () => Promise<void>) => {

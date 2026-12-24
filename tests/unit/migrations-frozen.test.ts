@@ -480,6 +480,8 @@ const INTEGRATED: Record<string, string> = {
   'projectcopy.0005_renewal': 'cf7cbb244b2c8d22a225cfa5a8bce82ef82c7f79eec3eb911534138e48679c68',
   // D-500, magasin-chiffre, troisième demande : anciennes versions des documents déposées dans le dossier.
   'projectcopy.0006_versions': '8570cd3cd9bd8a4c05d9f6461cbc99768bb90169a24fc8f19efef9c1f9bb0f39',
+  // D-619 : structure de la base qui a fait chaque copie ; colonne nulle, aucune lecture.
+  'projectcopy.0007_structure': '533cce1428352e0f68698d1abb05e6c22aa3656386d3f366de0fa4270aaec5f6',
   // D-500, magasin-chiffre, quatrième demande : son des réunions et fichiers importés dans le magasin.
   'recordings.0015_contents': '096906a78dc52caefbc92b6fbfb4495da7034b7c9079ef4906cbfb3c38707cd7',
   'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
@@ -506,6 +508,8 @@ const INTEGRATED: Record<string, string> = {
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   'team.0203_waiting': '1c97a233af2fa7931b4ad93c0ee6ee4307de32e8c6ddf30ac13d19606526e48b',
+  // D-619 : ce que l’entrée dans l’équipe a remplacé ici ; colonne nulle.
+  'team.0206_arrival': '1413c0dfe69bb6263ab9c7be9d68f08446a0381961e4f665e0abd97fdd72be6f',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',
@@ -539,6 +543,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'projectcopy.0005_renewal': 'b0314abbe0bc991ca2eab2cd4d15ddcc4a8aab32c0ae1ace1d0aa9b8ecb3f971',
   // Points déjà gardés : lit les clichés, les éléments et le Journal avant de retirer une prochaine action ou réunion effacée.
   'reports.0005_purged_next': '3b96b0b05081fba7477acd81141075951f6ef7c20e947ab7ab834807c19d89b9',
+  // Accord de la classe « Montants » à redonner : lit les accords de chaque connexion avant de les réécrire.
+  'providers.0012_accord_montants_precise': '7518df83863fd84eb2446d160d775b7d200f6d93560b18c2b62895fe56cdd6cf',
 };
 
 /**
@@ -571,6 +577,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'projectcopy.0005_renewal': '4a88b4952abafa5062420b8daa8594e5d05f571b3da21214b044ed093a20a1f9',
   // Points déjà gardés : boucle sur les clichés lus.
   'reports.0005_purged_next': '9e6c680e81fb78be5ced423ca15c563cccc5a1d3eac9397fc93c0cb472298680',
+  // Accord de la classe « Montants » à redonner : boucle sur les accords lus.
+  'providers.0012_accord_montants_precise': '94e76036f23e81bae3a3fcf27932ea8ba740aac63d43184619e3ac1c9c62b568',
 };
 
 /**

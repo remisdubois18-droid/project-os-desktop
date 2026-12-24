@@ -1,42 +1,83 @@
 /**
  * Participants d'une réunion (UC-30 ; CH-53) : liste, rôle, présence et adresse électronique **facultative**, reprise par le
  * geste « Ajouter les participants » de l'envoi du compte rendu. Rendu en préparation et en tenue.
+ * Le nom propose la liste des personnes ; il se tape aussi librement, pour un invité extérieur, qui n'y entre pas.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
+import { findType } from '../../../core/domain/method-model';
 import { ofName } from '../../../core/domain/text';
+import { notedNames, notedParticipants } from '../../../core/meetings/noted-participants';
+import { missingParticipants } from '../../../core/meetings/participant-names';
 import { call } from '../../api/client';
+import { usePeople } from '../../components/people-context';
+import { plural } from '../../components/text';
 import { Button, ErrorBanner } from '../../components/ui';
-import { ATTENDANCE_LABELS } from './common';
+import type { ProjectContext } from '../types';
+import { ATTENDANCE_LABELS, refusedWords, takeParticipants, useAddQueue, useStepGuard } from './common';
 import { useRunner } from '../../components/use-runner';
 
-export function Participants({ detail }: { detail: MeetingDetail }) {
+/** `inSession` : pendant la tenue, la personne qu'on ajoute est là ; avant, sa présence n'est pas encore connue. */
+export function Participants({ detail, ctx, inSession = false }: { detail: MeetingDetail; ctx: ProjectContext; inSession?: boolean }) {
+  const start: Attendance = inSession ? 'present' : 'unknown';
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [email, setEmail] = useState('');
-  const [attendance, setAttendance] = useState<Attendance>('present');
+  const [attendance, setAttendance] = useState<Attendance>(start);
   const { run, error, busy } = useRunner();
+  const adder = useRunner();
+  const typed = useRef('');
+  typed.current = `${name}${role}${email}`;
+  // Participant tapé et pas encore ajouté : quitter la rubrique ou l'étape demande confirmation.
+  useStepGuard(typed.current.trim() !== '');
+  const adds = useAddQueue<{ text: string; role: string; email: string; attendance: Attendance }>(
+    async (sent) => !!(await adder.run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent.text, attendance: sent.attendance, ...(sent.role.trim() ? { role: sent.role } : {}), ...(sent.email.trim() ? { email: sent.email.trim() } : {}) }), (p) => (p.name === sent.text.trim() ? '' : `Participant inscrit sous le nom de sa fiche : ${p.name}`))),
+    (sent) => {
+      if (typed.current) return false;
+      setName(sent.text);
+      setRole(sent.role);
+      setEmail(sent.email);
+      setAttendance(sent.attendance);
+      return true;
+    },
+  );
   const editable = detail.editable.content;
+  const type = findType(ctx.method.definition, detail.meeting.typeKey);
+  const noted = notedParticipants(type, detail.meeting.fields, detail.participants);
+  const people = usePeople() ?? [];
+  const suggested = missingParticipants({ people }, people, detail.participants);
+  const takeNoted = () => {
+    const names = notedNames(type, detail.meeting.fields, detail.participants);
+    return run(() => takeParticipants(detail.meeting.id, names.map((n) => ({ name: n })), detail.participants), (n) => plural(n, 'participant ajouté', 'participants ajoutés', 'Aucun nom à reprendre'));
+  };
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const sent = { name, role, email, attendance };
-    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent.name, attendance: sent.attendance, ...(sent.role.trim() ? { role: sent.role } : {}), ...(sent.email.trim() ? { email: sent.email.trim() } : {}) }));
-    // Chaque champ n'est remis à zéro que s'il n'a pas changé pendant l'envoi : le participant suivant, commencé avant la
-    // réponse, est gardé (recette Windows du 2026-12-16) ; la présence choisie pour ce participant ne se reporte pas sur le
-    // suivant (W3-3).
-    if (r) {
-      setName((v) => (v === sent.name ? '' : v));
-      setRole((v) => (v === sent.role ? '' : v));
-      setEmail((v) => (v === sent.email ? '' : v));
-      setAttendance((v) => (v === sent.attendance ? 'present' : v));
-    }
+    if (!name.trim()) return;
+    // Champs vidés dès l'envoi : le participant suivant se tape sans attendre ; la présence choisie ne se reporte pas (W3-3).
+    setName('');
+    setRole('');
+    setEmail('');
+    setAttendance(start);
+    await adds.add({ text: name, role, email, attendance });
   };
   return (
     <section className="meetings-block" aria-labelledby="meetings-participants-h">
       <h3 id="meetings-participants-h">Participants</h3>
       <ErrorBanner error={error} />
-      {detail.participants.length === 0 ? (
+      {noted ? (
+        <p data-noted-participants>
+          Notés dans la fiche : {noted}
+          {editable && (
+            <>
+              <span className="muted small"> — Ajoutez ces personnes à la liste pour noter leur présence.</span>{' '}
+              <Button size="sm" disabled={busy} onClick={() => void takeNoted()} data-take-noted>
+                Reprendre ces noms
+              </Button>
+            </>
+          )}
+        </p>
+      ) : detail.participants.length === 0 ? (
         <p className="muted">Aucun participant renseigné.</p>
       ) : (
         <table aria-label="Participants" className="table meetings-participants">
@@ -89,10 +130,15 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
         </table>
       )}
       {editable && (
-        <form className="meetings-inline-form" onSubmit={add}>
+        <form className="meetings-inline-form" onSubmit={add} data-add-participant>
           <div>
             <label htmlFor="meetings-part-name">Nom du participant</label>
-            <input id="meetings-part-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+            <input id="meetings-part-name" list="meetings-part-people" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+            <datalist id="meetings-part-people">
+              {suggested.map((p) => (
+                <option key={p.name} value={p.name} />
+              ))}
+            </datalist>
           </div>
           <div>
             <label htmlFor="meetings-part-role">Rôle (facultatif)</label>
@@ -112,9 +158,11 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
               ))}
             </select>
           </div>
-          <Button type="submit" disabled={busy || !name.trim()}>
+          <Button type="submit" disabled={!name.trim()}>
             Ajouter le participant
           </Button>
+          <ErrorBanner error={adder.error} />
+          {adds.refused.length > 0 && <p role="alert">{refusedWords(adds.refused)}</p>}
         </form>
       )}
     </section>

@@ -156,6 +156,7 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   connector_mail_sends: (n) => `${plural(n, 'message envoyé n’est', 'messages envoyés ne sont')} pas repris.`,
   'station:recordings': (n) => `${plural(n, 'enregistrement sonore n’est', 'enregistrements sonores ne sont')} pas repris.`,
   'station:recording_transcripts': (n) => `${plural(n, 'transcription n’est', 'transcriptions ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:ui_drafts': (n) => `${plural(n, 'brouillon d’un document n’est', 'brouillons d’un document ne sont')} pas repris.`,
   'station:timesheets_entries': (n) => `${plural(n, 'temps passé n’est', 'temps passés ne sont')} pas repris.`,
   'station:timesheets_remaining': (n) => `${plural(n, 'reste à faire en heures n’est', 'restes à faire en heures ne sont')} pas repris.`,
   'station:resources_assignments': (n) => `${plural(n, 'affectation de personne n’est', 'affectations de personnes ne sont')} pas reprise${n > 1 ? 's' : ''}.`,

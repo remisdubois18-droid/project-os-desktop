@@ -80,6 +80,7 @@ export class TeamRightsService {
     if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', 'Ce projet est dans la corbeille : il ne se partage pas.');
     if (!projectWritable({ ...project, ...(this.s.handedBack(project.id) ? { handedBack: { to: null, at: '' } } : {}) })) throw new PosError('FORBIDDEN', 'Seul un projet en cours, modifiable ici, se partage.');
     if (sharedScope(here, p.projectId)) throw new PosError('CONFLICT', 'Ce projet est déjà partagé.');
+    this.checkHeld(p.projectId);
     const scope: TeamProjectScope = { kind: 'project', id: p.projectId, by: here.deviceId };
     const share: TeamAct = { kind: 'project-share', project: scope };
     // Un projet partagé une seconde fois retrouverait ses anciens accès : seuls ceux demandés maintenant valent.
@@ -93,6 +94,15 @@ export class TeamRightsService {
     });
     this.write(() => here.share(p.projectId, sets));
     return this.project(p.projectId);
+  }
+
+  /** Donné, prêté ou emprunté par fichier : une autre copie vit ailleurs, et l'équipe en suivrait une autre que la sienne. */
+  private checkHeld(projectId: string): void {
+    const relay = this.s.db.get<{ role: string; kind: string; name: string | null }>("SELECT role, kind, counterpart_name AS name FROM project_relays WHERE project_id = ? AND state = 'open'", projectId);
+    if (!relay || (relay.role === 'holds' && relay.kind !== 'lend')) return;
+    const who = relay.name ?? 'une autre personne';
+    if (relay.role === 'holds') throw new PosError('CONFLICT', `Ce projet vous est prêté par ${who}. Rendez-le d’abord : c’est à cette personne de le partager.`);
+    throw new PosError('CONFLICT', relay.kind === 'lend' ? `Ce projet est prêté à ${who}. Attendez son retour, ou reprenez-le, avant de le partager.` : `Ce projet a été donné à ${who} : c’est à cette personne de le partager.`);
   }
 
   unshareProject(p: { projectId: string }): TeamProjectView {

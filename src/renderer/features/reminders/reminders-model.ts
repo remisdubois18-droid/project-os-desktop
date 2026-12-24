@@ -5,6 +5,7 @@
 import type { ReminderGroupKey, ReminderLine, Reminders } from '../../../core/reminders/compute';
 import { plural } from '../../components/text';
 import type { Route } from '../../shell/navigation';
+import { remindersNow } from '../../../core/reminders/personal';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import { formatDate } from '../../components/dates';
 
@@ -28,7 +29,7 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   meetings: 'Réunions',
   soon: 'Échéances proches',
   decisions: 'Décisions à prendre',
-  modules: 'Échéances des modules',
+  modules: 'Risques, marchés et décisions à revoir',
 };
 
 /**
@@ -37,9 +38,9 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
  */
 export { dueLabel, lineDueLabel } from '../../../core/reminders/due-label';
 
-/** Nom accessible du bouton : le nombre écrit, ou « aucun ». */
-export function badgeName(total: number): string {
-  return `Rappels du jour : ${total === 0 ? 'aucun' : total}`;
+/** Nom accessible du bouton : le nombre écrit, ou « aucun » ; `null` (pas encore connu) : aucun nombre. */
+export function badgeName(total: number | null): string {
+  return total === null ? 'Rappels du jour' : `Rappels du jour : ${total === 0 ? 'aucun' : total}`;
 }
 
 /** Ligne secondaire : projet, échéance en toutes lettres (en jours de travail) et date. */
@@ -66,23 +67,54 @@ const BREAKDOWN_WORDS: Record<ReminderGroupKey, [string, string]> = {
   meetings: ['réunion', 'réunions'],
   soon: ['échéance proche', 'échéances proches'],
   decisions: ['décision à prendre', 'décisions à prendre'],
-  modules: ['échéance des modules', 'échéances des modules'],
+  modules: ['risque, marché ou décision à revoir', 'risques, marchés ou décisions à revoir'],
 };
 
+/** Visa que la personne peut donner maintenant, dans un projet partagé (D-535). */
+export interface VisaToGive {
+  projectId: string;
+  projectName: string;
+  projectCode?: string;
+  itemId: string;
+  ref: string;
+  title: string;
+  version: number;
+  /** Date souhaitée (AAAA-MM-JJ), facultative. */
+  dueOn: string | null;
+}
+
+/** Ligne secondaire d'un visa attendu : projet, version, date souhaitée. */
+export const visaMeta = (v: VisaToGive, today: string): string =>
+  [v.projectName, `version ${v.version}`, ...(v.dueOn === null ? [] : [`${v.dueOn < today ? 'en retard, ' : ''}souhaité pour le ${formatDate(v.dueOn)}`])].join(' · ');
+
+/** Nombre du bouton « Rappels » : les lignes des projets, les visas attendus de la personne et ses rappels dont l'heure est venue (D-602). */
+export const buttonTotal = (reminders: Reminders, personalDue: number, visas = 0): number => reminders.total + visas + personalDue;
+
+/** Le nombre se montre une fois les deux lectures finies (projets, rappels de la personne) ; une seule en échec ne cache pas l'autre. */
+export const totalKnown = (reads: readonly { data: unknown; failed: boolean }[]): boolean => reads.every((r) => r.data !== undefined || r.failed) && reads.some((r) => r.data !== undefined);
+
 /**
- * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 23 du bouton additionne : 3 en retard, 8 jalons, 12
- * échéances proches, dans tous vos projets actifs. » ; `null` quand il est nul. Le nombre de « Mon travail » peut différer : il ne garde
- * que ce qui concerne la personne et sépare la semaine ; la phrase le dit.
+ * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 25 du bouton additionne : 3 en retard, 8 jalons, 12
+ * échéances proches, 2 rappels pour maintenant. Tous vos projets actifs comptent, pas seulement ce qui vous concerne. » ; `null` quand il est nul. Le nombre de
+ * « Mon travail » peut différer : il ne garde que ce qui concerne la personne et sépare la semaine ; la phrase le dit. Les cartes du
+ * tableau et « Pour vous » ont leur propre nombre sur le bouton : elles n'y sont pas.
  */
-export function totalBreakdown(reminders: Reminders): string | null {
-  if (reminders.total === 0) return null;
+export function totalBreakdown(reminders: Reminders, personalDue: number, visas = 0): string | null {
+  const total = buttonTotal(reminders, personalDue, visas);
+  if (total === 0) return null;
   const parts = reminders.groups
     .filter((g) => g.lines.length > 0)
     .map((g) => {
       const [one, many] = BREAKDOWN_WORDS[g.key];
       return g.key === 'overdue' ? `${g.lines.length} ${one}` : plural(g.lines.length, one, many);
     });
-  return `Le nombre ${reminders.total} du bouton additionne : ${parts.join(', ')}, dans tous vos projets actifs (pas seulement ce qui vous concerne).`;
+  const terms = [
+    ...parts,
+    ...(visas > 0 ? [plural(visas, 'visa attendu de vous', 'visas attendus de vous')] : []),
+    ...(personalDue > 0 ? [remindersNow(personalDue)] : []),
+  ];
+  const sum = `Le nombre ${total} du bouton additionne : ${terms.join(', ')}.`;
+  return parts.length > 0 ? `${sum} Tous vos projets actifs comptent, pas seulement ce qui vous concerne.` : sum;
 }
 
 /** Itinéraire d'une ligne : la fiche de l'élément, ou l'onglet « Phases et jalons » pour la sortie d'une phase. */
@@ -98,6 +130,8 @@ export interface Skipped {
   phases: number;
   /** Projets dont la marque « Terminé » des cartes n'est pas lue (TL1B) : leurs cartes ne sont pas rappelées. Absent : aucun. */
   doneUnread?: number;
+  /** Projets partagés dont les visas attendus ne sont pas lus. Absent : aucun. */
+  visas?: number;
   /** Les jours de travail n'ont pas pu être lus : les nombres de jours restent en jours du calendrier (CAL-e). */
   workdaysUnread?: boolean;
   /** CAL-i : noms des projets tenus par un prêt, comptés avec les jours de travail portés par le prêt. */
@@ -114,6 +148,7 @@ export function skippedMessages(s: Skipped): string[] {
   return [
     ...(s.failed > 0 ? [`La lecture de ${plural(s.failed, 'projet', 'projets')} a échoué : ${own(s.failed)} rappels ne sont pas comptés.`] : []),
     ...(s.phases > 0 ? [`Les sorties d’étape de ${plural(s.phases, 'projet', 'projets')} ne sont pas lues.`] : []),
+    ...((s.visas ?? 0) > 0 ? [`Les visas attendus de vous dans ${plural(s.visas!, 'projet', 'projets')} n’ont pas pu être lus.`] : []),
     ...(s.workdaysUnread ? [WORKDAYS_UNREAD] : []),
     ...(s.carried ?? []).map((n) => `Projet « ${n} » : compté avec les jours de travail portés par le prêt.`),
     ...(s.carriedUnread ?? []).map((n) => `Projet « ${n} » : ses jours de travail portés ne se lisent pas ; ses rappels restent en jours du calendrier.`),

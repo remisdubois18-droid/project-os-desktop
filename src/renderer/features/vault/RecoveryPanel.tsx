@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
+import { maySpaceExit } from '../../components/before-close';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { reopenWithRecovery } from '../../components/recovery/offer';
 import { RecoverySheetDialog, RenewChoice } from '../../components/recovery/RecoverySheetDialog';
@@ -20,6 +21,7 @@ export function RecoveryPanel({ passwordSet, onRenewed }: { passwordSet: boolean
   const closeAndUseSheet = () =>
     afterLeaveGuards(() => {
       void (async () => {
+        if (!(await maySpaceExit())) return;
         try {
           const workspace = await call('workspace.current');
           if (workspace && sheet) reopenWithRecovery({ directory: workspace.directory, sheet });

@@ -116,6 +116,9 @@ const DECLARED_EXCEPTIONS = [
   // SM-33 (D-132 (2), D-136 (1), D-145, D-195) : la date proposée d'une étape d'une méthode « en jours de travail » compte avec le calendrier de la
   // personne nommée, sinon de l'équipe, que le serveur lit lui-même par le lecteur unique ; jamais celui de l'écran. Passage accordé le 2026-11-11 par ORCH (P-6).
   { from: 'backend/modules/core/phases.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // Relecture des réunions (reunions-15) : une série « chaque jour de travail » compte ses dates avec le calendrier que le serveur lit lui-même
+  // par le lecteur unique, comme les rythmes et les échéances ci-dessus ; jamais celui de l'écran.
+  { from: 'backend/modules/meetings/service-series.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // SM-35 (D-211, ADR-0030) : la signature facultative du fichier de méthode se sert de la clé du poste, de la signature et du jugement du
   // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage demandé à ORCH (P-6) ; le registre et
   // CTRL-5 sont archivés depuis le 2026-12-15 (US-023) : l'exception reste parce qu'elle est empruntée (contrôlé ci-dessous).
@@ -168,6 +171,8 @@ const DECLARED_EXCEPTIONS = [
   // D-532 : les tables échangées dans une équipe suivent le classement et l'ordre du fichier du projet (portées déclarées des modules), et les
   // projets d'une ligne se trouvent de la même façon. Rien n'est recopié.
   { from: 'backend/modules/team/changes/ownership.ts', to: 'backend/modules/projectfile/scopes.ts', names: ['resolveProjectPath'] },
+  // D-619 : à l'entrée dans une équipe, les jours de travail d'ici sont dits au Journal avec les mots de leur module.
+  { from: 'backend/modules/team/changes/arrival.ts', to: 'backend/modules/workcal/service.ts', names: ['dropTeamDays', 'teamDayLines'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/select.ts', names: ['classifyTables', 'orderByDependencies'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'ForeignKeyInfo'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },

@@ -6,7 +6,9 @@ import { dayLongName } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { DayMark } from '../../../../core/domain/day-marks';
 import { findState, findType, findWorkflow, stateCategory } from '../../../../core/domain/method-model';
+import type { MeetingHoursById } from '../../../api/meeting-hours';
 import { Avatar } from '../../../components/Avatar';
+import { MeetingTime } from '../../../components/MeetingTime';
 import { BlockedTag, OverdueTag } from '../../../components/overdue';
 import { keyDelta } from '../calendar-move/calendar-move-plan';
 import { ADD_FIELD, ADD_TYPE, LIST_EMPTY, absentText } from './calendar-messages';
@@ -119,12 +121,14 @@ interface CalendarListProps {
   before?: (item: Item) => ReactNode;
   late: ReadonlySet<string>;
   blocked: ReadonlyMap<string, string>;
+  /** Heures des réunions, écrites devant leur titre. */
+  hours?: MeetingHoursById | undefined;
   today: string;
   onOpen: (item: Item) => void;
 }
 
 /** Mode « Liste » : ce qui dépasse le mois, puis les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
-export function CalendarList({ days, later, defOf, colorOf, before, late, blocked, today, onOpen }: CalendarListProps) {
+export function CalendarList({ days, later, defOf, colorOf, before, late, blocked, hours, today, onOpen }: CalendarListProps) {
   if (days.length === 0 && !later?.entries.length) return <p className="muted">{LIST_EMPTY}</p>;
   const line = ({ item: i, end, person }: CalendarEntry, period: string | null) => {
     const state = findState(findWorkflow(defOf(i), i.typeKey), i.state);
@@ -135,6 +139,7 @@ export function CalendarList({ days, later, defOf, colorOf, before, late, blocke
           <Avatar name={person} />
           <span className="calendar-list-title">
             {before?.(i)}
+            <MeetingTime hours={hours?.get(i.id)} />
             {i.title} <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span>
           </span>
           {period !== null && <span className="muted">{period}</span>}

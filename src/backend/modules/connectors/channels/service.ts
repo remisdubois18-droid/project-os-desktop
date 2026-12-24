@@ -27,7 +27,7 @@ import { requireRev } from '../../core/errors';
 import { LIVE_PROJECT, assertCanSend } from '../trashed';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { stationZone } from '../agenda/ports';
-import { placeField } from '../../../../core/connectors/invitation-when';
+import { meetingPlaceField } from '../../../../core/meetings/place';
 import { postToChannel } from './post';
 
 export const CHANNEL_ENTITY = 'connector_channel';
@@ -185,7 +185,7 @@ export class ChannelService {
     const type = findType(def, item.typeKey);
     if (!type?.traits.includes('meeting')) return undefined;
     const hours = meetingHoursOfRow(this.s.db.get<MeetingHoursColumns>('SELECT start_time, end_time, time_zone FROM meeting_details WHERE meeting_id = ?', item.id));
-    return { hours: hours && meetingHoursLabel(hours, stationZone()), placeKey: placeField(type) };
+    return { hours: hours && meetingHoursLabel(hours, stationZone()), placeKey: meetingPlaceField(type) };
   }
 
   private async message(r: Row, content: ChannelContent): Promise<ChannelMessage> {

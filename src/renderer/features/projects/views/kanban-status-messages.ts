@@ -29,13 +29,13 @@ export const FOLLOW_LINE_NO = 'Déplacer une carte ne change pas son statut (cho
 export const CHANGE_BUTTON = 'Changer…';
 /** « Pourquoi ? » en mode « Oui » (l'explication d'avant reste pour « Non »). */
 export const MODE_FOLLOW_WHY =
-  'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Les colonnes qui portent un statut de la méthode le suivent : déplacer une carte dans l’une d’elles change son statut, avec les mêmes conditions que dans la fiche, et l’avancement du projet, le tableau de bord et les rappels suivent. Une colonne que vous avez ajoutée ne fait que ranger. Les gestes groupés (déplacer toutes les cartes, trier, copier, règles automatiques) ne changent jamais un statut : une carte reste affichée dans la colonne de son statut.';
+  'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Les colonnes qui portent un statut de la méthode le suivent : déplacer une carte dans l’une d’elles change son statut, avec les mêmes conditions que dans la fiche, et l’avancement du projet, le tableau de bord et les rappels suivent. Une colonne que vous avez ajoutée ne fait que ranger. Les gestes groupés (déplacer toutes les cartes, trier, copier, règles des cartes) ne changent jamais un statut : une carte reste affichée dans la colonne de son statut.';
 export const NO_STATUS_COLUMN_WHY = 'Aucune colonne de ce tableau ne correspond à un statut de la méthode : déplacer une carte ne fait que la ranger.';
 
 /* --------------------------------------------------------------------------------------------------------- Fenêtre du choix */
 export const DIALOG_TITLE = 'Déplacer une carte change-t-il son statut ?';
 export const DIALOG_GROUPED =
-  'Les gestes groupés (déplacer toutes les cartes, trier, copier, règles automatiques) ne changent jamais un statut : avec « Oui », une carte reste affichée dans la colonne de son statut.';
+  'Les gestes groupés (déplacer toutes les cartes, trier, copier, règles des cartes) ne changent jamais un statut : avec « Oui », une carte reste affichée dans la colonne de son statut.';
 export const DIALOG_SAVE = 'Enregistrer';
 export const DIALOG_CANCEL = 'Annuler';
 export const choiceSaved = (follows: boolean): string =>
@@ -53,6 +53,8 @@ export const dialogTitle = (ref: string, to: string): string => `${ref} : passer
 /** Annonce d'un dépôt qui a changé le statut. */
 export const statusMoved = (ref: string, stateLabel: string, position: number, total: number, column: string): string =>
   `${ref} passe à « ${stateLabel} » ; position ${position} sur ${total} dans « ${column} ».`;
+/** Un automatisme a fait suivre un autre statut au même instant (D-603). */
+export const statusRelayed = (ref: string, stateLabel: string): string => `${ref} passe à « ${stateLabel} », par un automatisme.`;
 /** Carte modifiée ailleurs pendant que la personne écrivait son commentaire : elle vient d'être relue. */
 export const CARD_CHANGED_CONFIRM = 'La carte a changé pendant votre saisie. Vérifiez-la, puis confirmez de nouveau.';
 export const statusFailed = (ref: string, reason: string, column: string): string => `${ref} n’a pas changé de statut : ${reason} La carte reste dans « ${column} ».`;

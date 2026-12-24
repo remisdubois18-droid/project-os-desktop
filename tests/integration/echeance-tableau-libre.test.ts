@@ -45,7 +45,7 @@ describe('rappels posés par la personne', () => {
     await cocher(a.id);
     await archiver(b.id);
     expect(await waiting()).toEqual({ Une: 'done', Deux: 'archived' });
-    await expect(app.call('reminder.create', { itemId: a.id, when: eve })).rejects.toThrow(/terminé ou annulé/);
+    await expect(app.call('reminder.create', { itemId: a.id, when: eve })).rejects.toThrow(/est terminé/);
     await cocher(a.id, false);
     expect((await waiting()).Une).toBeNull();
     // Même règle pour un élément à statuts : annulé, il n'attend plus rien.
@@ -53,7 +53,7 @@ describe('rappels posés par la personne', () => {
     const action = await app.call('items.create', { projectId: p, typeKey: 'action', title: 'Action', fields: { echeance: '2099-05-12' } });
     await app.call('reminder.create', { itemId: action.id, when: eve });
     await app.call('items.transition', { id: action.id, rev: action.rev, to: 'annulee', comment: 'Plus utile' });
-    expect((await waiting()).Action).toBe('done');
+    expect((await waiting()).Action).toBe('cancelled');
   });
 });
 
@@ -73,6 +73,13 @@ describe('automatismes', () => {
     await app.call('flow.save', { projectId, name: 'Suite', spec: { typeKey: 'carte', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey: 'carte', title: 'Suite', days: 3, samePerson: false, child: false }] } });
     await carte('Départ', null);
     expect((await app.call('items.list', { projectId })).find((i) => i.title === 'Suite')!.fields.echeance).toBe(addDays(today, 3));
+  });
+  it('« créer un élément » : une décision reçoit la date avant laquelle décider, jamais celle où elle est prise', async () => {
+    const { app } = await monde();
+    const projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.phases' })).id;
+    await app.call('flow.save', { projectId, name: 'Suite', spec: { typeKey: 'action', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey: 'decision', title: 'Suite', days: 7, samePerson: false, child: false }] } });
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Départ', fields: {} });
+    expect((await app.call('items.list', { projectId, typeKeys: ['decision'] })).map((i) => [i.title, i.fields.date_decision ?? null, i.fields.date_limite])).toEqual([['Suite', null, expect.stringMatching(/^\d{4}-\d\d-\d\d$/)]]);
   });
 });
 

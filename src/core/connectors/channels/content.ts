@@ -120,11 +120,11 @@ export function itemMessage(p: { projectName: string; def: MethodDefinition; ite
   const type = findType(p.def, p.item.typeKey);
   const state = findState(findWorkflow(p.def, p.item.typeKey), p.item.state)?.label;
   // Réunion : la même date que l'agenda, celle à laquelle ses heures se rapportent.
-  const roles: RoleKey[] = p.meeting ? ['date', 'start', 'due'] : ['due', 'date'];
+  // Décision : une fois prise, sa date ; avant, celle avant laquelle décider (son échéance, ou le champ que la méthode désigne).
+  const decision = resolveRaidConfig(p.def).config?.decisions?.find((d) => d.typeKey === p.item.typeKey);
+  const roles: RoleKey[] = p.meeting ? ['date', 'start', 'due'] : decision ? ['date', 'due'] : ['due', 'date'];
   const role = roles.find((r) => roleDate(type, p.item.fields, r) !== null);
-  // Décision encore à prendre : la date qui compte est celle avant laquelle décider.
-  const limitKey = resolveRaidConfig(p.def).config?.decisions?.find((d) => d.typeKey === p.item.typeKey)?.dueField;
-  const limitField = role ? undefined : type?.fields.find((f) => f.key === limitKey && f.type === 'date');
+  const limitField = role ? undefined : type?.fields.find((f) => f.key === decision?.dueField && f.type === 'date');
   const limit = limitField ? p.item.fields[limitField.key] : null;
   const date = role
     ? `${oneLine(roleField(type, role)?.label ?? 'Date')} : ${[frenchDate(roleDate(type, p.item.fields, role)!), p.meeting?.hours].filter(Boolean).join(', ')}`

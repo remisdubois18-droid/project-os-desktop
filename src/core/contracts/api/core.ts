@@ -116,6 +116,9 @@ export const HISTORY_KINDS = [
   'item',
   'label',
   'link',
+  'm365_account',
+  'm365_file',
+  'm365_send',
   'mail_account',
   'mailsend_phrase',
   'meeting',
@@ -252,6 +255,9 @@ export interface NameStatus {
   history: NameHistoryEntry[];
 }
 
+/** Ce geste en annule un autre : les automatismes que celui-ci avait réveillés sont défaits avec lui, et aucun ne se réveille (D-603). */
+const undoSchema = z.literal(true);
+
 export const coreParams = {
   'app.info': noParams,
   /** Composants tiers livrés et leurs licences (EFC-13) ; `null` hors application construite. */
@@ -302,6 +308,11 @@ export const coreParams = {
      */
     withoutMissingDocuments: z.boolean().optional(),
     /**
+     * D-619 : mettre à jour l'espace sans les fichiers conservés que le refus `damaged_before_update` vient de nommer : l'empreinte de leur
+     * liste, donnée par ce refus. Une autre liste entre-temps, même de même longueur : de nouveau refusé, avec les fichiers nommés.
+     */
+    updateWithoutFiles: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    /**
      * Accord pour protéger un espace antérieur au chiffrement (SEC-N02, réponse à `WORKSPACE_NOT_PROTECTED`) : mot de passe
      * choisi pour lui (12 caractères au moins, pas un mot de passe courant). Sa base est alors chiffrée, une fois, et le journal le dit.
      */
@@ -341,6 +352,7 @@ export const coreParams = {
     takeOverLock: z.strictObject({ host: z.string().min(1).max(255), since: z.string().min(1).max(64) }).optional(),
     documentsFolderPath: z.string().min(1).max(1024).optional(),
     withoutMissingDocuments: z.boolean().optional(),
+    updateWithoutFiles: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   }),
   /** Nouveau mot de passe d'un espace que sa feuille vient d'ouvrir ; refusé dans tout autre cas. */
   'workspace.recoverySetPassword': z.strictObject({ password: workspacePassword }),
@@ -636,6 +648,7 @@ export const coreParams = {
     /** Correctif partiel : clé absente = inchangé ; `null` = effacer la valeur. */
     fields: fieldValuesSchema.optional(),
     phase: methodLocalKey.nullable().optional(),
+    undo: undoSchema.optional(),
   }),
   'items.availableTransitions': z.strictObject({ id: idSchema }),
   'items.transition': z.strictObject({
@@ -649,6 +662,7 @@ export const coreParams = {
     fields: fieldValuesSchema.optional(),
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank: rankSchema.optional(),
+    undo: undoSchema.optional(),
   }),
   /**
    * Annule le dernier changement de statut d'un élément (D-605) : la personne qui l'a fait, sur ce poste, dans les dix minutes. Le statut

@@ -21,7 +21,7 @@ import {
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { snapshotItems } from '../domain/baselines';
-import { computeCockpit, shownNextAction, type CockpitEntry, type ProgressMeasures } from '../domain/cockpit';
+import { computeCockpit, shownNextAction, type CockpitEntry, type CockpitMeetings, type ProgressMeasures } from '../domain/cockpit';
 import { stateCategory } from '../domain/method-model';
 
 export type SnapshotResult = { ok: true; snapshot: ReportSnapshotItem[] } | { ok: false; message: string };
@@ -80,12 +80,14 @@ export function buildReportFrozen(
     pieces?: readonly ReportFrozenPiece[] | undefined;
     /** Éditions diffusées hors de la méthode (`editionsOutOfProgress`), retirées de l’avancement du point et gardées pour tout recompte. */
     progressExcluded?: ReadonlySet<string> | undefined;
+    /** Heures des réunions et instant de la création : la prochaine réunion est celle du tableau de bord. Les heures ne sont pas gardées. */
+    meetings?: CockpitMeetings | undefined;
   },
 ): ReportFrozen {
   const known = new Set(items.map((i) => i.id));
   // Toujours gardé (vide sans édition) : sa présence marque aussi un point qui garde le responsable de ses retards (relecture, constat 1).
   const excluded = [...(p.progressExcluded ?? [])].filter((id) => known.has(id)).sort();
-  const c = computeCockpit(def, [...items], p.reportDate, new Set(excluded));
+  const c = computeCockpit(def, [...items], p.reportDate, new Set(excluded), p.meetings);
   const next = shownNextAction(c, true) ?? c.nextAction;
   return {
     asOf: p.reportDate,

@@ -37,7 +37,7 @@ export interface ToastOptions {
   about?: readonly string[];
 }
 
-interface ToastApi {
+export interface ToastApi {
   success(title: string, options?: ToastOptions): void;
   error(title: string, lines?: string[]): void;
   info(title: string, options?: ToastOptions): void;

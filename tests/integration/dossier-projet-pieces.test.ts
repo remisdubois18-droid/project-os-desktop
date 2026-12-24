@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { olderMinutesFile } from '../../src/backend/modules/meetings/minutes-export';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { PROBE_HOOKS } from '../../src/backend/shared/folder-probe';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
@@ -470,6 +471,21 @@ describe('comptes rendus validés', () => {
     await state();
     await app.call('projectfolder.relocate', { projectId: project, folderPath: old });
     await vi.waitFor(() => expect(inDir('Comptes rendus', old)).toEqual(['Le premier.docx', first.replace('v1', 'v2')]));
+  });
+
+  it('écrit par une version précédente (tête sans projet ni jour) : reconnu, pas écrit deux fois, retiré au retour', async () => {
+    await publish('un');
+    const session = app.currentSession!;
+    const older = olderMinutesFile(session, (await app.call('meetings.get', { meetingId: meeting })).minutesVersions[0]!);
+    mkdirSync(join(folder, 'Comptes rendus'));
+    const name = `${meetingRef} Revue 1 - Compte rendu v1.docx`;
+    writeFileSync(join(folder, 'Comptes rendus', name), older);
+    await move();
+    await vi.waitFor(async () => expect((await state()).minutesWaiting).toBe(0));
+    expect(minutes()).toEqual([name]);
+    expect(readFileSync(join(folder, 'Comptes rendus', name))).toEqual(older);
+    await back();
+    expect(minutes()).toEqual([]);
   });
 
   it('effacé par la personne : jamais récrit ; un fichier du même nom n’est pas remplacé', async () => {

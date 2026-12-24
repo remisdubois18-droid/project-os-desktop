@@ -5,6 +5,7 @@
 import { useMemo, type ReactNode, type Ref } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { compareMeetings } from '../../../../core/meetings/order';
 import { calendarPlace, dayLanes, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
 import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
@@ -13,7 +14,9 @@ import { stateCategory } from '../../../../core/domain/method-model';
 import type { ShownSpans } from '../../../../core/domain/wbs-rollup';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
+import type { MeetingHoursById } from '../../../api/meeting-hours';
 import { Sign } from '../../../components/icons';
+import { MeetingTime } from '../../../components/MeetingTime';
 import { LateWords } from '../../../components/overdue';
 import { Button } from '../../../components/ui';
 import type { CalendarMove } from '../calendar-move/use-calendar-move';
@@ -52,6 +55,15 @@ export function placeEntry(def: MethodDefinition, item: Item, spans?: ShownSpans
   if (!end) return null;
   const span = planningSpan(def, item);
   return { id: item.id, item, start: span && span.start < span.end && span.end === end ? span.start : end, end, person: assigneeOf(def, item) };
+}
+/** Même jour : ce qui dure la journée garde sa place, puis viennent les réunions à heures, dans l'ordre commun. Les autres jours ne bougent pas. */
+export function inDayOrder(entries: readonly PlacedEntry[], hours: MeetingHoursById): readonly PlacedEntry[] {
+  if (hours.size === 0) return entries;
+  const at = (e: PlacedEntry) => ({ date: e.end, hours: hours.get(e.id), ref: e.item.ref });
+  const days = new Map<string, PlacedEntry[]>();
+  for (const e of entries) days.set(e.end, [...(days.get(e.end) ?? []), e]);
+  for (const list of days.values()) list.sort((a, b) => (hours.has(a.id) || hours.has(b.id) ? compareMeetings(at(a), at(b)) : 0));
+  return entries.map((e) => days.get(e.end)!.shift()!);
 }
 /** Éléments d'un jour : ceux qui y finissent, puis ceux qui le traversent. */
 export const entriesOfDay = (entries: readonly PlacedEntry[], iso: string): PlacedEntry[] => [...entries.filter((e) => e.end === iso), ...entries.filter((e) => e.start <= iso && iso < e.end)];
@@ -144,13 +156,15 @@ export interface CalendarGridProps {
   colorOf?: (item: Item) => string;
   /** Marque devant le titre, à la place de la référence, qui reste lue (le projet, quand la grille en mélange plusieurs). */
   markBefore?: (item: Item) => ReactNode;
+  /** Heures des réunions, écrites devant leur titre. */
+  hours?: MeetingHoursById | undefined;
   /** Ajout dans une case : son bouton dans l'en-tête du jour, sa saisie dessous. */
   add?: (iso: string) => { button: ReactNode; form: ReactNode };
   onOpen: (item: Item) => void;
   onMore: (iso: string) => void;
 }
 
-export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, fixed, colorOf, markBefore, add, onOpen, onMore }: CalendarGridProps) {
+export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, fixed, colorOf, markBefore, hours, add, onOpen, onMore }: CalendarGridProps) {
   const month = monthOf(anchor);
   const week = weekOf(anchor);
   const byDate = useMemo(() => {
@@ -223,6 +237,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />
                   {before}
+                  <MeetingTime hours={hours?.get(i.id)} />
                   <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
                   {spans && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
                 </button>

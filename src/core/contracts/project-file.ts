@@ -15,8 +15,8 @@ import { MOTIVE_LENGTH } from './project-relay';
 import { SIGNATURE_PHRASES, SIGNATURE_REASONS } from './project-signature';
 
 export const PROJECT_FILE_FORMAT = 'project-os/project-file';
-/** Version 2 (F1B) : l'en-tête porte le membre `signature`. Un lecteur v2 lit aussi la v1, qu'il juge `unsigned`. */
-export const PROJECT_FILE_FORMAT_VERSION = 2;
+/** Version 2 (F1B) : l'en-tête porte le membre `signature`. Un lecteur v2 lit aussi la v1, qu'il juge `unsigned`. Version 3 (D-619) : plus de 64 tables ; un lecteur v3 lit aussi les v1 et v2. */
+export const PROJECT_FILE_FORMAT_VERSION = 3;
 export const PROJECT_FILE_EXTENSION = '.posprojet';
 
 /**
@@ -28,7 +28,7 @@ export const PROJECT_FILE_LIMITS = {
   headerBytes: 64 * 1024,
   /** Emplacement `relay` de l'en-tête, réservé à T3 et jamais interprété par T1. */
   relayBytes: 4 * 1024,
-  /** 128 depuis version-2 (D-551) : 64 étaient atteintes. */
+  /** 128 depuis version-2 (D-551) : 64 étaient atteintes. Un fichier d'une version plus récente peut en décrire davantage : il doit rester lisible jusqu'au contrôle de sa version. */
   tables: 128,
   columnsPerTable: 64,
   rowsTotal: 250_000,
