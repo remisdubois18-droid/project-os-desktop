@@ -107,9 +107,11 @@ class RightsLaw implements TeamLaw {
       if (!births.has(id)) births.set(id, changes.catalog.byName.has(table) ? changes.birth(scope, table, key, lot) : null);
       return births.get(id)!;
     };
+    // Un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
+    const own = (deviceId: string): boolean => deviceId === lot.deviceId || (memberOf.get(deviceId) === lot.memberId && isKnownTo(state, lot, deviceId));
     return {
-      // Ou par un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
-      made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf].some(([deviceId, memberId]) => memberId === lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
+      made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf.keys()].some((deviceId) => isMadeBy(id, deviceId) && own(deviceId)),
+      ownDevice: own,
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.

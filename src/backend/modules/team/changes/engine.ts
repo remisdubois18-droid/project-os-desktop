@@ -7,6 +7,7 @@ import { teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHead
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
 import type { TeamActOp } from '../../../../core/team/acts';
+import { SEALED_TABLES } from '../../../../core/team/sealed';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
 import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } from '../../../../core/team/merge';
 import type { TrashPort } from '../../../../core/trash/port';
@@ -15,7 +16,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
 import { Arranger, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
-import type { Catalog, Row } from './catalog';
+import type { Catalog, ExchangedTable, Row } from './catalog';
 import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
@@ -89,6 +90,16 @@ const CHUNK_ROWS = 2_000;
 const NOBODY: Head = { seq: 0, sha256: null, stamp: '', seen: {}, teamSeen: {} };
 const TRASHED = new Set(['items', 'progress_reports', 'survey_defs', 'projects']);
 
+/** Ferme, dans la transaction du geste, les notes des temps et les taux qu'il a changés (`sealed/vault.ts`). */
+export interface Sealer {
+  /** Avant de noter qui le projet cite. */
+  sealRates(): void;
+  /** Juste avant le relevé. */
+  sealNotes(touched: readonly { table: ExchangedTable; key: string }[]): void;
+  /** Le projet se partage ou se suit de nouveau. `fresh` : rien n'en a encore été échangé sous cette portée. */
+  share(projectId: string, fresh: boolean): void;
+}
+
 export class TeamChanges {
   readonly register: Register;
   private readonly capture: Capture;
@@ -148,6 +159,12 @@ export class TeamChanges {
     this.law = law;
   }
 
+  /** Ce qui part fermé pour ses seuls lecteurs (D-544) ; absent tant que l'équipe n'est pas branchée au coffre. */
+  useSealer(sealer: Sealer): void {
+    this.sealer = sealer;
+  }
+  private sealer: Sealer | null = null;
+
   /* ---------------------------------------------------------------- Portées */
 
   /** Ce poste écrit sous cette identité. `scope` « équipe » ouverte du même coup. */
@@ -189,7 +206,7 @@ export class TeamChanges {
   leave(): void {
     this.s.tx(() => {
       this.commit();
-      for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer']) this.s.db.run(`DELETE FROM ${t}`);
+      for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer', 'resources_project_rates', 'team_shown_notes', 'team_drawn_keys', ...SEALED_TABLES]) this.s.db.run(`DELETE FROM ${t}`);
       this.unsettled = [];
     });
     this.s.setTransactionHooks(null);
@@ -288,7 +305,10 @@ export class TeamChanges {
       const whole = this.capture.whole(scope, this.arranger.shown(key));
       if (whole.some((w) => hasHugeNumber(w.rows))) throw new PosError('VALIDATION', 'Un élément de ce projet porte un numéro démesuré : les autres ne pourraient pas recevoir le projet. Supprimez cet élément définitivement, puis partagez.');
       this.writeAll(whole);
+      this.sealer?.share(projectId, !this.s.db.get('SELECT 1 AS x FROM team_ops WHERE scope = ? LIMIT 1', teamScopeKey(time)));
+      this.sealer?.sealRates();
       this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
+      this.sealer?.sealNotes([]);
       this.capture.drain();
       this.writeAll(this.capture.whole(time, this.arranger.shown(teamScopeKey(time))));
     });
@@ -328,7 +348,9 @@ export class TeamChanges {
         // Une portée ne se montre qu'ouverte.
         this.openScope(before);
         this.openScope(oldTimes);
+        this.sealer?.share(scope.id, false);
         this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
+        this.sealer?.sealNotes([]);
         this.capture.drain();
         const changed = [before, oldTimes].flatMap((x) => this.capture.whole(x, this.arranger.shown(teamScopeKey(x))));
         if (key === old) this.writeAll(changed);
@@ -369,7 +391,9 @@ export class TeamChanges {
     const scopes = this.register.scopes();
     if (scopes.length === 0) return;
     const shared = new Set(scopes.flatMap((x) => x.project ?? []));
+    this.sealer?.sealRates();
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
+    this.sealer?.sealNotes(this.capture.touched());
     const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), scopes.some((x) => x.key === TEAM) && !this.isAway());
     if (captured.length > 0) this.writeAll(captured);
   }

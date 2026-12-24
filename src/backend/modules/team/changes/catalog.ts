@@ -4,6 +4,7 @@
  * le schéma ne dit pas sont écrites ici. Un essai refuse une table, une valeur unique ou une protection sans règle.
  */
 import { writtenWith } from '../../../../core/team/rights/tables';
+import { isSealedTable } from '../../../../core/team/sealed';
 import type { Db } from '../../../db/sqlite';
 import type { BackendModule, ProjectPath } from '../../types';
 import { classifyTables, orderByDependencies } from '../../projectfile/select';
@@ -67,7 +68,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
 /** Colonnes propres au poste, en plus de `rev` et de celles que les modules déclarent. */
 const STATION: Readonly<Record<string, readonly string[]>> = {
   events: ['seq'],
-  // Une note accompagne un temps pour la personne et le chef de projet seuls (D-265) ; les temps, eux, se lisent dans tout le projet partagé.
+  // Une note accompagne un temps pour la personne et qui gère les temps (D-265) : elle part fermée pour eux seuls, à part (`sealed_notes`, D-544).
   timesheets_entries: ['note'],
   people: ['me', 'followed'],
 };
@@ -208,6 +209,8 @@ export interface ExchangedTable {
   together: ReadonlyMap<string, readonly string[]>;
   /** Colonnes qui ne font jamais un conflit : dates et auteurs d'une saisie, rang, numéro. */
   quiet: ReadonlySet<string>;
+  /** Valeurs fermées (D-544) : la dernière l'emporte, et personne n'a à choisir entre deux textes illisibles. */
+  silent: boolean;
   frozen: ReadonlySet<string>;
   scrubbed: readonly string[];
   /** Colonne de mise à la corbeille. */
@@ -304,6 +307,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
       split: new Set(SPLIT[name] ?? []),
       together,
       quiet,
+      silent: isSealedTable(name),
       frozen: new Set(FROZEN.has(name) ? columns.filter((c) => !free.includes(c)) : (FROZEN_COLUMNS[name] ?? [])),
       scrubbed: SCRUBBED[name] ?? [],
       trash,

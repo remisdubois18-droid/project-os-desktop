@@ -90,6 +90,8 @@ const TABLES_FIGEES = [
   'team_self', 'team_acts', 'team_invitations',
   // D-537 : saisies à vérifier.
   'team_review_kept', 'team_review_read', 'team_review_redone',
+  // D-544 : taux d'un projet partagé, notes et taux fermés pour leurs lecteurs.
+  'resources_project_rates', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'team_shown_notes', 'team_drawn_keys',
 ];
 
 /**
@@ -153,6 +155,8 @@ const HORS_EXPORT: Record<string, string> = {
   team_review_kept: 'lignes gardées malgré une suppression, à lire par la personne (D-537)',
   team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
   team_review_redone: 'identifiant neuf d’une création refusée puis proposée à nouveau (D-537)',
+  team_shown_notes: 'valeur fermée d’où vient la note montrée, ou note à fermer quand le coffre sera ouvert (D-544)',
+  team_drawn_keys: 'identifiants des clés tirées par ce poste, sans aucune clé (D-544)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -696,6 +700,22 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     unit: technique('unité de charge du taux'),
     updated_at: DATE,
   },
+  resources_project_rates: {
+    project_id: ID,
+    person_id: PERSONNE,
+    currency: technique('devise du taux (le montant et sa valeur fermée sont retirés)'),
+    unit: technique('unité de charge du taux'),
+    updated_at: DATE,
+  },
+  sealed_keys: {
+    project_id: ID,
+    person_id: PERSONNE,
+    key_id: ID,
+    device_id: ID,
+    giver_id: ID,
+  },
+  sealed_notes: { item_id: ID, person_id: PERSONNE, day: DATE, project_id: ID },
+  sealed_rates: { project_id: ID, person_id: PERSONNE },
   survey_defs: {
     deleted_at: DATE,
     id: ID,

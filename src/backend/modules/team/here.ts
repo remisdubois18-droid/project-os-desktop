@@ -19,6 +19,7 @@ import { attachTeamPorts, type TeamPlaces } from './members/ports';
 import { teamMembersOf } from './members/service';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
+import { SealedValues } from './sealed/vault';
 import { startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
 import { storeTeamPlace } from './transport/place';
 import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/places';
@@ -44,6 +45,7 @@ const reasonOf = (work: () => unknown): string | null => {
 interface Wired {
   book: TeamBook;
   membership: Membership;
+  sealed: SealedValues;
 }
 const wired = new WeakMap<WorkspaceSession, Wired>();
 
@@ -110,6 +112,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
       unshare: (scope, acts) => {
         sign(acts);
         changes.unfollow(teamScopeKey(scope));
+        connected().sealed.sweep();
       },
     };
   };
@@ -148,8 +151,17 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let running = '';
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
+  const sealed = new SealedValues(session, teamChangesOf(session), () => {
+    const found = membership.identityState();
+    return found.state === 'ready' ? found.identity : null;
+  });
+  teamChangesOf(session).useSealer(sealed);
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => cards.pass(),
+    settled: () => {
+      cards.pass();
+      sealed.pass();
+    },
+    left: () => sealed.sweep(),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
@@ -177,6 +189,6 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     lastSeenAt: (deviceId) => exchange().lastSeenAt(deviceId),
   };
   attachTeamPorts(session, { log: book, places, cards: memberCards(session, teamChangesOf(session)) });
-  wired.set(session, { book, membership });
+  wired.set(session, { book, membership, sealed });
   align();
 }
