@@ -127,6 +127,18 @@ describe('même dossier ouvert tour à tour par deux postes', () => {
     expect(await waiting(back)).toBe(0);
   });
 
+  it('le même accord donné sur deux autres postes n’est proposé qu’une fois', async () => {
+    await install(a, [READ]);
+    const b = await pass(a, 'poste-b');
+    await again(b, (await grants(b))[0]!);
+    const c = await pass(b, 'poste-c');
+    expect(brief(await grants(c))).toEqual([['data.read', 'other', false], ['data.read', 'other', true]]);
+    expect(await waiting(c)).toBe(1);
+    await again(c, (await grants(c)).find((g) => g.toRenew)!);
+    expect(await waiting(c)).toBe(0);
+    expect((await reads(c)).ok).toBe(true);
+  });
+
   it('mise à jour signée par la même clé : les accords de chaque poste restent, chacun chez soi', async () => {
     const sign = { key: publisherKey() };
     await install(a, [READ], { sign });

@@ -18,10 +18,14 @@ import { registerExtensionHost } from '../../src/backend/modules/extensions/host
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
+import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
 import { rubriqueProjet } from './helpers/onglets-projet';
 import { montrerMenu, rubrique } from './helpers/espaces';
+
+/** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
+const codeRefusal = codeExtensionsDisabledMessage(process.platform);
 
 /**
  * Amène le compte rendu au milieu de son cadre `.table-wrap` et de la page, sur les DEUX axes. Le tableau de l'activité
@@ -234,6 +238,20 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   }
   // Retour à la fenêtre du lancement, taille déjà accordée par le système : obligatoire.
   await resize('retour à la fenêtre du lancement', initial[0], 1, { height: initial[1], required: true });
+  // Espace préparé sous d'autres réglages, donc par un autre poste : ses accords et ses exécutions sont montrés comme tels ici, et un accord
+  // se redonne d'un geste (là où la règle du produit admet le code).
+  await expect(rows.nth(3)).toContainText('sur un autre poste');
+  const reading = page.getByRole('table', { name: 'Permissions accordées' }).getByRole('row').filter({ hasText: 'Lire des données' });
+  await expect(reading).toContainText('Donné sur un autre poste : sans effet ici.');
+  if (codeRefusal === null) {
+    const listed = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'Détails de Application locale' }) });
+    await expect(listed).toContainText('4 accords à redonner');
+    await shot(page, 'extensions-applied-02-accords-a-redonner');
+    await reading.getByRole('button', { name: 'Redonner sur ce poste' }).click();
+    await expect(listed).toContainText('3 accords à redonner');
+    await expect(reading).toHaveCount(2);
+    await expect(reading.getByRole('button', { name: 'Redonner sur ce poste' })).toHaveCount(0);
+  }
   // Le lien de la planifiée mène à l'onglet « Historique » du projet, où figure la modification.
   await planned.getByRole('button', { name: 'Voir l’historique du projet' }).click();
   await expect(page.getByRole('heading', { name: 'Projet appliqué' }).first()).toBeVisible();

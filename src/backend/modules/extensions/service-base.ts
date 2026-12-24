@@ -9,8 +9,8 @@ import { PRODUCT_EXTENSION_PUBLISHERS } from '../../../core/extensions/signature
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
-import { scopeText } from '../../../core/extensions/scope';
-import { scopeNames, withinCeiling } from './ceiling';
+import { scopeProject, scopeText } from '../../../core/extensions/scope';
+import { itemLookup, scopeNames, withinCeiling } from './ceiling';
 import type { BackendApp } from '../../app/backend-app';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -209,16 +209,26 @@ export abstract class ExtensionServiceBase {
 
   /**
    * Accords sans effet ici que la personne peut redonner tels quels : la version en service les demande toujours, ils se lisent, et
-   * aucun accord en vigueur ici n'en tient lieu.
+   * aucun accord en vigueur ici n'en tient lieu. Le même accord donné sur plusieurs postes n'est proposé qu'une fois, le plus récent.
    */
   protected grantsToRenew(extensionId: string, manifest: ExtensionManifest | null): Set<string> {
     if (!manifest?.execution) return new Set();
     const rows = this.grantRows(extensionId).filter((g) => g.revoked_at === null);
-    const here = rows.filter((g) => this.grantHere(g));
+    const settled = rows.filter((g) => this.grantHere(g));
+    const oneProject = readsAndSends(manifest.permissions);
     // Une seule planification, et un seul projet lu par une extension reliée au réseau : l'accord d'ici est le choix de la personne.
-    const single = (permission: string) => permission === 'schedule' || (permission === 'data.read' && readsAndSends(manifest.permissions));
-    const replaced = (g: GrantRow) => here.some((h) => h.permission === g.permission && (single(g.permission) || sameGrant(h, g)));
-    return new Set(rows.filter((g) => !this.grantHere(g) && manifest.permissions.includes(g.permission) && parseGrantScope(g.scope) !== null && !replaced(g)).map((g) => g.id));
+    const single = (permission: string) => permission === 'schedule' || (permission === 'data.read' && oneProject);
+    const out = new Set<string>();
+    for (const g of rows.reverse()) {
+      const scope = parseGrantScope(g.scope);
+      if (this.grantHere(g) || !manifest.permissions.includes(g.permission) || scope === null) continue;
+      // Une lecture de plusieurs projets ne peut plus être accordée à une extension reliée au réseau (FDP-12) : elle ne se redonne pas telle quelle.
+      if (g.permission === 'data.read' && oneProject && scopeProject(scope, itemLookup(this.s)) === null) continue;
+      if (settled.some((x) => x.permission === g.permission && (single(g.permission) || sameGrant(x, g)))) continue;
+      settled.push(g);
+      out.add(g.id);
+    }
+    return out;
   }
 
   protected grantRows(extensionId: string): GrantRow[] {
