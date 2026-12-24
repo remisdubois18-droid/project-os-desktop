@@ -189,8 +189,9 @@ export class TeamBook implements TeamLedger, TeamLog {
   private receipt(): Record<string, TeamSeen> | null {
     const state = this.membership.state();
     if (!state || this.halted || this.membership.self()?.status !== 'active') return null;
-    const checked = scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) === 'check');
-    const seen = [...Object.entries(this.changes.received()), ...checked.map((scope): [string, TeamSeen] => [scope, Object.fromEntries(Object.entries(this.chain.heads(scope)).map(([id, h]) => [id, h.seq]))])];
+    // Un lot dont la clé manque est gardé fermé : il compte comme reçu, et s'ouvrira quand elle viendra.
+    const followed = [...new Set([...this.changes.register.scopes().map((x) => x.key), ...scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) === 'check')])];
+    const seen = followed.map((scope): [string, TeamSeen] => [scope, Object.fromEntries(Object.entries(this.chain.heads(scope)).map(([id, h]) => [id, h.seq]))]);
     return Object.fromEntries(seen.filter(([, heads]) => Object.keys(heads).length > 0).sort(([a], [b]) => (a < b ? -1 : 1)));
   }
 

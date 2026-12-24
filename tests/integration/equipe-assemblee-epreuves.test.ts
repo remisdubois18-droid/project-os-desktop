@@ -1,12 +1,14 @@
 /** Le mode équipe assemblé (D-532) quand quelque chose cloche : accès retiré puis rendu, dossier falsifié ou qui coupe, clé d'un ordinateur volé. */
 import { randomUUID } from 'node:crypto';
-import { cpSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { readEnvelope, sealOp } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity } from '../../src/backend/modules/team/keys/identity';
 import { Membership } from '../../src/backend/modules/team/members/membership';
+import { teamPort } from '../../src/backend/modules/team/members/ports';
+import { teamMembersOf } from '../../src/backend/modules/team/members/service';
 import { openTeamTransport } from '../../src/backend/modules/team/transport/exchange';
 import { TeamFolderAway } from '../../src/backend/modules/team/transport/folder/causes';
 import { packContainer } from '../../src/backend/modules/team/transport/folder/layout';
@@ -116,6 +118,44 @@ describe('accès et partage qui changent', () => {
     expect(cleDe(vole)).toBeNull();
     await bo.echange();
     expect(bo.s.db.all("SELECT id FROM workcal_team_days WHERE from_day = '2027-01-04'")).toHaveLength(1);
+  }, 60_000);
+});
+
+describe('geste qui n’aboutit pas', () => {
+  const equipeDe = (o: Ordinateur, folderPath: string) => o.call('team.create', { name: 'Autre équipe', memberName: o.nom, personId: null, deviceLabel: 'Portable', folderPath });
+
+  it('création coupée après avoir marqué le dossier : la même personne la refait au même endroit, pas dans le dossier d’une équipe qui vit', async () => {
+    const bo = await ordinateur('Bo');
+    const neuf = join(env.root, 'autre-partage');
+    mkdirSync(neuf);
+    vi.spyOn(Membership.prototype, 'open').mockImplementationOnce(() => {
+      throw new Error('coupure');
+    });
+    await expect(equipeDe(bo, neuf)).rejects.toThrow();
+    expect((await bo.call('team.overview')).kind).toBe('none');
+    await bo.call('workspace.close');
+    await bo.demarre(false);
+    await expect(equipeDe(bo, dossier)).rejects.toThrow(/autre équipe/);
+    await equipeDe(bo, neuf);
+    await bo.echange();
+    expect((await bo.equipe()).members).toHaveLength(1);
+  }, 60_000);
+
+  it('demande d’entrée abandonnée dans un geste annulé : la demande et son dossier restent', async () => {
+    const bo = await ordinateur('Bo');
+    const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Bo', personId: null, admin: false } });
+    await ana.echange();
+    await bo.call('team.join', { code, deviceLabel: 'Poste Bo', folderPath: dossier });
+    bo.s.beginBatch();
+    bo.s.tx(() => {
+      teamMembersOf(bo.s, null as never).entrance.leaveBehind();
+      teamPort(bo.s, 'places').forget();
+    });
+    await new Promise((fait) => setTimeout(fait, 250));
+    bo.s.abortBatch();
+    await new Promise((fait) => setTimeout(fait, 250));
+    expect((await bo.call('team.overview')).kind).toBe('joining');
+    expect((await bo.call('team.exchange')).place).not.toBeNull();
   }, 60_000);
 });
 

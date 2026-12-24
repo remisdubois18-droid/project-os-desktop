@@ -194,6 +194,7 @@ export class TestPost {
         if ((expect === 'empty') !== (place.teamId === null) || (expect === 'team' && teamId !== null && teamId !== place.teamId)) throw new PosError('CONFLICT', 'Ce dossier ne convient pas (essai).');
         return place.transport(deviceId);
       },
+      unfinished: () => null,
       adopt: () => {
         place.teamId ??= this.members.membership.self()!.team_id;
       },
