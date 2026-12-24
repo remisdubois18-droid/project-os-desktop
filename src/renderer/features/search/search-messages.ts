@@ -4,6 +4,7 @@
  * ni « jeton ». Pluriels par `plural`, jamais « (s) ».
  */
 import type { SearchKind, SearchState } from '../../../core/contracts/api/search';
+import type { SearchDueFilter, SearchStatusFilter } from '../../../core/domain/search-filters';
 import type { SearchSort } from '../../../core/domain/search-rank';
 import { SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { plural } from '../../components/text';
@@ -23,10 +24,30 @@ export const ASK_ASSISTANT_NOTE = 'La question est recopiée dans l’assistant 
 export const SEARCH_ARCHIVED_LABEL = 'Chercher aussi dans les éléments archivés';
 export const SEARCH_TRASH_LABEL = 'Chercher aussi dans la corbeille';
 export const SEARCH_SORT_LABEL = 'Ordre des résultats';
-export const SEARCH_NOT_KEPT = 'Rien de ce que vous cherchez n’est gardé.';
+export const SEARCH_NOT_KEPT = 'Seules les recherches que vous enregistrez sont gardées.';
 export const SEARCH_CAPPED = 'Affinez votre recherche pour voir la suite.';
 /** Audit du 2026-12-16, FUN-N22 : ce que cette fenêtre ne cherche pas, et où le chercher. */
 export const SEARCH_REQUESTS_NOTE = 'Les demandes reçues (avant tout projet) se cherchent dans la rubrique « Demandes ».';
+/* ---- Critères et recherches enregistrées (D-600) ---- */
+export const ANY_TYPE = 'Tous les types';
+export const ANY_STATUS = 'Tous les statuts';
+export const ANYONE = 'Tout le monde';
+export const ANY_DUE = 'Toutes les dates';
+export const ANY_PROJECT = 'Tous les projets';
+export const STATUS_LABEL: Record<SearchStatusFilter, string> = { open: 'À faire ou en cours', blocked: 'Bloqué', late: 'En retard', done: 'Terminé' };
+export const DUE_LABEL: Record<SearchDueFilter, string> = { today: 'Aujourd’hui', days7: 'Dans les 7 jours', week: 'Cette semaine', month: 'Ce mois-ci', none: 'Sans date' };
+export const ME_LABEL = 'Moi';
+export const NOBODY_LABEL = 'Sans responsable';
+export const WITHOUT_LABEL = 'Sans les mots';
+export const CLEAR_CRITERIA = 'Tout effacer';
+export const CRITERIA_LABEL = 'Critères de recherche';
+export const SAVED_HEAD = 'Mes recherches';
+export const READY_HEAD = 'Recherches prêtes';
+export const SAVE_SEARCH = 'Enregistrer cette recherche';
+export const SAVE_NAME_LABEL = 'Nom de la recherche';
+export const ME_UNKNOWN = 'Votre nom n’est pas encore connu : indiquez-le dans votre profil, puis recommencez.';
+export const SAVED_UNREAD = 'Vos recherches enregistrées n’ont pas pu être lues.';
+
 export const SEARCH_TOO_SHORT_MESSAGE = SEARCH_TOO_SHORT;
 export const SEARCH_LOADING = 'Recherche en cours…';
 export const SEARCH_ERROR = 'La recherche n’a pas pu se faire. Réessayez.';
@@ -51,6 +72,7 @@ export const SORT_LABEL: Record<SearchSort, string> = {
   recent: 'Les plus récents',
   project: 'Par projet',
   title: 'Par titre',
+  due: 'Par échéance',
 };
 
 /** « 12 résultats », « 1 résultat ». */
@@ -63,6 +85,6 @@ export function resultCountText(total: number): string {
  * corbeille, **sans aucun nombre**.
  */
 export function noResultText(query: string, includeArchived: boolean, includeTrash: boolean): string {
-  const base = `Aucun résultat pour « ${query.trim()} ».`;
+  const base = query.trim() === '' ? 'Aucun élément ne répond à ces critères.' : `Aucun résultat pour « ${query.trim()} ».`;
   return !includeArchived || !includeTrash ? `${base} ${SEARCH_ALSO}` : base;
 }

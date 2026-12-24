@@ -2,19 +2,26 @@
  * Raccourcis clavier de toute l'application (ERG-18, audit du 21/12/2026), en plus de Ctrl + K (`features/search`) :
  * - Ctrl + N : le bouton de création de la page (`data-shortcut="new"`) ;
  * - Ctrl + S : le bouton « Enregistrer » de la saisie en cours (`data-shortcut="save"`), jamais celui d'une décision ;
- * - Ctrl + 1 à 5 : les cinq parties, dans l'ordre de la barre du haut.
+ * - Ctrl + 1 à 5 : les cinq parties, dans l'ordre de la barre du haut ;
+ * - Ctrl + Maj + 1 à 8 : les espaces du projet affiché, dans l'ordre de son menu (D-601) ;
+ * - Ctrl + / : la liste de tous les raccourcis (D-601). Maj est accepté : « / » le demande sur un clavier français.
  *
  * Toujours avec Ctrl : une lettre seule gênerait la saisie et la commande vocale (WCAG 2.1.4). Alt n'est jamais accepté : sur un
  * clavier français, AltGr s'annonce comme Ctrl + Alt et sert à écrire « # », « { », « [ »… Les chiffres sont lus par la touche
  * (`code`) : la rangée du haut donne « & é " ' ( » sans Maj. Un raccourci clique le bouton visible : mêmes contrôles, même garde.
  */
-export type AppShortcut = { kind: 'new' } | { kind: 'save' } | { kind: 'space'; index: number };
+export type AppShortcut = { kind: 'new' } | { kind: 'save' } | { kind: 'space'; index: number } | { kind: 'project-space'; index: number } | { kind: 'help' };
 
 export type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'repeat' | 'isComposing' | 'defaultPrevented'>;
 
 export function appShortcut(e: ShortcutKey): AppShortcut | null {
   if (e.defaultPrevented || e.repeat || e.isComposing) return null;
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return null;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+  if (e.key === '/') return { kind: 'help' };
+  if (e.shiftKey) {
+    const space = /^Digit([1-8])$/.exec(e.code);
+    return space ? { kind: 'project-space', index: Number(space[1]) - 1 } : null;
+  }
   // Pavé numérique sans Verr Num : Ctrl + Fin ou Ctrl + flèche, qui servent à écrire, gardent leur rôle.
   const digit = /^Digit([1-5])$/.exec(e.code) ?? (/^[1-5]$/.test(e.key) ? /^Numpad([1-5])$/.exec(e.code) : null);
   if (digit) return { kind: 'space', index: Number(digit[1]) - 1 };
@@ -29,6 +36,11 @@ const shown = (b: HTMLButtonElement): boolean => !b.closest('[inert]') && (typeo
 /** Bouton de création de la page affichée, s'il y en a un. */
 export function newButton(root: ParentNode = document): HTMLButtonElement | null {
   return [...root.querySelectorAll<HTMLButtonElement>('button[data-shortcut="new"]')].find((b) => shown(b) && !b.disabled) ?? null;
+}
+
+/** Bouton de l'espace n du menu du projet affiché ; il est cliqué même si le menu est replié, avec les mêmes gardes qu'à la souris. */
+export function projectSpaceButton(index: number, root: ParentNode = document): HTMLButtonElement | null {
+  return root.querySelectorAll<HTMLButtonElement>('.project-spaces button[data-espace]')[index] ?? null;
 }
 
 const marked = (b: HTMLButtonElement): boolean => b.dataset.shortcut === 'save';
