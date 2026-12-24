@@ -19,6 +19,7 @@ import type { StateCategory } from '../method';
 import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
 import type { CollectionGap } from './recordings';
+import type { AttachmentRefusal } from '../../domain/team-files';
 import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from '../../domain/rich-text-links';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
@@ -176,8 +177,9 @@ export interface AttachmentFile {
   state: AttachmentFileState;
   /** Contenu présent au magasin de ce poste (`files/.contents`) : le fichier peut être rétabli sans réseau. */
   restorable: boolean;
-  /** D-538 : pièce reçue de l'équipe avant son fichier. */
+  /** D-538 : pièce reçue de l'équipe avant son fichier, ou dont le fichier ne se pose pas ici. Jamais rétablissable alors. */
   awaited?: AwaitedState;
+  refused?: AttachmentRefusal;
   /** Motif lisible pour `inaccessible`, sinon `null`. */
   detail: string | null;
 }

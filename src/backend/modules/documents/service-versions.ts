@@ -30,7 +30,7 @@ import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, 
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { keptDocument, originalContents, originalRel } from '../../workspace/document-contents';
-import { awaitedField, awaitedState } from '../../workspace/awaited-contents';
+import { awaitedField, awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
 /** Fichier du dossier d'un projet : là, ou vraiment absent. Un serveur qui tombe est un refus, jamais une absence (`existsSync` confond les deux). */
@@ -161,6 +161,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows),
       lastValidatedStateLabel: this.lastValidation(c.item, c.def, rows)?.stateLabel ?? null,
       ...this.staleBase(documentId, base.workingCopy, rows),
+      ...(base.workingCopy === 'missing' && c.details && this.projectPlace(c.details.working_path) === null && !this.hadCopy(documentId) ? { workingCopyNeverMade: true } : {}),
     };
   }
 
@@ -251,8 +252,11 @@ export abstract class DocumentVersions extends DocumentRendering {
       if (latest === undefined || latest.id !== p.versionId || chosen.some((a) => a === undefined)) {
         throw new PosError('CONFLICT', 'Les versions de ce document ont changé depuis l’affichage : rien n’a été enregistré. Regardez-les de nouveau.');
       }
+      // Dire « vue » une version que personne n'a pu ouvrir ici réglerait la question pour toute l'équipe. Un fichier qui n'arrivera plus ne la bloque pas.
+      const toCome = rows.find((r) => (r === latest || p.seen.includes(r.id)) && awaitedState(this.s.db, r.sha256, { source: 'document_versions', owner: r.id }) === 'coming');
+      if (toCome) throw awaitedRefusal(`Le fichier de la version ${toCome.version}`, 'coming');
       const numbers = chosen.map((a) => a!.version);
-      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, VERSIONS_SEEN, `Version ${latest.version} gardée comme version en cours ; ${numbers.length > 1 ? 'versions' : 'version'} ${numbers.join(', ')} vue${numbers.length > 1 ? 's' : ''} et conservée${numbers.length > 1 ? 's' : ''} dans la liste`, {
+      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, VERSIONS_SEEN, `Version ${latest.version} gardée comme version en cours ; ${numbers.length > 1 ? 'versions' : 'version'} ${numbers.join(', ')} conservée${numbers.length > 1 ? 's' : ''} dans la liste`, {
         ref: c.item.ref,
         versionId: latest.id,
         seen: p.seen,

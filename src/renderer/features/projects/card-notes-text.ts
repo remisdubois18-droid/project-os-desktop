@@ -59,9 +59,10 @@ export const fileButtonName = (verb: string, name: string): string => `${verb} $
 export const fileMeta = (size: string, who: string, date: string): string => `${size} · ajouté par ${who} le ${date}`;
 
 export const FILE_MODIFIED = 'Le fichier a été modifié sur ce poste depuis son ajout.';
-export const FILE_NOT_YET = 'Le fichier n’est pas encore arrivé sur ce poste : il sera récupéré à la prochaine synchronisation.';
 export const FILE_MISSING = 'Fichier introuvable';
 export const FILE_MISSING_HELP = 'Il n’est plus à sa place sur ce poste. « Retirer » enlève la pièce de la carte.';
+/** Projet repris sans le contenu de ses pièces : ce poste ne l'a jamais eu. */
+export const FILE_ABSENT_HELP = 'Son contenu n’est pas sur ce poste. Demandez-le à la personne qui l’a joint.';
 export const FILE_INACCESSIBLE = 'Fichier inaccessible';
 export const FILE_INACCESSIBLE_HELP = 'Ce poste ne peut pas lire ce fichier.';
 
