@@ -18,6 +18,9 @@ export const hasMisleadingPath = (row: Readonly<Record<string, unknown>>): boole
 /** Faux aussi pour un chemin rempli dans une table sans règle : une table nouvelle demande la sienne. */
 export function hasManagedPath(table: string, row: Readonly<Record<string, unknown>>): boolean {
   const s = (c: string): string => String(row[c] ?? '');
+  // Un identifiant nomme un dossier ou commence un nom : il ne contient jamais de quoi en sortir.
+  const ids = ['id', 'document_id', 'template_id', 'meeting_id', 'item_id'];
+  if (ids.some((c) => row[c] != null && !safeSegment(s(c)))) return false;
   switch (table) {
     case 'document_versions':
       return s('relative_path') === `files/documents/${s('document_id')}/versions/${s('file_name')}` && s('file_name').startsWith(`v${s('version')}-`) && safeSegment(s('file_name'));
