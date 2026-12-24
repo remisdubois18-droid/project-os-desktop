@@ -568,17 +568,27 @@ cette réunion »).
 
 ![Propositions de l’assistant](images/m03-propositions.webp)
 
-## Assistant IA avec Claude
+## Assistant IA : brancher Claude, ChatGPT ou une autre IA
 
-La rubrique **Assistant IA** du menu branche Claude en une fois, puis ouvre une conversation sur un projet.
+La rubrique **Assistant IA** du menu branche une IA en une fois, puis ouvre une conversation. Quatre façons, au choix :
 
-**Brancher Claude.** Il faut une **clé API Anthropic**, créée sur la console d’Anthropic
-(<https://platform.claude.com>) : l’abonnement Claude (Pro, Max) **ne donne pas** cet accès, l’usage de l’API est
-facturé à part par Anthropic. Collez la clé, puis **Vérifier la clé** : la clé est gardée dans le **coffre du poste**,
-la liste des modèles est lue, le plus récent des modèles Opus est choisi (modifiable dans **Modèle**), puis une demande
-d’essai est faite. Cochez ensuite ce qui peut partir en plus du minimum (textes longs, noms de personnes ; les montants
-restent à cocher dans **Services d’IA**) et l’accord, puis **Activer l’assistant**. **Changer de clé** et **Désactiver
-l’assistant** restent sous **Réglages de la connexion**.
+- **Mon compte Claude** : votre abonnement, par **Claude Code**, le programme d’Anthropic installé sur votre poste. Anthropic
+  ne permet pas à un autre logiciel de se connecter à votre compte claude.ai. L’écran donne deux lignes à copier dans
+  PowerShell, une seule fois : la première installe Claude Code, la seconde ouvre la page de connexion d’Anthropic. Cliquez
+  ensuite sur **Vérifier Claude Code**.
+- **Mon compte ChatGPT** : cliquez sur **Continuer avec ChatGPT**, puis acceptez dans la page d’OpenAI qui s’ouvre. Un modèle
+  est proposé et essayé tout seul. L’usage compte dans votre abonnement Plus ou Pro ; **Gérer l’usage** ouvre la page de
+  ChatGPT qui le montre. **Déconnecter** efface l’accès de ce poste et demande son retrait à OpenAI.
+- **Une clé API** : choisissez le service (Claude, OpenAI, Gemini ou Mistral), collez la clé, puis **Vérifier la clé**. Elle
+  reste dans le **coffre du poste**. Un modèle récent est proposé et essayé ; vous pouvez en changer dans **Modèle**. Une clé
+  est facturée à part, selon l’usage : un abonnement Claude ou ChatGPT ne suffit pas.
+- **Une IA installée sur ce poste** (Ollama, LM Studio) : rien ne sort du poste.
+
+Ne donnez jamais une clé ou un mot de passe à quelqu’un, ni dans une conversation.
+
+Cochez ensuite ce qui peut partir en plus du minimum (textes longs, noms de personnes ; les montants restent à cocher dans
+**Services d’IA**) et l’accord, puis **Activer l’assistant**. La **consommation du mois** s’affiche ensuite, telle que le
+service l’a comptée. Aucun prix n’est calculé.
 
 **Converser.** Choisissez le projet (ou ouvrez la rubrique **Assistant IA** du projet), posez une question ou cliquez sur
 **Faire le point sur le projet**, **Actions en retard** ou **Décisions en attente**. À la **première question d’une
@@ -587,9 +597,13 @@ conversation partent directement, avec les échanges précédents, et **Voir ce 
 question. **Nouvelle conversation** repart de zéro (et redemande l’aperçu). Les noms de personnes sont remplacés par
 des étiquettes avant l’envoi et remis dans la réponse.
 
+**Arrêter, copier, reprendre.** **Arrêter** interrompt une réponse trop longue ; le texte déjà parti reste chez le service.
+**Copier la réponse** la met dans le presse-papiers. Sous les réponses gardées, **Reprendre la conversation** repart de l’une
+d’elles, et l’aperçu de ce qui part revient à la première question.
+
 **Réponses citées, ou pas de réponse.** Chaque réponse cite les éléments du projet sur lesquels elle s’appuie (avec
 leur titre) ; une source reconnue ouvre la fiche. Si aucune source n’est reconnue, l’assistant **refuse de répondre** ;
-le texte reçu reste lisible sous **Voir quand même la réponse non sourcée**. Si Claude refuse lui-même une demande,
+le texte reçu reste lisible sous **Voir quand même la réponse non sourcée**. Si l’IA refuse elle-même une demande,
 l’écran le dit, sans rien créer.
 
 ## Assistants de projet, d’administration et « Réunion — résumé »
