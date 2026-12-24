@@ -12,11 +12,8 @@ import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { concernsDocuments, DIVERGENCE_LABELS, SOURCE_LABELS } from './common';
-import { ExportCopyAction, ExportOfficeAction } from './ExportOfficeAction';
-import { ExportPdfAction } from './ExportPdfAction';
-import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
-import { PreviewFileAction } from './PreviewFileAction';
+import { concernsDocuments, DIVERGENCE_LABELS, SOURCE_LABELS, whileBusy } from './common';
+import { VersionGestures } from './VersionGestures';
 import { FolderChoice } from './DocumentsTree';
 import { RelatedDocuments } from './RelatedDocuments';
 import { GenerateDialog } from './GenerateDialog';
@@ -39,10 +36,8 @@ import { isRedactionMissing } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
 import { CardComments, versionTopic } from '../projects/CardComments';
-// D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
-import { ExportOriginalAction, VersionChangesAction } from './VersionPreservation';
-import { packageFormatOf } from '../../../core/documents/package-diff';
 import { Sign } from '../../components/icons';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
@@ -270,7 +265,7 @@ function VersionsCompareMerge({ d, writable, onSaved }: { d: DocumentDetail; wri
     <section className="documents-block" aria-labelledby="documents-two-versions" data-testid="documents-two-versions">
       <h3 id="documents-two-versions">Comparer ou fusionner deux versions</h3>
       <p className="small muted">Choisissez deux versions du document Word, consécutives ou non. La comparaison ne change rien ; la fusion crée une nouvelle version, les versions existantes restent telles quelles.</p>
-      <div className="input-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <div className="documents-two">
         <label>
           Première version{' '}
           <select value={firstId} onChange={(e) => { setFirstId(e.target.value); setShown(null); }} data-testid="two-versions-first" disabled={busy}>
@@ -297,7 +292,7 @@ function VersionsCompareMerge({ d, writable, onSaved }: { d: DocumentDetail; wri
       </div>
       {same && <p className="small muted" role="note">Choisissez deux versions différentes.</p>}
       {canSave && !same && (
-        <div className="input-row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+        <div className="documents-two">
           <label>
             Version commune{' '}
             <select value={common?.version ?? ''} onChange={(e) => { setCommonChoice(Number(e.target.value)); setShown(null); }} data-testid="two-versions-common" disabled={busy || commons.length === 0}>
@@ -406,6 +401,10 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
   // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
   const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
+  // Un seul bouton principal à l'écran : ouvert dans Project OS, le document porte le sien dans la barre du lecteur.
+  const nativeOpen = !!native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? '')));
+  // Colonne « Absentes » : seulement quand une version a été générée depuis un modèle.
+  const withMissing = d.versions.some((v) => v.report);
 
   const open = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
@@ -428,6 +427,22 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       },
       (found) => (found === null ? '' : `Fichier retrouvé : ${found.fileName}`),
     );
+
+  const wait = whileBusy(busy);
+  const gestures: MenuEntry[] = writable
+    ? [
+        ...(d.templateId ? [{ key: 'regenerate', label: 'Régénérer depuis le modèle', onSelect: () => setRegenerate(true), ...wait }] : []),
+        { key: 'import', label: 'Importer une version…', onSelect: () => setImporting(true), ...wait },
+        {
+          key: 'archive',
+          label: 'Archiver',
+          separatorBefore: true,
+          onSelect: () => void run(() => call('documents.setArchived', { documentId, archived: true }), 'Document archivé'),
+          ...wait,
+          ...(archiveNote !== null ? { disabled: archiveNote } : {}),
+        },
+      ]
+    : [];
 
   return (
     <article className="documents-document" data-document-ref={d.item.ref} {...typingRecord('document', documentId)}>
@@ -454,13 +469,13 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         </div>
         <div className="documents-actions">
           {d.currentVersion !== null && (
-            <Button variant="primary" disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
+            <Button {...(nativeOpen ? {} : { variant: 'primary' as const })} disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
               {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
             </Button>
           )}
           {latest?.intact && (
-            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })}>
-              Voir dans l’application
+            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })} aria-label="Voir dans l’application">
+              Voir
             </Button>
           )}
           {/* Relecture R3 (Doc-B3) : pendant l'ouverture d'office, l'éditeur affiche déjà la dernière version ; ce bouton n'y
@@ -485,6 +500,12 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               Ouvrir dans Schémas
             </Button>
           )}
+          {d.archived && projectWritable(ctx.project, 'documents', 'delete') && (
+            <Button disabled={busy} onClick={() => void run(() => call('documents.setArchived', { documentId, archived: false }), 'Document désarchivé')}>
+              Désarchiver
+            </Button>
+          )}
+          {gestures.length > 0 && <MenuButton bare floating label={<Sign kind="more" />} ariaLabel="Autres gestes du document" testId="document-menu" entries={gestures} />}
         </div>
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
@@ -539,30 +560,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
         )
       )}
 
-      {writable && (
-        <div className="documents-actions documents-toolbar">
-          {d.templateId && (
-            <Button disabled={busy} onClick={() => setRegenerate(true)}>
-              Régénérer depuis le modèle
-            </Button>
-          )}
-          <Button disabled={busy} onClick={() => setImporting(true)}>
-            Importer une version…
-          </Button>
-          <Button variant="ghost" disabled={busy || archiveNote !== null} title={archiveNote ?? undefined} onClick={() => void run(() => call('documents.setArchived', { documentId, archived: true }), 'Document archivé')}>
-            Archiver
-          </Button>
-        </div>
-      )}
-      {d.archived && projectWritable(ctx.project, 'documents', 'delete') && (
-        <div className="documents-actions documents-toolbar">
-          <Button disabled={busy} onClick={() => void run(() => call('documents.setArchived', { documentId, archived: false }), 'Document désarchivé')}>
-            Désarchiver
-          </Button>
-        </div>
-      )}
-
-      {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
+      {native && nativeOpen && (
         <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} startInEdit={!!startInEdit && !!native.auto} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
@@ -595,7 +593,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                   <th scope="col">Origine</th>
                   <th scope="col">Créée</th>
                   <th scope="col">Statut</th>
-                  <th scope="col" title="Valeurs absentes signalées à la génération">Absentes</th>
+                  {withMissing && <th scope="col" title="Valeurs absentes signalées à la génération">Absentes</th>}
                   <th scope="col">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -640,33 +638,23 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                       </div>
                     </td>
                     <td>{v.stateAtCreation ? (findState(wf, v.stateAtCreation)?.label ?? v.stateAtCreation) : '—'}</td>
-                    <td>
-                      {v.report ? v.report.missing.filter((m) => !isRedactionMissing(m)).length : '—'}
-                      {v.report?.missing.some(isRedactionMissing) && <span className="muted small"> (+{v.report.missing.filter(isRedactionMissing).length} à rédiger)</span>}
-                    </td>
+                    {withMissing && (
+                      <td>
+                        {v.report ? v.report.missing.filter((m) => !isRedactionMissing(m)).length : '—'}
+                        {v.report?.missing.some(isRedactionMissing) && <span className="muted small"> (+{v.report.missing.filter(isRedactionMissing).length} à rédiger)</span>}
+                      </td>
+                    )}
                     <td className="documents-version-actions">
-                      <Button size="sm" disabled={!v.intact} onClick={() => setViewing({ documentId, versionId: v.id })} aria-label={`Voir la version ${v.version} dans l’application`}>
-                        Voir
-                      </Button>
-                      <Button size="sm" disabled={busy || !v.intact} onClick={() => void open(v.id)} aria-label={`Consulter la version ${v.version}`}>
-                        Consulter
-                      </Button>
-                      <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Voir les écarts avec les données (version ${v.version})`}>
-                        Voir les écarts avec les données
-                      </Button>
-                      {v.intact && NATIVE_EDITABLE.test(v.fileName) && (
-                        <Button size="sm" onClick={() => setNative({ documentId, versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
-                          Lire dans Project OS
-                        </Button>
-                      )}
-                      {v.intact && v.version > 1 && packageFormatOf(v.fileName) && <VersionChangesAction documentId={documentId} versionId={v.id} version={v.version} />}
-                      {v.original && <ExportOriginalAction documentId={documentId} versionId={v.id} version={v.version} original={v.original} title={d.item.title} runner={runner} />}
-                      {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
-                      {v.intact && <ExportCopyAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
-                      {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
-                      {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
-                      {v.intact && isPlanningFile(v.fileName) && <ExportProjectXmlAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
-                      {v.intact && isPlanningFile(v.fileName) && <ExportPlanningPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
+                      <VersionGestures
+                        target={{ documentId, versionId: v.id, version: v.version, fileName: v.fileName, title: d.item.title, runner }}
+                        v={v}
+                        shown={v.id === version?.id}
+                        native={NATIVE_EDITABLE.test(v.fileName)}
+                        onView={() => setViewing({ documentId, versionId: v.id })}
+                        onConsult={() => void open(v.id)}
+                        onReadNative={() => setNative({ documentId, versionId: v.id })}
+                        onShowGaps={() => setSelectedVersion(v.id)}
+                      />
                     </td>
                   </tr>
                 ))}
