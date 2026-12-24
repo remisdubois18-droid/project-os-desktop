@@ -11,6 +11,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { addMilestoneType, milestoneViewChoices } from '../../src/core/studio-extras/milestone-type';
+import { withoutTags } from '../helpers/texte-html';
 import { isPointMilestone, milestoneTimelineName } from '../../src/renderer/features/projects/milestones/milestone-marks';
 
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
@@ -63,7 +64,10 @@ const render = (kind: 'timeline' | 'calendar') => {
 /** Bouton de la frise (barre ou point) de la ligne de référence `ref`. */
 const bar = (html: string, ref: string) => new RegExp(`data-item-ref="${ref}"[\\s\\S]*?<button type="button" class="(timeline-bar[^"]*)"[^>]*aria-label="([^"]*)"`).exec(html);
 /** Pastille du calendrier de référence `ref` : son texte. */
-const chip = (html: string, ref: string) => new RegExp(`<li data-item-ref="${ref}"><button[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1]?.replace(/<[^>]+>/g, '');
+const chip = (html: string, ref: string) => {
+  const found = new RegExp(`<li data-item-ref="${ref}"><button[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1];
+  return found === undefined ? undefined : withoutTags(found);
+};
 
 describe('BAO-26 — jalons ponctuels', () => {
   it('trait seulement : le jalon oui, la réunion (seul rôle date) et l’action non', () => {
@@ -95,7 +99,7 @@ describe('BAO-26 — jalons ponctuels', () => {
     expect(chip(html, 'RE-1')).toBe('RE-1 Comité');
     // L'action dure plusieurs jours : une barre, dont le segment porte le nom (D-557).
     const action = /<li data-item-ref="A-1" class="is-lane-end"><button[^>]*>([\s\S]*?)<\/button>/.exec(html);
-    expect(action?.[1]?.replace(/<[^>]+>/g, '')).toBe('A-1 Recette depuis le 08/03/2027');
+    expect(withoutTags(action?.[1] ?? '')).toBe('A-1 Recette depuis le 08/03/2027');
     expect((html.match(/data-milestone="true"/g) ?? []).length).toBe(1);
   });
 });
