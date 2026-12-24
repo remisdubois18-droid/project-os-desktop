@@ -765,7 +765,7 @@ export const coreParams = {
        * entrantes, EC-14) ; lus depuis l'événement unique du projet aval, qui garde son `projectId`.
        */
       includeIncomingLinks: z.boolean().optional(),
-      /** Seulement les changements de statut faits par exception justifiée ; filtrés dans la requête, avant la borne `limit`. */
+      /** Seulement les exceptions justifiées (changements de statut, jalons, clôture) ; filtrées dans la requête, avant la borne `limit`. */
       derogations: z.literal(true).optional(),
     })
     .optional(),

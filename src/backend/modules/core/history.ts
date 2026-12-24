@@ -120,7 +120,7 @@ export class HistoryService {
       where.push(`entity_kind IN (${kinds.map(() => '?').join(', ')})`);
       args.push(...kinds);
     }
-    if (params.derogations) where.push(`action = 'transitioned' AND json_extract(data, '$.derogation') IS NOT NULL`);
+    if (params.derogations) where.push(`((action = 'transitioned' AND json_extract(data, '$.derogation') IS NOT NULL) OR (action IN ('milestone_decided', 'closed') AND json_extract(data, '$.kind') = 'derogation'))`);
     return this.s.db
       .all<EventRow>(`SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`, ...args, params.limit ?? HISTORY_DEFAULT_LIMIT)
       .map((r) => this.withEnd(toEvent(r)));
