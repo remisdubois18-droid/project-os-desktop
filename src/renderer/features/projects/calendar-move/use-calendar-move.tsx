@@ -60,6 +60,8 @@ export interface CalendarMove {
   };
   /** Zone `aria-live`, « Annuler », « Repousser les suivantes » et la phrase de lecture seule : rendue à la fin de la vue. */
   bar: ReactElement;
+  /** Le dernier geste peut encore s'annuler. */
+  undoable: boolean;
   /** Au moins un type de la vue se modifie ici. */
   can: boolean;
   /** Jours et liens lus, ou lecture en échec, et rien en cours d'écriture : un geste peut partir. Avant, il compterait en jours du calendrier (D-615). */
@@ -338,5 +340,5 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
     </div>
   );
   const ready = !busy && (!can || [team, dueDays, links].every((q) => q.failed || (!q.loading && q.data !== undefined)));
-  return { cellProps, chipProps, bar, can, ready, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, moveTo: move, create: (payload) => createItem(gcall, payload) };
+  return { cellProps, chipProps, bar, undoable: message.undo !== null, can, ready, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, moveTo: move, create: (payload) => createItem(gcall, payload) };
 }
