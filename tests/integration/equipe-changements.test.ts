@@ -227,7 +227,7 @@ describe('ce qui attend', () => {
     lourd.op.files = [{ sha256: large, size: Buffer.byteLength(long) }];
     a!.recevoir([un, lourd]);
     expect(attentes(a!)).toEqual(['text']);
-    expect(a!.changes.missingTexts()).toEqual([{ scope: expect.any(String), sha256: large }]);
+    expect(a!.changes.missingTexts()).toEqual([{ scope: expect.any(String), deviceId: lourd.header.deviceId, seq: lourd.header.seq, sha256: large }]);
     expect(lire(a!, fiche).title).toBe('Un');
     a!.changes.putText(long);
     while (a!.changes.advance());

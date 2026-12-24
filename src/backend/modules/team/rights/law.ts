@@ -59,7 +59,8 @@ class RightsLaw implements TeamLaw {
 
   /** Les lots dont l'auteur n'a plus, ou a de nouveau, les mêmes droits depuis ce lot de l'équipe. */
   reopened(lot: JudgedLot): { scope: string; deviceId: string; from: number }[] {
-    if (lot.acts.every((act) => HARMLESS.has(act.kind))) return [];
+    // Rien n'a pu être jugé avant l'ouverture de l'équipe.
+    if (lot.acts[0]?.kind === 'open' || lot.acts.every((act) => HARMLESS.has(act.kind))) return [];
     const { register } = this.changes;
     const here = this.here();
     const ops = this.changes.teamOps();
@@ -103,7 +104,8 @@ class RightsLaw implements TeamLaw {
       return births.get(id)!;
     };
     return {
-      made: (id) => isMadeBy(id, lot.deviceId),
+      // Ou par un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
+      made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf].some(([deviceId, memberId]) => memberId === lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
@@ -144,6 +146,13 @@ const refOf = (scope: TeamScope, { deviceId, seq }: OpRef, { seen, teamSeen }: {
   scope,
   teamSeen: scope.kind === 'team' ? { ...seen, [deviceId]: seq } : teamSeen,
 });
+
+/** L'auteur de ce lot avait-il reçu l'inscription de cet ordinateur ? */
+function isKnownTo(state: TeamState, lot: JudgedLot, deviceId: string): boolean {
+  const { teamSeen } = refOf(lot.scope, lot.refs[0]!, lot);
+  const verdict = state.judge({ deviceId, seq: 1, scope: { kind: 'team' }, teamSeen });
+  return verdict.ok || verdict.reason !== 'unknown';
+}
 
 /** Tout ce qu'un verdict sait de l'auteur, comparable. */
 function standing(state: TeamState, ref: TeamOpRef): string {
