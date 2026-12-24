@@ -98,19 +98,23 @@ describe('projet partagé', () => {
     const text = (r: SharedReach, gesture: 'delete' | 'erase') => Object.values(T.sharedWarning(r, gesture)).join(' ');
     expect(text(reach(['Bo']), 'delete')).toBe('Ce projet est partagé avec Bo. Il disparaîtra aussi chez cette personne. Restauré, il reviendra partout.');
     expect(text(reach(['Bo', 'Cy'], true), 'delete')).toBe('Ce projet est partagé avec Bo et Cy. Il disparaîtra aussi chez ces personnes et sur vos autres ordinateurs. Restauré, il reviendra partout.');
-    expect(text(reach([], true), 'delete')).toBe('Ce projet est partagé avec votre équipe. Il disparaîtra aussi sur vos autres ordinateurs. Restauré, il reviendra partout.');
-    expect(text(T.REACH_UNKNOWN, 'erase')).toBe('Ce projet est partagé avec votre équipe. Il sera effacé aussi chez ces personnes, avec tout le travail qui s’y trouve. Personne ne pourra le retrouver, sauf dans une sauvegarde faite avant.');
+    expect(text(reach([], true), 'delete')).toBe('Ce projet est aussi sur vos autres ordinateurs. Il y sera supprimé aussi. Restauré, il reviendra partout.');
+    expect(text(T.REACH_UNKNOWN, 'erase')).toBe('Ce projet est partagé avec votre équipe. Il sera effacé aussi chez les personnes qui y ont accès, avec tout le travail qui s’y trouve. Personne ne pourra le retrouver, sauf dans une sauvegarde faite avant.');
     expect(text(reach(['A', 'B', 'C', 'D', 'E', 'F']), 'delete')).toContain('avec A, B, C, D, E et F.');
     expect(text(reach(['A', 'B', 'C', 'D', 'E', 'F', 'G']), 'delete')).toContain('avec A, B, C, D, E et 2 autres personnes.');
-    expect(T.stopSharingAdvice(reach(['Bo']))).toBe('Pour que chacun garde sa copie, arrêtez d’abord le partage.');
+    expect(T.stopSharingAdvice(reach(['Bo']))).toBe('Pour que chacun garde sa copie, arrêtez d’abord le partage. Il s’arrête aussitôt, même si vous annulez ensuite.');
+    expect(T.stopSharingAdvice(reach([], true))).toMatch(/^Pour garder vos autres copies, arrêtez/);
+    // Lecture en cours ou en échec : rien ne dit encore si la personne peut arrêter le partage.
+    expect(T.stopSharingAdvice(T.REACH_UNKNOWN)).toBeNull();
+    expect([T.deleteEverywhere(reach(['Bo'])), T.eraseEverywhere(T.REACH_UNKNOWN), T.deleteEverywhere(reach([], true)), T.eraseEverywhere(reach([], true))]).toEqual(['Supprimer pour tout le monde', 'Effacer pour tout le monde', 'Supprimer partout', 'Effacer partout']);
     expect(T.stopSharingAdvice(reach(['Bo'], false, false))).toContain('demandez d’abord à un administrateur de l’équipe');
     for (const g of ['delete', 'erase'] as const) {
       for (const r of [reach(['Bo']), reach(null), reach([], true)]) expect(bad(text(r, g)), text(r, g)).toBe(false);
       expect(T.sharingStopped(g)).toContain('Chacun garde sa copie');
     }
-    expect(T.projectDeletedMessage('Alpha', true)).toContain('ici et chez les personnes avec qui il est partagé');
-    expect(T.projectPurgedMessage('Alpha', undefined, true)).toContain('ici et chez les personnes avec qui il était partagé');
-    expect(T.projectRestoredMessage('Alpha', true)).toContain('et chez les personnes avec qui il est partagé');
+    expect(T.projectDeletedMessage('Alpha', true)).toContain('ici et partout où il est partagé');
+    expect(T.projectPurgedMessage('Alpha', undefined, true)).toContain('ici et partout où il était partagé');
+    expect(T.projectRestoredMessage('Alpha', true)).toContain('et partout où il est partagé');
   });
 });
 

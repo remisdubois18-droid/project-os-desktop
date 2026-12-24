@@ -5,6 +5,7 @@
  */
 import { useContext, useState, type ReactNode } from 'react';
 import type { Project } from '../../../core/contracts/entities';
+import type { SharedReach } from '../../../core/team/reach';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -12,12 +13,12 @@ import type { ProjectContext } from '../types';
 import { setProjectsNotice } from './TrashedProjects';
 import { SharedProjectWarning, useSharedProject } from './SharedProjectWarning';
 import {
-  DELETE_FOR_ALL,
   DELETE_SECTION_INTRO,
   DELETE_SECTION_SHARED_INTRO,
   DELETE_SECTION_TITLE,
   deleteDialogLines,
   deleteDialogTitle,
+  deleteEverywhere,
   projectDeletedMessage,
 } from './project-trash-model';
 import './project-trash.css';
@@ -46,7 +47,7 @@ export function DeleteProjectDialogView({
   itemCount,
   busy,
   error,
-  shared = false,
+  shared = null,
   warning,
   onCancel,
   onConfirm,
@@ -56,7 +57,7 @@ export function DeleteProjectDialogView({
   busy: boolean;
   error: ApiError | null;
   /** Le projet part aussi chez d'autres : le bouton le dit, `warning` nomme les personnes. */
-  shared?: boolean;
+  shared?: SharedReach | null;
   warning?: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
@@ -71,7 +72,7 @@ export function DeleteProjectDialogView({
             Annuler
           </Button>
           <Button variant="danger" aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onConfirm()}>
-            {busy ? 'Suppression…' : shared ? DELETE_FOR_ALL : 'Supprimer le projet'}
+            {busy ? 'Suppression…' : shared ? deleteEverywhere(shared) : 'Supprimer le projet'}
           </Button>
         </>
       }
@@ -123,7 +124,7 @@ function DeleteProjectDialog({ project, itemCount, onClose }: { project: Project
       itemCount={itemCount}
       busy={busy || shared.stopping}
       error={error}
-      shared={shared.reach !== null}
+      shared={shared.reach}
       warning={<SharedProjectWarning shared={shared} gesture="delete" disabled={busy} />}
       onCancel={() => {
         if (!busy && !shared.stopping) onClose();

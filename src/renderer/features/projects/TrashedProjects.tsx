@@ -11,7 +11,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { SharedProjectWarning, useSharedProject } from './SharedProjectWarning';
 import {
-  ERASE_FOR_ALL,
+  eraseEverywhere,
   PURGE_PROJECT_BUTTON,
   PURGE_PROJECT_CONFIRM_LABEL,
   PURGE_PROJECT_LINES,
@@ -203,7 +203,7 @@ function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSumm
             Annuler
           </Button>
           <Button variant="danger" disabled={!matches || busy} onClick={() => void purge()}>
-            {erasing ? 'Effacement…' : shared.reach ? ERASE_FOR_ALL : 'Effacer définitivement'}
+            {erasing ? 'Effacement…' : shared.reach ? eraseEverywhere(shared.reach) : 'Effacer définitivement'}
           </Button>
         </>
       }
