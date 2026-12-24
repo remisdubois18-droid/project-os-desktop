@@ -1,10 +1,10 @@
 /**
  * Petit canal propre à BAO-18 (étape A), côté écran, sans React : « action passée à un statut terminé ». Même forme que `views/automation-events.ts`
- * (`publishCardEvent`), mais **à part** : aucun genre n'est ajouté à `CARD_EVENTS` (contrat de T11). Publié par la fiche (`ItemEditor.tsx`) juste après un
+ * (`publishCardEvent`), mais **à part** : aucun genre n'est ajouté à `CARD_EVENTS` (contrat de T11). Publié par la fiche, la liste et le Kanban juste après un
  * changement de statut fait par la personne ; jamais pour ce qu'un poste reçoit d'un autre, ni par une écriture de la suite elle-même (appels directs).
  * La forme est vérifiée (une forme hostile n'est remise à personne). L'abonné décide si le statut atteint est de catégorie « terminé ».
  */
-import type { StatusUndoInfo } from './status-repeat-screen';
+import type { StatusUndoInfo } from './status-repeat-run';
 
 export interface StatusReachedEvent {
   projectId: string;
@@ -60,30 +60,22 @@ export function claimRepeat(itemId: string): () => void {
 export const isRepeatClaimed = (itemId: string): boolean => inSheet.has(itemId);
 
 /**
- * Action suivante créée par un geste qui porte déjà son « Annuler » (liste, sous-élément) : ce geste la défait avec lui. `linkAdvance`
- * avant de publier ; l'abonné range ce qu'il a créé ; `takeAdvance` le reprend une fois, en attendant la fin de la création.
+ * Publie pour un geste qui porte déjà son « Annuler » (liste, Kanban) et rend l'action suivante que ce geste a fait créer, pour la défaire avec
+ * lui. Le lien est celui du geste, pas de l'action : décocher puis annuler ne défait pas l'avance d'un geste d'avant.
  */
-const linked = new Map<string, Promise<StatusUndoInfo | null> | null>();
-const LINKED_MAX = 200;
-export function linkAdvance(itemId: string): () => void {
-  linked.delete(itemId);
-  linked.set(itemId, null);
-  if (linked.size > LINKED_MAX) linked.delete(linked.keys().next().value!);
-  // Après la publication (synchrone) : personne n'a rien créé, le lien ne doit pas servir au geste suivant.
-  return () => {
-    if (linked.get(itemId) === null) linked.delete(itemId);
-  };
+let publishing: { itemId: string; made: Promise<StatusUndoInfo | null> } | null = null;
+export function publishUndoable(event: StatusReachedEvent): Promise<StatusUndoInfo | null> {
+  const mine = { itemId: event.itemId, made: Promise.resolve<StatusUndoInfo | null>(null) };
+  publishing = mine;
+  publishStatusReached(event);
+  publishing = null;
+  return mine.made;
 }
-/** Range la création en cours ; rend `false` si aucun geste ne la porte (elle a alors son propre « Annuler »). */
+/** Range la création en cours, pendant la publication ; rend `false` si aucun geste ne la porte (elle a alors son propre « Annuler »). */
 export function keepAdvance(itemId: string, made: Promise<StatusUndoInfo | null>): boolean {
-  if (linked.get(itemId) !== null) return false;
-  linked.set(itemId, made);
+  if (publishing?.itemId !== itemId) return false;
+  publishing.made = made;
   return true;
-}
-export async function takeAdvance(itemId: string): Promise<StatusUndoInfo | null> {
-  const made = linked.get(itemId) ?? null;
-  linked.delete(itemId);
-  return made;
 }
 
 /** Nombre d'abonnés (essais). */

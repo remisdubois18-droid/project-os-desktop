@@ -12,7 +12,7 @@ import { FieldInput } from '../../../components/FieldInput';
 import { MenuButton, type MenuEntry } from '../../../components/Menu';
 import { plural } from '../../../components/text';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { fieldPatch, rolePatch, sharedFields, shiftDue } from './list-edit';
+import { dueShifted, fieldPatch, rolePatch, sharedFields, shiftDue } from './list-edit';
 import type { TaskGestures } from './use-task-gestures';
 
 type Kind = 'state' | 'assignee' | 'due' | 'label' | 'field' | 'phase' | 'parent' | 'delete';
@@ -105,7 +105,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
   const run = async (): Promise<boolean> => {
     if (kind === 'state') return gestures.status(items, text);
     if (kind === 'assignee') return gestures.values(items, rolePatch(def, 'assignee', written), written ? `responsable : ${text}` : 'plus de responsable');
-    if (kind === 'due') return mode === 'shift' ? gestures.values(items, shiftDue(def, shift), `échéance décalée de ${plural(shift, 'jour', 'jours')}`) : gestures.values(items, rolePatch(def, 'due', written), written ? 'échéance changée' : 'échéance retirée');
+    if (kind === 'due') return mode === 'shift' ? gestures.values(items, shiftDue(def, shift), dueShifted(shift)) : gestures.values(items, rolePatch(def, 'due', written), written ? 'échéance changée' : 'échéance retirée');
     if (kind === 'label') {
       const label = labels.find((l) => l.id === text);
       return !!label && gestures.label(items, label, mode !== 'remove');

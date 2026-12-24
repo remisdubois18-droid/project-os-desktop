@@ -4,6 +4,7 @@ import type { FieldDef, MethodDefinition } from '../../../../core/contracts/meth
 import { addDays, isIsoDate } from '../../../../core/domain/dates';
 import { isShown } from '../../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { plural } from '../../../../core/domain/text';
 import { CHANGED_SINCE, type TaskPatch } from './task-gestures';
 
 /** Un long texte, un choix multiple ou un lien vers un autre élément demandent la place d'une fiche. */
@@ -65,6 +66,9 @@ export const shiftDue =
     const due = item.fields[key];
     return isIsoDate(due) ? { fields: { [key]: addDays(due, days) } } : { why: 'n’a pas d’échéance' };
   };
+
+/** Ce que l'annonce dit du décalage, sans signe moins : « échéance avancée de 6 jours ». */
+export const dueShifted = (days: number): string => `échéance ${days < 0 ? 'avancée' : 'repoussée'} de ${plural(Math.abs(days), 'jour', 'jours')}`;
 
 /** Lignes choisies après un clic : avec Majuscule, toutes celles entre la dernière case touchée et celle-ci. */
 export function selectionAfter(selected: ReadonlySet<string>, shown: readonly string[], id: string, on: boolean, from: string | null, range: boolean): Set<string> {

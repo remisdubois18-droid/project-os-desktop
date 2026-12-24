@@ -54,6 +54,12 @@ export interface RunRecord {
   undoneBy: string | null;
 }
 
+/** Réponse de `automation.beginRun`. */
+export interface StartedRun extends RunRecord {
+  /** Échéance avancée de nouveau : la carte suivante d'une avance annulée est revenue dans le projet. Elle reprend sa place, rien n'est créé (D-564). */
+  returned?: string;
+}
+
 /** Échéance qui se répète (T11b) : une série, portée par la carte vivante du moment. Une règle retirée est mise de côté (`archivedAt`). */
 export interface DueRepeatRecord {
   /** Identifiant de la série (stable : il suit la répétition de carte en carte). */
@@ -71,7 +77,7 @@ export interface DueRepeatRecord {
 
 /** Une occurrence rangée d'une série (« Mois précédents ») : la carte telle qu'elle était, archivée, restaurable, jamais supprimée. */
 export interface DueOccurrenceRecord {
-  /** Identifiant de l'exécution qui l'a rangée (dérivé de la série et de l'échéance). */
+  /** Identifiant de l'exécution qui l'a rangée (dérivé de la série, de l'échéance et du numéro de l'avance). */
   id: string;
   series: string;
   /** La carte rangée (archivée). */
@@ -223,7 +229,7 @@ export interface AutomationResults {
   'automation.archiveButton': AutomationState;
   'automation.restoreButton': AutomationState;
   'automation.setPaused': AutomationState;
-  'automation.beginRun': RunRecord;
+  'automation.beginRun': StartedRun;
   'automation.finishRun': RunRecord;
   'automation.markUndone': RunRecord;
   'automation.setDueRepeat': AutomationState;
