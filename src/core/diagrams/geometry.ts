@@ -45,8 +45,12 @@ export interface LaneBand {
 }
 
 /** Bandes des couloirs qui portent au moins un nœud, dans l'ordre des couloirs. Un couloir vide n'a pas de bande. */
+/** Hauteur d'un couloir sans étape. */
+const EMPTY_LANE_HEIGHT = 80;
+
 export function laneBands(model: DiagramModel): LaneBand[] {
   const out: LaneBand[] = [];
+  const empty: { id: string; label: string }[] = [];
   for (const lane of model.lanes ?? []) {
     let top = Infinity;
     let bottom = -Infinity;
@@ -56,8 +60,19 @@ export function laneBands(model: DiagramModel): LaneBand[] {
       top = Math.min(top, b.y);
       bottom = Math.max(bottom, b.y + b.h);
     }
-    if (top === Infinity) continue;
+    if (top === Infinity) {
+      empty.push(lane);
+      continue;
+    }
     out.push({ id: lane.id, label: lane.label, y: top - LANE_PADDING, h: bottom - top + 2 * LANE_PADDING });
+  }
+  // Couloir sans étape : une bande vide sous le dessin, pour que l'acteur se voie. Un schéma sans aucune étape reste vide.
+  if (empty.length > 0 && model.nodes.length > 0) {
+    let under = Math.max(...out.map((b) => b.y + b.h), ...model.nodes.map((n) => nodeBox(model, n)).map((b) => b.y + b.h));
+    for (const lane of empty) {
+      out.push({ id: lane.id, label: lane.label, y: under + LANE_PADDING, h: EMPTY_LANE_HEIGHT });
+      under += LANE_PADDING + EMPTY_LANE_HEIGHT;
+    }
   }
   return out;
 }

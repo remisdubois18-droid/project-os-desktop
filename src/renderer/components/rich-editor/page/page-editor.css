@@ -37,6 +37,8 @@
 .page-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--swatch); vertical-align: -1px; }
 .page-swatch.is-fill { border-radius: 3px; outline: 1px solid var(--border-strong); }
 .page-picture { display: inline-block; max-width: 100%; height: auto; vertical-align: top; border-radius: 2px; }
+/* Un schéma à traits noirs sur fond transparent se lit sur du papier blanc, dans les deux thèmes. */
+:root[data-theme='dark'] .page-picture { background: white; }
 .page-image { white-space: normal; }
 .page-image-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 6px; text-align: left; }
 .page-image-tools .form-field { margin: 0; }

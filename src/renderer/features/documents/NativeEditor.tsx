@@ -110,11 +110,13 @@ export interface NativeEditorProps {
   onOpenExternal: () => void;
   /** Page qui vient d'être créée (D-590) : ouverte en écriture, curseur dans la page. */
   startInEdit?: boolean;
+  /** « Modifier dans Project OS » : la version ouverte passe tout de suite en écriture ; la suivante se lit d'abord. */
+  write?: boolean;
   /** Texte non enregistré que la personne reprend : l'éditeur s'ouvre en écriture avec lui. */
   resume?: DraftCopy | undefined;
 }
 
-export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit, resume }: NativeEditorProps) {
+export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit, write, resume }: NativeEditorProps) {
   const resumed = useMemo(() => (resume ? resumedText(resume) : null), [resume]);
   const [shown, setShown] = useState<string | undefined>(resumed?.sourceVersionId ?? versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
@@ -128,7 +130,7 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
   if (resume && !resumed) return <ErrorBanner error={new ApiError('VALIDATION', 'Ce brouillon ne peut pas être repris : il vient d’une autre version de Project OS ou il est abîmé. Le document n’a pas changé.')} />;
   if (doc.error) return <ErrorBanner error={doc.error} />;
   if (!d) return <Spinner />;
-  return <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={!!startInEdit && d.version === 1 && d.latestVersion === 1} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} />;
+  return <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} />;
 }
 
 function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed }: { resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {

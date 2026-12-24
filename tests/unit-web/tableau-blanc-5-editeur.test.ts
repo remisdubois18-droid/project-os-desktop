@@ -275,7 +275,7 @@ describe('TB-5 — gestes du canevas', () => {
     expect(strokes[2]).toEqual({ id: 's1', color: 'green', width: 'thick', points: [0, 0, 50, 50, 100, 0] });
     expect(canvas(ed.tree).notice).toBeNull();
     // Gomme : le tracé est retiré entier ; Ctrl + Z le ramène.
-    (canvas(ed.tree).onErase as (id: string) => void)('s1');
+    (canvas(ed.tree).onErase as (ids: string[], more: boolean) => void)(['s1'], false);
     ed.step();
     expect(shown(ed.tree).strokes).toHaveLength(2);
     press(ed, 'z', { ctrl: true });
