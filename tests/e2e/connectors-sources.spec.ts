@@ -67,6 +67,9 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
     await page.getByRole('button', { name: 'Créer la connexion' }).click();
     await expect(page.getByRole('heading', { name: 'Connexion « Demandes Redmine »' })).toBeVisible();
+    // Un outil seulement lu : aucune politique d'écriture à régler, le service la refuserait.
+    await expect(page.getByText('Chaque lecture de l’outil est confirmée par vous.')).toBeVisible();
+    await expect(page.getByText('Appliquer selon une politique')).toHaveCount(0);
 
     // Clé d'API dans le coffre du poste, puis test de connexion (un seul GET).
     await page.getByLabel('Jeton', { exact: true }).fill(REDMINE_API_KEY);
