@@ -104,7 +104,7 @@ describe('heures notées après la coupure', () => {
     // Bo apprend le retrait : ses saisies sont chez lui, avec la raison.
     await tour(bo);
     const gardees = await aVerifier(bo, 'refused');
-    expect(gardees.map((e) => e.lines.map((l) => l.text))).toEqual(expect.arrayContaining([expect.arrayContaining(['7'])]));
+    expect(gardees.map((e) => e.lines.map((l) => l.text))).toEqual(expect.arrayContaining([expect.arrayContaining(['7 j'])]));
     for (const e of gardees) expect(e.message).toContain('Donnez ces temps à la personne responsable du projet');
   });
 
@@ -131,7 +131,7 @@ describe('heures notées après la coupure', () => {
     for (const o of [ana, bo]) expect(heures(o), o.nom).toEqual([`${LUN} 2`]);
     const [gardee, ...autres] = await aVerifier(bo, 'refused');
     expect(autres).toEqual([]);
-    expect(gardee!.lines.map((l) => [l.text, l.now])).toEqual([['3', '2']]);
+    expect(gardee!.lines.map((l) => [l.text, l.now])).toEqual([['3 j', '2 j']]);
     const [proposee] = await aVerifier(ana, 'late');
     expect(JSON.stringify(proposee!.lines)).toContain('3');
     // Le responsable les reprend : il n'y a plus rien à dire à personne.
