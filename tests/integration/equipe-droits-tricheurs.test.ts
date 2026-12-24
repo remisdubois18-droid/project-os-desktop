@@ -177,6 +177,45 @@ it('chaque relecteur inscrit son visa, la personne responsable celui de tous, et
   }
 }, 90_000);
 
+it('un relecteur membre donne son visa, corrige celui inscrit pour lui, et personne d’autre ne parle à sa place', async () => {
+  const { a, b, c, liste, projet, donner } = await equipe({ documents: 'edit' });
+  const doc = await a.app.call('items.create', { projectId: projet, typeKey: 'document', title: 'Note' });
+  const versionId = idDe(a);
+  a.s.tx(() => a.s.db.run("INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, created_at, created_by, project_id) VALUES (?, ?, 1, 'imported', 'v1-n.docx', 'files/documents/' || ? || '/versions/v1-n.docx', 1, ?, ?, 'Ana', ?)", versionId, doc.id, doc.id, sha256('x'), QUAND, projet));
+  echanger(liste);
+  const ouvert = await b.app.call('docReview.open', { documentId: doc.id, versionId, version: 1, reviewers: ['cleo', 'Dan', 'Bao'].map((name) => ({ accountId: null, name })) });
+  expect(ouvert.members).toEqual(['Ana', 'Bao', 'Cleo']);
+  echanger(liste);
+  const vus = async (p: Poste) => Object.fromEntries((await p.app.call('docReview.list', { documentId: doc.id })).circuits[0]!.reviewers.map((r) => [r.name, r]));
+  const gestes = async (p: Poste) => Object.values(await vus(p)).map((r) => [r.canInscribe, r.canGive ?? false, r.canChange]);
+  // Bao a ouvert le circuit : il inscrit Dan, donne le sien, et rien pour Cleo. Ana, responsable, inscrit pour tous.
+  expect(await gestes(b)).toEqual([[false, false, false], [true, false, false], [true, true, false]]);
+  expect(await gestes(c)).toEqual([[true, true, false], [false, false, false], [false, false, false]]);
+  expect(await gestes(a)).toEqual([[true, false, false], [true, false, false], [true, false, false]]);
+  const { cleo, Dan } = await vus(c);
+  await expect(b.app.call('docReview.giveVisa', { reviewerId: cleo!.id, verdict: 'favorable' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(c.app.call('docReview.giveVisa', { reviewerId: Dan!.id, verdict: 'favorable' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(c.app.call('docReview.giveVisa', { reviewerId: cleo!.id, verdict: 'unfavorable' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  await a.app.call('docReview.inscribeVisa', { reviewerId: cleo!.id, verdict: 'favorable', source: 'Réunion' });
+  echanger(liste);
+  expect((await vus(c)).cleo).toMatchObject({ inscribed: true, givenByName: 'Ana', canChange: true });
+  await c.app.call('docReview.changeVisa', { reviewerId: cleo!.id, verdict: 'unfavorable', reason: 'À revoir', cause: 'Mal compris' });
+  await b.app.call('docReview.giveVisa', { reviewerId: (await vus(b)).Bao!.id, verdict: 'favorable' });
+  echanger(liste);
+  for (const p of liste) {
+    expect(refus(p), p.nom).toEqual([]);
+    const lus = await vus(p);
+    expect(lus.cleo, p.nom).toMatchObject({ verdict: 'unfavorable', inscribed: false, source: null, givenByName: 'cleo' });
+    expect(lus.Bao, p.nom).toMatchObject({ verdict: 'favorable', inscribed: false, source: null });
+  }
+  expect((await vus(a)).cleo!.canChange).toBe(false);
+  await expect(c.app.call('docReview.changeVisa', { reviewerId: cleo!.id, verdict: 'favorable', cause: 'Vu', receivedOn: '2026-01-01' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  // En Lecture sur les Documents, plus aucun geste.
+  donner(b, { taches: 'edit' });
+  echanger(liste);
+  expect(await gestes(b)).toEqual(Array(3).fill([false, false, false]));
+}, 90_000);
+
 it('un lot qui tait la méthode du projet est refusé partout, quel que soit l’ordre', async () => {
   const { a, b, c, liste, projet, fiche: id } = await equipe({ taches: 'edit' });
   await publier(c.app);
