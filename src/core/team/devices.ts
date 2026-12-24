@@ -33,6 +33,8 @@ export function shareOf(share: number, index: number): number {
 export interface Admitted {
   /** Part de chaque ordinateur admis. */
   shares: ReadonlyMap<string, number>;
+  /** Personne qui a inscrit chacun, ou pour qui un administrateur l'a fait, même s'ils sont sortis depuis. */
+  members: ReadonlyMap<string, string>;
   /** Ordinateurs dont la part est épuisée, sans qu'ils aient tenté d'aller au-delà : une part de plus leur servirait. */
   spent: ReadonlySet<string>;
   /** Parts rendues à chaque personne. */
@@ -84,9 +86,11 @@ export function admittedDevices(ops: readonly TeamActOp[], root: string, isCard:
     }
   }
   const shares = new Map<string, number>();
+  const members = new Map<string, string>();
   const spent = new Set<string>();
   for (const key of new Set([...full.keys(), ...partial.keys()])) {
     const id = key.split(' ')[0]!;
+    if (shareAt(key) > (shares.get(id) ?? 0)) members.set(id, key.split(' ')[1]!);
     shares.set(id, Math.max(shares.get(id) ?? 0, shareAt(key)));
     const next = given.get(key) ?? 0;
     if (giftOf(key, next) === 0 && (next === 0 || giftOf(key, next - 1) > 0)) spent.add(id);
@@ -96,7 +100,7 @@ export function admittedDevices(ops: readonly TeamActOp[], root: string, isCard:
     const memberId = key.split(' ')[1]!;
     refills.set(memberId, (refills.get(memberId) ?? 0) + n - (partial.has(key) ? 0 : 1));
   }
-  return { shares, spent, refills };
+  return { shares, members, spent, refills };
 }
 
 /**

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { deviceCard, isDeviceCard, isSignedBy, openOp, readEnvelope, sealOp, teamIdOfKey, teamProofs } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity, type DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
-import { closeScopeKey, drawScopeKey, dueKeyTurns, KEY_TIMES, Keyring, openScopeKey, type KeyTurn, type PendingAct, type ScopeKey } from '../../src/backend/modules/team/keys/scope-keys';
+import { closeScopeKey, drawScopeKey, dueKeyTurns, Keyring, openScopeKey, type KeyTurn } from '../../src/backend/modules/team/keys/scope-keys';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, type TeamAct, type TeamHeader, type TeamOp, type TeamProjectScope, type TeamScope, type TeamSeal } from '../../src/core/contracts/team';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { newId } from '../../src/core/domain/ids';
@@ -241,35 +241,6 @@ describe('remises et changements dus', () => {
     expect(crew.ring('cy').get(project, drawn.keyId)?.equals(drawn.key)).toBe(true);
     for (let i = 0; i < 2; i++) for (const n of ['ana', 'bo', 'eve', 'cy']) crew.settle(n);
     expect(['ana', 'bo', 'eve', 'cy'].flatMap((n) => crew.due(n))).toEqual([]);
-  });
-  describe('clé tirée dans un lot qui attend toujours', () => {
-    const partage = () => {
-      const crew = new Crew().join('bo').join('eve').join('cy');
-      const project: TeamProjectScope = { kind: 'project', id: newId(), by: crew.device('ana') };
-      crew.write('ana', [{ kind: 'project-share', project }, ...['eve', 'cy'].map((n): TeamAct => ({ kind: 'access-set', project, memberId: crew.id(n), access: { kind: 'owner' }, cut: {} }))]);
-      crew.settle('ana');
-      const key = drawScopeKey();
-      const remises = (acts: PendingAct[], par = 'eve', since = performance.now() - KEY_TIMES.drawnMs): string[] => {
-        const { identity, memberId } = crew.people.get('ana')!;
-        const ring: Keyring = crew.ring('ana');
-        ring.hold(project, key as ScopeKey);
-        const draw: PendingAct = { by: crew.device(par), act: { kind: 'key-turn', scope: project, keyId: key.keyId, for: [closeScopeKey(key, { teamId: TEAM, scope: project }, crew.card('ana'))] }, since };
-        return [...dueKeyTurns({ state: crew.state(), ops: crew.ops, ring, identity, memberId, closers: (s) => (s.kind === 'project' ? [key.keyId] : []), pending: () => [draw, ...acts] })].flatMap((t) => t.for.map((w) => w.deviceId));
-      };
-      return { crew, project, remises };
-    };
-    it('ne part pas tout de suite, puis part, sauf vers ceux que son auteur écarte peut-être', () => {
-      const { crew, project, remises } = partage();
-      expect(remises([], 'eve', performance.now())).toEqual([]);
-      expect(remises([]).sort()).toEqual([crew.device('eve'), crew.device('cy')].sort());
-      const ecarte: TeamAct = { kind: 'access-set', project, memberId: crew.id('cy'), access: { kind: 'none' }, cut: {} };
-      expect(remises([{ by: crew.device('eve'), act: ecarte }])).toEqual([crew.device('eve')]);
-      // Qui n'est pas responsable n'arrête rien en l'écrivant.
-      expect(remises([{ by: crew.device('bo'), act: ecarte }])).toHaveLength(2);
-    });
-    it('celle d’un administrateur attend son jugement', () => {
-      expect(partage().remises([], 'ana')).toEqual([]);
-    });
   });
   it('des milliers de clés tirées dans un projet ne retardent pas celles des autres', () => {
     const crew = new Crew().join('bo').join('eve').join('cy');

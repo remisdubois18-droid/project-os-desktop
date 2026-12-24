@@ -12,7 +12,7 @@ import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { contentName, notePlace } from '../../src/backend/modules/team/keys/content';
 import { deviceCard, openOp, readEnvelope, sealOp } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity, type DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
-import { closeScopeKey, drawScopeKey, KEY_TIMES, type ScopeKey } from '../../src/backend/modules/team/keys/scope-keys';
+import { closeScopeKey, drawScopeKey, type ScopeKey } from '../../src/backend/modules/team/keys/scope-keys';
 import { Membership } from '../../src/backend/modules/team/members/membership';
 import { teamPort } from '../../src/backend/modules/team/members/ports';
 import { EXCHANGE_TIMES, openTeamTransport } from '../../src/backend/modules/team/transport/exchange';
@@ -513,28 +513,22 @@ describe('clés, versions et remises sans fin', () => {
     await tour(ana, cy, ana);
     expect(dernier(ana, 'team').seq).toBe(fin);
   }, 240_000);
-  it('un responsable ne retient pas pour toujours la clé d’un lot que les autres citent', async () => {
+  it('un responsable qui retient la clé d’un lot que les autres citent : son accès retiré, elle se transmet', async () => {
     const { bo: cy, projet } = await projetPartage();
     const eve = await ordinateur('Eve');
     await admet(ana, eve);
-    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(eve)).id, access: { kind: 'owner' } });
+    const memberId = (await membre(eve)).id;
+    await ana.call('team.setAccess', { projectId: projet, memberId, access: { kind: 'owner' } });
     await tour(ana, cy, eve, ana, cy, eve);
     const scope = etat(ana).listProjects()[0]!;
     const k = drawScopeKey();
-    const delai = KEY_TIMES.drawnMs;
-    try {
-      await depot(eve, soi(eve).device_id).append(teamScopeKey(scope), 1, [lot(moi(eve).identity(), scope, k, {})], signal);
-      await attend(eve, [remise(eve, scope, k, [ana])], { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } });
-      await tour(ana, ana);
-      await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Suivante' });
-      await tour(ana, cy, ana, cy);
-      expect(await cy.fiches(projet)).not.toContain('Suivante');
-      KEY_TIMES.drawnMs = 0;
-      await tour(ana, cy, ana, cy);
-      expect(await cy.fiches(projet)).toContain('Suivante');
-    } finally {
-      KEY_TIMES.drawnMs = delai;
-    }
+    await depot(eve, soi(eve).device_id).append(teamScopeKey(scope), 1, [lot(moi(eve).identity(), scope, k, {})], signal);
+    await attend(eve, [remise(eve, scope, k, [ana])], { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } });
+    await tour(ana, ana);
+    await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Suivante' });
+    await ana.call('team.setAccess', { projectId: projet, memberId, access: { kind: 'none' } });
+    await tour(ana, cy, ana, cy);
+    expect(await cy.fiches(projet)).toContain('Suivante');
   }, 120_000);
 
   it('la clé des premiers lots arrive après plus de deux cents autres', async () => {

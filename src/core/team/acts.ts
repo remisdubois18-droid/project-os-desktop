@@ -352,6 +352,10 @@ export class TeamState {
     const memberId = this.devices.get(deviceId)?.device.memberId;
     return memberId === undefined || this.deviceRemovals.has(deviceId) || this.ownRemovals.has(deviceId) || this.memberRemovals.has(memberId) || this.isForked(deviceId);
   }
+  /** Un double prouvé a commencé à ce lot, ou avant. */
+  isForkedAt(scope: string, { deviceId, seq }: OpRef): boolean {
+    return seq >= (this.forks.get(pair(scope, deviceId)) ?? Infinity);
+  }
   private isForked(deviceId: string): boolean {
     return [...this.forks.keys()].some((key) => key.endsWith(` ${deviceId}`));
   }
@@ -410,9 +414,10 @@ export class TeamState {
 
   private authorOf(ref: TeamOpRef): { ok: true; memberId: string } | { ok: false; reason: TeamRefusal } {
     const known = this.devices.get(ref.deviceId);
-    if (!known || !covers(ref.teamSeen, { [known.added.deviceId]: known.added.seq })) return { ok: false, reason: 'unknown' };
+    // Un double ou un retrait se dit d'abord : ce lot, même refusé pour autre chose, ne retient alors plus ceux qui le citent.
+    if (!known) return { ok: false, reason: this.isForkedAt(teamScopeKey(ref.scope), ref) ? 'forked' : 'unknown' };
     const { memberId } = known.device;
-    const reason = this.outOf(ref, memberId);
+    const reason = this.outOf(ref, memberId) ?? (covers(ref.teamSeen, { [known.added.deviceId]: known.added.seq }) ? null : 'unknown');
     return reason ? { ok: false, reason } : { ok: true, memberId };
   }
 

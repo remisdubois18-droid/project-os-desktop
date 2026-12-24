@@ -527,6 +527,16 @@ describe('double', () => {
     s.write('d-bo', [{ kind: 'device-forked', first: teamSeal('x', 1), second: teamSeal('y', 1) }]);
     expect(names(s.state())).toEqual(['ana*', 'bo', 'cy']);
   });
+  it('un double se dit même si le lot tait l’inscription de son ordinateur, ou si cet ordinateur n’est plus connu', () => {
+    const s = new Story().join('d-ana', 'bo').join('d-ana', 'cy');
+    s.write('d-bo', []);
+    expect(s.judge('d-bo', 1, { kind: 'team' }, {})).toEqual({ ok: false, reason: 'unknown' });
+    s.write('d-cy', [{ kind: 'device-forked', first: teamSeal('x', 1), second: teamSeal('y', 1) }]);
+    expect(s.judge('d-bo', 1, { kind: 'team' }, {})).toEqual({ ok: false, reason: 'forked' });
+    expect(s.state().isForkedAt('team', { deviceId: 'd-bo', seq: 1 })).toBe(true);
+    const sans = s.state(s.ops.map((op) => ({ ...op, acts: op.acts.filter((act) => act.kind !== 'device-add' || act.device.id !== 'd-bo') })));
+    expect(sans.judge({ deviceId: 'd-bo', seq: 1, scope: { kind: 'team' }, teamSeen: s.now() })).toEqual({ ok: false, reason: 'forked' });
+  });
   it('une preuve d’une autre équipe ne vaut rien', () => {
     const s = new Story().join('d-ana', 'bo');
     const other = (x: TeamSeal) => ({ ...x, header: { ...x.header, teamId: 'u' } });

@@ -110,12 +110,7 @@ export interface KeyDuty {
 export interface PendingAct {
   by: string;
   act: TeamAct;
-  /** Lu ici pour la première fois à cet instant (`performance.now`). */
-  since?: number;
 }
-
-/** Au-delà, la clé qu'un responsable a tirée dans un lot qui attend toujours se transmet, sauf à ceux qu'il écarte peut-être. */
-export const KEY_TIMES = { drawnMs: 3_600_000 };
 
 /**
  * Remises et changements de clé que cet ordinateur doit faire, d'après l'état de l'équipe et non d'après le geste : un retrait reçu en même temps
@@ -127,8 +122,7 @@ export const KEY_TIMES = { drawnMs: 3_600_000 };
  * - De même pour une clé que l'équipe ne reconnaît pas, si elle a fermé un lot lu ici (`closers`) : ce lot, cité par les suivants, arrêterait sinon ceux à
  *   qui son auteur ne l'a pas remise. L'acte est refusé, mais la clé s'apprend quand même (`Keyring.learn`). Un simple membre ne la remet qu'à ceux qui
  *   peuvent en tirer une, et qui la remettront aux autres. Personne ne la remet tant qu'un administrateur ou un responsable l'a peut-être tirée dans un lot
- *   qui attend : ce lot écarte peut-être quelqu'un. Après `KEY_TIMES.drawnMs`, celle d'un simple responsable part, sauf vers ceux qu'un acte en attente vise :
- *   il arrêterait sinon le projet en ne la remettant qu'à quelques-uns.
+ *   qui attend : ce lot écarte peut-être quelqu'un. Sans limite de temps : l'acte qui l'écarte n'est peut-être pas encore arrivé ici.
  * - Chaque portée à son tour, la clé en service d'abord : qui tire des milliers de clés dans son projet ne retarde pas les autres.
  *
  * Ne compte comme remise que celle faite par cet ordinateur, un administrateur ou un responsable : un membre pourrait sinon priver un autre de la clé en
@@ -201,42 +195,9 @@ export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pe
   }));
   yield* inTurn(duties.map(function* (duty) {
     const { scope, at, owns, known } = duty;
-    const drawn = new Map<string, { since: number; admin: boolean }>();
-    for (const { by, act, since = Infinity } of waiting) {
-      if (act.kind !== 'key-turn' || teamScopeKey(act.scope) !== at || !owns(members.get(by))) continue;
-      const before = drawn.get(act.keyId);
-      drawn.set(act.keyId, { since: Math.min(since, before?.since ?? Infinity), admin: before?.admin === true || admins.has(members.get(by)!) });
-    }
-    const aimed = waiting.filter(({ by, act }) => owns(members.get(by)) || (act.kind === 'device-remove' && members.get(by) === members.get(act.deviceId))).map((p) => p.act);
-    for (const keyId of closers(scope)) {
-      const draw = drawn.get(keyId);
-      if (known.has(keyId) || (draw && (draw.admin || !(performance.now() - draw.since >= KEY_TIMES.drawnMs)))) continue;
-      yield* hand(duty, keyId, (d) => (owns(memberId) || owns(d.memberId)) && !(draw && aimed.some((act) => mayExclude(act, scope, d))));
-    }
+    const drawn = new Set(waiting.flatMap(({ by, act }) => (act.kind === 'key-turn' && teamScopeKey(act.scope) === at && owns(members.get(by)) ? [act.keyId] : [])));
+    for (const keyId of closers(scope)) if (!known.has(keyId) && !drawn.has(keyId)) yield* hand(duty, keyId, (d) => owns(memberId) || owns(d.memberId));
   }));
-}
-
-/** Cet acte ôte peut-être la lecture de cette portée à cet ordinateur. */
-function mayExclude(act: TeamAct, scope: TeamScope, { id, memberId }: TeamDevice): boolean {
-  const project = 'id' in scope ? scope.id : null;
-  switch (act.kind) {
-    case 'member-remove':
-    case 'member-admin':
-      return act.memberId === memberId;
-    case 'device-remove':
-      return act.deviceId === id;
-    case 'device-forked':
-      return act.first.header.deviceId === id;
-    case 'access-set':
-      return act.project.id === project && act.memberId === memberId;
-    case 'project-unshare':
-      return act.project.id === project;
-    case 'profile-set':
-    case 'profile-remove':
-      return true;
-    default:
-      return false;
-  }
 }
 
 /** Un de chacun, à tour de rôle, jusqu'au bout. */
