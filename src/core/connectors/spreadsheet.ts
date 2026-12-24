@@ -48,6 +48,7 @@ import { dependentIssues } from '../domain/field-rules';
 import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
 import { linkedResolver, type LinkedLink, type LinkedResolver } from '../domain/conditions';
+import { ERASED_NOTE, firstExchangeNote, projectReplacedNote } from './master-notes';
 import { walkStates } from './state-walk';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
@@ -213,8 +214,6 @@ export interface SheetPlan {
    */
   fixedKeys: Map<string, number>;
 }
-
-const MASTER_LABEL = { project: 'Project OS', file: 'le fichier' } as const;
 
 /** Codes d'avertissement de `buildPlan` montrés tels quels à la première synchronisation. */
 const KEPT_PLAN_WARNINGS = new Set<ImportWarningCode>(['other_type_ref', 'same_title_other_ref', 'ambiguous_title']);
@@ -512,14 +511,9 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           paired.add(byRef.id);
           continue;
         }
-        if (incoming && erased.has(k)) {
-          const n = note(i);
-          n.proposeSkip = true;
-          n.warnings.push('Vous avez effacé définitivement l’élément repris de cet enregistrement : il n’est pas recréé sans votre choix.');
-          continue;
-        }
         if (incoming) {
-          if (sourceTitles) unlinkedSource.push(i);
+          if (erased.has(k)) Object.assign(note(i), { proposeSkip: true }).warnings.push(ERASED_NOTE);
+          else if (sourceTitles) unlinkedSource.push(i);
           continue;
         }
         // CF-E1a (R3 d) : une référence de la forme des références Project OS de ce type, qu'aucun objet disponible
@@ -1094,14 +1088,9 @@ function compareRow(
       else if (resolution === 'file') final = fileV;
       else if (resolution === null) unresolved = true;
     } else if (baseV === undefined) {
-      const master = input.mode === 'incoming' ? 'l’outil' : MASTER_LABEL[f.master];
       final = f.master === 'project' ? posV : fileV;
       direction = f.master === 'project' ? 'to_file' : 'to_project';
-      noteText = link
-        ? `Champ encore jamais synchronisé : ${master} est maître.`
-        : input.first
-          ? `Première synchronisation : ${master} est maître de ce champ.`
-          : `Ligne encore jamais synchronisée par cette connexion : ${master} est maître de ce champ.`;
+      noteText = firstExchangeNote(f.master, input.mode, link ? 'field' : input.first ? 'connection' : 'line');
     } else {
       const posChanged = changedSince(posV, baseV);
       const fileChanged = changedSince(fileV, baseV);
@@ -1116,7 +1105,7 @@ function compareRow(
       } else if (posChanged) {
         final = f.master === 'project' ? posV : fileV;
         direction = f.master === 'project' ? 'to_file' : 'to_project';
-        if (f.master === 'file') noteText = input.mode === 'incoming' ? 'Modification faite dans Project OS remplacée par la valeur de l’outil : l’outil est maître de ce champ.' : 'Modification faite dans Project OS remplacée par la valeur du fichier : le fichier est maître de ce champ.';
+        if (f.master === 'file') noteText = projectReplacedNote(input.mode);
       } else {
         final = f.master === 'file' ? fileV : posV;
         direction = f.master === 'file' ? 'to_project' : 'to_file';

@@ -180,6 +180,8 @@ export function linksToCheck(p: Pick<AgendaPlanInput, 'links' | 'events' | 'obje
     .filter((l) => {
       if (l.state !== 'followed' || !l.eventId || read.has(l.eventId) || own.has(l.key)) return false;
       const o = objects.get(l.key);
+      // Élément effacé : aucune date gardée. Son événement est signalé quand la période le montre, sans relecture une à une.
+      if (!l.base && gone.get(l.key)?.erased) return false;
       const kind = o?.kind ?? gone.get(l.key)?.kind;
       if (!kind || !includeOf(p.include, kind)) return false;
       return (l.base ? inWindow(l.base.when.date, p) : true) || (!!o && inWindow(o.when.date, p));
@@ -226,6 +228,11 @@ function compare(o: AgendaObject, e: AgendaEvent, base: AgendaBase | null, p: Ag
   if (aw) {
     const label = (w: AgendaWhen) => (o.kind === 'meeting' ? whenLabel(w, p.stationZone) : formatDateFr(w.date));
     add('when', base ? whenKey(base.when) : null, whenKey(o.when), whenKey(aw), { base: base ? label(base.when) : null, project: label(o.when), agenda: label(aw) }, true);
+  } else if (hasHours(o.when)) {
+    // Reprendre le seul jour garderait des heures qui n'existent nulle part : l'écart est montré, rien n'est écrit.
+    const day = formatDateFr(firstDay(e));
+    notes.push(readOnly ?? 'L’événement passe minuit ou n’a pas de durée : Project OS ne peut pas reprendre ces heures, et ne le modifie pas.');
+    changes.push({ field: 'when', label: AGENDA_FIELD_LABELS.when, base: base ? whenLabel(base.when, p.stationZone) : null, project: whenLabel(o.when, p.stationZone), agenda: `${day}, heures différentes`, direction: 'none', options: [] });
   } else {
     // Heures qu'une réunion ne peut pas porter : seul le premier jour se compare, et l'événement n'est pas réécrit.
     const day = firstDay(e);
@@ -353,7 +360,7 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
       const title = e.private ? PRIVATE_TITLE : eventTitle(e, o.ref) || UNTITLED;
       if (clean(o.title).toLocaleLowerCase('fr') !== title.toLocaleLowerCase('fr')) return false;
       const at = eventWhen(e, 'meeting', [...(hasHours(o.when) ? [o.when.timeZone] : []), p.stationZone], p.stationZone);
-      return at ? whenKey(at) === whenKey(o.when) : firstDay(e) === o.when.date;
+      return at ? whenKey(at) === whenKey(o.when) : !hasHours(o.when) && firstDay(e) === o.when.date;
     });
   const linkable = new Set<string>();
   for (const e of strangers) {
@@ -467,7 +474,7 @@ export function equalFields(o: AgendaObject, e: AgendaEvent, stationZone: string
   const out: AgendaField[] = [];
   if (!e.private && clean(o.title) === eventTitle(e, o.ref)) out.push('title');
   const at = eventWhen(e, o.kind, [...(hasHours(o.when) ? [o.when.timeZone] : []), stationZone], stationZone);
-  if (at ? whenKey(at) === whenKey(o.when) : firstDay(e) === o.when.date) out.push('when');
+  if (at ? whenKey(at) === whenKey(o.when) : !hasHours(o.when) && firstDay(e) === o.when.date) out.push('when');
   if (o.place === null || (!e.private && clean(o.place) === clean(e.location).slice(0, TITLE_MAX))) out.push('place');
   return out;
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { IcsUnreadable, editResource, newResource, occurrenceOf, readResource } from '../../src/core/connectors/agenda/ics-resource';
 import { dayWhen, lastDay, meetingWhen, momentsOf, whenKey, zonedInstant, type AgendaWhen } from '../../src/core/connectors/agenda/moments';
-import { agendaTotals, baseOf, choicesProblem, conflictKey, editedDraft, fieldsToWrite, linksToCheck, newDraft, nextBase, planAgenda, type AgendaLink, type AgendaObject, type AgendaPlanInput } from '../../src/core/connectors/agenda/plan';
+import { agendaTotals, baseOf, choicesProblem, conflictKey, editedDraft, fieldsToWrite, linksToCheck, newDraft, nextBase, equalFields, planAgenda, type AgendaLink, type AgendaObject, type AgendaPlanInput } from '../../src/core/connectors/agenda/plan';
 import type { AgendaEvent } from '../../src/core/connectors/agenda/port';
 
 const PARIS = 'Europe/Paris';
@@ -59,6 +59,22 @@ describe('comparaison à trois points', () => {
     expect(gone).toMatchObject({ kind: 'missing_in_agenda', decision: 'skip', allowed: ['skip', 'recreate', 'unfollow'] });
     const far = event(o, { ...momentsOf(at('2027-02-01', '09:00', '10:00')) });
     expect(run({ objects: [o], links: [link(o)], fetched: new Map([[far.id, far]]) }).rows[0]!.changes[0]).toMatchObject({ field: 'when', direction: 'to_project' });
+  });
+
+  it('événement de nuit : jamais repris ni rapproché quand la réunion a ses heures', () => {
+    const night = (day: string, next: string) => ({ start: { dateTime: `${day}T22:00`, timeZone: 'Europe/Paris' }, end: { dateTime: `${next}T02:00`, timeZone: 'Europe/Paris' } });
+    for (const e of [night('2026-11-12', '2026-11-13'), night('2026-11-10', '2026-11-11')]) {
+      const row = run({ objects: [o], links: [link(o)], events: [event(o, e)] }).rows[0]!;
+      expect(row).toMatchObject({ decision: 'skip', allowed: ['skip'], changes: [{ field: 'when', direction: 'none', options: [] }] });
+      expect(row.notes.join(' ')).toMatch(/passe minuit/);
+    }
+    expect(equalFields(o, event(o, night('2026-11-10', '2026-11-11')), 'Europe/Paris')).not.toContain('when');
+    expect(run({ objects: [o], events: [foreign({ title: 'Point projet', ...night('2026-11-10', '2026-11-11') })] }).rows.map((r) => r.kind).sort()).toEqual(['new_in_agenda', 'new_in_project']);
+  });
+
+  it('élément effacé : son événement n’est pas relu hors de la période', () => {
+    const erased = [{ key: KEY, kind: 'action' as const, itemId: null, ref: null, title: '', erased: true, reason: 'Effacé.' }];
+    expect(linksToCheck({ links: [{ ...link(o), base: null }], events: [], objects: [], gone: erased, from: '2026-11-01', to: '2026-12-01', include: { actions: true, meetings: true, milestones: true } })).toEqual([]);
   });
 
   it('objet supprimé du projet : retrait proposé, jamais d’office ; événement né ailleurs : jamais retiré', () => {
