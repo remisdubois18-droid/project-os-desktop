@@ -167,6 +167,8 @@ const READERS = [
   'src/backend/modules/boards/',
   // CAL-i : la copie des jours portés par un prêt nomme les personnes des modèles de carte non archivés (lecture seule).
   'src/backend/modules/workcal/lent.ts',
+  // Export sans noms : les personnes des champs d'un modèle y sont relevées, pour les remplacer (lignes déjà exportées).
+  'src/backend/modules/backup/anonymize.ts',
   'src/core/contracts/api/boards.ts',
   'src/core/domain/board-templates.ts',
   'src/renderer/features/projects/views/use-templates-state.ts',
