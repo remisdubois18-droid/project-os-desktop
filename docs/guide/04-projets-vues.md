@@ -1270,7 +1270,7 @@ Le bouton **« Équipe »** du Planning montre **une ligne par personne**, avec 
 - **Donner une tâche à quelqu'un d'autre** : glissez-la sur sa ligne, au jour voulu. La personne et la date changent ensemble, et un seul « Annuler » remet les deux. Au clavier, sur une tâche : **Alt + flèche gauche / droite** change le jour, **Alt + flèche haut / bas** change la personne.
 - **Une absence** est hachurée ; un jour que l'équipe ne travaille pas est grisé.
 - **Un chiffre au-dessus des barres** compte les tâches de la personne ce jour-là, quand il y en a plusieurs. Ce n'est pas forcément trop : une tâche peut ne demander qu'une heure.
-- **« Autres projets »** ajoute les tâches de ces personnes dans les autres projets en cours, en pointillés. Elles se changent dans leur projet.
+- **« Autres projets »** ajoute les tâches de ces personnes dans les autres projets en cours, en pointillés : celles que le Planning de ces projets montre. Elles se changent dans leur projet.
 - **« Personnes sans tâche »** ajoute le reste de la liste des personnes.
 
 Limite : le plan compte des jours, pas des heures. Pour une charge en jours ou en heures par personne, la méthode doit la prévoir (rubrique « Charge »).

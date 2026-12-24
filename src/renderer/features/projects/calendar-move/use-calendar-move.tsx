@@ -8,6 +8,7 @@
  *   l'ancienne valeur que si la date porte encore ce qui a été écrit).
  * - Successeurs : jamais d'eux-mêmes (question 2). Si des liens ne sont plus respectés, la phrase le dit et « Repousser les suivantes » les repousse par
  *   le plan de GANTT-LIENS (`successorWrites`, `planSuccessorShift`) ; le geste et les suivantes s'annulent alors en **un seul** « Annuler ».
+ * - Date imposée (D-555) : un geste qui ne la tient plus est écrit, et la phrase du Gantt le dit.
  * - Copie ou projet non modifiable : pas de glisser, pas de raccourci (Alt + flèche dit la phrase), une phrase sous la grille.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement } from 'react';
@@ -15,6 +16,7 @@ import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
+import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { call, withBatch } from '../../../api/client';
@@ -27,6 +29,7 @@ import { buildGanttModel } from '../gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
 import { dueDaysRefresh, successorWrites, workspaceChanged, type ShiftContext } from '../gantt/gantt-shift';
 import { createItem, undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
+import { constraintText } from '../scheduling-text';
 import { loadDueDays } from '../views/use-automations';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from './calendar-move-plan';
@@ -134,6 +137,13 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
   /** Successeurs qui ne respectent plus leur lien si `id` prend la période donnée. */
   const lateSuccessors = (id: string, span: { start: string; end: string }) => (links.data ? successorWrites(shiftCtx(), { id, ...span }) : null);
 
+  /** Contrainte de date que la nouvelle période ne tient plus. Un parent suit ses sous-éléments : la sienne n'agit plus. */
+  const brokenConstraint = (item: Item, span: { start: string; end: string }, calendar: RowDays['calendar']): string[] => {
+    const { constraint } = schedulingOf(item);
+    if (!constraint || constraintBreach(constraint, span, calendar) === null || ctx.items.some((i) => i.parentId === item.id && !i.deletedAt)) return [];
+    return [G.brokenBy(item.ref, constraintText(constraint))];
+  };
+
   const run = async (work: () => Promise<Message | string>) => {
     if (busyRef.current) return say(G.BUSY);
     busyRef.current = true;
@@ -176,7 +186,8 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
     }
     const key = shownDateKey(def, item)!;
     // Période de planning après le geste (comme « Repousser les suivantes »), jamais la seule date montrée.
-    const late = lateSuccessors(id, spanAfterMove(def, item, plan.fields) ?? { start: plan.start, end: plan.end });
+    const span = spanAfterMove(def, item, plan.fields) ?? { start: plan.start, end: plan.end };
+    const late = lateSuccessors(id, span);
     void run(async () => {
       const r = await writeDates(gcall, item, { ...plan.fields, ...personFields }, { ...plan.before, ...personBefore }, keep);
       if (!r.ok) return G.announceFailed(r.why);
@@ -188,6 +199,7 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
         if (days.mention) parts.push(`${days.mention}.`);
       }
       if (plan.offDay) parts.push(M.offDay(target, days.origin));
+      parts.push(...brokenConstraint(item, span, days.calendar));
       const report = successorsReport(late);
       parts.push(...report.parts);
       return { text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null };
