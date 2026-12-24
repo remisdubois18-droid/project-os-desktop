@@ -1,7 +1,7 @@
 /** Le programme du petit serveur d'équipe (D-541) tel qu'il est remis : construit, lancé à part, coupé net, copié. Sur GitHub sous Windows : installé pour de vrai. */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { buildForWindows, buildTeamServer } from '../../scripts/build-team-server.mjs';
 import { ServerClient } from '../../src/backend/modules/team/transport/server/client';
 import { parseServerAddress } from '../../src/core/contracts/team-server';
+import { CODE_FILE } from '../../src/team-server/access';
 import { TeamStore } from '../../src/team-server/store';
 import { lots, textes } from '../helpers/equipe-dossier';
 import { jamais, PosteServeur, type ServeurEssai } from '../helpers/equipe-serveur';
@@ -85,7 +86,9 @@ describe('programme', () => {
 
     const [copie, dossier] = [join(racine, 'copie'), join(racine, 'dossier')];
     expect(await commande('sauvegarder', copie, '--donnees', donnees)).toMatchObject({ code: 0 });
-    expect(await commande('exporter', dossier, '--donnees', donnees)).toMatchObject({ code: 0 });
+    // Ce qui arriverait après la copie manquerait au dossier partagé.
+    expect(await commande('exporter', dossier, '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('Arrêtez d’abord le serveur') });
+    expect(existsSync(dossier)).toBe(false);
     expect(await commande('sauvegarder', join(donnees, 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1 });
     if (process.platform === 'win32') {
       expect(await commande('sauvegarder', join(donnees.toUpperCase(), 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('en dehors') });
@@ -94,12 +97,13 @@ describe('programme', () => {
       expect(await commande('exporter', '\\\\localhost\\partage-absent\\Equipe', '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('introuvable') });
     }
     expect(existsSync(join(donnees, 'dedans'))).toBe(false);
-    expect(existsSync(join(dossier, 'serveur'))).toBe(false);
-    expect((await TeamStore.open(dossier)).heads()).toMatchObject([{ deviceId: ana.deviceId, seq: 6 }]);
 
     // La sauvegarde remise sur une autre machine : même adresse, même équipe, mêmes admis.
     if (process.platform !== 'win32') expect(await arret(lances.at(-1)!, 'SIGTERM')).toBe(0);
     else await arret(lances.at(-1)!, 'SIGKILL');
+    expect(await commande('exporter', dossier, '--donnees', donnees)).toMatchObject({ code: 0 });
+    expect(existsSync(join(dossier, 'serveur'))).toBe(false);
+    expect((await TeamStore.open(dossier)).heads()).toMatchObject([{ deviceId: ana.deviceId, seq: 6 }]);
     const neuve = join(racine, 'neuve');
     cpSync(copie, neuve, { recursive: true });
     await demarre(neuve);
@@ -118,6 +122,49 @@ describe('programme', () => {
     await expect(demarre(donnees, '--port', String(port), '--adresse', '127.0.0.1', '--ecoute', '127.0.0.1')).rejects.toThrow('reglages.json');
     await expect(fetch(`https://127.0.0.1:${port}/v1/etat`)).rejects.toMatchObject({ cause: { code: 'ECONNREFUSED' } });
     expect(await commande('verifier', '--donnees', donnees)).toMatchObject({ code: 1 });
+  });
+
+  it('un code ne sert pas deux fois par une sauvegarde ; dossier « serveur » perdu, « lien » suffit à reprendre la main', async () => {
+    const [donnees, copie, neuve] = [join(racine, 'code'), join(racine, 'code-copie'), join(racine, 'code-neuve')];
+    const options = ['--port', String(await portLibre()), '--adresse', '127.0.0.1', '--ecoute', '127.0.0.1'];
+    expect(await commande('lien', '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('encore démarré') });
+    const premier = await demarre(donnees, ...options);
+    const lien = (await commande('lien', '--donnees', donnees)).sortie;
+    const ana = posteDe(lien);
+    ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
+    await ana.transport.enter(jamais, parseServerAddress(lien)!.code!);
+    await ana.transport.append('team', 1, lots(1, 2), jamais);
+
+    const vieux = parseServerAddress((await commande('nouveau-code', '--donnees', donnees)).sortie)!.code!;
+    // Une copie faite par une version plus ancienne pouvait l'avoir gardé.
+    mkdirSync(join(copie, 'serveur'), { recursive: true });
+    writeFileSync(join(copie, 'serveur', CODE_FILE), vieux);
+    expect(await commande('sauvegarder', copie, '--donnees', donnees)).toMatchObject({ code: 0 });
+    expect(readdirSync(join(copie, 'serveur')).sort()).toEqual(['acces.json', 'certificat.pem', 'cle.pem', 'reglages.json']);
+    await arret(premier.enfant, 'SIGKILL');
+    cpSync(copie, neuve, { recursive: true });
+    const remis = await demarre(neuve);
+    await expect(posteDe(lien, ana.teamId).transport.enter(jamais, vieux)).rejects.toMatchObject({ why: 'code' });
+    await arret(remis.enfant, 'SIGKILL');
+
+    rmSync(join(neuve, 'serveur'), { recursive: true });
+    expect((await demarre(neuve, ...options)).journal()).toContain('Données');
+    const autre = (await commande('lien', '--donnees', neuve)).sortie;
+    const revenue = posteDe(autre, ana.teamId);
+    expect(await revenue.transport.enter(jamais, parseServerAddress(autre)!.code!)).toBe('admin');
+  }, 60_000);
+
+  it('pannes du système dites en français, réglage mal écrit refusé', async () => {
+    const port = await portLibre();
+    await demarre(join(racine, 'pris'), '--port', String(port), '--adresse', '127.0.0.1', '--ecoute', '127.0.0.1');
+    expect(await commande('demarrer', '--donnees', join(racine, 'second'), '--port', String(port), '--ecoute', '127.0.0.1')).toMatchObject({ code: 1, sortie: expect.stringContaining(`déjà du port ${port}`) });
+    expect(await commande('demarrer', '--donnees', join(programme, 'serveur.js'), '--port', String(port))).toMatchObject({ code: 1, sortie: expect.stringMatching(/pas un dossier|n’existe pas/) });
+    vi.stubEnv('EQUIPE_SANS_TLS', 'peut-être');
+    try {
+      expect(await commande('verifier', '--donnees', join(racine, 'pris'))).toMatchObject({ code: 1, sortie: 'EQUIPE_SANS_TLS vaut 1 ou 0, pas « peut-être ».' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('derrière un relais : sans certificat, adresse publique exigée', async () => {
