@@ -178,6 +178,14 @@ if (-not $repond) {
   throw "Le serveur est installé mais ne répond pas. Pour lire pourquoi, lancez : & `"$node`" `"$serveur`" demarrer $reglages"
 }
 
+# Le port n'est ouvert que sur les réseaux d'entreprise et privés. Un réseau n'est jamais reclassé d'office : cela ouvre aussi le reste de la machine.
+foreach ($reseau in @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' })) {
+  Write-Host ''
+  Write-Host "Attention : Windows classe le réseau « $($reseau.Name) » comme public. Les autres ordinateurs n'y joindront pas ce serveur." -ForegroundColor Yellow
+  Write-Host 'Si c''est bien le réseau de l''équipe, et un réseau sûr, lancez dans cette fenêtre :'
+  Write-Host "  Set-NetConnectionProfile -InterfaceIndex $($reseau.InterfaceIndex) -NetworkCategory Private"
+}
+
 Write-Host ''
 Write-Host 'Le serveur est installé et répond. Il redémarrera avec cette machine.'
 Write-Host 'Adresse à coller dans Project OS (Équipe). Avec un code, elle ouvre une équipe neuve : ne la donnez qu''à la personne qui la crée.'

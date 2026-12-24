@@ -172,6 +172,8 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     const lien = sortie.trim().split(/\r?\n/).at(-1)!;
     const adresse = parseServerAddress(lien)!;
     expect(adresse).toMatchObject({ origin: `https://127.0.0.1:${port}` });
+    const publics = await lance("@(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' }).Count");
+    expect(sortie.includes('Set-NetConnectionProfile')).toBe(publics.trim() !== '0');
     const ana = posteDe(lien);
     ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
     await ana.transport.enter(jamais, adresse.code!);
