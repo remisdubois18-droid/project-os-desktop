@@ -159,6 +159,21 @@ it.each(['admis après le retrait', 'éteint pendant ce temps'])('un administrat
   for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['De Bo', 'Ensuite']);
 }, 240_000);
 
+it.each(['à jour', 'éteint'])('la personne part, l’administrateur était %s : le projet se ferme aux ordinateurs partis', async (cas) => {
+  const { bo, bo2, cy, projet } = await partage({ recu: true });
+  await cree(bo, projet, 'Avant');
+  await envoie(bo);
+  await tour(bo2, cy, ...(cas === 'à jour' ? [ana] : []));
+  await bo2.call('team.removeMember', { memberId: qui(bo) });
+  await passage(bo2);
+  for (let i = 0; i < 3; i++) await tour(ana, cy);
+  await cree(bo, projet, 'Après');
+  await envoie(bo);
+  for (let i = 0; i < 3; i++) await tour(ana, cy);
+  for (const o of [ana, cy]) expect(await o.fiches(projet)).toEqual(['Avant', 'De Bo']);
+  expect(etat(ana).openCuts().filter((c) => c.deviceId === id(bo))).toEqual([]);
+}, 240_000);
+
 it('ce que cite un ordinateur lui-même retiré ne compte pas dans le projet rendu', async () => {
   const { bo, bo2, cy, projet, scope } = await partage({ recu: true });
   const bo3 = await ordinateur('Bo3');

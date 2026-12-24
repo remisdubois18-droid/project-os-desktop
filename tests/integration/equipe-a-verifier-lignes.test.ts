@@ -89,9 +89,9 @@ describe('choisir une valeur hors d’une fiche ordinaire', () => {
     b!.s.tx(() => b!.s.db.run('UPDATE items SET parent_id = ?, percent_complete = 60, rev = rev + 1 WHERE id = ?', deux.id, fiche));
     echanger([a!, b!]);
     const { entries } = await revoir(a!);
-    expect(entries.map((e) => e.field).sort()).toEqual(['Avancement (%)', 'Rattachement']);
-    for (const e of entries) expect([e.shown!.text, e.others[0]!.text].sort()).toEqual(e.field === 'Rattachement' ? [`${un.ref} « Lot un »`, `${deux.ref} « Lot deux »`].sort() : ['30', '60']);
-    const lien = entries.find((e) => e.field === 'Rattachement')!;
+    expect(entries.map((e) => e.field).sort()).toEqual(['Avancement (%)', 'Parent']);
+    for (const e of entries) expect([e.shown!.text, e.others[0]!.text].sort()).toEqual(e.field === 'Parent' ? [`${un.ref} « Lot un »`, `${deux.ref} « Lot deux »`].sort() : ['30', '60']);
+    const lien = entries.find((e) => e.field === 'Parent')!;
     await reprendre(a!, lien);
     echanger([a!, b!]);
     expect((await seule(b!)).field).toBe('Avancement (%)');
