@@ -20,6 +20,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Livrables d’un projet : un nouvel onglet « Suivi des livrables » pour remettre, valider, valider avec réserves ou
   refuser. Chaque remise et chaque refus restent visibles, et chaque réserve est suivie jusqu’à sa levée.
 - « Exporter… » écrit les risques, les décisions, les changements ou les livrables d’un projet en PDF ou en Excel.
+- Gantt : un tableau à gauche des barres, à changer d’un clic. Titre, personne, début, fin, durée et avancement sont à la
+  hauteur de chaque barre, et une ligne en bas ajoute une tâche. Ce qui est bloqué est en rouge, ce qui est en retard en jaune.
+- Dates imposées : dans la fiche d’une tâche, dites qu’elle ne peut pas commencer avant une date, ou qu’elle doit finir au
+  plus tard à une autre. Une date limite prévient sans rien bloquer. « Pourquoi cette date ? » dit ce qui retient la tâche.
+- Plan de l’équipe : dans le Planning, le bouton « Équipe » montre une ligne par personne, avec ses tâches, ses absences et
+  ses jours pris. Glissez une tâche d’une personne à l’autre pour la lui donner.
+- Calendrier : une tâche de plusieurs jours est une barre, du début à la fin. Les jours fériés portent leur nom, les absences
+  se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne.
+- Échange avec Microsoft Project : les contraintes de date et les dates limites partent et reviennent avec le planning.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.

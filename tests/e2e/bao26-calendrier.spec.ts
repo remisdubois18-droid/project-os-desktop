@@ -159,7 +159,7 @@ test('glisser une date dans le calendrier : souris, suivantes par le bouton, un 
   const closing = (await api<{ id: string; rev: number }[]>(page, 'projects.list', {})).find((p) => p.id === project.id)!;
   await api(page, 'projects.close', { id: project.id, rev: closing.rev, kind: 'approved', comment: 'Terminé' });
   await openCalendar(page);
-  const readonly = 'Ce projet n’est pas modifiable : les dates ne se changent pas dans le calendrier.';
+  const readonly = 'Ce projet n’est pas modifiable : les dates ne se changent pas ici.';
   await expect(page.getByTestId('calendar-move')).toContainText(readonly);
   await expect(chip(page, '2027-03-19', 'A-1')).toHaveAttribute('draggable', 'false');
   await expect(chip(page, '2027-03-19', 'A-1')).not.toHaveAttribute('aria-keyshortcuts', /.+/);

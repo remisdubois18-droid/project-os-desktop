@@ -8,18 +8,47 @@
  */
 import type { ITask } from '@svar-ui/react-gantt';
 import type { ScheduledTask } from '../../../../core/domain/critical-path';
+import { dayNumber } from '../../../../core/domain/dates';
 import type { ReferenceSpan } from '../../../../core/domain/reference-spans';
-import { barExtras } from './gantt-reference';
+import { barExtras, DAY_PX } from './gantt-reference';
 import { localDate, svarEnd } from './gantt-dates';
 import { OWN_OUTSIDE } from './gantt-messages';
 import type { GanttModel } from './gantt-model';
 import type { RowProgress } from './gantt-progress';
+
+/** Ce que les barres montrent en plus (D-555) : bloqué, en retard, terminé, date limite ; tailles comptées à la largeur d'un jour de l'échelle montrée. */
+export interface BarMarks {
+  dayPx: number;
+  today: string;
+  blocked: ReadonlyMap<string, string>;
+  late: ReadonlySet<string>;
+  limits: ReadonlyMap<string, string>;
+}
+
+/** Barre trop courte pour son texte : le nom est dans le tableau, à gauche. */
+const NARROW_PX = 56;
+
+function markOf(r: GanttModel['rows'][number], m: BarMarks, cancelled: boolean): Partial<ITask> {
+  if (r.phase || cancelled) return {};
+  const px = (from: string, to: string) => (dayNumber(to) - dayNumber(from)) * m.dayPx;
+  const limit = m.limits.get(r.id);
+  const blocked = m.blocked.has(r.id);
+  return {
+    ...(blocked ? { posBlocked: true } : {}),
+    ...(!r.hasChildren && r.category === 'done' ? { posFinished: true } : {}),
+    ...(!r.milestone && (blocked || m.late.has(r.id)) && m.today > r.end ? { posLatePx: px(r.end, m.today) } : {}),
+    ...(!r.milestone && px(r.start, r.end) + m.dayPx < NARROW_PX ? { posNarrow: true } : {}),
+    // Repère au bout du jour de la date limite, compté depuis le bord gauche de la barre (depuis son centre pour un jalon).
+    ...(limit ? { posLimit: { left: r.milestone ? px(r.end, limit) : px(r.start, limit) + m.dayPx, missed: r.end > limit, day: limit } } : {}),
+  };
+}
 
 export function ganttTasks(
   model: Pick<GanttModel, 'rows' | 'cancelled'>,
   scheduled: ReadonlyMap<string, ScheduledTask>,
   refSpans: ReadonlyMap<string, ReferenceSpan> | null = null,
   progress: ReadonlyMap<string, RowProgress> | null = null,
+  marks: BarMarks | null = null,
 ): ITask[] {
   return model.rows.map((r) => {
     const s = scheduled.get(r.id);
@@ -37,14 +66,15 @@ export function ganttTasks(
       posCancelled: model.cancelled.has(r.id),
       ...(r.hasChildren ? { posParent: true } : {}),
       // Marge et référence (D-329) : dessinées par le gabarit de la barre ; absentes d'un élément annulé.
-      ...(model.cancelled.has(r.id) ? {} : barExtrasOf(r, s, refSpans)),
+      ...(model.cancelled.has(r.id) ? {} : barExtrasOf(r, s, refSpans, marks?.dayPx)),
+      ...(marks ? markOf(r, marks, model.cancelled.has(r.id)) : {}),
       // Avancement réel (D-333) : part achevée dessinée dans la barre ; rien à 0 %, ni pour un jalon ou un élément annulé.
       ...(!model.cancelled.has(r.id) && !r.milestone && (progress?.get(r.id)?.percent ?? 0) > 0 ? { posPercent: progress!.get(r.id)!.percent } : {}),
     };
   });
 }
 
-function barExtrasOf(r: GanttModel['rows'][number], s: ScheduledTask | undefined, refSpans: ReadonlyMap<string, ReferenceSpan> | null) {
-  const x = barExtras(r, s, refSpans?.get(r.id));
+function barExtrasOf(r: GanttModel['rows'][number], s: ScheduledTask | undefined, refSpans: ReadonlyMap<string, ReferenceSpan> | null, dayPx = DAY_PX) {
+  const x = barExtras(r, s, refSpans?.get(r.id), dayPx);
   return { ...(x.floatPx > 0 ? { posFloatPx: x.floatPx, posFloatDays: s!.totalFloat } : {}), ...(x.ref ? { posRef: x.ref } : {}) };
 }

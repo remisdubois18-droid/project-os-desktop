@@ -107,6 +107,13 @@ colonnes ont changé d’ordre. Une colonne enregistrée absente du fichier ou u
 reste non importée : rien n’est deviné. Limites : une ligne du fichier correspond à un élément (pas de somme de
 plusieurs lignes) et le rapprochement avec les éléments existants se fait par titre.
 
+## Planning : contraintes et dates limites
+
+La case « Reprendre l’avancement, les dates imposées et la référence » reprend aussi la contrainte de date et la date limite
+de chaque tâche d’un XML de Microsoft Project. L’export du planning les écrit de même. « Ne pas commencer avant » n’est pas repris
+quand sa date est le début de la tâche : Microsoft Project la pose tout seul dès qu’on tape une date. Un fichier `.mpp` ou
+`.mpx` ne donne pas ses contraintes : enregistrez-le en XML.
+
 ## Planning : tâches de même nom
 
 Dans un planning (XML de Microsoft Project, `.mpx`, `.mpp`), deux tâches peuvent porter le même nom (« Essais »,

@@ -5,6 +5,7 @@
 import type { RecoverySheet, RecoveryStatus } from '../../domain/recovery-key';
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
+import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
 import { workspacePasswordProblem } from '../../domain/workspace-password';
 import type {
   Actor,
@@ -658,6 +659,15 @@ export const coreParams = {
     actualStart: actualDate.nullable(),
     actualEnd: actualDate.nullable(),
   }),
+  /**
+   * Contrainte de date et date limite d'un élément (D-555), les deux valeurs voulues ensemble (`null` : aucune). Ni `rev`, ni dates, ni auteur de la
+   * fiche, comme `items.setProgress` ; aucune date de la tâche ne change. Règles : `task-constraint.ts`.
+   */
+  'items.setScheduling': z.strictObject({
+    id: idSchema,
+    constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: actualDate.nullable() }).nullable(),
+    deadline: actualDate.nullable(),
+  }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
@@ -835,6 +845,7 @@ export interface CoreResults {
   'items.reorder': Item;
   'items.setParent': Item;
   'items.setProgress': Item;
+  'items.setScheduling': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */
