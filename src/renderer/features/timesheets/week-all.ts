@@ -14,7 +14,6 @@ import { call, toApiError } from '../../api/client';
 import { ensureLatest } from '../../api/load-generations';
 import { loadCalendarsByProject } from '../../api/workcal';
 import { dayTotal, draftChanges, entryAccess, rowTotal, type Draft, type DraftChanges } from './model';
-import { lockedDays } from './review';
 
 /** Phrase fixe sous le titre du panneau et au guide (relecture R3-6) : elle ne dépend d'aucune donnée. */
 export const WEEK_ALL_NOTE = 'Seuls vos temps des projets actifs sont montrés.';
@@ -64,14 +63,12 @@ export function groupRows(rows: readonly TimesheetWeekRow[]): { shown: Timesheet
 }
 
 /**
- * Cases d'un projet à enregistrer : rien pour un projet en lecture seule ; un jour verrouillé par un visa n'est jamais envoyé, même
- * tapé ; aucune note (les notes ne se saisissent pas ici : note absente = inchangée).
+ * Cases d'un projet à enregistrer : rien pour un projet en lecture seule ; aucune note (les notes ne se saisissent pas ici : note
+ * absente = inchangée).
  */
 export function projectChanges(p: ProjectWeek, draft: Draft): DraftChanges {
   if (!p.access.editable) return { entries: [], invalid: [], invalidNotes: [], noteWithoutTime: [] };
-  const locks = lockedDays(p.week.review);
-  const free = new Map([...draft].filter(([key]) => !locks.has(key.slice(key.lastIndexOf('|') + 1))));
-  return draftChanges(p.week, free);
+  return draftChanges(p.week, draft);
 }
 
 /** Cases vidées qui portent une note enregistrée : retirer le temps retire aussi sa note — dit avant l'envoi. */
@@ -179,7 +176,7 @@ export async function saveWeekAll(data: Pick<WeekAll, 'self' | 'projects'>, draf
   if (!self) return [];
   const results: SaveResult[] = [];
   for (const p of data.projects) {
-    const entries = projectChanges(p, drafts.get(p.projectId) ?? NO_DRAFT).entries.map((e) => ({ itemId: e.itemId, day: e.day, quantity: e.quantity }));
+    const entries = projectChanges(p, drafts.get(p.projectId) ?? NO_DRAFT).entries;
     if (entries.length === 0) continue;
     try {
       const r = await call('timesheets.set', { projectId: p.projectId, entries, expectedPersonId: self.id });
@@ -191,8 +188,8 @@ export async function saveWeekAll(data: Pick<WeekAll, 'self' | 'projects'>, draf
   return results;
 }
 
-/** Après l'enregistrement : la saisie des projets enregistrés est vidée ; celle des seuls projets en échec est gardée. */
+/** Après l'enregistrement : la saisie des projets enregistrés est vidée ; celle d'un projet en échec, ou non lu à ce moment, est gardée. */
 export function draftsAfterSave(drafts: Drafts, results: readonly SaveResult[]): Drafts {
-  const failed = new Set(results.filter((r) => !r.ok).map((r) => r.projectId));
-  return new Map([...drafts].filter(([projectId]) => failed.has(projectId)));
+  const saved = new Set(results.filter((r) => r.ok).map((r) => r.projectId));
+  return new Map([...drafts].filter(([projectId]) => !saved.has(projectId)));
 }

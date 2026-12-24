@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TimesheetWeekRow } from '../../src/core/contracts/api/timesheets';
 import { formatAmount } from '../../src/core/finance/format';
-import { cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, quantityText, rowTotal, varianceText } from '../../src/renderer/features/timesheets/model';
+import { cellKey, cellText, dayTotal, draftChanges, entryAccess, nextEnabledRow, parseQuantity, quantityText, rowTotal, typeCell, varianceText, type Draft } from '../../src/renderer/features/timesheets/model';
 
 const days = ['2026-11-16', '2026-11-17', '2026-11-18'];
 const row = (itemId: string, cells: [string, number][]): TimesheetWeekRow => ({ itemId, ref: itemId.toUpperCase(), title: itemId, typeKey: 'action', status: 'open', cells: cells.map(([day, quantity]) => ({ day, quantity })) });
 const week = { days, rows: [row('a', [[days[0]!, 1.5]]), row('b', [[days[1]!, 2]])] };
+const type = (...cells: [string, string, string][]): Draft => cells.reduce<Draft>((d, [itemId, day, text]) => typeCell(d, week.rows.find((r) => r.itemId === itemId)!, day, text), new Map());
 
 describe('BAO-4 : grille de la semaine (modèle d’écran)', () => {
   it('une case : virgule ou point, vide = aucun temps ; texte, négatif ou nombre hors borne refusés', () => {
@@ -20,27 +21,27 @@ describe('BAO-4 : grille de la semaine (modèle d’écran)', () => {
   });
 
   it('seules les cases qui changent sont envoyées ; 0 ou vide retire le temps ; une case jamais saisie laissée vide n’envoie rien', () => {
-    const draft = new Map([
-      [cellKey('a', days[0]!), '1,5'], // inchangée
-      [cellKey('a', days[1]!), '2'], // nouvelle
-      [cellKey('b', days[1]!), ''], // retirée
-      [cellKey('b', days[2]!), '0'], // vide avant, 0 : rien
-    ]);
+    const draft = type(
+      ['a', days[0]!, '1,5'], // inchangée
+      ['a', days[1]!, '2'], // nouvelle
+      ['b', days[1]!, ''], // retirée
+      ['b', days[2]!, '0'], // vide avant, 0 : rien
+    );
     expect(draftChanges(week, draft)).toEqual({
       entries: [
-        { itemId: 'a', day: days[1], quantity: 2 },
-        { itemId: 'b', day: days[1], quantity: null },
+        { itemId: 'a', day: days[1], quantity: 2, expected: null },
+        { itemId: 'b', day: days[1], quantity: null, expected: 2 },
       ],
       invalid: [],
       invalidNotes: [],
       noteWithoutTime: [],
     });
     expect(draftChanges(week, new Map())).toEqual({ entries: [], invalid: [], invalidNotes: [], noteWithoutTime: [] });
-    expect(draftChanges(week, new Map([[cellKey('a', days[2]!), 'x']]))).toEqual({ entries: [], invalid: [cellKey('a', days[2]!)], invalidNotes: [], noteWithoutTime: [] });
+    expect(draftChanges(week, type(['a', days[2]!, 'x']))).toEqual({ entries: [], invalid: [cellKey('a', days[2]!)], invalidNotes: [], noteWithoutTime: [] });
   });
 
   it('totaux par jour et par élément : la saisie en cours compte, une saisie invalide ne compte pas', () => {
-    const draft = new Map([[cellKey('a', days[1]!), '0,5'], [cellKey('b', days[1]!), 'x']]);
+    const draft = type(['a', days[1]!, '0,5'], ['b', days[1]!, 'x']);
     expect(cellText(week.rows[0]!, days[0]!, draft)).toBe('1,5');
     expect(cellText(week.rows[0]!, days[1]!, draft)).toBe('0,5');
     expect(rowTotal(week.rows[0]!, days, draft)).toBe(2);
