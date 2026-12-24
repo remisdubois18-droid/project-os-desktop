@@ -24,6 +24,7 @@ const T8_FILES = [
   `${P}/BoardSpreadSection.tsx`,
   `${P}/board-spread-messages.ts`,
   `${V}/CalendarView.tsx`,
+  `${V}/CalendarGrid.tsx`,
   `${V}/ListView.tsx`,
   `${V}/TimelineView.tsx`,
 ];

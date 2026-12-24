@@ -67,7 +67,7 @@ export function TodaySection({
   const moreWeek = shownNow.length - Math.min(lateRows.length, SHOWN) + shownLater.length < free.length;
   const line = ({ kind, row }: Line) => (
     <li key={row.e.id} className={`cockpit-entry${row.p.def ? ' has-gestures' : ''}`} data-item-ref={row.e.ref} data-today={kind}>
-      {row.p.def && <ItemCheck projectId={row.p.project.id} def={row.p.def} itemId={row.e.id} checkable={row.p.checkable?.has(row.e.id) ?? false} name={row.e.ref} checked={false} />}
+      {row.p.def && <ItemCheck projectId={row.p.project.id} def={row.p.def} itemId={row.e.id} checkable={row.p.checkable?.has(row.e.id) ?? false} name={qualifiedRef(row.p.project, row.e.ref)} checked={false} />}
       <button type="button" className="link-button" onClick={() => onOpen(row.p.project.id, row.e.id)}>
         <span className="ref">{qualifiedRef(row.p.project, row.e.ref)}</span> {row.e.title}
       </button>
