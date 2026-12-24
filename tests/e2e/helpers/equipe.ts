@@ -74,8 +74,8 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
     relink: null,
     closable: false,
     members: [
-      { id: ID.hugo, name: 'Hugo Bernard', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', here: false, addedAt: avant(9000), lastSeenAt: null }] },
-      { id: ID.nadia, name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 1, devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', here: false, addedAt: avant(9000), lastSeenAt: avant(12) }] },
+      { id: ID.hugo, name: 'Hugo Bernard', personId: null, admin: false, me: false, projectCount: 0, cutDevices: [], devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', here: false, addedAt: avant(9000), lastSeenAt: null }] },
+      { id: ID.nadia, name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 1, cutDevices: [], devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', here: false, addedAt: avant(9000), lastSeenAt: avant(12) }] },
       {
         id: ID.camille,
         name: 'Camille Martin',
@@ -83,6 +83,7 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
         admin: true,
         me: true,
         projectCount: 1,
+        cutDevices: [],
         devices: [
           { id: ID.poste, label: 'Ordinateur du bureau', here: true, addedAt: avant(9900), lastSeenAt: avant(3) },
           { id: ID.portable, label: 'Portable', here: false, addedAt: avant(5000), lastSeenAt: avant(1500) },
