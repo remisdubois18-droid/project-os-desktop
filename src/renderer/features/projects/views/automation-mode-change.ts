@@ -6,7 +6,7 @@
  */
 import type { CardRepeatRecord, DueRepeatRecord } from '../../../../core/contracts/api/automations';
 import { REPEAT_EVERY_MAX, RULE_EVERY_MESSAGE, repeatModeOf, type RepeatUnit } from '../../../../core/domain/automation-dates';
-import { datesDroppedByModeChange, MODE_SAME_CARD_MESSAGE, MODE_SAME_DUE_MESSAGE, modeChangeStart, readRepeat } from '../../../../core/domain/automation-repeat';
+import { CARD_REPEAT_UNITS, datesDroppedByModeChange, MODE_SAME_CARD_MESSAGE, MODE_SAME_DUE_MESSAGE, modeChangeStart, readRepeat } from '../../../../core/domain/automation-repeat';
 import { DUE_DAYS_UNREAD, type DueDaysResult } from '../../../../core/domain/automation-steps';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { isWorkday } from '../../../../core/domain/workdays';
@@ -58,7 +58,7 @@ export type RepeatModePreview =
     };
 
 /** Les unités que le geste propose : celles de l'autre mode seulement. */
-export const otherModeUnits = (unit: RepeatUnit): RepeatUnit[] => (repeatModeOf(unit) === 'workday' ? ['day', 'week', 'month'] : ['workday']);
+export const otherModeUnits = (unit: RepeatUnit): (typeof CARD_REPEAT_UNITS)[number][] => CARD_REPEAT_UNITS.filter((u) => repeatModeOf(u) !== repeatModeOf(unit));
 
 const everyValid = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= REPEAT_EVERY_MAX;
 

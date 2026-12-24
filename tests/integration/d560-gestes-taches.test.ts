@@ -8,6 +8,7 @@ import { simpleMethod } from '../../src/core/methods/builtin';
 import type { Atomic, CallFn } from '../../src/renderer/api/atomic';
 import { cellPatch, fieldPatch, rolePatch, shiftDue } from '../../src/renderer/features/projects/tasks/list-edit';
 import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, type GestureResult } from '../../src/renderer/features/projects/tasks/task-gestures';
+import { planNextAction } from '../../src/core/domain/status-repeat';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
 
@@ -139,5 +140,21 @@ describe('parent et corbeille', () => {
     expect((await app.call('items.list', { projectId })).length).toBe(0);
     expect((await undoGesture(atomic, r.undo!)).restored).toBe(2);
     expect((await app.call('items.list', { projectId })).length).toBe(2);
+  });
+});
+
+describe('cadences fines (D-564)', () => {
+  it('« toutes les semaines, le lundi et le jeudi » se règle, se relit et se change sans changer de façon de compter', async () => {
+    const a = await make('Point', { echeance: '2026-12-24' });
+    const set = (rule: { unit: 'weekdays' | 'monthday' | 'year' | 'week'; every: number; anchorDay: number }) => app.call('automation.setDueRepeat', { projectId, itemId: a.id, rule });
+    expect((await set({ unit: 'weekdays', every: 1, anchorDay: 0b1001 })).dueRepeats).toMatchObject([{ unit: 'weekdays', every: 1, anchorDay: 9, paused: false }]);
+    expect((await set({ unit: 'monthday', every: 1, anchorDay: 22 })).dueRepeats).toMatchObject([{ unit: 'monthday', anchorDay: 22 }]);
+    expect((await set({ unit: 'year', every: 1, anchorDay: 24 })).dueRepeats).toMatchObject([{ unit: 'year', anchorDay: 24 }]);
+    await expect(set({ unit: 'week', every: 1, anchorDay: 99 })).rejects.toThrow('Le jour du mois va de 1 à 31.');
+    await expect(set({ unit: 'monthday', every: 1, anchorDay: 60 })).rejects.toThrow('Choisissez un rang');
+    // Terminer crée l'action suivante à la bonne date : même calcul que l'écran.
+    await set({ unit: 'weekdays', every: 1, anchorDay: 0b1001 });
+    const { dueRepeats } = await app.call('automation.list', { projectId });
+    expect(planNextAction(def, a, dueRepeats[0]!, '2026-12-24')).toMatchObject({ ok: true, due: '2026-12-28', skipped: 0 });
   });
 });
