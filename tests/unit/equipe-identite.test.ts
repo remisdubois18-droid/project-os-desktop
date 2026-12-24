@@ -41,11 +41,11 @@ describe('identité', () => {
     const secrets = scopedSecrets(store, 'team');
     const one = drawIdentity(secrets, TEAM);
     const two = drawIdentity(secrets, TEAM);
-    expect(store.keys()).toEqual([`team/${TEAM}.${one.deviceId}`, `team/${TEAM}.${two.deviceId}`].sort());
+    expect(store.keys()).toEqual([`team/device.${one.deviceId}`, `team/device.${two.deviceId}`].sort());
     const read = readIdentity(secrets, TEAM, one.deviceId);
     expect(read.state === 'ready' && [read.identity.signing.publicKey, read.identity.exchange.publicKey]).toEqual([one.signing.publicKey, one.exchange.publicKey]);
-    expect(readIdentity(secrets, OTHER, one.deviceId)).toEqual({ state: 'none' });
-    expect(forgetIdentity(secrets, TEAM, one.deviceId)).toBe(true);
+    expect(readIdentity(secrets, OTHER, one.deviceId)).toEqual({ state: 'unavailable' });
+    expect(forgetIdentity(secrets, one.deviceId)).toBe(true);
     expect(readIdentity(secrets, TEAM, one.deviceId)).toEqual({ state: 'none' });
     expect(readIdentity(secrets, TEAM, two.deviceId).state).toBe('ready');
   });
@@ -57,7 +57,7 @@ describe('identité', () => {
   it('coffre hors service ou entrée abîmée : jamais une identité de remplacement', () => {
     expect(() => drawIdentity(new MemorySecretStore(false), TEAM)).toThrow(/coffre/i);
     const store = new MemorySecretStore();
-    store.set(`team/${TEAM}.${OTHER}`, '{"v":1,"signing":"abc","exchange":"abc"}');
+    store.set(`team/device.${OTHER}`, '{"v":1,"signing":"abc","exchange":"abc"}');
     expect(readIdentity(store, TEAM, OTHER)).toEqual({ state: 'unavailable' });
   });
 });
