@@ -44,7 +44,8 @@ compte, et ne sont **pas** retrouvés après une fermeture complète de l’appl
 
 **« 1 fiche de ce projet ne peut pas être lue en entier. »** Cette phrase, en haut du projet, ne paraît que si une donnée enregistrée est
 abîmée ou ne correspond pas à la méthode. **Voir laquelle** donne la référence, la raison et quoi faire. Rien n’est effacé, et les
-autres fiches restent utilisables. L’export et les rapports de ce projet sont refusés en attendant.
+autres fiches restent utilisables. L’export des vues, des registres et du budget est refusé en attendant,
+les rapports aussi.
 
 ## Créer et modifier des actions
 
