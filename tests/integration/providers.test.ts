@@ -69,9 +69,9 @@ describe('catalogue et activation', () => {
     const cat = await app.call('providers.catalog');
     // Moteur embarqué (R-34) : implémenté, activable après auto-test — état honnête « testé (tests automatisés) ».
     const tr = cat.providers.find((p) => p.id === 'transcription-local')!;
-    expect(tr).toMatchObject({ status: 'simulated', statusLabel: 'testé (tests automatisés du dépôt)', activatable: true, transcriptionProtocol: 'local-sherpa' });
+    expect(tr).toMatchObject({ status: 'simulated', statusLabel: 'à essayer sur ce poste', activatable: true, transcriptionProtocol: 'local-sherpa' });
     await expect(app.call('providers.create', { providerId: 'inconnu-inexistant' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect(cat.providers.find((p) => p.id === 'openai')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
+    expect(cat.providers.find((p) => p.id === 'openai')).toMatchObject({ statusLabel: 'à essayer avec votre compte', activatable: true });
     expect(cat.assistants.map((a) => a.kind)).toEqual(['meeting-actions']);
   });
 

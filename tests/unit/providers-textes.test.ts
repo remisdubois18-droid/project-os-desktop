@@ -42,7 +42,7 @@ describe('textes d’écran des fournisseurs', () => {
 
   it('badges : trois états distincts, jamais confondus', () => {
     expect(badgeText(PROVIDER_STATUS_LABELS.designed)).toBe('Conçu');
-    expect(badgeText(PROVIDER_STATUS_LABELS.simulated)).toBe('Testé sur serveur simulé');
+    expect(badgeText(PROVIDER_STATUS_LABELS.simulated)).toBe('À essayer avec votre compte');
     expect(new Set(Object.values(PROVIDER_STATUS_LABELS).map(badgeText)).size).toBe(3);
   });
 });

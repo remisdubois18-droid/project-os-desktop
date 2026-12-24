@@ -16,10 +16,11 @@ import { useId, useRef, useState } from 'react';
 import type { FormulaPreview, FormulaRun } from '../../../core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import type { Item } from '../../../core/contracts/entities';
-import type { Expression, MethodDefinition } from '../../../core/contracts/method';
+import type { Expression, FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { consentAssistants } from '../../../core/providers/consent';
 import { applyFormulaToDraft, formulaSamples, formulaTargets, type FormulaSample } from '../../../core/providers/formula-request';
 import { localFirst } from '../../../core/providers/local-first';
+import { describeExpression } from '../../../core/studio/condition-builder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -50,12 +51,13 @@ interface Proposal {
   samples: FormulaSample[];
 }
 
-export function FormulaProposalView({ proposal, onApply }: { proposal: Proposal; onApply: () => void }) {
+/** `fields` : champs du type, pour écrire la formule avec leurs noms. */
+export function FormulaProposalView({ proposal, fields, onApply }: { proposal: Proposal; fields: FieldDef[]; onApply: () => void }) {
   return (
     <div className="packs-result" role="status" aria-live="polite" data-formula-proposal={proposal.next ? 'valide' : 'refusee'}>
       <strong className="small">Formule rendue</strong>
-      <pre className="providers-pre" data-formula-json>
-        {JSON.stringify(proposal.expression)}
+      <pre className="providers-pre" data-formula-text>
+        {describeExpression(proposal.expression, { fields })}
       </pre>
       {proposal.next ? (
         <>
@@ -204,7 +206,7 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
       <summary>{FORMULA_TITLE}</summary>
       <p className="muted small">{FORMULA_INTRO}</p>
       <div className="studio-label">
-        <label htmlFor={`${uid}-type`}>Type d’objet</label>
+        <label htmlFor={`${uid}-type`}>Type d’élément</label>
         <select
           id={`${uid}-type`}
           value={type?.key ?? ''}
@@ -324,6 +326,7 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
       {proposal && !applied && (
         <FormulaProposalView
           proposal={proposal}
+          fields={type?.fields ?? []}
           onApply={() => {
             if (proposal.next) apply(proposal.next);
             setApplied(true);

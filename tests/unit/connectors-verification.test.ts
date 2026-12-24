@@ -27,8 +27,8 @@ const COMPLETE: ConnectorVerification = {
   basis: 'serveur simulé',
 };
 const RECIPE = { date: '2026-11-05', by: 'Marc (recette humaine, Windows 11)' };
-const TESTED_NETWORK = 'testé sur serveur simulé';
-const TESTED_FILE = 'testé (tests automatisés du dépôt)';
+const TESTED_NETWORK = 'à essayer avec votre compte';
+const TESTED_FILE = 'à essayer sur ce poste';
 
 function testEntry(over: Partial<ConnectorCatalogDescriptor>): ConnectorCatalogDescriptor {
   return {

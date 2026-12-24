@@ -91,7 +91,7 @@ function filesUnder(dir: string): string[] {
 describe('messagerie IMAP/SMTP', () => {
   it('catalogue : IMAP/SMTP testé sur serveur simulé ; création contrôlée ; test sans lecture ni envoi', async () => {
     const cat = await app.call('connectors.catalog');
-    expect(cat.find((c) => c.id === 'imap-smtp')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
+    expect(cat.find((c) => c.id === 'imap-smtp')).toMatchObject({ statusLabel: 'à essayer avec votre compte', activatable: true });
     await expect(
       app.call('connectors.mailCreate', { projectId, label: 'X', imap: { host: 'mail.exemple.test', port: 143, security: 'none', username: 'a', mailbox: 'INBOX' } }),
     ).rejects.toMatchObject({ code: 'VALIDATION', details: expect.arrayContaining([expect.objectContaining({ message: expect.stringMatching(/liaison en clair vers un autre poste/) })]) });
