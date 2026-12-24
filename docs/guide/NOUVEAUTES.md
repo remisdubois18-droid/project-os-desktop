@@ -743,6 +743,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
 - Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
 - Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
+- Documents : dans une page, ajoutez des images, colorez ou surlignez des mots, et alignez le texte. Une image se choisit, se colle
+  ou se dépose. Le fichier Word, le PDF, la page web et l’OpenDocument les reprennent.
+- Documents : une page peut partir d’une page web ou d’un fichier OpenDocument, en plus de Markdown et du texte.
+- Visas : les relecteurs peuvent être consultés l’un après l’autre, dans l’ordre que vous choisissez.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 - Équipe : le petit serveur s’installe sur une machine de votre choix et ne peut rien lire de vos projets. On passe du dossier au
   serveur, ou l’inverse, par « Changer d’endroit… ».

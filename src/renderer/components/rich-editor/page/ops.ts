@@ -1,10 +1,10 @@
 /** Gestes de l'éditeur de page (D-590) : changer la forme d'un bloc, l'insérer, le déplacer, le dupliquer, le retirer. Dans une mise à jour de Lexical. */
-import { $createNodeSelection, $createTextNode, $getRoot, $getSelection, $isElementNode, $isNodeSelection, $isRangeSelection, $isRootNode, $setSelection, type LexicalNode } from 'lexical';
-import { NATIVE_DEPTH_MAX, NATIVE_LIMITS, type NativeBlock } from '../../../../core/contracts/api/documents';
-import { numberMark } from '../../../../core/documents/native-spans';
+import { $createNodeSelection, $createTextNode, $getRoot, $getSelection, $isElementNode, $isNodeSelection, $isRangeSelection, $isRootNode, $isTextNode, $setSelection, type LexicalNode } from 'lexical';
+import { NATIVE_DEPTH_MAX, NATIVE_LIMITS, type NativeAlign, type NativeBlock } from '../../../../core/contracts/api/documents';
+import { imageText, numberMark, paintOf, type Paint } from '../../../../core/documents/native-spans';
 import { $createRichLinkNode } from '../RichLinkNode';
-import { $blockOf, $nodeOf, isWritten, type Pick, type Placed } from './convert';
-import { $createPageTextNode, $isPageNode, $isPageTextNode, isListed, PLAIN, type PageNode, type PageTextNode, type TextShape } from './nodes';
+import { $blockOf, $nodeOf, inkStyle, isWritten, paintOfStyle, type Pick, type Placed } from './convert';
+import { $createPageTextNode, alignedAs, $isPageNode, $isPageTextNode, isListed, PLAIN, type PageNode, type PageTextNode, type TextShape } from './nodes';
 
 /** Ce que le menu « / », la barre et le menu d'un bloc proposent. */
 export interface BlockChoice {
@@ -16,6 +16,8 @@ export interface BlockChoice {
   words: string;
   shape?: TextShape;
   block?: NativeBlock;
+  /** Le bloc vient d'une image à choisir sur le poste. */
+  image?: true;
 }
 
 const emptyTable = (): NativeBlock => ({ kind: 'table', columns: ['Colonne 1', 'Colonne 2', 'Colonne 3'], rows: [0, 1].map(() => ({ cells: ['', '', ''], links: [[], [], []] })) });
@@ -32,6 +34,7 @@ export const BLOCK_CHOICES: readonly BlockChoice[] = [
   { key: 'callout', label: 'Encadré', hint: 'Un point important sur fond de couleur.', words: 'important attention note bloc', shape: { kind: 'text', role: 'callout' } },
   { key: 'code', label: 'Code', hint: 'Une commande ou un réglage, à recopier tel quel.', words: 'commande technique', shape: { kind: 'text', role: 'code' } },
   { key: 'table', label: 'Tableau', hint: 'Trois colonnes et deux lignes, à compléter.', words: 'colonnes lignes grille', block: emptyTable() },
+  { key: 'image', label: 'Image', hint: 'Une photo ou une capture, prise sur ce poste.', words: 'photo capture schema dessin', image: true },
   { key: 'divider', label: 'Trait de séparation', hint: 'Au clavier : « --- » en début de ligne.', words: 'ligne', block: { kind: 'divider' } },
   { key: 'page', label: 'Saut de page', hint: 'La suite commence sur une nouvelle page du fichier.', words: 'impression', block: { kind: 'divider', page: true } },
 ];
@@ -74,7 +77,7 @@ export function $setShape(blocks: readonly PageNode[], shape: TextShape): void {
   for (const b of blocks) {
     if (!$isPageTextNode(b)) continue;
     const depth = isListed(shape) && isListed(b.getShape()) ? b.getShape().depth : undefined;
-    b.setShape(depth ? { ...shape, depth } : shape);
+    b.setShape(alignedAs(depth ? { ...shape, depth } : shape, b.getShape()));
   }
 }
 
@@ -82,6 +85,45 @@ export function $setShape(blocks: readonly PageNode[], shape: TextShape): void {
 export function $toggleShape(shape: TextShape): void {
   const blocks = $selectedBlocks().filter($isPageTextNode);
   $setShape(blocks, blocks.every((b) => sameShape(b.getShape(), shape)) ? PLAIN : shape);
+}
+
+/** Aligne les blocs choisis. Rend `false` si aucun ne s'aligne (tableau, champ, trait, passage verrouillé). */
+export function $setAlign(align: NativeAlign | undefined): boolean {
+  let done = false;
+  for (const b of $selectedBlocks()) {
+    if ($isPageTextNode(b)) b.setShape(alignedAs(b.getShape(), align ? { align } : {}));
+    else {
+      const data = b.getWidget();
+      const { block } = data;
+      if (block.kind !== 'title' && block.kind !== 'heading' && block.kind !== 'text' && block.kind !== 'image') continue;
+      const { align: _was, ...rest } = block;
+      b.setWidget({ ...data, block: { ...rest, ...(align && !(align === 'justify' && block.kind === 'image') ? { align } : {}) } });
+    }
+    done = true;
+  }
+  return done;
+}
+
+/**
+ * Colore les mots choisis, ou ce qui va s'écrire au curseur ; `''` retire une couleur. Rend `false` si rien ne peut l'être : le fichier
+ * Word garde les couleurs d'un titre, mais la page ne les change pas.
+ */
+export function $setPaint(change: Paint): boolean {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return false;
+  const takes = (n: LexicalNode) => {
+    const block = $pageNodeOf(n);
+    return $isPageTextNode(block) && block.getShape().kind === 'text';
+  };
+  const next = (style: string) => inkStyle(paintOf({ ...paintOfStyle(style), ...change }));
+  if (selection.isCollapsed()) {
+    if (!takes(selection.anchor.getNode())) return false;
+    selection.setStyle(next(selection.style));
+    return true;
+  }
+  const words = selection.extract().filter($isTextNode).filter(takes);
+  for (const w of words) w.setStyle(next(w.getStyle()));
+  return words.length > 0;
 }
 
 /** Retrait des éléments de liste choisis : au plus un cran de plus que l'élément d'avant. Rend `false` hors d'une liste. */
@@ -133,7 +175,7 @@ export function $addChoice(after: PageNode, choice: BlockChoice): PageNode {
 export function copyOf(block: NativeBlock, from: number | null, like: number | null): Placed | null {
   if (block.kind === 'locked') return null;
   const origin = { from: null, like: from ?? like };
-  if (block.kind === 'divider') return { block, from: null, like: null };
+  if (block.kind === 'divider' || block.kind === 'image') return { block, from: null, like: null };
   if (block.kind === 'table') return { block: { ...block, rows: block.rows.map((r) => ({ cells: r.cells, links: r.cells.map(() => []) })) }, from: null, like: null };
   return { block: block.kind === 'text' && block.links.length ? { ...block, links: [], spans: block.text ? [{ kind: 'text', text: block.text }] : [] } : { ...block, links: [] }, ...origin };
 }
@@ -252,10 +294,10 @@ export function $applyStart(): boolean {
   if (!key) return false;
   selection.anchor.set(first.getKey(), 0, 'text');
   selection.removeText();
-  if (key === 'done') block.setShape({ kind: 'text', role: 'done' });
+  if (key === 'done') $setShape([block], { kind: 'text', role: 'done' });
   else {
     const choice = BLOCK_CHOICES.find((c) => c.key === key)!;
-    if (choice.shape) block.setShape(choice.shape);
+    if (choice.shape) $setShape([block], choice.shape);
     else $addChoice(block, choice);
   }
   return true;
@@ -278,7 +320,7 @@ export function $enter(): boolean {
   if (!$isPageTextNode(block)) return false;
   const shape = block.getShape();
   if (selection.isCollapsed() && isListed(shape) && block.isEmpty()) {
-    block.setShape(shape.depth ? { ...shape, depth: shape.depth - 1 } : PLAIN);
+    block.setShape(shape.depth ? { ...shape, depth: shape.depth - 1 } : alignedAs(PLAIN, shape));
     return true;
   }
   if (shape.role !== 'code' || !$pageNodeOf(selection.focus.getNode())?.is(block)) return false;
@@ -331,6 +373,7 @@ export function plainOf(blocks: readonly NativeBlock[], inline = false): string 
       if (b.kind === 'table') return [b.columns, ...b.rows.map((r) => r.cells)].map((r) => r.map((c) => c.replace(/\s+/g, ' ')).join('\t')).join('\n');
       if (b.kind === 'divider') return '---';
       if (b.kind === 'locked') return b.preview;
+      if (b.kind === 'image') return imageText(b.alt);
       if (b.kind === 'field') return `${b.label} : ${b.text}`;
       const depth = b.kind === 'text' ? (b.depth ?? 0) : 0;
       const role = b.kind === 'text' ? b.role : undefined;
