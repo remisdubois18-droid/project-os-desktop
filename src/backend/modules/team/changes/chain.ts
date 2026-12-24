@@ -61,9 +61,19 @@ export class Chain {
   closedDevices(scope: string): string[] {
     return this.db.all<{ d: string }>('SELECT DISTINCT device_id AS d FROM team_links WHERE scope = ? AND envelope IS NOT NULL ORDER BY device_id', scope).map((r) => r.d);
   }
-  /** Sans ceux d'une portée qui n'est plus partagée ici : plus rien ne les ouvrira. */
-  countClosed(): number {
-    return this.db.get<{ n: number }>('SELECT count(*) AS n FROM team_links l WHERE envelope IS NOT NULL AND NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = l.scope AND s.closed_at IS NOT NULL)')!.n;
+  /** Clés des lots pas encore ouverts, et ces lots, quel que soit leur nombre : la clé des premiers est parfois dans les derniers. */
+  closedKeys(scope: string): string[] {
+    return this.db.all<{ k: string }>("SELECT DISTINCT json_extract(seal, '$.header.keyId') AS k FROM team_links WHERE scope = ? AND envelope IS NOT NULL ORDER BY k", scope).map((r) => r.k);
+  }
+  closedWith(scope: string, keyId: string): Link[] {
+    return this.db.all("SELECT rowid, seq, sha256 FROM team_links WHERE scope = ? AND envelope IS NOT NULL AND json_extract(seal, '$.header.keyId') = ? ORDER BY rowid", scope, keyId);
+  }
+  envelope(scope: string, sha256: string): string | null {
+    return this.db.get<{ envelope: string | null }>('SELECT envelope FROM team_links WHERE scope = ? AND sha256 = ? AND envelope IS NOT NULL', scope, sha256)?.envelope ?? null;
+  }
+  /** Lots fermés de chaque ordinateur, sans ceux d'une portée qui n'est plus partagée ici : plus rien ne les ouvrira. */
+  countClosed(): { deviceId: string; n: number }[] {
+    return this.db.all('SELECT device_id AS deviceId, count(*) AS n FROM team_links l WHERE envelope IS NOT NULL AND NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = l.scope AND s.closed_at IS NOT NULL) GROUP BY device_id');
   }
   opened(scope: string, deviceId: string, seq: number): void {
     this.db.run('UPDATE team_links SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
