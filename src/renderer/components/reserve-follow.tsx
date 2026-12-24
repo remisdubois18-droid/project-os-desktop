@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
 import type { Item, Link, MilestoneDecision, Project } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../core/contracts/method';
-import { projectWritable, typesWritable } from '../../core/domain/project-writable';
+import { itemRightNote, itemWritable, projectWritable, typesWritable } from '../../core/domain/project-writable';
 import { compareSemver } from '../../core/domain/semver';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import {
@@ -393,6 +393,8 @@ export interface FollowViewProps {
   onNothing: () => void;
   onResume: () => void;
   onUndo: () => void;
+  /** Pourquoi « Annuler » est grisé (droit manquant dans un projet partagé). */
+  undoNote?: string | null | undefined;
   onClose: () => void;
   onOpen?: ((id: string) => void) | undefined;
 }
@@ -409,11 +411,13 @@ export function FollowOutcome({
   busy,
   onResume,
   onUndo,
+  undoNote,
 }: {
   snapshot: FollowSnapshot;
   busy: boolean;
   onResume: () => void;
   onUndo: () => void;
+  undoNote?: string | null | undefined;
 }) {
   const done = s.rows.filter((r) => r.reserve && r.action && r.link);
   const undoReport = (u: FollowUndo) => (
@@ -450,7 +454,7 @@ export function FollowOutcome({
     </div>
   );
   const undo = (
-    <Button size="sm" disabled={busy} onClick={onUndo}>
+    <Button size="sm" disabled={busy || !!undoNote} title={undoNote ?? undefined} onClick={onUndo}>
       Annuler
     </Button>
   );
@@ -558,7 +562,7 @@ export function ReserveFollowView(p: FollowViewProps) {
             </select>
           </p>
         )}
-        <FollowOutcome snapshot={p.snapshot} busy={p.busy} onResume={p.onResume} onUndo={p.onUndo} />
+        <FollowOutcome snapshot={p.snapshot} busy={p.busy} onResume={p.onResume} onUndo={p.onUndo} undoNote={p.undoNote} />
       </div>
     </Modal>
   );
@@ -574,6 +578,7 @@ export interface ReserveFollowDialogProps {
   reserveType: ObjectTypeDef;
   actionTypes: ObjectTypeDef[];
   followed: readonly FollowedReserve[];
+  undoNote?: string | null | undefined;
   onClose: () => void;
   onOpen?: ((id: string) => void) | undefined;
 }
@@ -666,6 +671,7 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
       onNothing={close}
       onResume={() => go((r) => r.resume())}
       onUndo={() => go((r) => r.undo())}
+      undoNote={p.undoNote}
       onClose={close}
       onOpen={p.onOpen}
     />
@@ -781,7 +787,8 @@ export function useReserveFollow(q: {
   const [hint, setHint] = useState<string | null>(null);
   const hintToken = useRef(0);
   const types = useMemo(() => followTypes(p.def), [p.def]);
-  const writable = types.ok ? typesWritable(p.project, p.def, types.actionTypes.map((t) => t.key)) : projectWritable(p.project);
+  // Chaque réserve crée aussi son action, reliée : il faut pouvoir écrire l'une et l'autre.
+  const writable = types.ok ? itemWritable(p.project, p.def, types.reserveType.key) && typesWritable(p.project, p.def, types.actionTypes.map((t) => t.key)) : projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
     if (d.kind !== FOLLOWED_KIND || !d.reserves?.trim() || !types.ok) return null;
     const followed = followedFrom(p.def, d, p.items);
@@ -821,6 +828,7 @@ export function useReserveFollow(q: {
         reserveType={types.reserveType}
         actionTypes={types.actionTypes}
         followed={followedFrom(p.def, open, p.items)}
+        undoNote={[types.reserveType, ...types.actionTypes].map((t) => itemRightNote(p.project, p.def, t.key, 'delete')).find((note) => note !== null)}
         onClose={() => setOpen(null)}
         onOpen={p.openItem}
       />

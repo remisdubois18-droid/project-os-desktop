@@ -371,7 +371,7 @@ function MilestoneReserves({
 }
 
 /** Compte rendu de « Préparer » et de « Annuler ». */
-export function PrepareOutcome({ done, undone, busy, onUndo }: { done: PrepareResult | null; undone: UndoResult | null; busy: boolean; onUndo: () => void }) {
+export function PrepareOutcome({ done, undone, busy, onUndo, undoNote }: { done: PrepareResult | null; undone: UndoResult | null; busy: boolean; onUndo: () => void; undoNote?: string | null | undefined }) {
   return (
     <div role="status" aria-live="polite">
       {done && (
@@ -381,7 +381,7 @@ export function PrepareOutcome({ done, undone, busy, onUndo }: { done: PrepareRe
           {done.skipped.length > 0 && <span data-quality="deja-prepares">{`${done.skipped.join(', ')} : ${ALREADY_PREPARED}${done.skipped.length > 1 ? 's' : ''}.`} </span>}
           {done.error && <span className="quality-error">{done.error}</span>}{' '}
           {done.created.length > 0 && (
-            <Button disabled={busy} onClick={onUndo}>
+            <Button disabled={busy || !!undoNote} title={undoNote ?? undefined} onClick={onUndo}>
               Annuler
             </Button>
           )}
@@ -399,7 +399,7 @@ export function PrepareOutcome({ done, undone, busy, onUndo }: { done: PrepareRe
 }
 
 /** « Préparer une campagne » : une exécution par cas de test choisi ; « Annuler » met les exécutions créées à la corbeille. */
-export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; call: QualityCall }) {
+export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; call: QualityCall; undoNote?: string | null | undefined }) {
   const { projectId, config, campaigns, tests, executions, call } = p;
   const [campaignId, setCampaignId] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -478,7 +478,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
           </Button>
         </>
       )}
-      <PrepareOutcome done={done} undone={undone} busy={busy} onUndo={() => void undo()} />
+      <PrepareOutcome done={done} undone={undone} busy={busy} onUndo={() => void undo()} undoNote={p.undoNote} />
     </section>
   );
 }
@@ -615,7 +615,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
   const prepare = (
-    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} call={qualityCall} />
+    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} call={qualityCall} undoNote={config.executions ? itemRightNote(ctx.project, def, config.executions.typeKey, 'delete') : null} />
   );
   const generate = ctx.generateDocument;
   // FUN-N18 : modèle « Procès-verbal de recette » fourni préparé à la demande, par le geste de « Créer un livrable… » .

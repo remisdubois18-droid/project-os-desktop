@@ -8,11 +8,12 @@
  * aucune notification n'est envoyée au sponsor (Q7) ; l'action n'a ni personne ni échéance préremplies.
  */
 import type { ReactNode } from 'react';
-import type { Item } from '../../../core/contracts/entities';
-import type { ObjectTypeDef } from '../../../core/contracts/method';
+import type { Item, Project } from '../../../core/contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import type { RaidSectionKey } from '../../../core/raid/overview';
 import { actionDraft, ASSUMPTION_RISK_NOTE, assumptionCanBecomeRisk, problemDraft, REALIZED_NOTE, riskFromAssumptionDraft, type RaidTreatments, type TreatmentRef } from '../../../core/raid/treatments';
 import type { RaidConfigState } from '../../../core/raid/config';
+import { hasItemRight, itemRightNote } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
 import type { ProjectContext } from '../types';
@@ -37,6 +38,8 @@ function Refs({ ctx, refs }: { ctx: Pick<ProjectContext, 'openItem'>; refs: Trea
   );
 }
 
+type TeamInput = Pick<Project, 'teamRights'>;
+
 export interface ChainTypes {
   actions: ObjectTypeDef[];
   problems: ObjectTypeDef[];
@@ -44,12 +47,16 @@ export interface ChainTypes {
 }
 
 /** Ce que la cellule d'un risque lit du projet : l'onglet « RAID » et la fiche du risque (ERG-12) le fournissent. */
-export type RiskCellContext = Pick<ProjectContext, 'openItem'> & { project: { id: string }; method: Pick<ProjectContext['method'], 'definition'> };
+export type RiskCellContext = Pick<ProjectContext, 'openItem'> & { project: { id: string } & TeamInput; method: Pick<ProjectContext['method'], 'definition'> };
+
+/** Créer relie aussi à l'élément d'origine, que l'appelant a déjà vérifié ; « Annuler » met à la corbeille. */
+const linkedRights = (project: TeamInput, def: MethodDefinition, typeKey: string) => ({ offered: hasItemRight(project, def, typeKey), undoNote: itemRightNote(project, def, typeKey, 'delete') });
 
 export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatments; types: ChainTypes; writable: boolean }) {
-  const { ctx, risk, t, types, writable } = p;
+  const { ctx, risk, t, types } = p;
   const entry = t.byRisk.get(risk.id) ?? { actions: [], problems: [], assumptions: [] };
   const def = ctx.method.definition;
+  const writable = p.writable && hasItemRight(ctx.project, def, risk.typeKey);
   const several = (list: ObjectTypeDef[]) => list.length > 1;
   return (
     <div className="raid-treatment" data-raid="traitement">
@@ -77,6 +84,7 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
           {types.actions.map((type) => (
             <LinkedCreate
               key={`a-${type.key}`}
+              {...linkedRights(ctx.project, def, type.key)}
               label={several(types.actions) ? `Créer une action de traitement (${type.label})` : 'Créer une action de traitement'}
               ariaLabel={several(types.actions) ? `Créer une action de traitement (${type.label}) pour ${risk.ref}` : `Créer une action de traitement pour ${risk.ref}`}
               sourceRef={risk.ref}
@@ -90,11 +98,12 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
           {types.problems.map((type) => (
             <LinkedCreate
               key={`p-${type.key}`}
+              {...linkedRights(ctx.project, def, type.key)}
               label={several(types.problems) ? `Le risque s’est réalisé (${type.label})` : 'Le risque s’est réalisé'}
               ariaLabel={several(types.problems) ? `${risk.ref} : le risque s’est réalisé (${type.label})` : `${risk.ref} : le risque s’est réalisé`}
               sourceRef={risk.ref}
               note={REALIZED_NOTE}
-              offered={entry.problems.length === 0}
+              offered={entry.problems.length === 0 && hasItemRight(ctx.project, def, type.key)}
               call={writeCall}
               onOpen={ctx.openItem}
               input={() => ({ projectId: ctx.project.id, sourceId: risk.id, draft: problemDraft(def, risk, type.key) })}
@@ -108,9 +117,10 @@ export function RiskCell(p: { ctx: RiskCellContext; risk: Item; t: RaidTreatment
 
 /** Hypothèse : risques qui en sont issus, et geste « Transformer en risque » (statut « invalidée », projet modifiable). */
 function AssumptionCell(p: { ctx: ProjectContext; assumption: Item; t: RaidTreatments; types: ChainTypes; writable: boolean; raid: RaidConfigState }) {
-  const { ctx, assumption, t, types, writable, raid } = p;
+  const { ctx, assumption, t, types, raid } = p;
   const risks = t.risksOf.get(assumption.id) ?? [];
   const def = ctx.method.definition;
+  const writable = p.writable && hasItemRight(ctx.project, def, assumption.typeKey);
   const offered = assumptionCanBecomeRisk(raid, assumption);
   return (
     <div className="raid-treatment" data-raid="hypothese-risque">
@@ -127,11 +137,12 @@ function AssumptionCell(p: { ctx: ProjectContext; assumption: Item; t: RaidTreat
           {types.risks.map((type) => (
             <LinkedCreate
               key={`r-${type.key}`}
+              {...linkedRights(ctx.project, def, type.key)}
               label={types.risks.length > 1 ? `Transformer en risque (${type.label})` : 'Transformer en risque'}
               ariaLabel={types.risks.length > 1 ? `Transformer ${assumption.ref} en risque (${type.label})` : `Transformer ${assumption.ref} en risque`}
               sourceRef={assumption.ref}
               note={ASSUMPTION_RISK_NOTE}
-              offered={offered && risks.length === 0}
+              offered={offered && risks.length === 0 && hasItemRight(ctx.project, def, type.key)}
               call={writeCall}
               onOpen={ctx.openItem}
               input={() => ({ projectId: ctx.project.id, sourceId: assumption.id, draft: riskFromAssumptionDraft(def, assumption, type.key) })}

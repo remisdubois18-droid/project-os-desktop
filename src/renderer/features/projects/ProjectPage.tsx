@@ -486,6 +486,7 @@ export function ProjectPage({
             items={ctx.items}
             projectId={project.id}
             readOnly={itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
+            teamRights={project.teamRights}
             deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}
             onOpenItem={(id) => {

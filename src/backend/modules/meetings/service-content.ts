@@ -22,6 +22,7 @@ import { placeNow } from '../../workspace/integrity';
 import { withRealFile } from '../../workspace/kept-contents';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
+import { hasTeamRight } from '../../../core/domain/project-writable';
 import { MeetingMinutesInput } from './service-minutes-input';
 
 /** Couche du contenu du service des réunions (voir `service.ts`). */
@@ -29,6 +30,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   get(meetingId: string): MeetingDetail {
     const c = this.context(meetingId);
     const details = this.details(meetingId);
+    const editable = c.project.status === 'active' && !this.s.handedBack(c.project.id) && c.category !== 'cancelled' && hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, c.project.id) ?? undefined }, 'reunions');
     return {
       meeting: c.meeting,
       meetingType: meetingTypeOf(c.config.config, details?.meeting_type),
@@ -36,8 +38,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       category: c.category,
       generalNotes: details?.general_notes ?? '',
       editable: {
-        agenda: c.project.status === 'active' && !this.s.handedBack(c.project.id) && c.category !== 'done' && c.category !== 'cancelled',
-        content: c.project.status === 'active' && !this.s.handedBack(c.project.id) && c.category !== 'cancelled',
+        agenda: editable && c.category !== 'done',
+        content: editable,
       },
       agenda: this.agenda(meetingId),
       participants: this.participants(meetingId),

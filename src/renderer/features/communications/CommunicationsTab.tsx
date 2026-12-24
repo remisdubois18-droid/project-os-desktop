@@ -28,6 +28,7 @@ import {
 import type { CommunicationRecord } from '../../../core/contracts/api/communications';
 import { resolveStakeholdersConfig } from '../../../core/stakeholders';
 import { formatDateFr } from '../../../core/domain/dates';
+import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
@@ -120,6 +121,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
   };
 
   if (list.loading && !list.data) return <Spinner />;
+  const writable = projectWritable(ctx.project, 'pilotage');
   const standard = STANDARD_COMMUNICATIONS.find((s) => s.key === standardKey);
   const planConfig = resolveStakeholdersConfig(ctx.method.definition).config;
   // « Ouvrir » d'une ligne du plan : la communication trouvée (titre unique, non archivée) est sélectionnée dans la liste.
@@ -162,10 +164,10 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
           {standard && <span className="small muted">{standard.purpose}</span>}
         </div>
         <div className="comm-row">
-          <Button size="sm" disabled={busy} onClick={() => void addStandard()}>
+          <Button size="sm" disabled={busy || !writable} onClick={() => void addStandard()}>
             Ajouter ce standard
           </Button>
-          <Button size="sm" disabled={busy} onClick={() => void create()}>
+          <Button size="sm" disabled={busy || !writable} onClick={() => void create()}>
             Nouvelle communication
           </Button>
         </div>
@@ -318,10 +320,10 @@ function Editor({
             </option>
           ))}
         </select>
-        <Button data-shortcut="save" variant="primary" size="sm" disabled={!dirty || !draft.title.trim()} onClick={() => void save()}>
+        <Button data-shortcut="save" variant="primary" size="sm" disabled={!projectWritable(ctx.project, 'pilotage') || !dirty || !draft.title.trim()} onClick={() => void save()}>
           Enregistrer
         </Button>
-        <Button size="sm" onClick={() => void archive()}>
+        <Button size="sm" disabled={!projectWritable(ctx.project, 'pilotage', 'delete')} title={teamRightNote(ctx.project, 'pilotage', 'delete') ?? undefined} onClick={() => void archive()}>
           {record.archived ? 'Restaurer' : 'Archiver'}
         </Button>
       </div>

@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice, Link } from '../../../core/contracts/entities';
-import { typesWritable } from '../../../core/domain/project-writable';
+import { itemWritable, typesWritable } from '../../../core/domain/project-writable';
 import { RACI_LABELS, RACI_LETTERS, computeRaciMatrix, isRaciKind, type RaciCell, type RaciLetter, type RaciScope, type StakeholdersConfig } from '../../../core/stakeholders';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -173,7 +173,10 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   const activityLabels = (config.raci?.activityTypes ?? []).map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ');
 
   const matrix = computeRaciMatrix(def, config, ctx.items, links.filter((l) => isRaciKind(l.kind)), { scope });
-  const writable = typesWritable(ctx.project, def, config.raci?.activityTypes ?? []);
+  // Une lettre relie une activité à une partie prenante : il faut pouvoir écrire l'une et l'autre.
+  const writable = typesWritable(ctx.project, def, config.raci?.activityTypes ?? []) && typesWritable(ctx.project, def, config.types.map((t) => t.typeKey));
+  const typeOf = new Map(ctx.items.map((i) => [i.id, i.typeKey]));
+  const mayWrite = (id: string): boolean => itemWritable(ctx.project, def, typeOf.get(id) ?? '');
 
   return (
     <section className="stk-block" aria-labelledby="stk-raci-title" data-stk="raci">
@@ -245,7 +248,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
                     const column = matrix.columns[i]!;
                     return (
                       <td key={cell.stakeholderId} data-stakeholder={column.ref} data-letters={cell.letters.map((l) => l.letter).join('')} data-duplicates={cell.duplicates} className={cell.conflict || cell.duplicates > 0 ? 'stk-raci-conflict' : undefined}>
-                        {writable ? (
+                        {writable && mayWrite(r.activity.id) && mayWrite(column.id) ? (
                           <CellControl cell={cell} label={`${r.activity.title} — ${column.title}`} pending={pending[cellKey(cell)]} onChange={(t) => change(cell, t)} onLeave={() => flush(cellKey(cell))} />
                         ) : cell.letters.length === 0 ? (
                           <span className="muted">

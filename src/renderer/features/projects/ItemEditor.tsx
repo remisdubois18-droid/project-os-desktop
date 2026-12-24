@@ -6,7 +6,7 @@ import { revealCreated } from '../../components/reveal-created';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
-import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
+import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, ProjectTeamRights, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
@@ -248,6 +248,7 @@ export function ItemEditor({
   onShowDecisions,
   readOnly = null,
   deleteNote = null,
+  teamRights,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -267,6 +268,8 @@ export function ItemEditor({
   readOnly?: string | null;
   /** Pourquoi la suppression est grisée dans un projet partagé (D-535). */
   deleteNote?: string | null;
+  /** Droits de la personne dans un projet partagé (D-535). */
+  teamRights?: ProjectTeamRights | undefined;
 }) {
   const toast = useToast();
   // Navigation facultative (fiche rendue seule dans les essais) : sans elle, pas de lien « Voir les éléments supprimés ».
@@ -651,7 +654,7 @@ export function ItemEditor({
     item &&
     itemFieldMarks()
       .filter((m) => m.placement === placement)
-      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, openItem: onOpenItem } } : {}) })}</div>);
+      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
 
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? (
       // Le titre est écrit en grand juste dessous : ici, la référence seule se voit ; le nom lu de la fenêtre reste entier.
