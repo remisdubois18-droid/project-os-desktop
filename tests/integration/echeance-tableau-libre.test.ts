@@ -45,7 +45,7 @@ describe('rappels posés par la personne', () => {
     await cocher(a.id);
     await archiver(b.id);
     expect(await waiting()).toEqual({ Une: 'done', Deux: 'archived' });
-    await expect(app.call('reminder.create', { itemId: a.id, when: eve })).rejects.toThrow(/terminé ou annulé/);
+    await expect(app.call('reminder.create', { itemId: a.id, when: eve })).rejects.toThrow(/est terminé/);
     await cocher(a.id, false);
     expect((await waiting()).Une).toBeNull();
     // Même règle pour un élément à statuts : annulé, il n'attend plus rien.
@@ -53,7 +53,7 @@ describe('rappels posés par la personne', () => {
     const action = await app.call('items.create', { projectId: p, typeKey: 'action', title: 'Action', fields: { echeance: '2099-05-12' } });
     await app.call('reminder.create', { itemId: action.id, when: eve });
     await app.call('items.transition', { id: action.id, rev: action.rev, to: 'annulee', comment: 'Plus utile' });
-    expect((await waiting()).Action).toBe('done');
+    expect((await waiting()).Action).toBe('cancelled');
   });
 });
 
