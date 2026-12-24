@@ -203,8 +203,9 @@ class Pass {
     }
     for (const p of places) this.add(p.table, p.key, p.scope);
     const asked = this.deferred.length;
-    // Un identifiant pris par un autre projet, une version de méthode gardée pour un projet d'ici : ce qui les libère ne passe pas par les lots.
-    const always = this.everything ? '' : " WHERE reason = 'taken' OR tbl = 'method_versions'";
+    // Un identifiant ou un code pris par un autre projet, une version de méthode gardée pour un projet d'ici : ce qui les libère ne passe pas toujours
+    // par les lots, et un projet effacé n'entre pas dans le calcul.
+    const always = this.everything ? '' : " WHERE reason = 'taken' OR tbl IN ('method_versions', 'projects')";
     for (const a of this.db.all<{ scope: string; tbl: string; key: string }>(`SELECT scope, tbl, key FROM team_aside${always}`)) this.add(a.tbl, a.key, a.scope);
     // Déjà réexaminées au premier passage : elles ne se renvoient pas l'une l'autre sans fin.
     if (!first) this.deferred.length = asked;
@@ -213,9 +214,10 @@ class Pass {
     return this.deferred;
   }
 
+  /** Ce que cette portée montrerait. Le calcul peut faire entrer une ligne d'une autre portée : elle n'en est pas. */
   peek(scope: string): { table: ExchangedTable; key: string; row: Row }[] {
     for (const r of this.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope)) this.add(r.tbl, r.key, scope);
-    return this.catalog.tables.flatMap((table) => (this.todo.has(table.name) ? [...this.evaluate(table).values()].flatMap((e) => (e.show ? [{ table, key: e.key, row: e.show }] : [])) : []));
+    return this.catalog.tables.flatMap((table) => (this.todo.has(table.name) ? [...this.evaluate(table).values()].flatMap((e) => (e.show && e.scope === scope ? [{ table, key: e.key, row: e.show }] : [])) : []));
   }
 
   private rowAt(table: ExchangedTable, key: string): Row | undefined {
@@ -311,8 +313,8 @@ class Pass {
 
   /**
    * Fait entrer dans le calcul les lignes mises de côté que celles-ci peuvent changer. Une valeur disputée ne bouge que si une ligne montrée quitte la
-   * sienne, ou si la gagnante (`by_key`) est réexaminée ; un parent ou une boucle, que si une ligne arrive, part ou change de parent. Le calcul sur ces
-   * seules lignes donne alors ce que donnerait le calcul sur toutes : `equipe-hasard.test.ts` le compare.
+   * sienne, ou si la gagnante (`by_key`) est réexaminée ; un parent ou une boucle, que si une ligne arrive, part ou a un parent, même inchangé : la date
+   * de sa dernière écriture choisit le lien coupé. Le calcul sur ces seules lignes donne alors ce que donnerait le calcul sur toutes : `equipe-hasard.test.ts` le compare.
    */
   private widen(table: ExchangedTable, entries: ReadonlyMap<string, Entry>): void {
     const aside = this.asidesOf(table.name);
@@ -325,7 +327,7 @@ class Pass {
     for (const e of entries.values()) {
       const now = this.rowAt(table, e.key);
       freed ||= now !== undefined && (!e.show || claims.some((c) => now[c] !== e.show![c]));
-      moved ||= ups.length > 0 && ((now === undefined) !== (e.show === null) || (now !== undefined && ups.some((c) => now[c] !== e.show![c])));
+      moved ||= ups.length > 0 && ((now === undefined) !== (e.show === null) || ups.some((c) => (e.show?.[c] ?? null) !== null || (now?.[c] ?? null) !== null));
       if (freed && moved) break;
     }
     for (const a of aside) {
