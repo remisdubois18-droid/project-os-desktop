@@ -7,6 +7,9 @@
  * Tranche atelier-exigence : `origin.natures` (action, décision, exigence) remplace `origin.traits`.
  */
 import { useEffect, useState, type FormEvent } from 'react';
+import { changeField } from '../../../core/domain/field-rules';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { useShownFields } from '../../components/use-shown-fields';
 import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { ProposalNature } from '../../../core/meetings/proposable';
@@ -45,6 +48,7 @@ export function ProposalDialog({
   const [alerts, setAlerts] = useState<ProposalAlert[]>([]);
   const { run, error, busy } = useRunner();
   const type = types.find((t) => t.key === typeKey);
+  const shown = useShownFields(type?.fields ?? [], values, { title, state: findWorkflow(ctx.method.definition, typeKey)?.initial ?? null }, typeKey);
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
 
   useEffect(() => {
@@ -121,14 +125,15 @@ export function ProposalDialog({
         <AlertList alerts={alerts} ctx={ctx} />
         {type && (
           <div className="form-grid">
-            {type.fields.map((f) => (
+            {shown.map((f) => (
               <div key={`${type.key}-${f.key}`} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
                 <FormField label={f.label} htmlFor={`meetings-prop-f-${f.key}`} hint={f.description} error={issues.get(`fields.${f.key}`)}>
                   <FieldInput
                     def={f}
                     id={`meetings-prop-f-${f.key}`}
                     value={values[f.key]}
-                    onChange={(v) => setValues({ ...values, [f.key]: v })}
+                    siblings={values}
+                    onChange={(v) => setValues(changeField(type.fields, values, f.key, v))}
                     referenceOptions={ctx.items.filter((i) => i.typeKey === f.refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }))}
                   />
                 </FormField>

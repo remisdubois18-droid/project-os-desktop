@@ -23,7 +23,7 @@
  * (dites non essayées : elles échouent avec la raison du moteur, `linkedNotTried` le signale), les rappels, les crochets
  * de transition, les vues Planning et Calendrier. Voir « Limites » de la fiche.
  */
-import type { FieldValues, Item } from '../contracts/entities';
+import type { FieldValues, Item, TransitionOption } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { Condition, FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
 import {
@@ -124,6 +124,8 @@ export interface TrialOption {
   commentRequired: boolean;
   reasons: string[];
   derogable: boolean;
+  /** Champs demandés au passage (D-596). */
+  ask?: TransitionOption['ask'];
   /** Une condition « objets liés » de ce passage n'est pas jugée par l'essai. */
   linkedNotTried: boolean;
 }
@@ -164,7 +166,7 @@ export function moveTrialCard(
   const linkedNotTried = linkedOnTransition(workflow, type, card.state, to);
   const decision = decideTransition({ workflow, type, item: card, to, comment: opts.comment, derogation: opts.derogation, fields: opts.fields, today: opts.today ?? TRIAL_TODAY, me: opts.me ?? 'Vous' });
   if (!decision.allowed) return { ok: false, message: decision.message, reasons: decision.reasons, derogable: decision.derogable, linkedNotTried };
-  const moved: TrialCard = { ...card, state: to, fields: decision.values };
+  const moved: TrialCard = { ...card, state: to, fields: decision.values ?? card.fields };
   return {
     ok: true,
     card: moved,

@@ -102,6 +102,11 @@ export function clearDependents(defs: readonly FieldDef[], before: FieldValues, 
   return out;
 }
 
+/** Valeurs d'un formulaire après la saisie d'un champ : les listes qui en dépendent perdent leurs choix sans rapport. */
+export function changeField(defs: readonly FieldDef[], values: FieldValues, key: string, value: FieldValue): FieldValues {
+  return clearDependents(defs, values, { ...values, [key]: value }, new Set([key]));
+}
+
 /** Choix saisis qui ne conviennent pas au champ dont ils dépendent ; ceux d'avant, non touchés, ne bloquent rien. */
 export function dependentIssues(defs: readonly FieldDef[], values: FieldValues, touched: Iterable<string>): Issue[] {
   const keys = new Set(touched);

@@ -27,7 +27,7 @@ import {
 import { conditionFields } from '../domain/conditions';
 import { applyFormulas } from '../domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../domain/fields';
-import { dependentIssues } from '../domain/field-rules';
+import { dependentIssues, isRequiredNow } from '../domain/field-rules';
 import { evaluateRules } from '../domain/rules';
 import { resolveMeetingsConfig } from '../meetings/config';
 
@@ -67,7 +67,10 @@ export function starterFieldsToAsk(def: MethodDefinition, item: StarterItemDef):
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   if (!type) return [];
   const persons = personFields(def, type);
-  return type.fields.filter((f) => f.required && !f.formula && (f.type === 'date' || persons.has(f.key)) && isEmpty((item.fields ?? {})[f.key] as never));
+  const values = initialFieldValues(type.fields, item.fields ?? {}).values;
+  const state = def.workflows.find((w) => w.key === type.workflow)?.initial ?? null;
+  const required = (f: FieldDef) => isRequiredNow(f, type.fields, values, { title: item.title, state });
+  return type.fields.filter((f) => !f.formula && required(f) && (f.type === 'date' || persons.has(f.key)) && isEmpty((item.fields ?? {})[f.key] as never));
 }
 
 /**

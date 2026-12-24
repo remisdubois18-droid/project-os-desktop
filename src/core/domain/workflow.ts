@@ -113,6 +113,9 @@ function answerable(candidates: readonly TransitionDef[], subject: ConditionSubj
   );
 }
 
+/** Passage qui se fait d'un clic : permis, sans commentaire ni champ à demander. */
+export const isDirectTransition = (o: TransitionOption): boolean => o.allowed && !o.commentRequired && !o.ask?.length;
+
 /** Transitions présentées à l'utilisateur depuis l'état courant, autorisées ou non avec raisons. */
 export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = [], typeKey?: string, linked?: LinkedResolver): TransitionOption[] {
   const options: TransitionOption[] = [];

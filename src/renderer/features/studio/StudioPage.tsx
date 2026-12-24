@@ -32,6 +32,7 @@ import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
 import './studio-etroit.css';
 import './studio-editeur.css';
+import './studio-champs.css';
 import './studio-lecture.css';
 import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards } from '../../components/leave-guard';

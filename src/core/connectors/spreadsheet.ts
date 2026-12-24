@@ -46,10 +46,9 @@ import { applyFormulas } from '../domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../domain/fields';
 import { dependentIssues } from '../domain/field-rules';
 import { findState, findWorkflow } from '../domain/method-model';
-import { decideTransition } from '../domain/item-decisions';
 import { evaluateRules } from '../domain/rules';
 import { linkedResolver, type LinkedLink, type LinkedResolver } from '../domain/conditions';
-import { checkTransition } from '../domain/workflow';
+import { walkStates } from './state-walk';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
 import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
@@ -294,22 +293,9 @@ function checkWrite(
       const label = (k: string | null) => findState(workflow, k)?.label ?? k ?? '';
       if (p === null) errors.push(`Le statut « ${label(String(to))} » n’est pas atteignable depuis « ${label(startState)} » selon les statuts du type.`);
       else {
-        let cur = startState;
-        for (const step of p) {
-          const check = checkTransition(workflow, { title, state: cur, fields: finalValues, category: findState(workflow, cur)?.category ?? null }, step, type.fields, type.key, linked);
-          if (!check.allowed) {
-            errors.push(`Passage de « ${label(cur)} » à « ${label(step)} » impossible : ${check.reasons.join(' ; ')}`);
-            break;
-          }
-          // Champs demandés, mises à jour automatiques (D-596) et contrôles du type : la décision du service, avec le commentaire de l'import.
-          const decision = decideTransition({ workflow, type, item: { title, state: cur, fields: finalValues }, to: step, comment: 'Import', linked, today, me: 'Import' });
-          if (!decision.allowed) {
-            errors.push(`Passage à « ${label(step)} » impossible : ${decision.reasons.join(' ; ')}`);
-            break;
-          }
-          finalValues = decision.values;
-          cur = step;
-        }
+        const walked = walkStates({ workflow, type, title, from: startState, path: p, fields: finalValues, linked, today });
+        errors.push(...walked.errors);
+        finalValues = walked.fields;
         if (errors.length === 0) {
           path = p;
           state = { from: label(startState), to: label(String(to)), steps: p.map((k) => label(k)) };

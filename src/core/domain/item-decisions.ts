@@ -110,8 +110,8 @@ export type TransitionDecision =
       comment: string | null;
       /** Exception justifiée : motif et conditions non remplies, à tracer ; `null` sinon. */
       derogation: { reason: string; unmetConditions: string[] } | null;
-      /** Valeurs à enregistrer avec le statut ; le même objet que `item.fields` si le passage n'y touche pas. */
-      values: FieldValues;
+      /** Valeurs à enregistrer avec le statut ; absent : le passage ne touche à aucun champ. */
+      values?: FieldValues;
     }
   | { allowed: false; message: string; reasons: string[]; derogable: boolean };
 
@@ -155,7 +155,7 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
   if (missing.size) return refuse([...missing].map((k) => `Le champ « ${labelOf(k)} » est demandé pour ce changement de statut.`));
   const ruleErrors = evaluateRules(type, { title: item.title, state: to, fields: values }).errors;
   if (ruleErrors.length) return refuse(ruleErrors.map((e) => e.message));
-  return { allowed: true, comment, derogation, values };
+  return { allowed: true, comment, derogation, ...(values === input.item.fields ? {} : { values }) };
 }
 
 /** Pose les réponses aux champs demandés : seulement ceux que le passage demande, contrôlés comme une modification de l'élément. */

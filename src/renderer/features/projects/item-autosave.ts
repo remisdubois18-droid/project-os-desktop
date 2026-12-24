@@ -14,6 +14,7 @@
 import type { Issue } from '../../../core/contracts/errors';
 import type { FieldValue, Item } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
+import { conditionFields } from '../../../core/domain/conditions';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
@@ -69,9 +70,17 @@ export interface PatchChoice {
   held: Map<ItemKey, Issue[]>;
 }
 
-/** Champs de la saisie en cause dans une anomalie : le champ nommé, ou ceux que cite la règle. */
+function conditionCauses(type: ObjectTypeDef, issue: Issue): string[] {
+  const def = type.fields.find((f) => issue.path === `fields.${f.key}`);
+  return [def?.requiredWhen, def?.visibleWhen].flatMap((c) => (c ? conditionFields(c) : [])).map((k) => (k === 'title' || k === 'state' ? k : `fields.${k}`));
+}
+
+/**
+ * Champs de la saisie en cause dans une anomalie : le champ nommé, ou ceux que cite la règle. Un champ exigé sous condition (D-595) est
+ * exigé à cause des champs que lit sa condition : sans eux, il ne l'est plus.
+ */
 function culprits(type: ObjectTypeDef, issue: Issue, keys: Iterable<ItemKey>): ItemKey[] {
-  const cited = issue.path?.startsWith('rules.') ? citedFields(type, issue.path.slice('rules.'.length)) : [issue.path];
+  const cited = issue.path?.startsWith('rules.') ? citedFields(type, issue.path.slice('rules.'.length)) : [issue.path, ...conditionCauses(type, issue)];
   return [...keys].filter((k) => cited.includes(k));
 }
 

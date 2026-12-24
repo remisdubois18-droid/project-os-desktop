@@ -99,6 +99,34 @@ export function newField(fields: readonly FieldDef[], label: string, type: Field
   return changeFieldType({ key: uniqueFieldKey(label, fields), label: label.trim(), type }, type);
 }
 
+/** Liste de champs sans celui-là ; une liste dont les choix en dépendaient (D-595) propose de nouveau tous ses choix. */
+export function withoutField(fields: readonly FieldDef[], fieldKey: string): FieldDef[] {
+  return fields
+    .filter((f) => f.key !== fieldKey)
+    .map((f) => {
+      if (f.optionsFrom !== fieldKey) return f;
+      const { optionsFrom: _o, ...rest } = f;
+      return { ...rest, ...(f.options ? { options: f.options.map(({ parents: _p, ...o }) => o) } : {}) };
+    });
+}
+
+/** Transitions qui demandaient ou mettaient à jour le champ (D-596) : elles ne le citent plus, sauf s'il existe dans un autre type de ces statuts. */
+function transitionsWithoutField(def: MethodDefinition, workflowKey: string | undefined, fieldKey: string): MethodDefinition['workflows'] {
+  if (def.objectTypes.some((t) => t.workflow === workflowKey && t.fields.some((f) => f.key === fieldKey))) return def.workflows;
+  return def.workflows.map((w) => {
+    if (w.key !== workflowKey || !w.transitions) return w;
+    return {
+      ...w,
+      transitions: w.transitions.map((t) => {
+        const { ask, set, ...rest } = t;
+        const asks = ask?.filter((a) => a.field !== fieldKey) ?? [];
+        const sets = set?.filter((e) => e.field !== fieldKey) ?? [];
+        return { ...rest, ...(asks.length ? { ask: asks } : {}), ...(sets.length ? { set: sets } : {}) };
+      }),
+    };
+  });
+}
+
 /**
  * Retire un champ d'un type, avec ses rôles, ses mentions dans les sections du formulaire (une section vidée est
  * retirée) et les colonnes de vue qui ne désignent plus rien.
@@ -107,7 +135,7 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
   const objectTypes = def.objectTypes.map((t) => {
     if (t.key !== typeKey) return t;
     const roles = t.roles ? Object.fromEntries(Object.entries(t.roles).filter(([, v]) => v !== fieldKey)) : undefined;
-    const next: ObjectTypeDef = { ...t, fields: t.fields.filter((f) => f.key !== fieldKey) };
+    const next: ObjectTypeDef = { ...t, fields: withoutField(t.fields, fieldKey) };
     if (roles && Object.keys(roles).length > 0) next.roles = roles;
     else delete next.roles;
     if (t.form) {
@@ -125,7 +153,8 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
       objectTypes.some((t) => v.typeKeys.includes(t.key) && t.fields.some((f) => f.key === c));
     return { ...v, columns: v.columns.filter(stillKnown) };
   });
-  return { ...def, objectTypes, views };
+  const workflows = transitionsWithoutField({ ...def, objectTypes }, def.objectTypes.find((t) => t.key === typeKey)?.workflow, fieldKey);
+  return { ...def, objectTypes, workflows, views };
 }
 
 /** Retire un type d'objet et ses mentions dans les vues (une vue vidée de ses types est retirée). */
