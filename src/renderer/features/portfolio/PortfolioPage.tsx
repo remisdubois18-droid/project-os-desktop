@@ -13,6 +13,7 @@ import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
 import { WorkloadPanel } from './WorkloadPanel';
 import { plural } from '../../components/text';
+import { UncountedNotice } from '../../components/UncountedNotice';
 import { RoadmapPanel } from './roadmap/RoadmapPanel';
 import { PrioritiesPanel } from './priorities/PrioritiesPanel';
 import { ProgramsPanel } from './programs/ProgramsPanel';
@@ -79,6 +80,7 @@ function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
   const d = q.data;
   return (
     <div className="portfolio-panel">
+      <UncountedNotice counts={d.unreadable} />
       <p className="portfolio-summary muted" data-portfolio="conflits">
         {plural(d.edges.length, 'dépendance', 'dépendances')}, dont <strong>{d.conflictCount} en conflit</strong>.
       </p>
@@ -147,9 +149,12 @@ export function PortfolioPage() {
         </span>
       </div>
       <div className="tab-panel" role="region" aria-labelledby="portfolio-view-title" data-portfolio-view={panel}>
+        {/* « Dépendances » et « Programmes et objectifs » ont leur propre lecture, donc leur propre avis. */}
+        {panel !== 'indicators' && panel !== 'dependencies' && panel !== 'programs' && <UncountedNotice counts={overview.data?.unreadable} />}
         {panel === 'indicators' && (
           <div data-print-root="portfolio">
             <PrintHeading title="Indicateurs du portefeuille" subtitle={`Imprimé le ${today.split('-').reverse().join('/')}`} />
+            <UncountedNotice counts={overview.data?.unreadable} />
             {overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} onShownChange={setShownIds} /> : <Spinner />}
           </div>
         )}

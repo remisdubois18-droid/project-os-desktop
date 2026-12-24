@@ -208,7 +208,9 @@ function lookupOf(s: WorkspaceSession, svc: PortfolioService, today: string, inc
 
 export function computeReport(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[] }): ReportRun {
   const { includeClosed } = p.definition;
-  return runReport(reportFacts(s, svc, p.today, includeClosed), p.definition, p.reading, lookupOf(s, svc, p.today, includeClosed));
+  const run = runReport(reportFacts(s, svc, p.today, includeClosed), p.definition, p.reading, lookupOf(s, svc, p.today, includeClosed));
+  const { unreadable } = svc.overview(p.today, includeClosed);
+  return unreadable && p.definition.widgets.some((w) => w.source !== 'requests') ? { ...run, unreadable } : run;
 }
 
 export function computeReportRows(s: WorkspaceSession, svc: PortfolioService, p: { today: string; definition: ReportDefinition; reading: ReportReading[]; widgetId: string; group?: string | undefined; split?: string | undefined }): ReportRows {

@@ -227,7 +227,7 @@ describe('disposition choisie (relance D-264, étape E1)', () => {
     const calls: string[] = [];
     let prefs: unknown = { entries: [] };
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'ui.getPreferences' ? prefs : app.call(m as never, a as never)) },
       print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
     } as unknown as ModuleContext;
@@ -276,7 +276,7 @@ describe('disposition choisie (relance D-264, étape E1)', () => {
     };
     const shown = full.filter((i) => i.typeKey === 'action');
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string) => (m === 'projects.get' ? composed : m === 'items.list' ? shown : m === 'ui.getPreferences' ? { entries: [] } : Promise.reject(new Error(`appel inattendu ${m}`))) },
       print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
     } as unknown as ModuleContext;
@@ -335,7 +335,7 @@ describe('étape E2 : « Documents à examiner » (lecture `documents.list` sous
     const detail = await app.call('projects.get', { id: projectId });
     const calls: string[] = [];
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'projects.get' ? detail : app.call(m as never, a as never)) },
       print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
     } as unknown as ModuleContext;
@@ -381,7 +381,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest`)', () => 
     const detail = await app.call('projects.get', { id: projectId });
     const calls: string[] = [];
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'projects.get' ? detail : app.call(m as never, a as never)) },
       print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
     } as unknown as ModuleContext;
@@ -398,7 +398,7 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest`)', () => 
     await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: { format: 'project-os/ui-dashboard', version: 1, methodKey, seenMethodVersion: detail.method.version, order: [], hidden: ['module:reports'], known: [] } });
     const calls: string[] = [];
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string, a: unknown) => (calls.push(m), app.call(m as never, a as never)) },
       print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
     } as unknown as ModuleContext;
@@ -468,7 +468,7 @@ describe('étape E4 : « Marchés et achats » (lecture `procurement.summary` so
     await app.call('ui.setPreferences', { scope: `dashboard:${mKey}`, data: { format: 'project-os/ui-dashboard', version: 1, methodKey: mKey, seenMethodVersion: detail.method.version, order: [], hidden: ['module:procurement'], known: [] } });
     const calls: string[] = [];
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string, a: unknown) => (calls.push(m), app.call(m as never, a as never)) },
       print: { htmlToPdf: async () => new TextEncoder().encode('%PDF-1.7') },
     } as unknown as ModuleContext;
@@ -487,7 +487,7 @@ describe('étape E5 : graphique du budget dans le PDF, ses valeurs en tableau da
   const spyCtx = async (calls: string[]) => {
     const detail = await app.call('projects.get', { id: projectId });
     return {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'projects.get' ? detail : app.call(m as never, a as never)) },
       print: { htmlToPdf: async (html: string) => (printer.calls.push({ html, options: {} } as never), new TextEncoder().encode('%PDF-1.7')) },
     } as unknown as ModuleContext;

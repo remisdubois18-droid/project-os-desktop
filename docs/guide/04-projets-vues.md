@@ -42,6 +42,13 @@ l’application reprend la dernière rubrique ouverte et les options de la vue e
 masqués, tri). Ces repères sont gardés **en mémoire seulement** : ils sont effacés au changement de projet ou de
 compte, et ne sont **pas** retrouvés après une fermeture complète de l’application.
 
+**« 1 fiche de ce projet ne peut pas être lue en entier. »** Cette phrase, en haut du projet, ne paraît que si une donnée enregistrée est
+abîmée ou ne correspond pas à la méthode. **Voir laquelle** donne la référence, la raison et quoi faire. Rien n’est effacé, et les
+autres fiches restent utilisables. L’export des vues, des registres et du budget est refusé en attendant,
+et la création d’un point d’avancement aussi. Le compte rendu d’une réunion qui cite cette fiche ne se publie pas : le refus dit laquelle.
+Les points d’avancement et les comptes rendus déjà enregistrés la gardent. Le portefeuille ne la compte pas, et le dit à l’écran et dans
+ses fichiers. Le tableau de bord imprimé porte la phrase en tête.
+
 ## Créer et modifier des actions
 
 Onglet **Actions**, **+ Action** : **Titre**, **Responsable**, **Début**, **Échéance**, **Priorité**, puis **Créer**.

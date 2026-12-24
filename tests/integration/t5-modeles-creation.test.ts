@@ -155,10 +155,11 @@ describe('non-effet (D-66, D-69) : un modèle ne change aucun nombre du projet a
 // mention, comme le catalogue.
 // FDP-08 (D-469) : `everything-labels.ts` nomme les tables où la recherche d'une personne a trouvé une donnée, sans créer de carte.
 // `team/changes/sound.ts` (D-532) : dit la forme attendue de leurs valeurs reçues. `team/changes/catalog.ts` : dit de quoi dépend une ligne de ces tables pour l'échanger entre ordinateurs, sans rien en calculer.
+// `team/changes/tidy.ts` (D-532) : retire du registre le nom d’une étiquette de modèle quand le projet est effacé pour de bon.
 // `team/rights` (D-535) : dit quel droit demande l'écriture de ces tables ; les lignes d'un lot y sont jugées, jamais lues dans la base.
 // `team/review/words.ts` (D-537) : le mot montré pour chaque table échangée, quand deux saisies sont à vérifier.
 // `projectfile/references.ts` : dit quelle ligne désigne chaque colonne `*_id` du fichier du projet, sans lire ces tables.
-const MENTION_ONLY = new Set(['src/backend/modules/projectfile/references.ts', 'src/core/journal/action-labels.ts', 'src/backend/modules/people/everything-labels.ts', 'src/backend/modules/team/changes/catalog.ts', 'src/backend/modules/team/changes/sound.ts', 'src/backend/modules/team/review/words.ts', 'src/core/team/rights/tables.ts']);
+const MENTION_ONLY = new Set(['src/backend/modules/projectfile/references.ts', 'src/core/journal/action-labels.ts', 'src/backend/modules/people/everything-labels.ts', 'src/backend/modules/team/changes/catalog.ts', 'src/backend/modules/team/changes/sound.ts', 'src/backend/modules/team/changes/tidy.ts', 'src/backend/modules/team/review/words.ts', 'src/core/team/rights/tables.ts']);
 /** Où un modèle de carte se lit : le module `boards`, son contrat, la règle pure, le hook et les écrans des modèles. */
 const READERS = [
   // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
