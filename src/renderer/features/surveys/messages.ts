@@ -3,6 +3,8 @@
  * création d'un sondage anonyme et en tête de l'urne (« Limites à dire » de la fiche ; question 7 au propriétaire).
  */
 
+import type { SurveyMode } from '../../../core/surveys';
+
 /** Ce que l'anonymat garantit. */
 export const ANONYMITY_GUARANTEES: readonly string[] = [
   'Aucun nom, aucune heure et aucun ordre d’arrivée ne sont enregistrés avec une réponse.',
@@ -54,3 +56,18 @@ export const BACKUP_OPEN_NOTE =
   'Tant que ce sondage est ouvert, une sauvegarde complète de l’Espace de travail faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’Espace de travail ne les contient pas.';
 /** Retrait d'un sondage anonyme ouvert (D-326) : ses bulletins le suivent en corbeille, effacés seulement par la suppression définitive. */
 export const REMOVE_OPEN_ANONYMOUS = 'Les bulletins déjà déposés le suivent dans la corbeille ; ils ne sont effacés qu’à sa suppression définitive.';
+
+/** Question posée avant l'ouverture : elle parle du mode qui est à l'écran. */
+export const openSurveyMessage = (mode: SurveyMode, unsaved: boolean): string =>
+  `${unsaved ? 'Vos modifications seront enregistrées d’abord. ' : ''}${
+    mode === 'anonymous'
+      ? 'Une fois ouvert, le questionnaire, le mode et le seuil ne changent plus. Ce poste devient le poste de l’urne : les bulletins y restent jusqu’à la clôture. Un sondage anonyme clos ne se rouvre pas.'
+      : 'Une fois ouvert, le questionnaire et le mode ne changent plus.'
+  }`;
+
+/** Brouillon enregistré par quelqu'un d'autre pendant la saisie (G-reunions-8) : rien n'est effacé, la personne choisit. */
+export const DRAFT_KEEP_MINE = 'Garder ma saisie';
+export const DRAFT_TAKE_SAVED = 'Prendre la version à jour';
+export const DRAFT_CHOICE_HINT = 'Si vous gardez votre saisie, elle remplacera cette version à l’enregistrement. Si vous prenez la version à jour, votre saisie sera effacée.';
+export const DRAFT_OPENED_NOTE = 'Ce sondage a été ouvert pendant votre saisie : son questionnaire ne se modifie plus.';
+export const DRAFT_KEEP_AS_NEW = 'Garder ma saisie dans un nouveau brouillon';
