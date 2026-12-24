@@ -15,6 +15,9 @@ describe('imprimer sa feuille', () => {
   it('rien n’est écrit avant de l’avoir confirmée ; elle est prête une fois son contenu en place ; une neuve remplace l’ancienne', async () => {
     const bo = await ordinateur('Bo');
     await admet(ana, bo, true);
+    await tour(bo, ana);
+    // Le mot qui dit que le code de Bo a servi.
+    const avant = contenus();
     const premiere = await ana.call('team.sheetPrepare', {});
     expect([premiere.words.length, premiere.memberName, premiere.teamName, await feuilleDe(ana)]).toEqual([13, 'Ana', 'Équipe projets', null]);
     await expect(ana.call('team.sheetConfirm', { mark: 'AUTRE' })).rejects.toThrow('n’est plus en attente');
@@ -28,7 +31,7 @@ describe('imprimer sa feuille', () => {
     const seconde = await imprime(ana);
     await tour(bo, ana);
     expect(await feuilleDe(bo)).toMatchObject({ mark: seconde.mark, ready: true });
-    expect(contenus()).toHaveLength(1);
+    expect(contenus().filter((f) => !avant.includes(f))).toHaveLength(1);
     // L'ancienne ne sert plus.
     await expect(revient(premiere)).rejects.toThrow('Aucune équipe ne connaît cette feuille');
   });
@@ -48,11 +51,13 @@ describe('imprimer sa feuille', () => {
   it('un administrateur annule celle d’un collègue ; retirer l’ordinateur qui l’a imprimée, ou la personne, l’annule aussi', async () => {
     const bo = await ordinateur('Bo');
     await admet(ana, bo, true);
+    await tour(bo, ana);
+    const avant = contenus();
     await imprime(bo);
     await ana.echange();
     await ana.call('team.sheetCancel', { sheetId: (await feuilleDe(ana, 'Bo'))!.id });
     await tour(ana, bo);
-    expect([await feuilleDe(ana, 'Bo'), await feuilleDe(bo, 'Bo'), contenus()]).toEqual([null, null, []]);
+    expect([await feuilleDe(ana, 'Bo'), await feuilleDe(bo, 'Bo'), contenus()]).toEqual([null, null, avant]);
     const portable = await ordinateur('Portable');
     await admet(bo, portable, false, (await membre(bo)).id);
     await tour(ana, bo, portable);
