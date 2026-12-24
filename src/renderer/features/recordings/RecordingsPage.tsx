@@ -15,6 +15,7 @@ import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
+import { AnonymizedPreview } from '../../components/ai-preview/AnonymizedPreview';
 import { rubriqueLabel } from './transcription-rubrique';
 import { takeFreshResult, TranscribeStep, type Access } from './TranscribeStep';
 import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
@@ -229,6 +230,20 @@ export function ExtractionGapsNotice({ gaps }: { gaps: readonly DataKind[] }) {
   );
 }
 
+/** Ce qui partira pour l'extraction : la liste dite par le serveur, puis le texte exact, comme dans l'onglet « Assistant IA ». */
+export function ExtractionSent({ preview }: { preview: ExtractionPreview['assistant'] }) {
+  return (
+    <>
+      <ul className="small">
+        {preview.dataSent.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+      </ul>
+      <AnonymizedPreview preview={preview} />
+    </>
+  );
+}
+
 /**
  * Détail d'une transcription (texte, extraction d'actions). `afterText` : **point d'insertion unique** placé après le texte,
  * où C1 ou ORCH branche « Corriger le texte » à l'intégration (C2 n'ajoute aucun bouton de correction).
@@ -369,8 +384,9 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                   <ExtractionGapsNotice gaps={preview.assistant.consentGaps} />
                   <p className="small">
                     Destination : <strong>{preview.assistant.config.destination}</strong> — {preview.assistant.size} caractères
-                    {preview.assistant.requests.length > 1 ? ` en ${preview.assistant.requests.length} parties` : ''} (la transcription, une date et des consignes fixes).
+                    {preview.assistant.requests.length > 1 ? ` en ${preview.assistant.requests.length} parties` : ''}.
                   </p>
+                  <ExtractionSent preview={preview.assistant} />
                   {preview.previous.length > 0 && (
                     <div className="banner banner-warning" role="alert">
                       Des actions ont déjà été extraites de cette version :{' '}
