@@ -15,12 +15,17 @@ import { Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '
 import { useAnchorFocus } from '../../../components/anchor-focus';
 import { arbitrationDecisionAnchor } from '../../../../core/decisions';
 import { todayIso, useOpenProject } from '../shared';
+import { FrozenSelection } from '../selection/FrozenSelection';
 import '../demand.css';
 
 export interface ArbitrationDraft {
   title?: string;
   decision?: string;
   projectIds?: string[];
+  /** Effet proposé pour chaque projet, par identifiant. */
+  notes?: Record<string, string>;
+  /** Essai de choix joint (D-576), figé à l'enregistrement. */
+  selection?: { id: string; label: string };
   workload?: { period: 'week' | 'month'; includeClosed: boolean; scenario: WorkloadScenarioRequest; label: string };
 }
 
@@ -32,7 +37,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
   const [decidedOn, setDecidedOn] = useState(todayIso());
   const [decision, setDecision] = useState(draft?.decision ?? '');
   const [rationale, setRationale] = useState('');
-  const [chosen, setChosen] = useState<Record<string, string>>(Object.fromEntries((draft?.projectIds ?? []).map((id) => [id, ''])));
+  const [chosen, setChosen] = useState<Record<string, string>>(Object.fromEntries((draft?.projectIds ?? []).map((id) => [id, draft?.notes?.[id] ?? ''])));
   const [withWorkload, setWithWorkload] = useState(!!draft?.workload);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +57,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
         rationale,
         projects: order.map((projectId) => ({ projectId, note: chosen[projectId] ?? '' })),
         ...(withWorkload && draft?.workload ? { workload: { period: draft.workload.period, includeClosed: draft.workload.includeClosed, scenario: draft.workload.scenario } } : {}),
+        ...(draft?.selection ? { selection: { id: draft.selection.id, today: todayIso() } } : {}),
       });
       onSaved(saved);
     } catch (err) {
@@ -103,6 +109,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
             <input type="checkbox" checked={withWorkload} onChange={(e) => setWithWorkload(e.target.checked)} /> Joindre la simulation de charge ({draft.workload.label})
           </label>
         )}
+        {draft?.selection && <p className="muted">L’essai « {draft.selection.label} » sera gardé avec l’arbitrage, avec tous ses chiffres.</p>}
         <fieldset className="demand-projects">
           <legend>Projets concernés et effet sur chacun</legend>
           {!overview.data ? (
@@ -214,6 +221,7 @@ function ArbitrationCard({ a }: { a: PortfolioArbitration }) {
               </table>
             </div>
           )}
+          {a.inputs.selection && <FrozenSelection selection={a.inputs.selection} />}
           {w && (
             <div>
               <p>
