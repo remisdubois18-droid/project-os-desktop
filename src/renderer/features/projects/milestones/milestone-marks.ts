@@ -10,9 +10,7 @@
  * est « non travaillé » en entier (`part: 'day'`) exactement quand `isWorkday` est faux (aucune demi-journée travaillée) : même règle.
  * La date n'est jamais déplacée (D-136 (4)).
  */
-import type { MethodDefinition } from '../../../../core/contracts/method';
 import { longDate } from '../../../../core/domain/board-print';
-import { findType } from '../../../../core/domain/method-model';
 import type { BarDays } from '../../../../core/domain/workday-spans';
 import './milestones.css';
 
@@ -21,10 +19,7 @@ export const MILESTONE_WORD = 'Jalon';
 export const MILESTONE_OFF_WORD = 'Jour non travaillé';
 const OFF_PHRASE = 'jour non travaillé';
 
-/** Le type de l'élément porte-t-il le trait `milestone` ? */
-export function isPointMilestone(def: MethodDefinition, typeKey: string): boolean {
-  return findType(def, typeKey)?.traits.includes('milestone') ?? false;
-}
+export { isPointMilestone } from '../../../../core/domain/link-timing';
 
 /**
  * Le jalon tombe-t-il un jour non travaillé ? `bar` : jours rendus par la partie locale pour cet élément (`barDays`) ; `null` (jours non

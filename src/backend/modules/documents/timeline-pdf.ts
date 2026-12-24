@@ -10,6 +10,7 @@
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
+import { isPointMilestone } from '../../../core/domain/link-timing';
 import { shownSpans } from '../../../core/domain/wbs-rollup';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { timelinePrintCounts, timelinePrintDocument, withRunningHeads, type TimelinePrintGroup } from '../../../core/documents/timeline-print';
@@ -45,7 +46,8 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
       seen.add(id);
       const span = spans.of(item);
       // Un élément sans période n'est jamais dessiné : il rejoint « Non planifiés » (une fois).
-      if (span) rows.push({ ref: item.ref, title: item.title, start: span.start, end: span.end });
+      const milestone = isPointMilestone(def, item.typeKey) && !spans.parentIds.has(id);
+      if (span) rows.push({ ref: item.ref, title: item.title, start: milestone ? span.end : span.start, end: span.end, milestone });
       else if (!seenUnplanned.has(id)) {
         seenUnplanned.add(id);
         unplanned.push({ ref: item.ref, title: item.title });

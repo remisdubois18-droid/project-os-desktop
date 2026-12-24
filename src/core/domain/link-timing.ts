@@ -236,6 +236,9 @@ export function isMilestoneType(def: MethodDefinition, typeKey: string): boolean
   return type.roles?.start === undefined && type.roles?.due === undefined && type.roles?.date !== undefined;
 }
 
+/** Jalon dessiné comme un point dans la frise et son PDF : le trait « jalon » seul. Une réunion ou une décision datée, sans ce trait, reste une barre. */
+export const isPointMilestone = (def: MethodDefinition, typeKey: string): boolean => findType(def, typeKey)?.traits.includes('milestone') ?? false;
+
 /**
  * Passage arrière : le jour au plus tard du bout de P (`side`) permis par ce lien, sachant le début et la fin au plus tard de S. `null` hors bornes (la
  * date au plus tard de P vaut alors `null`, comme BAO-3).
