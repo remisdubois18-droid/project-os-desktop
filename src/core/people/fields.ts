@@ -176,6 +176,7 @@ export function settlePersonName(registry: PeopleRegistry, raw: string, label: s
 export interface PersonNameHolder {
   /** Ce que compte `usage`, au singulier et au pluriel (« rôle de projet », « rôles de projet »). */
   readonly what: readonly [string, string];
+  /** Une copie rendue ne compte pas : plus personne ne peut y changer le nom. */
   usage(name: string): number;
   /** Réécrit `from` en `to` (dans la transaction en cours), dans les seuls projets de `within` s'il est donné ; rend le nombre d'endroits réécrits. */
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number;
