@@ -510,6 +510,8 @@ const INTEGRATED: Record<string, string> = {
   'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
+  // Équipe : ce que la personne de ce poste a déjà vu des avis (D-618).
+  'team.1001_notices': 'ee1ecb49a0d55bd5b915e4cbc992f02f462982884205496dfd2ff4591f91f9f3',
 };
 
 /**

@@ -12,6 +12,7 @@ import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
 import { openTeamChanges, teamChangesOf } from './changes/service';
 import { readIdentity } from './keys/identity';
+import { settleNotices } from './life/notices';
 import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
@@ -28,7 +29,7 @@ const NO_VAULT: SecretStore = { available: () => false, set: () => undefined, ge
 const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.';
 const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
 /** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
-export const VAULT_LOOK = { everyMs: 15_000 };
+export const VAULT_LOOK = { everyMs: 3_000 };
 /** Fichier attendu que personne n'a encore déposé. */
 export const FILES_LOOK = { firstMs: 10_000, atMostMs: 5 * 60_000 };
 
@@ -155,6 +156,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     settled: () => {
       cards.pass();
       journal.pass();
+      settleNotices(session, ctx);
     },
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),

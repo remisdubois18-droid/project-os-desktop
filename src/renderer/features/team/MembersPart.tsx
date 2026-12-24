@@ -12,9 +12,10 @@ import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { leavingLines, notYetReceived, toHandOver } from './leave-texts';
 import { LeaveDialog } from './LeaveDialog';
+import { MemberProjects } from './MemberProjects';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, hasLeft, lastSeenOf, presentText, sortMembers } from './team-texts';
+import { agoText, hasLeft, lastSeenOf, ofPerson, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -51,7 +52,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
   );
 }
 
-function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void }) {
+function MemberRow({ team, member, present, runner, onAddDevice, onProjects }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onProjects: () => void }) {
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
   const conflict = team.conflicts.some((c) => c.memberId === member.id);
   /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
@@ -82,6 +83,10 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
     if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), `${member.name} ne fait plus partie de l’équipe`);
   };
   const entries: MenuEntry[] = [
+    // Les siens se lisent dans « Projets partagés ».
+    ...(!member.me && (team.admin || team.projects.some((p) => p.canManage))
+      ? [{ key: 'projects', label: 'Ses projets…', onSelect: onProjects, ...(team.projects.length === 0 ? { disabled: 'Partagez d’abord un projet.' } : {}) }]
+      : []),
     ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
     ...(team.admin
       ? [
@@ -121,6 +126,10 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
 export function MembersPart({ team, place }: { team: TeamActiveView; place: TeamExchangeView['place'] }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
+  const [showing, setShowing] = useState<string | null>(null);
+  const shown = team.members.find((m) => m.id === showing);
+  // Personne retirée entre-temps : la fenêtre ne doit pas revenir seule.
+  if (showing !== null && !shown) setShowing(null);
   const present = byPerson(usePresence().present);
   useEffect(refreshPresence, []);
   const cancel = async (id: string, name: string) => {
@@ -145,7 +154,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} />
+          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onProjects={() => setShowing(m.id)} />
         ))}
       </ul>
       <PresenceSetting />
@@ -162,7 +171,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
                     {i.forMemberId === null ? '' : 'Ordinateur à ajouter · '}Code valable jusqu’au {formatDateTime(i.expiresAt)}
                   </span>
                 </div>
-                <Button size="sm" disabled={runner.busy} onClick={() => void cancel(i.id, i.name)} aria-label={`Annuler l’invitation de ${i.name}`}>
+                <Button size="sm" disabled={runner.busy} onClick={() => void cancel(i.id, i.name)} aria-label={`Annuler l’invitation ${ofPerson(i.name)}`}>
                   Annuler…
                 </Button>
               </li>
@@ -170,6 +179,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
           </ul>
         </section>
       )}
+      {shown && <MemberProjects key={shown.id} team={team} member={shown} onClose={() => setShowing(null)} />}
       {inviting && <InviteDialog team={team} place={place} member={inviting.member} onClose={() => setInviting(null)} />}
     </>
   );

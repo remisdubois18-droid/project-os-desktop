@@ -214,6 +214,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_review_kept',
   'team_review_read',
   'team_review_redone',
+  'team_notices_seen',
 ]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {

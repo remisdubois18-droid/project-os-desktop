@@ -48,7 +48,8 @@ const titlesIn = async (name: string, station: Station = a): Promise<string[]> =
 const recorded = (app = a.app) => sql<{ file_name: string; state: string }>(app, 'SELECT file_name, state FROM project_copies ORDER BY made_at');
 
 beforeEach(async () => {
-  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  // `answerMs` : sur une machine lente, un dépôt passe trois secondes ; l’essai attend la réponse du geste, pas l’état du moment.
+  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000, answerMs: 60_000 });
   env = testEnv();
   a = await poste(env, 'Alice');
   projectId = (await call(a.app, 'projects.create', { name: 'École Jaurès', methodKey: METHOD_KEY })).id;

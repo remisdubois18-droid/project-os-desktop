@@ -14,14 +14,14 @@ import { stay, useTeamRunner } from './use-team';
 
 type Invited = TeamResults['team.invite'];
 
-function CodeStep({ invited, place, onClose }: { invited: Invited; place: TeamExchangeView['place']; onClose: () => void }) {
+function CodeStep({ invited, arrived, place, onClose }: { invited: Invited; arrived: boolean; place: TeamExchangeView['place']; onClose: () => void }) {
   const onServer = place?.kind === 'server';
   const toast = useToast();
   const runner = useTeamRunner();
   const copy = () =>
     runner.run(
       () => call('shell.copySecret', { secret: invited.code }),
-      ({ clearAfterSeconds }) => `Code copié : il quitte le presse-papiers dans ${clearAfterSeconds} secondes`,
+      ({ clearAfterSeconds }) => `Code copié. Collez-le ${clearAfterSeconds === 60 ? 'dans la minute' : `dans les ${clearAfterSeconds} secondes`} : il sera ensuite effacé.`,
     );
   /** Échap, la croix ou un clic à côté : le code serait perdu sans avoir servi. */
   const leave = async () => {
@@ -40,7 +40,7 @@ function CodeStep({ invited, place, onClose }: { invited: Invited; place: TeamEx
           <Button
             onClick={() => {
               onClose();
-              toast.success('Invitation en attente');
+              if (!arrived) toast.success('Invitation prête : la demande s’affichera ici');
             }}
           >
             J’ai donné le code
@@ -83,7 +83,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
   const [admin, setAdmin] = useState(false);
   const [invited, setInvited] = useState<Invited | null>(null);
   useLockGuard(name !== '' && invited === null, 'copy');
-  if (invited) return <CodeStep invited={invited} place={place} onClose={onClose} />;
+  if (invited) return <CodeStep invited={invited} arrived={team.requests.some((r) => r.name === invited.invitation.name)} place={place} onClose={onClose} />;
   // Lecture locale, très courte : la fenêtre s'ouvre avec sa liste, et le premier champ garde le focus.
   if (member === null && list.data === undefined && !list.failed) return null;
 
@@ -119,7 +119,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
       <form id={id} onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={runner.error ?? list.error} />
         {member ? (
-          <p>{member.me ? 'Votre autre ordinateur recevra' : 'Cet ordinateur recevra'} les mêmes projets, avec les mêmes droits.</p>
+          <p>{member.me ? 'Votre autre ordinateur recevra' : 'Cet ordinateur recevra'} les mêmes projets, avec les mêmes accès.</p>
         ) : (
           <>
             <FormField label="Personne" htmlFor={`${id}-person`} required>
@@ -132,7 +132,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
                 <span className="hint team-check-hint">Peut inviter, retirer une personne et changer les profils.</span>
               </span>
             </label>
-            <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un.</p>
+            <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un. Dès son entrée, vous pourrez en ouvrir plusieurs en une fois.</p>
           </>
         )}
       </form>

@@ -132,6 +132,54 @@ describe('partage et accès', () => {
   });
 });
 
+describe('plusieurs projets ouverts d’un seul geste à une personne', () => {
+  const three = async (o: { admin?: boolean } = {}) => {
+    const w = await world(o);
+    const others = [await w.app.call('projects.create', { name: 'Archives', methodKey: 'builtin.simple' }), await w.app.call('projects.create', { name: 'Accueil', methodKey: 'builtin.simple' })];
+    const ids = [w.project, ...others].map((p) => p.id);
+    for (const projectId of ids) await w.app.call('team.shareProject', { projectId, access: [] });
+    const budget = { kind: 'profile' as const, profileId: w.team.profile('Budget', { budget: 'edit' }) };
+    const given = () => Promise.all(ids.map(async (projectId) => accessOf(await w.app.call('team.project', { projectId }), BO)));
+    return { ...w, ids, budget, given };
+  };
+  const none = { kind: 'none' as const };
+
+  it('un seul lot, et le dernier choix vaut pour un projet cité deux fois ; rien à changer, rien ne part', async () => {
+    const { app, team, ids, budget, given } = await three();
+    const before = team.ops.length;
+    const access = [{ projectId: ids[0]!, access: none }, ...ids.map((projectId) => ({ projectId, access: budget }))];
+    await app.call('team.setMemberAccess', { memberId: BO, access });
+    expect(await given()).toEqual([budget, budget, budget]);
+    expect(team.ops).toHaveLength(before + 1);
+    await app.call('team.setMemberAccess', { memberId: BO, access });
+    expect(team.ops).toHaveLength(before + 1);
+  });
+
+  it('un projet refusé : aucun accès ne change', async () => {
+    const { app, team, ids, budget, given } = await three();
+    const fromAna = await app.call('projects.create', { name: 'Projet d’Ana', methodKey: 'builtin.simple' });
+    team.shareFromAna(fromAna.id, { kind: 'owner' });
+    const before = team.ops.length;
+    const change = (projectId: string, access: typeof budget | { kind: 'owner' }) => app.call('team.setMemberAccess', { memberId: BO, access: [{ projectId: ids[0]!, access: budget }, { projectId, access }] });
+    // Responsable, mais ce n'est pas lui qui a partagé : il ne nomme pas d'autre responsable.
+    await expect(change(fromAna.id, { kind: 'owner' })).rejects.toThrow('nomment ou retirent un responsable');
+    await expect(change(ids[1]!, { ...budget, profileId: fromAna.id })).rejects.toThrow('Ce profil n’existe plus.');
+    // Simple membre du projet d'Ana : il n'en règle rien.
+    team.shareFromAna(fromAna.id, budget);
+    await expect(change(fromAna.id, budget)).rejects.toThrow('personne responsable du projet');
+    expect(await given()).toEqual([none, none, none]);
+    expect(team.ops).toHaveLength(before + 1); // le seul lot est celui d'Ana
+  });
+
+  it('le projet qui resterait sans responsable est nommé', async () => {
+    const { app, team, ids } = await three({ admin: true });
+    await app.call('team.setAccess', { projectId: ids[0]!, memberId: BO, access: { kind: 'owner' } });
+    const before = team.ops.length;
+    await expect(app.call('team.setMemberAccess', { memberId: team.me, access: [ids[0]!, ids[1]!].map((projectId) => ({ projectId, access: none })) })).rejects.toThrow('Il ne resterait aucun responsable pour « Archives ». Nommez d’abord une autre personne.');
+    expect(team.ops).toHaveLength(before);
+  });
+});
+
 describe('ce que la personne peut faire, dit par le projet', () => {
   it('le projet porte les droits de la personne ; la Lecture partout refuse tout geste, avec sa raison', async () => {
     const { app, project, team } = await world();

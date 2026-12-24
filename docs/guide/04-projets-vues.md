@@ -986,7 +986,7 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 
 **Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches, y compris quand le chef de projet a choisi que le statut suit la colonne et que le dépôt change le statut : une seule fois par dépôt), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
 
-**Ce qui ne réveille aucune règle** : choisir plusieurs cartes et les déplacer ou les étiqueter d'un coup, copier une carte ou une colonne, coller des lignes, restaurer une carte archivée ou supprimée, trier une colonne et annuler le tri, appuyer sur un bouton. Une règle n'agit que **sur ce poste, au moment où vous faites le geste** (ou, pour une règle d'échéance, quand vous ouvrez l'application) : rien ne tourne quand l'application est fermée, et rien ne part de l'ordinateur.
+**Ce qui ne réveille aucune règle** : choisir plusieurs cartes et les déplacer ou les étiqueter d'un coup, copier une carte ou une colonne, coller des lignes, restaurer une carte archivée ou supprimée, trier une colonne et annuler le tri, appuyer sur un bouton. Une règle agit **au moment du geste, sur l'ordinateur de la personne qui le fait**. Une règle d'échéance agit à l'ouverture de l'application. Rien ne tourne quand l'application est fermée. Dans un projet partagé, la règle vaut pour tous, et ce qu'elle change arrive chez vos collègues.
 
 **Une règle refusée ne défait pas votre geste.** Si l'application refuse ce que la règle voulait faire, la règle est
 sautée (le Journal le dit : « n'a pas pu agir : la modification a été refusée »), et votre geste, lui, reste fait. Une règle sautée ou faite en partie dit pourquoi dans la fenêtre
@@ -1113,9 +1113,9 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par
 mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se
 trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable
-», « Étiquette », « Colonne ». Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4
+», « Étiquette », « Colonne », et chaque champ « Plusieurs personnes » de la méthode. Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4
 éléments ») ; « Sans responsable », « Sans étiquette » ou « Dans aucune colonne » viennent en dernier ; un groupe sans
-élément n'existe pas. Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes ; l'export et le
+élément n'existe pas. Un élément qui porte plusieurs étiquettes, ou cite plusieurs personnes, apparaît dans chacun de ses groupes ; l'export et le
 nombre d'éléments de la vue le comptent une seule fois. « Colonne » n'est proposé que si le projet a un seul tableau
 pour ces éléments ; sinon l'entrée est inactive et dit pourquoi. « Non planifiés » reste une liste unique en bas.
 **Jours non travaillés.** À l'échelle « Par jour » (celle d'« Automatique » pour une durée courte), l'**en-tête** et

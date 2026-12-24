@@ -4,12 +4,14 @@
  * qui restent), puis « Donner le projet ». Le fichier est en clair : l'avertissement est montré **avant** le clic, qui vaut accord. Au
  * premier geste de partage le nom est confirmé d'abord (annulé, rien n'est écrit). Les refus sont dits par la table du noyau.
  */
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import type { NameStatus } from '../../../core/contracts/api/core';
 import type { ProjectFileGivePreview, ProjectFileGiven } from '../../../core/contracts/api/projectfile';
 import type { ProjectSummary } from '../../../core/contracts/entities';
+import { refusalSentence } from '../../../core/domain/sharing-text';
 import { call, toApiError } from '../../api/client';
 import { Button, FormField, Spinner } from '../../components/ui';
+import { NavigationContext } from '../../shell/navigation';
 import { ProjectPicker } from './ProjectPicker';
 import { DatesDetails } from './DatesDetails';
 import { GIVE_INTRO, GIVE_TITLE, RELAY_FOCUS_IDS, giveResultView, givePreviewView, relayFocusTarget } from './relay-messages';
@@ -25,7 +27,9 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ result: ProjectFileGiven; projectName: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const nav = useContext(NavigationContext);
   const chosen = projects?.find((p) => p.id === projectId);
+  const withTeam = chosen?.teamRights !== undefined;
 
   // Tout changement du choix invalide l'aperçu : on ne donne que ce qu'on a vu.
   const reset = (): void => {
@@ -90,6 +94,14 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
         }}
         disabled={busy || !folderSet}
       />
+      {withTeam && (
+        <div className="banner banner-info" role="status" data-testid="give-team-project">
+          <p>{refusalSentence('team_shared')}</p>
+          <Button size="sm" onClick={() => nav?.navigate({ kind: 'section', key: 'team' })}>
+            Ouvrir « Équipe »
+          </Button>
+        </div>
+      )}
       <FormField label="À qui ? (facultatif)" htmlFor={ids.to}>
         <input
           id={ids.to}
@@ -115,7 +127,7 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
         />
       </FormField>
       <p>
-        <Button onClick={() => void look()} disabled={busy || !chosen || !folderSet} aria-busy={busy}>
+        <Button onClick={() => void look()} disabled={busy || !chosen || withTeam || !folderSet} aria-busy={busy}>
           Voir ce qui voyage
         </Button>
       </p>

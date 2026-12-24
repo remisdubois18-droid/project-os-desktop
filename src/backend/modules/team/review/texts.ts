@@ -54,9 +54,19 @@ export class ReviewTexts {
       return { text, itemId: here && here.deleted_at === null ? here.id : null };
     }
     const item = ITEM_COLUMNS.map((c) => this.item(row[c])).find((i) => i !== null) ?? null;
-    const name = NAME_COLUMNS.map((c) => row[c]).find((v): v is string => typeof v === 'string' && v.trim() !== '');
+    const name = table === 'document_template_links' ? this.deliverable(row) : NAME_COLUMNS.map((c) => row[c]).find((v): v is string => typeof v === 'string' && v.trim() !== '');
     const word = `${rowWord(table)}${name ? ` « ${shorten(renderPlain(name).replace(/\s+/g, ' ').trim(), NAME_MAX)} »` : ''}`;
     return { text: item ? `${word}, dans ${this.itemText(item)}` : word, itemId: item && item.deleted_at === null ? item.id : null };
+  }
+
+  /** Nom du livrable auquel un modèle est rattaché, lu dans la dernière version de la méthode qui le demande. */
+  private deliverable(row: Row): string | undefined {
+    const versions = this.s.methods.list({ includeDrafts: true }).filter((m) => m.key === row.method_key).reverse();
+    for (const m of versions) {
+      const found = this.s.methods.get(m.key, m.version).definition.deliverables?.find((d) => d.id === row.deliverable_id);
+      if (found) return found.label;
+    }
+    return undefined;
   }
 
   private method(project: Project | null): MethodDefinition | null {
@@ -107,7 +117,7 @@ export class ReviewTexts {
   private cited(id: Value): string {
     const item = this.item(id);
     if (item) return this.itemText(item);
-    for (const [table, column] of [['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name']] as const) {
+    for (const [table, column] of [['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name'], ['document_templates', 'name']] as const) {
       const found = this.s.db.get<{ name: string }>(`SELECT ${column} AS name FROM ${table} WHERE id = ?`, id)?.name;
       if (found) return found;
     }

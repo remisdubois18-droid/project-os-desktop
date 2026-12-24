@@ -4,7 +4,7 @@ import type { TeamActiveView, TeamMemberView, TeamSharedProjectView } from '../.
 import { heldNote, notYetReceived, successorsOf, toHandOver } from '../../src/renderer/features/team/leave-texts';
 
 const membre = (name: string, plus: Partial<TeamMemberView> = {}): TeamMemberView => ({ id: name, name, personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: `poste ${name}`, label: '', here: false, addedAt: '', lastSeenAt: null }], ...plus });
-const projet = (name: string, ownerIds: string[], holderIds: string[], plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ownerIds, ownerIds, holderIds, canNameOwners: true, memberCount: 2, ...plus });
+const projet = (name: string, ownerIds: string[], holderIds: string[], plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ownerIds, ownerIds, holderIds, canManage: true, canNameOwners: true, access: [], memberCount: 2, ...plus });
 const equipe = (projects: TeamSharedProjectView[]) => ({ members: [membre('Ana', { admin: true }), membre('Bo'), membre('Cléo', { devices: [] }), membre('Dan', { devices: [] })], conflicts: [{ memberId: 'Dan', memberName: 'Dan', devices: [] }], projects }) as unknown as TeamActiveView;
 
 describe('avant un départ', () => {
