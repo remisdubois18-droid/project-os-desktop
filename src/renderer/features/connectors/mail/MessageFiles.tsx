@@ -35,7 +35,7 @@ export function MessageFiles({ accountId, messageKey, types }: { accountId: stri
       ) : files.length === 0 ? (
         <p className="muted small">Aucune pièce jointe.</p>
       ) : (
-        <ul className="small" aria-label="Pièces jointes du message">
+        <ul className="connectors-lines small" aria-label="Pièces jointes du message">
           {files.map((f) => (
             <li key={f.part} data-mail-file={f.fileName}>
               {f.fileName} ({size(f.size)}){' '}
@@ -51,7 +51,7 @@ export function MessageFiles({ accountId, messageKey, types }: { accountId: stri
                 )
               )}
               {adding?.part === f.part && (
-                <div>
+                <div className="connectors-form">
                   <FormField label="Titre du document" htmlFor={`${uid}-t`}>
                     <input id={`${uid}-t`} value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} />
                   </FormField>
@@ -67,12 +67,14 @@ export function MessageFiles({ accountId, messageKey, types }: { accountId: stri
                     </FormField>
                   )}
                   <p className="muted">N’ajoutez que le fichier d’un expéditeur que vous connaissez.</p>
-                  <Button size="sm" disabled={busy || !adding.title.trim()} onClick={() => void add(adding)}>
-                    Ajouter le document
-                  </Button>{' '}
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => setAdding(null)}>
-                    Annuler
-                  </Button>
+                  <div className="connectors-actions">
+                    <Button size="sm" disabled={busy || !adding.title.trim()} onClick={() => void add(adding)}>
+                      Ajouter le document
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setAdding(null)}>
+                      Annuler
+                    </Button>
+                  </div>
                 </div>
               )}
             </li>

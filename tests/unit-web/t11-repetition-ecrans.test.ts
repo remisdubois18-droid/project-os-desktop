@@ -26,7 +26,7 @@ const ui = (over: Partial<AutomationsUi> = {}, state: Partial<AutomationState> =
     ...over,
   }) as never;
 const board = async () => ({}) as never;
-const render = (u: AutomationsUi) => renderToStaticMarkup(createElement(AutomationRepeatsPanel, { ui: u, editorBoard: board }));
+const render = (u: AutomationsUi) => renderToStaticMarkup(createElement(AutomationRepeatsPanel, { ui: u, canManage: true, editorBoard: board }));
 
 describe('section « Cartes qui se répètent »', () => {
   it('sans répétition : l’aide dit quand la carte est créée (à l’ouverture, application ouverte) et que rien n’est archivé ; le bouton « Nouvelle carte qui se répète » est là', () => {

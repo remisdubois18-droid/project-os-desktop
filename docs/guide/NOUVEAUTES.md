@@ -9,6 +9,23 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Écrans allégés : le Planning et le Kanban n’ont plus qu’une ligne d’outils. Les réglages de la frise sont sous « Affichage ».
+  Un élément bloqué n’est montré qu’une fois sur le tableau de bord, avec son retard, et passe en premier dans les rappels.
+  « Étapes et jalons », « Dépendances » et « Fiche projet » n’ont plus de cadres empilés.
+- Même apparence partout : boutons, listes de choix, textes à déplier et menus se ressemblent sur tous les écrans, en clair et en sombre.
+  Dans une fenêtre, « Annuler » est à gauche et le geste principal à droite. Les gestes rares sont dans un menu « … ».
+- Documents : la fiche prend toute la largeur. Une version s’ouvre par « Voir » ; ses autres gestes sont dans son menu « … ». Les exports sont
+  réunis sous « Exporter ». Le menu « … » du haut garde « Nouveau dossier… », « Générer depuis une liste… » et la vérification des fichiers.
+- Tableau blanc : une seule barre d’outils. Choisissez un outil, puis cliquez où le poser. Au clavier, Entrée le pose.
+- Connecteurs, Services d’IA, Enregistrements et envois : une section par sujet, et les textes longs sous « En savoir plus ».
+- Portefeuille : la feuille de route a les mêmes barres que le Planning, avec « Aujourd’hui ». Un projet bloqué passe avant un projet en
+  retard. Les personnes ont leurs initiales, comme dans les projets.
+- Studio : l’éditeur tient sa barre et ses onglets sur une ligne. « Créer une méthode » présente cinq choix côte à côte.
+- Kanban : quatre colonnes tiennent sur un petit écran. La limite de cartes s’écrit sous le nom de la colonne.
+- « Toutes les tâches », dans le Portefeuille : un seul Kanban réunit les tâches de tous vos projets actifs. Chaque carte porte le code de son
+  projet. Déplacer une carte change son statut dans son projet, avec les règles de ce projet. Vous pouvez filtrer et ranger par projet.
+- « Toutes les tâches » a aussi un Calendrier et un Planning communs. Dans le Calendrier, glisser un élément change sa date dans son projet.
+  Le Planning montre les périodes projet par projet, avec les blocages et les retards. Un projet se replie d’un clic.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
   « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste, un Kanban
   et la frise du Planning se regroupent par ce champ.
@@ -24,7 +41,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   projets partagés et ce que chaque personne peut y faire.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
-  Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
+  Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
+  désaccords d’une même fiche sont réunis, et ce qui est seulement à lire est rangé à part, sous « Pour information ».
+  Une fiche mise à la corbeille pendant que vous y travailliez vous est signalée.
+- Inviter dans l’équipe : écrivez simplement le nom de la personne. La fenêtre du code se ferme seule quand sa demande arrive.
+- Projets partagés : une pastille « Partagé » les signale. Un geste que vous n’avez pas le droit de faire ne se propose plus, et l’écran
+  dit à qui demander. Quand tous vos projets sont partagés, « Mon travail » s’ouvre sur ce qui vous concerne. Un membre
+  de l’équipe porte la pastille « Équipe » dans la liste des personnes, et sa fiche ne s’y retire plus par erreur. Beaucoup d’éléments confiés d’un coup font une seule ligne dans « Pour vous ».
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros

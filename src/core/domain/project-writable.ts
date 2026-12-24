@@ -9,7 +9,7 @@
  */
 import type { MethodDefinition } from '../contracts/method';
 import type { Project, ProjectTeamRights } from '../contracts/entities';
-import { TEAM_RUBRICS, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../team/profiles';
+import { TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../team/profiles';
 import { refusalMessage } from '../team/rights/judge';
 import { ELEMENT_RUBRICS, rubricOfTraits } from '../team/rights/rubrics';
 import { handedBackBannerText } from './relay-text';
@@ -41,6 +41,13 @@ export function teamRightNote(project: TeamInput, rubric?: TeamRubric, right: Te
 }
 
 export const ownerNote = (project: TeamInput): string | null => (ownsProject(project) ? null : refusalMessage({ code: 'owner' }));
+
+/** En tête d'une rubrique ou d'une fiche qui se lit seulement : personne n'a fait de geste, la phrase dit donc l'état, et comment en sortir. */
+export function teamReadNote(project: TeamInput, rubric?: TeamRubric): string | null {
+  if (hasTeamRight(project, rubric)) return null;
+  const whole = rubric === undefined || !writesSomething(project.teamRights!);
+  return `${whole ? 'Ce projet est en lecture pour vous.' : `La partie « ${TEAM_RUBRIC_LABELS[rubric]} » est en lecture pour vous.`} Pour ${whole ? 'le' : 'la'} modifier, demandez à la personne responsable du projet.`;
+}
 
 /** Rubrique d'un type d'élément ; un type que la méthode ne connaît plus n'en a pas. */
 export function rubricOfType(def: Pick<MethodDefinition, 'objectTypes'>, typeKey: string): TeamRubric | null {
@@ -79,12 +86,17 @@ export function readOnlyNote(project: Pick<Project, 'status'> & { handedBack?: P
  */
 export function projectReadOnlyReason(project: WritableInput, rubric?: TeamRubric): string | null {
   if (projectWritable(project, rubric)) return null;
-  const note = readOnlyNote(project, rubric);
+  const note = project.handedBack === undefined && project.status === 'active' ? teamReadNote(project, rubric) : readOnlyNote(project, rubric);
   if (note) return note;
+  // Rouvrir ou sortir des archives est réservé au responsable d'un projet partagé.
+  if (!ownsProject(project) && project.status !== 'active') return `Ce projet est ${project.status === 'closed' ? 'clôturé' : 'archivé'} : il se lit, mais ne se modifie plus. Pour le rouvrir, demandez à la personne responsable du projet.`;
   if (project.status === 'closed') return 'Ce projet est clôturé : il est consultable mais plus modifiable. Pour le modifier, rouvrez-le depuis sa « Fiche projet » (« Rouvrir le projet… »).';
   if (project.status === 'archived') return 'Ce projet est archivé : il est consultable mais plus modifiable. Sortez-le des archives puis rouvrez-le depuis sa « Fiche projet » pour le modifier.';
   return 'Ce projet est en lecture : il est consultable mais plus modifiable.';
 }
+
+/** La rubrique qui manque pour modifier un élément de ce type. */
+export const readRubric = (project: TeamInput, def: Pick<MethodDefinition, 'objectTypes'>, typeKey: string): TeamRubric => rubricOfType(def, typeKey) ?? ELEMENT_RUBRICS.find((r) => !hasTeamRight(project, r))!;
 
 /** Un nom de personne peut être écrit dans n'importe quelle rubrique, sauf les temps. */
 export const everyRubricWritable = (project: TeamInput): boolean => ELEMENT_RUBRICS.every((r) => hasTeamRight(project, r));
@@ -102,4 +114,4 @@ export const typesWritable = (project: WritableInput, def: DefTypes, typeKeys: I
 export const everyTypeWritable = (project: WritableInput): boolean => projectWritable(project) && everyRubricWritable(project);
 
 /** Pourquoi la fiche d'un élément s'ouvre en consultation ; `null` : elle se modifie. */
-export const itemReadOnlyReason = (project: WritableInput, def: DefTypes, typeKey: string): string | null => projectReadOnlyReason(project) ?? itemRightNote(project, def, typeKey);
+export const itemReadOnlyReason = (project: WritableInput, def: DefTypes, typeKey: string): string | null => projectReadOnlyReason(project) ?? (hasItemRight(project, def, typeKey) ? null : teamReadNote(project, readRubric(project, def, typeKey)));

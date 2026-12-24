@@ -71,6 +71,27 @@ au-delà des 2 000 premiers projets affichés (la borne d’une lecture de la m�
 la météo n’est pas lue et une phrase le dit. **Exporter…** reprend cette colonne (PDF et classeur), avec la météo seule,
 sans la date du point (voir plus haut).
 
+## Toutes les tâches
+
+Rubrique **Toutes les tâches** (partie **Portefeuille**, sous **Vue d’ensemble**) : les tâches de tous vos projets actifs sur un seul écran.
+Rien n’est recopié : vous voyez et vous changez les mêmes tâches que dans chaque projet. Chaque élément dit son projet, par son code
+ou, s’il n’en a pas, par son nom. En haut à droite, trois affichages :
+
+- **Kanban** : quatre colonnes communes, **À faire**, **En cours**, **Bloqué** et **Terminé**. Une cinquième, **Sans statut**, paraît si un
+  projet a des cartes sans statut. Glisser une carte change son statut dans son projet, avec les règles de ce projet. Si plusieurs statuts
+  conviennent, l’écran vous demande lequel. Si aucun ne convient, la carte reste en place et la raison est écrite. Au clavier,
+  **Alt + flèche** déplace la carte. Le tableau peut se ranger par projet.
+- **Calendrier** : par **Mois**, par **Semaine** ou en **Liste**. Glisser un élément, ou **Alt + flèche**, change sa date dans son projet et garde
+  sa durée. Une phrase sous la grille propose de repousser les tâches suivantes ou d’annuler.
+- **Planning** : une partie par projet, qui se replie d’un clic. Replié, un projet dit encore combien d’éléments sont bloqués ou en
+  retard. **Affichage** règle l’échelle et montre les éléments terminés. Cet affichage se lit : pour changer une date, ouvrez la fiche.
+
+Les filtres (projet, personne, échéance, recherche) valent pour les trois affichages. Un clic sur un élément ouvre sa fiche ; la fermer vous
+ramène au même endroit. Un blocage est en rouge avec une main, un retard en jaune avec le nombre de jours.
+
+Les exigences, les risques, les anomalies et les demandes de changement gardent leurs propres tableaux dans chaque projet. Le Calendrier et le
+Planning montrent en plus les jalons, et ce que le calendrier ou le planning de chaque projet montre déjà.
+
 ## Dépendances entre projets
 
 Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
@@ -139,7 +160,7 @@ ne change rien aux projets.
   que la frise du planning). Un projet sans élément daté n’a pas de barre : la ligne dit « Aucune date ».
 - **▲** marque la fin prévue d’une étape (planifiée dans l’onglet Étapes du projet) ; **▲!** dit qu’elle est dépassée
   pour l’étape en cours d’un projet actif. **◆** marque un jalon daté (élément de type jalon qui a une date) ; un jalon
-  sans date n’est pas placé. Le trait pointillé est **aujourd’hui**.
+  sans date n’est pas placé. Le trait vertical, avec sa pastille « Aujourd’hui », est la date du jour.
 - Si les étapes d’un projet n’ont pas pu être lues, la ligne dit « Étapes non lues ».
 - « N dépendances en conflit » reprend le nombre de la rubrique « Dépendances » et y mène d’un clic.
 - Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur

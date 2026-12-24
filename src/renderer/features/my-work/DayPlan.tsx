@@ -69,6 +69,8 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
       ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: () => remove(l) }] : []),
     ];
   };
+  /** Dans un projet partagé, une case ne se montre que si la personne peut terminer l'élément. */
+  const writableHere = (projectId: string, id: string): boolean => work.projects.find((p) => p.project.id === projectId)?.writable?.has(id) ?? true;
   const row = (l: DayLine, list: readonly DayLine[], inPlan: boolean): ReactNode => {
     const def = l.item ? defOf(l.item.projectId) : null;
     const late = !l.done && l.dueOn !== null && l.dueOn < today;
@@ -120,7 +122,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
             }}
           />
         ) : (
-          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item)} name={l.item.ref} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
+          l.item && def && <ItemCheck projectId={l.item.projectId} def={def} itemId={l.id} checkable={canCheck(def, l.item) && writableHere(l.item.projectId, l.id)} name={qualifiedRef({ code: l.item.projectCode }, l.item.ref)} checked={l.done} onDone={() => (inPlan && l.day !== today ? writeMyDay('myday.plan', { day: today, targets: [refOf(l)] }) : Promise.resolve())} />
         )}
         <button type="button" className="link-button day-line-name" onClick={() => (l.item ? onOpen(l.item.projectId, l.id) : setEditing(l))}>
           {l.item && <span className="ref">{qualifiedRef({ code: l.item.projectCode }, l.item.ref)}</span>} {l.title}

@@ -2,28 +2,26 @@ import { useState } from 'react';
 import { identicalCopyExtension, OFFICE_EXPORTS, officeExportsFor, type OfficeExportFormat } from '../../../core/documents/office-exports';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
+import type { MenuEntry } from '../../components/Menu';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import type { Runner } from '../../components/use-runner';
+import { whileBusy, type VersionTarget } from './common';
 
-export function ExportOfficeAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: Runner }) {
+/** Fenêtre « Exporter dans un autre format… » d'une version, ouverte par le menu de sa ligne, qui garde le dernier format choisi. */
+export function ExportOfficeDialog({ documentId, versionId, version, fileName, title, runner, format, onFormat, onClose }: VersionTarget & { format: OfficeExportFormat; onFormat: (format: OfficeExportFormat) => void; onClose: () => void }) {
   const formats = officeExportsFor(fileName);
-  const [open, setOpen] = useState(false);
-  const [format, setFormat] = useState<OfficeExportFormat>(formats[0] ?? 'doc');
   const [acknowledgeLosses, setAcknowledgeLosses] = useState(false);
-  const { run, busy, error, setError } = runner;
-  if (!formats.length) return null;
+  const { run, busy, error } = runner;
   const exportTo = async () => {
     const target = await run(() => call('shell.chooseSaveTarget', { title: `Exporter la version ${version}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${version}.${format}`, filters: [{ name: OFFICE_EXPORTS[format].label, extensions: [format] }] }));
     if (!target) return;
     const result = await run(() => call('documents.exportOfficeFile', { documentId, versionId, format, targetPath: target.path, overwrite: target.replaceConfirmed, ...(format === 'xlsb' ? { acknowledgeLosses } : {}) }), (r) => `Version ${r.version} exportée${r.converter ? ` par ${r.converter} ; relisez la mise en forme` : ' à l’identique'}${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}${r.warnings?.length ? ` — ${r.warnings.join(' ')}` : ''}`);
-    if (result) setOpen(false);
+    if (result) onClose();
   };
-  return <>
-    <Button size="sm" disabled={busy} onClick={() => { setError(null); setAcknowledgeLosses(false); setOpen(true); }} aria-label={`Exporter la version ${version} dans un autre format`}>Exporter dans un autre format…</Button>
-    {open && <Modal title={`Exporter la version ${version}`} onClose={() => { if (!busy) setOpen(false); }}>
+  return (
+    <Modal title={`Exporter la version ${version}`} onClose={() => { if (!busy) onClose(); }}>
       <p>Une copie sera écrite à l’emplacement choisi. {format === 'xlsb' ? 'L’export XLSB fonctionne hors ligne.' : 'Word, Excel, PowerPoint ou LibreOffice est nécessaire pour changer de format.'} La conversion peut modifier la mise en page ou certaines fonctions : relisez le fichier exporté.</p>
       <FormField label="Format de destination" htmlFor={`office-format-${versionId}`}>
-        <select id={`office-format-${versionId}`} value={format} onChange={(e) => { setFormat(e.target.value as OfficeExportFormat); setAcknowledgeLosses(false); }} disabled={busy}>
+        <select id={`office-format-${versionId}`} value={format} onChange={(e) => { onFormat(e.target.value as OfficeExportFormat); setAcknowledgeLosses(false); }} disabled={busy}>
           {formats.map((key) => <option key={key} value={key}>{OFFICE_EXPORTS[key].label}</option>)}
         </select>
       </FormField>
@@ -32,17 +30,17 @@ export function ExportOfficeAction({ documentId, versionId, version, fileName, t
         <label><input type="checkbox" checked={acknowledgeLosses} onChange={(e) => setAcknowledgeLosses(e.target.checked)} disabled={busy} />J’accepte ces limites pour cette copie XLSB.</label>
       </>}
       <ErrorBanner error={error} />
-      <div className="documents-actions"><Button disabled={busy} onClick={() => setOpen(false)}>Annuler</Button><Button disabled={busy || (format === 'xlsb' && !acknowledgeLosses)} onClick={() => void exportTo()}>Choisir l’emplacement…</Button></div>
-    </Modal>}
-  </>;
+      <div className="documents-actions"><Button disabled={busy} onClick={onClose}>Annuler</Button><Button disabled={busy || (format === 'xlsb' && !acknowledgeLosses)} onClick={() => void exportTo()}>Choisir l’emplacement…</Button></div>
+    </Modal>
+  );
 }
 
 /**
- * D-288 (Doc-C, ajout) — « Exporter une copie (.xlsx)… » sur la ligne d'une version : copie à l'identique de la version, de tout
+ * D-288 (Doc-C, ajout) — « Exporter une copie (.xlsx)… » du menu d'une version : copie à l'identique de la version, de tout
  * format, à l'emplacement choisi (pour un destinataire), sans programme tiers (`documents.exportNative`, format `original`). Nom
  * proposé et filtre : extension de la version (`identicalCopyExtension`) ; jamais dans l'espace, remplacement confirmé (R-41).
  */
-export function ExportCopyAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: Runner }) {
+export function exportCopyEntry({ documentId, versionId, version, fileName, title, runner }: VersionTarget): MenuEntry {
   const extension = identicalCopyExtension(fileName);
   const { run, busy } = runner;
   const label = extension ? `Exporter une copie (${extension})…` : 'Exporter une copie…';
@@ -58,9 +56,5 @@ export function ExportCopyAction({ documentId, versionId, version, fileName, tit
       (r) => `Version ${r.version} ${r.markersRemoved ? 'copiée sans ses repères invisibles (contenu inchangé)' : 'copiée à l’identique'}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`,
     );
   };
-  return (
-    <Button size="sm" disabled={busy} onClick={() => void exportTo()} aria-label={`Exporter une copie de la version ${version}`} data-testid="document-export-copy">
-      {label}
-    </Button>
-  );
+  return { key: 'copy', label, testId: 'document-export-copy', onSelect: () => void exportTo(), ...whileBusy(busy) };
 }
