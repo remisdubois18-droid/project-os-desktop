@@ -4,7 +4,7 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { teamScopeKey, type TeamAct, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamAct, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import type { TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
 import type { OpRef } from '../../../../core/team/merge';
 import { lotAuthor } from '../../../../core/team/rights/author';
@@ -40,23 +40,10 @@ class RightsLaw implements TeamLaw {
     // Les actes d'un lot se jugent dans l'état de l'équipe, un par un ; ici, seules comptent les lignes.
     if (lot.rows.length === 0) return null;
     const { state } = this.here();
-    const ref = refOf(lot.scope, lot.refs[0]!, lot);
-    const verdict = lotAuthor(state, ref);
-    if (!verdict.ok) return verdict.reason === 'access' && this.isOwnWork(lot, state, ref) ? null : TEAM_REFUSALS[verdict.reason];
+    const verdict = lotAuthor(state, refOf(lot.scope, lot.refs[0]!, lot));
+    if (!verdict.ok) return TEAM_REFUSALS[verdict.reason];
     const refusal = judgeLot(lot, verdict.author, this.factsFor(lot, state));
-    return refusal === null || this.isOwnWork(lot, state, ref) ? null : refusalMessage(refusal);
-  }
-
-  /**
-   * D-278 : les heures faites restent dans le projet. Celles qu'une personne a notées pour elle-même avant de recevoir le retrait de son accès comptent,
-   * selon le droit qu'elle se connaissait, avec le refus de sa période que cette correction lève. Un ordinateur ou un membre retiré de l'équipe n'y a pas droit.
-   */
-  private isOwnWork(lot: JudgedLot, state: TeamState, ref: TeamOpRef): boolean {
-    const isHours = (r: TeamRow): boolean => r.table === 'timesheets_entries' && r.kind !== 'purge';
-    if (lot.scope.kind !== 'time' || !lot.rows.some(isHours) || lot.rows.some((r) => !isHours(r) && !(r.table === 'timesheets_visas' && r.kind === 'delete'))) return false;
-    const then = lotAuthor(state, { ...ref, asKnown: true });
-    if (!then.ok || then.author.personId === null || lot.rows.some((r) => r.key[1] !== then.author.personId)) return false;
-    return judgeLot(lot, then.author, this.factsFor(lot, state)) === null;
+    return refusal && refusalMessage(refusal);
   }
 
   isOut(scope: TeamScope, ref: OpRef): boolean {
@@ -123,6 +110,7 @@ class RightsLaw implements TeamLaw {
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
       value: (table, key, column) => (scope === TEAM && TEAM_TABLE_RULES[table] ? changes.seenBy(scope, table, key, lot)?.[column] : birth(table, key)?.row[column]) ?? null,
+      shown: (table, key, column) => changes.seenBy(scope, table, key, lot)?.[column] ?? null,
       itemType: (id) => {
         const type = birth('items', [id])?.row.type_key;
         return typeof type === 'string' ? type : null;

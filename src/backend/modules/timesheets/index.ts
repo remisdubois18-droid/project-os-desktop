@@ -5,11 +5,14 @@
  * **Hors du fichier d'un projet** (D-259) ; les deux genres d'historique du module (`timesheet`, `timesheet_remaining`) restent sur le poste.
  * Dans une équipe (D-539), temps, reste à faire, réglage et visas d'un projet partagé s'échangent ; la note d'une case jamais.
  */
+import { resolveFinanceConfig } from '../../../core/finance/config';
 import type { TimesheetsApi } from '../../../core/contracts/api';
 import {
   TIMESHEET_EVENT_KIND,
   TIMESHEET_REMAINING_EVENT_KIND,
+  TIMESHEETS_NOTE_SERVICE,
   TIMESHEETS_PEOPLE_SERVICE,
+  type TimesheetsNotePort,
   TIMESHEETS_REMAINING_SERVICE,
   TIMESHEETS_VALUED_SERVICE,
   type TimesheetsPeoplePort,
@@ -53,6 +56,10 @@ export const timesheetsModule: BackendModule = {
   onSessionOpen(session) {
     session.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, (s) => ({
       personMerged: (absorbedId, keepId) => s.service(SERVICE, (x) => new TimesheetsService(x)).personMerged(absorbedId, keepId),
+    }));
+    session.service<TimesheetsNotePort>(TIMESHEETS_NOTE_SERVICE, (s) => ({
+      unitOf: (projectId) => resolveFinanceConfig(s.projects.methodOf(s.projects.get(projectId))).config?.workload?.unit ?? null,
+      note: (projectId, personId, entries) => void s.service(SERVICE, (x) => new TimesheetsService(x)).set(projectId, personId, entries),
     }));
     // Étape 2 — lecteur des restes à faire pour la charge du projet (`finance.workload`, recalcul en lecture partielle) : même clé, sans import.
     session.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, (s) => ({

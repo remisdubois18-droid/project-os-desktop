@@ -9,7 +9,7 @@
  * Le nom désigne la personne : deux ordinateurs qui ajoutent « Marie Dupont » chacun de son côté donnent la même fiche.
  */
 import { normalizeName, sameName } from '../../../../core/domain/workcal-resolve';
-import { PERSON_NAME_MAX } from '../../../../core/people';
+import { isPersonName } from '../../../../core/team/rights/values';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
 import { readJson } from '../../../util/json';
@@ -175,12 +175,17 @@ function makeRoom(db: Db, register: Register, wants: readonly Row[], mine: () =>
 /** Une personne citée dans un projet reçu entre dans la liste d'ici, sans rien changer de ce que cette liste en dit déjà, sauf sa capacité. */
 function welcome(db: Db, register: Register, wants: readonly Row[]): () => void {
   const read = (w: Row): Row | undefined => db.get<Row>('SELECT name, capacities FROM people_cited WHERE project_id = ? AND person_id = ?', w.project_id, w.person_id);
-  const before = wants.map((w) => [w, read(w)] as const);
+  const before = wants.map((w) => {
+    const was = read(w);
+    // Déjà dans cette liste sans que ce projet la cite : la citer ne change ni son nom ni sa capacité, qu'un autre pourrait sinon écrire à l'aveugle.
+    return [w, was, was === undefined && db.get('SELECT 1 AS x FROM people WHERE id = ?', w.person_id) !== undefined] as const;
+  });
   return () => {
-    for (const [want, was] of before) {
+    for (const [want, was, mine] of before) {
       const now = read(want);
       const person = String(want.person_id);
       if (!now || isTeamCard(register, person)) continue;
+      if (mine) continue;
       if (was?.name !== now.name) nameHere(db, register, person, String(now.name));
       if (was?.capacities !== now.capacities && db.get('SELECT 1 AS x FROM people WHERE id = ?', person)) takeCapacities(db, person, listOf(was?.capacities), listOf(now.capacities));
     }
@@ -190,7 +195,7 @@ function welcome(db: Db, register: Register, wants: readonly Row[]): () => void 
 function nameHere(db: Db, register: Register, person: string, raw: string): void {
   const name = normalizeName(raw);
   // Écrit par un autre ordinateur, sans les contrôles d'ici : ses heures restent, sans nom.
-  if (person === '' || name === '' || name.length > PERSON_NAME_MAX || /\p{Cc}/u.test(name)) return;
+  if (person === '' || !isPersonName(raw)) return;
   // Fondue dans une autre fiche de cette liste : elle y reste.
   if (db.get('SELECT 1 AS x FROM people_aliases WHERE absorbed_id = ?', person)) return;
   const people = db.all<{ id: string; name: string; me: number }>('SELECT id, name, me FROM people');

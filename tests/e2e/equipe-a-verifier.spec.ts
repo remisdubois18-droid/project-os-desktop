@@ -127,3 +127,42 @@ test('la fiche montre son désaccord, et il se règle sur place', async () => {
     await app.close();
   }
 });
+
+test('des temps arrivés après un retrait : les ajouter au projet, ou les écarter', async () => {
+  const { app, page, refusee } = await ouvrir();
+  const temps: TeamReviewEntry = {
+    ...refusee,
+    id: 'temps',
+    kind: 'late',
+    itemId: null,
+    mine: false,
+    subject: 'Temps de Nadia Leroy',
+    message: 'Ces temps de Nadia Leroy sont arrivés après le retrait ou la baisse de son accès. Ils ne comptent pas dans le projet. Si ce travail a bien été fait, ajoutez-les.',
+    lines: [
+      { label: '16/11/2026, A-1 « Écrire le cahier des charges »', text: '6 j', now: '5 j' },
+      { label: '17/11/2026, A-1 « Écrire le cahier des charges »', text: '2 j', now: null },
+    ],
+    actions: ['again', 'seen'],
+  };
+  await repondre(app, { 'team.review': { data: { ...vue([temps]), mine: 1 } } });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: /^À vérifier/ }).click();
+    const carte = page.locator('[data-review="late"]');
+    await expect(carte).toContainText('Temps de Nadia Leroy');
+    await expect(carte).toContainText('2 j');
+    // Ce choix-là ne se range pas d'un clic avec les avis.
+    await expect(page.getByRole('button', { name: /Proposer à nouveau|C’est vu|Tout/ })).toHaveCount(0);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-a-verifier-temps', { hideNotifications: true });
+    await repondre(app, { 'team.readReview': apres(vue([temps])) });
+    await carte.getByRole('button', { name: /^Écarter/ }).click();
+    await expect.poll(() => dernierAppel(app, 'team.readReview')).toEqual({ entries: [{ id: 'temps', mark: 'vu-1' }] });
+    await repondre(app, { 'team.proposeAgain': apres(VIDE) });
+    await carte.getByRole('button', { name: /^Ajouter au projet/ }).click();
+    await expect(page.getByText('Rien à vérifier')).toBeVisible();
+    expect(await dernierAppel(app, 'team.proposeAgain')).toEqual({ id: 'temps', mark: 'vu-1' });
+  } finally {
+    await app.close();
+  }
+});

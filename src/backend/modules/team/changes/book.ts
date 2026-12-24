@@ -221,11 +221,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (!identity || !this.isIn()) return;
     const keyOf = (scope: TeamScope): ScopeKey | null => {
       const state = this.membership.state();
-      if (!state || (scope.kind !== 'team' && this.isRenewing())) return null;
-      const ring = this.membership.ring();
-      // Accès retiré : les heures déjà notées ici partent encore (D-278), avec la dernière clé que cette personne tenait. Rien de neuf ne s'y écrit.
-      const left = scope.kind === 'time' && !state.readersOf(scope).some((d) => d.id === identity.deviceId);
-      return left ? ring.last(state, scope) : ring.current(state, scope);
+      return state && (scope.kind === 'team' || !this.isRenewing()) ? this.membership.ring().current(state, scope) : null;
     };
     for (;;) {
       const next = this.changes.nextToSeal((scope) => keyOf(scope) !== null);

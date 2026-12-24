@@ -304,17 +304,6 @@ describe('projets', () => {
     s.write('d-bo', [{ kind: 'access-set', project: P, memberId: 'cy', access: { kind: 'profile', profileId: 'contrib' }, cut: { [key]: { 'd-cy': at(49) } } }]);
     expect([41, 42, 49, 50].map((seq) => s.judge('d-cy', seq, P).ok)).toEqual([true, false, false, true]);
   });
-  it('« selon ce que l’auteur savait » : le retrait ne vaut qu’une fois reçu, et ne rattrape pas une exclusion de l’équipe', () => {
-    const s = shared();
-    const before = s.now();
-    s.write('d-bo', [{ kind: 'access-set', project: P, memberId: 'cy', access: { kind: 'none' }, cut: { [key]: {} } }]);
-    const as = (teamSeen: TeamSeen, asKnown?: true) => s.state().judge({ deviceId: 'd-cy', seq: 9, scope: P, teamSeen, ...(asKnown ? { asKnown } : {}) });
-    expect(as(before)).toEqual({ ok: false, reason: 'access' });
-    expect(as(before, true)).toMatchObject({ ok: true, access: { taches: 'edit' } });
-    expect(as(s.now(), true)).toEqual({ ok: false, reason: 'access' });
-    s.write('d-ana', [{ kind: 'member-remove', memberId: 'cy', cut: { [key]: {} } }]);
-    expect(as(before, true)).toEqual({ ok: false, reason: 'removed' });
-  });
   it('un profil abaissé : la suite est jugée selon les nouveaux droits, pas refusée', () => {
     const s = shared();
     s.write('d-ana', [{ kind: 'profile-set', profile: { id: 'contrib', name: 'Contributeur', cells: { risques: 'edit' } }, cut: { [key]: { 'd-cy': at(5) } } }]);

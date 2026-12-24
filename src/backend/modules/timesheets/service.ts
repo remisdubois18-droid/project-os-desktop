@@ -59,7 +59,6 @@ import {
 } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
-import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
 import { readJson } from '../../util/json';
 import { readRow, type ReadRow } from './reads';
 
@@ -418,8 +417,6 @@ export class TimesheetsService {
       .all<{ person_id: string; n: number }>('SELECT person_id, COUNT(*) AS n FROM timesheets_entries WHERE project_id = ? GROUP BY person_id ORDER BY person_id', projectId)
       .filter((r) => !nameOf.has(keeper(r.person_id)))
       .map((r) => ({ personId: r.person_id, entries: Number(r.n) }));
-    const late = this.s.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => NO_TEAM_PEOPLE).lateTimes(projectId);
-    if (late.length > 0) out.lateTimes = late;
     return out;
   }
 

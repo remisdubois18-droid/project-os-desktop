@@ -145,26 +145,6 @@ describe('reprise après un retrait (D-278)', () => {
     expect(await responsable(bo, item)).toBe('Bo');
   });
 
-  it('ses heures notées avant d’apprendre le retrait comptent encore ; celles d’un autre, non', async () => {
-    const bo = await ordinateur('Bo');
-    await admet(ana, bo);
-    const { projet, item } = await projetPour(bo);
-    const autre = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Autre', fields: {} })).id;
-    await tour(ana, bo);
-    await saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 5);
-    await saisir(bo, projet, await idDe(bo, 'Ana'), autre, LUN, 4);
-    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'none' } });
-    await tour(ana, bo, ana);
-    expect(heures(ana)).toEqual([{ person_id: await idDe(ana, 'Bo'), quantity: 5 }]);
-    expect((await ana.call('timesheets.summary', { projectId: projet })).lateTimes).toEqual([{ personId: await idDe(ana, 'Bo'), name: 'Bo', entries: 1 }]);
-    // Et plus rien ensuite.
-    await expect(saisir(bo, projet, await idDe(bo, 'Bo'), item, LUN, 6)).rejects.toThrow();
-    // Ana garde la main sur ce qu'elle a accepté.
-    await saisir(ana, projet, await idDe(ana, 'Bo'), item, LUN, 0);
-    expect(heures(ana)).toEqual([]);
-    expect(await ana.call('timesheets.summary', { projectId: projet })).not.toHaveProperty('lateTimes');
-  });
-
   it('un projet non partagé ne signale personne', async () => {
     const projet = (await ana.call('projects.create', { name: 'Seule', code: 'SEUL', methodKey: 'builtin.simple' })).id;
     expect(await ana.call('resources.leftovers', { projectId: projet })).toEqual([]);

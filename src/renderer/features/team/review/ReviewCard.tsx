@@ -36,6 +36,9 @@ export function ReviewCard({ entry: e, runner, inItem = false, locked = false }:
     const ok = await askConfirm({ title: 'Supprimer quand même ?', message: `${e.subject} ira à la corbeille pour toute l’équipe, avec les dernières modifications.`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
     if (ok) await settle({ kind: 'delete' }, 'Élément supprimé');
   };
+  // Temps d'un autre membre : les mêmes gestes, dits pour ce qu'ils font.
+  const late = e.kind === 'late';
+  const [againLabel, seenLabel] = late ? ['Ajouter au projet', 'Écarter'] : ['Proposer à nouveau', 'C’est vu'];
   const title = inItem ? (e.field ?? '') : e.subject;
   return (
     <article className="card team-review-card" data-review={e.kind} aria-label={about}>
@@ -104,17 +107,17 @@ export function ReviewCard({ entry: e, runner, inItem = false, locked = false }:
           ))}
         </dl>
       )}
-      {e.more && <p className="muted small">Cette saisie a d’autres modifications, non montrées ici.{can('again') && ' « Proposer à nouveau » les reprend toutes.'}</p>}
+      {e.more && <p className="muted small">{late ? 'D’autres temps ne sont pas montrés ici.' : 'Cette saisie a d’autres modifications, non montrées ici.'}{can('again') && ` « ${againLabel} » les reprend toutes.`}</p>}
       {(can('again') || can('seen') || can('delete')) && (
         <div className="team-review-actions">
           {can('again') && (
-            <Button size="sm" disabled={off} aria-label={`Proposer à nouveau : ${about}`} onClick={() => void runner.run(() => call('team.proposeAgain', at), 'Saisie refaite')}>
-              Proposer à nouveau
+            <Button size="sm" disabled={off} aria-label={`${againLabel} : ${about}`} onClick={() => void runner.run(() => call('team.proposeAgain', at), late ? 'Temps ajoutés au projet' : 'Saisie refaite')}>
+              {againLabel}
             </Button>
           )}
           {can('seen') && (
-            <Button size="sm" variant={can('again') ? 'ghost' : 'secondary'} disabled={runner.busy} aria-label={`C’est vu : ${about}`} onClick={() => void runner.run(() => call('team.readReview', { entries: [at] }))}>
-              C’est vu
+            <Button size="sm" variant={can('again') ? 'ghost' : 'secondary'} disabled={runner.busy} aria-label={`${seenLabel} : ${about}`} onClick={() => void runner.run(() => call('team.readReview', { entries: [at] }))}>
+              {seenLabel}
             </Button>
           )}
           {can('delete') && (

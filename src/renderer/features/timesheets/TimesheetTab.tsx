@@ -595,11 +595,6 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
           {summary.otherUnitEstimates > 0 && ` ${otherUnitEstimatesText(summary.otherUnitEstimates)}`}
         </p>
       )}
-      {summary.lateTimes?.map((p) => (
-        <p key={p.personId} className="timesheets-note" role="note" data-timesheets="arrives-apres-retrait">
-          {p.name} n’a plus accès à ce projet. {p.entries > 1 ? `${p.entries} temps notés` : 'Un temps noté'} de son côté sans le savoir {p.entries > 1 ? 'sont arrivés' : 'est arrivé'} après. Vérifiez sa feuille de temps.
-        </p>
-      ))}
       {summary.removedPeople && summary.removedPeople.length > 0 && (
         <div className="timesheets-note" role="note" data-timesheets="personnes-retirees">
           <p>Des temps de ce projet ont été saisis pour une personne retirée depuis de la liste des personnes. Ils restent comptés dans le réalisé, sans nom.</p>
