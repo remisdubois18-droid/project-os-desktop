@@ -847,9 +847,9 @@ describe('accès, clés et retraits qui se croisent', () => {
     const { bo, bo2, cy, projet } = await quatre();
     await tour(bo, bo2, ana, cy, bo, bo2, ana, cy);
     await bo.call('team.unshareProject', { projectId: projet });
-    // Bo le retire depuis son autre ordinateur, sans avoir reçu l'arrêt ; Ana aussi, sans avoir reçu ce retrait.
-    await bo2.call('team.removeDevice', { deviceId: id(bo) });
     await tour(bo, ana);
+    // Bo le retire depuis son autre ordinateur, sans avoir reçu l'arrêt ; Ana aussi, sans avoir reçu ce retrait : il part de lui-même, elle ne relit rien avant.
+    await bo2.call('team.removeDevice', { deviceId: id(bo) });
     await ana.call('team.removeDevice', { deviceId: id(bo) });
     await tour(bo2, ana, cy, bo2, ana, cy, bo2, ana, cy);
     for (const o of [ana, cy]) expect((await o.equipe()).projects).toHaveLength(1);
