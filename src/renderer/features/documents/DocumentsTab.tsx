@@ -77,6 +77,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas }: { v
         {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
         {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
         {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
+        {d.apart && <Badge tone="warning">Versions faites en même temps</Badge>}
         {visas && <VisasBadge visas={visas} />}
         {d.archived && <Badge tone="muted">Archivé</Badge>}
       </span>
