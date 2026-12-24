@@ -7,6 +7,8 @@ import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp,
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { sawOp, type OpRef } from '../../../../core/team/merge';
+import { erasedCell } from '../../../../core/team/rights/erased';
+import { memberNameKey } from '../../../../core/team/rights/judge';
 import type { Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
 import type { ExchangedTable, Row } from './catalog';
@@ -287,6 +289,11 @@ export class Register {
       )
       .map((r) => ({ key: r.scope, project: r.of_project }));
   }
+  /** Noms de tous ceux qui sont ou ont été dans l'équipe, par `memberNameKey` ; aussi d'un acte refusé, qu'un autre peut rétablir. */
+  memberNames(): ReadonlySet<string> {
+    const acts = this.db.all<{ acts: string }>("SELECT acts FROM team_ops WHERE scope = 'team' AND acts <> '[]'").flatMap((r) => JSON.parse(r.acts) as TeamAct[]);
+    return new Set(acts.flatMap((a) => ('member' in a ? [memberNameKey(a.member.name)] : [])));
+  }
   knows(scope: string, table: string, key: string): boolean {
     return this.scopesOf(table, key).some((s) => s.key === scope);
   }
@@ -351,4 +358,7 @@ const isFact = (c: TeamCell): c is Extract<TeamCell, { value: unknown }> =>
 export const birthFacts = (cells: readonly TeamCell[]): Row => Object.fromEntries(cells.filter(isFact).map((c) => [c.column, c.value]));
 
 /** Les mêmes cases, vidées de ce qui a été saisi : le contrôle des droits y lit encore qui a changé quoi, et sur quel objet. */
-export const blankCells = (cells: readonly TeamCell[]): TeamCell[] => cells.map((c) => (isFact(c) ? c : { column: c.column, ...(c.key === undefined ? {} : { key: c.key }), value: null }));
+export function blankCells(table: ExchangedTable, key: string, cells: readonly TeamCell[], members: ReadonlySet<string>): TeamCell[] {
+  const parts = keyValues(key);
+  return cells.map((c) => (isFact(c) ? c : erasedCell(table.name, c, parts[table.key.indexOf(c.column)], members)));
+}
