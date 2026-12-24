@@ -36,6 +36,11 @@ export const teamParams = {
   'team.join': withPlace(z.strictObject({ code: z.string().trim().min(1).max(200), deviceLabel: name, ...place })),
   /** Renonce à une demande d'entrée en attente ou refusée. */
   'team.cancelJoin': noParams,
+  /**
+   * Ferme l'équipe ici (`closable`), ou garde hors de l'équipe la copie d'un ordinateur à relier (`relink`). Rien n'est écrit pour les autres ; les projets
+   * restent, et ne se partagent plus.
+   */
+  'team.close': noParams,
   /** Réponse d'un administrateur, après avoir comparé le mot de contrôle. */
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
   /** Refusé sur soi-même et sur quelqu'un nommé administrateur avant soi. */
@@ -145,6 +150,8 @@ export interface TeamActiveView {
    * s'échange, aucun geste d'équipe ne passe : un code d'invitation le relie. Coffre seulement verrouillé : `null`.
    */
   relink: 'missing' | 'damaged' | null;
+  /** Aucun autre ordinateur dans l'équipe, celui de personne : elle peut se fermer ici (`team.close`). */
+  closable: boolean;
   members: TeamMemberView[];
   profiles: TeamProfileView[];
   /** Projets partagés connus ici. `here` : déjà reçu sur cet ordinateur. */
@@ -220,6 +227,7 @@ export interface TeamResults {
   'team.cancelInvitation': TeamOverview;
   'team.join': TeamOverview;
   'team.cancelJoin': TeamOverview;
+  'team.close': TeamOverview;
   'team.answerRequest': TeamOverview;
   'team.setAdmin': TeamOverview;
   'team.removeMember': TeamOverview;

@@ -5,7 +5,7 @@ import { placeText, readable } from '../transport/places';
 import { changeMember, createTeam, overviewOf, teamMembersOf } from './service';
 
 type MembersMethod =
-  | 'team.overview' | 'team.create' | 'team.invite' | 'team.cancelInvitation' | 'team.join' | 'team.cancelJoin'
+  | 'team.overview' | 'team.create' | 'team.invite' | 'team.cancelInvitation' | 'team.join' | 'team.cancelJoin' | 'team.close'
   | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice';
 
 /** Une demande d'entrée lit le dossier de l'équipe : au-delà, il ne répond pas. */
@@ -21,6 +21,7 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     'team.cancelInvitation': (p) => after(entrance().cancel(p.invitationId)),
     'team.join': async (p) => after(await readable(() => entrance().join({ ...p, folderPath: placeText(p) }, AbortSignal.timeout(JOIN_MS)))),
     'team.cancelJoin': () => after(entrance().cancelJoin()),
+    'team.close': () => after(entrance().close()),
     'team.answerRequest': (p) => after(entrance().answer(p.requestId, p.accept)),
     'team.setAdmin': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'admin', ...p })),
     'team.removeMember': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'remove', ...p })),

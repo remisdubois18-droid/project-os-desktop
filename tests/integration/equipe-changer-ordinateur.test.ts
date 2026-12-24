@@ -1,23 +1,11 @@
 /** Changer d'ordinateur (D-546) : une vraie sauvegarde remise ailleurs, le signe que l'écran en donne, l'entrée avec un code, et l'ancien ordinateur à retirer. */
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { vaultLockedError } from '../../src/backend/app/secrets';
 import { teamMembersOf } from '../../src/backend/modules/team/members/service';
-import { Ordinateur, admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, projetPartage, renomme, soi, tour } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, equipeAssemblee, membre, ordinateur, projetPartage, remise, renomme, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 
-const MOT_DE_PASSE = 'Un-mot-de-passe-solide-2026!';
-/** Un ordinateur neuf, coffre vide, où la sauvegarde de l'autre est remise. */
-async function remise(de: Ordinateur, nom: string): Promise<Ordinateur> {
-  const path = join(env.root, `${nom}.posbackup`);
-  await de.call('backup.create', { destination: path, password: MOT_DE_PASSE });
-  const neuf = new Ordinateur(env, nom);
-  neuf.app = env.makeApp({ secrets: neuf.coffre, settingsDir: join(env.root, nom), defaultUserName: de.nom });
-  await neuf.app.call('backup.restore', { path, directory: neuf.espace, password: MOT_DE_PASSE });
-  if (!neuf.app.currentSession) await neuf.app.call('workspace.open', { directory: neuf.espace });
-  return neuf;
-}
 const ajoute = async (o: Ordinateur, projectId: string, title: string) => (await o.call('items.create', { projectId, typeKey: 'action', title })).id;
 /** Une saisie de ce que l'équipe a en commun : relevée et jugée comme celles d'un projet partagé. */
 const enCommun = async (o: Ordinateur, name: string) => {

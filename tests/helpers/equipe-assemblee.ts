@@ -69,16 +69,27 @@ export const tour = async (...qui: Ordinateur[]): Promise<void> => {
 };
 export const ordinateur = (nom: string) => new Ordinateur(env, nom).demarre();
 
-export async function admet(par: Ordinateur, qui: Ordinateur, admin = false, deja: string | null = null): Promise<void> {
+export async function admet(par: Ordinateur, qui: Ordinateur, admin = false, deja: string | null = null, folderPath = dossier): Promise<void> {
   const { code } = await par.call('team.invite', { who: deja ? { kind: 'member', memberId: deja } : { kind: 'new', name: qui.nom, personId: null, admin } });
   await par.echange();
-  await qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, folderPath: dossier });
+  await qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, folderPath });
   await tour(qui, par, qui);
   const vue = await qui.call('team.overview');
   const [demande] = (await par.equipe()).requests;
   expect(vue).toMatchObject({ kind: 'joining', controlWord: demande?.controlWord });
   await par.call('team.answerRequest', { requestId: demande!.id, accept: true });
   await tour(par, qui, qui);
+}
+const MOT_DE_PASSE = 'Un-mot-de-passe-solide-2026!';
+/** Un ordinateur neuf, coffre vide, où une vraie sauvegarde de l'autre est remise. */
+export async function remise(de: Ordinateur, nom: string): Promise<Ordinateur> {
+  const path = join(env.root, `${nom}.posbackup`);
+  await de.call('backup.create', { destination: path, password: MOT_DE_PASSE });
+  const neuf = new Ordinateur(env, nom);
+  neuf.app = env.makeApp({ secrets: neuf.coffre, settingsDir: join(env.root, nom), defaultUserName: de.nom });
+  await neuf.app.call('backup.restore', { path, directory: neuf.espace, password: MOT_DE_PASSE });
+  if (!neuf.app.currentSession) await neuf.app.call('workspace.open', { directory: neuf.espace });
+  return neuf;
 }
 export const membre = async (o: Ordinateur) => (await o.equipe()).members.find((m) => m.me)!;
 
