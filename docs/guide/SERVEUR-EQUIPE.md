@@ -33,8 +33,9 @@ Pour `-Sauvegarde`, donnez un disque entier, ou un dossier réservé aux adminis
 **Mettre à jour** : relancez `installer.ps1` de la nouvelle version, sans réglage. Le serveur garde son dossier de données, son adresse et sa
 copie de nuit. **Retirer** : `desinstaller.ps1` ; les données restent, et le script dit où.
 
-**Changer le dossier des données** : lancez `desinstaller.ps1`, copiez les données dans le nouveau dossier, puis relancez `installer.ps1` avec
-`-Donnees`, `-Reprendre` et, si vous en aviez une, `-Sauvegarde`.
+**Changer le dossier des données** : lancez `desinstaller.ps1`, celui que vous venez de décompresser et non celui de `Program Files`, qui peut
+être plus ancien. Copiez les données dans le nouveau dossier, puis relancez `installer.ps1` avec `-Donnees`, `-Reprendre` et, si vous en aviez
+une, `-Sauvegarde`.
 
 **Arrêter et redémarrer** : le serveur est une tâche planifiée de Windows, pas un service. Dans une fenêtre d'administrateur :
 

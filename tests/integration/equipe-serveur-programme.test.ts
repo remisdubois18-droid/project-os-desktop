@@ -214,5 +214,23 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     await expect(client.state(jamais)).rejects.toMatchObject({ why: 'unreachable' });
     expect(readFileSync(join(donnees, 'serveur', 'reglages.json'), 'utf8')).toContain(port);
     expect(existsSync(installe)).toBe(false);
+
+    // Comme le laissait un installateur d'avant : les données dans le dossier du programme. La mise à jour le dit, avec le bon script de retrait.
+    const dedans = join(installe, 'equipe');
+    cpSync(paquet, installe, { recursive: true });
+    rmSync(join(installe, 'installer.ps1'));
+    cpSync(donnees, dedans, { recursive: true });
+    const lancement = `"${join(installe, 'serveur.js')}" demarrer --donnees "${dedans}"`;
+    await lance(`Register-ScheduledTask -TaskName 'Project OS Serveur' -Action (New-ScheduledTaskAction -Execute '${join(installe, 'node.exe')}' -Argument '${lancement}')`);
+    for (const reglages of [[], ['-Donnees', autre]]) expect(await refus(...reglages)).toContain('installer\\desinstaller.ps1');
+    expect(existsSync(autre)).toBe(false);
+    // Le retrait n'ôte que le programme : la clé du serveur et ses réglages restent, et il dit où.
+    expect(await powershell(join(paquet, 'desinstaller.ps1'))).toContain(`(${dedans})`);
+    expect(readdirSync(installe)).toEqual(['equipe']);
+    for (const nom of ['cle.pem', 'reglages.json']) expect(readFileSync(join(dedans, 'serveur', nom), 'utf8')).toBe(readFileSync(join(donnees, 'serveur', nom), 'utf8'));
+    // Plus de tâche à relire, et le dossier est vide : il part, sans annoncer des données qu'il n'a pas vues.
+    rmSync(dedans, { recursive: true });
+    expect(await powershell(join(paquet, 'desinstaller.ps1'))).not.toContain('toujours');
+    expect(existsSync(installe)).toBe(false);
   }, 420_000);
 });

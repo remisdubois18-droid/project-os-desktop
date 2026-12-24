@@ -33,6 +33,13 @@ describe('installateur du petit serveur', () => {
       "$gardes = Join-Path $Donnees 'serveur\\reglages.json'",
       'Register-ScheduledTask -Force -TaskName $nom ');
   });
+  it('envoie vers le retrait de ce paquet, jamais vers celui, plus ancien, qui effaçait le dossier du programme en bloc', () => {
+    expect(installer).toContain("$retrait = Join-Path $ici 'desinstaller.ps1'");
+    dansLOrdre(installer, '$enPlace = Chemin', 'if (SeMelent $enPlace $programme) {\n    throw', "if ($PSBoundParameters.ContainsKey('Donnees')");
+    // Ni un refus ni un autre message ne nomme le fichier sans dire lequel.
+    for (const [message] of installer.matchAll(/(throw|Write-Host) ".*"/g)) expect(message).not.toContain('desinstaller.ps1');
+    expect(installer.match(/ancez (d'abord )?\$retrait/g)).toHaveLength(3);
+  });
   it('tous les refus viennent avant la première écriture, dont les copies dans les données et le dossier du programme', () => {
     dansLOrdre(installer,
       "if ($copies -ne '' -and (SeMelent $copies $Donnees)) {\n  throw",
@@ -69,16 +76,33 @@ describe('installateur du petit serveur', () => {
 });
 
 describe('retrait du petit serveur', () => {
-  it('sort du dossier à retirer, dit où sont les données, et n’efface que le programme', () => {
+  it('sort du dossier à retirer, et n’en ôte que les fichiers posés par l’installateur : ce qui s’y trouve d’autre reste', () => {
     dansLOrdre(desinstaller,
       `[regex]::Match([string]$posee.Actions[0].Arguments, '--donnees "([^"]+)"')`,
       'Unregister-ScheduledTask',
-      "Les données de l'équipe sont toujours là ($donnees)",
       'Set-Location -LiteralPath $env:SystemRoot',
       '[Environment]::CurrentDirectory = $env:SystemRoot',
-      'Remove-Item -Recurse -Force -LiteralPath $programme',
-      'if (Get-ChildItem -Force -LiteralPath $programme | Select-Object -First 1) { throw }');
+      'foreach ($fichier in @(',
+      '$pose = Join-Path $programme $fichier',
+      'Remove-Item -Force -LiteralPath $pose }',
+      '[IO.Directory]::Delete($programme)',
+      'if (Get-ChildItem -Force -LiteralPath $programme | Select-Object -First 1) {');
+    // Un effacement en bloc emporterait les données d'une équipe rangées là, par leur nom ou par un lien.
+    expect(desinstaller).not.toMatch(/-Recurse|Clear-|\bMove-Item|Rename-Item|\brd\b|\bdel\b/i);
     expect(desinstaller.match(/Remove-Item/g)).toHaveLength(1);
+    expect(desinstaller.match(/Delete\(/g)).toHaveLength(1);
+    const poses = (script: string): string => /foreach \(\$fichier in (@\([^)]*\))\)/.exec(script)![1]!;
+    expect(poses(desinstaller)).toBe(poses(installer));
+  });
+  it('dit où sont les données, et « toujours là » seulement après les avoir vues', () => {
+    dansLOrdre(desinstaller,
+      'Unregister-ScheduledTask',
+      "if ($donnees -eq '') {",
+      `elseif (Test-Path -LiteralPath $donnees) { "Les données de l'équipe sont toujours là ($donnees)`,
+      `else { "Le dossier des données de l'équipe est introuvable : $donnees.`,
+      'Write-Host "Le serveur est arrêté. $ou"',
+      'Remove-Item');
+    expect(desinstaller.match(/toujours là/g)).toHaveLength(1);
   });
 });
 
