@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
-import { judgeLot, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
+import { judgeLot, memberNameKey, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts, withoutLocalErasures } from '../../src/core/team/rights/judge';
 
 const P = 'projet-1';
 const BY = 'ordinateur-1';
@@ -29,9 +29,16 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'links/k1': { project_id: P, from_id: 't1', to_id: 'r1' },
   'links/k2': { project_id: P, from_id: 't1', to_id: 'away' },
   'meeting_minutes/n1': { meeting_id: 'm1' },
-  'trash/x': {},
+  'labels/other': { project_id: OTHER },
+  'board_columns/other': { project_id: OTHER },
+  'automation_due_repeats/s1': { project_id: P },
+  'doc_review_circuits/v1': { project_id: P, document_id: 't1', version_id: null },
+  'import_rows/b1,1': {},
+  'method_versions/m,1': {},
+  'document_templates/dt': {},
 };
 const facts: RightsFacts = {
+  known: (table, key) => (table === 'items' ? Object.hasOwn(ITEMS, String(key[0])) : Object.hasOwn(ROWS, `${table}/${key.join(',')}`)),
   value: (table, key, column) => {
     if (table === 'items') return column === 'project_id' ? (ITEMS[String(key[0])]?.[1] ?? null) : (ITEMS[String(key[0])]?.[0] ?? null);
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
@@ -43,7 +50,8 @@ const facts: RightsFacts = {
 
 const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner'> & Pick<LotAuthor, 'personId' | 'admin'>> = {}): LotAuthor => ({
   memberId: ME,
-  personId: more.personId ?? 'fiche-1',
+  otherNames: new Set([memberNameKey('Alex  Petit')]),
+  personId: more.personId === undefined ? 'fiche-1' : more.personId,
   name: 'Camille Martin',
   admin: more.admin ?? false,
   projects: new Map([[HERE, { owner: more.owner ?? false, cells }]]),
@@ -78,12 +86,16 @@ describe('rubrique et droit d’une ligne', () => {
     expect(judge(edits, newItem('t1', 'task'))).toEqual({ code: 'unexpected', table: 'items' });
     expect(judge(owner, newItem('t1', 'task'))).toBeNull();
   });
-  it('juge un lien sur ses deux bouts, et le retire avec la Suppression', () => {
+  it('juge un lien sur ses deux bouts, et le retire comme un détail', () => {
     const link = row('insert', 'links', ['k'], { id: 'k', project_id: P, from_id: 't1', to_id: 'r1' });
     expect(judge(edits, link)).toEqual({ code: 'right', missing: [{ rubric: 'risques', right: 'edit' }] });
     expect(judge(author({ taches: 'edit', risques: 'edit' }), link)).toBeNull();
-    expect(judge(author({ taches: 'edit', risques: 'edit' }), row('delete', 'links', ['k1']))).toMatchObject({ code: 'right' });
-    expect(judge(author({ taches: 'delete' }), row('delete', 'links', ['k2']))).toBeNull();
+    expect(judge(author({ taches: 'edit', risques: 'edit' }), row('delete', 'links', ['k1']))).toBeNull();
+    expect(judge(edits, row('delete', 'links', ['k1']))).toMatchObject({ code: 'right' });
+    expect(judge(edits, row('delete', 'links', ['k2']))).toBeNull();
+    // Un lien appartient au projet de l'élément dont il part.
+    expect(judge(owner, row('insert', 'links', ['z'], { id: 'z', project_id: OTHER, from_id: 't1', to_id: 'r1' }))).toEqual({ code: 'unexpected', table: 'links' });
+    expect(judge(owner, row('insert', 'links', ['z'], { id: 'z', project_id: P, from_id: 'away', to_id: 't1' }))).toEqual({ code: 'unknown', table: 'links' });
     expect(judge(owner, row('insert', 'links', ['z'], { id: 'z', project_id: OTHER, from_id: 'away', to_id: 'away' }))).toEqual({ code: 'unknown', table: 'links' });
   });
   it('demande toutes les rubriques pour un type que la méthode ne connaît plus', () => {
@@ -146,6 +158,24 @@ describe('responsable', () => {
     expect(judge(owner, row('update', 'items', ['inconnu'], { title: 'x' }))).toEqual({ code: 'unknown', table: 'items' });
     expect(judge(owner, row('update', 'items', ['t1'], { title: 'x' }), row('update', 'items', ['t1'], { title: 'y' }))).toEqual({ code: 'unexpected', table: 'items' });
   });
+  it('refuse une ligne rattachée à une chose d’un autre projet, ou inconnue', () => {
+    const cases: [string, TeamRow['key'], Record<string, TeamValue>][] = [
+      ['board_archived_cards', ['away'], {}],
+      ['card_comments', ['n'], { item_id: 'away', author_id: ME }],
+      ['checklist_items', ['n'], { item_id: 'away' }],
+      ['board_done', ['away'], {}],
+      ['board_placements', ['away', 'v'], {}],
+      ['label_assignments', ['t1', 'other'], {}],
+      ['board_archived_columns', ['other'], {}],
+      ['meeting_details', ['away'], {}],
+      ['document_details', ['away'], {}],
+    ];
+    for (const [table, key, cells] of cases) expect(judge(owner, row('insert', table, key, { project_id: P, ...cells })), table).toEqual({ code: 'unexpected', table });
+    for (const [table, cells] of [['survey_responses', { survey_id: 'x' }], ['doc_review_reviewers', { circuit_id: 'x' }], ['card_files', { item_id: 'x' }]] as const) {
+      expect(judge(owner, row('insert', table, ['n'], { project_id: P, ...cells })), table).toEqual({ code: 'unknown', table });
+    }
+    expect(judge(owner, row('insert', 'checklist_items', ['n'], { project_id: P, item_id: 'n1' }), newItem('n1', 'task'))).toBeNull();
+  });
   it('traite un texte long comme une valeur inconnue', () => {
     const large = (column: string): TeamRow => ({ kind: 'update', table: 'items', key: ['t1'], cells: [{ column, large: 'a'.repeat(64) }] });
     expect(judge(author({ taches: 'edit' }), large('fields'))).toBeNull();
@@ -169,6 +199,24 @@ describe('au nom de qui', () => {
     expect(judge(edits, row('update', 'card_comments', ['theirs'], { text: 'x' }))).toEqual({ code: 'notYours' });
     expect(judge(owner, row('update', 'card_comments', ['theirs'], { deleted_at: 'd' }))).toBeNull();
   });
+  it('refuse d’afficher le nom d’un autre membre à côté du sien', () => {
+    const comment = (name: string) => row('insert', 'card_comments', ['n'], { id: 'n', project_id: P, item_id: 't1', author_id: ME, created_by: name });
+    expect(judge(edits, comment('Camille Martin'))).toBeNull();
+    expect(judge(edits, comment('alex petit '))).toEqual({ code: 'otherName' });
+    expect(judge(edits, row('insert', 'events', ['e'], { id: 'e', project_id: P, actor_id: ME, actor_name: 'Alex Petit' }))).toEqual({ code: 'otherName' });
+    expect(judge(author({ pilotage: 'edit' }), row('insert', 'milestone_decisions', ['d'], { id: 'd', project_id: P, decided_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
+    expect(judge(owner, comment('Alex Petit'))).toBeNull();
+  });
+  it('n’inscrit un avis de relecture qu’en son nom, et ne rouvre pas un circuit', () => {
+    const documents = author({ documents: 'edit' });
+    const reviewer = (actor: string) => row('insert', 'doc_review_reviewers', ['n'], { id: 'n', project_id: P, circuit_id: 'v1', given_by_actor_id: actor });
+    expect(judge(documents, reviewer(ME))).toBeNull();
+    expect(judge(documents, reviewer('membre-2'))).toEqual({ code: 'notYours' });
+    expect(judge(documents, row('update', 'doc_review_circuits', ['v1'], { state: 'closed' }))).toBeNull();
+    expect(judge(documents, row('update', 'doc_review_circuits', ['v1'], { state: 'withdrawn' }))).toMatchObject({ code: 'right' });
+    expect(judge(documents, row('update', 'doc_review_circuits', ['v1'], { state: 'open' }))).toEqual({ code: 'unexpected', table: 'doc_review_circuits' });
+    expect(judge(documents, row('insert', 'doc_review_circuits', ['v1'], { project_id: P, document_id: 't1', version_id: null, state: 'open' }))).toEqual({ code: 'unexpected', table: 'doc_review_circuits' });
+  });
   it('ne laisse jamais retirer ou réécrire une ligne du Journal', () => {
     expect(judge(owner, row('delete', 'events', ['e1']))).toEqual({ code: 'unexpected', table: 'events' });
     expect(judge(owner, row('update', 'events', ['e1'], { data: '{"a":1}' }))).toEqual({ code: 'unexpected', table: 'events' });
@@ -183,6 +231,7 @@ describe('au nom de qui', () => {
     expect(judgeTime(edits, entry('fiche-2'))).toMatchObject({ code: 'right', missing: [{ rubric: 'temps' }] });
     expect(judgeTime(author({ temps: 'edit' }), entry('fiche-2'), visa('fiche-2'))).toBeNull();
     expect(judgeTime(author({ temps: 'delete' }), visa('fiche-1'))).toEqual({ code: 'ownVisa' });
+    expect(judgeTime(author({ temps: 'delete' }, { personId: null }), visa('fiche-1'))).toEqual({ code: 'noPerson' });
     expect(judgeTime(author({}), entry('fiche-1'))).toEqual({ code: 'readOnly' });
     // Les temps ne se mêlent jamais au reste du projet, ni l'inverse.
     expect(judge(owner, entry('fiche-1'))).toEqual({ code: 'unexpected', table: 'timesheets_entries' });
@@ -194,13 +243,24 @@ describe('au nom de qui', () => {
 describe('ranger, répéter, supprimer définitivement', () => {
   const edits = author({ taches: 'edit' });
   const archive = row('insert', 'board_archived_cards', ['t1'], { item_id: 't1', project_id: P });
-  const occurrence = (next: string) => row('insert', 'automation_due_occurrences', ['o'], { id: 'o', project_id: P, card: 't1', next_card: next });
+  const occurrence = (next: string) => row('insert', 'automation_due_occurrences', ['o'], { id: 'o', project_id: P, series: 's1', card: 't1', next_card: next });
   it('archiver demande la Suppression, avancer une tâche répétée la Modification (D-279)', () => {
     expect(judge(edits, archive)).toEqual({ code: 'right', missing: [{ rubric: 'taches', right: 'delete' }] });
     expect(judge(edits, archive, occurrence('n'), newItem('n', 'task'))).toBeNull();
     // La carte suivante doit être créée par ce lot, et du même type.
     expect(judge(edits, archive, occurrence('t2'))).toMatchObject({ code: 'right' });
     expect(judge(author({ taches: 'edit', autres: 'edit' }), archive, occurrence('n'), newItem('n', 'misc'))).toMatchObject({ code: 'right' });
+  });
+  it('une avance sans carte neuve demande la Suppression : elle servirait plus tard à retirer une autre carte', () => {
+    expect(judge(edits, occurrence('t2'))).toEqual({ code: 'right', missing: [{ rubric: 'taches', right: 'delete' }] });
+  });
+  it('annuler une avance par statut met la carte suivante à la corbeille, sans la Suppression', () => {
+    const undone = row('update', 'automation_due_occurrences', ['o1'], { undone: 1 });
+    const trashed = (id: string) => row('update', 'items', [id], { deleted_at: 'd' });
+    expect(judge(edits, undone, trashed('t2'))).toBeNull();
+    expect(judge(edits, undone, trashed('t1'))).toMatchObject({ code: 'right' });
+    expect(judge(edits, trashed('t2'))).toMatchObject({ code: 'right' });
+    expect(judge(edits, undone, row('update', 'items', ['t2'], { deleted_at: null }))).toMatchObject({ code: 'right' });
   });
   it('annuler cette avance la remet en Modification', () => {
     const back = row('delete', 'board_archived_cards', ['t1']);
@@ -210,7 +270,7 @@ describe('ranger, répéter, supprimer définitivement', () => {
   it('la suppression définitive demande la Suppression sur tous les éléments, et emporte leurs lignes', () => {
     const everything: TeamProfileCells = { pilotage: 'delete', taches: 'delete', risques: 'delete', decisions: 'delete', budget: 'delete', reunions: 'delete', documents: 'delete', autres: 'delete' };
     const lot = [
-      row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P }),
+      row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events: 1 }),
       row('purge', 'items', ['t1']),
       row('purge', 'meeting_minutes', ['n1']),
       row('update', 'events', ['e1'], { changes: '[]', data: '{"purged":"x"}' }),
@@ -218,6 +278,26 @@ describe('ranger, répéter, supprimer définitivement', () => {
     expect(judge(author(everything), ...lot)).toBeNull();
     expect(judge(author({ ...everything, budget: 'edit' }), ...lot)).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'delete' }] });
     expect(judge(author(everything), row('purge', 'items', ['t1']))).toEqual({ code: 'unexpected', table: 'items' });
+    // La trace d'une suppression définitive n'est pas un passe-droit.
+    const refused = { code: 'unexpected', table: 'trash_purges' };
+    const trace = (events: number) => row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events });
+    expect(judge(author(everything), trace(1), lot[3]!)).toEqual(refused);
+    expect(judge(author(everything), trace(0), lot[1]!, lot[3]!)).toEqual(refused);
+    expect(judge(author(everything), trace(0), lot[1]!, row('update', 'card_comments', ['theirs'], { text: 'x' }))).toEqual({ code: 'notYours' });
+    expect(judge(author(everything), trace(0), lot[1]!, row('purge', 'card_comments', ['theirs']))).toBeNull();
+    expect(judge(author(everything), trace(0), row('purge', 'items', ['r1']), row('purge', 'card_comments', ['theirs']))).toEqual({ code: 'notYours' });
+  });
+  it('garde ici l’effacement du Journal qui suit la suppression d’un autre projet', () => {
+    const erased = row('update', 'events', ['e1'], { changes: '[]', data: '{"purged":"x"}' });
+    const change = row('update', 'items', ['t1'], { title: 'x' });
+    const scope = { kind: 'project', id: P, by: BY } as const;
+    expect(withoutLocalErasures({ scope, rows: [erased, change] }, edits).rows).toEqual([change]);
+    expect(withoutLocalErasures({ scope, rows: [erased, change] }, owner).rows).toHaveLength(2);
+    expect(withoutLocalErasures({ scope, rows: [row('update', 'events', ['e1'], { data: 'autre' })] }, edits).rows).toHaveLength(1);
+  });
+  it('ne recrée pas une ligne d’import connue', () => {
+    const all = author(Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, 'edit'])));
+    expect(judge(all, row('insert', 'import_batches', ['b1'], { id: 'b1', project_id: P, reverted_at: null }), row('insert', 'import_rows', ['b1', 1], {}))).toEqual({ code: 'unexpected', table: 'import_rows' });
   });
 });
 
@@ -232,6 +312,15 @@ describe('portée de l’équipe', () => {
     expect(team(owner, row('delete', 'method_versions', ['m', 2]))).toEqual({ code: 'admin' });
     expect(team(admin, row('delete', 'method_versions', ['m', 2]))).toBeNull();
     expect(team(admin, row('insert', 'items', ['n'], {}))).toEqual({ code: 'unexpected', table: 'items' });
+  });
+  it('ne réécrit jamais une version publiée, administrateur compris', () => {
+    const refused = { code: 'unexpected', table: 'method_versions' };
+    expect(team(admin, row('insert', 'method_versions', ['m', 1], {}))).toEqual(refused);
+    for (const column of ['definition', 'checksum']) expect(team(admin, row('update', 'method_versions', ['m', 1], { [column]: 'x' }))).toEqual(refused);
+    expect(team(admin, row('update', 'method_versions', ['m', 1], { status: 'deprecated' }))).toBeNull();
+    expect(team(owner, row('insert', 'document_templates', ['dt'], {}))).toEqual({ code: 'unexpected', table: 'document_templates' });
+    expect(team(owner, row('insert', 'document_templates', ['n'], { id: 'dt' }))).toEqual({ code: 'unexpected', table: 'document_templates' });
+    expect(team(admin, row('insert', 'document_templates', ['dt'], {}))).toBeNull();
   });
   it('laisse chacun dire ses jours, et la liste des personnes à qui la tient', () => {
     const day = (person: string) => row('insert', 'workcal_person_days', ['d'], { id: 'd', person });
