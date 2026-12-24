@@ -1,0 +1,177 @@
+/**
+ * D-543 : un administrateur, un ancien administrateur ou un membre dont le programme est modifié. Rien de ce qu'il envoie ne récrit la décision d'un
+ * autre, ne sort du portefeuille, ni n'arrête les écrans : le même verdict partout, et la suite se lit toujours.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import type { TeamAct, TeamRow, TeamScope } from '../../src/core/contracts/team';
+import { newId } from '../../src/core/domain/ids';
+import { sha256 } from '../../src/backend/util/hash';
+import { teamHere } from '../../src/backend/modules/team/rights/port';
+import { equipe, idDe, membre, partout, refus } from '../helpers/equipe-droits';
+import { creer, echanger, etat, fermerPostes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
+
+afterEach(fermerPostes);
+
+type V = string | number | null;
+const ADMINS: TeamScope = { kind: 'admins' };
+const QUAND = '2026-01-01T00:00:00.000Z';
+const JOUR = '2026-11-02';
+const INPUTS = JSON.stringify({ at: QUAND, criteria: [], priorities: [], workload: null });
+const ligne = (kind: TeamRow['kind'], table: string, key: (string | number)[], cells: Record<string, V> = {}): TeamRow => ({ table, key, kind, cells: Object.entries(cells).map(([column, value]) => ({ column, value })) });
+const estAdmin = (p: Poste): boolean => teamHere(p.s)!.state.listMembers().some((m) => m.id === membre(p) && m.admin && !m.removed);
+const nommer = (par: Poste, qui: Poste, admin: boolean, cut?: Extract<TeamAct, { kind: 'member-admin' }>['cut']): void => {
+  const lots = par.changes.heads('admins')[qui.deviceId];
+  par.changes.act([{ kind: 'member-admin', memberId: membre(qui), admin, cut: cut ?? (admin ? {} : { admins: lots ? { [qui.deviceId]: lots } : {} }) }]);
+};
+
+/** Trois administrateurs, une demande et un arbitrage d'Ana. */
+async function administrateurs() {
+  const e = await equipe(partout('edit'));
+  for (const p of e.liste) p.changes.forAdmin(() => estAdmin(p));
+  for (const p of [e.b, e.c]) nommer(e.a, p, true);
+  echanger(e.liste);
+  suivre(e.liste, ADMINS);
+  const demande = await e.a.app.call('portfolio.createRequest', { title: 'Toiture' });
+  await e.a.app.call('portfolio.decideRequest', { id: demande.id, rev: demande.rev, outcome: 'accepted', note: 'Utile.' });
+  const arbitrage = await e.a.app.call('portfolio.recordArbitration', { title: 'Budget', decidedOn: JOUR, decision: 'On garde.', projects: [{ projectId: e.projet, note: 'prioritaire' }] });
+  echanger(e.liste);
+  const decision = e.a.s.db.get<{ id: string }>('SELECT id FROM portfolio_request_decisions')!.id;
+  return { ...e, demande: demande.id, arbitrage: arbitrage.id, decision };
+}
+/** Un vrai lot de ce poste dans la portée des administrateurs, dont les lignes sont remplacées. */
+async function fabriquer(p: Poste, rows: TeamRow[]): Promise<Envoi> {
+  p.changes.useLaw(regles());
+  p.changes.forAdmin(() => true);
+  await p.app.call('portfolio.createRequest', { title: `Prétexte ${newId()}` });
+  const lot = p.envoyer().find((e) => e.header.scope.kind === 'admins')!;
+  return { ...lot, op: { ...lot.op, rows, files: [] }, sha256: sha256(newId()) };
+}
+/** Les écrans du portefeuille et le registre des décisions s'ouvrent, et une saisie passe encore de l'un à l'autre. */
+async function toujoursLa(a: Poste, c: Poste): Promise<void> {
+  for (const p of [a, c]) {
+    await p.app.call('portfolio.requests');
+    await p.app.call('portfolio.arbitrations', {});
+    await p.app.call('portfolio.selections', { today: JOUR });
+    await p.app.call('portfolio.programs');
+    await p.app.call('decisions.register', {});
+    expect(p.s.db.all("SELECT 1 FROM team_ops WHERE state = 'waiting'"), p.nom).toEqual([]);
+    expect(p.s.db.all('PRAGMA foreign_key_check'), p.nom).toEqual([]);
+  }
+  expect(etat(c, ADMINS)).toEqual(etat(a, ADMINS));
+  const { id } = await c.app.call('portfolio.createRequest', { title: 'Après' });
+  a.recevoir(c.envoyer());
+  expect((await a.app.call('portfolio.requests')).requests.some((r) => r.id === id)).toBe(true);
+}
+
+const demandeNeuve = (id: string, plus: Record<string, V> = {}): TeamRow =>
+  ligne('insert', 'portfolio_requests', [id], {
+    id, ref: 'DEM-050', seq: 50, title: 'Glissée', requester: '', direction: '', sponsor: '', need: '', expected_result: '', constraints: '', desired_date: null, urgency: 'normal', estimate: '', program_id: null, status: 'new',
+    project_id: null, converted_at: null, created_at: QUAND, created_by: 'Bao', updated_at: QUAND, updated_by: 'Bao', cost: null, currency: '€', load_days: null, owner: '', answer_due: null, ...plus,
+  });
+const arbitrageNeuf = (id: string, plus: Record<string, V> = {}): TeamRow =>
+  ligne('insert', 'portfolio_arbitrations', [id], { id, ref: 'ARB-050', seq: 50, title: 'Glissé', decided_on: JOUR, decision: 'Oui', rationale: '', inputs: INPUTS, created_at: QUAND, created_by: 'Bao', ...plus });
+
+type Contexte = Awaited<ReturnType<typeof administrateurs>>;
+
+describe('un administrateur au programme modifié', () => {
+  it.each<[string, (x: Contexte) => TeamRow[]]>([
+    ['récrit une décision', (x) => [ligne('update', 'portfolio_request_decisions', [x.decision], { note: 'Autre raison' })]],
+    ['récrit un arbitrage', (x) => [ligne('update', 'portfolio_arbitrations', [x.arbitrage], { decision: 'On arrête.' })]],
+    ['recrée la décision d’Ana sous le même identifiant', (x) => [ligne('insert', 'portfolio_request_decisions', [x.decision], { id: x.decision, request_id: x.demande, outcome: 'rejected', note: 'Non', decided_at: QUAND, decided_by: 'Bao' })]],
+    ['recrée l’arbitrage d’Ana sous le même identifiant', (x) => [arbitrageNeuf(x.arbitrage)]],
+    ['recrée la demande d’Ana sous le même identifiant', (x) => [demandeNeuve(x.demande)]],
+    ['efface une demande', (x) => [ligne('delete', 'portfolio_requests', [x.demande])]],
+    ['efface un arbitrage pour de bon', (x) => [ligne('purge', 'portfolio_arbitrations', [x.arbitrage])]],
+    ['ajoute après coup un projet à un arbitrage', (x) => [ligne('insert', 'portfolio_arbitration_projects', [x.arbitrage, 'autre'], { arbitration_id: x.arbitrage, project_id: 'autre', position: 1, note: 'arrêté' })]],
+    ['change le numéro d’une demande', (x) => [ligne('update', 'portfolio_requests', [x.demande], { ref: 'DEM-009', seq: 9 })]],
+    ['change qui a écrit une demande', (x) => [ligne('update', 'portfolio_requests', [x.demande], { created_by: 'Cleo' })]],
+    ['signe une décision du nom de Cleo', (x) => { const id = idDe(x.b); return [ligne('insert', 'portfolio_request_decisions', [id], { id, request_id: x.demande, outcome: 'rejected', note: 'Non', decided_at: QUAND, decided_by: 'Cleo' })]; }],
+    ['glisse une fiche de projet', (x) => [ligne('update', 'items', [x.fiche], { title: 'Glissé' })]],
+    ['change un projet', (x) => [ligne('update', 'projects', [x.projet], { name: 'Glissé' })]],
+    ['donne une valeur sans sens', (x) => [demandeNeuve(idDe(x.b), { status: 'inventé' })]],
+    ['donne un coût qui n’est pas un nombre', (x) => [demandeNeuve(idDe(x.b), { cost: 'beaucoup' })]],
+    ['donne un numéro démesuré', (x) => [demandeNeuve(idDe(x.b), { ref: 'DEM-9007199254740992', seq: 2 ** 53 })]],
+  ])('%s : refusé partout, et la suite se lit', async (_, faux) => {
+    const x = await administrateurs();
+    const avant = etat(x.a, ADMINS);
+    const lot = await fabriquer(x.b, faux(x));
+    for (const p of [x.a, x.c]) p.recevoir([lot]);
+    for (const p of [x.a, x.c]) {
+      expect(refus(p), p.nom).toHaveLength(1);
+      expect(etat(p, ADMINS), p.nom).toEqual(avant);
+      expect(p.s.db.get('SELECT title FROM items WHERE id = ?', x.fiche), p.nom).toEqual({ title: 'Écrire le cahier des charges' });
+    }
+    await toujoursLa(x.a, x.c);
+  }, 90_000);
+
+  it.each<[string, (x: Contexte) => TeamRow[]]>([
+    ['des données figées illisibles', (x) => [arbitrageNeuf(idDe(x.b), { inputs: '{' })]],
+    ['des données figées d’une autre forme', (x) => [arbitrageNeuf(idDe(x.b), { inputs: JSON.stringify({ at: 1, priorities: 'tout' }) })]],
+    ['un essai aux choix illisibles', (x) => { const id = idDe(x.b); return [ligne('insert', 'portfolio_selections', [id], { id, name: 'Essai', budget: null, currency: '€', load_days: null, note: '', entries: '[{"kind":"autre"}]', archived_at: null, created_at: QUAND, created_by: 'Bao', updated_at: QUAND, updated_by: 'Bao' })]; }],
+    ['une demande dont la référence n’est pas celle de son numéro', (x) => [demandeNeuve(idDe(x.b), { ref: 'DEM-051' })]],
+    ['une note sur une demande inconnue', () => [ligne('insert', 'portfolio_request_scores', ['inconnue', 'inconnu'], { request_id: 'inconnue', criterion_id: 'inconnu', score: 3 })]],
+    ['une décision sur une demande inconnue', (x) => { const id = idDe(x.b); return [ligne('insert', 'portfolio_request_decisions', [id], { id, request_id: 'inconnue', outcome: 'accepted', note: 'Oui', decided_at: QUAND, decided_by: 'Bao' })]; }],
+    ['une demande dans un programme inconnu, devenue un projet inconnu', (x) => [demandeNeuve(idDe(x.b), { program_id: 'inconnu', project_id: 'inconnu', status: 'converted', converted_at: QUAND })]],
+  ])('%s : aucun écran ne s’arrête, et tous montrent la même chose', async (_, faux) => {
+    const x = await administrateurs();
+    const lot = await fabriquer(x.b, faux(x));
+    for (const p of [x.a, x.c]) p.recevoir([lot]);
+    await toujoursLa(x.a, x.c);
+  }, 90_000);
+
+  it('sort une ligne du portefeuille par la portée d’un projet : refusé', async () => {
+    const x = await administrateurs();
+    x.b.changes.useLaw(regles());
+    await creer(x.b, x.projet, 'Prétexte');
+    const lot = x.b.envoyer().find((e) => e.header.scope.kind === 'project')!;
+    const faux = { ...lot, op: { ...lot.op, rows: [demandeNeuve(idDe(x.b))], files: [] }, sha256: sha256(newId()) };
+    for (const p of [x.a, x.c]) p.recevoir([faux]);
+    for (const p of [x.a, x.c]) {
+      expect(refus(p), p.nom).toHaveLength(1);
+      expect(p.s.db.get("SELECT 1 AS x FROM portfolio_requests WHERE title = 'Glissée'"), p.nom).toBeUndefined();
+    }
+  }, 90_000);
+});
+
+describe('qui n’est pas, ou plus, administrateur', () => {
+  it('un membre qui écrit quand même dans le portefeuille est refusé partout', async () => {
+    const e = await equipe(partout('edit'));
+    for (const p of e.liste) p.changes.forAdmin(() => estAdmin(p));
+    nommer(e.a, e.c, true);
+    echanger(e.liste);
+    suivre(e.liste, ADMINS);
+    const lot = await fabriquer(e.b, [demandeNeuve(idDe(e.b))]);
+    for (const p of [e.a, e.c]) p.recevoir([lot]);
+    for (const p of [e.a, e.c]) {
+      expect(refus(p), p.nom).toHaveLength(1);
+      expect(p.s.db.get('SELECT 1 AS x FROM portfolio_requests'), p.nom).toBeUndefined();
+    }
+    await toujoursLa(e.a, e.c);
+  }, 90_000);
+
+  it('un ancien administrateur qui tait ce qu’il sait est refusé après la coupure', async () => {
+    const x = await administrateurs();
+    nommer(x.a, x.b, false);
+    x.c.recevoir(x.a.envoyer());
+    // Il n'a, dit-il, jamais reçu son retrait.
+    const lot = await fabriquer(x.b, [ligne('update', 'portfolio_requests', [x.demande], { title: 'Récrite' })]);
+    for (const p of [x.a, x.c]) p.recevoir([lot]);
+    for (const p of [x.a, x.c]) {
+      expect(refus(p), p.nom).toHaveLength(1);
+      expect((await p.app.call('portfolio.requests')).requests.map((r) => r.title), p.nom).toEqual(['Toiture']);
+    }
+    await toujoursLa(x.a, x.c);
+  }, 90_000);
+});
+
+it('l’effacement inventé d’un projet vivant ne touche que les arbitrages, pas le projet', async () => {
+  const x = await administrateurs();
+  const lot = await fabriquer(x.b, [ligne('purge', 'projects', [x.projet])]);
+  for (const p of [x.a, x.c]) p.recevoir([lot]);
+  for (const p of [x.a, x.c]) {
+    expect((await p.app.call('projects.get', { id: x.projet })).project.name, p.nom).toBe('Site public');
+    expect((await p.app.call('items.list', { projectId: x.projet })).length, p.nom).toBe(1);
+    expect((await p.app.call('portfolio.arbitrations', {}))[0]!.projects, p.nom).toEqual([]);
+  }
+  await toujoursLa(x.a, x.c);
+}, 90_000);
