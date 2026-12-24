@@ -78,15 +78,19 @@ async function requireSame(at: TeamSub): Promise<void> {
 }
 
 /**
- * Met `temp` à la place d'un fichier de cet ordinateur. Windows refuse avec le même code (`EPERM`) un fichier tenu par un autre programme, un fichier en
- * lecture seule et un manque de droit. Ici, le provisoire vient d'être écrit dans ce dossier : le droit d'écrire est là, c'est donc le fichier présent
- * qui est tenu ou protégé.
+ * Donne à `temp` son nom dans le dossier de cet ordinateur. Windows refuse avec le même code (`EPERM`) un fichier tenu par un autre programme, un fichier
+ * en lecture seule et un manque de droit. Ici, le provisoire vient d'être écrit dans ce dossier : le droit d'écrire est là, c'est donc un fichier qui est
+ * tenu ou protégé. Celui qui est déjà à cette place ou, pour un nom neuf, celui qui vient d'être créé.
+ * Limite : un dossier où l'on peut créer un fichier, mais pas le renommer, est dit de même. La phrase renvoie alors à la personne qui le gère.
  */
-async function replaceOwn(temp: string, target: string): Promise<void> {
+async function nameOwn(place: typeof renameOver, temp: string, target: string): Promise<void> {
   try {
-    await renameOver(temp, target);
+    await place(temp, target);
   } catch (e) {
-    if (['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e)) && (await lstatOrNull(target))?.isFile()) throw teamFolderRefusal('busy', target);
+    if (!['EACCES', 'EPERM', 'EBUSY'].includes(codeOf(e))) throw e;
+    const there = await lstatOrNull(target);
+    if (there === null || there.isFile()) throw teamFolderRefusal('busy', target);
+    // Un dossier ou un lien occupe la place : ce n'est pas un fichier tenu.
     throw e;
   }
 }
@@ -207,7 +211,7 @@ export async function writeTeamSheet({ text, sheet, ...at }: TeamPlace & { devic
     await writeFile(temp, text, { flag: 'wx', flush: true });
     tick.alive();
     await requireSame(own);
-    await replaceOwn(temp, target);
+    await nameOwn(renameOver, temp, target);
   } finally {
     removeTemporary(temp);
   }
@@ -255,8 +259,7 @@ export async function placeTeamFile({ source, name, replace, ...at }: TeamSub & 
     if ((await contentOf(temp, tick))?.sha256 !== copied.sha256) throw new PosError('STORAGE', 'Un envoi à l’équipe ne se relit pas à l’identique : il n’a pas été gardé. Vérifiez le disque du serveur.', { reason: 'notReadBack' });
     tick.alive();
     await requireSame(at);
-    if (present !== null) await replaceOwn(temp, target);
-    else await placeNew(temp, target);
+    await nameOwn(present === null ? placeNew : renameOver, temp, target);
     return 'written';
   } catch (e) {
     // Un envoi précédent, resté en suspens sur le serveur, vient d'arriver.
