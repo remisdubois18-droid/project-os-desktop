@@ -1,9 +1,9 @@
 /**
  * Onglet « Recette » d'un projet (chantier BAO-14 étape 2 ; UC-16, UC-20 en partie) : campagnes et leurs résultats, anomalies
- * ouvertes par gravité, réserves ouvertes, bloquantes et levées avec leur origine (réunion, campagne), et « Préparer une
+ * ouvertes par gravité, réserves ouvertes, bloquantes et levées avec leur origine (réunion, campagne, livrable), et « Préparer une
  * campagne » avec « Annuler ». Affiché seulement si le bloc `modules.quality` de la méthode est valide.
  *
- * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origine « réunion », liens de la
+ * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origines « réunion » et « livrable », liens de la
  * matrice de traçabilité, étape 3) et
  * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) ; écrire dépend du seul projet modifiable.
  * AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
@@ -315,7 +315,12 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
                       {' '}Réunion <ItemLink ctx={ctx} item={byId.get(m)} id={m} />
                     </span>
                   ))}
-                  {!r.campaignId && r.meetingIds.length === 0 && <span className="muted">—</span>}
+                  {r.deliverableIds.map((d) => (
+                    <span key={d}>
+                      {' '}Livrable <ItemLink ctx={ctx} item={byId.get(d)} id={d} />
+                    </span>
+                  ))}
+                  {!r.campaignId && r.meetingIds.length + r.deliverableIds.length === 0 && <span className="muted">—</span>}
                 </td>
               </tr>
             );
