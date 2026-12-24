@@ -19,6 +19,7 @@ import type { Issue } from '../../../core/contracts/errors';
 import { formatMoney } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { linkedPiecesText } from '../../../core/finance/budget';
+import { lineAlertText } from '../../../core/finance/budget-transfers';
 import { budgetLineYearsText, plannedSplitSignal } from '../../../core/finance/budget-outlook';
 import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
 import { BudgetOverrunSection } from './BudgetOverrunSection';
@@ -274,18 +275,16 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                           {splitSignal(l)}
                         </span>
                       )}
-                      {splitSignal(l) && !l.excluded && (l.overruns.length > 0 || l.paidOverrun) && ' '}
-                      {!l.excluded && l.overruns.length > 0 && (
-                        <span className="finance-flag finance-flag-danger">Dépassement ({l.overruns.map((o) => (o === 'committed' ? 'commandé' : 'payé')).join(', ')})</span>
-                      )}
+                      {splitSignal(l) && !l.excluded && (lineAlertText(l) || l.paidOverrun) && ' '}
+                      {!l.excluded && lineAlertText(l) && <span className="finance-flag finance-flag-danger">{lineAlertText(l)}</span>}
                       {!l.excluded && l.paidOverrun && (
                         <>
-                          {l.overruns.length > 0 && ' '}
+                          {lineAlertText(l) && ' '}
                           <BudgetOverrunState line={l} currency={s.currency} />
                           <BudgetOverrunActions line={l} currency={s.currency} canWrite={writable} deps={overrunDeps} onDone={q.reload} />
                         </>
                       )}
-                      {!splitSignal(l) && (l.excluded || (l.overruns.length === 0 && !l.paidOverrun)) && <span className="muted small">—</span>}
+                      {!splitSignal(l) && (l.excluded || (!lineAlertText(l) && !l.paidOverrun)) && <span className="muted small">—</span>}
                     </td>
                     <td>
                       <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />

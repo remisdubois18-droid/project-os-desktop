@@ -3,7 +3,7 @@
  * monte celui de la ligne d'arrivée du même montant : le total ne change jamais. Un virement impossible à compter n'est compté d'aucun
  * côté et son motif est donné. Fonction pure.
  */
-import type { BudgetConfig, BudgetTransfer, BudgetTransfers, BudgetTypeConfig } from '../contracts/api/finance';
+import type { BudgetConfig, BudgetLine, BudgetMeasure, BudgetTransfer, BudgetTransfers, BudgetTypeConfig } from '../contracts/api/finance';
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, stateCategory } from '../domain/method-model';
@@ -26,6 +26,21 @@ export function plannedOf(cfg: BudgetTypeConfig, fields: FieldValues, transferre
   const initial = fromQuantity ? roundAmount(quantity * unitPrice) : entered;
   return { planned: transferred === undefined ? initial : roundAmount((initial ?? 0) + transferred), initial, fromQuantity };
 }
+
+/** Règle unique du dépassement (ligne, groupe, total) : rien de commandé ni de payé ne dépasse rien, même un prévu rendu négatif par un virement. */
+export const exceedsPlanned = (amount: number | null, planned: number | null): boolean => !!amount && planned !== null && amount > planned;
+
+/** Montants d'une ligne au-delà de son prévu, partagés avec le portefeuille. */
+export const lineOverruns = (l: { planned: number | null; committed: number | null; actual: number | null }): Exclude<BudgetMeasure, 'planned'>[] =>
+  (['committed', 'actual'] as const).filter((m) => exceedsPlanned(l[m], l.planned));
+
+/** Alerte d'une ligne, au tableau et dans l'export. */
+export const lineAlertText = (l: Pick<BudgetLine, 'planned' | 'overruns'>): string | null =>
+  l.overruns.length > 0
+    ? `Dépassement (${l.overruns.map((m) => (m === 'committed' ? 'commandé' : 'payé')).join(', ')})`
+    : l.planned !== null && l.planned < 0
+      ? 'Prévu négatif'
+      : null;
 
 type TransferItem = Pick<Item, 'id' | 'ref' | 'title' | 'typeKey' | 'state' | 'fields' | 'deletedAt'> & { copy?: Item['copy'] };
 

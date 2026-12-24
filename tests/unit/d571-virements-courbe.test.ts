@@ -1,13 +1,14 @@
 /** D-571 (UC-18) : virements entre lignes, quantité × prix, réserve pour imprévus, courbe des dépenses. */
 import { describe, expect, it } from 'vitest';
 import type { BudgetTypeConfig } from '../../src/core/contracts/api/finance';
-import type { FieldValues, Item } from '../../src/core/contracts/entities';
+import type { FieldValues, Item, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { budgetExportDocument, computeBudget, plannedSplitEntries, resolveFinanceConfig } from '../../src/core/finance';
 import { budgetLineYearsText } from '../../src/core/finance/budget-outlook';
 import { computeBudgetCurve } from '../../src/core/finance/budget-curve';
-import { computeTransfers } from '../../src/core/finance/budget-transfers';
+import { computeTransfers, lineAlertText } from '../../src/core/finance/budget-transfers';
 import { budgetLineTypes, savingLineCandidates } from '../../src/core/changes/report-budget';
+import { computeProjectRow } from '../../src/core/portfolio';
 import { simpleMethod as def } from '../../src/core/methods/builtin';
 
 const state = resolveFinanceConfig(def);
@@ -60,6 +61,31 @@ describe('virements', () => {
     const s = budget(a, b, move(a, b, 150));
     expect(s.lines.map((l) => l.planned)).toEqual([-50, 150]);
     expect(s.alerts.map((x) => x.message).join()).toContain('retirent plus que le montant prévu');
+  });
+
+  /* Relecture d'ensemble, registres-5 : « commandé 0,00 € supérieur au prévu −1 000,00 € ». */
+  it('rien de commandé ni de payé : un prévu rendu négatif par un virement n’est pas un dépassement', () => {
+    const a = line({ montant_prevu: 12000, montant_engage: 0, montant_realise: 0, categorie: 'materiel' });
+    const b = line({ montant_prevu: 8000 });
+    const s = budget(a, b, move(a, b, 13000));
+    expect(s.lines[0]).toMatchObject({ planned: -1000, overruns: [] });
+    expect(s.alerts.map((x) => x.message)).toEqual([expect.stringContaining('retirent plus que le montant prévu')]);
+    expect(s.byState.concat(s.byCategory).filter((g) => g.overrun)).toEqual([]);
+    expect(lineAlertText(s.lines[0]!)).toBe('Prévu négatif');
+    // Le portefeuille lit la même règle.
+    const project = { id: 'p', name: 'P', methodKey: def.key, methodVersion: def.version, status: 'active', fields: {} } as unknown as Project;
+    const row = computeProjectRow({ project, methodName: def.name, def, items: [a, b, move(a, b, 13000)], phases: null, lastEvent: null, dependencyConflicts: 0 }, '2026-12-24');
+    expect(row.budget).toMatchObject({ applicable: true, value: { alerts: [expect.stringContaining('retirent plus que le montant prévu')] } });
+  });
+
+  it('un montant réellement commandé sur un prévu négatif reste un dépassement, au total aussi', () => {
+    const a = line({ montant_prevu: 100, montant_engage: 40 });
+    const b = line({ montant_prevu: -200 });
+    const s = budget(a, b, move(a, b, 150));
+    expect(s.lines[0]!.overruns).toEqual(['committed']);
+    expect(lineAlertText(s.lines[0]!)).toBe('Dépassement (commandé)');
+    expect(s.alerts.filter((x) => x.itemId === null).map((x) => x.message)).toEqual([expect.stringContaining('le total commandé (40,00 €) dépasse le total prévu (−100,00 €)')]);
+    expect(budget(b).alerts.filter((x) => x.itemId === null)).toEqual([]);
   });
 });
 
