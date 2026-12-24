@@ -167,12 +167,12 @@ describe('computeProcurement — cas limites', () => {
   it('non configuré ou invalide : résumé vide expliqué', () => {
     const none = computeProcurement(simpleMethod, resolveProcurementConfig(simpleMethod), [], TODAY);
     expect(none.configured).toBe(false);
-    expect(none.explanations[0]!.text).toContain('bloc « modules.procurement » absent');
+    expect(none.explanations[0]!.text).toBe('La méthode de ce projet ne suit pas de marchés ni d’achats.');
     const bad = structuredClone(def);
     bad.modules!.procurement = { contracts: [] };
     const r = computeProcurement(bad, resolveProcurementConfig(bad), [], TODAY);
     expect(r.configured).toBe(false);
     expect(r.issues.length).toBeGreaterThan(0);
-    expect(r.explanations[0]!.text).toContain('invalide');
+    expect(r.explanations[0]!.text).toBe('Le suivi des marchés et achats est mal réglé dans la méthode : corrigez-le dans « Méthodes ».');
   });
 });

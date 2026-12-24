@@ -134,8 +134,8 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
     return emptyRegister(
       state,
       state.issues.length
-        ? 'La configuration du module Risques de la méthode est invalide : corrigez le bloc « modules.risks » dans Méthodes.'
-        : 'La méthode de ce projet ne configure pas le module Risques (bloc « modules.risks » absent).',
+        ? 'Le suivi des risques est mal réglé dans la méthode : corrigez-le dans « Méthodes ».'
+        : 'La méthode de ce projet ne suit pas de risques.',
     );
   }
   const scope: RiskScope = selection.scope ?? 'open';
