@@ -18,6 +18,7 @@ import { launch, sandbox } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { versionLue } from './helpers/magasin';
+import { gesteDocuments } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -110,7 +111,7 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
 
   // Retour sans modification : aucune version nouvelle.
   await retour(page);
-  await page.getByRole('button', { name: 'Vérifier les fichiers modifiés' }).click();
+  await gesteDocuments(page, 'Vérifier les fichiers modifiés');
   await expect(page.getByRole('status').filter({ hasText: 'Vérification faite' })).toContainText('aucune nouvelle version enregistrée');
   await expect(doc.locator('tr[data-version="3"]')).toHaveCount(0);
 

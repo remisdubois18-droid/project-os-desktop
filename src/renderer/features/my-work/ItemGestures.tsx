@@ -11,6 +11,7 @@ import { MenuButton } from '../../components/Menu';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { useTaskGestures, type TaskGestures } from '../projects/tasks/use-task-gestures';
+import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyWorkRow } from './data';
 import { DayDialog, nextMonday } from './DayDialogs';
@@ -68,6 +69,7 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
   const [asking, setAsking] = useState(false);
   const run = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]));
   const to = (day: string) => run(() => postpone(gestures, [row], day));
+  const writable = row.p.writable?.has(row.e.id) ?? true;
   return (
     <span className="my-work-row-menu">
       <MenuButton
@@ -75,12 +77,14 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
         bare
         floating
         label={<Sign kind="more" />}
-        ariaLabel={`Actions pour ${row.e.ref} « ${row.e.title} »`}
+        ariaLabel={`Actions pour ${qualifiedRef(row.p.project, row.e.ref)} « ${row.e.title} »`}
         entries={[
           { key: 'plan', label: 'Mettre dans mon plan du jour', onSelect: () => run(() => writeMyDay('myday.plan', { day: today, targets: [{ kind: 'item', id: row.e.id }] })) },
+          ...(writable ? [
           { key: 'tomorrow', label: 'Reporter l’échéance à demain', separatorBefore: true, onSelect: () => to(addDays(today, 1)) },
           { key: 'monday', label: 'Reporter l’échéance à lundi prochain', onSelect: () => to(nextMonday(today)) },
           { key: 'choose', label: 'Choisir une autre échéance…', onSelect: () => setAsking(true) },
+          ] : []),
         ]}
       />
       {asking && <DayDialog title="Reporter l’échéance" subject={`${row.e.ref} « ${row.e.title} »`} from={today} confirm="Reporter" onPick={to} onClose={() => setAsking(false)} />}
@@ -89,9 +93,9 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
   );
 }
 
-/** Tous les retards affichés, reportés au même jour en un geste. Rien pour un seul : son menu suffit. */
+/** Les retards affichés, reportés au même jour en un geste ; dans un projet partagé, les siens seulement. Rien pour un seul : son menu suffit. */
 export function PostponeLate({ rows, today }: { rows: readonly MyWorkRow[]; today: string }) {
-  const known = rows.filter((r) => r.p.def);
+  const known = rows.filter(({ p, e }) => p.def && (!p.writable || (p.writable.has(e.id) && p.mine?.itemIds.includes(e.id))));
   return known.length > 1 ? <PostponeButton rows={known} def={known[0]!.p.def!} today={today} /> : null;
 }
 

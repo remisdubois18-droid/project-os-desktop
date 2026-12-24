@@ -25,11 +25,13 @@ export function DecisionsPage() {
   return (
     <div className="page decisions-page">
       <header className="page-header">
-        <div className="title-with-help">
-          <h1>Registre des décisions</h1>
-          <WordHelp word="registre" />
+        <div>
+          <div className="title-with-help">
+            <h1>Registre des décisions</h1>
+            <WordHelp word="registre" />
+          </div>
+          <p className="muted">Toutes les décisions de vos projets en un seul endroit : décisions, jalons prononcés et visas de documents.</p>
         </div>
-        <p className="muted">Toutes les décisions de vos projets en un seul endroit : décisions, jalons prononcés et visas de documents.</p>
       </header>
       <ErrorBanner error={reg.error} title="Registre des décisions non lu." />
       {!reg.data && !reg.error && <Spinner />}

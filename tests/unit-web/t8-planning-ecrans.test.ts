@@ -7,7 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PROVISIONAL_COLUMN_LABEL, boardMode } from '../../src/core/domain/board';
 import { intakeColumnId, withoutArchived } from '../../src/core/domain/board-archive';
-import type { Item } from '../../src/core/contracts/entities';
+import { withProjectBoards } from '../../src/core/domain/project-boards';
+import type { Item, ProjectBoard } from '../../src/core/contracts/entities';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { TimelineControls } from '../../src/renderer/features/projects/views/TimelineControls';
@@ -29,9 +30,10 @@ describe('réglages du Planning', () => {
     for (const t of ['Automatique', 'Par jour', 'Par semaine', 'Par mois', 'Aucun regroupement', 'Responsable', 'Étiquette', 'Colonne']) expect(html).toContain(t);
     expect((html.match(/checked=""/g) ?? []).length).toBe(2);
   });
-  it('un choix de plus par champ « Plusieurs personnes » (D-613)', () => {
+  it('un choix de plus par champ « Plusieurs personnes », dit sur le bouton (D-613)', () => {
     const html = render({ groupBy: 'field:equipe', peopleFields: [{ key: 'field:equipe', label: 'Participants' }] });
     expect((html.match(/type="radio"/g) ?? []).length).toBe(9);
+    expect(html).toContain('Affichage · Participants');
     expect(html).toMatch(/checked=""[^>]*\/><span>Participants/);
   });
   it('une entrée inactive reste focalisable (aria-disabled, jamais disabled), sa raison est un texte visible relié par aria-describedby, jamais un title', () => {
@@ -45,8 +47,9 @@ describe('réglages du Planning', () => {
   it('une région aria-live annonce les changements', () => {
     expect(render({ announcement: 'Échelle du temps : par jour.' })).toMatch(/role="status" aria-live="polite"[^>]*>Échelle du temps : par jour\.</);
   });
-  it('tient dans une seule ligne de réglages (une view-toolbar)', () => {
-    expect((render().match(/view-toolbar/g) ?? []).length).toBe(1);
+  it('tient sous un seul bouton « Affichage », fermé au départ, qui dit les choix faits (D-522)', () => {
+    expect(render()).toMatch(/aria-expanded="false"[^>]*>Affichage<[\s\S]*class="timeline-panel"[^>]*hidden/);
+    expect(render({ scale: 'week', groupBy: 'assignee' })).toContain('Affichage · Par semaine · Responsable');
     expect(controlsSource).not.toMatch(/\(s\)/);
   });
 });
@@ -60,14 +63,18 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
   it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui couvre les éléments du Planning = actif', () => {
     const verdicts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'timeline').map((v) => columnsSource(m, v)).map((r) => (r.ok ? 'ok' : r.reason))]));
     for (const key of ['pret.agile', 'pret.cycle_v', 'pret.hybride', 'pret.iterations_courtes', 'pret.services']) expect(verdicts[key], key).toEqual(['several']);
-    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'none'), key).toBe(true);
+    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'partial'), key).toBe(true);
   });
-  it('mode mixte ou projet sans tableau : inactif', () => {
+  it('sans tableau, avec les seuls tableaux ajoutés au projet, ou avec un tableau qui ne montre pas tous les types : chaque cas a sa raison', () => {
     const m = structuredClone(methods.find((x) => x.key === 'pret.flux')!);
     const kanban = m.views.find((v) => v.kind === 'kanban')!;
     expect(columnsSource(m, { typeKeys: kanban.typeKeys })).toMatchObject({ ok: true });
-    expect(columnsSource({ ...m, views: m.views.filter((v) => v.kind !== 'kanban') }, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
-    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'none' });
+    const bare = { ...m, views: m.views.filter((v) => v.kind !== 'kanban') };
+    expect(columnsSource(bare, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
+    const added = { id: 'b1', viewKey: 'ajoute', name: 'Suivi', typeKeys: kanban.typeKeys, labelId: null, retiredAt: null } as unknown as ProjectBoard;
+    expect(columnsSource(withProjectBoards(bare, [added]), { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'added' });
+    expect(columnsSource(m, { typeKeys: [...kanban.typeKeys, 'inconnu'] })).toEqual({ ok: false, reason: 'partial' });
+    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'partial' });
   });
 });
 

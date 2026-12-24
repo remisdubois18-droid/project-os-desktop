@@ -43,9 +43,11 @@ export function MicrosoftPlanner({ account }: { account: M365Account }) {
       <legend>Reprendre des tâches Planner comme actions d’un projet</legend>
       <p className="hint">Lecture seule : rien n’est modifié dans Planner. Aucune tâche n’entre dans le projet sans que vous l’ayez cochée, puis accepté.</p>
       {plans === null ? (
-        <Button disabled={busy} onClick={() => void run(async () => setPlans(await call('connectors.m365Plans', { id: account.id })))}>
-          Voir mes plans
-        </Button>
+        <div className="connectors-actions">
+          <Button disabled={busy} onClick={() => void run(async () => setPlans(await call('connectors.m365Plans', { id: account.id })))}>
+            Voir mes plans
+          </Button>
+        </div>
       ) : plans.length === 0 ? (
         <p className="small">Aucun plan Planner ne vous est ouvert.</p>
       ) : (
@@ -79,7 +81,7 @@ export function MicrosoftPlanner({ account }: { account: M365Account }) {
         </>
       )}
       {preview && (
-        <div aria-label="Tâches proposées" data-m365-planner-preview>
+        <div aria-label="Tâches proposées" className="connectors-form" data-m365-planner-preview>
           <p className="small">
             Plan « {preview.planTitle} » : {plural(preview.tasks.length, 'tâche', 'tâches')}, à reprendre comme « {preview.typeLabel} »
             {preview.filled.length ? ` (champs remplis : ${preview.filled.join(', ')})` : ''}.

@@ -28,11 +28,11 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: { request: Confi
       onClose={onCancel}
       footer={
         <>
-          <Button variant={request.danger === false ? 'primary' : 'danger'} onClick={onConfirm}>
-            {request.confirmLabel}
-          </Button>
           <Button onClick={onCancel} data-autofocus>
             {request.cancelLabel}
+          </Button>
+          <Button variant={request.danger === false ? 'primary' : 'danger'} onClick={onConfirm}>
+            {request.confirmLabel}
           </Button>
         </>
       }

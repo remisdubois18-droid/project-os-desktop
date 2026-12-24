@@ -28,7 +28,7 @@ export function RelatedDocuments({ doc, projectId, writable, onOpen }: { doc: Do
     const list = related.filter((r) => r.cites === cites);
     return list.length === 0 ? null : (
       <div>
-        <h4>{title}</h4>
+        <h4 className="documents-related-title">{title}</h4>
         <ul className="documents-related" data-related={cites ? 'to' : 'from'}>
           {list.map(({ link, other }) => (
             <li key={link.id}>

@@ -12,9 +12,9 @@ import { noteMethod } from '../fixtures/documents/method';
 import { writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { choisirFichier, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { autresGestes } from './helpers/autres-gestes';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { gesteDocuments } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -66,8 +66,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await autresGestes(page);
-  await page.getByRole('button', { name: 'Générer depuis une liste…' }).click();
+  await gesteDocuments(page, 'Générer depuis une liste…');
   const dialog = page.getByRole('dialog', { name: 'Générer depuis une liste' });
   await choisirFichier(dialog, list, 'open');
   const plan = dialog.locator('[data-merge-plan]');

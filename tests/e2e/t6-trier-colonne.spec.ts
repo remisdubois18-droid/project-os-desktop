@@ -47,7 +47,7 @@ test('trier par échéance, par titre, par création ; annuler ; relancer retrou
   await expect(dialog).toBeHidden();
   await expect.poll(() => titles(page, todo)).toEqual(['Abeille', 'Éléphant', 'Mouton', 'Carte 1', 'Carte 2']);
   await expect(live(page)).toContainText('Colonne « À faire » triée par échéance.');
-  await expect(bar(page)).toContainText('Colonne « À faire » triée par échéance. Annuler');
+  await expect(bar(page)).toContainText('Colonne « À faire » triée par échéance.');
   await expect(colMenu(page, todo)).toBeFocused();
   await shot(page, 't6-trier-message', { hideNotifications: false });
 

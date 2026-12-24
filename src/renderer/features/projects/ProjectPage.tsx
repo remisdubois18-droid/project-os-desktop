@@ -263,7 +263,7 @@ export function ProjectPage({
   useEffect(() => {
     if (!backToMyWork || editor !== null) return;
     setBackToMyWork(false);
-    navigate({ kind: 'my-work' });
+    navigate(screenBehind(route));
   }, [backToMyWork, editor]);
   const closeEditor = () => {
     const back = closesToMyWork(editor, returnOf.current.itemId);
@@ -432,6 +432,7 @@ export function ProjectPage({
           </div>
           <div className="project-meta">
             <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
+            {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
             {phases.data && (
@@ -441,7 +442,7 @@ export function ProjectPage({
             )}
           </div>
         </div>
-        {!copy && projectWritable(project) && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
+        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
         {announcement}
@@ -574,11 +575,17 @@ export function CreateItemGroup({
 /**
  * Retour à « Mon travail » (mandat D-288, suites-v2, S33) : les deux règles de `closeEditor`, pures pour être essayées seules.
  * `myWorkReturnOf` : l'élément dont la fermeture de la fiche ramène à « Mon travail » — celui d'une route du projet `projectId` venue de
- * « Mon travail » (`returnTo: 'my-work'`) ; `null` sans élément, sans retour ou pour un autre projet.
+ * « Mon travail », de « Toutes les tâches » ou d'« À vérifier » (`returnTo`) ; `null` sans élément, sans retour ou pour un autre projet.
  * `closesToMyWork` : la fiche fermée est-elle cet élément ? Fiche de création, autre fiche ou retour déjà consommé (`null`) : non.
  */
 export function myWorkReturnOf(route: Route, projectId: string): string | null {
-  return route.kind === 'project' && route.projectId === projectId && route.returnTo === 'my-work' ? (route.itemId ?? null) : null;
+  return route.kind === 'project' && route.projectId === projectId && route.returnTo !== undefined ? (route.itemId ?? null) : null;
+}
+
+/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
+export function screenBehind(route: Route): Route {
+  if (route.kind === 'project' && route.returnTo === 'team-review') return { kind: 'section', key: 'team', anchor: 'a-verifier' };
+  return route.kind === 'project' && route.returnTo === 'all-tasks' ? { kind: 'section', key: 'all-tasks', anchor: route.itemId } : { kind: 'my-work' };
 }
 
 export function closesToMyWork(editor: EditorTarget | null, returnItemId: string | null): boolean {

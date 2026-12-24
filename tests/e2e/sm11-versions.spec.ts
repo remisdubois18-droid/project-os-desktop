@@ -136,7 +136,10 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await page.getByRole('button', { name: 'Nouvelle version', exact: true }).click();
   await page.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode Chantiers v1\.2\.0/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Archiver ce brouillon…' }).click();
+  // Geste rare : dans le menu « … » de la barre de l'éditeur, atteint et choisi au clavier.
+  await page.getByRole('button', { name: 'Autres gestes sur ce brouillon' }).press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Archiver ce brouillon…' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toContainText('rien n’est effacé');
   await shot(page, 'sm11-03-archiver-brouillon');
   await confirmByKeyboard(page, 'Archiver le brouillon', 'Fausse piste');

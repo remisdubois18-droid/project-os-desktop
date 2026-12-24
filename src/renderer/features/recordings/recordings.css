@@ -16,7 +16,6 @@
 .recordings-notice dt { font-weight: var(--weight-strong); }
 .recordings-notice dd { margin: 0; }
 .recordings-warning { color: var(--warning); }
-.recordings-notes { margin: 0; padding-left: 18px; }
 @media (max-width: 900px) { .recordings-row { grid-template-columns: minmax(0, 1fr); } }
 .recordings-meeting-panel h3 { margin: 0; font-size: var(--size-body); }
 .recordings-live { border: 2px solid var(--danger); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }

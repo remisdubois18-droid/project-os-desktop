@@ -14,13 +14,13 @@ import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, endRef, endRefAlone, Rules, todayIso } from './shared';
 import { plural } from '../../components/text';
 import { UncountedNotice } from '../../components/UncountedNotice';
-import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
+import { hasItemRight, projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { isDefaultTiming, timingShort } from '../../../core/domain/link-timing';
 import { DependencySlipDialog } from './DependencySlipDialog';
 
 function AddDependency({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
-  const sources = ctx.items.filter((i) => !i.deletedAt);
+  const sources = ctx.items.filter((i) => !i.deletedAt && hasItemRight(ctx.project, ctx.method.definition, i.typeKey));
   const [fromId, setFromId] = useState('');
   const [query, setQuery] = useState('');
   const [toId, setToId] = useState('');

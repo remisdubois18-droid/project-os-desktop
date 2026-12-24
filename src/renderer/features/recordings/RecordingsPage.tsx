@@ -23,7 +23,7 @@ import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
-import { RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
+import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { useRunner } from '../../components/use-runner';
@@ -503,7 +503,7 @@ function AudioDeletedBadge({ rec }: { rec: RecordingSummary }) {
  */
 export function PublishedMinutesRetention() {
   return (
-    <p className="small recordings-box" data-retention="published-minutes">
+    <p className="small recordings-published" data-retention="published-minutes">
       <strong>Compte rendu publié :</strong> conservé, jamais supprimé par Project OS. Ses versions publiées sont figées.
     </p>
   );
@@ -635,6 +635,33 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
   );
 }
 
+/**
+ * Ce que les réglages font et ne font pas : une phrase visible, le reste sous « En savoir plus ». Un fichier dont la suppression
+ * est en attente (ajouté par le service après les notes fixes) reste toujours en vue.
+ */
+export function SettingsNotes({ notes }: { notes: readonly string[] }) {
+  const fixed = notes.filter((n) => RECORDING_NOTES.includes(n));
+  const pending = notes.filter((n) => !RECORDING_NOTES.includes(n));
+  const [first = '', ...others] = fixed;
+  const end = first.indexOf('. ') + 1;
+  const lead = end > 0 ? first.slice(0, end) : first;
+  const rest = end > 0 ? first.slice(end + 1) : '';
+  return (
+    <>
+      <MoreHelp lead={lead}>
+        {[rest, ...others].filter(Boolean).map((n) => (
+          <p key={n}>{n}</p>
+        ))}
+      </MoreHelp>
+      {pending.map((n) => (
+        <p key={n} className="small recordings-warning" role="status">
+          {n}
+        </p>
+      ))}
+    </>
+  );
+}
+
 export function RecordingsPage() {
   const uid = useId();
   const settings = useQuery(() => call('recordings.settings'), [], (n) => n.some((x) => x.entityKind.startsWith('recording')));
@@ -693,13 +720,8 @@ export function RecordingsPage() {
       {settings.data && (
         // D-421 : tant que la durée de conservation n'est pas choisie, la partie s'ouvre d'elle-même sur ce choix.
         <OtherActions label="Réglages : notice et conservation" testId="recordings-settings" openWhen={retentionChoicePending(settings.data.retention)}>
-        <section className="card" aria-labelledby={`${uid}-s`}>
-          <h2 id={`${uid}-s`}>Réglages</h2>
-          <ul className="small recordings-notes">
-            {settings.data.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
+        <section className="card recordings-settings" aria-label="Réglages">
+          <SettingsNotes notes={settings.data.notes} />
           <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
           <RetentionFirstChoice settings={settings.data} onSaved={() => settings.reload()} />
           {(['audio', 'transcript'] as const).map((k) => (
