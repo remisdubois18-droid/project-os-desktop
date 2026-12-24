@@ -81,8 +81,8 @@ describe('sondage ouvert : une phrase par cas', () => {
   it('projet non partagé : les phrases d’avant', () => {
     const alone = { ...view, shared: false };
     expect(m.openNotes(alone)).toEqual({ top: null, bottom: m.OTHER_STATION_NOTE });
-    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'here' })).toEqual({ top: null, bottom: m.OTHER_STATION_NOTE });
-    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'elsewhere' })).toEqual({ top: m.URN_ELSEWHERE_NOTE, bottom: m.OTHER_STATION_NOTE });
+    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'here' })).toEqual({ top: null, bottom: null });
+    expect(m.openNotes({ ...alone, mode: 'anonymous', urn: 'elsewhere' })).toEqual({ top: m.URN_ELSEWHERE_NOTE, bottom: null });
   });
 
   it('anonyme et partagé : ici, les collègues viennent voter ; ailleurs, l’écran nomme la personne qui l’a ouvert', () => {
