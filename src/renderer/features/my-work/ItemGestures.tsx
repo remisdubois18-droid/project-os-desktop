@@ -13,6 +13,7 @@ import { MenuButton } from '../../components/Menu';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { useTaskGestures, type TaskGestures } from '../projects/tasks/use-task-gestures';
+import { advanceDue, undoDue } from '../projects/views/use-due-repeat';
 import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyWorkRow } from './data';
 import { DayDialog, nextMonday } from './DayDialogs';
@@ -32,11 +33,19 @@ export function ItemCheck({ projectId, def, itemId, checkable, name, checked, on
     } finally {
       setMarking(false);
     }
+    // Une échéance qui se répète avance d'ici comme du tableau ; « Annuler » défait la case et l'avance ensemble.
+    const advance = done ? advanceDue({ projectId, def }, item.id, () => true) : Promise.resolve(null);
     const undo = () =>
-      void call('board.setDone', { itemId: item.id, done: !done }).then(
-        () => toast.success('C’est annulé.'),
-        (e: unknown) => toast.error('Rien n’a été annulé', [toApiError(e).message]),
-      );
+      void advance
+        .then(async (note) => {
+          if (!note?.run || !note.viewKey) return void (await call('board.setDone', { itemId: item.id, done: !done }));
+          return undoDue({ projectId, viewKey: note.viewKey, def }, note.run, (c) => c('board.setDone', { itemId: item.id, done: !done }));
+        })
+        .then(
+          (said) => toast.success(['C’est annulé.', said].filter(Boolean).join(' ')),
+          (e: unknown) => toast.error('Rien n’a été annulé', [refusalText(toApiError(e))]),
+        );
+    void advance.then((note) => note && toast.info(note.text));
     toast.success(doneAnnouncement(item.ref, done), { actions: [{ label: 'Annuler', run: undo }] });
     return true;
   };

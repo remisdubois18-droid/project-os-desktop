@@ -25,11 +25,18 @@ import { ItemCheck } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
 import './day-plan.css';
 
-async function putBack(t: OwnTask, day: string | null): Promise<void> {
-  const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day });
+/** Remet une tâche supprimée à sa place : `list` est le plan tel qu'il était. */
+async function putBack(t: OwnTask, l: DayLine, list: readonly DayLine[], today: string): Promise<void> {
+  const back = await writeMyDay('myday.addTask', { title: t.title, dueOn: t.dueOn, high: t.high, minutes: t.minutes, day: l.day });
   if (t.doneAt !== null) await writeMyDay('myday.setTaskDone', { id: back.id, done: true });
+  const lines = list.map((x) => ({ ...refOf(x), day: x.day, ...(x.id === l.id ? { id: back.id } : {}) }));
+  // Sans jour, l'ordre suit la création : la tâche et ses voisines prennent une place dans le plan pour garder la leur.
+  const loose = l.day === null && l.dueOn !== null && l.dueOn <= today ? lines.filter((x) => x.day === null) : [];
+  if (loose.length > 1) await writeMyDay('myday.plan', { day: today, targets: loose.map(refOf) });
+  const placed = lines.filter((x) => x.day !== null || loose.includes(x));
+  if (placed.length > 1) await writeMyDay('myday.order', { targets: placed.map(refOf) });
 }
-const refOf = (l: DayLine) => ({ kind: l.kind, id: l.id });
+const refOf = (l: Pick<DayLine, 'kind' | 'id'>) => ({ kind: l.kind, id: l.id });
 
 export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
   const { today } = work;
@@ -50,10 +57,10 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
       await writeMyDay('myday.order', { targets: next.map(refOf) });
     }, 'L’ordre n’a pas changé');
   };
-  const remove = (l: DayLine) =>
+  const remove = (l: DayLine, list: readonly DayLine[]) =>
     act(async () => {
       const t = await writeMyDay('myday.removeTask', { id: l.id });
-      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(() => putBack(t, l.day), 'La tâche n’est pas revenue') }] });
+      toast.success(`« ${t.title} » est supprimée.`, { actions: [{ label: 'Annuler', run: () => act(() => putBack(t, l, list, today), 'La tâche n’est pas revenue') }] });
     }, 'Rien n’a été supprimé');
 
   const entriesOf = (l: DayLine, list: readonly DayLine[], inPlan: boolean): MenuEntry[] => {
@@ -66,8 +73,9 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
       ...(inPlan && at > 0 ? [{ key: 'up', label: 'Monter', separatorBefore: true, onSelect: () => order(reordered(list, l.id, list[at - 1]!.id)) }] : []),
       ...(inPlan && at < list.length - 1 ? [{ key: 'down', label: 'Descendre', separatorBefore: at === 0, onSelect: () => order(reordered(list, l.id, list[at + 1]!.id)) }] : []),
       ...(l.own ? [{ key: 'edit', label: 'Modifier…', separatorBefore: true, onSelect: () => setEditing(l) }] : []),
-      ...(l.day !== null ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: () => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé') }] : []),
-      ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: () => remove(l) }] : []),
+      // À son échéance, une tâche personnelle revient d'elle-même dans le plan : la retirer ne ferait rien, « Faire demain » la déplace.
+      ...(l.day !== null && !(l.own && inPlan && l.dueOn !== null && l.dueOn <= today) ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: () => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé') }] : []),
+      ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: () => remove(l, list) }] : []),
     ];
   };
   const row = (l: DayLine, list: readonly DayLine[], inPlan: boolean): ReactNode => {

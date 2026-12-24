@@ -57,6 +57,7 @@ import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
 import { ItemTimeSection } from './time/ItemTimeSection';
+import { RepeatNotice } from './status-repeat/RepeatNotice';
 import { TimerNotice } from './time/StopTimer';
 import { Sign } from '../../components/icons';
 import { ItemProgressSection } from './ItemProgressSection';
@@ -1034,6 +1035,7 @@ export function ItemEditor({
     {removing !== null && item && (
       <ConfirmDialog request={{ title: 'Supprimer cet élément ?', message: removing, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
         <TimerNotice scope={{ itemIds: [item.id] }} once="l’élément supprimé" />
+        <RepeatNotice projectId={projectId} itemIds={[item.id]} />
       </ConfirmDialog>
     )}
     {confirmExit && (

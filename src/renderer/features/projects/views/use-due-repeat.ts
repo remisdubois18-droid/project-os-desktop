@@ -10,7 +10,7 @@ import type { AutomationState, RunRecord } from '../../../../core/contracts/api/
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import type { Item } from '../../../../core/contracts/entities';
-import { call, toApiError } from '../../../api/client';
+import { ApiError, call, toApiError } from '../../../api/client';
 import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall } from './automation-due';
 import { inOneLot } from './one-lot';
@@ -23,6 +23,8 @@ export interface DueNote {
   text: string;
   /** Exécution qu'on peut annuler tout de suite. */
   run: RunRecord | null;
+  /** Tableau de la répétition : l'annulation s'y range. */
+  viewKey?: string;
 }
 
 export interface DueRepeatUi {
@@ -57,12 +59,31 @@ export async function advanceDue(cur: { projectId: string; def: MethodDefinition
     if (!out.started) return { text: dueRefused(out.refusal ?? 'l’avance n’a pas pu démarrer.'), run: null };
     const lent = out.failures.some((f) => f.reason === LENT_REASON);
     const off = dueOffNote(ctx, out.next, out.nextDue);
-    if (out.status === 'done' && out.reused) return { text: dueReused(out.next!.ref, out.archived), run: out.run };
-    if (out.status === 'done') return { text: dueAdvanced(out.nextDue!, out.skipped, out.archived, off, out.counted ? { every: repeat.every, origin: out.counted.origin } : undefined), run: out.run };
-    return { text: lent ? dueLentRefused : duePartial(out.next ? out.nextDue : null, out.failures[0]?.message ?? 'une étape a échoué.', out.archived, off), run: out.run && out.next ? out.run : null };
+    if (out.status === 'done' && out.reused) return { text: dueReused(out.next!.ref, out.archived), run: out.run, viewKey: repeat.viewKey };
+    if (out.status === 'done') return { text: dueAdvanced(out.nextDue!, out.skipped, out.archived, off, out.counted ? { every: repeat.every, origin: out.counted.origin } : undefined), run: out.run, viewKey: repeat.viewKey };
+    return { text: lent ? dueLentRefused : duePartial(out.next ? out.nextDue : null, out.failures[0]?.message ?? 'une étape a échoué.', out.archived, off), run: out.run && out.next ? out.run : null, viewKey: repeat.viewKey };
   } catch (e) {
     return { text: dueRefused(toApiError(e).message), run: null };
   }
+}
+
+/**
+ * Défait une avance et rend la phrase à dire ; un refus lève. `also` : ce que le même geste avait écrit d'autre (la case « Terminé » cochée hors du
+ * tableau), défait dans le même lot, donc jamais à moitié.
+ */
+export async function undoDue(cur: { projectId: string; viewKey: string; def: MethodDefinition }, run: RunRecord, also?: (c: DueCall) => Promise<unknown>): Promise<string> {
+  const pinned: DueCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  const scope = await readScreenScope();
+  const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
+  const fresh = state.runs.find((x) => x.id === run.id) ?? run;
+  const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', withoutTemplates: true });
+  const out = await inOneLot(async (c) => {
+    const undone = await undoDueRun(c, { ctx, run: fresh, state });
+    if (undone.failure) throw new ApiError('CONFLICT', undone.failure);
+    await also?.(c);
+    return undone;
+  });
+  return out.kept.length === 0 ? dueUndone(out.restored) : dueUndoPartial(out.restored, out.kept.map((k) => `${k.ref} : ${k.why}`).join(' ; '));
 }
 
 export function useDueRepeat(a: { projectId: string; viewKey: string; def: MethodDefinition; skip: boolean; writable: boolean }): DueRepeatUi {
@@ -104,14 +125,7 @@ export function useDueRepeat(a: { projectId: string; viewKey: string; def: Metho
     if (!run) return;
     setBusy(true);
     try {
-      const pinned: DueCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
-      const scope = await readScreenScope();
-      const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
-      const fresh = state.runs.find((x) => x.id === run.id) ?? run;
-      const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', withoutTemplates: true });
-      const out = await inOneLot((c) => undoDueRun(c, { ctx, run: fresh, state }));
-      if (out.failure) setNote({ text: out.failure, run: null });
-      else setNote({ text: out.kept.length === 0 ? dueUndone(out.restored) : dueUndoPartial(out.restored, out.kept.map((k) => `${k.ref} : ${k.why}`).join(' ; ')), run: null });
+      setNote({ text: await undoDue(cur, run), run: null });
     } catch (e) {
       setNote({ text: toApiError(e).message, run: null });
     } finally {
