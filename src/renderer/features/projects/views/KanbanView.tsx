@@ -86,7 +86,7 @@ import { KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus } from './use-board-menus';
 import { startDisplay } from '../../../../core/domain/view-start';
-import { useViewCondition } from './use-view-condition';
+import { useViewCondition, viewStartFields } from './use-view-condition';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
 import { intakeColumnId, withoutArchived } from '../../../../core/domain/board-archive';
 import { ArchiveUndoBar } from './KanbanArchivePanel';
@@ -619,7 +619,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const quickAddInCell = (cell: GridCell) => {
     const col = shownColumns.find((c) => c.key === (columnsAxis ? intakeKey : cell.column)) ?? (columnsAxis ? shownColumns[0] : undefined);
     if (!grid || !col || readOnly || !createHere(col.key)) return null;
-    const changes = (typeKey: string) => changesBetween(grid, { id: '', typeKey, fields: {}, phase: ctx.project.currentPhase }, startCell(grid, typeKey), cell, axisCtx);
+    const changes = (typeKey: string) => changesBetween(grid, { id: '', typeKey, fields: viewStartFields(ctx, view, typeKey), phase: ctx.project.currentPhase }, startCell(grid, typeKey), cell, axisCtx);
     const typeKeys = view.typeKeys.filter((k) => changes(k).ok);
     if (typeKeys.length === 0) return null;
     return { ...quickAddOf(col), stateLabel: cellLabel(grid, cell), group: { cell: cell.key, typeKeys, changes } };

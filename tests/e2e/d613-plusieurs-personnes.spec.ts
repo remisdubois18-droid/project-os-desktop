@@ -38,7 +38,7 @@ test('D-613 : plusieurs personnes', async () => {
     ...draft.definition,
     workflows,
     objectTypes: objectTypes.map(({ rollups: _r, ...t }) => (t.key === 'action' ? { ...t, fields: [{ key: 'participants', label: 'Participants', type: 'text' }] } : t)),
-    views: [{ key: 'toutes', label: 'Toutes', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'participants'] }],
+    views: [{ key: 'toutes', label: 'Toutes', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'participants'] }, { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['action'] }],
   };
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
 
@@ -99,5 +99,35 @@ test('D-613 : plusieurs personnes', async () => {
   await expect.poll(cites).toEqual(['Sam Petit', 'Alex Durand']);
   await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).last().click();
   await expect(page.locator('.view-list')).toContainText('Sam Petit, Alex Durand');
+
+  // Liste regroupée : l'élément est sous chacune de ses personnes.
+  await page.getByRole('button', { name: 'Affichage…' }).click();
+  await page.getByLabel('Regrouper par').selectOption({ label: 'Participants' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).last().click();
+  await expect(page.locator('.view-list').getByRole('button', { name: 'Atelier' })).toHaveCount(2);
+  await shot(page, 'd613-03-liste-regroupee');
+
+  // Kanban en lignes : au clavier, la carte passe de Sam à la personne suivante et garde les autres.
+  await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Bilan', fields: { participants: ['Zoe Martin'] } });
+  await ongletProjet(page, 'Tableau', { exact: true });
+  await page.getByTestId('kanban-display-open').click();
+  const fenetre = page.getByRole('dialog', { name: 'Affichage du tableau' });
+  await fenetre.getByTestId('kanban-display-lanes').selectOption({ label: 'Participants' });
+  await fenetre.getByRole('button', { name: 'Fermer' }).last().click();
+  const dans = (nom: string) => page.getByRole('group', { name: nom, exact: true }).locator('.kanban-card', { hasText: 'Atelier' });
+  await expect(dans('Alex Durand')).toHaveCount(1);
+  await expect(page.getByText('Une carte qui cite plusieurs personnes paraît dans plusieurs lignes.')).toBeVisible();
+  await shot(page, 'd613-04-kanban');
+  await dans('Sam Petit').locator('.kanban-card-open').focus();
+  await page.keyboard.press('Alt+Shift+ArrowDown');
+  await expect.poll(cites).toEqual(['Zoe Martin', 'Alex Durand']);
+  await expect(dans('Zoe Martin').locator('.kanban-card-open')).toBeFocused();
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect.poll(cites).toEqual(['Sam Petit', 'Alex Durand']);
+  // Une carte créée dans une ligne cite la personne de cette ligne.
+  await page.getByRole('group', { name: 'Zoe Martin', exact: true }).getByRole('button', { name: /Ajouter une carte/ }).first().click();
+  await page.keyboard.type('Relecture');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: project.id })).find((i) => i.title === 'Relecture')?.fields.participants).toEqual(['Zoe Martin']);
   await app.close();
 });
