@@ -1,0 +1,14 @@
+@layer ecrans {
+/* D-595, D-596 : conditions d'un champ, listes dépendantes, champs demandés et mis à jour par un changement de statut. */
+.studio-when > p, .studio-dependent > p { margin: 2px 0; }
+.studio-when > .studio-conditions { margin: 0 0 6px 22px; padding-top: 0; border-top: 0; }
+.studio-when .studio-subtitle { display: none; }
+.studio-when > p { margin-left: 22px; }
+.studio-row .checkbox { white-space: nowrap; }
+.studio-dependent { display: grid; gap: 8px; justify-items: start; }
+.studio-parents .checkbox-group { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.studio-row-name { min-width: 160px; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.studio-effect { flex-wrap: wrap; }
+.studio-effect .field-input, .studio-effect input[type='text'], .studio-effect input[type='number'] { max-width: 240px; }
+.studio-option-retired input:not([type='checkbox']) { text-decoration: line-through; }
+}
