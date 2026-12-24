@@ -18,7 +18,7 @@ Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du proj
 | **Risques et décisions** | Suivre les risques, les décisions et les changements. | **RAID**, **Registre des décisions**, **Impacts et fins réelles**, **Changements** |
 | **Réunions et communication** | Préparer les réunions et informer. | **Réunions** (la liste des réunions de la méthode, **Registre des réunions**, y est un onglet), **Parties prenantes**, **Communications**, **Sondages** |
 | **Budget et achats** | Suivre l’argent prévu, commandé et payé. | **Budget**, **Marchés et achats** |
-| **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Schémas**, **Recette**, **Imports**, **Mises en production** |
+| **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Suivi des livrables** (si la méthode a des livrables), **Schémas**, **Recette**, **Imports**, **Mises en production** |
 | **Fiche projet** | Décrire le projet et retrouver son historique. | **Fiche projet**, **Historique**, **Assistant IA**, **Connecteurs**, **Éléments supprimés** |
 
 **Seul le volet ouvert montre ses rubriques**, juste sous son nom : dans **Planning**, on ne voit que ce qui touche au

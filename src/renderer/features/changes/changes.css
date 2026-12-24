@@ -18,4 +18,13 @@
 .changes-saving-choices { border: 0; padding: 0; margin: 0.5rem 0; }
 .changes-saving-choices legend { padding: 0; font-weight: var(--weight-strong); }
 .changes-saving-choices p { margin: 0.25rem 0; }
+/* D-573 : urgence, réponse attendue, qui décide, actions. */
+.changes-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.changes-tools .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.changes-tools .form-field label { margin: 0; }
+.changes-tools select { width: auto; }
+.changes-totals { margin: var(--space-2) 0 var(--space-3); }
+.changes-totals > summary { cursor: pointer; color: var(--text-2); font-size: var(--size-small); }
+.changes-signs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
+.changes-signs:empty { display: none; }
 }

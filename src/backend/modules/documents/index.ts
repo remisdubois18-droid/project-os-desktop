@@ -48,6 +48,7 @@ import { exportTimeline } from './timeline-pdf';
 import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
+import { exportRegister } from './export-register';
 import { exportPortfolio } from './bao16-portfolio';
 import { exportMethodSheet } from './method-sheet';
 import { exportSheet } from './portfolio-sheets';
@@ -291,6 +292,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.exportDashboard': (p) => exportDashboard(ctx, p),
     'documents.exportPortfolio': (p) => exportPortfolio(ctx, p),
     'documents.exportMethod': (p) => exportMethodSheet(ctx, p),
+    'documents.exportRegister': (p) => exportRegister(ctx, p),
     'documents.exportSheet': (p) => exportSheet(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),

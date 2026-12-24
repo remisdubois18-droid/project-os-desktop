@@ -17,7 +17,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import type { ModuleDeadline } from '../reminders/module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from '../reminders/work';
 import { resolveRisksConfig } from '../risks/config';
-import { cellScore, levelOf, optionOf, scale } from '../risks/register';
+import { cellScore, isOpportunity, levelOf, optionOf, scale } from '../risks/register';
 import { resolveRaidConfig, type RaidConfig, type RaidRiskReviewConfig } from './config';
 import { isOpenRow } from './overview';
 
@@ -39,6 +39,7 @@ export function residualOf(def: MethodDefinition, risks: RisksConfig, review: Ra
   const type = findType(def, item.typeKey);
   const cfg = risks.types.find((t) => t.typeKey === review.typeKey);
   if (!type || !cfg) return NONE;
+  if (isOpportunity(cfg, item.fields)) return NONE;
   const fieldOf = (k: string) => type.fields.find((f) => f.key === k);
   const p = optionOf(scale(fieldOf(cfg.probabilityField)), item.fields[review.residualProbabilityField]);
   const i = optionOf(scale(fieldOf(cfg.impactField)), item.fields[review.residualImpactField]);
@@ -49,6 +50,18 @@ export function residualOf(def: MethodDefinition, risks: RisksConfig, review: Ra
     return { status: stored ? 'no-formula' : 'unrated', probability: p, impact: i, score: null, level: null };
   }
   return { status: 'rated', probability: p, impact: i, score, level: levelOf(risks.levels, score) };
+}
+
+/** D-570 : options de probabilité et d'impact après traitement, par risque ; seulement les risques dont les deux sont saisies. */
+export function residualPlaces(raid: RaidConfig | null, items: readonly Item[]): Map<string, { probability: string; impact: string }> {
+  const out = new Map<string, { probability: string; impact: string }>();
+  for (const it of items) {
+    const cfg = raid?.riskReviews?.find((r) => r.typeKey === it.typeKey);
+    const probability = cfg?.residualProbabilityField ? it.fields[cfg.residualProbabilityField] : undefined;
+    const impact = cfg?.residualImpactField ? it.fields[cfg.residualImpactField] : undefined;
+    if (typeof probability === 'string' && typeof impact === 'string') out.set(it.id, { probability, impact });
+  }
+  return out;
 }
 
 /** Texte du résiduel tel que l'écran l'écrit. */

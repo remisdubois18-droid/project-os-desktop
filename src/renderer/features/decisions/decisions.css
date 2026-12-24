@@ -9,4 +9,12 @@
 .decision-register-actions { display: flex; gap: var(--space-2); margin-left: auto; padding-bottom: 2px; }
 .decision-register-why { max-width: 28rem; }
 .decision-register-table td { vertical-align: top; }
+/* D-572 : ce qui presse, remplacement, options et conséquences. */
+.decision-signs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); }
+.decision-signs:empty { display: none; }
+.decision-details > summary { cursor: pointer; color: var(--text-2); font-size: var(--size-small); }
+.decision-details dl { margin: var(--space-2) 0; }
+.decision-details dt { color: var(--muted); font-size: var(--size-small); }
+.decision-details dd { margin: 0 0 var(--space-2); white-space: pre-line; }
+.decision-gestures { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 }
