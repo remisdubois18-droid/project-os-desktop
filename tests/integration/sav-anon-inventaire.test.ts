@@ -309,6 +309,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     rev: REV,
     created_at: DATE,
     updated_at: DATE,
+    removed_at: DATE,
   },
   // D-602 : rappels posés par la personne (`note` : retirée de l'export, constante de l'aide).
   personal_reminders: {

@@ -2,17 +2,17 @@
  * Fenêtre d'un automatisme (D-603) : « Quand », « Seulement si », « Alors », en listes à choix. La phrase entière se lit en bas pendant la
  * saisie. Seuls les choix permis par le type d'élément sont proposés ; le service contrôle tout de nouveau.
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FLOW_ACTIONS_MAX, FLOW_CONDITIONS_MAX, FLOW_DAYS_MAX, FLOW_NAME_MAX, FLOW_TEXT_MAX, FLOW_TITLE_MAX, type FlowAction, type FlowCondition, type FlowSpec } from '../../../core/contracts/api/flows';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { creatableTypes, dateFields, decidedByPeople, flowSentence, hasDue, personFields, valueFields, watchableFields } from '../../../core/domain/flows';
+import { creatableTypes, dateFields, decidedByPeople, flowSentence, hasDue, personFields, triggerFields, valueFields, watchableFields } from '../../../core/domain/flows';
 import { findType } from '../../../core/domain/method-model';
 import { FieldInput } from '../../components/FieldInput';
 import { Sign } from '../../components/icons';
 import { usePeople } from '../../components/people-context';
 import { PersonInput } from '../../components/PersonInput';
-import { Button, FormField, Modal } from '../../components/ui';
+import { Button, ConfirmClose, FormField, Modal } from '../../components/ui';
 import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, newTrigger, startValue, statesOf, triggerChoices, withType, type Choice } from './flow-draft';
 
 const PICK = 'Choisir…';
@@ -157,7 +157,20 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
   const [spec, setSpec] = useState(start.spec);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
   const type = findType(def, spec.typeKey);
+  const changed = name !== start.name || JSON.stringify(spec) !== JSON.stringify(start.spec);
+  const close = () => (changed ? setLeaving(true) : onClose());
+  // Une ligne ajoutée reçoit le focus ; une ligne retirée le rend à la précédente, sinon au bouton d'ajout de sa partie.
+  const [moved, setMoved] = useState<{ part: 'only' | 'then'; line: number } | null>(null);
+  useEffect(() => {
+    if (!moved) return;
+    const part = body.current?.querySelector(`[data-part="${moved.part}"]`);
+    const line = part?.querySelectorAll('.flow-line')[moved.line]?.querySelector<HTMLElement>('select');
+    (line ?? part?.querySelector<HTMLElement>('[data-add]'))?.focus();
+    setMoved(null);
+  }, [moved]);
   const patch = (p: Partial<FlowSpec>) => {
     setError('');
     setSpec((s) => ({ ...s, ...p }));
@@ -179,17 +192,17 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
     <Modal
       title={isNew ? 'Nouvel automatisme' : 'Modifier l’automatisme'}
       wide
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={close}>Annuler</Button>
           <Button variant="primary" disabled={busy} onClick={() => void submit()}>
             Enregistrer
           </Button>
         </>
       }
     >
-      <div className="flow-editor">
+      <div className="flow-editor" ref={body}>
         <section className="flow-step" aria-labelledby={`${id}-when`}>
           <h3 id={`${id}-when`}>Quand</h3>
           <div className="flow-line-fields">
@@ -207,7 +220,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
                     onChange={(k) => patch({ when: { kind: 'state', to: k === 'any:' ? null : k } })}
                   />
                 )}
-                {when.kind === 'field' && <Pick label="Champ suivi" value={when.field} options={watchableFields(type)} onChange={(field) => patch({ when: { kind: 'field', field } })} />}
+                {when.kind === 'field' && <Pick label="Champ suivi" value={when.field} options={triggerFields(type)} onChange={(field) => patch({ when: { kind: 'field', field } })} />}
                 {when.kind === 'due' && <DueWhen days={when.days} onChange={(days) => patch({ when: { kind: 'due', days } })} />}
               </>
             )}
@@ -215,14 +228,14 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
         </section>
         {type && (
           <>
-            <section className="flow-step" aria-labelledby={`${id}-only`}>
+            <section className="flow-step" aria-labelledby={`${id}-only`} data-part="only">
               <h3 id={`${id}-only`}>Seulement si</h3>
               {spec.only.length > 0 && (
                 <ul className="flow-lines">
                   {spec.only.map((c, i) => {
                     const put = (next: FlowCondition | null) => patch({ only: next ? spec.only.map((x, j) => (j === i ? next : x)) : spec.only.filter((_, j) => j !== i) });
                     return (
-                      <Line key={i} onRemove={() => put(null)} removeLabel={`Retirer la condition ${i + 1}`}>
+                      <Line key={i} onRemove={() => { put(null); setMoved({ part: 'only', line: Math.max(0, i - 1) }); }} removeLabel={`Retirer la condition ${i + 1}`}>
                         <Pick label={`Condition ${i + 1}`} value={c.kind} options={asOptions(conditionChoices(def, type))} onChange={(k) => put(newCondition(k as FlowCondition['kind'], type))} />
                         <ConditionFields c={c} def={def} type={type} onChange={put} />
                       </Line>
@@ -231,19 +244,19 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
                 </ul>
               )}
               {spec.only.length < FLOW_CONDITIONS_MAX && conditionChoices(def, type).length > 0 && (
-                <Button size="sm" variant="ghost" onClick={() => patch({ only: [...spec.only, newCondition(conditionChoices(def, type)[0]!.kind, type)] })}>
+                <Button size="sm" variant="ghost" data-add="" onClick={() => { patch({ only: [...spec.only, newCondition(conditionChoices(def, type)[0]!.kind, type)] }); setMoved({ part: 'only', line: spec.only.length }); }}>
                   Ajouter une condition
                 </Button>
               )}
             </section>
-            <section className="flow-step" aria-labelledby={`${id}-then`}>
+            <section className="flow-step" aria-labelledby={`${id}-then`} data-part="then">
               <h3 id={`${id}-then`}>Alors</h3>
-              {decidedByPeople(type) && <p className="small muted">Le statut et les valeurs de ce type d’élément se changent à la main.</p>}
+              {decidedByPeople(type) && <p className="small muted">Le statut et les champs de ce type d’élément se changent à la main.</p>}
               <ul className="flow-lines">
                 {spec.then.map((a, i) => {
                   const put = (next: FlowAction | null) => patch({ then: next ? spec.then.map((x, j) => (j === i ? next : x)) : spec.then.filter((_, j) => j !== i) });
                   return (
-                    <Line key={i} onRemove={spec.then.length > 1 ? () => put(null) : undefined} removeLabel={`Retirer l’action ${i + 1}`}>
+                    <Line key={i} onRemove={spec.then.length > 1 ? () => { put(null); setMoved({ part: 'then', line: Math.max(0, i - 1) }); } : undefined} removeLabel={`Retirer l’action ${i + 1}`}>
                       <Pick label={`Action ${i + 1}`} value={a.kind} options={asOptions(actionChoices(def, type))} onChange={(k) => put(newAction(k as FlowAction['kind'], def, type))} />
                       <ActionFields a={a} def={def} type={type} onChange={put} />
                     </Line>
@@ -251,7 +264,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
                 })}
               </ul>
               {spec.then.length < FLOW_ACTIONS_MAX && (
-                <Button size="sm" variant="ghost" onClick={() => patch({ then: [...spec.then, newAction('remind', def, type)] })}>
+                <Button size="sm" variant="ghost" data-add="" onClick={() => { patch({ then: [...spec.then, newAction('remind', def, type)] }); setMoved({ part: 'then', line: spec.then.length }); }}>
                   Ajouter une action
                 </Button>
               )}
@@ -273,6 +286,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
           </p>
         )}
       </div>
+      {leaving && <ConfirmClose onContinue={() => setLeaving(false)} onDiscard={onClose} />}
     </Modal>
   );
 }

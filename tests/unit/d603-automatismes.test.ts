@@ -16,7 +16,8 @@ describe('échéance', () => {
     [-3, '2026-05-10', '2026-05-06', '2026-05-01', false],
     [-3, '2026-05-10', '2026-05-07', '2026-05-01', true],
     [-3, '2026-05-10', '2026-05-09', '2026-05-09', true], // réglé après le seuil, échéance encore à venir
-    [-3, '2026-05-10', '2026-05-11', '2026-05-11', false], // déjà passée quand il a été réglé
+    [-3, '2026-05-10', '2026-05-11', '2026-05-01', false], // échéance passée : « avant » n'a plus de sens
+    [0, '2026-05-10', '2026-05-12', '2026-05-01', true], // application fermée ce jour-là
     [0, '2026-05-10', '2026-05-10', '2026-05-10', true],
     [1, '2026-05-10', '2026-05-15', '2026-05-01', true], // application fermée ce jour-là
     [1, '2026-05-10', '2026-05-15', '2026-05-15', false],
@@ -46,8 +47,11 @@ describe('ce qu’un automatisme peut citer', () => {
     const spec: FlowSpec = { ...newSpec(decision.key), then: [{ kind: 'state', to: 'x' }] };
     expect(decidedByPeople(decision)).toBe(true);
     expect(flowProblem(spec, def)).toBe(BY_HAND);
-    expect(actionChoices(def, decision).map((c) => c.kind)).not.toContain('state');
-    expect(actionChoices(def, decision).map((c) => c.kind)).not.toContain('value');
+    expect(actionChoices(def, decision).map((c) => c.kind)).toEqual(['remind', 'comment', 'create']);
+  });
+  it('un texte long, enregistré pendant la frappe, ne déclenche rien', () => {
+    const long = action.fields.find((f) => f.type === 'longtext')!;
+    expect(flowProblem({ ...base, when: { kind: 'field', field: long.key } }, def)).not.toBeNull();
   });
   it('une condition se vérifie dans les deux sens', () => {
     const item = { state: 'a', fields: { responsable: 'Nadia', vide: null } };

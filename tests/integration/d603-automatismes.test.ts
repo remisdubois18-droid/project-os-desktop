@@ -1,10 +1,11 @@
 /** D-603 : automatismes d'un projet sur l'API réelle (déclencheurs, conditions, gestes, échec sans perte, plafond, pause, échéances). */
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowSpec } from '../../src/core/contracts/api/flows';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
 import { FLOW_CAP } from '../../src/core/domain/flows';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
+import { AUTO_REMINDERS_MAX } from '../../src/core/reminders/personal';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -185,5 +186,57 @@ describe('D-603 — automatismes d’un projet', () => {
     expect(await app.call('flow.runDue', {})).toEqual({ done: 1, failed: 0 });
     const { tables } = collectProject(app.requireSession().db, app.modules, p.id);
     for (const name of ['flows', 'flow_runs', 'flow_due']) expect(tables.find((t) => t.name === name)?.rows, name).toHaveLength(1);
+  });
+
+  it('suppression annulée : même automatisme, rien n’est refait, même s’il est « à corriger »', async () => {
+    const { app, p, regle, action, etat } = await monde();
+    const f = (await regle({ when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: '{titre}' }] })).flows[0]!;
+    await action('Demain', { echeance: addDays(today, 1) });
+    await app.call('flow.runDue', {});
+    await app.call('flow.remove', { projectId: p.id, id: f.id, rev: f.rev });
+    await app.call('flow.restore', { projectId: p.id, id: f.id });
+    expect((await etat()).flows.map((x) => x.id)).toEqual([f.id]);
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    app.requireSession().db.run("UPDATE flows SET spec = replace(spec, '\"action\"', '\"disparu\"')");
+    const casse = (await etat()).flows[0]!;
+    expect(casse.problem).not.toBeNull();
+    await app.call('flow.remove', { projectId: p.id, id: f.id, rev: casse.rev });
+    expect((await app.call('flow.restore', { projectId: p.id, id: f.id })).flows).toHaveLength(1);
+  });
+
+  it('un élément abîmé n’arrête ni les autres échéances, ni le geste de la personne', async () => {
+    const { app, regle, action, lire, vers, etat } = await monde();
+    await regle({ when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: '{titre}' }] });
+    const parent = await action('Parent', { echeance: addDays(today, 1) });
+    const enfant = await action('Enfant', { echeance: addDays(today, 1) }, { parentId: parent.id });
+    app.requireSession().db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ echeance: addDays(today, 1), priorite: 12 }), parent.id);
+    await expect(lire(parent.id)).rejects.toThrow();
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 1, failed: 1 });
+    // L'échec n'est pas retenté le jour même.
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    await regle({ when: { kind: 'children' }, then: [{ kind: 'comment', text: 'Tout est fini' }] });
+    expect((await vers(enfant.id, 'en_cours', 'terminee')).state).toBe('terminee');
+    expect((await etat()).runs[0]).toMatchObject({ itemId: enfant.id, status: 'failed' });
+  });
+
+  it('des milliers d’éléments sans échéance due se vérifient vite', async () => {
+    const { app, p, regle } = await monde();
+    await regle({ when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: '{titre}' }] });
+    const s = app.requireSession();
+    s.tx(() => { for (let i = 0; i < 1000; i += 1) s.items.create({ projectId: p.id, typeKey: 'action', title: `Action ${i}`, fields: { echeance: '2099-01-01' } }); });
+    const lus = vi.spyOn(s.items, 'get');
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    expect(lus).not.toHaveBeenCalled();
+  });
+
+  it('les rappels automatiques laissent de la place à ceux de la personne', async () => {
+    const { app, regle, action, etat } = await monde();
+    await regle({ when: { kind: 'created' }, then: [{ kind: 'remind', text: '{titre}' }] });
+    const s = app.requireSession();
+    const a = await action('Première');
+    for (let i = 1; i < AUTO_REMINDERS_MAX; i += 1) s.db.run("INSERT INTO personal_reminders (id, project_id, item_id, note, remind_at, days_before, time_of_day, notified_for, rev, created_at, updated_at) SELECT ?, project_id, item_id, note, remind_at, days_before, time_of_day, notified_for, rev, created_at, updated_at FROM personal_reminders WHERE item_id = ? LIMIT 1", `copie-${i}`, a.id);
+    await action('De trop');
+    expect((await etat()).runs.map((r) => r.status).sort()).toEqual(['done', 'failed']);
+    await app.call('reminder.create', { itemId: null, note: 'Le mien', when: { kind: 'at', at: '2099-01-01T08:00:00.000Z' } });
   });
 });

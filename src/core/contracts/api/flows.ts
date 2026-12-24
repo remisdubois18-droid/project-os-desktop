@@ -101,6 +101,8 @@ export const flowsParams = {
   'flow.save': z.strictObject({ projectId: id, id: id.optional(), rev: revSchema.optional(), name: z.string().trim().max(FLOW_NAME_MAX), spec: FlowSpecSchema, enabled: z.boolean().optional() }),
   'flow.setEnabled': z.strictObject({ projectId: id, id, rev: revSchema, enabled: z.boolean() }),
   'flow.remove': z.strictObject({ projectId: id, id, rev: revSchema }),
+  /** Annule une suppression récente : tel qu'il était, échéances déjà traitées comprises. */
+  'flow.restore': z.strictObject({ projectId: id, id }),
   /** Automatismes d'échéance de tous les projets en cours, au jour du poste : une fois par élément et par échéance. */
   'flow.runDue': z.strictObject({}).default({}),
 };
@@ -110,6 +112,7 @@ export interface FlowsResults {
   'flow.save': FlowsState;
   'flow.setEnabled': FlowsState;
   'flow.remove': FlowsState;
+  'flow.restore': FlowsState;
   'flow.runDue': { done: number; failed: number };
 }
 

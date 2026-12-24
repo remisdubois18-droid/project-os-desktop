@@ -5,6 +5,7 @@
 import type { RemindersApi } from '../../../core/contracts/api';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { AUTO_REMINDERS_MAX } from '../../../core/reminders/personal';
 import { remindersMigrations } from './migrations';
 import { RemindersService } from './service';
 
@@ -27,6 +28,6 @@ export const remindersModule: BackendModule = {
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'personal_reminders', 'item_id', itemIds)),
   purgeProjectData: (session, projectId) => session.db.run('DELETE FROM personal_reminders WHERE project_id = ?', projectId).changes,
   /** Geste « me prévenir » des automatismes (D-603) : un rappel dont l'heure est venue. */
-  itemGestures: { remind: (session, e) => void new RemindersService(session).create({ itemId: e.itemId, note: e.text, when: { kind: 'at', at: session.now() } }) },
+  itemGestures: { remind: (session, e) => void new RemindersService(session).create({ itemId: e.itemId, note: e.text, when: { kind: 'at', at: session.now() } }, AUTO_REMINDERS_MAX) },
   replication: { stationTables: ['personal_reminders'] },
 };

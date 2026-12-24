@@ -54,6 +54,10 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await fen.getByLabel('Ce qui arrive').selectOption({ label: 'son statut change' });
     await fen.getByLabel('Action 1').selectOption({ label: 'créer un élément' });
     await fen.getByRole('button', { name: 'Ajouter une condition' }).click();
+    await expect(fen.getByLabel('Condition 1', { exact: true })).toBeFocused();
+    // Une saisie commencée ne se perd pas sans question.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Continuer la saisie' }).click();
     await fen.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(fen.getByRole('alert')).toContainText('Complétez chaque ligne');
     await fen.getByLabel('Statut', { exact: true }).selectOption({ index: 1 });
@@ -83,6 +87,7 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     const premier = ecran.locator('[data-flow]').first();
     await premier.getByRole('switch').click();
     await expect(premier.getByRole('switch')).not.toBeChecked();
+    await expect(premier.getByRole('switch')).toBeFocused();
     const seconde = (await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Sans échéance', fields: {} })) as { fields: Record<string, unknown> };
     expect(seconde.fields.echeance ?? null).toBe(null);
     await ecran.getByRole('button', { name: 'Tout mettre en pause' }).click();
