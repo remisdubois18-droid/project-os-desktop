@@ -211,3 +211,61 @@ test('« Comparer » relance une comparaison déjà ouverte ; les choix des lign
     await dav.close();
   }
 });
+
+test('envoi long : le compteur avance, l’arrêt garde ce qui est parti, et la page rouverte retrouve l’envoi en cours', async () => {
+  const dav = await startAgendaCaldav();
+  const box = sandbox();
+  const { app, page } = await launch(box);
+  try {
+    dav.options.beforeWrite = () => new Promise((done) => setTimeout(done, 700));
+    await agendaRelie(page, box.root, dav, Array.from({ length: 8 }, (_, i) => `Action ${i + 1}`));
+    const review = page.locator('[data-agenda-review]');
+    await review.getByLabel('J’ai lu ces changements et je les accepte.').check();
+    await review.getByRole('button', { name: 'Appliquer' }).click();
+    await expect(review.locator('[data-agenda-count]')).toHaveText('1 sur 8');
+    await shot(page, 'agenda-deux-sens-avancement');
+    // Page quittée puis rouverte pendant l'envoi : il se suit et s'arrête toujours.
+    await rubrique(page, 'Projets');
+    await rubrique(page, 'Connecteurs');
+    await page.getByRole('button', { name: 'Comparer l’agenda « Agenda commun »' }).click();
+    await expect(review.locator('[data-agenda-count]')).toHaveText(/^[2-7] sur 8$/);
+    await review.getByRole('button', { name: 'Arrêter' }).click();
+    await expect(review.locator('[data-agenda-progress]')).toContainText('Arrêt demandé');
+    await expect(review.locator('[data-agenda-summary]')).toContainText(/Prêt : [1-6] changements? vers l’agenda/);
+    // Le bilan de l'envoi suivi se lit aussi, à côté de ce qui reste.
+    await expect(review.locator('[data-agenda-result]')).toContainText(/arrêté avant/);
+    const sent = dav.resources.size;
+    expect(sent).toBeLessThan(8);
+    dav.options.beforeWrite = null;
+    await review.getByLabel('J’ai lu ces changements et je les accepte.').check();
+    await review.getByRole('button', { name: 'Appliquer' }).click();
+    await expect(review.locator('[data-agenda-result]')).toContainText(/^\d changements? faits?\.$/);
+    expect(dav.resources.size).toBe(8);
+  } finally {
+    await app.close();
+    await dav.close();
+  }
+});
+
+test('envoi arrêté sans quitter la page : le bilan dit ce qui reste', async () => {
+  const dav = await startAgendaCaldav();
+  const box = sandbox();
+  const { app, page } = await launch(box);
+  try {
+    dav.options.beforeWrite = () => new Promise((done) => setTimeout(done, 700));
+    await agendaRelie(page, box.root, dav, Array.from({ length: 6 }, (_, i) => `Action ${i + 1}`));
+    const review = page.locator('[data-agenda-review]');
+    await review.getByLabel('J’ai lu ces changements et je les accepte.').check();
+    await review.getByRole('button', { name: 'Appliquer' }).click();
+    await expect(review.locator('[data-agenda-count]')).toHaveText('1 sur 6');
+    // Aucun choix ne se change pendant l'envoi.
+    await expect(review.getByRole('combobox')).toHaveCount(0);
+    await review.getByRole('button', { name: 'Arrêter' }).click();
+    await expect(review.locator('[data-agenda-result]')).toContainText(/arrêté avant \d autres? changements?/);
+    expect(dav.resources.size).toBeLessThan(6);
+    await shot(page, 'agenda-deux-sens-arret');
+  } finally {
+    await app.close();
+    await dav.close();
+  }
+});

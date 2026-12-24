@@ -118,7 +118,15 @@ describe('élément effacé définitivement', () => {
     await app.call('connectors.apply', { id: c.id, fingerprint: (await app.call('connectors.analyse', { id: c.id })).fingerprint });
     const details = () => JSON.stringify(db().all('SELECT details FROM connector_syncs'));
     expect(details()).toContain('Titre à oublier');
+    // Trace d'un essai échoué : la ligne ne dit pas de quel élément il s'agit.
+    db().run("INSERT INTO connector_syncs SELECT 'echec', connection_id, project_id, at, by_name, 'failed', error, file_name, file_before, file_after, previous_copy, counts, pending_conflicts, ?, decision_confirmation, mode, policy FROM connector_syncs LIMIT 1", JSON.stringify({ rows: [{ id: 'line:2', itemId: null, title: 'Titre à oublier' }] }));
+    const cal = await agendaOf(projectId);
+    await exchange(cal.id);
+    const ref = (await app.call('items.get', { id: gone.id })).ref;
+    const runs = () => db().all<{ lines: string }>('SELECT lines FROM connector_agenda_runs').map((r) => r.lines).join();
+    expect(runs()).toContain(`"${ref}"`);
     await eraseItem(projectId, gone.id);
+    expect(runs()).not.toContain(`"${ref}"`);
     expect(details()).not.toContain('Titre à oublier');
     expect(details()).toContain('Titre gardé');
   });

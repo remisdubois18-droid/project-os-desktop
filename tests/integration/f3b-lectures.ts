@@ -67,6 +67,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.agendaConnections',
   'connectors.agendaCalendars',
   'connectors.agendaAnalyse',
+  'connectors.agendaProgress',
   'connectors.agendaRuns',
   'connectors.googleAccounts',
   'connectors.googleCalendars',

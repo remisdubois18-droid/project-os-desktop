@@ -70,7 +70,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   événement déjà dans l’agenda n’est plus envoyé en double. L’événement d’un élément effacé reste proposé au retrait, et un ticket
   dont vous avez effacé l’élément n’est pas recréé sans votre choix.
 - Agenda relié : « Comparer » refait la comparaison et garde vos choix. Un même choix peut servir à tout un groupe. Vous pouvez
-  garder la valeur de Project OS quand l’agenda a changé, et changer de compte sans perdre les liens.
+  garder la valeur de Project OS quand l’agenda a changé, et changer de compte sans perdre les liens. Un gros envoi montre où il en
+  est et peut s’arrêter : ce qui est parti reste fait, le reste est proposé à la comparaison suivante.
 - Envoi dans un canal : chaque date porte son vrai nom, avec les heures d’une réunion. Le point d’avancement cite les fins d’étape
   prévues. La fenêtre reste ouverte jusqu’au résultat de l’envoi.
 - Invitations par la messagerie : les heures, le fuseau et le lieu de la réunion sont repris. Une annulation dont l’issue est inconnue

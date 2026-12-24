@@ -935,7 +935,8 @@ jalons) et la période lue. Sans autre choix, elle va de 7 jours avant à 90 jou
 | Élément supprimé du projet, même définitivement | Retirer l’événement ou ne plus suivre |
 | Différence que Project OS ne peut pas écrire (agenda en lecture, série, événement qui passe minuit) | Rien à choisir : les deux valeurs sont montrées |
 
-Cochez « J’ai lu ces changements et je les accepte », puis « Appliquer ». Le résultat est dit événement par événement. Si
+Cochez « J’ai lu ces changements et je les accepte », puis « Appliquer ». Un compteur avance pendant l’envoi. **Arrêter** laisse finir
+l’événement en cours, puis dit ce qui n’est pas parti ; une nouvelle comparaison le propose. Le résultat est dit événement par événement. Si
 l’un échoue, les autres sont quand même faits. Si l’agenda n’a pas répondu, comparez de nouveau : Project OS retrouve
 l’événement, sans créer de doublon.
 
