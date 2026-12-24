@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { VISA_VERDICTS, type VisaVerdict } from '../doc-reviews';
 import { sameName } from '../domain/workcal-resolve';
 import { findMentions, type MentionPerson } from '../mentions';
+import { isPersonField } from '../domain/fields';
 
 /** La personne de l'écran. */
 export interface ActivityMe {
@@ -102,7 +103,7 @@ function actionOnlyPersonFields(definition: MethodDefinition): Set<string> {
   const other = new Set<string>();
   for (const type of definition.objectTypes) {
     for (const f of type.fields) {
-      if (f.type !== 'person') continue;
+      if (!isPersonField(f)) continue;
       (type.traits.includes('action') ? action : other).add(f.key);
     }
   }
