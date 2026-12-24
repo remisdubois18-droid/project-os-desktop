@@ -37,6 +37,7 @@ import {
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -46,18 +47,18 @@ import { EntryForm, NewSurveyDialog } from './SurveysTab';
 
 export const TAB_NOTE = 'Régler le questionnaire, ouvrir, clore et lire la synthèse d’un sondage se font dans la rubrique « Sondages » du projet.';
 export const ANONYMOUS_NOTE = 'Sondage anonyme : aucun nom n’est montré ici, et rien n’indique qui s’est exprimé. L’urne, la recopie d’un bulletin et la clôture se font dans la rubrique « Sondages ».';
-export const NO_DRAFT_NOTE = 'Pour ajouter la synthèse de ce sondage au compte rendu, générez d’abord le brouillon du compte rendu de cette réunion.';
+export const NO_DRAFT_NOTE = 'Pour ajouter cette synthèse au compte rendu, cliquez d’abord sur « Commencer le compte rendu », dans l’onglet « Compte rendu » de la réunion.';
 export const NO_PRESENT_NOTE = 'Aucun participant n’est noté présent à cette réunion : la saisie d’une réponse reste possible sous un nom libre.';
 export const UNREADABLE_NOTE = 'La synthèse de ce sondage n’a pas pu être lue : rien n’est ajouté.';
 export const UNREADABLE_PROPOSE_NOTE = 'La synthèse de ce sondage n’a pas pu être lue : rien n’est proposé.';
 export const PROPOSE_NOTE = 'Choisissez une réponse ou une conclusion : la fenêtre « Proposer » s’ouvre avec l’extrait et son origine. Rien n’est enregistré avant votre confirmation, et la proposition attend ensuite son examen.';
 
 /**
- * Avertissement de l'aperçu : où part le compte rendu et ce que le texte emporte. Réponse du propriétaire (D-272) : « Rien avant
- * la publication » — tant que la section « Sondages » est dans le brouillon, les invités ne reçoivent pas le brouillon.
+ * Avertissement de l'aperçu : où part le compte rendu et ce que le texte emporte. Rien ne part avant la publication (réponse du
+ * propriétaire, D-272), et rien ne part ensuite sans un geste (G-reunions-7).
  */
 export const minutesWarning = (mode: SurveyMode): string =>
-  `Ce texte entrera dans le compte rendu de la réunion. Tant que la section « Sondages » est dans le brouillon, les invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word, en page web et par courriel. Les textes des commentaires en font partie, ${
+  `Ce texte entrera dans le compte rendu de la réunion. Rien n’est remis tout seul aux invités. Une fois publié, le compte rendu s’exporte en Word ou en page web, ou s’envoie par courriel, par un geste. Les textes des commentaires en font partie, ${
     mode === 'named' ? 'avec le nom de leur auteur' : 'sans nom (un commentaire peut tout de même révéler son auteur par ce qu’il dit)'
   }. Vous pourrez corriger ce texte dans le brouillon avant de publier.`;
 
@@ -266,22 +267,23 @@ export function MeetingNewSurveyDialog({ projectId, meetingId, onClose, onCreate
  * Saisie d'une réponse nominative : le formulaire de l'onglet « Sondages » (une seule forme), avec le présent proposé au
  * départ.
  */
-export function MeetingEntryBody({ survey, present, onRecorded, replaceNote }: { survey: Survey; present: PresentRespondent | null; onRecorded: () => void; replaceNote?: string | undefined }) {
-  return <EntryForm survey={survey} start={present} onRecorded={onRecorded} replaceNote={replaceNote} />;
+export function MeetingEntryBody({ survey, present, onRecorded, replaceNote, onTyping }: { survey: Survey; present: PresentRespondent | null; onRecorded: () => void; replaceNote?: string | undefined; onTyping?: (typing: boolean) => void }) {
+  return <EntryForm survey={survey} start={present} onRecorded={onRecorded} replaceNote={replaceNote} onTyping={onTyping} />;
 }
 
 function MeetingEntryDialog({ surveyId, present, onClose, replaceNote }: { surveyId: string; present: PresentRespondent | null; onClose: () => void; replaceNote: string | undefined }) {
   const detail = useQuery(() => call('survey.get', { id: surveyId }), [surveyId]);
   const survey = detail.data ?? null;
+  const [typing, setTyping] = useState(false);
   return (
-    <Modal title="Saisir une réponse" onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien enregistrer</Button>}>
+    <Modal title="Saisir une réponse" onClose={() => (typing ? afterLeaveGuards(onClose) : onClose())} wide footer={<Button onClick={onClose}>Ne rien enregistrer</Button>}>
       {detail.loading && detail.data === undefined ? (
         <Spinner />
       ) : !survey || survey.mode !== 'named' ? (
         // Jamais un bulletin anonyme depuis une réunion : la recopie se fait dans l'onglet « Sondages ».
         <p className="small muted">Ce sondage n’a pas pu être lu.</p>
       ) : (
-        <MeetingEntryBody survey={survey} present={present} onRecorded={onClose} replaceNote={replaceNote} />
+        <MeetingEntryBody survey={survey} present={present} onRecorded={onClose} replaceNote={replaceNote} onTyping={setTyping} />
       )}
     </Modal>
   );

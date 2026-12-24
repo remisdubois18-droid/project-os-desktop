@@ -298,7 +298,7 @@ export function DraftPanel({
     return saved !== null;
   };
   useDirtyGuard(dirty, save, 'save');
-  useEffect(() => onTyping(dirty), [dirty]);
+  useEffect(() => onTyping(dirty), [dirty, onTyping]);
 
   const open = async () => {
     if (dirty && !checked()) return;
