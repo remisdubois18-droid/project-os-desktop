@@ -214,7 +214,7 @@ export function nameView(s: NameStatus): { state: string; hint: string; canChang
   if (!s.confirmed)
     return {
       state: 'proposé par ce poste, pas encore confirmé',
-      hint: 'Il sera confirmé au premier partage de projet. D’ici là vous pouvez le changer librement avec « Modifier mon nom », dans la barre de gauche.',
+      hint: 'Il sera confirmé au premier partage de projet. D’ici là vous pouvez le changer librement avec « Modifier », à côté de votre nom, en bas du menu de gauche.',
       canChange: false,
     };
   if (!s.locked) return { state: 'confirmé : modifiable une seule fois', hint: 'Si vous le changez, ce sera la seule fois. Les actions déjà faites gardent leur nom dans l’historique.', canChange: true };
