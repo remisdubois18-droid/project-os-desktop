@@ -5,7 +5,7 @@ import type { TeamState } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { teamChangesOf } from '../changes/service';
 import { instantOf } from '../members/membership';
-import { isTeamAdmin, managedScope, namesOwners } from './gate';
+import { isTeamAdmin, managedScope, namesOwners, presentMembers } from './gate';
 
 export interface SharedProject {
   view: TeamSharedProjectView;
@@ -28,12 +28,15 @@ function unnamed(s: WorkspaceSession, state: TeamState, scope: TeamProjectScope)
   return `Projet partagé${who ? ` par ${who}` : ''}${when}`;
 }
 
+/** Effacé pour de bon ici : plus rien à montrer. Le partage n'est pas arrêté tout seul, un ordinateur absent ne recevrait jamais l'effacement. */
+export const isErased = (s: WorkspaceSession, scope: TeamProjectScope): boolean =>
+  s.db.get('SELECT 1 AS x FROM team_purged WHERE id = ?1 AND scope = ?2 AND NOT EXISTS (SELECT 1 FROM projects WHERE id = ?1)', scope.id, teamScopeKey(scope)) !== undefined;
+
 export function sharedProjects(s: WorkspaceSession, state: TeamState, memberId: string): SharedProject[] {
   const me = { state, memberId };
   const { register } = teamChangesOf(s);
   const members = state.listMembers().filter((m) => !m.removed);
-  // Ses ordinateurs se sont retirés l'un l'autre : la personne n'est pas partie pour autant, un administrateur va les départager.
-  const present = new Set([...state.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId), ...state.listConflicts().map((c) => c.memberId)]);
+  const present = presentMembers(state);
   const rows = new Map(s.db.all<{ id: string; name: string; deleted_at: string | null }>('SELECT id, name, deleted_at FROM projects').map((p) => [p.id, p]));
   return [...new Set(state.listProjects().map((p) => p.id))]
     .flatMap((id): SharedProject[] => {
@@ -44,8 +47,7 @@ export function sharedProjects(s: WorkspaceSession, state: TeamState, memberId: 
       const open = access.get(memberId)?.kind !== 'none';
       if (!open && !isTeamAdmin(me)) return [];
       const row = rows.get(id);
-      // Effacé pour de bon : plus rien à montrer. Le partage n'est pas arrêté tout seul, un ordinateur absent ne recevrait jamais l'effacement.
-      if (!row && s.db.get('SELECT 1 AS x FROM team_purged WHERE id = ? AND scope = ?', id, key)) return [];
+      if (isErased(s, scope)) return [];
       const notice = row && !register.isOpen(key) ? 'copy' : row?.deleted_at ? 'trashed' : open ? undefined : 'closed';
       const inside = members.filter((m) => access.get(m.id)?.kind !== 'none');
       const owners = inside.filter((m) => access.get(m.id)?.kind === 'owner' && present.has(m.id));

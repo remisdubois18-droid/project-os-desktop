@@ -60,11 +60,13 @@ qui l’a déjà a échangé.
 Sous le nom d’un projet, la liste dit ce qui demande votre attention :
 
 - **Ce projet n’a plus de responsable** : la personne est partie. Un administrateur en nomme une autre avec **Accès…** ;
-- **Une autre copie de ce projet est déjà sur cet ordinateur** : vous l’aviez reçue autrement, par un fichier par exemple. Rien ne s’échange avec
-  elle ;
+- **Une autre copie de ce projet est déjà sur cet ordinateur** : elle vient d’un fichier, ou d’un partage précédent. Rien ne s’échange avec elle ;
 - **À la corbeille**, **Pas encore reçu** ou **Il ne vous est pas ouvert**.
 
-Un accès changé vaut tout de suite. L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
+Un accès changé vaut tout de suite. Si l’écran répond que **cet ordinateur n’a pas encore lu tout le projet**, laissez un échange se faire, puis
+recommencez. Retirer l’accès d’une personne, ou lui en donner un, n’attend pas.
+
+L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
 retirer un accès.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.

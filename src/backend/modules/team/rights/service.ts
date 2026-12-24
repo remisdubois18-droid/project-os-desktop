@@ -1,22 +1,28 @@
 /** Profils, partage d'un projet et accès (D-535) : chaque geste est un lot d'actes signé, que les autres ordinateurs contrôlent à leur tour. */
 import type { TeamProjectView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
-import { teamScopeKey, type TeamAccess, type TeamAct, type TeamCut, type TeamHeads, type TeamProjectScope } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamAccess, type TeamAct, type TeamCut, type TeamHeads, type TeamProjectScope, type TeamScope } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
 import { isProjectTrashed } from '../../../../core/domain/project-trash';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import type { TeamState } from '../../../../core/team/acts';
-import { teamProfileRight, TEAM_RUBRICS, type TeamProfileCells } from '../../../../core/team/profiles';
+import { teamProfileRight, teamRightAtLeast, TEAM_RUBRICS, type TeamProfileCells } from '../../../../core/team/profiles';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { isTeamAdmin, managedScope, myRights, namesOwners, sharedScope } from './gate';
+import { isTeamAdmin, managedScope, myRights, namesOwners, presentMembers, sharedScope } from './gate';
 import { teamHere, type TeamHere } from './port';
+import { isErased } from './shared-projects';
 
 const NO_TEAM = 'Cet Espace de travail n’a pas d’équipe.';
 const ADMIN_ONLY = 'Ce geste est réservé aux administrateurs de l’équipe.';
 const MANAGER_ONLY = 'Seule une personne responsable du projet, ou un administrateur de l’équipe, règle qui y a accès.';
 
 const sameText = (a: string, b: string): boolean => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
+/** Au moins un droit de moins. */
+const isLess = (cells: TeamProfileCells, before: TeamProfileCells): boolean => TEAM_RUBRICS.some((r) => !teamRightAtLeast(teamProfileRight(cells, r), teamProfileRight(before, r)));
 const sameAccess = (a: TeamAccess, b: TeamAccess): boolean => a.kind === b.kind && (a.kind !== 'profile' || (b.kind === 'profile' && a.profileId === b.profileId));
+
+/** Un projet et ses temps, deux portées à part. */
+const cited = (scope: TeamProjectScope): TeamScope[] => [scope, { ...scope, kind: 'time' }];
 
 export class TeamRightsService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -32,14 +38,16 @@ export class TeamRightsService {
     if (twin) throw new PosError('CONFLICT', `Un profil s’appelle déjà « ${twin.name} ».`);
     if (current && current.name === p.name && TEAM_RUBRICS.every((r) => teamProfileRight(current.cells, r) === teamProfileRight(p.cells, r))) return;
     const id = current?.id ?? newId();
-    this.commit(here, [{ kind: 'profile-set', profile: { id, name: p.name, cells: p.cells }, cut: current ? this.cutFor(here, this.usersOf(here.state, id)) : {} }]);
+    const users = current ? this.usersOf(here.state, id) : [];
+    if (current && isLess(p.cells, current.cells)) for (const { scope } of users) this.needsAll(here, scope);
+    this.commit(here, [{ kind: 'profile-set', profile: { id, name: p.name, cells: p.cells }, cut: this.cutFor(here, users) }]);
   }
 
   removeProfile(p: { profileId: string }): void {
     const here = this.asAdmin();
     const profile = here.state.listProfiles().find((x) => x.id === p.profileId);
     if (!profile) throw new PosError('NOT_FOUND', 'Ce profil n’existe plus.');
-    const used = this.usersOf(here.state, profile.id).length;
+    const used = this.usersOf(here.state, profile.id).filter(({ scope }) => !isErased(this.s, scope)).length;
     if (used > 0) throw new PosError('CONFLICT', `Le profil « ${profile.name} » sert encore à ${used > 1 ? `${used} accès` : 'un accès'}. Donnez d’abord un autre profil.`);
     this.commit(here, [{ kind: 'profile-remove', profileId: profile.id, cut: {} }]);
   }
@@ -99,6 +107,7 @@ export class TeamRightsService {
   unshareProject(p: { projectId: string }): TeamProjectView {
     const { here, scope } = this.managed(p.projectId);
     if (!namesOwners(here, scope)) throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet arrêtent le partage.');
+    this.needsAll(here, scope);
     const devices = here.state.listDevices().map(({ device }) => device.id);
     this.s.tx(() => here.unshare(scope, [{ kind: 'project-unshare', project: scope, cut: this.cut(here, scope, devices) }]));
     return this.project(p.projectId);
@@ -108,15 +117,17 @@ export class TeamRightsService {
     const { here, scope } = this.managed(p.projectId);
     this.checkMember(here, p.memberId);
     this.checkProfile(here, p.access);
-    if (sameAccess(here.state.accessOf(scope, p.memberId), p.access)) return this.project(p.projectId);
+    const before = here.state.accessOf(scope, p.memberId);
+    if (sameAccess(before, p.access)) return this.project(p.projectId);
     if (p.memberId === here.memberId && !isTeamAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
+    if (this.isLowered(here.state, before, p.access)) this.needsAll(here, scope);
     const act = this.accessAct(here, scope, p.memberId, p.access);
     const after = here.preview([act]);
     if (!sameAccess(after.accessOf(scope, p.memberId), p.access)) {
       throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet nomment ou retirent un responsable.');
     }
     const hasOwner = (state: TeamState): boolean => {
-      const active = new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId));
+      const active = presentMembers(state);
       return state.listMembers().some((m) => active.has(m.id) && state.accessOf(scope, m.id).kind === 'owner');
     };
     // Déjà sans responsable, le projet ne perd rien : un accès s'y ferme ou s'y ouvre comme ailleurs.
@@ -161,6 +172,20 @@ export class TeamRightsService {
     if (access.kind === 'profile' && !here.state.listProfiles().some((x) => x.id === access.profileId)) throw new PosError('NOT_FOUND', 'Ce profil n’existe plus.');
   }
 
+  /** Un accès fermé n'y est pas : la coupure qui lui manquerait se complète d'elle-même, à la réception (`TeamState.openCuts`). */
+  private isLowered(state: TeamState, before: TeamAccess, after: TeamAccess): boolean {
+    if (before.kind === 'none' || after.kind !== 'profile') return false;
+    const cellsOf = (id: string): TeamProfileCells => state.listProfiles().find((x) => x.id === id)?.cells ?? {};
+    return before.kind === 'owner' || isLess(cellsOf(after.profileId), cellsOf(before.profileId));
+  }
+
+  /** Un droit ne se réduit, et un partage ne s'arrête, qu'en disant jusqu'où le travail de chacun était déjà fait. */
+  private needsAll(here: TeamHere, scope: TeamProjectScope): void {
+    if (cited(scope).every((x) => here.received(teamScopeKey(x)))) return;
+    const name = this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', scope.id)?.name;
+    throw new PosError('CONFLICT', `Cet ordinateur n’a pas encore lu tout ${name ? `le projet « ${name} »` : 'ce projet partagé'}. Laissez un échange se faire, puis recommencez.`);
+  }
+
   private accessAct(here: TeamHere, scope: TeamProjectScope, memberId: string, access: TeamAccess): TeamAct {
     return { kind: 'access-set', project: scope, memberId, access, cut: this.cutFor(here, [{ scope, memberId }]) };
   }
@@ -175,13 +200,14 @@ export class TeamRightsService {
     }, {});
   }
 
+  /** Une portée pas encore lue ici ne se cite pas : l'acte y vaut alors pour qui le connaît, et rien de déjà fait n'est écarté. */
   private cut(here: TeamHere, scope: TeamProjectScope, devices: readonly string[]): TeamCut {
     return Object.fromEntries(
-      [scope, { ...scope, kind: 'time' as const }].map((x) => {
+      cited(scope).flatMap((x) => {
         const key = teamScopeKey(x);
         const received = here.received(key);
-        const heads: TeamHeads = Object.fromEntries(devices.flatMap((id) => (received[id] ? [[id, received[id]]] : [])));
-        return [key, heads];
+        const heads: TeamHeads = Object.fromEntries(devices.flatMap((id) => (received?.[id] ? [[id, received[id]]] : [])));
+        return received ? [[key, heads]] : [];
       }),
     );
   }

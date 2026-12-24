@@ -567,6 +567,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       await this.judge(local);
       if (await local(() => this.followProjects())) moved = true;
     }
+    for (const scope of await this.behindOthers(transport, signal, local)) troubled.add(scope);
     await local(() => {
       const state = this.membership.state();
       // Ce qui ne se suit plus ici sera à relire en entier si le droit de le suivre revient.
@@ -574,6 +575,27 @@ export class TeamBook implements TeamLedger, TeamLog {
         if (this.roleIn(state, scope) === null) this.chain.unlook(scope);
         else if (!troubled.has(scope)) this.chain.look(scope);
       }
+    });
+  }
+
+  /**
+   * Portées pas encore lues en entier, dont un ordinateur de l'équipe dit avoir reçu plus qu'ici : le dossier partagé arrive encore, et rien n'annonce ce
+   * qui manque.
+   */
+  private async behindOthers(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<string[]> {
+    const fresh = await local(() => {
+      const state = this.membership.state();
+      return state ? scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) !== null && !this.chain.isLooked(scope)) : [];
+    });
+    if (fresh.length === 0) return [];
+    const signs = await transport.signs(signal);
+    return local(() => {
+      const present = new Set(this.membership.state()?.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+      const said = signs.filter((sign) => present.has(sign.deviceId));
+      return fresh.filter((scope) => {
+        const heads = this.chain.heads(scope);
+        return said.some(({ received }) => Object.entries(received[scope] ?? {}).some(([deviceId, seq]) => seq > (heads[deviceId]?.seq ?? 0)));
+      });
     });
   }
 
