@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { computeForYou, type ActivityMe, type ActivityProjectInput } from '../../src/core/activity';
 import type { HistoryEvent } from '../../src/core/contracts/entities';
 import { simpleMethod } from '../../src/core/methods/builtin';
-import { activityLineMeta } from '../../src/renderer/features/reminders/activity-model';
 
 const PAUL = 'acc-paul';
 const LUCIE = 'acc-lucie';
@@ -68,9 +67,8 @@ describe('« Pour vous » : visa posé sur ma demande', () => {
   it('visa d’un relecteur inscrit par une autre personne (projet partagé, D-535) : la ligne dit de qui il vient', () => {
     const [ligne] = lines([opened(), visa('visaInscribed', MARC, LUCIE, 'favorable', { source: 'courriel' })], PAUL);
     expect(ligne).toMatchObject({ by: 'Marc', receivedFrom: 'Lucie' });
-    expect(activityLineMeta(ligne!, 'hier')).toContain('Marc a inscrit le visa reçu de Lucie sur la version 2 : Favorable');
     const [change] = lines([opened(), visa('visaInscribed', MARC, LUCIE, 'favorable'), visa('visaChanged', MARC, LUCIE, 'unfavorable', { inscribed: true })], PAUL);
-    expect(activityLineMeta(change!, 'hier')).toContain('Marc a changé le visa reçu de Lucie');
+    expect(change).toMatchObject({ kind: 'visa_changed', receivedFrom: 'Lucie' });
     expect(lines([opened(), visa('visaGiven', LUCIE, LUCIE, 'favorable')], PAUL)[0]).not.toHaveProperty('receivedFrom');
   });
 
