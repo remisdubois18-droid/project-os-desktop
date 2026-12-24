@@ -23,7 +23,10 @@ function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & stri
       eraseClosedProject: (projectId, options) => eraseClosedProject(s, modules, projectId, options),
       lift: () => liftProtections(s.db),
       eraseReceivedProject: (projectId, purgeId) => void eraseProjectRows(s, modules, projectId, purgeId, { summary: RECEIVED_PROJECT_PURGE_SUMMARY }),
-      eraseCopy: (projectId, purgeId, movedAside) => void eraseProjectRows(s, modules, projectId, purgeId, { summary: movedAside ? PROJECT_COPY_ASIDE_SUMMARY : PROJECT_COPY_PURGE_SUMMARY, movedAside }),
+      eraseCopy: (projectId, purgeId, movedAside) => {
+        projectFoldersOf(s.db)?.forgetProject(projectId);
+        eraseProjectRows(s, modules, projectId, purgeId, { summary: movedAside ? PROJECT_COPY_ASIDE_SUMMARY : PROJECT_COPY_PURGE_SUMMARY, movedAside });
+      },
       dropReceived: (kind, projectId, purgeId, ids) => dropReceived(s, modules, kind, projectId, purgeId, ids),
       removeNotedFiles: () => void removePendingFiles(s),
     }));

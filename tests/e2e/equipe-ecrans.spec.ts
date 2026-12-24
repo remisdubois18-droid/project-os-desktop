@@ -5,7 +5,9 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
-import type { TeamProjectView } from '../../src/core/contracts/api/team';
+import type { TeamOverview, TeamProjectView } from '../../src/core/contracts/api/team';
+import type { ProjectDetail } from '../../src/core/contracts/entities';
+import { TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { launch, sandbox, shot } from './app';
 import { DOSSIER, dernierAppel, echange, equipe, ID, installerEquipe, projetVu, repondre, SERVEUR, type Reponses } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
@@ -311,7 +313,7 @@ test('quitter l’équipe : la suite est dite, un projet sans repreneur aussi, e
   const base = equipe();
   const membre = equipe({ admin: false, projects: [projet], members: base.members.map((m) => ({ ...m, admin: m.name === 'Nadia Leroy' })) });
   const orphelin = equipe({ ...membre, projects: [{ ...projet, ownerNames: [], ownerIds: [], held: true }] });
-  const sorti = { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString() } as const;
+  const sorti: TeamOverview = { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), projects: [] };
   const { app, page } = await ouvrir({ 'team.overview': { data: orphelin }, 'team.exchange': { data: echange({ toSend: 1 }) }, 'team.exchangeNow': { data: echange({ toSend: 2, problem: { kind: 'unreachable', message: 'Le dossier ne répond pas.', since: new Date().toISOString() } }) }, 'team.removeMember': { data: sorti, next: { 'team.overview': sorti } } });
   try {
     await rubrique(page, 'Équipe');
@@ -520,10 +522,54 @@ test('un administrateur parti ne compte pas : le dernier présent ne peut pas qu
     await expect(page.getByRole('menuitem', { name: 'Quitter l’équipe…' })).toBeDisabled();
     await page.keyboard.press('Escape');
 
-    await repondre(app, { 'team.overview': { data: { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), toSettle: true } } });
+    await repondre(app, { 'team.overview': { data: { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), toSettle: true, projects: [] } } });
     await rubrique(page, 'Projets');
     await rubrique(page, 'Équipe');
     await expect(page.getByText('attendez sa réponse avant de recommencer ici')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+test('équipe quittée, accès retiré : ce que devient chaque projet, et la copie à retirer de cet ordinateur (D-548)', async () => {
+  const site = { id: ID.nadia, name: 'Site public', free: false, removable: true };
+  const partie = (projet: string) => ({ kind: 'removed', teamName: 'Projets communs', removedAt: '2026-12-22T12:00:00.000Z', projects: [{ id: projet, name: 'Refonte du portail', free: true, removable: false }, site] });
+  const copie = (id: string, unsent: number, folder: string | null) => ({ 'team.project': { data: { projectId: id, shared: true, mine: null, canManage: false, canNameOwners: false, access: [], copy: { unsent, folder } } } });
+  const { app, page, projet } = await ouvrir({});
+  try {
+    await repondre(app, { 'team.overview': { data: partie(projet) }, ...copie(site.id, 2, DOSSIER), 'team.dropProjectCopy': { data: { ...partie(projet), projects: partie(projet).projects.slice(0, 1) } } });
+    await rubrique(page, 'Équipe');
+    await expect(page.locator('[data-project="Refonte du portail"]')).toContainText('À vous seul');
+    await expect(page.locator('[data-project="Refonte du portail"]').getByRole('button')).toHaveCount(0);
+    await expect(page.locator('[data-project="Site public"]')).toContainText('Consultation seule');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await page.locator('[data-project="Site public"]').getByRole('button', { name: 'Retirer de cet ordinateur…' }).click();
+    const sure = fenetre(page, 'Retirer « Site public » de cet ordinateur ?');
+    await expect(sure).toContainText('Rien ne change pour l’équipe');
+    await expect(sure).toContainText('2 modifications faites ici ne sont jamais arrivées');
+    await expect(sure).toContainText(DOSSIER);
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-retirer-copie');
+    await sure.getByRole('button', { name: 'Garder' }).click();
+    expect(await dernierAppel(app, 'team.dropProjectCopy')).toBeUndefined();
+    await page.locator('[data-project="Site public"]').getByRole('button', { name: 'Retirer de cet ordinateur…' }).click();
+    await sure.getByRole('button', { name: 'Retirer de cet ordinateur' }).click();
+    await expect(page.getByText('Projet retiré de cet ordinateur')).toBeVisible();
+    expect(await dernierAppel(app, 'team.dropProjectCopy')).toEqual({ projectId: site.id });
+
+    // Dans le projet : la phrase dit depuis quand, et la copie se retire aussi de là.
+    const detail = await appelPont<ProjectDetail>(page, 'projects.get', { id: projet });
+    const rights = Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'read']));
+    const teamRights = { owner: false, rights, closed: { why: 'access', at: '2026-12-22T12:00:00.000Z', removable: true } };
+    await repondre(app, { 'projects.get': { data: { ...detail, project: { ...detail.project, teamRights } } }, ...copie(projet, 0, null) });
+    await rubrique(page, 'Projets');
+    await page.getByRole('link', { name: 'Refonte du portail' }).or(page.getByRole('button', { name: 'Refonte du portail', exact: true })).first().click();
+    const note = page.getByTestId('team-right-note');
+    await expect(note).toContainText('Ce projet ne vous est plus ouvert depuis le 22/12/2026. Vous gardez ce que vous avez reçu, en lecture.');
+    await note.getByRole('button', { name: 'Retirer de cet ordinateur…' }).click();
+    await fenetre(page, 'Retirer « Refonte du portail » de cet ordinateur ?').getByRole('button', { name: 'Retirer de cet ordinateur' }).click();
+    await expect.poll(() => dernierAppel(app, 'team.dropProjectCopy')).toEqual({ projectId: projet });
+    await expect(note).toHaveCount(0);
   } finally {
     await app.close();
   }

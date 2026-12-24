@@ -459,6 +459,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.removeProfile',
   'team.shareProject',
   'team.unshareProject',
+  'team.dropProjectCopy',
   'team.setAccess',
   'team.exchangeNow',
   'team.movePlace',

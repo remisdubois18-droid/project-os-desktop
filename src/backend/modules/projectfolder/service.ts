@@ -682,13 +682,7 @@ export class ProjectFolderService {
     const planned = this.s.db.all<{ dir: string; file_name: string; other: string | null }>("SELECT dir, file_name, other FROM project_folder_move_files WHERE project_id = ? AND state <> 'planned'", projectId);
     const minutes = this.s.db.all<{ dir: string; file_name: string; other: null }>("SELECT 'minutes' AS dir, file_name, NULL AS other FROM project_folder_minutes WHERE project_id = ?", projectId);
     if (target !== null) this.access.noteRemoval(target, [...files, ...planned, ...minutes], true);
-    this.access.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ?', projectId));
-    pendingWritesOf(this.s).eraseSoon();
-    let rows = 0;
-    for (const table of ['project_folder_move_files', 'project_folder_moves', 'project_folder_files', 'project_folder_traces', 'project_folder_asides', 'project_folder_minutes', 'project_folders']) {
-      rows += this.s.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes;
-    }
-    return rows;
+    return this.access.dropRows(projectId);
   }
 
   /** Éléments effacés de la corbeille : leurs fichiers seront retirés du dossier. */

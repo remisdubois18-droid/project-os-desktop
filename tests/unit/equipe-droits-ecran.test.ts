@@ -47,6 +47,15 @@ describe('projet partagé', () => {
     expect(ownerNote(tasks)).toMatch(/responsable/);
     expect(projectWritable(project({}, true), 'budget', 'delete')).toBe(true);
   });
+  it('un projet qui ne s’échange plus dit depuis quand, partout où un geste est grisé', () => {
+    const closed = (why: 'access' | 'left' | 'device' | 'waiting', at: string | null = '2026-12-22T12:00:00.000Z') => ({ status: 'active' as const, teamRights: { ...rights({}), closed: { why, at, removable: false } } });
+    const access = 'Ce projet ne vous est plus ouvert depuis le 22/12/2026. Vous gardez ce que vous avez reçu, en lecture.';
+    const p = closed('access');
+    expect([readOnlyNote(p), teamRightNote(p, 'budget'), ownerNote(p), itemReadOnlyReason(p, def, 'action'), itemRightNote(p, def, 'action', 'delete'), projectReadOnlyReason(p), teamTabNote(p, def, 'tab:finance')]).toEqual(Array(7).fill(access));
+    expect(readOnlyNote(closed('left'))).toBe('Vous ne faites plus partie de l’équipe depuis le 22/12/2026. Vous gardez ce que vous avez reçu, en lecture.');
+    expect(readOnlyNote(closed('device', null))).toBe('Cet ordinateur ne fait plus partie de l’équipe. Le projet s’y consulte seulement. Pour le modifier, ouvrez-le sur votre autre ordinateur.');
+    expect(readOnlyNote(closed('waiting', null))).toMatch(/^L’équipe attend la réponse d’un administrateur/);
+  });
   it('un projet clôturé garde sa propre phrase', () => {
     const closed = { status: 'closed' as const, teamRights: rights({}) };
     expect(projectReadOnlyReason(closed)).toMatch(/clôturé/);

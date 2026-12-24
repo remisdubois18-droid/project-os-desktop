@@ -112,6 +112,9 @@ export class Register {
   addScope(scope: TeamScope, at: string): void {
     this.db.run('INSERT INTO team_scopes (scope, descriptor, of_project, since) VALUES (?, ?, ?, ?)', teamScopeKey(scope), JSON.stringify(scope), scope.kind === 'project' ? scope.id : null, at);
   }
+  closedAt(scope: string): string | null {
+    return this.db.get<{ at: string | null }>('SELECT closed_at AS at FROM team_scopes WHERE scope = ?', scope)?.at ?? null;
+  }
   closeScope(scope: string, at: string): void {
     this.db.run('UPDATE team_scopes SET closed_at = ? WHERE scope = ?', at, scope);
   }
