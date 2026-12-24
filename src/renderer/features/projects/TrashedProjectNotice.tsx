@@ -9,7 +9,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useNavigation } from '../../shell/navigation';
-import { ownerNote } from '../../../core/domain/project-writable';
+import { ownsProject } from '../../../core/domain/project-writable';
 import { projectRestoredMessage, trashedNoticeBody, trashedNoticeTitle } from './project-trash-model';
 import './project-trash.css';
 
@@ -30,19 +30,23 @@ export function TrashedProjectNoticeView({
   sectionRef?: Ref<HTMLElement>;
 }) {
   /** Projet partagé : seul un responsable le restaure, pour tout le monde. */
-  const notMine = ownerNote(project);
+  const mine = ownsProject(project);
   return (
     <div className="page">
       <section className="card ptrash-notice" aria-labelledby="ptrash-notice-title" tabIndex={-1} ref={sectionRef} data-testid="trashed-project-notice">
         <h1 id="ptrash-notice-title">{trashedNoticeTitle(project.name)}</h1>
         <p>{trashedNoticeBody(project)}</p>
+        {!mine && <p>Pour le retrouver, demandez à {project.updatedBy} de le restaurer.</p>}
         <ErrorBanner error={error} />
         <div className="ptrash-actions">
-          <Button variant="primary" aria-disabled={busy ? 'true' : undefined} disabled={notMine !== null} onClick={() => !busy && onRestore()}>
-            Restaurer le projet
+          {mine && (
+            <Button variant="primary" aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore()}>
+              Restaurer le projet
+            </Button>
+          )}
+          <Button variant={mine ? 'secondary' : 'primary'} onClick={onBack}>
+            Retour aux projets
           </Button>
-          <Button onClick={onBack}>Retour aux projets</Button>
-          {notMine && <span className="small muted">{notMine}</span>}
         </div>
       </section>
     </div>

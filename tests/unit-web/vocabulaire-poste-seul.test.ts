@@ -20,7 +20,7 @@ export const INTERDITS = /en équipe|autres postes|autre poste|point de synchron
 const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'components/export-project-messages.ts', ligne: 'Pour le reprendre sur un autre poste', raison: 'échange d’un projet par fichier entre postes' },
   { fichier: 'features/sharing/sharing-messages.ts', ligne: 'seulement sur un autre poste', raison: 'documents restés chez la personne qui a passé le projet par fichier' },
-  { fichier: 'features/surveys/FileResponses.tsx', ligne: 'répond depuis un autre poste', raison: 'réponse à un questionnaire par fichier' },
+  { fichier: 'features/surveys/messages.ts', ligne: 'répond depuis un autre poste', raison: 'réponse à un questionnaire par fichier' },
   { fichier: 'features/surveys/messages.ts', ligne: 'Répondre depuis un autre poste', raison: 'réponse à un questionnaire par fichier' },
   { fichier: 'features/vault/EncryptionPanel.tsx', ligne: 'rouvert sur un autre poste', raison: 'rouvrir l’espace sur un nouveau PC (mot de passe)' },
   { fichier: 'features/vault/VaultPanel.tsx', ligne: 'd’un autre poste ou d’une copie', raison: 'reprendre le coffre d’un ancien PC' },

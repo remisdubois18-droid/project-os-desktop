@@ -25,7 +25,7 @@ function CodeStep({ invited, place, mine, asked, onClose }: { invited: Invited; 
   const copy = () =>
     runner.run(
       () => call('shell.copySecret', { secret: invited.code }),
-      ({ clearAfterSeconds }) => `Code copié : il quitte le presse-papiers dans ${clearAfterSeconds} secondes`,
+      ({ clearAfterSeconds }) => `Code copié. Collez-le ${clearAfterSeconds === 60 ? 'dans la minute' : `dans les ${clearAfterSeconds} secondes`} : il sera ensuite effacé.`,
     );
   // Le code a servi : la demande est sur la page, derrière cette fenêtre. La question « Avez-vous donné ce code ? » n'a plus d'objet.
   useEffect(() => {
@@ -51,7 +51,7 @@ function CodeStep({ invited, place, mine, asked, onClose }: { invited: Invited; 
           <Button
             onClick={() => {
               onClose();
-              toast.success('Invitation en attente');
+              if (!asked) toast.success('Invitation prête : la demande s’affichera ici');
             }}
           >
             {mine ? 'J’ai noté le code' : 'J’ai donné le code'}
@@ -162,7 +162,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
       <form id={id} onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={runner.error ?? list.error} />
         {member ? (
-          <p>{member.me ? 'Votre autre ordinateur recevra' : 'Cet ordinateur recevra'} les mêmes projets, avec les mêmes droits.</p>
+          <p>{member.me ? 'Votre autre ordinateur recevra' : 'Cet ordinateur recevra'} les mêmes projets, avec les mêmes accès.</p>
         ) : (
           <>
             <FormField label="Personne" htmlFor={`${id}-person`} required error={inTeam ? IN_TEAM_HELP : asking ? 'Cette personne demande déjà à entrer : répondez à sa demande, en haut de la page.' : undefined}>
@@ -172,10 +172,10 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
               <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
               <span>
                 Administrateur de l’équipe
-                <span className="hint team-check-hint">Peut inviter, retirer une personne et changer les profils.</span>
+                <span className="hint team-check-hint">Peut inviter, retirer une personne et changer les profils. Partage les demandes et les arbitrages du portefeuille.</span>
               </span>
             </label>
-            <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un.</p>
+            <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un. Dès son entrée, vous pourrez en ouvrir plusieurs en une fois.</p>
           </>
         )}
       </form>

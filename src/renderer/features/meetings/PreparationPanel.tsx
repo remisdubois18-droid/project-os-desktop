@@ -23,6 +23,7 @@ import type { ProgressReport } from '../../../core/contracts/api/reports';
 import type { AppEventName } from '../../../core/contracts/bridge';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { formatDateFr } from '../../../core/domain/dates';
+import { AWAITED_LABELS, awaitedSentence, REFUSED_LABEL } from '../../../core/domain/team-files';
 import { atomicWhy, withBatch, ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -77,6 +78,10 @@ export async function attachDocumentVersion(
   throw new ApiError('VALIDATION', `Le fichier de la version ${version.version} a été altéré ou remplacé depuis l’affichage de la liste : il n’a pas été joint. Rechargez le document et choisissez une version intacte.`);
 }
 
+/** Pourquoi une version ne peut pas être jointe : son fichier est en chemin, ou il est vraiment abîmé (D-538). */
+const absentWords = ({ awaited }: Pick<DocumentVersion, 'awaited'>): string =>
+  awaited === undefined ? 'a été altéré ou a disparu' : `n’est ${awaited === 'coming' ? 'pas encore' : 'jamais'} arrivé sur cet ordinateur`;
+
 /* ------------------------------------------------------------------ Préparation depuis un point (seance-points, L2bis-A1) */
 
 /** Pièce d'un point à joindre : document du projet et version au jour du point (ou version exacte d'une édition diffusée). */
@@ -100,7 +105,7 @@ export function reportPieces(report: Pick<ProgressReport, 'frozen' | 'annex'>): 
     seen.add(key);
     out.push(p);
   };
-  for (const p of [...(report.frozen?.pieces ?? []), ...(report.annex?.addedPieces ?? [])]) push({ documentId: p.id, title: p.title, version: p.version });
+  for (const p of [...(report.frozen?.pieces ?? []), ...(report.annex?.addedPieces ?? [])]) push({ documentId: p.id, title: p.title, version: p.version, ...(p.versionId ? { versionId: p.versionId } : {}) });
   for (const e of latestEditions(report)) push({ documentId: e.documentId, title: e.fileName, version: e.version, versionId: e.versionId });
   return out;
 }
@@ -185,7 +190,7 @@ export async function prefillFromReport(
       const v = doc.versions.find((x) => (piece.versionId ? x.id === piece.versionId : x.version === piece.version));
       if (!v) skipped.push({ title: piece.title, reason: `la version ${piece.version} n’existe plus` });
       else if (attached.has(v.sha256)) skipped.push({ title: piece.title, reason: 'déjà jointe à la réunion' });
-      else if (!v.intact) skipped.push({ title: piece.title, reason: `le fichier de la version ${v.version} a été altéré ou a disparu` });
+      else if (!v.intact) skipped.push({ title: piece.title, reason: `le fichier de la version ${v.version} ${absentWords(v)}` });
       else {
         const a = await attachDocumentVersion(meetingId, v, ask);
         if (a) {
@@ -397,7 +402,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
                   <option key={v.id} value={v.id}>
                     Version {v.version} — {formatDateFr(v.createdAt.slice(0, 10))}
                     {v.note ? ` — ${v.note}` : ''}
-                    {v.intact ? '' : ' (fichier altéré)'}
+                    {v.intact ? '' : ` (${v.awaited ? AWAITED_LABELS[v.awaited].toLowerCase() : 'fichier altéré'})`}
                   </option>
                 ))}
               </select>
@@ -408,7 +413,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
               Joindre cette version
             </Button>
           )}
-          {version && !version.intact && <span className="small" role="note">Le fichier de cette version a été altéré ou a disparu : elle ne peut pas être jointe.</span>}
+          {version && !version.intact && <span className="small" role="note">{version.awaited ? awaitedSentence('Le fichier de cette version', version.awaited) : 'Le fichier de cette version a été altéré ou a disparu : elle ne peut pas être jointe.'}</span>}
         </div>
       )}
       <AttachmentList attachments={detail.attachments} />
@@ -425,7 +430,7 @@ function AttachmentList({ attachments }: { attachments: Attachment[] }) {
         <li key={a.id} data-seance-piece={a.fileName}>
           {a.fileName}
           {isProjectableAttachment(a.fileName) ? <span className="muted small"> — projetable en séance</span> : null}
-          {a.file.state !== 'available' && a.file.state !== 'modified' && <Badge tone="warning">Fichier indisponible sur ce poste</Badge>}
+          {a.file.state !== 'available' && a.file.state !== 'modified' && <Badge tone={a.file.awaited === 'coming' ? 'info' : 'warning'}>{a.file.awaited ? AWAITED_LABELS[a.file.awaited] : a.file.refused ? REFUSED_LABEL : 'Fichier indisponible sur ce poste'}</Badge>}
         </li>
       ))}
     </ul>

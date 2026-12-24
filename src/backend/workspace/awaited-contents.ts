@@ -5,6 +5,7 @@
  */
 import { PosError } from '../../core/contracts/errors';
 import type { AwaitedState } from '../../core/contracts/api/documents-versions';
+import { attachmentRefusal, awaitedSentence, type AttachmentKind, type AttachmentRefusal } from '../../core/domain/team-files';
 import type { Db } from '../db/sqlite';
 
 const DOUBTED = 'team_files_doubted';
@@ -31,6 +32,23 @@ export const awaitedField = (db: Db, sha256: string, by: Citer): { awaited?: Awa
   return awaited === null ? {} : { awaited };
 };
 
+/** Ce qui explique qu'une pièce jointe n'est pas à sa place dans un projet de l'équipe. Vide : elle y était, ou le projet n'a jamais été partagé. */
+export interface AbsentAttachment {
+  awaited?: AwaitedState;
+  refused?: AttachmentRefusal;
+}
+/** `isHere` : cet ordinateur a le contenu ; un prochain passage le met à sa place s'il ne l'a jamais été. */
+export function absentAttachment(db: Db, kind: AttachmentKind, row: { id: string; owner: string; project: string | null; name: string; rel: string; sha256: string }, isHere: boolean): AbsentAttachment {
+  if (!hasTable(db)) return {};
+  const awaited = awaitedState(db, row.sha256, { source: kind === 'cards' ? 'card_files' : 'meeting_attachments', owner: row.id });
+  const isOpen = db.get<{ open: number | null }>('SELECT max(closed_at IS NULL) AS open FROM team_scopes WHERE of_project = ?', row.project)!.open;
+  if (awaited === null && isOpen === null) return {};
+  const refused = attachmentRefusal(kind, row);
+  if (refused !== null) return { refused };
+  if (awaited !== null) return { awaited };
+  return isHere && isOpen === 1 && db.get('SELECT 1 AS x FROM team_files_posed WHERE rel = ?', row.rel) === undefined ? { awaited: 'coming' } : {};
+}
+
 /**
  * Une ligne venue de l'équipe cite un contenu que cet ordinateur a déjà, d'un autre projet peut-être, sans que ce collègue ait montré qu'il l'a. Son
  * fichier est « en chemin », même s'il est dans le magasin : l'ouvrir, le joindre ou en générer un document ferait croire que c'est le sien, et le
@@ -49,4 +67,4 @@ const hasTable = (db: Db): boolean => db.get("SELECT 1 AS x FROM sqlite_master W
 
 /** Refus d'un geste qui a besoin d'un fichier attendu. `what` : « Le fichier de la version 3 ». */
 export const awaitedRefusal = (what: string, state: AwaitedState): PosError =>
-  new PosError('NOT_FOUND', state === 'coming' ? `${what} n’est pas encore arrivé sur cet ordinateur. Il viendra de l’équipe lors d’un prochain échange.` : `${what} n’est jamais arrivé sur cet ordinateur : le partage du projet s’est arrêté avant. Demandez-le à un collègue.`, { reason: 'awaited' });
+  new PosError('NOT_FOUND', awaitedSentence(what, state), { reason: 'awaited' });

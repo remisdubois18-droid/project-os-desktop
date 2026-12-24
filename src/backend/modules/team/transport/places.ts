@@ -70,6 +70,10 @@ export async function lookAtServer(address: ServerAddress, signal: AbortSignal):
   const client = new ServerClient(address);
   try {
     return await readable(() => awayFromQueue(() => client.state(signal)));
+  } catch (e) {
+    // Le certificat d'un petit serveur n'est garanti que par la fin de son adresse : sans elle, c'est l'adresse qui est à recopier.
+    const isCut = address.pin === null && PosError.is(e) && (e.details as { cause?: unknown } | undefined)?.cause === 'certificate';
+    throw isCut ? teamServerRefusal('cut') : e;
   } finally {
     client.close();
   }

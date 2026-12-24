@@ -19,8 +19,15 @@ const places = new AsyncLocalStorage<CallPlace>();
 export const withPlace = <T>(place: CallPlace, call: () => Promise<T>): Promise<T> => places.run(place, call);
 export const currentPlace = (): CallPlace | undefined => places.getStore();
 
-/** Travail de fond lancé pendant un appel, que celui-ci n'attend pas : il n'a pas de place à tenir. */
-export const inBackground = <T>(work: () => T): T => places.exit(work);
+/** Où un appel de l'écran range ce qu'il apporte d'un partage, jusqu'à sa fin (`workspace/share-run.ts`). */
+export interface CallFiles {
+  dir: string | null;
+  count: number;
+}
+export const callFiles = new AsyncLocalStorage<CallFiles>();
+
+/** Travail de fond lancé pendant un appel, que celui-ci n'attend pas : il n'a pas de place à tenir, et les fichiers de l'appel ne lui survivent pas. */
+export const inBackground = <T>(work: () => T): T => places.exit(() => callFiles.exit(work));
 
 /**
  * Attend `work`, qui ne touche qu'à des dossiers partagés, hors de la file. À poser autour de plusieurs attentes menées ensemble :

@@ -11,7 +11,7 @@ import { GOOGLE_ENDPOINTS, type GoogleEndpoints } from '../../../../core/connect
 import { PosError } from '../../../../core/contracts/errors';
 import { TransportError, boundedFetch, scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
 import { appIsPackaged } from '../../../app/packaged';
-import { certificateCause, isCertificateRefusal } from '../certificate';
+import { certificateCause, isCertificateRefusal } from '../../../util/certificate';
 
 const TIMEOUT_MS = 30_000;
 const FILE_TIMEOUT_MS = 300_000;

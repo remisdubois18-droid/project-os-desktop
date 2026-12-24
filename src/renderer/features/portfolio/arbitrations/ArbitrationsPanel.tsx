@@ -6,7 +6,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import type { PortfolioOverview, WorkloadScenarioRequest } from '../../../../core/contracts/api/portfolio';
-import type { PortfolioArbitration } from '../../../../core/contracts/api/portfolio-demand';
+import { ABSENT_PROJECT, type PortfolioArbitration } from '../../../../core/contracts/api/portfolio-demand';
 import { formatDateFr, isIsoDate } from '../../../../core/domain/dates';
 import { call, toApiError, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -16,6 +16,7 @@ import { Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '
 import { useAnchorFocus } from '../../../components/anchor-focus';
 import { arbitrationDecisionAnchor } from '../../../../core/decisions';
 import { closeForm } from '../programs/close-form';
+import { SharingNote } from '../SharingNote';
 import { todayIso, useOpenProject } from '../shared';
 import { FrozenSelection } from '../selection/FrozenSelection';
 import '../demand.css';
@@ -178,9 +179,16 @@ function ArbitrationCard({ a }: { a: PortfolioArbitration }) {
         <ul>
           {a.projects.map((p) => (
             <li key={p.projectId}>
-              <button type="button" className="link-button" onClick={() => open(p.projectId, 'history')}>
-                {p.name}
-              </button>
+              {p.here ? (
+                <button type="button" className="link-button" onClick={() => open(p.projectId, 'history')}>
+                  {p.name}
+                </button>
+              ) : (
+                <>
+                  {p.name}
+                  {p.name !== ABSENT_PROJECT && <span className="muted"> (absent de cet ordinateur)</span>}
+                </>
+              )}
               {p.note ? ` : ${p.note}` : ''}
             </li>
           ))}
@@ -269,6 +277,7 @@ export function ArbitrationsPanel({ anchor = null }: { anchor?: { anchor: string
         </Button>{' '}
         <span className="muted">Une décision de comité qui touche plusieurs projets, gardée avec les priorités du jour.</span>
       </p>
+      <SharingNote />
       <ErrorBanner error={list.error} />
       {!list.data ? !list.error && <Spinner /> : list.data.length === 0 ? <p className="muted">Aucun arbitrage enregistré.</p> : list.data.map((a) => <ArbitrationCard key={a.id} a={a} />)}
       {creating && <ArbitrationForm onClose={() => setCreating(false)} onSaved={() => setCreating(false)} />}

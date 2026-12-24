@@ -40,8 +40,9 @@ const DROP_REFUSED = 'Dépôt refusé : un schéma ne reçoit ni image, ni fichi
 
 interface Loaded {
   title: string;
-  /** Version ouverte : celle que l'enregistrement donnera comme `baseVersion`. */
+  /** Dernière version connue : son identifiant dit d'où part l'enregistrement, son numéro la nomme. */
   baseVersion: number;
+  baseVersionId: string;
 }
 
 /**
@@ -64,9 +65,9 @@ export interface EditorExtras {
   /** Panneaux de plus dans la colonne (couloirs…). */
   panels?(p: { model: DiagramModel; readOnly: boolean; apply(op: OpResult): void }): ReactNode;
   /** Boutons d'export ; `dirty` : des changements ne sont pas enregistrés (l'export part de la version enregistrée). */
-  exports?(p: { documentId: string; title: string; version: number; dirty: boolean; model: DiagramModel }): ReactNode;
+  exports?(p: { documentId: string; title: string; version: number; versionId: string; dirty: boolean; model: DiagramModel }): ReactNode;
   /** Actions de plus sur le nœud choisi (créer une tâche depuis la branche…). */
-  nodeActions?(p: { ctx: ProjectContext; model: DiagramModel; selectedId: string; readOnly: boolean; dirty: boolean; documentId: string; baseVersion: number; apply(op: OpResult, base?: DiagramModel): void; current(): DiagramModel | null; saved(model: DiagramModel, version: number, base: DiagramModel): void; announce(message: string): void }): ReactNode;
+  nodeActions?(p: { ctx: ProjectContext; model: DiagramModel; selectedId: string; readOnly: boolean; dirty: boolean; documentId: string; baseVersion: number; baseVersionId: string; apply(op: OpResult, base?: DiagramModel): void; current(): DiagramModel | null; saved(model: DiagramModel, version: number, versionId: string, base: DiagramModel): void; announce(message: string): void }): ReactNode;
 }
 
 export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: ProjectContext; documentId: string; onClose: () => void; extras?: EditorExtras }) {
@@ -121,7 +122,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           setWhiteboard({ read: read as WhiteboardOpened['read'], skipped, newerFormat, mayWrite: true });
           return;
         }
-        setLoaded({ title: read.title, baseVersion: read.latestVersion });
+        setLoaded({ title: read.title, baseVersion: read.latestVersion, baseVersionId: read.latestVersionId });
         setModel(read.content);
         setSelectedId(read.content.nodes[0]?.id ?? null);
         setMayWrite(true);
@@ -209,9 +210,9 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setBusy(true);
     setError(null);
     try {
-      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, content });
-      const version = detail.versions[detail.versions.length - 1]!.version;
-      setLoaded({ title: detail.item.title, baseVersion: version });
+      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, baseVersionId: loaded.baseVersionId, content });
+      const { version, id } = detail.versions[detail.versions.length - 1]!;
+      setLoaded({ title: detail.item.title, baseVersion: version, baseVersionId: id });
       setOlder(null);
       const changed = latest.current.model !== content;
       setDirty(changed);
@@ -457,7 +458,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
             {RESTART_LABEL}
           </Button>
         )}
-        {!older && extras.exports?.({ documentId, title: loaded.title, version: loaded.baseVersion, dirty, model })}
+        {!older && extras.exports?.({ documentId, title: loaded.title, version: loaded.baseVersion, versionId: loaded.baseVersionId, dirty, model })}
         <Button onClick={() => void close()} data-testid="diagram-close">
           Fermer
         </Button>
@@ -622,9 +623,10 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 dirty,
                 documentId,
                 baseVersion: loaded.baseVersion,
+                baseVersionId: loaded.baseVersionId,
                 apply,
                 current: flushLabel,
-                saved: (next, version, base) => {
+                saved: (next, version, versionId, base) => {
                   // Seul le lien créé est repris : un changement fait pendant l'enregistrement reste, et reste à enregistrer.
                   const now = latest.current.model;
                   const changed = now !== null && now !== base;
@@ -633,7 +635,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                   // La tâche existe : « Annuler » ne doit pas retirer son lien (même règle que le tableau blanc).
                   setUndo([]);
                   setRedo([]);
-                  setLoaded((l) => (l ? { ...l, baseVersion: version } : l));
+                  setLoaded((l) => (l ? { ...l, baseVersion: version, baseVersionId: versionId } : l));
                   setOlder(null);
                   setDirty(changed);
                 },

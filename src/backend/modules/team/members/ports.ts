@@ -10,7 +10,7 @@
  * 4. `membership.settle()`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import type { TeamAct, TeamHead, TeamHeads, TeamTransport } from '../../../../core/contracts/team';
+import type { TeamAct, TeamCut, TeamHead, TeamHeads, TeamScope, TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { DeviceIdentity } from '../keys/identity';
@@ -23,6 +23,10 @@ export interface TeamLog {
    * même après une demande d'entrée abandonnée, ou sous une identité neuve : il garde tout, et redonne sous elle les saisies mises de côté par `recover`. Dans la transaction de l'appelant.
    */
   begin(at: { teamId: string; deviceId: string }): void;
+  /** L'ordinateur d'avant reprend la main dans la même équipe, sans rien avoir à renvoyer de ce que le registre a de lui. Dans la transaction de l'appelant. */
+  takeBack(at: { teamId: string; deviceId: string }): void;
+  /** Plus d'équipe ici : le registre est vidé, les données restent telles que l'écran les montre. Dans la transaction de l'appelant. */
+  end(): void;
   /** Numéro, date et lots reçus du prochain lot de la portée « équipe » ; ne réserve rien. `seen` : liste entière, hors ses propres lots. */
   draft(): Pick<TeamActOp, 'seq' | 'stamp' | 'seen'>;
   /** Écrit, dans la transaction de l'appelant, le lot annoncé par `draft`, fermé avec `key` (`sealOp`) et prêt à partir. */
@@ -35,11 +39,17 @@ export interface TeamLog {
   send(transport: TeamTransport, signal: AbortSignal): Promise<void>;
   /** Reste-t-il un lot numéroté sous l'identité d'ici, pas encore déposé ? */
   waiting(): boolean;
+  /** Portées où des lots de cet ordinateur ont été refusés ici, sans dépasser le numéro `until`. */
+  refusedFrom(deviceId: string, until: (scope: string) => number): TeamScope[];
   /**
    * Dernier lot reçu ici de chaque ordinateur dans cette portée, signature et suite contrôlées, refusés compris ; `null` : portée non suivie ici. Jamais
    * ce que le transport annonce : un retrait cite ces lots, et une annonce fausse laisserait la personne retirée continuer à écrire.
    */
   received(scope: string): TeamHeads | null;
+  /** Dernier lot tenu ici de cet ordinateur, projet par projet, que la portée soit lue, contrôlée ou pas encore parcourue en entier. */
+  heldFrom(deviceId: string): TeamCut;
+  /** Empreinte du lot tenu ici sous ce numéro ; `null` : il n'y est pas. */
+  digestOf(scope: string, head: { deviceId: string; seq: number }): string | null;
   /**
    * Actes des lots de l'équipe reçus et contrôlés, mais pas encore jugés, ou encore fermés si `keyOf` a leur clé. Ils ne changent pas l'équipe ; une clé
    * remise ou la preuve d'un double s'y contrôle pourtant seule, et peut lever ce qui les retient. `mark` : change avec eux.
@@ -57,10 +67,14 @@ export interface TeamPlaces {
   unfinished(folderPath: string): string | null;
   /** Retient cette place pour la suite, dans la transaction de l'appelant. */
   adopt(folderPath: string): void;
-  /** Oublie la place, dans la transaction de l'appelant. */
+  /** Oublie la place, dans la transaction de l'appelant, sauf si c'est celle de l'équipe que cet ordinateur garde. */
   forget(): void;
+  /** Premier lot d'équipe de chacun de ces ordinateurs, si la place en annonce un : `null`, annoncé mais illisible pour le moment. Rien si la place ne répond pas. */
+  firstLots(of: readonly string[]): Promise<ReadonlyMap<string, Uint8Array | null> | null>;
   /** Demande un passage bientôt ; sans attente. */
   soon(): void;
+  /** Un mot de plus à la place réglée, si elle répond : au plus quelques secondes, et sans jamais lever. */
+  aside(work: (transport: TeamTransport, signal: AbortSignal) => Promise<unknown>): Promise<void>;
   /** Dernier signe connu ici d'un ordinateur, sans toucher au réseau. */
   lastSeenAt(deviceId: string): string | null;
 }
@@ -71,9 +85,18 @@ export interface TeamCards {
   cardOf(name: string, personId: string | null): string | null;
   /** La donne à toute l'équipe. */
   share(personId: string): void;
+  /** Change le nom de cette fiche (D-549) ; pas dans la liste d'ici : sans effet. */
+  rename(personId: string, name: string): void;
+}
+
+/** Noms des membres (D-549), pour « À vérifier ». */
+export interface TeamNaming {
+  /** Nomme la personne et sa fiche, avec les mêmes contrôles que depuis la page Équipe. Dans la transaction de l'appelant. */
+  rename(memberId: string, name: string): void;
 }
 
 export interface TeamPorts {
+  naming: TeamNaming;
   log: TeamLog;
   cards: TeamCards;
   places: TeamPlaces;

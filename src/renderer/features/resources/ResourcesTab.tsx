@@ -25,6 +25,7 @@ import {
   rateCellText,
   REST_RULE,
   RESOURCES_INTRO,
+  RATES_HIDDEN,
   RESOURCES_STATION_NOTE,
   restText,
   type DraftPart,
@@ -245,7 +246,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                     <td className="finance-num">{p.load === null ? <span className="muted">—</span> : formatAmount(p.load)}</td>
                     <td data-resources="taux">{rateCellText(p.rate)}</td>
                     <td className="finance-num" data-resources="cout">
-                      {p.cost ? costText(p.cost, r.currency, r.unit) : <span className="muted">—</span>}
+                      {p.cost && !r.ratesHidden ? costText(p.cost, r.currency, r.unit) : <span className="muted">—</span>}
                     </td>
                   </tr>
                 ))}
@@ -272,7 +273,12 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
         <p className="small muted">Le nom d’une personne ouvre sa fiche ressource. Les personnes viennent du Portefeuille, rubrique « Liste des personnes ».</p>
       </section>
 
-      {r.cost && (
+      {r.ratesHidden && (
+        <p className="muted" role="note" data-resources="taux-reserves">
+          {RATES_HIDDEN}
+        </p>
+      )}
+      {r.cost && !r.ratesHidden && (
         <section className="finance-block" aria-labelledby="resources-cost-title" data-resources="cout-prevu">
           <h2 id="resources-cost-title">Coût prévu des ressources</h2>
           <p data-resources="cout-total">

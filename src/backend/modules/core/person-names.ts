@@ -13,6 +13,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
+import { applyFormulas } from '../../../core/domain/expressions';
 import { findType } from '../../../core/domain/method-model';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage, type ProjectFilter } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
@@ -120,6 +121,7 @@ interface ProjectRow {
   id: string;
   method_key: string;
   method_version: string;
+  name: string;
   fields: string;
 }
 interface ItemRow {
@@ -127,6 +129,7 @@ interface ItemRow {
   project_id: string;
   ref: string;
   type_key: string;
+  title: string;
   fields: string;
   deleted_at: string | null;
 }
@@ -135,10 +138,10 @@ export class PersonNames implements PersonNamesPort {
   constructor(private readonly s: WorkspaceSession) {}
 
   private *rows(): Generator<{ project: ProjectRow; projectDefs: readonly FieldDef[]; items: { row: ItemRow; defs: readonly FieldDef[] }[] }> {
-    for (const project of this.s.db.all<ProjectRow>('SELECT id, method_key, method_version, fields FROM projects ORDER BY id')) {
+    for (const project of this.s.db.all<ProjectRow>('SELECT id, method_key, method_version, name, fields FROM projects ORDER BY id')) {
       const def = this.s.methods.definition(project.method_key, project.method_version);
       const items = this.s.db
-        .all<ItemRow>('SELECT id, project_id, ref, type_key, fields, deleted_at FROM items WHERE project_id = ? ORDER BY type_key, seq', project.id)
+        .all<ItemRow>('SELECT id, project_id, ref, type_key, title, fields, deleted_at FROM items WHERE project_id = ? ORDER BY type_key, seq', project.id)
         .map((row) => ({ row, defs: findType(def, row.type_key)?.fields ?? [] }));
       yield { project, projectDefs: def.projectFields, items };
     }
@@ -165,7 +168,9 @@ export class PersonNames implements PersonNamesPort {
     const who = this.s.actor.name;
     for (const { project, projectDefs, items } of this.rows()) {
       const current = parseJson<FieldValues>(project.fields, {});
-      const next = replacePersonValues(projectDefs, current, from, to);
+      const replaced = replacePersonValues(projectDefs, current, from, to);
+      // Un champ calculé peut citer la personne.
+      const next = replaced && applyFormulas([...projectDefs], replaced, project.name);
       // Copie rendue (F3D) : lecture seule, instantané de ce qui a été rendu ; elle garde le nom de l'époque.
       if (this.s.handedBack(project.id) || within?.(project.id) === false) continue;
       const touched = items.filter(({ row, defs }) => replacePersonValues(defs, parseJson<FieldValues>(row.fields, {}), from, to) !== null);
@@ -183,8 +188,9 @@ export class PersonNames implements PersonNamesPort {
       }
       for (const { row, defs } of touched) {
         const before = parseJson<FieldValues>(row.fields, {});
-        const after = replacePersonValues(defs, before, from, to);
-        if (!after) continue;
+        const replaced = replacePersonValues(defs, before, from, to);
+        if (!replaced) continue;
+        const after = applyFormulas([...defs], replaced, row.title);
         this.s.db.run('UPDATE items SET fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', JSON.stringify(after), now, who, row.id);
         this.s.record({ projectId: row.project_id, entityKind: 'item', entityId: row.id, action: 'updated', changes: diffRecords(before, after, 'fields.'), data: { ref: row.ref }, correlationId });
         out.items += 1;

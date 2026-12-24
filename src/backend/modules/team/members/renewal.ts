@@ -51,8 +51,10 @@ export class Renewal {
     if (this.team.standing() !== 'in') return false;
 
     await quietTx(this.s, () => {
-      const known = this.team.state()!.listDevices().some((d) => d.device.id === next.deviceId);
-      if (!known) this.team.commit('team.renewDevice', [{ kind: 'device-add', device: deviceCard(next, self.member_id, self.device_label) }]);
+      const devices = this.team.state()!.listDevices();
+      // L'identité neuve porte le nom d'aujourd'hui (D-549).
+      const label = devices.find((d) => d.device.id === self.device_id)?.label ?? self.device_label;
+      if (!devices.some((d) => d.device.id === next.deviceId)) this.team.commit('team.renewDevice', [{ kind: 'device-add', device: deviceCard(next, self.member_id, label) }]);
     });
     // L'identité neuve ne sert qu'une fois inscrite chez tous : un arrêt ici reprend au passage suivant, avec la même.
     // Un geste fait pendant l'envoi porte encore l'ancienne : il part avant le changement, sinon personne ne le recevrait jamais.
@@ -70,10 +72,11 @@ export class Renewal {
     return quietTx(this.s, () => {
       const log = teamPort(this.s, 'log');
       if (log.waiting()) return false;
-      this.s.db.run('UPDATE team_self SET device_id = ?, next_device_id = NULL WHERE id = 1 AND device_id = ?', next.deviceId, self.device_id);
+      const label = this.team.state()!.listDevices().find((d) => d.device.id === next.deviceId)?.label ?? self.device_label;
+      this.s.db.run('UPDATE team_self SET device_id = ?, device_label = ?, next_device_id = NULL WHERE id = 1 AND device_id = ?', next.deviceId, label, self.device_id);
       this.entrance.dropAll();
       log.begin({ teamId: self.team_id, deviceId: next.deviceId });
-      this.entrance.tell('device_renew', { name: self.name, device: self.device_label });
+      this.entrance.tell('device_renew', { name: self.name, device: label });
       return true;
     });
   }

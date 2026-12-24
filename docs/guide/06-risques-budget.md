@@ -401,7 +401,8 @@ additionne les coûts finaux estimés des lignes et ce coût, et son alerte comp
 l’explication de l’écran le dit.
 
 Autres cas, toujours sans montant (jamais 0) : « non calculé (aucun taux) » quand aucun taux n’est appliqué à la charge
-du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce projet ne configure pas la charge ». Quand une
+du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce projet ne configure pas la charge » ;
+dans un projet partagé, « les taux de ce projet se voient par ses responsables ». Quand une
 partie seulement de la charge a un taux, le coût porte sur cette partie, et la charge sans taux est dite. Si la lecture
 du coût échoue, l’écran lit « **Coût des ressources non lu : sa lecture a échoué.** » : ce n’est pas un coût de 0, et le reste du budget est lu ; rouvrez le budget pour relire ce coût.
 
@@ -471,6 +472,8 @@ jamais 0. « Voir les données du graphique » en donne le tableau.
 
 - « **Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.** » ;
 - « **Valeur acquise non calculée : une lecture a échoué (ce n’est pas un montant nul).** » ;
+- « **Valeur acquise non montrée : elle se calcule avec les taux de ce projet, que seuls ses responsables voient.** » : dans un projet
+  partagé dont vous n’êtes pas responsable ;
 - « **Valeur acquise non lue : sa lecture a échoué. Rouvrez l’onglet Budget pour la relire.** » : la section n’a pas pu
   relire ses chiffres ; elle n’en garde aucun de la lecture précédente.
 
@@ -567,7 +570,7 @@ champ « personne », comme avant. L’élément lui-même n’est pas modifié.
 **Le taux d’une personne.** Le nom d’une personne ouvre sa **fiche ressource** : son nom, ses autres écritures, sa **capacité**
 (la seule, valable pour tous les projets et le portefeuille : elle se saisit, se modifie ou se retire aussi depuis la fiche),
 ses jours de travail, et, par projet, sa charge prévue et ses affectations. On y saisit son **taux**, avec sa devise et son unité de charge : « 450 € par j ».
-Un taux vaut pour tous les projets. Il n’est **appliqué** à un projet que s’il est saisi dans l’unité de charge de la méthode du projet et dans la devise de son
+Un taux vaut pour tous les projets qui ne sont pas partagés ; un projet partagé a les siens. Il n’est **appliqué** à un projet que s’il est saisi dans l’unité de charge de la méthode du projet et dans la devise de son
 budget : un taux « par h » pour une charge en jours, ou en dollars pour un budget en euros, n’est ni appliqué ni converti, et l’écran le dit. Le taux n’a pas
 de date d’effet : le coût prévu prend toujours le taux actuel.
 
@@ -577,7 +580,8 @@ affiché porte sur la seule charge qui a un taux, et l’écran dit combien de c
 (éléments terminés compris dans le coût total, exclus du coût restant ; jamais les éléments annulés) ; le coût d’un élément terminé reste indiqué sur sa ligne.
 
 **Qui voit les taux et les coûts.** Le taux d’une personne dit sa rémunération ou le prix d’un prestataire, et un coût
-divisé par une charge donne ce taux. Le Journal dit qui a changé le taux de qui, jamais le montant ; aucun taux ni coût
+divisé par une charge donne ce taux. Dans un projet partagé, les taux et les coûts se voient par ses **responsables** seulement
+([chapitre 17](17-equipe.md)). Le Journal dit qui a changé le taux de qui, jamais le montant ; aucun taux ni coût
 d’une personne n’est envoyé à un assistant d’IA.
 
 **Fusion et retrait d’une personne.** Quand deux personnes sont fusionnées dans la liste des personnes, les affectations et le taux de la personne absorbée
@@ -593,8 +597,8 @@ Cela reste valable. Ce qui est nouveau ici : le taux est celui de la **personne*
 
 Limites :
 
-- Les **taux** restent toujours **sur ce poste**, même en équipe. Les affectations suivent un projet partagé avec l’équipe
-  ([chapitre 17](17-equipe.md)). Ni les uns ni les autres ne sont dans le fichier d’un projet.
+- Votre liste de **taux** reste **sur ce poste**. Un projet partagé a ses propres taux, réservés à ses responsables ; ses affectations
+  arrivent chez tous ses membres ([chapitre 17](17-equipe.md)). Ni les uns ni les autres ne sont dans le fichier d’un projet.
 - **Charge partagée du portefeuille.** Elle suit les mêmes règles que la rubrique « Charge » de chaque projet : un
   élément affecté à plusieurs personnes est compté par part, chacune sous sa personne ; un élément qui a des temps
   passés ou un reste réestimé compte pour son reste à faire ; un élément ouvert dont la fin est passée est « non
@@ -726,7 +730,7 @@ personne d’autre. ». Une case qui porte une note
 est marquée ✎, et le lecteur d’écran dit « avec une note ». Une note se saisit avec un temps : une note sur une case vide est refusée avec une phrase
 (« Une note accompagne un temps : saisissez le temps, ou retirez la note ») ; retirer le temps retire sa note ; une note faite d’espaces est retirée.
 La note n’est jamais dans le tableau, ni au Journal, ni dans un envoi à l’assistant ; l’export « sans les noms des autres » la retire (elle peut citer
-un nom). Elle reste sur ce poste, même en équipe. La note d’un temps saisi dans une ancienne unité n’est pas affichée. Après la fusion de deux
+un nom). Dans un projet partagé, elle part fermée : seuls ces lecteurs peuvent l’ouvrir. La note d’un temps saisi dans une ancienne unité n’est pas affichée. Après la fusion de deux
 personnes, deux notes du même jour sont jointes par « ; ». En lecture seule, les notes de la semaine sont listées sous la grille.
 
 **Qui saisit et qui voit quoi** : vous saisissez vos temps en choisissant dans la liste la personne dont vous

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
 import { defaultListId } from '../../src/core/domain/checklist-lists';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
-import { judgeLot, memberNameKey, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
+import { memberNameKey } from '../../src/core/team/names';
+import { judgeLot, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
 import { writtenWith } from '../../src/core/team/rights/tables';
 
 const P = 'projet-1';
@@ -41,6 +42,7 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'board_card_templates/c1': { project_id: P, type_key: 'cost' },
   'doc_review_reviewers/alex': { project_id: P, circuit_id: 'v1' },
   'doc_review_reviewers/moi': { project_id: P, circuit_id: 'v1' },
+  'doc_review_reviewers/avant': { project_id: P, circuit_id: 'v1' },
   'doc_review_reviewers/dehors': { project_id: P, circuit_id: 'v1' },
   'import_rows/b1,1': {},
   'method_versions/m,1': {},
@@ -55,10 +57,13 @@ const VUES: Record<string, Record<string, TeamValue>> = {
   'flows/f1': { spec: automatisme({ kind: 'create', typeKey: 'risk' }), enabled: 0, since: '2026-02-02', removed_at: '2026-02-03' },
   'doc_review_reviewers/alex': { reviewer_name: 'Alex Petit' },
   'doc_review_reviewers/moi': { reviewer_name: 'Camille Martin' },
+  'doc_review_reviewers/avant': { reviewer_name: 'Camille  DURAND' },
   'doc_review_reviewers/dehors': { reviewer_name: 'Une personne du support' },
 };
 const facts: RightsFacts = {
   made: (id) => !id.startsWith('ailleurs'),
+  madeByOther: (id) => id.startsWith('ailleurs'),
+  ownDevice: (id) => id === 'poste-1',
   known: (table, key) => (table === 'items' ? Object.hasOwn(ITEMS, String(key[0])) : Object.hasOwn(ROWS, `${table}/${key.join(',')}`)),
   writer: (table, key) => (`${table}/${key.join(',')}` === 'card_comments/mine' ? ME : 'membre-2'),
   value: (table, key, column) => {
@@ -66,6 +71,7 @@ const facts: RightsFacts = {
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
   },
   seen: (table, key) => VUES[`${table}/${key.join(',')}`] ?? (facts.known(table, key) ? {} : null),
+  namesAt: () => author({}),
   itemType: (id) => ITEMS[id]?.[0] ?? null,
   projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };
@@ -75,6 +81,7 @@ const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner
   otherNames: new Set([memberNameKey('Alex  Petit')]),
   personId: more.personId === undefined ? 'fiche-1' : more.personId,
   name: 'Camille Martin',
+  names: new Set(['Camille Martin', 'Camille Durand'].map(memberNameKey)),
   admin: more.admin ?? false,
   projects: new Map([[HERE, { owner: more.owner ?? false, cells }]]),
 });
@@ -178,6 +185,34 @@ describe('rubrique et droit d’une ligne', () => {
     const trace = row('insert', 'events', ['e'], { id: 'e', project_id: P, actor_id: ME });
     expect(judge(author({}), trace)).toBeNull();
     expect(judge(author({}), trace, row('insert', 'automation_runs', ['a'], { id: 'a', project_id: P }))).toEqual({ code: 'readOnly' });
+  });
+  describe('commenter en Lecture', () => {
+    const lit = author({});
+    const ecrit = (item = 't1') => row('insert', 'card_comments', ['n'], { id: 'n', project_id: P, item_id: item, author_id: ME, created_by: 'Camille Martin', text: 'Vu' });
+    const trace = (item = 't1', kind: TeamValue = 'comment') => row('insert', 'events', ['e'], { id: 'e', project_id: P, actor_id: ME, entity_kind: kind, entity_id: item });
+    const change = (id: string, cells: Record<string, TeamValue>) => row('update', 'card_comments', [id], cells);
+    it('laisse écrire, corriger et retirer les siens, sur tout élément du projet', () => {
+      for (const qui of [lit, edits]) for (const item of ['t1', 'c1']) expect(judge(qui, ecrit(item), trace(item))).toBeNull();
+      expect(judge(lit, change('mine', { text: 'Revu', edited_at: 'd' }), trace())).toBeNull();
+      expect(judge(lit, change('mine', { text: '', deleted_at: 'd' }), trace())).toBeNull();
+    });
+    it('garde le commentaire d’un autre, et la suppression définitive', () => {
+      expect(judge(lit, change('theirs', { text: 'Refait' }), trace())).toEqual({ code: 'notYours' });
+      expect(judge(lit, row('delete', 'card_comments', ['mine']), trace())).toMatchObject({ code: 'right' });
+    });
+    it('ne laisse rien passer d’autre avec lui', () => {
+      expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { title: 'x' }))).toMatchObject({ code: 'right' });
+      expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { updated_at: 'x' }))).toMatchObject({ code: 'right' });
+      expect(judge(lit, ecrit(), trace(), row('insert', 'automation_runs', ['a'], { id: 'a', project_id: P }))).toEqual({ code: 'readOnly' });
+      for (const faux of [trace('t1', 'item'), trace(P, 'project'), trace('t1', 'document'), trace('r1')]) expect(judge(lit, ecrit(), faux)).toEqual({ code: 'readOnly' });
+      expect(judge(lit, trace())).toEqual({ code: 'readOnly' });
+      expect(judge(lit, trace('t1', 'document'))).toBeNull();
+      expect(judge(lit, ecrit('away'), trace('away'))).toMatchObject({ code: 'unexpected' });
+    });
+    it('attend avec une fiche que l’équipe n’a pas retenue', () => {
+      const sans: RightsFacts = { ...facts, seen: (table, key) => (table === 'items' ? null : facts.seen(table, key)) };
+      expect(judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [ecrit(), trace()] }, lit, sans)).toMatchObject({ code: 'right' });
+    });
   });
   it('rattache un élément à une réunion avec le droit sur l’un des deux', () => {
     const link = row('insert', 'links', ['k'], { id: 'k', project_id: P, from_id: 'm1', to_id: 'r1' });
@@ -337,6 +372,21 @@ describe('ranger, répéter, supprimer définitivement', () => {
     expect(judge(author(everything), row('purge', 'projects', [P]))).toEqual({ code: 'owner' });
     expect(judge(owner, row('purge', 'projects', [P]))).toBeNull();
     expect(judge(edits, row('purge', 'links', ['k2']))).toBeNull();
+  });
+  it('le partage d’un projet emporte ses traces anciennes, sans rien supprimer', () => {
+    const everywhere = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, right])) as TeamProfileCells;
+    const project = row('insert', 'projects', [P], { id: P });
+    const trace = row('insert', 'trash_purges', ['x'], { id: 'x', project_id: P, events: 1 });
+    const refused = { code: 'unexpected', table: 'trash_purges' };
+    expect(judge(owner, project, trace)).toBeNull();
+    // Partagé de nouveau, ou en plusieurs gestes : la trace part sans le projet.
+    expect(judge(owner, trace)).toBeNull();
+    // Un membre aussi, s'il aurait pu faire cette suppression ; elle n'efface alors rien au Journal.
+    expect(judge(author(everywhere('delete')), trace)).toBeNull();
+    expect(judge(author(everywhere('edit')), trace)).toMatchObject({ code: 'right' });
+    expect(judge(author(everywhere('delete')), trace, row('purge', 'events', ['e1']))).toEqual(refused);
+    expect(judge(author(everywhere('delete')), project, trace)).not.toBeNull();
+    expect(judge(owner, project, row('purge', 'items', ['t1']))).toEqual({ code: 'unexpected', table: 'items' });
   });
   it('ne recrée pas une ligne d’import connue', () => {
     const all = author(Object.fromEntries(['pilotage', 'taches', 'risques', 'decisions', 'budget', 'reunions', 'documents', 'autres'].map((r) => [r, 'edit'])));
@@ -500,6 +550,8 @@ describe('au nom d’un autre', () => {
     expect(avis(relit, 'alex', { reason: 'x' })).toEqual({ code: 'notReviewer' });
     expect(avis(owner, 'alex', recu)).toBeNull();
     expect(avis(relit, 'moi', { verdict: 'favorable', inscribed: 0 })).toBeNull();
+    // Demandé sous un nom qu'il ne porte plus (D-549) : le visa reste le sien.
+    expect(avis(relit, 'avant', { verdict: 'favorable', inscribed: 0 })).toBeNull();
     expect(avis(relit, 'dehors', recu)).toBeNull();
     expect(avis(relit, 'dehors', { verdict: 'favorable', inscribed: 0 })).toEqual({ code: 'notReviewer' });
     expect(avis(relit, 'alex', { reviewer_name: 'Camille Martin' })).toEqual({ code: 'unexpected', table: 'doc_review_reviewers' });

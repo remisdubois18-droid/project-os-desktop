@@ -107,6 +107,21 @@ describe('état du fichier d’une pièce jointe, par ligne (REP-20261009-2130)'
     expect(html).toContain('aria-disabled');
   });
 
+  it('reçue de l’équipe : en chemin, jamais arrivée ou refusée ici ; ni « supprimé » ni « Rétablir », et la suite est dite', () => {
+    const cases = [
+      [{ awaited: 'coming' }, 'Fichier en chemin', 'Il viendra de l’équipe lors d’un prochain échange.', 'Pièces jointes (1)'],
+      [{ awaited: 'stopped' }, 'Fichier jamais arrivé', 'Demandez-le à un collègue.', 'dont 1 indisponible'],
+      [{ refused: 'type' }, 'Fichier non posé ici', 'Demandez-le à la personne qui l’a joint.', 'dont 1 indisponible'],
+      [{ refused: 'name' }, 'Fichier non posé ici', 'de le renommer et de le joindre de nouveau.', 'dont 1 indisponible'],
+    ] as const;
+    for (const [file, ...texts] of cases) {
+      const html = render([att('a6', 'annexe.pdf', 'missing', file)]);
+      for (const t of texts) expect(html).toContain(t);
+      expect(html).not.toMatch(/supprimé|introuvable|Fichier indisponible|Rétablir/);
+      expect(html).toContain('aria-disabled');
+    }
+  });
+
   it('inaccessible : badge « Fichier inaccessible », motif, « Réessayer », « Ouvrir » désactivé', () => {
     const html = render([att('a4', 'verrou.pdf', 'inaccessible', { detail: 'n’est pas un fichier ordinaire', restorable: true })]);
     expect(html).toContain('data-file-state="inaccessible"');

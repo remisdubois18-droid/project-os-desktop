@@ -12,7 +12,8 @@ export interface SharedReach {
 
 /** `null` : le geste ne concerne que cet ordinateur. Une personne sans accès, ou partie de l'équipe, garde ce qu'elle a reçu. */
 export function sharedReach(view: TeamProjectView, team: TeamOverview): SharedReach | null {
-  if (!view.shared || team.kind !== 'active') return null;
+  // `mine` absent : la copie d'ici est à part, rien ne s'échange avec elle.
+  if (!view.shared || view.mine === null || team.kind !== 'active') return null;
   const open = new Set(view.access.flatMap((a) => (a.access.kind === 'none' ? [] : [a.memberId])));
   const names = team.members.filter((m) => !m.me && open.has(m.id) && m.devices.length > 0).map((m) => m.name);
   const mine = team.members.some((m) => m.me && m.devices.some((d) => !d.here));

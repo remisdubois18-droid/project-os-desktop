@@ -455,19 +455,33 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.cancelInvitation',
   'team.join',
   'team.cancelJoin',
+  'team.close',
+  'team.sheetPrepare',
+  'team.sheetConfirm',
+  'team.sheetCancel',
+  'team.sheetUse',
+  'team.sheetFinish',
+  'team.knowReturn',
   'team.answerRequest',
   'team.setAdmin',
   'team.removeMember',
   'team.removeDevice',
+  'team.rename',
   'team.saveProfile',
   'team.removeProfile',
   'team.shareProject',
   'team.unshareProject',
+  'team.dropProjectCopy',
   'team.setAccess',
+  'team.setMemberAccess',
   'team.exchangeNow',
   'team.movePlace',
   'team.here',
+  // D-618 : « C'est vu », noté sur ce poste seulement.
+  'team.readNotice',
   'team.setPresence',
+  // D-548 : met une copie à part ; refuse elle-même un projet prêté ou emprunté (equipe-prendre-copie.test.ts).
+  'team.takeTeamCopy',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */
@@ -509,7 +523,7 @@ describe('F3B — inventaire fermé des écritures', () => {
     for (const [mod] of Object.entries(BY_SERVICE)) {
       const dir = MODULE_DIR[mod];
       expect(dir, mod).toBeTruthy();
-      expect(sources(dir!), mod).toMatch(/assertWritable\(|assertLentConfirmed\(/);
+      expect(sources(dir!), mod).toMatch(/assertWritable\(|assertCommentable\(|assertLentConfirmed\(/);
     }
     const phases = readFileSync('src/backend/modules/core/phases.ts', 'utf8');
     expect(phases.match(/assertLentConfirmed\(/g)?.length).toBeGreaterThanOrEqual(2); // close, setStatus

@@ -108,7 +108,7 @@ export class AppDir {
    * nouveau ; s'il n'est plus là, c'est une attente.
    */
   async confirm(): Promise<void> {
-    const cause = await this.access.contact(this.target, false);
+    const cause = await this.access.contact(this.target, false, true);
     if (cause !== null) throw new NotNow(cause);
   }
 
@@ -183,7 +183,7 @@ export class AppDir {
       try {
         if ((await this.ask('stageAppFile', { source, folder: this.target.folder, dir, temp }, { signal: this.signal })) !== made.sha256) throw new NotNow('location');
         await COPY_HOOKS.step?.('publish', path);
-        const cause = await this.access.contact(this.target, false);
+        const cause = await this.access.contact(this.target, false, true);
         if (cause !== null) throw new NotNow(cause);
         if (!still()) return null;
         this.access.requireOwned();
@@ -304,8 +304,11 @@ export class ProjectStore {
     const row = this.access.row(target.project_id);
     return waitingFor(async () => {
       // Dossier du projet : le contrôle met aussi à jour ce que l'écran en sait. Ancien dossier : contrôle seul.
-      const cause = await (row?.folder_id === target.folder_id && row.folder === target.folder ? this.access.probe(row, write) : this.access.contact(target, write));
+      const own = row?.folder_id === target.folder_id && row.folder === target.folder;
+      const cause = await (own ? this.access.probe(row, write) : this.access.contact(target, write, true));
       if (cause !== null) throw new NotNow(cause);
+      // Tenu à plusieurs : un collègue a pu se charger de la copie du projet à l'instant.
+      if (own && this.access.kept(target.project_id)?.folder_id !== target.folder_id) throw new NotNow('otherFolder');
       return work(new AppDir(this.access, target, signal));
     });
   }

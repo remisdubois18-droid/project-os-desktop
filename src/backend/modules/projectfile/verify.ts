@@ -19,7 +19,7 @@ import { checksumOf } from '../../util/hash';
 import { documentsFolderOf, requireDataIntegrity, requiredFiles } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { asideEvents } from '../../workspace/aside-events';
-import { isStationHistory, stationDataOf } from './station-data';
+import { isStationHistory, stationDataOf, withoutPortfolioEvents } from './station-data';
 import { rowVerdict, scopedTables, type ScopeReader } from './scopes';
 import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
@@ -291,10 +291,11 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const header = read.header;
   const judged = parseProjectFileBody(read.bodyValue, read.limits);
   if (!judged.ok) throw hostile();
+  // Recoupé tel que le fichier le porte ; rien de ce qui suit ne voit les événements du portefeuille d'un fichier plus ancien (D-543).
   crossCheck(header, judged.body);
   const schema = readSchema(session.db);
   const older = completeOlderBody(session.db, judged.body, header.schema.migrations, schema);
-  const body = older ?? judged.body;
+  const body = withoutPortfolioEvents(older ?? judged.body);
   const { classes } = classifyTables(modules, schema);
   checkCompatibility(session, header, body, schema, classes, older !== null);
   const checked = validateMethodDefinition(body.method);
@@ -326,6 +327,8 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
 
   const P = header.project.id;
   const blockers: ProjectFileBlocker[] = [];
+  // Projet que l'équipe apporte déjà, reçu ou en chemin : un fichier en ferait une seconde suite. La copie du dossier du projet n'est pas un passage.
+  if (!input.folder && session.teamRightsOf?.(session, P)) blockers.push({ reason: 'team_received', message: PROJECT_FILE_PHRASES.team_received });
   const present = !!session.db.get('SELECT 1 AS x FROM projects WHERE id = ?', P);
   // Une ligne disparue du projet n'est jamais celle d'un autre projet d'ici.
   for (const { target, id } of found.gone) if (session.db.get(`SELECT 1 AS x FROM "${target}" WHERE id = ? AND project_id <> ?`, id, P)) throw hostile();

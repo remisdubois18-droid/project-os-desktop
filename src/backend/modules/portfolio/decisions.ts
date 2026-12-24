@@ -6,14 +6,14 @@
  * - `demande` : chaque suite donnée à une demande (historique en ajout seul). Le projet né de la demande est nommé ; une demande
  *   sans projet ne paraît qu'au registre de l'espace. « Reporter » reste « à prendre » tant que c'est la dernière décision d'une
  *   demande encore reportée ; une fois la demande reprise ou décidée à nouveau, ce report est une décision passée.
+ *
+ * Reçue d'un autre administrateur de l'équipe (D-543), une ligne peut citer un projet absent de cet ordinateur : elle reste au registre de
+ * l'espace, sans nommer ce projet.
  */
-import { arbitrationDecisionAnchor, type DecisionEntry, type DecisionOutcome } from '../../../core/decisions';
+import { arbitrationDecisionAnchor, DECISION_SOURCE_ARBITRATION, DECISION_SOURCE_REQUEST, type DecisionEntry, type DecisionOutcome } from '../../../core/decisions';
 import type { RequestOutcome } from '../../../core/contracts/api/portfolio-demand';
 import { dayOfInstant } from '../../../core/domain/obligations';
 import type { WorkspaceSession } from '../../workspace/session';
-
-export const DECISION_SOURCE_ARBITRATION = 'arbitrage';
-export const DECISION_SOURCE_REQUEST = 'demande';
 
 const REQUEST_DECISION_OUTCOMES: Readonly<Record<RequestOutcome, { outcome: DecisionOutcome; label: string }>> = {
   accepted: { outcome: 'taken', label: 'Acceptée' },
@@ -52,6 +52,9 @@ const textOrNull = (v: string): string | null => (v.trim() === '' ? null : v);
 export function portfolioDecisions(s: WorkspaceSession, scope: { projectIds: readonly string[]; wholeWorkspace: boolean }): DecisionEntry[] {
   const inScope = new Set(scope.projectIds);
   const entries: DecisionEntry[] = [];
+  const here = new Map(s.db.all<{ id: string; trashed: number }>('SELECT id, deleted_at IS NOT NULL AS trashed FROM projects').map((p) => [p.id, p.trashed === 1]));
+  /** Le registre écarte une ligne dont aucun projet cité n'est vivant : un projet absent d'ici l'est peut-être ailleurs. */
+  const named = (ids: string[]) => (ids.every((id) => here.has(id)) ? ids : ids.filter((id) => here.get(id) === false));
 
   const cited = new Map<string, string[]>();
   for (const r of s.db.all<{ arbitration_id: string; project_id: string }>('SELECT arbitration_id, project_id FROM portfolio_arbitration_projects ORDER BY arbitration_id, position')) {
@@ -66,7 +69,7 @@ export function portfolioDecisions(s: WorkspaceSession, scope: { projectIds: rea
       key: `${DECISION_SOURCE_ARBITRATION}:${a.id}`,
       source: DECISION_SOURCE_ARBITRATION,
       sourceLabel: 'Arbitrage de portefeuille',
-      projectIds,
+      projectIds: named(projectIds),
       date: a.decided_on,
       at: a.created_at,
       ref: a.ref,
@@ -95,7 +98,7 @@ export function portfolioDecisions(s: WorkspaceSession, scope: { projectIds: rea
       key: `${DECISION_SOURCE_REQUEST}:${d.id}`,
       source: DECISION_SOURCE_REQUEST,
       sourceLabel: 'Suite donnée à une demande',
-      projectIds,
+      projectIds: named(projectIds),
       date: dayOfInstant(d.decided_at),
       at: d.decided_at,
       ref: d.ref,

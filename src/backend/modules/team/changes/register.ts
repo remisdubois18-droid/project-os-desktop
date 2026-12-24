@@ -6,14 +6,16 @@ import { scryptSync } from 'node:crypto';
 import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
-import { sawOp, type OpRef } from '../../../../core/team/merge';
+import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { eraseLines } from '../../../../core/team/rights/erased';
-import { memberNameKey } from '../../../../core/team/rights/judge';
+import { memberNameKey } from '../../../../core/team/names';
 import type { Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
 import type { ExchangedTable, Row } from './catalog';
 import type { Write } from './fold';
 import { projectOf } from './time-scope';
+
+const ADMINS = teamScopeKey({ kind: 'admins' });
 
 export const keyText = (key: readonly (string | number)[]): string => JSON.stringify(key);
 export const keyOf = (table: ExchangedTable, row: Row): string => keyText(table.key.map((c) => row[c] as string | number));
@@ -91,6 +93,13 @@ const toOp = (r: OpLine): OpHeader => ({
   reason: r.reason,
 });
 
+/** À qui est un projet, d'après les actes acceptés de l'équipe. */
+export interface ProjectOwners {
+  /** Membres qui ont un jour partagé ce projet, ou dont un ordinateur l'a créé. */
+  ofProject(projectId: string): ReadonlySet<string>;
+  ofDevice(deviceId: string): string;
+}
+
 export class Register {
   private readonly seens = new Map<number, TeamSeen>();
   constructor(private readonly db: Db) {}
@@ -106,6 +115,8 @@ export class Register {
   isOpen(scope: string): boolean {
     return this.db.get('SELECT 1 AS x FROM team_scopes WHERE scope = ? AND closed_at IS NULL', scope) !== undefined;
   }
+  /** À qui sont les projets : posé par le moteur, qui lit les actes de l'équipe. */
+  owners: () => ProjectOwners = () => ({ ofProject: () => new Set(), ofDevice: (id) => id });
   /** Portée sous laquelle ce projet s'est échangé ici en dernier, arrêtée ou non. */
   lastScopeOf(project: string): TeamScope | null {
     const found = this.db.get<{ descriptor: string }>('SELECT descriptor FROM team_scopes WHERE of_project = ? ORDER BY closed_at IS NULL DESC, closed_at DESC LIMIT 1', project);
@@ -113,6 +124,9 @@ export class Register {
   }
   addScope(scope: TeamScope, at: string): void {
     this.db.run('INSERT INTO team_scopes (scope, descriptor, of_project, since) VALUES (?, ?, ?, ?)', teamScopeKey(scope), JSON.stringify(scope), scope.kind === 'project' ? scope.id : null, at);
+  }
+  closedAt(scope: string): string | null {
+    return this.db.get<{ at: string | null }>('SELECT closed_at AS at FROM team_scopes WHERE scope = ?', scope)?.at ?? null;
   }
   closeScope(scope: string, at: string): void {
     this.db.run('UPDATE team_scopes SET closed_at = ? WHERE scope = ?', at, scope);
@@ -280,6 +294,23 @@ export class Register {
       )
       .map((r) => ({ deviceId: r.device_id, seq: r.seq, stamp: r.stamp, seen: this.seen(r.s, r.seen), kind: r.kind, cells: JSON.parse(r.cells) as TeamCell[], cleaning: r.method.startsWith('trash.') }));
   }
+  /**
+   * Celles qui comptent pour montrer la ligne. Un administrateur peut taire l'arrivée d'une personne, et recréer sous le même identifiant ce qu'elle a
+   * décidé : la création venue de l'ordinateur qui a fait l'identifiant l'emporte. Un arbitrage emporte ses projets.
+   */
+  counted(scope: string, table: string, key: string, writes: readonly Write[]): readonly Write[] {
+    if (scope !== ADMINS || table === 'portfolio_request_scores') return writes;
+    const [id] = keyValues(key).map(String) as [string];
+    const births = table === 'portfolio_arbitration_projects' ? this.writes(scope, 'portfolio_arbitrations', keyText([id])) : writes;
+    const maker = births.find((w) => w.kind === 'insert' && isMadeBy(id, w.deviceId))?.deviceId;
+    return maker === undefined ? writes : writes.filter((w) => w.kind !== 'insert' || w.deviceId === maker);
+  }
+  /** Projets que des lots reçus rattachent à cet arbitrage. */
+  arbitrated(id: string): string[] {
+    // « - » suit « , » : toutes les clés qui commencent par cet identifiant, par l'index.
+    const start = JSON.stringify([id]).slice(0, -1);
+    return this.db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = 'portfolio_arbitration_projects' AND key >= ? AND key < ?", ADMINS, `${start},`, `${start}-`).map((r) => r.key);
+  }
   /** Portées ouvertes où cette ligne est connue : une seule, sauf identifiant copié. */
   scopesOf(table: string, key: string): { key: string; project: string | null }[] {
     return this.db
@@ -321,21 +352,21 @@ export class Register {
   /**
    * Identifiants de naissance d'une ligne, et l'ordinateur qui l'a créée, parmi les lots que voyait l'auteur de `at`, refusés compris. D'abord une
    * création de l'ordinateur dont l'identifiant porte la marque ; sinon de celui qui a partagé (`by`) ; sinon la première acceptée ; sinon la première.
-   * Un lot mal formé ne crée rien.
+   * Un lot mal formé ne crée rien, ni un lot écarté (`mayBear`).
    */
-  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen }, by: string | null): { row: Row; deviceId: string } | null {
+  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen; stamp: string }, mayBear: (ref: OpRef) => boolean, by: string | null): { row: Row; deviceId: string; seq: number } | null {
     const all = this.db
-      .all<{ device_id: string; seq: number; state: OpState; cells: string }>(
-        `SELECT r.device_id, r.seq, o.state, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
+      .all<{ device_id: string; seq: number; stamp: string; state: OpState; cells: string }>(
+        `SELECT r.device_id, r.seq, o.stamp, o.state, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
          WHERE r.tbl = ? AND r.key = ? AND r.scope = ? AND r.kind = 'insert' AND o.state <> 'waiting' AND coalesce(o.reason, '') NOT IN ('malformed', 'dated') ORDER BY o.stamp`,
         table,
         key,
         scope,
       )
-      .filter((r) => sawOp(at, { deviceId: r.device_id, seq: r.seq }));
+      .filter((r) => knewOp(at, { deviceId: r.device_id, seq: r.seq, stamp: r.stamp }) && (r.state === 'accepted' || mayBear({ deviceId: r.device_id, seq: r.seq })));
     const own = keyValues(key).length === 1 ? String(keyValues(key)[0]) : '';
     const first = all.find((r) => isMadeBy(own, r.device_id)) ?? all.find((r) => r.device_id === by) ?? all.find((r) => r.state === 'accepted') ?? all[0];
-    return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id } : null;
+    return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id, seq: first.seq } : null;
   }
 }
 

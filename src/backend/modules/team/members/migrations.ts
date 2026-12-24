@@ -63,4 +63,30 @@ export const membersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'team.0301_held',
+    description: 'Mode équipe : ce que cet ordinateur tenait d’un ordinateur retiré quand il a appris ce retrait',
+    up(db) {
+      db.exec("ALTER TABLE team_acts ADD COLUMN held TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(held))");
+    },
+  },
+  {
+    id: 'team.0310_rescue',
+    description: 'Feuilles de secours : contenus fermés gardés pour toute l’équipe, et retour d’un ordinateur avec une feuille',
+    up(db) {
+      db.exec(`
+        -- Contenu fermé de chaque feuille de secours de l'équipe, tel que déposé : chaque ordinateur en garde une copie, et la remet si elle manque. Personne n'y lit rien.
+        CREATE TABLE team_sheets (
+          device_id TEXT PRIMARY KEY,
+          content BLOB NOT NULL,
+          -- Vu en place pour la dernière fois ; NULL : pas encore déposé.
+          placed_at TEXT
+        );
+        -- Retour avec une feuille de secours, en cours ou fini (JSON : la feuille, ce qui manque, ordinateurs perdus, lot signé). Jamais les mots.
+        ALTER TABLE team_self ADD COLUMN rescue TEXT CHECK (rescue IS NULL OR json_valid(rescue));
+        -- Ordinateurs entrés avec une feuille de secours et reconnus ici par un administrateur (JSON) : les autres restent annoncés.
+        ALTER TABLE team_self ADD COLUMN known_returns TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(known_returns));
+      `);
+    },
+  },
 ];

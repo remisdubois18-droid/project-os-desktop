@@ -126,6 +126,7 @@ données », au changement du mot de passe, à la réfection et au retrait de la
   mot de passe ou « Je ne le partage plus » (`password_dropped_at`).
 - **Projet qui a déjà 64 anciennes clés** : geste refusé avant toute écriture, avec son nom. À la corbeille ou dans un ancien dossier, il ne bloque
   rien : les 64 plus récentes sont gardées.
+- **Dossier tenu à plusieurs (D-538)** : seul l'ordinateur que la fiche nomme y dépose la copie du projet et en a la clé. Les autres n'y déposent rien.
 - **Dossier tenu par un autre Espace de travail** : laissé tel quel et nommé à part. Seule la personne qui le tient peut en changer la clé.
 
 Ce qui reste lisible pour une personne écartée : les copies faites avant, les documents en clair, et un dossier absent tant qu'il n'est pas revenu.

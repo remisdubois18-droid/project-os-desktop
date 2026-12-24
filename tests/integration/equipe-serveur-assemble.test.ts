@@ -57,11 +57,17 @@ it('un projet partagé passe du dossier au serveur, et continue de s’échanger
   expect(await bo.fiches(projet)).toContain('Pendant la panne');
   expect(await chloe.fiches(projet)).toContain('Sans Bo');
   for (const mot of ['Sans Bo', 'Pendant la panne', 'Site public', 'Chloé']) expect(serveur.ecrits()).not.toContain(Buffer.from(mot).toString('latin1'));
+
+  // Partir de soi-même : le serveur prend ce dernier lot.
+  await chloe.call('team.removeMember', { memberId: (await membre(chloe)).id });
+  expect((await passage(chloe)).problem).toBeNull();
+  await tour(ana);
+  expect((await ana.equipe()).members.find((m) => m.name === 'Chloé')!.devices).toEqual([]);
 }, 60_000);
 
 it('équipe née sur le serveur : un geste arrive chez l’autre en quelques secondes, sans rien demander', async () => {
   const [eva, noe] = [await ordinateur('Eva'), await ordinateur('Noé')];
-  Object.assign(EXCHANGE_TIMES, { soonMs: 200, openMs: 50 });
+  Object.assign(EXCHANGE_TIMES, { soonMs: 200, againMs: 200, openMs: 50 });
   SERVER_WATCH.pauseMs = 20;
   await eva.call('team.create', { name: 'É', memberName: 'Eva', personId: null, deviceLabel: 'P', serverAddress: await serveur.adresseNeuve() });
   await eva.echange();

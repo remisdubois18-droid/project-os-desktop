@@ -11,6 +11,9 @@ const OF_PROJECT: readonly ProjectPath[] = [{ column: 'project_id' }];
 export const TIME_TABLES: Readonly<Record<string, readonly ProjectPath[]>> = {
   people_cited: OF_PROJECT,
   resources_assignments: OF_PROJECT,
+  sealed_keys: OF_PROJECT,
+  sealed_notes: OF_PROJECT,
+  sealed_rates: OF_PROJECT,
   timesheets_entries: OF_PROJECT,
   timesheets_remaining: OF_PROJECT,
   timesheets_review_settings: OF_PROJECT,

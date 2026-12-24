@@ -69,6 +69,12 @@ export function chainAt(db: Db, seq: number): string | null {
   return db.get<{ chain_sha256: string }>('SELECT chain_sha256 FROM event_chain WHERE seq = ?', seq)?.chain_sha256 ?? null;
 }
 
+/** Vrai si ce contenu, remis à la ligne `seq`, serait celui que son maillon a retenu ; vrai aussi sans maillon. */
+export function fitsChain(db: Db, seq: number, row: Pick<EventRow, 'changes' | 'data'>): boolean {
+  const link = hasEventChain(db) ? db.get<{ payload: string }>('SELECT payload_sha256 AS payload FROM event_chain WHERE seq = ?', seq) : undefined;
+  return link === undefined || link.payload === payloadHash(row);
+}
+
 /** Plus grand numéro d'événement écrit : à relever avant d'écrire des événements, pour `extendEventChain`. */
 export const lastEventSeq = (db: Db): number => Number(db.get<{ seq: number | null }>('SELECT max(seq) AS seq FROM events')?.seq ?? 0);
 
@@ -100,11 +106,13 @@ export function extendEventChain(db: Db, writtenAfter?: number): number {
 /**
  * Des lignes du Journal reçues d'une équipe viennent d'être retirées, leur lot refusé après coup (D-532) : la suite se rattache à ce qui reste. Une
  * ligne déjà réécrite ou hors chaîne avant ce retrait reste signalée. Un contenu effacé par une suppression ainsi refusée garde son jeton, reconnu ici.
+ * `rewritten` : lignes dont un effacement avait pris le contenu, et que l'équipe vient de rendre avec un autre texte (D-548).
  */
-export function rebuildEventChain(db: Db, removed: readonly { seq: number; data: unknown }[]): void {
-  if (!hasEventChain(db) || removed.length === 0) return;
+export function rebuildEventChain(db: Db, removed: readonly { seq: number; data: unknown }[], rewritten: readonly number[] = []): void {
+  if (!hasEventChain(db) || removed.length + rewritten.length === 0) return;
+  const given = new Set(rewritten);
   const undone = new Set(removed.flatMap(({ data }) => purgeOf(data) ?? []));
-  let from = Math.min(...removed.map((r) => r.seq));
+  let from = Math.min(...removed.map((r) => r.seq), ...rewritten);
   for (const id of undone) from = Math.min(from, Number(db.get<{ seq: number | null }>('SELECT min(seq) AS seq FROM events WHERE data = ?', JSON.stringify({ purged: id }))?.seq ?? from));
   const gone = new Set(removed.map((r) => r.seq));
   const last = db.get<{ chain_sha256: string }>('SELECT c.chain_sha256 FROM event_chain c JOIN events e ON e.seq = c.seq WHERE c.seq < ? ORDER BY c.seq DESC LIMIT 1', from)?.chain_sha256 ?? '';
@@ -126,7 +134,7 @@ export function rebuildEventChain(db: Db, removed: readonly { seq: number; data:
       let { payload_sha256: payload, chain_sha256: chain } = link;
       if (row) {
         if (chainHash(was, row, payload) === chain) {
-          if (undone.has(purgeIdOf(row) ?? '')) payload = payloadHash(row);
+          if (given.has(seq) || undone.has(purgeIdOf(row) ?? '')) payload = payloadHash(row);
           chain = chainHash(now, row, payload);
         }
         was = link.chain_sha256;
