@@ -177,6 +177,12 @@ describe('SONDAGES — relance 1 : doublon de nom, choix explicite', () => {
     expect(html.match(/<button[^>]*data-autofocus[^>]*>([^<]+)</)?.[1]).toBe('Annuler l’envoi');
   });
 
+  it('sans la Suppression, remplacer est grisé et dit pourquoi ; garder les deux reste possible', () => {
+    const html = renderToStaticMarkup(createElement(DuplicateDialog, { onChoice: () => undefined, replaceNote: 'Raison du refus' }));
+    expect(html.match(/<button[^>]*>Remplacer la réponse</)?.[0]).toMatch(/disabled=""[^>]*title="Raison du refus"|title="Raison du refus"[^>]*disabled=""/);
+    expect(html.match(/<button[^>]*>Garder les deux</)?.[0]).not.toContain('disabled');
+  });
+
   it('fenêtre fermée sans choix (Échap, croix, fond) : aucun second envoi, rien n’est enregistré', async () => {
     const sent: (string | undefined)[] = [];
     const send = (onDuplicate?: 'replace' | 'keep') => {

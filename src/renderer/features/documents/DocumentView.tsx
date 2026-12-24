@@ -45,6 +45,7 @@ import { packageFormatOf } from '../../../core/documents/package-diff';
 import { Sign } from '../../components/icons';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
+import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -395,7 +396,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const d = detail.data;
   if (!d) return <Spinner />;
   const wf = findWorkflow(ctx.method.definition, d.item.typeKey);
-  const writable = ctx.project.status === 'active' && !d.archived && !d.item.deletedAt;
+  const writable = projectWritable(ctx.project, 'documents') && !d.archived && !d.item.deletedAt;
+  const archiveNote = teamRightNote(ctx.project, 'documents', 'delete');
   const latest = d.versions.at(-1);
   const version = d.versions.find((v) => v.id === selectedVersion) ?? latest;
   const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
@@ -546,12 +548,12 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           <Button disabled={busy} onClick={() => setImporting(true)}>
             Importer une version…
           </Button>
-          <Button variant="ghost" disabled={busy} onClick={() => void run(() => call('documents.setArchived', { documentId, archived: true }), 'Document archivé')}>
+          <Button variant="ghost" disabled={busy || archiveNote !== null} title={archiveNote ?? undefined} onClick={() => void run(() => call('documents.setArchived', { documentId, archived: true }), 'Document archivé')}>
             Archiver
           </Button>
         </div>
       )}
-      {d.archived && ctx.project.status === 'active' && (
+      {d.archived && projectWritable(ctx.project, 'documents', 'delete') && (
         <div className="documents-actions documents-toolbar">
           <Button disabled={busy} onClick={() => void run(() => call('documents.setArchived', { documentId, archived: false }), 'Document désarchivé')}>
             Désarchiver
@@ -688,7 +690,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
 
       <RelatedDocuments doc={d} projectId={ctx.project.id} writable={writable} onOpen={onOpenDocument ?? ctx.openItem} />
-      <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
+      <CardComments itemId={d.item.id} projectId={ctx.project.id} typeKey={d.item.typeKey} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (
         <section className="documents-block" aria-labelledby="documents-report-title">

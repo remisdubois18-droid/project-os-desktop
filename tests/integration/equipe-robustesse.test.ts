@@ -138,6 +138,7 @@ describe('un verdict qui change', () => {
     let actif = false;
     return {
       judge: (lot) => (actif && lot.deviceId === auteur && refuse(lot.rows) ? 'coupure' : null),
+      guards: () => false,
       isOut: () => false,
       reopened: (lot) => {
         if (lot.acts.length > 0) actif = !actif;
@@ -317,7 +318,7 @@ describe('seconde relecture', () => {
     expect(refus(a!)).toEqual(['malformed']);
     // Tout ce qu'a écrit qui l'a partagé est refusé après coup : le projet reste, hors de la corbeille.
     let coupe = false;
-    b!.changes.useLaw({ judge: (lot) => (coupe && lot.scope.kind === 'project' && lot.deviceId === a!.deviceId ? 'coupure' : null), isOut: () => false, reopened: (lot) => { coupe ||= lot.acts.length > 0; return [{ scope: teamScopeKey(scope), deviceId: a!.deviceId, from: 1 }]; } });
+    b!.changes.useLaw({ judge: (lot) => (coupe && lot.scope.kind === 'project' && lot.deviceId === a!.deviceId ? 'coupure' : null), guards: () => false, isOut: () => false, reopened: (lot) => { coupe ||= lot.acts.length > 0; return [{ scope: teamScopeKey(scope), deviceId: a!.deviceId, from: 1 }]; } });
     b!.changes.act([{ kind: 'project-share', project: scope } as never]);
     expect(b!.s.db.get('SELECT deleted_at FROM projects WHERE id = ?', projet)).toEqual({ deleted_at: null });
   });
@@ -385,7 +386,7 @@ describe('seconde relecture', () => {
     const cle = teamScopeKey(scope);
     resteAFaire(a!, projet, fiche);
     let refuse = false;
-    a!.changes.useLaw({ judge: (lot) => (refuse && lot.deviceId === b!.deviceId ? 'coupure' : null), isOut: () => false, reopened: (lot) => { refuse ||= lot.acts.length > 0; return [{ scope: cle, deviceId: b!.deviceId, from: 1 }]; } });
+    a!.changes.useLaw({ judge: (lot) => (refuse && lot.deviceId === b!.deviceId ? 'coupure' : null), guards: () => false, isOut: () => false, reopened: (lot) => { refuse ||= lot.acts.length > 0; return [{ scope: cle, deviceId: b!.deviceId, from: 1 }]; } });
     await supprimer(b!, fiche);
     await effacer(b!, projet, fiche);
     echanger([a!, b!]);

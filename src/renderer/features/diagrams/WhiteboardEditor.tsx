@@ -44,6 +44,7 @@ import { addElement, addImage, addStroke, cleanNoteText, defaultColorLabel, desc
 import { addNotes, addSection, clearVotes, duplicateMany, editSection, moveMany, removeMany, resizeSection, voteNote } from './whiteboard-arrange-ops';
 import { ArrangeActions, NotesDialog, TasksFromNotes, Timer, VotesPanel } from './WhiteboardExtras';
 import './whiteboard.css';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 const WhiteboardCanvas = lazy(() => import('../../components/diagram/whiteboard-canvas'));
 
@@ -161,7 +162,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   latest.current = model;
   const imageBusy = useRef(false);
 
-  const mayEdit = opened.mayWrite && ctx.project.status === 'active';
+  const mayEdit = opened.mayWrite && projectWritable(ctx.project, 'documents');
   const readOnly = !mayEdit || (older !== null && !older.restarted);
   const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);

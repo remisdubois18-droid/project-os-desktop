@@ -68,9 +68,9 @@ function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[
 function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid: ReturnType<typeof invalidPackage>, mark = false): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
   const renderer = new DrawingRenderer(model);
   // Repères seulement dans la présentation produite d'une variante relue, jamais dans l'aperçu (FMT-PPTX).
-  // Tiré par `newId`, dont la fin est du hasard : un geste mené deux fois sur un dossier partagé doit écrire la même chose (D-490).
+  // Tiré par `newId` : un geste mené deux fois sur un dossier partagé doit écrire la même chose (D-490).
   // Sceau de cette génération (I2) : une valeur repérée collée depuis une autre présentation porte un autre sceau.
-  renderer.markers = mark && v.readsBack ? newId().slice(-12) : null;
+  renderer.markers = mark && v.readsBack ? sha256(newId()).slice(0, 12) : null;
   const slides: { n: number; paragraphs: string[] }[] = [];
   const rendered = new Map<string, Buffer>();
   for (const { entry, kind, n } of textParts(entries)) {
@@ -528,7 +528,7 @@ function freshCreationId(e: Entry): Buffer {
   const d = decodeXmlPart(e.data);
   if ('error' in d || !/<p14:creationId\b/.test(d.text)) return e.data;
   // Remplacement dans le texte (et non par réécriture du XML analysé) : tout le reste de la diapositive reste à l'octet.
-  const text = d.text.replace(/(<p14:creationId\b[^>]*?\bval=")\d*(")/g, (_m, a: string, b: string) => `${a}${Number.parseInt(newId().slice(-8), 16) || 1}${b}`);
+  const text = d.text.replace(/(<p14:creationId\b[^>]*?\bval=")\d*(")/g, (_m, a: string, b: string) => `${a}${Number.parseInt(sha256(newId()).slice(0, 8), 16) || 1}${b}`);
   return encodeXmlPart(text, d.encoding, d.bom);
 }
 
@@ -717,6 +717,7 @@ function restructureSlides(entries: Entry[], plan: SlideOrderPlan): Entry[] {
 
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { sha256 } from '../../util/hash';
 import type { NativeSlide, NativeSlideParagraph } from '../../../core/contracts/api/documents';
 import { plural } from '../../../core/domain/text';
 import { readSlideText, rewriteSlideText, SLIDE_LOSSES, SlideTextError } from '../../../core/presentations/slide-text';

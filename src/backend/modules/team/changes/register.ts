@@ -2,6 +2,7 @@
  * Registre des lots (D-532) : lecture et écriture des tables `team_*`, sans règle de réunion. Rien n'est gardé en mémoire d'une transaction à
  * l'autre, sauf des listes `seen` que leur numéro désigne pour toujours : une transaction annulée ne laisse donc aucune trace.
  */
+import { scryptSync } from 'node:crypto';
 import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
@@ -185,6 +186,10 @@ export class Register {
   waitingDevices(scope: string): string[] {
     return this.db.all<{ d: string }>("SELECT DISTINCT device_id AS d FROM team_ops WHERE scope = ? AND state = 'waiting' ORDER BY device_id", scope).map((r) => r.d);
   }
+  /** Lots jugés depuis cette date, toutes portées, dans l'ordre des dates : un lot y vient toujours après ceux qu'il cite. */
+  settledSince(stamp: string): { scope: string; deviceId: string; seq: number }[] {
+    return this.db.all("SELECT scope, device_id AS deviceId, seq FROM team_ops WHERE stamp >= ? AND part_n = 1 AND state <> 'waiting' ORDER BY stamp, scope = 'team' DESC", stamp);
+  }
   seensOf(scope: string, { deviceId, seq }: OpRef): { seen: TeamSeen; teamSeen: TeamSeen } | null {
     const r = this.db.get<{ a: number; at: string; b: number; bt: string }>(
       `SELECT a.id AS a, a.seen AS at, b.id AS b, b.seen AS bt FROM team_ops o JOIN team_seens a ON a.id = o.seen_id JOIN team_seens b ON b.id = o.team_seen_id
@@ -299,22 +304,41 @@ export class Register {
 
   /* ---------------------------------------------------------------- Faits de naissance */
 
-  /** Identifiants de naissance d'une ligne : sa première création parmi les lots que voyait l'auteur de `at`, refusés compris. */
-  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen }): Row | null {
-    const first = this.db
-      .all<{ device_id: string; seq: number; cells: string }>(
-        `SELECT r.device_id, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
-         WHERE r.tbl = ? AND r.key = ? AND r.scope = ? AND r.kind = 'insert' AND o.state <> 'waiting' ORDER BY o.stamp`,
+  /**
+   * Identifiants de naissance d'une ligne, et l'ordinateur qui l'a créée, parmi les lots que voyait l'auteur de `at`, refusés compris. D'abord une
+   * création de l'ordinateur dont l'identifiant porte la marque ; sinon de celui qui a partagé (`by`) ; sinon la première acceptée ; sinon la première.
+   * Un lot mal formé ne crée rien.
+   */
+  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen }, by: string | null): { row: Row; deviceId: string } | null {
+    const all = this.db
+      .all<{ device_id: string; seq: number; state: OpState; cells: string }>(
+        `SELECT r.device_id, r.seq, o.state, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
+         WHERE r.tbl = ? AND r.key = ? AND r.scope = ? AND r.kind = 'insert' AND o.state <> 'waiting' AND coalesce(o.reason, '') NOT IN ('malformed', 'dated') ORDER BY o.stamp`,
         table,
         key,
         scope,
       )
-      .find((r) => sawOp(at, { deviceId: r.device_id, seq: r.seq }));
-    return first ? birthFacts(JSON.parse(first.cells) as TeamCell[]) : null;
+      .filter((r) => sawOp(at, { deviceId: r.device_id, seq: r.seq }));
+    const own = keyValues(key).length === 1 ? String(keyValues(key)[0]) : '';
+    const first = all.find((r) => isMadeBy(own, r.device_id)) ?? all.find((r) => r.device_id === by) ?? all.find((r) => r.state === 'accepted') ?? all[0];
+    return first ? { row: birthFacts(JSON.parse(first.cells) as TeamCell[]), deviceId: first.device_id } : null;
   }
 }
 
-const FACT_NAME = /^(id|type_key|kind|entity_kind)$|_id$/;
+const marks = new Map<string, string>();
+/**
+ * Marque d'un ordinateur dans les identifiants qu'il fait (`setIdMaker`). Un ordinateur choisit son propre identifiant : le calcul, lent exprès,
+ * empêche d'en essayer assez pour tomber sur la marque d'un autre.
+ */
+export function idMark(deviceId: string): string {
+  let mark = marks.get(deviceId);
+  if (mark === undefined) marks.set(deviceId, (mark = scryptSync(deviceId, 'project-os/marque', 6, { N: 16_384, r: 8, p: 1 }).toString('hex')));
+  return mark;
+}
+export const isMadeBy = (id: string, deviceId: string): boolean => id.length === 36 && id.endsWith(idMark(deviceId));
+
+/** Aussi ce que les droits (D-535) lisent d'une ligne effacée : origine d'une proposition, cartes et règle d'une avance automatique. */
+const FACT_NAME = /^(id|type_key|kind|entity_kind|source_kind|target_type_key|card|next_card|series|rule|undone)$|_id$/;
 const isFact = (c: TeamCell): c is Extract<TeamCell, { value: unknown }> =>
   'value' in c && c.key === undefined && FACT_NAME.test(c.column) && (c.value === null || typeof c.value === 'number' || !c.column.endsWith('_id') || UUID_PATTERN.test(c.value));
 

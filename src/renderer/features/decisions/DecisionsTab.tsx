@@ -19,7 +19,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const reg = useQuery(() => call('decisions.register', { projectId }), [projectId, ctx.items]);
   const types = decisionTypes(ctx.method.definition);
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'decisions');
   const open = (e: DecisionEntry) => {
     const t = e.target;
     if (!t) return;

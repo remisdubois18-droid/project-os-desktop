@@ -11,6 +11,7 @@ import { call, toApiError } from '../../../api/client';
 import type { UndoResult } from '../views/automation-undo';
 import { createdNextOf, CREATED_REV, isStatusRun, undoStatusRepeat, type StatusCall } from './status-repeat-run';
 import { STATUS_UNDO_NOTHING, STATUS_UNDONE } from './status-repeat-messages';
+import { inOneLot } from '../views/one-lot';
 
 const screenCall: StatusCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
 
@@ -24,7 +25,7 @@ export async function undoStatusInDialog(a: { projectId: string; def: MethodDefi
     const nextId = createdNextOf(a.run);
     if (!nextId) return said(false, STATUS_UNDO_NOTHING);
     const state = (await screenCall('automation.list', { projectId: a.projectId })) as AutomationState;
-    const out = await undoStatusRepeat(screenCall, { projectId: a.projectId, run: a.run, nextId, nextRev: CREATED_REV, state });
+    const out = await inOneLot((c) => undoStatusRepeat(c, { projectId: a.projectId, run: a.run, nextId, nextRev: CREATED_REV, state }));
     return out.ok ? said(true, STATUS_UNDONE) : said(false, out.why ?? STATUS_UNDO_NOTHING);
   } catch (e) {
     return said(false, toApiError(e).message);

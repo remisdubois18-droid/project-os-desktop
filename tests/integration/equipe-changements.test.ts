@@ -125,7 +125,7 @@ describe('effacement définitif', () => {
     for (const [p, q] of [[a!, b!], [b!, a!]] as const) {
       expect(p.changes.tidy(cle, { deposited: 1e6, others: [{ deviceId: q.deviceId, received: vus(q), made: vus(p)[q.deviceId]!, teamMade: 0 }] })).toBe(true);
       expect([...traces(p, 'Secret-Alpha'), ...traces(p, 'Secret-Beta')]).toEqual([]);
-      expect(p.changes.birth(cle, 'items', [fiche], { scope, refs: [{ deviceId: p.deviceId, seq: 1e6 }], seen: vus(p), teamSeen: {} })).toMatchObject({ id: fiche, project_id: projet, type_key: 'action' });
+      expect(p.changes.birth(cle, 'items', [fiche], { scope, refs: [{ deviceId: p.deviceId, seq: 1e6 }], seen: vus(p), teamSeen: {} })).toMatchObject({ row: { id: fiche, project_id: projet, type_key: 'action' } });
     }
     // Le ménage ne change rien à ce qu'on voit, et la suite se réunit toujours.
     memeEtat([a!, b!], scope);
@@ -166,6 +166,7 @@ describe('ce que l’équipe refuse', () => {
     let ouvert = false;
     const law: TeamLaw = {
       judge: (lot) => (lot.deviceId === b!.deviceId && lot.scope.kind === 'project' && !ouvert ? 'lecture' : null),
+      guards: () => false,
       isOut: () => false,
       reopened: (lot) => {
         ouvert = lot.acts.length > 0;

@@ -29,6 +29,7 @@ import { MergeDialog } from './MergeDialog';
 import { NewPageDialog } from './NewPageDialog';
 import { MOTS } from './mots-modeles';
 import './documents-frise.css';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -110,7 +111,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project, 'documents');
   const list = useQuery(
     () =>
       query.trim()

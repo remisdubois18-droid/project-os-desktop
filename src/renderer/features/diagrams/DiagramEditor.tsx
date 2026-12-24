@@ -26,6 +26,7 @@ import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import { isWhiteboardImageTransfer } from './whiteboard-image-input';
 import type { WhiteboardOpened } from './WhiteboardEditor';
 import './diagrams.css';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'));
 // TABLEAU-BLANC (TB-5) : un tableau blanc a son propre éditeur, chargé à la demande (aucun import statique en retour).
@@ -135,7 +136,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   }, [documentId, projectId]);
 
   latest.current = { model, selectedId };
-  const mayEdit = mayWrite && ctx.project.status === 'active';
+  const mayEdit = mayWrite && projectWritable(ctx.project, 'documents');
   const readOnly = !mayEdit || (older !== null && !older.restarted);
   const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);

@@ -4,7 +4,7 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
-import { newId } from '../../../../core/domain/ids';
+import { newId, setIdMaker } from '../../../../core/domain/ids';
 import type { TeamActOp } from '../../../../core/team/acts';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
 import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } from '../../../../core/team/merge';
@@ -17,7 +17,7 @@ import type { Catalog, Row } from './catalog';
 import { isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
-import { keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
+import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
 import { tidyScope, type ScopeReports } from './tidy';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
@@ -36,10 +36,12 @@ export interface JudgedLot {
 /** Règles de l'équipe, tenues par les lots « membres » et « droits ». */
 export interface TeamLaw {
   /**
-   * `null` : accepté ; sinon la raison du refus. Ne dépend que des lots que l'auteur avait reçus et des actes connus ici. D'une valeur, seuls comptent les
+   * `null` : accepté ; sinon la raison du refus, en une phrase que la personne lit telle quelle. Ne dépend que des lots que l'auteur avait reçus et des actes connus ici. D'une valeur, seuls comptent les
    * identifiants (`birthFacts`) : le reste d'une ligne effacée pour de bon arrive vide quand on la juge de nouveau.
    */
   judge(lot: JudgedLot): string | null;
+  /** Colonne que ces règles réservent : confirmer une ligne n'en écrit aucune. */
+  guards(table: string, column: string): boolean;
   /** Ce lot est déjà écarté : double reconnu, ou coupure. */
   isOut(scope: TeamScope, ref: OpRef): boolean;
   /** Après un lot de l'équipe : lots déjà jugés à juger de nouveau, à partir de `from`. */
@@ -96,6 +98,7 @@ export class TeamChanges {
   private readonly afterErasing: () => void;
 
   dispose(): void {
+    if (this.register.writer()) setIdMaker(null);
     this.arranger.dispose();
   }
 
@@ -119,8 +122,10 @@ export class TeamChanges {
   }
 
   private start(): void {
+    this.markIds();
     this.s.setTransactionHooks({
       afterBegin: () => {
+        this.markIds();
         this.unsettled = [];
         this.capture.install();
       },
@@ -132,6 +137,11 @@ export class TeamChanges {
     });
   }
 
+  /** Les identifiants faits ici portent la marque de ce poste. */
+  private markIds(): void {
+    setIdMaker(idMark(this.requireWriter().deviceId));
+  }
+
   /** Quitter l'équipe : ce poste garde ses données, oublie le registre et n'échange plus rien. Revenir demande un nouvel identifiant d'ordinateur. */
   leave(): void {
     this.s.tx(() => {
@@ -140,6 +150,7 @@ export class TeamChanges {
       this.unsettled = [];
     });
     this.s.setTransactionHooks(null);
+    setIdMaker(null);
     this.capture.uninstall();
   }
 
@@ -303,7 +314,7 @@ export class TeamChanges {
     this.register.setStamp(formatHlc(clock));
     const lot = { scope: descriptor, refs, deviceId: writer.deviceId, memberId: writer.memberId, seen, teamSeen, rows: [...rows], acts: [...acts] };
     const refusal = this.requireLaw().judge(lot);
-    if (refusal !== null) throw new PosError('FORBIDDEN', 'L’équipe ne vous permet pas ce changement : rien n’a été enregistré.', { team: refusal });
+    if (refusal !== null) throw new PosError('FORBIDDEN', refusal);
     const places = this.notePurges(scope, refs, gestureId, first, rows);
     if (scope === TEAM) places.push(...this.rejudge(this.requireLaw().reopened(lot)));
     return places;
@@ -326,7 +337,7 @@ export class TeamChanges {
       const scope = row ? homeOf(this.s.db, this.register, t, key, row) : null;
       if (!t || !row || scope === null) throw new PosError('NOT_FOUND', 'Cette ligne n’est plus là.');
       const out: TeamCell[] = [];
-      const loud = t.columns.find((c) => !t.quiet.has(c) && !t.split.has(c) && c !== t.trash && !t.key.includes(c) && !t.frozen.has(c) && c !== 'project_id');
+      const loud = t.columns.find((c) => !t.quiet.has(c) && !t.split.has(c) && c !== t.trash && !t.key.includes(c) && !t.frozen.has(c) && c !== 'project_id' && !this.requireLaw().guards(table, c));
       for (const cell of cells) {
         const at = cell.indexOf('/');
         const column = cell === '' ? loud : at < 0 ? cell : cell.slice(0, at);
@@ -582,8 +593,7 @@ export class TeamChanges {
     if (large.some((c) => !isLargeFit(c, this.register.text(c.large)))) return this.refuse(key, parts, head, 'malformed', lists);
     let previous = head.stamp || null;
     for (const p of parts) {
-      const cited = [...Object.entries(p.news.seen).map(([d, h]) => this.register.op(key, { deviceId: d, seq: h.seq })), ...Object.entries(p.news.teamSeen).map(([d, h]) => this.register.op(TEAM, { deviceId: d, seq: h.seq }))];
-      if (!isWellDated(p.stamp, previous, cited.flatMap((o) => (o ? [o.stamp] : [])))) return this.refuse(key, parts, head, 'dated', lists);
+      if (!isWellDated(p.stamp, previous, this.citedStamps(key, p.news))) return this.refuse(key, parts, head, 'dated', lists);
       previous = p.stamp;
     }
     const refs = parts.map(({ seq }) => ({ deviceId, seq }));
@@ -597,6 +607,11 @@ export class TeamChanges {
     return places;
   }
 
+  private citedStamps(key: string, news: WaitingOp['news']): string[] {
+    const of = (scope: string, heads: TeamHeads): string[] => Object.entries(heads).flatMap(([deviceId, { seq }]) => this.register.op(scope, { deviceId, seq })?.stamp ?? []);
+    return [...of(key, news.seen), ...of(TEAM, news.teamSeen)];
+  }
+
   private wait(op: WaitingOp, reason: WaitReason): null {
     if (op.reason !== reason && op.reason !== 'malformed') this.s.db.run('UPDATE team_ops SET reason = ? WHERE scope = ? AND device_id = ? AND seq = ?', reason, op.scope, op.deviceId, op.seq);
     return null;
@@ -607,14 +622,19 @@ export class TeamChanges {
     return [];
   }
 
-  /** Le tour de ce geste est passé, accepté ou non. */
+  /**
+   * Le tour de ce geste est passé, accepté ou non. La date gardée est la plus grande qu'il ait connue : après un lot antidaté, le suivant doit
+   * encore dépasser tout ce que leur auteur a cité.
+   */
   private close(key: string, parts: readonly WaitingOp[], lists: readonly { seen: TeamSeen; teamSeen: TeamSeen }[], state: 'accepted' | 'refused', reason: string | null): void {
     const writer = this.requireWriter();
     let clock = parseHlc(writer.stamp);
+    let latest = this.register.heads(key).get(parts[0]!.deviceId)?.stamp ?? '';
     parts.forEach((p, i) => {
       const { seen, teamSeen } = lists[i]!;
+      latest = [p.stamp, ...this.citedStamps(key, p.news)].reduce(later, latest);
       this.register.settleOp(key, p, seen, teamSeen, state, reason);
-      this.register.setHead(key, p.deviceId, { seq: p.seq, sha256: p.sha256, stamp: p.stamp, seen, teamSeen });
+      this.register.setHead(key, p.deviceId, { seq: p.seq, sha256: p.sha256, stamp: latest, seen, teamSeen });
       clock = receive(clock, parseHlc(p.stamp), this.wallClock());
     });
     this.register.setStamp(formatHlc(clock));
@@ -631,12 +651,20 @@ export class TeamChanges {
       for (const r of this.s.db.all<{ seq: number }>('SELECT DISTINCT seq FROM team_purged WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push(...this.forgetPurges(scope, [{ deviceId, seq: r.seq }]));
       this.s.db.run('DELETE FROM team_ops WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq);
       const last = seq > 0 ? this.register.op(scope, { deviceId, seq }) : null;
-      if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: last.stamp, ...this.register.seensOf(scope, last)! });
+      if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: this.latestOf(scope, last), ...this.register.seensOf(scope, last)! });
       else this.s.db.run('DELETE FROM team_heads WHERE scope = ? AND device_id = ?', scope, deviceId);
       places.push(...this.reciteAfter(scope, deviceId, seq));
       this.faulty.clear();
       this.arranger.settle(places);
     });
+  }
+
+  /** Plus grande date connue de cet ordinateur jusqu'à ce lot, comme `close` l'aurait gardée. */
+  private latestOf(scope: string, { deviceId, seq }: OpRef): string {
+    const { seen, teamSeen } = this.register.seensOf(scope, { deviceId, seq })!;
+    const upTo = (key: string, heads: TeamSeen): string[] =>
+      Object.entries(heads).flatMap(([d, n]) => this.s.db.get<{ s: string | null }>('SELECT max(stamp) AS s FROM team_ops WHERE scope = ? AND device_id = ? AND seq <= ?', key, d, n)?.s ?? []);
+    return [...upTo(scope, { ...seen, [deviceId]: seq }), ...upTo(TEAM, teamSeen)].reduce(later, '');
   }
 
   /** Lots d'ici pas encore partis qui citaient la version oubliée : ils ne citent plus que ce qui reste, et se jugent de nouveau. */
@@ -672,29 +700,40 @@ export class TeamChanges {
     return this.s.tx(() => tidyScope(this.s.db, this.catalog, this.register, this.capture, scope, reports));
   }
 
-  /** Lots déjà jugés dont un acte change le verdict. */
+  /**
+   * Lots déjà jugés dont un acte change le verdict, puis ceux qui s'appuyaient sur eux (créations, méthode du projet) : dans l'ordre des dates,
+   * chacun se juge donc sur des verdicts déjà à jour, les mêmes partout.
+   */
   private rejudge(list: readonly { scope: string; deviceId: string; from: number }[]): Place[] {
     const places: Place[] = [];
     const law = this.requireLaw();
     const scopes = new Map(this.register.scopes().map((x) => [x.key, x.scope]));
-    for (const { scope, deviceId, from } of list) {
+    const from = new Map(list.map((x) => [`${x.scope} ${x.deviceId}`, x.from]));
+    // Un geste se juge entier : on repart de son premier morceau.
+    const oldest = list.flatMap((x) => {
+      const op = this.register.op(x.scope, { deviceId: x.deviceId, seq: x.from });
+      return op ? (this.register.op(x.scope, { deviceId: x.deviceId, seq: x.from - op.part.n + 1 })?.stamp ?? op.stamp) : [];
+    });
+    if (oldest.length === 0) return places;
+    const changed: { scope: string; ref: OpRef }[] = [];
+    for (const { scope, deviceId, seq } of this.register.settledSince(oldest.reduce((a, b) => (a < b ? a : b)))) {
       const descriptor = scopes.get(scope);
       if (!descriptor) continue;
-      // Un geste se juge entier : on repart de son premier morceau.
-      const seqs = this.s.db.all<{ seq: number }>("SELECT seq FROM team_ops WHERE scope = ? AND device_id = ? AND seq + part_of - part_n >= ? AND part_n = 1 AND state <> 'waiting' ORDER BY seq", scope, deviceId, from);
-      for (const { seq } of seqs) {
-        const first = this.register.op(scope, { deviceId, seq })!;
-        if (first.reason !== null && !first.reason.startsWith('rights:')) continue;
-        const refs = Array.from({ length: first.part.of }, (_, i) => ({ deviceId, seq: seq + i }));
-        const rows = refs.flatMap((r) => this.register.rowsOf(scope, r));
-        const refusal = law.judge({ scope: descriptor, refs, deviceId, memberId: first.memberId, ...this.register.seensOf(scope, first)!, rows, acts: refs.flatMap((r) => this.register.op(scope, r)!.acts) });
-        const state = refusal === null ? 'accepted' : 'refused';
-        for (const r of refs) this.register.setVerdict(scope, r, state, refusal === null ? null : `rights:${refusal}`);
-        if (state === first.state) continue;
-        places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
-        if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
-        else places.push(...this.forgetPurges(scope, refs));
-      }
+      const first = this.register.op(scope, { deviceId, seq })!;
+      if (first.reason !== null && !first.reason.startsWith('rights:')) continue;
+      const seens = this.register.seensOf(scope, first)!;
+      const leans = (c: { scope: string; ref: OpRef }): boolean => (c.scope === scope ? sawOp({ deviceId, seq, seen: seens.seen }, c.ref) : c.scope === TEAM && sawOp({ deviceId: '', seq: 0, seen: seens.teamSeen }, c.ref));
+      if (seq + first.part.of - 1 < (from.get(`${scope} ${deviceId}`) ?? Infinity) && !changed.some(leans)) continue;
+      const refs = Array.from({ length: first.part.of }, (_, i) => ({ deviceId, seq: seq + i }));
+      const rows = refs.flatMap((r) => this.register.rowsOf(scope, r));
+      const refusal = law.judge({ scope: descriptor, refs, deviceId, memberId: first.memberId, ...seens, rows, acts: refs.flatMap((r) => this.register.op(scope, r)!.acts) });
+      const state = refusal === null ? 'accepted' : 'refused';
+      for (const r of refs) this.register.setVerdict(scope, r, state, refusal === null ? null : `rights:${refusal}`);
+      if (state === first.state) continue;
+      if (rows.some((r) => r.table !== 'events')) changed.push({ scope, ref: refs[0]! });
+      places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
+      if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
+      else places.push(...this.forgetPurges(scope, refs));
     }
     return places;
   }
@@ -755,9 +794,9 @@ export class TeamChanges {
     return out;
   }
 
-  /** Identifiants de naissance d'une ligne que l'auteur d'un geste connaissait ; ils restent après un effacement définitif. */
-  birth(scope: string, table: string, key: readonly (string | number)[], lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): Row | null {
-    return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot));
+  /** Identifiants de naissance d'une ligne que l'auteur d'un geste connaissait, et l'ordinateur qui l'a créée ; ils restent après un effacement définitif. */
+  birth(scope: string, table: string, key: readonly (string | number)[], lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): { row: Row; deviceId: string } | null {
+    return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot), 'by' in lot.scope && scope === teamScopeKey(lot.scope) ? lot.scope.by : null);
   }
   /** La ligne telle que l'auteur d'un geste la voyait juste avant ; `null` : il ne l'avait pas. `scope` : celle du geste, ou l'équipe. */
   seenBy(scope: string, table: string, key: readonly (string | number)[], lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): Row | null {
@@ -776,6 +815,7 @@ const comesFromContent = (e: unknown): boolean => {
   return !code.startsWith('SQLITE_') || /^SQLITE_(CONSTRAINT|MISMATCH|TOOBIG)/.test(code);
 };
 const MAX_PARTS = 64;
+const later = (a: string, b: string): string => (b > a ? b : a);
 /** `extendHeads` sur les seuls numéros : hors de la portée « équipe », les empreintes citées ne se gardent pas. */
 const advanced = (before: TeamSeen, news: TeamHeads): TeamSeen | null =>
   Object.entries(news).every(([deviceId, { seq }]) => seq > (before[deviceId] ?? 0)) ? { ...before, ...Object.fromEntries(Object.entries(news).map(([deviceId, { seq }]) => [deviceId, seq])) } : null;

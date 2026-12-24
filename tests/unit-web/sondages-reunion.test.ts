@@ -266,7 +266,8 @@ describe('SONDAGES-REUNIONS, relance 1 (B2) — une seule forme des fenêtres', 
     // La création rattachée ne part que si une réunion est donnée.
     expect(tabCode).toContain('...(meetingId ? { meetingId } : {})');
     // L'onglet lui-même n'emploie aucune des propriétés facultatives.
-    expect(tabCode).toContain('<EntryForm survey={survey} onRecorded={() => detail.reload()} />');
+    expect(tabCode).toContain('<EntryForm survey={survey} onRecorded={() => detail.reload()} replaceNote={removeNote} />');
+    expect(tabCode).not.toMatch(/<EntryForm[^>]*start=/);
     expect(tabCode).not.toMatch(/<NewSurveyDialog[^>]*(meetingId|title|note)=/);
   });
 });

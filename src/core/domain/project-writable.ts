@@ -1,33 +1,95 @@
 /**
  * Signal unique « modifiable » d'un projet pour l'écran (F3D, UC-42 partiel ; C5) : le statut ne suffit plus, car une copie
- * **rendue** (D-132 (4)) reste « active » mais ne se modifie plus. Noyau pur : le service remplit `handedBack` (une fois par
+ * **rendue** (D-132 (4)) reste « active » mais ne se modifie plus. Noyau pur : le service remplit `handedBack` et `teamRights` (une fois par
  * appel de `projects.list` / `projects.get`), l'écran ne lit rien de plus. On n'ajoute **pas** « pas supprimé » : le cas supprimé
  * est traité à part (A5).
+ *
+ * Projet partagé avec une équipe (D-535) : l'écran dit la rubrique de ses gestes (`'budget'`…). Sans rubrique : la personne peut-elle modifier
+ * quelque chose dans ce projet ?
  */
-import type { Project } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import type { Project, ProjectTeamRights } from '../contracts/entities';
+import { TEAM_RUBRICS, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../team/profiles';
+import { refusalMessage } from '../team/rights/judge';
+import { ELEMENT_RUBRICS, rubricOfTraits } from '../team/rights/rubrics';
 import { handedBackBannerText } from './relay-text';
 
-type WritableInput = Pick<Project, 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined };
+type TeamInput = { teamRights?: ProjectTeamRights | undefined };
+type WritableInput = Pick<Project, 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined } & TeamInput;
 
-/** Vrai si les gestes d'écriture du projet sont offerts : statut actif, pas une copie partielle, pas une copie rendue. */
-export function projectWritable(project: WritableInput): boolean {
-  return project.status === 'active' && project.copy !== true && project.handedBack === undefined;
+export const writesSomething = (team: ProjectTeamRights): boolean => team.owner || TEAM_RUBRICS.some((r) => team.rights[r] !== 'read');
+
+/** Vrai si la personne a ce droit sur cette rubrique ; toujours vrai pour un projet non partagé. Ne regarde pas l'état du projet. */
+export function hasTeamRight(project: TeamInput, rubric?: TeamRubric, right: TeamCellRight = 'edit'): boolean {
+  const team = project.teamRights;
+  if (!team) return true;
+  return rubric === undefined ? writesSomething(team) : team.owner || teamRightAtLeast(team.rights[rubric], right);
 }
 
-/** Phrase de la copie rendue (sans pronom), `null` pour tout autre projet. */
-export function readOnlyNote(project: Pick<Project, 'status'> & { handedBack?: Project['handedBack'] | undefined }): string | null {
-  return project.handedBack === undefined ? null : handedBackBannerText({ counterpartName: project.handedBack.to ?? 'une autre personne', handedBackAt: project.handedBack.at });
+/** Vrai si les gestes d'écriture du projet sont offerts : statut actif, pas une copie partielle, pas une copie rendue, droit d'équipe suffisant. */
+export function projectWritable(project: WritableInput, rubric?: TeamRubric, right: TeamCellRight = 'edit'): boolean {
+  return project.status === 'active' && project.copy !== true && project.handedBack === undefined && hasTeamRight(project, rubric, right);
+}
+
+/** Gestes du projet entier (clôturer, archiver, supprimer, changer de méthode) : au responsable, dans un projet partagé. */
+export const ownsProject = (project: TeamInput): boolean => project.teamRights === undefined || project.teamRights.owner;
+
+/** Pourquoi un geste est refusé dans un projet partagé ; `null` : il est permis, ou le projet n'est pas partagé. */
+export function teamRightNote(project: TeamInput, rubric?: TeamRubric, right: TeamCellRight = 'edit'): string | null {
+  if (hasTeamRight(project, rubric, right)) return null;
+  return refusalMessage(rubric === undefined || !writesSomething(project.teamRights!) ? { code: 'readOnly' } : { code: 'right', missing: [{ rubric, right }] });
+}
+
+export const ownerNote = (project: TeamInput): string | null => (ownsProject(project) ? null : refusalMessage({ code: 'owner' }));
+
+/** Rubrique d'un type d'élément ; un type que la méthode ne connaît plus n'en a pas. */
+export function rubricOfType(def: Pick<MethodDefinition, 'objectTypes'>, typeKey: string): TeamRubric | null {
+  const type = def.objectTypes.find((t) => t.key === typeKey);
+  return type ? rubricOfTraits(type.traits) : null;
+}
+
+/** Droit sur un élément d'après son type. Un type inconnu demande toutes les rubriques d'éléments, comme le jugement des lots. */
+export function hasItemRight(project: TeamInput, def: Pick<MethodDefinition, 'objectTypes'>, typeKey: string, right: TeamCellRight = 'edit'): boolean {
+  const rubric = rubricOfType(def, typeKey);
+  return rubric ? hasTeamRight(project, rubric, right) : ELEMENT_RUBRICS.every((r) => hasTeamRight(project, r, right));
+}
+
+export function itemRightNote(project: TeamInput, def: Pick<MethodDefinition, 'objectTypes'>, typeKey: string, right: TeamCellRight = 'edit'): string | null {
+  if (hasItemRight(project, def, typeKey, right)) return null;
+  const rubric = rubricOfType(def, typeKey) ?? ELEMENT_RUBRICS.find((r) => !hasTeamRight(project, r, right))!;
+  return teamRightNote(project, rubric, right);
+}
+
+/** Phrase de la copie rendue (sans pronom) ou du droit d'équipe qui manque, `null` pour tout autre projet. */
+export function readOnlyNote(project: Pick<Project, 'status'> & { handedBack?: Project['handedBack'] | undefined } & TeamInput, rubric?: TeamRubric): string | null {
+  if (project.handedBack !== undefined) return handedBackBannerText({ counterpartName: project.handedBack.to ?? 'une autre personne', handedBackAt: project.handedBack.at });
+  return project.status === 'active' ? teamRightNote(project, rubric) : null;
 }
 
 /**
  * Phrase de la fiche d'un élément ouverte en consultation (audit du 2026-12-16, FUN-N28) : pourquoi rien ne s'y modifie et comment
  * reprendre la main ; `null` pour un projet modifiable.
  */
-export function projectReadOnlyReason(project: WritableInput): string | null {
-  if (projectWritable(project)) return null;
-  const handed = readOnlyNote(project);
-  if (handed) return handed;
+export function projectReadOnlyReason(project: WritableInput, rubric?: TeamRubric): string | null {
+  if (projectWritable(project, rubric)) return null;
+  const note = readOnlyNote(project, rubric);
+  if (note) return note;
   if (project.status === 'closed') return 'Ce projet est clôturé : il est consultable mais plus modifiable. Pour le modifier, rouvrez-le depuis sa « Fiche projet » (« Rouvrir le projet… »).';
   if (project.status === 'archived') return 'Ce projet est archivé : il est consultable mais plus modifiable. Sortez-le des archives puis rouvrez-le depuis sa « Fiche projet » pour le modifier.';
   return 'Ce projet est en lecture : il est consultable mais plus modifiable.';
 }
+
+type DefTypes = Pick<MethodDefinition, 'objectTypes'>;
+
+/** Gestes d'écriture offerts sur un élément de ce type. */
+export const itemWritable = (project: WritableInput, def: DefTypes, typeKey: string, right: TeamCellRight = 'edit'): boolean => projectWritable(project) && hasItemRight(project, def, typeKey, right);
+
+/** Un écran qui mêle plusieurs types : offert dès que la personne peut en modifier un ; un geste sur un autre type est refusé avec sa raison. */
+export const typesWritable = (project: WritableInput, def: DefTypes, typeKeys: Iterable<string>, right: TeamCellRight = 'edit'): boolean =>
+  projectWritable(project) && (project.teamRights === undefined || [...typeKeys].some((key) => hasItemRight(project, def, key, right)));
+
+/** Un geste qui peut toucher n'importe quel élément (import, planning entier). */
+export const everyTypeWritable = (project: WritableInput): boolean => projectWritable(project) && ELEMENT_RUBRICS.every((r) => hasTeamRight(project, r));
+
+/** Pourquoi la fiche d'un élément s'ouvre en consultation ; `null` : elle se modifie. */
+export const itemReadOnlyReason = (project: WritableInput, def: DefTypes, typeKey: string): string | null => projectReadOnlyReason(project) ?? itemRightNote(project, def, typeKey);

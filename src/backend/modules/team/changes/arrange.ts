@@ -284,7 +284,7 @@ class Pass {
     const view = foldRow(table, table.name === 'events' ? writes.filter((w) => w.kind !== 'purge') : writes, this.register.text);
     let want: Row | null = view.presence === 'present' ? { ...view.values } : null;
     if (want && !table.travels(want)) want = null;
-    if (want && table.name === 'events') want = this.withoutErased(scope, key, want);
+    if (want && table.name === 'events') want = this.withoutErased(scope, want);
     if (want && table.scrubbed.length > 0) {
       const ids = new Set(this.purgedIn(scope).keys());
       for (const c of table.scrubbed) if (typeof want[c] === 'string') want[c] = scrubPurgedJson(want[c], ids) ?? want[c];
@@ -513,11 +513,12 @@ class Pass {
   }
 
   /** Un événement perd son contenu s'il porte sur un objet effacé, ou s'il en cite un ; le jeton est celui de la plus ancienne suppression. */
-  private withoutErased(scope: string, key: string, want: Row): Row {
+  private withoutErased(scope: string, want: Row): Row {
     const purged = this.purgedIn(scope);
     if (purged.size === 0) return want;
     const text = `${String(want.data ?? '')} ${String(want.changes)}`;
-    const found = [purged.get(String(keyValues(key)[0])), purged.get(String(want.entity_id))];
+    // Ce que l'événement cite fait foi, jamais ce qu'un lot en dit : effacer une fiche n'efface pas l'histoire d'une autre.
+    const found = [purged.get(String(want.entity_id))];
     for (const id of text.match(UUIDS) ?? []) {
       const p = purged.get(id);
       if (p?.target) found.push(p);

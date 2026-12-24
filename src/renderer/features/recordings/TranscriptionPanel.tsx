@@ -22,6 +22,7 @@ import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
 import type { Access } from './TranscribeStep';
 import { engineView } from './transcription-model';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 const EXTENSIONS = Object.keys(RECORDING_AUDIO_TYPES);
 
@@ -84,7 +85,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
 
   if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
   const s = state.data;
-  const projectClosed = ctx.project.project.status !== 'active';
+  const projectClosed = !projectWritable(ctx.project.project, 'reunions');
   const access: Access = projectClosed ? 'project_closed' : !ctx.editable ? 'meeting_cancelled' : 'ok';
   const consentInForce = !!s.recordingConsent;
   /** Case d'information cochée et notice enregistrée : le premier geste donne l'accord. */
