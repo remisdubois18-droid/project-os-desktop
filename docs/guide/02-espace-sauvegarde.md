@@ -236,7 +236,7 @@ clair (versions antérieures) restent vérifiables et restaurables sans mot de p
 > jamais : ils restent dans le coffre chiffré du poste, hors de l’Espace de travail.
 >
 > **Données propres à ce poste** : la sauvegarde complète (manuelle ou programmée) contient aussi les réponses brutes
-> d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des réunions ; un export n’en contient pas. L’écran le
+> d’un sondage anonyme encore ouvert, les notes privées des réunions, vos tâches personnelles et votre plan du jour. Un export n’en contient pas. L’écran le
 > rappelle sous **Sauvegarder cet Espace de travail** et sous **Sauvegarde programmée**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, clôturez le sondage
 > avant de la créer : à la clôture, seuls les résultats figés restent.
 >
@@ -438,11 +438,11 @@ rejouez le diagnostic.
 
 ## Exporter
 
-Rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Exporter les données** : fichier JSON reprenant tout l’Espace de travail (méthodes,
+Rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Exporter les données** : fichier JSON reprenant l’Espace de travail (méthodes,
 projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
 (tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
 aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un
-sondage anonyme encore ouvert, ni les demandes de congé, ni les notes privées des réunions : ces données propres au poste ne sont que dans la sauvegarde
+sondage anonyme encore ouvert, ni les notes privées des réunions, ni vos tâches personnelles, ni votre plan du jour : ces données propres au poste ne sont que dans la sauvegarde
 complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
 toujours chiffrée, qui sert à restaurer l’Espace de travail. Deux formes au choix (**Forme de l’export**) :
 
@@ -452,7 +452,7 @@ toujours chiffrée, qui sert à restaurer l’Espace de travail. Deux formes au 
 - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
   « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
   mot de passe ne le protège. Il contient les données de tous les comptes (cochez l’anonymisation pour remplacer leurs
-  noms) et des données propres à ce PC. Un nom en `.posexport` ou `.posbackup` est refusé pour un export en clair :
+  noms) et les journaux de ce PC. Un nom en `.posexport` ou `.posbackup` est refusé pour un export en clair :
   il paraîtrait protégé. Si l’application s’arrête pendant l’écriture, supprimez le fichier temporaire dont le nom
   finit par « .project-os-tmp », resté dans le dossier choisi. Le Journal note l’export sans dire où il a été rangé.
 
@@ -704,7 +704,7 @@ dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rap
 
 **Devant un effacement annoncé**, trois gestes dans le tableau **Vos projets clos** :
 
-- **Ouvrir pour exporter** : la fiche du projet permet d’enregistrer son dossier complet
+- **Ouvrir pour exporter** : la fiche du projet permet d’en exporter une archive
   ([voir plus haut](#exporter-une-archive-du-projet-à-lire)) ;
 - **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
   que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main ;
