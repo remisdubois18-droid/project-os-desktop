@@ -8,7 +8,7 @@
 import type { Item, ModuleCell, ModuleColumnValues } from '../contracts/entities';
 import type { MethodDefinition, ViewDef } from '../contracts/method';
 import { shownField } from './amount-fields';
-import { displayValue, exactValue, itemNames, linkedText, type ItemNames } from './fields';
+import { displayValue, exactNumber, exactValue, itemNames, linkedText, type ItemNames } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
 import { isRollupColumn } from './rollups';
@@ -168,7 +168,7 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
 function exactCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, names: ItemNames): string {
   // Un total suit la même règle (D-611) : sa valeur exacte.
   const total = isRollupColumn(key) ? cells?.[key]?.[item.id]?.sort : undefined;
-  if (typeof total === 'number') return String(total);
+  if (typeof total === 'number') return exactNumber(total);
   const field = fieldAt(def, item, key);
   return field?.type === 'number' ? exactValue(field, item.fields[key]) : viewCellText(def, item, key, cells, names);
 }

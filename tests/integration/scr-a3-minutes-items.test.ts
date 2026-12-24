@@ -15,6 +15,7 @@ const MEETINGS: MeetingsConfig = {
       sections: [
         { key: 'ouvertes', kind: 'items', title: 'Notes ouvertes', items: { typeKey: 'note', states: ['brouillon', 'a_valider'] } },
         { key: 'toutes', kind: 'items', title: 'Toutes les notes liées par un autre lien', items: { typeKey: 'note', linkKind: 'relates_to' } },
+        { key: 'reunions', kind: 'items', title: 'Réunions à l’ordre du jour', items: { typeKey: 'reunion' } },
       ],
     },
   ],
@@ -45,12 +46,24 @@ describe('brouillon avec section items', () => {
     await app.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, itemId: action.id });
     await app.call('links.create', { projectId, fromId: m.meeting.id, toId: autreLien.id, kind: 'relates_to' });
 
+    // Lien écrit dans l'autre sens (« issu de la réunion » part de l'élément) : listé aussi (G-studio-2).
+    const issue = await mk('Note partie vers la réunion');
+    await app.call('links.create', { projectId, fromId: issue.id, toId: m.meeting.id, kind: 'relates_to' });
+
+    // L'ordre du jour, lui, part de la réunion : un lien reçu d'ailleurs n'y ajoute rien.
+    const autre = await app.call('meetings.schedule', { projectId, title: 'Revue 2', date: '2026-10-11', meetingType: 'revue' });
+    await app.call('meetings.addAgendaPoint', { meetingId: autre.meeting.id, itemId: m.meeting.id });
+    const reunions = async (meetingId: string) => (await app.call('meetings.generateMinutes', { meetingId })).sections.find((s) => s.key === 'reunions')!.body;
+    expect(await reunions(autre.meeting.id)).toContain('Revue 1');
+    expect(await reunions(m.meeting.id)).not.toContain('Revue 2');
+
     const draft = await app.call('meetings.generateMinutes', { meetingId: m.meeting.id });
     const ouvertes = draft.sections.find((s) => s.key === 'ouvertes')!.body;
     expect(ouvertes).toBe(`- ${lie.ref} Note liée ouverte (Rédacteur : Zed) — état : Brouillon`);
     expect(ouvertes).not.toContain(nonLie.ref);
     expect(ouvertes).not.toContain('Action liée');
     expect(draft.sections.find((s) => s.key === 'toutes')!.body).toContain('Note liée autrement');
+    expect(draft.sections.find((s) => s.key === 'toutes')!.body).toContain('Note partie vers la réunion');
     expect(draft.sections.find((s) => s.key === 'toutes')!.body).not.toContain('Note liée ouverte');
   });
 });

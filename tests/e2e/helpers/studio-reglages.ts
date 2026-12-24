@@ -35,3 +35,9 @@ export async function ouvrirReglagesSiEditeur(page: Page): Promise<void> {
   await page.locator('#studio-mode-advanced, [role="tab"]').first().waitFor();
   if ((await page.locator('#studio-mode-advanced').count()) > 0) await ouvrirVue(page, 'advanced');
 }
+
+/** « Archiver ce brouillon… », dans le menu « … » en haut de l'éditeur. */
+export async function archiverBrouillon(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Autres gestes sur ce brouillon' }).click();
+  await page.getByRole('menuitem', { name: 'Archiver ce brouillon…' }).click();
+}
