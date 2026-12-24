@@ -24,10 +24,10 @@ export function SearchShelf({ saved, onRun, onRemoved, onFailed }: { saved: Save
   const [renaming, setRenaming] = useState<SavedSearch | null>(null);
   const shelf = useRef<HTMLDivElement>(null);
   // Le bouton utilisé disparaît : le focus va à la première recherche de la liste, jamais au début de la fenêtre.
-  const remove = (s: SavedSearch) =>
-    void saved.remove(s.id).then(() => {
-      onRemoved(s);
-      shelf.current?.querySelector<HTMLElement>(`button:not([data-of="${s.id}"])`)?.focus();
+  const remove = (gone: SavedSearch) =>
+    void saved.remove(gone.id).then(() => {
+      onRemoved(gone);
+      shelf.current?.querySelector<HTMLElement>(`button:not([data-of="${gone.id}"])`)?.focus();
     }, onFailed);
   const endRename = (s: SavedSearch) => {
     setRenaming(null);
@@ -40,19 +40,19 @@ export function SearchShelf({ saved, onRun, onRemoved, onFailed }: { saved: Save
         <section aria-label={SAVED_HEAD}>
           <h3 className="search-shelf-head">{SAVED_HEAD}</h3>
           <ul className="search-shelf-list">
-            {saved.list.map((s) => (
-              <li key={s.id} className="search-saved" data-saved-search={s.name}>
-                {renaming?.id === s.id ? (
-                  <SearchNameForm initial={s.name} onCancel={() => endRename(s)} onSave={(name) => saved.put({ ...s, name })} onDone={() => endRename(s)} />
+            {saved.list.map((search) => (
+              <li key={search.id} className="search-saved" data-saved-search={search.name}>
+                {renaming?.id === search.id ? (
+                  <SearchNameForm initial={search.name} onCancel={() => endRename(search)} onSave={(name) => saved.put({ ...search, name })} onDone={() => endRename(search)} />
                 ) : (
                   <>
-                    <button type="button" className="search-saved-run" data-of={s.id} onClick={() => onRun(s)}>
-                      <Sign kind="search" /> {s.name}
+                    <button type="button" className="search-saved-run" data-of={search.id} onClick={() => onRun(search)}>
+                      <Sign kind="search" /> {search.name}
                     </button>
-                    <Button variant="ghost" size="sm" data-of={s.id} aria-label={`Renommer « ${s.name} »`} onClick={() => setRenaming(s)}>
+                    <Button variant="ghost" size="sm" data-of={search.id} aria-label={`Renommer « ${search.name} »`} onClick={() => setRenaming(search)}>
                       Renommer
                     </Button>
-                    <Button variant="ghost" size="sm" data-of={s.id} aria-label={`Supprimer « ${s.name} »`} onClick={() => remove(s)}>
+                    <Button variant="ghost" size="sm" data-of={search.id} aria-label={`Supprimer « ${search.name} »`} onClick={() => remove(search)}>
                       Supprimer
                     </Button>
                   </>

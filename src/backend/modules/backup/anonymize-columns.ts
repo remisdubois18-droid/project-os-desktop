@@ -95,6 +95,8 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   meeting_minutes: { speakers: ['[].speaker'] },
   projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
   doc_review_reviewers: { given_as: ['delegations[].holder'] },
+  // D-600 : responsable d'une recherche enregistrée.
+  ui_preferences: { data: ['searches[].person.name'] },
 };
 
 /** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
