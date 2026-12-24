@@ -7,6 +7,7 @@ import type { RemoteConfig } from '../../../../core/contracts/api/connectors';
 import type { RestSourceDescriptor } from '../../../../core/connectors/descriptor';
 import { quotaOf } from '../../../../core/connectors/rate-limit';
 import { requestUrl, type ToolRequest } from '../../../../core/connectors/writeback';
+import { certificateCause } from '../certificate';
 import { exchangeTyped } from '../remote';
 
 /** Taille maximale d'une réponse : un enregistrement ou une liste de choix. */
@@ -44,6 +45,7 @@ export async function askTool(a: ToolAccess, r: ToolRequest): Promise<ToolAnswer
   const headers = { accept: 'application/json', ...Object.fromEntries(Object.entries(a.descriptor.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])), ...(r.body === undefined ? {} : { 'content-type': r.contentType ?? 'application/json' }) };
   const got = await exchangeTyped(a.remote, a.secret, r.method, headers, r.body === undefined ? undefined : JSON.stringify(r.body), url, { maxBytes: MAX_BYTES, tokenHeader: a.descriptor.tokenHeader });
   if (!got.ok) {
+    if (got.failure.kind === 'certificate') return { kind: 'not_sent', cause: `${a.tool} : ${certificateCause(got.failure.code)}. Voyez avec votre service informatique.`, stop: true };
     if (got.failure.sent === 'no') return { kind: 'not_sent', cause: got.failure.kind === 'refused-url' ? 'Adresse hors de l’outil configuré : rien n’est envoyé.' : `${a.tool} est injoignable : vérifiez l’adresse et le réseau.`, stop: true };
     const what = got.failure.kind === 'timeout' ? 'n’a pas répondu à temps' : got.failure.kind === 'too-large' ? 'a rendu une réponse trop grosse' : 'a coupé la connexion';
     return write ? { kind: 'unknown', cause: `${a.tool} ${what} : on ne sait pas si l’envoi est arrivé.`, stop: true } : { kind: 'not_sent', cause: `${a.tool} ${what}.`, stop: true };
