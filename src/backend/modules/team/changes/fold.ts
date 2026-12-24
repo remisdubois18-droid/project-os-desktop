@@ -4,7 +4,7 @@
  */
 import type { TeamCell, TeamRow, TeamSeen } from '../../../../core/contracts/team';
 import { jsonEqual } from '../../../../core/domain/canonical';
-import { presenceFrom, sawOp, viewPresence, writeCell, type Cell, type CellWrite, type OpRef, type Presence } from '../../../../core/team/merge';
+import { presenceFrom, knewOp, viewPresence, writeCell, type Cell, type CellWrite, type OpRef, type Presence } from '../../../../core/team/merge';
 import type { ExchangedTable, Row, Value } from './catalog';
 
 export interface Write extends OpRef {
@@ -48,7 +48,7 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   if (presence?.presence !== 'present') return absent('gone');
 
   /** Une ligne au nom choisi (méthode et version) peut être retirée puis refaite ; un identifiant tiré au hasard désigne toujours la même. */
-  const isRedone = (w: Write): boolean => table.key[0] !== 'id' && writes.some((d) => d.kind === 'delete' && sawOp(d, w));
+  const isRedone = (w: Write): boolean => table.key[0] !== 'id' && writes.some((d) => d.kind === 'delete' && knewOp(d, w));
   const cells = new Map<string, { column: string; key: string | undefined; cell: Cell<Value> }>();
   for (const w of writes) {
     for (const c of w.cells) {
@@ -85,7 +85,7 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   for (const column of table.split) {
     const base = whole.get(column);
     // Une colonne remise à vide d'un coup retire les clés que son auteur avait vues.
-    const keys = [...cells].filter(([, c]) => c.column === column && c.key !== undefined && !(base && c.cell.every((w) => sawOp(base, w))));
+    const keys = [...cells].filter(([, c]) => c.column === column && c.key !== undefined && !(base && c.cell.every((w) => knewOp(base, w))));
     if (keys.length === 0) continue;
     const entries: [string, string][] = [];
     for (const [id, { key, cell }] of keys) {
@@ -129,7 +129,7 @@ function trashPresence(table: ExchangedTable, trash: string, writes: readonly Wr
     if (!cell && !isLoud(table, w)) continue;
     let value: Presence = 'present';
     if (cell) value = 'value' in cell && cell.value === null ? 'present' : 'gone';
-    else if (viewPresence(presenceFrom(told.filter((x) => sawOp(w, x))))?.presence === 'gone') continue;
+    else if (viewPresence(presenceFrom(told.filter((x) => knewOp(w, x))))?.presence === 'gone') continue;
     told.push({ ...ref(w), stamp: w.stamp, seen: w.seen, value });
   }
   return presenceFrom(told);

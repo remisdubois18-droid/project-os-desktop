@@ -502,6 +502,8 @@ const INTEGRATED: Record<string, string> = {
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
   'team.0203_waiting': '1c97a233af2fa7931b4ad93c0ee6ee4307de32e8c6ddf30ac13d19606526e48b',
+  // Équipe : enveloppes gardées pour les redonner (D-533) : table nouvelle, aucune lecture.
+  'team.0204_kept': '6e7fc7b73f0557b4fbb4b3f4df79d151505aeb5915c1a577b0c5512cbfb6808c',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   'team.0801_files': '88edce9c24c777da22e805bf983cf608dd3a4310bd43f2f0a7906af7a210f06b',

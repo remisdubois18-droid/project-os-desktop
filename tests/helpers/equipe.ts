@@ -187,7 +187,7 @@ class TestLog implements TeamLog {
           const op = key && openOp(read.envelope, key);
           const previous = this.row(deviceId, seq - 1);
           const seen = extendHeads(previous ? (JSON.parse(previous.seen) as TeamHeads) : {}, header.seen);
-          if (!op || !seen || !isWellDated(header.stamp, previous?.stamp ?? null, cited.map((c) => c.row!.stamp))) break;
+          if (!op || !seen || !isWellDated(header.stamp, previous?.stamp ?? null)) break;
           this.post.session.tx(() => {
             this.keep(deviceId, seq, read.sha256, header.stamp, seen, Buffer.from(lots[0]!), 1);
             membership.receive({ deviceId, seq, sha256: read.sha256, stamp: header.stamp, seen, acts: op.acts });

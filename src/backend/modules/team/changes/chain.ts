@@ -2,7 +2,7 @@
  * Suite des lots reçus de chaque ordinateur (D-532) : signature et enchaînement contrôlés, avant toute lecture. Un administrateur la tient aussi pour
  * les projets qu'il ne lit pas : un retrait doit citer le dernier lot de la personne écartée.
  */
-import type { TeamHeads } from '../../../../core/contracts/team';
+import type { TeamHeader, TeamHeads } from '../../../../core/contracts/team';
 import type { Db } from '../../../db/sqlite';
 import type { ReadEnvelope } from '../keys/envelope';
 
@@ -16,6 +16,8 @@ export interface ClosedLot extends Link {
 }
 
 export class Chain {
+  /** Change quand des lots sont retirés : ce qui en a été lu est à relire. */
+  drops = 0;
   constructor(private readonly db: Db) {}
 
   /** Dernier lot connu de cet ordinateur : ici, ou au registre (ses propres lots d'avant une restauration n'ont pas de scellé). */
@@ -54,6 +56,10 @@ export class Chain {
     return this.db.get<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq)?.seal ?? null;
   }
 
+  /** En-têtes des lots d'un ordinateur, entre deux numéros. */
+  headers(scope: string, deviceId: string, from: number, to: number): TeamHeader[] {
+    return this.db.all<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq BETWEEN ? AND ? ORDER BY seq', scope, deviceId, from, to).map((l) => (JSON.parse(l.seal) as ReadEnvelope['seal']).header);
+  }
   /** Lots pas encore ouverts, dans l'ordre de leur ordinateur. */
   closed(scope: string, deviceId: string, limit: number): ClosedLot[] {
     return this.db.all('SELECT device_id AS deviceId, seq, sha256, envelope FROM team_links WHERE scope = ? AND device_id = ? AND envelope IS NOT NULL ORDER BY seq LIMIT ?', scope, deviceId, limit);
@@ -75,24 +81,43 @@ export class Chain {
   countClosed(): { deviceId: string; n: number }[] {
     return this.db.all('SELECT device_id AS deviceId, count(*) AS n FROM team_links l WHERE envelope IS NOT NULL AND NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = l.scope AND s.closed_at IS NOT NULL) GROUP BY device_id');
   }
+  /** Le lot est au registre. Son enveloppe reste, à part : un autre peut avoir à la recevoir d'ici (`relay.ts`). */
   opened(scope: string, deviceId: string, seq: number): void {
+    this.db.run(
+      'INSERT OR REPLACE INTO team_kept (scope, device_id, seq, sha256, envelope) SELECT scope, device_id, seq, sha256, envelope FROM team_links WHERE scope = ? AND device_id = ? AND seq = ? AND envelope IS NOT NULL',
+      scope,
+      deviceId,
+      seq,
+    );
     this.db.run('UPDATE team_links SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
   }
 
   dropFrom(scope: string, deviceId: string, seq: number): void {
-    this.db.run('DELETE FROM team_links WHERE scope = ? AND device_id = ? AND seq >= ?', scope, deviceId, seq);
+    for (const t of ['team_links', 'team_kept']) this.db.run(`DELETE FROM ${t} WHERE scope = ? AND device_id = ? AND seq >= ?`, scope, deviceId, seq);
+    this.drops += 1;
   }
   dropScope(scope: string): void {
-    this.db.run('DELETE FROM team_links WHERE scope = ?', scope);
+    for (const t of ['team_links', 'team_kept']) this.db.run(`DELETE FROM ${t} WHERE scope = ?`, scope);
+    this.drops += 1;
   }
   /** Le droit de lire vient d'arriver : ce qui n'a été que contrôlé est à reprendre, contenu compris. À appeler avant de ranger la suite, sinon le trou resterait. */
   dropUnread(scope: string, deviceId: string): void {
-    this.db.run(
+    const { changes } = this.db.run(
       `DELETE FROM team_links WHERE scope = ?1 AND device_id = ?2 AND envelope IS NULL
        AND seq > coalesce((SELECT max(seq) FROM team_ops WHERE scope = ?1 AND device_id = ?2), 0)`,
       scope,
       deviceId,
     );
+    if (changes > 0) this.drops += 1;
+  }
+  /** De même pour tous les ordinateurs, dont ceux que le dossier ne montre plus. */
+  dropAllUnread(scope: string): void {
+    const { changes } = this.db.run(
+      `DELETE FROM team_links WHERE scope = ?1 AND envelope IS NULL
+       AND seq > coalesce((SELECT max(seq) FROM team_ops o WHERE o.scope = ?1 AND o.device_id = team_links.device_id), 0)`,
+      scope,
+    );
+    if (changes > 0) this.drops += 1;
   }
   isLooked(scope: string): boolean {
     return this.db.get('SELECT 1 AS x FROM team_looked WHERE scope = ?', scope) !== undefined;
@@ -101,7 +126,7 @@ export class Chain {
     if (!this.isLooked(scope)) this.db.run('INSERT INTO team_looked (scope) VALUES (?)', scope);
   }
   clear(): void {
-    this.db.run('DELETE FROM team_links');
-    this.db.run('DELETE FROM team_looked');
+    for (const t of ['team_links', 'team_kept', 'team_given', 'team_looked']) this.db.run(`DELETE FROM ${t}`);
+    this.drops += 1;
   }
 }

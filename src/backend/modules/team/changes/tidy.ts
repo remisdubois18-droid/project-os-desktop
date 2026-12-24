@@ -41,6 +41,13 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, capture:
   const held = Math.min(reports.deposited, ...reports.others.map((o) => o.received[own] ?? 0));
   // Ceux de l'équipe restent chez leur auteur, qui peut ainsi remettre un fichier disparu du dossier partagé.
   if (scope !== 'team') db.run('UPDATE team_ops SET envelope = NULL WHERE scope = ? AND device_id = ? AND seq <= ? AND envelope IS NOT NULL', scope, own, held);
+  // Ceux des autres, de même : ce que tous ont reçu n'est plus à redonner.
+  if (scope !== 'team') {
+    for (const { d } of db.all<{ d: string }>('SELECT DISTINCT device_id AS d FROM team_kept WHERE scope = ?', scope)) {
+      const all = Math.min(...reports.others.map((o) => (o.deviceId === d ? o.made : (o.received[d] ?? 0))));
+      db.run('DELETE FROM team_kept WHERE scope = ? AND device_id = ? AND seq <= ?', scope, d, Math.min(all, Number.MAX_SAFE_INTEGER));
+    }
+  }
 
   const project = register.scopes().find((s) => s.key === scope)?.project ?? null;
   if (project !== null && erasuresOf(scope) !== scope) return tidyTimes(db, scope, project);
