@@ -95,7 +95,7 @@ export const totalKnown = (reads: readonly { data: unknown; failed: boolean }[])
 
 /**
  * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 25 du bouton additionne : 3 en retard, 8 jalons, 12
- * échéances proches, dans tous vos projets actifs, et 2 rappels demandés pour maintenant. » ; `null` quand il est nul. Le nombre de
+ * échéances proches, 2 rappels pour maintenant. Tous vos projets actifs comptent, pas seulement ce qui vous concerne. » ; `null` quand il est nul. Le nombre de
  * « Mon travail » peut différer : il ne garde que ce qui concerne la personne et sépare la semaine ; la phrase le dit. Les cartes du
  * tableau et « Pour vous » ont leur propre nombre sur le bouton : elles n'y sont pas.
  */
