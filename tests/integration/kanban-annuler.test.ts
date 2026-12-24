@@ -7,6 +7,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import type { CallFn } from '../../src/renderer/api/atomic';
 import { invertChanges, undoMove, untouchedSince, type DoneMove } from '../../src/renderer/features/projects/views/move-undo';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { lotOf } from '../helpers/lot-ecran';
 
 let env: TestEnv | undefined;
 afterEach(() => {
@@ -99,6 +100,20 @@ describe('annuler un geste du tableau', () => {
     expect([now.state, now.rank, now.fields.responsable ?? null]).toEqual([card.state, card.rank, null]);
     expect(await placed()).toBe(column('À faire').id);
     expect((await app.call('label.get', { projectId: project.id })).assignments).toEqual([]);
+  });
+
+  it('tout ou rien : un refus au milieu de l’annulation ne laisse rien d’écrit', async () => {
+    const { app, card, column, placed, go, move } = await setup();
+    await go(card, 'en_cours');
+    await app.call('board.placeCard', { itemId: card.id, viewKey: VIEW, columnId: column('En cours').id, rank: 'zz' });
+    const done = move(card, { toColumn: column('En cours').id, rank: 'zz', state: 'en_cours' });
+    const before = await app.call('items.get', { id: card.id });
+    const fails = await lotOf<CallFn>(app, { fail: (m) => m === 'board.placeCard' });
+    await expect(undoMove(done, fails)).rejects.toThrow('Refus simulé');
+    expect(await app.call('items.get', { id: card.id })).toEqual(before);
+    expect(await placed()).toBe(column('En cours').id);
+    expect(await undoMove(done, await lotOf<CallFn>(app))).toBe(true);
+    expect([(await app.call('items.get', { id: card.id })).state, await placed()]).toEqual([card.state, column('À faire').id]);
   });
 
   it('la carte a changé depuis (place, valeur ou statut) : rien n’est écrit', async () => {

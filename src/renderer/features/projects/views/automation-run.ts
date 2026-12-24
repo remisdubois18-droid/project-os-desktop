@@ -43,6 +43,7 @@ import { dueKeyOf } from '../../../../core/domain/automation-dates';
 import { DEPARTURE_DAYS } from '../../../../core/domain/workday-words';
 import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { findType } from '../../../../core/domain/method-model';
+import { boardHolds, boardLabelOf, labelledCards, ownBoardOf } from '../../../../core/domain/project-boards';
 import { calendarFor, normalizeName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 
@@ -162,6 +163,18 @@ export async function readButtonContext(call: RunCall, a: { projectId: string; v
   };
 }
 
+const viewOf = (ctx: ButtonContext) => ctx.def.views.find((v) => v.key === ctx.viewKey);
+/** Étiquette qui fait entrer une carte neuve dans le tableau ajouté (D-606) ; `null` : aucune à poser. */
+export const boardLabelIn = (ctx: ButtonContext): string | null => {
+  const view = viewOf(ctx);
+  return view ? boardLabelOf(view) : null;
+};
+/** Cartes que tient le tableau : un bouton ou une règle d'un tableau ajouté (D-606) n'agit jamais sur une carte qui n'y est pas. */
+export function heldBy(ctx: ButtonContext): (item: Item) => boolean {
+  const view = viewOf(ctx);
+  return view && ownBoardOf(view) ? boardHolds(view, labelledCards(view, ctx.assignments)) : () => true;
+}
+
 /** Colonne où la carte s'affiche : son rangement s'il est connu, sinon la colonne des cartes nouvelles. */
 export function columnOf(ctx: ButtonContext, itemId: string): string | null {
   const at = ctx.placements.get(itemId);
@@ -230,8 +243,9 @@ export function targetCards(ctx: ButtonContext, spec: ButtonSpec, pressedId: str
   if (spec.target.kind === 'new') return [];
   const col = spec.target.column;
   const doneOnly = spec.target.doneOnly;
+  const held = heldBy(ctx);
   const cards = ctx.items
-    .filter((i) => !i.deletedAt && shown(i) && columnOf(ctx, i.id) === col)
+    .filter((i) => !i.deletedAt && held(i) && shown(i) && columnOf(ctx, i.id) === col)
     .sort((a, b) => ((a.rank ?? '￿') < (b.rank ?? '￿') ? -1 : (a.rank ?? '￿') > (b.rank ?? '￿') ? 1 : a.ref.localeCompare(b.ref, 'fr', { numeric: true })));
   return cards.map((i) => planCard(ctx, i)).filter((c) => !doneOnly || c.done);
 }
@@ -382,7 +396,7 @@ export async function runButton(
         ctx.projectId,
         { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
         t.title,
-        { viewKey: ctx.viewKey, columnId: first ? null : a.spec.target.column },
+        { viewKey: ctx.viewKey, columnId: first ? null : a.spec.target.column, labelId: boardLabelIn(ctx) },
       );
       if (!r.item) {
         const f = r.failures[0];

@@ -66,7 +66,7 @@ export interface MoveTools {
 }
 
 export function cardMoves(scope: BoardScope, tools: MoveTools) {
-  const { projectId, view, board, allItems, items, columns, shownColumns, statusLayout, moveLocked, toast, setLive } = scope;
+  const { projectId, view, def, board, allItems, items, columns, shownColumns, statusLayout, moveLocked, toast, setLive } = scope;
   const { guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, undo } = tools;
   const { dragging, setDragging, setOver, setDrop, pointerY } = tools.drag;
   const { byKeyboard, claimFocus, keyLock, pendingFocus } = tools.focus;
@@ -87,7 +87,10 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       state,
       changes: also?.changes ?? [],
     });
-    return { group: 'kanban-move', actions: [{ label: UNDO_MOVE, run }] };
+    // Le statut d'un document ou d'une réunion ne s'annule pas (D-605) : le bouton n'est pas proposé.
+    const traits = state === null ? [] : (def.objectTypes.find((t) => t.key === item.typeKey)?.traits ?? []);
+    const undoable = !traits.includes('document') && !traits.includes('meeting');
+    return { group: 'kanban-move', ...(undoable ? { actions: [{ label: UNDO_MOVE, run }] } : {}) };
   };
 
   /** Change la place d'une carte dans sa colonne, et ses valeurs quand elle change de groupe. */

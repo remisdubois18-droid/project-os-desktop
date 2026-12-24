@@ -21,7 +21,7 @@ import {
   type RuleCardView,
   type SkipReason,
 } from '../../../../core/domain/automation-rules';
-import { LENT_REASON, columnOf, planCard, type ButtonContext, type RunCall } from './automation-run';
+import { heldBy, LENT_REASON, columnOf, planCard, type ButtonContext, type RunCall } from './automation-run';
 
 export type { RunCall };
 
@@ -137,7 +137,7 @@ export async function runRulesForEvent(
 ): Promise<RulesRunResult> {
   const result: RulesRunResult = { outcomes: [], capped: false, started: 0 };
   const item = ctx.items.find((i) => i.id === a.event.itemId);
-  if (!item || a.state.paused) return result;
+  if (!item || a.state.paused || !heldBy(ctx)(item)) return result;
   const card = planCard(ctx, item);
   if (card.deleted || card.archived) return result;
   // (a) Jugé AVANT qu'aucune règle n'agisse : rien de ce que fait une règle n'en réveille une autre.

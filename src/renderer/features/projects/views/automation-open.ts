@@ -18,7 +18,7 @@ import { dueOfOccurrence, planOpening, planWorkdayOpening, readRepeat, templateA
 import { serializeEffects, type EffectCard } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
 import { isWorkday } from '../../../../core/domain/workdays';
-import { LENT_REASON, assigneeOf, type ButtonContext } from './automation-run';
+import { LENT_REASON, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard } from './automation-repeat-messages';
 
@@ -180,7 +180,7 @@ async function createOccurrence(
     ctx.projectId,
     { typeKey: template.typeKey, fields: template.fields, labelNames: template.labelNames, entries: template.entries },
     template.title,
-    { viewKey: ctx.viewKey, columnId: p.repeat.column === '' ? null : p.repeat.column },
+    { viewKey: ctx.viewKey, columnId: p.repeat.column === '' ? null : p.repeat.column, labelId: boardLabelIn(ctx) },
   );
   const card: EffectCard | null = r.item ? { id: r.item.id, created: true, changes: [] } : null;
   const problems: string[] = r.failures.map((f) => f.message);

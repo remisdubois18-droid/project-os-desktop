@@ -105,7 +105,8 @@ describe('tableaux du projet', () => {
     const { app, projectId } = await setup();
     const def = (await app.call('projects.get', { id: projectId })).method.definition;
     const flows = new Map(boardTypes(def).map((t) => [t.workflow, t.key]));
-    if (flows.size > 1) expect(boardTypesIssue(def, [...flows.values()].slice(0, 2))).toContain('mêmes statuts');
+    expect(flows.size).toBeGreaterThan(1);
+    expect(boardTypesIssue(def, [...flows.values()].slice(0, 2))).toContain('mêmes statuts');
     const b = { id: 'x', viewKey: 'tableau_x', name: 'X', typeKeys: ['action', 'disparu'], labelId: null, retiredAt: null };
     const views = withProjectBoards(def, [b]).views;
     expect(views[views.findIndex((v) => v.key === 'kanban') + 1]).toMatchObject({ key: 'tableau_x', kind: 'kanban', typeKeys: ['action'] });
