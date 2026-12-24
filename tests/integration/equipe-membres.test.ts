@@ -168,6 +168,17 @@ describe('fraude à l’entrée', () => {
     await passAll([ana, bo, ana, bo], 1);
     expect((await bo.view()).members).toHaveLength(2);
   });
+  it('un contenu tenu par un autre logiciel ne retarde que son invitation, et la panne se dit', async () => {
+    const bo = await post('bo');
+    const held = await ana.call('team.invite', { who: newcomer('Cy') });
+    const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
+    await ana.pass();
+    await bo.call('team.join', { code, deviceLabel: 'P', folderPath: at });
+    await bo.pass();
+    place.busy.add(blob(held.code, 'request'));
+    await expect(ana.pass()).rejects.toMatchObject({ why: 'busy' });
+    expect((await ana.view()).requests.map((r) => r.name)).toEqual(['Bo']);
+  });
   it('un contenu écrit sans le code ne bloque pas l’invitation', async () => {
     const { bo, code } = await start();
     place.blobs.set(blob(code, 'request'), Buffer.from('n’importe quoi, mais assez long pour être lu'));
