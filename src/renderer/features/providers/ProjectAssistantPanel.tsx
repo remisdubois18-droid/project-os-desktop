@@ -19,6 +19,7 @@ const FAILURES: Record<string, string> = {
   network: 'Le fournisseur n’a pas pu être joint : vérifiez l’adresse et le réseau.',
   timeout: 'Le fournisseur n’a pas répondu à temps : réessayez plus tard.',
   too_large: 'La demande est trop volumineuse pour le fournisseur : réduisez le périmètre.',
+  cancelled: 'Vous avez arrêté cette demande. Un texte déjà parti reste chez le service.',
   redirect: 'Le fournisseur a répondu par une redirection, non suivie : vérifiez l’adresse.',
 };
 
