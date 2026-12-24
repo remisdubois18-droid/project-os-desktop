@@ -94,7 +94,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       const vu = await memeEtat(ana, bo, cleo);
       expect(await cleo.titres(projet)).toEqual(['Après l’arrêt', ...ATTENDUS]);
       expect((await bo.etat()).ordinateur).toBe(ordinateur);
-      expect(Object.keys(vu.partage)).toHaveLength(2);
+      expect(Object.keys(vu.partage).map((x) => x.split('.')[0]).sort()).toEqual(['project', 'team', 'time']);
       return coupe;
     }));
   }, DELAI);

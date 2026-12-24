@@ -7,6 +7,7 @@ import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
 import { plural } from '../domain/text';
 import { sameName } from '../domain/workcal-resolve';
+import { memberNameKey } from '../team/rights/judge';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
 export const VISA_VERDICTS = ['favorable', 'favorable_with_reserves', 'unfavorable'] as const;
@@ -113,9 +114,17 @@ const ended = (circuit: CircuitFacts): ReviewRefusal | null =>
 /** Seule la personne qui a ouvert le circuit inscrit un visa reçu. */
 export const isOpener = (circuit: CircuitFacts, actorId: string): boolean => circuit.createdByActorId !== '' && circuit.createdByActorId === actorId;
 
-/** Inscrire un visa reçu. `waitsFor` (D-610) : nom du relecteur dont le visa doit venir d'abord ; `null` : aucun. */
-export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, waitsFor: string | null = null): ReviewCheck<null> {
-  if (!isOpener(circuit, actorId)) return refuse('FORBIDDEN', 'Seule la personne qui a ouvert le circuit inscrit un visa reçu.');
+/** Dans un projet partagé, chaque relecteur inscrit aussi son propre visa, et la personne responsable celui de tous (D-535). */
+export interface TeamStanding {
+  name: string;
+  owner: boolean;
+}
+const mayInscribe = (circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null): boolean =>
+  isOpener(circuit, actorId) || (team !== null && (team.owner || memberNameKey(team.name) === memberNameKey(reviewer.name)));
+
+/** Inscrire un visa reçu. `waitsFor` (D-610) : nom du relecteur dont le visa doit venir d'abord ; `null` : aucun. `team` : `null` hors d'un projet partagé. */
+export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, waitsFor: string | null = null, team: TeamStanding | null = null): ReviewCheck<null> {
+  if (!mayInscribe(circuit, reviewer, actorId, team)) return refuse('FORBIDDEN', 'Seule la personne qui a ouvert le circuit inscrit un visa reçu.');
   const over = ended(circuit);
   if (over) return over;
   if (reviewer.verdict !== null) return refuse('IMMUTABLE', `Le visa de ${reviewer.name} est déjà inscrit : pour le changer, utilisez « Changer ce visa » et dites la cause du changement.`);
@@ -124,8 +133,8 @@ export function guardInscribe(circuit: CircuitFacts, reviewer: ReviewerFacts, ac
 }
 
 /** Changer un visa en place. */
-export function guardChange(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string): ReviewCheck<null> {
-  if (!isOpener(circuit, actorId) || reviewer.givenByActorId !== actorId) {
+export function guardChange(circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null = null): ReviewCheck<null> {
+  if (!mayInscribe(circuit, reviewer, actorId, team) || reviewer.givenByActorId !== actorId) {
     return refuse('FORBIDDEN', `Le visa reçu de ${reviewer.name} ne se change que par la personne qui a ouvert le circuit et qui l’avait inscrit.`);
   }
   const over = ended(circuit);

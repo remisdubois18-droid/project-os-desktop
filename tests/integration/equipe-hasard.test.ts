@@ -5,8 +5,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import type { TeamScope } from '../../src/core/contracts/team';
+import { timeScopeOf } from '../../src/backend/modules/team/changes/time-scope';
 import { horsEquipe } from '../helpers/etat-equipe';
-import { faits, geste, gesteNomme, NOMS_DES_GESTES, refus } from '../helpers/gestes-equipe';
+import { faireGeste, faits, geste, GESTES_DE_TEMPS, GESTES_DU_PROJET, preparerTemps, refus } from '../helpers/gestes-equipe';
 import { hasard } from '../helpers/hasard';
 import { echanger, etat, ouvrirPoste, suivre, type Envoi, type Poste } from '../helpers/postes';
 
@@ -26,34 +27,38 @@ function verifier(p: Poste): void {
 }
 
 /** Une réception ne relit que ce qu'elle peut changer : tout relire ne doit rien y changer. */
-function toutRelire(p: Poste, scope: TeamScope): void {
+function toutRelire(p: Poste, ...portees: readonly TeamScope[]): void {
   const cote = (): unknown[] => p.s.db.all('SELECT * FROM team_aside ORDER BY scope, tbl, key');
-  const avant = { etat: etat(p, scope), cote: cote() };
+  const avant = { etat: portees.map((x) => etat(p, x)), cote: cote() };
   const moteur = p.changes as unknown as { asReceiver(fn: () => void): void; arranger: { settle(places: []): void } };
   moteur.asReceiver(() => moteur.arranger.settle([]));
-  expect({ etat: etat(p, scope), cote: cote() }, p.nom).toEqual(avant);
+  expect({ etat: portees.map((x) => etat(p, x)), cote: cote() }, p.nom).toEqual(avant);
 }
 
 describe('trois postes au hasard', () => {
-  it('chaque geste tiré au hasard peut aboutir : aucun n’est toujours refusé', async () => {
+  it.each([['du projet', GESTES_DU_PROJET], ['des temps', GESTES_DE_TEMPS]] as const)('chaque geste %s peut aboutir : aucun n’est toujours refusé', async (quoi, possibles) => {
     const h = hasard(5);
     const p = await ouvrirPoste('Ana');
     ouverts.push(p);
-    const projet = (await p.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.phases' })).id;
-    const jamais = new Set(NOMS_DES_GESTES);
+    const appel = p.app.call.bind(p.app) as Parameters<typeof preparerTemps>[0];
+    const projet = quoi === 'des temps' ? await preparerTemps(appel) : (await p.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.phases' })).id;
+    const jamais = new Set(possibles.map(([, nom]) => nom));
     // Plusieurs tours : un geste a parfois besoin de ce qu'un autre crée.
-    for (let tour = 0; tour < 40 && jamais.size > 0; tour++) for (const nom of h.melanger([...NOMS_DES_GESTES])) if (await gesteNomme(p, h, projet, nom)) jamais.delete(nom);
+    for (let tour = 0; tour < 40 && jamais.size > 0; tour++) for (const g of h.melanger([...possibles])) if (await faireGeste(p, h, projet, g)) jamais.delete(g[1]);
     expect([...jamais].map((nom) => `${nom} : ${refus.get(nom)}`)).toEqual([]);
   }, 60_000);
 
-  it.each(GRAINES)('graine %i : le même état partout, et chez qui arrive après', async (graine) => {
+  it.each(GRAINES.flatMap((g) => [[g, ''], [g, ', avec des temps et des visas']] as const))('graine %i%s : le même état partout, et chez qui arrive après', async (graine, avec) => {
+    const possibles = avec ? [...GESTES_DU_PROJET, ...GESTES_DE_TEMPS] : GESTES_DU_PROJET;
+    faits.clear();
     const h = hasard(graine);
     const postes = await Promise.all(['Ana', 'Bao', 'Cleo'].map((n) => ouvrirPoste(n)));
     ouverts.push(...postes);
     const [a] = postes as [Poste, Poste, Poste];
-    const projet = (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: graine % 2 === 0 ? 'builtin.simple' : 'builtin.phases' })).id;
+    const projet = avec ? await preparerTemps(a.app.call.bind(a.app) as Parameters<typeof preparerTemps>[0]) : (await a.app.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: graine % 2 === 0 ? 'builtin.simple' : 'builtin.phases' })).id;
     for (let i = 0; i < 6; i++) await a.app.call('items.create', { projectId: projet, typeKey: 'action', title: `Départ ${i}` });
     const scope = a.changes.shareProject(projet);
+    const portees = avec ? [scope, timeScopeOf(scope as Parameters<typeof timeScopeOf>[0])] : [scope];
     suivre(postes.slice(1), scope);
     const tout: Envoi[] = [];
     const attente = new Map<Poste, Envoi[]>(postes.map((p) => [p, []]));
@@ -67,7 +72,7 @@ describe('trois postes au hasard', () => {
 
     for (let i = 0; i < GESTES; i++) {
       const p = h.parmi(postes)!;
-      await geste(p, h, projet);
+      await geste(p, h, projet, possibles);
       if (h.nombre(4) === 0) envoyer(p);
       if (h.nombre(4) === 0) {
         // Une partie seulement, dans le désordre, avec des lots déjà reçus.
@@ -75,7 +80,7 @@ describe('trois postes au hasard', () => {
         const pris = file.splice(0, h.nombre(file.length + 1));
         attente.set(p, file);
         p.recevoir([...pris, ...pris.slice(0, 2)]);
-        if (RELECTURE > 0 && i % RELECTURE === 0) toutRelire(p, scope);
+        if (RELECTURE > 0 && i % RELECTURE === 0) toutRelire(p, ...portees);
       }
     }
     for (let tour = 0; tour < 3; tour++) {
@@ -92,12 +97,15 @@ describe('trois postes au hasard', () => {
     tard.changes.follow(scope);
     tard.recevoir(h.melanger(tout));
 
-    const reference = etat(a, scope);
+    const tel = (p: Poste): Record<string, unknown[]> => Object.assign({}, ...portees.map((x) => etat(p, x)));
+    const reference = tel(a);
     for (const p of [...postes, tard]) {
       verifier(p);
-      toutRelire(p, scope);
+      toutRelire(p, ...portees);
     }
-    for (const p of [...postes.slice(1), tard]) expect(etat(p, scope), `${p.nom}, graine ${graine}`).toEqual(reference);
+    for (const p of [...postes.slice(1), tard]) expect(tel(p), `${p.nom}, graine ${graine}`).toEqual(reference);
+    // À la fin, il peut ne rester aucun visa : seul compte que ces gestes aient eu lieu.
+    if (avec) for (const nom of ['saisir un temps', 'viser', 'affecter']) expect(faits.get(nom) ?? 0, nom).toBeGreaterThan(0);
     const deCote = a.s.db.all<{ reason: string; n: number }>('SELECT reason, count(*) AS n FROM team_aside GROUP BY reason');
     const desaccords = a.s.db.all<{ tbl: string; cell: string; n: number }>('SELECT tbl, cell, count(*) AS n FROM team_conflicts GROUP BY tbl, cell');
     if (process.env.EQUIPE_GESTES) process.stderr.write(`${JSON.stringify({ deCote, desaccords })}\n${JSON.stringify([...faits])}\n${JSON.stringify([...refus].filter(([nom]) => !faits.has(nom)))}\n${JSON.stringify(Object.fromEntries(Object.entries(reference).map(([t, l]) => [t, l.length])))}\n`);

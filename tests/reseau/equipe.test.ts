@@ -33,7 +33,7 @@ it('une équipe se forme, travaille et se retrouve', async () => {
 
 it.each([['franche', 'ferme'], ['muette', 'muet']] as const)('une journée, avec arrêts nets et coupure %s', async (nom, commande) => {
   const debut = Date.now();
-  const t = await troisPostes('dossier partagé', {}, partage(`journee-${nom}`));
+  const t = await troisPostes('dossier partagé', {}, partage(`journee-${nom}`), true);
   const { equipe, cleo } = t;
   await journee(equipe, t.projet, {
     manches: 6,

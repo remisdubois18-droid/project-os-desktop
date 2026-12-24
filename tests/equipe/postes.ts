@@ -8,6 +8,7 @@ import { buildSync } from 'esbuild';
 import { expect } from 'vitest';
 import type { TeamActiveView, TeamExchangeView, TeamOverview } from '../../src/core/contracts/api/team';
 import type { TeamHead } from '../../src/core/contracts/team';
+import { preparerTemps } from '../helpers/gestes-equipe';
 
 const assembles = new Map<string, string>();
 /** Assemblé comme pour l'application : un seul fichier par programme. */
@@ -275,8 +276,8 @@ export async function jusqua(fait: () => Promise<boolean>, ...postes: Poste[]): 
 export const membre = async (p: Poste): Promise<string> => (await p.equipeVue()).members.find((m) => m.me)!.id;
 export const profil = async (p: Poste, nom: string): Promise<{ kind: 'profile'; profileId: string }> => ({ kind: 'profile', profileId: (await p.equipeVue()).profiles.find((x) => x.name === nom)!.id });
 
-/** Ana ouvre l'équipe, Bo et Cléo y entrent, et un projet d'Ana leur est ouvert en Modification. */
-export async function troisPostes(lieu: Lieu, rythme: Rythme = {}, dehors: Dehors | null = null): Promise<{ equipe: Equipe; ana: Poste; bo: Poste; cleo: Poste; projet: string }> {
+/** Ana ouvre l'équipe, Bo et Cléo y entrent, et un projet d'Ana leur est ouvert en Modification ; `avecTemps` : sa méthode suit aussi les temps. */
+export async function troisPostes(lieu: Lieu, rythme: Rythme = {}, dehors: Dehors | null = null, avecTemps = false): Promise<{ equipe: Equipe; ana: Poste; bo: Poste; cleo: Poste; projet: string }> {
   const equipe = new Equipe(lieu, undefined, dehors);
   try {
     await equipe.demarreServeur();
@@ -285,8 +286,8 @@ export async function troisPostes(lieu: Lieu, rythme: Rythme = {}, dehors: Dehor
     await equipe.ouvre(ana);
     await equipe.admet(ana, bo);
     await equipe.admet(ana, cleo);
-    const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id as string;
-    await ana.cree(projet, 'Écrire le cahier des charges');
+    const projet = avecTemps ? await preparerTemps((m, x) => ana.call(m, x as object)) : ((await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id as string);
+    if (!avecTemps) await ana.cree(projet, 'Écrire le cahier des charges');
     const access = await profil(ana, 'Modification');
     await ana.call('team.shareProject', { projectId: projet, access: await Promise.all([bo, cleo].map(async (p) => ({ memberId: await membre(p), access }))) });
     await jusqua(async () => (await Promise.all([bo, cleo].map((p) => p.titres(projet).catch(() => [])))).every((t) => t.length === 1), ana, bo, cleo);

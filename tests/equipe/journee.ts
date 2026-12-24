@@ -74,6 +74,8 @@ export async function journee(equipe: Equipe, projet: string, o: { manches: numb
     expect([...enregistrees].filter(([id]) => nees.get(id) !== 1), p.nom).toEqual([]);
     expect(await p.lire(`SELECT ref FROM items WHERE project_id = '${projet}' GROUP BY ref HAVING count(*) > 1`), p.nom).toEqual([]);
   }
+  // Les temps voyagent à part : chacun en a envoyé.
+  expect(await postes[0]!.lire("SELECT DISTINCT device_id FROM team_ops WHERE scope LIKE 'time.%'")).toHaveLength(postes.length);
   expect(enregistrees.size).toBeGreaterThan(o.manches * FICHES);
   expect(equipe.ecrits().includes('Manche ')).toBe(false);
 }
