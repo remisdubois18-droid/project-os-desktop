@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { changeField } from '../../../core/domain/field-rules';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { runSandbox } from '../../../core/studio/sandbox';
 import { isPublicationBar, locateProblems } from '../../../core/studio/issue-text';
@@ -25,6 +26,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   free_board: 'Tableau libre',
   impossible_rule: 'Contrôle jamais satisfait',
   formula_problem: 'Formule incohérente',
+  field_condition: 'Champ jamais affiché ou exigé',
   form_section: 'Mise en page du formulaire',
   project_role: 'Rôle de projet',
 };
@@ -118,7 +120,7 @@ export function Sandbox({ def }: { def: MethodDefinition }) {
             <label htmlFor={`studio-sb-f-${f.key}`}>
               {f.label} (exemple)
             </label>
-            <FieldInput def={f} id={`studio-sb-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} />
+            <FieldInput def={f} id={`studio-sb-f-${f.key}`} value={fields[f.key]} siblings={fields} onChange={(v) => setFields(changeField(type.fields, fields, f.key, v))} />
           </div>
         ))}
       </div>

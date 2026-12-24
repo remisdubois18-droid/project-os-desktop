@@ -7,6 +7,7 @@ import type { FieldValues, TransitionOption } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
 import { applyFieldPatch, missingRequired } from '../domain/fields';
+import { dependentIssues } from '../domain/field-rules';
 import { findType, findWorkflow } from '../domain/method-model';
 import { transitionOptions } from '../domain/workflow';
 
@@ -40,8 +41,9 @@ export function runSandbox(def: MethodDefinition, sample: SandboxSample): Sandbo
   if (!type) return { issues: [{ message: `Type inconnu : ${sample.typeKey}.` }], targets: [], noWorkflow: true };
   const patch = applyFieldPatch(type.fields, {}, sample.fields);
   const values: FieldValues = patch.values;
-  const issues = [...patch.issues, ...missingRequired(type.fields, values)];
   const workflow = findWorkflow(def, type.key);
+  const context = { title: sample.title, state: sample.state ?? workflow?.initial ?? null };
+  const issues = [...patch.issues, ...missingRequired(type.fields, values, context), ...dependentIssues(type.fields, values, Object.keys(sample.fields))];
   if (!workflow) return { issues, targets: [], noWorkflow: true };
   const state = sample.state ?? workflow.initial;
   const options: TransitionOption[] = transitionOptions(workflow, { title: sample.title, state, fields: values }, type.fields, type.key);

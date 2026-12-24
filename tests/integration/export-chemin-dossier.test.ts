@@ -12,6 +12,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { diagramSvg } from '../../src/core/diagrams';
 import { withRecommendedFinance } from '../../src/core/finance';
+import { simpleMethod } from '../../src/core/methods/builtin';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { sampleProcedure } from '../fixtures/schemas/models';
@@ -97,6 +98,12 @@ const METHODS: Method[] = [
     ext: '.pdf',
     pdf: true,
     run: (targetPath) => app.call('documents.exportPortfolio', { today: TODAY, projectIds: [financeProject], format: 'pdf', targetPath }),
+  },
+  {
+    name: 'fiche de méthode (documents.exportMethod)',
+    ext: '.pdf',
+    pdf: true,
+    run: (targetPath) => app.call('documents.exportMethod', { key: 'builtin.simple', version: simpleMethod.version, format: 'pdf', targetPath }),
   },
 ];
 const byName = (prefix: string) => METHODS.find((m) => m.name.startsWith(prefix))!;

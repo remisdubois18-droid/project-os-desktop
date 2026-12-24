@@ -1,0 +1,118 @@
+/**
+ * Enveloppe d'un lot de changements (D-533) : fermée avec la clé de sa portée (AES-256-GCM), puis signée par l'ordinateur (Ed25519). Les textes exacts
+ * viennent du contrat (`src/core/contracts/team.ts`). Rien ici ne lit la base, ni ne juge les droits de l'auteur (`src/core/team/acts.ts`).
+ */
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import {
+  teamAssociatedText, teamDeviceText, teamEnvelopeSchema, teamHeaderSchema, TEAM_LIMITS, teamOpProblem, teamOpSchema, teamSealText, teamSignedText,
+  type TeamDevice, type TeamEnvelope, type TeamHeader, type TeamOp, type TeamSeal,
+} from '../../../../core/contracts/team';
+import { canonicalJson } from '../../../../core/domain/canonical';
+import type { TeamProofs } from '../../../../core/team/acts';
+import { isExchangeKey, signBytes, verifyBytes } from './curves';
+import type { DeviceIdentity } from './identity';
+
+const sha256 = (data: Uint8Array | string): string => createHash('sha256').update(data).digest('hex');
+const utf8 = (text: string): Buffer => Buffer.from(text, 'utf8');
+
+/** Taille au-delà de laquelle une enveloppe n'est pas même lue : corps le plus gros, en base64, et son en-tête. */
+export const ENVELOPE_MAX_BYTES = Math.ceil(TEAM_LIMITS.opBytes / 3) * 4 + 256 * 1024;
+
+/** Une enveloppe dont la forme est exacte. Sa signature et son contenu restent à contrôler. */
+export interface ReadEnvelope {
+  envelope: TeamEnvelope;
+  seal: TeamSeal;
+  /** Empreinte du lot, celle que citent `previous`, `seen` et `heads`. */
+  sha256: string;
+}
+export interface SealedOp extends ReadEnvelope {
+  /** Octets exacts à déposer. */
+  bytes: Buffer;
+}
+
+const sealOf = ({ header, iv, tag, data, signature }: TeamEnvelope): TeamSeal => ({ header, iv, tag, data: sha256(data), signature });
+export const sealDigest = (seal: TeamSeal): string => sha256(teamSealText(seal));
+const read = (envelope: TeamEnvelope): ReadEnvelope => {
+  const seal = sealOf(envelope);
+  return { envelope, seal, sha256: sealDigest(seal) };
+};
+
+/** Ferme et signe un lot de cet ordinateur. Lève pour un lot que les autres refuseraient : c'est une faute du programme, jamais de la personne. */
+export function sealOp(identity: DeviceIdentity, header: TeamHeader, op: TeamOp, key: Uint8Array): SealedOp {
+  teamHeaderSchema.parse(header);
+  const problem = teamOpProblem(header, teamOpSchema.parse(op));
+  if (problem !== null) throw new Error(problem);
+  if (header.deviceId !== identity.deviceId || header.teamId !== identity.teamId) throw new Error('Ce lot est celui d’un autre ordinateur.');
+  const body = utf8(JSON.stringify(op));
+  if (body.length > TEAM_LIMITS.opBytes) throw new RangeError('Lot trop gros : à partager en morceaux.');
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(utf8(teamAssociatedText(header)));
+  const data = Buffer.concat([cipher.update(body), cipher.final()]).toString('base64');
+  const open = { header, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
+  const envelope = teamEnvelopeSchema.parse({ ...open, data, signature: signBytes(identity.signing, utf8(teamSignedText({ ...open, data: sha256(data) }))) });
+  return { ...read(envelope), bytes: utf8(canonicalJson(envelope)) };
+}
+
+/** `null` : illisible, ou écrit autrement que sous sa seule forme admise. */
+export function readEnvelope(bytes: Uint8Array): ReadEnvelope | null {
+  if (bytes.byteLength > ENVELOPE_MAX_BYTES) return null;
+  try {
+    const envelope = teamEnvelopeSchema.parse(JSON.parse(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('utf8')));
+    return utf8(canonicalJson(envelope)).equals(bytes) ? read(envelope) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const isSignedBy = ({ signature, ...rest }: TeamSeal, signKey: string): boolean => verifyBytes(signKey, utf8(teamSignedText(rest)), signature);
+
+/** Contenu du lot ; `null` : autre clé, ou contenu abîmé ou mal formé. */
+export function openOp({ header, iv, tag, data }: TeamEnvelope, key: Uint8Array): TeamOp | null {
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'), { authTagLength: 16 });
+    decipher.setAAD(utf8(teamAssociatedText(header)));
+    decipher.setAuthTag(Buffer.from(tag, 'base64'));
+    const op = teamOpSchema.parse(JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8')));
+    return teamOpProblem(header, op) === null ? op : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ Identifiants tirés d'une clé, et preuves */
+
+/** Identifiant (UUID version 8) tiré de l'empreinte d'une clé : nul ne peut présenter une autre clé sous le même identifiant. */
+export function teamIdOfKey(key: Uint8Array): string {
+  const id = createHash('sha256').update(key).digest().subarray(0, 16);
+  id[6] = (id[6]! & 0x0f) | 0x80;
+  id[8] = (id[8]! & 0x3f) | 0x80;
+  const hex = id.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+export const deviceIdOf = (signKey: string): string => teamIdOfKey(Buffer.from(signKey, 'base64'));
+
+/** Fiche de cet ordinateur, signée par lui, telle que l'équipe l'inscrit. */
+export function deviceCard(identity: DeviceIdentity, memberId: string, label: string): TeamDevice {
+  const card = { id: identity.deviceId, memberId, label, signKey: identity.signing.publicKey, exchangeKey: identity.exchange.publicKey, proof: '' };
+  return { ...card, proof: signBytes(identity.signing, utf8(teamDeviceText(identity.teamId, card))) };
+}
+
+export const isDeviceCard = (teamId: string, device: TeamDevice): boolean => deviceIdOf(device.signKey) === device.id && isExchangeKey(device.exchangeKey) && verifyBytes(device.signKey, utf8(teamDeviceText(teamId, device)), device.proof);
+
+/** Contrôles de clés que demande le calcul de l'équipe. Il les refait à chaque passage : le résultat est gardé. `signKeyOf` : voir `TeamActs`. */
+export function teamProofs(teamId: string, signKeyOf: (deviceId: string) => string | null): TeamProofs {
+  const cards = new Map<string, boolean>();
+  return {
+    device: (device) => {
+      const text = canonicalJson(device);
+      const known = cards.get(text) ?? isDeviceCard(teamId, device);
+      cards.set(text, known);
+      return known;
+    },
+    seals: (first, second) => [first, second].every((seal) => {
+      const key = signKeyOf(seal.header.deviceId);
+      return seal.header.teamId === teamId && key !== null && isSignedBy(seal, key);
+    }),
+  };
+}

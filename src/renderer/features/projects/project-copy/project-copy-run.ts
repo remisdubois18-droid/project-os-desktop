@@ -21,6 +21,7 @@ import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item, Link, PhaseOverview, Project, ProjectDetail } from '../../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../../core/contracts/method';
 import type { CopyList } from '../../../../core/domain/card-copy';
+import { findWorkflow } from '../../../../core/domain/method-model';
 import {
   isLentToHere, planProjectCopy, sourceRefusal, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped,
 } from '../../../../core/domain/project-copy';
@@ -256,6 +257,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
       projectFields: def.projectFields as FieldDef[],
       projectValues: detail.project.fields,
       types: def.objectTypes as ObjectTypeDef[],
+      initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
       phases: phases.map((p) => ({ key: p.key, plannedEnd: p.plannedEnd })),
       items: items.map((i) => ({
         id: i.id,

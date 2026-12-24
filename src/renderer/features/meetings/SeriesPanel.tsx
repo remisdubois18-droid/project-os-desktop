@@ -1,0 +1,170 @@
+/** Série d'une réunion (D-566) : répéter, passer d'une réunion à l'autre, reprendre un changement dans les suivantes, arrêter la série. */
+import { useState } from 'react';
+import type { MeetingDetail } from '../../../core/contracts/api/meetings';
+import { patternDate, repeatWords } from '../../../core/meetings/recurrence';
+import { call } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
+import { formatDate } from '../../components/dates';
+import { plural } from '../../components/text';
+import { Button, ErrorBanner, Modal } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
+import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, type RepeatChoice } from './RepeatFields';
+import './agenda.css';
+
+function RepeatDialog({ detail, onClose }: { detail: MeetingDetail; onClose: () => void }) {
+  const [choice, setChoice] = useState<RepeatChoice>({ ...NO_REPEAT, rhythm: rhythmOf(detail.series) });
+  const { run, error, busy } = useRunner();
+  const date = detail.date ?? '';
+  const repeat = repeatToSend(choice, date, detail.series?.origin);
+  const submit = async () => {
+    if (!repeat) return;
+    if (await run(() => call('meetings.repeat', { meetingId: detail.meeting.id, repeat }), (r) => plural(r.created, 'réunion créée', 'réunions créées'))) onClose();
+  };
+  return (
+    <Modal
+      title={detail.series ? 'Prolonger la série' : 'Répéter cette réunion'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !repeat} onClick={() => void submit()}>
+            Créer les réunions
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <p className="small">Chaque réunion reprend le titre, les heures, le lien, les participants et les points libres de celle-ci. Les notes ne sont pas reprises.</p>
+      <RepeatFields idPrefix="meetings-repeat" date={date} origin={detail.series?.origin ?? null} choice={choice} onChange={setChoice} optional={false} />
+    </Modal>
+  );
+}
+
+const PARTS = [
+  { key: 'agenda', label: 'Ordre du jour', hint: 'les points qui manquent sont ajoutés, aucun n’est retiré' },
+  { key: 'participants', label: 'Participants', hint: 'les personnes qui manquent sont ajoutées' },
+  { key: 'hours', label: 'Horaire', hint: '' },
+  { key: 'access', label: 'Modalité et lien d’accès', hint: '' },
+  { key: 'title', label: 'Titre', hint: '' },
+] as const;
+type Part = (typeof PARTS)[number]['key'];
+
+function FollowingDialog({ detail, count, onClose }: { detail: MeetingDetail; count: number; onClose: () => void }) {
+  const [parts, setParts] = useState<ReadonlySet<Part>>(new Set(['agenda']));
+  const [shift, setShift] = useState('');
+  const { run, error, busy } = useRunner();
+  const days = shift.trim() === '' ? 0 : Number(shift);
+  const valid = Number.isInteger(days) && Math.abs(days) <= 60;
+  const submit = async () => {
+    const chosen = Object.fromEntries([...parts].map((k) => [k, true])) as Partial<Record<Part, true>>;
+    if (await run(() => call('meetings.updateFollowing', { meetingId: detail.meeting.id, ...chosen, ...(days ? { shiftDays: days } : {}) }), (r) => plural(r.updated, 'réunion suivante mise à jour', 'réunions suivantes mises à jour'))) onClose();
+  };
+  return (
+    <Modal
+      title="Reprendre dans les réunions suivantes"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !valid || (parts.size === 0 && !days)} onClick={() => void submit()}>
+            {count === 1 ? 'Mettre à jour la suivante' : `Mettre à jour les ${count} suivantes`}
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <fieldset className="series-choices">
+        <legend>À reprendre de cette réunion</legend>
+        {PARTS.map((p) => (
+          <label key={p.key} className="checkbox">
+            <input
+              type="checkbox"
+              checked={parts.has(p.key)}
+              onChange={(e) => {
+                const next = new Set(parts);
+                if (e.target.checked) next.add(p.key);
+                else next.delete(p.key);
+                setParts(next);
+              }}
+            />
+            <span>
+              {p.label}
+              {p.hint && <span className="muted small"> : {p.hint}</span>}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="form-field">
+        <label htmlFor="meetings-shift">Décaler les dates (en jours, facultatif)</label>
+        <input id="meetings-shift" type="number" min={-60} max={60} value={shift} onChange={(e) => setShift(e.target.value)} aria-invalid={valid ? undefined : true} />
+      </div>
+    </Modal>
+  );
+}
+
+export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?: ((meetingId: string) => void) | undefined }) {
+  const [dialog, setDialog] = useState<'repeat' | 'following' | null>(null);
+  const { run, error, busy } = useRunner();
+  const series = detail.series ?? null;
+  const editable = detail.editable.content;
+  const at = series?.meetings.findIndex((m) => m.id === detail.meeting.id) ?? -1;
+  const next = series?.meetings.slice(at + 1).filter((m) => m.category !== 'done' && m.category !== 'cancelled') ?? [];
+  if (!series && (!editable || !detail.date)) return null;
+
+  const stop = async () => {
+    const ok = await askConfirm({
+      title: 'Arrêter la série ?',
+      message: `${plural(next.length, 'réunion suivante part', 'réunions suivantes partent')} à la corbeille. Celles où il y a déjà des notes, un enregistrement ou un compte rendu sont gardées.`,
+      confirmLabel: 'Mettre à la corbeille',
+      cancelLabel: 'Garder la série',
+    });
+    if (!ok) return;
+    void run(
+      () => call('meetings.removeFollowing', { meetingId: detail.meeting.id }),
+      (r) => `${plural(r.removed, 'réunion mise à la corbeille', 'réunions mises à la corbeille', 'Aucune réunion mise à la corbeille')}${r.kept ? ` ; ${plural(r.kept, 'réunion gardée', 'réunions gardées')} car on y a déjà écrit` : ''}`,
+    );
+  };
+
+  return (
+    <details className="meetings-block meetings-fold" data-meeting-series={series ? series.meetings.length : 0}>
+      <summary>
+        <h3>Répétition</h3>{' '}
+        <span className="muted small">
+          {series ? `— ${detail.date ? repeatWords(patternDate(detail.date, series.origin, series.unit), series) : 'réunion d’une série'} : réunion ${at + 1} sur ${series.meetings.length}` : '— cette réunion ne se répète pas'}
+        </span>
+      </summary>
+      <ErrorBanner error={error} />
+      {series && (
+        <ul className="series-list" aria-label="Réunions de la série">
+          {series.meetings.map((m) => (
+            <li key={m.id}>
+              <Button size="sm" variant={m.id === detail.meeting.id ? 'secondary' : 'ghost'} disabled={!onOpen || m.id === detail.meeting.id} aria-current={m.id === detail.meeting.id ? 'true' : undefined} onClick={() => onOpen?.(m.id)} data-series-meeting={m.ref}>
+                {m.date ? formatDate(m.date) : m.ref}
+                {m.category === 'done' && ' (tenue)'}
+                {m.category === 'cancelled' && ' (annulée)'}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <div className="series-actions">
+          {next.length > 0 ? (
+            <>
+              <Button disabled={busy} onClick={() => setDialog('following')}>
+                Reprendre dans les suivantes…
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => void stop()}>
+                Arrêter la série…
+              </Button>
+            </>
+          ) : (
+            detail.date && <Button onClick={() => setDialog('repeat')}>{series ? 'Prolonger la série…' : 'Répéter cette réunion…'}</Button>
+          )}
+        </div>
+      )}
+      {dialog === 'repeat' && <RepeatDialog detail={detail} onClose={() => setDialog(null)} />}
+      {dialog === 'following' && <FollowingDialog detail={detail} count={next.length} onClose={() => setDialog(null)} />}
+    </details>
+  );
+}

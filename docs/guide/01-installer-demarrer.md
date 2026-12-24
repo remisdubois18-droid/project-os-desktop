@@ -48,7 +48,7 @@ versions, le son des réunions et les fichiers importés sont chiffrés. Pour le
 synchronisé. Un Espace de travail créé avant que Project OS ne protège les Espaces de travail n’est protégé qu’avec votre accord : à son
 ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un Espace de travail
 déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’Espace de travail apparaît
-en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
+dans la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
 ci-dessous). L’Espace de travail
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).
 
@@ -126,7 +126,7 @@ L’application est rangée en **cinq parties**, choisies dans la barre de gauch
 | Partie | Ce qu’on y trouve | Rubriques du menu de gauche |
 |---|---|---|
 | **Ma journée** | Ce que vous faites aujourd’hui. C’est la partie ouverte à l’arrivée. | **Mon travail**, **Assistant IA**, puis **Projets en cours** (vos projets actifs, ouverts d’un clic) |
-| **Portefeuille** | Ce qui relie tous les projets. | groupe **Projets** : **Projets**, **Demandes**, **Portefeuille**, **Registre des décisions**, **Liste des personnes** ; groupe **Réunions** : **Réunions**, **Enregistrements** |
+| **Portefeuille** | Ce qui relie tous les projets. | groupe **Projets** : **Vue d’ensemble**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Liste des personnes** ; groupe **Réunions** : **Réunions**, **Enregistrements** |
 | **Projet** | Le projet ouvert, avec son propre menu. | **Projet ouvert** (son nom, **Changer de projet**), puis ses huit volets (**Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet**) ; seul le volet ouvert montre ses rubriques ([chapitre 4](04-projets-vues.md#le-menu-du-projet)) |
 | **Studio** | La façon de gérer les projets. | **Méthodes**, **Modèles de documents** |
 | **Paramètres** | L’application et ce qu’on y branche ; s’ouvre sur **Sauvegarde et restauration**. | groupe **Application** : **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** ; groupe **Services branchés** : **Services d’IA**, **Connecteurs**, **Import** ; groupe **Avancé** (réglages rares) : **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** |
@@ -155,21 +155,24 @@ recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le
 rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture
 complète de l’application, vous arrivez de nouveau sur **Mon travail**.
 
-**Le reste de la barre de gauche.** En haut, le nom de l’Espace de travail. Le bouton **Rechercher ou demander** est dans la barre du
-haut, à droite des parties ([voir « Chercher partout »](#chercher-partout)). En bas, toujours visible quelle que soit la partie : **Aide**, puis votre nom
-(« Vous êtes : … », **Modifier mon nom**) et le bouton **Changer d’Espace de travail**. Chaque entrée du menu porte une petite icône, à
-côté de son libellé ; la couleur ne remplace jamais le texte. En haut à droite du contenu, le bouton **Rappels** montre le
-nombre de rappels du jour.
+**Le reste de la barre de gauche.** En haut, le bouton **Rechercher ou demander**
+([voir « Chercher partout »](#chercher-partout)). Sous les parties **Ma journée**, **Portefeuille** et **Projet**, le bouton **Rappels**
+montre le nombre de rappels du jour. En bas, toujours visibles : **Studio**, **Paramètres** et **Aide**, puis le nom de l’Espace de
+travail (**Changer** en ouvre un autre) et le vôtre (**Modifier** change votre nom). Chaque entrée du menu porte une petite icône, à
+côté de son libellé ; la couleur ne remplace jamais le texte. Dans une petite fenêtre, les cinq parties, la recherche et
+**Rappels** sont dans une barre en haut ; le nom de l’Espace de travail est alors en tête du menu, et le bouton du bas dit
+**Changer d’Espace de travail**.
 
 Sur une fenêtre étroite (moins d’environ 720 px de large), la barre latérale se replie derrière un bouton **Menu**
 en haut du contenu : ouvrez-le (ou appuyez sur Entrée) pour déplier le menu par-dessus la page ; **Échap** ou un
 clic sur le voile grisé le replie. Les tableaux larges défilent dans leur cadre, sans rapetisser le texte.
 
 **Aide** ouvre ses pages sans changer de partie : **Pour commencer** (les cinq parties et le menu du projet, en quelques
-lignes), **Les fonctions principales** (où trouver les fonctions les plus utiles, avec un bouton **Y aller** ; c’est la page
-ouverte quand vous venez d’une rubrique qui y correspond), **Comprendre les champs** et **Nouveautés** (ce qui a changé d’une version à l’autre).
+lignes), **Comment faire…** (les tâches de base, pas à pas), **Les fonctions principales** (où trouver les fonctions les plus
+utiles, avec un bouton **Y aller**), **Comprendre les champs**, **Raccourcis**, **Guide complet**, **Nouveautés** (ce qui a changé
+d’une version à l’autre) et **Logiciels libres**. L’Aide s’ouvre sur la page qui répond à la rubrique d’où vous venez.
 
-![Aide, ouverte sur « Les fonctions principales »](images/s-02-aide-pour-commencer.webp)
+![Aide, ouverte depuis « Réunions » : la fiche « Préparer une réunion »](images/s-02-aide-pour-commencer.webp)
 
 ### Studio et Paramètres
 
