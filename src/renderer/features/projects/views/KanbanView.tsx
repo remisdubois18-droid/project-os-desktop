@@ -138,7 +138,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const info = boardMode(def, view);
   const workflow = info.workflow;
   const board = useBoardState(ctx, view.key, info.mode, !projectWritable(ctx.project));
-  const labels = useLabelsState(ctx, readOnly);
+  const labels = useLabelsState(ctx, !projectWritable(ctx.project));
   const closure = useClosureEntry(ctx);
   const cardCounts = useCardCounts(ctx);
   // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
@@ -185,7 +185,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const canPilot = !board.fallback && projectWritable(ctx.project, 'pilotage');
   const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
   // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
-  const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: !moveLocked && !copy });
+  const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: canPilot });
   useRulesEngine({ projectId: ctx.project.id, viewKey: view.key, def, active: !moveLocked && !copy, onSay: (text) => toast.info(text) });
   useDueRules({ projectId: ctx.project.id, viewKey: view.key, def, active: !copy, writable: !moveLocked && !copy, onSay: (text) => toast.info(text) });
   useEffect(() => {
@@ -558,14 +558,14 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const menuKeysOf = (col: ShownColumn, index: number) =>
     columnMenuEntries({
       provisional: col.provisional === true,
-      locked: moveLocked,
+      locked: moveLocked && !canPilot,
       canRename: canPilot,
       canAddTop: !moveLocked && createHere(col.key),
       canLimit: board.canArrange,
       canLook: board.canArrange && look !== null,
       canArchive: canPilot && archive.ready && !archive.failed && hasTeamRight(ctx.project, 'pilotage', 'delete') && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
       canArchiveCards: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
-      canIntake: canPilot && archive.ready && !archive.failed && !board.fallback && !col.provisional,
+      canIntake: canPilot && !moveLocked && archive.ready && !archive.failed && !board.fallback && !col.provisional,
       canSelectAll: select.active && !col.provisional && col.shown.length > 0,
       canFromTemplate: !moveLocked && usableTemplates > 0 && !col.provisional && createHere(col.key),
       canMoveAll: !moveLocked && archive.ready && !archive.failed && !board.fallback && !col.provisional && col.cards.length > 0 && columns.length > 1,
@@ -634,7 +634,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const rightsOf = (typeKey?: string): CardRights => {
     const may = (right: 'edit' | 'delete') => typeKey === undefined || hasItemRight(ctx.project, def, typeKey, right);
     const write = !moveLocked && may('edit');
-    const canLabel = labels.canEdit && may('edit');
+    const canLabel = labels.canEdit && write;
     const canArchive = archive.canWrite && !moveLocked && may('delete');
     return { readOnly: !write, canLabel, canArchive, menu: cardMenuKeys({ write, labels: canLabel, cover: look !== null, archive: canArchive }) };
   };
@@ -977,7 +977,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onStarted={() => (focus.startFocus.current = true)}
           />
         )}
-        <KanbanColumnDialogs scope={scope} open={open} show={show} work={work} sort={sort} gestures={gestures} arrangeColumns={arrangeColumns} moveByKey={moveByKey} arrangeable={arrangeable} filtering={filtering} countedIn={countedIn} doneIn={doneIn} />
+        <KanbanColumnDialogs project={ctx.project} scope={scope} open={open} show={show} work={work} sort={sort} gestures={gestures} arrangeColumns={arrangeColumns} moveByKey={moveByKey} arrangeable={arrangeable} filtering={filtering} countedIn={countedIn} doneIn={doneIn} />
         <KanbanLookDialogs
           ctx={ctx}
           labels={known ?? []}

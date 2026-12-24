@@ -128,7 +128,7 @@ interface PressHooks {
   onPress: (b: ButtonRecord) => void;
 }
 
-function ButtonRow({ b, ui, onPress, onEdit, busy }: PressHooks & { b: ButtonRecord; onEdit: (b: ButtonRecord) => void; busy: boolean }) {
+function ButtonRow({ b, ui, onPress, onEdit, busy, canManage, asideNote }: PressHooks & { b: ButtonRecord; onEdit: (b: ButtonRecord) => void; busy: boolean; canManage: boolean; asideNote: string | null }) {
   const reason = !b.spec ? BUTTON_ILLEGIBLE_HELP : ui.writable ? null : BUTTON_READ_ONLY;
   const why = `automation-why-${b.id}`;
   const aside = b.archivedAt !== null;
@@ -145,18 +145,18 @@ function ButtonRow({ b, ui, onPress, onEdit, busy }: PressHooks & { b: ButtonRec
             {BUTTON_PRESS}
           </Button>
         )}
-        {ui.writable && b.spec !== null && !aside && (
+        {canManage && b.spec !== null && !aside && (
           <Button size="sm" onClick={() => onEdit(b)} aria-label={`${BUTTON_EDIT} : ${b.title}`}>
             {BUTTON_EDIT}
           </Button>
         )}
-        {ui.writable && !aside && (
+        {canManage && !aside && (
           <Button size="sm" variant="ghost" onClick={() => void ui.setPaused(b.id, !b.paused)} aria-label={`${b.paused ? BUTTON_RESUME : BUTTON_PAUSE} : ${b.title}`}>
             {b.paused ? BUTTON_RESUME : BUTTON_PAUSE}
           </Button>
         )}
-        {ui.writable && (
-          <Button size="sm" variant="ghost" onClick={() => void ui.setAside(b.id, !aside)} aria-label={`${aside ? BUTTON_RESTORE : BUTTON_SET_ASIDE} : ${b.title}`}>
+        {canManage && (
+          <Button size="sm" variant="ghost" title={asideNote ?? undefined} disabled={!!asideNote} onClick={() => void ui.setAside(b.id, !aside)} aria-label={`${aside ? BUTTON_RESTORE : BUTTON_SET_ASIDE} : ${b.title}`}>
             {aside ? BUTTON_RESTORE : BUTTON_SET_ASIDE}
           </Button>
         )}
@@ -178,9 +178,13 @@ export interface AutomationsDialogProps {
   onClose: () => void;
   /** Colonnes, modèles et étiquettes du tableau, pour l'éditeur. */
   editorBoard: () => Promise<ButtonContext>;
+  /** Régler les boutons (rubrique Pilotage dans un projet partagé, D-535) ; appuyer dépend de `ui.writable`. */
+  canManage?: boolean;
+  /** Pourquoi mettre de côté ou remettre est grisé ; `null` : permis. */
+  asideNote?: string | null;
 }
 
-export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialogProps) {
+export function AutomationsDialog({ ui, onClose, editorBoard, canManage = ui.writable, asideNote = null }: AutomationsDialogProps) {
   const [note, setNote] = useState<RunNote | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PreviewState | null>(null);
@@ -262,7 +266,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
           <p>{ui.ready ? AUTOMATIONS_FAILED : AUTOMATIONS_LOADING}</p>
         ) : (
           <>
-            {ui.writable && (
+            {canManage && (
               <p className="automation-pause">
                 <Button size="sm" onClick={() => void ui.setPaused(null, !st.paused)} aria-pressed={st.paused} data-testid="automation-project-pause">
                   {st.paused ? PROJECT_RESUME : PROJECT_PAUSE}
@@ -274,10 +278,10 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
             {buttons.length === 0 ? <p className="muted">{BUTTONS_NONE}</p> : null}
             <ul className="automation-list" data-testid="automation-list">
               {buttons.map((b) => (
-                <ButtonRow key={b.id} b={b} ui={ui} busy={busy} onPress={(x) => void startPress(x)} onEdit={(x) => void openEditor(x.scope, x)} />
+                <ButtonRow key={b.id} b={b} ui={ui} busy={busy} canManage={canManage} asideNote={asideNote} onPress={(x) => void startPress(x)} onEdit={(x) => void openEditor(x.scope, x)} />
               ))}
             </ul>
-            {ui.writable && (
+            {canManage && (
               <div className="automation-row-actions">
                 <Button size="sm" onClick={() => void openEditor('board')} data-testid="automation-new-board">
                   {BUTTON_NEW_BOARD}
@@ -292,7 +296,7 @@ export function AutomationsDialog({ ui, onClose, editorBoard }: AutomationsDialo
                 <h3>{BUTTONS_ASIDE}</h3>
                 <ul className="automation-list">
                   {aside.map((b) => (
-                    <ButtonRow key={b.id} b={b} ui={ui} busy={busy} onPress={() => undefined} onEdit={() => undefined} />
+                    <ButtonRow key={b.id} b={b} ui={ui} busy={busy} canManage={canManage} asideNote={asideNote} onPress={() => undefined} onEdit={() => undefined} />
                   ))}
                 </ul>
               </>
