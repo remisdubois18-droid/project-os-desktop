@@ -101,7 +101,11 @@ export function QuickAdd({ work, people, today, onOpen }: { work: MyWork; people
           placeholder="Ajouter une tâche : appeler Paul demain 30 min #projet"
           value={text}
           readOnly={busy}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            // Un refus ne vaut que pour les mots encore écrits.
+            setRefused((r) => r.filter((x) => e.target.value.includes(x)));
+          }}
         />
         <Button type="submit" size="sm" disabled={busy || !read.title}>
           Ajouter

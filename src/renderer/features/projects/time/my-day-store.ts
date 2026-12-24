@@ -20,9 +20,14 @@ export function useMyDay() {
   return q;
 }
 
+/** À appeler après une écriture faite dans un lot. */
+export const tellMyDay = (): void => {
+  for (const tell of listeners) tell();
+};
+
 type Write = Exclude<keyof MyDayApi & string, 'myday.get'>;
 export async function writeMyDay<M extends Write>(method: M, params: ApiParams<M>): Promise<ApiResult<M>> {
   const done = await (call as (m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(method, params);
-  for (const tell of listeners) tell();
+  tellMyDay();
   return done;
 }

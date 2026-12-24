@@ -51,7 +51,7 @@ export function TimerBanner() {
           Arrêter
         </Button>
       </div>
-      {stopping !== null && <TimeDialog target={timer} minutes={stopping} day={localDay(timer.startedAt)} timer onSaved={() => void clear()} onDrop={() => void clear()} onClose={() => setStopping(null)} />}
+      {stopping !== null && <TimeDialog target={timer} minutes={stopping} day={localDay(timer.startedAt)} timer onSaved={() => setStopping(null)} onDrop={() => void clear()} onClose={() => setStopping(null)} />}
     </>
   );
 }

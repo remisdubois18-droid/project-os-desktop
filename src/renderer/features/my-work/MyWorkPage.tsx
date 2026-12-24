@@ -25,7 +25,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { lineRef, qualifiedRef } from '../../../core/domain/qualified-ref';
 import type { HomeLayout } from '../../../core/ui/layout';
-import { formatDateFr } from '../../../core/domain/dates';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
@@ -240,6 +240,16 @@ export function MyWorkPage() {
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
   const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)), { everyMs: 500 });
+  // Minuit, écran resté ouvert : le jour change, et « demain » avec lui.
+  const shownDay = data.data?.today;
+  const { reload } = data;
+  useEffect(() => {
+    if (!shownDay) return;
+    const t = setInterval(() => {
+      if (toIsoDate(new Date()) !== shownDay) reload();
+    }, 30_000);
+    return () => clearInterval(t);
+  }, [shownDay, reload]);
   // Plan du jour (D-563), et noms pour « @ » dans l'ajout rapide.
   const day = useMyDay();
   const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('people')));

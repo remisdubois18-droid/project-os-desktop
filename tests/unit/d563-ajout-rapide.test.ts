@@ -42,6 +42,10 @@ describe('D-563 — ajout rapide', () => {
     ['Payer la semaine prochaine', 'Payer', '2026-12-28'],
     ['Payer le mois prochain', 'Payer', '2027-01-01'],
     ['Payer le 12', 'Payer', '2027-01-12'],
+    ['Payer vendredi 8', 'Payer', '2027-01-08'],
+    ['Payer lundi 28 décembre', 'Payer', '2026-12-28'],
+    ['Payer pour le 2/3', 'Payer', '2027-03-02'],
+    ['Payer fin de la semaine prochaine', 'Payer', '2027-01-01'],
     ['Demain, appeler Paul', 'appeler Paul', '2026-12-25'],
   ])('« %s »', (text, title, date) => {
     const r = read(text);
@@ -49,7 +53,7 @@ describe('D-563 — ajout rapide', () => {
   });
 
   it('laisse dans le titre ce qui n’est pas une échéance ni une durée', () => {
-    for (const text of ['Relire le compte rendu de lundi', 'Passer au 12 rue des Lilas', 'Livrer le 12 cartons', 'Réunion à 14h', 'Point de 9 h à 10 h', 'Payer le 31/02', 'Écrire à paul@exemple-sa.fr', 'Lire le C#', 'Le lendemain de fête', 'Version 2/3/4/5']) {
+    for (const text of ['Relire le compte rendu de lundi', 'Passer au 12 rue des Lilas', 'Livrer le 12 cartons', 'Réunion à 14h', 'Point de 9 h à 10 h', 'Payer le 31/02', 'Écrire à paul@exemple-sa.fr', 'Lire le C#', 'Le lendemain de fête', 'Version 2/3/4/5', 'Support 24/7', 'Lire 2/3 du rapport', 'Poser 1/2 journée', 'Compte rendu du lundi 28 décembre', 'Bilan de la semaine prochaine', 'Bilan de la fin du mois', 'Payer chaque lundi', 'Envoyer avant 18h', 'Rappeler dans 2 h', 'Réunion 9h-10h', 'Réunion 14h30', 'Point 9 h - 10 h']) {
       const r = parseQuickAdd(text, ctx);
       expect([r.title, r.parts], text).toEqual([text, []]);
     }
@@ -67,6 +71,15 @@ describe('D-563 — ajout rapide', () => {
   it('un morceau refusé reste dans le titre', () => {
     expect(read('Préparer lundi', ['lundi'])).toMatchObject({ title: 'Préparer lundi', date: undefined });
     expect(read('Voir @Marie demain', ['@Marie'])).toMatchObject({ title: 'Voir @Marie', person: undefined, date: '2026-12-25' });
+  });
+
+  it('une heure de rendez-vous n’est pas une durée, une vraie durée l’est', () => {
+    expect(read('Appeler Paul lundi 14h')).toMatchObject({ title: 'Appeler Paul 14h', date: '2026-12-28', minutes: undefined });
+    expect(read('Réunion demain 9h30')).toMatchObject({ title: 'Réunion 9h30', minutes: undefined });
+    expect(read('Réunion demain 7h')).toMatchObject({ title: 'Réunion 7h', minutes: undefined });
+    expect(read('Relire demain 2h')).toMatchObject({ title: 'Relire', date: '2026-12-25', minutes: 120 });
+    expect(['Relire 1,5 h', 'Relire 0.5h', 'Relire 2,5 heures', 'Relire 1h30min'].map((t) => [read(t).title, read(t).minutes])).toEqual([['Relire', 90], ['Relire', 30], ['Relire', 150], ['Relire', 90]]);
+    expect(read('Voir avec @Marie.')).toMatchObject({ title: 'Voir avec.', person: 'Marie Martin' });
   });
 
   it('durées : lues et écrites', () => {

@@ -19,8 +19,7 @@ test('une journée de travail, de l’ajout au temps passé', async () => {
   const { app, page } = await launch(s, { ...(process.env.CAP_OUT ? { args: ['--force-device-scale-factor=2'] } : {}) } as never);
   const shot = async (name: string) => {
     if (!process.env.CAP_OUT) return;
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${process.env.CAP_OUT}/${name}.png` });
+    await page.screenshot({ path: `${process.env.CAP_OUT}/${name}.png`, animations: 'disabled' });
   };
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
   await optionsCreation(page);
