@@ -473,6 +473,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     position: NOMBRE,
     since: DATE,
     rev: REV,
+    device: technique('ordinateur de l’équipe : identifiant tiré au hasard'),
     created_at: DATE,
     updated_at: DATE,
     removed_at: DATE,

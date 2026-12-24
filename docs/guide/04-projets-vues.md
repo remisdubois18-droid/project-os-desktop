@@ -1689,6 +1689,10 @@ du Kanban ; à la reprise, les échéances passées pendant la pause sont trait�
 - Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
 - Un champ de texte long ne déclenche rien : il s’enregistre pendant que vous écrivez.
 - Les automatismes ne suivent pas la copie d’un projet. Ils suivent son fichier.
+- Dans un projet partagé avec une équipe, un seul ordinateur vérifie les échéances : celui où l’automatisme a été réglé en
+  dernier. Son nom est écrit sous l’automatisme. S’il reste fermé longtemps, **Vérifier depuis cet ordinateur** prend le relais.
+  Il attend d’avoir échangé avec l’équipe, pour ne rien refaire.
+- Dans un projet partagé, un automatisme ne fait que ce que vos droits permettent. Sinon il n’agit pas, et la raison est écrite.
 - Les cartes d’un Kanban sans statut gardent leurs propres règles : voir « Règles automatiques ».
 
 ### Pour vous
