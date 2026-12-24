@@ -218,6 +218,9 @@ export class PetitDocument extends PetitNode {
     this.documentElement.appendChild(this.body);
     this.activeElement = this.body;
   }
+  querySelector(selector: string): PetitElement | null {
+    return this.documentElement.querySelector(selector);
+  }
   createElement(tag: string): PetitElement {
     if (tag === 'input') return new PetitInput('INPUT', this);
     return new (tag === 'select' ? PetitSelect : PetitElement)(tag.toUpperCase(), this);

@@ -17,13 +17,14 @@
  */
 import { Sign } from '../../../components/icons';
 import { MoreHelp } from '../../../components/MoreHelp';
+import { useFocusBack } from '../../../components/focus-back';
 import { blockedWords, overdueIds } from '../../../components/overdue';
 import { ReadFailed } from '../../../components/query-state';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import './gantt-recalc.css';
 import './gantt-plan.css';
 import './gantt-actual.css';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
@@ -930,9 +931,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {message.text}
         </span>
         {message.undo && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} title={undoNote ?? undefined} disabled={busy || undoNote !== null} data-testid="gantt-undo">
-            {undoLabel}
-          </button>
+          <FocusBack>
+            {/* Pas de `disabled` pendant une écriture : le navigateur lui retirerait le focus (planning-17) ; `undo` ne fait alors rien. */}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} title={undoNote ?? undefined} disabled={undoNote !== null} aria-disabled={busy || undefined} data-testid="gantt-undo">
+              {undoLabel}
+            </button>
+          </FocusBack>
         )}
       </div>
 
@@ -1317,6 +1321,13 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       </section>
     </div>
   );
+}
+
+/** Ce qu'il contient rend le focus au cadre du Gantt en disparaissant : « Annuler » s'en va dès qu'il a servi (planning-17). */
+function FocusBack({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useFocusBack(box);
+  return <span ref={box}>{children}</span>;
 }
 
 /** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur) ; barre d'un parent : `is-parent`. */
