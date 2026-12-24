@@ -32,7 +32,7 @@ export const CHANNEL_ADDRESS_HELP: Readonly<Record<ChannelTool, string>> = {
   slack: 'Dans Slack : votre application, « Incoming Webhooks », une adresse par canal.',
   mattermost: 'Dans Mattermost : « Intégrations », « Webhooks entrants », une adresse par canal.',
   rocketchat: 'Dans Rocket.Chat : « Administration », « Intégrations », « Entrant ». Un administrateur la crée.',
-  googlechat: 'Dans Google Chat : l’espace, « Applications et intégrations », « Webhooks ». Compte professionnel nécessaire.',
+  googlechat: 'Dans Google Chat : la conversation du groupe, « Applications et intégrations », « Webhooks ». Compte professionnel nécessaire.',
   discord: 'Dans Discord : les réglages du salon, « Intégrations », « Webhooks ».',
 };
 

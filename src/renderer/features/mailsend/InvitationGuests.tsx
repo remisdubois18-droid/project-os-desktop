@@ -6,10 +6,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { GuestReply } from '../../../core/connectors/mail/invited';
 import type { MailReplies } from '../../../core/contracts/api/connectors-canaux';
-import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview } from '../../components/send-by-mail/ExactPreview';
+import { loadInvitation, loadReplies } from '../../components/send-by-mail/guests';
 import { routesNotice } from '../../components/send-by-mail/routes';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -23,7 +23,7 @@ const REPLIES: Record<GuestReply['status'], { label: string; tone: string }> = {
 
 export function InvitationGuests({ accountId, meetingId }: { accountId: string; meetingId: string }) {
   const uid = useId();
-  const state = useQuery(() => call('connectors.mailInvitation', { id: accountId, meetingId }), [accountId, meetingId], routesNotice);
+  const state = useQuery(() => loadInvitation(accountId, meetingId), [accountId, meetingId], routesNotice);
   const [replies, setReplies] = useState<MailReplies | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [who, setWho] = useState('all');
@@ -63,7 +63,7 @@ export function InvitationGuests({ accountId, meetingId }: { accountId: string; 
       state.reload();
     });
   return (
-    <div className="send-mail" role="group" aria-label="Invités de cette réunion" data-mail-guests>
+    <div className="send-mail" role="group" aria-label="Personnes déjà invitées" data-mail-guests>
       {invited.length > 0 && (
         <>
           <h4>Invités ({invited.length})</h4>
@@ -95,7 +95,7 @@ export function InvitationGuests({ accountId, meetingId }: { accountId: string; 
           )}
           <div className="send-mail-actions">
             {data.mailbox !== null && (
-              <Button disabled={busy} onClick={() => void run(async () => setReplies(await call('connectors.mailReplies', { id: accountId, meetingId })))}>
+              <Button disabled={busy} onClick={() => void run(async () => setReplies(await loadReplies(accountId, meetingId)))}>
                 Lire les réponses
               </Button>
             )}

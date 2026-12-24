@@ -233,6 +233,11 @@ describe('dossier lu', () => {
     expect(list.messages[0]!.key).not.toBe(first.key);
     await expect(app.call('connectors.mailFiles', { id: a.id, key: first.key })).rejects.toThrow(/relisez la liste/);
     await expect(app.call('connectors.mailSetFolder', { id: a.id, rev: a.rev, mailbox: 'INBOX' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    // De retour au premier dossier : le message déjà proposé reste reconnu.
+    await app.call('connectors.mailSetFolder', { id: a.id, rev: b.rev, mailbox: 'INBOX' });
+    const back = (await app.call('connectors.mailMessages', { id: a.id })).messages[0]!;
+    expect(back.key).toBe(first.key);
+    expect(back.proposalId).not.toBeNull();
   });
 });
 
