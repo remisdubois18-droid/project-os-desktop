@@ -4,6 +4,7 @@ import { minutesDocumentXml, minutesDocxParts } from '../../src/core/meetings/mi
 import { parseXml } from '../../src/core/documents/xml';
 
 const version = { version: 2, publishedAt: '2026-10-25T09:30:00.000Z', publishedBy: 'Alex', reason: 'Date corrigée' };
+const head = { title: 'R-1 — Revue', project: 'Refonte', date: '2026-10-17', hours: '14 h 00 – 15 h 30' };
 const sections = [
   { key: 'notes', kind: 'free' as const, title: 'Notes', body: 'Première ligne\n\nSeconde <b>ligne</b> & "fin"' },
   { key: 'actions', kind: 'items' as const, title: 'Actions', body: '- A-1 Écrire — état : Ouvert\n- A-2 Relire' },
@@ -11,11 +12,11 @@ const sections = [
 ];
 
 describe('minutesDocxParts', () => {
-  const xml = minutesDocumentXml('R-1 — Revue', version, sections);
+  const xml = minutesDocumentXml(head, version, sections);
 
   it('produit un corps XML bien formé avec titre, version, date et sections dans l’ordre', () => {
     expect(() => parseXml(xml)).not.toThrow();
-    const order = ['Compte rendu — R-1 — Revue', 'version 2, publiée le 25/10/2026 par Alex', 'Notes', 'Première ligne', 'Actions', 'A-1 Écrire', 'Vide', 'Aucun élément.'].map((t) => xml.indexOf(t));
+    const order = ['Compte rendu — R-1 — Revue', 'Projet « Refonte », réunion du 17/10/2026, 14 h 00 – 15 h 30', 'version 2, publiée le 25/10/2026 par Alex', 'Notes', 'Première ligne', 'Actions', 'A-1 Écrire', 'Vide', 'Aucun élément.'].map((t) => xml.indexOf(t));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -28,6 +29,6 @@ describe('minutesDocxParts', () => {
   });
 
   it('fournit types de contenu, relations et corps, sans métadonnée', () => {
-    expect(minutesDocxParts('T', version, sections).map((p) => p.name)).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/document.xml']);
+    expect(minutesDocxParts(head, version, sections).map((p) => p.name)).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/document.xml']);
   });
 });

@@ -7,7 +7,7 @@ import type { MinutesSection, MinutesVersion } from '../contracts/api/meetings';
 import { W_NS, minimalPackageParts } from '../documents/wordml-build';
 import { escapeXml } from '../documents/xml';
 import { EMPTY_SECTION } from './minutes';
-import { minutesPrintDocument } from './minutes-print';
+import { minutesPrintDocument, type MinutesHead } from './minutes-print';
 
 type Version = Pick<MinutesVersion, 'version' | 'publishedAt' | 'publishedBy' | 'reason'>;
 
@@ -39,8 +39,8 @@ function sectionXml(s: MinutesSection): string {
   return heading + body;
 }
 
-export function minutesDocumentXml(title: string, version: Version, sections: MinutesSection[]): string {
-  const doc = minutesPrintDocument(title, version, sections);
+export function minutesDocumentXml(head: MinutesHead, version: Version, sections: MinutesSection[]): string {
+  const doc = minutesPrintDocument(head, version, sections);
   const body =
     para(run(doc.title, '<w:b/><w:sz w:val="32"/>'), '<w:spacing w:after="120"/>') +
     para(run(doc.subtitle ?? '', '<w:i/>'), '<w:spacing w:after="240"/>') +
@@ -53,6 +53,6 @@ export function minutesDocumentXml(title: string, version: Version, sections: Mi
 }
 
 /** Parties du paquet DOCX (types de contenu, relations, corps), sans métadonnée d'auteur. */
-export function minutesDocxParts(title: string, version: Version, sections: MinutesSection[]): { name: string; text: string }[] {
-  return minimalPackageParts(minutesDocumentXml(title, version, sections));
+export function minutesDocxParts(head: MinutesHead, version: Version, sections: MinutesSection[]): { name: string; text: string }[] {
+  return minimalPackageParts(minutesDocumentXml(head, version, sections));
 }
