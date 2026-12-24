@@ -13,7 +13,7 @@ import { createMembersHandlers } from './members/handlers';
 import { membersMigrations } from './members/migrations';
 import { createReviewHandlers } from './review/handlers';
 import { REVIEW_STATION_TABLES, reviewMigrations } from './review/migrations';
-import { myRights, placesOf } from './rights/gate';
+import { myRights, namesOf, placesOf } from './rights/gate';
 import { createRightsHandlers } from './rights/handlers';
 import { lastExchangeAt, settleTeamExchange } from './transport/exchange';
 import { createTransportHandlers } from './transport/handlers';
@@ -30,6 +30,7 @@ export const teamModule: BackendModule = {
     startPresence(session, ctx);
   },
   teamRightsOf: myRights,
+  teamNamesOf: namesOf,
   beforeClose: async (session, hurry) => void (await Promise.all([leavePresence(session), settleTeamExchange(session, hurry)])),
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx), ...createReviewHandlers(ctx) }),
   replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', ...REVIEW_STATION_TABLES, ...FILES_STATION_TABLES], stationEventKinds: ['team'] },
