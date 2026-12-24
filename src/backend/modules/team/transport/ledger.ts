@@ -67,7 +67,7 @@ export interface TeamLedger {
   /** Place perdue ou vidée (D-546) : ce qui y manque des autres, et que cet ordinateur peut remettre. */
   missing?(heads: readonly TeamHead[]): MissingLots[];
   /** Ces lots, tels que leur auteur les a signés, 32 Mo au plus ; vide : plus rien à remettre. */
-  relay?(lots: MissingLots): readonly Uint8Array[];
+  resend?(lots: MissingLots): readonly Uint8Array[];
 
   /**
    * Premier numéro à lire chez cet ordinateur ; `null` : rien (tout est reçu, portée inconnue ou sans clé, ordinateur retiré, cet ordinateur-ci).

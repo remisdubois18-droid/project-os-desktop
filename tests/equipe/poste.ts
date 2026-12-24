@@ -110,7 +110,7 @@ const ORDRES: Record<string, (a: never) => unknown> = {
   /** Écrit dans la base sans passer par l'application, sur un ordinateur qui ne se refuse plus rien, comme un programme modifié : aux autres de juger. */
   triche(a: { sql: string[] }) {
     const { changes, s } = poste();
-    changes.useLaw({ judge: () => null, guards: () => false, isOut: () => false, reopened: () => [] });
+    changes.useLaw({ judge: () => null, guards: () => false, isOut: () => false, between: () => [], mayBear: () => true, reopened: () => [] });
     for (const sql of a.sql) s.tx(() => s.db.run(sql));
   },
   lire: (a: { sql: string }) => app.requireSession().db.all(a.sql),

@@ -125,6 +125,13 @@ export class TeamState {
   private readonly profileChanges = new Map<string, Change<{ name: string; cells: TeamProfileCells } | null>[]>();
   private readonly shares = new Map<string, Change<boolean>[]>();
   private readonly projects = new Map<string, TeamProjectScope>();
+  /** Projets tombés avec le retrait, par un autre de la même personne, de l'ordinateur qui les avait partagés. `isBack` : un administrateur les a rendus. */
+  private readonly fallen = new Map<string, { op: TeamActOp; project: TeamProjectScope; isBack: boolean }>();
+  /** Dernier lot de la portée « équipe » rendu à chaque ordinateur avec ses projets : ces lots en portent la méthode. */
+  private readonly returned = new Map<string, number>();
+  /** Tous les lots, pour savoir ce que les administrateurs avaient reçu, et quand. */
+  private ops: readonly TeamActOp[] = [];
+  private readonly lasts = new Map<string, number>();
   /** Décisions des administrateurs et de celui qui a partagé, puis celles des responsables nommés. */
   private readonly accessChanges = new Map<string, Change<TeamAccess>[]>();
   private readonly lesserAccessChanges = new Map<string, Change<TeamAccess>[]>();
@@ -272,14 +279,25 @@ export class TeamState {
     });
   }
   /**
-   * Écarté par un autre ordinateur de la même personne, seul à dire jusqu'où valent ses lots dans au moins une portée : un administrateur peut redire ce
-   * retrait d'après ce qu'il a reçu lui-même (`outOf`).
+   * Écarté par un autre ordinateur de la même personne, seul à dire jusqu'où valent ses lots : un administrateur peut redire ce retrait d'après ce qu'il a
+   * reçu lui-même (`outOf`), et rendre les projets tombés avec lui (`bringBack`).
    */
   isCutByOwn(deviceId: string): boolean {
     const memberId = this.devices.get(deviceId)?.device.memberId;
     if (memberId === undefined || this.memberRemovals.has(memberId)) return false;
-    const restated = new Set((this.deviceRemovals.get(deviceId) ?? []).flatMap((c) => Object.keys(c.cut)));
-    return (this.ownRemovals.get(deviceId) ?? []).some((c) => Object.keys(c.cut).some((scope) => !restated.has(scope)));
+    const own = (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self);
+    const restated = this.deviceRemovals.get(deviceId) ?? [];
+    return own.some((c) => restated.length === 0 || Object.keys(c.cut).some((scope) => !restated.some((r) => r.cut[scope]))) || this.sharesToRestate(deviceId).length > 0;
+  }
+  /**
+   * Projets partagés par cet ordinateur qu'un administrateur peut encore rendre (`lastBack`) : tombés avec lui, ou restés sans ce qu'il avait envoyé à
+   * l'équipe, dont leur méthode.
+   */
+  sharesToRestate(deviceId: string): TeamProjectScope[] {
+    const mine = this.ops.filter((op) => op.deviceId === deviceId && op.seq <= this.lastInTime(deviceId));
+    const stopped = new Set(this.ops.flatMap((op) => (op.deviceId === deviceId ? op.acts.flatMap((act) => (act.kind === 'project-unshare' ? [teamScopeKey(act.project)] : [])) : [])));
+    const down = [...this.fallen].flatMap(([key, { op, project, isBack }]) => (mine.includes(op) && !isBack && !stopped.has(key) ? [project] : []));
+    return mine.some((op) => this.isOutByOwn(op)) ? [...down, ...this.listProjects().filter((project) => project.by === deviceId)] : down;
   }
   listProfiles(): { id: string; name: string; cells: TeamProfileCells }[] {
     return [...this.profileChanges].flatMap(([id, changes]) => {
@@ -334,10 +352,12 @@ export class TeamState {
       // Une feuille n'écrit dans aucune de ces portées : rien n'y est à couper.
       if (this.sheets.has(deviceId)) continue;
       const removals = this.removalsOf(deviceId, memberId).filter((c) => !c.self);
+      const own = this.ownRemovals.get(deviceId) ?? [];
       const out = this.isDeviceOut(deviceId);
-      /** Des actes qui écartent cet ordinateur de la portée, aucun ne la cite. */
+      /** Des actes qui écartent cet ordinateur de la portée, aucun ne la cite. Projet rendu : ce qu'en citait l'autre ordinateur ne compte plus. */
       const check = (scope: TeamScope, changes: readonly (Change<unknown> | undefined)[]): void => {
-        const closing = [...removals, ...changes].filter((c) => c !== undefined);
+        const isBack = this.isBackFor(scope, deviceId);
+        const closing = [...removals.filter((c) => !(isBack && own.includes(c))), ...changes].filter((c) => c !== undefined);
         if ((out || closing.length > 0) && !closing.some((c) => c.cut[teamScopeKey(scope)])) open.push({ deviceId, scope });
       };
       const admin = lastOf(this.adminChanges.get(memberId) ?? []);
@@ -363,6 +383,19 @@ export class TeamState {
       const pin = this.forks.has(pair(teamScopeKey(scope), id)) ? this.pinOf(scope, id, memberId) : null;
       return pin ? [{ deviceId: id, ...pin }] : [];
     });
+  }
+  /**
+   * Au-delà de ce numéro, aucun lot de cet ordinateur ne vaut plus dans cette portée : des administrateurs l'ont écarté en disant jusqu'où ils l'avaient
+   * reçu. `null` : rien ne le dit encore.
+   */
+  lastCounted(scope: string, deviceId: string): number | null {
+    const memberId = this.devices.get(deviceId)?.device.memberId;
+    if (memberId === undefined) return null;
+    const ends = [...(this.deviceRemovals.get(deviceId) ?? []), ...(this.memberRemovals.get(memberId) ?? [])].flatMap((c) => {
+      const cut = scope === teamScopeKey(TEAM) ? c.seen : c.cut[scope] && seqsOf(c.cut[scope]);
+      return cut ? [cut[deviceId] ?? 0] : [];
+    });
+    return ends.length === 0 ? null : Math.min(...ends);
   }
   /** Clés reconnues d'une portée, la plus récente à la fin. */
   keyIdsOf(scope: TeamScope): string[] {
@@ -390,6 +423,10 @@ export class TeamState {
   isForkedAt(scope: string, { deviceId, seq }: OpRef): boolean {
     return seq >= (this.forks.get(pair(scope, deviceId)) ?? Infinity);
   }
+  /** Premier numéro en double prouvé. */
+  forkedFrom(scope: string, deviceId: string): number | null {
+    return this.forks.get(pair(scope, deviceId)) ?? null;
+  }
   private isForked(deviceId: string): boolean {
     return [...this.forks.keys()].some((key) => key.endsWith(` ${deviceId}`));
   }
@@ -416,14 +453,17 @@ export class TeamState {
     return [...(this.deviceRemovals.get(deviceId) ?? []), ...(this.ownRemovals.get(deviceId) ?? []), ...(this.memberRemovals.get(memberId) ?? [])];
   }
 
-  /** Lot écarté par un double ou par un retrait déjà connu. */
-  private outOf(ref: TeamOpRef, memberId: string): 'forked' | 'removed' | 'access' | null {
+  /** Lot écarté par un double ou par un retrait déjà connu. `ownAside` : sans compter les retraits faits par un autre ordinateur de la même personne. */
+  private outOf(ref: TeamOpRef, memberId: string, ownAside = false): 'forked' | 'removed' | 'access' | null {
     const key = teamScopeKey(ref.scope);
     if (this.sheets.has(ref.deviceId) && !this.isSheetLot(ref, memberId)) return 'access';
-    // Un administrateur a dit lui-même jusqu'où il a reçu cet ordinateur : ce qu'en disait un autre de la même personne, peut-être volé, ne compte plus.
-    const isRestated = ref.scope.kind !== 'team' && (this.deviceRemovals.get(ref.deviceId) ?? []).some((c) => c.cut[key]);
+    // Un administrateur a dit lui-même jusqu'où il a reçu cet ordinateur, ou rendu ce projet : la coupure qu'en donnait un autre de la même personne,
+    // peut-être volé, ne compte plus. Un lot du projet qui connaît ce retrait reste écarté : une coupure posée d'office ne le rend pas.
+    const isTeam = ref.scope.kind === 'team';
+    const isRestated = isTeam ? ref.seq <= (this.returned.get(ref.deviceId) ?? 0) : this.isBackFor(ref.scope, ref.deviceId) || (this.deviceRemovals.get(ref.deviceId) ?? []).some((c) => c.cut[key]);
     const own = this.ownRemovals.get(ref.deviceId);
-    if (this.removalsOf(ref.deviceId, memberId).some((c) => !(isRestated && own?.includes(c)) && applies(c, ref))) return 'removed';
+    const isAside = (c: Change<true>): boolean => !c.self && (ownAside || (isRestated && (isTeam || c.cut[key] !== undefined))) && own?.includes(c) === true;
+    if (this.removalsOf(ref.deviceId, memberId).some((c) => !isAside(c) && applies(c, ref))) return 'removed';
     const fork = this.forks.get(pair(key, ref.deviceId));
     if (fork === undefined || ref.seq < fork) return null;
     const pin = this.pinOf(ref.scope, ref.deviceId, memberId);
@@ -586,21 +626,84 @@ export class TeamState {
 
   /** Ce que tout membre peut faire : ajouter son ordinateur, partager un projet pour la première fois. */
   private readOrdinary(all: readonly TeamActOp[], proofs: TeamProofs, accepted: Set<TeamAct>): void {
+    this.ops = all;
     for (const op of all) {
       if (!op.acts.some((act) => act.kind === 'device-add' || act.kind === 'project-share')) continue;
       const author = this.authorOf(refOf(op));
-      if (!author.ok) continue;
       for (const act of op.acts) {
         if (accepted.has(act)) continue;
-        if (act.kind === 'device-add' && act.device.memberId === author.memberId && !this.devices.has(act.device.id) && !this.isRepeated(act, op) && proofs.device(act.device)) {
+        if (author.ok && act.kind === 'device-add' && act.device.memberId === author.memberId && !this.devices.has(act.device.id) && !this.isRepeated(act, op) && proofs.device(act.device)) {
           this.devices.set(act.device.id, { device: act.device, added: { deviceId: op.deviceId, seq: op.seq }, act });
-        } else if (act.kind === 'project-share' && act.project.by === op.deviceId && !this.projects.has(teamScopeKey(act.project))) {
+        } else if (act.kind === 'project-share' && act.project.by === op.deviceId && !this.projects.has(teamScopeKey(act.project)) && (author.ok || this.bringBack(op, act))) {
           this.projects.set(teamScopeKey(act.project), act.project);
           push(this.shares, teamScopeKey(act.project), changeOf(op, act, true));
         } else continue;
         accepted.add(act);
       }
     }
+  }
+
+  /**
+   * Le premier partage d'un projet tombe si un autre ordinateur de la même personne a retiré celui qui l'a fait, sans dire l'avoir reçu : un administrateur
+   * peut le rendre.
+   */
+  private bringBack(op: TeamActOp, { project }: Act<'project-share'>): boolean {
+    const key = teamScopeKey(project);
+    // Un partage suivant ne remplace pas le premier : un projet arrêté depuis reviendrait.
+    if (this.fallen.has(key) || !this.isOutByOwn(op)) return false;
+    const isBack = op.seq <= this.lastBack(op.deviceId, key);
+    this.fallen.set(key, { op, project, isBack });
+    return isBack;
+  }
+  /** Revient avec le projet : ce que cet ordinateur y avait réglé à temps. Ce qui ferme, arrêt ou accès retiré, compte toujours. */
+  private isBroughtBack(op: TeamActOp, act: Act<'access-set'> | Act<'project-unshare'> | Act<'project-share'>): boolean {
+    if (act.kind === 'project-share' || !this.isBackFor(act.project, op.deviceId) || !this.isOutByOwn(op)) return false;
+    return act.kind === 'project-unshare' || act.access.kind === 'none' || op.seq <= this.lastBack(op.deviceId, teamScopeKey(act.project));
+  }
+  /**
+   * Dernier lot que rend avec ce projet un administrateur : il a retiré à son tour l'ordinateur, en redisant dans le même lot un accès à ce projet. Un poste
+   * qui complète un retrait tout seul ne donne jamais d'accès : il ne rend donc rien. `0` : aucun.
+   */
+  private lastBack(deviceId: string, project: string): number {
+    return this.once([deviceId, project], () => {
+      const isSaid = ({ by }: Change<true>): boolean => this.ops.some((op) => op.deviceId === by.deviceId && op.seq === by.seq && op.acts.some((act) => act.kind === 'access-set' && act.access.kind !== 'none' && teamScopeKey(act.project) === project));
+      return Math.max(0, ...(this.deviceRemovals.get(deviceId) ?? []).filter(isSaid).map((c) => this.lastInTime(deviceId, c)));
+    });
+  }
+  /** Lot écarté seulement par un autre ordinateur de la même personne. */
+  private isOutByOwn(op: TeamActOp): boolean {
+    const known = this.devices.get(op.deviceId);
+    if (known === undefined || !this.ownRemovals.has(op.deviceId)) return false;
+    const [ref, { memberId }] = [refOf(op), known.device];
+    return this.outOf(ref, memberId) !== null && this.outOf(ref, memberId, true) === null && covers(ref.teamSeen, { [known.added.deviceId]: known.added.seq });
+  }
+  /**
+   * Dernier lot que tenaient tous les administrateurs quand ils ont appris qu'un autre ordinateur de la même personne retirait celui-ci : la suite a pu être
+   * écrite après. `until` : d'après ce qu'avait reçu l'auteur de cet acte, pour qu'un lot arrivé plus tard n'y change rien.
+   */
+  private lastInTime(deviceId: string, until?: Change<true>): number {
+    return this.once([deviceId, until?.by], () => {
+      const own = (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self);
+      const memberId = this.devices.get(deviceId)?.device.memberId;
+      let last = Infinity;
+      for (const op of this.ops) {
+        const seqOf = (id: string): number => (id === op.deviceId ? op.seq : (op.seen[id]?.seq ?? 0));
+        if (!own.some(({ by }) => seqOf(by.deviceId) >= by.seq) || (until && (until.seen[op.deviceId] ?? 0) < op.seq)) continue;
+        const author = this.authorOf(refOf(op));
+        if (author.ok && author.memberId !== memberId && this.isAdminFor(author.memberId, refOf(op))) last = Math.min(last, seqOf(deviceId));
+      }
+      return last;
+    });
+  }
+  private once(key: unknown, read: () => number): number {
+    const at = JSON.stringify(key);
+    const last = this.lasts.get(at) ?? read();
+    this.lasts.set(at, last);
+    return last;
+  }
+  /** Projet partagé par cet ordinateur, puis rendu. */
+  private isBackFor(scope: TeamScope, deviceId: string): boolean {
+    return (scope.kind === 'project' || scope.kind === 'time') && scope.by === deviceId && this.fallen.get(teamScopeKey({ ...scope, kind: 'project' }))?.isBack === true;
   }
 
   /** L'auteur avait déjà reçu cette inscription : la redire rend une part (`admittedDevices`), mais l'ordinateur est entré la première fois. */
@@ -667,7 +770,8 @@ export class TeamState {
     const acts = all.flatMap((op) => {
       const mine = op.acts.filter((act): act is ProjectAct => act.kind === 'access-set' || act.kind === 'project-unshare' || act.kind === 'project-share');
       const author = mine.length > 0 && this.authorOf(refOf(op));
-      return author && author.ok ? mine.map((act) => ({ op, act, memberId: author.memberId })) : [];
+      if (!author) return [];
+      return author.ok ? mine.map((act) => ({ op, act, memberId: author.memberId })) : mine.filter((act) => this.isBroughtBack(op, act)).map((act) => ({ op, act, memberId: this.devices.get(op.deviceId)!.device.memberId }));
     });
     type Item = (typeof acts)[number];
     const isOwner = (o: Item, project: string): boolean => this.accessFor(project, o.memberId, refOf(o.op)).kind === 'owner';
@@ -690,6 +794,7 @@ export class TeamState {
         accepted.add(act);
       }
     });
+    for (const deviceId of this.ownRemovals.keys()) this.returned.set(deviceId, Math.max(0, ...[...this.projects].map(([key, { by }]) => (by === deviceId ? this.lastBack(deviceId, key) : 0))));
   }
 
   /** Pour lire une règle telle que l'auteur d'un lot la connaissait : une portée qu'aucune coupure ne cite. */

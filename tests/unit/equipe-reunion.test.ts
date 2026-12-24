@@ -96,9 +96,9 @@ describe('ordre de réception', () => {
     expect(forkedDevices(news, here, (r) => r.deviceId === 'a')).toEqual([]);
   });
   it('un lot antidaté se voit', () => {
-    expect(isWellDated('3', '1', ['2'])).toBe(true);
-    expect(isWellDated('3', null, ['4'])).toBe(false);
-    expect(isWellDated('3', '3', [])).toBe(false);
+    expect(isWellDated('3', '1')).toBe(true);
+    expect(isWellDated('3', null)).toBe(true);
+    expect(isWellDated('3', '3')).toBe(false);
   });
 });
 

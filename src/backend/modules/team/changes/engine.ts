@@ -8,7 +8,7 @@ import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
 import type { TeamActOp } from '../../../../core/team/acts';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
-import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } from '../../../../core/team/merge';
+import { extendHeads, forkedDevices, isWellDated, knewOp, sawOp, type OpRef } from '../../../../core/team/merge';
 import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -35,11 +35,21 @@ export interface JudgedLot {
   /** Listes entières du premier morceau. `teamSeen` comprend les lots de l'auteur ; vide dans la portée « équipe », où `seen` suffit. */
   seen: TeamSeen;
   teamSeen: TeamSeen;
+  /** Date du premier morceau. */
+  stamp: string;
   rows: TeamRow[];
   acts: TeamAct[];
 }
+type Viewed = Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen' | 'stamp'>;
 
 /** Règles de l'équipe, tenues par les lots « membres » et « droits ». */
+/** Lots déjà jugés d'un ordinateur, à juger de nouveau à partir de `from`. */
+export interface Reopened {
+  scope: string;
+  deviceId: string;
+  from: number;
+}
+
 export interface TeamLaw {
   /**
    * `null` : accepté ; sinon la raison du refus, en une phrase que la personne lit telle quelle. Ne dépend que des lots que l'auteur avait reçus et des actes connus ici. D'une valeur, seuls comptent les
@@ -51,7 +61,11 @@ export interface TeamLaw {
   /** Ce lot est déjà écarté : double reconnu, ou coupure. */
   isOut(scope: TeamScope, ref: OpRef): boolean;
   /** Après un lot de l'équipe : lots déjà jugés à juger de nouveau, à partir de `from`. */
-  reopened(lot: JudgedLot): { scope: string; deviceId: string; from: number }[];
+  reopened(lot: JudgedLot): Reopened[];
+  /** De même, depuis que l'équipe tenait à ces lots-là. */
+  between(before: readonly TeamActOp[]): Reopened[];
+  /** Ce lot peut-il faire naître une ligne ? Celui qu'on écarte n'est pas tenu partout, ou pas dans la même version : il ne dit rien. */
+  mayBear(scope: TeamScope, ref: OpRef): boolean;
 }
 
 export type WaitReason = 'before' | 'clock' | 'fork' | 'version' | 'text' | 'part' | 'fault';
@@ -139,6 +153,11 @@ export class TeamChanges {
   whenAway(isAway: () => boolean): void {
     this.isAway = isAway;
   }
+  /** Ordinateur de retour, pas encore inscrit : ses lots gardent leur verdict jusqu'à `turnedOver`, pour que rien ne quitte l'écran entre-temps. */
+  whenReturning(isReturning: (writer: string) => boolean): void {
+    this.isReturning = isReturning;
+  }
+  private isReturning: (writer: string) => boolean = () => false;
   /** Équipe dont les fiches de personnes prennent l'identifiant ; `mine` : celle du membre de cet ordinateur. */
   forTeam(teamId: () => string, mine: () => string | null): void {
     this.teamId = teamId;
@@ -146,6 +165,21 @@ export class TeamChanges {
   }
   private teamId: () => string = () => '';
   private mine: () => string | null = () => null;
+  /** Attente sur deux versions d'un lot : ce lot-ci est-il déjà reconnu par l'équipe tel qu'il est ? Voir `TeamBook.isVouched`. */
+  whenForked(isVouched: (scope: string, ref: OpRef) => boolean): void {
+    this.isVouched = isVouched;
+  }
+  private isVouched: (scope: string, ref: OpRef) => boolean = () => false;
+  /** Premier numéro dont deux versions sont prouvées, par portée et ordinateur (`TeamState.forkedFrom`). */
+  forksFrom(read: () => (scope: string, deviceId: string) => number | null): void {
+    this.readForks = read;
+  }
+  private readForks: () => (scope: string, deviceId: string) => number | null = () => () => null;
+  /** Lu une fois par lecture de l'équipe : les lots d'un projet n'y changent rien. */
+  private forks: ((scope: string, deviceId: string) => number | null) | null = null;
+  private forkedFrom(scope: string, deviceId: string): number {
+    return (this.forks ??= this.readForks())(scope, deviceId) ?? Infinity;
+  }
   private readonly afterErasing: () => void;
 
   dispose(): void {
@@ -221,17 +255,29 @@ export class TeamChanges {
    * Retire les lots d'ici après ce numéro, jamais partis, et les rend : la base restaurée d'un ordinateur leur a donné des numéros déjà pris, ou son
    * identité change. L'écran ne montre plus ces saisies jusqu'à `giveAgain`. `kept` : dernier lot gardé.
    */
-  setAside(scope: string, kept: number): AsideOp[] {
+  setAside(scope: string, kept: number): (AsideOp & { reason: string | null })[] {
     const { deviceId } = this.requireWriter();
     const own = this.s.db.all<{ seq: number }>('SELECT seq FROM team_ops WHERE scope = ? AND device_id = ? AND seq > ? ORDER BY seq', scope, deviceId, kept);
     if (own.length === 0) return [];
-    const aside = own.flatMap(({ seq }): AsideOp[] => {
+    const aside = own.flatMap(({ seq }) => {
       const op = this.register.op(scope, { deviceId, seq })!;
       const rows = this.register.rowsOf(scope, op);
-      return rows.length === 0 || op.state === 'refused' ? [] : [{ scope, gestureId: op.gestureId, method: op.method, at: op.at, seen: { ...this.register.seensOf(scope, op)?.seen, ...(kept > 0 ? { [deviceId]: kept } : {}) }, rows, files: op.files }];
+      // Déjà refusée, elle garde sa raison : « À vérifier » la montre encore.
+      const reason = op.state === 'refused' ? (op.reason ?? '').replace('rights:', '') : null;
+      return rows.length === 0 ? [] : [{ reason, scope, gestureId: op.gestureId, method: op.method, at: op.at, seen: { ...this.register.seensOf(scope, op)?.seen, ...(kept > 0 ? { [deviceId]: kept } : {}) }, rows, files: op.files }];
     });
     this.forgetAfter(scope, deviceId, kept);
     return aside;
+  }
+  /** De même dans les portées fermées. L'écran garde ses saisies, et un nouveau partage les enverra comme ce qui a changé entre-temps : seules les refusées se rendent. */
+  setAsideClosed(kept: (scope: string) => number): (AsideOp & { reason: string | null })[] {
+    const { deviceId } = this.requireWriter();
+    const closed = this.s.db.all<{ scope: string }>('SELECT s.scope FROM team_scopes s WHERE s.closed_at IS NOT NULL AND EXISTS (SELECT 1 FROM team_ops o WHERE o.scope = s.scope AND o.device_id = ?)', deviceId);
+    return closed.flatMap(({ scope }) => this.setAside(scope, kept(scope))).filter((op) => op.reason !== null);
+  }
+  /** Les lots de l'identité d'avant se jugent désormais comme ceux d'un autre ordinateur. */
+  turnedOver(deviceId: string): void {
+    this.s.tx(() => this.unsettled.push(...this.rejudge(this.register.scopes().map(({ key }) => ({ scope: key, deviceId, from: 1 })))));
   }
   /** Récrit un geste mis de côté, sous l'identité d'ici. Lève si les droits de la personne ne le permettent pas. */
   giveAgain({ scope, gestureId, rows, files, ...as }: AsideOp): void {
@@ -461,6 +507,7 @@ export class TeamChanges {
 
   /** Écrit un geste d'ici, déjà jugé ; rend les lignes que ses effacements touchent ailleurs. */
   private write(scope: string, rows: readonly TeamRow[], files: TeamOp['files'], acts: readonly TeamAct[], gestureId: string, as: WrittenAs = {}): Place[] {
+    this.forks = null;
     const descriptor = this.register.scopes().find((x) => x.key === scope)!.scope;
     const parts = partsOf(rows);
     // Un premier partage peut dépasser ce que tient un geste : il en fait plusieurs.
@@ -521,11 +568,11 @@ export class TeamChanges {
       refs.push({ deviceId: writer.deviceId, seq });
     });
     this.register.setStamp(formatHlc(clock));
-    const lot = { scope: descriptor, refs, deviceId: writer.deviceId, memberId: writer.memberId, seen, teamSeen, rows: [...rows], acts: [...acts] };
+    const lot = { scope: descriptor, refs, deviceId: writer.deviceId, memberId: writer.memberId, seen, teamSeen, stamp: first, rows: [...rows], acts: [...acts] };
     const refusal = this.requireLaw().judge(lot);
     if (refusal !== null) throw new PosError('FORBIDDEN', refusal);
     const places = this.notePurges(scope, refs, gestureId, first, rows);
-    if (scope === TEAM) places.push(...this.rejudge(this.requireLaw().reopened(lot)));
+    if (scope === TEAM) places.push(...this.afterTeam(lot));
     return places;
   }
 
@@ -761,11 +808,15 @@ export class TeamChanges {
     let settled = false;
     this.asReceiver(() => {
       const places: Place[] = [];
+      /** Lots de la version retenue d'un ordinateur, arrivés après d'autres qui les citaient déjà. */
+      const late: { scope: string; ref: OpRef }[] = [];
       for (let moved = true; moved && judged < limit; ) {
         moved = false;
         for (const { key, scope } of this.scopesInOrder()) {
           for (const deviceId of this.register.waitingDevices(key)) {
             if (this.faulty.has(`${key} ${deviceId}`) || (only && (only.key !== key || only.deviceId !== deviceId))) continue;
+            const before = judged;
+            const last = this.register.received(key)[deviceId] ?? 0;
             while (judged < limit) {
               const step = this.judgeNext(key, scope, deviceId);
               if (!step) break;
@@ -773,9 +824,11 @@ export class TeamChanges {
               judged += 1 + step.length;
               places.push(...step);
             }
+            if (judged > before && this.register.received(key)[deviceId]! >= this.forkedFrom(key, deviceId)) late.push({ scope: key, ref: { deviceId, seq: last + 1 } });
           }
         }
       }
+      places.push(...this.rejudge(late.flatMap((x) => this.leaners(x.scope, x.ref))));
       if (places.length === 0) return;
       // Une fois par ouverture, tout : une version plus récente de l'application lit peut-être ce que l'ancienne avait mis de côté.
       this.arranger.settle(places, !this.examined);
@@ -787,6 +840,7 @@ export class TeamChanges {
 
   private asReceiver(fn: () => void): void {
     this.requireIdle();
+    this.forks = null;
     this.s.tx(() => this.arrangeQuietly(fn));
     // Dans une transaction plus large, les fichiers attendent la suivante : rien n'est encore sûr.
     if (!this.s.db.inTransaction) this.afterErasing();
@@ -828,49 +882,67 @@ export class TeamChanges {
       last = seen && teamSeen ? { seen, teamSeen } : null;
       if (last) lists.push(last);
     }
-    if (split || !last) return this.refuse(key, parts, head, 'malformed');
+    if (split || !last) return this.refuse(key, parts, 'malformed');
     const received = this.register.received(key);
     const teamReceived = key === TEAM ? received : this.register.received(TEAM);
-    if (!covers(received, last.seen) || !covers(teamReceived, last.teamSeen)) return this.wait(first, 'before');
+    if (this.isMissing(key, received, last.seen) || this.isMissing(TEAM, teamReceived, last.teamSeen)) return this.wait(first, 'before');
     const now = this.wallClock();
     if (parts.some((p) => isAhead(parseHlc(p.stamp), now))) return this.wait(first, 'clock');
     const law = this.requireLaw();
-    const forked = (news: TeamHeads, at: string, of: TeamScope): boolean => forkedDevices(news, (r) => this.register.op(at, r)?.sha256 ?? undefined, (r) => law.isOut(of, r)).length > 0;
-    if (parts.some((p) => forked(p.news.seen, key, scope) || forked(p.news.teamSeen, TEAM, { kind: 'team' }))) return this.wait(first, 'fork');
+    const forked = (news: TeamHeads, at: string, of: TeamScope): boolean => forkedDevices(news, (r) => this.register.op(at, r)?.sha256 ?? undefined, (r) => r.seq >= this.forkedFrom(at, r.deviceId) || law.isOut(of, r)).length > 0;
+    if (parts.some((p) => forked(p.news.seen, key, scope) || forked(p.news.teamSeen, TEAM, { kind: 'team' })) && !this.isVouched(key, parts.at(-1)!)) return this.wait(first, 'fork');
 
-    if (parts.some((p) => p.reason === 'malformed')) return this.refuse(key, parts, head, 'malformed', lists);
+    if (parts.some((p) => p.reason === 'malformed')) return this.refuse(key, parts, 'malformed', lists);
     const rows = parts.flatMap((p) => this.register.rowsOf(key, p));
     const known = Object.entries(last.seen).reduce((n, [id, seq]) => (id === deviceId ? n : n + seq), parts[parts.length - 1]!.seq);
     const problem = rowsProblem(this.catalog, scope, rows, { sameVersion: first.schema === this.schema, known });
     if (problem === 'later') return this.wait(first, 'version');
-    if (problem === 'wrong' || new Set(rows.map((r) => `${r.table} ${keyText(r.key)}`)).size < rows.length) return this.refuse(key, parts, head, 'malformed', lists);
+    if (problem === 'wrong' || new Set(rows.map((r) => `${r.table} ${keyText(r.key)}`)).size < rows.length) return this.refuse(key, parts, 'malformed', lists);
     const large = rows.flatMap((r) => r.cells.filter((c) => 'large' in c));
     if (large.some((c) => !this.register.hasText(c.large))) return this.wait(first, 'text');
-    if (large.some((c) => !isLargeFit(c, this.register.text(c.large)))) return this.refuse(key, parts, head, 'malformed', lists);
+    if (large.some((c) => !isLargeFit(c, this.register.text(c.large)))) return this.refuse(key, parts, 'malformed', lists);
     let previous = head.stamp || null;
     for (const p of parts) {
-      if (!isWellDated(p.stamp, previous, this.citedStamps(key, p.news))) return this.refuse(key, parts, head, 'dated', lists);
+      if (!isWellDated(p.stamp, previous)) return this.refuse(key, parts, 'dated', lists);
       previous = p.stamp;
     }
     const refs = parts.map(({ seq }) => ({ deviceId, seq }));
-    const lot: JudgedLot = { scope, refs, deviceId, memberId: first.memberId, ...lists[0]!, rows, acts: parts.flatMap((p) => p.acts) };
+    const lot: JudgedLot = { scope, refs, deviceId, memberId: first.memberId, ...lists[0]!, stamp: first.stamp, rows, acts: parts.flatMap((p) => p.acts) };
     const refusal = law.judge(lot);
-    if (refusal !== null) return this.refuse(key, parts, head, `rights:${refusal}`, lists);
+    if (refusal !== null) return this.refuse(key, parts, `rights:${refusal}`, lists);
     this.close(key, parts, lists, 'accepted', null);
     const places: Place[] = rows.map((r) => ({ scope: key, table: r.table, key: keyText(r.key) }));
     places.push(...this.notePurges(key, refs, first.gestureId, first.stamp, rows));
-    if (key === TEAM) places.push(...this.rejudge(law.reopened(lot)));
+    if (key === TEAM) places.push(...this.afterTeam(lot));
     return places;
   }
 
-  private citedStamps(key: string, news: WaitingOp['news']): string[] {
-    // Après un double, la version tenue ici n'est pas toujours celle que ce lot cite : sa date ne dit alors rien contre lui.
-    const of = (scope: string, heads: TeamHeads): string[] =>
-      Object.entries(heads).flatMap(([deviceId, { seq, sha256 }]) => {
-        const op = this.register.op(scope, { deviceId, seq });
-        return op && (op.sha256 === null || op.sha256 === sha256) ? op.stamp : [];
-      });
-    return [...of(key, news.seen), ...of(TEAM, news.teamSeen)];
+  /** Un lot de l'équipe compte désormais : les lots dont il change le verdict. */
+  private afterTeam(lot: JudgedLot): Place[] {
+    this.forks = null;
+    return this.rejudge(this.requireLaw().reopened(lot));
+  }
+
+  /**
+   * Un lot cité n'est pas encore là. À partir du premier numéro en double, rien ne s'attend : d'autres citent la version que l'équipe n'a pas retenue, et qui n'arrivera
+   * jamais ici. Ce qui en compte arrive par `TeamState.wantedVersions`, et les lots qui le citent se jugent alors de nouveau (`leaners`).
+   */
+  private isMissing(scope: string, have: TeamSeen, wanted: TeamSeen): boolean {
+    return Object.entries(wanted).some(([deviceId, seq]) => (have[deviceId] ?? 0) < seq && (have[deviceId] ?? 0) < this.forkedFrom(scope, deviceId) - 1);
+  }
+  /** Lots des autres, déjà jugés, qui citent celui-ci ou un suivant : le premier de chacun. */
+  private leaners(scope: string, { deviceId, seq }: OpRef): { scope: string; deviceId: string; from: number }[] {
+    return this.register.scopes().flatMap(({ key }) => {
+      if (key !== scope && scope !== TEAM) return [];
+      return this.s.db.all<{ scope: string; deviceId: string; from: number }>(
+        `SELECT scope, device_id AS deviceId, min(seq) AS "from" FROM team_ops
+         WHERE scope = ?1 AND device_id <> ?2 AND state <> 'waiting' AND ${key === scope ? 'seen_id' : 'team_seen_id'} IN (SELECT id FROM team_seens WHERE json_extract(seen, '$."' || ?2 || '"') >= ?3)
+         GROUP BY device_id`,
+        key,
+        deviceId,
+        seq,
+      );
+    });
   }
 
   private wait(op: WaitingOp, reason: WaitReason): null {
@@ -878,22 +950,20 @@ export class TeamChanges {
     return null;
   }
 
-  private refuse(key: string, parts: readonly WaitingOp[], head: Head, reason: string, lists?: readonly { seen: TeamSeen; teamSeen: TeamSeen }[]): Place[] {
-    this.close(key, parts, lists ?? parts.map(() => ({ seen: head.seen, teamSeen: head.teamSeen })), 'refused', reason);
+  private refuse(key: string, parts: readonly WaitingOp[], reason: string, lists?: readonly { seen: TeamSeen; teamSeen: TeamSeen }[]): Place[] {
+    this.close(key, parts, lists ?? null, 'refused', reason);
     return [];
   }
 
-  /**
-   * Le tour de ce geste est passé, accepté ou non. La date gardée est la plus grande qu'il ait connue : après un lot antidaté, le suivant doit
-   * encore dépasser tout ce que leur auteur a cité.
-   */
-  private close(key: string, parts: readonly WaitingOp[], lists: readonly { seen: TeamSeen; teamSeen: TeamSeen }[], state: 'accepted' | 'refused', reason: string | null): void {
+  /** Le tour de ce geste est passé, accepté ou non. La date gardée ne recule jamais, même après un lot antidaté. `lists` : `null` si l'une recule ; aucune ne se garde alors. */
+  private close(key: string, parts: readonly WaitingOp[], lists: readonly { seen: TeamSeen; teamSeen: TeamSeen }[] | null, state: 'accepted' | 'refused', reason: string | null): void {
     const writer = this.requireWriter();
     let clock = parseHlc(writer.stamp);
-    let latest = this.register.heads(key).get(parts[0]!.deviceId)?.stamp ?? '';
+    const before = this.register.heads(key).get(parts[0]!.deviceId) ?? NOBODY;
+    let latest = before.stamp;
     parts.forEach((p, i) => {
-      const { seen, teamSeen } = lists[i]!;
-      latest = [p.stamp, ...this.citedStamps(key, p.news)].reduce(later, latest);
+      const { seen, teamSeen } = lists?.[i] ?? before;
+      latest = later(latest, p.stamp);
       this.register.settleOp(key, p, seen, teamSeen, state, reason);
       this.register.setHead(key, p.deviceId, { seq: p.seq, sha256: p.sha256, stamp: latest, seen, teamSeen });
       clock = receive(clock, parseHlc(p.stamp), this.wallClock());
@@ -907,25 +977,19 @@ export class TeamChanges {
    */
   forgetAfter(scope: string, deviceId: string, seq: number): void {
     this.asReceiver(() => {
+      const team = scope === TEAM ? this.teamOps() : null;
       const places: Place[] = [];
       for (const r of this.s.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push({ scope, table: r.tbl, key: r.key });
       for (const r of this.s.db.all<{ seq: number }>('SELECT DISTINCT seq FROM team_purged WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push(...this.forgetPurges(scope, [{ deviceId, seq: r.seq }]));
       this.s.db.run('DELETE FROM team_ops WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq);
       const last = seq > 0 ? this.register.op(scope, { deviceId, seq }) : null;
-      if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: this.latestOf(scope, last), ...this.register.seensOf(scope, last)! });
+      if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: this.s.db.get<{ stamp: string }>('SELECT max(stamp) AS stamp FROM team_ops WHERE scope = ? AND device_id = ? AND seq <= ?', scope, deviceId, seq)!.stamp, ...this.register.seensOf(scope, last)! });
       else this.s.db.run('DELETE FROM team_heads WHERE scope = ? AND device_id = ?', scope, deviceId);
-      places.push(...this.reciteAfter(scope, deviceId, seq));
+      this.forks = null;
+      places.push(...this.reciteAfter(scope, deviceId, seq), ...this.rejudge([...this.leaners(scope, { deviceId, seq: seq + 1 }), ...(team ? this.requireLaw().between(team) : [])]));
       this.faulty.clear();
-      this.arranger.settle(places);
+      if (this.register.isOpen(scope)) this.arranger.settle(places);
     });
-  }
-
-  /** Plus grande date connue de cet ordinateur jusqu'à ce lot, comme `close` l'aurait gardée. */
-  private latestOf(scope: string, { deviceId, seq }: OpRef): string {
-    const { seen, teamSeen } = this.register.seensOf(scope, { deviceId, seq })!;
-    const upTo = (key: string, heads: TeamSeen): string[] =>
-      Object.entries(heads).flatMap(([d, n]) => this.s.db.get<{ s: string | null }>('SELECT max(stamp) AS s FROM team_ops WHERE scope = ? AND device_id = ? AND seq <= ?', key, d, n)?.s ?? []);
-    return [...upTo(scope, { ...seen, [deviceId]: seq }), ...upTo(TEAM, teamSeen)].reduce(later, '');
   }
 
   /** Lots d'ici pas encore partis qui citaient la version oubliée : ils ne citent plus que ce qui reste, et se jugent de nouveau. */
@@ -969,7 +1033,8 @@ export class TeamChanges {
     const places: Place[] = [];
     const law = this.requireLaw();
     const scopes = new Map(this.register.scopes().map((x) => [x.key, x.scope]));
-    const from = new Map(list.map((x) => [`${x.scope} ${x.deviceId}`, x.from]));
+    const from = new Map<string, number>();
+    for (const x of list) from.set(`${x.scope} ${x.deviceId}`, Math.min(x.from, from.get(`${x.scope} ${x.deviceId}`) ?? Infinity));
     // Un geste se juge entier : on repart de son premier morceau.
     const oldest = list.flatMap((x) => {
       const op = this.register.op(x.scope, { deviceId: x.deviceId, seq: x.from });
@@ -977,26 +1042,39 @@ export class TeamChanges {
     });
     if (oldest.length === 0) return places;
     const changed: { scope: string; ref: OpRef }[] = [];
+    const writer = this.register.writer()?.deviceId;
+    const held = writer !== undefined && this.isReturning(writer) ? writer : null;
     for (const { scope, deviceId, seq } of this.register.settledSince(oldest.reduce((a, b) => (a < b ? a : b)))) {
       const descriptor = scopes.get(scope);
-      if (!descriptor) continue;
+      if (!descriptor || deviceId === held) continue;
       const first = this.register.op(scope, { deviceId, seq })!;
       if (first.reason !== null && !first.reason.startsWith('rights:')) continue;
       const seens = this.register.seensOf(scope, first)!;
       const leans = (c: { scope: string; ref: OpRef }): boolean => (c.scope === scope ? sawOp({ deviceId, seq, seen: seens.seen }, c.ref) : c.scope === TEAM && sawOp({ deviceId: '', seq: 0, seen: seens.teamSeen }, c.ref));
       if (seq + first.part.of - 1 < (from.get(`${scope} ${deviceId}`) ?? Infinity) && !changed.some(leans)) continue;
-      const refs = Array.from({ length: first.part.of }, (_, i) => ({ deviceId, seq: seq + i }));
-      const rows = refs.flatMap((r) => this.register.rowsOf(scope, r));
-      const refusal = law.judge({ scope: descriptor, refs, deviceId, memberId: first.memberId, ...seens, rows, acts: refs.flatMap((r) => this.register.op(scope, r)!.acts) });
+      const lot = this.lotOf(descriptor, first);
+      const { refs, rows } = lot;
+      const refusal = law.judge(lot);
       const state = refusal === null ? 'accepted' : 'refused';
       for (const r of refs) this.register.setVerdict(scope, r, state, refusal === null ? null : `rights:${refusal}`);
-      if (state === first.state) continue;
+      if (state === first.state) {
+        // Refusé autrement : ce qu'il faisait naître ne compte peut-être plus, ou compte de nouveau (`mayBear`).
+        if (state === 'refused' && first.reason !== `rights:${refusal}`) changed.push({ scope, ref: refs[0]! });
+        continue;
+      }
       if (rows.some((r) => r.table !== 'events')) changed.push({ scope, ref: refs[0]! });
       places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
       if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
       else places.push(...this.forgetPurges(scope, refs));
     }
     return places;
+  }
+
+  /** Un geste déjà jugé, tel que `TeamLaw` le lit. */
+  private lotOf(scope: TeamScope, first: OpHeader): JudgedLot {
+    const key = teamScopeKey(scope);
+    const refs = Array.from({ length: first.part.of }, (_, i) => ({ deviceId: first.deviceId, seq: first.seq + i }));
+    return { scope, refs, deviceId: first.deviceId, memberId: first.memberId, ...this.register.seensOf(key, first)!, stamp: first.stamp, rows: refs.flatMap((r) => this.register.rowsOf(key, r)), acts: refs.flatMap((r) => this.register.op(key, r)!.acts) };
   }
 
   /** Inscrit ce qu'un geste efface pour de bon ; rend les événements et les copies d'état qui le citaient. */
@@ -1072,19 +1150,20 @@ export class TeamChanges {
   }
 
   /** Identifiants de naissance d'une ligne que l'auteur d'un geste connaissait, et l'ordinateur qui l'a créée ; ils restent après un effacement définitif. */
-  birth(scope: string, table: string, key: readonly (string | number)[], lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): { row: Row; deviceId: string } | null {
-    return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot), 'by' in lot.scope && scope === teamScopeKey(lot.scope) ? lot.scope.by : null);
+  birth(scope: string, table: string, key: readonly (string | number)[], lot: Viewed): { row: Row; deviceId: string } | null {
+    const of: TeamScope = scope === teamScopeKey(lot.scope) ? lot.scope : { kind: 'team' };
+    return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot), (ref) => this.requireLaw().mayBear(of, ref), 'by' in lot.scope && scope === teamScopeKey(lot.scope) ? lot.scope.by : null);
   }
   /** La ligne telle que l'auteur d'un geste la voyait juste avant ; `null` : il ne l'avait pas. `scope` : celle du geste, ou l'équipe. */
-  seenBy(scope: string, table: string, key: readonly (string | number)[], lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): Row | null {
+  seenBy(scope: string, table: string, key: readonly (string | number)[], lot: Viewed): Row | null {
     const at = viewpoint(scope, lot);
-    const view = foldRow(this.catalog.byName.get(table)!, this.register.writes(scope, table, keyText(key)).filter((w) => sawOp(at, w)), this.register.text);
+    const view = foldRow(this.catalog.byName.get(table)!, this.register.writes(scope, table, keyText(key)).filter((w) => knewOp(at, w)), this.register.text);
     return view.presence === 'present' ? view.values : null;
   }
 }
 
 /** Ce que l'auteur d'un geste avait reçu dans une portée : la sienne, ou l'équipe. */
-const viewpoint = (scope: string, lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): OpRef & { seen: TeamSeen } => (scope === teamScopeKey(lot.scope) ? { ...lot.refs[0]!, seen: lot.seen } : { deviceId: '', seq: 0, seen: lot.teamSeen });
+export const viewpoint = (scope: string, lot: Viewed): OpRef & { seen: TeamSeen; stamp: string } => (scope === teamScopeKey(lot.scope) ? { ...lot.refs[0]!, seen: lot.seen, stamp: lot.stamp } : { deviceId: '', seq: 0, seen: lot.teamSeen, stamp: lot.stamp });
 const atLeast = (now: TeamSeen, before: TeamSeen): TeamSeen => ({ ...now, ...Object.fromEntries(Object.entries(before).filter(([deviceId, seq]) => seq > (now[deviceId] ?? 0))) });
 /** `before`, avancé d'autant d'ordinateurs que peut en citer un en-tête ; `now` lui-même si tout y tient. */
 function firstNews(before: TeamSeen, now: TeamSeen): TeamSeen {

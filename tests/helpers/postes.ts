@@ -41,7 +41,7 @@ export interface Poste {
 }
 
 /** Règles d'essai : `refuse` rend une raison, ou `null`. */
-export const regles = (refuse: (lot: JudgedLot) => string | null = () => null): TeamLaw => ({ judge: refuse, guards: () => false, isOut: () => false, reopened: () => [] });
+export const regles = (refuse: (lot: JudgedLot) => string | null = () => null): TeamLaw => ({ judge: refuse, guards: () => false, isOut: () => false, between: () => [], mayBear: () => true, reopened: () => [] });
 
 /** `avant` : ce qui est fait sur ce poste avant qu'il n'entre dans l'équipe. */
 export async function ouvrirPoste(nom: string, law: TeamLaw = regles(), avant?: (app: BackendApp) => Promise<void>): Promise<Poste> {
