@@ -21,7 +21,7 @@ import {
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import type { Membership } from './membership';
 import { teamPort } from './ports';
-import { quietTx } from './quiet';
+import { forgetOnceKept, quietTx } from './quiet';
 
 const DAYS = 7;
 const DAY_MS = 24 * 60 * 60_000;
@@ -223,7 +223,7 @@ export class Entrance {
       forgetIdentity(this.secrets, identity.deviceId);
       throw e;
     }
-    if (gone !== null) forgetIdentity(this.secrets, gone);
+    if (gone !== null) forgetOnceKept(this.s, this.secrets, gone);
     places.soon();
   }
 
@@ -270,7 +270,7 @@ export class Entrance {
       teamPort(this.s, 'places').forget();
       this.tell('join_cancel', { name: self.name });
     });
-    forgetIdentity(this.secrets, self.device_id);
+    forgetOnceKept(this.s, this.secrets, self.device_id);
   }
 
   /* ---------------------------------------------------------------- Passage */

@@ -13,6 +13,7 @@ import { drawIdentity, forgetIdentity } from '../keys/identity';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamPort } from './ports';
+import { forgetOnceKept } from './quiet';
 import { Renewal } from './renewal';
 
 export interface TeamMembers {
@@ -55,7 +56,7 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
     forgetIdentity(ctx.secrets, identity.deviceId);
     throw e;
   }
-  if (gone !== null) forgetIdentity(ctx.secrets, gone);
+  if (gone !== null) forgetOnceKept(s, ctx.secrets, gone);
   places.soon();
 }
 

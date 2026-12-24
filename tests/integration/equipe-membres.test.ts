@@ -458,6 +458,21 @@ describe('relecture de sécurité', () => {
     expect((await cy.view()).members.map((m) => m.name)).toEqual(['Ana', 'Cy']);
   });
 
+  it('renoncer dans une opération annulée ensuite : la demande revient, avec son identité', async () => {
+    const bo = await post('bo');
+    const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
+    await ana.pass();
+    await bo.call('team.join', { code, deviceLabel: 'P', folderPath: at });
+    const kept = bo.store.keys();
+    bo.session.beginBatch();
+    bo.members.entrance.cancelJoin();
+    bo.session.abortBatch();
+    expect([bo.members.membership.standing(), bo.members.membership.identityState().state, bo.store.keys()]).toEqual(['joining', 'ready', kept]);
+    bo.session.beginBatch();
+    bo.members.entrance.cancelJoin();
+    bo.session.commitBatch();
+    expect([bo.members.membership.standing(), bo.store.keys()]).toEqual(['none', []]);
+  });
   it('partir, demander à revenir, renoncer, puis revenir : l’équipe est là', async () => {
     const cy = await post('cy');
     await admit(ana, cy, newcomer('Cy'));
