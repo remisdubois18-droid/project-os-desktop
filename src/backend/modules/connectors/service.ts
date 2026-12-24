@@ -28,7 +28,7 @@
  * (analyse sans écriture, application confirmée, écriture vers la feuille ou l'agenda, échecs tracés). Aides sans
  * état : `service-support.ts`.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ConnectorAnalysis, ConnectorPolicyRun, ConnectorSyncDetail, ConnectorSyncRow, SpreadsheetConfig, SyncChoices } from '../../../core/contracts/api/connectors';
 import type { Item, Project } from '../../../core/contracts/entities';
@@ -40,9 +40,11 @@ import { newId } from '../../../core/domain/ids';
 import { SOURCE_CELL_MAX } from '../../../core/connectors/descriptor';
 import { findType } from '../../../core/domain/method-model';
 import { formatCount } from '../../../core/imports/csv';
+import { removeWorkDirectory } from '../../util/files';
 import { checksumOf } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
+import { removeWhatCan } from '../../util/private-dir';
 import { requireRev } from '../core/errors';
 import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
 import { remotePut, remoteRestore } from './remote';
@@ -481,7 +483,7 @@ export class ConnectorService extends ConnectorSettings {
         const cause = errorMessages(error).join(' ; ');
         const why = dry.content ? await remoteRestore(remote, secret, snap, dry.content, writtenEtag) : null;
         if (!why) {
-          if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
+          if (previousCopy) await removeWorkDirectory(dirname(previousCopy));
           this.recordFailure(analysis, syncId, cause, null, this.howOf(conn, mode), error);
           throw PosError.is(error) ? error : new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
         }
@@ -619,7 +621,7 @@ export class ConnectorService extends ConnectorSettings {
     } catch (e) {
       if (e instanceof DryRun) throw e;
       if (io.deferFailure) throw new DeferredFailure(e, a, syncId, remoteCopy);
-      if (remoteCopy) rmSync(dirname(remoteCopy), { recursive: true, force: true });
+      if (remoteCopy) removeWhatCan(dirname(remoteCopy));
       // Le fichier n'a été renommé que si tout le reste a réussi ; si la validation de la transaction échoue ensuite,
       // la version précédente est remise en place.
       const w = written as ReturnType<typeof writeExchange> | null;
