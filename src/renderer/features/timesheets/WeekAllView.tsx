@@ -39,7 +39,7 @@ import { Sign } from '../../components/icons';
 const NO_DRAFT: Draft = new Map();
 const NO_PERSON =
   'Aucune fiche de la liste des personnes n’est marquée « moi » ni ne porte le nom de votre profil. Vos temps ne peuvent pas être rattachés à vous ici. Inscrivez-vous dans la liste des personnes, ou saisissez dans la rubrique « Temps » d’un projet en choisissant la personne. Aucune personne n’est créée automatiquement.';
-const LOST_NOTE = 'Les cases non enregistrées ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail » ou fermez l’application.';
+const LOST_NOTE = 'Une case tapée n’est gardée qu’une fois enregistrée : l’application vous prévient avant de changer de semaine ou de quitter cette page.';
 
 export interface WeekAllViewProps {
   ids: string;
@@ -228,7 +228,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
             <form onSubmit={submit} noValidate>
               <div className="table-wrap">
                 <table className="table timesheets-grid" ref={table} data-timesheets="tous-grille">
-                  <caption>
+                  <caption className="sr-only">
                     Temps de {data.self!.name}, tous projets — {weekTitle(days[0]!)}. Les unités ne sont ni converties ni additionnées entre elles.
                   </caption>
                   <thead>
@@ -269,7 +269,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
                     const otherUnit = otherUnitGridText(p.week.otherUnitEntries, p.unit);
                     const notes = [
                       ...(locks.size > 0 ? [{ id: lockId, kind: 'verrou', text: `${[...new Set(locks.values())].join(' ')} Jours verrouillés : ${[...locks.keys()].map((d) => dayLongName(d)).join(', ')}.` }] : []),
-                      ...(p.week.review?.refusals ?? []).map((r) => ({ id: undefined, kind: 'refus', text: refusalText(r) })),
+                      ...(p.week.review?.refusals ?? []).map((r) => ({ id: undefined, kind: 'refus', text: refusalText(r, null) })),
                       ...offNotes.map((text) => ({ id: undefined, kind: 'jour-non-travaille', text })),
                       ...(otherUnit ? [{ id: undefined, kind: 'autre-unite', text: otherUnit }] : []),
                       ...(p.access.reason ? [{ id: reasonId, kind: 'lecture-seule', text: p.access.reason }] : []),

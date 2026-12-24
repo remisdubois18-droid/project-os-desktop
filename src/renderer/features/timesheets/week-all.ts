@@ -144,9 +144,10 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
         return { kind: toApiError(e).code === 'NOT_FOUND' ? 'omitted' : 'failed' };
       }
       if (!week.configured || week.unit === null) return { kind: 'untracked' };
-      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project, 'temps'), readOnlyNote(project, 'temps')) } };
+      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project), readOnlyNote(project)) } };
     }),
   );
+  // Droit d'écrire : ses propres temps ne demandent pas la Modification des temps (D-535, même règle que la rubrique « Temps »).
   const shown = read.flatMap((r) => (r.kind === 'shown' ? [r.value] : []));
   ensureLatest(isLatest);
   // Jours de travail : un seul appel pour tout le panneau (jours communs et jours portés par projet prêté) ; illisibles : rien de signalé.

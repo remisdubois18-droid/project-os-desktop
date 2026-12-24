@@ -17,7 +17,7 @@ import { refusalText } from '../../../api/refusal';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
 import { createDeletedItemsLoader } from '../deleted-items';
-import { ADD_CHILD, ADD_CHILD_LABEL, ADD_CHILD_TITLE, addedText, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_NONE, removedText, SECTION_TITLE, UNDO } from './wbs-messages';
+import { ADD_CHILD, ADD_CHILD_LABEL, ADD_CHILD_TITLE, addedText, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_GONE, PARENT_NONE, removedText, SECTION_TITLE, UNDO } from './wbs-messages';
 import { ancestorsIn, subtreeHeightIn, wbsIndex } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
 import { addChildren, NOTHING_ADDED, titlesPaste, undoAdded } from '../tasks/add-titles';
@@ -89,6 +89,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
   const [title, setTitle] = useState('');
   const children = p.items.filter((i) => i.parentId === p.item.id && !i.deletedAt).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const parent = p.item.parentId ? p.items.find((i) => i.id === p.item.parentId) : undefined;
+  const gone = p.item.parentId ? p.deleted?.find((i) => i.id === p.item.parentId) : undefined;
   const choices = useMemo(() => (p.writable ? parentChoices(p.item, p.items, p.deleted) : []), [p.writable, p.item, p.items, p.deleted]);
   // « Annulé » ne compte ni comme fait, ni comme à faire.
   const counted = children.filter((c) => stateCategory(p.def, c.typeKey, c.state) !== 'cancelled');
@@ -110,10 +111,8 @@ export function WbsSectionView(p: WbsSectionViewProps) {
           <label htmlFor={selectId}>{PARENT_LABEL} </label>
           <select id={selectId} value={p.item.parentId ?? ''} disabled={p.busy} onChange={(e) => p.onParent(e.target.value === '' ? null : e.target.value)} data-testid="wbs-parent">
             <option value="">{PARENT_NONE}</option>
-            {parent && !choices.some((c) => c.id === parent.id) && (
-              <option value={parent.id}>
-                {parent.ref} « {parent.title} »
-              </option>
+            {p.item.parentId && !choices.some((c) => c.id === p.item.parentId) && (
+              <option value={p.item.parentId}>{parent ? `${parent.ref} « ${parent.title} »` : gone ? `${PARENT_GONE} : ${gone.ref} « ${gone.title} »` : PARENT_GONE}</option>
             )}
             {choices.map((c) => (
               <option key={c.id} value={c.id}>
@@ -124,7 +123,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
         </p>
       ) : (
         <p className="small" data-testid="wbs-parent-text">
-          {PARENT_LABEL} : {parent ? `${parent.ref} « ${parent.title} »` : p.item.parentId ? 'supprimé' : PARENT_NONE}
+          {PARENT_LABEL} : {parent ? `${parent.ref} « ${parent.title} »` : p.item.parentId ? PARENT_GONE : PARENT_NONE}
         </p>
       )}
       <p className="small task-lines-head">

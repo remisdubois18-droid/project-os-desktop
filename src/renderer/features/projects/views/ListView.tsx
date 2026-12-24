@@ -233,7 +233,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
               Masquer les éléments terminés ou annulés
             </label>
-            <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
+            {/* Le nombre du projet est déjà sous son nom : celui de la liste n'est écrit que s'il diffère. */}
+            {(copy || rows.length !== ctx.items.length) && <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>}
             {!copy && (
               <Button size="sm" aria-haspopup="dialog" onClick={() => setDialog(true)}>
                 Affichage…

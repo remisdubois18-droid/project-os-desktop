@@ -39,6 +39,8 @@ export function wbsModel(input: {
   view: ViewDef;
   /** Éléments non supprimés du projet (`ProjectContext.items`). */
   items: readonly Item[];
+  /** Identifiants supprimés connus : un élément dont le parent est supprimé le dit, au lieu de « introuvable ». */
+  deletedIds?: ReadonlySet<string> | undefined;
   options: ViewTableOptions;
   cells: ModuleColumnValues | null | undefined;
   /** Éléments retenus par la recherche, le masquage et le filtre commun (ceux de la Liste). */
@@ -49,7 +51,7 @@ export function wbsModel(input: {
   const { def, view, items } = input;
   const inView = items.filter((i) => view.typeKeys.includes(i.typeKey));
   const outsideIds = new Set(items.filter((i) => !view.typeKeys.includes(i.typeKey)).map((i) => i.id));
-  const tree = buildWbsTree(inView, { outsideIds });
+  const tree = buildWbsTree(inView, { outsideIds, deletedIds: input.deletedIds });
   const rollups = computeWbsRollups(def, tree.roots);
   // Ordre des frères choisi par un tri de l'arbre : rang dans `viewRows` (même règle que la Liste), frères seulement.
   const orderOf = input.sort
@@ -164,4 +166,10 @@ export function moveTarget(
     subtreeHeight: subtreeHeightIn(tree, row.item.id),
   });
   return verdict.ok ? { ok: true, parentId, parentRef: refOf(parentId) } : { ok: false, message: verdict.message };
+}
+
+/** Parents portés par un élément mais absents des éléments lus (supprimés, ou jamais reçus). */
+export function lostParents(items: readonly Item[]): string[] {
+  const known = new Set(items.map((i) => i.id));
+  return [...new Set(items.flatMap((i) => (i.parentId && !known.has(i.parentId) ? [i.parentId] : [])))].sort();
 }

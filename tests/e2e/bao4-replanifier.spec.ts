@@ -95,7 +95,8 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   // « Ne pas appliquer » : la proposition se ferme, rien n'est gardé (aucune écriture).
   const before = await api<{ rev: number }>(page, 'items.get', { id: ancien.id });
   await li(ancien.ref).getByRole('button', { name: /Ne pas appliquer/ }).click();
-  await expect(li(ancien.ref)).toHaveCount(0);
+  // C'était la dernière : la section s'en va avec elle.
+  await expect(section).toHaveCount(0);
   expect((await api<{ rev: number }>(page, 'items.get', { id: ancien.id })).rev).toBe(before.rev);
 
   // « Charge » : « Migration » sort de la charge non planifiée (« Ancien » reste en retard).
