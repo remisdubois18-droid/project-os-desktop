@@ -108,8 +108,9 @@ describe('étape d’une carte : du texte, jamais un bouton', () => {
     const html = renderToStaticMarkup(createElement(KanbanCard, props('en_cours')));
     expect(html).toContain('data-testid="kanban-card-step"');
     expect(html).toContain('Statut « En cours »');
-    expect(html).toMatch(/aria-describedby="kanban-step-7"/);
-    expect(html).toContain('id="kanban-step-7"');
+    // Identifiant propre à chaque exemplaire : en lignes par étiquette, une carte est dessinée plusieurs fois (D-550).
+    const described = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+    expect(html).toContain(`<span id="${described}" class="kanban-card-step"`);
     expect(html).not.toContain('kanban-derogate');
     expect(html).not.toMatch(/Déroger|Exception justifiée/);
     expect((html.match(/<button/g) ?? []).length).toBe(1); // « ouvrir la carte » seulement
