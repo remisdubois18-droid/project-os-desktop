@@ -152,12 +152,13 @@ export function FromProjectDialog({ methods, archivedKeys, onClose, onCreated }:
                       <label className="checkbox">
                         <input type="checkbox" checked={withValues} onChange={(e) => setWithValues(e.target.checked)} /> Reprendre aussi les textes, les choix et les nombres des fiches
                       </label>
-                      <p className="muted small">Les personnes, les dates et les liens entre éléments ne sont jamais repris. Relisez les titres et les textes : ils peuvent citer quelqu’un.</p>
+                      <p className="muted small">Les personnes, les adresses, les téléphones, les dates et les liens ne sont jamais repris. Sans cette case, seuls les champs obligatoires le sont. Relisez les titres et les textes : ils peuvent citer quelqu’un.</p>
                     </>
                   )}
                   <p role="status" data-from-project-result>
                     {plural(result.kept.length, 'élément repris', 'éléments repris', 'Aucun élément repris')}
                     {result.left.length > 0 && `, ${plural(result.left.length, 'laissé de côté', 'laissés de côté')}`}.
+                    {result.already > 0 && ` ${plural(result.already, 'élément déjà proposé par la méthode est gardé', 'éléments déjà proposés par la méthode sont gardés')}.`}
                   </p>
                   {result.left.length > 0 && (
                     <details>

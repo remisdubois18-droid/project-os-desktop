@@ -10,7 +10,7 @@
 import type { MethodVersionSummary } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
-import { plural } from '../domain/text';
+import { normalizeLabel, plural } from '../domain/text';
 import type { MethodLibraryEntry } from '../methods/library';
 import { isLibraryKey, latestLibraryEntry, libraryEntry, libraryEntryState, matchesLibrary, type LibraryEntryState } from './library';
 
@@ -494,19 +494,17 @@ export function versionRows(input: { methods: readonly MethodVersionSummary[]; k
 
 /* --------------------------------------------------------- Recherche (D-598) */
 
-const foldText = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr-FR');
-
 /**
- * Cartes qui portent tous les mots cherchés, sans tenir compte des accents ni de la casse : nom, lignes de la carte, description,
+ * Cartes qui portent tous les mots cherchés, sans tenir compte des accents ni de la casse ni de l'apostrophe : nom, description,
  * étapes et types d'éléments. Une recherche vide rend la galerie telle quelle.
  */
 export function filterGallery(gallery: GalleryModel, query: string, contents?: ReadonlyMap<string, CardContent>): GalleryModel {
-  const words = foldText(query).split(/\s+/).filter(Boolean);
+  const words = normalizeLabel(query).split(' ').filter(Boolean);
   if (words.length === 0) return gallery;
   const textOf = (c: GalleryCard): string => {
     const content = contents?.get(contentKey(c.key, c.version));
     const def = content?.state === 'read' ? content.definition : libraryEntry(c.key, c.version)?.definition;
-    return foldText([c.name, ...c.lines, ...(def ? [def.description ?? '', ...def.phases.map((p) => p.label), ...def.objectTypes.flatMap((t) => [t.label, t.pluralLabel])] : [])].join(' '));
+    return normalizeLabel([c.name, ...(def ? [def.description ?? '', ...def.phases.map((p) => p.label), ...def.objectTypes.flatMap((t) => [t.label, t.pluralLabel])] : [])].join(' '));
   };
   return {
     sections: gallery.sections.map((s) => {

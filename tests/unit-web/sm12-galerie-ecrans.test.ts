@@ -62,7 +62,7 @@ const BUILTINS: MethodVersionSummary[] = [
 const TABLE = createElement('table', { className: 'table studio-catalog' }, createElement('tbody', null, createElement('tr', { 'data-method': 'builtin.simple@1.6.0' }, createElement('td', null, 'builtin.simple'))));
 const noop = () => undefined;
 const gallery = (methods: MethodVersionSummary[], contents?: Map<string, CardContent>, children?: ReactElement) =>
-  renderToStaticMarkup(createElement(MethodGallery, { gallery: buildGallery({ methods, ...(contents ? { contents } : {}) }), onPath: noop, onAction: noop, onLibrary: noop }, children));
+  renderToStaticMarkup(createElement(MethodGallery, { gallery: buildGallery({ methods, ...(contents ? { contents } : {}) }), query: '', onQuery: noop, onPath: noop, onAction: noop, onLibrary: noop }, children));
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
 const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).';

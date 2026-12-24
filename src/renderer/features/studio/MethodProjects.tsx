@@ -5,7 +5,7 @@
  */
 import { useContext, useMemo, useState } from 'react';
 import type { MethodVersionSummary, MigrationPlan, ProjectSummary } from '../../../core/contracts/entities';
-import { latestPublished, methodUses, moveObstacles } from '../../../core/studio/method-projects';
+import { latestPublished, methodUses, moveNotes, moveObstacles, moveTogether, type MoveOutcome } from '../../../core/studio/method-projects';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, Modal, Spinner } from '../../components/ui';
@@ -14,12 +14,11 @@ import { plural } from '../../components/text';
 import { useLockGuard } from '../../components/leave-guard';
 import { NavigationContext } from '../../shell/navigation';
 
-type Check = { state: 'ready' } | { state: 'examine'; reasons: string[] } | { state: 'failed'; reason: string };
-type Outcome = { ok: true } | { ok: false; reason: string };
+type Check = { state: 'ready'; notes: string[] } | { state: 'examine'; reasons: string[] } | { state: 'failed'; reason: string };
 
 const checkOf = (plan: MigrationPlan): Check => {
   const reasons = moveObstacles(plan);
-  return reasons.length === 0 ? { state: 'ready' } : { state: 'examine', reasons };
+  return reasons.length === 0 ? { state: 'ready', notes: moveNotes(plan) } : { state: 'examine', reasons };
 };
 
 const STATUS_WORDS = { active: '', closed: 'Projet clôturé', archived: 'Projet archivé' } as const;
@@ -77,20 +76,22 @@ export function MethodProjects({ methodKey, methodName, methods }: { methodKey: 
           </>
         )}
       </QueryView>
-      {moving && latest && <MoveProjectsDialog projects={behind} version={latest} onOpen={open} onClose={() => setMoving(false)} />}
+      {moving && latest && <MoveProjectsDialog methodKey={methodKey} imported={methods.some((m) => m.key === methodKey && m.version === latest && m.origin === 'imported')} projects={behind} version={latest} onOpen={open} onClose={() => setMoving(false)} />}
     </details>
   );
 }
 
-function MoveProjectsDialog({ projects, version, onOpen, onClose }: { projects: ProjectSummary[]; version: string; onOpen: (id: string) => void; onClose: () => void }) {
-  // Liste figée à l'ouverture : un projet passé quitte la liste de la page, pas celle de la fenêtre.
+function MoveProjectsDialog({ methodKey, imported, projects, version: latest, onOpen, onClose }: { methodKey: string; imported: boolean; projects: ProjectSummary[]; version: string; onOpen: (id: string) => void; onClose: () => void }) {
+  // Liste et version figées à l'ouverture : un projet passé quitte la liste de la page, pas celle de la fenêtre.
   const [list] = useState(projects);
+  const [version] = useState(latest);
+  const templates = useQuery(() => call('documents.checkMethodVersion', { methodKey, version }), [methodKey, version], () => false);
   const checks = useQuery(
     async () => {
       const out = new Map<string, Check>();
       // Un à la fois : chaque plan relit tout un projet.
       for (const p of list) {
-        out.set(p.id, await call('projects.migrationPlan', { id: p.id, toVersion: version }).then(checkOf, (e): Check => ({ state: 'failed', reason: toApiError(e).message })));
+        out.set(p.id, await call('projects.migrationPlan', { id: p.id, toVersion: version }).then(checkOf, (e): Check => ({ state: 'failed', reason: toApiError(e).message.replace(/\.$/, '') })));
       }
       return out;
     },
@@ -98,7 +99,7 @@ function MoveProjectsDialog({ projects, version, onOpen, onClose }: { projects: 
     () => false,
   );
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
-  const [outcomes, setOutcomes] = useState<ReadonlyMap<string, Outcome>>(new Map());
+  const [outcomes, setOutcomes] = useState<ReadonlyMap<string, MoveOutcome>>(new Map());
   const [running, setRunning] = useState(false);
   useLockGuard(running, 'refuse');
   const ready = useMemo(() => list.filter((p) => checks.data?.get(p.id)?.state === 'ready'), [list, checks.data]);
@@ -107,26 +108,25 @@ function MoveProjectsDialog({ projects, version, onOpen, onClose }: { projects: 
 
   const run = async () => {
     setRunning(true);
-    for (const p of chosen) {
-      let outcome: Outcome;
-      try {
-        // Projet relu juste avant : une modification faite entre-temps ne fait pas échouer le passage, un nouveau choix à faire l'arrête.
-        const fresh = (await call('projects.get', { id: p.id })).project;
-        const reasons = moveObstacles(await call('projects.migrationPlan', { id: p.id, toVersion: version }));
-        if (reasons.length > 0) outcome = { ok: false, reason: `Le projet a changé : ${reasons.join(' ; ')}.` };
-        else {
-          await call('projects.migrate', { id: p.id, rev: fresh.rev, toVersion: version });
-          outcome = { ok: true };
-        }
-      } catch (e) {
-        outcome = { ok: false, reason: toApiError(e).message };
-      }
-      setOutcomes((o) => new Map([...o, [p.id, outcome]]));
-    }
+    await moveTogether(
+      chosen.map((p) => p.id),
+      {
+        rev: async (id) => (await call('projects.get', { id })).project.rev,
+        plan: (id) => call('projects.migrationPlan', { id, toVersion: version }),
+        migrate: (id, rev) => call('projects.migrate', { id, rev, toVersion: version }),
+        reason: (e) => toApiError(e).message,
+      },
+      (id, outcome) => setOutcomes((o) => new Map([...o, [id, outcome]])),
+    );
     setRunning(false);
   };
   const passed = [...outcomes.values()].filter((o) => o.ok).length;
   const failed = outcomes.size - passed;
+  const openButton = (p: ProjectSummary) => (
+    <Button size="sm" aria-label={`Ouvrir le projet ${p.name}`} disabled={running} onClick={() => onOpen(p.id)}>
+      Ouvrir
+    </Button>
+  );
 
   return (
     <Modal
@@ -146,6 +146,16 @@ function MoveProjectsDialog({ projects, version, onOpen, onClose }: { projects: 
       <p className="muted">
         Seuls les projets sans aucun choix à faire passent ensemble. Un projet garde ses éléments et ses valeurs ; chaque passage s’annule depuis sa fiche.
       </p>
+      {imported && <p className="banner banner-warning small">Cette version vient d’un fichier : vérifiez d’où il vient avant de continuer.</p>}
+      <QueryView q={templates} what="les modèles de documents de cette version" loading={null}>
+        {(broken) =>
+          broken.length > 0 ? (
+            <p className="banner banner-warning small">
+              {plural(broken.length, 'modèle de document est à revoir', 'modèles de documents sont à revoir')} avec cette version : {broken.map((t) => t.templateName).join(', ')}.
+            </p>
+          ) : null
+        }
+      </QueryView>
       {checks.loading && !checks.data && <Spinner label="Examen des projets…" />}
       <QueryView q={checks} what="l’examen des projets" loading={null}>
         {(data) => (
@@ -173,15 +183,23 @@ function MoveProjectsDialog({ projects, version, onOpen, onClose }: { projects: 
                     {o?.ok ? (
                       <Badge tone="success">Passé à la version {version}</Badge>
                     ) : o ? (
-                      <span role="alert">Non passé : {o.reason}</span>
+                      <>
+                        <span role="alert">Non passé : {o.reason}.</span> {openButton(p)}
+                      </>
                     ) : c?.state === 'ready' ? (
-                      'Prêt à passer'
+                      <>
+                        Prêt à passer
+                        {c.notes.length > 0 && (
+                          <ul className="muted">
+                            {c.notes.map((n, i) => (
+                              <li key={i}>{n}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </>
                     ) : (
                       <>
-                        À voir dans le projet : {c?.state === 'examine' ? c.reasons.join(' ; ') : c?.reason}.{' '}
-                        <Button size="sm" aria-label={`Ouvrir le projet ${p.name}`} disabled={running} onClick={() => onOpen(p.id)}>
-                          Ouvrir
-                        </Button>
+                        À voir dans le projet : {c?.state === 'examine' ? c.reasons.join(' ; ') : c?.reason}. {openButton(p)}
                       </>
                     )}
                   </div>
