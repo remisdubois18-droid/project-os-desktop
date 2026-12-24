@@ -278,7 +278,9 @@ const written = (v: unknown): string | null => (typeof v === 'string' && isIsoDa
 function keysOf(def: MethodDefinition, item: Item) {
   const type = findType(def, item.typeKey);
   const startKey = startKeyOf(type);
-  const endKey = dueKeyOf(type);
+  // Décision : la date montrée est la sienne, sinon sa date limite ; on déplace celle qu'on voit.
+  const own = type?.traits.includes('decision') && !startKey ? type.roles?.date : undefined;
+  const endKey = own && written(item.fields[own]) ? own : dueKeyOf(type);
   return { startKey, endKey, realStart: startKey ? written(item.fields[startKey]) : null, realEnd: endKey ? written(item.fields[endKey]) : null };
 }
 

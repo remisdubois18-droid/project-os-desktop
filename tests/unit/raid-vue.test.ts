@@ -64,7 +64,7 @@ describe('vue RAID', () => {
     const d = raidMethod({ problems: [{ typeKey: 'risque' }] });
     const v = computeRaidOverview(d, resolveRaidConfig(d), raidItems());
     expect(v.issues).toHaveLength(1);
-    expect(sec(v, 'problems').note).toBe('Le suivi des problèmes est mal réglé dans la méthode : corrigez-le dans « Méthodes ».');
+    expect(sec(v, 'problems').note).toBe('Le suivi des problèmes est mal réglé dans la méthode : corrigez-le dans Méthodes, onglet « Modules ».');
     expect(refs(v).risks).toEqual(['RQ-2', 'RQ-1', 'RQ-4']);
   });
 

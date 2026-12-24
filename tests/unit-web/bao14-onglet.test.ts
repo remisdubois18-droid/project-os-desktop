@@ -6,11 +6,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Item, Project } from '../../src/core/contracts/entities';
+import { RESERVE_LINK_KIND } from '../../src/core/deliverables/follow-up';
+import { phasesMethod } from '../../src/core/methods/builtin';
 import { qualityOverview } from '../../src/core/quality/campaigns';
 import { resolveQualityConfig } from '../../src/core/quality/config';
 import { ALREADY_PREPARED, CHANGED_SINCE, prepareCampaign, undoPreparation, type QualityCall } from '../../src/renderer/features/quality/prepare';
 import { ANOMALIES_ALL_CAMPAIGNS, ANOMALIES_SCOPE_HINT, LIFT_HINT, PARTIAL_TEXT, PrepareOutcome, PreparePanel, READ_ONLY_TEXT, RecetteView, qualityAvailable } from '../../src/renderer/features/quality/RecetteTab';
-import { item } from '../fixtures/bao14/items';
+import { item, link } from '../fixtures/bao14/items';
 import { cycleVCopie, methodeRecette } from '../fixtures/bao14/methode';
 
 const def = methodeRecette();
@@ -56,6 +58,19 @@ describe('écran', () => {
     expect(html).toMatch(/Levées : <strong>1<\/strong>/);
     expect(html).toContain('Bruno');
     expect(html).toContain('data-campaign="CP-1"');
+  });
+
+  it('réserve née d’un livrable validé avec réserves : le livrable est son origine, cliquable ; supprimé, il n’est plus dit', () => {
+    const phases = resolveQualityConfig(phasesMethod).config!;
+    const mine = [item('l1', 'livrable', 'valide', {}, { ref: 'L-1', title: 'Cahier de paramétrage' }), item('rs', 'reserve', 'ouverte', {}, { ref: 'RS-9' })];
+    const origin = (list: Item[]) => {
+      const ctx = { openItem: () => undefined, items: list, project: project() };
+      const overview = qualityOverview(phasesMethod, phases, list, [link('rs', 'l1', RESERVE_LINK_KIND)]);
+      const html = renderToStaticMarkup(createElement(RecetteView, { ctx, def: phasesMethod, config: phases, overview, decisions: [], prepare: null }));
+      return /data-reserve="RS-9"[^]*<td>([^]*?)<\/td><\/tr>/.exec(html)![1]!;
+    };
+    expect(origin(mine)).toMatch(/Livrable <button[^>]*aria-label="L-1 Cahier de paramétrage — ouvrir la fiche"/);
+    expect(origin([{ ...mine[0]!, deletedAt: '2026-11-02T00:00:00.000Z' }, mine[1]!])).toContain('—');
   });
 
   it('projet en lecture : une phrase le dit, la préparation n’est pas montrée', () => {

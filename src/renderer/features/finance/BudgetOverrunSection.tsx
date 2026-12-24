@@ -200,8 +200,8 @@ export function BudgetOverrunView({ summary, def, open, past, loading, error, on
   const shown = [...summary.lines].sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true })).filter((l) => byLine.has(l.id) || looseOf.has(l.id));
   return (
     <section className="finance-block" aria-labelledby="finance-overruns-title" data-finance="depassements">
-      <h2 id="finance-overruns-title">Dépassements ({section.episodes.length})</h2>
-      {section.episodes.length === 0 && <p className="muted small">{history ? 'Aucun dépassement du payé au-delà du commandé, passé ou présent.' : 'Aucun dépassement du payé au-delà du commandé.'}</p>}
+      <h2 id="finance-overruns-title">Payé au-delà du commandé ({section.episodes.length})</h2>
+      {section.episodes.length === 0 && <p className="muted small">{history ? 'Aucun, passé ou présent.' : 'Aucun.'}</p>}
       {shown.length > 0 && (
         <ul className="finance-overrun-list">
           {shown.map((line) => {

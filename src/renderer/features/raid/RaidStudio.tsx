@@ -39,7 +39,7 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
     <section className="raid-studio" aria-labelledby="raid-studio-title" data-raid="studio">
       <h3 id="raid-studio-title">Module RAID : risques, hypothèses, problèmes, dépendances, décisions, actions</h3>
       <p className="small muted">
-        Réglages du bloc « modules.raid ». Sans bloc, la rubrique « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
+        Sans réglage, la rubrique « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
         sections « Hypothèses » ni « Problèmes ».
       </p>
       <fieldset className="raid-studio-problems">
@@ -150,7 +150,7 @@ function RiskReviewSettings({ draft, apply }: { draft: MethodDefinition; apply: 
     <fieldset className="raid-studio-reviews">
       <legend>Revue des risques</legend>
       {types.length === 0 ? (
-        <p className="small muted">Réglez d’abord le module Risques (bloc « modules.risks » valide) : la revue porte sur ses types de risque.</p>
+        <p className="small muted">Réglez d’abord le module Risques : la revue porte sur ses types de risque.</p>
       ) : (
         types.map((t) => {
           const cfg = reviews.find((r) => r.typeKey === t.key);
@@ -167,8 +167,8 @@ function RiskReviewSettings({ draft, apply }: { draft: MethodDefinition; apply: 
                 <div className="raid-review-fields">
                   <FieldSelect id={`raid-next-${t.key}`} label="Prochaine revue" value={cfg.nextReviewField} fields={dates} optional={false} onChange={(v) => set({ nextReviewField: v })} />
                   <FieldSelect id={`raid-last-${t.key}`} label="Dernière revue" value={cfg.lastReviewField} fields={dates} optional onChange={(v) => set({ lastReviewField: v || undefined })} />
-                  <FieldSelect id={`raid-rp-${t.key}`} label="Probabilité résiduelle" value={cfg.residualProbabilityField} fields={enums} optional onChange={(v) => set({ residualProbabilityField: v || undefined })} />
-                  <FieldSelect id={`raid-ri-${t.key}`} label="Impact résiduel" value={cfg.residualImpactField} fields={enums} optional onChange={(v) => set({ residualImpactField: v || undefined })} />
+                  <FieldSelect id={`raid-rp-${t.key}`} label="Probabilité après traitement" value={cfg.residualProbabilityField} fields={enums} optional onChange={(v) => set({ residualProbabilityField: v || undefined })} />
+                  <FieldSelect id={`raid-ri-${t.key}`} label="Impact après traitement" value={cfg.residualImpactField} fields={enums} optional onChange={(v) => set({ residualImpactField: v || undefined })} />
                   <span className="raid-field">
                     <label htmlFor={`raid-every-${t.key}`}>Écart proposé (jours, modifiable à chaque revue)</label>{' '}
                     <input
@@ -213,7 +213,7 @@ function DecisionSettings({ draft, apply }: { draft: MethodDefinition; apply: (n
           <div key={t.key} className="raid-review-fields">
             <FieldSelect id={`raid-reason-${t.key}`} label={`« Pourquoi » des « ${t.pluralLabel} »`} value={cfg?.reasonField} fields={texts} optional onChange={(v) => apply(setDecisionReason(draft, t.key, v))} />
             {DECISION_FIELDS.map((f) => (
-              <FieldSelect key={f.key} id={`raid-${f.key}-${t.key}`} label={f.label} value={cfg?.[f.key]} fields={f.date ? dates : texts} optional onChange={(v) => apply(setDecisionField(draft, t.key, f.key, v))} />
+              <FieldSelect key={f.key} id={`raid-${f.key}-${t.key}`} label={f.label} value={f.key === 'dueField' ? (t.roles?.due ?? cfg?.dueField) : cfg?.[f.key]} fields={f.date ? dates : texts} optional onChange={(v) => apply(setDecisionField(draft, t.key, f.key, v))} />
             ))}
           </div>
         );

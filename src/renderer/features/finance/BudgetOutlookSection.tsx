@@ -232,7 +232,8 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
           Coût final estimé d’une ligne : la valeur saisie, sinon le montant
           commandé, sinon le montant du devis, sinon le montant prévu, et jamais
           moins que le montant payé. Le reste à faire est le reste à commander.
-          Chaque ligne compte pour l’année de sa date.
+          Chaque ligne compte pour l’année de son paiement prévu, sinon de sa
+          date.
         </HowComputed>
         <div className="finance-kpis">
           {kpis.map((k) => (

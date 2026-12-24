@@ -6,7 +6,9 @@
 .analyses-dessin-toggles p { margin: 0; flex-basis: 100%; }
 .analyses-dessin-figure { margin: 0; display: grid; gap: 8px; }
 .analyses-dessin-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper); }
-.analyses-dessin-img { display: block; max-width: none; height: auto; }
+.analyses-dessin-img { display: block; max-width: 100%; height: auto; }
+.analyses-dessin-img.is-full { max-width: none; }
+.analyses-dessin-figure > .btn { justify-self: start; }
 .analyses-dessin-plan { margin: 0; white-space: pre-wrap; font: inherit; font-size: var(--size-body); }
 .analyses-dessin-bars { display: grid; gap: 8px; }
 .analyses-dessin-grid td.analyses-dessin-cell { color: var(--analysis-cell-text); font-weight: var(--weight-strong); }

@@ -338,8 +338,8 @@ function emptySummary(state: FinanceConfigState): WorkloadSummary {
     ignoredCapacities: [],
     explanations: [
       state.issues.length
-        ? 'Le suivi de la charge est mal réglé dans la méthode : corrigez-le dans « Méthodes ».'
-        : 'La méthode de ce projet ne suit pas la charge.',
+        ? 'Le suivi de la charge est mal réglé dans la méthode : corrigez « Budget et charge » dans Méthodes, onglet « Modules ».'
+        : 'La méthode de ce projet ne suit pas la charge. Elle se règle dans Méthodes, onglet « Modules ».',
     ],
   };
 }

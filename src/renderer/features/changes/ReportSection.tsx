@@ -26,7 +26,7 @@ import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { days } from './format';
 import { loadDependencyLinks, loadReportedLinks, readFailed } from './load';
-import { budgetReportSetup, budgetTraces, envelopePreviewSentence, money, planningTraces } from './report-budget';
+import { budgetReportSetup, budgetTraces, envelopePreviewSentence, itemRefOf, money, planningTraces } from './report-budget';
 import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, planWarnings, undoReport, type ReportCall, type ReportData, type ReportOutcome, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
 export const REPORT_RULE_NOTE =
@@ -36,7 +36,7 @@ export const REPORT_LINKS_UNREAD = 'Les éléments concernés ou les traces des 
 export const REPORT_DEPS_UNREAD = 'Les dépendances n’ont pas pu être lues : le report n’est pas offert, les successeurs ne seraient pas repoussés.';
 export const REPORT_NONE = 'Aucune demande approuvée.';
 export const REPORT_ALREADY = (refs: readonly string[]) =>
-  `Déjà reportée (${refs.join(', ')}) : un second report est refusé tant que ces traces existent. Limite : deux postes peuvent reporter la même demande avant synchronisation.`;
+  `Déjà reportée (${refs.join(', ')}) : un seul report par demande.`;
 export const REPORT_REFUSAL: Record<ReportRefusal | 'no_calendar', string> = {
   not_approved: 'Demande non approuvée : rien à reporter.',
   unset: 'Impact sur le délai non réglé pour ce type : rien à reporter.',
@@ -165,8 +165,8 @@ export function ReportPreview({ preview, busy, onConfirm, onClose }: { preview: 
   );
 }
 
-/** `affects` : liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus). */
-export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; rows: readonly ChangeRow[]; affects: readonly Link[] | null | undefined }) {
+/** `affects` : liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus) ; `trashed` : éléments à la corbeille visés par une trace. */
+export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: ProjectContext; rows: readonly ChangeRow[]; affects: readonly Link[] | null | undefined; trashed?: readonly Item[] }) {
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === projectId);
@@ -198,6 +198,7 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
   const itemById = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   // Éléments déjà reportés, toujours du projet : absents, ils sont supprimés ou hors de la copie tenue sur ce poste.
   const refOf = (id: string) => itemById.get(id)?.ref ?? G.ABSENT_END;
+  const traceRefOf = itemRefOf(ctx.items, trashed, 'élément');
   const budgetKeys = budgetReportSetup(def).lineTypeKeys;
 
   const open = (change: ChangeRow) =>
@@ -308,14 +309,14 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
           {approved.map((row) => {
             const n = reportDays(true, row.delay);
             // Traces du planning seules : une trace vers une ligne budgétaire est celle du report au budget (étape 4).
-            const done = planningTraces(reported.data, row.id, ctx.items, budgetKeys);
+            const done = planningTraces(reported.data, row.id, [...ctx.items, ...trashed], budgetKeys);
             return (
               <li key={row.id} data-report={row.ref}>
                 <span className="ref">{row.ref}</span> {row.title} — {n.ok ? `+${days(n.days)}` : <span className="small muted">{REPORT_REFUSAL[n.status]}</span>}
                 {done.length > 0 && (
                   <span className="small muted" data-report-done>
                     {' '}
-                    {REPORT_ALREADY(done.map(refOf))}
+                    {REPORT_ALREADY(done.map(traceRefOf))}
                   </span>
                 )}
                 {n.ok && done.length === 0 && !blocked && (
@@ -373,7 +374,7 @@ export const MISSING_TEXT: Record<OptionMissing, string> = {
   cost_unset: 'impact sur le coût non réglé pour ce type',
   cost_unrated: 'impact sur le coût non chiffré',
   no_line_type: 'le budget de la méthode ne suit pas le prévu',
-  approver: 'personne qui approuve non désignée (« A » de la matrice RACI)',
+  approver: 'personne qui décide non désignée (« Qui décide » de la demande, ou « A » de la matrice RACI)',
   approver_unread: 'matrice RACI non lue : qui approuve n’est pas connu',
 };
 export const BUDGET_NOT_PLANNED = 'le budget de la méthode ne suit pas le prévu, rien ne serait reporté.';
@@ -384,6 +385,7 @@ export const NOTHING_MISSING = 'Rien : l’option peut être décidée.';
 export const NOTHING_MISSING_READONLY = 'Rien ne manque.';
 
 export function approverText(a: OptionApprover): string {
+  if (a.kind === 'decider') return a.name;
   if (a.kind === 'named') return `${a.names.join(', ')} (« A » de la matrice RACI)`;
   if (a.kind === 'none') return 'Aucun « A » à la matrice RACI pour cette demande.';
   if (a.kind === 'unread') return 'Matrice RACI non lue.';
@@ -577,12 +579,15 @@ export function OptionsCompareSection({
   ctx,
   rows,
   affects,
+  trashed = [],
   initial,
 }: {
   ctx: ProjectContext;
   rows: readonly ChangeRow[];
   /** Liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus). */
   affects: readonly Link[] | null | undefined;
+  /** Éléments à la corbeille visés par une trace. */
+  trashed?: readonly Item[];
   /** Options choisies à l'ouverture (par défaut : aucune). */
   initial?: readonly [string, string];
 }) {
@@ -607,7 +612,6 @@ export function OptionsCompareSection({
   const byId = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const rowById = new Map(rows.map((r) => [r.id, r]));
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;
-  const tracedRef = (id: string) => byId.get(id)?.ref ?? G.ABSENT_END;
   const stateOf = (id: string) => {
     const r = rowById.get(id);
     return r ? (findState(findWorkflow(def, r.typeKey), r.state)?.label ?? r.state ?? '(sans état)') : '';
@@ -652,8 +656,8 @@ export function OptionsCompareSection({
         onOpen={(id) => ctx.openItem(id)}
         writable={projectWritable(ctx.project, 'taches')}
         reported={(id) => ({
-          planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(tracedRef),
-          budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(tracedRef),
+          planning: planningTraces(reportedLinks.data, id, [...ctx.items, ...trashed], budgetKeys).map(itemRefOf(ctx.items, trashed, 'élément')),
+          budget: budgetTraces(reportedLinks.data, id, [...ctx.items, ...trashed], budgetKeys).map(itemRefOf(ctx.items, trashed)),
         })}
       />
     );

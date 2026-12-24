@@ -34,7 +34,7 @@ import { formatMoney, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage,
 import { countedAmounts } from '../finance/budget';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
 import { resolveProcurementConfig } from '../procurement/config';
-import { computeTransfers, invalidTransferText, negativePlannedText, plannedOf } from '../finance/budget-transfers';
+import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf } from '../finance/budget-transfers';
 import { isOpportunity, levelOf, resolveRisksConfig } from '../risks';
 
 /**
@@ -354,7 +354,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers:
   if (has.planned) {
     for (const m of ['committed', 'actual'] as const) {
       if (!has[m]) continue;
-      if (totals[m] > totals.planned) {
+      if (exceedsPlanned(totals[m], totals.planned)) {
         alerts.push({ level: 'danger', message: `Dépassement : le total ${MEASURE_FR[m]} (${money(totals[m])}) dépasse le total prévu (${money(totals.planned)}) de ${money(roundAmount(totals[m] - totals.planned))}.` });
       } else if (config.warningRatio !== undefined && totals.planned > 0 && totals[m] >= config.warningRatio * totals.planned) {
         alerts.push({ level: 'warning', message: `Seuil d’alerte atteint : le total ${MEASURE_FR[m]} (${money(totals[m])}) atteint ${Math.round((totals[m] / totals.planned) * 100)} % du prévu (seuil : ${Math.round(config.warningRatio * 100)} %).` });
@@ -437,7 +437,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       const due = roleDateOf(slot, i.fields, 'due');
       if (due !== null && due < today) overdue.push({ id: i.id, ref: i.ref, title: i.title, date: due });
       const t = slot?.type;
-      if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'date', 'due') });
+      if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'due', 'date') });
       if (t?.traits.includes('milestone')) {
         const d = roleDateOf(slot, i.fields, 'date', 'due', 'start');
         if (d !== null) {
@@ -470,12 +470,9 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     if (bc && category !== 'cancelled') {
       const { planned, initial } = plannedOf(bc, i.fields, moves.net.get(i.id));
       const { committed, actual } = countedAmounts(pieces?.[i.id], bc, { committed: numOf(i.fields, bc.committedField), actual: numOf(i.fields, bc.actualField) });
-      const overruns: BudgetMeasure[] = [];
-      if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
-      if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
       const paid = linePaidOverrun(bc, i.fields, committed, actual, slot?.type);
       const kind = paidOverrunAlertKind(paid);
-      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns, paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
+      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns: lineOverruns({ planned, committed, actual }), paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
     }
   }
   overdue.sort(byDateThenRef);

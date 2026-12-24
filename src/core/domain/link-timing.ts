@@ -254,14 +254,15 @@ export function dependencyGap(
 }
 
 /**
- * Un type est-il un jalon (0 jour, au soir de sa date) ? Trait « jalon », ou seule date (rôle `date`, sans début ni échéance). Même règle que le
+ * Un type est-il un jalon (0 jour, au soir de sa date) ? Trait « jalon », ou seule date (rôle `date`, sans début ni échéance ; une
+ * décision reste un jour même avec une date limite). Même règle que le
  * Gantt (`isMilestoneType` de `gantt-model.ts`, égalité vérifiée par `tests/unit/mandat-l1-dependances.test.ts`), lue ici par le portefeuille.
  */
 export function isMilestoneType(def: MethodDefinition, typeKey: string): boolean {
   const type = findType(def, typeKey);
   if (!type) return false;
   if (type.traits.includes('milestone')) return true;
-  return type.roles?.start === undefined && type.roles?.due === undefined && type.roles?.date !== undefined;
+  return type.roles?.start === undefined && (type.roles?.due === undefined || type.traits.includes('decision')) && type.roles?.date !== undefined;
 }
 
 /** Jalon dessiné comme un point dans la frise et son PDF : le trait « jalon » seul. Une réunion ou une décision datée, sans ce trait, reste une barre. */
