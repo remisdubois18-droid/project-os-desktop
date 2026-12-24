@@ -753,6 +753,21 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
 - Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
 - Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
+- Texte non enregistré : si l’application s’arrête, le texte d’un document, d’un tableau blanc ou d’un schéma est gardé. Vous le
+  reprenez à la réouverture. Une page Word s’enregistre par Ctrl + S sans quitter l’écriture.
+- Page Word : la ligne où vous écrivez reste toujours visible. Un refus d’enregistrer se lit juste au-dessus du bouton.
+  Abandonner son brouillon demande une confirmation.
+- Coller dans une page : listes, cases à cocher et cellules de plusieurs lignes gardent leur forme. Copier un passage verrouillé
+  donne son texte entier.
+- « Partir d’un fichier… » dit quand le fichier est vide ou trop gros, et quand les numéros d’une liste changent. Un fichier
+  OpenDocument écrit par LibreOffice garde son titre, ses cases, ses citations et son code.
+- Tableau blanc : avec les outils Flèche et Vote, les notes ne bougent plus. Une flèche se tire aussi d’un glisser. Un changement
+  fait pendant l’enregistrement reste à enregistrer.
+- Visas : la liste dit « 1 défavorable », en jaune. Un projet clos ou un document supprimé n’offre plus de bouton de visa et dit pourquoi.
+- Documents : la recherche ignore les accents et montre le bon passage. « 1 500,00 € » et « 1500 € » ne sont plus vus comme un écart.
+- Régénérer un document propose aussi les valeurs saisies dans Project OS. Une version dit si elle a été écrite ici ou fusionnée.
+- Modèles de documents : un total de la méthode se choisit comme donnée. Un modèle de compte rendu montre une réunion d’exemple.
+- Créer un livrable : la rubrique et les statuts portent les noms de votre méthode.
 - Documents : dans une page, ajoutez des images, colorez ou surlignez des mots, et alignez le texte. Une image se choisit, se colle
   ou se dépose. Le fichier Word, le PDF, la page web et l’OpenDocument les reprennent.
 - Documents : une page peut partir d’une page web ou d’un fichier OpenDocument, en plus de Markdown et du texte.

@@ -30,6 +30,7 @@ import type { FieldValue } from '../contracts/entities';
 import { KEY_PATTERN, type FieldDef } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
+import { writtenNumber } from '../domain/number-format';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Service interne de rendu (point 7 du contrat) */
@@ -257,6 +258,8 @@ export function minutesDataOf(detail: MeetingDetail, version: MinutesVersion, ex
 interface Resolved {
   text: string | null;
   reason: string | null;
+  /** Nombre sans sa présentation (voir `RenderCell`). */
+  bare?: string;
 }
 
 const value = (text: string | null | undefined, emptyReason = 'Donnée non renseignée'): Resolved => (text === null || text === undefined || text.trim() === '' ? { text: null, reason: emptyReason } : { text, reason: null });
@@ -277,7 +280,8 @@ export function resolveMinutesScalar(source: string, data: MinutesData): Resolve
     if (!readableMeetingField(f)) return { text: null, reason: 'Champ de type référence : jamais lu par un modèle de compte rendu' };
     const raw = data.meeting.fields[f.key];
     if (raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0)) return { text: null, reason: 'Donnée non renseignée' };
-    return value(f.type === 'number' && typeof raw === 'number' ? String(raw).replace('.', ',') : displayValue(f, raw as FieldValue));
+    if (f.type === 'number' && typeof raw === 'number') return { ...value(writtenNumber(f, raw)), bare: writtenNumber({ type: 'number' }, raw) };
+    return value(displayValue(f, raw as FieldValue));
   }
   switch (p.source) {
     case 'cr.version':
@@ -339,7 +343,7 @@ export function buildMinutesRenderModel(bindings: readonly Binding[], data: Minu
     const label = b.label || b.slot;
     if (b.kind === 'scalar') {
       const r = resolveMinutesScalar(b.source, data);
-      model.scalars[b.slot] = { text: r.text, label };
+      model.scalars[b.slot] = { text: r.text, label, ...(r.bare !== undefined ? { bare: r.bare } : {}) };
       if (r.text === null) missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? 'Valeur absente' });
       continue;
     }

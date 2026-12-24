@@ -25,6 +25,7 @@ import { Button, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { createDeliverable } from './create-deliverable-steps';
+import { deliverablePromise } from './deliverable-attach';
 import type { StepCall } from './example-model-steps';
 import { MOTS } from './mots-modeles';
 import { sectionToOpen, sheetGaps, sheetSectionAnchor, type SheetGap } from './sheet-gaps';
@@ -58,6 +59,7 @@ export function CreateDeliverableDialog({
   const toast = useToast();
   const docTypes = typesWithTrait(def, 'document');
   const [docTypeKey, setDocTypeKey] = useState(docTypes[0]?.key ?? '');
+  const promise = deliverablePromise(def, docTypeKey);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -172,13 +174,7 @@ export function CreateDeliverableDialog({
         Le livrable est préparé à partir du modèle fourni (rangé dans « Modèles de documents »), relié par le nom aux données du projet, puis généré. Une section sans donnée de même nom est
         laissée « à rédiger » dans le document et une valeur absente y est signalée, jamais inventée ; le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez
         comme nouvelle version.
-        {typesWithTrait(def, 'deliverable')[0] && (
-          <>
-            {' '}
-            Un élément « {typesWithTrait(def, 'deliverable')[0]!.label} » du même nom est aussi créé (ou retrouvé, s’il est encore ouvert) dans la rubrique «{' '}
-            {typesWithTrait(def, 'deliverable')[0]!.pluralLabel} » et relié au document : passer le document à « terminé » le valide pour le jalon.
-          </>
-        )}
+        {promise ? ` ${promise}` : null}
       </p>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">

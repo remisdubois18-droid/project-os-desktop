@@ -12,6 +12,7 @@ import type { MilestoneApprovalView, ProjectRoleAbsence, RoleAbsenceState } from
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from './dates';
 import { interpretMethod, type PointModel } from './method-reader';
+import { ofName } from './text';
 import { MAX_DATE, MAX_YEAR, MIN_DATE, MIN_YEAR } from './workdays';
 
 /** Attribution d'un rôle telle que la règle la lit (forme de `projects.role_assignments`). */
@@ -119,7 +120,7 @@ export function delegatesText(delegates: readonly { label: string; person: strin
  * à part. Texte neutre (j4b, question de j4a sur le genre) : « absence de … », jamais « absente ».
  */
 export function absenceLineText(a: ProjectRoleAbsence): string {
-  return `absence de ${a.holder.person} ${absencePeriodText(a)} — ${delegatesText(a.delegates)}`;
+  return `absence ${ofName(a.holder.person)} ${absencePeriodText(a)} — ${delegatesText(a.delegates)}`;
 }
 
 /** État d'une absence en toutes lettres, dit une seule fois devant la ligne. */
@@ -129,13 +130,13 @@ export function absenceStateText(a: ProjectRoleAbsence, state: RoleAbsenceState)
 
 /** Résumé de la ligne d'historique. */
 export function absenceHistoryText(roleLabel: string, a: ProjectRoleAbsence, kind: 'added' | 'withdrawn'): string {
-  const base = `Rôle « ${roleLabel} » : absence de ${a.holder.person} ${absencePeriodText(a)}`;
+  const base = `Rôle « ${roleLabel} » : absence ${ofName(a.holder.person)} ${absencePeriodText(a)}`;
   return kind === 'withdrawn' ? `${base} retirée` : base;
 }
 
 /** Note d'approbation d'un jalon réservé pendant l'absence du titulaire (texte neutre, j4b : « Absence de … du … au … »). */
 export function holderAbsenceText(h: NonNullable<MilestoneApprovalView['holderAbsence']>): string {
-  const start = `Absence de ${h.holder} ${absencePeriodText(h)} : `;
+  const start = `Absence ${ofName(h.holder)} ${absencePeriodText(h)} : `;
   // Délégataires de CE jalon : un autre jalon du même rôle peut en prévoir (la phrase ne parle donc pas du rôle).
   if (h.delegates.length === 0) return `${start}la méthode ne prévoit aucun délégataire pour ce jalon.`;
   const named = h.delegates.filter((d) => d.person !== null).map((d) => d.person!);

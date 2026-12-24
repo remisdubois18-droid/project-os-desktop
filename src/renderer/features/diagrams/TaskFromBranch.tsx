@@ -25,7 +25,8 @@ export interface TaskFromBranchProps {
   apply(op: OpResult, base?: DiagramModel): void;
   /** Modèle à jour, libellé en cours de saisie compris (`null` : libellé refusé, rien n'est fait). */
   current(): DiagramModel | null;
-  saved(model: DiagramModel, version: number): void;
+  /** `base` : modèle envoyé ; l'écran peut avoir changé depuis. */
+  saved(model: DiagramModel, version: number, base: DiagramModel): void;
   announce(message: string): void;
 }
 
@@ -56,7 +57,7 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
         return;
       }
       const result = rolledBack ? { ...got, item: null, linked: false, version: null, model: null } : got;
-      if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version);
+      if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version, base);
       else {
         // Sans lot seulement (jamais à l'écran) : tâche créée mais schéma non enregistré, la branche est reliée à l'écran.
         const link = unsavedLink(result, base, selectedId);
