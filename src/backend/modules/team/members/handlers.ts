@@ -29,18 +29,27 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     'team.close': () => after(entrance().close()),
     'team.sheetPrepare': (p) => members().sheets.prepare(p.password),
     'team.sheetConfirm': async (p) => {
-      if (members().sheets.replaces()) await members().sheets.requireFresh();
+      await members().sheets.requireUnused(members().sheets.cancelledBy('mine'));
       return after(members().sheets.confirm(p.mark));
     },
     'team.sheetCancel': async (p) => {
-      await members().sheets.requireFresh();
+      await members().sheets.requireUnused(members().sheets.cancelledBy({ sheetId: p.sheetId }));
       return after(members().sheets.cancel(p.sheetId, p.password));
     },
     'team.sheetUse': async (p) => after(await readable(() => members().rescue.begin({ words: p.passphrase, deviceLabel: p.deviceLabel, folderPath: placeText(p) }, AbortSignal.timeout(JOIN_MS)))),
     'team.sheetFinish': (p) => after(members().rescue.choose(p)),
     'team.answerRequest': (p) => after(entrance().answer(p.requestId, p.accept)),
     'team.setAdmin': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'admin', ...p })),
-    'team.removeMember': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'remove', ...p })),
-    'team.removeDevice': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'removeDevice', ...p })),
+    'team.removeMember': async (p) => {
+      const { sheets, membership } = members();
+      // Partir annule sa propre feuille ; retirer quelqu'un d'autre ne passe pas par elle.
+      if (p.memberId === membership.self()?.member_id) await sheets.requireUnused(sheets.cancelledBy('mine'));
+      return after(changeMember(ctx.requireSession(), ctx, { kind: 'remove', ...p }));
+    },
+    'team.removeDevice': async (p) => {
+      const { sheets } = members();
+      await sheets.requireUnused(sheets.cancelledBy({ deviceId: p.deviceId }));
+      return after(changeMember(ctx.requireSession(), ctx, { kind: 'removeDevice', ...p }));
+    },
   };
 }

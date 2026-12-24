@@ -38,7 +38,7 @@ class Poste extends TestPost {
         },
         adopt: (texte) => storeTeamPlace(settings, this.session.info.id, vues.get(texte)!(this.moi.team_id)),
         unfinished: () => null,
-        read: async () => true,
+        announced: async () => new Set<string>(),
         forget: () => storeTeamPlace(settings, this.session.info.id, null),
         soon: () => undefined,
         aside: async (work) => void (await work(this.transport(), AbortSignal.timeout(5_000)).catch(() => undefined)),

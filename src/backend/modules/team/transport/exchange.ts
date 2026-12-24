@@ -229,11 +229,16 @@ export class TeamExchange {
     return this.view();
   }
 
-  /** Un passage entier vient d'aboutir : ce que la place avait est lu ici. */
-  async readNow(): Promise<boolean> {
-    if (this.transport === null) return false;
-    const { problem, running } = await this.now();
-    return problem === null && !running;
+  /** Ordinateurs dont la place annonce maintenant un envoi à l'équipe, même pas encore lisible. `null` : elle ne répond pas. */
+  async announced(): Promise<ReadonlySet<string> | null> {
+    const { transport } = this;
+    if (transport === null) return null;
+    try {
+      const heads = await awayFromQueue(() => transport.heads(AbortSignal.any([this.stopped.signal, AbortSignal.timeout(EXCHANGE_TIMES.answerMs)])));
+      return new Set(heads.flatMap((head) => (head.scope === 'team' ? [head.deviceId] : [])));
+    } catch {
+      return null;
+    }
   }
 
   /** Avant la fermeture : un dernier dépôt, s'il reste quelque chose à envoyer et que rien ne dit que la place est en panne. */

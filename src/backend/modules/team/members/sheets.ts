@@ -51,19 +51,27 @@ export class Sheets {
     return { words, mark: recoveryMark(secret.signing.publicKey), printedAt, teamName: name, memberName: member.name };
   }
 
-  /** Une feuille de la personne est encore bonne : la suivante la remplacera. */
-  replaces(): boolean {
-    return this.team.sheets().some((d) => d.memberId === this.team.self()?.member_id);
+  /** Feuilles que ce geste annulerait : toutes celles de la personne, ou celles que cet ordinateur a inscrites. */
+  cancelledBy(what: { sheetId: string } | { deviceId: string } | 'mine'): string[] {
+    const sheets = this.team.sheets();
+    if (typeof what === 'object' && 'deviceId' in what) return this.team.sheetsAddedBy(what.deviceId);
+    const memberId = what === 'mine' ? this.team.self()?.member_id : sheets.find((d) => d.id === what.sheetId)?.memberId;
+    return sheets.flatMap((d) => (d.memberId === memberId ? [d.id] : []));
   }
-  /** Annuler une feuille qui vient de servir défait un retour : les nouvelles de l'équipe se lisent d'abord. */
-  async requireFresh(): Promise<void> {
-    this.inTeam();
-    if (!(await teamPort(this.s, 'places').read())) {
-      throw new PosError('CONFLICT', 'L’équipe ne répond pas : cette feuille a peut-être déjà servi. Réessayez quand l’échange aura repris. Rien n’a changé.', { reason: 'teamSilent' });
+  /** Annuler une feuille qui vient de servir déferait un retour : la place dit d'abord si l'une d'elles a déjà écrit. */
+  async requireUnused(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const announced = await teamPort(this.s, 'places').announced();
+    if (announced === null) {
+      throw new PosError('CONFLICT', 'L’équipe ne répond pas : la feuille de secours a peut-être déjà servi. Réessayez quand l’échange aura repris. Rien n’a changé.', { reason: 'teamSilent' });
+    }
+    if (ids.some((id) => announced.has(id))) {
+      teamPort(this.s, 'places').soon();
+      throw new PosError('CONFLICT', 'Une feuille de secours vient de servir : elle ne s’annule plus. Attendez le prochain échange, puis regardez la page « Équipe ». Rien n’a changé.', { reason: 'teamSheet' });
     }
   }
 
-  /** La personne tient sa feuille : elle entre dans l'équipe, et remplace la précédente dans le même geste. */
+  /** La personne tient sa feuille  /** La personne tient sa feuille : elle entre dans l'équipe, et remplace la précédente dans le même geste. */
   confirm(mark: string): void {
     this.s.tx(() => {
       const { self, member, name } = this.admin();

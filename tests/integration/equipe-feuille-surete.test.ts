@@ -289,3 +289,50 @@ it('un retour vu par un autre administrateur résiste à une annulation que l’
   // Une seule confirmation : rien ne se redit à chaque passage.
   expect(moi(ana).ops().flatMap((op) => (op.deviceId === soi(ana).device_id ? op.acts : [])).filter((act) => act.kind === 'device-remove' && act.deviceId === soi(bo).device_id)).toHaveLength(1);
 }, 60_000);
+
+it('le lot de la feuille est annoncé, mais pas encore lisible : elle ne s’annule déjà plus', async () => {
+  const { bo } = await projetPartage();
+  const feuille = await imprime(ana);
+  await tour(bo, ana);
+  const { id } = (await feuilleDe(ana))!;
+  const neuf = await revient(feuille, 'Neuf');
+  await neuf.echange();
+  await termine(neuf);
+  for (let i = 0; i < 2; i++) for (const o of [neuf, bo]) await passage(o);
+  const lots = join(dossier, '.project-os-equipe', id, 'team');
+  const cache = join(env.root, 'cache');
+  renameSync(lots, cache);
+  await expect(ana.call('team.sheetCancel', { sheetId: id })).rejects.toThrow(/vient de servir/);
+  renameSync(cache, lots);
+  for (let i = 0; i < 2; i++) for (const o of [ana, bo, neuf]) await passage(o);
+  expect(await postes(bo)).toEqual(['Poste Neuf']);
+}, 60_000);
+
+it('un collègue parti à un autre endroit n’empêche pas d’annuler, ni de remplacer', async () => {
+  const { bo } = await projetPartage();
+  await imprime(ana);
+  await tour(bo, ana);
+  const autre = join(env.root, 'autre');
+  cpSync(dossier, autre, { recursive: true });
+  await bo.call('team.movePlace', { folderPath: autre });
+  expect(JSON.stringify(((await ana.call('team.exchange')) as { problem: unknown }).problem)).toMatch(/à un autre endroit/);
+  await imprime(ana);
+  await ana.call('team.sheetCancel', { sheetId: (await feuilleDe(ana))!.id });
+  expect(await feuilleDe(ana)).toBeNull();
+}, 60_000);
+
+it('retirer l’ordinateur qui avait imprimé la feuille ne défait pas un retour déjà fait', async () => {
+  const { bo } = await projetPartage();
+  const grand = await ordinateur('Grand');
+  await admet(ana, grand, false, (await membre(ana)).id);
+  await tour(ana, bo, grand, ana);
+  const feuille = await imprime(grand);
+  await tour(bo, ana, grand);
+  const neuf = await revient(feuille, 'Neuf');
+  await neuf.echange();
+  await termine(neuf);
+  for (let i = 0; i < 2; i++) for (const o of [neuf, bo]) await passage(o);
+  await expect(ana.call('team.removeDevice', { deviceId: soi(grand).device_id })).rejects.toThrow(/vient de servir/);
+  for (let i = 0; i < 2; i++) for (const o of [ana, bo, neuf]) await passage(o);
+  expect(await postes(bo)).toEqual(['Poste Neuf']);
+}, 60_000);
