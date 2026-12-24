@@ -39,7 +39,7 @@ const TABLES_FIGEES = [
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_storage_accounts', 'connector_syncs',
-  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
+  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_openings', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
@@ -96,6 +96,8 @@ const TABLES_FIGEES = [
   'team_review_kept', 'team_review_read', 'team_review_redone',
   // D-618 : avis de l'équipe.
   'team_notices_seen',
+  // D-544 : taux d'un projet partagé, notes et taux fermés pour leurs lecteurs.
+  'resources_project_rates', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'team_shown_notes', 'team_drawn_keys',
 ];
 
 /**
@@ -167,6 +169,8 @@ const HORS_EXPORT: Record<string, string> = {
   team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
   team_review_redone: 'identifiant neuf d’une création refusée puis proposée à nouveau (D-537)',
   team_notices_seen: 'ce que la personne de ce poste a déjà vu des changements de l’équipe : des identifiants seulement (D-618)',
+  team_shown_notes: 'valeur fermée d’où vient la note montrée, ou note à fermer quand le coffre sera ouvert (D-544)',
+  team_drawn_keys: 'identifiants des clés tirées par ce poste, sans aucune clé (D-544)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -710,6 +714,23 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     unit: technique('unité de charge du taux'),
     updated_at: DATE,
   },
+  resources_project_rates: {
+    project_id: ID,
+    person_id: PERSONNE,
+    currency: technique('devise du taux (le montant et sa valeur fermée sont retirés)'),
+    unit: technique('unité de charge du taux'),
+    updated_at: DATE,
+    due_at: DATE,
+  },
+  sealed_keys: {
+    project_id: ID,
+    person_id: PERSONNE,
+    key_id: ID,
+    device_id: ID,
+    giver_id: ID,
+  },
+  sealed_notes: { item_id: ID, person_id: PERSONNE, day: DATE, project_id: ID },
+  sealed_rates: { project_id: ID, person_id: PERSONNE },
   survey_defs: {
     deleted_at: DATE,
     id: ID,

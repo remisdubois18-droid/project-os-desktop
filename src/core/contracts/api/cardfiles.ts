@@ -12,9 +12,11 @@
  * - chaque méthode d'écriture rend la liste à jour des pièces de la carte ; `cardfile.counts` rend le décompte par carte d'un projet.
  */
 import { z } from 'zod';
+import type { AttachmentRefusal } from '../../domain/team-files';
 import type { Timestamp } from '../entities';
 import { fileRefSchema } from '../capture';
 import { idSchema, type ModuleApi } from './common';
+import type { AwaitedState } from './documents-versions';
 
 /** État du fichier sur ce poste, relevé à chaque lecture (jamais stocké). */
 export type CardFileState = 'available' | 'modified' | 'missing' | 'inaccessible';
@@ -27,6 +29,9 @@ export interface CardFile {
   addedAt: Timestamp;
   addedBy: string;
   state: CardFileState;
+  /** D-538 : fichier que l'équipe n'a pas encore apporté, ou qui ne se pose pas ici. Absents sinon. */
+  awaited?: AwaitedState;
+  refused?: AttachmentRefusal;
   /** Le contenu joint est au magasin de ce poste (faux : la pièce n'est pas encore arrivée). */
   contentHere: boolean;
   /** Fichier à nom de programme (arrivé d'un autre poste) : jamais ouvert. */

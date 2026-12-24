@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { TeamChanges } from '../../src/backend/modules/team/changes/engine';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_FOLDER_CAUSES } from '../../src/backend/modules/team/transport/folder/causes';
@@ -54,6 +55,8 @@ async function admetDans(folderPath: string, qui: Ordinateur, projet: string) {
   await ouvre(projet, qui);
   await tour(ana, qui);
 }
+/** Portées que tous lisent : celle des administrateurs n'est que chez eux. */
+const communes = (changes: TeamChanges) => changes.register.scopes().filter(({ key }) => key !== 'admins');
 /** Tout est passé, et chacun montre la même chose, dans l'équipe et dans le projet. */
 async function pareils(...postes: Ordinateur[]) {
   await tour(...postes, ...postes);
@@ -62,7 +65,7 @@ async function pareils(...postes: Ordinateur[]) {
     const equipe = await o.equipe();
     return {
       equipe: [equipe.members.map((m) => [m.id, m.name, m.admin, m.devices.map((d) => d.id).sort()]).sort(), equipe.profiles.map((p) => [p.name, p.cells])],
-      portees: Object.fromEntries(changes.register.scopes().map(({ key, scope }) => [key, etat({ s: o.s, changes }, scope)])),
+      portees: Object.fromEntries(communes(changes).map(({ key, scope }) => [key, etat({ s: o.s, changes }, scope)])),
     };
   };
   const [premier, ...autres] = await Promise.all(postes.map(vu));
@@ -72,7 +75,7 @@ async function pareils(...postes: Ordinateur[]) {
 /** Le ménage de D-532, tel que chacun peut le faire une fois que tous ont tout reçu. */
 function menage(...postes: Ordinateur[]) {
   const recu = (o: Ordinateur) => teamChangesOf(o.s).received();
-  for (const o of postes) for (const { key } of teamChangesOf(o.s).register.scopes()) {
+  for (const o of postes) for (const { key } of communes(teamChangesOf(o.s))) {
     const others = postes.filter((x) => x !== o).map((x) => ({ deviceId: soi(x).device_id, received: recu(x)[key]!, made: recu(o)[key]?.[soi(x).device_id] ?? 0, teamMade: recu(o).team![soi(x).device_id] ?? 0 }));
     teamChangesOf(o.s).tidy(key, { deposited: 1e6, others });
   }

@@ -20,7 +20,8 @@ import { documentsShelvesHandlers } from './shelves';
 import type { DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
-import { documentsOnShares, examineChosen, markFile, markForOpening, type Documents } from './on-shares';
+import { openedDocumentsOf } from './opened';
+import { documentsOnShares, examineChosen, followCopies, markFile, markForOpening, type Documents } from './on-shares';
 import { onShares, withShareScopes } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { validateLinkedDeliverables } from './deliverable-validation';
@@ -28,7 +29,7 @@ import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal 
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { activeContentOf, activeContentOfReceived, openingZone } from './origin-mark';
-import { INTERNET_ZONE } from '../../util/zone-mark';
+import { INTERNET_ZONE, PROTECTED_ZONE_MIN } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { writeFileSync } from '../../util/fs';
 import { removeWorkDirectory } from '../../util/files';
@@ -280,7 +281,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       return (async () => {
         const recorded = await releveFirst(p.documentId);
         const last = recorded[recorded.length - 1];
-        if (last) throw await documents.nativeExternalConflict(p.baseVersion, last.version);
+        if (last) throw await documents.nativeExternalConflict(p.documentId, p.baseVersion, last.version);
         return documents.saveNativeVersion(p);
       })();
     },
@@ -432,18 +433,25 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // SEC-N17 (D-377) : marque « venu d'Internet » reposée sur le fichier confié au système (Windows), et contenu actif
     // (macros, liaisons) rendu pour que l'écran prévienne avant l'ouverture.
     'documents.pathToOpen': async (p) => {
-      const session = ctx.requireSession(), documents = d();
-      const target = await documents.pathToOpen(p.documentId, p.versionId);
+      const session = ctx.requireSession(), projectId = projectOfCall(session.db, { documentId: p.documentId });
+      const target = await d().pathToOpen(p.documentId, p.versionId);
+      if (!target.readOnly && projectId !== undefined) await openedDocumentsOf(session).opening(projectId, p.documentId);
       const activeContent = await onShares(session, () => activeContentOf(target.path));
       const path = await realFileToOpen(session.db, target.path);
       return { ...target, path, protectedView: await markForOpening(session, p.documentId, path), activeContent };
     },
+    'documents.opened': (p) => openedDocumentsOf(ctx.requireSession()).list(p.projectId),
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
       const s = ctx.requireSession();
-      const path = await realFileToOpen(s.db, placeNow(s.db, s.info.directory, p.path));
-      // Un modèle vient de la personne : ni marque ni avis. Le système ne l'ouvre que s'il est à sa place (`shell.openPath`).
-      if (p.received === false) return { path, protectedView: false, activeContent: [] };
+      const place = placeNow(s.db, s.info.directory, p.path);
+      const path = await realFileToOpen(s.db, place);
+      // Un modèle importé ici vient de la personne : ni marque ni avis. Reçu d'un collègue ou d'Internet, il est ouvert comme une pièce.
+      const template = await d().templateZoneAt(place);
+      if (template !== null) {
+        if (template < PROTECTED_ZONE_MIN) return { path, protectedView: false, activeContent: [] };
+        return { path, protectedView: await markFile(s, path, template), activeContent: await onShares(s, () => activeContentOf(path)) };
+      }
       if (path !== p.path) return { path, protectedView: await markFile(s, path, INTERNET_ZONE), activeContent: activeContentOfReceived(dirname(path), path) };
       const folders = projectFoldersOf(s.db);
       const own = folders?.containing(p.path) ?? null;
@@ -530,6 +538,7 @@ export const documentsModule: BackendModule = {
     return owned(
       { ids: [], files: originals.map((o) => o.rel), contents: originals.map((o) => o.sha256) },
       deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
+      deleteRowsWhere(db, 'document_openings', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_origin_marks', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_shelves', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
@@ -566,7 +575,7 @@ export const documentsModule: BackendModule = {
   replication: {
     replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : hors du fichier d'un projet ; une équipe l'échange (D-618, `team/changes/catalog.ts`).
-    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
+    stationTables: ['document_working_copies', 'document_openings', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
       {
         table: 'document_versions',
@@ -609,7 +618,7 @@ export const documentsModule: BackendModule = {
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);
-    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId) });
+    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId), followCopies: (projectId, refresh) => followCopies(session, projectId, refresh) });
     // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
     session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s));
   },

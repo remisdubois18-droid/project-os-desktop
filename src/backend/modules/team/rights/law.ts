@@ -8,7 +8,7 @@ import { BUILTIN_METHODS } from '../../../../core/methods/builtin';
 import type { TeamActOp, TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
 import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { judgeLot, refusalMessage, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
+import { judgeLot, memberNameKey, refusalMessage, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
 import { isGuarded, TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { viewpoint, type JudgedLot, type Reopened, type TeamChanges, type TeamLaw } from '../changes/engine';
@@ -24,6 +24,8 @@ const TEAM_REFUSALS: Readonly<Record<TeamRefusal, string>> = {
   project: 'Ce projet n’est plus partagé : rien n’a été enregistré.',
   access: refusalMessage({ code: 'noAccess' }),
 };
+
+const NOT_ADMIN = 'Vous n’êtes plus administrateur de l’équipe : cette ligne du portefeuille ne se change plus ici. Rien n’a été enregistré.';
 
 /** Actes qui n'écartent personne et ne changent aucun droit : aucun lot déjà jugé ne change de verdict. */
 const HARMLESS: ReadonlySet<TeamAct['kind']> = new Set(['open', 'member-add', 'device-add', 'key-turn']);
@@ -45,9 +47,9 @@ class RightsLaw implements TeamLaw {
     if (lot.rows.length === 0) return null;
     const { state } = this.here();
     const verdict = lotAuthor(state, refOf(lot.scope, lot.refs[0]!, lot));
-    if (!verdict.ok) return TEAM_REFUSALS[verdict.reason];
+    if (!verdict.ok) return lot.scope.kind === 'admins' && verdict.reason === 'access' ? NOT_ADMIN : TEAM_REFUSALS[verdict.reason];
     const refusal = judgeLot(lot, verdict.author, this.factsFor(lot, state));
-    return refusal && refusalMessage(refusal);
+    return refusal && refusalMessage(refusal, lot.scope.kind);
   }
 
   isOut(scope: TeamScope, ref: OpRef): boolean {
@@ -118,9 +120,21 @@ class RightsLaw implements TeamLaw {
       if (!births.has(id)) births.set(id, changes.catalog.byName.has(table) ? changes.birth(scope, table, key, lot) : null);
       return births.get(id)!;
     };
+    // Retirée puis admise de nouveau, une personne garde son nom sous une identité neuve : chez les administrateurs, elle redonne ce qu'elle avait fait.
+    // Son retrait, connu de ce lot, le date d'après tout ce que l'autre identité avait écrit : un homonyme ne récrit rien.
+    const isAuthor = (memberId: string): boolean => {
+      if (memberId === lot.memberId) return true;
+      if (lot.scope.kind !== 'admins') return false;
+      const [other, author] = [memberId, lot.memberId].map((id) => state.listMembers().find((m) => m.id === id));
+      if (!other?.removed || !author || memberNameKey(other.name) !== memberNameKey(author.name)) return false;
+      return changes.teamOps().some((op) => op.acts.some((act, i) => act.kind === 'member-remove' && act.memberId === memberId && !state.refusedActs.get(`${op.deviceId} ${op.seq}`)?.includes(i)) && (lot.teamSeen[op.deviceId] ?? 0) >= op.seq);
+    };
+    // Un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
+    const own = (deviceId: string): boolean => deviceId === lot.deviceId || (memberOf.get(deviceId) === lot.memberId && isKnownTo(state, lot, deviceId));
     return {
-      // Ou par un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
-      made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf].some(([deviceId, memberId]) => memberId === lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
+      made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf.keys()].some((deviceId) => isMadeBy(id, deviceId) && own(deviceId)),
+      ownDevice: own,
+      madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => isMadeBy(id, deviceId) && !isAuthor(memberId) && isKnownTo(state, lot, deviceId)),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
@@ -155,10 +169,7 @@ class RightsLaw implements TeamLaw {
     const seens = chosen && register.seensOf(scope, chosen);
     // Un lot qui tait un lot de l'équipe dont dépend ce choix ne se rejugerait pas avec lui : il n'a pas de méthode connue.
     if (!seens || Object.entries(seens.teamSeen).some(([deviceId, seq]) => (lot.teamSeen[deviceId] ?? 0) < seq)) return null;
-    // La sienne d'abord : une autre, datée d'avant, a pu lui arriver entre-temps.
-    const own = register.writes(TEAM, 'method_versions', id).find((w) => w.kind === 'insert' && w.deviceId === chosen.deviceId && w.stamp < chosen.stamp && w.seq <= (seens.teamSeen[w.deviceId] ?? 0));
-    const cell = own?.cells.find((c) => c.column === 'definition');
-    const definition = cell ? ('large' in cell ? register.text(cell.large) : cell.value) : this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], stamp: chosen.stamp, ...seens })?.definition;
+    const definition = this.changes.seenBy(TEAM, 'method_versions', [key, version], { scope: lot.scope, refs: [chosen], stamp: chosen.stamp, ...seens })?.definition;
     return typeof definition === 'string' ? this.factsOf(definition) : null;
   }
 

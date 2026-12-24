@@ -221,8 +221,21 @@ export interface ProjectTeamRights {
   /** Responsable du projet : tous les gestes, ceux du projet entier compris. */
   owner: boolean;
   rights: Readonly<Record<TeamRubric, TeamRight>>;
+  /** Le projet ne s'échange plus avec cet ordinateur : ce qui a été reçu y reste, en lecture (D-548). */
+  closed?: ClosedProject;
   /** Le projet lui est ouvert, ne serait-ce qu'en Lecture : elle peut commenter. Absent : son accès est retiré, ou elle n'est plus dans l'équipe. */
   comments?: true;
+}
+
+export interface ClosedProject {
+  /**
+   * `access` : accès retiré ; `left` : équipe quittée ; `device` : cet ordinateur en est sorti, la personne y est encore par un autre ; `waiting` : un
+   * administrateur doit répondre (entrée en cours, ou deux ordinateurs à départager).
+   */
+  why: 'access' | 'left' | 'device' | 'waiting';
+  at: string | null;
+  /** La copie se retire de cet ordinateur : ni un projet de la personne, ni un projet qui peut lui revenir d'un instant à l'autre. */
+  removable: boolean;
 }
 
 export interface ProjectSummary extends Project {

@@ -88,7 +88,7 @@ async function admet(par: Poste, qui: Poste, who: Parameters<TestPost['members']
 const nouveau = (name: string, admin = false) => ({ kind: 'new' as const, name, personId: null, admin });
 
 beforeEach(async () => {
-  Object.assign(EXCHANGE_TIMES, { openMs: 3_600_000, soonMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000 });
+  Object.assign(EXCHANGE_TIMES, { openMs: 3_600_000, soonMs: 3_600_000, againMs: 3_600_000, retryMs: 3_600_000, retryAtMostMs: 3_600_000 });
   env = testEnv();
   serveur = await new ServeurEssai().demarre();
   place = serveur.adresse();

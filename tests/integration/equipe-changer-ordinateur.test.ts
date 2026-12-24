@@ -116,31 +116,31 @@ it('seul administrateur, avec un seul ordinateur : l’équipe ne tient qu’à 
   expect(await seul()).toBe(false);
 });
 
-it('sorti par un autre ordinateur de la même personne : un administrateur le voit, le retire pour de bon, et ce qu’il avait envoyé revient', async () => {
+it('sorti par un autre ordinateur de la même personne : un administrateur rend son travail, et ce qu’il avait envoyé revient', async () => {
   const { bo, projet, fiche } = await projetPartage();
   const portable = await ordinateur('Portable');
   await admet(bo, portable, false, (await membre(bo)).id);
   await tour(ana, bo, portable);
-  const sortis = async (o: Ordinateur) => (await o.equipe()).members.map((m) => m.cutDevices.map((d) => d.label));
+  const sortis = async (o: Ordinateur) => (await o.equipe()).restorable.map((d) => d.label);
   const { membership } = teamMembersOf(portable.s, null as never);
   const recu = membership.receivedFrom(soi(bo).device_id);
   await renomme(bo, fiche, 'Dernier travail');
   await tour(bo, ana);
-  expect([await ana.fiches(projet), await sortis(ana)]).toEqual([['Dernier travail'], [[], []]]);
+  expect([await ana.fiches(projet), await sortis(ana)]).toEqual([['Dernier travail'], []]);
   // L'autre ordinateur ne dit que ce qu'il avait reçu : le dernier travail est écarté.
   portable.marque();
   portable.s.tx(() => membership.commit('essai', [{ kind: 'device-remove', deviceId: soi(bo).device_id, cut: recu }]));
   await tour(portable, ana, portable);
-  expect([await ana.fiches(projet), await sortis(ana), await sortis(portable)]).toEqual([['Écrire le cahier des charges'], [[], ['Poste Bo']], [[], []]]);
+  expect([await ana.fiches(projet), await sortis(ana), await sortis(portable)]).toEqual([['Écrire le cahier des charges'], ['Poste Bo'], []]);
   await ana.call('team.removeDevice', { deviceId: soi(bo).device_id });
-  expect([await ana.fiches(projet), await sortis(ana), (await ana.equipe()).members.find((m) => m.name === 'Bo')!.devices.map((d) => d.label)]).toEqual([['Dernier travail'], [[], []], ['Poste Portable']]);
+  expect([await ana.fiches(projet), await sortis(ana), (await ana.equipe()).members.find((m) => m.name === 'Bo')!.devices.map((d) => d.label)]).toEqual([['Dernier travail'], [], ['Poste Portable']]);
   await tour(ana, portable, ana);
-  expect([await portable.fiches(projet), await sortis(ana)]).toEqual([['Dernier travail'], [[], []]]);
+  expect([await portable.fiches(projet), await sortis(ana)]).toEqual([['Dernier travail'], []]);
 });
 
 it('ne se dit pas : son propre ordinateur, celui qu’on a quitté soi-même, ni deux ordinateurs à départager', async () => {
   const { bo, projet, fiche } = await projetPartage();
-  const sortis = async () => (await ana.equipe()).members.flatMap((m) => m.cutDevices);
+  const sortis = async () => (await ana.equipe()).restorable;
   const cy = await ordinateur('Cy');
   await admet(ana, cy);
   const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!.id;
@@ -179,7 +179,7 @@ it('retiré, puis une demande abandonnée : l’ordinateur reste celui qui a ét
   await bo.call('team.cancelJoin');
   expect(await bo.call('team.overview')).toMatchObject({ kind: 'removed', teamName: 'Équipe projets' });
   await enCommun(bo, 'ensuite');
-  await expect(ajoute(bo, projet, 'Refusé')).rejects.toThrow(/Lecture|retiré/);
+  await expect(ajoute(bo, projet, 'Refusé')).rejects.toThrow(/en lecture/);
   await admet(ana, bo);
   await tour(ana, bo);
   expect((await bo.equipe()).members.map((m) => m.name)).toEqual(['Ana', 'Bo']);

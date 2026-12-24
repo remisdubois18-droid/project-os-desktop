@@ -5,7 +5,7 @@
  * - SEC-R01 : un type non ouvrable est montré dans son dossier (annoncé), jamais confié au système ni refusé par un message qui
  *   renvoie à un bouton absent.
  * - SEC-N17 : une pièce reçue est préparée (marque, contenu actif) ; avec contenu actif, l'avis décide ; « Ne pas ouvrir »
- *   n'ouvre rien. Un modèle (`received: false`) est préparé sans marque ni avis.
+ *   n'ouvre rien. D'où vient un modèle, la partie locale le sait : l'écran ne le lui dit pas.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,12 +70,12 @@ describe('lot G3 : ouverture d’une pièce', () => {
     expect(S.asked).toBe(2);
   });
 
-  it('modèle (`received: false`) : préparé sans marque ni avis ; type non ouvrable montré dans son dossier', async () => {
-    expect(await openReceivedFile('/espace/files/documents/modeles/m.docx', { received: false })).toBe('opened');
+  it('modèle : la partie locale décide de la marque et de l’avis, l’écran ne lui dit rien ; type non ouvrable montré dans son dossier', async () => {
+    expect(await openReceivedFile('/espace/files/documents/modeles/m.docx')).toBe('opened');
     expect(methods()).toEqual(['documents.prepareFileOpen', 'shell.openPath']);
-    expect(S.calls[0]!.params).toMatchObject({ received: false });
+    expect(S.calls[0]!.params).toEqual({ path: '/espace/files/documents/modeles/m.docx' });
     S.calls = [];
-    expect(await openReceivedFile('/espace/files/documents/modeles/m.xml', { received: false })).toBe('shown');
+    expect(await openReceivedFile('/espace/files/documents/modeles/m.xml')).toBe('shown');
     expect(methods()).toEqual(['documents.prepareFileOpen', 'shell.showItemInFolder']);
   });
 });

@@ -301,6 +301,11 @@ export class TeamState {
     const restated = this.deviceRemovals.get(deviceId) ?? [];
     return own.some((c) => restated.length === 0 || Object.keys(c.cut).some((scope) => !restated.some((r) => r.cut[scope]))) || this.sharesToRestate(deviceId).length > 0;
   }
+  /** Un administrateur a déjà redit ce retrait pour ce projet : ce qui en reste écarté l'est à raison. */
+  isRestated(deviceId: string, project: TeamProjectScope): boolean {
+    const key = teamScopeKey(project);
+    return this.lastBack(deviceId, key) > 0 || (this.deviceRemovals.get(deviceId) ?? []).some((c) => c.cut[key]);
+  }
   /** Retraits de cet ordinateur par un autre de la même personne : leur lot, et ce qu'il cite, qu'on ne croit que d'un ordinateur encore là. */
   ownCutsOf(deviceId: string): { by: OpRef; cut: TeamCut }[] {
     return (this.ownRemovals.get(deviceId) ?? []).filter((c) => !c.self).map(({ by, cut }) => ({ by, cut: this.isDeviceOut(by.deviceId) ? {} : cut }));
@@ -315,6 +320,11 @@ export class TeamState {
     const down = [...this.fallen].flatMap(([key, { op, project, isBack }]) => (mine.includes(op) && !isBack && !stopped.has(key) ? [project] : []));
     return mine.some((op) => this.isOutByOwn(op)) ? [...down, ...this.listProjects().filter((project) => project.by === deviceId)] : down;
   }
+  /** Projets tombés avec un ordinateur qu'un autre de la même personne a retiré, qu'un administrateur peut encore rendre. */
+  fallenProjects(): TeamProjectScope[] {
+    const live = new Set(this.listProjects().map(teamScopeKey));
+    return [...this.ownRemovals.keys()].flatMap((id) => (this.isCutByOwn(id) ? this.sharesToRestate(id) : [])).filter((project) => !live.has(teamScopeKey(project)));
+  }
   listProfiles(): { id: string; name: string; cells: TeamProfileCells }[] {
     return [...this.profileChanges].flatMap(([id, changes]) => {
       const profile = latest(changes, null);
@@ -328,6 +338,13 @@ export class TeamState {
     const key = teamScopeKey(project);
     if (this.memberRemovals.has(memberId) || !latest(this.shares.get(key), false)) return { kind: 'none' };
     return this.settle(key, memberId, () => true);
+  }
+  /** Accès donné en dernier, que le partage soit arrêté ou non ; aucun pour un ordinateur ou une personne que l'équipe a retirés avant cet arrêt. */
+  lastAccessOf(project: TeamProjectScope, { memberId, deviceId }: { memberId: string; deviceId: string }): TeamAccess {
+    const removed = [...(this.memberRemovals.get(memberId) ?? []), ...(this.deviceRemovals.get(deviceId) ?? [])].filter((c) => !c.self).map((c) => c.stamp).sort()[0];
+    const share = [...(this.shares.get(teamScopeKey(project)) ?? [])].sort(byPlace).at(-1);
+    if (removed !== undefined && !(share?.value === false && share.stamp < removed)) return { kind: 'none' };
+    return this.settle(teamScopeKey(project), memberId, () => true);
   }
   /** Membres que connaissait l'auteur d'un lot, partis depuis ou non. */
   membersKnownBy({ teamSeen }: TeamOpRef): { id: string; name: string }[] {
@@ -602,7 +619,7 @@ export class TeamState {
     const knewItWasOut = (op: TeamActOp): boolean => origins(op).some((at) => limits.some((l) => l.target === at.deviceId && !isVoid(l) && applies(l.change, refOf(at)) && (knows(withOwn(op), l.change) || knows(withOwn(at), l.change))));
     for (const op of mine) {
       if (this.outOf(refOf(op), memberId) || knewItWasOut(op)) continue;
-      for (const act of op.acts) if (act.kind === 'device-remove' && own.has(act.deviceId)) limits.push({ by: op.deviceId, target: act.deviceId, op, act, change: changeOf(op, act, true as const, act.cut) });
+      for (const act of op.acts) if (act.kind === 'device-remove' && !act.notStolen && own.has(act.deviceId)) limits.push({ by: op.deviceId, target: act.deviceId, op, act, change: changeOf(op, act, true as const, act.cut) });
     }
     for (const limit of limits) {
       const { by, target, op, act, change } = limit;
@@ -771,6 +788,8 @@ export class TeamState {
       case 'device-remove': {
         const memberId = this.devices.get(act.deviceId)?.device.memberId;
         if (!(memberId === undefined ? admin : over(memberId))) return false;
+        // Encore inconnu ici, il a pu être inscrit par sa personne, lue après : ses inscriptions disent déjà si c'est l'auteur.
+        if (act.notStolen && memberId === undefined && (this.enrolments.get(act.deviceId) ?? [{ memberId: authorId }]).some((e) => e.memberId === authorId)) return false;
         push(this.deviceRemovals, act.deviceId, changeOf(op, act, true as const, act.cut));
         return true;
       }

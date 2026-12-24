@@ -120,6 +120,8 @@ export interface ReportFrozenPiece {
   title: string;
   /** Version courante du document à la création du point ; `null` : document sans version. */
   version: number | null;
+  /** Cette version, par son identifiant : son numéro peut changer dans une équipe (D-538). Absent : point plus ancien. */
+  versionId?: string | undefined;
 }
 
 /** Éditions diffusées d'un point au plus (tranche l3-4b, L3.8-e) : très au-delà de l'usage réel. */
@@ -416,7 +418,7 @@ const finite = z.number().finite();
 const count = z.number().int().nonnegative();
 const reason = z.strictObject({ status: z.literal('na'), reason: z.string().max(2000) });
 /** Pièce d'un point (tranches l3-4 et l3-4b) : même schéma pour les pièces figées et les pièces ajoutées après le point. */
-const pieceSchema = z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), version: z.number().int().nonnegative().nullable() });
+const pieceSchema = z.strictObject({ id: idSchema, ref: z.string().max(REPORT_REF_MAX), title: z.string().max(REPORT_TITLE_MAX), version: z.number().int().nonnegative().nullable(), versionId: idSchema.optional() });
 /** Mesure figée (tranche l3-4) : `ok` et ses valeurs, ou `na` et sa raison. */
 const frozenMeasure = <T extends z.ZodRawShape>(shape: T) => z.discriminatedUnion('status', [z.strictObject({ status: z.literal('ok'), ...shape }), reason]);
 export const reportFrozenSchema = z.strictObject({

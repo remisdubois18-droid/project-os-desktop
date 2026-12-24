@@ -9,6 +9,7 @@ import type { TeamInvitationView, TeamOverview, TeamRequestView } from '../../..
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamAct, TeamTransport } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
+import type { TeamActOp } from '../../../../core/team/acts';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { awayFromQueue } from '../../../shared/call-place';
@@ -19,7 +20,8 @@ import {
   type EntryAnswer, type EntryContents, type EntryOffer, type EntryRequest, type EntryStep,
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
-import { isOneDevice } from '../transport/folder/causes';
+import { lineOf } from '../rights/journal';
+import { eachApart } from '../transport/folder/causes';
 import { placeSchema, type Membership } from './membership';
 import { teamCards, teamPort } from './ports';
 import { forgetOnceKept, onceKept, quietTx } from './quiet';
@@ -153,6 +155,7 @@ export class Entrance {
       const request = JSON.parse(row.request!) as EntryRequest;
       const { device } = request;
       let keys: EntryAnswer['keys'] = [];
+      let signed: TeamActOp | undefined;
       if (accept) {
         if (!row.is_new && this.team.state()?.listMembers().find((m) => m.id === row.member_id)?.removed !== false) {
           throw new PosError('CONFLICT', 'Cette personne n’est plus dans l’équipe : son ordinateur ne peut pas être ajouté. Refusez la demande.', { reason: 'teamMemberGone' });
@@ -163,12 +166,13 @@ export class Entrance {
         const personId = this.team.state()!.listMembers().some((m) => !m.removed && m.personId === card) ? null : card;
         const add: TeamAct = { kind: 'member-add', member: { id: row.member_id, name: row.name, personId, admin: row.admin === 1 } };
         const { op } = this.team.commit('team.answerRequest', [...(row.is_new ? [add] : []), { kind: 'device-add', device }]);
+        signed = op;
         if (personId !== null) cards?.share(personId);
         keys = op.acts.flatMap((act) => (act.kind === 'key-turn' && act.scope.kind === 'team' ? [{ ...act, for: act.for.filter((w) => w.deviceId === device.id) }] : [])).filter((act) => act.for.length > 0);
       }
       const answer = signAnswer(this.signerOf(offer), offer, { request: digestOf(request), accepted: accept, keys });
       this.s.db.run(`UPDATE team_invitations SET status = 'answered', answer = ? WHERE id = ?`, JSON.stringify(answer), id);
-      this.tell(accept ? 'member_accept' : 'member_refuse', { name: row.name, device: device.label });
+      this.tell(accept ? 'member_accept' : 'member_refuse', { name: row.name, device: device.label }, signed);
     });
     teamPort(this.s, 'places').soon();
   }
@@ -368,17 +372,9 @@ export class Entrance {
     if (standing === 'out') this.s.tx(() => this.dropAll());
     // Une base copiée sur un autre ordinateur n'a pas à répondre à la place du premier ; coffre verrouillé : au passage suivant.
     else if (standing !== 'in' || this.team.identityState().state !== 'ready') return;
-    let held: { error: unknown } | null = null;
-    for (const row of this.s.db.all<InvitationRow>('SELECT * FROM team_invitations ORDER BY created_at, id')) {
-      try {
-        await this.passInvitation(row, transport, signal);
-      } catch (e) {
-        // Un fichier tenu ou illisible ne gêne que cette invitation ; une panne du dossier entier arrête tout.
-        if (!isOneDevice(e)) throw e;
-        held ??= { error: e };
-      }
-    }
-    if (held) throw held.error;
+    // Un fichier tenu ou illisible ne gêne que cette invitation.
+    const rows = this.s.db.all<InvitationRow>('SELECT * FROM team_invitations ORDER BY created_at, id');
+    await eachApart(rows.map((row) => () => this.passInvitation(row, transport, signal)));
   }
 
   private async passInvitation(row: InvitationRow, transport: TeamTransport, signal: AbortSignal): Promise<void> {
@@ -398,9 +394,8 @@ export class Entrance {
       });
       return;
     }
-    // Place perdue ou vidée (D-546) : ce qui y était déposé pour cette invitation y est remis, étape par étape.
+    await this.placeAgain(row, transport, signal);
     const offer = JSON.parse(row.offer) as EntryOffer;
-    if (row.placed !== null && !(await readEntry(transport, row.code, 'offer', (found) => found.commitment === offer.commitment, signal))) row.placed = null;
     if (row.placed === null) await this.place(row, 'offer', sealEntry(row.code, 'offer', offer), transport, signal);
     if (row.status === 'open') {
       const isRequest = ({ device }: EntryRequest) => isDeviceCard(offer.teamId, device) && device.memberId === row.member_id;
@@ -437,6 +432,23 @@ export class Entrance {
     if (row.placed === null || row.expires_at <= now || found.state !== 'ready' || found.identity.deviceId !== offer.by.id) return false;
     await transport.putBlob(entryRef(row.code, 'end'), sealEntry(row.code, 'end', signClosing(found.identity, 'end', offer)), signal);
     return true;
+  }
+  /**
+   * Un contenu déposé n'est plus là : une sauvegarde plus ancienne a été remise, ou l'équipe a changé de place. Il se redépose. Le tirage ne
+   * l'est que pour la demande à laquelle il a déjà servi.
+   */
+  private async placeAgain(row: InvitationRow, transport: TeamTransport, signal: AbortSignal): Promise<void> {
+    const { code, placed } = row;
+    if (placed === null) return;
+    const request = row.request === null ? null : digestOf(JSON.parse(row.request) as EntryRequest);
+    const steps: [EntryStep, EntryContents[EntryStep]][] = [['offer', JSON.parse(row.offer) as EntryOffer]];
+    if (request !== null && placed !== 'offer') steps.push(['reveal', { v: 1, nonce: row.nonce, request }]);
+    if (placed === 'answer') steps.push(['answer', JSON.parse(row.answer!) as EntryAnswer]);
+    for (const [step, content] of steps) {
+      const wanted = digestOf(content);
+      if ((await readEntry(transport, code, step, (found) => digestOf(found) === wanted, signal)) !== null) continue;
+      if (step !== 'reveal' || this.mayReveal(row, request!)) await transport.putBlob(entryRef(code, step), sealEntry(code, step, content), signal);
+    }
   }
   /**
    * Un tirage ne se dévoile que pour une demande. Le coffre s'en souvient, pas la base : restaurée, elle le dévoilerait pour une seconde demande, choisie
@@ -479,14 +491,22 @@ export class Entrance {
       await keep({ placed: true });
     }
     if (entry.words === null) {
-      const isDrawn = ({ nonce }: { nonce: string }): boolean => commitmentOf(nonce) === offer.commitment;
-      // D'abord celui qui répond à notre demande : quelqu'un qui a le code pourrait recopier le tirage pour une autre.
-      const isOurs = ({ request: digest }: { request: string }): boolean => digest === digestOf(request);
-      const reveal = (await readEntry(transport, code, 'reveal', (found) => isDrawn(found) && isOurs(found), signal)) ?? (await readEntry(transport, code, 'reveal', isDrawn, signal));
+      // Celui qui répond à notre demande, parmi tous : quelqu'un qui a le code pourrait recopier le tirage pour une autre. Une seule lecture : notre
+      // réponse, arrivée entre deux, passerait pour celle faite à un autre.
+      const seen = { other: false };
+      const isOurs = ({ nonce, request: to }: EntryContents['reveal']): boolean => {
+        if (commitmentOf(nonce) !== offer.commitment) return false;
+        seen.other ||= to !== digestOf(request);
+        return to === digestOf(request);
+      };
+      const reveal = await readEntry(transport, code, 'reveal', isOurs, signal);
       if (reveal) {
-        // La réponse à notre demande a pu arriver entre les deux lectures.
-        if (!isOurs(reveal)) return keep({ refused: TAKEN }, 'join_refused');
         await keep({ words: wordsOf(offer, request, reveal.nonce) }, 'join_words');
+      } else if (seen.other) {
+        return keep({ refused: TAKEN }, 'join_refused');
+      } else if ((await readEntry(transport, code, 'offer', (found) => digestOf(found) === digestOf(offer), signal)) !== null && !(await readEntry(transport, code, 'request', (found) => digestOf(found) === digestOf(request), signal))) {
+        // Perdue avant que l'équipe l'ait lue : une sauvegarde plus ancienne a été remise, ou l'équipe a changé de place.
+        await transport.putBlob(entryRef(code, 'request'), sealEntry(code, 'request', request), signal);
       }
     }
     const answer = await readEntry(transport, code, 'answer', (found) => isAnswerOf(offer, request, found), signal);
@@ -517,7 +537,9 @@ export class Entrance {
   }
 
   /** Trace au Journal de cet ordinateur, qui prévient aussi les écrans. Jamais un code ni une clé. */
-  tell(action: string, { name, device }: { name: string; device?: string }): void {
-    this.s.record({ projectId: null, entityKind: 'team', entityId: this.team.self()?.team_id ?? 'team', action, data: { summary: device === undefined ? name : `${name} (${device})` } });
+  tell(action: string, { name, device }: { name: string; device?: string }, op?: TeamActOp): void {
+    const summary = device === undefined ? name : `${name} (${device})`;
+    // `op` : le lot du geste. Ce que les autres en liront (`rights/journal.ts`) est ainsi déjà dit ici.
+    this.s.record({ projectId: null, entityKind: 'team', entityId: this.team.self()?.team_id ?? 'team', action, ...(op ? lineOf(op, summary) : { data: { summary } }) });
   }
 }

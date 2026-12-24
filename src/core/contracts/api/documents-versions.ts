@@ -108,6 +108,7 @@ export interface ApartVersionView {
   createdAt: Timestamp;
   /** Numéro de la dernière version que les deux ont en commun ; `null` : aucune. */
   common: number | null;
+  commonId: string | null;
 }
 
 /** D-288 (doc-h2, ajout) — provenance d'une version fusionnée : les deux versions de départ et leur version commune. */
@@ -133,6 +134,8 @@ export interface DocumentSummary {
   templateId: string | null;
   templateName: string | null;
   currentVersion: number | null;
+  /** Son identifiant : dans une équipe, son numéro peut changer (D-538). */
+  currentVersionId?: string;
   archived: boolean;
   workingCopy: WorkingCopyStatus;
   /**
@@ -162,6 +165,8 @@ export interface DocumentDetail extends DocumentSummary, WorkingCopyPlace {
    * est arrivée d'un autre poste depuis) : « Votre copie part de la version N ; la version M est arrivée. »
    */
   workingCopyBase?: { version: number; latestVersion: number };
+  /** D-538 : `missing` parce qu'aucune copie de travail n'a encore été faite sur cet ordinateur (document reçu), et non parce qu'elle a été supprimée. */
+  workingCopyNeverMade?: true;
 }
 
 export type DivergenceKind =

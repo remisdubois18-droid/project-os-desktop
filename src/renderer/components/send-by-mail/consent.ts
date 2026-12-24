@@ -23,7 +23,7 @@ export interface SmtpInput {
   body: string;
   /** Étape 2 : compte rendu publié joint (`minutes`) de la réunion `meetingId` ; mêmes champs pour les deux voies. */
   meetingId?: string;
-  minutes?: { version: number; format: 'docx' | 'html' };
+  minutes?: { version: number; minutesId?: string; format: 'docx' | 'html' };
   /** US-021 (D-353) : invitation iCalendar portée par le message (messagerie du projet seulement), jamais avec `minutes`. */
   invitation?: { start: string; end: string; timeZone: string; location?: string };
   /** D-588 : annulation de l'invitation de la réunion `meetingId` pour ces destinataires, jamais avec `invitation` ni `minutes`. */

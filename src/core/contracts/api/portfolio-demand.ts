@@ -79,6 +79,8 @@ export interface PortfolioRequest {
   status: RequestStatus;
   /** Projet créé à partir de la demande (`converted`). */
   projectId: Id | null;
+  /** Ce projet est sur cet ordinateur ; faux aussi sans projet. Une demande reçue d'un autre administrateur peut en citer un absent (D-543). */
+  projectHere: boolean;
   convertedAt: Timestamp | null;
   /** Notes par critère de priorité (actifs et mis de côté). */
   scores: Record<Id, number>;
@@ -101,6 +103,14 @@ export interface PortfolioRequests {
   criteria: PortfolioCriterion[];
   rules: string[];
 }
+
+/**
+ * Partage des demandes, programmes, essais et arbitrages dans une équipe (D-543) :
+ * - `admins` : partagés avec les administrateurs, dont la personne de cet ordinateur ;
+ * - `stopped` : elle ne l'est plus, et garde ici ce qu'elle avait ;
+ * - `none` : rien à dire. Un membre qui n'a jamais été administrateur n'apprend pas que d'autres en ont.
+ */
+export type PortfolioSharing = 'none' | 'admins' | 'stopped';
 
 /* ------------------------------------------------------------------ Programmes */
 
@@ -176,6 +186,9 @@ export interface ArbitrationSelection {
   outcome: SelectionOutcome;
 }
 
+/** Nom d'un projet cité, que rien ne nomme ici. */
+export const ABSENT_PROJECT = 'Projet absent de cet ordinateur';
+
 export interface PortfolioArbitration {
   id: Id;
   /** Référence lisible (`ARB-001`). */
@@ -184,7 +197,8 @@ export interface PortfolioArbitration {
   decidedOn: string;
   decision: string;
   rationale: string;
-  projects: { projectId: Id; name: string; note: string }[];
+  /** `here` : le projet est sur cet ordinateur ; sinon son nom est celui du jour de l'arbitrage, ou `ABSENT_PROJECT`. */
+  projects: { projectId: Id; name: string; note: string; here: boolean }[];
   inputs: ArbitrationInputs;
   createdAt: Timestamp;
   createdBy: string;
@@ -223,6 +237,8 @@ const requestFields = {
 export const portfolioDemandParams = {
   /** Demandes de l'espace (toutes), avec leurs notes, leur score et leurs décisions. */
   'portfolio.requests': noParams,
+  /** Avec qui les demandes et les arbitrages de cet ordinateur sont partagés (D-543). */
+  'portfolio.sharing': noParams,
   /** Crée une demande (statut « Reçue »). */
   'portfolio.createRequest': z.strictObject({
     ...requestFields,
@@ -330,6 +346,7 @@ export const portfolioDemandParams = {
 
 export interface PortfolioDemandResults {
   'portfolio.requests': PortfolioRequests;
+  'portfolio.sharing': PortfolioSharing;
   'portfolio.createRequest': PortfolioRequest;
   'portfolio.updateRequest': PortfolioRequest;
   'portfolio.setRequestScore': PortfolioRequest;

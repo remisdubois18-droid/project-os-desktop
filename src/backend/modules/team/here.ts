@@ -18,8 +18,10 @@ import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
 import { teamMembersOf } from './members/service';
+import { TeamJournal } from './rights/journal';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
+import { SealedValues } from './sealed/vault';
 import { startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
 import { storeTeamPlace, teamPlaceOf } from './transport/place';
 import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/places';
@@ -49,6 +51,7 @@ const reasonOf = (work: () => unknown): string | null => {
 interface Wired {
   book: TeamBook;
   membership: Membership;
+  sealed: SealedValues;
 }
 const wired = new WeakMap<WorkspaceSession, Wired>();
 
@@ -59,11 +62,15 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
   const early = new Membership(session, NO_VAULT, true);
   changes.useLaw(teamLawOf(session));
   changes.whenAway(() => early.standing() === 'out');
+  const reader = teamReader(session, early);
+  changes.forAdmin(() => {
+    const here = early.standing() === 'in' ? reader() : null;
+    return here !== null && here.state.listMembers().some((m) => m.id === here.memberId && m.admin && !m.removed);
+  });
+  provideTeam(session, reader);
   changes.whenReturning((writer) => (early.self()?.device_id ?? writer) !== writer);
-  const here = teamReader(session, early);
-  provideTeam(session, here);
   changes.forksFrom(() => {
-    const state = here()?.state;
+    const state = reader()?.state;
     return (scope, deviceId) => state?.forkedFrom(scope, deviceId) ?? null;
   });
   const people = teamPeople(session, changes);
@@ -119,6 +126,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
       unshare: (scope, acts) => {
         sign(acts);
         changes.unfollow(teamScopeKey(scope));
+        connected().sealed.sweep();
       },
     };
   };
@@ -167,8 +175,24 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let filesWait = 0;
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
+  const journal = new TeamJournal(session);
+  const sealed = new SealedValues(session, teamChangesOf(session), () => {
+    const found = membership.identityState();
+    return found.state === 'ready' ? found.identity : null;
+  }, (teamId, deviceId) => {
+    const found = readIdentity(ctx.secrets, teamId, deviceId);
+    return found.state === 'ready' ? found.identity : null;
+  });
+  teamChangesOf(session).useSealer(sealed);
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => (cards.pass(), nameProfile(), settleNotices(session, ctx)),
+    settled: () => {
+      cards.pass();
+      nameProfile();
+      sealed.pass();
+      journal.pass();
+      settleNotices(session, ctx);
+    },
+    left: () => sealed.sweep(),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
@@ -210,6 +234,6 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     lastSeenAt: (deviceId) => exchange().lastSeenAt(deviceId),
   };
   attachTeamPorts(session, { log: book, places, cards: memberCards(session, teamChangesOf(session)) });
-  wired.set(session, { book, membership });
+  wired.set(session, { book, membership, sealed });
   align();
 }

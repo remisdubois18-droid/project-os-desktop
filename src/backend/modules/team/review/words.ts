@@ -2,6 +2,7 @@
 
 import { MATRIX_DIRECTION_LABELS } from '../../../../core/analyses/model';
 import { MEETING_MODALITY_LABELS } from '../../../../core/contracts/api/meetings';
+import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../../core/contracts/api/portfolio-demand';
 import { CIRCUIT_STATE_LABELS } from '../../../../core/doc-reviews';
 import { CONSTRAINT_LABELS } from '../../../../core/domain/task-constraint';
 import { WEATHER_DISPLAY } from '../../../../core/reports/weather';
@@ -75,12 +76,22 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   milestone_decisions: 'Décision de jalon',
   people: 'Fiche d’un membre',
   people_cited: 'Personne citée dans le projet',
+  portfolio_arbitration_projects: 'Projet d’un arbitrage',
+  portfolio_arbitrations: 'Arbitrage',
   portfolio_criteria: 'Critère du portefeuille',
+  portfolio_programs: 'Programme',
+  portfolio_request_decisions: 'Décision sur une demande',
+  portfolio_request_scores: 'Note d’une demande',
+  portfolio_requests: 'Demande',
+  portfolio_selections: 'Essai de choix',
   progress_reports: 'Point d’avancement',
   project_baselines: 'Référence du planning',
   project_migrations: 'Changement de méthode',
   project_phases: 'Étape du projet',
   proposals: 'Proposition',
+  sealed_keys: 'Clé de lecture',
+  sealed_notes: 'Note d’un temps passé',
+  sealed_rates: 'Taux d’une personne',
   survey_defs: 'Sondage',
   survey_responses: 'Réponse à un sondage',
   timesheets_entries: 'Temps passé',
@@ -118,7 +129,18 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   meeting_agenda: { item_id: 'Fiche liée', outcome: 'Suite donnée' },
   meeting_minutes_drafts: { sections: 'Texte du compte rendu', speakers: 'Personnes qui parlent', day_items: 'Points de la journée' },
   method_versions: { status: 'État de la méthode' },
+  portfolio_arbitrations: { title: 'Intitulé', decided_on: 'Décidé le', decision: 'Décision', rationale: 'Motifs', inputs: 'Données d’entrée' },
+  portfolio_arbitration_projects: { note: 'Effet sur le projet' },
   portfolio_criteria: { weight: 'Poids', direction: 'Sens' },
+  portfolio_programs: { description: 'But', sponsor: 'Commanditaire', starts_on: 'Début', ends_on: 'Fin prévue', envelope: 'Enveloppe' },
+  portfolio_request_decisions: { outcome: 'Suite donnée', note: 'Justification' },
+  portfolio_request_scores: { score: 'Note (1 à 5)' },
+  portfolio_requests: {
+    title: 'Intitulé', requester: 'Demandeur', direction: 'Direction ou service', sponsor: 'Sponsor pressenti', need: 'Besoin exprimé', expected_result: 'Résultat attendu et bénéfices',
+    constraints: 'Contraintes connues', desired_date: 'Date souhaitée', urgency: 'Urgence', estimate: 'Première estimation', status: 'Statut', project_id: 'Projet', cost: 'Coût prévu',
+    load_days: 'Charge prévue (jours)', answer_due: 'Réponse promise pour le',
+  },
+  portfolio_selections: { budget: 'Budget', load_days: 'Jours disponibles', entries: 'Projets et demandes de l’essai' },
   progress_reports: { budget: 'Budget', annex: 'Annexe', deck: 'Présentation' },
   project_phases: { status: 'État de l’étape', planned_end: 'Date prévue' },
   proposals: { status: 'Réponse à la proposition', decision_note: 'Note de décision' },
@@ -218,6 +240,9 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   deprecation_reason: 'Motif de l’abandon',
   type_key: 'Type',
   sheet: 'Feuille',
+  owner: 'Responsable',
+  currency: 'Devise',
+  program_id: 'Programme',
 };
 /** `null` : pas de mot d'usage. */
 export const columnWord = (table: string, column: string): string | null => TABLE_COLUMN_WORDS[table]?.[column] ?? COLUMN_WORDS[column] ?? null;
@@ -236,6 +261,9 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'doc_review_reviewers.verdict': { favorable: 'Favorable', favorable_with_reserves: 'Favorable avec réserves', unfavorable: 'Défavorable' },
   'progress_reports.weather': Object.fromEntries(Object.entries(WEATHER_DISPLAY).map(([k, w]) => [k, w.label])),
   'portfolio_criteria.direction': MATRIX_DIRECTION_LABELS,
+  'portfolio_request_decisions.outcome': REQUEST_STATUS_LABELS,
+  'portfolio_requests.status': REQUEST_STATUS_LABELS,
+  'portfolio_requests.urgency': REQUEST_URGENCY_LABELS,
   'survey_defs.mode': SURVEY_MODE_LABELS,
   'survey_defs.state': SURVEY_STATE_LABELS,
   'flow_runs.status': { done: 'Fait', failed: 'En échec', capped: 'Arrêté : trop de passages' },

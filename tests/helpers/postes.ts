@@ -88,6 +88,13 @@ export async function ouvrirPoste(nom: string, law: TeamLaw = regles(), avant?: 
     fermer: () => env.cleanup(),
   };
 }
+/** Tout ce que ce poste a déjà fermé dans une portée. */
+export const fermesPar = (p: Poste, scope: string): Envoi[] =>
+  p.s.db.all<{ text: string; sha256: string }>('SELECT envelope AS text, sha256 FROM team_ops WHERE scope = ? AND device_id = ? AND envelope IS NOT NULL ORDER BY seq', scope, p.deviceId).map(({ text, sha256: sha }) => {
+    const { header, data } = JSON.parse(text) as { header: TeamHeader; data: TeamOp };
+    return { header, op: data, sha256: sha };
+  });
+
 /** Contenus à part déjà partis : tous les postes les trouvent. */
 const textes = new Map<string, string>();
 

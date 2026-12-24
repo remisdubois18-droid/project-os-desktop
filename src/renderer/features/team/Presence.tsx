@@ -4,8 +4,9 @@ import type { ItemFieldMarksContext } from '../types';
 import { call } from '../../api/client';
 import { Avatar } from '../../components/Avatar';
 import { ErrorBanner } from '../../components/ui';
+import { useOpenSheet } from '../../components/open-sheets';
 import { useRunner } from '../../components/use-runner';
-import { byPerson, keepPresence, useOpenSheet, usePresence } from './presence-store';
+import { byPerson, keepPresence, usePresence } from './presence-store';
 import { HIDDEN_NOTE, PRESENCE_LABEL, sheetLines, withPresent, type SheetLine } from './team-texts';
 
 /** « Bo modifie cette fiche en ce moment. » Rien quand personne d'autre ne l'a ouverte. */

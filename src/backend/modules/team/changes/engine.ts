@@ -4,19 +4,29 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
+import type { FieldValues } from '../../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../../core/contracts/method';
+import { applyFormulas } from '../../../../core/domain/expressions';
+import { applyFieldPatch } from '../../../../core/domain/fields';
+import { findType } from '../../../../core/domain/method-model';
+import { budgetToolFields } from '../../../../core/finance/budget-outlook';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
+import { foldText } from '../../../../core/domain/text';
 import type { TeamActOp } from '../../../../core/team/acts';
+import { SEALED_TABLES } from '../../../../core/team/sealed';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
 import { extendHeads, forkedDevices, isWellDated, knewOp, sawOp, type OpRef } from '../../../../core/team/merge';
 import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
-import { Arranger, type Place } from './arrange';
+import { teamHere } from '../rights/port';
+import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell, projectOwners } from './admin-scope';
+import { Arranger, NO_METHOD, type FieldReader, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import { doubtReceived } from '../files/provenance';
-import type { Catalog, Row } from './catalog';
+import type { Catalog, ExchangedTable, Row } from './catalog';
 import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
@@ -26,6 +36,7 @@ import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type Wa
 import { tidyScope, type ScopeReports } from './tidy';
 import { timesOf } from './time-rows';
 import { timeScopeOf } from './time-scope';
+import { keepTwinMethods, mendTwinMethods, type TwinPort } from './twin-methods';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
 export interface JudgedLot {
@@ -100,6 +111,8 @@ export interface AsideOp {
 type WrittenAs = Partial<Pick<AsideOp, 'method' | 'at' | 'seen'>> & {
   /** Listes incomplètes, dans un lot vide seulement. */
   upTo?: { seen: TeamSeen; teamSeen: TeamSeen };
+  /** Un geste que les droits refusent reste au registre, refusé ; ses lignes s'ajoutent ici, à remettre en accord. */
+  refused?: Place[];
 };
 
 const TEAM = 'team';
@@ -109,6 +122,24 @@ const NOBODY: Head = { seq: 0, sha256: null, stamp: '', seen: {}, teamSeen: {} }
 
 /** Empreinte des migrations appliquées ici (`TeamOp.schema`). */
 export const schemaOf = (db: WorkspaceSession['db']): string => sha256(JSON.stringify(db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
+/** Ferme, dans la transaction du geste, les notes des temps et les taux qu'il a changés (`sealed/vault.ts`). */
+export interface Sealer {
+  /** Avant de noter qui le projet cite. */
+  sealRates(): void;
+  /** Juste avant le relevé. */
+  sealNotes(touched: readonly { table: ExchangedTable; key: string; isNew: boolean }[]): void;
+  /**
+   * Le projet se partage ou se suit de nouveau. `fresh` : rien n'en a encore été échangé sous cette portée. `stoppedAt` : partagé de nouveau d'ici, le
+   * partage s'étant arrêté à cette date.
+   */
+  share(projectId: string, how: { fresh: boolean; stoppedAt: string | null }): void;
+  /** Note qu'un lot d'ici, refusé, portait fermée ; `null` : illisible, ou vide. */
+  noteIn(row: TeamRow, rows: readonly TeamRow[]): string | null;
+  /** Le projet se suit maintenant sous une autre portée : rien de fermé sous l'ancienne n'y vaut. */
+  moved(projectId: string): void;
+  /** Cet ordinateur quitte l'équipe. */
+  leave(): void;
+}
 
 export class TeamChanges {
   readonly register: Register;
@@ -133,16 +164,8 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => {
-      try {
-        const definition = s.methods.definition(method.key, method.version);
-        return (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
-      } catch (e) {
-        // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
-        if (PosError.is(e)) return () => [];
-        throw e;
-      }
-    }, (table, row, isMadeHere) => {
+    this.register.owners = () => projectOwners(this.teamOps(), teamHere(s)?.state ?? null);
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), () => this.mine(), (method) => this.readFields(method), (table, row, isMadeHere) => {
       doubtReceived(s.db, table, row);
       catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
     });
@@ -153,6 +176,11 @@ export class TeamChanges {
   whenAway(isAway: () => boolean): void {
     this.isAway = isAway;
   }
+  /** La personne de cet ordinateur administre-t-elle l'équipe ? */
+  forAdmin(isAdmin: () => boolean): void {
+    this.isAdmin = isAdmin;
+  }
+  private isAdmin: () => boolean = () => false;
   /** Ordinateur de retour, pas encore inscrit : ses lots gardent leur verdict jusqu'à `turnedOver`, pour que rien ne quitte l'écran entre-temps. */
   whenReturning(isReturning: (writer: string) => boolean): void {
     this.isReturning = isReturning;
@@ -191,6 +219,12 @@ export class TeamChanges {
     this.faulty.clear();
     this.law = law;
   }
+
+  /** Ce qui part fermé pour ses seuls lecteurs (D-544) ; absent tant que l'équipe n'est pas branchée au coffre. */
+  useSealer(sealer: Sealer): void {
+    this.sealer = sealer;
+  }
+  private sealer: Sealer | null = null;
 
   /* ---------------------------------------------------------------- Portées */
 
@@ -234,7 +268,9 @@ export class TeamChanges {
     this.s.tx(() => {
       this.commit();
       if (this.unsettled.length > 0) this.arranger.settle(this.unsettled.splice(0));
-      for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer']) this.s.db.run(`DELETE FROM ${t}`);
+      this.sealer?.leave();
+      for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer', 'resources_project_rates', 'team_shown_notes', 'team_drawn_keys', ...SEALED_TABLES]) this.s.db.run(`DELETE FROM ${t}`);
+      this.unsettled = [];
     });
     setIdMaker(null);
     this.capture.uninstall();
@@ -296,6 +332,75 @@ export class TeamChanges {
     });
   }
 
+  /**
+   * Partage avec les administrateurs ce que cet ordinateur a de demandes et d'arbitrages, et qu'ils n'ont pas : par qui le devient, une fois lu ce
+   * qu'ils ont déjà. Une ligne qui ne peut pas partir (saisie abîmée, ou reçue autrefois d'un autre) reste ici sans retenir les autres.
+   */
+  shareAdminData(): void {
+    this.s.tx(() => {
+      this.commit();
+      this.joinCriteria();
+      const captured = this.capture.whole({ kind: 'admins' });
+      const own = captured.find((c) => c.scope === ADMINS);
+      const fresh = own?.rows.filter((r) => !this.register.knows(ADMINS, r.table, keyText(r.key))) ?? [];
+      if (!own || fresh.length === 0) return;
+      const share = (rows: TeamRow[]): boolean => {
+        try {
+          this.s.tx(() => this.writeAll([{ scope: ADMINS, rows, files: filesOf(rows, own.files) }]));
+          return true;
+        } catch (e) {
+          if (!PosError.is(e)) throw e;
+          return false;
+        }
+      };
+      // Les critères que ces notes citent, d'abord.
+      this.writeAll(captured.filter((c) => c !== own));
+      if (share(fresh)) return;
+      // Une demande part avec ses notes et ses décisions, un arbitrage avec ses projets.
+      const families = new Map<string, TeamRow[]>();
+      for (const table of ADMIN_TABLES) {
+        for (const r of fresh.filter((x) => x.table === table)) {
+          const parent = r.cells.find((c) => c.column === 'request_id' || c.column === 'arbitration_id');
+          const root = String(parent && 'value' in parent ? parent.value : r.key[0]);
+          families.set(root, [...(families.get(root) ?? []), r]);
+        }
+      }
+      for (const rows of families.values()) share(rows);
+    });
+  }
+
+  /** Dit aux administrateurs les projets que cet ordinateur sait effacés pour de bon, et que leurs arbitrages citent encore. */
+  tellErasures(): void {
+    const { db } = this.s;
+    const mark = JSON.stringify([db.get('SELECT count(*) AS n FROM team_purged'), db.get("SELECT count(*) AS n, max(rowid) AS last FROM team_ops WHERE scope = 'admins'")]);
+    if (mark === this.erasuresTold) return;
+    const due = erasedProjects(db, () => this.register.owners()).filter((id) => isErasureToTell(db, id));
+    if (due.length > 0) this.s.tx(() => this.writeAll([{ scope: ADMINS, rows: due.map(erasedProjectRow), files: [] }]));
+    this.erasuresTold = mark;
+  }
+  private erasuresTold = '';
+
+  /**
+   * Un critère d'ici que l'équipe a déjà, de même nom et de même sens : ses notes passent au sien. Deux critères « Valeur » laisseraient sans score toutes
+   * les demandes, faute d'une note à chacun.
+   */
+  private joinCriteria(): void {
+    const { db } = this.s;
+    const all = db.all<{ id: string; name: string; direction: string }>('SELECT id, name, direction FROM portfolio_criteria WHERE archived_at IS NULL ORDER BY created_at, id');
+    const of = (c: { name: string; direction: string }): string => `${c.direction} ${foldText(c.name)}`;
+    const isTheirs = (id: string): boolean => this.register.knows(TEAM, 'portfolio_criteria', keyText([id]));
+    const theirs = new Map(all.filter((c) => isTheirs(c.id)).reverse().map((c) => [of(c), c.id]));
+    for (const c of all) {
+      const twin = theirs.get(of(c));
+      if (twin === undefined || isTheirs(c.id)) continue;
+      for (const table of ['portfolio_request_scores', 'portfolio_scores']) {
+        db.run(`UPDATE OR IGNORE ${table} SET criterion_id = ? WHERE criterion_id = ?`, twin, c.id);
+        db.run(`DELETE FROM ${table} WHERE criterion_id = ?`, c.id);
+      }
+      db.run('DELETE FROM portfolio_criteria WHERE id = ?', c.id);
+    }
+  }
+
   /** Fait entrer ces fiches de la liste d'ici dans celle de l'équipe ; rend leurs identifiants, dans le même ordre. */
   shareCards(people: readonly string[]): string[] {
     return this.s.tx(() => {
@@ -319,6 +424,17 @@ export class TeamChanges {
   isTeamCard(person: string): boolean {
     return isTeamCard(this.register, person);
   }
+  /** Date qu'aurait une saisie faite maintenant : après tout ce qui est reçu ici. */
+  stampNow(): string {
+    return formatHlc(tick(parseHlc(this.requireWriter().stamp), this.wallClock()));
+  }
+  /** Date de la valeur fermée montrée (D-544) ; `null` : aucune. */
+  sealedAt(scope: string, table: string, key: readonly (string | number)[]): string | null {
+    return foldRow(this.catalog.byName.get(table)!, this.register.writes(scope, table, keyText([...key])), this.register.text).since.get('sealed') ?? null;
+  }
+  noteIn(row: TeamRow, rows: readonly TeamRow[]): string | null {
+    return this.sealer?.noteIn(row, rows) ?? null;
+  }
   /** Rangement propre à ce poste : rien de ce que `fn` écrit ne part. */
   locally(fn: () => void): void {
     this.s.tx(() => {
@@ -336,6 +452,7 @@ export class TeamChanges {
       this.commit();
       this.s.projects.get(projectId);
       if (this.register.scopes().some((x) => x.project === projectId)) throw new PosError('CONFLICT', 'Ce projet est déjà partagé avec l’équipe.');
+      const stoppedAt = this.s.db.get<{ at: string | null }>('SELECT closed_at AS at FROM team_scopes WHERE scope = ?', teamScopeKey(time))?.at ?? null;
       this.openScope(scope);
       this.openScope(time);
       sign([{ kind: 'project-share', project: scope }, ...acts]);
@@ -344,6 +461,10 @@ export class TeamChanges {
       if (whole.some((w) => hasHugeNumber(w.rows))) throw new PosError('VALIDATION', 'Un élément de ce projet porte un numéro démesuré : les autres ne pourraient pas recevoir le projet. Supprimez cet élément définitivement, puis partagez.');
       this.writeAll(whole);
       this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
+      this.sealer?.share(projectId, { fresh: !this.s.db.get('SELECT 1 AS x FROM team_ops WHERE scope = ? LIMIT 1', teamScopeKey(time)), stoppedAt });
+      this.sealer?.sealRates();
+      this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
+      this.sealer?.sealNotes([]);
       this.capture.drain();
       this.writeAll(this.capture.whole(time, this.arranger.shown(teamScopeKey(time))));
     });
@@ -371,12 +492,15 @@ export class TeamChanges {
 
   /**
    * Suit de nouveau un projet dont le partage s'était arrêté, sous la même portée ou sous une neuve de la même personne. Faux : la copie d'ici a changé
-   * depuis, et ces saisies ne peuvent pas partir ; elle reste telle quelle.
+   * depuis, et ces saisies ne peuvent pas partir ; elle reste telle quelle. `since` : date de l'entrée dans l'équipe ; ce qui a changé ici pendant une
+   * absence ne part pas non plus. Reprise avec moins de droits : ce qui dépasse les nouveaux va dans « À vérifier », le reste part.
    */
-  resume(scope: TeamScope, before: TeamScope): boolean {
+  resume(scope: TeamScope, before: TeamScope, since: string, apart = false): boolean {
     const [key, old] = [teamScopeKey(scope), teamScopeKey(before)];
     if (scope.kind !== 'project' || before.kind !== 'project') return false;
     const [times, oldTimes] = [timeScopeOf(scope), timeScopeOf(before)];
+    const closed = this.register.closedAt(old);
+    const away = closed !== null && closed < since;
     try {
       this.s.tx(() => {
         this.commit();
@@ -384,6 +508,10 @@ export class TeamChanges {
         this.openScope(before);
         this.openScope(oldTimes);
         this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
+        this.sealer?.share(scope.id, { fresh: false, stoppedAt: null });
+        this.sealer?.sealRates();
+        this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, scope.id));
+        this.sealer?.sealNotes([]);
         this.capture.drain();
         const olds = [old, teamScopeKey(oldTimes)];
         const wholes = (): Captured[] => [before, oldTimes].flatMap((x) => this.capture.whole(x, this.arranger.shown(teamScopeKey(x))));
@@ -416,21 +544,26 @@ export class TeamChanges {
           const rows = c.rows.flatMap((r) => isOwn(c.scope, r));
           return rows.length > 0 ? [{ ...c, rows }] : [];
         });
+        // Ce qui a changé ici pendant une absence ne part pas non plus. Rien ne reste de cet essai : la date de la sortie est gardée.
+        if (changed.length > 0 && (key !== old || away)) throw new PosError('CONFLICT', 'La copie d’ici a changé depuis l’arrêt du partage.');
         if (key === old) {
-          this.writeAll(changed);
-          this.arrangeQuietly(() => this.arranger.settle([...places, ...erased]));
+          const refused: Place[] = [];
+          if (apart) for (const c of changed) for (const rows of tied(c.rows, scope.id)) this.writeAll([{ ...c, rows, files: filesOf(rows, c.files) }], { refused });
+          else this.writeAll(changed);
+          this.arrangeQuietly(() => this.arranger.settle([...places, ...erased, ...refused]));
         } else {
-          if (changed.length > 0) throw new PosError('CONFLICT', 'La copie d’ici a changé depuis l’arrêt du partage.');
           for (const x of olds) this.register.closeScope(x, this.s.now());
           this.openScope(scope);
           this.openScope(times);
+          this.sealer?.moved(scope.id);
+          this.capture.drain();
         }
       });
       this.afterErasing();
       return true;
     } catch (e) {
       if (!PosError.is(e)) throw e;
-      return false;
+      return !apart && e.code === 'FORBIDDEN' && this.resume(scope, before, since, true);
     }
   }
 
@@ -457,9 +590,54 @@ export class TeamChanges {
     const scopes = this.register.scopes();
     if (scopes.length === 0) return;
     const shared = new Set(scopes.flatMap((x) => x.project ?? []));
+    this.sealer?.sealRates();
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
-    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), scopes.some((x) => x.key === TEAM) && !this.isAway());
-    if (captured.length > 0) this.writeAll(captured);
+    this.sealer?.sealNotes(this.capture.touched());
+    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin() });
+    if (captured.length > 0) this.writeAll(this.followsTwin ? captured : captured.map((c) => this.withFormerlyComputed(c)));
+    // Une copie effacée ici : les arbitrages, eux, gardent le projet.
+    const kept = this.capture.stillCited.splice(0);
+    if (kept.length > 0) this.arrangeQuietly(() => this.arranger.settle(kept));
+  }
+
+  /** Le projet ne fait que retrouver sa méthode sous un autre nom court. */
+  private followsTwin = false;
+  /**
+   * Le projet change de méthode, et un champ n'y est plus calculé : la valeur montrée devient une saisie. Elle part, car le registre ne tient que la
+   * dernière valeur écrite, pas celle que chaque ordinateur calculait.
+   */
+  private withFormerlyComputed(c: Captured): Captured {
+    const at = c.rows.find((r) => r.table === 'projects' && r.kind === 'update' && r.cells.some((x) => x.column === 'method_key' || x.column === 'method_version'));
+    if (!at) return c;
+    const id = String(at.key[0]);
+    const before = foldRow(this.catalog.byName.get('projects')!, this.register.writes(c.scope, 'projects', keyText(at.key)), this.register.text).values;
+    const now = this.s.db.get<Row>('SELECT * FROM projects WHERE id = ?', id)!;
+    const [old, next] = [before, now].map((p) => this.readFields({ key: String(p.method_key), version: String(p.method_version) })) as [FieldReader, FieldReader];
+    const rows = new Map(c.rows.map((r) => [`${r.table} ${keyText(r.key)}`, r]));
+    const lost = (type: string | null): string[] => {
+      const still = new Set(next.computed(type, {}, '').names);
+      return old.computed(type, {}, '').names.filter((n) => !still.has(n));
+    };
+    const add = (table: string, row: Row, names: readonly string[]): void => {
+      if (names.length === 0) return;
+      const place = `${table} ${keyText([String(row.id)])}`;
+      const known = rows.get(place);
+      if (known && known.kind !== 'update') return;
+      const cells = known?.cells ?? [];
+      // Toute la colonne part déjà.
+      if (cells.some((x) => x.column === 'fields' && x.key === undefined)) return;
+      const fields = JSON.parse(String(row.fields)) as Record<string, unknown>;
+      const more = names.filter((n) => !cells.some((x) => x.column === 'fields' && x.key === n)).map((key): TeamCell => ({ column: 'fields', key, value: fields[key] === undefined ? null : JSON.stringify(fields[key]) }));
+      if (more.length > 0) rows.set(place, { table, key: [String(row.id)], kind: 'update', cells: [...cells, ...more] });
+    };
+    add('projects', now, lost(null));
+    const byType = new Map<string, string[]>();
+    for (const row of this.s.db.all<Row>('SELECT id, type_key, fields FROM items WHERE project_id = ? ORDER BY id', id)) {
+      const type = String(row.type_key);
+      if (!byType.has(type)) byType.set(type, lost(type));
+      add('items', row, byType.get(type)!);
+    }
+    return { ...c, rows: [...rows.values()] };
   }
 
   /** Une fiche citée pour la première fois dans un projet partagé prend, avant de partir, l'identifiant que l'équipe lui donnerait partout ; son nom part avec le projet. */
@@ -469,11 +647,11 @@ export class TeamChanges {
     if (changed.length > 0) this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
   }
 
-  private writeAll(captured: readonly Captured[]): void {
+  private writeAll(captured: readonly Captured[], as: WrittenAs = {}): void {
     const gestureId = newId();
     const places = this.asideTouchedBy(captured);
     for (const { scope, rows, files } of captured) {
-      places.push(...this.write(scope, rows, files, [], gestureId));
+      places.push(...this.write(scope, rows, files, [], gestureId, as));
       const known = this.s.db.get('SELECT 1 AS x FROM team_conflicts WHERE scope = ? LIMIT 1', scope) !== undefined;
       for (const r of rows) {
         const key = keyText(r.key);
@@ -482,6 +660,16 @@ export class TeamChanges {
     }
     // Rien de retiré ni de mis de côté : la base montre déjà ce que disent les écritures.
     if (places.length > 0) this.arranger.settle(places, false);
+  }
+
+  private readFields(method: { key: string; version: string }): FieldReader {
+    try {
+      return readerOf(this.s.methods.definition(method.key, method.version));
+    } catch (e) {
+      // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
+      if (PosError.is(e)) return NO_METHOD;
+      throw e;
+    }
   }
 
   /** Lignes mises de côté que ces changements peuvent rendre à la vue, ou modifier. */
@@ -570,7 +758,12 @@ export class TeamChanges {
     this.register.setStamp(formatHlc(clock));
     const lot = { scope: descriptor, refs, deviceId: writer.deviceId, memberId: writer.memberId, seen, teamSeen, stamp: first, rows: [...rows], acts: [...acts] };
     const refusal = this.requireLaw().judge(lot);
-    if (refusal !== null) throw new PosError('FORBIDDEN', refusal);
+    if (refusal !== null) {
+      if (!as.refused) throw new PosError('FORBIDDEN', refusal);
+      for (const r of refs) this.register.setVerdict(scope, r, 'refused', `rights:${refusal}`);
+      as.refused.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
+      return [];
+    }
     const places = this.notePurges(scope, refs, gestureId, first, rows);
     if (scope === TEAM) places.push(...this.afterTeam(lot));
     return places;
@@ -761,11 +954,11 @@ export class TeamChanges {
     return [...out.values()];
   }
 
-  /** Textes longs présents ici, cités par des lots d'autres ordinateurs déjà jugés. */
-  receivedTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
+  /** Textes longs présents ici, cités par des lots déjà jugés : ceux des autres, et ceux d'ici une fois fermés. */
+  citedTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
     const out: { scope: string; deviceId: string; seq: number; sha256: string }[] = [];
     for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>(
-      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND r.device_id <> ? AND r.cells LIKE '%\"large\"%'",
+      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND (r.device_id <> ? OR o.sha256 IS NOT NULL) AND r.cells LIKE '%\"large\"%'",
       this.register.writer()?.deviceId ?? '',
     )) {
       for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && this.register.hasText(c.large)) out.push({ scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
@@ -776,6 +969,13 @@ export class TeamChanges {
   /** Juge et montre une partie de ce qui attend, en une transaction ; vrai : il en reste peut-être. Sans effet pendant un geste en plusieurs étapes. */
   advance(): boolean {
     if (this.s.inBatch || this.s.isClosed || !this.law || !this.s.db.get("SELECT 1 AS x FROM team_ops WHERE state = 'waiting' LIMIT 1")) return false;
+    if (this.isAway()) return this.judgeWaiting();
+    keepTwinMethods(this.twins());
+    const moved = this.judgeWaiting();
+    if (moved) mendTwinMethods(this.twins());
+    return moved;
+  }
+  private judgeWaiting(): boolean {
     try {
       const moved = this.judgeSome(CHUNK_ROWS);
       // Un autre ordinateur a avancé : la cause est peut-être levée.
@@ -799,6 +999,34 @@ export class TeamChanges {
     }
     if (moved) this.faulty.clear();
     return moved;
+  }
+
+  private twins(): TwinPort {
+    return {
+      s: this.s,
+      catalog: this.catalog,
+      register: this.register,
+      chosenBy: (scope, project, method) => {
+        const writes = this.register.writes(scope, 'projects', keyText([project]));
+        const at = foldRow(this.catalog.byName.get('projects')!, writes, this.register.text).since.get('method_version');
+        const lot = writes.find((w) => w.stamp === at);
+        const seens = lot && this.register.seensOf(scope, lot);
+        const of = this.register.scopes().find((x) => x.key === scope)?.scope;
+        return seens && of ? this.seenBy(TEAM, 'method_versions', keyValues(method), { scope: of, refs: [lot], stamp: lot.stamp, ...seens }) : null;
+      },
+      locally: (fn) => this.locally(fn),
+      share: (fn) => {
+        this.followsTwin = true;
+        try {
+          this.s.tx(fn);
+        } catch (e) {
+          // Un projet que la personne d'ici ne dirige pas : une autre s'en charge, et ses valeurs restent au registre.
+          if (!PosError.is(e)) throw e;
+        } finally {
+          this.followsTwin = false;
+        }
+      },
+    };
   }
 
   private examined = false;
@@ -1126,8 +1354,8 @@ export class TeamChanges {
     }
     // Un texte long est à part : la ligne ne dit pas ce qu'il cite.
     for (const t of this.catalog.tables) {
-      if (t.scrubbed.length === 0) continue;
-      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = ? AND (instr(cells, ?) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
+      if (scope === ADMINS ? t.scope !== 'admins' : t.scrubbed.length === 0) continue;
+      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ?1 AND tbl = ?2 AND (instr(cells, ?3) > 0 OR instr(key, ?3) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
       for (const key of keys) out.push({ scope, table: t.name, key });
     }
     return out;
@@ -1173,6 +1401,21 @@ export class TeamChanges {
   }
 }
 
+/** Avec les champs que l'outil Budget ajoute, comme à l'enregistrement d'une fiche. */
+const readerOf = (definition: MethodDefinition): FieldReader => ({
+  unknown: (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null,
+  computed: (typeKey, values, title) => {
+    const type = typeKey === null ? undefined : findType(definition, typeKey);
+    const defs = typeKey === null ? definition.projectFields : [...(type?.fields ?? []), ...budgetToolFields(definition, typeKey)];
+    const names = defs.flatMap((d) => (d.formula ? [d.key] : []));
+    const now = applyFormulas(defs, values as FieldValues, title);
+    // Deux dates justes chacune de son côté peuvent donner une durée hors de ses bornes : vide, elle laisse la fiche se lire et se corriger.
+    const wrong = new Set(applyFieldPatch(defs, {}, now).issues.map((i) => (i.path ?? '').slice('fields.'.length)));
+    for (const n of names) if (wrong.has(n)) delete now[n];
+    return { names, values: now };
+  },
+});
+
 /** Ce que l'auteur d'un geste avait reçu dans une portée : la sienne, ou l'équipe. */
 export const viewpoint = (scope: string, lot: Viewed): OpRef & { seen: TeamSeen; stamp: string } => (scope === teamScopeKey(lot.scope) ? { ...lot.refs[0]!, seen: lot.seen, stamp: lot.stamp } : { deviceId: '', seq: 0, seen: lot.teamSeen, stamp: lot.stamp });
 const atLeast = (now: TeamSeen, before: TeamSeen): TeamSeen => ({ ...now, ...Object.fromEntries(Object.entries(before).filter(([deviceId, seq]) => seq > (now[deviceId] ?? 0))) });
@@ -1196,3 +1439,27 @@ const filesOf = (rows: readonly TeamRow[], files: TeamOp['files']): TeamOp['file
   const cited = new Set(rows.flatMap((r) => r.cells.map((c) => ('large' in c ? c.large : c.value))));
   return files.filter((f) => cited.has(f.sha256));
 };
+
+/**
+ * Les lignes qui se citent restent ensemble, une fiche et ce qui en dépend ; dans leur ordre. Le projet, que tout cite, ne lie que ses propres
+ * événements ; avec lui, les effacements et leur trace, et l'événement dont la fiche n'est pas là. Un événement accepté seul dirait un geste refusé.
+ */
+function tied(rows: readonly TeamRow[], projectId: string): TeamRow[][] {
+  const groups: { ids: Set<string>; rows: { at: number; row: TeamRow }[] }[] = [];
+  const own = new Set(rows.flatMap((r) => r.key.filter((k) => typeof k === 'string' && k !== projectId)).map(String));
+  // Une fiche peut aussi être citée dans un texte structuré.
+  const cited = (v: unknown): string[] => (typeof v !== 'string' ? [] : own.has(v) ? [v] : /^[[{]/.test(v) ? v.split(/[^\w-]+/).filter((x) => own.has(x)) : []);
+  const known = new Set(rows.flatMap((r) => (r.table === 'events' ? [] : r.key.map(String))));
+  rows.forEach((row, at) => {
+    const ids = new Set([...row.key, ...row.cells.map((c) => ('large' in c ? null : c.value))].flatMap(cited));
+    if (row.table === 'projects' || row.table === 'trash_purges' || row.kind === 'purge' || (row.table === 'events' && ![...ids].some((id) => known.has(id)))) ids.add(projectId);
+    const mine = { ids, rows: [{ at, row }] };
+    for (const g of groups.filter((x) => [...ids].some((id) => x.ids.has(id)))) {
+      for (const id of g.ids) ids.add(id);
+      mine.rows.push(...g.rows);
+      groups.splice(groups.indexOf(g), 1);
+    }
+    groups.push(mine);
+  });
+  return groups.map((g) => g.rows.sort((a, b) => a.at - b.at)).sort((a, b) => a[0]!.at - b[0]!.at).map((g) => g.map((x) => x.row));
+}

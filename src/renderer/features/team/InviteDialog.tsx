@@ -172,7 +172,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
               <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
               <span>
                 Administrateur de l’équipe
-                <span className="hint team-check-hint">Peut inviter, retirer une personne et changer les profils.</span>
+                <span className="hint team-check-hint">Peut inviter, retirer une personne et changer les profils. Partage les demandes et les arbitrages du portefeuille.</span>
               </span>
             </label>
             <p className="muted small">Cette personne ne verra aucun projet avant que vous lui en ouvriez un. Dès son entrée, vous pourrez en ouvrir plusieurs en une fois.</p>

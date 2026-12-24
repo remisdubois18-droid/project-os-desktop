@@ -1,5 +1,5 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
-import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamOverview, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamFilesLeft, TeamMemberView, TeamOverview, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
@@ -9,9 +9,23 @@ import type { PresentPerson } from './presence-store';
 
 export const TEAM_SECTION_KEY = 'team';
 export const TEAM_SECTION_LABEL = 'Équipe';
-export const ADMIN_CAN = 'Un administrateur peut inviter, retirer une personne et changer les profils.';
+export const ADMIN_CAN = 'Un administrateur peut inviter, retirer une personne et changer les profils. Les administrateurs partagent entre eux les demandes et les arbitrages du portefeuille.';
 /** À dire à chaque retrait : les droits n'effacent pas ce qui est déjà arrivé. */
 export const KEEPS_RECEIVED = 'Ce qui a déjà été reçu reste sur ses ordinateurs.';
+
+const backText = (projects: readonly string[]): string => {
+  const names = projects.map((name) => `« ${name} »`).join(', ');
+  return projects.length === 1 ? `Le projet ${names} retrouve` : `Les projets ${names} retrouvent`;
+};
+/** Avant de rendre le travail d'un ordinateur retiré trop tôt. */
+export const restoreText = (person: string, projects: readonly string[]): string =>
+  `${backText(projects)} ce qui y a été fait sur cet ordinateur avant son retrait. L’ordinateur, lui, reste hors de l’équipe. Demandez d’abord de vive voix à ${person} : si l’ordinateur a été volé, ce travail peut venir du voleur.`;
+/** La question d'un poste qui ne sait pas ce qui a été écrit après le retrait, et ce qu'entraîne chaque réponse. */
+export const lateRestoreText = (person: string, projects: readonly string[]) => ({
+  intro: `Votre ordinateur a appris ce retrait en retard : il ne distingue pas ce qui a été fait avant et après. Demandez de vive voix à ${person} avant de répondre.`,
+  lost: { label: 'Oui, ou je ne sais pas', effect: 'Rien ne change. Un autre administrateur, à jour au moment du retrait, peut rendre le travail sans risque.' },
+  safe: { label: 'Non, ni perdu ni volé', effect: `${backText(projects)} tout ce qui a déjà été reçu ici de cet ordinateur. Lui reste hors de l’équipe.` },
+});
 
 const MINUTE = 60_000;
 
@@ -52,16 +66,34 @@ export const problemTitle = (kind: TeamProblemKind, place: TeamExchangeView['pla
 
 const records = (n: number): string => plural(n, 'modification', 'modifications');
 
+/** Fichiers qui restent, au dernier passage. Un gros fichier voyage en plusieurs fois : c'est ordinaire, et l'écran le dit. */
+function filesLine({ toSend, toReceive, expected }: TeamFilesLeft): { title: string; detail: string } {
+  const files = (n: number) => plural(n, 'fichier', 'fichiers');
+  const awaited = `${files(expected)} ${expected > 1 ? 'attendus' : 'attendu'} d’un autre ordinateur`;
+  if (toSend + toReceive === 0) {
+    const detail =
+      expected > 1
+        ? 'Aucun ordinateur de l’équipe ne les a encore envoyés en entier. S’ils tardent, demandez aux personnes qui les ont ajoutés d’ouvrir Project OS, ou de les ajouter de nouveau.'
+        : 'Aucun ordinateur de l’équipe ne l’a encore envoyé en entier. S’il tarde, demandez à la personne qui l’a ajouté d’ouvrir Project OS, ou de l’ajouter de nouveau.';
+    return { title: awaited, detail };
+  }
+  const moving = [...(toSend > 0 ? [`${files(toSend)} à envoyer`] : []), ...(toReceive > 0 ? [`${toSend > 0 ? toReceive : files(toReceive)} à recevoir`] : [])].join(', ');
+  return { title: moving, detail: `Un gros fichier voyage en plusieurs fois, sans rien à faire.${expected > 0 ? ` Aussi ${awaited}.` : ''}` };
+}
+
 export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): ExchangeSummary {
   const last = e.lastOkAt === null ? (e.problem ? 'Aucun échange réussi pour le moment.' : 'Premier échange en cours.') : `Dernier échange ${agoText(e.lastOkAt, now)}.`;
   if (e.problem) {
     const kept = e.toSend > 0 ? ` ${records(e.toSend)} à envoyer, ${e.toSend > 1 ? 'gardées' : 'gardée'} ici en attendant.` : '';
     return { tone: 'problem', title: problemTitle(e.problem.kind, e.place), detail: `${e.problem.message}${kept} ${last}` };
   }
-  if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: last };
-  if (e.toSend > 0) return { tone: 'busy', title: `${records(e.toSend)} à envoyer`, detail: last };
-  if (e.waiting > 0) return { tone: 'busy', title: `${records(e.waiting)} en attente`, detail: `Il manque l’envoi d’un autre ordinateur. ${last}` };
+  const files = e.files ? filesLine(e.files) : null;
+  const also = files ? `${files.title}. ` : '';
+  if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: `${also}${last}` };
+  if (e.toSend > 0) return { tone: 'busy', title: `${records(e.toSend)} à envoyer`, detail: `${also}${last}` };
+  if (e.waiting > 0) return { tone: 'busy', title: `${records(e.waiting)} en attente`, detail: `Il manque l’envoi d’un autre ordinateur. ${also}${last}` };
   if (e.lastOkAt === null) return { tone: 'busy', title: 'Premier échange à venir', detail: 'Il part tout seul.' };
+  if (files) return { tone: 'busy', title: files.title, detail: `${files.detail} ${last}` };
   return { tone: 'ok', title: 'Tout est à jour', detail: last };
 }
 
@@ -100,14 +132,6 @@ export function relinkText(team: Pick<TeamActiveView, 'relink' | 'members'>): { 
     ],
   };
 }
-
-/** Ordinateur sorti par un autre ordinateur de la même personne : ce qu'un administrateur rend en le retirant à son tour. */
-export const cutQuestion = (person: string, device: string): ConfirmRequest => ({
-  title: `Retirer « ${device} » pour de bon ?`,
-  message: `Il ne reviendra plus. Ce qu’il avait envoyé avant sa sortie est rendu à l’équipe, même ce que l’autre ordinateur ${ofPerson(person)} avait écarté. S’il a été volé, voyez d’abord avec cette personne.`,
-  confirmLabel: 'Retirer pour de bon',
-  cancelLabel: 'Annuler',
-});
 
 const REVIEW_GOES = ' Ce qui attend dans « À vérifier » disparaît aussi.';
 /** Fermer une équipe où il n'y a plus que cet ordinateur : ce qui reste, ce qui ne servira plus, et ce que devient l'endroit des échanges. `toCheck` : saisies à vérifier. */
@@ -190,6 +214,11 @@ export function accessQuestion(member: Pick<TeamMemberView, 'name' | 'me'>, befo
       cancelLabel: 'Annuler',
       danger: false,
     };
+  }
+  if (before.kind === 'owner') {
+    return member.me
+      ? { title: 'Ne plus être responsable ?', message: 'Vous n’aurez plus tous les droits sur ce projet.', confirmLabel: 'Ne plus être responsable', cancelLabel: 'Annuler' }
+      : { title: `${member.name} ne sera plus responsable ?`, message: 'Cette personne n’aura plus tous les droits sur ce projet.', confirmLabel: 'Retirer ce rôle', cancelLabel: 'Annuler' };
   }
   if (before.kind === 'none' && !member.me) {
     return {

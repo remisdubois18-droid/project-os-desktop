@@ -29,6 +29,8 @@ import { ServerTransport } from './server/transport';
 export const EXCHANGE_TIMES = {
   /** Après un geste, le temps que les suivants le rejoignent. */
   soonMs: 2_000,
+  /** Après un passage pendant lequel une nouveauté est arrivée. */
+  againMs: 2_000,
   /** Après l'ouverture. */
   openMs: 3_000,
   /** Après une panne : ce délai, doublé à chaque nouvel échec. */
@@ -207,15 +209,17 @@ export class TeamExchange {
   /** Dernier passage connu : rien n'est demandé au réseau. */
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
-    const { toSend, waiting } = this.who.ledger.counts();
+    const { toSend, waiting, filesLeft = false, files } = this.who.ledger.counts();
     return {
       place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
       lastOkAt: this.lastOkAt,
       toSend,
       waiting,
+      ...(filesLeft && { filesLeft }),
       // Sorti de l'équipe, et il le sait : ce qui arrive aux échanges ne le regarde plus.
       problem: this.who.door?.isOut() === true ? null : this.problem,
+      ...(files ? { files } : {}),
     };
   }
 
@@ -463,7 +467,7 @@ export class TeamExchange {
     const T = EXCHANGE_TIMES;
     const later = (first: number, times: number) => Math.min(T.retryAtMostMs, first * 2 ** Math.min(times - 1, 10));
     if (!whole) this.wake('any', later(T.retryMs, this.failures));
-    else if (this.again) this.wake('any', T.soonMs);
+    else if (this.again) this.wake('any', T.againMs);
     else this.wake('any', this.unfinished > 0 ? later(T.soonMs, this.unfinished) : T.retryAtMostMs);
   }
 

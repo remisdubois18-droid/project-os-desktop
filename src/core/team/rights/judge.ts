@@ -8,11 +8,12 @@
  */
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
+import { UUID_PATTERN } from '../../domain/ids';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { isErased } from './marks';
 import { hasSoundValues } from './values';
-import { ACTING_TABLES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, readersWrite, writtenWith } from './tables';
+import { ACTING_TABLES, ADMIN_TABLE_RULES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, readersWrite, writtenWith } from './tables';
 
 /** Origine d'une proposition tirée d'une réunion (`proposals.source_kind`) : la rubrique Réunions suffit pour la créer ou y répondre. */
 const FROM_MEETING = 'meeting';
@@ -60,6 +61,10 @@ export interface RightsFacts {
   known(table: string, key: RowKey): boolean;
   /** Identifiant fait par l'ordinateur de l'auteur, ou lot de celui qui a partagé le projet avec ce qu'il contenait déjà. */
   made(id: string): boolean;
+  /** Identifiant fait par l'ordinateur d'un autre membre, que l'auteur connaissait. */
+  madeByOther(id: string): boolean;
+  /** Ordinateur de l'auteur, ou un autre ordinateur de la même personne que l'auteur connaissait. */
+  ownDevice(id: string): boolean;
   /** Membre dont un lot a créé la ligne. */
   writer(table: string, key: RowKey): string | null;
   /** Valeur de naissance d'une colonne de `FACT_COLUMNS`. */
@@ -233,8 +238,8 @@ class ProjectJudge {
   }
 
   judge(): Refusal | null {
-    // La trace d'une suppression définitive ne vaut rien sans ce qu'elle supprime.
-    if (this.purging && !this.lot.rows.some((r) => r.kind === 'purge' && r.table !== 'events')) return { code: 'unexpected', table: 'trash_purges' };
+    // La trace d'une suppression définitive n'ouvre pas le Journal sans ce qu'elle supprime. Seule, elle date d'avant le partage : elle part avec le projet, ou avec la copie d'un membre.
+    if (this.purging && this.lot.rows.some((r) => r.kind === 'purge') && !this.lot.rows.some((r) => r.kind === 'purge' && r.table !== 'events')) return { code: 'unexpected', table: 'trash_purges' };
     const missing = new Map<TeamRubric, TeamCellRight>();
     for (const row of this.lot.rows) {
       const wrong = this.structure(row);
@@ -326,6 +331,8 @@ class ProjectJudge {
     // La clé d'un tableau ajouté est tirée de son identifiant, et un relecteur ne se désigne que par son nom.
     if (row.table === 'board_extra' && row.kind === 'insert' && (valueOf(row, 'view_key') ?? null) !== null && addedBoardId(String(valueOf(row, 'view_key'))) !== row.key[0]) return unexpected;
     if (row.table === 'doc_review_reviewers' && row.kind === 'insert' && !this.right.owner && (valueOf(row, 'reviewer_account_id') ?? null) !== null) return unexpected;
+    // Une clé se remet en son nom, et ne se change pas : les autres savent ainsi de qui elle vient.
+    if (row.table === 'sealed_keys' && !isGone(row) && !this.facts.ownDevice(String(row.key[4]))) return unexpected;
     // Le Journal ne perd jamais une ligne : `purge` y efface un contenu.
     if (row.table === 'events' && row.kind === 'delete') return unexpected;
     // Un circuit terminé ou retiré ne se rouvre pas.
@@ -410,6 +417,8 @@ class ProjectJudge {
     if (rule.ownerColumns && (row.kind !== 'update' || row.cells.some((c) => rule.ownerColumns!.includes(c.column)))) return { code: 'owner' };
     // Suppression définitive : elle demande déjà la Suppression sur tous les éléments, et emporte tout ce qui s'y rattache.
     if (this.purging && gone) return [[]];
+    // Sans personne, c'est la clé des taux du projet.
+    if (row.table === 'sealed_keys' && row.key[1] === '') return { code: 'owner' };
     if (rule.goesWith && gone) {
       const parent = this.lot.birth(row.table, rule.key, row.key, rule.goesWith.column);
       const parentRow = typeof parent === 'string' ? this.lot.find(rule.goesWith.table, [parent]) : undefined;
@@ -677,6 +686,36 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
   }
 }
 
+/* ------------------------------------------------------------------ Portée des administrateurs */
+
+/** Demandes, programmes, essais et arbitrages du portefeuille (D-543) : l'auteur est administrateur, `lotAuthor` l'a vérifié. */
+function judgeAdminRow(row: TeamRow, author: LotAuthor, lot: LotReader, facts: RightsFacts): Refusal | null {
+  const unexpected: Refusal = { code: 'unexpected', table: row.table };
+  if (!author.admin) return { code: 'admin' };
+  // Un projet effacé pour de bon, sans rien d'autre : chacun le retire de ses arbitrages.
+  if (row.table === 'projects') return row.kind === 'purge' && row.key.length === 1 && UUID_PATTERN.test(String(row.key[0])) && row.cells.length === 0 ? null : unexpected;
+  const rule = Object.hasOwn(ADMIN_TABLE_RULES, row.table) ? ADMIN_TABLE_RULES[row.table]! : null;
+  if (!rule || row.key.length !== rule.key.length || row.kind === 'purge' || (row.kind === 'delete' && !rule.remove)) return unexpected;
+  if (row.cells.some((c) => c.key !== undefined || ('large' in c && PLAIN_COLUMNS[row.table]!.has(c.column)))) return unexpected;
+  if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
+  if (row.kind === 'update') {
+    const fixed = [...rule.key, ...(rule.signer ? [rule.signer] : []), ...(rule.settled ?? [])];
+    return rule.frozen || row.cells.some((c) => fixed.includes(c.column)) ? unexpected : null;
+  }
+  if (row.kind !== 'insert') return null;
+  if (rule.key.some((column, i) => (valueOf(row, column) ?? row.key[i]) !== row.key[i])) return unexpected;
+  // Recréée, la décision d'un autre dirait autre chose sous le même identifiant.
+  if (!rule.remove && lot.known(row)) return unexpected;
+  if (rule.key.length === 1 && facts.madeByOther(String(row.key[0]))) return unexpected;
+  if (rule.within && lot.find(rule.within.table, [row.key[rule.key.indexOf(rule.within.column)]!])?.kind !== 'insert') return unexpected;
+  // Une ligne d'avant l'équipe garde le nom de qui l'a écrite ; une ligne faite ici se signe de son auteur.
+  const name = rule.signer ? valueOf(row, rule.signer) : null;
+  if (typeof name !== 'string' || !author.otherNames.has(memberNameKey(name))) return null;
+  // Et une demande née dans l'équipe n'a pas de décision d'avant.
+  const about = String(valueOf(row, 'request_id') ?? '');
+  return [String(row.key[0]), about].some((id) => facts.made(id) || facts.madeByOther(id)) ? { code: 'otherName' } : null;
+}
+
 /** Accepte (`null`) ou refuse un lot de lignes. */
 export function judgeLot(lot: JudgedLot, author: LotAuthor, facts: RightsFacts): Refusal | null {
   const reader = new LotReader(lot.rows, facts);
@@ -688,8 +727,13 @@ export function judgeLot(lot: JudgedLot, author: LotAuthor, facts: RightsFacts):
     }
     return null;
   }
-  // Ce que seuls les administrateurs lisent : rien n'y part tant que le propriétaire du produit ne l'a pas décidé.
-  if (lot.scope.kind === 'admins') return lot.rows.length === 0 ? null : { code: 'unexpected', table: lot.rows[0]!.table };
+  if (lot.scope.kind === 'admins') {
+    for (const row of lot.rows) {
+      const refusal = judgeAdminRow(row, author, reader, facts);
+      if (refusal) return refusal;
+    }
+    return null;
+  }
   const right = author.projects.get(projectKey(lot.scope));
   return right ? new ProjectJudge(lot.scope, author, right, reader, facts).judge() : { code: 'noAccess' };
 }
@@ -710,7 +754,8 @@ export function missingRightsText(missing: readonly MissingRight[]): string {
 const ASK = 'Demandez à la personne responsable du projet.';
 
 /** Phrase montrée à la personne dont le geste est refusé, avant l'écriture. */
-export function refusalMessage(refusal: Refusal): string {
+export function refusalMessage(refusal: Refusal, scope: TeamScope['kind'] = 'project'): string {
+  if (scope === 'admins' && (refusal.code === 'unexpected' || refusal.code === 'unknown')) return 'Ce geste n’est pas possible dans le portefeuille partagé entre administrateurs : rien n’a été enregistré.';
   switch (refusal.code) {
     case 'right':
       return `Ce geste demande ${missingRightsText(refusal.missing)}. ${ASK}`;

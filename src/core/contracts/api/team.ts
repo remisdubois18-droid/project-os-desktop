@@ -67,7 +67,8 @@ export const teamParams = {
    */
   'team.removeMember': z.strictObject({ memberId: idSchema }),
   /** Tranche aussi un conflit (`TeamActiveView.conflicts`) : l'ordinateur donné est le perdu, le travail de l'autre revient. */
-  'team.removeDevice': z.strictObject({ deviceId: idSchema }),
+  /** `notStolen` : la personne dit que l'ordinateur, déjà retiré par son autre ordinateur, n'a été ni perdu ni volé ; tout son travail revient. */
+  'team.removeDevice': z.strictObject({ deviceId: idSchema, notStolen: z.boolean().optional() }),
 
   /* ---- Droits : lot « droits » (D-535) */
   /** `profileId` nul : profil nouveau. */
@@ -80,6 +81,13 @@ export const teamParams = {
   'team.shareProject': z.strictObject({ projectId: idSchema, access: z.array(z.strictObject({ memberId: idSchema, access: teamAccessSchema })).max(256) }),
   /** Arrête le partage : chacun garde ce qu'il a déjà reçu, plus rien ne s'échange. */
   'team.unshareProject': z.strictObject({ projectId: idSchema }),
+  /**
+   * Une copie arrivée autrement est déjà sur cet ordinateur (`notice: 'copy'`) : elle devient un projet à part, sous un autre nom, et celle de l'équipe
+   * arrive aux échanges suivants. Rien n'en part vers l'équipe.
+   */
+  'team.takeTeamCopy': z.strictObject({ projectId: idSchema }),
+  /** Retire de cet ordinateur la copie d'un projet qui n'est plus ouvert à la personne. Rien ne change pour l'équipe ; refusé pour tout autre projet. */
+  'team.dropProjectCopy': z.strictObject({ projectId: idSchema }),
   /** Refusé s'il ne resterait aucun responsable du projet. */
   'team.setAccess': z.strictObject({ projectId: idSchema, memberId: idSchema, access: teamAccessSchema }),
   /** Accès d'une personne à plusieurs projets, en un seul lot : tous, ou aucun si l'un est refusé. Mêmes règles que `team.setAccess`. */
@@ -119,11 +127,6 @@ export interface TeamMemberView {
   me: boolean;
   /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
   devices: TeamDeviceView[];
-  /**
-   * Ordinateurs sortis par un autre ordinateur de la même personne, qui seul a dit jusqu'où leur travail compte. Un administrateur les retire pour de bon
-   * (`team.removeDevice`), d'après ce qu'il a reçu. Vide pour les autres, et pour soi ; ceux à départager sont dans `conflicts`.
-   */
-  cutDevices: { id: string; label: string }[];
   /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
   projectCount: number;
   /** Feuille de secours encore bonne de cette personne ; `null` : aucune, ou pas à montrer ici (seulement la sienne, ou à un administrateur). */
@@ -202,6 +205,17 @@ export interface TeamDeviceConflictView {
   devices: { id: string; label: string; isSheet: boolean }[];
 }
 
+/** Ordinateur qu'un autre de la même personne a retiré trop tôt : un administrateur peut rendre à l'équipe ce qui y avait été fait. */
+export interface TeamRestorableView {
+  memberId: string;
+  deviceId: string;
+  label: string;
+  /** Cet ordinateur-ci a appris le retrait en retard : il ne sait pas ce qui a été écrit après, et ne rend le travail qu'avec `notStolen`. */
+  late: boolean;
+  /** Seulement les projets encore à rendre : ceux dont le partage ou le travail reviendrait. */
+  projects: { id: string; name: string }[];
+}
+
 /** Qui a accès à un projet partagé, et ce que la personne de cet ordinateur peut y régler. */
 export interface TeamProjectRules {
   /** La personne peut partager ce projet, ou changer l'accès des personnes qui n'en sont pas responsables. */
@@ -225,6 +239,10 @@ export interface TeamSharedProjectView extends TeamProjectRules {
   /** Responsables qui ont encore un ordinateur dans l'équipe. Vide : plus personne ne peut remettre une clé à qui en a besoin. */
   ownerNames: string[];
   ownerIds: string[];
+  /** Personnes qui pourront lire tout le projet même si les autres s'en vont : leur ordinateur en a déjà les clés. */
+  holderIds: string[];
+  /** Ce qui s'y écrit attend, pour partir, qu'un responsable ou un administrateur ait échangé. */
+  held?: true;
   memberCount: number;
 }
 
@@ -261,6 +279,8 @@ export interface TeamActiveView {
   /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Avec une feuille annulée puis employée
    * (`isSheet`), seul l'ordinateur neuf attend. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
+  /** Pour un administrateur seulement, jamais ses propres ordinateurs. Rendre : `team.removeDevice`, qui redit le retrait. */
+  restorable: TeamRestorableView[];
 }
 
 export type TeamOverview =
@@ -271,12 +291,22 @@ export type TeamOverview =
    * et sa personne (`me` : la même que celle qui demande), d'après l'invitation ; `null` : pas connu.
    */
   | { kind: 'joining'; teamName: string | null; memberName?: string; deviceLabel: string; waitingFor: { name: string; deviceLabel: string; me: boolean } | null; controlWord: string | null; askedAt: string; refused: string | null }
-  /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
-  /** `toSettle` : sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
-  /** `stays` : la personne, elle, est encore dans l'équipe avec un autre ordinateur. */
-  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean; stays?: boolean }
+  | TeamRemovedView
   | TeamRescueView
   | TeamActiveView;
+
+/** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
+export interface TeamRemovedView {
+  kind: 'removed';
+  teamName: string;
+  removedAt: string;
+  /** Sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
+  toSettle?: boolean;
+  /** Cet ordinateur seulement : la personne est encore dans l'équipe par un autre. Absent : non. */
+  elsewhere?: boolean;
+  /** Projets de l'équipe encore ici. `free` : la personne en était responsable, il est de nouveau à elle seule ; les autres sont en lecture. */
+  projects: { id: string; name: string; free: boolean; removable: boolean }[];
+}
 
 /** Partage d'un projet, vu de cet ordinateur. */
 export interface TeamProjectView extends TeamProjectRules {
@@ -284,6 +314,14 @@ export interface TeamProjectView extends TeamProjectRules {
   shared: boolean;
   /** Droit de la personne de cet ordinateur sur chaque rubrique ; `null` : projet non partagé, rien n'est limité. */
   mine: Record<TeamRubric, TeamRight> | null;
+  /** Seulement quand le projet n'est plus ouvert à la personne : ce que retirer la copie d'ici ferait perdre, ou laisserait en place. */
+  copy?: TeamProjectCopy;
+}
+export interface TeamProjectCopy {
+  /** Modifications faites ici, jamais arrivées dans l'équipe. */
+  unsent: number;
+  /** Dossier des documents du projet : il a pu servir à d'autres, il n'est pas effacé. */
+  folder: string | null;
 }
 
 /** `empty` : la place convient, sans équipe ; `team` : une équipe y échange déjà ; `unusable` : la raison est dans `message`. */
@@ -294,6 +332,13 @@ export interface TeamPlaceCheck {
   canRestart?: boolean;
   /** L'équipe qui y échange n'est pas celle d'ici. */
   isOther?: boolean;
+}
+
+/** `toSend` : d'ici vers l'équipe ; `toReceive` : déposés, à prendre ; `expected` : aucun ordinateur ne les a encore déposés. */
+export interface TeamFilesLeft {
+  toSend: number;
+  toReceive: number;
+  expected: number;
 }
 
 export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'clock' | 'damaged' | 'other';
@@ -307,6 +352,10 @@ export interface TeamExchangeView {
   toSend: number;
   /** Reçus mais pas encore appliqués, parce qu'il manque un envoi d'un autre ordinateur. */
   waiting: number;
+  /** Des fichiers joints sont encore en route : le passage suivant continue. */
+  filesLeft?: boolean;
+  /** Fichiers des projets partagés qui restent, au dernier passage ; absent : aucun. */
+  files?: TeamFilesLeft;
   /** Panne en cours ; les gestes ordinaires n'en dépendent jamais. `message` : phrase entière, lisible. */
   problem: { kind: TeamProblemKind; message: string; since: string } | null;
 }
@@ -341,6 +390,9 @@ export interface TeamResults {
   'team.project': TeamProjectView;
   'team.shareProject': TeamProjectView;
   'team.unshareProject': TeamProjectView;
+  /** Le projet à part. */
+  'team.takeTeamCopy': { projectId: string; name: string };
+  'team.dropProjectCopy': TeamOverview;
   'team.setAccess': TeamProjectView;
   'team.setMemberAccess': TeamOverview;
   'team.checkPlace': TeamPlaceCheck;

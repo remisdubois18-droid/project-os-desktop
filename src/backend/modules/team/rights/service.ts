@@ -9,7 +9,9 @@ import type { TeamState } from '../../../../core/team/acts';
 import { teamProfileRight, teamRightAtLeast, TEAM_RUBRICS, type TeamProfileCells } from '../../../../core/team/profiles';
 import { boundedHeads } from '../../../../core/team/devices';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { projectCopyOf } from './departure';
 import { isTeamAdmin, managedScope, myRights, namesOwners, presentMembers, sharedScope } from './gate';
+import { tellTeamActs } from './journal';
 import { teamHere, type TeamHere } from './port';
 import { isErased } from './shared-projects';
 
@@ -74,13 +76,15 @@ export class TeamRightsService {
     if (!received && !scope && !(here && isTeamAdmin(here))) this.s.projects.get(projectId); // NOT_FOUND
     if (!here) return { projectId, shared: false, mine: null, canManage: false, canNameOwners: false, access: [] };
     const members = here.state.listMembers().filter((m) => !m.removed);
+    const rights = myRights(this.s, projectId);
     return {
       projectId,
       shared: scope !== null,
-      mine: myRights(this.s, projectId)?.rights ?? null,
+      mine: rights?.rights ?? null,
       canManage: scope === null ? received && members.some((m) => m.id === here.memberId) : this.manages(here, scope),
       canNameOwners: scope === null || namesOwners(here, scope),
       access: members.map((m) => ({ memberId: m.id, access: scope ? here.state.accessOf(scope, m.id) : { kind: 'none' as const } })),
+      ...(scope && rights?.closed && { copy: projectCopyOf(this.s, here, scope) }),
     };
   }
 
@@ -247,10 +251,11 @@ export class TeamRightsService {
     this.write(() => here.act(acts));
   }
 
-  /** Ces gestes n'écrivent aucun événement : sans cet avis, ni l'échange ni les écrans ne les verraient avant le passage suivant. */
+  /** Le geste, et sa ligne au Journal. Ces gestes n'écrivent aucun événement : sans cet avis, ni l'échange ni les écrans ne les verraient avant le passage suivant. */
   private write(work: () => void): void {
     this.s.tx(() => {
       work();
+      tellTeamActs(this.s);
       this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
     });
   }

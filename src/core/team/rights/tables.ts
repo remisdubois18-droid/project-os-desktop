@@ -166,6 +166,10 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
 
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
+  // Valeurs fermées (D-544). Une note suit la règle de son temps ; un taux est au responsable. Une clé remise l'est au nom de son auteur (`judge.ts`).
+  sealed_notes: { scope: 'time', key: ['project_id', 'item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
+  sealed_rates: { scope: 'time', key: ['project_id', 'person_id'], place: at.owner, remove: 'delete' },
+  sealed_keys: { scope: 'time', key: ['project_id', 'person_id', 'key_id', 'device_id', 'giver_id'], place: at.temps, remove: 'edit', person: 'person_id' },
   timesheets_remaining: { scope: 'time', key: ['item_id'], place: at.some, remove: 'edit' },
   timesheets_visas: { scope: 'time', key: ['project_id', 'person_id', 'period_start', 'period_end'], place: at.temps, remove: 'edit', signs: 'created_by' },
   timesheets_review_settings: { scope: 'time', key: ['project_id'], place: at.temps, remove: 'edit' },
@@ -245,6 +249,29 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   workcal_person_rhythms: { key: byId, who: 'people', ownName: 'person' },
 };
 
+/** Table que seuls les administrateurs s'échangent (D-543). Sans `remove`, une ligne ne se retire pas ; connue, elle ne se recrée pas. */
+export interface AdminTableRule {
+  key: readonly string[];
+  /** Une décision enregistrée ne change plus, administrateur compris. */
+  frozen?: true;
+  /** Colonne du nom affiché de l'auteur : jamais celui d'un autre membre. */
+  signer?: string;
+  /** Colonnes écrites à la création seulement. */
+  settled?: readonly string[];
+  remove?: true;
+  /** La ligne n'existe qu'écrite avec celle-ci, dans le même geste. */
+  within?: { table: string; column: string };
+}
+export const ADMIN_TABLE_RULES: Readonly<Record<string, AdminTableRule>> = {
+  portfolio_programs: { key: byId, signer: 'created_by', settled: ['created_at'] },
+  portfolio_selections: { key: byId, signer: 'created_by', settled: ['created_at'] },
+  portfolio_requests: { key: byId, signer: 'created_by', settled: ['ref', 'seq', 'created_at'] },
+  portfolio_request_scores: { key: ['request_id', 'criterion_id'], remove: true },
+  portfolio_request_decisions: { key: byId, frozen: true, signer: 'decided_by' },
+  portfolio_arbitrations: { key: byId, frozen: true, signer: 'created_by' },
+  portfolio_arbitration_projects: { key: ['arbitration_id', 'project_id'], frozen: true, within: { table: 'portfolio_arbitrations', column: 'arbitration_id' } },
+};
+
 /**
  * Colonnes qu'une règle lit sur une ligne déjà créée : le relevé en garde la valeur de naissance, y compris après une suppression définitive
  * (identifiants seulement, jamais un texte saisi). Une modification n'a pas le droit de les écrire. Les colonnes de la clé n'y sont pas : la
@@ -287,10 +314,13 @@ export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Obje
     return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...(READ_COLUMNS[table] ?? [])])] as const;
   }),
   ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(table === 'people' ? ['name'] : [])])] as const),
+  ...Object.entries(ADMIN_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.signer ? [rule.signer] : []), ...(rule.settled ?? []), ...(table === 'portfolio_requests' ? ['status', 'project_id'] : [])])] as const),
 ]);
 
 /** Colonnes qui ne se réécrivent pas, ou pas avec la seule Modification : confirmer une ligne en choisit une autre. */
 export const isGuarded = (table: string, column: string): boolean => {
+  const admin = ADMIN_TABLE_RULES[table];
+  if (admin) return admin.signer === column || (admin.settled ?? []).includes(column);
   const rule = PROJECT_TABLE_RULES[table];
   return rule !== undefined && (rule.signer === column || FIXED_COLUMNS[table]!.includes(column) || (rule.settled ?? []).includes(column) || (rule.hides ?? []).includes(column) || (rule.ownerColumns ?? []).includes(column));
 };
@@ -313,21 +343,16 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   activity_seen: 'ce que la personne a déjà lu',
   board_models: 'modèles de tableau de la personne',
   document_working_copies: 'copies de travail de cet ordinateur',
+  document_openings: 'documents ouverts depuis cet ordinateur',
   document_origin_marks: 'marque de provenance d’un fichier reçu ici',
   template_origin_marks: 'marque de provenance d’un fichier reçu ici',
-  resources_rates: 'taux des personnes : jamais échangés sans l’accord du propriétaire',
+  resources_rates: 'taux des personnes dans la liste de cet ordinateur',
+  resources_project_rates: 'taux d’un projet, ouverts ici pour son responsable : ils voyagent fermés (`sealed_rates`)',
   resources_known_people: 'noms déjà vus sur cet ordinateur',
   people_aliases: 'autres écritures et fusions de la liste de cet ordinateur',
   people_distinct: 'rapprochements de noms écartés dans la liste de cet ordinateur',
   portfolio_scores: 'priorités du portefeuille : la Lecture d’un projet ne doit pas les ouvrir',
-  portfolio_programs: 'pilotage du portefeuille, non échangé',
   portfolio_project_class: 'pilotage du portefeuille, non échangé',
-  portfolio_requests: 'pilotage du portefeuille, non échangé',
-  portfolio_request_scores: 'pilotage du portefeuille, non échangé',
-  portfolio_request_decisions: 'pilotage du portefeuille, non échangé',
-  portfolio_arbitrations: 'pilotage du portefeuille, non échangé',
-  portfolio_arbitration_projects: 'pilotage du portefeuille, non échangé',
-  portfolio_selections: 'pilotage du portefeuille, non échangé',
   portfolio_reports: 'pilotage du portefeuille, non échangé',
   portfolio_goals: 'pilotage du portefeuille, non échangé',
   portfolio_goal_projects: 'pilotage du portefeuille, non échangé',

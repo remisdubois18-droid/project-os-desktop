@@ -10,7 +10,7 @@ import { ToastProvider } from '../../src/renderer/components/toast';
 import { MemberProjects } from '../../src/renderer/features/team/MemberProjects';
 import { moveLabel } from '../../src/renderer/features/team/ExchangeLine';
 import { sameProfileName, withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, closeQuestion, defaultDeviceLabel, exchangeSummary, keepOutQuestion, knownName, lastSeenOf, ofPerson, ownersText, placeRefusal, problemTitle, problemToAnnounce, profileLines, relinkText, restartQuestion, rightsLines, sharedWithText, sortMembers, waitingText } from '../../src/renderer/features/team/team-texts';
+import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, closeQuestion, defaultDeviceLabel, exchangeSummary, keepOutQuestion, knownName, lastSeenOf, lateRestoreText, ofPerson, ownersText, placeRefusal, problemTitle, problemToAnnounce, profileLines, relinkText, restartQuestion, restoreText, rightsLines, sharedWithText, sortMembers, waitingText } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -23,6 +23,18 @@ describe('état des échanges : une seule réponse', () => {
     expect(exchangeSummary(exchange({ toSend: 1 }), NOW).title).toBe('1 modification à envoyer');
     expect(exchangeSummary(exchange({ waiting: 3 }), NOW)).toMatchObject({ tone: 'busy', title: '3 modifications en attente' });
     expect(exchangeSummary(exchange({ lastOkAt: null }), NOW)).toMatchObject({ tone: 'busy', title: 'Premier échange à venir' });
+  });
+
+  it('des fichiers restent : jamais « à jour » ; leur nombre, dans les deux sens, et d’où viendra celui que personne n’a envoyé', () => {
+    const files = (toSend: number, toReceive: number, expected: number, plus: Partial<TeamExchangeView> = {}) => exchangeSummary(exchange({ files: { toSend, toReceive, expected }, ...plus }), NOW);
+    expect(files(1, 0, 0)).toEqual({ tone: 'busy', title: '1 fichier à envoyer', detail: 'Un gros fichier voyage en plusieurs fois, sans rien à faire. Dernier échange il y a 5 minutes.' });
+    expect(files(0, 2, 0).title).toBe('2 fichiers à recevoir');
+    expect(files(2, 1, 1)).toMatchObject({ title: '2 fichiers à envoyer, 1 à recevoir', detail: expect.stringContaining('Aussi 1 fichier attendu d’un autre ordinateur.') });
+    expect(files(0, 0, 1)).toMatchObject({ tone: 'busy', title: '1 fichier attendu d’un autre ordinateur', detail: expect.stringContaining('demandez à la personne qui l’a ajouté') });
+    expect(files(0, 0, 2)).toMatchObject({ title: '2 fichiers attendus d’un autre ordinateur', detail: expect.stringContaining('ne les a encore envoyés') });
+    // Une modification à envoyer passe devant ; les fichiers se disent à la suite.
+    expect(files(1, 0, 0, { toSend: 3 })).toMatchObject({ title: '3 modifications à envoyer', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
+    expect(files(1, 0, 0, { running: true })).toMatchObject({ title: 'Échange en cours…', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
   });
 
   it('une panne passe avant tout, et dit que rien n’est perdu', () => {
@@ -70,7 +82,7 @@ describe('état des échanges : une seule réponse', () => {
 });
 
 describe('personnes et ordinateurs', () => {
-  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, cutDevices: [], sheet: null, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, sheet: null, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
 
   it('ordinateur à relier : le travail continue, et la page dit qui peut donner un code', () => {
     const moi = { ...member('Ana', true, [null]), admin: true };
@@ -105,6 +117,14 @@ describe('personnes et ordinateurs', () => {
     expect(sortMembers([member('Zoé'), member('Élodie'), member('Hugo', true), member('Eric')]).map((m) => m.name)).toEqual(['Hugo', 'Élodie', 'Eric', 'Zoé']);
     expect(lastSeenOf(member('A', false, [ago(50), null, ago(10)]))).toBe(ago(10));
     expect(lastSeenOf(member('A', false, [null]))).toBeNull();
+  });
+
+  it('rendre le travail d’un ordinateur nomme les projets, et rappelle le vol', () => {
+    expect(restoreText('Bo', ['Site'])).toMatch(/^Le projet « Site » retrouve .*vive voix à Bo .*volé/);
+    expect(restoreText('Bo', ['Site', 'Accueil'])).toMatch(/^Les projets « Site », « Accueil » retrouvent /);
+    const question = lateRestoreText('Bo', ['Site']);
+    expect(question.lost.effect).toMatch(/^Rien ne change/);
+    expect(question.safe.effect).toMatch(/^Le projet « Site » retrouve tout ce qui a déjà été reçu ici .*hors de l’équipe/);
   });
 
   it('nom proposé pour l’ordinateur', () => {
@@ -144,7 +164,7 @@ describe('droits et accès', () => {
     const [none, owner, p1, p2] = [{ kind: 'none' }, { kind: 'owner' }, { kind: 'profile', profileId: 'p1' }, { kind: 'profile', profileId: 'p2' }] as const;
     const nadia = { name: 'Nadia', me: false };
     expect(accessQuestion(nadia, p1, p2)).toBeNull();
-    expect(accessQuestion(nadia, owner, p1)).toBeNull();
+    expect([accessQuestion(nadia, owner, p1), accessQuestion({ name: 'Moi', me: true }, owner, p1)].map((q) => q?.title)).toEqual([`${nadia.name} ne sera plus responsable ?`, 'Ne plus être responsable ?']);
     expect([accessQuestion(nadia, none, p1), accessQuestion(nadia, p1, owner), accessQuestion(nadia, p1, none), accessQuestion({ name: 'Moi', me: true }, owner, none)].map((q) => q?.title)).toEqual([
       'Ouvrir ce projet à Nadia ?',
       'Nommer Nadia responsable ?',
@@ -230,10 +250,10 @@ describe('plusieurs projets pour une personne', () => {
   });
 
   describe('la fenêtre « Ses projets… »', () => {
-    const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }], cutDevices: [], sheet: null };
-    const shared = (name: string, access: TeamAccess, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ['Ana'], ownerIds: ['ana'], memberCount: 1, canManage: true, canNameOwners: true, access: [{ memberId: 'nadia', access }], ...plus });
+    const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }], sheet: null };
+    const shared = (name: string, access: TeamAccess, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ['Ana'], holderIds: [], ownerIds: ['ana'], memberCount: 1, canManage: true, canNameOwners: true, access: [{ memberId: 'nadia', access }], ...plus });
     const shown = (projects: TeamSharedProjectView[], plus: Partial<TeamActiveView> = {}, member = nadia): string => {
-      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], relink: null, closable: false, alone: false, returns: [], ...plus };
+      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], restorable: [], relink: null, closable: false, alone: false, returns: [], ...plus };
       return renderToStaticMarkup(createElement(ToastProvider, null, createElement(MemberProjects, { team, member, onClose: () => undefined })));
     };
     const rows = (html: string) => [...html.matchAll(/data-access="([^"]*)"/g)].map((m) => m[1]);

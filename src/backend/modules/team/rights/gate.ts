@@ -10,6 +10,7 @@ import { projectKey, projectRight, rightOn, type ProjectRight } from '../../../.
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ProjectTeamNames } from '../../types';
 import { teamChangesOf } from '../changes/service';
+import { closedProject } from './departure';
 import { teamHere, type TeamHere } from './port';
 import { readersWrite } from '../../../../core/team/rights/tables';
 
@@ -68,8 +69,9 @@ export function myRights(session: WorkspaceSession, projectId: string): ProjectT
   const scope = here && linkedScope(session, here, projectId);
   if (!here || !scope) return null;
   const verdict = lotAuthor(here.state, here.nextRef(scope));
-  const right = (verdict.ok ? verdict.author.projects.get(projectKey(scope)) : undefined) ?? projectRight({});
-  return { ...shown(right), ...(verdict.ok && readersWrite('card_comments') ? { comments: true as const } : {}) };
+  if (!verdict.ok) return { ...shown(projectRight({})), closed: closedProject(session, here, scope) };
+  const right = verdict.author.projects.get(projectKey(scope)) ?? projectRight({});
+  return { ...shown(right), ...(readersWrite('card_comments') ? { comments: true as const } : {}) };
 }
 
 /** Les noms avec lesquels le prochain lot de cette personne sera jugé ; `null` : projet non partagé, ou lot refusé d'avance. */

@@ -48,10 +48,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe, feuille de secours : imprimez-la et gardez-la sous clé. Si votre ordinateur est perdu, elle fait entrer un ordinateur neuf à sa
   place, sans code. Elle sert une seule fois et s’annule d’un clic. Vos projets reviennent par vos collègues.
 - Équipe, fermer : quand il n’y a plus que vous, « Fermer cette équipe… » vous rend vos projets. Vous pouvez en créer ou en rejoindre une autre.
-- Équipe, pour les administrateurs : la page prévient si l’équipe ne tient qu’à votre ordinateur. Un ordinateur sorti par un autre de la
-  même personne se retire pour de bon. Pendant une entrée, l’écran nomme l’ordinateur attendu.
+- Équipe, pour les administrateurs : la page prévient si l’équipe ne tient qu’à votre ordinateur. Pendant une entrée, l’écran nomme l’ordinateur attendu.
 - Équipe : un administrateur règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. La liste signale un
   projet qui n’a plus de responsable, un projet à la corbeille, ou une autre copie déjà présente sur l’ordinateur.
+- Équipe : avant de quitter l’équipe ou d’en retirer quelqu’un, l’écran demande qui reprend les projets qui n’auraient plus de responsable.
+- Équipe : le Journal dit qui a partagé un projet, changé un accès ou un profil, ou arrêté un partage, et quand, même depuis un autre ordinateur.
+- Équipe, bouton « Prendre celle de l’équipe… » : votre copie reste à part, sous un autre nom, et le projet de l’équipe arrive à sa place.
+- Équipe, fenêtre « Accès » : chaque ligne dit ce que permet le profil choisi. Au moment de partager, « Toute l’équipe » règle toutes les lignes.
+- Équipe : un partage arrêté puis repris avec moins de droits relie de nouveau les copies. Ce qui dépasse vos droits va dans « À vérifier ».
+- Équipe : un projet qui ne vous est plus ouvert le dit et se retire de votre ordinateur. En quittant l’équipe, vous gardez la main sur vos projets.
 - Équipe : « Ses projets… », dans le menu d’une personne, montre à quoi elle a accès et lui ouvre plusieurs projets en une fois.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
@@ -69,10 +74,22 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
 - Équipe : quitter l’équipe se dit aux autres, même après une coupure. Si vous revenez, votre projet et vos saisies restent à l’écran.
+- Équipe : un administrateur peut rendre le travail d’un ordinateur que la personne avait retiré trop tôt.
+- Équipe : deux méthodes de même nom court et de même version peuvent différer. Celle de l’équipe garde son nom, l’autre devient
+  « (autre contenu) ». Chaque projet suit toujours la sienne, avec tous ses champs.
+- Équipe : une valeur calculée, comme une durée, reste juste quand deux personnes changent les dates en même temps.
+- « À vérifier » nomme un champ que la méthode du projet n’a plus, avec la valeur saisie.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
+- Dossier d’équipe et Dossier des documents : si vous pouvez y créer des fichiers, mais pas les renommer ni les retirer, le dossier est
+  refusé et l’écran dit pourquoi.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
+  Une version qui arrive ne ferme pas ce que vous êtes en train d’écrire et ne remplace pas votre texte. Un modèle à macros venu
+  d’un collègue vous prévient avant de s’ouvrir.
+  La page « Équipe » compte les fichiers à envoyer et à recevoir : elle ne dit « Tout est à jour » qu’une fois tous passés.
+- Dossier d’un projet partagé : toute l’équipe peut se servir du même dossier. Un collègue le montre une fois avec « Retrouver le
+  dossier… », et y retrouve les mêmes fichiers. La liste des documents dit aussi qui en a un ouvert en ce moment.
 - Fiche qui ne peut pas être lue : le projet le dit en haut de l’écran, avec sa référence, la raison et quoi faire. Les autres fiches
   restent utilisables. Les exports des vues, du budget et des registres attendent, et la création d’un point d’avancement aussi,
   pour ne rien oublier. Le compte rendu d’une réunion qui la cite attend aussi. Le portefeuille et ses fichiers disent
@@ -115,8 +132,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
 - Connecteurs sous Windows : un serveur interne est reconnu quand le certificat de votre organisation est installé dans Windows. Un
   certificat refusé est dit clairement, et rien n’est alors envoyé.
+- Messagerie : un serveur d’envoi réglé par son adresse IP est maintenant joint en STARTTLS, si son certificat porte cette
+  adresse.
 - Fichiers en ligne : le nom proposé pour enregistrer un fichier sur ce poste est toujours accepté par Windows.
-- Documents et pièces jointes : un fichier provisoire encore tenu par l’antivirus ne fait plus échouer une opération réussie.
+- Documents, pièces jointes et extensions : un fichier provisoire encore tenu par l’antivirus ne fait plus échouer une opération
+  réussie.
 - Kanban en lignes : le bouton « Affichage » range les cartes par responsable, priorité, échéance ou étiquette. Glisser une
   carte dans une autre ligne change sa valeur. Vous choisissez aussi ce que les cartes montrent.
 - Kanban, affichages gardés : donnez un nom à un affichage et à son filtre. Vous le retrouvez d’un clic, ou à l’ouverture.
@@ -134,7 +154,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ouvre une rubrique de son menu.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
-- Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
+- Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée. Le rappel est
+  refait dans les minutes qui suivent, trois essais au plus.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
@@ -848,7 +869,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Portefeuille, « Programmes et objectifs » : chaque programme a sa fiche, avec son enveloppe, ses dates et ses projets. Donnez-lui
   des objectifs à atteindre, notez les mesures : l’application dit si vous êtes dans les temps.
 - Équipe, temps et charge : dans un projet partagé, les temps passés, les affectations et les capacités arrivent chez vos collègues.
-  Les taux et les notes des temps restent sur votre ordinateur. Un visa se rouvre si des temps changent après lui. Quand une
+  Les taux se voient par les responsables du projet seulement. La note d’un temps se lit par la personne et par qui gère les temps. Un visa se rouvre si des temps changent après lui. Quand une
   personne n’a plus accès au projet, « Choisir qui reprend… » donne à quelqu’un d’autre son travail encore ouvert.
 
 ## 0.9.0

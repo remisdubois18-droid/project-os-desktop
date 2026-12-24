@@ -89,7 +89,7 @@ describe('une case prise ailleurs n’efface pas la vraie', () => {
     // Ana arrête le partage, puis le reprend ; Dan suit.
     for (const p of [ana, dan]) p.changes.unfollow(teamScopeKey(un.scope));
     ana.changes.shareProject(un.id);
-    const reprise = dan.changes.resume(un.scope, un.scope);
+    const reprise = dan.changes.resume(un.scope, un.scope, '');
     echanger([ana, dan]);
     expect({ relue, reprise, ana: heures(ana, un.id), dan: heures(dan, un.id) }).toEqual({ relue: [`${LUN} 2`, `${MAR} 3`], reprise: true, ana: [`${LUN} 2`, `${MAR} 3`], dan: [`${LUN} 2`, `${MAR} 3`] });
   });

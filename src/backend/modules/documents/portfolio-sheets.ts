@@ -13,9 +13,9 @@ import { reportPrintDocument } from '../../../core/documents/report-print';
 import { requestsPrintDocument } from '../../../core/documents/requests-print';
 import { selectionPrintDocument } from '../../../core/documents/selection-print';
 import { monthLabel } from '../../../core/portfolio/reporting';
-import { solveSelection } from '../../../core/portfolio/selection';
+import { solveSelection, uncountedProjects } from '../../../core/portfolio/selection';
 import type { ModuleContext } from '../types';
-import { screenExportTarget, writeScreenExport } from './bao16-common';
+import { portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
 
 interface SheetContent {
   doc: PrintDocument;
@@ -47,7 +47,7 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const outcome = solveSelection(selection, candidates);
       // Mêmes projets que les candidats (`selection.ts`) : coûts et charges viennent de leur synthèse.
       const { unreadable } = await ctx.app.call('portfolio.overview', { today, includeClosed: false });
-      return { doc: withUncounted(selectionPrintDocument({ selection, outcome, today, footer: printedBy(new Date()) }), unreadable), count: outcome.rows.length };
+      return { doc: withUncounted(selectionPrintDocument({ selection, outcome, uncounted: portfolioSharingOf(ctx) === 'none' ? 0 : uncountedProjects(selection.entries, candidates), today, footer: printedBy(new Date()) }), unreadable), count: outcome.rows.length };
     },
   },
   program: {

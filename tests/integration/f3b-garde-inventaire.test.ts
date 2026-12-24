@@ -466,6 +466,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.removeProfile',
   'team.shareProject',
   'team.unshareProject',
+  'team.dropProjectCopy',
   'team.setAccess',
   'team.setMemberAccess',
   'team.exchangeNow',
@@ -474,6 +475,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-618 : « C'est vu », noté sur ce poste seulement.
   'team.readNotice',
   'team.setPresence',
+  // D-548 : met une copie à part ; refuse elle-même un projet prêté ou emprunté (equipe-prendre-copie.test.ts).
+  'team.takeTeamCopy',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */

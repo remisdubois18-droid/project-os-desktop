@@ -142,7 +142,7 @@ export function renewRow(db: Db, row: KeyRow, projects: ProjectsKey, before: { f
 
 /** Dossiers d'aujourd'hui dont le fichier de clé ne peut plus recevoir d'ancienne clé : sans eux, rien ne commence. */
 export function refuseCrowded(db: Db): void {
-  const held = new Map(db.all<{ folder_id: string; name: string }>('SELECT f.folder_id, p.name FROM project_folders f JOIN projects p ON p.id = f.project_id WHERE p.deleted_at IS NULL').map((r) => [r.folder_id, r.name]));
+  const held = new Map(db.all<{ folder_id: string; name: string }>('SELECT f.folder_id, p.name FROM project_folders f JOIN projects p ON p.id = f.project_id WHERE p.deleted_at IS NULL AND f.kept = 1').map((r) => [r.folder_id, r.name]));
   for (const row of keyRows(db)) {
     const name = held.get(row.folder_id);
     const reading = name === undefined ? null : parseKeyFile(row.key_file, identityOf(row));
@@ -167,5 +167,5 @@ export function renewEveryKey(db: Db, at: string): void {
   const former = before === null ? [] : [before.now, ...before.former].map((key) => ({ keyId: key.keyId, key: key.key, opens: false }));
   const projects = drawProjectsKey(db, at, former);
   for (const { row, opened } of rows) renewRow(db, row, projects, opened, at);
-  db.run("UPDATE project_copy_keys SET renewal = CASE WHEN key_file IS NOT NULL AND folder_id IN (SELECT folder_id FROM project_folders) THEN 'due' END");
+  db.run("UPDATE project_copy_keys SET renewal = CASE WHEN key_file IS NOT NULL AND folder_id IN (SELECT folder_id FROM project_folders WHERE kept = 1) THEN 'due' END");
 }

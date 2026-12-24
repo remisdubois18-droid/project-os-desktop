@@ -4,7 +4,7 @@
  * - la fiche et la capacité de chaque **membre**, connues de toute l'équipe ;
  * - pour une autre personne citée par un temps, une affectation ou un visa d'un projet partagé, son nom et sa capacité, **avec ce projet seul**
  *   (`people_cited`) : qui n'a pas le projet ne les reçoit pas.
- * Jamais son taux, ni les autres noms de la liste.
+ * Jamais les autres noms de la liste ; son taux, fermé pour les seuls responsables du projet (D-544).
  *
  * Le nom désigne la personne : deux ordinateurs qui ajoutent « Marie Dupont » chacun de son côté donnent la même fiche.
  */
@@ -53,6 +53,7 @@ const CITING: readonly { table: string; with: readonly string[]; add?: { sum: st
   { table: 'resources_assignments', with: ['item_id'], add: { sum: 'percent', most: 100 } },
   { table: 'resources_capacities', with: ['unit', 'period'] },
   { table: 'resources_rates', with: [] },
+  { table: 'resources_project_rates', with: ['project_id'] },
   { table: 'resources_known_people', with: [] },
   { table: 'people_aliases', with: ['alias'] },
 ];

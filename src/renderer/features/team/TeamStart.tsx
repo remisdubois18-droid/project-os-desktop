@@ -1,12 +1,13 @@
 /** Avant d'être dans une équipe : en créer une, en rejoindre une, y revenir avec une feuille de secours (D-547), ou attendre la réponse d'un administrateur. */
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import type { TeamOverview } from '../../../core/contracts/api/team';
+import type { TeamOverview, TeamRemovedView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { DropCopyButton } from '../../components/ClosedCopy';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { emptyRecoveryWords, recoveryWordsComplete, RecoveryWordsInput, unknownWordsOf } from '../../components/recovery/RecoveryWordsInput';
-import { Button, ConfirmClose, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
+import { Badge, Button, ConfirmClose, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
 import { ControlWord } from './ControlWord';
 import { PlaceField, placeMissing, type PlaceChoice, type PlaceKind } from './PlaceField';
 import { agoText, defaultDeviceLabel, knownName, waitingText } from './team-texts';
@@ -188,19 +189,47 @@ export function UseSheetDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Ce que deviennent ici les projets de l'équipe, une fois sorti. */
+function ProjectsLeft({ removed }: { removed: TeamRemovedView }) {
+  const runner = useTeamRunner();
+  if (removed.projects.length === 0) return null;
+  return (
+    <section className="card" data-testid="team-projects-left">
+      <h2>Projets de l’équipe sur cet ordinateur</h2>
+      {removed.projects.some((p) => p.free) && <p className="muted">Les projets dont vous étiez responsable sont de nouveau à vous seul. Ce que vous y changez reste ici.</p>}
+      {removed.elsewhere && <p className="muted">Vous êtes encore dans l’équipe par un autre ordinateur : vos projets s’y modifient, et se consultent seulement ici.</p>}
+      <ErrorBanner error={runner.error} />
+      <ul className="plain-list">
+        {removed.projects.map((p) => (
+          <li key={p.id} className="team-row" data-project={p.name}>
+            <div className="team-row-main">
+              <span className="team-row-title">{p.name}</span>
+            </div>
+            <Badge>{p.free ? 'À vous seul' : 'Consultation seule'}</Badge>
+            {p.removable && <DropCopyButton project={p} runner={runner} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Les trois chemins, sous une explication courte ; aussi après un retrait. */
-export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 'removed' }> | null }) {
+export function TeamStart({ removed }: { removed: TeamRemovedView | null }) {
   const [open, setOpen] = useState<'create' | 'join' | 'sheet' | null>(null);
   return (
     <>
       {removed && (
         <div className="banner banner-warning" role="status">
-          <strong>{removed.stays ? `Cet ordinateur ne fait plus partie de l’équipe « ${removed.teamName} ».` : `Vous ne faites plus partie de l’équipe « ${removed.teamName} ».`}</strong> Depuis le{' '}
-          {formatDateTime(removed.removedAt)}, plus rien ne s’échange. Les projets déjà reçus restent ici, avec ce que vous y avez écrit.
-          {removed.stays && !removed.toSettle && ' Vous y êtes toujours avec un autre ordinateur : lui peut donner un code pour faire revenir celui-ci.'}
+          <strong>
+            {removed.elsewhere ? 'Cet ordinateur ne fait' : 'Vous ne faites'} plus partie de l’équipe « {removed.teamName} ».
+          </strong>{' '}
+          Depuis le {formatDateTime(removed.removedAt)}, plus rien ne s’échange. Les projets déjà reçus restent ici.
+          {removed.elsewhere && !removed.toSettle && ' Votre autre ordinateur peut donner un code pour faire revenir celui-ci.'}
           {removed.toSettle && ' Deux de vos ordinateurs se sont retirés l’un l’autre. Dites à un administrateur lequel est perdu, et attendez sa réponse avant de recommencer ici.'}
         </div>
       )}
+      {removed && <ProjectsLeft removed={removed} />}
       <EmptyState
         title="Travaillez à plusieurs sur vos projets"
         action={

@@ -8,10 +8,11 @@
  * quelque chose dans ce projet ?
  */
 import type { MethodDefinition } from '../contracts/method';
-import type { Project, ProjectTeamRights } from '../contracts/entities';
+import type { ClosedProject, Project, ProjectTeamRights } from '../contracts/entities';
 import { TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../team/profiles';
 import { refusalMessage } from '../team/rights/judge';
 import { ELEMENT_RUBRICS, rubricOfTraits } from '../team/rights/rubrics';
+import { formatDateFr, toIsoDate } from './dates';
 import { handedBackBannerText } from './relay-text';
 
 type TeamInput = { teamRights?: ProjectTeamRights | undefined };
@@ -37,17 +38,35 @@ export const isShared = (project: TeamInput): boolean => project.teamRights !== 
 /** Gestes du projet entier (clôturer, archiver, supprimer, changer de méthode) : au responsable, dans un projet partagé. */
 export const ownsProject = (project: TeamInput): boolean => project.teamRights === undefined || project.teamRights.owner;
 
+const KEPT = 'Vous gardez ce que vous avez reçu, en lecture.';
+/** Projet qui ne s'échange plus avec cet ordinateur (D-548). */
+export function closedNote({ why, at }: ClosedProject): string {
+  const since = at === null ? '' : ` depuis le ${formatDateFr(toIsoDate(new Date(at)))}`;
+  switch (why) {
+    case 'access':
+      return `Ce projet ne vous est plus ouvert${since}. ${KEPT}`;
+    case 'left':
+      return `Vous ne faites plus partie de l’équipe${since}. ${KEPT}`;
+    case 'device':
+      return `Cet ordinateur ne fait plus partie de l’équipe${since}. Le projet s’y consulte seulement. Pour le modifier, ouvrez-le sur votre autre ordinateur.`;
+    case 'waiting':
+      return `L’équipe attend la réponse d’un administrateur pour cet ordinateur. ${KEPT}`;
+  }
+}
+
 /** Pourquoi un geste est refusé dans un projet partagé ; `null` : il est permis, ou le projet n'est pas partagé. */
 export function teamRightNote(project: TeamInput, rubric?: TeamRubric, right: TeamCellRight = 'edit'): string | null {
   if (hasTeamRight(project, rubric, right)) return null;
+  if (project.teamRights?.closed) return closedNote(project.teamRights.closed);
   return refusalMessage(rubric === undefined || !writesSomething(project.teamRights!) ? { code: 'readOnly' } : { code: 'right', missing: [{ rubric, right }] });
 }
 
-export const ownerNote = (project: TeamInput): string | null => (ownsProject(project) ? null : refusalMessage({ code: 'owner' }));
+export const ownerNote = (project: TeamInput): string | null => (ownsProject(project) ? null : project.teamRights?.closed ? closedNote(project.teamRights.closed) : refusalMessage({ code: 'owner' }));
 
 /** En tête d'une rubrique ou d'une fiche qui se lit seulement : personne n'a fait de geste, la phrase dit donc l'état, et comment en sortir. */
 export function teamReadNote(project: TeamInput, rubric?: TeamRubric): string | null {
   if (hasTeamRight(project, rubric)) return null;
+  if (project.teamRights?.closed) return closedNote(project.teamRights.closed);
   const whole = rubric === undefined || !writesSomething(project.teamRights!);
   return `${whole ? 'Ce projet est en lecture pour vous.' : `La partie « ${TEAM_RUBRIC_LABELS[rubric]} » est en lecture pour vous.`} Pour ${whole ? 'le' : 'la'} modifier, demandez à la personne responsable du projet.`;
 }

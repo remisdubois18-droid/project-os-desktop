@@ -1,5 +1,5 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
-import type { TeamActiveView, TeamOverview, TeamSheetView } from '../../../../core/contracts/api/team';
+import type { TeamActiveView, TeamOverview, TeamRestorableView, TeamSheetView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct, type TeamDevice } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
@@ -10,7 +10,8 @@ import { awayFromQueue } from '../../../shared/call-place';
 import type { ModuleContext } from '../../types';
 import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
-import { isErased, sharedProjects } from '../rights/shared-projects';
+import { projectsLeft, releaseProjects } from '../rights/departure';
+import { isErased, sharedProjects, unnamed } from '../rights/shared-projects';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamCards, teamPort } from './ports';
@@ -93,8 +94,31 @@ function accessesToRestate(s: WorkspaceSession, membership: Membership, state: T
   });
 }
 
+/** Sorti par une feuille de secours : perdu, volé ou en panne. Personne ne répond « ni perdu ni volé » à sa place (D-547). */
+const isCutBySheet = (membership: Membership, state: TeamState, deviceId: string): boolean =>
+  membership.ops().some((op) => state.isSheet(op.deviceId) && op.acts.some((act) => act.kind === 'device-remove' && act.deviceId === deviceId));
+
+/** Ordinateurs retirés par un autre de la même personne, dont l'équipe n'a plus le travail, et les projets où il reviendrait (`isCutByOwn`). */
+function restorableDevices(s: WorkspaceSession, membership: Membership, state: TeamState): TeamRestorableView[] {
+  const names = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects').map((p) => [p.id, p.name]));
+  const rivals = new Set(membership.rivals().flat().map((d) => d.id));
+  const me = membership.self()!.member_id;
+  const shared = new Set(state.listProjects().map(teamScopeKey));
+  return state.listDevices().flatMap(({ device: { id: deviceId, memberId, label } }) => {
+    if (memberId === me || rivals.has(deviceId) || !state.isCutByOwn(deviceId)) return [];
+    const cut = membership.cutInTime(deviceId);
+    const removal = { kind: 'device-remove' as const, deviceId, cut: cut ?? membership.receivedFrom(deviceId) };
+    const back = accessesToRestate(s, membership, state, removal).flatMap((act) => (act.kind === 'access-set' ? [act.project] : []));
+    // Un lot écrit après un retrait fait à raison reste refusé : il n'y a rien à rendre pour lui.
+    const refused = teamPort(s, 'log').refusedFrom(deviceId, membership.lastInTime(deviceId)).filter((scope) => scope.kind === 'project' && shared.has(teamScopeKey(scope)));
+    const found = new Map([...back, ...refused].flatMap((scope) => (scope.kind === 'project' && !state.isRestated(deviceId, scope) && !isErased(s, scope) ? [[scope.id, scope] as const] : [])));
+    const projects = [...found].map(([id, scope]) => ({ id, name: names.get(id) ?? unnamed(s, state, scope) })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    return projects.length === 0 || (cut === null && isCutBySheet(membership, state, deviceId)) || !membership.mayCommit([removal]) ? [] : [{ memberId, deviceId, label, late: cut === null, projects }];
+  });
+}
+
 /** Ce que la personne demande sur un membre : relu dans la transaction, puis écrit d'un seul lot. */
-export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { kind: 'admin'; memberId: string; admin: boolean } | { kind: 'remove'; memberId: string } | { kind: 'removeDevice'; deviceId: string }): void {
+export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { kind: 'admin'; memberId: string; admin: boolean } | { kind: 'remove'; memberId: string } | { kind: 'removeDevice'; deviceId: string; notStolen?: boolean }): void {
   const { membership, entrance } = teamMembersOf(s, ctx);
   s.tx(() => {
     const state = membership.state();
@@ -122,27 +146,33 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     if (change.kind === 'admin') {
       if (change.admin === member.admin) return;
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
-      membership.commit('team.setAdmin', [{ kind: 'member-admin', memberId: member.id, admin: change.admin, cut: {} }]);
-      entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name });
+      const { op } = membership.commit('team.setAdmin', [{ kind: 'member-admin', memberId: member.id, admin: change.admin, cut: {} }]);
+      entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name }, op);
     } else if (change.kind === 'remove') {
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
       // Partir, c'est retirer ses propres ordinateurs : un ordinateur volé ne doit pas pouvoir exclure la personne.
-      membership.commit('team.removeMember', leaving ? [...theirs, ...sheets.filter((d) => d.memberId === member.id)].map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
-      entrance.tell('member_remove', { name: member.name });
+      const { op } = membership.commit('team.removeMember', leaving ? [...theirs, ...sheets.filter((d) => d.memberId === member.id)].map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
+      entrance.tell('member_remove', { name: member.name }, op);
     } else {
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
-      const cut = restated ? membership.cutInTime(change.deviceId) : {};
+      if (change.notStolen && !restated) throw new PosError('CONFLICT', 'Il n’y a plus de travail à rendre pour cet ordinateur. Rien n’a changé.');
+      if (change.notStolen && isCutBySheet(membership, state, change.deviceId)) {
+        throw new PosError('CONFLICT', 'Cet ordinateur est sorti par une feuille de secours, donc perdu, volé ou en panne. Demandez à un autre administrateur de rendre son travail. Rien n’a changé.', { reason: 'teamSheetCut' });
+      }
+      const cut = restated ? membership.cutInTime(change.deviceId, change.notStolen) : {};
+      if (!cut && change.notStolen) throw new PosError('CONFLICT', 'Le travail de cet ordinateur arrive encore. Réessayez après le prochain échange. Rien n’a changé.', { reason: 'teamBehind' });
       if (!cut) {
         throw new PosError('CONFLICT', 'Rendre ce travail d’ici en effacerait une partie : cet ordinateur était en retard quand il a appris le retrait. Demandez à un autre administrateur. Rien n’a changé.', { reason: 'teamBehind' });
       }
-      const removal = { kind: 'device-remove' as const, deviceId: change.deviceId, cut };
+      const removal = { kind: 'device-remove' as const, deviceId: change.deviceId, cut, ...(change.notStolen && { notStolen: true as const }) };
       // Une feuille imprimée depuis cet ordinateur sort avec lui : qui l'a volé a pu en imprimer une.
       const printed = membership.sheetsAddedBy(change.deviceId).map((deviceId) => ({ kind: 'device-remove' as const, deviceId, cut: {} }));
-      membership.commit('team.removeDevice', [removal, ...printed, ...(restated ? accessesToRestate(s, membership, state, removal) : [])]);
-      entrance.tell('device_remove', { name: member.name, device: device!.label });
+      const { op } = membership.commit('team.removeDevice', [removal, ...printed, ...(restated ? accessesToRestate(s, membership, state, removal) : [])]);
+      entrance.tell('device_remove', { name: member.name, device: device!.label }, op);
     }
+    releaseProjects(s);
   });
   // Ce qu'un retrait doit citer (dernier lot de chaque ordinateur écarté) se complète au passage, d'après le transport.
   teamPort(s, 'places').soon();
@@ -163,8 +193,7 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
   if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, waitingFor: null, controlWord: null, askedAt: self.since, refused: null };
   if (standing === 'out') {
     const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
-    const stays = state.listMembers().some((m) => m.id === self.member_id && !m.removed) && state.listComputers().some((d) => !d.removed && d.device.memberId === self.member_id);
-    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }), ...(stays && { stays }) };
+    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }), ...projectsLeft(s) };
   }
   return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance, sheets.views());
 }
@@ -179,11 +208,8 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const devices = state.listComputers().filter((d) => !d.removed).map((d) => d.device);
   const labels = labelsOf(devices, addedAt);
   const admin = members.some((m) => m.id === memberId && m.admin);
-  // Personne n'a la main sur les ordinateurs de qui a créé l'équipe.
-  const founder = founderOf(membership);
-  const cut = admin ? membership.cutByOwn().filter((d) => d.memberId !== memberId && d.memberId !== founder) : [];
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
-  const projects = sharedProjects(s, state, memberId);
+  const projects = sharedProjects(s, state, membership.ops(), memberId);
   const accesses = state.listProjects().filter((p) => !isErased(s, p) && (admin || state.accessOf(p, memberId).kind !== 'none')).flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
   return {
     kind: 'active',
@@ -201,7 +227,6 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         admin: m.admin,
         me: m.id === memberId,
         devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: labels.get(d.id)!, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
-        cutDevices: cut.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
         sheet: admin ? (sheets.get(m.id) ?? null) : null,
       }))
@@ -214,6 +239,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     // Feuille annulée puis employée : rien à départager soi-même, ni pour la personne qui a créé l'équipe, dont personne d'autre ne retire l'ordinateur.
     conflicts: admin ? membership.rivals().filter((rivals) => ![memberId, founderOf(membership)].includes(rivals[0]!.memberId) || !rivals.some((d) => state.isSheet(d.id))).map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label, isSheet: state.isSheet(d.id) })) })) : [],
     returns: admin ? returnsIn(membership, state, labels, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
+    restorable: admin ? restorableDevices(s, membership, state) : [],
   };
 }
 /** Deux ordinateurs d'une même personne sous le même nom : le second arrivé, puis les suivants, portent un numéro. Leur nom, signé par eux, ne change pas. */

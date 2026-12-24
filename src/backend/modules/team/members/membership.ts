@@ -254,21 +254,6 @@ export class Membership {
     return [...byMember.values()].map((rivals) => [...rivals.values()]);
   }
   /**
-   * Ordinateurs sortis par un autre ordinateur de la même personne, et par elle seule : aucun administrateur n'a dit jusqu'où leur travail compte. Un retrait
-   * redit d'office, après une feuille de secours ou une coupure manquante, n'en décide pas : tant qu'un projet reste à rendre, l'ordinateur y figure.
-   */
-  cutByOwn(): TeamDevice[] {
-    const state = this.state();
-    if (!state) return [];
-    const all = state.listDevices();
-    const [removers, rivals, memberOf] = [this.removers(state), new Set(this.rivals().flat().map((d) => d.id)), new Map(all.map(({ device }) => [device.id, device.memberId]))];
-    const byOwn = (id: string, memberId: string): boolean => {
-      const by = [...(removers.get(id) ?? [])];
-      return by.some((other) => other !== id) && by.every((other) => memberOf.get(other) === memberId);
-    };
-    return all.filter(({ device: { id, memberId }, removed }) => removed && !rivals.has(id) && state.isCutByOwn(id) && (byOwn(id, memberId) || state.sharesToRestate(id).length > 0)).map((d) => d.device);
-  }
-  /**
    * Un retrait fait par un autre ordinateur de la même personne ne se complète pas de l'extérieur : signé par un administrateur, il deviendrait
    * définitif, alors qu'un voleur a pu le faire. Un autre ordinateur de cette personne le complète ; un administrateur, seulement s'il n'en reste aucun.
    */
@@ -417,6 +402,11 @@ export class Membership {
     this.s.db.run('DELETE FROM team_acts WHERE team_id = ? AND device_id = ? AND seq >= ?', this.self()!.team_id, deviceId, from);
   }
 
+  /** L'équipe accepterait-elle ces actes, signés d'ici ? */
+  mayCommit(acts: readonly TeamAct[]): boolean {
+    return this.tryOut(acts).refused.length === 0;
+  }
+
   /** Signe et range ces actes, avec les clés à remettre ou à changer à cause d'eux, en un seul lot. Dans la transaction en cours. */
   commit(method: string, acts: readonly TeamAct[]): { op: TeamActOp; state: TeamState } {
     if (this.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
@@ -530,16 +520,20 @@ export class Membership {
   /**
    * Coupure d'un ordinateur que la même personne avait déjà retiré, pour en rendre le travail : la suite a pu être écrite après, elle n'y est pas. Elle cite
    * tous ses projets, même tombés avec lui : aucun poste n'a ensuite à compléter, d'après ce qu'il a reçu depuis. `null` : cet ordinateur-ci a appris le
-   * premier retrait avant d'avoir lu ce que l'autre avait déjà envoyé ; il effacerait du travail honnête que d'autres tiennent.
+   * premier retrait avant d'avoir lu ce que l'autre avait déjà envoyé ; il effacerait du travail honnête que d'autres tiennent. `notStolen` : tout ce qui est
+   * reçu ici au moment de la réponse ; `null` tant que ce qui était au dossier en apprenant le retrait n'est pas tout lu.
    */
-  cutInTime(deviceId: string): TeamCut | null {
+  cutInTime(deviceId: string, notStolen = false): TeamCut | null {
     const state = this.state()!;
     const inTime = this.inTime(deviceId);
+    const received = teamPort(this.s, 'log').heldFrom(deviceId);
     const projects = [...state.listProjects(), ...state.sharesToRestate(deviceId)];
     const cut: TeamCut = {};
     for (const scope of projects.flatMap((project) => [project, { ...project, kind: 'time' as const }]).map(teamScopeKey)) {
-      const { head, isSure } = inTime(scope);
-      if (!isSure) return null;
+      const { head: known, after, isSure, isRead } = inTime(scope);
+      const last = received[scope]?.[deviceId];
+      if (notStolen ? !isRead || Math.max(last?.seq ?? 0, known?.seq ?? 0) < after : !isSure) return null;
+      const head = notStolen && last && last.seq > (known?.seq ?? 0) ? last : known;
       cut[scope] = head ? { [deviceId]: head } : {};
     }
     return { ...this.cutAt([{ kind: 'admins' }], (id) => id === deviceId), ...cut };
@@ -548,7 +542,7 @@ export class Membership {
    * Dernier lot écrit à temps par un ordinateur que la même personne a retiré : ce qui était tenu ici en apprenant ce retrait, ou ce qu'il cite s'il va plus
    * loin. `isSure` : rien de plus n'était alors au dossier.
    */
-  private inTime(deviceId: string): (scope: string) => { head: TeamHeads[string] | null; isSure: boolean } {
+  private inTime(deviceId: string): (scope: string) => { head: TeamHeads[string] | null; after: number; isSure: boolean; isRead: boolean } {
     const own = this.state()!.ownCutsOf(deviceId);
     const learnt = this.s.db
       .all<{ device_id: string; seq: number; held: string }>("SELECT device_id, seq, held FROM team_acts WHERE team_id = ? AND held <> '{}' ORDER BY n", this.self()!.team_id)
@@ -559,7 +553,16 @@ export class Membership {
       const isMine = mine !== undefined && teamPort(this.s, 'log').digestOf(scope, { deviceId, seq: mine.seq }) === mine.sha256;
       const heads = [...(isMine ? [mine] : []), ...own.flatMap((c) => c.cut[scope]?.[deviceId] ?? [])];
       const head = heads.sort((a, b) => b.seq - a.seq)[0] ?? null;
-      return { head, isSure: held?.after != null && (head?.seq ?? 0) >= (held.after[scope] ?? 0) };
+      return { head, after: held?.after?.[scope] ?? 0, isRead: held?.after !== null, isSure: held?.after != null && (head?.seq ?? 0) >= (held.after[scope] ?? 0) };
+    };
+  }
+  /** Numéro du dernier lot qui a pu être écrit avant le premier retrait, projet par projet. */
+  lastInTime(deviceId: string): (scope: string) => number {
+    if (this.state()!.ownCutsOf(deviceId).length === 0) return () => 0;
+    const inTime = this.inTime(deviceId);
+    return (scope) => {
+      const { head, after } = inTime(scope);
+      return Math.max(head?.seq ?? 0, after);
     };
   }
   /** Le dossier vient d'être lu en entier : ce qui était déjà là en apprenant un retrait, et ce qui viendra plus tard, se distinguent désormais. */

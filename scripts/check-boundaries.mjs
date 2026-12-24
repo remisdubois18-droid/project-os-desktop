@@ -47,6 +47,13 @@ const DECLARED_EXCEPTIONS = [
   // D-485 : le dossier choisi pour un projet est signalé s'il est synchronisé par un service en ligne, par la même détection que l'Espace de
   // travail et les sauvegardes, sans la recopier.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/backup/synced-folder.ts', names: ['detectSyncedFolder'] },
+  // D-538 : un document ouvert dans Word ou LibreOffice part avec le signe de présence de l'équipe, par la porte prévue pour les autres modules.
+  { from: 'backend/modules/documents/opened.ts', to: 'backend/modules/team/life/presence.ts', names: ['teamPresenceOf'] },
+  // D-538 : dans un dossier tenu à plusieurs, chaque ordinateur n'écrit que les comptes rendus validés chez lui ; c'est la marque de leur
+  // identifiant qui le dit, lue par la même fonction que l'échange.
+  { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/team/changes/register.ts', names: ['isMadeBy'] },
+  // D-538 : qui ne peut pas modifier les documents d'un projet partagé ne se charge pas de sa copie ; ses droits se lisent là où l'écran les lit.
+  { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/team/rights/gate.ts', names: ['myRights'] },
   // D-485 : la copie chiffrée d'un projet est un fichier du projet (même fabrication, même lecture, même signature), et sa clé ne se pose dans
   // le dossier du projet que par l'accès borné du module des dossiers. Aucun des deux n'est recopié.
   { from: 'backend/modules/projectcopy/clear.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess'] },
@@ -165,6 +172,11 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/select.ts', names: ['classifyTables', 'orderByDependencies'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'ForeignKeyInfo'] },
   { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
+  // D-548 : une copie mise à part emporte ce que le fichier du projet emporterait, choisi par la même règle ; ses anciens fichiers partent par la liste
+  // de l'effacement, reprise après un arrêt.
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/projectfile/select.ts', names: ['planProject', 'PlannedTable'] },
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'TableInfo'] },
+  { from: 'backend/modules/team/changes/set-aside.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
 ];
 // `--exceptions <fichier.json>` remplace la liste (essais du script seulement, sur un arbre témoin).
 const exceptionsArg = process.argv.indexOf('--exceptions');

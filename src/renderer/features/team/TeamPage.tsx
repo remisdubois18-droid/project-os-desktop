@@ -10,6 +10,7 @@ import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { AlonePart } from './AlonePart';
 import { ConflictsPart } from './ConflictsPart';
 import { ExchangeLine, moveLabel } from './ExchangeLine';
+import { heldNote } from './leave-texts';
 import { MembersPart } from './MembersPart';
 import { PlaceField, type PlaceChoice } from './PlaceField';
 import { PlaceLine } from './PlaceLine';
@@ -140,7 +141,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
     <>
       {linked ? (
         <>
-          <ExchangeLine exchange={exchange} onMove={team.admin ? move : undefined} />
+          <ExchangeLine exchange={exchange} held={heldNote(team)} onMove={team.admin ? move : undefined} />
           <AlonePart team={team} place={place} />
           <ConflictsPart team={team} />
           <RequestsPart team={team} />

@@ -8,13 +8,12 @@
  * Coupure ou arrêt à n'importe quel moment : la preuve est là et tout est écrit, ou elle n'y est pas et le partage est remis comme avant.
  * Sans dossier partagé en jeu, le service est appelé tel quel.
  */
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { chmodSync, copyFileSync, lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { ProjectFolderCause } from '../../core/contracts/project-folder';
 import { newId, withIds } from '../../core/domain/ids';
-import { awayFromQueue } from '../shared/call-place';
+import { awayFromQueue, callFiles } from '../shared/call-place';
 import { sharedFolders, unanswered, wentSilent } from '../shared/folders';
 import type { GestureResult } from '../shared/gestures';
 import { locationOf } from '../shared/location';
@@ -57,13 +56,6 @@ export function shareRootOf(s: WorkspaceSession, path: string): ShareRoot | null
   return innermost(shareRootsOf(s), path);
 }
 
-/** Ce qu'un appel de l'écran apporte du partage reste sur le poste jusqu'à sa fin. */
-interface CallScope {
-  dir: string | null;
-  count: number;
-}
-const scopes = new AsyncLocalStorage<CallScope>();
-
 /** Repris sur un autre poste, l'Espace de travail se lit encore, mais rien ne s'y écrit : le passage est alors un dossier privé du système. */
 async function withWorkDir<T>(s: WorkspaceSession, use: (path: string) => Promise<T>): Promise<T> {
   if (!s.lockLost) return withPassage(s.info.directory, use);
@@ -79,7 +71,7 @@ async function withWorkDir<T>(s: WorkspaceSession, use: (path: string) => Promis
 export async function withShareScope<T>(s: WorkspaceSession, call: () => T | Promise<T>): Promise<T> {
   return withWorkDir(s, async (dir) => {
     mkdirSync(dir, { mode: 0o700 });
-    return scopes.run({ dir, count: 0 }, async () => call());
+    return callFiles.run({ dir, count: 0 }, async () => call());
   });
 }
 
@@ -113,7 +105,7 @@ export function onShares<T>(s: WorkspaceSession, work: () => T, bring?: (value: 
   if (inView()) return work();
   const roots = shareRootsOf(s);
   if (roots.length === 0) return work();
-  const scope = scopes.getStore();
+  const scope = callFiles.getStore();
   const within = (dir: string): Promise<T> => new ShareRun(s, roots, dir, work, bring).run();
   if (scope?.dir) {
     const own = join(scope.dir, String(scope.count++));

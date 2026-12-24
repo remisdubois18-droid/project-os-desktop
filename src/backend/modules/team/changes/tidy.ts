@@ -7,6 +7,7 @@ import { scrubPurgedJson, type PurgedEventData } from '../../../../core/trash';
 import type { OpRef } from '../../../../core/team/merge';
 import { ERASED, isErased, markNumber } from '../../../../core/team/rights/marks';
 import type { Db } from '../../../db/sqlite';
+import { cellsWithoutProjects } from './admin-scope';
 import type { Catalog, ExchangedTable } from './catalog';
 import { isToken, oldest, Purged, UUIDS, type Purge } from './purged';
 import { blankLines, keyText, keyValues, type OpState, type Register } from './register';
@@ -161,7 +162,9 @@ function tidyTable(db: Db, register: Register, scope: string, table: ExchangedTa
       if (id !== null) gone.follows(table.name, id);
     } else {
       for (const l of births) if (citing.length > 0 && l.state === 'refused' && cites(l)) blank([l]);
-      if (table.scrubbed.length > 0) for (const l of all) write(l, cellsOf(l).map(withoutIds));
+      if (table.scope === 'admins') {
+        for (const l of all) if (!(l.kind === 'insert' && l.state === 'refused' && cites(l))) write(l, cellsWithoutProjects(register, table.name, keyValues(key), cellsOf(l), ids));
+      } else if (table.scrubbed.length > 0) for (const l of all) write(l, cellsOf(l).map(withoutIds));
     }
   }
 }

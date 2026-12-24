@@ -121,4 +121,18 @@ export const projectfolderMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'projectfolder.0004_together',
+    description: 'Dossier d’un projet tenu par plusieurs ordinateurs d’une équipe',
+    up: (db) => {
+      db.exec(`
+        -- 1 : cet ordinateur dépose la copie chiffrée du projet dans ce dossier ; 0 : un collègue s'en charge.
+        ALTER TABLE project_folders ADD COLUMN kept INTEGER NOT NULL DEFAULT 1;
+        -- Équipe nommée par la fiche du dossier, telle qu'elle a été écrite ou lue ici ; NULL : dossier tenu seul.
+        ALTER TABLE project_folders ADD COLUMN team TEXT;
+        ALTER TABLE project_folder_moves ADD COLUMN kept INTEGER NOT NULL DEFAULT 1;
+        ALTER TABLE project_folder_moves ADD COLUMN team TEXT;
+      `);
+    },
+  },
 ];
