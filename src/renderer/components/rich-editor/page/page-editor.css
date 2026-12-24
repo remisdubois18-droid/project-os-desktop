@@ -30,8 +30,10 @@
 .page-callout { padding: 10px 14px; border-radius: var(--radius); background: var(--primary-soft); }
 .page-code { padding: 10px 14px; border-radius: var(--radius); background: var(--surface-2); font-family: ui-monospace, Consolas, 'Courier New', monospace; font-size: var(--size-small); }
 /* Couleurs du document (D-608) : celles du fichier en thème clair, le même ton rendu lisible en thème sombre. */
-.page-block [style*='--ink'] { color: light-dark(var(--ink), oklch(from var(--ink) max(l, .75) c h)); }
-.page-block [style*='--fill'] { background: light-dark(var(--fill), oklch(from var(--fill) min(l, .4) c h)); border-radius: 2px; }
+.page-block [style*='--ink'] { color: var(--ink); }
+.page-block [style*='--fill'] { background: var(--fill); border-radius: 2px; }
+:root[data-theme='dark'] .page-block [style*='--ink'] { color: oklch(from var(--ink) max(l, .75) c h); }
+:root[data-theme='dark'] .page-block [style*='--fill'] { background: oklch(from var(--fill) min(l, .4) c h); }
 .page-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--swatch); vertical-align: -1px; }
 .page-swatch.is-fill { border-radius: 3px; outline: 1px solid var(--border-strong); }
 .page-picture { display: inline-block; max-width: 100%; height: auto; vertical-align: top; border-radius: 2px; }
