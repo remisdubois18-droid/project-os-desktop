@@ -148,7 +148,8 @@ async function backToImage(): Promise<void> {
 }
 
 beforeEach(async () => {
-  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  // `answerMs` : sur une machine lente, un dépôt passe trois secondes ; l’essai attend la réponse du geste, pas l’état du moment.
+  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000, answerMs: 60_000 });
   vaults.clear();
   env = testEnv();
   alice = await station('Alice');

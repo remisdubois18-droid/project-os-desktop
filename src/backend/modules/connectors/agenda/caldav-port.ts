@@ -16,6 +16,7 @@ import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaCalendar, ty
 import { addDays } from '../../../../core/domain/dates';
 import { hostOf } from '../../../../core/providers/endpoint';
 import { resourceName } from '../caldav';
+import { certificateCause } from '../certificate';
 import { exchange, exchangeTyped, type TypedExchange } from '../remote';
 
 export interface CaldavServer {
@@ -142,7 +143,8 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
   const settled = (r: TypedExchange, what: string): Extract<TypedExchange, { ok: true }>['response'] => {
     if (!r.ok) {
       if (r.failure.sent === 'maybe') throw new AgendaUnknownOutcomeError();
-      throw new PosError('CONFLICT', `${what} : serveur « ${host} » injoignable. Rien n’a été écrit.`);
+      const why = r.failure.kind === 'certificate' ? ` : ${certificateCause(r.failure.code)}` : ' injoignable';
+      throw new PosError('CONFLICT', `${what} : serveur « ${host} »${why}. Rien n’a été écrit.`);
     }
     const s = r.response.status;
     // Une erreur du serveur ne dit pas si l'écriture a eu lieu ; 507 (plus de place) est un refus net.
