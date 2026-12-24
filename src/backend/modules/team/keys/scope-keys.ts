@@ -127,10 +127,10 @@ export interface PendingAct {
  * Ne compte comme remise que celle faite par cet ordinateur, un administrateur ou un responsable : un membre pourrait sinon priver un autre de la clé en
  * lui remettant une fausse. Les clés neuves entrent dans `ring` : à rappeler avec un `ring` neuf si le geste est annulé.
  */
-export function dueKeyTurns({ state, ops, ring, identity, memberId, closers, pending }: KeyDuty): KeyTurn[] {
+export function* dueKeyTurns({ state, ops, ring, identity, memberId, closers, pending }: KeyDuty): Generator<KeyTurn> {
   const { teamId, deviceId } = identity;
   const me = state.listMembers().find((m) => m.id === memberId);
-  if (!me || me.removed || state.listDevices().find((d) => d.device.id === deviceId)?.removed !== false) return [];
+  if (!me || me.removed || state.listDevices().find((d) => d.device.id === deviceId)?.removed !== false) return;
   const members = new Map(state.listDevices().map(({ device }) => [device.id, device.memberId]));
   const admins = new Set(state.listMembers().filter((m) => m.admin && !m.removed).map((m) => m.id));
   const turns = ops.flatMap((op) => {
@@ -138,36 +138,58 @@ export function dueKeyTurns({ state, ops, ring, identity, memberId, closers, pen
     return op.acts.flatMap((act, i) => (act.kind === 'key-turn' && (!refused.includes(i) || !state.keyIdsOf(act.scope).includes(act.keyId)) ? [{ act, by: op.deviceId }] : []));
   });
 
-  return scopesOf(state).flatMap((scope) => {
-    const owns = (id: string | undefined): boolean => id !== undefined && (admins.has(id) || ((scope.kind === 'project' || scope.kind === 'time') && state.accessOf({ ...scope, kind: 'project' }, id).kind === 'owner'));
-    const readers = state.readersOf(scope);
-    const allowed = new Set(readers.map((d) => d.id));
-    const trusted = turns.filter(({ act, by }) => teamScopeKey(act.scope) === teamScopeKey(scope) && (by === deviceId || owns(members.get(by))));
-    const given = (keyId: string) => new Set(trusted.filter(({ act }) => act.keyId === keyId).flatMap(({ act }) => act.for.map((w) => w.deviceId)));
-    const due: KeyTurn[] = [];
-    const turn = (key: ScopeKey, to: readonly TeamDevice[]): void => {
-      for (let i = 0; i < to.length; i += TEAM_LIMITS.devices) due.push({ kind: 'key-turn', scope, keyId: key.keyId, for: to.slice(i, i + TEAM_LIMITS.devices).map((d) => closeScopeKey(key, { teamId, scope }, d)) });
-    };
+  const turnsOf = new Map<string, typeof turns>();
+  for (const t of turns) {
+    const at = teamScopeKey(t.act.scope);
+    const there = turnsOf.get(at);
+    if (there) there.push(t);
+    else turnsOf.set(at, [t]);
+  }
+  const waiting = pending();
+  function* turn(scope: TeamScope, key: ScopeKey, to: readonly TeamDevice[]): Generator<KeyTurn> {
+    for (let i = 0; i < to.length; i += TEAM_LIMITS.devices) yield { kind: 'key-turn', scope, keyId: key.keyId, for: to.slice(i, i + TEAM_LIMITS.devices).map((d) => closeScopeKey(key, { teamId, scope }, d)) };
+  }
 
-    const known = state.keyIdsOf(scope);
-    const drawn = new Set(pending().flatMap(({ by, act }) => (act.kind === 'key-turn' && teamScopeKey(act.scope) === teamScopeKey(scope) && owns(members.get(by)) ? [act.keyId] : [])));
-    if (allowed.has(deviceId)) {
-      for (const keyId of new Set([...known, ...closers(scope)])) {
-        const key = ring.get(scope, keyId);
-        const isKnown = known.includes(keyId);
-        if (!key || (!isKnown && drawn.has(keyId))) continue;
-        const has = given(keyId);
-        turn({ keyId, key }, readers.filter((d) => d.id !== deviceId && !has.has(d.id) && (isKnown || owns(memberId) || owns(d.memberId))));
-      }
+  const duties = scopesOf(state).flatMap((scope) => {
+    const readers = state.readersOf(scope);
+    if (!readers.some((d) => d.id === deviceId)) return [];
+    const at = teamScopeKey(scope);
+    const owners = new Map<string, boolean>();
+    const owns = (id: string | undefined): boolean => {
+      if (id === undefined) return false;
+      const known = owners.get(id) ?? (admins.has(id) || ((scope.kind === 'project' || scope.kind === 'time') && state.accessOf({ ...scope, kind: 'project' }, id).kind === 'owner'));
+      owners.set(id, known);
+      return known;
+    };
+    const given = new Map<string, Set<string>>();
+    for (const { act, by } of turnsOf.get(at) ?? []) {
+      if (by !== deviceId && !owns(members.get(by))) continue;
+      const has = given.get(act.keyId) ?? new Set<string>();
+      for (const w of act.for) has.add(w.deviceId);
+      given.set(act.keyId, has);
     }
+    return [{ scope, at, readers, owns, given, known: new Set(state.keyIdsOf(scope)) }];
+  });
+  type Duty = (typeof duties)[number];
+  const hand = function* ({ scope, readers, given }: Duty, keyId: string, may: (d: TeamDevice) => boolean): Generator<KeyTurn> {
+    const key = ring.get(scope, keyId);
+    if (key) yield* turn(scope, { keyId, key }, readers.filter((d) => d.id !== deviceId && !given.get(keyId)?.has(d.id) && may(d)));
+  };
+
+  // L'appelant s'arrête quand son lot est plein : les clés neuves partent d'abord, celles que l'équipe ne reconnaît pas en dernier.
+  for (const { scope, readers, owns } of duties) {
     const usable = state.usableKeyId(scope);
     const isFalse = usable !== null && state.isHeldBy(scope, usable, deviceId) && !ring.get(scope, usable);
-    if (allowed.has(deviceId) && owns(memberId) && (usable === null || isFalse)) {
-      const next = drawScopeKey();
-      ring.hold(scope, next);
-      // Lui d'abord : c'est à cela qu'une clé neuve se reconnaît.
-      turn(next, [...readers].sort((a, b) => Number(b.id === deviceId) - Number(a.id === deviceId)));
-    }
-    return due;
-  });
+    if (!owns(memberId) || (usable !== null && !isFalse)) continue;
+    const next = drawScopeKey();
+    ring.hold(scope, next);
+    // Lui d'abord : c'est à cela qu'une clé neuve se reconnaît.
+    yield* turn(scope, next, [...readers].sort((a, b) => Number(b.id === deviceId) - Number(a.id === deviceId)));
+  }
+  for (const duty of duties) for (const keyId of [...duty.known].reverse()) yield* hand(duty, keyId, () => true);
+  for (const duty of duties) {
+    const { scope, at, owns, known } = duty;
+    const drawn = new Set(waiting.flatMap(({ by, act }) => (act.kind === 'key-turn' && teamScopeKey(act.scope) === at && owns(members.get(by)) ? [act.keyId] : [])));
+    for (const keyId of closers(scope)) if (!known.has(keyId) && !drawn.has(keyId)) yield* hand(duty, keyId, (d) => owns(memberId) || owns(d.memberId));
+  }
 }

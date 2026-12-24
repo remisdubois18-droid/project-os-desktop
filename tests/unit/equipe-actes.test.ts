@@ -426,6 +426,28 @@ describe('projets', () => {
     s.write('d-ana', [pour('d-bo')]);
     expect(s.state().usableKeyId({ kind: 'team' })).toBeNull();
   });
+  it('une clé reste tenue par qui l’a reçue, même si son ordinateur passe ensuite au nom d’une autre personne', () => {
+    for (const complice of [false, true]) {
+      const s = shared().join('d-ana', 'dan').sync('d-bo', 'd-cy');
+      s.write('d-cy', [{ kind: 'device-add', device: device('d-x', 'cy') }]);
+      s.sync('d-bo').write('d-bo', [{ kind: 'key-turn', scope: P, keyId: 'k1', for: ['d-bo', 'd-x'].map((deviceId) => ({ deviceId, ephemeral: '', iv: '', data: '', tag: '' })) }]);
+      if (complice) s.write('d-dan', [{ kind: 'device-add', device: device('d-x', 'dan') }], { stamp: '000101' });
+      s.sync('d-ana').write('d-ana', [{ kind: 'member-remove', memberId: 'cy', cut: {} }]);
+      expect(s.state().usableKeyId(P)).toBeNull();
+    }
+  });
+  it('accès retiré, puis personne exclue : elle n’écrit plus nulle part, et l’exclusion cite chaque portée où elle le pouvait', () => {
+    const s = shared();
+    s.write('d-bo', [{ kind: 'access-set', project: P, memberId: 'cy', access: { kind: 'none' }, cut: { [key]: { 'd-cy': at(2) } } }]);
+    s.sync('d-ana').write('d-ana', [{ kind: 'member-remove', memberId: 'cy', cut: {} }]);
+    const ouvertes = s.state().openCuts().filter((c) => c.deviceId === 'd-cy').map((c) => c.scope.kind).sort();
+    expect(ouvertes).toEqual(['admins', 'time']);
+    const cut = Object.fromEntries(['admins', key, 'time.p1.d-bo'].map((k) => [k, {}]));
+    s.write('d-ana', [{ kind: 'member-remove', memberId: 'cy', cut }]);
+    expect(s.state().openCuts()).toEqual([]);
+    // Il tait ce qu'il sait : la suite est refusée partout quand même.
+    for (const scope of [{ kind: 'team' }, { kind: 'admins' }, P, { ...P, kind: 'time' }] as TeamScope[]) expect(s.judge('d-cy', 3, scope, { 'd-ana': 1 }).ok).toBe(false);
+  });
   it('une inscription redite ne change pas le moment où l’ordinateur est entré', () => {
     const s = new Story().join('d-ana', 'eve', true).join('d-eve', 'bo');
     s.write('d-bo', [{ kind: 'device-add', device: device('d-bo2', 'bo') }]);
