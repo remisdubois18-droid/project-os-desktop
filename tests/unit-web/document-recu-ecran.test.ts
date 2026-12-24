@@ -30,7 +30,7 @@ const rendu = (versions: { version: number }[], plus: object = {}) => {
   return renderToStaticMarkup(createElement(ToastProvider, null, createElement(DocumentView, { documentId: 'd', ctx } as never)));
 };
 const bouton = (html: string, nom: string) => {
-  const found = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].find((m) => m[2]!.replace(/<[^>]+>/g, '') === nom);
+  const found = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].find((m) => m[2]!.split(/<[^>]+>/).join('') === nom);
   if (!found) throw new Error(`Bouton absent : ${nom}`);
   return { inactif: /\sdisabled=/.test(found[1]!), raison: /title="([^"]*)"/.exec(found[1]!)?.[1] ?? '' };
 };
