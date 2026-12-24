@@ -2,7 +2,7 @@
  * Documents — édition native des documents Word, PowerPoint et Excel et leurs exports (US-053).
  */
 import { rmSync, statSync, writeFileSync } from '../../util/fs';
-import { extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry, type InvalidPackage } from './package';
@@ -20,12 +20,17 @@ import { entryByPartName } from './package';
 import { DOCUMENT_ENTITY, NATIVE_DOCUMENT_MAIN, NATIVE_OFFICE, type VersionPlan, nativeFormatRefusal } from './service-support';
 import { removeQuietly, removeTemp } from './copy-io';
 import { blankPageParts } from '../../../core/documents/page-docx';
+import { OPEN_FORMAT_LABELS, openFormatLosses, pageHtml, pageMarkdown, pageOdtParts, pageText, type OpenFormat } from '../../../core/documents/open-formats';
+import { PAGE_FILE_EXTENSIONS, PAGE_FILE_MAX_BYTES, pageFromMarkdown, pageFromText, pageTooLong, type ImportedPage } from '../../../core/documents/page-import';
+import { decodeBytes, detectUtf16WithoutBom, hasNulBytes } from '../../../core/imports/encoding';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
 import { DocumentShelving } from './shelves';
 import { temporaryFolder } from '../../util/private-dir';
 
 const PAGE_EXTENSION = '.docx';
+/** Octets nuls sans être de l'UTF-16 : une image ou un programme renommé, jamais du texte. */
+const decodedAsBinary = (bytes: Buffer): boolean => !(bytes[0] === 0xff && bytes[1] === 0xfe) && !(bytes[0] === 0xfe && bytes[1] === 0xff) && detectUtf16WithoutBom(bytes) === null && hasNulBytes(bytes);
 
 /** Couche de l'édition native du service des documents (voir `service.ts`). */
 export abstract class DocumentNative extends DocumentSync {
@@ -323,6 +328,29 @@ export abstract class DocumentNative extends DocumentSync {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+
+  /** Page à écrire dans un format ouvert (`documents.exportNative`, D-593) : octets du fichier et ce qui n'y est pas repris. */
+  openExport(documentId: string, versionId: string | undefined, format: OpenFormat): { version: number; bytes: Buffer; losses: string[] } {
+    const doc = this.readNative({ documentId, versionId });
+    if (extname(doc.fileName).toLowerCase() !== '.docx' || !doc.editable) throw new PosError('UNSUPPORTED', `Export en ${OPEN_FORMAT_LABELS[format]} : ${doc.refusal ?? 'seul un document Word (.docx) s’exporte dans ce format.'}`);
+    const bytes = format === 'odt'
+      ? packageBytes(pageOdtParts(doc.title, doc.blocks).map((p) => ({ name: p.name, data: Buffer.from(p.text, 'utf8') })), ['mimetype'], ['mimetype'])
+      : Buffer.from((format === 'html' ? pageHtml : format === 'md' ? pageMarkdown : pageText)(doc.title, doc.blocks), 'utf8');
+    return { version: doc.version, bytes, losses: openFormatLosses(doc, format) };
+  }
+
+  /** `documents.readPageFile` (D-593) : page tirée d'un fichier Markdown ou texte. Lecture seule. */
+  readPageFile(sourcePath: string): ImportedPage & { fileName: string } {
+    const extension = extname(sourcePath).slice(1).toLowerCase();
+    if (!(PAGE_FILE_EXTENSIONS as readonly string[]).includes(extension)) throw new PosError('VALIDATION', 'Choisissez un fichier Markdown (.md) ou texte (.txt).');
+    const bytes = this.readNoFollow(sourcePath, PAGE_FILE_MAX_BYTES, 'Le fichier choisi');
+    if (decodedAsBinary(bytes)) throw new PosError('VALIDATION', 'Ce fichier ne contient pas de texte lisible.');
+    const { text } = decodeBytes(bytes);
+    const page = extension === 'txt' ? pageFromText(text) : pageFromMarkdown(text);
+    const refusal = pageTooLong(page.blocks);
+    if (refusal) throw new PosError('VALIDATION', refusal);
+    return { ...page, fileName: basename(sourcePath) };
   }
 
   /**

@@ -488,6 +488,16 @@ examiner », dans l’onglet et au tableau de bord.
 
 ![Version à examiner](images/d06-a-examiner.webp)
 
+## Formats ouverts
+
+Une page est un fichier Word. Vous pouvez aussi l’enregistrer dans un format qui se lit partout, sans autre logiciel : ouvrez-la dans
+Project OS, puis choisissez **Autre format** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
+Le message final dit ce que le format ne reprend pas, par exemple une image, un commentaire ou un pied de page.
+
+Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier Markdown ou texte…** reprend un fichier de Notion ou d’un autre
+outil : titres, listes, cases, tableaux et liens. Les images ne sont pas reprises : leur description les remplace. Le fichier de
+départ n’est pas modifié.
+
 ## Visas d'un document
 
 Dans la fiche d’un document (**Fiche et statut**), l’encart **Visas** sert à demander l’avis de relecteurs sur **une version**
@@ -521,6 +531,12 @@ restent dans l’historique).
 - **Clore** ou **Retirer** le circuit : ses visas ne peuvent plus être posés ni changés ; il reste lisible sous « Circuits
   précédents ». Le document ne change pas d’état.
 
+**Nouvelle version, mêmes relecteurs.** Quand le document a changé, **Faire viser la version 3 par les mêmes relecteurs** ouvre un
+circuit sur la nouvelle version. L’ancien est clos en même temps : ses visas restent lisibles, aucun n’est repris.
+
+**Visas attendus.** Dans la liste des documents, une ligne dit « Visas : 1 sur 3, pour le 12/01/2027 ». Elle passe en jaune une fois la
+date souhaitée passée. Le choix **Visas attendus**, dans **Statut**, ne montre que ces documents.
+
 **Avis de nature différente (avis SSI, visa métier…).** La nature d’un avis est le **rôle du projet** de la personne
 qui le donne : la méthode déclare un rôle par nature d’avis (par exemple « RSSI » et « Référent métier ») et peut
 exiger leurs visas sur un document (« Visas nominatifs »). Nommez chaque personne dans **Rôles du projet** (rubrique
@@ -545,8 +561,7 @@ décision. Une demande de visa et les visas posés sur vos demandes apparaissent
 Limites connues :
 
 - **Nouvelle version** : un visa porte sur la version numérotée du circuit. Une version plus récente ne reprend pas les visas ;
-  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »). Pour la faire viser, cliquez **Clore le circuit**
-  (ou **Retirer le circuit**), puis ouvrez un circuit sur la nouvelle version.
+  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »).
 - **Visa reçu** : chaque visa est inscrit sur ce poste, sous le profil du poste,
   avec sa source (« Visa de X, inscrit sur ce poste par Y (nom du profil) le …, source : … »). Le logiciel ne peut pas prouver
   que le relecteur a lui-même donné son visa.

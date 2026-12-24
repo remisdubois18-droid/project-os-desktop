@@ -6,13 +6,19 @@ import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
-import { TITLE_MAX } from './add-document';
+import { suggestTitle, TITLE_MAX } from './add-document';
+import type { ApiResult } from '../../../core/contracts/api';
+import { PAGE_FILE_EXTENSIONS } from '../../../core/documents/page-import';
+
+const FILE = 'fichier';
 
 export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx: ProjectContext; /** Dossiers du projet (D-591) et celui d'où la fenêtre s'ouvre. */ folders: readonly { id: string; path: string }[]; folderId: string | null; onClose: () => void; onDone: (documentId: string) => void }) {
   const types = typesWithTrait(ctx.method.definition, 'document');
   const [title, setTitle] = useState('');
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? 'document');
   const [starter, setStarter] = useState(PAGE_STARTERS[0]!.key);
+  /** D-593 : page tirée d'un fichier Markdown ou texte. */
+  const [file, setFile] = useState<ApiResult<'documents.readPageFile'> | null>(null);
   const [wantedFolder, setWantedFolder] = useState(folderId ?? '');
   // Dossier supprimé pendant la saisie : la page se crée hors dossier, le choix le montre.
   const folder = folders.some((f) => f.id === wantedFolder) ? wantedFolder : '';
@@ -20,13 +26,23 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
   // Un double clic (ou Entrée répétée) ne crée qu'une page.
   const submitting = useRef(false);
 
+  const chooseFile = async () => {
+    const path = await run(() => call('shell.chooseFile', { title: 'Fichier à reprendre dans une page', filters: [{ name: 'Markdown ou texte', extensions: [...PAGE_FILE_EXTENSIONS] }] }));
+    if (!path) return;
+    const read = await run(() => call('documents.readPageFile', { sourcePath: path }));
+    if (!read) return;
+    setFile(read);
+    setStarter(FILE);
+    setTitle((t) => (t.trim() ? t : (read.title ?? suggestTitle(read.fileName)).slice(0, TITLE_MAX)));
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || submitting.current) return;
     submitting.current = true;
     try {
-      const blocks = PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
-      const doc = await run(() => call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), blocks, ...(folder ? { folderId: folder } : {}) }), 'Page créée');
+      const blocks = starter === FILE && file ? (file.blocks.length ? file.blocks : undefined) : PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
+      const doc = await run(() => call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), ...(blocks ? { blocks } : {}), ...(folder ? { folderId: folder } : {}) }), 'Page créée');
       if (doc) onDone(doc.item.id);
     } finally {
       submitting.current = false;
@@ -62,6 +78,16 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
               </span>
             </label>
           ))}
+          {file && (
+            <label className="page-starter">
+              <input type="radio" name="documents-page-starter" value={FILE} checked={starter === FILE} onChange={() => setStarter(FILE)} />
+              <span>
+                <strong>{file.fileName}</strong>
+                <span className="small muted">{file.losses.length ? `À savoir : ${file.losses.join(' ; ')}.` : 'Tout le texte est repris.'}</span>
+              </span>
+            </label>
+          )}
+          <Button size="sm" disabled={busy} onClick={() => void chooseFile()}>{file ? 'Choisir un autre fichier…' : 'Partir d’un fichier Markdown ou texte…'}</Button>
         </fieldset>
         {types.length > 1 && (
           <FormField label="Type de document" htmlFor="documents-page-type">

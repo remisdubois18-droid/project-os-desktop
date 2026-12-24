@@ -1607,7 +1607,7 @@ titre suit la tâche. Une forme ou un texte reste libre.
 | Geste | Touches |
 |---|---|
 | Choisir un élément | flèches haut et bas |
-| Choisir plusieurs éléments | Maj + flèches haut et bas ; Ctrl + flèches puis Ctrl + Espace pour des éléments séparés ; Ctrl + A pour tout |
+| Choisir plusieurs éléments | Maj + flèches haut et bas ; Ctrl + flèches puis Ctrl + barre d’espacement pour des éléments séparés ; Ctrl + A pour tout |
 | Ajouter une note, un texte, une forme ou une section | Alt + N, flèches gauche et droite pour choisir, Entrée |
 | Modifier le texte | F2, saisir, Entrée (dans une note : Ctrl + Entrée) |
 | Tirer une flèche vers un autre élément | Alt + L, choisir l’élément, puis « Relier » |

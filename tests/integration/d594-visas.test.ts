@@ -1,0 +1,65 @@
+/** D-594 — visas : faire viser une nouvelle version par les mêmes relecteurs, et voir ceux qui manquent dans tout le projet. */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { typesWithTrait } from '../../src/core/domain/method-model';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+let documentId: string;
+let versions: { id: string; version: number }[];
+const save = async (baseVersion: number) => (await app.call('documents.saveNativeVersion', { documentId, baseVersion, blocks: [{ kind: 'text', text: `Version ${baseVersion + 1}` }] })).versions;
+const open = (version: number, dueOn?: string) =>
+  app.call('docReview.open', { documentId, versionId: versions.find((v) => v.version === version)!.id, version, reviewers: [{ accountId: null, name: 'Alix' }, { accountId: null, name: 'Sacha' }], ...(dueOn ? { dueOn } : {}) });
+const renew = (circuitId: string, version: number, versionId = versions.find((v) => v.version === version)?.id ?? 'inconnue') => app.call('docReview.renew', { circuitId, versionId, version });
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Portail', code: 'POR', methodKey: 'builtin.simple' })).id;
+  const { method } = await app.call('projects.get', { id: projectId });
+  documentId = (await app.call('documents.createPage', { projectId, typeKey: typesWithTrait(method.definition, 'document')[0]!.key, title: 'Cadrage' })).item.id;
+  versions = await save(1);
+});
+afterEach(() => env.cleanup());
+
+describe('D-594 — visas', () => {
+  it('nouvelle version : l’ancien circuit est clos avec ses visas, le nouveau repart sans aucun', async () => {
+    const [first] = (await open(1)).circuits;
+    await app.call('docReview.inscribeVisa', { reviewerId: first!.reviewers[0]!.id, verdict: 'favorable', source: 'Courriel' });
+    const { circuits } = await renew(first!.id, 2);
+    expect(circuits.map((c) => [c.version, c.state, c.reviewers.map((r) => [r.name, r.verdict])])).toEqual([
+      [2, 'open', [['Alix', null], ['Sacha', null]]],
+      [1, 'closed', [['Alix', 'favorable'], ['Sacha', null]]],
+    ]);
+    // Depuis un circuit déjà clos aussi.
+    versions = await save(2);
+    await app.call('docReview.close', { circuitId: circuits[0]!.id });
+    expect((await renew(circuits[0]!.id, 3)).circuits.map((c) => c.state)).toEqual(['open', 'closed', 'closed']);
+  });
+
+  it('refus : rien n’est clos si le nouveau circuit ne peut pas s’ouvrir', async () => {
+    const [first] = (await open(1)).circuits;
+    await expect(renew(first!.id, 1)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(renew(first!.id, 9)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(renew(first!.id, 2, versions.find((v) => v.version === 1)!.id)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('docReview.list', { documentId })).circuits).toMatchObject([{ id: first!.id, state: 'open' }]);
+    // Un ancien circuit ne ferme pas celui qui est ouvert.
+    const next = (await renew(first!.id, 2)).circuits[0]!;
+    versions = await save(2);
+    await expect(renew(first!.id, 3)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('docReview.list', { documentId })).circuits[0]).toMatchObject({ id: next.id, state: 'open' });
+  });
+
+  it('visas attendus du projet : ce qui manque, puis plus rien', async () => {
+    expect(await app.call('docReview.pending', { projectId })).toEqual([]);
+    const [c] = (await open(2, '2026-01-15')).circuits;
+    await app.call('docReview.inscribeVisa', { reviewerId: c!.reviewers[0]!.id, verdict: 'favorable', source: 'Courriel' });
+    expect(await app.call('docReview.pending', { projectId })).toEqual([{ documentId, circuitId: c!.id, version: 2, given: 1, total: 2, waiting: ['Sacha'], dueOn: '2026-01-15' }]);
+    await app.call('docReview.inscribeVisa', { reviewerId: c!.reviewers[1]!.id, verdict: 'favorable_with_reserves', reason: 'À préciser', source: 'Réunion' });
+    expect(await app.call('docReview.pending', { projectId })).toEqual([]);
+  });
+});

@@ -56,6 +56,7 @@ import type {
   DivergenceReport,
   SearchHit,
 } from './documents-versions';
+import type { ImportedPage } from '../../documents/page-import';
 import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema } from './documents-native';
 
 export * from './documents-sources';
@@ -342,6 +343,11 @@ export const documentsParams = {
     folderId: idSchema.optional(),
   }),
   /**
+   * D-593 — **lit un fichier Markdown ou texte** choisi par la personne et en rend le titre et les blocs, à donner à
+   * `documents.createPage`. Fichier de `PAGE_FILE_MAX_BYTES` au plus ; aucune image n'est chargée. N'écrit rien, non captée.
+   */
+  'documents.readPageFile': z.strictObject({ sourcePath: pathParam }),
+  /**
    * SCHEMAS — **enregistre une nouvelle version** d'un schéma existant. `baseVersion` (numéro de la version que l'écran a ouverte) est
    * **exigée** : refus `CONFLICT` si une version plus récente existe (rien n'est écrasé ; la personne rouvre le schéma). Refusé si le document
    * n'est pas un schéma (`.posschema`). Une copie de travail modifiée hors de l'application est d'abord conservée comme version, comme pour
@@ -444,6 +450,7 @@ export const documentsParams = {
    * D-288 (Doc-C, ajout) — `original` : copie à l'identique d'une version de tout format (octets relus et comparés à l'empreinte,
    * aucun convertisseur) ; la destination doit porter l'extension du fichier de la version (`VALIDATION` sinon). Seule exception :
    * une présentation OOXML qui porte des repères invisibles sort sans eux (D-255/D-256, `identical: false`, `markersRemoved: true`).
+   * D-593 (ajout) — `odt`, `html`, `md`, `txt` : écrits depuis les blocs ; `losses` dit ce qui n'est pas repris.
    */
   'documents.exportNative': z.strictObject({
     documentId: idSchema,
@@ -760,6 +767,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: AnyDiagramModel; outline: string };
   /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
   'documents.readNative': NativeDocument;
+  'documents.readPageFile': ImportedPage & { fileName: string };
   /** D-288 (Doc-F, ajout) : relevé de préservation d'une version ; fichier d'origine écrit (`identical` : toujours vrai). */
   'documents.versionChanges': VersionChanges;
   'documents.exportOriginal': { path: string; version: number; fileName: string; sha256: string; size: number; replaced: boolean; identical: true };
@@ -768,7 +776,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
    * D-288 (Doc-C, ajout) : `identical` (copies `docx` et `original`) — vrai si les octets écrits sont ceux de la version (empreinte
    * égale) ; `markersRemoved` — vrai si une présentation est sortie sans ses repères invisibles (seul cas où `identical` est faux).
    */
-  'documents.exportNative': { path: string; format: NativeExportFormat; version: number; sha256: string; size: number; replaced: boolean; engine: string; identical?: boolean; markersRemoved?: boolean };
+  'documents.exportNative': { path: string; format: NativeExportFormat; version: number; sha256: string; size: number; replaced: boolean; engine: string; identical?: boolean; markersRemoved?: boolean; /** D-593 : ce que le format ouvert ne reprend pas, en phrases. */ losses?: string[] };
   /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
   'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };
