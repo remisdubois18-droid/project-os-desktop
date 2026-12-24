@@ -1,7 +1,8 @@
 /** Aides communes du module d'interface Réunions. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { mergeMinutesSections } from '../../../core/meetings/merge';
 import { call } from '../../api/client';
 import { registerBeforeClose } from '../../components/before-close';
 import { allSettled, inOrder, readAndAdopt, type LocalCopy } from '../../components/old-meeting-notes';
@@ -113,45 +114,90 @@ export function dropStoredCopy(key: string): void {
   void save(key, null);
 }
 
-/** Texte modifiable adossé à une valeur enregistrée, avec copie de secours (base chiffrée de l'espace) et reprise. */
+/**
+ * Réunit une saisie retrouvée et ce qui a été tapé depuis sans répondre au bandeau, à partir du même texte enregistré. Changements faits
+ * à des endroits différents : fusionnés (règle du compte rendu, `mergeMinutesSections`). Sinon la seconde suit la première, sans répéter
+ * ni le texte enregistré, ni une saisie que l'autre ne fait que continuer. Dans le doute les deux restent : rien n'est jamais retiré.
+ */
+export function joinTyping(saved: string, first: string, next: string): string {
+  const merged = mergeMinutesSections([{ key: '', body: saved }], [{ key: '', body: first }], [{ key: '', body: next }]);
+  if ('text' in merged) return merged.text[0]!.body;
+  const continues = (long: string, short: string) => long.startsWith(short.trimEnd()) && /^\s/u.test(long.slice(short.trimEnd().length));
+  if (!next.trim() || continues(first, next)) return first;
+  if (!first.trim() || continues(next, first)) return next;
+  const repeats = first.includes(saved) && (saved === '' || /\s$/u.test(saved) ? next.startsWith(saved) : continues(next, saved));
+  const added = repeats ? next.slice(saved.length).trim() : next;
+  return added ? `${first.trimEnd()}\n${added}` : first;
+}
+
+/**
+ * Texte modifiable adossé à une valeur enregistrée, avec copie de secours (base chiffrée de l'espace) et reprise. Tant que la personne n'a
+ * pas répondu au bandeau, la copie garde la saisie retrouvée **et** ce qui est tapé depuis (`joinTyping`).
+ */
 export function useRecoverableText(key: string, saved: string) {
   const [value, setValueState] = useState(saved);
-  const [recovered, setRecovered] = useState<LocalCopy | null>(null);
-  // Valeur enregistrée au montage : une copie identique est retirée sans bandeau (même règle qu'avant SAP-01).
-  const savedAtMount = useRef(saved);
+  const [recovered, setRecoveredState] = useState<LocalCopy | null>(null);
+  // Derniers textes connus, pour ce qui répond après coup : lecture de la copie, enregistrement.
+  const now = useRef({ saved, value, recovered, touched: false });
+  now.current.saved = saved;
+  const setRecovered = (copy: LocalCopy | null) => {
+    now.current.recovered = copy;
+    setRecoveredState(copy);
+  };
+  /** Écrit la copie de ce qui n'est pas enregistré ; plus rien à garder : elle est retirée. */
+  const keep = () => {
+    const at = now.current;
+    at.touched = true;
+    const text = at.recovered ? joinTyping(at.saved, at.recovered.value, at.value) : at.value;
+    if (text === at.saved) void clearRecoveryCopy(key);
+    else writeRecoveryCopy(key, text);
+  };
   useEffect(() => {
-    let live = true;
     void readRecoveryCopy(key).then((copy) => {
-      if (!live || !copy) return;
-      if (copy.value === savedAtMount.current) dropStoredCopy(key);
-      else setRecovered(copy);
+      if (!copy) return;
+      const at = now.current;
+      // Une copie identique au texte enregistré est retirée sans bandeau.
+      if (copy.value !== at.saved) setRecovered(copy);
+      else if (!at.touched) dropStoredCopy(key);
+      // Frappe commencée pendant la lecture : sa copie, partie seule, est refaite avec la saisie retrouvée, même si l'écran est déjà quitté.
+      if (at.touched) {
+        keep();
+        flushRecoveryCopy(key);
+      }
     });
-    return () => {
-      live = false;
-      flushRecoveryCopy(key);
-    };
+    return () => flushRecoveryCopy(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la copie est lue une fois par texte ; `keep` ne lit que la référence
   }, [key]);
-  const setValue = useCallback(
-    (v: string) => {
-      setValueState(v);
-      if (v === saved) void clearRecoveryCopy(key);
-      else writeRecoveryCopy(key, v);
-    },
-    [key, saved],
-  );
   return {
     value,
-    setValue,
+    setValue: (v: string) => {
+      now.current.value = v;
+      setValueState(v);
+      keep();
+    },
     dirty: value !== saved,
     recovered,
+    /** Reprend la saisie retrouvée ; ce qui a été tapé depuis reste, à sa suite. */
     restore: () => {
-      if (recovered) setValueState(recovered.value);
+      if (!recovered) return;
+      const text = joinTyping(saved, recovered.value, now.current.value);
+      now.current.value = text;
+      setValueState(text);
       setRecovered(null);
     },
     discard: () => {
-      void clearRecoveryCopy(key);
       setRecovered(null);
+      keep();
     },
-    markSaved: () => void clearRecoveryCopy(key),
+    /** `value`, le texte envoyé, est enregistré : une saisie retrouvée sans réponse et ce qui a été tapé pendant l'envoi gardent leur copie. */
+    markSaved: () => {
+      const left = now.current.recovered;
+      if (left) {
+        const text = joinTyping(saved, left.value, value);
+        setRecovered(text === value ? null : { ...left, value: text });
+      }
+      now.current.saved = value;
+      keep();
+    },
   };
 }
