@@ -222,6 +222,8 @@ export function convertCell(def: FieldDef, raw: string, ctx: ConvertContext = {}
       }
       return keys.length ? ok(keys) : { value: null, display: '', error: null, unknown: [] };
     }
+    case 'people':
+      return ok(splitMulti(text));
     case 'reference': {
       const found = ctx.lookupRef?.(text) ?? null;
       if (!found) return ko(`${label} : aucun élément de référence « ${text} » dans le projet.`);
