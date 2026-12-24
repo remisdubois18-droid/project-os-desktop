@@ -37,7 +37,7 @@ export function RequestsPart({ team }: { team: TeamActiveView }) {
           <div>
             <h2>{r.forMemberId === null ? `${r.name} demande à entrer` : `${r.name} ajoute un ordinateur`}</h2>
             <p className="muted small">
-              Depuis « {r.deviceLabel} », {agoText(r.askedAt)}. Appelez cette personne et comparez ces mots.
+              Depuis « {r.deviceLabel} », {agoText(r.askedAt)}. {team.members.some((m) => m.me && m.id === r.forMemberId) ? 'Comparez ces mots avec ceux de votre autre ordinateur.' : 'Appelez cette personne et comparez ces mots.'}
             </p>
           </div>
           <ControlWord word={r.controlWord} />

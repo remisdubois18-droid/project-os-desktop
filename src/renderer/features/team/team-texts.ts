@@ -66,6 +66,9 @@ export function lastSeenOf(m: TeamMemberView): string | null {
 }
 
 /** Vous d'abord, puis par nom. */
+/** Plus aucun ordinateur dans l'équipe, sans conflit à trancher : la personne est partie. */
+export const hasLeft = (team: TeamActiveView, m: TeamMemberView): boolean => m.devices.length === 0 && !team.conflicts.some((c) => c.memberId === m.id);
+
 export const sortMembers = (members: readonly TeamMemberView[]): TeamMemberView[] =>
   [...members].sort((a, b) => Number(b.me) - Number(a.me) || a.name.localeCompare(b.name, 'fr'));
 

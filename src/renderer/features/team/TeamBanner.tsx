@@ -20,7 +20,7 @@ export function TeamBanner() {
     <div className={`banner ${problem || conflict ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">
       <span>
         {conflict && <strong>Deux ordinateurs de {conflict.memberName} sont à départager. </strong>}
-        {first && <strong>{team.requests.length === 1 ? `${first.name} demande à entrer dans l’équipe. ` : `${team.requests.length} demandes d’entrée dans l’équipe attendent. `}</strong>}
+        {first && <strong>{team.requests.length === 1 ? first.forMemberId === null ? `${first.name} demande à entrer dans l’équipe. ` : `${first.name} ajoute un ordinateur à l’équipe. ` : `${team.requests.length} demandes d’entrée dans l’équipe attendent. `}</strong>}
         {problem && (
           <>
             <strong>{problemTitle(problem.kind)}.</strong> {problem.message}

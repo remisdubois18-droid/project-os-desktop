@@ -10,7 +10,7 @@ import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
-import { agoText, KEEPS_RECEIVED, lastSeenOf, sortMembers } from './team-texts';
+import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -34,7 +34,8 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
               {d.here && <span className="muted"> (celui-ci)</span>}
             </span>
             <span className="muted small">{d.here ? '' : d.lastSeenAt === null ? 'Aucun signe pour le moment' : `Vu ${agoText(d.lastSeenAt)}`}</span>
-            {(team.admin || member.me) && member.devices.length > 1 && (
+            {/* Retirer son propre dernier ordinateur, c'est quitter l'équipe : ce geste est dans le menu. */}
+            {(member.me ? member.devices.length > 1 : team.admin) && (
               <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void remove(d)} aria-label={`Retirer l’ordinateur ${d.label}`}>
                 Retirer…
               </Button>
@@ -47,7 +48,12 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
 }
 
 function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView; member: TeamMemberView; runner: Runner; onAddDevice: () => void }) {
-  const lastAdmin = member.admin && team.members.filter((m) => m.admin).length === 1;
+  /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
+  const conflict = team.conflicts.some((c) => c.memberId === member.id);
+  /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
+  const gone = hasLeft(team, member);
+  // Un administrateur sans ordinateur ne peut plus rien décider : il ne compte pas.
+  const lastAdmin = member.admin && !team.members.some((m) => m.id !== member.id && m.admin && m.devices.length > 0);
   const why = 'Nommez d’abord un autre administrateur.';
   const setAdmin = async () => {
     const giving = !member.admin;
@@ -64,7 +70,7 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
     const ok = await askConfirm({
       title: member.me ? 'Quitter l’équipe ?' : `Retirer ${member.name} de l’équipe ?`,
       message: member.me
-        ? 'Plus rien ne s’échangera avec l’équipe. Les projets déjà reçus restent sur cet ordinateur. Pour revenir, il faudra une nouvelle invitation.'
+        ? `Plus rien ne s’échangera avec l’équipe. ${member.devices.length > 1 ? `Vos ${member.devices.length} ordinateurs en sortent. ` : ''}Les projets déjà reçus restent sur cet ordinateur. Pour revenir, il faudra une nouvelle invitation.`
         : `Plus rien ne lui sera envoyé. ${KEEPS_RECEIVED} Pour revenir, il lui faudra une nouvelle invitation.`,
       confirmLabel: member.me ? 'Quitter l’équipe' : 'Retirer de l’équipe',
       cancelLabel: member.me ? 'Rester' : 'Garder',
@@ -75,7 +81,7 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
     ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
     ...(team.admin
       ? [
-          ...(member.me ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
+          ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
         ]
       : []),
     ...(team.admin || member.me
@@ -83,8 +89,6 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
       : []),
   ];
   const seen = lastSeenOf(member);
-  /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
-  const gone = member.devices.length === 0;
   return (
     <li className="team-row" data-member={member.name}>
       <Avatar name={member.name} />
@@ -93,11 +97,11 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
           {member.name} {member.me && <Badge tone="info">Vous</Badge>} {member.admin && <Badge>Administrateur</Badge>}
         </span>
         <span className="muted small">
-          {gone ? 'Plus d’ordinateur dans l’équipe' : member.projectCount === 0 ? 'Aucun projet partagé' : plural(member.projectCount, 'projet partagé', 'projets partagés')}
-          {!member.me && !gone && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
+          {conflict ? 'Ordinateurs à départager' : gone ? 'Plus d’ordinateur dans l’équipe' : member.projectCount === 0 ? 'Aucun projet partagé' : plural(member.projectCount, 'projet partagé', 'projets partagés')}
+          {!member.me && !gone && !conflict && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
         </span>
       </div>
-      {!gone && <Devices team={team} member={member} runner={runner} />}
+      {member.devices.length > 0 && !conflict && <Devices team={team} member={member} runner={runner} />}
       {entries.length > 0 ? <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Gestes pour ${member.name}`} entries={entries} /> : <span className="team-row-end" />}
     </li>
   );

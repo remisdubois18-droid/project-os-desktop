@@ -40,7 +40,7 @@ export const teamParams = {
   'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
   /**
    * Par un administrateur ; ou par la personne elle-même, qui quitte l'équipe : cela s'écrit, dans les échanges, comme le retrait de tous ses
-   * ordinateurs. Refusé pour le dernier administrateur, et sur quelqu'un nommé administrateur avant soi.
+   * ordinateurs. Refusé pour le dernier administrateur qui a encore un ordinateur (un administrateur parti ne compte pas), et sur quelqu'un nommé administrateur avant soi.
    */
   'team.removeMember': z.strictObject({ memberId: idSchema }),
   /** Tranche aussi un conflit (`TeamActiveView.conflicts`) : l'ordinateur donné est le perdu, le travail de l'autre revient. */
@@ -157,7 +157,8 @@ export type TeamOverview =
    */
   | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null }
   /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
-  | { kind: 'removed'; teamName: string; removedAt: string }
+  /** `toSettle` : sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
+  | { kind: 'removed'; teamName: string; removedAt: string; toSettle?: boolean }
   | TeamActiveView;
 
 /** Partage d'un projet, vu de cet ordinateur. */

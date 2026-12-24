@@ -260,6 +260,11 @@ test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur
     await expect(question).toHaveCount(0);
     expect(await dernierAppel(app, 'team.removeDevice')).toEqual({ deviceId: ID.posteHugo });
 
+    // L'ordinateur unique d'une autre personne se retire aussi (vol).
+    const hugo = page.locator('[data-member="Hugo Bernard"]');
+    await hugo.locator('summary').click();
+    await expect(hugo.getByRole('button', { name: 'Retirer l’ordinateur Ordinateur de Hugo' })).toBeEnabled();
+
     // Son propre rôle ne se change pas.
     await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
     await expect(page.getByRole('menuitem')).toHaveText(['Ajouter un ordinateur…', 'Quitter l’équipe…']);
@@ -283,6 +288,28 @@ test('sans être administrateur : son propre second ordinateur, rien pour les au
     await fenetre(page, 'Ajouter un ordinateur pour Camille Martin').getByRole('button', { name: 'Obtenir le code' }).click();
     await expect(fenetre(page, 'Code pour Camille Martin').getByTestId('team-code')).toHaveText('K7QF-2MRT-9XWD');
     expect(await dernierAppel(app, 'team.invite')).toEqual({ who: { kind: 'member', memberId: ID.camille } });
+  } finally {
+    await app.close();
+  }
+});
+
+test('un administrateur parti ne compte pas : le dernier présent ne peut pas quitter ; un membre en conflit n’est pas dit parti', async () => {
+  const base = equipe();
+  const members = base.members.map((m) => (m.me ? m : { ...m, admin: m.name === 'Nadia Leroy', devices: [] }));
+  const conflicts = [{ memberId: ID.hugo, memberName: 'Hugo Bernard', devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo' }, { id: ID.posteNadia, label: 'Portable de Hugo' }] }];
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ members, conflicts }) }, 'team.exchange': { data: echange() } });
+  try {
+    await rubrique(page, 'Équipe');
+    await expect(page.locator('[data-member="Nadia Leroy"]')).toContainText('Plus d’ordinateur dans l’équipe');
+    await expect(page.locator('[data-member="Hugo Bernard"]')).toContainText('Ordinateurs à départager');
+    await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Quitter l’équipe…' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+
+    await repondre(app, { 'team.overview': { data: { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), toSettle: true } } });
+    await rubrique(page, 'Projets');
+    await rubrique(page, 'Équipe');
+    await expect(page.getByText('attendez sa réponse avant de recommencer ici')).toBeVisible();
   } finally {
     await app.close();
   }

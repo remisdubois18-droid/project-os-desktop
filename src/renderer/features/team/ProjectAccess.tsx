@@ -8,7 +8,7 @@ import { Avatar } from '../../components/Avatar';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, rightsLines, sortMembers } from './team-texts';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, rightsLines, sortMembers } from './team-texts';
 import { PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
 
 function AccessSelect({ team, member, value, owners = true, onChange }: { team: TeamActiveView; member: TeamMemberView; value: TeamAccess; owners?: boolean; onChange: (a: TeamAccess) => void }) {
@@ -39,7 +39,8 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
   const shared = new Set(team.projects.map((p) => p.id));
   const candidates = (list.data ?? []).filter((p) => p.status === 'active' && !shared.has(p.id));
   const projectId = project?.id ?? chosen;
-  const others = sortMembers(team.members).filter((m) => !m.me);
+  // Une personne partie ne recevrait rien : elle n'est pas proposée.
+  const others = sortMembers(team.members).filter((m) => !m.me && !hasLeft(team, m));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (projectId === '') return;
@@ -132,7 +133,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
     });
     if (ok) await runner.run(() => call('team.unshareProject', { projectId: project.id }), 'Le projet n’est plus partagé');
   };
-  const shown = sortMembers(team.members).filter((m) => view.canManage || accessOfMember(m).kind !== 'none');
+  const shown = sortMembers(team.members).filter((m) => (view.canManage && !hasLeft(team, m)) || accessOfMember(m).kind !== 'none');
   const { mine } = view;
   return (
     <>
@@ -149,6 +150,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
             <span>
               {m.name}
               {m.me && <span className="muted"> (vous)</span>}
+              {hasLeft(team, m) && <span className="muted"> (plus d’ordinateur dans l’équipe)</span>}
             </span>
             {canChange(m) ? (
               <AccessSelect team={team} member={m} value={accessOfMember(m)} owners={view.canNameOwners} onChange={(a) => void change(m, a)} />

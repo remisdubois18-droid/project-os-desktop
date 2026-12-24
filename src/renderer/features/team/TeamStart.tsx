@@ -107,7 +107,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
     >
       <form id={id} onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={runner.error} />
-        <FormField label="Code reçu" htmlFor={`${id}-code`} required hint="Un administrateur de l’équipe vous l’a donné. Il ne sert qu’une fois.">
+        <FormField label="Code reçu" htmlFor={`${id}-code`} required hint="Il vient d’un administrateur, ou de votre autre ordinateur. Il ne sert qu’une fois.">
           <input id={`${id}-code`} data-typing-ignored value={code} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} data-autofocus />
         </FormField>
         <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
@@ -128,6 +128,7 @@ export function TeamStart({ removed }: { removed: Extract<TeamOverview, { kind: 
         <div className="banner banner-warning" role="status">
           <strong>Vous ne faites plus partie de l’équipe « {removed.teamName} ».</strong> Depuis le {formatDateTime(removed.removedAt)}, plus rien ne s’échange. Les projets déjà reçus restent
           ici.
+          {removed.toSettle && ' Deux de vos ordinateurs se sont retirés l’un l’autre. Dites à un administrateur lequel est perdu, et attendez sa réponse avant de recommencer ici.'}
         </div>
       )}
       <EmptyState
