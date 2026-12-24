@@ -9,6 +9,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
+  opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
+- Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
+  imprévus est comparée aux risques. Une courbe montre les dépenses mois par mois, passées et à venir.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.
 - Tableau de bord d’un projet : ce qui est bloqué vient en premier, en rouge avec une main. Les tâches en retard et à

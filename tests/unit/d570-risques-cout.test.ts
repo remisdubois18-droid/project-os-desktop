@@ -114,6 +114,12 @@ describe('coût probable d’un projet', () => {
     expect(x.missing.map((m) => m.id)).toEqual([items[2]!.id]);
   });
 
+  it('réserve conseillée : jamais moins que le coût probable', () => {
+    const x = computeExposure(def, risks, raid, [risk({ probabilite: 'rare', impact: 'fort', cout_si_arrive: 8000 })]);
+    expect(x.after.p80).toBe(0);
+    expect(x.reserve).toBe(800);
+  });
+
   it('une méthode sans chance chiffrée ne montre rien', () => {
     const plain = { ...risks, types: risks.types.map(({ probabilityPercents: _p, ...t }) => t) };
     expect(computeExposure(def, plain, raid, [risk({ probabilite: 'rare', cout_si_arrive: 1 })])).toMatchObject({ configured: false, lines: [], reserve: 0 });

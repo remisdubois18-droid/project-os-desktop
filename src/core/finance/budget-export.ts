@@ -21,7 +21,7 @@
  * `outlookColumns` et `hasLineDates` : règle unique des colonnes de prévision, partagée avec l'écran
  * (`BudgetOutlookSection.tsx` la réexporte).
  */
-import type { BudgetAlert, BudgetAmounts, BudgetGroup, BudgetLine, BudgetOutlookGroup, BudgetSummary } from '../contracts/api/finance';
+import type { BudgetAlert, BudgetAmounts, BudgetGroup, BudgetLine, BudgetOutlookGroup, BudgetSummary, BudgetTransferStatus } from '../contracts/api/finance';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
@@ -35,6 +35,9 @@ import { formatMoney, roundAmount } from './format';
 
 /** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
 export const BUDGET_EXPORT_NO_VALUE = '—';
+
+/** D-571 : prise en compte d'un virement, mêmes mots à l'écran et dans l'export. */
+export const BUDGET_TRANSFER_STATUS_LABELS: Record<BudgetTransferStatus, string> = { pending: 'À valider', counted: 'Compté', refused: 'Refusé', invalid: 'Non compté' };
 
 /** Raison écrite d'un montant que la méthode ne suit pas (jamais une colonne cachée ni 0 : D-269). */
 export const BUDGET_NOT_TRACKED = 'Non suivi par la méthode';
@@ -226,6 +229,10 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     if (s.outlook) {
       for (const m of s.measures.filter((x) => !x.available)) figures.push([text(`Total ${m.label.toLowerCase()}`), text(null), text(`${BUDGET_NOT_TRACKED} : aucun type de ligne ne désigne ce montant.`)]);
     }
+    if (s.reserve) {
+      figures.push([text('Réserve pour imprévus'), money(s.reserve.planned), text('Prévu des lignes de réserve, virements compris.')]);
+      figures.push([text('Réserve restante'), money(s.reserve.remaining), text('Ce qui n’est ni commandé ni payé sur ces lignes.')]);
+    }
     if (s.envelope) figures.push([text(s.envelope.label), money(s.envelope.value), text(explanation('envelope')?.text)]);
     blocks.push({ heading: 'Chiffres du budget', columns: ['Mesure', 'Montant', 'Explication'], rows: figures });
 
@@ -326,6 +333,24 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         ...(showPieces ? [text(linkedPiecesText(l, plain)?.explanation ?? null), text(linkedPiecesText(l, plain)?.gap ?? null)] : []),
       ]),
     });
+
+    // D-571 : virements entre lignes ; le prévu des lignes ci-dessus les compte déjà.
+    const moves = s.transfers?.rows ?? [];
+    if (moves.length > 0) {
+      const lineText = (l: { ref: string; title: string } | null) => text(l ? `${l.ref} ${l.title}` : 'Ligne absente');
+      blocks.push({
+        heading: counted('Virements entre lignes', moves.length),
+        columns: ['Réf.', 'Motif', 'Montant', 'De', 'Vers', 'Prise en compte', 'Remarque'],
+        rows: moves.map((t) => [text(t.ref), text(t.title), money(t.amount), lineText(t.from), lineText(t.to), text(BUDGET_TRANSFER_STATUS_LABELS[t.status]), text(t.status === 'refused' ? null : t.issue)]),
+      });
+      const moved = s.lines.filter((l) => l.transferred);
+      if (moved.length > 0)
+        blocks.push({
+          heading: 'Prévu avant et après virements',
+          columns: ['Réf.', 'Objet', 'Prévu au départ', 'Virements', 'Prévu actuel'],
+          rows: moved.map((l) => [text(l.ref), text(l.title), money(l.initialPlanned ?? 0), money(l.transferred), money(l.planned)]),
+        });
+    }
 
     // Étape 4d (D-271, réponse 14) : dépassements passés et présents des lignes lues ; sans historique, l'état présent et la phrase.
     const ov = input.overruns;

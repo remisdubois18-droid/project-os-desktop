@@ -188,7 +188,8 @@ export function computeExposure(def: MethodDefinition, risks: RisksConfig | null
     lines,
     before: spread('percent', 'cost'),
     after,
-    reserve: Math.max(0, after.p80),
+    // Peu de risques, tous improbables : le montant suffisant 8 fois sur 10 peut être nul ; jamais moins que la moyenne.
+    reserve: Math.max(0, after.p80, after.expected),
     expectedDelay: delay === null ? null : Math.round(delay * 10) / 10,
     missing,
   };
