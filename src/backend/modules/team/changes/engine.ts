@@ -276,7 +276,7 @@ export class TeamChanges {
       sign([{ kind: 'project-share', project: scope }, ...acts]);
       // Partagé une fois déjà : ce qui a changé ici depuis part aussi.
       this.writeAll(this.capture.whole(scope, this.arranger.shown(key)));
-      this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId));
+      this.settleCards(() => peopleIn(this.s.db, this.catalog.tables, projectId, true));
       this.capture.drain();
       this.writeAll(this.capture.whole(time, this.arranger.shown(teamScopeKey(time))));
     });

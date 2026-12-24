@@ -27,7 +27,7 @@ import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
-import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
 import { NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
@@ -159,8 +159,8 @@ export class ResourcesService {
   /**
    * Lecteur interne des taux enregistrés (clé `RESOURCE_RATES_SERVICE`, D-274, S1-D1), pour le réalisé valorisé (BAO-4, source S1).
    * Taux : la résolution de ce module (`resolver`), **pour les taux seulement** (absorbée → gardée ; retirée : absente), par la même lecture
-   * que l'API (`rateRows`, `ratesByPerson`). Personnes des temps : `resolvePerson` rend une personne de la liste d'aujourd'hui, sinon
-   * `null` — jamais l'empreinte (règle D4 : les temps d'une personne absorbée suivent par le port de la fusion, ou restent sans taux).
+   * que l'API (`rateRows`, `ratesByPerson`). Personnes des temps : `resolvePerson` rend une personne de la liste d'aujourd'hui, celle
+   * qui a absorbé la fiche citée (D-539 : une fusion ne réécrit pas les temps d'un projet partagé), sinon `null` — jamais l'empreinte.
    * Aucun événement, rien d'écrit. Erreur : `null`.
    */
   storedRates(): StoredRatesView | null {
@@ -168,7 +168,8 @@ export class ResourcesService {
       const dir = this.directory();
       const rates = ResourcesService.storedOf(this.ratesByPerson(this.resolver(dir)));
       const listed = new Set(dir.people.map((p) => p.id));
-      return { rates, resolvePerson: (personId) => (listed.has(personId) ? personId : null) };
+      const keeper = keeperOf(dir);
+      return { rates, resolvePerson: (personId) => (listed.has(keeper(personId)) ? keeper(personId) : null) };
     } catch {
       return null;
     }
@@ -329,6 +330,7 @@ export class ResourcesService {
     const db = this.s.db;
     const resolve = this.resolver(dir);
     const listed = new Set(dir.people.map((p) => p.id));
+    const team = this.s.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => NO_TEAM_PEOPLE);
     const modifiable = new Map<string, boolean>();
     for (const row of db.all<AssignmentRow>('SELECT project_id, item_id, person_id, percent FROM resources_assignments')) {
       if (listed.has(row.person_id)) continue;
@@ -354,6 +356,8 @@ export class ResourcesService {
       if (listed.has(c.person_id)) continue;
       const kept = resolve(c.person_id);
       if (kept === null) continue;
+      // La capacité d'un membre est la sienne, vue de toute l'équipe : celle-ci se lit sous lui, sans devenir la sienne.
+      if (team.isMember(kept)) continue;
       const own = db.get<{ n: number }>('SELECT 1 AS n FROM resources_capacities WHERE person_id = ? AND unit = ? AND period = ?', kept, c.unit, c.period);
       if (!own) db.run('UPDATE resources_capacities SET person_id = ? WHERE person_id = ? AND unit = ? AND period = ?', kept, c.person_id, c.unit, c.period);
     }

@@ -221,7 +221,11 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (!identity || !this.isIn()) return;
     const keyOf = (scope: TeamScope): ScopeKey | null => {
       const state = this.membership.state();
-      return state && (scope.kind === 'team' || !this.isRenewing()) ? this.membership.ring().current(state, scope) : null;
+      if (!state || (scope.kind !== 'team' && this.isRenewing())) return null;
+      const ring = this.membership.ring();
+      // Accès retiré : les heures déjà notées ici partent encore (D-278), avec la dernière clé que cette personne tenait. Rien de neuf ne s'y écrit.
+      const left = scope.kind === 'time' && !state.readersOf(scope).some((d) => d.id === identity.deviceId);
+      return left ? ring.last(state, scope) : ring.current(state, scope);
     };
     for (;;) {
       const next = this.changes.nextToSeal((scope) => keyOf(scope) !== null);
@@ -263,8 +267,6 @@ export class TeamBook implements TeamLedger, TeamLog {
   /* ---------------------------------------------------------------- Envoyer (TeamLedger) */
 
   own(): Record<string, OwnLots> {
-    // Avant de lire les autres : après avoir reçu le retrait de son accès, cet ordinateur ne pourrait plus fermer les heures déjà notées ici (D-278).
-    if (!this.halted) this.sealAll();
     this.foreign.clear();
     const own = this.s.db.all<{ scope: string; made: number }>('SELECT scope, max(seq) AS made FROM team_ops WHERE device_id = ? GROUP BY scope', this.deviceId());
     return Object.fromEntries(

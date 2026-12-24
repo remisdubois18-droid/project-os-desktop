@@ -299,7 +299,7 @@ export class PeopleService implements PeopleFollow {
       const alias = person.aliases.find((a) => sameName(a.name, rawAlias));
       if (!alias) throw new PosError('NOT_FOUND', `« ${normalizeName(rawAlias)} » n’est pas une autre écriture de « ${person.name} ».`);
       // Citée dans un projet partagé, l'écriture y est encore une personne : sa fiche revient, sinon ses heures resteraient sans nom.
-      const cited = this.s.db.get<{ id: string }>('SELECT absorbed_id AS id FROM people_aliases WHERE person_id = ? AND alias = ? AND EXISTS (SELECT 1 FROM people_cited c WHERE c.person_id = absorbed_id)', id, alias.name);
+      const cited = this.s.db.get<{ id: string }>('SELECT absorbed_id AS id FROM people_aliases WHERE person_id = ? AND alias = ? AND EXISTS (SELECT 1 FROM people_cited c WHERE c.person_id = absorbed_id) AND absorbed_id NOT IN (SELECT id FROM people)', id, alias.name);
       this.s.db.run('DELETE FROM people_aliases WHERE person_id = ? AND alias = ?', id, alias.name);
       if (cited) this.s.db.run('INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)', cited.id, alias.name, this.s.now());
       return this.list();

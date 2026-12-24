@@ -23,7 +23,7 @@ import { hasTeamRight } from '../../../core/domain/project-writable';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
-import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
+import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, selfEntryOf, type PeopleDirectory, type PeopleDirectorySource, type PersonEntry } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, NO_RATES_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceRatesSource } from '../../../core/resources';
 import { rateContextOf } from '../../../core/resources/cost';
 import {
@@ -59,6 +59,7 @@ import {
 } from '../../../core/timesheets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
+import { readJson } from '../../util/json';
 import { readRow, type ReadRow } from './reads';
 
 /** R-c : une ligne de `timesheets_visas`. */
@@ -121,11 +122,6 @@ const NO_PERSON =
 
 /** Identifiants sous lesquels les temps d'une personne sont écrits : le sien, et ceux des fiches que cette liste a fusionnées dans la sienne. */
 const idsOf = (p: PersonEntry): string[] => [p.id, ...(p.absorbed ?? [])];
-/** Identifiant écrit → personne de la liste. */
-const keeperOf = (dir: PeopleDirectory): ((id: string) => string) => {
-  const kept = new Map(dir.people.flatMap((p) => (p.absorbed ?? []).map((id) => [id, p.id] as const)));
-  return (id) => kept.get(id) ?? id;
-};
 const toEntry = (r: EntryRow): TimeEntry => ({ itemId: r.item_id, personId: r.person_id, day: r.day, quantity: r.quantity, unit: r.unit });
 const toEstimate = (r: RemainingRow): RemainingEstimate => ({ itemId: r.item_id, remaining: r.remaining, unit: r.unit, estimatedAt: r.updated_at, estimatedBy: r.updated_by });
 const byName = (a: TimesheetPerson, b: TimesheetPerson): number => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1);
@@ -735,8 +731,8 @@ export class TimesheetsService {
   /** Les temps ne sont plus ceux que l'auteur de la décision voyait : saisis sur un autre ordinateur avant qu'elle n'y arrive. Un élément effacé pour de bon ne compte pas. */
   private hasChanged(v: VisaRow): boolean {
     if (v.covered === null) return false;
-    // Reçu d'un autre ordinateur : lu sans présumer de sa forme.
-    const read: unknown = JSON.parse(v.covered);
+    // Reçu d'un autre ordinateur : illisible, le visa ne vaut pour aucun temps.
+    const read = readJson(v.covered);
     const then = new Map<string, unknown>(typeof read === 'object' && read !== null ? Object.entries(read) : []);
     const now = this.coverOf(v.project_id, v.person_id, { start: v.period_start, end: v.period_end });
     return [...new Set([...then.keys(), ...now.keys()])].some((id) => then.get(id) !== now.get(id) && this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', id) !== undefined);

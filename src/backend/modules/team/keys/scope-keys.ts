@@ -78,6 +78,11 @@ export class Keyring {
     const key = keyId === null ? null : this.get(scope, keyId);
     return keyId !== null && key ? { keyId, key } : null;
   }
+  /** Dernière clé tenue ici, si aucun de ses détenteurs n'a été retiré de l'équipe : un ordinateur volé lirait ce qu'elle ferme. */
+  last(state: TeamState, scope: TeamScope): ScopeKey | null {
+    const keyId = state.keyIdsOf(scope).findLast((id) => this.get(scope, id) !== null);
+    return keyId !== undefined && state.isHeldInTeam(scope, keyId) ? { keyId, key: this.get(scope, keyId)! } : null;
+  }
 }
 
 /** Toutes les portées de l'équipe : elle-même, ses administrateurs, chaque projet partagé et ses temps. */

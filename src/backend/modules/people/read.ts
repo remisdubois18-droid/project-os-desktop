@@ -52,8 +52,9 @@ export function readPeopleDirectory(db: Db): PeopleDirectory {
     const dir = directoryOf(readPeople(db));
     const absorbed = db.all<{ person_id: string; absorbed_id: string }>('SELECT person_id, absorbed_id FROM people_aliases WHERE absorbed_id IS NOT NULL');
     if (absorbed.length === 0) return dir;
+    const listed = new Set(dir.people.map((p) => p.id));
     return { ...dir, people: dir.people.map((p) => {
-      const ids = absorbed.filter((a) => a.person_id === p.id).map((a) => a.absorbed_id);
+      const ids = absorbed.filter((a) => a.person_id === p.id && !listed.has(a.absorbed_id)).map((a) => a.absorbed_id);
       return ids.length > 0 ? { ...p, absorbed: ids } : p;
     }) };
   } catch {
