@@ -4,18 +4,24 @@
  */
 import { useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
+import { findType } from '../../../core/domain/method-model';
+import { notedParticipants } from '../../../core/meetings/noted-participants';
 import { call } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
+import type { ProjectContext } from '../types';
 import { ATTENDANCE_LABELS } from './common';
 import { useRunner } from '../../components/use-runner';
 
-export function Participants({ detail }: { detail: MeetingDetail }) {
+/** `inSession` : pendant la tenue, la personne qu'on ajoute est là ; avant, sa présence n'est pas encore connue. */
+export function Participants({ detail, ctx, inSession = false }: { detail: MeetingDetail; ctx: ProjectContext; inSession?: boolean }) {
+  const start: Attendance = inSession ? 'present' : 'unknown';
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [email, setEmail] = useState('');
-  const [attendance, setAttendance] = useState<Attendance>('present');
+  const [attendance, setAttendance] = useState<Attendance>(start);
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
+  const noted = notedParticipants(findType(ctx.method.definition, detail.meeting.typeKey), detail.meeting.fields, detail.participants);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -28,14 +34,19 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
       setName((v) => (v === sent.name ? '' : v));
       setRole((v) => (v === sent.role ? '' : v));
       setEmail((v) => (v === sent.email ? '' : v));
-      setAttendance((v) => (v === sent.attendance ? 'present' : v));
+      setAttendance((v) => (v === sent.attendance ? start : v));
     }
   };
   return (
     <section className="meetings-block" aria-labelledby="meetings-participants-h">
       <h3 id="meetings-participants-h">Participants</h3>
       <ErrorBanner error={error} />
-      {detail.participants.length === 0 ? (
+      {noted ? (
+        <p data-noted-participants>
+          Notés dans la fiche : {noted}
+          {editable && <span className="muted small"> — Ajoutez ces personnes à la liste pour noter leur présence.</span>}
+        </p>
+      ) : detail.participants.length === 0 ? (
         <p className="muted">Aucun participant renseigné.</p>
       ) : (
         <table aria-label="Participants" className="table meetings-participants">

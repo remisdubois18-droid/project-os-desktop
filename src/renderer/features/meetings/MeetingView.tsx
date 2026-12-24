@@ -13,7 +13,7 @@ import './meeting-tools.css';
 import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { isDirectTransition } from '../../../core/domain/workflow';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -28,6 +28,7 @@ import type { MeetingProposalSource, ProjectContext } from '../types';
 import { concernsProject, meetingProposeOffered } from './common';
 import { ProposalDialog } from './ProposalDialog';
 import type { PassageRange } from '../../../core/meetings/proposal-source';
+import { notedParticipants } from '../../../core/meetings/noted-participants';
 import { MinutesPanel } from './MinutesPanel';
 import { ClosurePrompt } from './MinutesProcessing';
 import { requestPassage } from './SpokenText';
@@ -212,7 +213,7 @@ export function MeetingContent({
             <Badge title="Type de réunion : sections du compte rendu">{d.meetingType.label}</Badge>
             {/* UI-13 : participants et état de saisie lisibles sans ouvrir une zone. */}
             <Badge title="Participants inscrits à la réunion (zone « Avant », onglet « Préparation »)">
-              {plural(d.participants.length, 'participant', 'participants', 'Aucun participant')}
+              {plural(d.participants.length, 'participant', 'participants', notedParticipants(findType(ctx.method.definition, m.typeKey), m.fields, d.participants) ? 'Participants notés dans la fiche' : 'Aucun participant')}
             </Badge>
             {!d.editable.content && (
               <Badge tone="neutral" title="Contenu en lecture seule : réunion annulée, projet clôturé, archivé ou rendu depuis ce poste, ou « Réunions » en Lecture">
