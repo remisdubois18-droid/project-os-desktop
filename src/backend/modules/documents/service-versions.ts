@@ -3,9 +3,10 @@
  */
 import { inView, lstatSync } from '../../util/fs';
 import { basename, dirname, extname } from 'node:path';
-import type { Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
+import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { type LineageLink, NO_BASE, apartVersions, isStraight } from '../../../core/documents/lineage';
 import { withoutSignature } from '../../../core/documents/missing-marker';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -24,11 +25,12 @@ import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type Versi
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
-import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
+import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { keptDocument, originalRel } from '../../workspace/document-contents';
+import { awaitedField, awaitedState } from '../../workspace/awaited-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
 /** Fichier du dossier d'un projet : là, ou vraiment absent. Un serveur qui tombe est un refus, jamais une absence (`existsSync` confond les deux). */
@@ -50,6 +52,9 @@ function copyThere(path: string): boolean {
     throw writeRefusal(e, path, WRITE_FAILURE);
   }
 }
+
+const VERSIONS_SEEN = 'versions_seen';
+const lineageOf = (r: VersionRow) => ({ id: r.id, version: Number(r.version), base: r.made_from, sha256: r.sha256 });
 
 /** Couche des versions du service des documents (voir `service.ts`). */
 export abstract class DocumentVersions extends DocumentRendering {
@@ -76,6 +81,7 @@ export abstract class DocumentVersions extends DocumentRendering {
 
   protected toVersion(r: VersionRow): DocumentVersion {
     const path = this.contentPath(r);
+    const intact = this.checkFile(path, r, true) === 'same';
     return {
       id: r.id,
       documentId: r.document_id,
@@ -95,7 +101,8 @@ export abstract class DocumentVersions extends DocumentRendering {
       // Affichage (marque « fichier altéré », boutons) : empreinte mémorisée admise ; ouverture, aperçu et exports
       // passent par `pathToOpen`/`versionFile`, les divergences et la recréation de la copie de travail par un contrôle
       // propre, qui relisent les octets. Aucun code du serveur ne décide sur `intact`.
-      intact: this.checkFile(path, r, true) === 'same',
+      intact,
+      ...(intact ? {} : awaitedField(this.s.db, r.sha256)),
       // D-288 (Doc-F, ajout) : fichier d'origine gardé d'une version importée par conversion.
       ...this.originalField(r.document_id, r.id),
       // D-288 (doc-h2, ajout) : provenance d'une version fusionnée (deux versions de départ, version commune).
@@ -121,6 +128,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       workingCopy: this.workingStatus(details, latest, true),
       awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
       updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
+      ...this.apartField(item.id, versions),
     };
   }
 
@@ -190,6 +198,70 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   /**
+   * Versions faites en même temps que la branche en cours, et pas reprises par elle (D-538) : rien n'est perdu ni remplacé, mais la
+   * dernière version ne les contient pas. Elles se montrent jusqu'à une fusion, ou jusqu'à ce qu'une personne dise les avoir vues.
+   */
+  protected apart(documentId: string, rows: VersionRow[]): ApartVersionView[] {
+    const lines = rows.map(lineageOf);
+    if (isStraight(lines)) return [];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return apartVersions(lines, this.lineageLinks(documentId)).map((a) => {
+      const row = byId.get(a.id)!;
+      const common = a.common === null ? undefined : byId.get(a.common);
+      return { versionId: a.id, version: Number(row.version), createdBy: row.created_by, createdAt: row.created_at, common: common ? Number(common.version) : null };
+    });
+  }
+
+  private apartField(documentId: string, rows: VersionRow[]): { apart?: ApartVersionView[] } {
+    const apart = this.apart(documentId, rows);
+    return apart.length > 0 ? { apart } : {};
+  }
+
+  /** Fusions, et versions qu'une personne a dit avoir vues : lues dans l'historique, qui voyage avec le projet. */
+  private lineageLinks(documentId: string): LineageLink[] {
+    const rows = this.s.db.all<{ action: string; data: string | null }>(
+      `SELECT action, data FROM events WHERE entity_id = ? AND (action = 'documents.${VERSIONS_SEEN}' OR (action = 'documents.version_imported' AND data LIKE '%"merge":%')) ORDER BY seq`,
+      documentId,
+    );
+    return rows.flatMap((r) => {
+      const data = parseJson<{ merge?: { versionId?: unknown; ids?: unknown }; versionId?: unknown; seen?: unknown } | null>(r.data, null);
+      const [version, seen] = r.action === `documents.${VERSIONS_SEEN}` ? [data?.versionId, data?.seen] : [data?.merge?.versionId, data?.merge?.ids];
+      if (typeof version !== 'string' || !Array.isArray(seen)) return [];
+      return seen.filter((s): s is string => typeof s === 'string').map((s) => ({ version, seen: s }));
+    });
+  }
+
+  /**
+   * Version qu'une personne pouvait lire quand elle change le statut d'un document (`itemTransitionFacts`) : jamais une version dont le fichier n'est
+   * pas encore arrivé. `null` : cet élément n'est pas un document géré.
+   */
+  versionInView(documentId: string): { versionId: string | null } | null {
+    return this.details(documentId) ? { versionId: this.versionRows(documentId).findLast((r) => awaitedState(this.s.db, r.sha256) === null)?.id ?? null } : null;
+  }
+
+  /** « J'ai vu ces versions » : la version en cours tient compte d'elles. Refusé si la liste a changé depuis l'affichage. */
+  keepCurrentVersion(p: { documentId: string; versionId: string; seen: string[] }): DocumentDetail {
+    this.inOneInstant(() => {
+      const c = this.docContext(p.documentId);
+      this.assertDocWritable(c);
+      const rows = this.versionRows(p.documentId);
+      const latest = rows.at(-1);
+      const apart = this.apart(p.documentId, rows);
+      const chosen = p.seen.map((id) => apart.find((a) => a.versionId === id));
+      if (latest === undefined || latest.id !== p.versionId || chosen.some((a) => a === undefined)) {
+        throw new PosError('CONFLICT', 'Les versions de ce document ont changé depuis l’affichage : rien n’a été enregistré. Regardez-les de nouveau.');
+      }
+      const numbers = chosen.map((a) => a!.version);
+      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, VERSIONS_SEEN, `Version ${latest.version} gardée comme version en cours ; ${numbers.length > 1 ? 'versions' : 'version'} ${numbers.join(', ')} vue${numbers.length > 1 ? 's' : ''} et conservée${numbers.length > 1 ? 's' : ''} dans la liste`, {
+        ref: c.item.ref,
+        versionId: latest.id,
+        seen: p.seen,
+      });
+    });
+    return this.get(p.documentId);
+  }
+
+  /**
    * Version validée : la plus récente version en place lorsque le document est entré dans un état de catégorie
    * « terminé » (d'après l'historique des transitions). Une version validée reste consultable (UC-27).
    */
@@ -208,7 +280,10 @@ export abstract class DocumentVersions extends DocumentRendering {
       if (e.action !== 'transitioned') continue;
       const to = e.changes.find((ch) => ch.field === 'state')?.after;
       if (typeof to !== 'string' || !doneStates.has(to)) continue;
-      const current = rows.filter((r) => r.created_at <= e.at).pop();
+      // D-538 : la version que la personne voyait est notée avec le statut. Avant ce suivi, la date décide ; elle se tromperait d'une version écrite
+      // ailleurs et arrivée depuis.
+      const seen = (e.data as { versionId?: unknown } | null)?.versionId;
+      const current = seen === undefined ? rows.filter((r) => r.created_at <= e.at).pop() : rows.find((r) => r.id === seen);
       if (current && (validated === null || Number(current.version) > validated.version)) {
         validated = { version: Number(current.version), stateLabel: wf.states.find((st) => st.key === to)?.label ?? to };
       }
@@ -271,11 +346,13 @@ export abstract class DocumentVersions extends DocumentRendering {
     state: string | null;
     note: string | null;
     projectId: string;
+    /** Version dont celle-ci part (`NO_BASE` : aucune). */
+    base: string;
   }): void {
     this.s.db.run(
       `INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, template_version_id, bindings, reference_values, report,
-        content_text, state_at_creation, note, created_at, created_by, project_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        content_text, state_at_creation, note, created_at, created_by, project_id, made_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       v.id,
       v.documentId,
       v.version,
@@ -294,6 +371,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       this.s.now(),
       this.s.actor.name,
       v.projectId,
+      v.base,
     );
   }
 
@@ -558,6 +636,10 @@ export abstract class DocumentVersions extends DocumentRendering {
       }
       this.digests.delete(workingPath);
     }
+    // D-538 : un fichier modifié hors application part de la version de la copie ; toute autre version part de la dernière, que la personne voyait.
+    const rows = this.versionRows(details.document_id);
+    const copied = plan.source === 'external' ? this.baseOf(details.document_id)?.versionId : undefined;
+    const base = (copied !== undefined && rows.some((r) => r.id === copied) ? copied : rows.at(-1)?.id) ?? NO_BASE;
     // La copie de travail vient de cette version (relevé : elle en est la source) : c'est sa nouvelle base.
     this.setBase(details.document_id, { id: plan.id, size: stored.size, sha256: stored.sha256 });
     this.insertVersion({
@@ -576,6 +658,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       state: plan.state,
       note: plan.note,
       projectId: details.project_id,
+      base,
     });
     // SEC-N17 (D-377) : un document produit ici par Project OS n'est pas « venu d'Internet » (sauf origine déjà relevée).
     // ATQ-02 : la zone d'un modèle venu d'Internet passe au document produit (ses macros sont celles du modèle).
@@ -589,15 +672,17 @@ export abstract class DocumentVersions extends DocumentRendering {
    * départ (`source`, gardée à l'octet) et `other` sont deux versions distinctes existantes ; `common` est plus ancienne que les deux ;
    * document Word seulement. Sinon `VALIDATION`, rien n'est écrit.
    */
-  protected mergeProvenance(documentId: string, ext: string, source: number, latest: number, m: { other: number; common: number }): VersionMerge {
+  protected mergeProvenance(documentId: string, ext: string, source: number, latest: number, m: { other: number; common: number }): VersionMerge & { ids: string[] } {
     const refuse = (why: string) => new PosError('VALIDATION', `Fusion impossible : ${why} Rien n’a été enregistré.`, { merge: m });
     if (ext !== '.docx') throw refuse('seules deux versions d’un document Word (.docx) se fusionnent dans Project OS.');
     if (m.other === source) throw refuse(`la version ${source} ne se fusionne pas avec elle-même.`);
     if (m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
     if (m.common >= Math.min(source, m.other)) throw refuse(`la version commune ${m.common} doit être plus ancienne que les versions ${Math.min(source, m.other)} et ${Math.max(source, m.other)}.`);
-    const numbers = new Set(this.versionRows(documentId).map((r) => Number(r.version)));
-    for (const n of [m.other, m.common]) if (!numbers.has(n)) throw new PosError('NOT_FOUND', `La version ${n} est introuvable : rien n’a été enregistré.`);
-    return { versions: [Math.min(source, m.other), Math.max(source, m.other)], common: m.common };
+    const numbers = new Map(this.versionRows(documentId).map((r) => [Number(r.version), r.id]));
+    for (const n of [source, m.other, m.common]) if (!numbers.has(n)) throw new PosError('NOT_FOUND', `La version ${n} est introuvable : rien n’a été enregistré.`);
+    const versions: [number, number] = [Math.min(source, m.other), Math.max(source, m.other)];
+    // Les numéros peuvent changer quand une version arrive d'un collègue : les identifiants disent lesquelles ont été fusionnées.
+    return { versions, common: m.common, ids: [...versions, m.common].map((n) => numbers.get(n)!) };
   }
 
   /** D-288 (doc-h2) : champ `merged` d'une version (affichage) : provenance lue dans l'événement qui l'a créée, sinon rien. */
@@ -608,11 +693,13 @@ export abstract class DocumentVersions extends DocumentRendering {
       `%"versionId":"${versionId}"%`,
     );
     for (const r of rows) {
-      const m = parseJson<{ merge?: { versionId?: unknown; versions?: unknown; common?: unknown } } | null>(r.data, null)?.merge;
+      const m = parseJson<{ merge?: { versionId?: unknown; versions?: unknown; common?: unknown; ids?: unknown } } | null>(r.data, null)?.merge;
       if (!m || m.versionId !== versionId) continue;
       const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1;
       if (!Array.isArray(m.versions) || m.versions.length !== 2 || !m.versions.every(ok) || !ok(m.common)) return {};
-      return { merged: { versions: [m.versions[0]!, m.versions[1]!], common: m.common } };
+      const now = Array.isArray(m.ids) ? m.ids.map((id) => this.s.db.get<{ version: number }>('SELECT version FROM document_versions WHERE id = ? AND document_id = ?', String(id), documentId)) : [];
+      const [a, b, c] = [m.versions[0]!, m.versions[1]!, m.common].map((written, i) => Number(now[i]?.version ?? written));
+      return { merged: { versions: [Math.min(a!, b!), Math.max(a!, b!)], common: c! } };
     }
     return {};
   }
@@ -867,7 +954,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       const path = this.contentPath(r);
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
-      if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, check);
+      if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, check, '', r.sha256);
       if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
       return { path, readOnly: true };
     }

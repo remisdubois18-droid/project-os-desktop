@@ -32,7 +32,7 @@ import { codeOf, isAbsent } from '../../shared/marker';
 import { SHARED_FOLDER_RULES } from '../../shared/rules';
 import type { ShareRoot } from '../../shared/view';
 import { settledBackup } from './backup';
-import { freeName, nameKey } from './names';
+import { freeName, isVariant, nameKey } from './names';
 import { finishRemovals } from './removal';
 
 /** Ligne du carnet pour la copie d'une pièce jointe. */
@@ -354,6 +354,24 @@ export class FolderAccess implements ProjectFolderAccess {
     } catch (e) {
       throw explainCopy(e);
     }
+  }
+
+  async adopt(projectId: string, a: { rel: string; wanted: string; sha256: string }): Promise<{ commit(): void; undo(): Promise<void> } | null> {
+    const row = await this.requireReady(projectId);
+    const root = join(row.folder, PROJECT_FOLDER_DIRS.attachments);
+    const held = () => new Set(this.s.db.all<{ name: string }>("SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND dir = 'attachments'", projectId).map((f) => nameKey(f.name)));
+    const taken = held();
+    // Le nom voulu, à un « (2) » près : le même sur tous les ordinateurs. Un fichier renommé dans l'Explorateur se retrouve à la main.
+    const among = ((await this.ask(row, 'names', { dir: root })) ?? []).filter((n) => !taken.has(nameKey(n)) && isVariant(n, a.wanted));
+    const name = among.length === 0 ? null : await this.ask(row, 'sameContent', { root, among, sha256: a.sha256 });
+    if (name === null) return null;
+    return {
+      commit: () => {
+        if (this.row(projectId)?.folder !== row.folder || held().has(nameKey(name))) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant la recherche. Recommencez.');
+        this.s.db.run("INSERT OR REPLACE INTO project_folder_files (rel, project_id, dir, file_name) VALUES (?, ?, 'attachments', ?)", a.rel, projectId, name);
+      },
+      undo: () => Promise.resolve(),
+    };
   }
 
   async replace(rel: string, source: string): Promise<void> {

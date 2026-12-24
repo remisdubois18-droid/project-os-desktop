@@ -54,6 +54,8 @@ export class Arranger {
     private readonly capture: Capture,
     private readonly trash: () => TrashPort,
     private readonly notify: (notice: ChangeNotice) => void,
+    /** Une ligne de l'équipe vient d'être écrite, ou change de projet ou de contenu. */
+    private readonly received: (table: string, row: Row) => void = () => undefined,
   ) {}
 
   dispose(): void {
@@ -62,7 +64,7 @@ export class Arranger {
   }
 
   private pass(everything: boolean): Pass {
-    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row));
+    return new Pass(this.db, this.catalog, this.register, this.trash, this.notify, everything, (t, row) => this.isValid(t, row), (t, row) => this.isCited(t, row), this.received);
   }
 
   /** Ce que l'équipe montre d'une portée, sans rien écrire. */
@@ -165,6 +167,7 @@ class Pass {
     private readonly everything: boolean,
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
     private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
+    private readonly received: (table: string, row: Row) => void,
   ) {
     this.projects = new Map(register.scopes().map((s) => [s.key, s.project]));
   }
@@ -607,12 +610,14 @@ class Pass {
       if (columns.some((c) => table.frozen.has(c))) this.lift();
       this.db.run(`UPDATE ${q(table.name)} SET ${columns.map((c) => `${q(c)} = ?`).join(', ')}${table.hasRev ? ', rev = rev + 1' : ''} WHERE ${where}`, ...columns.map((c) => changed[c]), ...keyValues(e.key));
       if (table.name === 'events') forgetChainCheck(this.db);
+      if (columns.some((c) => ['id', 'project_id', 'sha256', 'action', 'data'].includes(c))) this.received(table.name, e.show!);
       this.wroteRow(e, e.show!);
     }
     // Le Journal reçoit ses lignes dans l'ordre où elles ont été écrites.
     inserts.sort((a, b) => (a.view.born < b.view.born ? -1 : a.view.born > b.view.born ? 1 : String(a.show!.at ?? '').localeCompare(String(b.show!.at ?? '')) || (a.key < b.key ? -1 : 1)));
     for (const e of inserts) {
       insertRow(this.db, table.name, this.complete(table, e.show!, true));
+      this.received(table.name, e.show!);
       this.wroteRow(e, e.show!);
     }
   }

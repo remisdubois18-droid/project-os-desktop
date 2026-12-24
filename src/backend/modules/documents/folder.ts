@@ -20,6 +20,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import type { Db } from '../../db/sqlite';
 import { documentContents, keptDocument, ownFolderOf } from '../../workspace/document-contents';
+import { awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, type RequiredFile } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted, mountsPermitted } from '../../workspace/mount-port';
@@ -187,7 +188,10 @@ export function folderSilence(db: Db): string | null {
  * Refus pour un fichier enregistré qu'on n'a pas pu lire : le dossier injoignable d'abord, sinon ce fichier, « introuvable » ou
  * « illisible ». `what` : « Le fichier du modèle (version 2) » ; `then` : ce qui n'a pas été fait.
  */
-export function missingRefusal(db: Db, path: string, what: string, check: 'missing' | 'unreadable', then = ''): PosError {
+export function missingRefusal(db: Db, path: string, what: string, check: 'missing' | 'unreadable', then = '', sha256 = ''): PosError {
+  // La version est arrivée de l'équipe, son fichier pas encore (D-538) : rien n'est perdu.
+  const awaited = awaitedState(db, sha256);
+  if (awaited !== null) return awaitedRefusal(what, awaited);
   const silence = folderSilence(db);
   if (silence !== null && relationOf(path, documentsFolderOf(db)!) === 'inside') {
     return new PosError('NOT_FOUND', `${silence} ${what} ne peut pas être lu${then}. Rétablissez l’accès, puis réessayez.`, { folderUnreachable: true, folder: documentsFolderOf(db), path });

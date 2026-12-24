@@ -173,7 +173,7 @@ export abstract class DocumentServiceBase {
     copyCheckedTo(path, target, { size: Number(r.size), sha256: r.sha256 }, `la copie de travail n’a pas été recréée`, {
       missing: (outcome, e) => {
         noteUnread(this.s.db, path, e);
-        return missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, outcome === 'absent' ? 'missing' : 'unreadable', ` : ${purpose}`);
+        return missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, outcome === 'absent' ? 'missing' : 'unreadable', ` : ${purpose}`, r.sha256);
       },
       altered: () => new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path }),
     });
@@ -565,7 +565,7 @@ export abstract class DocumentServiceBase {
   protected templateFile(v: TemplateVersionRow): string {
     const path = this.contentPath(v);
     const check = this.checkFile(path, v, false);
-    if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier du modèle (version ${v.version})`, check);
+    if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier du modèle (version ${v.version})`, check, '', v.sha256);
     if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier du modèle (version ${v.version}) a été modifié sur le disque : il ne correspond plus à la version enregistrée.`, { path });
     return path;
   }

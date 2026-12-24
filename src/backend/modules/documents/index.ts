@@ -470,6 +470,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     },
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
+    'documents.keepCurrentVersion': (p) => d().keepCurrentVersion(p),
     'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),
     'documents.reusePlan': (p) => d().reusePlan(p),
     'documents.reuseSources': (p) => d().reuseSources(p),
@@ -533,6 +534,7 @@ export const documentsModule: BackendModule = {
    * Validation d'un document = validation de son livrable (audit du 16/12/2026, FUN-N15, D-366) : dans la transaction de la transition,
    * les livrables reliés dont tous les documents sont terminés passent à « terminé ». Un refus (règle du cycle) laisse le livrable tel quel.
    */
+  itemTransitionFacts: (session, item) => session.service('documents', (s) => new DocumentService(s)).versionInView(item.id),
   afterItemTransition: (session, e) => validateLinkedDeliverables(session, e.item, e.from),
   // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),

@@ -281,7 +281,7 @@ export abstract class DocumentReuse extends DocumentNative {
         return unavailable(message, new PosError('WORKSPACE_INVALID', message, { path }));
       }
       if (check !== 'same') {
-        const refused = missingRefusal(this.s.db, path, `Le fichier de la version ${target.version}`, check, ' : aucune de ses valeurs n’est comparée ni reportée');
+        const refused = missingRefusal(this.s.db, path, `Le fichier de la version ${target.version}`, check, ' : aucune de ses valeurs n’est comparée ni reportée', target.sha256);
         return unavailable(refused.message, refused);
       }
       controls = adapter.read(path).controls;

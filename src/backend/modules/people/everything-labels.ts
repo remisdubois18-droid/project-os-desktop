@@ -35,6 +35,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   team_aside: ['elements', 'Ligne mise de côté en réunissant les changements de l’équipe'],
   team_conflicts: ['elements', 'Saisies faites en même temps dans l’équipe'],
   team_unsent: ['elements', 'Saisie pas encore envoyée à l’équipe'],
+  team_files_posed: ['elements', 'Pièce jointe reçue de l’équipe'],
   items: ['elements', 'Élément'],
   link_ends: ['elements', 'Élément d’un autre projet'],
   project_phases: ['elements', 'Étape'],
