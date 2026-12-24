@@ -8,6 +8,7 @@ import type { Item, Link, ModuleCell, ModuleColumnDef } from '../contracts/entit
 import type { FieldDef, MethodDefinition, ObjectTypeDef, RollupDef, RollupOp } from '../contracts/method';
 import { conditionFields, evaluateCondition } from './conditions';
 import { isIsoDate } from './dates';
+import { shownField } from './amount-fields';
 import { displayValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
 
@@ -127,7 +128,7 @@ function cellOf(def: MethodDefinition, r: RollupDef, own: readonly Source[]): Mo
   const values = used.map((i) => i.fields[field.key] as number);
   const sum = values.reduce((a, b) => a + b, 0);
   const value = clean(r.op === 'sum' ? sum : r.op === 'avg' ? sum / values.length : values.reduce((a, b) => (r.op === 'min' ? Math.min(a, b) : Math.max(a, b))));
-  return cell(displayValue(shownAs(field, r.op), value), value, used);
+  return cell(displayValue(shownAs(shownField(def, r.typeKey, field), r.op), value), value, used);
 }
 
 /** Valeurs d'une colonne de total, par élément. Aucun élément relié : absent (un nombre d'éléments vaut 0) ; reliés sans valeur : texte vide. */

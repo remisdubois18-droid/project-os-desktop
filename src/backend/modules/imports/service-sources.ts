@@ -25,6 +25,7 @@ import { mppResourceTable, mppTaskTable, type MppResult } from '../../../core/im
 import { readMpp } from './mpp';
 import { type Analysis, CSV_MAX_RECORDS, type PreparedDatabase, RollbackSignal, fr, isLeftover, referenceRowsOf, withLeftoverNotice } from './service-support';
 import { ImportServiceBase } from './service-base';
+import { peopleNames } from '../core/person-names';
 
 /** Couche de la lecture et de l'analyse du service des imports (voir `service.ts`). */
 export abstract class ImportSources extends ImportServiceBase {
@@ -347,6 +348,7 @@ export abstract class ImportSources extends ImportServiceBase {
       settings,
       fileName,
       retainedKeys: project ? this.retainedKeys(project.id) : [],
+      people: peopleNames(this.s),
       // D-337 : jour local du poste, auquel l'avancement repris est contrôlé (comme `items.setProgress`).
       ...(settings.keepProgress === true ? { today: toIsoDate(new Date(this.s.now())) } : {}),
     };

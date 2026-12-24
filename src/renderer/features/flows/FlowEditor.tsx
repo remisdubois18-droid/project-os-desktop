@@ -193,6 +193,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
       title={isNew ? 'Nouvel automatisme' : 'Modifier l’automatisme'}
       wide
       onClose={close}
+      ownQuestion
       footer={
         <>
           <Button onClick={close}>Annuler</Button>

@@ -123,6 +123,12 @@ export function personResolver(dir: PeopleDirectory | null | undefined): PersonR
   };
 }
 
+/** Nom d'une personne tel que l'écrit la liste, pour une autre écriture lue dans un fichier ou un outil ; tout autre nom reste tel que lu. */
+export function currentName(people: PersonResolver | undefined): ((name: string) => string) | undefined {
+  if (!people?.hasAliases) return undefined;
+  return (name) => (sameName(people.canonical(name), name) ? name : people.canonical(name));
+}
+
 /** Pourquoi deux écritures sont voisines : la seule écriture (casse, accents, ponctuation, espaces), ou une initiale pour un prénom. */
 export type CloseReason = 'writing' | 'initial';
 
@@ -248,24 +254,26 @@ export function keeperOf(dir: PeopleDirectory): (id: string) => string {
   return (id) => kept.get(id) ?? id;
 }
 
-/** Ce qu'une fusion confirmée écrit : la personne gardée (créée si elle n'est pas dans la liste), **une** écriture de plus, la personne absorbée. */
+/** Ce qu'une fusion confirmée écrit : la personne gardée (créée si elle n'est pas dans la liste), l'écriture absorbée, et celles qui la suivent. */
 export type MergePlan =
   | {
       ok: true;
       keep: { id: string | null; name: string };
       create: boolean;
-      /** La seule écriture qui devient un alias de la personne gardée : celle que la fenêtre de confirmation a citée. */
+      /** L'écriture qui devient un alias de la personne gardée : celle que la fenêtre de confirmation a citée. */
       alias: string;
-      /** Personne absorbée (inscrite, sans autre écriture), retirée de la liste ; `null` si l'écriture absorbée n'était pas une personne. */
+      /** Autres écritures de la personne absorbée (anciens noms, fusions) : elles la suivent, et la fenêtre les cite. */
+      follow: string[];
+      /** Personne absorbée (inscrite), retirée de la liste ; `null` si l'écriture absorbée n'était pas une personne. */
       removePersonId: string | null;
     }
   | { ok: false; message: string };
 
 /**
- * Règles d'une fusion, sans rien écrire. **Une fusion ne déplace que l'écriture confirmée** : `keep` est le nom d'une personne ou un nom
- * hors liste (la personne est alors créée), `absorb` un nom hors liste ou le nom d'une personne inscrite **sans autre
- * écriture**. Refus : écriture vide, même écriture, un alias en `keep` ou en `absorb` (il désigne une autre personne que celle que la fenêtre
- * cite), une personne absorbée qui a elle-même des alias (ils suivraient sans avoir été cités).
+ * Règles d'une fusion, sans rien écrire. **Une fusion ne déplace que ce que la fenêtre cite** : `keep` est le nom d'une personne ou un nom
+ * hors liste (la personne est alors créée), `absorb` un nom hors liste ou le nom d'une personne inscrite, dont les autres écritures suivent
+ * (un renommage en laisse toujours une, D-319). Refus : écriture vide, même écriture, un alias en `keep` ou en `absorb` (il désigne une autre
+ * personne que celle que la fenêtre cite), trop d'écritures pour une seule personne.
  */
 export function planMerge(dir: PeopleDirectory, keepRaw: string, absorbRaw: string): MergePlan {
   const keepName = normalizeName(keepRaw);
@@ -283,18 +291,14 @@ export function planMerge(dir: PeopleDirectory, keepRaw: string, absorbRaw: stri
   if (keepBearer && absorb && keepBearer.id === absorb.id) return { ok: false, message: `« ${keepName} » est déjà une autre écriture de « ${absorb.name} ».` };
   if (keepBearer) return { ok: false, message: `« ${keepName} » est une autre écriture de « ${keepBearer.name} » : pour fusionner avec cette personne, gardez le nom « ${keepBearer.name} ».` };
   if (absorbBearer) return { ok: false, message: `« ${absorbName} » est déjà une autre écriture de « ${absorbBearer.name} » : défaites d’abord cette fusion dans la liste des personnes.` };
-  if (absorb && absorb.aliases.length > 0) {
-    return {
-      ok: false,
-      message: `« ${absorb.name} » a elle-même d’autres écritures (${absorb.aliases.map((a) => `« ${normalizeName(a)} »`).join(', ')}) : une fusion ne déplace qu’une écriture à la fois. Défaites d’abord ces fusions dans la liste des personnes, puis fusionnez chaque écriture avec « ${keep ? keep.name : keepName} », une à une.`,
-    };
-  }
-  if ((keep?.aliases.length ?? 0) + 1 > PERSON_ALIASES_MAX) return { ok: false, message: `Une personne garde ${PERSON_ALIASES_MAX} écritures au plus.` };
+  const follow = absorb?.aliases.map(normalizeName) ?? [];
+  if ((keep?.aliases.length ?? 0) + 1 + follow.length > PERSON_ALIASES_MAX) return { ok: false, message: `Une personne garde ${PERSON_ALIASES_MAX} écritures au plus.` };
   return {
     ok: true,
     keep: { id: keep?.id ?? null, name: keep ? normalizeName(keep.name) : keepName },
     create: !keep,
     alias: absorbName,
+    follow,
     removePersonId: absorb?.id ?? null,
   };
 }

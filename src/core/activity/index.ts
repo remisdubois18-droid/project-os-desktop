@@ -19,6 +19,8 @@ export interface ActivityMe {
   actorId: string;
   /** Nom de la personne : comparé à l'égalité stricte aux champs « personne ». */
   name: string;
+  /** Autres écritures de sa fiche : une personne renommée ou fusionnée était déjà désignée sous son ancien nom. */
+  otherNames?: readonly string[];
   /** Fin des identifiants faits par ses ordinateurs, dans une équipe (D-540) : ses gestes faits ailleurs sont aussi les siens. */
   ownMarks?: readonly string[];
 }
@@ -124,6 +126,7 @@ export function computeForYou(
   const actors = new Set<string | null>([me.actorId]);
   if (marks.length > 0) for (const { events } of projects) for (const e of events) if (e.actorId !== null && UUID_PATTERN.test(e.actorId) && marks.some((mark) => e.id.endsWith(mark))) actors.add(e.actorId);
   const mine = (e: HistoryEvent) => actors.has(e.actorId);
+  const myNames = [me.name, ...(me.otherNames ?? [])].filter((n) => n !== '');
   const meIndexes = new Set<number>();
   (people ?? []).forEach((p, i) => {
     if (sameName(p.name, me.name)) meIndexes.add(i);
@@ -144,18 +147,17 @@ export function computeForYou(
     };
     /** L'élément me désigne-t-il ? `null` : inconnu (aucune valeur lue d'un champ qui désigne). */
     const designates = (s: ItemState): boolean | null => {
-      if (me.name === '') return false;
       if (s.typeKey !== null) {
         const keys = designation.get(s.typeKey);
         if (!keys) return false;
         if (!keys.some((k) => Object.prototype.hasOwnProperty.call(s.fields, k))) return null;
-        return designatedOn({ typeKey: s.typeKey, subject: { fields: s.fields as FieldValues } }, me.name, project.definition);
+        return myNames.some((name) => designatedOn({ typeKey: s.typeKey!, subject: { fields: s.fields as FieldValues } }, name, project.definition));
       }
       const keys = Object.keys(s.fields).filter((k) => fallback.has(k));
       if (keys.length === 0) return null;
       return keys.some((k) => {
         const v = s.fields[k];
-        return Array.isArray(v) ? v.includes(me.name) : v === me.name;
+        return myNames.some((name) => (Array.isArray(v) ? v.includes(name) : v === name));
       });
     };
 

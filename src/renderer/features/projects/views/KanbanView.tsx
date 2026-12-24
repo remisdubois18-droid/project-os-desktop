@@ -168,7 +168,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Une étiquette retirée (ici ou depuis un autre poste) sort du filtre : `filter` n'est jamais recalé que sur les étiquettes qui existent.
   const known = labels.state?.labels ?? null;
   const { accountKey } = useCurrentPerson();
-  const { filter, setFilter, removedLabelIds, me } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
+  const { filter, setFilter, removedLabelIds, me, currentName } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
   // D-550 à D-553 : présentation du tableau, affichage en cours, statuts passés des cartes.
   const { look, ready: lookReady } = useBoardLook(ctx.project.id, view.key, copy || info.mode === 'mixed');
   const start = startDisplay(def, view);
@@ -327,7 +327,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // dépassée d'une carte sans étapes (TL1, D-66 : indication du tableau, jamais un retard du projet ; sans lecture de la marque, ni
   // mention ni retenue par le filtre « En retard »).
   const today = toIsoDate(new Date());
-  const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneReady: done.ready });
+  const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneReady: done.ready, currentName });
   if (condition.onlyIf) filterEnv.onlyIf = condition.onlyIf;
   // Colonne qui reçoit les cartes nouvelles (T4b) : la colonne choisie si elle est visible, sinon la première colonne visible (comme avant).
   const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), archive.intakeId);

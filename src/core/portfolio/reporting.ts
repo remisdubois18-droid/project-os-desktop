@@ -255,6 +255,10 @@ function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: Repor
     const missing = mine.filter((f) => (f.nums[m] ?? null) === null).length;
     if (missing > 0) notes.push(`${plural(missing, ...noun)} sans « ${REPORT_MEASURE_DEFS[m].label} ».`);
   }
+  for (const m of ['late', 'blocked'] as const) {
+    const missing = w.measures.includes(m) ? mine.filter((f) => f[m] === null).length : 0;
+    if (missing > 0) notes.push(`${plural(missing, ...noun)} dont la méthode ne suit pas les ${m === 'late' ? 'retards' : 'blocages'}.`);
+  }
   const totals = w.measures.map((m) => measureOf(mine, m, def.currency));
   const base = {
     id: w.id,
@@ -334,6 +338,7 @@ export function runReport(facts: readonly ReportFact[], def: ReportDefinition, r
   };
 }
 
+const isMarked = (n: number | null): boolean => (n ?? 0) > 0;
 const ROW_ORDER = new Intl.Collator('fr', { numeric: true });
 
 /** Lignes d'origine d'un cadre ou d'une de ses valeurs, les plus urgentes d'abord. */
@@ -353,10 +358,9 @@ export function reportRows(facts: readonly ReportFact[], def: ReportDefinition, 
   narrow(w.split, split, result.series.find((s) => s.key === split));
   // Une mesure « en retard » ou « bloqués » se détaille par ce qu'elle compte.
   const only = w.measures.length === 1 ? w.measures[0]! : null;
-  const has = (n: number | null) => (n ?? 0) > 0;
-  if (only === 'late') mine = mine.filter((f) => has(f.late));
-  if (only === 'blocked') mine = mine.filter((f) => has(f.blocked));
-  const sorted = [...mine].sort((a, b) => Number(has(b.blocked)) - Number(has(a.blocked)) || Number(has(b.late)) - Number(has(a.late)) || (a.due === b.due ? 0 : (a.due ?? '9999') < (b.due ?? '9999') ? -1 : 1) || ROW_ORDER.compare(a.ref ?? a.title, b.ref ?? b.title));
+  if (only === 'late') mine = mine.filter((f) => isMarked(f.late));
+  if (only === 'blocked') mine = mine.filter((f) => isMarked(f.blocked));
+  const sorted = [...mine].sort((a, b) => Number(isMarked(b.blocked)) - Number(isMarked(a.blocked)) || Number(isMarked(b.late)) - Number(isMarked(a.late)) || (a.due === b.due ? 0 : (a.due ?? '9999') < (b.due ?? '9999') ? -1 : 1) || ROW_ORDER.compare(a.ref ?? a.title, b.ref ?? b.title));
   return {
     title: [result.title, ...said].join(' : '),
     measures: w.measures,
@@ -371,8 +375,8 @@ export function reportRows(facts: readonly ReportFact[], def: ReportDefinition, 
       state: f.dims.state?.label ?? null,
       person: f.dims.person?.label ?? null,
       due: f.due,
-      late: has(f.late),
-      blocked: has(f.blocked),
+      late: isMarked(f.late),
+      blocked: isMarked(f.blocked),
       values: w.measures.map((m) => measureOf([f], m, def.currency)),
     })),
   };

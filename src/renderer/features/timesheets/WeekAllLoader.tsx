@@ -1,7 +1,8 @@
 /**
  * Chargement et gestes de la feuille de la semaine tous projets (BAO-4 étape 3, D-274) : monté **seulement** sur « Mon travail » par
  * `WeekAllProjectsPanel`. Semaine du jour local du poste ; la saisie en cours n'est gardée qu'ici, en mémoire de l'écran (aucun stockage
- * local d'une donnée personnelle) : changer de semaine ou quitter « Mon travail » demande d'abord, comme la rubrique « Temps ». État replié ou déplié non mémorisé.
+ * local d'une donnée personnelle) : changer de semaine, quitter « Mon travail » ou fermer l'application pose la question avant de la
+ * perdre, comme la rubrique « Temps » d'un projet. État replié ou déplié non mémorisé.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { toIsoDate } from '../../../core/domain/dates';

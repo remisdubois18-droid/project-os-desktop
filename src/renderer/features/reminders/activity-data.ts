@@ -64,7 +64,8 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   ensureLatest(isLatest);
   // RCD-01 (audit du 21/12/2026) : « moi » est la fiche marquée « moi » de la liste des personnes (D-319), comme « Mon travail »
   // (`currentPerson`) ; sans fiche « moi » ou liste illisible, le nom du profil.
-  const ownName = peopleList?.people.find((p) => p.me)?.name.trim() ?? '';
+  const own = peopleList?.people.find((p) => p.me);
+  const ownName = own?.name.trim() ?? '';
   const meName = ownName || profileName || null;
   if (meName === null) return EMPTY_ACTIVITY;
   const people = withPeopleList(peopleFrom(profile), peopleList);
@@ -97,7 +98,7 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   }
   ensureLatest(isLatest);
   const since = new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000).toISOString();
-  const result = computeForYou(inputs, { actorId: profile.id, name: meName, ownMarks: team?.ownMarks ?? [] }, people, { since });
+  const result = computeForYou(inputs, { actorId: profile.id, name: meName, otherNames: own?.aliases.map((a) => a.name) ?? [], ownMarks: team?.ownMarks ?? [] }, people, { since });
   let lastSeq: number | null = null;
   for (const p of inputs) for (const e of p.events) lastSeq = lastSeq === null ? e.seq : Math.max(lastSeq, e.seq);
   return { identified: true, result, mark: seen.seq, markAvailable: !seenFailed, ...(seenFailed ? { seenFailed } : {}), lastSeq, skipped, team: team?.team ?? false };

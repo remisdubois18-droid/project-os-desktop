@@ -2,8 +2,8 @@
  * RES-PERS, relance 1 — suites de la relecture adverse, contre le vrai serveur :
  *   B1 : l'export « sans les noms des autres » ne laisse passer ni un nom de la liste, ni une autre écriture, ni qui a confirmé ;
  *   B2 : renommer ne pose plus d'alias ;
- *   B3 : une fusion ne déplace que l'écriture citée dans la fenêtre — un alias n'est ni gardé ni absorbé, une personne qui a d'autres
- *        écritures n'est pas absorbée ; défaire rend cette écriture ;
+ *   B3 : une fusion ne déplace que l'écriture citée dans la fenêtre — un alias n'est ni gardé ni absorbé ;
+ *        défaire rend cette écriture ;
  *   I2 : une capacité appliquée depuis une autre écriture est dite, avec ce que l'effacement fait et ne fait pas ;
  *   jours de travail notés sous le nom et sous un alias : ceux du nom valent, au projet comme au portefeuille.
  * Dates écrites en dur (semaine du lundi 5 octobre 2026).
@@ -83,7 +83,7 @@ describe('B2 : renommer ne fusionne rien sans confirmation', () => {
 });
 
 describe('B3 : une fusion ne déplace que l’écriture confirmée', () => {
-  it('un alias n’est ni gardé ni absorbé ; une personne qui a d’autres écritures n’est pas absorbée ; rien n’est écrit', async () => {
+  it('un alias n’est ni gardé ni absorbé ; rien n’est écrit', async () => {
     const { a } = await world();
     await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
     await a.call('people.merge', { keep: 'Martin Jean', absorb: 'M. Jean', confirmed: true });
@@ -95,11 +95,6 @@ describe('B3 : une fusion ne déplace que l’écriture confirmée', () => {
     await expect(a.call('people.merge', { keep: 'Paul Roux', absorb: 'M. Jean', confirmed: true })).rejects.toMatchObject({
       code: 'VALIDATION',
       message: '« M. Jean » est déjà une autre écriture de « Martin Jean » : défaites d’abord cette fusion dans la liste des personnes.',
-    });
-    await expect(a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message:
-        '« Martin Jean » a elle-même d’autres écritures (« M. Jean ») : une fusion ne déplace qu’une écriture à la fois. Défaites d’abord ces fusions dans la liste des personnes, puis fusionnez chaque écriture avec « Jean Martin », une à une.',
     });
     expect(rows(a)).toEqual(before);
   });

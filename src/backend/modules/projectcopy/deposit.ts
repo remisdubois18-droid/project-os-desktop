@@ -135,7 +135,7 @@ class Waits extends Error {
 }
 
 /** Ce qui retient la copie sans rien dire contre le dossier ni sa clé : les anciennes versions s'y déposent quand même. */
-const COPY_ALONE: ReadonlySet<ProjectFolderCause | ProjectCopyWait> = new Set(['asideStays', 'signature', 'noVault', 'tooBig'] as const);
+const COPY_ALONE: ReadonlySet<ProjectFolderCause | ProjectCopyWait> = new Set(['asideStays', 'signature', 'noVault', 'tooBig', 'unwritable'] as const);
 
 const NO_EVENT = '';
 /** Copies inconnues dont l'en-tête est lu à chaque passage : quelqu'un peut en avoir déposé des milliers. */
@@ -1079,6 +1079,7 @@ function waitOf(e: unknown): ProjectCopyWait {
   if (e instanceof Waits) return e.wait;
   const reason = PosError.is(e) ? (e.details as { reason?: unknown } | undefined)?.reason : undefined;
   if (reason === 'too_big') return 'tooBig';
+  if (reason === 'unwritable') return 'unwritable';
   if (reason === 'changed') return 'busy';
   if (reason === 'signing_unavailable' || vaultFlag(e, 'vaultMissing')) return 'noVault';
   return vaultFlag(e, 'vaultLocked') ? 'signature' : 'failed';

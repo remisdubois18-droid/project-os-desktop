@@ -30,6 +30,7 @@ import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contract
 import { progressTypeFilter } from '../domain/cockpit';
 import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
+import { isFreeCard } from '../domain/work-due';
 import { formatMoney, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage, resolveFinanceConfig, roundAmount } from '../finance';
 import { countedAmounts } from '../finance/budget';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
@@ -108,6 +109,8 @@ interface Prepared {
   workTypes: ObjectTypeDef[];
   noMilestoneType: boolean;
   hasDue: boolean;
+  /** Des cartes sans statuts portent une échéance : elle ne compte pas ici (D-69), et l'écran le dit. */
+  hasCards: boolean;
   hasBlocked: boolean;
   hasDecision: boolean;
   risks: RisksConfigState;
@@ -139,6 +142,7 @@ function prepare(def: MethodDefinition): Prepared {
   const workTypes: ObjectTypeDef[] = [];
   let noMilestoneType = true;
   let hasDue = false;
+  let hasCards = false;
   let hasDecision = false;
   const countsInProgress = progressTypeFilter(def); // règle unique du tableau de bord (D-295 : le type réserve n'y compte pas)
   for (const t of def.objectTypes) {
@@ -151,6 +155,7 @@ function prepare(def: MethodDefinition): Prepared {
     if (work) workTypes.push(t);
     if (t.traits.includes('milestone')) noMilestoneType = false;
     if (t.workflow && t.roles?.due) hasDue = true;
+    if (t.roles?.date && isFreeCard(def, t.key)) hasCards = true;
     if (t.traits.includes('decision')) hasDecision = true;
   }
   const hasBlocked = def.workflows.some((w) => w.states.some((s) => s.blocked));
@@ -190,6 +195,7 @@ function prepare(def: MethodDefinition): Prepared {
     workTypes,
     noMilestoneType,
     hasDue,
+    hasCards,
     hasBlocked,
     hasDecision,
     risks,
@@ -494,7 +500,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     phase: phaseIndicator(def, input.phases),
     nextMilestone: milestone,
     progress: progressIndicator(prep, progressBuckets, def),
-    overdue: alerts(prep.hasDue, overdue, 'Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
+    overdue: alerts(prep.hasDue, overdue, prep.hasCards ? 'Sans objet : les échéances des cartes restent sur leur tableau.' : 'Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
     blocked: alerts(prep.hasBlocked, blocked, 'Sans objet : la méthode n’a pas d’état « bloqué ».'),
     pendingDecisions: alerts(prep.hasDecision, decisions, 'Sans objet : la méthode n’a pas de type de décision.'),
     risks: risksIndicator(prep, riskRows),

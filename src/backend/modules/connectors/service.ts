@@ -48,6 +48,7 @@ import { parseJson } from '../../util/json';
 import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { removeWhatCan } from '../../util/private-dir';
 import { requireRev } from '../core/errors';
+import { peopleNames } from '../core/person-names';
 import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
 import { remotePut, remoteRestore } from './remote';
 import { backupFileName, DEFAULT_SHEET_NAME, encodeExchange, exchangeFormat, readBytes, readExchange, readExchangeBytes, renderWorkbook, truncatedSheetProblem, writeExchange, type ExchangeFile, type ExchangeFormat } from './files';
@@ -174,6 +175,7 @@ export class ConnectorService extends ConnectorSettings {
         ...(isSrc ? { followedElsewhere: this.followedElsewhere(conn) } : {}),
         projectLinks: this.s.links.list({ projectId: project.id }),
         today: toIsoDate(new Date(this.s.now())),
+        people: peopleNames(this.s),
         first,
         choices,
         projectWritable: writable,

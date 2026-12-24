@@ -668,13 +668,15 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   useEffect(() => {
     if (shown) showBelow(listZone.current, detailZone.current);
   }, [shown]);
-  const show = (id: string | null) => {
-    setSelected(id);
-    setShown((n) => n + 1);
-  };
-  /** Ouvre une autre réunion : celle qui est ouverte se referme, une saisie sans copie de secours fait poser la question. */
-  const open = (id: string) => {
-    if (id !== current) afterLeaveGuards(() => show(id));
+  /** Ouvre une autre réunion, ou aucune : une saisie en cours dans celle qui est ouverte ne part pas sans question. */
+  const show = (id: string | null, after?: () => void): void => {
+    // Déjà ouverte : rien à montrer de plus.
+    if (id !== null && id === current) return after?.();
+    afterLeaveGuards(() => {
+      setSelected(id);
+      setShown((n) => n + 1);
+      after?.();
+    });
   };
 
   return (
@@ -690,12 +692,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
             <Button
               className="meetings-followups-btn"
               aria-pressed={followUps && !current}
-              onClick={() =>
-                afterLeaveGuards(() => {
-                  show(null);
-                  setFollowUps(!followUps || !!current);
-                })
-              }
+              onClick={() => show(null, () => setFollowUps(!followUps || !!current))}
             >
               Suites des réunions
             </Button>
@@ -708,7 +705,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <ul className="meetings-rows">
               {upcoming.map((m) => (
-                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => open(m.item.id)} />
+                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => show(m.item.id)} />
               ))}
             </ul>
           )}
@@ -724,7 +721,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
                   ctx={ctx}
                   today={today}
                   selected={m.item.id === current}
-                  onSelect={() => open(m.item.id)}
+                  onSelect={() => show(m.item.id)}
                   {...(writable && meetingToClose(m, today) ? { toClose: { writable } } : {})}
                 />
               ))}
@@ -733,7 +730,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
         </nav>
         <section ref={detailZone} tabIndex={-1} className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
-            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={open} />
+            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={show} />
           ) : followUps ? (
             <FollowUps ctx={ctx} today={today} onOpenMeeting={show} />
           ) : next ? (
@@ -769,7 +766,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           onClose={() => setScheduling(false)}
           onScheduled={(id) => {
             setScheduling(false);
-            open(id);
+            show(id);
           }}
         />
       )}

@@ -134,6 +134,9 @@ ce projet repris peut se donner à son tour.
 Un projet **prêté** se rend par **Rendre le projet** (dans « Prêts en cours ») : un fichier de retour est rangé dans le dossier
 partagé, à l’adresse de la personne qui a prêté. La liste dit « Rendu ».
 
+Si l’autre personne n’a pas pu reprendre ce fichier (perdu, abîmé, refusé), choisissez **Refaire le retour** sur la même ligne : un nouveau fichier
+est écrit, avec le même contenu. L’ancien ne sert plus : supprimez-le à la main. Si le projet a déjà été repris, le nouveau est refusé et rien ne change.
+
 **Après le rendu, la copie de ce poste se lit mais ne se modifie plus.** Le bandeau de la fiche dit « Rendu à Paul le 04/11/2026 : ce projet se consulte ici mais ne se modifie plus. » Toute modification (élément, projet, clôture, archivage, suppression, document, changement de méthode, règle, automatisation, import, connecteur) est refusée en entier, sans fenêtre de confirmation et sans ligne au Journal ; le tableau n’offre plus de glisser-déposer ni d’ajout, et la copie sort des rappels, de leurs notifications et de « Mon travail » (elle reste dans la liste des projets). **Restent permis** : lire, chercher, imprimer, exporter la Liste ou le Journal, « Enregistrer le projet » et « Exporter le projet ». **Ce qui rend l’écriture** : un nouveau prêt ou don de ce projet (de la personne qui avait prêté, ou de celle qui le tient maintenant), repris ici — adressé à vous ou avec un motif. Si la personne qui avait prêté a « repris la main » puis reprête, la mise à jour est refusée (« historique plus ancien » ou « chacun a des modifications ») et la copie reste en lecture seule : son travail reste dans le fichier de retour. **Prolonger** change la
 date de fin **de ce poste seulement** : l’autre personne garde la date qu’elle a lue.
 
@@ -141,8 +144,8 @@ date de fin **de ce poste seulement** : l’autre personne garde la date qu’el
 
 Quand la personne vous rend le projet, son fichier de retour **met à jour** le projet que vous avez gardé. L’aperçu dit ce qui change
 (lignes ajoutées, modifiées, retirées) et **Pendant votre absence** : par jour et par personne, le nombre de modifications, de
-commentaires, de décisions…, la reprise de l’autre à part — **jamais le texte de ce qu’elle a écrit**. **Reprendre** applique la
-mise à jour, tout ou rien. Chaque action garde le nom de la personne qui l’a faite.
+commentaires, de décisions…, la reprise de l’autre à part — **jamais le texte de ce qu’elle a écrit**. Ce que l’autre personne a supprimé
+pour de bon est nommé : cela disparaîtra aussi chez vous. **Reprendre** applique la mise à jour, tout ou rien. Chaque action garde le nom de la personne qui l’a faite.
 
 La mise à jour n’a lieu que si le projet **n’a pas changé ici depuis qu’il a été donné** (Project OS compare les lignes, pas
 seulement l’historique) ; sinon le fichier est refusé et reste dans le dossier. Sont aussi refusés : un fichier dont l’historique

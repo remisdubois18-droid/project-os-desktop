@@ -32,6 +32,9 @@ import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
 import { BUILTIN_CARD_LABELS, DEFAULT_VIEW_CARD_LIMIT, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { hiddenIds } from '../../../core/domain/board-archive';
+import { cardHasDoneBox } from '../../../core/domain/board-done';
+import type { BoardMarks } from '../../../core/domain/work-due';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { useQuery } from '../../api/hooks';
 import { useCockpitMeetings } from '../../api/meeting-hours';
@@ -90,18 +93,32 @@ function EntryList({ entries, ctx, empty, dateLabel, late = false, max = 6 }: { 
   );
 }
 
+async function readMarks(projectId: string): Promise<BoardMarks> {
+  const [{ done }, archive] = await Promise.all([call('board.getDone', { projectId }), call('board.getArchive', { projectId })]);
+  return { done: new Set(done.map((r) => r.itemId)), archived: hiddenIds(archive.cards, archive.columns) };
+}
+
 /** Encart « liste d'une vue » d'un tableau de bord composé (EC-13) : éléments filtrés, total, lien vers la vue. */
-function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { kind: 'view' }>; index: number; ctx: ProjectContext }) {
+export function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { kind: 'view' }>; index: number; ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const view = def.views.find((v) => v.key === card.view);
   const limit = card.limit ?? DEFAULT_VIEW_CARD_LIMIT;
   const partial = isCopy(ctx.project);
   const today = toIsoDate(new Date());
+  // Cartes sans statuts : leur fin et leur archive sont des repères du tableau, lus seulement si la vue en montre.
+  const cards = !partial && !!view?.typeKeys.some((k) => cardHasDoneBox(def, k));
+  const marks = useQuery(() => (cards ? readMarks(ctx.project.id) : Promise.resolve(null)), [ctx.project.id, cards], (n) => n.some((x) => x.projectId === ctx.project.id));
   const list = useMemo(
-    () => viewCardEntries(def, view?.typeKeys ?? [], ctx.items, { categories: card.categories, limit, scope: view && { ...scopeFor(view, partial), today } }),
-    [def, view, ctx.items, card.categories, limit, partial, today],
+    () => viewCardEntries(def, view?.typeKeys ?? [], ctx.items, { categories: card.categories, limit, scope: view && { ...scopeFor(view, partial), today }, marks: marks.data }),
+    [def, view, ctx.items, card.categories, limit, partial, today, marks.data],
   );
   if (!view) return null;
+  if (cards && !marks.data)
+    return (
+      <DashboardCard title={card.label ?? view.label} testId={`vue-${index + 1}-${view.key}`}>
+        {marks.error ? <ReadFailed what="les cartes terminées et archivées" error={marks.error} onRetry={marks.reload} /> : <p className="muted small">{READ_LOADING}</p>}
+      </DashboardCard>
+    );
   return (
     <DashboardCard title={card.label ?? view.label} count={list.total} testId={`vue-${index + 1}-${view.key}`}>
       <EntryList entries={list.entries} ctx={ctx} empty="Aucun élément concerné." max={limit} />

@@ -14,9 +14,8 @@
  *
  * **Fusion et retrait d'une personne** (la liste est d'un autre module, sans crochet) : chaque écriture commence par `reconcile`,
  * qui fait suivre à la personne gardée les affectations et le taux d'une personne absorbée (deux taux : les deux lignes restent,
- * aucun n'est appliqué tant qu'un seul n'est pas choisi). Le taux d'une personne **retirée** de la liste n'est ni rendu ni appliqué,
- * et **n'est pas effacé** : aucune écriture du module n'efface un taux sans un geste de la personne du poste (question 5 de la
- * fiche, non tranchée). Les lectures font la même résolution sans rien écrire (`personIdResolver`).
+ * aucun n'est appliqué tant qu'un seul n'est pas choisi). Retirer une personne de la liste efface son taux et sa capacité (`personRemoved`,
+ * appelée par ce retrait). Les lectures font la même résolution sans rien écrire (`personIdResolver`).
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, Project } from '../../../core/contracts/entities';
@@ -322,8 +321,8 @@ export class ResourcesService {
    *   - taux d'une personne absorbée : il passe à la personne gardée si elle n'en a pas ; sinon les deux lignes restent
    *     (aucun n'est appliqué tant qu'un seul n'est pas choisi — jamais d'addition ni de choix silencieux) ;
    *   - capacité d'une personne absorbée : elle passe à la personne gardée si celle-ci n'en a pas dans la même unité et la même période ;
- *     sinon elle reste enregistrée sous l'identifiant absorbé et n'est jamais lue (celle de la personne gardée vaut) ;
- *   - taux d'une personne retirée de la liste : **gardé tel quel** (ni rendu ni appliqué ; jamais effacé ici — question 5) ;
+   *     sinon elle reste enregistrée sous l'identifiant absorbé et n'est jamais lue (celle de la personne gardée vaut) ;
+   *   - taux d'une personne retirée de la liste : ni rendu ni appliqué ; le retrait l'efface (`personRemoved`) ;
    *   - affectation d'une personne retirée : gardée, dite « personne retirée de la liste » à l'écran.
    */
   private reconcile(dir: PeopleDirectory): void {
@@ -362,6 +361,25 @@ export class ResourcesService {
       if (!own) db.run('UPDATE resources_capacities SET person_id = ? WHERE person_id = ? AND unit = ? AND period = ?', kept, c.person_id, c.unit, c.period);
     }
     this.syncKnown(dir, resolve);
+  }
+
+  /**
+   * Retrait d'une fiche, avant qu'elle ne quitte la liste : son taux et sa capacité partent avec elle, comme ceux restés sous une personne
+   * qu'elle avait absorbée. Un taux que plus personne de la liste ne porte (retrait fait par une version d'avant) part aussi : rien ne le montre.
+   */
+  personRemoved(personId: string, cited: boolean): void {
+    const { db } = this.s;
+    const resolve = this.resolver(this.directory());
+    for (const { person_id: id } of db.all<{ person_id: string }>('SELECT person_id FROM resources_rates')) {
+      const kept = resolve(id);
+      if (kept === null || kept === personId) db.run('DELETE FROM resources_rates WHERE person_id = ?', id);
+    }
+    for (const { person_id: id } of db.all<{ person_id: string }>('SELECT DISTINCT person_id FROM resources_capacities')) {
+      if (!cited && resolve(id) === personId) db.run('DELETE FROM resources_capacities WHERE person_id = ?', id);
+    }
+    for (const { person_id: id } of db.all<{ person_id: string }>('SELECT person_id FROM resources_known_people')) {
+      if (resolve(id) === personId) db.run('DELETE FROM resources_known_people WHERE person_id = ?', id);
+    }
   }
 
   /**

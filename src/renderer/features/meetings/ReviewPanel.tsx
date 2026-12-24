@@ -19,7 +19,7 @@ import { durationClock, gapSentence, localClock } from '../../../core/recordings
 import { useQuery } from '../../api/hooks';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
 import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
-import { displayValue, isWideField } from '../../../core/domain/fields';
+import { displayValue, isWideField, itemNames } from '../../../core/domain/fields';
 import { changeField } from '../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { useShownFields } from '../../components/use-shown-fields';
@@ -275,7 +275,7 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
           {fields.map((f) => (
             <div key={f.key}>
               <dt>{f.label}</dt>
-              <dd>{displayValue(f, p.payload.fields[f.key])}</dd>
+              <dd>{displayValue(f, p.payload.fields[f.key], itemNames(ctx.items))}</dd>
             </div>
           ))}
         </dl>
@@ -418,7 +418,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
           {fields.map((f) => (
             <div key={f.key}>
               <dt>{f.label}</dt>
-              <dd>{displayValue(f, p.payload.fields[f.key])}</dd>
+              <dd>{displayValue(f, p.payload.fields[f.key], itemNames(ctx.items))}</dd>
             </div>
           ))}
         </dl>
