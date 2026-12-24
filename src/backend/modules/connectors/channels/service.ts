@@ -7,6 +7,7 @@
  *   du projet : s'il a changé depuis l'aperçu, rien ne part.
  * - Un canal n'envoie que ce qui vient de **son** projet.
  */
+import { phaseMilestoneLabel } from '../../../../core/domain/phases';
 import { itemMessage, minutesMessage, progressMessage, textMessage, type ChannelMessage, type MeetingWords } from '../../../../core/connectors/channels/content';
 import { renderChannelMessage, tooLongMessage } from '../../../../core/connectors/channels/render';
 import { CHANNEL_TOOL_LABELS, checkChannelAddress, type ChannelTool } from '../../../../core/connectors/channels/tools';
@@ -199,7 +200,13 @@ export class ChannelService {
       }
       case 'progress': {
         const today = toIsoDate(new Date(this.s.now()));
-        return progressMessage({ projectName: project.name, def, items: this.s.items.list({ projectId: project.id }), today, calendarOf: await this.ports.calendarOf(project.id, today) });
+        const steps = (def.phases.length ? this.s.phases.overview(project.id).phases : []).map((x) => ({
+          label: x.label,
+          milestoneLabel: phaseMilestoneLabel(x.label, def.phases.find((d) => d.key === x.key)?.exit?.label),
+          plannedEnd: x.plannedEnd,
+          passed: x.status === 'passed',
+        }));
+        return progressMessage({ projectName: project.name, def, steps, items: this.s.items.list({ projectId: project.id }), today, calendarOf: await this.ports.calendarOf(project.id, today) });
       }
       case 'minutes': {
         this.ownItem(r, content.meetingId, 'Cette réunion');

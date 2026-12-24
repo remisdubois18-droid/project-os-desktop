@@ -169,7 +169,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await stubSaveDialog(app, sheet);
   await page.getByRole('button', { name: 'Nouveau fichier…' }).click();
   await expect(page.getByLabel('Fichier d’échange (CSV ou Excel .xlsx)')).toHaveValue(sheet);
-  await expect(page.getByLabel('Type d’objet synchronisé')).toHaveValue('action');
+  await expect(page.getByLabel('Type d’élément synchronisé')).toHaveValue('action');
   await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
   for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
   await page.getByLabel('Maître de « Échéance »').selectOption('file');

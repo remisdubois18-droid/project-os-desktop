@@ -115,7 +115,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
   await consent.getByLabel('Portée').selectOption({ label: 'Un type d’objet' });
   await consent.getByLabel('Projet').selectOption({ label: 'Projet de démonstration' });
-  await consent.getByLabel('Type d’objet').fill('action');
+  await consent.getByLabel('Type d’élément').fill('action');
   await shot(page, 'extensions-code-01-accord');
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

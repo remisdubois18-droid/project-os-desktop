@@ -1,6 +1,7 @@
 /**
  * Connecteurs — socle du service : lignes, source distante, secrets, politique d'écriture, état lu, relevés de synchronisation (US-053).
  */
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { createHmac, randomBytes } from 'node:crypto';
 import { relative } from 'node:path';
 import type { ConnectorPolicy, ConnectorSummary, ConnectorSync, ConnectorSyncCounts, ConnectorSyncDetail, ConnectorSyncRow, RemoteConfig } from '../../../core/contracts/api/connectors';
@@ -537,7 +538,7 @@ export abstract class ConnectorServiceBase {
           action: 'created',
           data: { ref: 'Connecteur', title: a.conn.label, summary: (file
               ? `Synchronisation « ${a.conn.label} » échouée : Project OS inchangé, mais le fichier « ${fileNameOf(a.conn.file_path)} » ${file.previousCopy ? 'réécrit' : 'créé'} n’a pas pu être remis en état — ${cause}`
-              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`) + (how.policy ? ` — application par la politique configurée par ${how.policy.configuredBy} le ${how.policy.configuredAt.slice(0, 10)}` : ''), connectionId: a.conn.id, error: cause, cause: classified, mode: how.mode },
+              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`) + (how.policy ? ` — application par la politique configurée par ${how.policy.configuredBy} le ${formatDateFr(toIsoDate(new Date(how.policy.configuredAt)))}` : ''), connectionId: a.conn.id, error: cause, cause: classified, mode: how.mode },
           correlationId: syncId,
         });
       });

@@ -1094,13 +1094,14 @@ function compareRow(
       else if (resolution === 'file') final = fileV;
       else if (resolution === null) unresolved = true;
     } else if (baseV === undefined) {
+      const master = input.mode === 'incoming' ? 'l’outil' : MASTER_LABEL[f.master];
       final = f.master === 'project' ? posV : fileV;
       direction = f.master === 'project' ? 'to_file' : 'to_project';
       noteText = link
-        ? `Champ encore jamais synchronisé : ${MASTER_LABEL[f.master]} est maître.`
+        ? `Champ encore jamais synchronisé : ${master} est maître.`
         : input.first
-          ? `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`
-          : `Ligne encore jamais synchronisée par cette connexion : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
+          ? `Première synchronisation : ${master} est maître de ce champ.`
+          : `Ligne encore jamais synchronisée par cette connexion : ${master} est maître de ce champ.`;
     } else {
       const posChanged = changedSince(posV, baseV);
       const fileChanged = changedSince(fileV, baseV);
@@ -1115,7 +1116,7 @@ function compareRow(
       } else if (posChanged) {
         final = f.master === 'project' ? posV : fileV;
         direction = f.master === 'project' ? 'to_file' : 'to_project';
-        if (f.master === 'file') noteText = 'Modification faite dans Project OS remplacée par la valeur du fichier : le fichier est maître de ce champ.';
+        if (f.master === 'file') noteText = input.mode === 'incoming' ? 'Modification faite dans Project OS remplacée par la valeur de l’outil : l’outil est maître de ce champ.' : 'Modification faite dans Project OS remplacée par la valeur du fichier : le fichier est maître de ce champ.';
       } else {
         final = f.master === 'file' ? fileV : posV;
         direction = f.master === 'file' ? 'to_project' : 'to_file';
