@@ -10,12 +10,13 @@
 import { shortText } from '../../../core/ui/lexique';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { FieldValue, MethodVersionRecord } from '../../../core/contracts/entities';
+import type { FieldValue, FieldValues, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { choiceOrigin, methodToUse } from '../../../core/studio/gallery';
 import { libraryChoices } from '../../../core/studio/library';
 import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
+import { changeField } from '../../../core/domain/field-rules';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
 import { compareSemver } from '../../../core/domain/semver';
 import { plural } from '../../../core/domain/text';
@@ -23,6 +24,7 @@ import { ApiError, call, toApiError, withBatch, type CallFn } from '../../api/cl
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { FieldInput } from '../../components/FieldInput';
+import { useShownFields } from '../../components/use-shown-fields';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 import { requestDocument } from '../../shell/menu/document-request';
@@ -48,15 +50,16 @@ const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
  */
 export function requiredFieldsSentence(record: MethodVersionRecord | undefined): string | null {
   if (!record) return null;
-  const required = record.definition.projectFields.filter((f) => f.required).map((f) => f.label);
-  return required.length === 0 ? 'Seul le nom du projet est obligatoire.' : `Champs obligatoires : ${['Nom du projet', ...required].join(', ')}.`;
+  const required = record.definition.projectFields.filter((f) => f.required && !f.visibleWhen).map((f) => f.label);
+  const depends = record.definition.projectFields.some((f) => f.requiredWhen || (f.required && f.visibleWhen)) ? ' D’autres peuvent le devenir selon vos réponses.' : '';
+  return required.length === 0 ? `Seul le nom du projet est obligatoire.${depends}` : `Champs obligatoires : ${['Nom du projet', ...required].join(', ')}.${depends}`;
 }
 
 /**
  * Champ de la fiche projet à la création. Un champ « Référence à un élément » ne peut rien proposer : le projet n'a
  * encore aucun élément. Il est donc expliqué plutôt que montré comme un menu vide (CORR-UC07-REFERENCE).
  */
-export function WizardProjectField({ def, value, onChange, error }: { def: FieldDef; value: FieldValue | undefined; onChange: (v: FieldValue) => void; error?: string | undefined }) {
+export function WizardProjectField({ def, value, siblings, onChange, error }: { def: FieldDef; value: FieldValue | undefined; siblings?: FieldValues; onChange: (v: FieldValue) => void; error?: string | undefined }) {
   const id = `np-f-${def.key}`;
   if (def.type === 'reference') {
     return (
@@ -71,7 +74,7 @@ export function WizardProjectField({ def, value, onChange, error }: { def: Field
   }
   return (
     <FormField label={def.label} htmlFor={id} required={def.required} hint={def.description} error={error}>
-      <FieldInput def={def} id={id} value={value} onChange={onChange} />
+      <FieldInput def={def} id={id} value={value} siblings={siblings} onChange={onChange} />
     </FormField>
   );
 }
@@ -508,7 +511,9 @@ export function NewProjectWizard({
   /** Méthode choisie, une fois lue ; jamais la précédente, que `useQuery` garde pendant la lecture ou après un échec. */
   const chosen = read.data?.key === selectedKey && read.data?.version === selectedVersion ? read.data : undefined;
   const fieldIssues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
-  const projectFields = chosen?.definition.projectFields ?? [];
+  const declaredFields = chosen?.definition.projectFields ?? [];
+  const projectFields = useShownFields(declaredFields, fields, { title: name }, `${selectedKey}@${selectedVersion}`);
+  const setField = (key: string, value: FieldValue) => setFields(changeField(declaredFields, fields, key, value));
   /** ERG-08 : un champ replié porte une erreur : le bloc se montre. */
   const foldedError = projectFields.some((f) => !isKeyField(f) && fieldIssues.has(`fields.${f.key}`));
   // Requis exacts de la méthode choisie (UI-07) : mêmes valeurs que `projects.create` — défauts de la
@@ -518,7 +523,7 @@ export function NewProjectWizard({
     if (!chosen) return [];
     const defs = chosen.definition.projectFields;
     const values = applyFormulas(defs, initialFieldValues(defs, fields).values, name);
-    return missingRequired(defs, values);
+    return missingRequired(defs, values, { title: name });
   }, [chosen, fields, name]);
 
   // Garde de sortie (UI-02) : diff effectif — nom, code, description ou un champ de la fiche projet renseigné.
@@ -782,7 +787,7 @@ export function NewProjectWizard({
               cadrage (description, objectifs, contexte…) est replié et se complète aussi plus tard dans la Fiche projet. Un champ
               replié en erreur rouvre le bloc. Code et version de la méthode restent dans « Paramètres avancés ». */}
           {projectFields.filter(isKeyField).map((f) => (
-            <WizardProjectField key={f.key} def={f} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} error={fieldIssues.get(`fields.${f.key}`)} />
+            <WizardProjectField key={f.key} def={f} value={fields[f.key]} siblings={fields} onChange={(v) => setField(f.key, v)} error={fieldIssues.get(`fields.${f.key}`)} />
           ))}
           <details className="wizard-more" data-wizard-more open={moreOpen || foldedError || undefined} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}>
             <summary>Compléter le cadrage maintenant (facultatif)</summary>
@@ -793,7 +798,7 @@ export function NewProjectWizard({
             {projectFields
               .filter((f) => !isKeyField(f))
               .map((f) => (
-                <WizardProjectField key={f.key} def={f} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} error={fieldIssues.get(`fields.${f.key}`)} />
+                <WizardProjectField key={f.key} def={f} value={fields[f.key]} siblings={fields} onChange={(v) => setField(f.key, v)} error={fieldIssues.get(`fields.${f.key}`)} />
               ))}
           </details>
           <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>

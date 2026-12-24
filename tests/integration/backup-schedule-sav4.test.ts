@@ -253,10 +253,11 @@ describe('fraîcheur (SAV-4, § 4.A 8 et § 4.D)', () => {
 
   it('sauvegarde chiffrée faite à la main : compte pour le rappel, sans décaler la programmation (décision D-251)', async () => {
     const c = await setup();
-    // Sans programmation, le rappel « Sauvegarde ancienne » reste lié au réglage (le rappel sans programmation, D-371,
-    // est couvert par `backup-rappel-sans-programmation.test.ts`).
+    // Sans programmation, la sauvegarde est datée, et le rappel « Sauvegarde ancienne » reste lié au réglage (le rappel sans
+    // programmation, D-371, est couvert par `backup-rappel-sans-programmation.test.ts`).
+    const madeAt = new Date(c.clock.t).toISOString();
     await c.app.call('backup.create', { destination: join(env.root, 'avant-reglage.posbackup'), password: PW });
-    expect(await c.app.call('backup.freshness')).toMatchObject({ configured: false, lastSuccessAt: null, stale: false });
+    expect(await c.app.call('backup.freshness')).toMatchObject({ configured: false, lastSuccessAt: madeAt, stale: false });
     c.clock.t += 2 * DAY;
     await set(c);
     // Réglage fait : la sauvegarde à la main d'il y a deux jours compte.

@@ -659,6 +659,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
 - Équipe (en construction) : une nouvelle rubrique du Portefeuille montre les personnes, les projets partagés et l’état des échanges. Les
   échanges entre ordinateurs ne fonctionnent pas encore.
+- Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
+  d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
+- Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,
+  comme la date du jour ou la personne qui le fait.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
