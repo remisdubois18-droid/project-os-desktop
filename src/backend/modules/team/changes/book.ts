@@ -73,6 +73,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private readonly placed = new Set<string>();
   /** Lots dont le contenu a été effacé pour de bon : aucune place ne peut les ravoir. */
   private readonly erased = new Set<string>();
+  /** Au dernier passage, des envois d'autres ordinateurs manquaient à la place. */
+  private isMissing = false;
   /** Portées où le dossier a, sous l'identité d'ici, des lots que cet ordinateur n'a pas faits : rien n'y part, le reste continue. */
   private readonly foreign = new Set<string>();
   /** Portées et leurs lecteurs, d'après le dernier état vu. */
@@ -436,6 +438,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     // Le dossier a pu perdre les contenus avec les lots, ceux des autres aussi.
     this.ready.set(scope, last);
     this.placed.clear();
+    this.recheck();
+  }
+  private recheck(): void {
     this.files.recheck();
     this.members.sheets.recheck();
     this.textsAt = -Infinity;
@@ -446,7 +451,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (!state || this.halted || !this.isIn()) return [];
     const there = new Map(heads.map((h) => [`${h.scope} ${h.deviceId}`, h]));
     const devices = new Map(state.listDevices().map((d) => [d.device.id, d]));
-    return this.changes.register.scopes().filter(({ key }) => this.roleIn(state, key) === 'read').flatMap(({ key: scope }) =>
+    const missing = this.changes.register.scopes().filter(({ key }) => this.roleIn(state, key) === 'read').flatMap(({ key: scope }) =>
       Object.entries(this.chain.heads(scope)).flatMap(([deviceId, { seq }]) => {
         const known = devices.get(deviceId);
         const head = there.get(`${scope} ${deviceId}`);
@@ -455,6 +460,10 @@ export class TeamBook implements TeamLedger, TeamLog {
         if (head && this.chain.digest(scope, deviceId, head.seq) !== head.sha256) return [];
         return [{ scope, deviceId, signKey: known.device.signKey, from: (head?.seq ?? 0) + 1, isGone: known.removed || this.hooks.isMine(deviceId) }];
       }));
+    // La place a perdu des envois des autres : leurs contenus aussi, même si cet ordinateur n'avait lui-même rien envoyé.
+    if (missing.length > 0 && !this.isMissing) this.recheck();
+    this.isMissing = missing.length > 0;
+    return missing;
   }
   relay({ scope, deviceId, from }: MissingLots): readonly Uint8Array[] {
     const lots = this.runOf(scope, deviceId, from, Infinity);
