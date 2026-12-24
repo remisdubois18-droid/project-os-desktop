@@ -3,14 +3,16 @@ import { statSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
 
 type Stat = (path: string) => unknown;
-/** Lecteur ou dossier partagé introuvable. Un partage mal écrit n'a pas de code à lui dans Node sous Windows : il rend `UNKNOWN`. */
+/** Machine injoignable, selon la panne. Un partage mal écrit n'a pas de code à lui dans Node sous Windows : il rend `UNKNOWN`. */
+const UNREACHABLE = new Set(['UNKNOWN', 'ENETUNREACH', 'EHOSTUNREACH', 'EHOSTDOWN', 'ETIMEDOUT', 'ECONNREFUSED']);
+/** Lecteur ou dossier partagé introuvable. */
 const isAbsent = (root: string, stat: Stat): boolean => {
   try {
     stat(root);
     return false;
   } catch (e) {
-    const { code } = e as NodeJS.ErrnoException;
-    return code === 'ENOENT' || (code === 'UNKNOWN' && root.startsWith('\\\\'));
+    const { code = '' } = e as NodeJS.ErrnoException;
+    return code === 'ENOENT' || (root.startsWith('\\\\') && UNREACHABLE.has(code));
   }
 };
 

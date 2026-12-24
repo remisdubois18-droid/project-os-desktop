@@ -63,7 +63,7 @@ const ORDRES: Record<string, (a: never) => unknown> = {
     if (a.programme) sharedFolders.useProgram(programLauncher(a.programme));
     // Un texte ordinaire voyage alors à côté de son lot, comme un long.
     Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
-    Object.assign(EXCHANGE_TIMES, a.seul === null ? { soonMs: LOIN, openMs: LOIN, retryMs: LOIN, retryAtMostMs: LOIN, answerMs: 60_000, closeMs: 1 } : { soonMs: a.seul, openMs: a.seul, retryMs: a.seul, retryAtMostMs: 10 * a.seul });
+    Object.assign(EXCHANGE_TIMES, a.seul === null ? { soonMs: LOIN, againMs: LOIN, openMs: LOIN, retryMs: LOIN, retryAtMostMs: LOIN, answerMs: 60_000, closeMs: 1 } : { soonMs: a.seul, againMs: a.seul, openMs: a.seul, retryMs: a.seul, retryAtMostMs: 10 * a.seul });
     TEAM_WATCH.everyMs = a.seul ?? LOIN;
     const reglages = join(a.racine, a.nom);
     app = new BackendApp({

@@ -6,13 +6,15 @@ import { TeamTransportError } from '../../../../../core/contracts/team';
 import { TEAM_DIR } from './layout';
 
 export const TEAM_FOLDER_CAUSES = {
-  noWrite: PROJECT_FOLDER_CAUSES.noWrite.message,
+  noWrite: 'Windows ne vous laisse pas écrire dans ce dossier, ou pas y renommer et retirer un fichier. Demandez le droit « Modification » à la personne qui gère ce dossier.',
   full: PROJECT_FOLDER_CAUSES.full.message,
   location: PROJECT_FOLDER_CAUSES.location.message,
   noAnswer: PROJECT_FOLDER_CAUSES.noAnswer.message,
   notChecked: PROJECT_FOLDER_CAUSES.notChecked.message,
   noAccess: PROJECT_FOLDER_CAUSES.noAccess.message,
   busy: 'Dans le dossier de l’équipe, un fichier est tenu par un autre logiciel, ou protégé. Project OS réessaiera. Si cela dure, prévenez la personne qui gère ce dossier.',
+  /** Même refus pendant un geste de la personne : rien ne le refera à sa place. */
+  busyNow: 'Dans ce dossier, un fichier est tenu par un autre logiciel, ou protégé. Attendez un instant, puis recommencez avec le même dossier. Si cela dure, prévenez la personne qui gère ce dossier.',
   gone: 'Le dossier de l’équipe n’est plus à sa place. S’il a été déplacé ou renommé, montrez où il est.',
   noTeam: `Ce dossier ne contient pas les échanges de l’équipe (« ${TEAM_DIR} »). Vérifiez que le bon lecteur est branché et que c’est le bon dossier.`,
   otherTeam: 'Ce dossier sert déjà à une autre équipe. Choisissez-en un autre.',
@@ -59,8 +61,22 @@ export function teamFolderCause(e: unknown, writing = true): TeamFolderCause | n
 /** Ces raisons, dites en lisant le dossier d'un seul ordinateur, ne disent rien des autres. */
 export const isOneDevice = (e: unknown): boolean => e instanceof TeamFolderAway && ['notAFolder', 'noAccess', 'busy'].includes(e.why);
 
+/** Ces travaux l'un après l'autre. Un refus limité à un ordinateur n'arrête pas les suivants : le premier est relancé à la fin. Une panne du dossier entier arrête tout. */
+export async function eachApart(works: Iterable<() => Promise<void>>): Promise<void> {
+  let held: { error: unknown } | null = null;
+  for (const work of works) {
+    try {
+      await work();
+    } catch (e) {
+      if (!isOneDevice(e)) throw e;
+      held ??= { error: e };
+    }
+  }
+  if (held) throw held.error;
+}
+
 const KINDS: Record<TeamFolderCause, TeamProblemKind> = {
-  noWrite: 'readOnly', full: 'full', location: 'unreachable', noAnswer: 'unreachable', notChecked: 'unreachable', noAccess: 'unreachable', busy: 'other',
+  noWrite: 'readOnly', full: 'full', location: 'unreachable', noAnswer: 'unreachable', notChecked: 'unreachable', noAccess: 'unreachable', busy: 'other', busyNow: 'other',
   gone: 'unreachable', noTeam: 'unreachable', otherTeam: 'otherTeam', markerNewer: 'needsUpdate', markerDamaged: 'damaged', notAFolder: 'damaged', crowded: 'damaged', inWorkspace: 'other',
 };
 export const folderProblem = ({ why, message }: TeamFolderAway): { kind: TeamProblemKind; message: string } => ({ kind: KINDS[why], message });

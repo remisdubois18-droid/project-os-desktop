@@ -1,6 +1,6 @@
 /**
  * Certificat du serveur refusé (D-617) : non reconnu, expiré ou au nom d'un autre serveur. Node contrôle le certificat avant d'envoyer
- * le premier octet de la demande : rien n'est parti, l'issue n'est jamais inconnue.
+ * le premier octet de la demande : rien n'est parti, l'issue n'est jamais inconnue. Une seule règle pour les connecteurs et le serveur d'équipe.
  */
 
 /**
@@ -14,7 +14,7 @@ const OTHERS = new Set([
   'ERR_SSL_KEY_USAGE_BIT_INCORRECT',
 ]);
 
-export const isCertificateRefusal = (code: string | null): code is string => code !== null && (FAMILIES.test(code) || OTHERS.has(code));
+export const isCertificateRefusal = (code: string | null): boolean => code !== null && (FAMILIES.test(code) || OTHERS.has(code));
 
-/** Même texte que la messagerie (`mail-wire.ts`). */
+/** Même texte que la messagerie (`connectors/mail-wire.ts`). */
 export const certificateCause = (code: string | null): string => `certificat du serveur non reconnu${code === null ? '' : ` (${code})`}`;
