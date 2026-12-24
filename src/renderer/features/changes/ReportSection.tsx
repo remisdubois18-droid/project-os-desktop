@@ -26,7 +26,7 @@ import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { days } from './format';
 import { loadDependencyLinks, loadReportedLinks, readFailed } from './load';
-import { budgetReportSetup, budgetTraces, envelopePreviewSentence, money, planningTraces } from './report-budget';
+import { budgetReportSetup, budgetTraces, envelopePreviewSentence, itemRefOf, money, planningTraces } from './report-budget';
 import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportOutcome, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
 export const REPORT_RULE_NOTE =
@@ -152,8 +152,8 @@ export function ReportPreview({ preview, busy, onConfirm, onClose }: { preview: 
   );
 }
 
-/** `affects` : liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus). */
-export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; rows: readonly ChangeRow[]; affects: readonly Link[] | null | undefined }) {
+/** `affects` : liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus) ; `trashed` : éléments à la corbeille visés par une trace. */
+export function ReportSection({ ctx, rows, affects, trashed = [] }: { ctx: ProjectContext; rows: readonly ChangeRow[]; affects: readonly Link[] | null | undefined; trashed?: readonly Item[] }) {
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === projectId);
@@ -184,6 +184,7 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
   const loading = reported.data === undefined || deps.data === undefined || team.data === undefined || affects === undefined;
   const itemById = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const refOf = (id: string) => itemById.get(id)?.ref ?? G.OTHER_PROJECT_END;
+  const traceRefOf = itemRefOf(ctx.items, trashed, 'élément');
   const budgetKeys = budgetReportSetup(def).lineTypeKeys;
 
   const open = (change: ChangeRow) =>
@@ -293,14 +294,14 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
           {approved.map((row) => {
             const n = reportDays(true, row.delay);
             // Traces du planning seules : une trace vers une ligne budgétaire est celle du report au budget (étape 4).
-            const done = planningTraces(reported.data, row.id, ctx.items, budgetKeys);
+            const done = planningTraces(reported.data, row.id, [...ctx.items, ...trashed], budgetKeys);
             return (
               <li key={row.id} data-report={row.ref}>
                 <span className="ref">{row.ref}</span> {row.title} — {n.ok ? `+${days(n.days)}` : <span className="small muted">{REPORT_REFUSAL[n.status]}</span>}
                 {done.length > 0 && (
                   <span className="small muted" data-report-done>
                     {' '}
-                    {REPORT_ALREADY(done.map(refOf))}
+                    {REPORT_ALREADY(done.map(traceRefOf))}
                   </span>
                 )}
                 {n.ok && done.length === 0 && !blocked && (
@@ -559,12 +560,15 @@ export function OptionsCompareSection({
   ctx,
   rows,
   affects,
+  trashed = [],
   initial,
 }: {
   ctx: ProjectContext;
   rows: readonly ChangeRow[];
   /** Liens « concerne » (`null` : lecture en échec ; `undefined` : pas encore lus). */
   affects: readonly Link[] | null | undefined;
+  /** Éléments à la corbeille visés par une trace. */
+  trashed?: readonly Item[];
   /** Options choisies à l'ouverture (par défaut : aucune). */
   initial?: readonly [string, string];
 }) {
@@ -642,8 +646,8 @@ export function OptionsCompareSection({
         onOpen={(id) => ctx.openItem(id)}
         writable={projectWritable(ctx.project, 'taches')}
         reported={(id) => ({
-          planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
-          budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
+          planning: planningTraces(reportedLinks.data, id, [...ctx.items, ...trashed], budgetKeys).map(itemRefOf(ctx.items, trashed, 'élément')),
+          budget: budgetTraces(reportedLinks.data, id, [...ctx.items, ...trashed], budgetKeys).map(itemRefOf(ctx.items, trashed)),
         })}
       />
     );

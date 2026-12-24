@@ -478,6 +478,9 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   l’enveloppe à sa valeur d’avant, **seulement si** elle vaut encore la valeur relevée ; si quelqu’un l’a changée depuis,
   elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ). Une ligne gardée (changée
   depuis le report) garde aussi l’enveloppe relevée.
+- **Ligne du report supprimée** : à la corbeille, elle est nommée (« ligne supprimée B-6 ») et son montant ne compte plus dans
+  **Écarts au budget et décisions**. Restaurez-la, ou supprimez-la définitivement pour reporter la demande à nouveau. Supprimer la
+  ligne ne baisse pas l’enveloppe : l’aperçu suivant prévient qu’elle a déjà été relevée. Il en va de même pour une économie libérée.
 
 - **Effet d’une économie approuvée** : sur la rangée d’une économie
   approuvée, la phrase « Impact sur le coût négatif (économie) : montré, jamais reporté. » reste, et **Choisir l’effet** ouvre un panneau

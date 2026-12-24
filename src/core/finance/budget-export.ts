@@ -29,7 +29,8 @@ import { findType } from '../domain/method-model';
 import type { PrintDocument, PrintTable } from '../documents/print-html';
 import type { PrintWorkbookCell, PrintWorkbookTyped } from '../documents/print-workbook';
 import { linkedPiecesText } from './budget';
-import { paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
+import { lineAlertText } from './budget-transfers';
+import { budgetPlannedDate, paidOverrunAlertKind, plannedSplitSignal } from './budget-outlook';
 import { BUDGET_OVERRUN_END_LABEL, BUDGET_OVERRUN_GESTURE_LABEL, BUDGET_OVERRUN_LOOSE, overrunActor, overrunDay, overrunGestureLabel, overrunPresentText, overrunStepText, type BudgetOverrunEpisode, type BudgetOverrunSection } from './budget-overruns';
 import { riskLevelText } from '../risks/register';
 import { formatMoney, roundAmount } from './format';
@@ -127,7 +128,7 @@ export function budgetAlertLabel(a: BudgetAlert): string {
 
 /** La colonne « Année » (écran) ou « Date » (export) des lignes n'a de sens que si une ligne porte une date. */
 export function hasLineDates(summary: BudgetSummary): boolean {
-  return !!summary.outlook && summary.lines.some((l) => l.date !== null && l.date !== undefined);
+  return !!summary.outlook && summary.lines.some((l) => budgetPlannedDate(l) !== null);
 }
 
 export interface BudgetExportInput {
@@ -164,6 +165,8 @@ interface Block {
   heading: string;
   columns: string[];
   rows: Cell[][];
+  /** Rangs des colonnes qui n'apprennent rien : écrites dans le classeur, pas dans le PDF. */
+  skip?: number[];
 }
 
 /** Nombre (nombre de lignes, année, criticité) : texte du document, nombre dans le classeur ; absent : « — » en texte. */
@@ -299,6 +302,8 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
 
     const showDate = hasLineDates(s);
     // Sous-étape 4c-2 : « Fin de la ligne » seulement si une ligne en porte une ; signal de la répartition dans « Alerte » (mêmes mots qu'à l'écran).
+    // D-571 : sans cette colonne, « Date » 2026 à côté d'« Année » 2027 se lirait comme une erreur.
+    const showPayDate = s.lines.some((l) => l.plannedDate);
     const showEnd = showDate && s.lines.some((l) => l.endDate != null);
     const natures = !!o?.natureConfigured;
     const lineCols = lineMeasures(s);
@@ -311,16 +316,16 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       if (!p) return OVERRUN_COLUMNS.map(() => text(null));
       return [text(paidOverrunLabel(l, plain)), text(p.causeText), money(p.cost), text(PAID_OVERRUN_COST_SOURCE[p.costSource]), text(p.seen ? 'Oui' : null)];
     };
-    blocks.push({
+    const lineBlock: Block = {
       heading: counted('Lignes', s.lines.length),
-      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
+      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', ...(showPayDate ? ['Paiement prévu le'] : []), 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
       rows: s.lines.map((l) => [
         text(l.ref),
         text(l.title),
         text(l.typeLabel),
         text(l.stateLabel),
         text(l.budgetCategoryLabel),
-        ...(showDate ? [day(l.date), numeric(l.year)] : []),
+        ...(showDate ? [day(l.date), ...(showPayDate ? [day(l.plannedDate)] : []), numeric(l.year)] : []),
         ...(showEnd ? [day(l.endDate ?? null)] : []),
         ...(natures ? [text(l.natureLabel)] : []),
         ...lineCols.map((m) => money(l[m.key])),
@@ -329,11 +334,16 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
         text(
           l.excluded
             ? 'Exclue des totaux (annulée)'
-            : [plannedSplitSignal(l, plain), l.overruns.length > 0 ? `Dépassement (${l.overruns.map((x) => (x === 'committed' ? 'commandé' : 'payé')).join(', ')})` : null].filter((x) => x !== null).join(' ; ') || null,
+            : [plannedSplitSignal(l, plain), lineAlertText(l)].filter((x) => x !== null).join(' ; ') || null,
         ),
         ...(showPieces ? [text(linkedPiecesText(l, plain)?.explanation ?? null), text(linkedPiecesText(l, plain)?.gap ?? null)] : []),
       ]),
-    });
+    };
+    // Une vingtaine de colonnes sur une page : au PDF, ni colonne vide pour toutes les lignes, ni « Type » s'il n'y en a qu'un. Les montants
+    // restent, même vides (D-269).
+    const amounts = new Set([...lineCols, ...cols].map((c) => c.label));
+    lineBlock.skip = lineBlock.columns.flatMap((c, i) => (!amounts.has(c) && lineBlock.rows.every((r) => r[i]!.text === BUDGET_EXPORT_NO_VALUE)) || (c === 'Type' && s.types.length === 1) ? [i] : []);
+    blocks.push(lineBlock);
 
     // D-571 : virements entre lignes ; le prévu des lignes ci-dessus les compte déjà.
     const moves = s.transfers?.rows ?? [];
@@ -422,7 +432,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     });
   }
 
-  const tables: PrintTable[] = blocks.map((b) => ({ heading: b.heading, columns: b.columns, rows: b.rows.map((r) => r.map((c) => c.text)) }));
+  const tables: PrintTable[] = blocks.map((b) => ({ heading: b.heading, columns: b.columns, rows: b.rows.map((r) => r.map((c) => c.text)), ...(b.skip?.length ? { skip: b.skip } : {}) }));
   const doc: PrintDocument = {
     title: `Budget — ${input.projectCode ? `${input.projectCode} — ` : ''}${input.projectName}`,
     subtitle: `Situation au ${formatDateFr(input.today) || input.today}`,

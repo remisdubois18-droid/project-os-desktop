@@ -28,7 +28,7 @@ import { ChangeAction, ChangeFigures, ChangeSigns } from './ChangeFollow';
 import { BudgetReportSection } from './BudgetReportSection';
 import { OptionsCompareSection, ReportSection } from './ReportSection';
 import { days, signed } from './format';
-import { AFFECTS_LINK, loadAffectsLinks, loadFollowLinks, readFailed } from './load';
+import { AFFECTS_LINK, loadAffectsLinks, loadFollowLinks, loadTrashedTargets, readFailed } from './load';
 import { budgetReportSetup, envelopeValueOf, money as moneyIn } from './report-budget';
 
 export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
@@ -171,12 +171,14 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
   const actionLinks = useQuery(() => loadFollowLinks(ctx.project.id), [ctx.project.id], concerns);
+  // Une ligne supprimée garde sa trace : sa référence et son type restent dits, au lieu d'un élément inconnu.
+  const trashed = useQuery(() => loadTrashedTargets(ctx.project.id), [ctx.project.id, 'corbeille'], concerns).data ?? [];
   const today = toIsoDate(new Date());
   const follow = useMemo(() => changeFollowUps(def, resolveChangesConfig(def).config, impacts.rows, ctx.items, actionLinks.data ?? [], today), [def, impacts, ctx.items, actionLinks.data, today]);
   const [status, setStatus] = useState<'' | ChangeRow['status']>('');
   const rows = sortChanges(impacts.rows, follow).filter((r) => !status || r.status === status);
   const envelope = envelopeValueOf(budgetReportSetup(def), ctx.project);
-  const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, ctx.items, budgetReportSetup(def).lineTypeKeys) : null;
+  const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, [...ctx.items, ...trashed], budgetReportSetup(def).lineTypeKeys) : null;
   const writable = projectWritable(ctx.project, 'decisions');
   const linksFailed = readFailed(links);
   // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
@@ -287,9 +289,9 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </>
         )}
       </section>
-      {state.config && !none && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} />}
-      {state.config && !none && <ReportSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} />}
-      {state.config && (!none || hasBudgetLines) && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
+      {state.config && !none && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} trashed={trashed} />}
+      {state.config && !none && <ReportSection ctx={ctx} rows={impacts.rows} affects={linksFailed ? null : links.data} trashed={trashed} />}
+      {state.config && (!none || hasBudgetLines) && <BudgetReportSection ctx={ctx} rows={impacts.rows} trashed={trashed} />}
       <ActualEndsSection ctx={ctx} />
     </div>
   );
