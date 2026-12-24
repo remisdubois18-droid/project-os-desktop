@@ -3,7 +3,9 @@
  * donnés par l'appelant.
  *
  * Chaque date émise par un ordinateur dépasse la précédente, même si l'heure du poste recule ; une date reçue fait avancer
- * l'horloge au-delà d'elle ; l'ordre total est (temps, compteur, ordinateur). Une date trop en avance n'est pas propagée.
+ * l'horloge au-delà d'elle ; l'ordre total est (temps, compteur, ordinateur).
+ *
+ * L'avance d'une date (`isAhead`) dépend de l'heure de qui regarde : elle fait **attendre** un lot, jamais le refuser.
  */
 export interface Hlc {
   /** Temps physique retenu, en millisecondes depuis l'époque Unix. */
@@ -17,15 +19,15 @@ export interface Hlc {
 /** Nœud : lettres, chiffres, `-` et `_`, 1 à 64 caractères (sans séparateur `:` de la forme texte). */
 export const NODE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 export const MAX_COUNTER = 0xffff;
-/** Dérive maximale acceptée d'une horloge distante par défaut : 5 minutes. */
-export const DEFAULT_MAX_DRIFT_MS = 5 * 60_000;
+/** Avance tolérée sur l'heure du poste. */
+export const MAX_AHEAD_MS = 5 * 60_000;
 const WALL_DIGITS = 15;
 /** Forme texte d'une date logique (`formatHlc`). */
 export const HLC_PATTERN = /^(\d{15}):([0-9a-f]{4}):([A-Za-z0-9_-]{1,64})$/;
 
 export class HlcError extends Error {
   constructor(
-    readonly kind: 'node' | 'drift' | 'counter' | 'format',
+    readonly kind: 'node' | 'format',
     message: string,
   ) {
     super(message);
@@ -57,36 +59,35 @@ export function tick(last: Hlc, now: number): Hlc {
   checkWall(last.wall);
   checkCounter(last.counter);
   checkWall(now);
-  const wall = Math.max(last.wall, now);
-  const counter = wall === last.wall ? last.counter + 1 : 0;
-  if (counter > MAX_COUNTER) throw new HlcError('counter', 'Trop d’événements dans la même milliseconde : compteur logique épuisé.');
-  return { wall, counter, node: last.node };
+  return now > last.wall ? { wall: now, counter: 0, node: last.node } : after(last.wall, last.counter, last.node);
+}
+
+/** Date suivante ; un compteur plein passe à la milliseconde d'après. */
+function after(wall: number, counter: number, node: string): Hlc {
+  return counter < MAX_COUNTER ? { wall, counter: counter + 1, node } : { wall: wall + 1, counter: 0, node };
 }
 
 /**
- * Réception d'un horodatage distant : l'horloge locale avance au-delà du plus grand des deux. Refus (`drift`) si
- * l'horloge distante est en avance de plus de `maxDriftMs` sur l'heure du poste.
+ * La date est-elle trop en avance sur l'heure de ce poste ? À la réception : le lot attend (l'un des deux postes est mal réglé). À l'envoi : la
+ * saisie est gardée ici, sans date ni numéro, et la personne est prévenue. Un lot parti par erreur avec une date lointaine se répare en
+ * retirant l'ordinateur, coupure juste avant ce lot, puis en le faisant revenir sous une identité neuve.
  */
-export function receive(last: Hlc, remote: Hlc, now: number, maxDriftMs = DEFAULT_MAX_DRIFT_MS): Hlc {
+export function isAhead(h: Hlc, now: number, maxAheadMs = MAX_AHEAD_MS): boolean {
+  return h.wall - now > maxAheadMs;
+}
+
+/** Réception d'une date : l'horloge du poste avance au-delà des deux. Ne juge pas l'avance (`isAhead`). */
+export function receive(last: Hlc, remote: Hlc, now: number): Hlc {
   checkNode(last.node);
   checkNode(remote.node);
   checkWall(now);
   checkWall(last.wall);
   checkCounter(last.counter);
   checkWall(remote.wall);
-  // NaN, négatif ou fractionnaire : refusé avant tout calcul.
   checkCounter(remote.counter);
-  if (remote.wall - now > maxDriftMs) {
-    throw new HlcError('drift', `Horloge distante en avance de ${Math.round((remote.wall - now) / 1000)} s (au-delà de ${Math.round(maxDriftMs / 1000)} s) : opération refusée, vérifiez l’heure des postes.`);
-  }
-  const wall = Math.max(last.wall, remote.wall, now);
-  let counter: number;
-  if (wall === last.wall && wall === remote.wall) counter = Math.max(last.counter, remote.counter) + 1;
-  else if (wall === last.wall) counter = last.counter + 1;
-  else if (wall === remote.wall) counter = remote.counter + 1;
-  else counter = 0;
-  if (counter > MAX_COUNTER) throw new HlcError('counter', 'Compteur logique épuisé.');
-  return { wall, counter, node: last.node };
+  if (now > last.wall && now > remote.wall) return { wall: now, counter: 0, node: last.node };
+  const top = last.wall === remote.wall ? { wall: last.wall, counter: Math.max(last.counter, remote.counter) } : last.wall > remote.wall ? last : remote;
+  return after(top.wall, top.counter, last.node);
 }
 
 /** Ordre total : temps, puis compteur, puis nœud. */
