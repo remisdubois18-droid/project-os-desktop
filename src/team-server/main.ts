@@ -123,9 +123,16 @@ async function start(setup: Setup): Promise<void> {
     const server = new TeamServer({ store, access, tls, origin: setup.origin });
     if (store.isEmpty && (await access.code()) === null) await access.drawCode();
     await server.listen(setup.port, setup.host);
-    isReady = true;
     const { port, plain, host = null, address } = setup;
-    await placeBytes(join(setup.data, SERVER_DIR), SETUP_FILE, [`${JSON.stringify({ port, plain, address, host })}\n`]);
+    try {
+      await placeBytes(join(setup.data, SERVER_DIR), SETUP_FILE, [`${JSON.stringify({ port, plain, address, host })}\n`]);
+    } catch (e) {
+      // Sinon le programme garderait le port sans être prêt, et le suivant ne pourrait pas démarrer.
+      await server.close();
+      throw e;
+    }
+    // Prêt une fois ces réglages écrits : les commandes « verifier » et « lien » les lisent.
+    isReady = true;
     console.log(`Le serveur d’équipe écoute sur le port ${setup.port}. Données : ${setup.data}`);
     // Le code ouvre le serveur : il se lit dans le dossier des données ou par la commande « lien », pas dans un journal.
     console.log(store.isEmpty ? 'Aucune équipe pour le moment. La commande « lien » donne l’adresse à saisir dans Project OS.' : 'L’équipe est en place.');
