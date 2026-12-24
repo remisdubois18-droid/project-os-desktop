@@ -32,6 +32,7 @@ import { nothingToDoMessage } from './pending-rows';
 import { CountsList } from './SyncHistory';
 import { failureCause, failureCauseText } from '../../../core/connectors/failure-cause';
 import { plural } from '../../components/text';
+import { WritebackEntry, WritebackPanel } from './WritebackPanel';
 
 export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
   const uid = useId();
@@ -50,6 +51,8 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
   const [resetError, setResetError] = useState<ApiError | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const refusal = linkKeyRefusal(error);
+  // Renvoi vers l'outil (D-589) : ouvert à la place de l'analyse, qui est refaite au retour.
+  const [writeback, setWriteback] = useState(false);
 
   const run = async (next: SyncChoices) => {
     setLoading(true);
@@ -137,6 +140,17 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
     void run({});
   };
 
+  if (writeback)
+    return (
+      <WritebackPanel
+        connectionId={connection.id}
+        onClose={() => {
+          setWriteback(false);
+          restart();
+        }}
+      />
+    );
+
   if (done) {
     return (
       <section className="connectors-card" aria-labelledby={`${uid}-done`}>
@@ -164,6 +178,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
     <section className="connectors-card" aria-labelledby={`${uid}-title`}>
       <h3 id={`${uid}-title`}>Analyse de la synchronisation</h3>
       <p className="muted">Rien n’est modifié tant que vous n’avez pas confirmé l’application. Chaque choix relance l’analyse.</p>
+      {peer === 'source' && <WritebackEntry connectionId={connection.id} onOpen={() => setWriteback(true)} />}
       {loading && <Spinner label="Analyse en cours…" />}
       {resetNotice && (
         <p className="connectors-done" role="status">

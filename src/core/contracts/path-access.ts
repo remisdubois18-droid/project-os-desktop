@@ -194,6 +194,8 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'workspace.openWithRecovery': { documentsFolderPath: WD },
   'connectors.m365Agenda': { filePath: W },
   'connectors.m365Fetch': { targetPath: W },
+  'connectors.googleAgenda': { filePath: W },
+  'connectors.storageFetch': { targetPath: W },
   'techlog.export': { path: W },
 };
 

@@ -43,6 +43,14 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'communications.copy',
   'communications.list',
   'connectors.analyse',
+  // D-588 : canaux et traces, aperçu d'un message, dossiers, pièces, invitation et réponses lus sans rien écrire.
+  'connectors.channels',
+  'connectors.channelSends',
+  'connectors.channelPreview',
+  'connectors.mailFolders',
+  'connectors.mailFiles',
+  'connectors.mailInvitation',
+  'connectors.mailReplies',
   'connectors.catalog',
   'connectors.get',
   'connectors.getSync',
@@ -54,9 +62,23 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.m365Places',
   'connectors.m365Folder',
   'connectors.m365Plans',
+  // D-587 : lectures Google et dossiers WebDAV, rien n'est écrit.
+  'connectors.agendaConnections',
+  'connectors.agendaCalendars',
+  'connectors.agendaAnalyse',
+  'connectors.agendaRuns',
+  'connectors.googleAccounts',
+  'connectors.googleCalendars',
+  'connectors.storageAccounts',
+  'connectors.storagePlaces',
+  'connectors.storageBrowse',
   'connectors.mailAccounts',
   'connectors.mailSends',
   'connectors.syncs',
+  // D-589 : réglages et trace du renvoi, choix lus dans l'outil ; aucune écriture.
+  'connectors.writebackGet',
+  'connectors.writebackOptions',
+  'connectors.writebackSends',
   // Registre unique des décisions (D-317) : lecture seule.
   'decisions.register',
   // Corbeille commune (D-326) : lecture seule.

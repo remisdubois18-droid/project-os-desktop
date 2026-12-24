@@ -157,7 +157,7 @@ describe('Connexion : navigateur ouvert par l’application', () => {
 describe('Usages et permissions', () => {
   it('documents et Planner : permissions déléguées au plus juste ; sans l’usage, refus net avant tout réseau', async () => {
     const all = await create();
-    expect(all.uses).toEqual({ invitation: true, mail: false, files: true, planner: true });
+    expect(all.uses).toEqual({ invitation: true, mail: false, files: true, planner: true, agenda: false });
     expect(all.scopes).toEqual(['offline_access', 'User.Read', 'Calendars.ReadWrite', 'Files.ReadWrite.All', 'Sites.Read.All', 'Tasks.Read']);
     const a = await connected({ invitation: false, mail: false });
     expect(a.scopes).toEqual(['offline_access', 'User.Read', 'Calendars.Read']);

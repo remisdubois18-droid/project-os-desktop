@@ -115,9 +115,13 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   ui_template: 'Modèle d’équipe',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
+  connector_channel: 'Canal de discussion',
   m365_account: 'Compte Microsoft 365',
   m365_send: 'Envoi par Microsoft 365',
   m365_file: 'Dépôt sur Microsoft 365',
+  google_account: 'Compte Google',
+  storage_account: 'Dossier Nextcloud ou WebDAV',
+  storage_file: 'Dépôt d’un document hors du poste',
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).

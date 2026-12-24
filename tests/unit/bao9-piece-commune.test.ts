@@ -103,6 +103,8 @@ describe('BAO-9 étape 2 — une seule fabrication, gardée dans les sources', (
   const mailService = read('src/backend/modules/connectors/mail-service.ts');
   const wire = read('src/backend/modules/connectors/mail-wire.ts');
   const index = read('src/backend/modules/connectors/index.ts');
+  // D-588 : le service de messagerie est créé ici.
+  const mailHandlers = read('src/backend/modules/connectors/mail/handlers.ts');
 
   it('le dossier de travail, la limite et les types ne sont écrits que dans `minutes-piece.ts`', () => {
     expect(piece).toContain("temporaryFolder('pos-m365-cr-')");
@@ -123,8 +125,8 @@ describe('BAO-9 étape 2 — une seule fabrication, gardée dans les sources', (
     // US-021 (D-353) : la messagerie passe par `messageOf` (texte seul, pièce ou invitation), qui appelle la même fabrique.
     expect(mailService).toContain('messageOf(mail)');
     // Les ports de lecture de la messagerie sont ceux de Microsoft 365 (appels imbriqués, droits du compte compris).
-    expect(index).toMatch(/import \{[^}]*\bports\b[^}]*\} from '\.\/microsoft\/handlers'/);
-    expect(index).not.toMatch(/ctx\.app\.call\('meetings\./);
+    expect(mailHandlers).toMatch(/import \{[^}]*\bports\b[^}]*\} from '\.\.\/microsoft\/handlers'/);
+    for (const source of [index, mailHandlers]) expect(source).not.toMatch(/ctx\.app\.call\('meetings\./);
   });
 
   it('SMTP remet le message avec la pièce quand elle est là : même fabrique que l’aperçu', () => {

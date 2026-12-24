@@ -17,13 +17,16 @@
  *
  * `probeRest` (test de connexion) : un `GET` de la première page, jamais `PROPFIND`.
  *
+ * Lecture en deux temps (`resource.linkedIds`, D-585 : GLPI 11) : la liste des numéros liés au projet, puis les enregistrements
+ * par paquets, dans le même budget.
+ *
  * Source à session (E7-1, D-347 : GLPI) : la lecture et le test ont lieu dans une session ouverte avec la clé d'accès du
  * coffre et fermée ensuite, échec compris (`session-key.ts`) ; la fenêtre des paginations `Content-Range` est posée dès la
  * première page (`firstPageUrl`) et le statut 206 vaut 200 pour elles seulement.
  */
 import { CONNECTOR_MAX_ROWS } from '../../../../core/contracts/api/connectors';
 import { PosError } from '../../../../core/contracts/errors';
-import { descriptorHeaders, recordsOfPage, resourceUrl, sourceTable, type RestSourceDescriptor } from '../../../../core/connectors/descriptor';
+import { descriptorHeaders, pointerGet, recordsOfPage, resourceUrl, sourceTable, type RestSourceDescriptor } from '../../../../core/connectors/descriptor';
 import { acceptsPartialContent, firstPageUrl, nextPage, pagingState } from '../../../../core/connectors/paging';
 import { quotaOf, rateDecision } from '../../../../core/connectors/rate-limit';
 import { countText } from '../../../../core/connectors/spreadsheet';
@@ -101,45 +104,86 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
 async function readPages(ctx: SourceReadContext, access: Record<string, string>): Promise<SourceReading> {
   const d = ctx.descriptor;
   const host = hostOf(ctx.remote.url);
-  let url = firstPageUrl(d.pagination, resourceUrl(ctx.remote.url, d, ctx.values));
-  const state = pagingState(url);
   const rows: string[][] = [];
   let left = ctx.budget.maxBytes;
   let waited = false;
   let quotaRemaining: number | null = null;
   let cut = 0;
-  for (;;) {
-    if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);
-    const res = await exchange(ctx.remote, exchangeSecret(ctx), 'GET', { ...requestHeaders(d), ...access }, undefined, url, { maxBytes: left, tokenHeader: d.tokenHeader });
-    const quota = quotaOf(res.status, res.headers, Date.now());
-    if (quota.remaining !== null) quotaRemaining = quota.remaining;
-    if (quota.limited) {
-      const decision = rateDecision(quota, ctx.budget.deadline - Date.now());
-      if (decision.kind === 'wait' && !waited) {
-        waited = true;
-        await sleep(decision.ms);
-        continue;
+  let pages = 0;
+  /** Toutes les pages d'une liste, la première à `first` ; `take` rend le nombre d'enregistrements de la page. */
+  const walk = async (first: string, take: (body: unknown) => number): Promise<void> => {
+    let url = firstPageUrl(d.pagination, first);
+    const state = pagingState(url);
+    for (;;) {
+      if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);
+      const res = await exchange(ctx.remote, exchangeSecret(ctx), 'GET', { ...requestHeaders(d), ...access }, undefined, url, { maxBytes: left, tokenHeader: d.tokenHeader });
+      const quota = quotaOf(res.status, res.headers, Date.now());
+      if (quota.remaining !== null) quotaRemaining = quota.remaining;
+      if (quota.limited) {
+        const decision = rateDecision(quota, ctx.budget.deadline - Date.now());
+        if (decision.kind === 'wait' && !waited) {
+          waited = true;
+          await sleep(decision.ms);
+          continue;
+        }
+        throw new PosError('CONFLICT', decision.kind === 'stop' ? decision.reason : `Quota de l’outil atteint de nouveau après une attente : lecture arrêtée, ${NOTHING} Réessayez plus tard.`);
       }
-      throw new PosError('CONFLICT', decision.kind === 'stop' ? decision.reason : `Quota de l’outil atteint de nouveau après une attente : lecture arrêtée, ${NOTHING} Réessayez plus tard.`);
+      if (!listOk(d, res.status)) throw new PosError('CONFLICT', listProblem(res, host, ctx));
+      left -= res.body.length;
+      const body = jsonOf(res, host);
+      const records = take(body);
+      state.pages++;
+      pages++;
+      if (rows.length > CONNECTOR_MAX_ROWS) {
+        throw new PosError('VALIDATION', `La source compte plus de ${countText(CONNECTOR_MAX_ROWS)} enregistrements : lecture arrêtée, ${NOTHING}`);
+      }
+      const step = nextPage(d.pagination, { url, headers: res.headers, body, records }, state);
+      if (step.kind === 'problem') throw new PosError('VALIDATION', step.reason);
+      if (step.kind === 'end') return;
+      url = step.url;
     }
-    if (!listOk(d, res.status)) throw new PosError('CONFLICT', listProblem(res, host, ctx));
-    left -= res.body.length;
-    const body = jsonOf(res, host);
+  };
+  const takeRecords = (body: unknown) => {
     const page = recordsOfPage(d, body, ctx.linked);
     rows.push(...page.rows);
     cut += page.cut;
-    state.pages++;
-    if (rows.length > CONNECTOR_MAX_ROWS) {
-      throw new PosError('VALIDATION', `La source compte plus de ${countText(CONNECTOR_MAX_ROWS)} enregistrements : lecture arrêtée, ${NOTHING}`);
+    return page.rows.length + page.skipped;
+  };
+  const first = resourceUrl(ctx.remote.url, d, ctx.values);
+  const linked = d.resource.linkedIds;
+  if (!linked) await walk(first, takeRecords);
+  else {
+    // Lecture en deux temps (D-585) : les numéros liés au projet, puis les enregistrements par paquets.
+    const ids = new Set<string>();
+    await walk(linkedIdsUrl(ctx), (body) => {
+      const found = linkedIdsOf(linked, body);
+      for (const id of found) ids.add(id);
+      return found.length;
+    });
+    const all = [...ids];
+    for (let i = 0; i < all.length; i += d.pagination.pageSize) {
+      const url = new URL(first);
+      url.searchParams.set(linked.param, linked.template.replace('{ids}', all.slice(i, i + d.pagination.pageSize).join(',')));
+      await walk(url.toString(), takeRecords);
     }
-    const step = nextPage(d.pagination, { url, headers: res.headers, body, records: page.rows.length + page.skipped }, state);
-    if (step.kind === 'problem') throw new PosError('VALIDATION', step.reason);
-    if (step.kind === 'end') break;
-    url = step.url;
   }
   const { table, canonical } = sourceTable(descriptorHeaders(d), rows, ctx.linked);
   const bytes = new TextEncoder().encode(canonical);
-  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages: state.pages, records: rows.length, quotaRemaining, cut };
+  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages, records: rows.length, quotaRemaining, cut };
+}
+
+/** Adresse de la liste des liens d'une lecture en deux temps. */
+const linkedIdsUrl = (ctx: SourceReadContext) => resourceUrl(ctx.remote.url, { resource: { path: ctx.descriptor.resource.linkedIds!.path, params: ctx.descriptor.resource.params, query: {} } }, ctx.values);
+
+/** Numéros liés d'une page ; un lien sans numéro entier est un refus (rien ne passe dans le filtre de l'outil). */
+function linkedIdsOf(linked: NonNullable<RestSourceDescriptor['resource']['linkedIds']>, body: unknown): string[] {
+  const list = pointerGet(body, linked.at);
+  if (!Array.isArray(list)) throw new PosError('VALIDATION', `Réponse de la source inattendue : aucune liste de liens ; ${NOTHING}`);
+  return list.map((x) => {
+    const id = pointerGet(x, linked.id);
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0) throw new PosError('VALIDATION', `Réponse de la source inattendue : un lien sans numéro ; ${NOTHING}`);
+    return String(id);
+  });
 }
 
 /** Test de connexion : adresse, puis un `GET` de la première page (accès, réponse lisible). Aucune écriture. */
@@ -167,7 +211,8 @@ export async function probeRest(ctx: SourceReadContext): Promise<ProbeStep[]> {
 
 async function probeFirstPage(ctx: SourceReadContext, host: string, access: Record<string, string>): Promise<ProbeStep[]> {
   const steps: ProbeStep[] = [];
-  const res = await exchange(ctx.remote, exchangeSecret(ctx), 'GET', { ...requestHeaders(ctx.descriptor), ...access }, undefined, firstPageUrl(ctx.descriptor.pagination, resourceUrl(ctx.remote.url, ctx.descriptor, ctx.values)), { maxBytes: ctx.budget.maxBytes, tokenHeader: ctx.descriptor.tokenHeader });
+  const linked = ctx.descriptor.resource.linkedIds;
+  const res = await exchange(ctx.remote, exchangeSecret(ctx), 'GET', { ...requestHeaders(ctx.descriptor), ...access }, undefined, firstPageUrl(ctx.descriptor.pagination, linked ? linkedIdsUrl(ctx) : resourceUrl(ctx.remote.url, ctx.descriptor, ctx.values)), { maxBytes: ctx.budget.maxBytes, tokenHeader: ctx.descriptor.tokenHeader });
   const quota = quotaOf(res.status, res.headers, Date.now());
   if (quota.limited) {
     const d = rateDecision(quota, Number.POSITIVE_INFINITY);
@@ -179,9 +224,10 @@ async function probeFirstPage(ctx: SourceReadContext, host: string, access: Reco
     return steps;
   }
   try {
-    const page = recordsOfPage(ctx.descriptor, jsonOf(res, host), ctx.linked);
+    const body = jsonOf(res, host);
+    const count = linked ? linkedIdsOf(linked, body).length : recordsOfPage(ctx.descriptor, body, ctx.linked).rows.length;
     const left = quota.remaining === null ? 'quota restant inconnu' : `quota restant annoncé : ${quota.remaining}`;
-    steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${plural(page.rows.length, 'enregistrement', 'enregistrements')} sur la première page (${left}).` });
+    steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${plural(count, 'enregistrement', 'enregistrements')} sur la première page (${left}).` });
   } catch (e) {
     steps.push({ label: 'Source', ok: false, detail: e instanceof Error ? e.message : String(e) });
   }

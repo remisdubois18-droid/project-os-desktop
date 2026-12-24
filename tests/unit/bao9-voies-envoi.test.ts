@@ -50,7 +50,7 @@ describe('voies d’envoi proposées', () => {
     expect(usableMailAccounts(list, 'p1').map((a) => a.id)).toEqual(['m1']);
   });
   it('Outlook : seulement un compte à soi, connecté, ouvert au courriel', () => {
-    const list = [outlook(), outlook({ id: 'autrui', mine: false }), outlook({ id: 'deconnecte', state: 'reconnect' }), outlook({ id: 'invitations', uses: { invitation: true, mail: false, files: false, planner: false } })];
+    const list = [outlook(), outlook({ id: 'autrui', mine: false }), outlook({ id: 'deconnecte', state: 'reconnect' }), outlook({ id: 'invitations', uses: { invitation: true, mail: false, files: false, planner: false, agenda: false } })];
     expect(usableOutlookAccounts(list).map((a) => a.id)).toEqual(['o1']);
   });
   it('ordre et libellés : messagerie du projet, puis Outlook ; aucune voie sans compte', () => {

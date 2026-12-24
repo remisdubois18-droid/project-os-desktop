@@ -57,6 +57,8 @@ const OF_WORKSPACE = (): [string, unknown?][] => [
   ['recordings.settings'],
   ['meetings.config', { projectId }],
   ['connectors.m365Accounts'],
+  ['connectors.googleAccounts'],
+  ['connectors.storageAccounts'],
   ['projectfile.signers', {}],
   ['projectfile.signer', {}],
   ['extensions.isolation'],
