@@ -104,17 +104,15 @@ export const giveUpQuestion = (waits: boolean): ConfirmRequest => ({
 /** Ce que les administrateurs lisent des retours récents. `own` : cet ordinateur-ci, tant que la personne n'a pas de feuille neuve. */
 export function returnNotes({ returns, members, projects }: Pick<TeamActiveView, 'returns' | 'members' | 'projects'>): { own: string | null; others: string[] } {
   const me = members.find((m) => m.me);
-  const here = me?.devices.find((d) => d.here)?.label;
-  const isHere = (r: TeamActiveView['returns'][number]) => r.memberName === me?.name && r.deviceLabel === here;
   const awaitsProjects = projects.some((p) => !p.here) ? ' Vos projets partagés arrivent dès qu’un collègue qui les a ouvre Project OS.' : '';
   return {
-    own: me && me.sheet === null && returns.some(isHere) ? `Cet ordinateur est entré avec votre feuille de secours.${awaitsProjects} Cette feuille ne sert plus : détruisez-la, puis imprimez-en une autre.` : null,
-    others: returns.filter((r) => !isHere(r)).map((r) => `Un ordinateur ${ofPerson(r.memberName)} est entré avec sa feuille de secours, le ${formatDateTime(r.at)} (« ${r.deviceLabel} »).`),
+    own: me && me.sheet === null && returns.some((r) => r.here) ? `Cet ordinateur est entré avec votre feuille de secours.${awaitsProjects} Cette feuille ne sert plus : détruisez-la, puis imprimez-en une autre.` : null,
+    others: returns.filter((r) => !r.here).map((r) => `Un ordinateur ${ofPerson(r.memberName)} est entré avec sa feuille de secours, le ${formatDateTime(r.at)} (« ${r.deviceLabel} »).`),
   };
 }
 
 /** Retour croisé avec l'annulation de la feuille : à départager, elle porte son propre nom à la place de celui de l'ordinateur neuf. */
 export function conflictSheetNote({ devices }: Pick<TeamDeviceConflictView, 'devices'>): string {
-  const sheet = devices.find((d) => d.label.startsWith('Feuille de secours '));
+  const sheet = devices.find((d) => d.isSheet);
   return sheet ? ` « ${sheet.label} » désigne l’ordinateur neuf, entré avec cette feuille.` : '';
 }

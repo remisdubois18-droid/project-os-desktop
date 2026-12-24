@@ -24,7 +24,7 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 1. Cliquez sur **Créer une équipe…**.
 2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
-3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide** ; il est essayé tout de suite. **Un petit serveur** :
+3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **réservé à l’équipe**, qui est sauvegardé ; il est essayé tout de suite. **Un petit serveur** :
    collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
 
@@ -44,7 +44,8 @@ Inviter est réservé aux **administrateurs** de l’équipe.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
    comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
 
-Tant que rien ne s’affiche, l’écran de la personne qui entre nomme l’ordinateur attendu : Project OS doit y être ouvert.
+Tant que rien ne s’affiche, l’écran de la personne qui entre nomme l’ordinateur attendu : Project OS doit y être ouvert. Si elle renonce, ou si
+vous annulez l’invitation, l’autre écran le dit au prochain échange.
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
@@ -160,6 +161,30 @@ peut annuler celle d’un collègue, depuis le menu de sa ligne.
 
 **Ce qu’elle ne rend pas :** ce que l’ordinateur perdu n’avait pas encore envoyé, et un projet que personne d’autre n’avait. Pour cela, il
 faut une [sauvegarde](02-espace-sauvegarde.md#restaurer).
+
+## Si le dossier partagé est perdu ou vidé
+
+**Pour l’éviter :** faites sauvegarder ce dossier avec les autres fichiers de l’équipe. Ne le videz jamais, et n’y effacez rien, même ce qui paraît
+ancien.
+
+Si cela arrive, chacun garde tout sur son ordinateur et continue à travailler. Si une sauvegarde du dossier existe, remettez-la à la même place :
+les ordinateurs y ajoutent ce qui manque. Sinon :
+
+1. Un **administrateur**, et un seul, prépare un dossier **vide** que toute l’équipe peut ouvrir et modifier. Si l’ancien dossier est toujours là,
+   mais vidé, il garde celui-là.
+2. Il clique sur **Changer d’endroit…**, choisit ce dossier, puis **Échanger à cet endroit**. L’écran pose une question :
+   **Faire repartir l’équipe ici**.
+3. Les autres choisissent ensuite ce même dossier avec **Changer d’endroit…**. S’il n’a pas changé de place, ils n’ont rien à faire.
+
+Chaque ordinateur y remet ce qu’il avait envoyé, et ce qu’il avait reçu des collègues partis ou absents. Un ordinateur resté éteint rejoint l’équipe
+plus tard, sans rien perdre. Un serveur perdu se remplace de la même façon par un dossier vide.
+
+**À savoir :**
+
+- Vérifiez d’abord que le dossier est vraiment perdu. Un lecteur débranché se rebranche, et tout reprend.
+- Deux administrateurs qui choisissent deux dossiers coupent l’équipe en deux. Rien n’est perdu : l’un choisit alors le dossier de l’autre.
+- Si le dossier a changé de place, une personne qui avait déjà demandé à entrer a besoin d’un nouveau code.
+- Ce qu’un collègue avait envoyé, et que personne n’a eu le temps de recevoir, n’existe que sur son ordinateur.
 
 ## Qui est là, qui modifie cette fiche
 
