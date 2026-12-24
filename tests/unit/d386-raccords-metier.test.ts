@@ -25,6 +25,9 @@ const request = {
   desiredDate: '2027-06-30',
   urgency: 'high' as const,
   estimate: '40 jours',
+  cost: null,
+  currency: '€',
+  loadDays: null,
 };
 
 describe('FUN-N16 — fiche du projet préremplie par la demande', () => {
@@ -37,6 +40,11 @@ describe('FUN-N16 — fiche du projet préremplie par la demande', () => {
       moyens: 'Première estimation (demande DEM-001) : 40 jours',
       date_fin: '2027-06-30',
     });
+  });
+  it('coût et charge chiffrés à la demande : repris dans les moyens, à la suite de l’estimation (D-575)', () => {
+    expect(requestProjectFields({ ...request, cost: 12500, loadDays: 40.5 }, phasesMethod.projectFields).moyens).toBe(
+      'Première estimation (demande DEM-001) : 40 jours\nCoût prévu à la demande : 12\u00a0500,00 €\nCharge prévue à la demande : 40,5 j',
+    );
   });
   it('méthode sans ces champs : rien ; champ vide de la demande : rien', () => {
     expect(requestProjectFields(request, [{ key: 'autre', label: 'Autre', type: 'longtext' }])).toEqual({});
