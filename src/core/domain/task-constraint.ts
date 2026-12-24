@@ -12,7 +12,8 @@
  * Date limite : un repère qui ne bloque rien. Dépassée par la fin prévue, elle est signalée ; elle borne la fin au plus tard, donc la marge.
  */
 import { isIsoDate } from './dates';
-import { MAX_DATE, MIN_DATE } from './workdays';
+import { shiftWorkdays } from './link-timing';
+import { isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
 export const CONSTRAINT_TYPES = ['alap', 'snet', 'fnet', 'snlt', 'fnlt', 'mso', 'mfo'] as const;
 export type ConstraintType = (typeof CONSTRAINT_TYPES)[number];
@@ -65,12 +66,25 @@ export function schedulingOf(item: { constraintType?: ConstraintType | undefined
   return { constraint: item.constraintType ? { type: item.constraintType, date: item.constraintDate ?? null } : null, deadline: item.deadline ?? null };
 }
 
-/** Sens du manquement de `span` à sa contrainte : trop tôt, trop tard, ou tenue (`null`). Un jalon tient dans le jour de sa fin. */
-export function constraintBreach(c: TaskConstraint | null, span: { start: string; end: string }): 'early' | 'late' | null {
-  if (!c || c.date === null) return null;
+/**
+ * Date qu'une contrainte « exactement » demande vraiment : un jour non travaillé est remplacé par le jour de travail suivant (début) ou précédent (fin),
+ * comme le recalcul la place. Les autres contraintes gardent leur date, qui est une borne.
+ */
+export function heldDate(c: TaskConstraint, calendar: WorkCalendar | null): string | null {
+  if (c.date === null || calendar === null || (c.type !== 'mso' && c.type !== 'mfo') || isWorkday(calendar, c.date)) return c.date;
+  return shiftWorkdays(calendar, c.date, c.type === 'mso' ? 1 : -1) ?? c.date;
+}
+
+/**
+ * Sens du manquement de `span` à sa contrainte : trop tôt, trop tard, ou tenue (`null`). Un jalon tient dans le jour de sa fin. `calendar` : jours de
+ * travail de la tâche, `null` s'ils ne sont pas lus.
+ */
+export function constraintBreach(c: TaskConstraint | null, span: { start: string; end: string }, calendar: WorkCalendar | null): 'early' | 'late' | null {
+  const date = c && heldDate(c, calendar);
+  if (!c || !date) return null;
   const edge = c.type === 'snet' || c.type === 'snlt' || c.type === 'mso' ? span.start : span.end;
-  if ((c.type === 'snet' || c.type === 'fnet' || c.type === 'mso' || c.type === 'mfo') && edge < c.date) return 'early';
-  if (isCeiling(c.type) && edge > c.date) return 'late';
+  if ((c.type === 'snet' || c.type === 'fnet' || c.type === 'mso' || c.type === 'mfo') && edge < date) return 'early';
+  if (isCeiling(c.type) && edge > date) return 'late';
   return null;
 }
 

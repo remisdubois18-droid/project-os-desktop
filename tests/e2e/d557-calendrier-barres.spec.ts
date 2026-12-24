@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { lisibleClairEtSombre } from './helpers/accessibilite';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -42,6 +43,7 @@ test('calendrier : barre du début à l’échéance, férié et absence visible
     await expect(jour(lundi + 4)).toHaveClass(/is-off/);
     await expect(jour(lundi + 1).getByTestId('calendar-absent')).toContainText('Camille Martin ne travaille pas');
     await expect(jour(lundi + 2).getByTestId('calendar-absent')).toHaveCount(0);
+    await lisibleClairEtSombre(page, 'calendrier');
   });
   await test.step('ajouter dans une case, puis annuler', async () => {
     await jour(lundi + 7).hover();
@@ -58,6 +60,7 @@ test('calendrier : barre du début à l’échéance, férié et absence visible
     await page.getByRole('button', { name: 'Liste', exact: true }).click();
     const liste = page.getByTestId('calendar-list');
     await expect(liste.locator('[data-item-ref]')).toHaveCount(1);
+    await lisibleClairEtSombre(page, 'liste du mois');
     await liste.locator(`[data-item-ref="${tache.ref}"] button`).click();
     await expect(page.getByRole('dialog')).toContainText('Dessiner les maquettes');
   });

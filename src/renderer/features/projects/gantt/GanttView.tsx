@@ -224,7 +224,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });
     if (!w.ok) return say(w.why);
     const { constraint } = schedulingOf(item);
-    const broken = constraint && constraintBreach(constraint, { start: plan.start, end: plan.end }) !== null ? ` ${M.brokenBy(row.ref, constraintText(constraint))}` : '';
+    const broken = constraint && constraintBreach(constraint, { start: plan.start, end: plan.end }, calOf(row.id)) !== null ? ` ${M.brokenBy(row.ref, constraintText(constraint))}` : '';
     const base = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end)) + broken;
     void run(
       async () => {
@@ -555,7 +555,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     const { constraint, deadline } = schedulingOf(item ?? {});
     const gone = model.cancelled.has(r.id);
     const open = r.category !== 'done' && !gone;
-    const alert = !open ? null : deadline !== null && r.end > deadline ? DEADLINE_MISSED : constraint && !r.hasChildren && constraintBreach(constraint, r) !== null ? M.brokenBy(r.ref, constraintText(constraint)) : null;
+    const alert = !open ? null : deadline !== null && r.end > deadline ? DEADLINE_MISSED : constraint && !r.hasChildren && constraintBreach(constraint, r, calOf(r.id)) !== null ? M.brokenBy(r.ref, constraintText(constraint)) : null;
     return {
       id: r.id,
       ref: r.ref,

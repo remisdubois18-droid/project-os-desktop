@@ -461,7 +461,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
       const exact = ceiling.type === 'mso' || ceiling.type === 'mfo';
       const keepsPlace = asWritten === true && target !== null && anchorOf(target) >= anchorOf(d);
       const wanted = keepsPlace ? d : target;
-      const held = exact || wanted === null || constraintBreach(ceiling, wanted) !== null ? hardSpan(cal, ceiling, days, d.milestone) : null;
+      const held = exact || wanted === null || constraintBreach(ceiling, wanted, cal) !== null ? hardSpan(cal, ceiling, days, d.milestone) : null;
       if (held !== null) {
         // Liens, début du projet et travail en retard que la contrainte ne laisse pas tenir : dits en jours de travail, jamais appliqués.
         let missing = 0;
@@ -505,7 +505,9 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     if (task.constraint?.type !== 'alap' || kids.has(id) || fixedReason(task) !== null || isIsoDate(task.actualStart) || latest === null) continue;
     const now = dates.get(id)!;
     const cal = calOf(id);
-    const limit = isIsoDate(task.deadline) && task.deadline < latest && task.deadline >= now.end ? task.deadline : latest;
+    // Date limite déjà dépassée : la reculer encore aggraverait le retard, elle reste où elle est.
+    if (isIsoDate(task.deadline) && task.deadline < now.end) continue;
+    const limit = isIsoDate(task.deadline) && task.deadline < latest ? task.deadline : latest;
     const out = [id, ...ancestors.get(id)!].flatMap((p) => edges.filter((e) => e.pred === p));
     // Une contrainte entre deux tâches : `succ` tenu par le lien `e` ; déjà manqué, il ne doit pas l'être davantage.
     const checks = out.flatMap((e) =>

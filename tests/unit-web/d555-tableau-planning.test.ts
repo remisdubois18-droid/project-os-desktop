@@ -81,6 +81,13 @@ describe('« Pourquoi cette date ? »', () => {
       'La fin prévue dépasse la date limite du 11/01/2027.',
     ]);
   });
+  it('« fin → début » se compte sur les jours du prédécesseur ; un lien du parent est dit', () => {
+    const s = { constraint: null, deadline: null };
+    // Le prédécesseur ne travaille pas le vendredi 8 : du jeudi 7 au lundi 11, aucun jour de marge.
+    const four = createWorkCalendar({ weekdays: [1, 2, 3, 4] });
+    const links = [{ ...pred('A-1', '2027-01-07'), calendar: four, via: 'A-9' }];
+    expect(whyLines(dateDrivers({ span: t, scheduling: s, links, calendar: week }), s)).toEqual(['A-1 « Avant », par A-9, décide de cette date.']);
+  });
   it('rien ne la retient : la date a été choisie', () => {
     const s = { constraint: null, deadline: null };
     expect(whyLines(dateDrivers({ span: t, scheduling: s, links: [], calendar: week }), s)).toEqual(['Aucun lien ni contrainte ne la retient : cette date a été choisie.']);

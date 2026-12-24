@@ -7,6 +7,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
+import { schedulingOf } from '../../../core/domain/task-constraint';
 import { plural } from '../../../core/domain/text';
 import type { PlannedRow } from '../../../core/imports';
 import { parseJson } from '../../util/json';
@@ -135,6 +136,7 @@ export abstract class ImportServiceBase {
         state: item.state,
         phase: item.phase,
         stateChanged: w.steps.length > 0,
+        ...(w.scheduling ? { scheduling: { before: schedulingOf(item), after: w.scheduling } } : {}),
       };
       if (w.title !== null || fieldKeys.length || phase !== undefined) {
         item = this.s.items.update({

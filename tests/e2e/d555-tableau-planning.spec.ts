@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { lisibleClairEtSombre } from './helpers/accessibilite';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
@@ -54,6 +55,8 @@ test('planning : tableau modifiable à côté des barres, date imposée puis rec
     await page.mouse.wheel(0, -2000);
     await expect(tableau.getByRole('button', { name: /^Dessiner/ })).toBeVisible();
   });
+
+  await test.step('lisible en clair et en sombre', () => lisibleClairEtSombre(page, 'planning et son tableau'));
 
   await test.step('changer la fin repousse la suivante ; un seul « Annuler »', async () => {
     await tableau.getByRole('button', { name: new RegExp(`^Fin de ${a.ref} :`) }).click();
@@ -113,6 +116,13 @@ test('planning : tableau modifiable à côté des barres, date imposée puis rec
     // Deux jours à partir du 20 : la fin dépasse la date limite, dite dans le tableau et par la flèche rouge.
     await expect(tableau.locator(`[data-plan-row="${b.id}"]`)).toContainText('Date limite dépassée');
     await expect(page.locator('.pos-gantt-limit.is-missed')).toHaveCount(1);
+  });
+  await test.step('devenue parente : sa contrainte est dite sans effet, et se retire', async () => {
+    await appelPont(page, 'items.create', { projectId, typeKey: 'action', parentId: b.id, title: 'Sous-tâche', fields: { debut: '2029-03-05', echeance: '2029-03-06' } });
+    await tableau.getByRole('button', { name: /^Développer/ }).first().click();
+    const cadre = page.getByTestId('item-scheduling');
+    await cadre.getByRole('button', { name: 'Retirer la contrainte' }).click();
+    await expect(cadre.getByTestId('item-scheduling-value')).toHaveText('Date limite : 20/03/2029.');
   });
   await app.close();
 });

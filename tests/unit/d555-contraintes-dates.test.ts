@@ -31,10 +31,16 @@ describe('règles d’une contrainte', () => {
   });
   it('sens du manquement', () => {
     const s = { start: '2027-01-05', end: '2027-01-08' };
-    const b = (type: ConstraintType, date: string) => constraintBreach({ type, date }, s);
+    const b = (type: ConstraintType, date: string) => constraintBreach({ type, date }, s, week);
     expect([b('snet', '2027-01-06'), b('snet', '2027-01-05'), b('fnet', '2027-01-11'), b('snlt', '2027-01-04'), b('fnlt', '2027-01-07'), b('fnlt', '2027-01-08')]).toEqual(['early', null, 'early', 'late', 'late', null]);
     expect([b('mso', '2027-01-04'), b('mso', '2027-01-06'), b('mfo', '2027-01-08')]).toEqual(['late', 'early', null]);
     expect([deadlineMissed('2027-01-07', s.end), deadlineMissed('2027-01-08', s.end), deadlineMissed(null, s.end)]).toEqual([true, false, false]);
+  });
+  it('« exactement » un jour chômé : le jour de travail où le recalcul la place tient la contrainte', () => {
+    // Samedi 9 et dimanche 10 janvier 2027.
+    const on = (type: ConstraintType, day: string, date: string) => constraintBreach({ type, date }, { start: day, end: day }, week);
+    expect([on('mso', '2027-01-11', '2027-01-09'), on('mfo', '2027-01-08', '2027-01-10')]).toEqual([null, null]);
+    expect([on('mso', '2027-01-12', '2027-01-09'), on('mfo', '2027-01-07', '2027-01-10')]).toEqual(['late', 'early']);
   });
 });
 
@@ -74,6 +80,10 @@ describe('recalcul du planning', () => {
     expect([p.at('B'), p.at('C'), p.finishAfter]).toEqual(['2027-01-14/2027-01-15', 'inchangée', '2027-01-20']);
     expect(plan([task('B', '2027-01-04', '2027-01-05', must('alap')), C]).at('B')).toBe('2027-01-19/2027-01-20');
     expect(plan([task('B', '2027-01-04', '2027-01-05', { ...must('alap'), deadline: '2027-01-13' }), C]).at('B')).toBe('2027-01-12/2027-01-13');
+  });
+  it('« le plus tard possible » dont la date limite est déjà dépassée : jamais reculée davantage', () => {
+    const C = task('C', '2027-01-18', '2027-01-20', { notBefore: '2027-01-18' });
+    expect(plan([task('B', '2027-01-06', '2027-01-07', { ...must('alap'), deadline: '2027-01-05' }), C]).at('B')).toBe('inchangée');
   });
   it('deux « le plus tard possible » à la suite, et sous un parent qui a une suite', () => {
     const C = task('C', '2027-01-18', '2027-01-20', { notBefore: '2027-01-18' });

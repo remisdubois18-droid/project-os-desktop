@@ -19,7 +19,6 @@ import { blockedWords, overdueIds } from '../../../components/overdue';
 import { usePeople } from '../../../components/people-context';
 import { Button } from '../../../components/ui';
 import type { ProjectContext, ViewExportScope } from '../../types';
-import { shownDateKey } from '../calendar-move/calendar-move-plan';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
 import { shiftDays } from '../gantt/gantt-dates';
 import { ExportScopePublisher } from './export-scope-publisher';
@@ -95,19 +94,16 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     e.currentTarget.removeAttribute('data-drop-target');
     const h = held.current;
     held.current = null;
-    const shown = h && (h.item.fields[shownDateKey(def, h.item) ?? ''] as string | undefined);
-    if (!h || !shown) return;
+    if (!h) return;
     e.preventDefault();
-    move.place(h.item.id, shiftDays(shown, dayNumber(dayAt(e.currentTarget, e.clientX)) - dayNumber(h.day)), false, person);
+    move.place(h.item.id, dayNumber(dayAt(e.currentTarget, e.clientX)) - dayNumber(h.day), false, person);
   };
   const onKey = (e: KeyboardEvent, item: Item, rowIndex: number) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
     e.preventDefault();
-    const shown = item.fields[shownDateKey(def, item) ?? ''] as string | undefined;
-    if (!shown) return;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return move.place(item.id, shiftDays(shown, e.key === 'ArrowLeft' ? -1 : 1), true);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return move.place(item.id, e.key === 'ArrowLeft' ? -1 : 1, true);
     const next = rows[rowIndex + (e.key === 'ArrowUp' ? -1 : 1)];
-    if (next) move.place(item.id, shown, true, next.person);
+    if (next) move.place(item.id, 0, true, next.person);
   };
 
   const bar = ({ task, lane }: TeamRow<PlanTask>['bars'][number], rowIndex: number) => {

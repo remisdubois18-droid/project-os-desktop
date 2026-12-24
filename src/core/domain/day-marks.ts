@@ -5,7 +5,7 @@
  */
 import type { WorkcalSpan } from '../contracts/api/workcal';
 import { frenchHolidays } from './public-holidays';
-import { normalizeName, type ResolvedCalendar, type WorkcalCalendars } from './workcal-resolve';
+import { calendarFor, normalizeName, type ResolvedCalendar, type WorkcalCalendars } from './workcal-resolve';
 import { workParts } from './workdays';
 
 export interface DayMark {
@@ -29,8 +29,10 @@ export function dayMark(iso: string, team: ResolvedCalendar, calendars: WorkcalC
       ? []
       : known.flatMap((p) => {
           const name = normalizeName(p.name);
-          const span = people.has(name) ? covering(p.off, iso) : undefined;
-          return span ? [{ name, part: span.part !== 'day' }] : [];
+          if (!people.has(name) || !covering(p.off, iso)) return [];
+          // Un jour rendu travaillé par exception l'emporte sur la période d'absence : le calendrier de la personne décide.
+          const day = workParts(calendarFor(name, calendars).calendar, iso);
+          return day.am && day.pm ? [] : [{ name, part: day.am || day.pm }];
         });
   return { off, holiday, absent: absent.sort((a, b) => Number(a.part) - Number(b.part) || a.name.localeCompare(b.name, 'fr')) };
 }

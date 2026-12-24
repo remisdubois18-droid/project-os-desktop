@@ -18,6 +18,7 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   useQuery: () => ({ data: undefined, error: null, loading: false, reload: () => undefined }),
 }));
 vi.mock('../../src/renderer/features/projects/views/use-plan-days', async (orig) => ({ ...(await orig<object>()), usePlanDays: () => null }));
+vi.mock('../../src/renderer/features/projects/views/use-project-calendars', () => ({ DAYS_UNREAD: '', useProjectCalendars: () => ({ calendars: null, failed: false }) }));
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
   useViewFilter: (_ctx: unknown, _types: unknown, items: Item[]) => ({ kept: items, hidden: 0, archived: 0, active: false, frameProps: {}, labels: { limited: true, ready: true, state: null, labelsOf: () => [] }, barProps: {} }),
 }));
@@ -92,7 +93,9 @@ describe('BAO-26 — jalons ponctuels', () => {
     const html = render('calendar');
     expect(chip(html, 'R-3')).toBe('Jalon R-3 Mise en service');
     expect(chip(html, 'RE-1')).toBe('RE-1 Comité');
-    expect(chip(html, 'A-1')).toBe('A-1 Recette');
+    // L'action dure plusieurs jours : une barre, dont le segment porte le nom (D-557).
+    const action = /<li data-item-ref="A-1" class="is-lane-end"><button[^>]*>([\s\S]*?)<\/button>/.exec(html);
+    expect(action?.[1]?.replace(/<[^>]+>/g, '')).toBe('A-1 Recette depuis le 08/03/2027');
     expect((html.match(/data-milestone="true"/g) ?? []).length).toBe(1);
   });
 });

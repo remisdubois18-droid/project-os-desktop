@@ -12,7 +12,7 @@ import { checkScheduling, CONSTRAINT_LABELS, needsDate, schedulingOf, type Const
 import type { CsvTable } from './csv';
 
 /** Code du format → contrainte ; 0 (dès que possible) : aucune. */
-const BY_CODE: readonly (ConstraintType | null)[] = [null, 'alap', 'mso', 'mfo', 'snet', 'fnet', 'snlt', 'fnlt'];
+const BY_CODE: readonly (ConstraintType | null)[] = [null, 'alap', 'mso', 'mfo', 'snet', 'snlt', 'fnet', 'fnlt'];
 export const constraintCode = (type: ConstraintType): number => BY_CODE.indexOf(type);
 
 export function constraintFromFile(code: string, date: string | null, start: string | null): TaskConstraint | null {

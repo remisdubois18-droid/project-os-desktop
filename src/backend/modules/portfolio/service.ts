@@ -21,6 +21,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { assigneeOf } from '../../../core/reminders/work';
+import type { ConstraintType } from '../../../core/domain/task-constraint';
 import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
@@ -138,6 +139,9 @@ interface ItemRow {
   deleted_at: string | null;
   phase: string | null;
   method_element?: string | null;
+  constraint_type?: string | null;
+  constraint_date?: string | null;
+  deadline?: string | null;
 }
 
 /** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
@@ -159,6 +163,10 @@ const toCachedItem = (r: ItemRow): Item => ({
   deletedAt: r.deleted_at,
   // Tranche l3-5c : document attendu porté (`isCarrier`), lu par `editionsOutOfProgress` — comme `toItem`, une édition porteuse compte.
   ...(r.method_element ? { methodElement: r.method_element } : {}),
+  // D-555 : contrainte et date limite, lues par les retards entre projets et les scénarios de charge.
+  ...(r.constraint_type ? { constraintType: r.constraint_type as ConstraintType } : {}),
+  ...(r.constraint_type && r.constraint_date ? { constraintDate: r.constraint_date } : {}),
+  ...(r.deadline ? { deadline: r.deadline } : {}),
 });
 
 /** Ligne `project_phases` (même lecture que `PhaseService.rows`, recopiée). */
@@ -210,7 +218,8 @@ export class ItemSnapshot {
                   SUM(unicode(substr(id, -1)) + 7 * unicode(substr(id, -2, 1)) + 49 * unicode(substr(id, -3, 1))) || ':' ||
                   SUM(length(id) + length(type_key) + length(ref) + length(title) + IFNULL(length(state), 0) + length(fields) + length(origin)
                       + IFNULL(length(phase), 0) + IFNULL(length(deleted_at), 0) + IFNULL(length(method_element), 0) + length(updated_by)
-                      + length(created_by) + length(created_at)) AS sig
+                      + length(created_by) + length(created_at)) || ':' ||
+                  IFNULL(GROUP_CONCAT(id || constraint_type || IFNULL(constraint_date, ''), ','), '') || ':' || IFNULL(GROUP_CONCAT(id || deadline, ','), '') AS sig
            FROM items GROUP BY project_id`,
         )
         .map((r) => [r.project_id, r.sig]),
