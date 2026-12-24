@@ -19,7 +19,7 @@ import { ExpectedMeetings } from './ExpectedMeetings';
 import { ownerNote, readOnlyNote } from '../../../core/domain/project-writable';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { decisionWhy } from './decision-why';
-import { closureRemaining, closureRemainingLines } from '../../../core/domain/closure-remaining';
+import { closureRemaining, closureRemainingLines, closureReminderLines } from '../../../core/domain/closure-remaining';
 import { toIsoDate } from '../../../core/domain/dates';
 
 /** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
@@ -80,12 +80,14 @@ export function ClosureDialog({
   remaining?: readonly string[];
 }) {
   const toast = useToast();
+  const reminders = useQuery(() => call('reminder.list', {}), []);
+  const kept = (reminders.data ?? []).filter((r) => r.projectId === project.id && r.when.kind === 'at').length;
   return (
     <DecisionDialog
       title="Clôturer le projet"
       kinds={kinds}
       {...(why ? { why } : {})}
-      {...(remaining ? { remaining } : {})}
+      remaining={[...(remaining ?? []), ...closureReminderLines(kept)]}
       commentLabel="Bilan de clôture"
       commentAlwaysRequired
       onClose={onClose}
