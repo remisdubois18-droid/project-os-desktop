@@ -43,6 +43,7 @@ const PROBES: Record<string, Probe> = {
   'label.create': (k) => call(k.paul.app, 'label.create', { projectId: P(k), name: 'Sonde', color: 'bleu' }),
   'board.createColumn': (k) => call(k.paul.app, 'board.createColumn', { projectId: P(k), viewKey: 'kanban', label: 'Sonde', rank: 'zz' }),
   'rule.create': (k) => call(k.paul.app, 'rule.create', { projectId: P(k), viewKey: 'kanban', spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } }),
+  'flow.save': (k) => call(k.paul.app, 'flow.save', { projectId: P(k), name: 'Sonde', spec: { typeKey: 'action', when: { kind: 'created' }, only: [], then: [{ kind: 'comment', text: 'Sonde' }] } }),
   'automation.saveButton': (k) => call(k.paul.app, 'automation.saveButton', { projectId: P(k), viewKey: 'kanban', scope: 'card', title: 'Sonde', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } }),
   'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
   'meetings.addAgendaPoint': (k) => call(k.paul.app, 'meetings.addAgendaPoint', { meetingId: k.seed.items.meeting, title: 'Sonde' }),
@@ -61,7 +62,7 @@ const MODULE_DIR: Record<string, string> = {
   core: 'src/backend/modules/core', meetings: 'src/backend/modules/meetings', documents: 'src/backend/modules/documents', finance: 'src/backend/modules/finance',
   imports: 'src/backend/modules/imports', connectors: 'src/backend/modules/connectors', providers: 'src/backend/modules/providers', recordings: 'src/backend/modules/recordings',
   communications: 'src/backend/modules/communications', checklist: 'src/backend/modules/checklists', board: 'src/backend/modules/boards', label: 'src/backend/modules/labels',
-  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules',
+  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules', flow: 'src/backend/modules/flows',
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
@@ -78,6 +79,7 @@ const BY_SERVICE: Record<string, string[]> = {
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
   rule: ['rule.update', 'rule.archive', 'rule.restore', 'rule.begin', 'rule.finish', 'rule.skip', 'rule.setCap', 'rule.claimFired'],
+  flow: ['flow.setEnabled', 'flow.remove', 'flow.restore'],
   automation: ['automation.archiveButton', 'automation.restoreButton', 'automation.setPaused', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'automation.setDueRepeat', 'automation.saveRepeat', 'automation.archiveRepeat', 'automation.restoreRepeat'],
 };
 
@@ -425,6 +427,14 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'myday.setMinutes',
   'myday.startTimer',
   'myday.clearTimer',
+  // D-603 : automatismes d'échéance ; un projet prêté non confirmé est laissé tel quel (`canWrite`).
+  'flow.runDue',
+  // Rappels posés par la personne (D-602) : personnels, rien n'est écrit dans le projet.
+  'reminder.create',
+  'reminder.restore',
+  'reminder.update',
+  'reminder.remove',
+  'reminder.markNotified',
   // D-536 : équipe, ordinateurs, profils, accès et passage d'échange : des lignes de l'équipe, jamais celles d'un projet. Ce qu'un échange
   // écrit dans un projet n'arrive pas par ces méthodes ; sa garde, et le sort d'un projet prêté, reviennent aux lots D-532 et D-535.
   'team.create',

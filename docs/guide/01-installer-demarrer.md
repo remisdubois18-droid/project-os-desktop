@@ -227,8 +227,11 @@ s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fe
 | Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
 | Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
 | Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre du menu |
+| Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir une rubrique de son menu, dans l’ordre |
+| Ctrl + / | Voir tous les raccourcis, sans quitter l’écran |
 
-La liste complète est dans l’**Aide**, onglet **Raccourcis**.
+Sur un clavier français, **Ctrl + /** se fait avec **Ctrl + Maj + :** ou avec la touche **/** du pavé numérique. La liste
+complète est aussi dans l’**Aide**, onglet **Raccourcis**.
 
 ## Chercher partout
 
@@ -259,13 +262,20 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
   (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien
   d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
+- **Trouver sans rien taper.** Quatre listes sous le champ gardent un type, un statut (**À faire ou en cours**, **Bloqué**,
+  **En retard**, **Terminé**), un responsable ou une date. Elles se combinent entre elles et avec les mots tapés. **Plus de
+  critères** ajoute le projet et les mots à écarter. Chaque ligne montre ce qui bloque, le retard, la date et la personne.
+  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions.
+- **Enregistrer une recherche.** **Enregistrer cette recherche** la garde sous le nom de votre choix, sur cet Espace de travail.
+  À l’ouverture, la fenêtre montre vos recherches et quatre recherches prêtes, comme **Ce qui est bloqué**. « Moi » désigne
+  toujours la personne qui utilise l’application. 40 recherches au plus.
 - **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Sous **Plus de critères**, après les résultats, les
   deux cases **Chercher aussi dans les éléments archivés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
   porte le mot **Archivée** ou **Dans la corbeille**. La première case ajoute aussi les versions d’un document archivé, la seconde
   celles d’un document supprimé. Cliquer un résultat de la corbeille ou des archivées ouvre l’élément sans rien restaurer ni désarchiver : la restauration reste le geste de la rubrique **Éléments supprimés** ou de la liste des projets supprimés. Rien
   n’est jamais effacé pour de bon.
 - **L’ordre.** **Les plus utiles d’abord** (un mot trouvé dans le titre passe avant un mot trouvé dans la description, un mot
-  entier avant un morceau de mot, puis le plus récemment modifié), **Les plus récents**, **Par projet**, **Par titre**.
+  entier avant un morceau de mot, puis le plus récemment modifié), **Les plus récents**, **Par projet**, **Par titre**, **Par échéance**.
 - **Ouvrir un résultat.** Un clic, ou **Entrée** sur la ligne choisie avec les flèches **↑** et **↓**, ouvre la fiche, la
   réunion (rubrique **Réunions** du projet), le projet, ou pour un document la rubrique **Documents** de son projet, et ferme la fenêtre. **Échap** ferme sans rien faire et rend le
   clavier à l’endroit d’où vous veniez. Si un formulaire est commencé et pas enregistré (par exemple une méthode en brouillon dans le
@@ -273,8 +283,8 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   perdre. **Ctrl + K** n’est pas pris dans un commentaire ou un champ de texte long, ni quand une autre fenêtre est
   ouverte : le bouton **Rechercher ou demander** reste le chemin sûr.
 - **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
-  bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Rien de ce que vous cherchez
-  n’est gardé** : pas de recherches récentes, et la fenêtre se rouvre vide.
+  bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Seules les recherches que vous
+  enregistrez sont gardées** : pas de recherches récentes, et la fenêtre se rouvre vide.
 - **Les grands Espaces de travail.** Quelques secondes après l’ouverture d’un Espace de travail, Project OS prépare un index de tout le texte cherché,
   gardé en mémoire seulement (rien n’est ajouté à vos fichiers, et il disparaît à la fermeture) : une recherche répond alors en
   quelques centièmes de seconde, même sur des dizaines de milliers d’éléments. Il suit chaque modification aussitôt : la

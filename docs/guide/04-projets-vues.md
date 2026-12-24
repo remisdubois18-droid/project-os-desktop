@@ -1878,8 +1878,58 @@ bureau, ces réglages sont grisés.
   rappels du jour. »
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
-- Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
+- Les rappels **du jour** ne se reportent pas : leur liste est recalculée à chaque lecture. Les rappels que **vous** posez se
+  reportent (voir « Me le rappeler »). Aucun courriel n’est envoyé.
 - Le réglage vaut pour ce poste.
+
+### Me le rappeler
+
+Vous choisissez vous-même quand un élément doit revenir devant vous.
+
+- **Depuis une fiche.** Cliquez sur **Me le rappeler**, puis choisissez : dans 1 heure, demain, lundi, la veille ou le jour de
+  l’échéance, ou une date et une heure. Vous pouvez ajouter une note.
+- **Sans élément.** Dans le panneau **Rappels**, cliquez sur **Nouveau rappel** et écrivez ce qu’il faut vous rappeler.
+
+À l’heure choisie, Project OS vous prévient, et le rappel passe en tête du panneau. Cliquez sur **Fait** quand c’est réglé, ou sur
+**Plus tard** pour le reporter. Un clic sur le titre ouvre l’élément.
+
+À savoir :
+
+- Un rappel posé par rapport à l’échéance la suit : si la date change, le rappel change aussi. Il attend si
+  l’échéance est retirée, si l’élément est terminé ou si le projet n’est plus en cours.
+- La notification donne un nombre, jamais un titre ni votre note. Elle dépend de la case **Notification de bureau**.
+- Si l’Espace de travail est verrouillé à l’heure choisie, une notification vous invite à l’ouvrir. Si Project OS est fermé, le
+  rappel vous attend à l’ouverture suivante.
+- Vos rappels sont personnels : ils n’apparaissent ni dans l’historique d’un projet, ni dans le fichier d’un projet.
+
+### Automatismes d’un projet
+
+Un automatisme fait à votre place un geste répété : « Quand une action est créée, si son échéance est vide, alors la fixer dans
+7 jours. »
+
+Ouvrez un projet, puis **Fiche projet** et **Automatismes**. Cliquez sur un **modèle prêt**, ou sur **Nouvel automatisme** :
+
+1. **Quand** : un élément est créé, son statut ou un champ change, son échéance approche ou est passée, ou tous ses sous-éléments
+   sont terminés.
+2. **Seulement si** (facultatif) : trois conditions au plus, sur le statut, une personne ou un champ.
+3. **Alors** : cinq actions au plus. Vous prévenir, changer le statut, désigner une personne, fixer une date, remplir un champ,
+   écrire un commentaire ou créer un élément.
+
+L’interrupteur de chaque ligne l’arrête ou le relance. **Tout mettre en pause** arrête tous les automatismes du projet, y compris ceux
+du Kanban ; à la reprise, les échéances passées pendant la pause sont traitées. **Ce qui s’est passé** montre les dernières fois où ils ont agi, avec la raison quand rien n’a pu être fait.
+
+À savoir :
+
+- Un automatisme n’en déclenche jamais un autre, et un projet en exécute 100 par heure au plus.
+- Une validation reste la vôtre : le statut et les champs d’une décision, d’un livrable, d’un document, d’un jalon, d’une réunion ou d’une
+  demande de changement ne changent jamais tout seuls.
+- Les échéances sont vérifiées à l’ouverture, puis tous les quarts d’heure. Si Project OS était fermé, elles le sont à l’ouverture
+  suivante.
+- « Avant l’échéance » n’agit plus une fois la date passée. Rien n’est rattrapé pour ce qui était déjà en retard.
+- Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
+- Un champ de texte long ne déclenche rien : il s’enregistre pendant que vous écrivez.
+- Les automatismes ne suivent pas la copie d’un projet. Ils suivent son fichier.
+- Les cartes d’un Kanban sans statut gardent leurs propres règles : voir « Règles automatiques ».
 
 ### Pour vous
 

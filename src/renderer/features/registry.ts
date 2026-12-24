@@ -15,6 +15,7 @@ import { providersFeature } from './providers';
 import { recordingsFeature } from './recordings';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
+import { flowsFeature } from './flows';
 import { trashFeature } from './trash';
 import { sharingFeature } from './sharing';
 import { workdaysFeature } from './workdays';
@@ -47,6 +48,8 @@ import { projectfolderFeature } from './projectfolder';
 import { deliverablesFeature } from './deliverables';
 // Mode équipe (D-536).
 import { teamFeature } from './team';
+// Rappels posés par la personne (D-602).
+import { remindersFeature } from './reminders';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -66,6 +69,7 @@ export const FEATURES: FeatureModule[] = [
   backupFeature,
   vaultFeature,
   communicationsFeature,
+  flowsFeature,
   trashFeature,
   sharingFeature,
   workdaysFeature,
@@ -92,6 +96,7 @@ export const FEATURES: FeatureModule[] = [
   projectfolderFeature,
   deliverablesFeature,
   teamFeature,
+  remindersFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

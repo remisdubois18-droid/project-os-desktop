@@ -61,7 +61,7 @@ test('bouton, Ctrl + K, un mot de chaque famille, ouverture de la bonne fiche, f
   await searchButton(page).click();
   await expect(dialog(page)).toBeVisible();
   await expect(field(page)).toBeFocused();
-  await expect(dialog(page)).toContainText('Rien de ce que vous cherchez n’est gardé.');
+  await expect(dialog(page)).toContainText('Seules les recherches que vous enregistrez sont gardées.');
   // Un mot de projet (nom et code), de carte (responsable), de réunion.
   await field(page).fill('relocalisation');
   await announces(page, '1 résultat');
@@ -157,19 +157,25 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
   await expect(field(page)).toBeFocused();
   await field(page).fill('déménagement');
   await announces(page, '3 résultats');
-  // Ordre de tabulation : champ, la liste (un seul arrêt), puis « Plus de critères » (NOV-16 : après les résultats), archivées,
-  // corbeille, ordre.
-  await page.keyboard.press('Tab');
-  await expect(dialog(page).getByRole('listbox')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(dialog(page).locator('[data-search-criteria] > summary')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(dialog(page).getByLabel('Chercher aussi dans les éléments archivés')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(dialog(page).getByLabel('Chercher aussi dans la corbeille')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(dialog(page).getByLabel('Ordre des résultats')).toBeFocused();
-  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+Tab');
+  // Ordre de tabulation : champ, les quatre critères et « Enregistrer » (D-600), la liste (un seul arrêt), puis « Plus de critères »
+  // (NOV-16 : après les résultats) : projet, mots à écarter, ordre, archivées, corbeille. Les flèches mènent à la liste depuis le champ.
+  const d = dialog(page);
+  const stops = [
+    ...['Type', 'Statut', 'Responsable', 'Échéance'].map((name) => d.getByRole('combobox', { name, exact: true })),
+    d.getByRole('button', { name: 'Enregistrer cette recherche' }),
+    d.getByRole('listbox'),
+    d.locator('[data-search-criteria] > summary'),
+    d.getByLabel('Projet', { exact: true }),
+    d.getByLabel('Sans les mots'),
+    d.getByLabel('Ordre des résultats'),
+    d.getByLabel('Chercher aussi dans les éléments archivés'),
+    d.getByLabel('Chercher aussi dans la corbeille'),
+  ];
+  for (const stop of stops) {
+    await page.keyboard.press('Tab');
+    await expect(stop).toBeFocused();
+  }
+  for (let i = 0; i < stops.length; i++) await page.keyboard.press('Shift+Tab');
   await expect(field(page)).toBeFocused();
   // Flèches : l'option active change ; Entrée l'ouvre.
   await page.keyboard.press('ArrowDown');
