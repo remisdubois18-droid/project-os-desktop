@@ -83,7 +83,7 @@ function gestes(app: BackendApp, projectId: string) {
       const columns = s.columns.filter((c) => !archived.has(c.id)).sort(compareFreeColumns);
       const cards = (await app.call('items.list', { projectId })).filter((i) => i.typeKey === 'action');
       const statusColumns = (s.statusColumns ?? []).filter((c) => !archived.has(c.columnId));
-      const placed = effectivePlacements(cards, s.placements, { follows: followsStatusOf(s.statusChoice ?? null), statusColumns, visibleIds: new Set(columns.map((c) => c.id)), knownIds: new Set(s.columns.map((c) => c.id)) });
+      const placed = effectivePlacements(cards, s.placements, { follows: followsStatusOf(s.statusChoice ?? null), statusColumns, archivedStatusColumns: (s.statusColumns ?? []).filter((c) => archived.has(c.columnId)), visibleIds: new Set(columns.map((c) => c.id)), knownIds: new Set(s.columns.map((c) => c.id)) });
       const shown = freeBoardColumns(columns, cards.filter((c) => !archived.has(placed.find((p) => p.itemId === c.id)?.columnId ?? '')), placed, undefined, intakeColumnId(s.columns, archived, archive.intakeColumnId ?? null));
       return Object.fromEntries(shown.columns.map((c) => [c.label, c.cardIds.map((id) => cards.find((x) => x.id === id)!.title).sort()]));
     },

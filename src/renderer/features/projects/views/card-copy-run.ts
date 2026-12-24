@@ -71,20 +71,19 @@ function isParentRefusal(e: unknown): boolean {
   return err?.code === 'VALIDATION' && Array.isArray(err.details) && err.details.some((d) => (d as { path?: unknown } | null)?.path === 'parentId');
 }
 
-/** Message d'un refus, suivi de chacune de ses raisons (champ en cause) : le service les donne à part du message (studio-4). */
-export function refusalText(e: unknown): string {
-  const err = e as { message?: unknown; issues?: unknown; details?: unknown };
-  const message = typeof err?.message === 'string' ? err.message : 'Échec inattendu.';
+/** Ce que dit un refus reçu du service ou d'un essai : son message et ses raisons, écrits comme partout (`api/refusal.ts`). */
+export function refusalOf(e: unknown): string {
+  const err = e as { message?: unknown; issues?: unknown; details?: unknown } | null;
   const list = Array.isArray(err?.issues) ? err.issues : Array.isArray(err?.details) ? err.details : [];
-  const reasons = new Set(list.map((d) => (d as { message?: unknown } | null)?.message).filter((m): m is string => typeof m === 'string' && m !== message));
-  return reasons.size === 0 ? message : `${message.replace(/\.$/, '')} : ${[...reasons].join(' ')}`;
+  const issues = list.filter((d): d is { message: string } => typeof (d as { message?: unknown } | null)?.message === 'string');
+  return refusalText({ message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', issues });
 }
 
 function failureOf(stage: CopyStage, e: unknown): CopyFailure {
   const err = e as { code?: unknown; details?: { reason?: unknown } | null };
   return {
     stage,
-    message: refusalText(e),
+    message: refusalOf(e),
     code: typeof err?.code === 'string' ? err.code : null,
     reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
   };

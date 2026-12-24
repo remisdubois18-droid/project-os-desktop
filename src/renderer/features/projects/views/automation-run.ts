@@ -45,7 +45,7 @@ import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { findType } from '../../../../core/domain/method-model';
 import { boardHolds, boardLabelOf, labelledCards, ownBoardOf } from '../../../../core/domain/project-boards';
 import { calendarFor, normalizeName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
-import { refusalText, runTemplateCard, type CopyCall } from './card-copy-run';
+import { refusalOf, runTemplateCard, type CopyCall } from './card-copy-run';
 import { fromTemplateMissingFields, fromTemplateMissingLabels } from './kanban-template-messages';
 
 export type RunCall = CopyCall;
@@ -97,7 +97,7 @@ export interface ButtonRunResult {
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
   const err = e as { code?: unknown; details?: { reason?: unknown } | null };
-  return { message: refusalText(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
+  return { message: refusalOf(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 export const LENT_REASON = 'lent_confirmation_required';
 
