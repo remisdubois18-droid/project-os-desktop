@@ -7,7 +7,7 @@
  * - chemin critique et marges : `criticalPath` du noyau, chaque élément sur les jours de la personne en charge (`loadDueDays`, relance 1, D-256), sinon
  *   sur ceux de l'équipe (`loadTeamCalendar`, aussi pour les hachures) ; l'origine des jours est dite sur chaque ligne ; aucune fonction PRO de SVAR ;
  * - dates : `items.update` avec `rev`, puis « Annuler » (`gantt-write.ts`) ; un geste qui bouge un élément (ou un lien ajouté ou changé ici) repousse
- *   juste assez ses successeurs non terminés et non annulés (`successor-shift.ts` du noyau, `gantt-shift.ts`), jamais avancés (D-258), en un seul
+ *   juste assez ses successeurs non commencés, non terminés et non annulés (`successor-shift.ts` du noyau, `gantt-shift.ts`), jamais avancés (D-258), en un seul
  *   « Annuler » ;
  * - gestes : selon `projectWritable` et `isCopy` ; sinon lecture seule, dite par une phrase.
  * Accessibilité : une liste lisible au lecteur d'écran donne chaque ligne (début, fin, durée, marges, critique, prédécesseurs) ; Alt + flèches y déplacent

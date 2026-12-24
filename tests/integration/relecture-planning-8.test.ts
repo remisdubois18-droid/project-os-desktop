@@ -119,6 +119,14 @@ describe('aller et retour dans le même projet', () => {
     expect((await read(x.id)).constraintType).toBeUndefined();
   });
 
+  it('ni la contrainte posée par l’export quand la tâche a aussi été déplacée dans Project OS depuis', async () => {
+    const x = await add('action', 'Suivante', { debut: '2027-01-11', echeance: '2027-01-15' });
+    await exportXml();
+    await app.call('items.update', { id: x.id, rev: (await read(x.id)).rev, fields: { debut: '2027-01-12' } });
+    editTask('Suivante', moveTo('2027-01-18', '2027-01-22'));
+    expect(row(await preview(), 'Suivante').changes.map((c) => c.label)).toEqual(['Début', 'Échéance']);
+  });
+
   it('une nouvelle référence du fichier est toujours enregistrée', async () => {
     await fullPlanning();
     const { id: baselineId } = await app.call('baselines.capture', { projectId, label: 'Référence' });

@@ -25,7 +25,7 @@ import { formatCount, type CsvTable } from './csv';
 import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
-import { exportedPeriod, followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
+import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
 import { assignProgress, SUMMARY_HEADER } from './progress';
 import { assignScheduling } from './scheduling';
 import { TOOL_PROFILES } from './profiles';
@@ -543,10 +543,7 @@ export function buildPlan(input: PlanInput): Plan {
     const byId = new Map(input.existing.map((i) => [i.id, i]));
     const hasChildren = (id: string) => parentIds.has(id);
     assignProgress(rows, table, (id) => byId.get(id), input.today, hasChildren);
-    assignScheduling(rows, table, (id) => byId.get(id), hasChildren, (i) => {
-      const item = back.items[i];
-      return item ? (exportedPeriod(def, item, hasChildren(item.id))?.start ?? null) : null;
-    });
+    assignScheduling(rows, table, (id) => byId.get(id), hasChildren, (i) => table.planningOrigins?.[i]?.heldStart ?? null);
   }
 
   return { columns, targets, valueChoices, rows, problems };

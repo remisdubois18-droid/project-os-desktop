@@ -22,7 +22,7 @@ import type { CriticalPathLink } from './critical-path';
  */
 export function withParentLinks(parentOf: ReadonlyMap<string, string | null>, links: readonly CriticalPathLink[], computed?: ReadonlySet<string>): CriticalPathLink[] {
   const children = new Map<string, string[]>();
-  for (const [id, p] of parentOf) if (p !== null && p !== id) children.set(p, [...(children.get(p) ?? []), id]);
+  for (const [id, p] of parentOf) if (p !== null && p !== id) (children.get(p) ?? children.set(p, []).get(p)!).push(id);
   const descendants = (id: string): string[] => {
     const out: string[] = [];
     const seen = new Set<string>([id]);
@@ -66,14 +66,15 @@ export function withParentLinks(parentOf: ReadonlyMap<string, string | null>, li
 }
 
 /**
- * Liens à suivre quand un geste repousse les suivantes : ceux du recalcul (`withParentLinks`), sans les liens qui arrivent sur un parent. Sa barre suit
- * ses sous-éléments : ce sont eux qui bougent, jamais ses dates propres. `withBelow` : un élément et tous ses descendants.
+ * Liens à suivre quand un geste repousse les suivantes : ceux du recalcul (`withParentLinks`). Un lien qui arrive sur le début d'un parent est porté par
+ * ses sous-éléments : ce sont eux qui bougent, jamais ses dates propres. Un lien qui arrive sur sa fin reste, pour dire s'il n'est pas tenu. `bars` : les
+ * sous-éléments sans enfant de chaque parent, dont sa barre suit les dates. `withBelow` : un élément et tous ses descendants.
  */
 export function shiftTree(
   parentOf: ReadonlyMap<string, string | null>,
   links: readonly CriticalPathLink[],
   computed: ReadonlySet<string>,
-): { links: CriticalPathLink[]; withBelow: (id: string) => ReadonlySet<string> } {
+): { links: CriticalPathLink[]; bars: ReadonlyMap<string, readonly string[]>; withBelow: (id: string) => ReadonlySet<string> } {
   const parents = new Set([...parentOf].flatMap(([id, p]) => (p !== null && p !== id && parentOf.has(p) ? [p] : [])));
   const known = new Map([...parentOf].map(([id, p]) => [id, p !== null && parentOf.has(p) ? p : null]));
   const withBelow = (id: string): ReadonlySet<string> => {
@@ -84,6 +85,15 @@ export function shiftTree(
     }
     return out;
   };
-  if (parents.size === 0) return { links: [...links], withBelow };
-  return { links: withParentLinks(known, links, computed).filter((l) => !parents.has(l.succ)), withBelow };
+  const bars = new Map<string, string[]>([...parents].filter((p) => computed.has(p)).map((p) => [p, []]));
+  for (const id of known.keys()) {
+    if (parents.has(id) || !computed.has(id)) continue;
+    const seen = new Set([id]);
+    for (let p = known.get(id) ?? null; p !== null && !seen.has(p); p = known.get(p) ?? null) {
+      seen.add(p);
+      bars.get(p)?.push(id);
+    }
+  }
+  if (parents.size === 0) return { links: [...links], bars, withBelow };
+  return { links: withParentLinks(known, links, computed).filter((l) => !parents.has(l.succ) || (!l.inherited && (l.type === 'ff' || l.type === 'sf'))), bars, withBelow };
 }
