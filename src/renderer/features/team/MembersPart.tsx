@@ -61,7 +61,7 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
     const giving = !member.admin;
     const ok = await askConfirm({
       title: giving ? `Nommer ${member.name} administrateur ?` : `Retirer ce rôle à ${member.name} ?`,
-      message: giving ? 'Un administrateur peut inviter, retirer une personne et changer les profils.' : 'Les projets partagés et leurs accès ne changent pas.',
+      message: giving ? 'Un administrateur peut inviter, retirer une personne et changer les profils. Les administrateurs partagent entre eux les demandes et les arbitrages du portefeuille.' : 'Les projets partagés et leurs accès ne changent pas.',
       confirmLabel: giving ? 'Nommer administrateur' : 'Retirer le rôle',
       cancelLabel: 'Annuler',
       danger: !giving,

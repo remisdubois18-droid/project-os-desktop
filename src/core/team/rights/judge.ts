@@ -8,6 +8,7 @@
  */
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
+import { UUID_PATTERN } from '../../domain/ids';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { hasSoundValues } from './values';
@@ -660,7 +661,7 @@ function judgeAdminRow(row: TeamRow, author: LotAuthor, lot: LotReader, facts: R
   const unexpected: Refusal = { code: 'unexpected', table: row.table };
   if (!author.admin) return { code: 'admin' };
   // Un projet effacé pour de bon, sans rien d'autre : chacun le retire de ses arbitrages.
-  if (row.table === 'projects') return row.kind === 'purge' && row.key.length === 1 && row.cells.length === 0 ? null : unexpected;
+  if (row.table === 'projects') return row.kind === 'purge' && row.key.length === 1 && UUID_PATTERN.test(String(row.key[0])) && row.cells.length === 0 ? null : unexpected;
   const rule = Object.hasOwn(ADMIN_TABLE_RULES, row.table) ? ADMIN_TABLE_RULES[row.table]! : null;
   if (!rule || row.key.length !== rule.key.length || row.kind === 'purge' || (row.kind === 'delete' && !rule.remove)) return unexpected;
   if (row.cells.some((c) => c.key !== undefined || ('large' in c && PLAIN_COLUMNS[row.table]!.has(c.column)))) return unexpected;
@@ -677,7 +678,10 @@ function judgeAdminRow(row: TeamRow, author: LotAuthor, lot: LotReader, facts: R
   if (rule.within && lot.find(rule.within.table, [row.key[rule.key.indexOf(rule.within.column)]!])?.kind !== 'insert') return unexpected;
   // Une ligne d'avant l'équipe garde le nom de qui l'a écrite ; une ligne faite ici se signe de son auteur.
   const name = rule.signer ? valueOf(row, rule.signer) : null;
-  return typeof name === 'string' && author.otherNames.has(memberNameKey(name)) && facts.made(String(row.key[0])) ? { code: 'otherName' } : null;
+  if (typeof name !== 'string' || !author.otherNames.has(memberNameKey(name))) return null;
+  // Et une demande née dans l'équipe n'a pas de décision d'avant.
+  const about = String(valueOf(row, 'request_id') ?? '');
+  return [String(row.key[0]), about].some((id) => facts.made(id) || facts.madeByOther(id)) ? { code: 'otherName' } : null;
 }
 
 /** Accepte (`null`) ou refuse un lot de lignes. */

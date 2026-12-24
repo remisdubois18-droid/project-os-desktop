@@ -6,6 +6,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_LIMITS, teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
+import { foldText } from '../../../../core/domain/text';
 import type { TeamActOp } from '../../../../core/team/acts';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
 import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } from '../../../../core/team/merge';
@@ -261,6 +262,7 @@ export class TeamChanges {
   shareAdminData(): void {
     this.s.tx(() => {
       this.commit();
+      this.joinCriteria();
       const captured = this.capture.whole({ kind: 'admins' });
       const own = captured.find((c) => c.scope === ADMINS);
       const fresh = own?.rows.filter((r) => !this.register.knows(ADMINS, r.table, keyText(r.key))) ?? [];
@@ -295,11 +297,32 @@ export class TeamChanges {
     const { db } = this.s;
     const mark = JSON.stringify([db.get('SELECT count(*) AS n FROM team_purged'), db.get("SELECT count(*) AS n, max(rowid) AS last FROM team_ops WHERE scope = 'admins'")]);
     if (mark === this.erasuresTold) return;
-    const due = erasedProjects(db).filter((id) => isErasureToTell(db, id));
+    const due = erasedProjects(db, this.register.writer()?.memberId ?? null).filter((id) => isErasureToTell(db, id));
     if (due.length > 0) this.s.tx(() => this.writeAll([{ scope: ADMINS, rows: due.map(erasedProjectRow), files: [] }]));
     this.erasuresTold = mark;
   }
   private erasuresTold = '';
+
+  /**
+   * Un critère d'ici que l'équipe a déjà, de même nom et de même sens : ses notes passent au sien. Deux critères « Valeur » laisseraient sans score toutes
+   * les demandes, faute d'une note à chacun.
+   */
+  private joinCriteria(): void {
+    const { db } = this.s;
+    const all = db.all<{ id: string; name: string; direction: string }>('SELECT id, name, direction FROM portfolio_criteria WHERE archived_at IS NULL ORDER BY created_at, id');
+    const of = (c: { name: string; direction: string }): string => `${c.direction} ${foldText(c.name)}`;
+    const isTheirs = (id: string): boolean => this.register.knows(TEAM, 'portfolio_criteria', keyText([id]));
+    const theirs = new Map(all.filter((c) => isTheirs(c.id)).reverse().map((c) => [of(c), c.id]));
+    for (const c of all) {
+      const twin = theirs.get(of(c));
+      if (twin === undefined || isTheirs(c.id)) continue;
+      for (const table of ['portfolio_request_scores', 'portfolio_scores']) {
+        db.run(`UPDATE OR IGNORE ${table} SET criterion_id = ? WHERE criterion_id = ?`, twin, c.id);
+        db.run(`DELETE FROM ${table} WHERE criterion_id = ?`, c.id);
+      }
+      db.run('DELETE FROM portfolio_criteria WHERE id = ?', c.id);
+    }
+  }
 
   /** Fait entrer ces fiches de la liste d'ici dans celle de l'équipe ; rend leurs identifiants, dans le même ordre. */
   shareCards(people: readonly string[]): string[] {
@@ -458,6 +481,9 @@ export class TeamChanges {
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
     const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin() });
     if (captured.length > 0) this.writeAll(captured);
+    // Une copie effacée ici : les arbitrages, eux, gardent le projet.
+    const kept = this.capture.stillCited.splice(0);
+    if (kept.length > 0) this.arrangeQuietly(() => this.arranger.settle(kept));
   }
 
   /** Une fiche citée pour la première fois dans un projet partagé prend, avant de partir, l'identifiant que l'équipe lui donnerait partout ; son nom part avec le projet. */

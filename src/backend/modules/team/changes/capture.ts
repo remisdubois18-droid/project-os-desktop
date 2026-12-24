@@ -8,7 +8,7 @@ import { jsonEqual } from '../../../../core/domain/canonical';
 import { isPurgedEventData, scrubPurgedJson } from '../../../../core/trash';
 import { rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
-import { ADMINS, erasedProjectRow, isAdminTable, isErasureToTell } from './admin-scope';
+import { ADMINS, erasedProjectRow, isAdminTable, isErasureToTell, isWholeHere, noteErasure } from './admin-scope';
 import type { Catalog, ExchangedTable, Reference, Row, Value } from './catalog';
 import { homeOf, projectsOf } from './ownership';
 import { cardRows, isTeamCard, PEOPLE_TABLES, staysPersonal } from './people-cards';
@@ -59,6 +59,9 @@ export class Capture {
     });
   }
 
+  /** Lignes des administrateurs dont l'effacement d'une simple copie vient de retirer un projet : elles se montrent de nouveau entières. */
+  readonly stillCited: { scope: string; table: string; key: string }[] = [];
+
   /** Lignes écrites depuis le dernier relevé, sans leur contenu ; les notes sont effacées. */
   drain(): { table: string; key: string }[] {
     const rows = this.db.all<{ tbl: string; key: string }>(`SELECT tbl, key FROM ${TOUCHED}`);
@@ -84,11 +87,17 @@ export class Capture {
     const erased = new Set<string>();
     /** Tous, partagés ou non : les arbitrages en gardaient peut-être quelque chose. */
     const projectsGone = new Set<string>();
+    /** Parmi eux, ceux qui vivent encore ailleurs. */
+    const copies = new Set<string>();
     for (const t of touched) {
       if (t.tbl !== 'projects' || t.old === null || this.read(this.table('projects'), t.key)) continue;
       const project = String(keyValues(t.key)[0]);
       projectsGone.add(project);
-      if (open.admins && isErasureToTell(this.db, project)) out.add(ADMINS, erasedProjectRow(project));
+      if (isErasureToTell(this.db, project)) {
+        if (!isWholeHere(this.db, project, this.register.writer()?.memberId ?? null)) copies.add(project);
+        else if (open.admins) out.add(ADMINS, erasedProjectRow(project));
+        else noteErasure(this.db, project);
+      }
       const scope = projects.get(openAs('project', project));
       if (scope === undefined) continue;
       erased.add(scope).add(projects.get(openAs('time', project)) ?? '');
@@ -112,6 +121,7 @@ export class Capture {
       }
       // Chaque administrateur retire lui-même un projet effacé de ses arbitrages.
       const rest = before && table.scope === 'admins' ? rowWithoutProjects(table.name, before, projectsGone) : before;
+      if (known !== null && before && copies.size > 0 && table.scope === 'admins' && rowWithoutProjects(table.name, before, copies) !== before) this.stillCited.push({ scope: known, table: table.name, key });
       if (!after) {
         if (known === null || !old || (before && !rest)) continue;
         // Les temps suivent leur élément, effacé dans la portée du projet (`entryOf`, `tidyTimes`). Dits à part, ils partiraient même si l'équipe refusait

@@ -18,7 +18,7 @@ import { plural } from '../../../core/domain/text';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import type { ModuleContext } from '../types';
-import { screenExportTarget, writeScreenExport } from './bao16-common';
+import { portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
 
 type Params = ApiParams<'documents.exportRegister'>;
 interface Content {
@@ -34,8 +34,10 @@ interface Content {
  * n'en dit rien, et l'écran le dit à qui l'écrit.
  */
 const FROM_PORTFOLIO: ReadonlySet<string> = new Set([DECISION_SOURCE_ARBITRATION, DECISION_SOURCE_REQUEST]);
-const PORTFOLIO_LEFT_OUT = 'Les décisions du portefeuille n’y sont pas, et le fichier n’en dit rien : elles restent entre administrateurs de l’équipe.';
-const ONLY_PORTFOLIO = 'Ce registre n’a que des décisions du portefeuille, qui restent entre administrateurs de l’équipe : rien à exporter.';
+/** Qui n'a jamais administré l'équipe n'apprend pas ici que les administrateurs ont leurs décisions : il s'agit des siennes. */
+const stays = (ctx: ModuleContext): string => (portfolioSharingOf(ctx) === 'none' ? 'elles restent sur cet ordinateur' : 'elles restent entre administrateurs de l’équipe');
+const portfolioLeftOut = (ctx: ModuleContext): string => `Vos décisions du portefeuille n’y sont pas, et le fichier n’en dit rien : ${stays(ctx)}.`;
+const onlyPortfolio = (ctx: ModuleContext): string => `Ce registre n’a que vos décisions du portefeuille : ${stays(ctx)}. Rien à exporter.`;
 
 async function read(ctx: ModuleContext, p: Params): Promise<Content> {
   const session = ctx.requireSession();
@@ -90,12 +92,12 @@ export async function exportRegister(ctx: ModuleContext, p: Params): Promise<Api
   const target = screenExportTarget(ctx, p, 'Le fichier du registre', 'registre');
   const project = ctx.requireSession().projects.get(p.projectId);
   const content = await read(ctx, p);
-  if (content.rows === 0) throw new PosError('VALIDATION', content.portfolio ? ONLY_PORTFOLIO : 'Ce registre est vide : rien à exporter.');
+  if (content.rows === 0) throw new PosError('VALIDATION', content.portfolio ? onlyPortfolio(ctx) : 'Ce registre est vide : rien à exporter.');
   const doc = registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) });
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: title,
     failure: 'Le fichier du registre n’a pas pu être écrit à cet emplacement.',
     notPdf: 'L’impression du registre n’a pas produit un PDF ; rien n’a été écrit.',
   });
-  return { ...written, rows: content.rows, ...(content.portfolio ? { leftOut: PORTFOLIO_LEFT_OUT } : {}) };
+  return { ...written, rows: content.rows, ...(content.portfolio ? { leftOut: portfolioLeftOut(ctx) } : {}) };
 }
