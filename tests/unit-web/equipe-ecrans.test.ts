@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChoices, accessKey, accessLabel, accessOf, agoText, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -73,9 +73,22 @@ describe('droits et accès', () => {
     expect(accessLabel({ kind: 'profile', profileId: 'ailleurs' }, team)).toBe('Profil inconnu ici');
   });
 
+  it('un accès qui ne se reprend pas, ou qui donne la main, est confirmé ; un changement de profil part tout de suite', () => {
+    const [none, owner, p1, p2] = [{ kind: 'none' }, { kind: 'owner' }, { kind: 'profile', profileId: 'p1' }, { kind: 'profile', profileId: 'p2' }] as const;
+    const nadia = { name: 'Nadia', me: false };
+    expect(accessQuestion(nadia, p1, p2)).toBeNull();
+    expect(accessQuestion(nadia, owner, p1)).toBeNull();
+    expect([accessQuestion(nadia, none, p1), accessQuestion(nadia, p1, owner), accessQuestion(nadia, p1, none), accessQuestion({ name: 'Moi', me: true }, owner, none)].map((q) => q?.title)).toEqual([
+      'Ouvrir ce projet à Nadia ?',
+      'Nommer Nadia responsable ?',
+      'Retirer l’accès de Nadia ?',
+      'Retirer votre propre accès ?',
+    ]);
+  });
+
   it('dossier choisi : ce qui convient dépend du geste', () => {
     const at = (state: 'empty' | 'team' | 'unusable') => (['create', 'join', 'move'] as const).map((purpose) => placeRefusal({ state, message: state === 'unusable' ? 'Lecture seule.' : null }, purpose) === null);
-    expect(at('empty')).toEqual([true, false, true]);
+    expect(at('empty')).toEqual([true, false, false]);
     expect(at('team')).toEqual([false, true, true]);
     expect(at('unusable')).toEqual([false, false, false]);
     expect(placeRefusal({ state: 'unusable', message: 'Lecture seule.' }, 'move')).toBe('Lecture seule.');

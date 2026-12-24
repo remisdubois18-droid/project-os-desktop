@@ -13,9 +13,9 @@ export function RequestsPart({ team }: { team: TeamActiveView }) {
   const accept = async (r: TeamRequestView) => {
     const ok = await askConfirm({
       title: 'Les mots sont-ils les mêmes ?',
-      message: `${r.name} doit lire sur son écran : ${r.controlWord}. Si un mot diffère, quelqu’un d’autre se sert du code.`,
+      message: `${r.name} doit lire sur son écran : ${r.controlWord}. Si un mot diffère, revenez et refusez la demande : quelqu’un d’autre se sert du code.`,
       confirmLabel: 'Oui, faire entrer',
-      cancelLabel: 'Non',
+      cancelLabel: 'Revenir',
       danger: false,
     });
     if (ok) await runner.run(() => call('team.answerRequest', { requestId: r.id, accept: true }), r.forMemberId === null ? `${r.name} est dans l’équipe` : `« ${r.deviceLabel} » est ajouté`);

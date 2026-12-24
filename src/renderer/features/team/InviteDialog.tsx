@@ -3,29 +3,33 @@ import { useId, useState, type FormEvent } from 'react';
 import type { TeamActiveView, TeamMemberView, TeamResults } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { usePeopleChanged } from '../../components/people-context';
 import { PersonInput } from '../../components/PersonInput';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
-import { useExchange, useTeamRunner } from './use-team';
+import { stay, useTeamRunner } from './use-team';
 
 type Invited = TeamResults['team.invite'];
 
-function CodeStep({ invited, team, onClose }: { invited: Invited; team: TeamActiveView; onClose: () => void }) {
+function CodeStep({ invited, folderPath, onClose }: { invited: Invited; folderPath: string | null; onClose: () => void }) {
   const toast = useToast();
-  const exchange = useExchange(team);
   const runner = useTeamRunner();
   const copy = () =>
     runner.run(
       () => call('shell.copySecret', { secret: invited.code }),
       ({ clearAfterSeconds }) => `Code copié : il quitte le presse-papiers dans ${clearAfterSeconds} secondes`,
     );
-  const place = exchange.data?.place;
+  /** Échap, la croix ou un clic à côté : le code serait perdu sans avoir servi. */
+  const leave = async () => {
+    const ok = await askConfirm({ title: 'Avez-vous donné ce code ?', message: 'Il ne sera plus montré. Sans lui, il faudra annuler l’invitation et en faire une autre.', confirmLabel: 'Oui, fermer', cancelLabel: 'Revoir le code' });
+    if (ok) onClose();
+  };
   return (
     <Modal
       title={`Code pour ${invited.invitation.name}`}
-      onClose={onClose}
+      onClose={() => void leave()}
       footer={
         <>
           <Button variant="primary" onClick={() => void copy()} data-autofocus>
@@ -53,10 +57,10 @@ function CodeStep({ invited, team, onClose }: { invited: Invited; team: TeamActi
         <li>Donnez ce code de vive voix ou par message, jamais dans le dossier partagé.</li>
         <li>
           La personne ouvre « Équipe », puis « J’ai reçu un code », et choisit le dossier de l’équipe
-          {place ? (
+          {folderPath !== null ? (
             <>
               {' '}
-              : <span className="team-path">{place.folderPath}</span>
+              : <span className="team-path">{folderPath}</span>
             </>
           ) : (
             '.'
@@ -68,7 +72,7 @@ function CodeStep({ invited, team, onClose }: { invited: Invited; team: TeamActi
   );
 }
 
-export function InviteDialog({ team, member, onClose }: { team: TeamActiveView; member: TeamMemberView | null; onClose: () => void }) {
+export function InviteDialog({ team, folderPath, member, onClose }: { team: TeamActiveView; folderPath: string | null; member: TeamMemberView | null; onClose: () => void }) {
   const id = useId();
   const runner = useTeamRunner();
   const list = useQuery(() => call('people.list', undefined), []);
@@ -77,7 +81,9 @@ export function InviteDialog({ team, member, onClose }: { team: TeamActiveView; 
   const [admin, setAdmin] = useState(false);
   const [invited, setInvited] = useState<Invited | null>(null);
   useLockGuard(name !== '' && invited === null, 'copy');
-  if (invited) return <CodeStep invited={invited} team={team} onClose={onClose} />;
+  if (invited) return <CodeStep invited={invited} folderPath={folderPath} onClose={onClose} />;
+  // Lecture locale, très courte : la fenêtre s'ouvre avec sa liste, et le premier champ garde le focus.
+  if (member === null && list.data === undefined && !list.failed) return null;
 
   const taken = new Set(team.members.flatMap((m) => (m.personId === null ? [] : [m.personId])));
   const choices = list.data ? list.data.people.filter((p) => !p.me && !taken.has(p.id)).map((p) => ({ name: p.name, aliases: p.aliases.map((a) => a.name) })) : null;
@@ -96,13 +102,15 @@ export function InviteDialog({ team, member, onClose }: { team: TeamActiveView; 
   return (
     <Modal
       title={member ? `Ajouter un ordinateur pour ${member.name}` : 'Inviter une personne'}
-      onClose={onClose}
+      onClose={runner.busy ? stay : onClose}
       footer={
         <>
           <Button variant="primary" type="submit" form={id} disabled={!ready || runner.busy}>
             Obtenir le code
           </Button>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={runner.busy} onClick={onClose}>
+            Annuler
+          </Button>
         </>
       }
     >

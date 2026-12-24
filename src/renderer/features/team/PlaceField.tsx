@@ -14,13 +14,16 @@ const HINTS = {
 
 export function PlaceField({ purpose, folder, onChange, runner }: { purpose: keyof typeof HINTS; folder: string | null; onChange: (folder: string | null) => void; runner: Runner }) {
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const choose = () =>
     runner.run(async () => {
       const chosen = await call('shell.chooseDirectory', { title: 'Dossier partagé de l’équipe', purpose: 'teamFolder' });
       if (chosen === null) return;
       onChange(null);
       setRefusal(null);
-      const reason = placeRefusal(await call('team.checkPlace', { folderPath: chosen }), purpose);
+      setChecking(true);
+      const check = await call('team.checkPlace', { folderPath: chosen }).finally(() => setChecking(false));
+      const reason = placeRefusal(check, purpose);
       if (reason === null) onChange(chosen);
       else setRefusal(`${chosen} : ${reason}`);
     });
@@ -36,6 +39,9 @@ export function PlaceField({ purpose, folder, onChange, runner }: { purpose: key
         <Button disabled={runner.busy} onClick={() => void choose()}>
           {folder === null ? 'Choisir le dossier…' : 'Changer…'}
         </Button>
+      </div>
+      <div className="hint" role="status">
+        {checking ? 'Vérification du dossier…' : ''}
       </div>
       <div className="hint">{HINTS[purpose]}</div>
       {refusal !== null && <ErrorBanner error={{ message: refusal }} />}

@@ -25,12 +25,14 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 ## Inviter une personne
 
+Ces gestes sont réservés aux **administrateurs** de l’équipe.
+
 1. Onglet **Membres**, bouton **Inviter une personne…**, puis choisissez la personne.
 2. **Obtenir le code** montre un code, une seule fois. Il sert une fois et vaut sept jours.
 3. Donnez-le de vive voix ou par message, jamais dans le dossier partagé.
 4. La personne ouvre **Équipe**, clique sur **J’ai reçu un code…** et choisit le même dossier.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
-   comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Des mots différents veulent dire que quelqu’un d’autre se sert du code.
+   comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**.
 
@@ -41,9 +43,11 @@ choisissez :
 
 - **Aucun accès** : elle ne voit pas le projet ;
 - un **profil** : elle lit tout le projet, et change ce que le profil permet ;
-- **Responsable** : elle peut tout faire, dont changer les accès.
+- **Responsable** : elle peut tout changer dans le projet, et l’ouvrir à d’autres. Seuls un administrateur et la personne qui a partagé le projet
+  peuvent nommer un responsable ou arrêter le partage.
 
-Un accès changé vaut tout de suite. Avant de retirer un accès, l’écran demande de confirmer.
+Un accès changé vaut tout de suite. L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
+retirer un accès.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
 

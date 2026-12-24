@@ -101,7 +101,7 @@ function MemberRow({ team, member, runner, onAddDevice }: { team: TeamActiveView
   );
 }
 
-export function MembersPart({ team }: { team: TeamActiveView }) {
+export function MembersPart({ team, folderPath }: { team: TeamActiveView; folderPath: string | null }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
   const cancel = async (id: string, name: string) => {
@@ -150,7 +150,7 @@ export function MembersPart({ team }: { team: TeamActiveView }) {
           </ul>
         </section>
       )}
-      {inviting && <InviteDialog team={team} member={inviting.member} onClose={() => setInviting(null)} />}
+      {inviting && <InviteDialog team={team} folderPath={folderPath} member={inviting.member} onClose={() => setInviting(null)} />}
     </>
   );
 }

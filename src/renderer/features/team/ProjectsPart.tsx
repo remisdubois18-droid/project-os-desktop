@@ -16,6 +16,8 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
     </Button>
   );
   const managed = team.projects.find((p) => p.id === managing);
+  // Partage arrêté : la fenêtre ne doit pas revenir seule si le projet est partagé de nouveau.
+  if (managing !== null && !managed) setManaging(null);
   return (
     <>
       {team.projects.length === 0 ? (
