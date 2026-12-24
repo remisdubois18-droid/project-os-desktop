@@ -96,7 +96,7 @@ BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.op
 
 // SCHEMAS (ajout seul) : créer un schéma et en enregistrer une version — le service (`documents/service.ts`, `createDiagram` et
 // `saveDiagramVersion`) passe par `assertWritable` / `assertDocWritable` avant toute écriture, comme `importFile` et `importVersion`.
-BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion');
+BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion', 'documents.createPage');
 
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
