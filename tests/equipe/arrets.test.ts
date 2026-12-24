@@ -59,12 +59,14 @@ describe.each(LIEUX)('par un %s', (lieu) => {
   beforeAll(async () => {
     const t = await troisPostes(lieu);
     ({ equipe: modele, projet } = t);
-    await t.ana.cree(projet, 'D’Ana');
-    await tour(t.ana);
     const { id, rev } = await t.bo.cree(projet, 'De Bo, une');
     await t.bo.call('items.update', { id, rev, fields: { description: 'Le métier attend. '.repeat(100) } });
     await t.bo.cree(projet, 'De Bo, deux');
-    for (const p of modele.postes) await p.ferme();
+    // Arrêté avant l'envoi d'Ana : le petit serveur l'aurait prévenu aussitôt.
+    await t.bo.tue();
+    await t.ana.cree(projet, 'D’Ana');
+    await tour(t.ana);
+    for (const p of [t.ana, t.cleo]) await p.ferme();
     await modele.arrete();
   }, 90_000);
   afterAll(() => modele?.retire());
@@ -197,7 +199,7 @@ describe('le petit serveur lui-même', () => {
     try {
       await t.bo.cree(projet, 'De Bo');
       await t.ana.cree(projet, 'D’Ana');
-      for (const p of modele.postes) await p.ferme();
+      // Arrêtés net : une fermeture enverrait ce qui reste.
       await modele.arrete();
       const total = await surCopie(modele, async (equipe, [, bo]) => {
         await bo.demarre();
