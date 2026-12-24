@@ -31,7 +31,7 @@ async function workspace() {
   await app.call('workspace.create', { directory: `${env.workspacesDir}/ws`, name: 'WS' });
   const projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
   const action = await app.call('items.create', { projectId, typeKey: 'action', title: 'Relancer le prestataire' });
-  const r = await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic });
+  const r = await app.call('providers.connectKey', { providerId: 'anthropic', key: KEY, baseUrl: server.base.anthropic });
   const c = await app.call('providers.enable', { id: r.config.id, rev: r.config.rev, consent: true, assistants: [...CONSENT_ASSISTANTS] });
   const ask = async (question: string) => {
     const q = { configId: c.id, assistant: 'project' as const, task: 'project.question' as const, projectId, perimeter: { typeKeys: ['action', 'decision'] }, question };

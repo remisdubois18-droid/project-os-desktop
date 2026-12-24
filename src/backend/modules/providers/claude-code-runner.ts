@@ -13,6 +13,7 @@ import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix, win32 } from 'node:path';
 import { AssistantError } from '../../../core/providers';
 import { claudeCodeArgs, claudeCodePrompt, CLAUDE_CODE_STATUS_ARGS, parseClaudeCodeStatus, type ClaudeCodeAuth } from '../../../core/providers/claude-code';
+import { REQUEST_STOPPED } from './http';
 import { appIsPackaged } from '../../app/packaged';
 import { runExternal } from '../../util/external-process';
 import { temporaryFolder } from '../../util/private-dir';
@@ -31,6 +32,13 @@ export function claudeCodeCandidate(platform: NodeJS.Platform, env: NodeJS.Proce
   if (platform === 'win32') return env.USERPROFILE ? win32.join(env.USERPROFILE, '.local', 'bin', 'claude.exe') : null;
   return env.HOME ? posix.join(env.HOME, '.local', 'bin', 'claude') : null;
 }
+
+/**
+ * Environnement de Claude Code : celui de la personne, en mode « sans personnalisation » (D-583). Ses consignes, crochets et
+ * extensions personnels ne changent pas les réponses de l'assistant ; sa connexion reste la sienne. Une ancienne version de
+ * Claude Code ignore cette variable.
+ */
+export const claudeCodeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({ ...env, CLAUDE_CODE_SAFE_MODE: '1' });
 
 /** Programme présent sur le poste, sinon `null`. */
 export function locateClaudeCode(): string | null {
@@ -52,7 +60,7 @@ function requireProgram(): string {
 /** Connexion de Claude Code (`claude auth status`), sans rien envoyer à Anthropic d'autre que ce contrôle. */
 export async function claudeCodeStatus(): Promise<ClaudeCodeAuth & { program: string }> {
   const program = requireProgram();
-  const r = await runExternal({ executable: program, args: CLAUDE_CODE_STATUS_ARGS, timeoutMs: STATUS_TIMEOUT_MS, maxStdoutBytes: 64 * 1024, maxStderrBytes: MAX_STDERR });
+  const r = await runExternal({ executable: program, args: CLAUDE_CODE_STATUS_ARGS, env: claudeCodeEnv(process.env), timeoutMs: STATUS_TIMEOUT_MS, maxStdoutBytes: 64 * 1024, maxStderrBytes: MAX_STDERR });
   if (r.timedOut) throw new AssistantError('timeout', 'Claude Code n’a pas répondu au contrôle de connexion dans le délai de 30 s.');
   if (r.code === null) throw new AssistantError('network', 'Claude Code n’a pas pu être lancé sur ce poste.');
   return { ...parseClaudeCodeStatus(r.code, r.stdout), program };
@@ -65,7 +73,7 @@ export async function claudeCodeStatus(): Promise<ClaudeCodeAuth & { program: st
  */
 const CLAUDE_CODE_MODEL_NAME = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 
-export async function runClaudeCode(body: string, timeoutMs: number): Promise<{ status: number; text: string }> {
+export async function runClaudeCode(body: string, timeoutMs: number, signal?: AbortSignal): Promise<{ status: number; text: string }> {
   let req: { model?: unknown; system?: unknown; messages?: unknown };
   try {
     req = JSON.parse(body) as typeof req;
@@ -88,12 +96,15 @@ export async function runClaudeCode(body: string, timeoutMs: number): Promise<{ 
       executable: program,
       args: claudeCodeArgs(req.model, systemFile),
       cwd: dir,
+      env: claudeCodeEnv(process.env),
+      signal,
       timeoutMs,
       maxStdoutBytes: MAX_STDOUT,
       maxStderrBytes: MAX_STDERR,
       stdinBytes: prompt,
       maxStdinBytes: MAX_STDIN,
     });
+    if (r.cancelled) throw new AssistantError('cancelled', REQUEST_STOPPED);
     if (r.timedOut) throw new AssistantError('timeout', `Aucune réponse complète de Claude Code dans le délai de ${Math.round(timeoutMs / 1000)} s : rien n’a été créé. Réessayez, ou augmentez le délai dans le réglage.`);
     if (r.outputExceeded) throw new AssistantError('too_large', 'Sortie de Claude Code trop volumineuse (réponse ou messages d’erreur) : rien n’a été créé.');
     if (r.code === null) throw new AssistantError('network', 'Claude Code n’a pas pu être lancé sur ce poste : rien n’a été envoyé.');

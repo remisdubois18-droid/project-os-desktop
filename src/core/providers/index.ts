@@ -10,3 +10,5 @@ export * from './transcription';
 export * from './localStt';
 export * from './ask';
 export * from './consent';
+export * from './endpoint-settings';
+export * from './key-services';

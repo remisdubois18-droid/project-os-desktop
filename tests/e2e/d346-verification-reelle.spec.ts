@@ -51,7 +51,7 @@ test('assistant IA : vérifier les réponses de Claude, échec lisible puis réu
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Assistant IA');
-    const setup = page.locator('[data-claude-setup]');
+    const setup = page.locator('[data-key-setup]');
     await expect(setup.locator('[data-verification-panel]')).toHaveCount(0);
     await setup.getByLabel('Clé API Anthropic').fill(KEY);
     await setup.getByRole('button', { name: 'Vérifier la clé' }).click();
