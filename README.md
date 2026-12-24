@@ -14,8 +14,9 @@ budget, documents, réunions et décisions partagent le même projet. L'IA (Clau
   (installateur NSIS) et Linux. Ce qui change d'une version à l'autre : [docs/guide/NOUVEAUTES.md](docs/guide/NOUVEAUTES.md).
 - Recette Windows de décembre jugée bonne par le propriétaire ; la vérification détaillée reste celle de Linux
   (parcours de bout en bout dans l'application assemblée).
-- **V1 sans travail en équipe** (D-312, D-313) : ni synchronisation, ni comptes, ni droits. Un projet s'échange entre
-  postes par fichier.
+- **Travail en équipe, facultatif**, sur la branche `version-2` (D-530 et suivantes) : chacun garde ses projets sur son
+  ordinateur, et les projets choisis s'échangent, chiffrés, par un dossier partagé ou un petit serveur. Sans équipe, rien
+  ne change. Un projet s'échange aussi par fichier.
 - Suites de l'audit du 11 décembre fusionnées (liste dans [docs/STATUS.md](docs/STATUS.md)) ; audit du 16 décembre en
   cours de traitement par chantiers (lot B).
 

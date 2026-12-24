@@ -23,7 +23,7 @@ describe('guide : « Dupliquer un projet »', () => {
     // « aucun refus n’est inscrit au Journal » portait sur un compte qui ne lit qu’une partie du projet : retiré (D-313).
   });
   it('les cartes archivées ne sont pas dupliquées ; seules les étiquettes posées sur un élément dupliqué sont recréées', () => {
-    expect(section).toContain('**cartes archivées du\ntableau**');
+    expect(section).toContain('les cartes archivées du tableau');
     expect(section).toContain('**posées sur un élément dupliqué**');
   });
 });

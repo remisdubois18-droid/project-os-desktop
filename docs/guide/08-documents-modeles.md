@@ -2,829 +2,1212 @@
 
 [Retour au sommaire](README.md)
 
+Le volet **Documents** d’un projet garde ses notes, ses livrables et ses fichiers, avec toutes leurs versions.
+Un **modèle** est un document à trous que Project OS remplit avec les données du projet.
 
-> Les méthodes fournies ont un type « Document » depuis leurs versions **1.6.0** (méthode simple), **1.3.0** (méthode par
-> étapes) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a la rubrique **Documents**, sans rien configurer.
-> Un projet créé **avant** garde sa version, ses données et l’absence de cet onglet jusqu’à ce que vous examiniez puis
-> confirmiez le changement de version dans **Fiche projet**, **Version de la méthode** (« Examiner le passage à la version 1.6.0 ») : rien
-> ne change tout seul, et ce changement n’enlève aucune donnée du projet.
+Tout part de la rubrique **Documents** du projet :
 
-Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description), deux sections repliées
-pour le procès-verbal de mise en production et le dossier d’exploitation dans les versions récentes, et **deux états**,
-« En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
-méthode (rubrique **Méthodes** (partie **Studio**)).
+| Vous voulez… | Cliquez sur |
+|---|---|
+| Écrire un texte dans l’application | **Écrire une page** |
+| Ranger un fichier que vous avez déjà | **Ajouter un document…** |
+| Faire une note de cadrage ou un autre livrable courant | **Créer un livrable (note de cadrage…)** |
+| Remplir un de vos modèles | **Générer un document** |
+| Faire un document par ligne d’une liste | **Autres gestes**, puis **Générer depuis une liste…** |
+
+Vos modèles se préparent dans **Modèles de documents**, dans la partie **Studio** du menu.
+
+**À savoir :** la rubrique **Documents** paraît si la méthode du projet a un type de document. Parmi les méthodes fournies, seul
+« Tableau libre » n’en a pas. Un projet resté sur une ancienne version de sa méthode peut aussi ne pas en avoir.
+Changez alors la version de sa méthode : voir [Méthodes et Studio](03-methodes-studio.md).
 
 ## Écrire une page
 
-Dans la rubrique **Documents** du projet, **Écrire une page** ouvre une page neuve dans Project OS. Donnez-lui un titre et un
-point de départ : page vide, note, mode d’emploi, comparaison ou liste de contrôle. La page est un vrai fichier Word (.docx),
-rangé avec les autres documents : elle s’ouvre sans Project OS.
+Vous écrivez une note, un mode d’emploi ou une liste de contrôle sans quitter Project OS.
 
-- **Ajouter un bloc.** Tapez « / » au début d’une ligne vide, puis quelques lettres : titre, liste, case à cocher, citation,
-  encadré, code, tableau, image, trait ou saut de page. Le bouton **Insérer** donne la même liste.
-- **Aller plus vite.** Au début d’une ligne, « # » puis une espace fait un titre (« ## » et « ### » pour les suivants), « - »
-  une liste, « 1. » une liste numérotée, « [] » une case à cocher et « > » une citation.
-- **Mettre en forme.** Gras, italique, souligné, barré et lien se trouvent au-dessus de la page.
-- **Couleur et alignement.** **Couleur** change la couleur des mots choisis ou les surligne ; **Sans couleur** l’enlève. Le bouton
-  suivant place le texte à gauche, au centre, à droite, ou le justifie. Un titre s’aligne mais ne se colore pas.
-- **Image.** **Insérer**, puis **Image**, ajoute une photo ou une capture (PNG ou JPEG). Vous pouvez aussi la coller ou la déposer
-  dans la page. Sous l’image, écrivez ce qu’elle montre, puis choisissez sa taille et sa place. Une grande photo est réduite, et les
-  informations cachées du fichier (lieu, appareil) sont retirées.
-- **Déplacer, dupliquer, supprimer.** Passez sur un bloc : une poignée apparaît à gauche. Glissez-la pour déplacer le bloc,
-  ou cliquez dessus pour voir les gestes. Alt et les flèches haut ou bas déplacent aussi le bloc.
-- **Tableau.** Écrivez dans les cases. Entrée passe à la ligne du dessous, et en ajoute une à la fin. Les lignes et les colonnes
-  s’ajoutent sous le tableau.
-- **Plan.** Les titres de la page sont listés à gauche ; un clic y mène.
-- **Annuler** et **Rétablir** valent pour toute la page, tableaux compris.
-- **Coller.** Un texte venu d’ailleurs est collé sans sa mise en forme ; ses listes et ses tableaux sont reconnus.
+1. Cliquez sur **Écrire une page** et donnez le **Titre de la page**.
+2. Choisissez un **Point de départ** : page vide, note, mode d’emploi, comparaison ou liste de contrôle.
+3. Cliquez sur **Créer la page**. Elle s’ouvre, prête à écrire.
+4. Écrivez, puis cliquez sur **Enregistrer comme version 2** ou tapez Ctrl + S. Le bouton porte le numéro de la version suivante.
 
-**Enregistrer comme version N** garde la page. Les versions d’avant ne changent pas. Une image dans une ligne de
-texte, flottante ou rognée se change dans l’éditeur du poste.
+Pour reprendre la page un autre jour :
+
+1. Dans la liste des documents, cliquez sur la page.
+2. Cliquez sur **Modifier dans Project OS** : la page s’affiche plus bas, pour être lue.
+3. Au-dessus du texte, cliquez de nouveau sur **Modifier dans Project OS**, puis écrivez.
+
+**À savoir :**
+
+- La page est un vrai fichier Word (`.docx`) : elle s’ouvre aussi sans Project OS.
+- Les versions précédentes ne changent pas. La **Note de version** est facultative.
+- **Fermer sans enregistrer** demande confirmation, puis abandonne ce que vous venez d’écrire.
+- Selon le projet, la fenêtre demande aussi le **Type de document** et le dossier (**Rangée dans**).
+
+### Ajouter un bloc
+
+Une page est une suite de blocs : titres, paragraphes, listes, tableaux, images.
+
+- Tapez « / », puis quelques lettres, par exemple « /tab ». Choisissez le bloc avec les flèches et Entrée.
+- Ou cliquez sur **Insérer**, au-dessus de la page : la liste est la même.
+
+![Page en cours d’écriture, avec « /tab » et le choix Tableau](images/img-page.webp)
+
+Vous pouvez aussi taper un signe au début d’une ligne, puis une espace :
+
+| Signe | Résultat |
+|---|---|
+| `#`, `##` ou `###` | Un titre, du plus grand au plus petit |
+| `-` | Une liste à puces |
+| `1.` | Une liste numérotée |
+| `[]` | Une case à cocher |
+| `>` | Une citation |
+| `---` | Un trait de séparation |
+
+La liste propose aussi un encadré, du code et un saut de page.
+
+Pour changer un bloc déjà écrit, placez-vous dedans et ouvrez le premier menu au-dessus de la page. Il montre la forme du bloc :
+**Texte**, **Titre 1**, **Liste à puces**… Choisissez-en une autre.
+
+Pour cocher une case, cliquez dessus ou tapez Ctrl + Entrée.
+
+### Déplacer, dupliquer ou supprimer un bloc
+
+Passez la souris sur un bloc : une poignée apparaît à sa gauche.
+
+- Glissez la poignée pour déplacer ce bloc.
+- Cliquez dessus pour **Ajouter une ligne dessous**, **Dupliquer**, **Monter**, **Descendre** ou **Supprimer**.
+- Au clavier, Alt et les flèches haut ou bas déplacent le bloc.
+- Tab décale un élément de liste vers la droite, Maj + Tab vers la gauche.
+
+Pour déplacer plusieurs blocs à la fois, sélectionnez-les, puis servez-vous du menu de la poignée ou du clavier.
+
+### Mettre en forme
+
+Les boutons sont au-dessus de la page.
+
+- **Gras, italique, souligné, barré.** Sélectionnez les mots, puis cliquez. Ctrl + B, Ctrl + I et Ctrl + U font de même.
+- **Lien.** Sélectionnez les mots, cliquez sur **Lien** ou faites Ctrl + K, puis donnez l’adresse.
+- **Couleur.** Le menu **Couleur** colore les mots choisis ou les surligne. **Sans couleur** enlève les deux.
+- **Alignement.** Le menu suivant montre le choix du moment, par exemple **À gauche**. Ouvrez-le pour prendre **Au centre**, **À droite** ou
+  **Justifié**.
+- **Annuler et rétablir.** Les deux flèches de la barre, ou Ctrl + Z et Ctrl + Y, valent pour toute la page, tableaux compris.
+
+À partir de deux titres, un **Plan** s’affiche à gauche : un clic mène à la partie.
+Sous la page, vous lisez le nombre de mots, et **Raccourcis** rappelle les touches utiles.
+
+**À savoir :** un titre s’aligne, mais ne se colore pas. Les liens et les couleurs se posent dans un paragraphe ou une liste.
+
+### Images et tableaux
+
+Pour ajouter une image PNG ou JPEG, cliquez sur **Insérer**, puis **Image**. Vous pouvez aussi la coller ou la déposer dans la page.
+Sous l’image, remplissez trois champs :
+
+- **Description de l’image** : ce qu’elle montre, pour qui ne la voit pas.
+- **Taille de l’image** : du quart de la page à toute la largeur.
+- **Place de l’image** : à gauche, au centre ou à droite.
+
+Dans un tableau, écrivez dans les cases. Entrée passe à la case du dessous et ajoute une ligne à la fin.
+**Ajouter une ligne** et **Ajouter une colonne** sont sous le tableau. Une croix enlève une ligne ou une colonne.
+
+**À savoir :**
+
+- Une grande photo est réduite. Le lieu et l’appareil, cachés dans le fichier, sont retirés.
+- Une image peut peser 20 Mo au plus.
+- Une image placée dans une ligne de texte, flottante ou rognée se change dans Word ou LibreOffice.
+
+### Coller un texte
+
+Un texte copié ailleurs arrive sans sa mise en forme. Ses listes et ses tableaux sont reconnus.
+Un passage copié d’une page Project OS garde sa mise en forme.
+
+### Partir d’un fichier
+
+Vous transformez un texte existant en page : Markdown, texte simple, page web ou OpenDocument (`.odt`).
+
+1. Dans la fenêtre **Écrire une page**, cliquez sur **Partir d’un fichier…**.
+2. Lisez ce que la fenêtre annonce sous le nom du fichier.
+3. Vérifiez le titre, puis cliquez sur **Créer la page**.
+
+La mise en forme courante est reprise : titres, listes, tableaux, gras et liens. Votre fichier n’est pas modifié.
+
+**À savoir :** ce qui ne peut pas être repris est annoncé avant la création. Par exemple, une image est remplacée par sa description.
+
+Pour enregistrer une page dans l’un de ces formats, voir « Formats ouverts », plus loin dans ce chapitre.
 
 ## Ajouter un document
 
-Dans la rubrique **Documents** du projet, **Ajouter un document…** range un fichier que vous avez déjà (PDF, image, Word,
-Excel, PowerPoint, texte…) :
+Vous rangez dans le projet un fichier que vous avez déjà : PDF, image, Word, Excel, PowerPoint, texte…
 
-1. Désignez le fichier (champ ou **Parcourir…**). Le titre est proposé d’après le nom du fichier ; vous pouvez le changer
-   (500 signes au plus). Si la méthode a plusieurs types de document, choisissez le type.
-2. **Ajouter**. Le fichier est **copié dans l’Espace de travail** ; l’original n’est pas modifié. Le document devient la version 1 ;
-   il est sélectionné dans la liste et **Voir** l’affiche dans l’application.
+1. Cliquez sur **Ajouter un document…**, puis choisissez le fichier avec **Parcourir…**.
+2. Corrigez le **Titre du document** si besoin. Il est proposé d’après le nom du fichier.
+3. Choisissez le **Type de document**, si la méthode en a plusieurs.
+4. Cliquez sur **Ajouter**.
 
-- **Chemin tapé ou collé.** Un fichier choisi par **Parcourir…** est ajouté directement. Un chemin tapé ou collé dans le
-  champ, hors de l’Espace de travail, fait d’abord apparaître une fenêtre du système « Autoriser Project OS à lire ce fichier ? »
-  avec le chemin complet : **Autoriser** l’ajoute, **Annuler** (choix proposé par défaut) ne lit rien. La même fenêtre
-  apparaît partout où un chemin hors de l’Espace de travail est tapé (sauvegarde, export, import, extension…), une fois par
-  emplacement et par session.
-- Un **lien** (raccourci symbolique vers un autre fichier) n’est pas ajouté : l’écran le dit, choisissez le fichier
-  lui-même.
-- Un **programme ou un script** (`.exe`, `.bat`, `.lnk`, `.js`…) n’est ni ajouté ni ouvert par l’application, même sous un nom trompeur (`facture.pdf.exe`) : pour le consulter, retrouvez-le dans son dossier.
-- Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
-  entier mais son texte n’est pas cherchable (la note de version le dit).
-- Les **anciens formats** (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) sont **convertis par LibreOffice**
-  (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste) avant d’être rangés (en `.docx`, `.xlsx`,
-  `.pptx`) ; sans convertisseur, l’ajout est refusé avec une explication et rien n’est créé. Project OS
-  n’installe pas LibreOffice : avec Word, Excel et PowerPoint sur le poste, vous n’en avez pas besoin.
-- **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine
-  gardé : « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement
-  choisi (jamais dans l’Espace de travail ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour
-  une version importée ensuite par **Importer une version…**. Si le fichier gardé a été altéré sur le disque, l’export
-  est refusé et rien n’est écrit. Une version ajoutée avant cette fonction n’a pas d’original gardé.
-- Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
-  par la fenêtre comme par l’assistant « Importer des documents… » et par l’interface de programmation : l’ouvrir le
-  lancerait. Il n’est jamais ouvert non plus par l’application.
-- Un fichier absent, un dossier ou un projet archivé donnent un message clair ; la fenêtre reste ouverte avec votre saisie
-  et rien n’est créé. Un double clic ne crée qu’un document.
-- L’assistant **Importer des documents…** de la rubrique **Imports** est lui aussi disponible pour les méthodes fournies (il
-  range un dossier entier, sans formulaire de valeurs).
-- Pour voir un fichier Word, Excel ou PowerPoint dans l’application, il faut un convertisseur sur le poste : LibreOffice
-  s’il est installé, sinon (sous Windows) Word, Excel et PowerPoint du poste, utilisés sans fenêtre et en lecture seule. Un PDF ou une image s’affichent sans eux. Les dessins (`.odg`, Visio, Publisher) demandent LibreOffice. Sans
-  convertisseur, ouvrez le fichier dans l’éditeur de votre poste.
+Le fichier est copié dans l’Espace de travail et devient la version 1. Votre original n’est pas modifié.
+**Voir dans l’application** l’affiche.
 
-## Essayer avec le modèle d’exemple
+Pour ranger tout un dossier d’un coup, voir [Importer un projet déjà commencé](10-import.md).
 
-Tant qu’aucun modèle n’est publié pour la méthode du projet, la rubrique **Documents** propose **Ajouter le modèle d’exemple**.
-Il ajoute à l’Espace de travail une copie du « Tableau de suivi » (modèle générique), le relie aux données du projet, le publie, puis
-ouvre **Générer un document** avec ce modèle : vous obtenez un Word qui liste les actions du projet avec leur
-responsable, leur échéance et leur statut (une ligne « Aucun élément » s’il n’y a pas d’action).
+**À savoir :**
 
-- Le modèle se retrouve dans **Modèles de documents**, sous le nom « Tableau de suivi (exemple) » ; il n’est jamais ajouté
-  deux fois (si une étape échoue, relancez : l’ajout reprend là où il s’est arrêté ; le modèle déjà ajouté reste visible).
-- Il n’est pas proposé pour la **méthode vierge** (son action n’a pas de champ « responsable » à relier) : l’onglet le dit.
-- C’est un exemple : pour vos propres modèles, voir « Importer un modèle » et « Relier le modèle aux données » plus bas.
+- **Chemin tapé à la main.** Une fenêtre demande « Autoriser Project OS à lire ce fichier ? » : cliquez sur **Autoriser**.
+  Un fichier du réseau se choisit avec **Parcourir…**.
+- **Raccourci.** Choisissez le fichier lui-même : un raccourci est refusé.
+- **Programme ou script.** Un fichier comme `.exe`, `.bat`, `.js` ou `.lnk` est refusé et jamais ouvert.
+- **Taille.** Il n’y a pas de limite. Le texte d’un très gros fichier n’est pas trouvé par la recherche.
+- **Aperçu.** Un PDF ou une image PNG ou JPEG s’affiche sans autre logiciel. Pour un fichier Word, Excel ou PowerPoint, il faut
+  LibreOffice ou Microsoft Office sur votre poste. Un dessin Visio, Publisher ou `.odg` demande LibreOffice.
 
-## Importer un modèle
+### Les anciens formats de Microsoft Office
 
-1. Préparez un fichier dans votre traitement de texte, avec des **champs à remplir** entre doubles accolades, par
-   exemple `Projet : {{projet}}`. Le nom d’un champ est fait de lettres, **accentuées ou non**, de chiffres et de « _ »
-   (`{{échéance}}` convient) ; pas d’espace ni de tiret. « Échéance » et « echeance » sont deux champs différents.
-2. Menu **Modèles de documents**, **Ajouter un modèle…**, **Importer un modèle…**, **Parcourir…**. Formats acceptés : Word, Excel, PowerPoint
-   et LibreOffice (la liste exacte s’affiche dans le dialogue).
-3. Choisissez la **Méthode** et le **Type de document**, ou importez le modèle **sans méthode** : le choix de la
-   méthode est facultatif et peut se faire plus tard.
-4. La case **Retirer les métadonnées identifiantes** est cochée par défaut ; l’application montre ce qui sera retiré.
-   **Cela ne rend pas le modèle anonyme** : relisez le contenu visible (texte, noms, logos, images) avant de le
-   partager.
-5. Si le fichier contient du **contenu actif** (macros, modèle attaché externe, objets incorporés), il est signalé ;
-   l’import demande une confirmation explicite. Project OS **n’exécute jamais les macros**.
+Un fichier `.doc`, `.xls` ou `.ppt` est converti en `.docx`, `.xlsx` ou `.pptx` au moment de l’ajout.
+La conversion utilise LibreOffice ou, sous Windows, Word, Excel ou PowerPoint. Sans eux, l’ajout est refusé et rien n’est créé.
 
-### Montrer une partie seulement dans certains cas
+Le fichier d’origine est gardé avec la version. Dans la page du document, le tableau **Versions** a un bouton
+**Exporter l’original (.doc)…**. Il en écrit une copie identique où vous voulez, hors de l’Espace de travail.
 
-Dans un modèle Word ou LibreOffice (`.odt`), écrivez une condition seule sur sa ligne, avant et après la partie :
+**À savoir :** `.dot`, `.xlt`, `.xlsb`, `.pot` et `.pps` sont convertis de la même façon.
 
-```text
-{{si budget}}
-Le budget prévu est de {{budget}}.
-{{sinon}}
-Le budget reste à chiffrer.
-{{fin si}}
-```
+## Créer un livrable
 
-- `{{si budget}}` : la donnée a une valeur (et n’est pas « Non »), ou la liste a au moins une ligne.
-- `{{si pas budget}}` : l’inverse. `{{si statut = Validée}}` et `{{si statut ≠ Validée}}` : comparaison avec un texte, sans tenir
-  compte des accents ni des majuscules.
-- Si une liste ne sert que dans une condition, donnez une de ses colonnes : `{{si risques.titre}}`.
-- `{{sinon}}` est facultatif. Une partie peut en contenir une autre.
-- Pour des lignes de tableau, mettez chaque condition seule dans sa propre ligne du tableau.
-- Une ligne de condition ne porte ni image, ni saut de page, ni note. Dans LibreOffice, elle ne se place pas dans une liste à puces.
+Project OS prépare un modèle fourni, le remplit avec les données du projet et ouvre le document à compléter.
 
-La donnée de la condition se relie comme un autre champ. Après la création du document, le compte rendu dit quelles parties ne sont pas
-montrées. Une condition mal écrite est signalée à l’import et empêche la publication. Les classeurs, les présentations et les fichiers
-`.rtf` n’ont pas de conditions.
+1. Cliquez sur **Créer un livrable (note de cadrage…)**.
+2. Choisissez le livrable, puis cliquez sur **Créer ce livrable**.
+3. La fenêtre nomme parfois des parties vides de la fiche projet. **Générer quand même** les laisse à compléter dans le document.
+   **Remplir la fiche projet** ouvre la fiche.
+4. Dans le document ouvert, cliquez sur **Modifier dans Project OS**.
+5. Remplacez les mentions « À rédiger : … » et « À compléter : … », puis enregistrez la nouvelle version.
 
-## Modèle de compte rendu de réunion
+| Livrable | Ce qu’il contient |
+|---|---|
+| **Note de cadrage** | Contexte, objectifs, périmètre, parties prenantes, risques, jalons, moyens, critères de réussite |
+| **Relevé de décisions** | Chaque décision, avec son décideur, sa date et son statut |
+| **Procès-verbal de mise en production** | Version, fenêtre, changements, retour arrière prévu, réserves et visas |
+| **Dossier d’exploitation** | Service remis, contacts, exploitation courante, réserves suivies, pièces à remettre |
 
-Le compte rendu **publié** d’une réunion peut être rempli dans un modèle de l’organisation (par exemple « CR du service »).
-C’est un modèle **sans méthode** : il ne lit que la réunion et sa version publiée, **jamais un élément du projet**.
+**À savoir :**
 
-1. Menu **Modèles de documents**, **Ajouter un modèle…**, partie **Compte rendu de réunion**, **Importer un modèle de compte rendu…** :
-   fichier Word (`.docx`) ou ODT (`.odt`) avec des champs `{{nom}}`. Les variantes à macros (`.docm`…) et les autres formats
-   sont refusés pour cet usage. **Ajouter le modèle neutre de compte rendu** donne un modèle prêt à adapter. Les modèles de compte rendu figurent dans la
-   liste unique des modèles, marqués **Compte rendu**.
-2. Sur la fiche du modèle, **Utiliser comme modèle de compte rendu de réunion** (le modèle neutre est déjà reconnu), puis
-   reliez chaque champ à une donnée de la liste : référence, objet, date, statut et type de la réunion, champs de la
-   réunion (hors champs de type référence), participants, sections, version, date de publication, auteur et motif de la
-   version publiée, nom et code du projet. Toute autre donnée est refusée à la publication, et ces données sont refusées
-   dans les autres modèles.
-3. **Aperçu** : choisissez une réunion dont le compte rendu est publié ; le texte montre la dernière version publiée.
-4. **Publier la version** : c’est la dernière version **publiée** du modèle qui sert à l’export, jamais un brouillon.
+- Après avoir rempli la fiche projet, revenez dans **Documents** et cliquez de nouveau sur **Créer un livrable (note de cadrage…)**.
+- « À compléter » signale une donnée du projet restée vide. « À rédiger » signale une partie que vous écrivez vous-même.
+- Une donnée absente n’est jamais inventée. Dans un procès-verbal, la décision, sa date et les signataires sont toujours écrits par
+  une personne.
+- Le procès-verbal et le dossier d’exploitation vous demandent d’abord quelques informations.
+- Le tableau des mises en production se remplit seul avec la Méthode simple, la Méthode par phases et « Services et changements ».
+  Avec les autres méthodes, remplissez-le dans le document.
+- Les réserves sont reprises si la méthode en suit. Le dossier d’exploitation donne pour chacune l’action qui la lève, son responsable et
+  son échéance.
+- Le modèle utilisé est rangé dans **Modèles de documents**. Si vous l’avez déjà relié et publié, il est repris tel quel.
+- Si la fenêtre ne peut pas relier un champ seule, elle le nomme et ne crée rien. Suivez la marche écrite, puis recommencez.
 
-Le modèle est reconnu comme modèle de compte rendu **d’après ses correspondances** (rien n’est stocké de plus). Pour l’exporter,
-voir le chapitre 9, « Exporter un compte rendu publié ».
+### Le livrable et son jalon
 
-## Relier le modèle aux données
+Si la méthode suit des livrables, comme la **Méthode par phases**, le geste crée aussi le livrable du même nom.
+Il est rattaché à l’étape en cours et relié au document. Un livrable du même nom encore ouvert est repris.
+Selon la méthode, cet élément est un « Livrable », un « Produit », une « Exigence »… La fenêtre le dit.
 
-Pour chaque champ à remplir, choisissez la **Donnée** correspondante (par exemple « Projet — Nom ») ; une liste
-d’éléments peut alimenter un tableau. **Enregistrer les liens**. L’**aperçu** peut utiliser les données d’un projet
-réel. **Publier la version 1** rend cette version utilisable pour générer des documents ; ses liens avec les données
-ne changent plus, et toute évolution crée une nouvelle version.
+Avec **Fiche et statut**, passez le document à « Terminé ». Le livrable est validé et compte dans les prérequis du jalon.
+Selon la méthode, ce statut s’appelle aussi « Validé » ou « Fourni ».
 
-**Relier automatiquement les champs de même nom** (brouillon seulement) propose un lien pour chaque champ qui porte le
-nom d’une donnée, sans tenir compte des accents ni de la casse : `{{redacteur}}`, `{{Rédacteur}}` ou `{{REDACTEUR}}`
-sont reliés au champ « Rédacteur » du document. C’est une **proposition** : un résumé dit ce qui a été relié et ce
-qu’il reste à relier vous-même, la mention « Modifications non enregistrées » apparaît, et rien n’est enregistré avant
-**Enregistrer les liens**. Un lien déjà choisi n’est jamais remplacé. Deux limites : quand **plusieurs données** portent
-le même nom (par exemple « Description » du projet et du document), rien n’est relié et le résumé donne les choix ; les
-**listes** et les noms écrits dans un autre alphabet (cyrillique, grec, chinois…) ou avec des lettres comme `ß`, `ø` ou
-`ł` se relient à la main.
+**À savoir :** un livrable relié à plusieurs documents attend qu’ils soient tous terminés. Rouvrir un document ne rouvre pas le livrable.
 
-Le panneau **Champs du document** montre, pour le type de document de la méthode, chaque champ avec son type, s’il est
-**obligatoire**, ses **valeurs permises** et s’il est utilisé par le modèle ; une ligne sous chaque champ relié rappelle
-son contrôle. Il **ne règle rien** : « Régler ces champs dans Méthodes » ouvre la rubrique Méthodes (si des liens ne sont pas
-enregistrés, une confirmation demande d’abord si vous voulez quitter), et le panneau dit la marche à suivre — pour une
-méthode de votre Espace de travail : créer une nouvelle version, modifier le type, la publier et passer les projets à cette
-version ; pour une méthode fournie avec l’application : la copier (la copie reçoit un autre nom), modifier la copie, la
-publier, passer les projets à la copie, puis copier les modèles vers la copie (leurs liens ne sont pas repris : « Relier
-automatiquement » aide). Le panneau nomme la méthode et sa version : celle validée à la publication pour un modèle
-publié, la dernière version publiée de la méthode pour un brouillon ; un projet resté sur une version plus ancienne suit
-les réglages de sa propre version.
+Pour suivre et valider vos livrables, voir [Étapes, jalons, changements et clôture](05-phases-jalons.md).
 
-![Modèle et correspondances](images/d01-modele-correspondances.webp)
+### Remettre le dossier d’exploitation
 
-Si une nouvelle version de la méthode renomme ou supprime un champ utilisé, l’impact est affiché **avant la
-publication** de la méthode et dans l’écran de changement de version.
+1. Complétez le dossier, enregistrez-le, puis remettez-le au support.
+2. Cliquez sur **Fiche et statut**. Dans le cadre **Visas**, cliquez sur **Ouvrir un circuit de visa**.
+3. Ajoutez la personne du support comme relecteur.
+4. À sa réponse, cliquez sur **Inscrire le visa reçu de…**, puis donnez la date et la source.
 
-## Récupérer, renommer et corriger un modèle
-
-- **Récupérer le fichier…**, sur la ligne de chaque version : une copie du fichier est écrite à l’endroit que vous
-  choisissez (jamais dans l’Espace de travail ; un fichier existant n’est remplacé qu’après votre confirmation). Modifiez-la dans
-  votre logiciel, puis importez-la : **Nouvelle version** pour un modèle publié, **Remplacer le fichier** pour un brouillon.
-  **Consulter** ouvre le fichier conservé : pour un brouillon, ne l’enregistrez pas là, il deviendrait inutilisable.
-- **Renommer…** change le nom et la description du modèle ; le nouveau nom apparaît aussi sur les documents déjà générés.
-- **Remplacer le fichier…** (brouillon à une seule version) : le modèle est **recréé** avec le fichier corrigé — même
-  nom, même description, même méthode, métadonnées identifiantes retirées comme à tout import — les liens des champs
-  conservés (même nom, même nature) sont repris, puis l’ancien brouillon est abandonné. Le modèle recréé a un **autre
-  identifiant interne** et son origine devient « Importé » ; si l’opération s’interrompt après l’import, les deux
-  modèles restent (rien n’est perdu) et l’écran le dit. Un fichier à macros s’accepte comme à l’import (même
-  avertissement, même case). Pour un brouillon de la version 2 ou plus : **Abandonner le brouillon**, puis importez la
-  version corrigée (**Nouvelle version**).
-
-## Bibliothèque générique
-
-**Modèles de documents**, bouton **Ajouter un modèle…**, partie **Partir d’un exemple fourni** : dix modèles neutres, sans
-appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
-de la liste à « Tous les modèles » ou « Sans méthode » (badge « Bibliothèque générique » qui rappelle son
-origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
-**Retirer**, l’**Archiver** et la **Restaurer**. Rien n’est retiré automatiquement.
-
-Sept de ces dix modèles sont des **livrables** ; quatre sont décrits ici : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
-parties prenantes, contraintes et hypothèses, risques initiaux, jalons, moyens, décisions attendues, critères de
-réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget envisagé, étape en cours, prochaines
-actions), **Procès-verbal de recette** et **Bilan de projet** (objectifs, livrables, écarts, décisions, risques,
-enseignements, suites). Ils se relient par le nom : un emplacement qui porte le nom d’une donnée de la méthode
-(`nom`, `code`, `objectifs`, `date_debut`…) est relié seul ; responsable, dates, objectifs et budget n’existent que si la
-méthode a ces champs de projet, sinon le document généré indique « À compléter : … » : rien n’est inventé. Le
-bilan est prérempli par la fiche projet et par les listes d’éléments terminés et ouverts ; le reste est à rédiger. Le
-procès-verbal fournit le modèle seulement : la **décision**, les **réserves**, les **signataires** et la **date de la
-décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet de
-la rubrique **Recette**, qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
-signature électronique. La version 2 du procès-verbal ajoute la liste « Réserves » de la campagne (emplacement
-`reserves_campagne` : référence, intitulé, statut) ; une copie déjà ajoutée garde sa version.
-
-Les deux autres livrables sont le **Relevé de décisions** (liste `decisions` : référence, intitulé, décideur, date,
-statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi les décisions prises ou abandonnées) et le
-**Procès-verbal de mise en production**, calqué sur celui de recette (fenêtre, mises en production et changements, retour
-arrière prévu, réserves, visas ; la décision « go » ou « no-go », sa date et les signataires sont saisis par une personne,
-jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier. Dans la version la plus récente de chaque méthode
-fournie ou prête à l’emploi (sauf « Tableau libre »), le type « Document » porte l’objet, la version, la fenêtre, les participants,
-le retour arrière et les réserves du procès-verbal, ainsi que les rubriques du dossier d’exploitation : tout est facultatif. (Dans
-« Services et changements » et « Kanban », le service remis se remplit dans la Fiche projet.) La
-décision, sa date et les signataires n’ont pas de champ : reliez-les à **À rédiger dans le document** (voir plus bas) ou ajoutez
-ces champs dans **Studio** (sur une copie de la méthode). « Services et changements », la Méthode simple et la Méthode par phases
-ont aussi un type « Mise en production », repris dans le tableau du procès-verbal ; ailleurs, ce tableau se remplit à la main.
-
-Depuis le projet, rubrique **Documents**, **Créer un livrable (note de cadrage…)** puis **Créer ce livrable** (note de cadrage,
-relevé de décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
-associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
-choisi, publiée, puis générée **dans la même fenêtre** ; le document généré est sélectionné et **Modifier dans Project OS**
-permet de le compléter et d’enregistrer la version 2. Tant que le projet n’a aucun modèle prêt, ce bouton est le bouton bleu de
-la rubrique, et la fenêtre **Générer un document** propose **Créer une note de cadrage**. Avant de générer, si des rubriques de
-la **Fiche projet** reprises par le document sont vides, la fenêtre les nomme : **Remplir la fiche projet** ouvre la fiche, la
-section concernée (par exemple « Cadrage ») dépliée ; **Générer quand même** les laisse signalées à compléter dans le document.
-La fenêtre **Générer un document** ne s’ouvre que si la génération vous demande une saisie (signataires d’un procès-verbal à
-vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du procès-verbal de mise
-en production et du dossier d’exploitation). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
-la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
-
-**Le livrable et son jalon.** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),
-**Créer ce livrable** crée aussi, dans la rubrique **Livrables**, un élément du même nom (« Note de cadrage »), rattaché à
-l’étape en cours et relié au document (section **Éléments reliés** des deux fiches) ; s’il existe déjà un livrable ouvert du
-même nom, c’est lui qui est relié. Passer le document à **Terminé** valide le livrable, avec une trace qui nomme le document :
-le prérequis du jalon (« au moins un livrable validé ») est rempli sans rien ressaisir. Un livrable relié à plusieurs documents
-attend qu’ils soient tous terminés ; un document rouvert ne rouvre pas le livrable.
-
-**Dossier d'exploitation.** « Créer ce livrable » propose aussi le **dossier d'exploitation**, à remettre au support :
-service remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve, l'action qui la
-lève, son responsable et son échéance, pièces à remettre. Ce qui n'a pas de donnée dans le projet est « à rédiger ».
-Une fois le dossier complété et enregistré, remettez-le au support, puis inscrivez son accusé comme **visa reçu daté**
-sur la version remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du
-support comme relecteur, puis « Inscrire le visa reçu de … », avec la date du visa reçu (jamais dans le futur) et sa
-source.
-
-Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
-(les sections libres de la note de cadrage, les pièces à remettre du dossier d’exploitation, le
-responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
-vide à la génération, marqué au nom de sa section (« À rédiger : contexte »), n’est jamais rempli par une
-donnée du projet et n’est jamais comparé aux données (aucun écart) ; le compte rendu de génération nomme les **sections à
-rédiger** à part des valeurs vraiment absentes ; la notification de **Générer** et le Journal du document les comptent aussi à
-part (« 2 valeurs absentes signalées, 13 sections à rédiger »). Une liste sans type de même nom devient un **Tableau à remplir dans le
-document** : les colonnes du modèle, sans aucune ligne (« Aucun élément »). Exception : la liste « réserves suivies » du
-procès-verbal de mise en production reprend les réserves suivies du projet (référence, intitulé, statut) quand la méthode a un
-type « Réserve » ; l’action qui lève chaque réserve, son responsable et son échéance n’y sont pas encore. La décision, sa date, les signataires et les
-réserves restent saisis par une personne : un champ du document s’il existe, sinon « à rédiger ». Après **Générer**, le
-document s’ouvre **d’office** dans Project OS (le même éditeur que **Modifier dans Project OS**) : cliquez **Modifier dans
-Project OS** en tête de cet éditeur (le bouton de même nom de la barre du document revient quand l’éditeur est fermé),
-rédigez, remplissez le tableau (**Ajouter une ligne**), puis **Enregistrer comme version 2** ; les exports DOCX et PDF
-et les commentaires de la page sont ceux de tout document. **Régénérer** repart du modèle : les sections rédigées ne sont
-pas reprises (elles restent dans la version enregistrée). Le geste s’arrête encore, en nommant les emplacements, **avant
-toute écriture**, quand une donnée de même nom existe mais ne peut pas être reprise seule (plusieurs données de ce nom, une
-saisie réservée à une personne qui n’est pas un champ du document, un tableau dont une colonne ne se relie pas), ou quand
-vous avez déjà associé et commencé à relier votre propre copie du modèle : elle n’est jamais complétée par le geste,
-reliez-la vous-même dans **Modèles de documents** (une copie associée sans aucun lien, comme celle d’un geste interrompu,
-est reprise et reliée par le geste) (la liste des données y propose aussi « À rédiger dans le document » et « Tableau à remplir dans
-le document »).
-
-Le **Bilan de projet** (version 2 du catalogue) reprend aussi les **étapes et jalons** du projet : la liste **Étapes
-du projet** (une ligne par étape de la méthode : étape, statut « À venir », « En cours » ou « Passée », jalon de
-sortie, fin prévue, date de validation ; filtre « ouverts » = à venir et en cours, « terminés » = passées), l’**étape
-actuelle** et le **jalon à franchir**, et trois **nombres d’éléments** (en retard, terminés, ouverts : ceux de la
-synthèse du projet, à la date de génération ; le bilan lui-même, élément « Document » du projet, compte parmi les
-ouverts). Ces données se relient par le nom (`etape_actuelle`, `jalon_a_franchir`, `en_retard`, `termines`, `ouverts`,
-`totaux_du_budget`) ; la liste se choisit dans **Éléments listés**, « Étapes du projet » (proposée seulement si la
-méthode a des étapes ; sur une méthode sans étape, une liste reliée aux étapes est signalée comme type absent).
-Les **totaux du budget** (« Budget : prévu …, commandé …, payé … », dans la devise du budget) sont repris. Le bilan garde les chiffres du jour de sa génération (comme tout document généré). Les copies déjà ajoutées gardent leur version.
-
-**Copier…** propose aussi la destination « Bibliothèque générique de l’Espace de travail » : la copie y perd ses
-métadonnées identifiantes (ce qui ne la rend pas anonyme) et **n’a pas de méthode** : copiez-la pour lui en
-choisir une. Le champ **Afficher** de la liste, à « Bibliothèque générique de l’Espace de travail », la montre.
-
-![Copie reliée à une méthode](images/d05-bibliotheque.webp)
+La date ne peut pas être dans le futur. Les visas sont expliqués plus loin dans ce chapitre.
 
 ## Générer un document
 
-Dans le projet, rubrique **Documents**, **Générer un document**. La fenêtre demande, **en un seul formulaire**, les
-champs du document que la méthode du projet exige (marqués d’une étoile) et ceux que le modèle utilise ; les autres sont
-rangés dans « Autres informations (facultatif) », et un champ calculé n’est jamais demandé. Un champ obligatoire resté
-vide **ne désactive pas le bouton en silence** : la fenêtre reste ouverte, chaque champ à corriger dit « Ce champ est
-obligatoire. », un résumé nomme les champs et le curseur va au premier. Pour un oui/non obligatoire, répondez « Oui » ou
-« Non » (« Non » est une réponse). Si le serveur refuse malgré tout (valeur hors bornes, choix inconnu), son message
-s’affiche sous le champ et votre saisie est conservée. La régénération d’un document existant n’affiche aucun
-formulaire. Le document reçoit une référence et une **version 1**. Une valeur absente n’est **jamais inventée** : elle est signalée dans le compte rendu et marquée dans le fichier
-(« À compléter : responsable du projet », surligné en jaune dans un document texte). Remplacez ce texte par votre réponse, dans
-Project OS ou dans Word. Les documents produits avant la version 0.9.1 portent « [Valeur absente : …] » : ils se lisent et se
-complètent de la même façon. Si le modèle reprend des rubriques vides de la fiche projet, la fenêtre le dit avant la génération, avec un
-lien **Remplir la fiche projet**.
+Vous remplissez un modèle publié avec les données du projet.
 
-![Document généré](images/d02-document-genere.webp)
+1. Cliquez sur **Générer un document** et choisissez le **Modèle**.
+2. Vérifiez le **Titre du document**.
+3. Remplissez les champs demandés. Une étoile marque ceux qui sont obligatoires.
+4. Cliquez sur **Générer**.
 
-## Modifier dans Project OS (document Word généré)
+Le document reçoit une référence et une version 1. Le **Compte rendu de génération** liste ce qui manque.
+Dans un document texte, ces manques sont surlignés en jaune : remplacez-les par votre réponse.
 
-Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**, **Ajouter une colonne**), écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image flottante ou rognée, passages de polices différentes, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
+![Document généré : son statut, ses boutons et ses deux versions](images/img-document.webp)
 
-**Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
+**À savoir :**
 
-**Comparer ou fusionner deux versions** (page du document, sous la liste des versions, dès qu’un document Word a deux versions lisibles dans Project OS) : choisissez deux versions quelconques, consécutives ou non. **Comparer** montre, sans rien changer, ce qui diffère de la plus ancienne à la plus récente, bloc par bloc et ligne par ligne dans un tableau. **Fusionner ces deux versions…** les réunit à partir d’une **version commune** (par défaut celle qui précède la plus ancienne des deux ; vous pouvez en choisir une plus ancienne) : ce qu’une seule des deux versions a changé est repris, ce que les deux ont changé est un conflit que vous tranchez vous-même (**Garder la version A**, **Garder la version B**), et l’enregistrement reste grisé tant qu’un choix manque. Les passages que Project OS ne sait pas modifier (image, mise en forme particulière, révision) sont gardés tels quels ; si chacune des deux versions en ajoute, en change ou en retire un, la fusion n’est pas proposée et se fait dans l’éditeur du poste. **Enregistrer la fusion comme version N** crée une nouvelle version, notée « Fusion dans Project OS des versions A et B (version commune C) », avec le badge **Fusion des versions A et B** ; les versions existantes ne changent pas. Si une version arrive pendant la fusion, rien n’est enregistré : **Relire les versions** garde vos choix, et la fusion s’enregistre après la version arrivée, qui n’y est pas reprise et reste une version à part.
+- **Autres informations (facultatif)** contient les champs que le modèle n’utilise pas.
+- Si le modèle reprend des parties vides de la fiche projet, la fenêtre les nomme. **Remplir la fiche projet** y mène.
+- **Reprendre les valeurs d’un autre document (facultatif)** évite de ressaisir : voir « Reprendre les valeurs d’un document », plus loin.
+- **Version du modèle** paraît si plusieurs versions sont publiées. La dernière est choisie.
+- Sans modèle prêt, la fenêtre propose **Créer une note de cadrage** ou **Autre modèle fourni…**.
+- **Régénérer depuis le modèle** crée une nouvelle version avec les données du jour. Vos parties rédigées restent dans la version
+  précédente.
 
-**Document Word reçu annoté, en-tête et pied de page.** Un document Word annoté par un partenaire (commentaires de relecture, révisions suivies non acceptées) s’ouvre aussi par **Lire dans Project OS** ou **Modifier dans Project OS**, sans Word : la liste **Commentaires et révisions du fichier** donne pour chaque commentaire son auteur, sa date, le passage visé et son texte, et pour chaque révision sa nature (« Insertion », « Suppression », « Déplacement », « Mise en forme modifiée »), son auteur, sa date et le texte concerné. Sur la page du document, la section **Commentaires et révisions (version N)** donne la même liste pour la version montrée : **Lire les commentaires et révisions de la version N** la lit à la demande. Project OS ne les accepte, ne les refuse ni ne les retire : les passages qui en portent restent verrouillés, le disent, et sont gardés tels quels dans la version enregistrée ; traitez-les dans l’éditeur du poste. L’en-tête et le pied de page du document sont montrés en dessous (« [n° de page] », « [nombre de pages] ») et l’export PDF de Project OS (**Exporter en PDF…** dans l’éditeur, **PDF sans LibreOffice…** sur la ligne d’une version) les imprime sur chaque page, numéro de page compris — pour un document dont aucun passage n’est verrouillé et dont l’en-tête et le pied ne portent pas de révision, ce que l’écran dit d’avance (un fichier annoté n’est donc pas concerné) ; seuls l’en-tête et le pied « par défaut » de la dernière section sont repris, en texte, 5 lignes de 200 caractères au plus (« … » au-delà ; une image ou un logo d’en-tête n’est pas imprimé).
+### Un document par ligne d’une liste
 
-## Modifier dans Project OS (présentation ou classeur reçu)
+Vous faites d’un coup dix invitations ou vingt fiches, à partir d’un classeur (`.xlsx`, `.ods`) ou d’un fichier CSV.
+Il faut d’abord un modèle : voir « Préparer un modèle », plus bas.
 
-Une présentation PowerPoint (.pptx) ou un classeur Excel (.xlsx) reçu d’un partenaire et importé se corrige aussi sans quitter Project OS : **Modifier dans Project OS** (en haut de la page du document) ou **Lire dans Project OS** (sur la ligne d’une version). Un bandeau dit d’abord, avant toute saisie, ce qui ne se modifie pas ici ou n’est pas gardé : la disposition n’est pas recalculée (un texte plus long peut déborder de sa zone), les marques de vérification orthographique des paragraphes réécrits sont retirées, le texte hérité du masque ne se modifie pas ; pour un classeur, les résultats des formules ne sont recalculés qu’à l’ouverture dans Excel ou LibreOffice Calc, les listes de validation ne sont pas contrôlées et les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs).
+1. Dans le modèle, donnez aux champs le nom des colonnes, par exemple `{{Nom}}`. Pour « Code postal », écrivez `{{Code_postal}}`.
+2. Sur la fiche du modèle, cliquez sur **Remplir les autres champs depuis une liste**, enregistrez les liens, puis publiez.
+3. Dans le projet, cliquez sur **Autres gestes**, puis **Générer depuis une liste…**.
+4. Choisissez le **Modèle**, la **Liste (classeur ou CSV)** et, s’il y en a plusieurs, la **Feuille**.
+5. Choisissez la colonne du **Titre de chaque document** et relisez les premières lignes.
+6. Cliquez sur **Générer 12 documents**. Le bouton dit le nombre.
 
-Les notes de l’orateur se corrigent ici, sous chaque diapositive ; le titre de chaque diapositive apparaît comme «
-Titre de la diapositive ».
+**À savoir :**
 
-Un diaporama diffusé depuis un point d’avancement se corrige ici comme une présentation reçue : titres, puces et cellules de tableau
-sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édition rattachée au point reste celle qui a été diffusée. Les notes de l’orateur se corrigent ici, sous chaque diapositive ; le titre de chaque diapositive apparaît comme « Titre de la diapositive ».
+- La fenêtre dit quelle colonne remplit quel champ, et quelles colonnes ne servent pas.
+- Chaque document s’appelle comme le modèle, suivi de la valeur de la colonne choisie.
+- Les autres champs demandés dans la fenêtre valent pour tous les documents.
+- Une cellule vide est signalée dans le document. Si le champ est aussi relié au projet, la donnée du projet est gardée.
+- Une liste a 500 lignes au plus. Tous les documents sont créés, ou aucun.
 
-- **Présentation** : chaque diapositive (une diapositive masquée est signalée) montre son titre, ses paragraphes, les cellules de ses tableaux et les notes de l’orateur. Un paragraphe dont les passages n’ont pas tous la même mise en forme, un champ (numéro de diapositive, date) ou une cellule couverte par une fusion est montré « verrouillé » avec son motif et gardé tel quel ; masques, dispositions, thème, graphiques, SmartArt et images ne changent jamais.
-- **Ordre des diapositives** : en modification, chaque diapositive porte **Monter**, **Descendre**, **Dupliquer** et **Retirer**. La copie se place juste après son original, avec ses notes de l’orateur ; son texte se corrige après l’enregistrement. Une diapositive retirée est listée sous les autres et **Remettre (à la fin)** la reprend tant que rien n’est enregistré ; une présentation garde au moins une diapositive. Une diapositive qui porte une partie que Project OS ne sait pas recopier sans perte (graphique, SmartArt, vidéo ou son, média lié, contrôle, objet incorporé, commentaires, partie inconnue) est montrée « verrouillée pour la duplication » avec son motif : elle se déplace et se retire comme les autres. À l’enregistrement, tout suit : liste des diapositives, notes, sections (une diapositive se déplace à l’intérieur de sa section), diaporamas personnalisés ; une image que seule la diapositive retirée portait est retirée avec elle. Une diapositive encore visée par un lien d’une autre diapositive ne se retire pas (le motif est dit). Les renvois écrits dans le texte (« voir la diapositive 3 ») ne sont pas mis à jour.
-- **Classeur** : chaque feuille est une grille, nombres et dates écrits à la française (1 234,5 ; 15/03/2026). Une cellule calculée (formule), une cellule masquée par une fusion, l’en-tête d’un tableau Excel, un texte mis en forme par passages, une valeur VRAI/FAUX ou d’erreur, un nombre affiché en pourcentage ou en fraction restent verrouillés, avec leur motif dans la liste **cellules verrouillées** ; une feuille protégée, masquée ou de graphique n’est pas modifiable ici ; une saisie qui commence par un zéro (« 01234 ») reste du texte, et un nombre s’écrit avec une virgule (« 12,5 », jamais « 12.5 »).
+## Préparer un modèle
 
-**Enregistrer comme version N** crée une nouvelle version (.pptx ou .xlsx) ; la version reçue reste intacte, à l’octet, et seules les parties touchées du fichier sont réécrites. Une version plus récente arrivée entre-temps, ou une copie de travail modifiée dans l’éditeur du poste, fait refuser l’enregistrement comme pour un document Word : votre brouillon reste à l’écran et **Enregistrer mon brouillon comme version N+1** le reprend (**Comparer et fusionner** est réservé au document Word). Une présentation ou un classeur avec macros (.pptm, .xlsm), un modèle (.potx, .xltx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici : le motif est dit et **Ouvrir pour modifier** reste le chemin.
+Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa méthode.
 
-**Exporter une copie (.xlsx)…** (l’extension est celle de la version : .docx, .pptx, .pdf…), sur la ligne d’une version, écrit une copie à l’identique de cette version à l’emplacement choisi, pour un destinataire, sans programme tiers ; seule une présentation générée sort sans ses repères invisibles. Le bloc **Commentaires** de la page du document est le fil de la fiche : un commentaire peut y être rattaché à une version (« À propos de la version N : … »).
+1. Ajoutez un modèle, fourni ou à vous.
+2. Reliez ses champs aux données de la méthode.
+3. Relisez l’aperçu, puis publiez.
+
+### Essayer avec un exemple
+
+Tant qu’aucun modèle n’est prêt, la rubrique **Documents** du projet propose **Ajouter le modèle d’exemple**.
+Ce « Tableau de suivi (exemple) » est déjà relié et publié. Il liste les actions avec leur responsable, leur échéance et leur statut.
+La fenêtre **Générer un document** s’ouvre ensuite : il ne reste qu’à générer.
+
+**À savoir :** avec la **Méthode vierge**, l’exemple n’est pas proposé, car ses actions n’ont pas de responsable.
+
+### Partir d’un modèle fourni
+
+1. Dans **Modèles de documents**, cliquez sur **Ajouter un modèle…**.
+2. Sous **Partir d’un exemple fourni**, regardez un modèle avec **Aperçu**.
+3. Cliquez sur **Ajouter à mes modèles**. Vous obtenez une copie à vous, sans méthode.
+4. Sous **Méthode du modèle**, désignez la méthode et cliquez sur **Choisir la méthode**. Reliez ensuite ses champs.
+
+| Modèle fourni | À quoi il sert |
+|---|---|
+| Note | Un texte court : objet et contenu |
+| Compte rendu | Un texte suivi d’une liste d’éléments |
+| Tableau de suivi | Une liste avec responsable, échéance et statut |
+| Note de cadrage | Lancer un projet |
+| Fiche projet | Présenter le projet : dates, objectifs, budget envisagé, étape en cours, prochaines actions |
+| Procès-verbal de recette | Conclure une campagne de recette |
+| Bilan de projet | Clore un projet : objectifs, étapes, écarts, budget, enseignements |
+| Relevé de décisions | Lister les décisions |
+| Procès-verbal de mise en production | Tracer une mise en production et la décision prise |
+| Dossier d’exploitation | Remettre un service au support |
+
+**À savoir :**
+
+- Le procès-verbal de recette se crée depuis la rubrique **Recette** : voir
+  [Étapes, jalons, changements et clôture](05-phases-jalons.md).
+- Le bilan reprend les étapes, le budget et le nombre d’éléments en retard, terminés et ouverts. Il garde les chiffres du jour où vous
+  le générez.
+- Pour un relevé complet, gardez le filtre **Tous** sur la liste des décisions.
+
+### Importer votre propre modèle
+
+Dans Word ou LibreOffice, écrivez le nom d’un champ entre doubles accolades là où une donnée doit venir, par exemple `Projet : {{projet}}`.
+Pour une liste, écrivez `{{actions.titre}}` et `{{actions.echeance}}` dans une ligne de tableau : elle se répète pour chaque action.
+
+1. Dans **Modèles de documents**, cliquez sur **Ajouter un modèle…**, puis **Importer un modèle…**.
+2. Choisissez le fichier et vérifiez le **Nom du modèle**.
+3. Choisissez la **Méthode** et le **Type de document**, ou laissez ce choix pour plus tard.
+4. Cliquez sur **Importer**.
+
+**À savoir :**
+
+- Les fichiers Word, Excel, PowerPoint et LibreOffice sont acceptés. La fenêtre donne la liste exacte.
+- Un nom de champ commence par une lettre. Il contient des lettres, des chiffres et « _ », sans espace ni tiret.
+- « Échéance » et « echeance » sont deux champs différents.
+- La case **Retirer les métadonnées identifiantes** enlève l’auteur et la société cachés dans le fichier. Relisez quand même le texte,
+  les noms et les logos avant de partager le modèle.
+- Un fichier qui contient des macros ou des objets incorporés est signalé, et l’import demande votre accord. Project OS n’exécute
+  jamais une macro.
+- Sous **Destination**, gardez « Modèle privé », ou choisissez la bibliothèque de l’Espace de travail, décrite plus bas.
+
+### Montrer une partie selon le cas
+
+Une partie du modèle peut ne paraître que si une donnée est remplie. Écrivez chaque condition seule sur sa ligne :
+
+| Ligne du modèle | Effet |
+|---|---|
+| `{{si budget}}` | La suite paraît si le budget est rempli |
+| `Le budget prévu est de {{budget}}.` | Le texte de la partie |
+| `{{sinon}}` | La suite paraît dans le cas contraire (facultatif) |
+| `Le budget reste à chiffrer.` | L’autre texte |
+| `{{fin si}}` | La fin de la partie |
+
+Trois autres conditions sont possibles :
+
+- `{{si pas budget}}` : la donnée est vide, ou vaut « Non ».
+- `{{si statut = Validée}}` ou `{{si statut ≠ Validée}}` : le texte est le même, ou non. Les accents et les majuscules ne comptent pas.
+- `{{si risques.titre}}` : la liste des risques a au moins une ligne.
+
+**À savoir :**
+
+- Les conditions marchent dans un document Word ou `.odt`. Elles ne marchent pas dans un classeur, une présentation ou un fichier `.rtf`.
+- La donnée d’une condition se relie comme les autres champs. Une partie peut en contenir une autre.
+- Dans un tableau, mettez la condition seule dans sa propre ligne. Dans LibreOffice, ne la mettez pas dans une liste à puces.
+- La ligne d’une condition ne porte ni image, ni note, ni saut de page.
+- Une condition mal écrite est signalée à l’import et empêche la publication.
+- Après la génération, le compte rendu nomme les parties qui ne sont pas montrées.
+
+### Relier les champs aux données
+
+Ouvrez le modèle : **Champs à remplir** montre chaque champ avec la donnée qui le remplit.
+
+1. Cliquez sur **Relier automatiquement les champs de même nom**. Un résumé dit ce qui reste à relier.
+2. Pour chaque champ restant, choisissez une donnée, par exemple « Projet — Nom ».
+3. Pour une liste, choisissez les éléments, un **Filtre** si besoin, puis la donnée de chaque colonne.
+4. Cliquez sur **Enregistrer les liens**.
+
+![Chaque champ du modèle et la donnée qui le remplit](images/img-modele-champs.webp)
+
+Si aucune donnée ne convient, trois choix sont possibles :
+
+| Choix | Effet |
+|---|---|
+| « À rédiger dans le document » | La partie reste à écrire dans chaque document |
+| « Tableau à remplir dans le document » | Le tableau garde ses colonnes, sans ligne |
+| « Colonne de la liste (Générer depuis une liste) » | La valeur vient de votre classeur |
+
+**À savoir :**
+
+- Le lien automatique ne remplace jamais un choix déjà fait. Rien n’est gardé tant que vous n’enregistrez pas les liens.
+- Si plusieurs données portent le même nom, le résumé les cite et vous choisissez.
+- Si la méthode a des étapes, la liste « Étapes du projet » donne chaque étape, son jalon et ses dates.
+- Le lien automatique ignore les accents et les majuscules. Une liste se relie toujours à la main.
+
+### Vérifier les champs du document
+
+Le cadre **Champs du document** montre les champs du type de document : type, valeurs permises, obligatoire ou non, utilisé ou non.
+Il ne sert qu’à lire. Pour les changer, cliquez sur **Régler ces champs dans Méthodes** et suivez la marche écrite dans le cadre.
+
+- **Méthode à vous** : créez une nouvelle version, modifiez le type, publiez, puis passez vos projets à cette version.
+- **Méthode fournie** : copiez-la, modifiez la copie, publiez-la, puis passez vos projets à la copie. Copiez aussi les modèles vers elle
+  et reliez de nouveau leurs champs.
+
+Si une nouvelle version de la méthode renomme ou supprime un champ utilisé, l’écran vous montre l’effet avant la publication.
+Il le montre aussi avant le changement de version d’un projet.
+
+### Publier
+
+1. Sous **Données de l’aperçu**, gardez les données d’exemple ou choisissez un projet, puis relisez le texte.
+2. Cliquez sur **Publier la version 1**.
+
+Le modèle est maintenant proposé dans les projets de sa méthode. Une version publiée ne change plus : pour la corriger, importez une
+nouvelle version.
+
+## Gérer vos modèles
+
+Dans **Modèles de documents**, le champ **Afficher** choisit les modèles montrés : « Tous les modèles », « Sans méthode »,
+« Avec une méthode »… Cochez **Afficher les modèles archivés** pour les revoir.
+
+![Modèles de documents : la liste et la fiche du modèle choisi](images/img-bibliotheque.webp)
+
+### Corriger le fichier d’un modèle
+
+1. Sur la ligne de la version, cliquez sur **Récupérer le fichier…** et choisissez où l’écrire, hors de l’Espace de travail.
+2. Modifiez cette copie dans votre logiciel et enregistrez-la.
+3. Importez-la, selon l’état du modèle :
+
+| Le modèle est… | Faites |
+|---|---|
+| Publié | Choisissez le fichier sous **Nouvelle version**, puis publiez de nouveau |
+| En brouillon, version 1 | **Remplacer le fichier…** |
+| En brouillon, version 2 ou suivante | **Abandonner le brouillon**, puis **Nouvelle version** |
+
+Sous **Nouvelle version**, le fichier doit avoir le même format que l’ancien : un `.docx` pour un `.docx`.
+Les liens des champs qui gardent leur nom sont repris.
+
+**À savoir :** **Consulter** ouvre le fichier gardé par Project OS. N’y enregistrez rien : travaillez toujours sur la copie récupérée.
+
+### Renommer, copier, archiver, supprimer
+
+- **Renommer…** change le nom et la description. Le nouveau nom paraît aussi sur les documents déjà générés.
+- **Copier…** crée un modèle séparé : même méthode, autre méthode ou sans méthode. Avec la même méthode, les liens sont repris.
+- **Retirer la méthode** est possible tant que le modèle n’a jamais été publié.
+- **Archiver** retire le modèle des choix. **Restaurer** le remet.
+- **Supprimer ce modèle…** efface un modèle jamais publié, après confirmation.
+
+### La bibliothèque de l’Espace de travail
+
+Vous y gardez des modèles neutres, prêts à copier pour n’importe quelle méthode.
+
+- **Copier…** propose aussi la destination « Bibliothèque générique de l’Espace de travail ». La copie perd sa méthode et ses métadonnées
+  identifiantes.
+- Pour la retrouver, réglez le champ **Afficher** de la liste, à « Bibliothèque générique de l’Espace de travail ».
+- Pour l’utiliser, copiez-la, puis choisissez une méthode pour la copie.
+
+## Modèle de compte rendu de réunion
+
+Vos comptes rendus publiés peuvent prendre la présentation de votre organisation.
+
+1. Dans **Modèles de documents**, cliquez sur **Ajouter un modèle…**.
+2. Sous **Compte rendu de réunion**, cliquez sur **Ajouter le modèle neutre de compte rendu** ou sur
+   **Importer un modèle de compte rendu…**.
+3. Pour un modèle importé, reliez les champs aux données de la réunion, puis enregistrez les liens. Le modèle neutre est déjà relié.
+4. Relisez l’aperçu sur une réunion dont le compte rendu est publié.
+5. Publiez le modèle.
+
+Les données proposées viennent de la réunion et de son compte rendu :
+
+- la référence, l’objet, la date, le statut, le type et les participants ;
+- les sections, sous forme de liste ;
+- le numéro de version, la date et l’auteur de la publication, le motif de la correction ;
+- le nom et le code du projet.
+
+**À savoir :**
+
+- Le fichier est un document Word (`.docx`) ou OpenDocument (`.odt`), sans macros.
+- Vous avez déjà un modèle sans méthode ? Sur sa fiche, **Utiliser comme modèle de compte rendu de réunion** en fait un modèle de compte
+  rendu.
+- Ce modèle n’a pas de méthode et ne reprend jamais un élément du projet, comme une action ou un risque.
+- L’export utilise la dernière version publiée du modèle, jamais un brouillon.
+
+Pour l’utiliser, voir [Exporter un compte rendu publié](09-reunions-enregistrements.md).
+
+## Le type « Document » des méthodes fournies
+
+Ses champs sont tous facultatifs : rédacteur, échéance, description, puis ceux du procès-verbal de mise en production et du dossier
+d’exploitation.
+
+| Méthode | Statuts d’un document |
+|---|---|
+| Méthode simple, Méthode par phases, Méthode vierge | « En cours », puis « Terminé » |
+| Méthodes prêtes à l’emploi | « En rédaction », « À valider », puis « Validé » ou « Fourni » ; ou « Abandonné » |
+
+Pour d’autres champs ou un autre circuit de validation, adaptez une méthode dans le Studio : voir [Méthodes et Studio](03-methodes-studio.md).
+
+## Ranger et retrouver les documents
+
+Dans la rubrique **Documents**, la liste se cherche, se trie, se filtre et se range en dossiers.
+
+| Pour | Utilisez |
+|---|---|
+| Trouver un document | **Rechercher (titre, statut, texte)**, qui lit aussi la référence et le texte de la dernière version |
+| Changer l’ordre | **Trier par** : modifiés récemment, titre, référence ou statut |
+| Ne voir qu’un statut | **Statut** ; **Visas attendus** montre les documents qui attendent un visa |
+| Revoir les anciens | **Afficher les documents archivés** |
+
+Une recherche ou un filtre donne une seule liste. Chaque ligne dit alors dans quel dossier est le document.
+**Trier par** apparaît à partir de deux documents. **Statut** apparaît à partir de deux statuts différents, ou dès qu’un visa est attendu.
+
+![Documents d’un projet rangés en trois dossiers, avec leurs statuts](images/img-documents.webp)
+
+### Créer un dossier et y ranger un document
+
+1. Dans **Autres gestes**, choisissez **Nouveau dossier…**.
+2. Donnez son nom, puis cliquez sur **Créer le dossier**.
+3. Glissez un document sur le dossier. Vous pouvez aussi ouvrir le document et cliquer sur **Ranger dans un dossier…**, sous le titre.
+
+Le bouton « … » d’un dossier permet d’y écrire une page, d’y créer un dossier, de le renommer, de le déplacer ou de le supprimer.
+
+**À savoir :**
+
+- Pour sortir un document de son dossier, glissez-le sur la zone qui apparaît sous la liste.
+  Ou ouvrez-le, cliquez sur **Dossier : …** sous son titre, choisissez **Aucun dossier**, puis cliquez sur **Ranger**.
+- Supprimer un dossier ne supprime aucun document : son contenu remonte d’un niveau.
+- Les dossiers s’emboîtent sur six niveaux au plus.
+- Ces dossiers n’existent que dans Project OS. Les fichiers ne bougent pas sur le disque.
+
+### Relier deux documents
+
+Ouvrez un document. Dans **Documents liés**, cliquez sur **Lier un document…** et choisissez l’autre document.
+Le lien se voit des deux côtés : « Ce document cite » et « Cité par ». **Retirer** enlève le lien, jamais le document.
+
+## Modifier un document Word dans Project OS
+
+Vous corrigez un fichier `.docx` sans ouvrir Word. Chaque enregistrement crée une nouvelle version, et les anciennes ne changent pas.
+
+1. Ouvrez le document, puis cliquez sur **Modifier dans Project OS**. La dernière version s’affiche plus bas, en lecture.
+2. Cliquez de nouveau sur **Modifier dans Project OS**, au-dessus du texte.
+3. Écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**.
+4. Dans un tableau, utilisez **Ajouter une ligne** ou **Ajouter une colonne**.
+5. Complétez les champs vides. Project OS ne remplit jamais à votre place une décision, une date ou un signataire.
+6. Ajoutez au besoin une note, puis cliquez sur **Enregistrer comme version 2**.
+
+Ce que vous pouvez rencontrer dans la page :
+
+| À l’écran | Ce que cela veut dire |
+|---|---|
+| « Paragraphe 3 (à rédiger) » | Une section qui attend votre texte |
+| « reliée à la donnée » | Une valeur qui vient du projet |
+| « Passage verrouillé » | Un passage que Project OS ne sait pas réécrire sans perte. Il est gardé tel quel, et le motif est écrit |
+
+Pendant la saisie, **Mettre à jour depuis les données** reprend les valeurs du projet qui ont changé. Votre texte n’est pas touché.
+
+**À savoir :**
+
+- **Lire dans Project OS**, sur la ligne d’une version, la relit sans la modifier. **Comparer avec la version 1** y montre ce qui a changé.
+- Un passage est verrouillé, par exemple, par des cellules fusionnées, une image flottante ou plusieurs polices dans un paragraphe.
+- **Fermer sans enregistrer** abandonne votre saisie.
+- Un visa reste sur la version où il a été donné.
+
+### Si une autre version arrive pendant que vous écrivez
+
+Rien n’est enregistré et votre brouillon reste à l’écran. Vous choisissez la suite :
+
+| Bouton | Effet |
+|---|---|
+| **Voir la version 5** | Montre la version arrivée, sans la modifier |
+| **Comparer et fusionner** | Met votre brouillon et la version arrivée côte à côte |
+| **Enregistrer mon brouillon comme version 6** | Enregistre votre texte seul, sans reprendre la version 5 |
+| **Abandonner mon brouillon** | Efface votre saisie |
+
+Dans la fusion, ce qui n’a changé que d’un côté est repris. Pour le reste, choisissez **Garder mon brouillon** ou **Garder la version 5**.
+Si chacun a ajouté un texte au même endroit, vous pouvez aussi garder les deux.
+Cliquez ensuite sur **Enregistrer la fusion comme version 6**. **Revenir à mon brouillon** quitte la fusion.
+
+Vous avez changé ce document dans Word pendant ce temps ? Ce changement devient d’abord une version, puis le même choix s’affiche.
+
+### Comparer ou fusionner deux versions
+
+Cette partie est sous la liste des versions, dès qu’un document Word en a deux.
+
+1. Choisissez la **Première version** et la **Seconde version**.
+2. **Comparer** montre les différences, sans rien changer.
+3. Pour les réunir, vérifiez la **Version commune** : la version dont les deux sont parties. Project OS en propose une.
+4. Cliquez sur **Fusionner ces deux versions…**.
+5. Là où les deux versions ont changé, choisissez laquelle garder.
+6. Cliquez sur **Enregistrer la fusion comme version 4**. Le bouton reste grisé tant qu’un choix manque.
+
+**À savoir :**
+
+- La version commune est toujours plus ancienne que les deux autres. Les versions 1 et 2 se comparent donc, mais ne se fusionnent pas.
+- La nouvelle version porte le badge « Fusion des versions 2 et 3 ». Les autres versions ne changent pas.
+- Une version arrive entre-temps ? **Relire les versions (vos choix sont gardés)** reprend la fusion, sans y ajouter cette version.
+- Si un passage verrouillé a changé dans chacune des deux versions, faites la fusion dans Word ou LibreOffice.
+
+### Commentaires, révisions, en-tête et pied de page
+
+Un document Word annoté s’ouvre aussi dans Project OS. La liste des commentaires et des révisions s’affiche au-dessus du texte.
+
+- Chaque ligne donne l’auteur, la date, le passage et le texte.
+- Pour la lire sans ouvrir le document, cliquez sur **Lire les commentaires et révisions de la version 2**, sous la liste des versions.
+- Project OS n’accepte et ne refuse aucune révision. Faites-le dans Word ou LibreOffice.
+- Un passage annoté reste verrouillé et il est gardé tel quel.
+- L’en-tête et le pied de page suivent cette liste. Le PDF fait par Project OS les reprend en texte, avec les numéros de page, sans logo.
+
+## Modifier une présentation ou un classeur
+
+**Modifier dans Project OS** corrige aussi une présentation `.pptx` ou un classeur `.xlsx`, même reçu d’un partenaire.
+Comme pour Word, cliquez une première fois pour lire le fichier, puis une seconde pour le modifier.
+Un bandeau dit ce qui ne se modifie pas ici. Si une autre version arrive, vous avez les mêmes choix que pour Word, sauf la fusion.
+
+### Une présentation
+
+- Corrigez les titres, les paragraphes, les tableaux et les notes de l’orateur.
+- **Monter** et **Descendre** changent l’ordre des diapositives.
+- **Dupliquer** place la copie juste après l’original, avec ses notes. Enregistrez avant de corriger le texte de la copie.
+- **Retirer** met la diapositive en bas de la page. **Remettre (à la fin)** la reprend tant que vous n’avez pas enregistré.
+
+**À savoir :**
+
+- Un texte plus long peut déborder de son cadre : la mise en page n’est pas recalculée.
+- Un paragraphe est verrouillé s’il mélange plusieurs mises en forme, ou s’il contient un numéro de diapositive ou une date automatique.
+- Une valeur écrite par un modèle est verrouillée aussi : changez-la dans PowerPoint.
+- Le thème, les masques, les graphiques, les SmartArt et les images ne changent pas.
+- Une diapositive avec un graphique, une vidéo ou des commentaires se déplace et se retire, mais ne se duplique pas.
+- Une diapositive ne sort pas de sa section. Si une autre diapositive pointe vers elle par un lien, elle ne se retire pas.
+- Un texte comme « voir la diapositive 3 » n’est pas mis à jour.
+- Un diaporama diffusé depuis un point d’avancement se corrige de même. Le point garde l’édition qui a été diffusée.
+
+### Un classeur
+
+- Chaque feuille est une grille : cliquez dans une cellule et changez sa valeur.
+- Écrivez les nombres avec une virgule (12,5) et les dates comme 15/03/2026.
+- La liste des cellules verrouillées, sous la grille, donne le motif de chacune.
+
+Ces cellules restent verrouillées :
+
+- les formules, les valeurs d’erreur et VRAI ou FAUX ;
+- les en-têtes de tableau et les cellules cachées par une fusion ;
+- les textes à plusieurs mises en forme ;
+- les pourcentages, les fractions et les dates avec une heure.
+
+**À savoir :**
+
+- Les formules se recalculent quand vous ouvrez le fichier dans Excel ou LibreOffice Calc.
+- Les listes de validation ne sont pas contrôlées, et les monnaies s’affichent sans leur symbole.
+- Dans une cellule vide ou de texte, « 01234 » garde son zéro.
+- Une feuille protégée, masquée ou de graphique ne se modifie pas ici. De même au-delà de 2 000 lignes ou de 30 colonnes.
+
+### Les fichiers à modifier ailleurs
+
+Pour ces fichiers, utilisez **Ouvrir pour modifier** :
+
+- un fichier avec macros : `.docm`, `.pptm`, `.xlsm` ;
+- un modèle Office ou un diaporama : `.dotx`, `.potx`, `.xltx`, `.ppsx` ;
+- un fichier d’un autre format, comme `.odt`, `.ods` ou `.rtf` ;
+- un fichier de plus de 16 Mio.
 
 ## Modifier avec l’éditeur du poste
 
-**Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
-l’application détecte la modification et crée une **nouvelle version** « Modifiée hors application » (sinon :
-**Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une copie en lecture seule de cette ancienne version, retirée à la fermeture de l’Espace de travail. Les
-versions ne sont jamais remplacées.
+Vous modifiez le document dans Word, Excel, PowerPoint ou LibreOffice, et Project OS en garde chaque version.
 
-- Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
-  bougé n’est pas relue. **Vérifier les fichiers modifiés** relit chaque copie en entier ; sans nouvelle version, le
-  message le dit et rappelle qu’une copie encore ouverte ou verrouillée dans l’éditeur n’a pas pu être relue.
-- Un document que le relevé ne peut pas enregistrer (copie OneNote refusée par le lecteur ou illisible, copie OneNote
-  qui a grossi pendant le relevé) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
-- Il n’y a pas de taille maximale d’un document : au-delà de 50 Mo, le fichier est enregistré
-  en entier, mais son texte n’est pas indexé et son aperçu est indisponible (« trop gros pour le lecteur »). Si le disque
-  de l’Espace de travail est plein, rien n’est remplacé et le message le dit. Un fichier OneNote de plus de 16 Mio est accepté de
-  même, sans passer par le lecteur OneNote : texte non indexé, aperçu indisponible, et sa version porte la mention
-  « texte non extrait : fichier trop gros pour le lecteur ».
+1. Sur la page du document, cliquez sur **Ouvrir pour modifier**.
+2. Modifiez le fichier, enregistrez-le et fermez-le.
+3. Revenez dans Project OS. Une nouvelle version « Modifiée hors application » est créée.
+
+Rien n’apparaît ? Cliquez sur **Vérifier les fichiers modifiés**, au-dessus de la liste. Un fichier encore ouvert ne peut pas être relu.
+
+**À savoir :**
+
+- Vous avez reçu une version corrigée par un partenaire ? **Importer une version…** l’ajoute à la suite, si elle a la même extension.
+- **Consulter**, sur la ligne d’une version, ouvre une copie en lecture seule.
+- Pour certains fichiers, comme une page web ou une archive `.rar`, le bouton est **Afficher dans le dossier**. Project OS ne les ouvre pas.
+- Si le document contient des macros ou des liens, Project OS vous prévient avant de l’ouvrir. Continuez seulement si vous connaissez sa source.
+- Un document n’a pas de taille maximale. Au-delà de 50 Mo (16 Mio pour OneNote), son texte n’est ni cherché ni aperçu.
+- Un document archivé, ou d’un projet clôturé, ne reçoit plus de version.
+
+## Quand deux personnes modifient le même document
+
+Les deux versions sont gardées, et l’une d’elles est marquée **à part**. Pour un document Word, **Comparer et fusionner la version 4**
+réunit les deux textes. **Garder la version 5** règle la question sans rien effacer.
+La mention **fichier en chemin** dit que le fichier d’un collègue n’est pas encore arrivé. Voir le [chapitre 17](17-equipe.md).
 
 ## Voir un document dans l’application
 
-Dans la page d’un document, **Voir dans l’application** (en haut, pour la dernière version) ou **Voir** (sur la ligne
-d’une version) ouvre un panneau « Visionneuse » sous la barre d’outils : vous lisez le fichier sans quitter Project OS ni
-ouvrir PowerPoint, Word ou Excel. **Fermer la visionneuse** le referme ; un seul fichier est ouvert à la fois, et changer
-de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Modifier dans Project OS** (document Word généré, présentation ou classeur reçu) ou
-**Ouvrir pour modifier** (l’éditeur du poste).
+**Voir dans l’application** montre la dernière version sans ouvrir Word, Excel ou PowerPoint. **Voir**, sur la ligne d’une version, montre
+celle-là. **Fermer la visionneuse** referme le cadre.
 
-- **PDF** : les pages se feuillettent avec **Page précédente** et **Page suivante**, par la colonne de vignettes, par
-  **Aller à la page** ou au clavier (flèches gauche et droite, Page haut et Page bas, Début, Fin, quand le panneau a le
-  focus). Un PDF protégé par un mot de passe n’est pas affiché : le message dit de l’ouvrir dans votre lecteur de PDF.
-- **Images** (PNG, JPEG, GIF, WebP) : l’image est ajustée à la fenêtre ; **Taille réelle** puis **Ajuster à la fenêtre**.
-  Les autres formats d’image (SVG, BMP, TIFF, HEIC) ne sont pas lus.
-- **Présentations, textes, classeurs et dessins** (par exemple `.pptx`, `.docx`, `.xlsx`, `.odt`, `.ods`, `.odp`,
-  `.odg`) : le fichier est converti en pages par **LibreOffice** s’il est installé, sinon (sous Windows) par **Word, Excel ou
-  PowerPoint** du poste, puis montré comme un PDF. Pour une présentation, les
-  notes de l’orateur d’un `.pptx` s’affichent sous la diapositive. La première conversion peut prendre quelques secondes
-  (mesure sur le poste de développement : environ 3 secondes pour un document Word d’une page, démarrage à froid compris) ;
-  rien n’est gardé ensuite, rouvrir convertit de nouveau.
-- **LibreOffice** est un logiciel libre et gratuit, **installé à part** : Project OS ne l’installe pas et ne l’ouvre jamais
-  de lui-même. Sans lui ni Word, Excel ou PowerPoint, la visionneuse l’écrit simplement — « Pour voir ce fichier dans l’application, installez
-  LibreOffice (gratuit). » — avec la marche à suivre en quatre pas ; l’adresse de téléchargement s’affiche **en texte à
-  copier** (aucun lien ne s’ouvre). Après l’installation, **Vérifier de nouveau** reprend l’affichage, sans fermer
-  Project OS. Les PDF et les images s’affichent sans LibreOffice. Le même texte d’aide figure dans « Formats pris en
-  charge » et dans le bandeau d’erreur des diapositives de la séance.
-- **Si ça ne s’affiche pas** : chaque échec donne une phrase et la suite possible. Les secours restent : **Ouvrir dans
-  l’éditeur du poste**, **Aperçu du texte** (texte seul), **Aperçu fidèle (PDF)** et **Exporter en PDF…**. Un fichier plus
-  gros que la capacité de l’outil de lecture (50 Mo) n’est pas affiché ; le document reste conservé en entier. Une version
-  dont le fichier a été altéré sur le disque n’a pas de bouton **Voir** actif.
-- **Copie de travail modifiée** : la visionneuse montre la version enregistrée et le dit (« Vous voyez la version N
-  enregistrée… ») ; les modifications non enregistrées de votre copie ne sont pas montrées.
+| Fichier | Ce que vous voyez |
+|---|---|
+| PDF | Les pages, avec vignettes et **Aller à la page**. Les flèches du clavier tournent les pages |
+| Image PNG, JPEG, GIF ou WebP | L’image ajustée à la fenêtre, ou en **Taille réelle** |
+| Word, Excel, PowerPoint, OpenDocument | Le fichier converti en pages, avec les notes de l’orateur d’un `.pptx` |
+| Dessin Visio, Publisher ou Draw | Le dessin converti en pages, seulement avec LibreOffice |
 
-**Limites** : quand LibreOffice est installé, l’affichage est
-le sien, pas celui de PowerPoint, Word ou Excel (polices remplacées, graphiques et SmartArt possiblement différents ;
-ni animations, ni transitions, ni vidéos ; un classeur est montré tel qu’il s’imprime). Un
-LibreOffice installé hors des dossiers habituels n’est pas trouvé. Il n’y a pas de visionneuse pour un invité de réunion.
+Un courriel enregistré se lit avec **Aperçu du texte**, sur la ligne de la version. Un fichier `.txt`, `.md` ou `.csv` se lit dans le
+logiciel du poste : **Ouvrir pour modifier**.
+
+### Si l’écran demande LibreOffice
+
+Les fichiers convertis en pages demandent LibreOffice, un logiciel gratuit à installer à part.
+Sous Windows, Word, Excel et PowerPoint conviennent aussi, sauf pour les dessins.
+
+1. Suivez les étapes affichées. L’adresse de téléchargement est un texte à copier.
+2. Gardez le dossier d’installation proposé : ailleurs, LibreOffice n’est pas trouvé.
+3. Revenez dans Project OS et cliquez sur **Vérifier de nouveau**.
+
+**À savoir :**
+
+- La visionneuse montre la version enregistrée, pas ce que vous êtes en train de changer dans Word.
+- L’affichage peut différer de l’original : polices, graphiques. Les animations et les vidéos ne sont pas jouées.
+- Un classeur s’affiche comme il s’imprime. La conversion peut prendre quelques secondes.
+- Un PDF avec mot de passe, une image SVG, BMP, TIFF ou HEIC et un fichier de plus de 50 Mo ne s’affichent pas.
+- Si rien ne s’affiche, essayez **Ouvrir dans l’éditeur du poste** ou **Aperçu du texte**.
+
+## Donner une copie à quelqu’un
+
+Les boutons sont sur la ligne de chaque version. Une copie exportée ne crée jamais de nouvelle version.
+
+| Bouton | Ce que vous obtenez |
+|---|---|
+| **Exporter une copie (.docx)…** | Le même fichier, à l’endroit choisi. L’extension est celle du document |
+| **Exporter en PDF…** | Un PDF fait par LibreOffice ou par le logiciel Office du poste |
+| **PDF sans LibreOffice…** | Un PDF d’un document Word, fait par Project OS seul |
+| **Aperçu fidèle (PDF)** | Un PDF prêt à relire, montré dans son dossier |
+| **Exporter dans un autre format…** | Un ancien format, comme `.doc`, `.xls` ou `.ppt`. LibreOffice ou Office est nécessaire |
+| **Exporter l’original (.doc)…** | Le fichier d’origine, si l’ajout l’a converti |
+| **Exporter en XML de projet…** ou **Exporter le planning en PDF…** | Pour un fichier de planning seulement |
+
+**À savoir :**
+
+- Pour un document Word, **Lire dans Project OS** a aussi **Exporter en DOCX…** et **Exporter en PDF…**, sans autre logiciel.
+- Project OS seul ne fait pas de PDF si un passage est verrouillé ou porte une mise en forme propre à Word. L’écran le dit.
+- Un petit classeur sans formule s’exporte en `.xlsb` sans autre logiciel. L’écran donne ses limites.
+
+## Statut, versions à examiner et archives
+
+- **Fiche et statut** fait avancer le document dans les statuts prévus par la méthode. Project OS ne change jamais un statut seul.
+- Une version arrive après une version validée ? Le document est marqué « Version 3 à examiner ».
+- Ces documents sont aussi au tableau de bord, dans **Documents à examiner**. La version validée reste consultable.
+- **Archiver** fige le document et garde toutes ses versions. **Désarchiver** le rouvre.
+- Dans **Commentaires**, **Rattacher le commentaire** dit de quelle version vous parlez.
+
+![Version 2 à examiner, arrivée après la version 1 validée](images/img-version-examiner.webp)
+
+## Quand le document et le projet ne disent plus la même chose
+
+La page d’un document généré compare ses valeurs à celles du projet. Chaque écart dit s’il vient du document ou de la donnée.
+Rien n’est corrigé sans vous.
+
+| Vous voulez garder | Faites ceci |
+|---|---|
+| La valeur du document | **Reporter dans la donnée**, puis **Confirmer le report** |
+| La nouvelle valeur du projet, et votre texte (Word) | **Modifier dans Project OS**, puis **Mettre à jour depuis les données**, et enregistrez |
+| La valeur du projet, en repartant du modèle | **Régénérer depuis le modèle**. Le texte ajouté à la main reste dans la version précédente |
+| Vos saisies, dans un document remis à jour | Régénérez en reprenant ces valeurs : voir « Reprendre les valeurs d’un document », plus bas |
+
+![Écarts entre le document et le projet, à reporter ou non](images/img-document-ecarts.webp)
+
+**À savoir :**
+
+- **Ouvrir la fiche** montre l’élément du projet d’où vient la valeur.
+- **Voir les écarts avec les données**, sur la ligne d’une version, montre les écarts de cette version.
+- Si une liste du projet a gagné ou perdu des lignes, régénérez le document : la mise à jour ne les ajoute pas.
+- Un document qui ne vient pas d’un modèle n’a rien à comparer. Les présentations `.pptm` et `.odp` ne sont pas relues non plus.
+- Dans PowerPoint, changez la valeur seule, sans retaper la phrase autour : des repères invisibles l’entourent.
+- Si un repère est effacé, l’écran nomme la valeur qu’il ne sait plus lire. Régénérez le document ou comparez-le à la main.
+- Les copies exportées par Project OS partent sans ces repères. Une copie faite depuis PowerPoint les garde, sans les montrer.
 
 ## Reprendre les valeurs d’un document
 
-Dans la fenêtre « Générer un document » ou « Régénérer le document », le bloc **Reprendre les valeurs d’un autre
-document (facultatif)** permet de ne pas tout ressaisir. Par défaut, « Ne rien reprendre » est choisi. Rien n’est repris
-sans que vous le voyiez dans ce bloc, ligne par ligne, **avant** de cliquer sur « Générer » ; annuler ne change rien.
+Pour ne pas tout ressaisir, vous reprenez les valeurs d’un document existant au moment d’en générer un.
 
-**Trois cas sont disponibles.**
+1. Ouvrez **Générer un document**, ou **Régénérer depuis le modèle** sur un document existant.
+2. Dans **Reprendre les valeurs d’un autre document (facultatif)**, choisissez d’où reprendre.
+3. Relisez les valeurs proposées, ligne par ligne. Cochez celles que vous voulez, décochez les autres.
+4. Générez le document.
 
-- **La version précédente du même document** (« Régénérer depuis le modèle », puis « La version précédente de ce
-  document »). Le bloc propose les valeurs que vous avez **saisies dans le fichier** (par exemple dans Word) à la place
-  de celles des données du projet. Elles sont cochées : décochez une ligne pour que la nouvelle version reprenne la donnée.
-  Cette fenêtre n’a pas de formulaire de champs, car les champs du document sont déjà ceux du document.
-- **Un autre document du même projet** (« Générer un document », puis « Un autre document de ce projet », puis le document
-  d’origine). Les **champs du document** de même nom et de même type sont préremplis dans le formulaire, visibles et
-  modifiables, avec la mention « Repris du document N-1 ». Si une valeur reprise est dans « Autres informations
-  (facultatif) », cette section s’ouvre et le bloc compte ces valeurs. Les valeurs saisies dans le fichier du document
-  d’origine sont reprises de la même façon, **d’après la donnée du projet** à laquelle elles sont liées, pas d’après le nom
-  de l’emplacement.
-- **Un document d’un autre projet de la même méthode** (« Générer un document », puis « Un document d’un autre projet de
-  la même méthode », puis le « Projet d’origine » et le « Document d’origine »). Par exemple le plan de projet de l’an
-  dernier, dans un projet clôturé ou archivé : il reste une source valide, il n’est jamais modifié. **Seuls les champs du
-  document sont repris**, avec la même règle (même nom, même type) ; les versions de la méthode peuvent différer, et un
-  champ qui n’existe plus d’un côté est dit « Manque » ou « Ne peut pas être repris ». **Ne sont pas repris** : les données
-  de l’autre projet, ses éléments, les valeurs saisies dans le fichier de l’autre document (le fichier n’est même pas
-  ouvert), les champs qui désignent un élément. Ce cas n’existe que pour un **nouveau** document, pas pour une
-  régénération. S’il n’y en a aucun, la fenêtre dit « Aucun autre projet de la même
-  méthode ne contient de document. ». Un projet d’une **autre méthode** est refusé. Le compte rendu et le journal disent « N valeurs
-  reprises d’un document d’un autre projet de la même méthode (version N) », **sans** nom de projet, de document ni de
-  valeur.
+| Reprendre depuis | Ce qui est repris |
+|---|---|
+| **La version précédente de ce document** (en régénérant) | Les valeurs que vous avez saisies dans le fichier |
+| **Un autre document de ce projet** | Les champs de même nom et de même type, et les valeurs saisies dans le fichier |
+| **Un document d’un autre projet de la même méthode** | Les champs de même nom et de même type seulement |
 
-**Cinq états, avec leur raison.** « Sera repris » (coché), « Déjà identique », « Manque dans le document d’origine »
-(jamais inventé), « Diffère » (la valeur d’origine n’est pas celle que le nouveau document aurait : à vous de choisir,
-décoché) et « Ne peut pas être repris ».
+Une ligne « Diffère » n’est pas cochée : cochez-la pour prendre la valeur du document d’origine.
+Une valeur qui manque ou ne peut pas être reprise reste affichée, avec la raison.
 
-**Ce qui n’est pas repris, et qui est dit** : un champ calculé ; un champ qui désigne un élément du projet (choisissez-le
-vous-même) ; une valeur d’option qui n’existe plus ou hors des bornes du champ ; une valeur de plus de 10 000 signes
-(jamais coupée) ; au-delà de 200 valeurs par reprise ; un emplacement lié à un champ du document (la nouvelle version le
-relit dans la fiche du document : reportez-le d’abord avec « Reporter dans la donnée ») ; une liste (ses lignes viennent
-des données du projet) ; une donnée liée à plusieurs emplacements du document d’origine qui portent des valeurs
-différentes. La mise en forme et les images ne sont pas reprises.
+**À savoir :**
 
-**Les données du projet ne sont jamais modifiées par la reprise.** La valeur reprise est écrite dans le nouveau fichier ;
-elle apparaît ensuite comme écart « Modifiée dans le document » ; pour qu’elle devienne la donnée du projet, utilisez
-**Reporter dans la donnée**. La version reprise reste intacte : une nouvelle version ne remplace jamais une version
-existante. Le compte rendu de la version et le journal disent « N valeurs reprises du document N-1 (version 2) » avec le
-nom des valeurs, jamais leur texte.
+- L’autre projet peut être clôturé ou archivé.
+- Les données du projet et le document d’origine ne changent jamais. Pour changer la donnée, utilisez **Reporter dans la donnée**.
+- Ne sont pas repris : la mise en forme, les images, les listes, les champs calculés et les champs qui désignent un élément.
+- Une reprise porte sur 200 valeurs au plus, de 10 000 signes au plus chacune.
+- Les valeurs saisies ne se relisent que dans un fichier généré par Project OS : Word, RTF, Excel, OpenDocument texte ou classeur, `.pptx`.
+- Vous venez de modifier le fichier dans Word ? Cliquez d’abord sur **Enregistrer comme version 3**, en haut de la page du document.
+- Vous avez complété le document dans Project OS ? Utilisez d’abord **Reporter dans la donnée** : la nouvelle version prendra ces valeurs.
+- Le compte rendu de génération nomme les valeurs reprises, sans montrer leur contenu. Le Journal dit combien, et de quel document.
 
-**Limites.** Les valeurs saisies dans le fichier ne sont lues que dans les fichiers que l’application a elle-même
-produits, aux formats qui se relisent (Word, RTF, Excel, texte et classeur ODF, présentation PowerPoint `.pptx`) ; pas dans
-une autre présentation (`.odp`, `.pptm`), ni dans un fichier importé : seuls les champs du document sont alors repris, et le bloc le dit. Si le fichier du document a été
-modifié hors de l’application et pas encore enregistré, enregistrez-le d’abord (« Enregistrer comme version N »). Pour
-reprendre depuis un document, il faut pouvoir le lire, ainsi que tout ce que lit le modèle.
+## Voir ce qui a changé dans le fichier
 
-## Divergences
+**Ce qui a changé depuis la version 1**, sur la ligne d’une version Word, Excel ou PowerPoint, compare les parties du fichier.
+Vous vérifiez ainsi qu’un partenaire n’a pas touché aux styles, aux en-têtes ou aux images.
 
-Quand un document et les données du projet ne disent plus la même chose, l’écart est présenté avec sa **provenance**
-(modifié dans le document, ou donnée de référence modifiée). Rien n’est corrigé automatiquement : vous pouvez
-**Reporter dans la donnée** (confirmation, tracé) ou régénérer ; pour régénérer en gardant les valeurs saisies dans le
-document, voir « Reprendre les valeurs d’un document ».
-
-**Présentations PowerPoint (`.pptx`).** Une présentation produite par l’application se relit aussi : chaque valeur
-générée y est encadrée de repères invisibles (des caractères qui ne s’affichent pas, écrits dans le texte de la
-diapositive, des notes de l’orateur ou d’une cellule de tableau). Modifiez la valeur dans l’éditeur : l’écart apparaît
-avec sa provenance et se reporte comme pour un document Word. Si une saisie a effacé le début ou la fin d’une valeur
-(par exemple en retapant la valeur et la suite de la phrase d’un seul geste), l’application ne devine pas la valeur :
-elle dit quelle valeur est concernée et propose de régénérer le document ou de le comparer dans son éditeur. Il en va
-de même d’une présentation qui n’a plus aucun repère (produite avant cette relecture, ou repères retirés par
-l’éditeur) et d’une valeur collée depuis une autre présentation générée : rien n’est comparé, l’écran dit pourquoi. Ce
-qui sort de l’Espace de travail par l’application est **sans repères** : export en PDF, aperçu fidèle, visionneuse (texte copié
-depuis le PDF), diapositives d’une réunion, copie exportée en `.ppt`, `.pot` ou `.pps`, copie du fichier d’un modèle.
-Une présentation sans repère sort telle quelle, quelle que soit sa taille ; une présentation qui porte des repères
-mais que l’application ne peut pas nettoyer (trop grosse pour son outil de lecture, partie illisible) n’est pas
-exportée : le message nomme l’export concerné et dit que rien n’a été écrit. Le fichier gardé dans l’Espace de travail conserve ses repères, y compris dans le dossier des documents
-partagé et la sauvegarde : sans eux, la relecture ne marche plus. Un document exporté depuis le dossier de
-récupération garde aussi ses repères : il est destiné à être repris. Ce que vous copiez ou enregistrez depuis
-l’éditeur du poste (copier-coller, « Enregistrer sous », PDF ou envoi depuis PowerPoint ou Impress) emporte les
-repères, sans les afficher ; l’application n’a pas d’export d’une copie `.pptx` sans repères. Un classeur ou un objet
-incorporé dans la présentation n’est pas nettoyé. Les présentations `.pptm` et `.odp` ne sont pas relues : l’écran le dit.
-
-![Divergence](images/d03-divergence.webp)
-
-## Ce qui a changé d’une version à l’autre (Word, Excel, PowerPoint)
-
-Sur la ligne d’une version 2 ou suivante d’un `.docx`, `.xlsx` ou `.pptx`, **Ce qui a changé depuis la version N-1** montre,
-partie par partie du fichier, si elle est **identique**, **modifiée**, **ajoutée** ou **retirée** : texte, styles et thème,
-en-têtes et pieds de page, commentaires, médias (images, graphiques, objets), propriétés du document, structure et réglages du
-paquet. Les parties non identiques sont nommées (par exemple `word/header1.xml : modifiée`). C’est une **lecture** : rien n’est
-écrit, et aucun contenu du document n’est montré, seulement les parties et leur état. Vous voyez ainsi, après un enregistrement
-dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-têtes, commentaires ou images n’ont pas bougé.
-
-- La comparaison porte sur les octets de chaque partie : une partie réécrite à l’identique en apparence mais avec d’autres octets
-  est dite « modifiée ».
-- Un fichier trop gros (plus de 16 Mio), anormal ou fabriqué (contenu décompressé démesuré, trop de parties, partie en double ou
-  illisible) n’est pas relevé : la fenêtre dit « Relevé impossible » et pourquoi, aussitôt, sans bloquer l’application. Une
-  première version, ou un autre format, le dit aussi.
-
-## Classer les documents dans des dossiers
-
-- **Créer un dossier.** Dans **Autres gestes**, choisissez **Nouveau dossier…**. Le bouton « … » d’un dossier permet d’en créer
-  un dedans, de le renommer, de le déplacer ou d’y écrire une page.
-- **Ranger un document.** Glissez-le sur un dossier, ou ouvrez-le et cliquez **Ranger dans un dossier…** sous
-  le titre. Pour l’en sortir, glissez-le sur la zone qui apparaît sous la liste.
-- **Supprimer un dossier.** Son contenu remonte d’un niveau. Aucun document n’est supprimé.
-- **Trier.** La liste se trie avec **Trier par**. Le choix **Statut** ne montre que les documents dans ce statut.
-- **Chercher.** Le résultat est une seule liste ; chaque ligne dit dans quel dossier est le document.
-- **Lier deux documents.** Dans un document, **Lier un document…** le relie à un autre. Le lien se voit des deux côtés.
-
-Les dossiers servent à s’y retrouver dans Project OS. Les fichiers, eux, ne bougent pas sur le disque.
-
-## Statut, recherche, versions à examiner
-
-**Fiche et statut** fait avancer le document dans le cycle défini par la méthode (aucun cycle n’est imposé). La
-recherche porte sur le titre, le statut et le texte. Une version postérieure à une version validée est signalée « à
-examiner », dans l’onglet et au tableau de bord.
-
-![Version à examiner](images/d06-a-examiner.webp)
+- Chaque partie est identique, modifiée, ajoutée ou retirée : texte, styles, en-têtes, commentaires, images, propriétés.
+- Le contenu n’est pas montré. Pour lire les différences d’un document Word, utilisez **Comparer**.
+- Une partie peut être dite « modifiée » sans différence visible, si un logiciel l’a réécrite autrement.
+- Un fichier de plus de 16 Mio ou abîmé n’est pas comparé : l’écran dit pourquoi.
 
 ## Formats ouverts
 
-Une page est un fichier Word. Elle s’enregistre aussi dans un format qui se lit partout. Ouvrez-la dans Project OS, puis choisissez
-**Autre format** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
-Le message final dit ce que le format ne reprend pas, par exemple une image, un commentaire ou un pied de page.
+Une page ou un document Word s’enregistre aussi dans un format qui se lit partout.
 
-Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier…** reprend un fichier de Notion, de Confluence ou d’un autre
-outil : Markdown (`.md`), texte (`.txt`), page web (`.html`) ou OpenDocument (`.odt`). Les titres, listes, cases, tableaux, liens et
-couleurs simples sont repris. Les images ne le sont pas : leur description les remplace. L’écran dit ce qui n’est pas repris. Le
-fichier de départ n’est pas modifié.
+1. Sur la ligne de la version, cliquez sur **Lire dans Project OS**.
+2. Dans **Autre format**, choisissez OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
+3. Lisez le message final : il dit ce que le format ne reprend pas.
 
-## Visas d'un document
+Dans l’autre sens, une page de Notion, de Confluence ou d’un autre outil devient une page du projet.
+Voir « Partir d’un fichier », plus haut dans ce chapitre.
 
-Dans la fiche d’un document (**Fiche et statut**), l’encart **Visas** sert à demander l’avis de relecteurs sur **une version**
-du document et à garder leurs réponses. **Le logiciel ne pose aucun visa et ne change jamais l’état du
-document** : chaque relecteur donne son visa lui-même, le circuit informe sans rien bloquer, et valider le document reste votre
-geste, par son état.
+## Visas d’un document
 
-Quand le document a des sections encore « à rédiger », l’encart le dit près de la version à viser et sur chaque
-circuit (« 3 sections à rédiger dans la version 2 — le visa reste possible ») : c’est une information, le visa reste
-possible. Rien n’est dit si la version n’est pas un document Word lisible. Si la méthode indique qu’un visa « Favorable avec réserves » ne suffit pas pour ce document, un tel visa ne
-fait pas la preuve du jalon : changez-le en « Favorable » quand les réserves sont levées (l’ancien visa et la cause
-restent dans l’historique).
+Un visa est l’avis d’un relecteur sur une version du document. Project OS garde chaque avis, sa date et ses réserves.
 
-- **Ouvrir un circuit de visa** : choisissez la version à viser (la version courante est proposée), les relecteurs et, si vous
-  le voulez, une date souhaitée. Un relecteur est une personne dont vous écrivez le nom (collègue, prestataire, personne extérieure). Un document n’a qu’un circuit ouvert à la fois. Les relecteurs
-  sont nommés à l’ouverture : pour en changer, retirez le circuit et ouvrez-en un autre.
-- **Inscrire un visa reçu** : chaque visa est un visa reçu, que vous inscrivez
-  quand le relecteur vous l’a donné. Trois mots : **Favorable**, **Favorable avec réserves**, **Défavorable**. Un motif est
-  obligatoire pour une réserve ou un refus (2 000 caractères au plus). Vous dites la **source** (courriel du…, papier signé, réunion du… ; 200 caractères au plus). L’encart écrit alors
-  « Visa de X, inscrit par Y le …, source : … », jamais « posé par X ». **Date du visa reçu** : le jour où le visa a été
-  donné, aujourd’hui par défaut ; jamais dans le futur, jamais avant l’ouverture du circuit (le refus est dit dans le
-  formulaire, qui reste ouvert). La date d’inscription reste gardée à côté : l’encart dit « visa du 19/12, inscrit le 21/12 »
-  et l’historique « … — visa donné le 19/12/2026 ». C’est la date du visa qui compte pour l’absence d’un titulaire (visa par
-  délégation, [chapitre 5](05-phases-jalons.md)). Pour **changer** un visa reçu daté, le champ part de sa date (« Gardée telle
-  quelle (date du visa reçu : 19/12/2026) ») : corriger la source ne le déplace pas ; changez la date seulement si le visa a été
-  redonné un autre jour.
-- **Changer un visa reçu** : possible tant que le circuit est ouvert, par la personne qui l’avait inscrit. La **cause du changement est obligatoire**. L’encart montre le visa en place et « Changé le … —
-  cause : … » ; l’historique de l’élément garde chaque changement : l’ancien visa, le nouveau, la cause, l’auteur et la date,
-  pour une trace en cas de désaccord. Un visa changé prend une nouvelle date (celle du changement, ou, pour un visa reçu, la date
-  du visa saisie) et un nouveau rôle au moment du visa ; les anciens restent à l’historique.
-- **Clore** ou **Retirer** le circuit : ses visas ne peuvent plus être posés ni changés ; il reste lisible sous « Circuits
-  précédents ». Le document ne change pas d’état.
+Dans la page du document, cliquez sur **Fiche et statut**, puis allez au cadre **Visas**. Vous y ouvrez un **circuit de visa** : une version à viser
+et la liste de ses relecteurs.
 
-**L’un après l’autre.** À l’ouverture du circuit, cochez **L’un après l’autre, dans cet ordre**. Chaque relecteur attend alors le visa
-du précédent. **Monter** change l’ordre avant l’ouverture. Un visa défavorable n’arrête rien : vous décidez de la suite.
+Un visa ne change jamais le statut du document. Le valider reste votre geste.
 
-**Nouvelle version, mêmes relecteurs.** Quand le document a changé, **Faire viser la version 3 par les mêmes relecteurs** ouvre un
-circuit sur la nouvelle version. L’ancien est clos en même temps : ses visas restent lisibles, aucun n’est repris.
+### Demander des visas
 
-**Visas attendus.** Dans la liste des documents, une ligne dit « Visas : 1 sur 3, pour le 12/01/2027 ». Elle passe en jaune une fois la
-date souhaitée passée. Le choix **Visas attendus**, dans **Statut**, ne montre que ces documents.
+1. Cliquez sur **Ouvrir un circuit de visa**.
+2. Choisissez la **Version à viser**. La version courante est proposée.
+3. Dans **Relecteur**, écrivez un nom, puis cliquez sur **Ajouter ce relecteur**. Recommencez pour chaque personne.
+4. Avec plusieurs relecteurs, l’ordre compte ? Cochez **L’un après l’autre, dans cet ordre**. **Monter** change l’ordre.
+5. Si vous le voulez, donnez une **Date souhaitée pour les visas**.
+6. Cliquez sur **Ouvrir le circuit**.
 
-**Avis de nature différente (avis SSI, visa métier…).** La nature d’un avis est le **rôle du projet** de la personne
-qui le donne : la méthode déclare un rôle par nature d’avis (par exemple « RSSI » et « Référent métier ») et peut
-exiger leurs visas sur un document (« Visas nominatifs »). Nommez chaque personne dans **Rôles du projet** (rubrique
-**Étapes et jalons**), puis suivez les avis de l’une de ces deux façons : deux circuits successifs sur la même version
-(un circuit pour l’avis SSI, clos une fois l’avis inscrit, puis un second pour le visa métier), ou un seul circuit à
-deux relecteurs. Sur chaque ligne de relecteur, l’encart dit le rôle à côté de son visa, y compris dans les circuits
-précédents. **Rôle au moment du visa** : sur un visa donné, c’est le rôle que la
-personne tenait **le jour du visa**, gardé avec le visa (« rôle « RSSI » au moment du visa ») ; par délégation, il dit
-aussi pour qui et pendant quelle absence (« rôle « Suppléant » au moment du visa ; par délégation de Marie Martin («
-Responsable du budget »), absence du 10/12 au 20/12 »). Ce texte ne change plus si le rôle passe ensuite à une autre
-personne. Limites : pour un visa reçu daté d’un jour passé, la délégation est lue au jour du visa, mais les rôles dits
-sont ceux tenus le jour de l’inscription (Project OS ne garde pas l’historique des attributions). Un visa donné avant
-cette mise à jour de Project OS, sans rôle gardé, dit le rôle d’aujourd’hui et l’écrit comme tel (« rôle d’aujourd’hui
-: « RSSI » ») ; un relecteur qui n’a pas encore donné son visa : son rôle d’aujourd’hui (« rôle « RSSI » »). Rien
-n’est dit si la personne ne tenait aucun rôle de la méthode. Si l’absence est retirée après le visa, l’encart garde le
-rôle tenu ce jour-là (avec la délégation), mais le jalon ne compte plus le visa. L’avis d’un rôle que la méthode
-n’exige pas pour ce document informe et ne bloque rien.
+**À savoir :**
 
-L’encart écrit l’état en toutes lettres, par exemple « Circuit ouvert — 2 visas sur 3, 1 réserve ». Ce décompte n’est pas une
-décision. Une demande de visa et les visas posés sur vos demandes apparaissent aussi dans **Pour vous** (bouton « Rappels »).
+- Un relecteur peut être un collègue, un prestataire ou une personne extérieure.
+- Project OS n’envoie aucun message : prévenez vous-même les relecteurs.
+- L’un après l’autre, chacun attend le visa du précédent. Un visa défavorable n’arrête rien : vous décidez de la suite.
+- Un document a un seul circuit ouvert à la fois. Pour changer ses relecteurs, retirez-le et ouvrez-en un autre.
+- Si le document Word a encore des parties à écrire, le cadre le dit, par exemple « 3 sections à rédiger ». Le visa reste possible.
 
-Limites connues :
+### Inscrire un visa reçu
 
-- **Nouvelle version** : un visa porte sur la version numérotée du circuit. Une version plus récente ne reprend pas les visas ;
-  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »).
-- **Visa reçu** : chaque visa est inscrit sur ce poste, sous le profil du poste,
-  avec sa source (« Visa de X, inscrit sur ce poste par Y (nom du profil) le …, source : … »). Le logiciel ne peut pas prouver
-  que le relecteur a lui-même donné son visa.
-- **Fichier du projet** : les circuits de visa font partie des données du projet et **partent avec son fichier** («
-  Exporter le projet », dépôt, relais), visas, motifs, causes et historique compris : la personne qui le reçoit voit qui
-  a visé, comment et pourquoi. Chez elle, **personne ne peut poser, inscrire ni changer un visa reçu** ; elle peut
-  retirer le circuit reçu et en ouvrir un nouveau à son nom.
-- Le motif, la cause et la source sont du texte libre : ils sont lus par toute personne qui lit le document et son historique.
-- Aucune relance et aucune notification de bureau : la date souhaitée informe seulement.
+Le relecteur vous a répondu par courriel, sur papier ou en réunion ? Notez sa réponse.
+
+1. Sous son nom, cliquez sur le bouton « Inscrire le visa reçu de Nadia Leroy ».
+2. Choisissez **Favorable**, **Favorable avec réserves** ou **Défavorable**.
+3. Écrivez le **Motif**. Il est obligatoire pour une réserve ou un refus.
+4. Vérifiez la **Date du visa reçu**. Le jour même est proposé.
+5. Remplissez la **Source du visa reçu**, par exemple « courriel du 3 mars » ou « papier signé ».
+6. Cliquez sur **Inscrire ce visa reçu**.
+
+Le cadre écrit alors qui a donné l’avis, qui l’a inscrit, quand, et d’où il vient.
+
+![Cadre Visas : un favorable, un avec réserves, un attendu](images/img-visas.webp)
+
+**À savoir :**
+
+- La date du visa ne peut pas être dans le futur, ni avant l’ouverture du circuit.
+- Un visa noté plus tard garde ses deux dates : « visa du 19/12, inscrit le 21/12 ».
+- Seule la personne qui a ouvert le circuit inscrit les visas reçus. Dans une équipe, une personne responsable du projet le peut aussi.
+- Notez une source précise : Project OS ne vérifie pas que le relecteur a bien donné ce visa.
+- Toute personne qui peut lire le document lit aussi le motif et la source.
+
+### Donner son visa dans une équipe
+
+Dans un projet [partagé avec une équipe](17-equipe.md), chaque membre donne son visa lui-même, depuis son ordinateur.
+
+1. À l’ouverture du circuit, choisissez le nom du membre dans la liste proposée sous **Relecteur**.
+2. Le membre ouvre le document, puis **Fiche et statut**.
+3. Il clique sur **Donner mon visa**, choisit son avis, puis clique sur **Donner ce visa**.
+
+| Relecteur | Qui enregistre son visa |
+|---|---|
+| Membre de l’équipe | Lui-même, ou une personne responsable du projet qui a reçu son avis |
+| Personne extérieure | La personne qui a ouvert le circuit, ou une personne responsable du projet |
+
+**À savoir :** ces gestes demandent le droit de modifier les documents du projet. Retirer un circuit demande le droit de les supprimer.
+
+### Changer un visa
+
+Un relecteur a changé d’avis, ou vous corrigez une erreur ?
+
+1. Cliquez sur « Changer le visa reçu de Nadia Leroy ». Pour votre propre visa dans une équipe, le bouton est **Changer mon visa**.
+2. Choisissez le nouvel avis et écrivez la **Cause du changement**. Elle est obligatoire.
+3. Cliquez sur **Enregistrer le changement**.
+
+**À savoir :**
+
+- L’ancien visa, le nouveau, la cause, l’auteur et la date restent dans l’historique du document.
+- Un visa se change tant que son circuit est ouvert, par la personne qui l’a donné ou inscrit.
+- Dans une équipe, le relecteur peut aussi corriger un visa inscrit à sa place.
+- La date du visa reçu est gardée. Changez-la seulement si l’avis a été redonné un autre jour.
+
+### Terminer un circuit
+
+- **Clore le circuit** : vous avez les visas voulus.
+- **Retirer le circuit** : la demande n’a plus lieu d’être, ou les relecteurs changent.
+
+Dans les deux cas, plus aucun visa ne s’ajoute ni ne change. Les visas donnés restent lisibles sous **Circuits précédents**.
+
+### Faire viser une nouvelle version
+
+Un visa vaut pour une seule version. Quand le document a une version plus récente, le cadre dit qu’elle n’est pas visée.
+
+1. Cliquez sur le bouton « Faire viser la version 3 par les mêmes relecteurs ».
+2. Cliquez sur **Demander ces visas**.
+
+Un nouveau circuit s’ouvre avec les mêmes personnes, dans le même ordre. L’ancien est clos et reste lisible. Aucun visa n’est repris, et la date
+souhaitée non plus.
+
+### Suivre les visas attendus
+
+- Dans la liste des documents, une mention dit par exemple « Visas : 1 sur 3, pour le 12/01/2027 ». Passez la souris dessus pour lire les noms.
+- Une fois la date passée, cette mention devient jaune et dit « en retard ».
+- Le choix **Visas attendus**, dans **Statut**, ne montre que ces documents.
+- Quand une autre personne donne ou change un visa sur votre circuit, **Pour vous** le dit. Ouvrez-le avec le bouton **Rappels**.
+- Les visas donnés sont aussi dans le [registre des décisions](06-risques-budget.md).
+
+### Demander des avis de nature différente
+
+Vous avez besoin d’un avis de sécurité et d’un avis métier ? L’avis prend le **rôle du projet** de la personne qui le donne.
+
+1. Dans **Étapes et jalons**, allez à **Rôles du projet** et nommez une personne pour chaque rôle.
+2. Ouvrez un seul circuit avec les deux relecteurs. Vous pouvez aussi clore un premier circuit, puis en ouvrir un second sur la même version.
+
+Le cadre écrit, à côté du visa, le rôle tenu à ce moment, par exemple « Responsable de la sécurité ». Il reste le même si le rôle passe ensuite à une
+autre personne. Si le relecteur remplaçait quelqu’un ce jour-là, le cadre dit qui, et pendant quelle absence.
+
+**À savoir :**
+
+- Les rôles viennent de la méthode du projet. Il en manque un ? Ajoutez-le dans le [Studio](03-methodes-studio.md).
+- La méthode peut exiger ces visas pour passer un jalon : voir [Étapes et jalons](05-phases-jalons.md).
+- La méthode n’accepte pas de réserve ? Changez le visa en **Favorable** quand les réserves sont levées.
+- Le visa d’un rôle que la méthode n’exige pas informe, sans rien bloquer.
+
+### Visas dans le fichier du projet
+
+Le [fichier du projet](16-partage-de-projet.md) emporte les circuits, les motifs, les causes et l’historique. La personne qui le reçoit lit tout.
+Elle ne peut ni changer ces visas, ni en inscrire dans vos circuits. Elle peut retirer un circuit et en ouvrir un à son nom.
 
 ## Donner son propre dossier à un projet
 
-**Fiche projet**, carte **Dossier du projet**. Par défaut, un projet est rangé dans l’Espace de travail. Vous pouvez lui
-donner un dossier, où vous voulez : sur le PC, sur un serveur ou dans un dossier déjà utilisé.
+Un projet est d’abord rangé dans l’Espace de travail. Donnez-lui un dossier pour ouvrir ses fichiers dans l’Explorateur, ou pour le retrouver sur un
+autre ordinateur. Ce dossier peut être sur le PC, sur un serveur, ou déjà utilisé.
 
-1. **Choisir le dossier de ce projet…** : l’application dit d’abord ce qu’il faut savoir (dossier de serveur, dossier
-   synchronisé, fichiers déjà présents). Rien n’est écrit avant votre accord.
-2. Chaque fichier est copié puis contrôlé. Le projet ne change de place qu’à la fin. Les anciens
-   fichiers sont mis de côté dans l’Espace de travail.
-3. Vos documents s’ouvrent alors depuis Project OS, Word ou l’Explorateur. Vos modifications deviennent des versions,
-   comme avant.
+1. Ouvrez la **Fiche projet**, carte **Dossier du projet**.
+2. Cliquez sur **Choisir le dossier de ce projet…** et montrez le dossier.
+3. Lisez ce que dit la fenêtre : dossier de serveur, dossier synchronisé, fichiers déjà présents.
+4. Cliquez sur **Ranger le projet ici**.
+
+Chaque fichier est copié puis contrôlé. Le projet change de place seulement à la fin. Vos documents s’ouvrent ensuite depuis Project OS, Word ou
+l’Explorateur, et vos modifications deviennent des versions.
+
+![Dossier du projet : son emplacement, sa copie et ses boutons](images/img-dossier-projet.webp)
 
 | Sous-dossier | Ce qu’il contient |
-| --- | --- |
-| `Documents` | les documents du projet |
-| `Comptes rendus` | un fichier Word par compte rendu validé ; une correction validée en ajoute un autre |
-| `Pièces jointes` | les pièces des cartes et des réunions, au nom de l’élément ou de la réunion |
+|---|---|
+| `Documents` | Les documents du projet |
+| `Comptes rendus` | Un fichier Word par compte rendu validé |
+| `Pièces jointes` | Les fichiers joints aux cartes et aux réunions, avec le nom de la carte ou de la réunion |
+| `.project-os` | La copie du projet. N’y rangez rien et n’en retirez rien |
 
-À savoir :
+**À savoir :**
 
-- **Toute personne qui a accès au dossier peut lire tous ces fichiers**, même sans Project OS.
+- **Toute personne qui a accès au dossier peut lire ces fichiers**, même sans Project OS.
 - Les notes privées, le son, les transcriptions et les comptes rendus non validés n’y vont jamais.
-- Un compte rendu modifié ou effacé dans le dossier ne change rien dans Project OS, et n’est pas récrit.
-- Si le dossier est absent quand vous validez un compte rendu, la validation se fait. Le fichier est écrit au retour du dossier.
 - Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
-- Les anciennes versions des documents restent dans l’Espace de travail, chiffrées. Le dossier en reçoit une copie, qui ne se lit pas sans
-  Project OS.
-- Fermez Word avant de déplacer un projet : un document ouvert est nommé, et rien ne commence.
+- Le dossier doit être hors de l’Espace de travail, et hors du dossier d’un autre projet.
+- Fermez d’abord les documents du projet dans Word ou Excel. Un document resté ouvert est nommé, et rien ne démarre.
+- Modifier ou effacer un compte rendu dans le dossier ne change rien dans Project OS. Une correction validée ajoute un nouveau fichier.
+- Gardez le fichier `projet-project-os.json` : il dit à quel projet appartient le dossier.
+- Dans une équipe, ce choix ne vaut que pour votre ordinateur. Chaque membre prend un dossier différent.
+
+**Montrer le dossier** l’ouvre dans l’Explorateur. **Ramener dans l’Espace de travail** fait le chemin inverse, et laisse vos autres fichiers dans le
+dossier. Pour choisir un autre dossier, ramenez d’abord le projet dans l’Espace de travail.
+
+### Quand le dossier pose problème
+
+La carte **Dossier du projet** dit ce qui ne va pas, et pourquoi. Rien n’est écrit ailleurs en attendant.
 
 | Ce que vous voyez | Que faire |
-| --- | --- |
-| **Dossier injoignable** | Branchez le lecteur ou rétablissez la connexion, puis **Réessayer**. Rien n’est écrit ailleurs en attendant. |
-| **Dossier à confirmer** | Il a été choisi sur un autre ordinateur. Si vous le reconnaissez : **Utiliser ce dossier**. Sinon, ne l’acceptez pas : il n’est pas contacté. |
-| **Dossier introuvable** | Le dossier a été déplacé ou renommé : **Retrouver le dossier…**. Il est perdu : **Reprendre sans le dossier…**. |
-| **Fichier introuvable** | **Retrouver le fichier…** s’il a été renommé, **Le recréer** s’il a été effacé. |
-| **Déplacement arrêté** | **Reprendre** ou **Annuler le déplacement**. Vos documents sont toujours là. |
+|---|---|
+| **Dossier injoignable** | Branchez le disque ou rétablissez la connexion, puis **Réessayer** |
+| **Dossier en lecture seule** | Demandez le droit d’y écrire ou libérez de la place, puis **Réessayer** |
+| **Dossier à confirmer** | Il a été choisi sur un autre ordinateur. Vous le reconnaissez ? **Utiliser ce dossier**. Sinon, n’acceptez pas |
+| **Dossier introuvable** | S’il a été déplacé ou renommé, **Retrouver le dossier…** |
+| **Dossier d’un autre projet** | **Retrouver le dossier…** et montrez le bon |
+| Un fichier est introuvable dans le dossier | **Retrouver le fichier…** s’il a été renommé, **Le recréer** s’il a été effacé |
+| Un document a deux contenus différents | Celui du dossier est utilisé. Comparez avec l’autre, puis **J’ai comparé** |
+| Le déplacement s’est arrêté | **Reprendre** ou **Annuler le déplacement**. Vos documents sont toujours là |
+| **Remettre la fiche** est proposé | Cliquez dessus : le fichier `projet-project-os.json` manque |
 
-**Ramener dans l’Espace de travail** fait le chemin inverse, avec les mêmes contrôles. Vos autres fichiers restent dans le
-dossier.
+**Le dossier est perdu pour de bon ?** Cliquez sur **Reprendre sans le dossier…**. Chaque document repart de sa dernière version enregistrée. Ce qui a
+changé depuis dans le dossier n’est pas repris.
 
-**Reprendre sans le dossier…** sert quand le dossier est perdu. Chaque document repart de sa dernière version enregistrée. Si le
-dossier revient, **Retrouver le dossier…** le rattache.
+**Le dossier perdu revient ?** Cliquez sur **Choisir le dossier de ce projet…** et montrez-le. **Reprendre ce dossier** le rattache avec ses fichiers.
 
-**Sauvegarde.** La sauvegarde de l’Espace de travail prend aussi les documents et les pièces jointes des dossiers de projet. Si un dossier est
-absent, elle se fait quand même et le projet est nommé. Après une restauration, choisissez **Retrouver le dossier…**.
+**Compte rendu validé pendant une absence du dossier.** La validation se fait. Le fichier Word s’écrit au retour du dossier.
 
-**Copie du projet.** Le dossier contient vos fichiers, mais pas vos tâches, vos réunions ni vos décisions. Project OS y garde donc aussi
-une copie du projet, dans `.project-os`. Elle se fait toute seule :
+La sauvegarde prend aussi les documents et les pièces jointes de ce dossier, mais pas vos autres fichiers : voir
+[Espace de travail et sauvegarde](02-espace-sauvegarde.md#projets-qui-ont-leur-dossier).
+
+### La copie du projet
+
+Le dossier garde aussi vos tâches, vos réunions et vos décisions, dans une copie du projet. Elle ne se lit que dans Project OS.
+
+Elle se fait toute seule :
 
 - deux minutes après votre dernier changement, ou toutes les trente minutes si vous travaillez sans pause ;
-- quand vous quittez le projet, quand vous verrouillez l’Espace de travail et quand vous fermez Project OS (cinq secondes au plus).
+- quand vous quittez le projet, verrouillez l’Espace de travail ou fermez Project OS.
 
-La carte **Dossier du projet** donne la date de la dernière copie. **Mettre à jour la copie maintenant** en fait une tout de suite, et relit
-en entier celle du dossier. Les trois dernières sont gardées.
+La carte donne la date de la dernière copie. **Mettre à jour la copie maintenant** en fait une tout de suite.
 
-- **Elle ne se lit pas sans Project OS.** Il faut votre Espace de travail, ou la feuille de sa [clé de
-  secours](02-espace-sauvegarde.md#clé-de-secours-à-imprimer), ou le mot de passe du projet s’il en a un. Sans aucun des trois, la copie est
-  perdue.
-- **Elle ne remplace pas une sauvegarde** : elle ne contient que ce projet, et pas tout (point suivant).
+**À savoir :**
+
+- Pour rouvrir la copie, il faut votre Espace de travail, sa [feuille de secours](02-espace-sauvegarde.md#clé-de-secours-à-imprimer) ou le mot de
+  passe du projet. Sans aucun des trois, elle est perdue.
+- Elle ne remplace pas une sauvegarde : elle contient ce seul projet, et pas tout.
 - Le son, les transcriptions, les notes privées, les temps passés, les affectations et les taux n’y sont jamais.
-- Dossier absent : vous travaillez comme d’habitude. La copie se fait au retour du dossier.
-
-**Anciennes versions des documents.** Elles suivent la copie, peu à peu, chacune dans un fichier chiffré à part. La carte dit combien y sont
-déjà. Un document supprimé définitivement les emporte. Celles qui étaient dans le dossier des documents commun y restent, sans être copiées ici. Le dossier grossit donc avec le temps : il garde tout l’historique des documents.
+- Les trois dernières copies sont gardées.
+- Les anciennes versions des documents suivent peu à peu, et le dossier grossit avec le temps. Celles rangées dans le dossier partagé de l’entreprise
+  n’y sont pas copiées.
 
 | Ce que vous voyez | Ce que cela veut dire |
-| --- | --- |
-| **En attente** | La copie n’a pas pu se faire. La raison est à côté. Project OS réessaie tout seul. |
-| **Deux copies différentes** | Le projet a été changé sur deux ordinateurs, ou depuis une ancienne sauvegarde. Rien n’est mélangé ni retiré. **Ouvrir ce dossier pour comparer…** montre les deux, et vous choisissez. |
-| **« … » a aussi écrit dans ce dossier** | Un autre compte Windows, ou un autre ordinateur, sert à ce projet. C’est un avis : il n’empêche personne d’ouvrir le projet, et chacun peut changer ce fichier. |
-| **Dossier repris ailleurs** | Un autre Espace de travail tient maintenant le projet dans ce dossier. Vos changements restent ici, mais n’y sont plus copiés. |
-| **Le fichier qui sert à rouvrir les copies…** | Ce fichier a été remplacé ou abîmé. **Remettre le bon fichier** garde l’autre à côté. |
-| **Fichiers d’anciennes copies** | Ils datent d’avant la dernière reprise du dossier. Ils restent tant que vous ne les retirez pas. |
-
-Ne rangez rien dans `.project-os` et n’en retirez rien : ce dossier est réservé à Project OS.
+|---|---|
+| « En attente. » | La copie n’a pas pu se faire. La raison est à côté, et Project OS réessaie tout seul |
+| Le coffre à mots de passe est fermé | La copie en a besoin. **Mettre à jour la copie maintenant** vous demande de l’ouvrir |
+| Vos changements ne sont plus copiés depuis plusieurs jours | Vérifiez que le dossier répond. L’Espace de travail, lui, a bien tout enregistré |
+| « Deux copies différentes. » | Le projet a changé à deux endroits. **Ouvrir ce dossier pour comparer…** montre les deux, et vous choisissez |
+| La dernière copie n’était plus dans le dossier | Elle a été effacée ou modifiée hors de Project OS. Il en fait une nouvelle |
+| Une autre personne ou un autre ordinateur a aussi écrit dans ce dossier | C’est un simple avis : quelqu’un d’autre se sert de ce projet |
+| **Dossier repris ailleurs** | Un autre Espace de travail tient maintenant le projet. Vos changements restent ici, sans être copiés |
+| « Le fichier qui sert à rouvrir les copies… » | Il a changé ou il est abîmé. Lisez la raison, puis cliquez sur le bouton proposé |
+| Des fichiers d’anciennes copies sont restés | Ils datent d’avant la dernière reprise. **Retirer les anciennes copies…** les efface pour de bon |
 
 ### Partager un projet
 
-Un collègue doit pouvoir ouvrir ce projet sur son ordinateur ? Il lui faut l’accès au dossier et un mot de passe.
+Un collègue doit ouvrir ce projet sur son ordinateur ? Il lui faut l’accès au dossier et un mot de passe.
 
-1. Dans la **Fiche projet**, carte **Dossier du projet**, cliquez **Partager ce projet…**.
-2. Choisissez un mot de passe, avec la même règle que celui de votre Espace de travail, et confirmez-le. Le dossier doit être joignable.
-3. Donnez-le de vive voix, jamais dans le dossier. Project OS ne le garde pas et ne pourra pas vous le redire : oublié, choisissez-en un autre.
+1. Dans la carte **Dossier du projet**, cliquez sur **Partager ce projet…**. Le dossier doit être joignable.
+2. Écrivez le **Nouveau mot de passe du projet**, puis la **Confirmation**. Il faut 12 caractères au moins.
+3. Cliquez sur **Mettre ce mot de passe**.
+4. Donnez-le de vive voix. Ne l’écrivez jamais dans le dossier.
 
-Votre collègue choisit alors **Ouvrir le projet d’un dossier…** (point suivant). Un seul Espace de travail à la fois tient le projet : s’il le reprend, le
-vôtre n’y dépose plus de copie.
+Votre collègue suit ensuite [Ouvrir le projet d’un dossier](#ouvrir-le-projet-dun-dossier).
 
-**Un mot de passe donné ne se reprend pas.** Le changer ou le retirer n’écarte pas une personne qui l’a eu : elle a pu garder de quoi ouvrir aussi
-les copies suivantes. Pour l’écarter :
+**À savoir :**
 
-1. **Partager ce projet…**, puis **Changer la clé du projet…**. Si vous partagez encore le projet, donnez un mot de passe qui n’a jamais servi
-   pour lui. Sinon, laissez vide.
-2. Faites retirer à cette personne l’accès au dossier.
+- Un seul Espace de travail tient le projet à la fois. Si votre collègue le reprend, le vôtre n’y dépose plus de copie.
+- Pour travailler à plusieurs en même temps, créez plutôt une [équipe](17-equipe.md). La carte **Partage avec l’équipe** a un bouton du même nom.
+- Project OS ne garde pas le mot de passe. Oublié ? Choisissez-en un autre dans la même fenêtre, avec **Changer le mot de passe**.
+- **Les documents, comptes rendus et pièces jointes se lisent sans mot de passe.** Seuls les droits d’accès au dossier les protègent.
 
-Les copies faites ensuite ne s’ouvrent plus avec l’ancien mot de passe. Les copies déjà faites, et ce qu’elle a lu ou copié, restent lisibles pour
-elle. Votre Espace de travail et sa feuille de secours ouvrent toujours le projet.
+### Écarter une personne
 
-**Une personne garde une ancienne sauvegarde de votre Espace de travail ?** Ce geste ne suffit pas : renouvelez la clé de tous vos projets
-([Renouveler la clé des projets](02-espace-sauvegarde.md#renouveler-la-clé-des-projets)).
+Un mot de passe donné ne se reprend pas. Le changer ou le retirer ne suffit pas pour écarter une personne qui l’a eu.
 
-**Des copies « faites avec une autre clé », à l’ouverture d’un dossier.** L’ancienne clé du projet a pu être remise dans le dossier. Il peut manquer des changements récents. Demandez à la personne qui tenait le projet. Si vous le reprenez, changez ensuite sa clé.
+1. Cliquez sur **Partager ce projet…**, puis sur **Changer la clé du projet…**.
+2. Si vous partagez encore le projet, choisissez un mot de passe qui n’a jamais servi. Sinon, laissez vide.
+3. Cliquez sur **Changer la clé du projet**.
+4. Faites retirer à cette personne l’accès au dossier.
 
-**Les documents, comptes rendus et pièces jointes du dossier se lisent sans mot de passe** : seuls les droits d’accès au dossier les protègent.
+Les copies suivantes ne s’ouvrent plus avec l’ancien mot de passe. Ce que la personne a déjà lu ou copié reste lisible pour elle.
+
+**À savoir :**
+
+- Votre Espace de travail et sa feuille de secours ouvrent toujours le projet.
+- Vous avez repris le projet d’une personne qui ne doit plus le suivre ? Faites les mêmes gestes.
+- La personne garde une ancienne sauvegarde de votre Espace de travail ? Suivez plutôt
+  [Renouveler la clé des projets](02-espace-sauvegarde.md#renouveler-la-clé-des-projets).
+- Après ce renouvellement, le projet n’a plus de mot de passe. La carte propose **Choisir un nouveau mot de passe…** ou **Je ne le partage plus**.
 
 ### Ouvrir le projet d’un dossier
 
-Votre ordinateur est perdu, vous travaillez sur deux ordinateurs, ou un collègue prend la suite : le dossier du projet suffit, avec de quoi
-prouver que vous pouvez l’ouvrir.
+Votre ordinateur est perdu, vous en utilisez deux, ou un collègue prend la suite ? Le dossier du projet suffit pour continuer.
 
-1. Choisissez **Ouvrir le projet d’un dossier…** : à l’accueil, sous la création de l’Espace de travail, ou dans **Projets**, **Autres façons de créer**.
-   Sur un ordinateur neuf, créez d’abord votre Espace de travail : le dossier vous est demandé juste après.
-2. Montrez le dossier du projet. Project OS dit de quel projet il s’agit et qui y est passé en dernier.
-3. Si votre Espace de travail ne peut pas l’ouvrir seul, recopiez la **feuille de secours** de l’Espace de travail qui tenait le projet, ou donnez le mot de passe
-   du projet s’il en a un.
-4. Une copie faite sur un ordinateur inconnu vous est signalée. Comparez son **repère** avec celui que la personne vous donne, puis cliquez
-   **C’est bien cette personne**.
-5. Lisez ce qui sera repris et ce qui ne le sera pas, puis cliquez **Reprendre ce projet**. Si le dossier sert à un autre Espace de travail, dites pourquoi
-   vous le reprenez : c’est écrit au Journal.
+1. À l’accueil, cliquez sur **Ouvrir le projet d’un dossier…**. Le même bouton est dans **Projets**, sous **Autres façons de créer**.
+2. Cliquez sur **Choisir le dossier…** et montrez le dossier du projet.
+3. Si l’écran le demande, donnez le mot de passe du projet ou les mots de la feuille de secours. **J’ai la feuille de secours** passe à la feuille.
+4. Cliquez sur **Ouvrir**, puis lisez ce qui sera repris et ce qui ne le sera pas.
+5. Si le dossier sert à un autre Espace de travail, écrivez pourquoi vous le reprenez. Votre réponse va dans le Journal du projet.
+6. Cliquez sur **Reprendre ce projet**. Vos fichiers restent dans le dossier.
 
-Vos fichiers ne bougent pas : ils restent dans le dossier. **Ne reviennent pas** : le son, les transcriptions, les notes privées, les temps passés,
-les affectations et les taux. Les anciennes versions des documents reviennent du dossier dans les minutes qui suivent ; celles que l’autre
-ordinateur n’avait pas encore copiées y restent, et l’écran dit combien. Les fiches de personnes, les jours de travail, les modèles, les connexions et
-les extensions se règlent sur chaque ordinateur.
+**À savoir :**
 
-**Le projet a changé des deux côtés ?** Les deux suites sont montrées côte à côte, avec leurs dates et ce que chacune a de plus. Vous choisissez
-celle qui continue. Une copie de l’autre reste dans le dossier, et se reprend par ce même geste. Project OS ne mélange jamais deux suites.
-**Supprimer définitivement** quelque chose dans ce projet retire aussi les copies mises de côté, qui le contiennent peut-être encore : l’écran vous
-prévient avant. La copie d’un autre ordinateur que vous n’avez jamais reprise, elle, reste dans le dossier.
-Si vous laissez la vôtre, l’écran compte d’abord ce qui restera sur cet ordinateur sans être dans le projet : temps passés, notes privées, liens
-vers d’autres projets, documents que l’autre suite n’a pas.
+- Sur un ordinateur neuf, créez d’abord votre Espace de travail. Le dossier vous est demandé juste après.
+- La feuille de secours est celle de l’Espace de travail qui tenait le projet.
+- Une copie vient d’un ordinateur inconnu ? Demandez à son propriétaire le repère affiché chez lui dans **Partage de projets**. S’il est le même,
+  cliquez sur **C’est bien cette personne**.
+- Les deux ordinateurs doivent avoir la même version de Project OS. Sinon, un message dit lequel mettre à jour.
+- Un projet dans la corbeille se restaure d’abord. Un projet supprimé pour de bon ne peut pas revenir dans le même Espace de travail.
 
-**Sur l’autre ordinateur**, rien n’est perdu : la carte **Dossier du projet** dit que le dossier a été repris, et n’y dépose plus de copie. Cette
-personne peut encore lire le dossier si elle y a accès.
+| Contenu | Après la reprise |
+|---|---|
+| Tâches, réunions, décisions, documents | Repris |
+| Anciennes versions des documents | Reprises dans les minutes qui suivent, si l’autre ordinateur les avait copiées |
+| Son, transcriptions, notes privées, temps passés, affectations, taux | Non repris |
+| Fiches de personnes, jours de travail, modèles, connexions, extensions | À régler sur chaque ordinateur |
 
-Les deux ordinateurs doivent avoir la même version de Project OS. Sinon, un message dit lequel mettre à jour, et rien n’est commencé.
+**Sur l’autre ordinateur**, rien n’est perdu. La carte **Dossier du projet** dit que le dossier a été repris.
 
-**Effacement définitif du projet.** Project OS efface les fichiers qu’il a posés dans le dossier, copies du projet comprises. Les vôtres y restent.
-Un ancien dossier quitté par **Reprendre sans le dossier…** garde ses fichiers : effacez-les vous-même.
+**Ni mot de passe, ni feuille de secours ?** Sur l’autre ordinateur, créez la clé de secours dans **Paramètres**, **Coffre à mots de passe**. S’il est
+perdu, restaurez une de ses sauvegardes.
+
+**Des copies ont été « faites avec une autre clé » ?** Des changements récents peuvent manquer. Demandez à la personne qui tenait le projet. Si vous
+le reprenez, changez ensuite sa clé.
+
+### Quand le projet a changé des deux côtés
+
+Project OS ne mélange jamais deux suites. Il les montre côte à côte, avec leurs dates et ce que chacune a de plus.
+
+1. Lisez les deux colonnes. L’une dit aussi ce qui restera sur cet ordinateur, hors du projet, par exemple vos notes privées ou vos temps passés.
+2. Choisissez **Continuer avec cette copie** ou **Continuer avec ce qui est sur cet ordinateur**.
+3. Cliquez sur **Reprendre ce projet**.
+
+Une copie de l’autre suite reste dans le dossier. Vous la reprenez par le même geste.
+
+### Quand vous supprimez pour de bon
+
+- **Supprimer définitivement** un document retire aussi ses anciennes versions du dossier.
+- Ce geste retire aussi les copies mises de côté après un choix entre deux suites. L’écran vous prévient avant.
+- La copie d’un autre ordinateur que vous n’avez jamais reprise reste dans le dossier.
+- Si vous supprimez définitivement le projet, Project OS retire du dossier les fichiers qu’il y a posés. Les vôtres y restent.
+- Un ancien dossier quitté par **Reprendre sans le dossier…** garde ses fichiers : effacez-les vous-même.
 
 ## Ranger les documents dans un dossier partagé de l’entreprise
 
-Rubrique **Dossier des documents** (partie **Paramètres**). Par défaut, les fichiers des documents et des
-modèles sont dans l’Espace de travail. Vous pouvez les ranger dans un dossier partagé de l’entreprise :
+Ce réglage range les documents et les modèles de tous vos projets dans un même dossier de l’entreprise. Sans lui, ils restent dans l’Espace de
+travail. Un projet qui a son propre dossier n’est pas concerné.
 
-1. **Choisir un dossier…** : un dossier **vide**, en dehors du dossier de l’Espace de travail. ProjectOS le contrôle (joignable, droit d’écrire) puis **copie** les documents existants en vérifiant leur empreinte.
-   Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est refusée et le réglage
-   reste inchangé. Les anciennes copies restent dans l’Espace de travail.
-   Les versions et les modèles rangés dans ce dossier y sont **lisibles sans Project OS** par toute personne qui y a accès : ils ne sont pas chiffrés.
-   - **Éléments refusés.** ProjectOS ne lit ni n’écrit jamais à travers un lien, un dossier qui mène ailleurs, un fichier
-     qui a un autre nom sur le disque (lien physique) ou un disque monté sans lettre de lecteur qui n’est pas autorisé sur
-     ce poste. Un tel élément, dans l’ancien dossier ou dans le nouveau, n’est pas copié : il est **listé à l’écran**, avec
-     ce qu’il faut faire. Les autres fichiers sont copiés et vérifiés, et l’ancien dossier n’est jamais vidé.
-   - **Si un élément refusé contient un document enregistré** qui n’est pas déjà, à l’identique, dans le nouveau dossier,
-     le dossier des documents **n’est pas changé**. Corrigez ce qui est indiqué puis recommencez (les fichiers déjà copiés
-     sont reconnus), ou cochez la case et choisissez **Changer quand même** : ces documents sont alors introuvables depuis
-     ce poste jusqu’à ce que leurs fichiers soient remis en place.
-   - **Pour les retrouver ensuite** : revenez à l’ancien dossier (**Changer de dossier…**), où leurs fichiers sont restés ;
-     corrigez le nouveau dossier ; puis changez de nouveau vers lui : les fichiers manquants sont copiés. Si l’élément
-     refusé est le dossier d’un document, ProjectOS vous redemande de cocher la case pour revenir : il n’a pas pu lire la
-     copie de travail qui s’y trouve peut-être.
-   - **Disque monté sans lettre de lecteur dans le nouveau dossier** : tant que ce dossier n’est pas en usage, il ne peut
-     pas y être autorisé. Retirez le point de montage et remettez un dossier ordinaire ; ou changez quand même, autorisez
-     ce dossier sur ce poste (partie **Paramètres**, rubrique **Dossiers à autoriser**), revenez à l’ancien dossier, puis
-     au nouveau : ses documents y sont alors copiés.
-2. Les documents générés, importés ou versionnés sont ensuite écrits dans ce dossier, et lus depuis lui.
-3. **Ranger de nouveau les documents dans l’Espace de travail** : les fichiers sont recopiés dans l’Espace de travail, avec les mêmes contrôles.
-   Le retour est **refusé s’il manque dans l’Espace de travail une version enregistrée**, par exemple parce que son fichier a été
-   refusé : la liste le dit, et « Changer quand même » n’y change rien. Si seule une copie de travail est refusée, la case
-   et « Changer quand même » sont proposés. Après un « Changer quand même » depuis l’Espace de travail, le retour réussit sans rien
-   demander : les fichiers étaient restés dans l’Espace de travail.
+1. Ouvrez **Paramètres**, groupe **Avancé**, rubrique **Dossier des documents**.
+2. Cliquez sur **Choisir un dossier…**.
+3. Montrez un dossier vide, hors de l’Espace de travail. Un dossier déjà réglé sur un autre poste convient aussi.
 
-Seuls les documents et les modèles sont concernés : les pièces jointes de réunion, les fichiers d’import et les
-enregistrements restent dans l’Espace de travail. ProjectOS ne synchronise aucun fichier.
+Project OS contrôle le dossier, y copie les documents, puis vérifie chaque copie. Les nouveaux documents vont ensuite dans ce dossier.
 
-**Si le dossier est injoignable** (lecteur réseau coupé, dossier déplacé) : l’Espace de travail s’ouvre quand même, l’écran signale
-« dossier injoignable », les documents ne peuvent pas être lus, et **toute écriture de document est refusée** — rien
-n’est jamais écrit dans l’Espace de travail à la place.
+Rien n’est écrasé ni supprimé : les anciennes copies restent où elles étaient. Si un fichier différent est déjà à la place d’un document, le réglage
+ne change pas.
 
-**Si le serveur se coupe pendant un enregistrement**, le message dit que rien n’est enregistré. Un fichier a pu arriver quand même dans
-le dossier. Dès que le dossier répond, Project OS le retire ou remet l’ancien contenu. Un fichier que quelqu’un a modifié entre-temps
-reste tel quel. L’ancien contenu est alors mis de côté dans l’Espace de travail. Le Journal le dit, et dit où.
+**Contrôler le dossier** dit s’il répond. **Changer de dossier…** en choisit un autre. **Ranger de nouveau les documents dans l’Espace de travail**
+fait le chemin inverse.
 
-**Limites** :
+**À savoir :**
 
-- **Pas de coédition ni de verrou entre postes** : deux postes qui modifient le même fichier en même temps ne sont pas
-  protégés l’un de l’autre.
-- **Le dossier est sauvegardé par l’entreprise, pas par ProjectOS.** Une sauvegarde de l’Espace de travail n’inclut pas ces
-  fichiers (message « N documents non inclus »). Restaurer une sauvegarde ne les rend pas : la restauration est refusée sur un
-  poste qui n’a pas réglé le « Dossier des documents » de cet Espace de travail (et refusée en « copie »).
-  Une sauvegarde d’un Espace de travail dont les documents sont dans le dossier partagé ne se restaure pas « comme copie ».
-  Les chemins prévus sont la restauration « à l’identique » et l’ouverture du dossier sur un poste neuf (le dossier est
-  demandé à l’accueil).
-- Les **droits** sur les fichiers sont ceux du partage de l’entreprise : ProjectOS n’empêche pas l’Explorateur de lire ou de
-  modifier le dossier.
-- Avec des chemins réseau Windows (`\\serveur\partage`), la casse et les chemins longs demandent de l’attention. Importer un
-  fichier choisi sur un serveur qui se coupe peut encore faire attendre Project OS.
-- Poste neuf : quand la sauvegarde restaurée range les documents dans
-  le dossier partagé de l’entreprise, l’écran **demande ce dossier sur ce poste** (choix du dossier, contrôle : joignable
-  et inscriptible, hors de l’Espace de travail), le règle pour l’Espace de travail créé, puis l’ouvre en relisant les documents dans le
-  partage. Sans ce dossier, la restauration est refusée : rien n’est créé.
-- Accueil : quand l’ouverture d’un Espace de travail déjà présent sur ce poste échoue parce que ses fichiers de
-  documents manquent dans son dossier, l’écran d’accueil propose « Les documents de cet Espace de travail sont-ils dans un dossier
-  partagé de l’entreprise ? » (champ et « Parcourir… ») au lieu de l’impasse ; le message d’origine reste lisible dans
-  l’invite. Le dossier est refusé s’il ne contient pas le fichier de document manquant (un fichier réellement perdu n’est
-  pas pris pour un dossier non réglé), puis contrôlé comme ailleurs ; il n’est écrit dans les réglages du poste qu’après
-  l’ouverture réussie. Avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’Espace de travail (le réglage est conservé) ;
-  sans réglage, rien ne change. Le refus de la restauration en copie est **gardé**, avec un avertissement avant la validation ; la réouverture automatique du dernier Espace de travail au démarrage n’affiche pas
-  l’invite (elle passe par l’accueil, où l’Espace de travail s’ouvre alors par le chemin ci-dessus).
+- **Toute personne qui a accès au dossier peut lire les documents**, même sans Project OS. Seuls les droits du partage les protègent.
+- L’entreprise doit sauvegarder ce dossier : vos sauvegardes ne le contiennent pas.
+- Si deux personnes changent le même document en même temps, l’une peut écraser l’autre.
+- Chaque poste règle son propre dossier.
+- Ce dossier sert aussi à prêter ou à donner un projet : voir [Partager un projet par fichier](16-partage-de-projet.md).
+- Les pièces de réunion, les imports et les enregistrements restent dans l’Espace de travail.
+- Un chemin réseau du type `\\serveur\partage` n’a pas encore été essayé en vrai. Faites un essai avant d’y ranger vos documents.
 
-## Formats pris en charge
+### Quand un fichier n’est pas copié
 
-Rubrique **Types de fichiers lus** (partie **Paramètres**, ancien nom « Formats pris en charge ») : ce que l’application sait importer, prévisualiser, générer, exporter, modifier dans
-Project OS et diffuser, format par format, avec son état (« pris en charge », « partiellement pris en charge », « à faire »,
-« écart bloquant »). Une opération indispensable que Project OS ne sait pas encore faire serait marquée « écart bloquant » ; la
-ligne au-dessus des tableaux dit aujourd’hui « Aucun écart bloquant » : modifier un classeur Excel et une présentation
-PowerPoint est « partiellement pris en charge » (valeurs des cellules sans formule ; texte des diapositives, des tableaux et
-des notes). « Diffuser » est pour l’instant le bouton « Exporter une
-copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
-l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
-révisions sont listés en lecture seule (auteur, date, texte) et les passages qui en portent sont montrés verrouillés avec leur
-motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran fait foi.
+Project OS laisse de côté les liens, les fichiers qu’il n’arrive pas à lire et les disques sans lettre. Un disque sans lettre s’ouvre comme un simple
+dossier, au lieu de `D:` par exemple. L’écran donne la liste et dit quoi faire.
 
-![Formats pris en charge](images/l02-formats.webp)
+- **Aucun document enregistré n’est touché.** Le dossier change, et la liste vous informe.
+- **Un document enregistré est touché.** Le dossier ne change pas. Corrigez ce qui est indiqué, puis recommencez.
+- **Vous voulez changer malgré tout.** Cochez la case qui dit que ces documents seront introuvables, puis cliquez sur **Changer quand même**. Pour les
+  retrouver, revenez à l’ancien dossier : leurs fichiers y sont restés.
+
+Un disque sans lettre que Project OS utilise déjà s’autorise dans **Paramètres**, groupe **Avancé**, rubrique **Dossiers à autoriser**.
+Faites-le seulement si vous avez branché ce disque vous-même.
+
+Le retour dans l’Espace de travail est refusé quand il y manque une version enregistrée. La liste dit laquelle.
+
+### Quand le dossier partagé ne répond pas
+
+- L’Espace de travail s’ouvre quand même. La rubrique **Dossier des documents** dit « dossier injoignable ».
+- Les documents ne se lisent pas et ne s’enregistrent pas. Rien n’est écrit ailleurs à la place.
+- Si la coupure arrive pendant un enregistrement, le message dit que rien n’est enregistré. Project OS remet le dossier en ordre à son retour.
+- Un fichier changé entre-temps par quelqu’un reste tel quel. Le Journal dit où l’ancien contenu est gardé.
+
+**L’Espace de travail ne s’ouvre pas parce qu’il manque des documents ?** L’accueil demande s’ils sont dans un dossier partagé de l’entreprise :
+
+- Montrez ce dossier avec **Parcourir…**, puis cliquez sur **Ouvrir l’Espace de travail avec ce dossier**.
+- Sinon, **Ouvrir sans ces documents** donne accès au reste. Les fichiers absents sont listés dans
+  [Fichiers à vérifier](02-espace-sauvegarde.md#fichiers-à-vérifier).
+
+Pour restaurer une sauvegarde ou changer de PC, voir [Espace de travail et sauvegarde](02-espace-sauvegarde.md).
+
+## Types de fichiers lus
+
+Cet écran dit ce que Project OS sait faire de chaque type de fichier.
+
+1. Ouvrez **Paramètres**, groupe **Avancé**, rubrique **Types de fichiers lus**.
+2. Dans **Quel fichier ?**, écrivez un nom ou une extension, par exemple « Excel » ou « .mpp ».
+
+La réponse s’affiche aussitôt. Elle dit si vous pouvez importer, voir, créer, exporter ou modifier ce type de fichier.
+
+| Type de fichier | Dans Project OS |
+|---|---|
+| Word `.docx` | Lire, créer, et modifier les titres, les paragraphes et les tableaux simples |
+| Excel `.xlsx` | Lire, créer, et modifier les cellules sans formule |
+| PowerPoint `.pptx` | Lire, créer, et modifier le texte des diapositives, des tableaux et des notes |
+| OpenDocument `.odt`, `.ods`, `.odp` | Lire et créer |
+| PDF `.pdf` | Voir, et créer à partir d’un document |
+| Anciens fichiers `.doc`, `.xls`, `.ppt` | Ajouter : ils sont convertis au format actuel |
+
+**Convertir un fichier** demande un logiciel sur le poste, pour l’afficher en pages, en faire un PDF ou ajouter un ancien format. Sous Windows, Word,
+Excel et PowerPoint suffisent.
+
+Installez LibreOffice, gratuit, si l’un d’eux manque, ou pour un dessin Visio, Publisher ou Draw. L’écran dit ce qu’il a trouvé sur le poste. Après
+une installation, cliquez sur **Détecter de nouveau**. Il dit aussi si les fichiers OneNote `.one` peuvent être lus.
+
+Pour reprendre un courriel, un agenda ou un planning, voir [Importer](10-import.md).
+
+**Tous les formats et leur détail** ouvre la liste complète. Vous la filtrez par **Famille** et par **État**. Chaque case dit « pris en charge »,
+« partiellement pris en charge » ou « à faire ». La mention « avec convertisseur » veut dire qu’il faut Office ou LibreOffice.
+
+**À savoir :**
+
+- Dans un document Word, les commentaires et les révisions se lisent sans se modifier. Les passages qui en portent sont verrouillés.
+- Dans la liste complète, « Diffuser » veut dire enregistrer une copie du fichier. Le bouton, par exemple
+  **Exporter une copie (.xlsx)…**, est sur la page du document, à la ligne de la version.

@@ -78,6 +78,7 @@ async function principal() {
   const absentes = () => [...trouves.keys()].filter((nom) => !existsSync(join(ecrans, `${nom}.png`)));
   const sortie = mkdtempSync(join(tmpdir(), 'guide-captures-'));
   const ensemble = Number(valeur('--ensemble') ?? Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))));
+  if (!Number.isInteger(ensemble) || ensemble < 1) throw new Error('--ensemble attend un nombre de parcours, à partir de 1.');
   // Le premier prépare Electron pour tous ; une image manquante a droit à un second essai, seul.
   const tour = async (liste, n) => {
     const file = [...liste];

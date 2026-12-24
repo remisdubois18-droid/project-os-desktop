@@ -150,8 +150,7 @@ function section(guide: string, title: string): string {
 describe('CAL-l 4.6 : guides de la charge partagée d’un projet emprunté', () => {
   const g07 = section(lire('07-portefeuille.md'), '## Charge partagée');
   const g16 = flat(lire('16-partage-de-projet.md'));
-  const g04 = lire('04-projets-vues.md');
-  const paragraphe04 = g04.split('\n').find((l) => l.startsWith('**Règles d\'échéance : « dans N jours de travail ».**')) ?? '';
+  const g19 = flat(lire('19-kanban.md'));
 
   it('guide 07, « Charge partagée » : un projet emprunté compte avec les jours portés ; les jours dits sous chaque nom restent ceux de l’espace [rouge attendu]', () => {
     expect(g07).not.toBe('');
@@ -160,11 +159,10 @@ describe('CAL-l 4.6 : guides de la charge partagée d’un projet emprunté', ()
     expect(g07).toContain('la capacité de chaque période');
   });
 
-  it('guide 07, « Charge partagée » (relance 1, R10) : la phrase est dans « Règles de calcul », et un prêt plus ancien est situé par la mise à jour qui fait voyager les jours [rouge attendu]', () => {
+  it('guide 07, « Charge partagée » (relance 1, R10) : la phrase est dans « Règles de calcul », et des jours illisibles se comptent en jours du calendrier', () => {
     expect(g07).toContain('l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »)');
     expect(g07).not.toContain('au bas du tableau');
-    expect(g07).toContain('un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour');
-    expect(g07).not.toContain('un prêt fait avant cette mise à jour');
+    expect(g07).toContain('Si les jours du prêt ne se lisent pas, la charge se répartit sur tous les jours du calendrier.');
   });
 
   it('guide 16, puce « La charge partagée (portefeuille) » : plus de « pas avec ceux d’un prêt », la charge du projet emprunté compte avec les jours portés [rouge attendu]', () => {
@@ -177,17 +175,13 @@ describe('CAL-l 4.6 : guides de la charge partagée d’un projet emprunté', ()
     expect(puce).toContain('de votre Espace de travail');
   });
 
-  it('guide 04 (« Limites actuelles ») : plus de « la charge partagée du portefeuille garde les jours de votre espace », la clause du projet emprunté [rouge attendu]', () => {
-    expect(paragraphe04).not.toBe('');
-    expect(paragraphe04).not.toContain('la charge partagée du portefeuille garde les jours de votre Espace de travail');
-    expect(paragraphe04).toContain('la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt');
+  it('chapitre 19 : un projet emprunté compte avec les jours de travail portés par le prêt', () => {
+    expect(g19).toContain('Un projet emprunté compte avec les jours de travail portés par le prêt.');
   });
 
   it('aucun accent grave (aucune clé technique) dans ces passages [rouge attendu : les passages neufs n’existent pas encore]', () => {
-    for (const [nom, texte] of [['guide 07', g07], ['guide 04', paragraphe04]] as const) {
-      expect(texte, nom).not.toBe('');
-      expect(texte, nom).not.toContain('`');
-    }
+    expect(g07, 'guide 07').not.toBe('');
+    expect(g07, 'guide 07').not.toContain('`');
     expect(g16.slice(g16.indexOf('**La charge partagée (portefeuille)**'))).toContain('jours de travail portés par le prêt');
     const puce16 = g16.slice(g16.indexOf('**La charge partagée (portefeuille)**'), g16.indexOf('**La charge partagée (portefeuille)**') + 600);
     expect(puce16).not.toContain('`');

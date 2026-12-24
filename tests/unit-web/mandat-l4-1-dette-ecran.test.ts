@@ -150,6 +150,6 @@ describe('mandat-l4-1 — guide 07 corrigé (L4-guide07)', () => {
     expect(guide).not.toContain('ne sont **pas repris** ici');
     expect(guide).toContain('les **temps passés** et les **restes à faire** saisis dans la rubrique « Temps » sont **repris** ici');
     expect(guide).toContain('« En retard, à replanifier »');
-    expect(guide).toContain('4 j de capacité, 3 j prévus cette semaine et 2 j en retard donnent « 1 j disponible sur le plan » et « 2 j à replanifier »');
+    expect(guide).toContain('4 j de capacité, 3 j prévus cette semaine et 2 j en retard. L’écran dit « 1 j disponible sur le plan » et « 2 j à replanifier »');
   });
 });

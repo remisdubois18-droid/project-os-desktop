@@ -16,7 +16,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { displayNameFromAccount } from '../../src/core/domain/account-name';
 import { HOW_TO } from '../../src/core/ui/how-to';
-import { launch, sandbox } from './app';
+import { launch, sandbox, shot } from './app';
 import { partie } from './helpers/espaces';
 
 test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', async () => {
@@ -79,6 +79,11 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     await expect(guide.getByLabel('Chapitre').locator('optgroup').first()).toHaveAttribute('label', 'Pour commencer');
     await guide.getByLabel('Chapitre').selectOption({ label: '6. Risques et budget' });
     await expect(guide.getByRole('heading', { name: '6. Risques et budget' })).toBeVisible();
+    // Les images du guide se lisent dans l'application, sans réseau.
+    const image = guide.getByRole('img').first();
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toHaveJSProperty('naturalWidth', 900);
+    await shot(page, 'aide-guide-image');
     await expect(guide).not.toContainText(/UC-\d|vérifié sous Linux|STATUS\.md/);
 
     // 4) « Nouveau projet ».

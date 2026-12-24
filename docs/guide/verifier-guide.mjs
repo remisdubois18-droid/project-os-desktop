@@ -2,7 +2,7 @@
 // Usage : node docs/guide/verifier-guide.mjs [--sans-images]
 // L'option --sans-images ignore la comparaison avec test-results/screens (utile en intégration continue, où les captures
 // ne sont pas produites) ; sans l'option, cette comparaison n'a lieu que si le dossier existe.
-// - chaque lien ou image relatif d'un fichier .md de docs/guide existe, et son ancre (#…) désigne un titre du fichier
+// - chaque lien ou image relatif d'un fichier .md de docs/guide ou de docs/guide/studio existe, et son ancre (#…) désigne un titre du fichier
 //   visé (MC40-S-4) ;
 // - chaque image de docs/guide/images est citée au moins une fois ;
 // - chaque capture citée existe aussi dans test-results/screens (en .png) si ce dossier est présent (captures à jour) ;
@@ -10,13 +10,13 @@
 //   confirmée par la coordination, MC25-S-2) ;
 // - l'état de chaque UC recopié dans l'annexe technique etats.md est identique à celui de docs/STATUS.md (MC13-S-1),
 //   et etats.md cite sa date de copie de STATUS.md ;
-// - le guide utilisateur (chapitres, README.md, LEXIQUE.md, studio/) ne garde aucune trace de la conception (choix du
+// - le guide utilisateur (tout ce que l'Aide montre, et README.md) ne garde aucune trace de la conception (choix du
 //   propriétaire du 21/12/2026, audit NOV-15) : ni numéro de décision ou de cas d'usage, ni état de vérification, ni nom
 //   d'essai, de chantier ou de mandat, ni renvoi à STATUS.md ; l'état des fonctions reste dans etats.md, pour l'équipe ;
 // - quelques messages du produit cités par le guide sont retrouvés dans le chapitre et dans leur fichier source
 //   (MC42-S-4).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const guide = dirname(fileURLToPath(import.meta.url));
@@ -53,12 +53,15 @@ function ancres(fichier) {
   return ids;
 }
 
-for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
-  const texte = lire(join(guide, nom));
+/** Pages du guide, celles du Studio comprises ; un lien ou une image est relatif au dossier de sa page. */
+const pages = [guide, join(guide, 'studio')].flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => join(d, f)));
+for (const page of pages) {
+  const nom = relative(guide, page).replaceAll('\\', '/');
+  const texte = lire(page);
   for (const m of texte.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) {
     const [cible, ancre] = m[1].split('#');
     if (/^[a-z]+:/i.test(m[1])) continue;
-    const chemin = cible ? resolve(guide, cible) : join(guide, nom);
+    const chemin = cible ? resolve(dirname(page), cible) : page;
     if (ancre !== undefined && existsSync(chemin) && chemin.endsWith('.md')) {
       let lue = null;
       try {
@@ -70,9 +73,9 @@ for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
     }
     if (!cible) continue;
     if (!existsSync(chemin)) erreurs.push(`${nom} : lien introuvable « ${m[1]} »`);
-    if (cible.startsWith('images/') && !cible.endsWith('/')) {
-      citees.add(cible.slice('images/'.length));
-      if (!sansImages && existsSync(ecrans) && !existsSync(join(ecrans, cible.slice('images/'.length).replace(/\.webp$/, '.png')))) {
+    if (dirname(chemin) === join(guide, 'images')) {
+      citees.add(basename(chemin));
+      if (!sansImages && existsSync(ecrans) && !existsSync(join(ecrans, basename(chemin).replace(/\.webp$/, '.png')))) {
         erreurs.push(`${nom} : « ${cible} » n'est plus produite par les e2e (absente de test-results/screens)`);
       }
     }
@@ -140,8 +143,11 @@ const TRACES = [
   [/\(ancien écran|image à refaire|capture à refaire/i, 'note sur une capture'],
 ];
 const pagesGuide = [
-  ...readdirSync(guide).filter((f) => /^(\d\d-.*|README|LEXIQUE)\.md$/.test(f)),
+  ...readdirSync(guide).filter((f) => /^(\d\d-.*|README|LEXIQUE|SERVEUR-EQUIPE)\.md$/.test(f)),
   ...(existsSync(join(guide, 'studio')) ? readdirSync(join(guide, 'studio')).filter((f) => f.endsWith('.md')).map((f) => `studio/${f}`) : []),
+  // Fiches à remettre au service informatique, lues aussi dans l'Aide.
+  '../exploitation/microsoft-365-dsi.md',
+  '../exploitation/google-administrateur.md',
 ];
 for (const nom of pagesGuide) {
   lire(join(guide, nom))

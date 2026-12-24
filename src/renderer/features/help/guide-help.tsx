@@ -1,8 +1,8 @@
 /**
  * Aide › « Guide complet » (audit du 21/12/2026, NOV-02) : les chapitres du guide d'utilisation, lus dans l'application, sans
- * réseau ni fichier à part. Le texte est importé tel quel à la construction (`?raw`, seuls fichiers de `docs/guide/` permis par
- * `check-boundaries.mjs`) ; les captures d'écran ne sont pas embarquées. Un chapitre à la fois, choisi dans la liste ou par un lien
- * d'un autre chapitre.
+ * réseau. Les textes (`?raw`) et les images de `docs/guide/` sont repris à la construction, avec les deux fiches à remettre au
+ * service informatique ; rien d'autre n'y est permis (`check-boundaries.mjs`). Un chapitre à la fois, choisi dans la liste ou par un
+ * lien d'un autre chapitre.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import c00 from '../../../../docs/guide/00-depart-rapide.md?raw';
@@ -29,12 +29,29 @@ import c20 from '../../../../docs/guide/20-planning-calendrier.md?raw';
 import c21 from '../../../../docs/guide/21-ma-journee-rappels.md?raw';
 import lexique from '../../../../docs/guide/LEXIQUE.md?raw';
 import serveur from '../../../../docs/guide/SERVEUR-EQUIPE.md?raw';
+import microsoft from '../../../../docs/exploitation/microsoft-365-dsi.md?raw';
+import google from '../../../../docs/exploitation/google-administrateur.md?raw';
+import s00 from '../../../../docs/guide/studio/README.md?raw';
+import s01 from '../../../../docs/guide/studio/01-creer-une-methode.md?raw';
+import s02 from '../../../../docs/guide/studio/02-ajouter-une-etape.md?raw';
+import s03 from '../../../../docs/guide/studio/03-ajouter-un-document.md?raw';
+import s04 from '../../../../docs/guide/studio/04-creer-une-regle.md?raw';
+import s05 from '../../../../docs/guide/studio/05-essayer-sa-methode.md?raw';
+import s06 from '../../../../docs/guide/studio/06-publier.md?raw';
+import s07 from '../../../../docs/guide/studio/07-creer-une-nouvelle-version.md?raw';
+import s08 from '../../../../docs/guide/studio/08-migrer-un-projet.md?raw';
 import { Markdown, type LinkTo } from './markdown';
+
+/** Images du guide, par nom : des fichiers à part, chargés au fil de la lecture. */
+const IMAGES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(import.meta.glob<string>('../../../../docs/guide/images/*.webp', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.split('/').pop()!, url]),
+);
+const imageOf = (href: string): string | null => IMAGES[href.split('/').pop()!] ?? null;
 
 /** Titre d'un chapitre : son premier titre « # ». */
 const titleOf = (text: string): string => /^#\s+(.+)$/m.exec(text)?.[1]?.trim() ?? 'Chapitre';
 /** Texte affiché : sans le titre (montré par la liste) ni le lien « Retour au sommaire » (le sommaire est la liste). */
-const bodyOf = (text: string): string => text.replace(/^#\s+.+$/m, '').replace(/\[Retour au sommaire\]\([^)]*\)\.?/g, '');
+const bodyOf = (text: string): string => text.replace(/^#\s+.+$/m, '').replace(/\[Retour au sommaire[^\]]*\]\([^)]*\)\.?/g, '');
 
 /** Chapitres rangés par moment d'usage : la personne cherche ce qu'elle veut faire, pas un numéro. Même ordre que `docs/guide/README.md`. */
 const GROUPS: readonly (readonly [string, Readonly<Record<string, string>>])[] = [
@@ -54,8 +71,23 @@ const GROUPS: readonly (readonly [string, Readonly<Record<string, string>>])[] =
     },
   ],
   ['Piloter', { '05-phases-jalons': c05, '06-risques-budget': c06, '07-portefeuille': c07, '14-historique': c14 }],
-  ['À plusieurs', { '17-equipe': c17, 'SERVEUR-EQUIPE': serveur, '16-partage-de-projet': c16 }],
+  ['À plusieurs', { '17-equipe': c17, '16-partage-de-projet': c16 }],
   ['Régler et relier', { '03-methodes-studio': c03, '10-import': c10, '11-extensions': c11, '12-connecteurs-assistants': c12 }],
+  [
+    'Le Studio pas à pas',
+    {
+      'studio/README': s00,
+      'studio/01-creer-une-methode': s01,
+      'studio/02-ajouter-une-etape': s02,
+      'studio/03-ajouter-un-document': s03,
+      'studio/04-creer-une-regle': s04,
+      'studio/05-essayer-sa-methode': s05,
+      'studio/06-publier': s06,
+      'studio/07-creer-une-nouvelle-version': s07,
+      'studio/08-migrer-un-projet': s08,
+    },
+  ],
+  ['Pour le service informatique', { 'SERVEUR-EQUIPE': serveur, 'exploitation/microsoft-365-dsi': microsoft, 'exploitation/google-administrateur': google }],
   ['Les mots', { LEXIQUE: lexique }],
 ];
 export interface GuideChapter {
@@ -72,10 +104,16 @@ export const GUIDE_CHAPTERS: readonly GuideChapter[] = GUIDE_GROUPS.flatMap((g) 
 
 /** Chapitre et titre visés par un lien du guide ; `null` : ni chapitre embarqué, ni titre de cette page. */
 export function guideTarget(href: string, from: string): { file: string; anchor: string | null } | null {
-  const [path = '', anchor = ''] = href.split('#');
-  const file = path === '' ? from : path.replace(/\.md$/, '');
-  if (!GUIDE_CHAPTERS.some((c) => c.file === file)) return null;
-  return { file, anchor: anchor === '' ? null : decodeURIComponent(anchor) };
+  // Un lien du guide est relatif à sa page, comme sur le dépôt : « ../03-methodes-studio.md » depuis une page du Studio ; un « ../ »
+  // de trop reste à la racine, ce qui mène aux fiches de `docs/exploitation/`.
+  try {
+    const target = new URL(href, `guide://aide/${from}.md`);
+    const file = target.pathname.slice(1).replace(/\.md$/, '');
+    if (target.protocol !== 'guide:' || !GUIDE_CHAPTERS.some((c) => c.file === file)) return null;
+    return { file, anchor: target.hash === '' ? null : decodeURIComponent(target.hash.slice(1)) };
+  } catch {
+    return null; // Adresse mal formée : le lien se lit comme du texte.
+  }
 }
 
 export function GuideHelp() {
@@ -118,7 +156,7 @@ export function GuideHelp() {
       </select>
       <article ref={article} aria-label={chapter.title} data-guide-chapter={file}>
         <h2 tabIndex={-1}>{chapter.title}</h2>
-        <Markdown source={chapter.text} linkTo={linkTo} />
+        <Markdown source={chapter.text} linkTo={linkTo} imageOf={imageOf} />
       </article>
     </section>
   );

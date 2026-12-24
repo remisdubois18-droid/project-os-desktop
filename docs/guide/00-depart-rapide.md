@@ -5,6 +5,8 @@
 Deux parcours, geste par geste. Le premier met en route **votre premier projet**, seul. Le second fait entrer **une autre
 personne** pour travailler à deux. Comptez dix minutes pour chacun.
 
+**Project OS n’est pas encore installé ?** Commencez par le chapitre [Installer et démarrer](01-installer-demarrer.md).
+
 ## Seul : votre premier projet
 
 ### 1. Créez votre Espace de travail
@@ -14,6 +16,7 @@ C’est le dossier où Project OS range vos projets, sur votre ordinateur.
 1. Ouvrez Project OS. L’écran **Créer mon Espace de travail** s’affiche.
 2. Donnez un nom à l’Espace de travail et vérifiez **votre nom**.
 3. Choisissez un mot de passe de 12 caractères au moins. Une phrase de quatre mots sans lien se retient bien.
+   Retapez-le dans **Confirmer le mot de passe**.
 4. **Notez ce mot de passe sur papier** : personne ne peut le retrouver à votre place.
 5. Cliquez **Créer l’Espace de travail**.
 
@@ -85,7 +88,7 @@ Vos projets restent à vous seul tant que vous ne les partagez pas.
 2. Choisissez Nadia dans la liste, ou **Ajouter une personne…** si elle n’y est pas.
 3. Cliquez **Obtenir le code**.
 4. Donnez-lui ce code au téléphone ou par message, avec le chemin du dossier. Ne le posez **jamais** dans le dossier partagé.
-5. Cliquez **J’ai donné le code**.
+5. Cliquez **J’ai donné le code**. Laissez Project OS ouvert : la demande de Nadia arrive sur cet ordinateur seulement.
 
 ![Code d’invitation](images/eq-02-code.webp)
 
@@ -100,7 +103,9 @@ Le code n’est montré qu’une fois. Il sert une seule fois, pendant sept jour
 
 ![Rejoindre une équipe](images/eq-03-rejoindre.webp)
 
-Trois mots s’affichent. Gardez cet écran ouvert.
+Trois mots s’affichent au bout de quelques instants. Gardez cet écran ouvert.
+
+**Rien ne vient ?** Demandez à Camille d’ouvrir Project OS sur l’ordinateur où elle a créé le code.
 
 ### 4. Camille fait entrer Nadia
 
@@ -118,7 +123,8 @@ Nadia voit alors le nom de l’équipe en haut de sa page **Équipe**.
 
 1. Sur la page **Équipe**, ouvrez l’onglet **Projets partagés**.
 2. Cliquez **Partager un projet…** et choisissez le projet.
-3. En face de Nadia, choisissez ce qu’elle peut faire : **Lecture**, **Modification**, **Suppression** ou **Responsable**.
+3. En face de Nadia, remplacez **Aucun accès** par **Modification** : elle pourra travailler avec vous sur ce projet.
+   Les autres accès sont expliqués au [chapitre 17](17-equipe.md).
 4. Cliquez **Partager ce projet**.
 
 ![Partage d’un projet](images/eq-05-partager.webp)

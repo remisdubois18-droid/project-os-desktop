@@ -24,12 +24,12 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 | # | Chapitre | Vous y trouvez |
 |---|---|---|
 | 21 | [Ma journée et rappels](21-ma-journee-rappels.md) | Ce qui vous attend aujourd’hui, le plan du jour, les rappels |
-| 4 | [Projets, actions et vues](04-projets-vues.md) | Créer un projet, suivre ses actions, son tableau de bord, sa corbeille |
+| 4 | [Projets, actions et vues](04-projets-vues.md) | Le menu d’un projet, ses actions, son tableau de bord, sa corbeille |
 | 19 | [Kanban](19-kanban.md) | Colonnes, cartes, filtres et affichages |
 | 20 | [Planning et calendrier](20-planning-calendrier.md) | Durées, liens, chemin critique, charge de l’équipe |
 | 9 | [Réunions et enregistrements](09-reunions-enregistrements.md) | Ordre du jour, séance, compte rendu, transcription |
 | 8 | [Documents et modèles](08-documents-modeles.md) | Livrables, modèles de documents, versions, relecture |
-| 18 | [Schémas et tableau blanc](18-schemas.md) | Dessiner un processus, une organisation, une idée |
+| 18 | [Schémas et tableau blanc](18-schemas.md) | Dessiner une carte d’idées, une procédure ou un tableau blanc |
 | 15 | [Communications](15-communications.md) | Plan de communication, envois, sondages |
 | 13 | [Jours de travail](13-jours-de-travail.md) | Jours ouvrés, congés, jours fériés |
 
@@ -47,7 +47,6 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 | # | Chapitre | Vous y trouvez |
 |---|---|---|
 | 17 | [Travailler en équipe](17-equipe.md) | Inviter, partager un projet, régler les droits, départager deux saisies |
-| | [Installer le petit serveur d’équipe](SERVEUR-EQUIPE.md) | Pour la personne qui gère la machine ; facultatif |
 | 16 | [Partage de projet par fichier](16-partage-de-projet.md) | Passer un projet à une personne qui n’est pas dans l’équipe |
 
 ## Régler et relier
@@ -58,6 +57,16 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 | 10 | [Importer un projet déjà commencé](10-import.md) | Reprendre un fichier Excel, Word, MS Project… |
 | 11 | [Extensions](11-extensions.md) | Ajouter une fonction |
 | 12 | [Connecteurs, fournisseurs et assistants](12-connecteurs-assistants.md) | Messagerie, agenda, Microsoft 365, GLPI, assistant IA |
+
+## Pour le service informatique
+
+| Fiche | Vous y trouvez |
+|---|---|
+| [Installer le petit serveur d’équipe](SERVEUR-EQUIPE.md) | Facultatif : une équipe peut aussi échanger par un dossier partagé |
+| [Microsoft 365](../exploitation/microsoft-365-dsi.md) | Ce qu’il faut déclarer chez Microsoft avant de relier Outlook, OneDrive ou Planner |
+| [Google Agenda et Drive](../exploitation/google-administrateur.md) | Ce qu’il faut déclarer chez Google avant de relier un agenda ou un Drive |
+
+## Pour aller plus loin
 
 Pour construire une méthode pas à pas, suivez aussi le [guide du Studio](studio/README.md). Les mots de l’application sont
 expliqués dans le [lexique](LEXIQUE.md). Ce qui a changé se lit dans les [nouveautés](NOUVEAUTES.md).
