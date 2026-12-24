@@ -83,10 +83,12 @@ function LostComputers({ rescue, runner, giveUp }: { rescue: Extract<TeamRescueV
   );
 }
 
-export function TeamRescue({ rescue }: { rescue: TeamRescueView }) {
+/** `onMove` : ouvre le choix d'un autre dossier. */
+export function TeamRescue({ rescue, onMove }: { rescue: TeamRescueView; onMove: () => void }) {
   const runner = useTeamRunner();
   const exchange = useExchange({ id: 'rescue' });
   const spent = rescue.step === 'spent' ? spentText(rescue.why) : null;
+  const isAway = spent === null && exchange.data?.place?.kind === 'folder' && exchange.data.problem?.kind === 'unreachable';
   const giveUp = async () => {
     // Une feuille qui ne sert plus ne se perd pas : rien à confirmer, sauf si une réponse est encore attendue.
     if ((spent && !spent.waits) || (await askConfirm(giveUpQuestion(spent !== null)))) await runner.run(() => call('team.cancelJoin'));
@@ -108,9 +110,10 @@ export function TeamRescue({ rescue }: { rescue: TeamRescueView }) {
         {rescue.step === 'finishing' && (
           <div role="status">
             <h2>Cet ordinateur reprend votre place</h2>
-            <p>Vous n’avez rien à faire. Laissez Project OS ouvert.</p>
+            {isAway ? <p>L’équipe ne répond pas à cet endroit. Si elle a changé de dossier, indiquez le nouveau.</p> : <p>Vous n’avez rien à faire. Laissez Project OS ouvert.</p>}
           </div>
         )}
+        {isAway && <Button onClick={onMove}>Changer d’endroit…</Button>}
         {spent && (
           <div role="status">
             <h2>{spent.title}</h2>
@@ -122,7 +125,7 @@ export function TeamRescue({ rescue }: { rescue: TeamRescueView }) {
         <p className="muted small">
           Équipe « {rescue.teamName} », au nom de {rescue.memberName}, pour « {rescue.deviceLabel} ».
         </p>
-        {(rescue.step === 'reading' || spent) && (
+        {(rescue.step === 'reading' || (rescue.step === 'finishing' && !rescue.signed) || spent) && (
           <Button disabled={runner.busy} onClick={() => void giveUp()}>
             {spent && !spent.waits ? 'Recommencer' : 'Renoncer…'}
           </Button>

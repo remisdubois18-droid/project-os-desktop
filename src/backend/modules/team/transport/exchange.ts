@@ -244,7 +244,8 @@ export class TeamExchange {
   async move(chosen: string, restart = false): Promise<TeamMoveView> {
     const { who, held, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
-    if (who.as != null) throw new PosError('CONFLICT', 'Cet ordinateur n’est pas encore dans l’équipe. Terminez d’abord son retour, ou renoncez-y.', { reason: 'teamSheet' });
+    // Retour avec une feuille de secours : il se poursuit dans le dossier où l'équipe échange maintenant. Le reste attend qu'il soit fini.
+    if (who.as != null && (restart || isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', 'Cet ordinateur n’est pas encore dans l’équipe. Terminez d’abord son retour, ou renoncez-y.', { reason: 'teamSheet' });
     const { signal } = this.stopped;
     // Un serveur ne parle qu'à qui signe : sans les clés, rien ne serait porté.
     if (held !== null && (isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', held, { reason: 'teamHeld' });

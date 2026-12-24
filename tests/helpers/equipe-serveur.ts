@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drawPair } from '../../src/backend/modules/team/keys/curves';
-import { deviceIdOf } from '../../src/backend/modules/team/keys/envelope';
+import { deviceIdOf, isSheetId } from '../../src/backend/modules/team/keys/envelope';
 import type { DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
 import { ServerTransport, type ServerDoor } from '../../src/backend/modules/team/transport/server/transport';
 import { serverAddressText, type AccessDevice } from '../../src/core/contracts/team-server';
@@ -71,7 +71,8 @@ export class PosteServeur {
   readonly transport: ServerTransport;
 
   constructor(readonly serveur: ServeurEssai, readonly teamId: string, { memberId = randomUUID(), pin = serveur.pin }: { memberId?: string; pin?: string } = {}) {
-    const signing = drawPair('ed25519');
+    let signing = drawPair('ed25519');
+    while (isSheetId(deviceIdOf(signing.publicKey))) signing = drawPair('ed25519');
     this.identity = { teamId, deviceId: deviceIdOf(signing.publicKey), signing, exchange: drawPair('x25519') };
     this.memberId = memberId;
     const door: ServerDoor = { identity: () => this.identity, offer: () => this.offre, access: () => this.equipe && { ...this.equipe, memberId } };

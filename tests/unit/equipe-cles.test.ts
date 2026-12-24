@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { closeAgain, deviceCard, isDeviceCard, isSignedBy, openOp, readEnvelope, sealOp, teamIdOfKey, teamProofs } from '../../src/backend/modules/team/keys/envelope';
+import { sheetSecret } from '../../src/backend/modules/team/members/sheet-content';
 import { drawIdentity, type DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
 import { closeScopeKey, drawScopeKey, dueKeyTurns, Keyring, openScopeKey, type KeyTurn } from '../../src/backend/modules/team/keys/scope-keys';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, type TeamAct, type TeamHeader, type TeamOp, type TeamProjectScope, type TeamScope, type TeamSeal } from '../../src/core/contracts/team';
@@ -72,12 +73,15 @@ describe('fiche d’un ordinateur', () => {
     expect(isDeviceCard(TEAM, { ...card, signKey: other.signing.publicKey })).toBe(false);
   });
   it('dit si elle est celle d’une feuille de secours : ôter ou ajouter ce mot la rend fausse (D-547)', () => {
-    const me = draw();
-    const { rescue, ...without } = deviceCard(me, newId(), 'Feuille', true);
+    const [me, sheet] = [draw(), { teamId: TEAM, ...sheetSecret(Array.from({ length: 12 }, (_, i) => i * 7)) }];
+    const { rescue, ...without } = deviceCard(sheet, newId(), 'Feuille', true);
     expect(rescue).toBe(true);
     expect(isDeviceCard(TEAM, { ...without, rescue: true })).toBe(true);
     expect(isDeviceCard(TEAM, without)).toBe(false);
     expect(isDeviceCard(TEAM, { ...deviceCard(me, newId(), 'Portable'), rescue: true })).toBe(false);
+    // Même signée de nouveau par sa propre clé : un ordinateur ne devient pas une feuille, ni une feuille un ordinateur.
+    expect(isDeviceCard(TEAM, deviceCard(me, newId(), 'Portable', true))).toBe(false);
+    expect(isDeviceCard(TEAM, deviceCard(sheet, newId(), 'Feuille'))).toBe(false);
   });
   it('preuve d’un double : signée par l’ordinateur cité, sinon rien', () => {
     const [me, other] = [draw(), draw()];

@@ -14,7 +14,7 @@ import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { fromWords } from '../../../workspace/recovery-key';
 import { pairFrom, signBytes, verifyBytes, type Pair } from '../keys/curves';
-import { deviceIdOf } from '../keys/envelope';
+import { deviceIdOf, isSheetId } from '../keys/envelope';
 import type { KeyTurn } from '../keys/scope-keys';
 
 const USE = 'project-os/equipe/feuille';
@@ -46,7 +46,11 @@ export interface SheetSecret {
 
 /** `drawn` : rang des mots de la feuille, sans celui de contrôle (`drawSheetWords`, `readSheetWords`). */
 export function sheetSecret(drawn: readonly number[]): SheetSecret {
-  const signing = pairFrom('ed25519', fromWords(drawn, `${USE}/signature/1`).toString('base64'));
+  const pairAt = (turn: number): Pair => pairFrom('ed25519', fromWords(drawn, `${USE}/signature/1/${turn}`).toString('base64'));
+  // Première clé dont l'identifiant est celui d'une feuille : 256 essais en moyenne, toujours les mêmes pour les mêmes mots.
+  let turn = 0;
+  let signing = pairAt(turn);
+  while (!isSheetId(deviceIdOf(signing.publicKey))) signing = pairAt((turn += 1));
   return { deviceId: deviceIdOf(signing.publicKey), signing, exchange: pairFrom('x25519', fromWords(drawn, `${USE}/echange/1`).toString('base64')), sealing: fromWords(drawn, `${USE}/contenu/1`) };
 }
 

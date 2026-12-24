@@ -345,7 +345,8 @@ test('s’en servir : mots recopiés, puis lecture, ordinateurs perdus, et retou
     await etat.getByLabel(/Ordinateur du bureau/).check();
     await expect(etat).toContainText('L’ordinateur coché sort de l’équipe. Ce qu’il n’avait pas encore envoyé est perdu.');
     // La page se relit seule sans défaire le choix.
-    await page.waitForTimeout(6_000); // attente voulue : une relecture au moins (toutes les cinq secondes)
+    await vu({ ...retour, step: 'choose', devices: [bureau, { ...portable, label: 'Portable relu' }], gaps: [] });
+    await expect(etat.getByLabel(/Portable relu/)).toBeVisible({ timeout: 15_000 });
     await expect(etat.getByLabel(/Ordinateur du bureau/)).toBeChecked();
     expect(await phrasesARevoir(page)).toEqual([]);
     await lisibleClairEtSombre(page, 'Ordinateurs perdus');
@@ -358,7 +359,7 @@ test('s’en servir : mots recopiés, puis lecture, ordinateurs perdus, et retou
     await etat.getByRole('button', { name: 'Renoncer…' }).click();
     await expect(fenetre(page, 'Renoncer à ce retour ?')).toContainText('Votre feuille de secours pourra encore servir.');
     await fenetre(page, 'Renoncer à ce retour ?').getByRole('button', { name: 'Continuer' }).click();
-    const fini: TeamRescueView = { ...retour, step: 'finishing' };
+    const fini: TeamRescueView = { ...retour, step: 'finishing', signed: true };
     await repondre(app, { 'team.sheetFinish': { data: fini, next: { 'team.overview': fini } } });
     await etat.getByRole('button', { name: 'Revenir dans l’équipe' }).click();
     await expect(etat).toContainText('Cet ordinateur reprend votre place');
@@ -378,7 +379,7 @@ test('s’en servir : mots recopiés, puis lecture, ordinateurs perdus, et retou
 });
 
 test('des envois manquent : attendre le collègue qui les a, ou continuer sans lui après avoir lu le risque', async () => {
-  const { app, page } = await simuler({ 'team.overview': { data: { ...retour, step: 'choose', devices: [bureau], gaps: [{ id: ID.poste, memberName: 'Camille Martin', deviceLabel: bureau.label }, manque] } }, 'team.sheetFinish': { data: { ...retour, step: 'finishing' }, next: { 'team.overview': { ...retour, step: 'finishing' } } } });
+  const { app, page } = await simuler({ 'team.overview': { data: { ...retour, step: 'choose', devices: [bureau], gaps: [{ id: ID.poste, memberName: 'Camille Martin', deviceLabel: bureau.label }, manque] } }, 'team.sheetFinish': { data: { ...retour, step: 'finishing', signed: true }, next: { 'team.overview': { ...retour, step: 'finishing', signed: true } } } });
   try {
     const etat = page.getByTestId('team-rescue');
     await expect(etat.getByLabel(/Ordinateur du bureau/)).toBeChecked();
@@ -454,7 +455,7 @@ test('les administrateurs voient un retour ; à départager, la feuille désigne
     await expect(retours).toContainText(/Un ordinateur de Nadia Leroy est entré avec sa feuille de secours, le 24\/12\/2026 \d\d:05 \(« Ordinateur de Nadia »\)\./);
     await expect(retours).toContainText('Un ordinateur d’Inès Petit est entré');
     await expect(retours).toContainText('Si la personne n’y est pour rien, retirez tout de suite cet ordinateur');
-    await expect(page.locator('[data-conflict]')).toContainText('« Feuille de secours DD8R-7J » désigne l’ordinateur neuf, entré avec cette feuille.');
+    await expect(page.locator('[data-conflict]')).toContainText('Quelqu’un s’est servi de « Feuille de secours DD8R-7J », déjà annulée.');
     expect(await phrasesARevoir(page)).toEqual([]);
     await lisibleClairEtSombre(page, 'Retours');
     await shot(page, 'feuille-20-retours');

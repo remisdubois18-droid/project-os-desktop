@@ -1,0 +1,175 @@
+/** Feuille de secours et pannes (D-546, D-547) : ce qu'une personne malveillante, ou un geste croisé, ne doit pas obtenir. Vrais postes, vrai dossier. */
+import { randomUUID } from 'node:crypto';
+import { cpSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
+import { closeContent, contentName, notePlace } from '../../src/backend/modules/team/keys/content';
+import { deviceCard, sealOp } from '../../src/backend/modules/team/keys/envelope';
+import { Membership } from '../../src/backend/modules/team/members/membership';
+import { SHEET_TIMES } from '../../src/backend/modules/team/members/sheets';
+import { openTeamTransport } from '../../src/backend/modules/team/transport/exchange';
+import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
+import type { TeamAct } from '../../src/core/contracts/team';
+import { formatHlc } from '../../src/core/team/hlc';
+import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, profil, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { etape, feuilleDe, imprime, postes, revient, retour, termine } from '../helpers/equipe-feuille';
+
+equipeAssemblee();
+const TEMPS = { ...BOOK_TIMES };
+const PAS = SHEET_TIMES.everyMs;
+beforeEach(() => { SHEET_TIMES.everyMs = 0; BOOK_TIMES.versionsMs = 0; });
+afterEach(() => { vi.restoreAllMocks(); Object.assign(BOOK_TIMES, TEMPS); SHEET_TIMES.everyMs = PAS; });
+const signal = new AbortController().signal;
+const moi = (o: Ordinateur) => new Membership(o.s, o.coffre);
+const TEAM = { kind: 'team' } as const;
+const cle = (o: Ordinateur) => moi(o).ring().current(moi(o).state()!, TEAM)!;
+const depot = (o: Ordinateur) => openTeamTransport(o.s, { folder: dossier, real: realpathSync(dossier) }, { teamId: soi(o).team_id, deviceId: soi(o).device_id });
+/** Lot que l'application n'écrirait pas, déposé par un ordinateur qui a encore l'accès au dossier. */
+async function depose(o: Ordinateur, acts: TeamAct[], key: ReturnType<typeof cle>) {
+  const { device_id: deviceId, team_id: teamId, member_id: memberId } = moi(o).self()!;
+  const t = depot(o);
+  const tete = (await t.heads(signal)).find((h) => h.scope === 'team' && h.deviceId === deviceId);
+  const seq = (tete?.seq ?? 0) + 1;
+  const { bytes } = sealOp(moi(o).identity(), { format: 'project-os/team-op', version: 1, teamId, scope: TEAM, deviceId, seq, previous: tete?.sha256 ?? null, stamp: formatHlc({ wall: Date.now(), counter: 0, node: deviceId }), seen: {}, teamSeen: {}, keyId: key.keyId },
+    { id: randomUUID(), gestureId: randomUUID(), memberId, method: 'x', at: new Date().toISOString(), schema: '0'.repeat(64), part: { n: 1, of: 1 }, rows: [], files: [], acts }, key.key);
+  await t.append('team', seq, [bytes], signal);
+}
+const noms = async (o: Ordinateur) => (await o.equipe()).members.map((m) => m.name).sort();
+const titres = async (o: Ordinateur, projet: string) => JSON.stringify(await o.fiches(projet));
+
+it('un ordinateur retiré ne se déclare pas feuille de secours après coup : ce qu’il avait fait reste', async () => {
+  const bo = await ordinateur('Bo');
+  const cy = await ordinateur('Cy');
+  await admet(ana, bo, true);
+  await admet(bo, cy);
+  const p = (await bo.call('projects.create', { name: 'Projet de Bo', code: 'PB', methodKey: 'builtin.simple' })).id;
+  const modification = (await bo.equipe()).profiles.find((x) => x.name === 'Modification')!.id;
+  const autres = (await bo.equipe()).members.filter((m) => !m.me).map((m) => m.id);
+  await bo.call('team.shareProject', { projectId: p, access: autres.map((memberId) => ({ memberId, access: { kind: 'profile', profileId: modification } })) });
+  await tour(bo, ana, cy, ana);
+  await cy.call('items.create', { projectId: p, typeKey: 'action', title: 'De Cy' });
+  await tour(cy, ana, bo);
+  const ancienne = cle(bo);
+  const carte = deviceCard(moi(bo).identity(), moi(bo).self()!.member_id, 'Poste Bo', true);
+  await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+  await tour(ana, cy, ana, cy);
+  const avant = await noms(cy);
+  expect(avant).toContain('Cy');
+  await depose(bo, [{ kind: 'device-add', device: carte }], ancienne);
+  for (let i = 0; i < 2; i++) for (const o of [ana, cy]) await passage(o);
+  expect(await noms(ana)).toEqual(avant);
+  expect(await noms(cy)).toEqual(avant);
+  for (const o of [ana, cy]) expect(await titres(o, p)).toContain('De Cy');
+}, 120_000);
+
+it('une feuille annulée, employée depuis une copie du dossier, ne retire personne', async () => {
+  const { bo } = await projetPartage();
+  const ancienne = await imprime(ana);
+  await tour(bo, ana);
+  const { id } = (await feuilleDe(ana))!;
+  const copie = join(env.root, 'copie');
+  cpSync(dossier, copie, { recursive: true });
+  await imprime(ana);
+  await tour(bo, ana);
+  const avant = await postes(ana);
+  const eve = await revient(ancienne, 'Eve', undefined, { folderPath: copie });
+  await eve.echange();
+  await termine(eve, true);
+  await passage(eve);
+  cpSync(join(copie, '.project-os-equipe', id), join(dossier, '.project-os-equipe', id), { recursive: true });
+  for (let i = 0; i < 2; i++) for (const o of [bo, ana]) await passage(o);
+  expect(await postes(ana)).toEqual(avant);
+  expect(await postes(bo)).toEqual(avant);
+  expect((await bo.call('team.overview')).kind).toBe('active');
+}, 120_000);
+
+it('ordinateur sorti par un geste croisé, puis dossier perdu : la personne invitée ensuite entre', async () => {
+  const { bo, projet } = await projetPartage();
+  const cy = await ordinateur('Cy');
+  await admet(ana, cy);
+  const modification = (await profil('Modification')).id;
+  await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(cy)).id, access: { kind: 'profile', profileId: modification } });
+  await tour(ana, bo, cy);
+  // Bo ajoute son second ordinateur, qui écrit dans l'équipe ; Ana, sans l'avoir vu, retire le premier.
+  const bo2 = await ordinateur('Bo2');
+  await admet(bo, bo2, false, (await membre(bo)).id);
+  const q = (await bo2.call('projects.create', { name: 'De Bo2', code: 'BD', methodKey: 'builtin.simple' })).id;
+  await bo2.call('team.shareProject', { projectId: q, access: [] });
+  await tour(bo2, cy);
+  await cy.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Cy, après Bo2' });
+  await cy.echange();
+  await ana.call('team.removeDevice', { deviceId: soi(bo).device_id });
+  for (let i = 0; i < 3; i++) for (const o of [ana, cy, bo, bo2]) await passage(o);
+  expect(moi(ana).state()!.listDevices().some((d) => d.device.id === soi(bo2).device_id)).toBe(false);
+  rmSync(dossier, { recursive: true });
+  const neuf = join(env.root, 'neuf');
+  mkdirSync(neuf);
+  await ana.call('team.movePlace', { folderPath: neuf, restart: true });
+  await cy.call('team.movePlace', { folderPath: neuf });
+  for (let i = 0; i < 3; i++) for (const o of [ana, cy]) await passage(o);
+  const di = await ordinateur('Di');
+  const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Di', personId: null, admin: false } });
+  await passage(ana);
+  await di.call('team.join', { code, deviceLabel: 'Poste Di', folderPath: neuf });
+  for (const o of [di, ana, di]) await passage(o);
+  await ana.call('team.answerRequest', { requestId: (await ana.equipe()).requests[0]!.id, accept: true });
+  for (const o of [ana, di, di]) await passage(o);
+  expect((await di.call('team.overview')).kind).toBe('active');
+  await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(di)).id, access: { kind: 'profile', profileId: modification } });
+  for (let i = 0; i < 4; i++) for (const o of [ana, cy, di]) await passage(o);
+  expect(await titres(di, projet)).toContain('De Cy, après Bo2');
+  expect(di.s.db.all("SELECT 1 FROM team_ops WHERE state='waiting'")).toEqual([]);
+}, 180_000);
+
+it('« échange ailleurs » n’est cru que signé par l’ordinateur nommé, et tant qu’il n’est pas revenu', async () => {
+  const bo = await ordinateur('Bo');
+  const cy = await ordinateur('Cy');
+  await admet(ana, bo);
+  await admet(ana, cy);
+  await tour(ana, bo, cy);
+  const ancienne = cle(cy);
+  const place = notePlace(soi(ana).team_id, 'ailleurs', soi(ana).device_id);
+  const ref = { scope: 'team', kind: 'file', name: contentName(place, ancienne.key) } as const;
+  const chez = async () => (await passage(bo)).problem;
+  await depot(cy).putBlob(ref, closeContent(place, ancienne.key, Buffer.from('ailleurs')), signal);
+  expect(await chez()).toBeNull();
+  // Un vrai mot d'Ana, gardé par Cy, reposé une fois Ana revenue.
+  await depot(cy).removeBlob(ref, signal);
+  const autre = join(env.root, 'autre');
+  cpSync(dossier, autre, { recursive: true });
+  await ana.call('team.movePlace', { folderPath: autre });
+  await passage(ana);
+  const mot = await depot(cy).getBlob(ref, signal);
+  expect(mot).not.toBeNull();
+  expect(await chez()).not.toBeNull();
+  await ana.call('team.movePlace', { folderPath: dossier });
+  for (let i = 0; i < 2; i++) await passage(ana);
+  await depot(cy).putBlob(ref, mot!, signal);
+  expect(await chez()).toBeNull();
+}, 60_000);
+
+for (const signe of [false, true]) it(`retour avec la feuille : le dossier change de place ${signe ? 'après' : 'avant'} la signature, le retour se poursuit`, async () => {
+  const { bo } = await projetPartage();
+  const feuille = await imprime(ana);
+  await tour(bo, ana);
+  const neuf = await revient(feuille, 'Neuf');
+  await neuf.echange();
+  await termine(neuf);
+  if (signe) {
+    vi.spyOn(FolderTransport.prototype, 'append').mockRejectedValueOnce(new Error('coupure'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await passage(neuf);
+    vi.restoreAllMocks();
+  }
+  const ailleurs = join(env.root, 'ailleurs');
+  renameSync(dossier, ailleurs);
+  expect((await passage(neuf)).problem).not.toBeNull();
+  expect(await retour(neuf)).toMatchObject({ step: 'finishing', signed: signe });
+  await expect(neuf.call('team.movePlace', { folderPath: ailleurs, restart: true })).rejects.toThrow(/n’est pas encore dans l’équipe/);
+  await neuf.call('team.movePlace', { folderPath: ailleurs });
+  await bo.call('team.movePlace', { folderPath: ailleurs });
+  for (let i = 0; i < 3; i++) for (const o of [neuf, bo]) await passage(o);
+  expect((await neuf.call('team.overview')).kind, await etape(neuf).catch(() => '')).toBe('active');
+  expect(await postes(bo)).toEqual(['Poste Neuf']);
+}, 60_000);

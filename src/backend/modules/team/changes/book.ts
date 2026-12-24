@@ -13,7 +13,8 @@ import { boundedHeads } from '../../../../core/team/devices';
 import type { OpRef } from '../../../../core/team/merge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { closeContent, contentName, notePlace, openContent, openNote } from '../keys/content';
-import { closeAgain, isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
+import { signBytes, verifyBytes } from '../keys/curves';
+import { closeAgain, isDeviceCard, isSignedBy, openOp, readEnvelope, sealDigest, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
 import { timeScopeOf } from './time-scope';
 import { scopesOf, type Keyring, type PendingAct, type ScopeKey } from '../keys/scope-keys';
@@ -62,6 +63,17 @@ export interface TeamBookHooks {
 
 /** Lots d'une portée encore partagée ici : dans les autres, plus rien ne se jugera. */
 const LIVE = 'NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = team_ops.scope AND s.closed_at IS NOT NULL)';
+
+/** Mot « échange ailleurs » : `at` est le dernier signe de cet ordinateur à la place qu'il quitte, d'après l'heure de celle-ci. */
+const leftText = (teamId: string, deviceId: string, at: string): Buffer => Buffer.from(`project-os/team-left/1\n${teamId}\n${deviceId}\n${at}`);
+function leftAt(text: Buffer | null, teamId: string, deviceId: string, signKey: string): string | null {
+  try {
+    const { at, signature } = JSON.parse(text?.toString('utf8') ?? '') as Record<string, unknown>;
+    return typeof at === 'string' && typeof signature === 'string' && verifyBytes(signKey, leftText(teamId, deviceId, at), signature) ? at : null;
+  } catch {
+    return null;
+  }
+}
 
 export class TeamBook implements TeamLedger, TeamLog {
   readonly chain: Chain;
@@ -455,14 +467,18 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (!state || this.halted || !this.isIn()) return [];
     const there = new Map(heads.map((h) => [`${h.scope} ${h.deviceId}`, h]));
     const devices = new Map(state.listDevices().map((d) => [d.device.id, d]));
+    const teamId = this.identity()?.teamId ?? '';
+    // Entré, puis sorti sans laisser de trace par un geste croisé : ses lots ne comptent plus, mais d'autres les citent, et un nouvel arrivant les attendrait.
+    const dropped = new Map(this.membership.ops().flatMap((op) => op.acts).flatMap((act) => (act.kind === 'device-add' && !devices.has(act.device.id) && isDeviceCard(teamId, act.device) ? [[act.device.id, act.device.signKey] as const] : [])));
     const missing = this.changes.register.scopes().filter(({ key }) => this.roleIn(state, key) === 'read').flatMap(({ key: scope }) =>
       Object.entries(this.chain.heads(scope)).flatMap(([deviceId, { seq }]) => {
         const known = devices.get(deviceId);
         const head = there.get(`${scope} ${deviceId}`);
-        if (!known || deviceId === this.deviceId() || (head?.seq ?? 0) >= seq) return [];
+        const signKey = known?.device.signKey ?? dropped.get(deviceId);
+        if (signKey === undefined || deviceId === this.deviceId() || (head?.seq ?? 0) >= seq) return [];
         // Une autre version de cet ordinateur : la suite d'ici ne s'y raccorde pas.
         if (head && this.chain.digest(scope, deviceId, head.seq) !== head.sha256) return [];
-        return [{ scope, deviceId, signKey: known.device.signKey, from: (head?.seq ?? 0) + 1, isGone: known.removed || this.hooks.isMine(deviceId) }];
+        return [{ scope, deviceId, signKey, from: (head?.seq ?? 0) + 1, isGone: known === undefined || known.removed || this.hooks.isMine(deviceId) }];
       }));
     // La place a perdu des envois des autres : leurs contenus aussi, même si cet ordinateur n'avait lui-même rien envoyé.
     if (missing.length > 0 && !this.isMissing) this.recheck();
@@ -1058,7 +1074,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     const [identity, key] = [this.identity(), this.isIn() ? this.currentTeamKey() : null];
     if (!identity || !key) return;
     const place = notePlace(identity.teamId, ELSEWHERE, identity.deviceId);
-    await transport.putBlob({ scope: TEAM, kind: 'file', name: contentName(place, key.key) }, closeContent(place, key.key, Buffer.from(ELSEWHERE)), signal);
+    const at = (await transport.signs(signal)).find((sign) => sign.deviceId === identity.deviceId)?.at ?? '';
+    const word = JSON.stringify({ at, signature: signBytes(identity.signing, leftText(identity.teamId, identity.deviceId, at)) });
+    await transport.putBlob({ scope: TEAM, kind: 'file', name: contentName(place, key.key) }, closeContent(place, key.key, Buffer.from(word, 'utf8')), signal);
   }
   localNames(): ReadonlySet<string> {
     const [identity, state] = [this.identity(), this.membership.state()];
@@ -1074,10 +1092,19 @@ export class TeamBook implements TeamLedger, TeamLog {
   private async readLeft(transport: TeamTransport, signal: AbortSignal, local: InBase, there: ReadonlySet<string>, { teamId, deviceId, devices, keys }: { teamId: string; deviceId: string; devices: readonly string[]; keys: readonly Buffer[] }): Promise<void> {
     const nameOf = (id: string, key: Buffer): string => contentName(notePlace(teamId, ELSEWHERE, id), key);
     for (const key of keys) if (there.has(nameOf(deviceId, key))) await ifThere(transport.removeBlob({ scope: TEAM, kind: 'file', name: nameOf(deviceId, key) }, signal));
+    const words = devices.flatMap((id) => keys.map((key) => ({ id, key }))).filter(({ id, key }) => there.has(nameOf(id, key)));
     let left: string | null = null;
-    for (const id of devices) for (const key of keys) {
-      if (left !== null || !there.has(nameOf(id, key))) continue;
-      await ifThere(transport.getBlob({ scope: TEAM, kind: 'file', name: nameOf(id, key) }, signal, (closed) => openNote(notePlace(teamId, ELSEWHERE, id), key, closed) !== null).then((bytes) => void (left = bytes === null ? left : id)));
+    if (words.length > 0) {
+      const [signs, signKeys] = [new Map((await transport.signs(signal)).map((sign) => [sign.deviceId, sign.at])), await local(() => new Map(this.membership.state()?.listDevices().map(({ device }) => [device.id, device.signKey])))];
+      for (const { id, key } of words) {
+        if (left !== null) break;
+        // Signé par celui qu'il nomme, et pas suivi d'un autre signe de lui : personne ne le pose à sa place, ni ne le remet après son retour.
+        const isTrue = (closed: Uint8Array): boolean => {
+          const at = leftAt(openNote(notePlace(teamId, ELSEWHERE, id), key, closed), teamId, id, signKeys.get(id) ?? '');
+          return at !== null && (signs.get(id) ?? '') <= at;
+        };
+        await ifThere(transport.getBlob({ scope: TEAM, kind: 'file', name: nameOf(id, key) }, signal, isTrue).then((bytes) => void (left = bytes === null ? left : id)));
+      }
     }
     await local(() => (this.goneDevice = left));
   }

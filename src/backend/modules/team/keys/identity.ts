@@ -10,7 +10,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
 import { drawPair, pairFrom, secretOf, type Pair } from './curves';
-import { deviceIdOf } from './envelope';
+import { deviceIdOf, isSheetId } from './envelope';
 
 export interface DeviceIdentity {
   teamId: string;
@@ -35,7 +35,8 @@ export const vaultOutOfService = (): PosError =>
 /** Tire une identité et la garde dans le coffre. Coffre verrouillé : son erreur remonte telle quelle (l'écran demande à l'ouvrir) et rien n'est écrit. */
 export function drawIdentity(secrets: SecretStore, teamId: string): DeviceIdentity {
   if (!secrets.available()) throw vaultOutOfService();
-  const signing = drawPair('ed25519');
+  let signing = drawPair('ed25519');
+  while (isSheetId(deviceIdOf(signing.publicKey))) signing = drawPair('ed25519');
   const identity: DeviceIdentity = { teamId, deviceId: deviceIdOf(signing.publicKey), signing, exchange: drawPair('x25519') };
   keepIdentity(secrets, identity);
   return identity;

@@ -117,6 +117,11 @@ export function teamIdOfKey(key: Uint8Array): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 export const deviceIdOf = (signKey: string): string => teamIdOfKey(Buffer.from(signKey, 'base64'));
+/**
+ * L'identifiant dit lui-même s'il est celui d'une feuille de secours (D-547) : chaque clé se tire jusqu'à tomber du bon côté. Un ordinateur ordinaire ne peut
+ * donc jamais se faire passer pour une feuille, même après coup, ni une feuille pour un ordinateur.
+ */
+export const isSheetId = (deviceId: string): boolean => deviceId.endsWith('ff');
 
 /** Fiche de cet ordinateur, signée par lui, telle que l'équipe l'inscrit. `rescue` : celle d'une feuille de secours (D-547), signée avec le reste. */
 export function deviceCard(identity: DeviceIdentity, memberId: string, label: string, rescue = false): TeamDevice {
@@ -124,7 +129,7 @@ export function deviceCard(identity: DeviceIdentity, memberId: string, label: st
   return { ...card, proof: signBytes(identity.signing, utf8(teamDeviceText(identity.teamId, card))) };
 }
 
-export const isDeviceCard = (teamId: string, device: TeamDevice): boolean => deviceIdOf(device.signKey) === device.id && isExchangeKey(device.exchangeKey) && verifyBytes(device.signKey, utf8(teamDeviceText(teamId, device)), device.proof);
+export const isDeviceCard = (teamId: string, device: TeamDevice): boolean => deviceIdOf(device.signKey) === device.id && isSheetId(device.id) === (device.rescue === true) && isExchangeKey(device.exchangeKey) && verifyBytes(device.signKey, utf8(teamDeviceText(teamId, device)), device.proof);
 
 /** Contrôles de clés que demande le calcul de l'équipe. Il les refait à chaque passage : le résultat est gardé. `signKeyOf` : voir `TeamActs`. */
 export function teamProofs(teamId: string, signKeyOf: (deviceId: string) => string | null): TeamProofs {

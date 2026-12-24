@@ -196,7 +196,8 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     // À relier : la base remise porte les invitations de l'autre ordinateur, et lui seul peut y répondre.
     invitations: relink === null ? entrance.invitations() : [],
     requests: relink === null ? entrance.requests() : [],
-    conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label, isSheet: state.isSheet(d.id) })) })) : [],
+    // Sa propre feuille annulée puis employée : l'ordinateur d'ici reste, et il n'y a rien à départager soi-même.
+    conflicts: admin ? membership.rivals().filter((rivals) => rivals[0]!.memberId !== memberId || !rivals.some((d) => state.isSheet(d.id))).map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label, isSheet: state.isSheet(d.id) })) })) : [],
     returns: admin ? returnsIn(membership, state, deviceId, labels, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
   };
 }
