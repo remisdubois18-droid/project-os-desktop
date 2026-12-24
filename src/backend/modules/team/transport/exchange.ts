@@ -484,6 +484,8 @@ class Pass {
   /** Lots d'un ordinateur, tranche par tranche. */
   private async take(head: TeamHead): Promise<void> {
     const { scope, deviceId, seq } = head;
+    /** Abîmé là où il est déposé ; sinon, c'est la base qui n'en veut pas, et elle dit pourquoi. */
+    let reading = true;
     try {
       for (let before = 0; ; ) {
         const from = await this.local(() => this.ledger.next(head));
@@ -500,7 +502,9 @@ class Pass {
           this.stall(deviceId);
           return;
         }
+        reading = false;
         await this.local(() => this.ledger.receive(scope, deviceId, from, envelopes));
+        reading = true;
         before = from;
       }
     } catch (e) {
@@ -508,18 +512,20 @@ class Pass {
       if (reason === 'retired') await this.gap(head);
       else if (reason === 'damaged' || isOneDevice(e)) {
         this.unfinished = true;
-        this.problem ??= reason === 'damaged' ? this.spoiled(deviceId) : problemOf(e);
+        this.problem ??= reason === 'damaged' && reading ? this.spoiled(deviceId) : problemOf(e);
       } else throw e;
     }
   }
 
-  /** Un envoi abîmé : de qui, et quoi faire. Son auteur le redépose de lui-même. */
+  /** Un envoi abîmé : de qui, et quoi faire. */
   private spoiled(deviceId: string): Problem {
     const state = teamHere(this.s)?.state;
     const device = state?.listDevices().find((d) => d.device.id === deviceId)?.device;
     const member = state?.listMembers().find((m) => m.id === device?.memberId);
     if (!device || !member) return { kind: 'damaged', message: 'Un envoi d’un autre ordinateur est abîmé. Les suivants attendent ; le reste arrive. Prévenez un administrateur de l’équipe.' };
     const said = `Un envoi de ${deviceNamed(state, deviceId)!} est abîmé. Ses envois suivants attendent.`;
+    // Dans un dossier, l'auteur contrôle ses fichiers et les redépose ; un serveur garde ce qu'il a reçu.
+    if (!(this.transport instanceof FolderTransport)) return { kind: 'damaged', message: `${said} Prévenez la personne qui gère le serveur de l’équipe.` };
     return { kind: 'damaged', message: `${said} ${device.memberId === this.meIn(state!) ? 'Ouvrez-y' : `Demandez à ${member.name} d’y ouvrir`} Project OS : il le remettra tout seul.` };
   }
   private meIn(state: TeamState): string | undefined {

@@ -6,8 +6,8 @@ equipeAssemblee();
 
 const projets = async (o: Ordinateur, deleted?: 'only') => (await o.call('projects.list', deleted ? { deleted } : undefined)).map((p) => p.name);
 
-for (const geste of ['à la corbeille', 'effacée', 'renommée puis à la corbeille'] as const) {
-  it(`copie ${geste}`, async () => {
+for (const geste of ['à la corbeille', 'effacée', 'renommée puis à la corbeille'] as const) for (const par of ['le même ordinateur', 'un autre ordinateur d’Ana'] as const) {
+  it(`copie ${geste}, projet repartagé depuis ${par}`, async () => {
     const bo = await ordinateur('Bo');
     await admet(ana, bo, true);
     const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
@@ -15,22 +15,37 @@ for (const geste of ['à la corbeille', 'effacée', 'renommée puis à la corbei
     const access = [{ memberId: (await membre(bo)).id, access: { kind: 'owner' as const } }];
     await ana.call('team.shareProject', { projectId: projet, access });
     await tour(ana, bo);
+    let autre = ana;
+    if (par !== 'le même ordinateur') {
+      autre = await ordinateur('Fixe');
+      await admet(ana, autre, true, (await membre(ana)).id);
+      await tour(ana, autre, bo, autre);
+    }
     await bo.call('team.unshareProject', { projectId: projet });
-    await tour(bo, ana, bo);
+    await tour(bo, ana, autre, bo);
 
     const rev = () => bo.s.projects.get(projet).rev;
     if (geste.startsWith('renommée')) await bo.call('projects.update', { id: projet, rev: rev(), name: 'Site de Bo' });
     await bo.call('projects.delete', { id: projet, rev: rev() });
     if (geste === 'effacée') await bo.call('trash.purgeProject', { projectId: projet, confirmName: 'Site public' });
     await tour(bo, ana);
-    await ana.call('team.shareProject', { projectId: projet, access });
-    await tour(ana, bo, ana, bo, ana);
+    await autre.call('team.shareProject', { projectId: projet, access });
+    for (let n = 0; n < 3; n++) await tour(autre, ana, bo);
 
     expect({ ana: await projets(ana), corbeille: await projets(ana, 'only') }).toMatchObject({ corbeille: [] });
     expect((await projets(ana)).length).toBe(1);
     expect(await ana.fiches(projet)).toEqual(['Travail']);
+    if (geste.startsWith('renommée') && autre !== ana) {
+      // Ce qu'il a écrit dans sa copie ne peut pas rejoindre un autre partage : elle reste, et la liste des projets partagés le dit.
+      expect(await projets(bo, 'only')).toEqual(['Site de Bo']);
+      return;
+    }
     expect({ bo: (await projets(bo)).length, corbeille: await projets(bo, 'only') }).toEqual({ bo: 1, corbeille: [] });
     expect(await bo.fiches(projet)).toEqual(['Travail']);
-    expect(await projets(bo)).toEqual(await projets(ana));
+    // Le Journal de l'équipe ne dit pas supprimé un projet qui ne l'a jamais été.
+    expect(ana.s.db.all("SELECT id FROM events WHERE entity_kind = 'project' AND action = 'deleted'")).toEqual([]);
+    await ana.call('projects.update', { id: projet, rev: ana.s.projects.get(projet).rev, name: 'Site refait' });
+    await tour(ana, bo);
+    expect(await projets(bo)).toEqual(['Site refait']);
   }, 120_000);
 }

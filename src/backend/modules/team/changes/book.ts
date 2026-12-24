@@ -431,8 +431,12 @@ export class TeamBook implements TeamLedger, TeamLog {
     const present = new Set(this.membership.state()?.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
     const lots = this.s.db.all<{ d: string; reason: string; stamp: string }>(`SELECT device_id AS d, reason, stamp FROM team_ops WHERE state = 'waiting' AND reason IN ('version', 'clock') AND ${LIVE} ORDER BY rowid`).filter(({ d }) => present.has(d));
     const by = (test: (lot: { reason: string; stamp: string }) => boolean): string[] => [...new Set(lots.filter(test).map(({ d }) => d))];
-    const own = this.s.db.get<{ stamp: string | null }>(`SELECT max(stamp) AS stamp FROM team_ops WHERE device_id = ? AND sha256 IS NULL AND ${LIVE}`, this.deviceId())?.stamp;
-    const held = { newer: by((l) => l.reason === 'version'), ahead: by((l) => l.reason === 'clock' && early(l.stamp)), until: own && early(own) ? new Date(parseHlc(own).wall - MAX_AHEAD_MS).toISOString() : null };
+    // Le dernier lot d'ici dans chaque portée : s'il en reste à fermer, il en est, et sa date est la plus tardive.
+    const own = this.changes.register
+      .scopes()
+      .flatMap(({ key }) => this.s.db.get<{ stamp: string; sha256: string | null }>('SELECT stamp, sha256 FROM team_ops WHERE scope = ? AND device_id = ? ORDER BY seq DESC LIMIT 1', key, this.deviceId()) ?? [])
+      .reduce((last, l) => (l.sha256 === null && l.stamp > last ? l.stamp : last), '');
+    const held = { newer: by((l) => l.reason === 'version'), ahead: by((l) => l.reason === 'clock' && early(l.stamp)), until: own !== '' && early(own) ? new Date(parseHlc(own).wall - MAX_AHEAD_MS).toISOString() : null };
     return held.newer.length + held.ahead.length > 0 || held.until !== null ? held : null;
   }
   private unsent(): number {
