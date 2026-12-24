@@ -21,7 +21,7 @@ import {
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import { isOneDevice } from '../transport/folder/causes';
 import type { Membership } from './membership';
-import { teamPort } from './ports';
+import { teamCards, teamPort } from './ports';
 import { forgetOnceKept, quietTx } from './quiet';
 
 const DAYS = 7;
@@ -156,8 +156,13 @@ export class Entrance {
         if (!row.is_new && this.team.state()?.listMembers().find((m) => m.id === row.member_id)?.removed !== false) {
           throw new PosError('CONFLICT', 'Cette personne n’est plus dans l’équipe : son ordinateur ne peut pas être ajouté. Refusez la demande.', { reason: 'teamMemberGone' });
         }
-        const add: TeamAct = { kind: 'member-add', member: { id: row.member_id, name: row.name, personId: row.person_id, admin: row.admin === 1 } };
+        const cards = row.is_new ? teamCards(this.s) : null;
+        const card = cards ? cards.cardOf(row.name, row.person_id) : row.person_id;
+        // Un homonyme déjà membre garde sa fiche : celui-ci entre sans fiche, et ses temps se saisissent sous un autre nom.
+        const personId = this.team.state()!.listMembers().some((m) => !m.removed && m.personId === card) ? null : card;
+        const add: TeamAct = { kind: 'member-add', member: { id: row.member_id, name: row.name, personId, admin: row.admin === 1 } };
         const { op } = this.team.commit('team.answerRequest', [...(row.is_new ? [add] : []), { kind: 'device-add', device }]);
+        if (personId !== null) cards?.share(personId);
         keys = op.acts.flatMap((act) => (act.kind === 'key-turn' && act.scope.kind === 'team' ? [{ ...act, for: act.for.filter((w) => w.deviceId === device.id) }] : [])).filter((act) => act.for.length > 0);
       }
       const answer = signAnswer(this.signerOf(offer), offer, { request: digestOf(request), accepted: accept, keys });

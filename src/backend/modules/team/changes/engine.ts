@@ -17,10 +17,11 @@ import type { Catalog, Row } from './catalog';
 import { isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
-import { isTeamCard, peopleAt, peopleIn, settleCard } from './people-cards';
+import { cardIdOf, isTeamCard, peopleAt, peopleIn, settleCard } from './people-cards';
 import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
 import { tidyScope, type ScopeReports } from './tidy';
-import { timeScopeOf, timesOf } from './time-scope';
+import { timesOf } from './time-rows';
+import { timeScopeOf } from './time-scope';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
 export interface JudgedLot {
@@ -236,6 +237,16 @@ export class TeamChanges {
       this.writeAll(this.capture.cards(ids));
       return ids;
     });
+  }
+  /** Identifiant d'une fiche neuve portant ce nom, le même sur chaque ordinateur de l'équipe ; `null` : pas d'équipe, ou déjà pris. */
+  newCardId(name: string): string | null {
+    const teamId = this.teamId();
+    const id = teamId === '' ? null : cardIdOf(teamId, name);
+    return id === null || this.isTeamCard(id) || this.s.db.get('SELECT 1 AS x FROM people WHERE id = ?', id) ? null : id;
+  }
+  /** Donne à cette fiche d'ici l'identifiant que l'équipe lui donnera, sans la partager encore. */
+  settleCard(person: string): string {
+    return settleCard(this.s.db, this.register, this.teamId(), person);
   }
   isTeamCard(person: string): boolean {
     return isTeamCard(this.register, person);

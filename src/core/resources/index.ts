@@ -224,6 +224,7 @@ export interface KnownPerson {
 export function personIdResolver(dir: PeopleDirectory | null | undefined, known: readonly KnownPerson[], keyOf: (name: string) => string): (personId: string) => string | null {
   const listed = new Set((dir?.people ?? []).map((p) => p.id));
   const keys = new Map(known.map((k) => [k.personId, k.nameKey]));
+  const absorbed = new Map((dir?.people ?? []).flatMap((p) => (p.absorbed ?? []).map((id) => [id, p.id] as const)));
   let byAliasKey: Map<string, string | null> | null = null;
   const aliasKeys = (): Map<string, string | null> => {
     if (!byAliasKey) {
@@ -242,6 +243,8 @@ export function personIdResolver(dir: PeopleDirectory | null | undefined, known:
   };
   return (personId) => {
     if (listed.has(personId)) return personId;
+    const kept = absorbed.get(personId);
+    if (kept !== undefined) return kept;
     const key = keys.get(personId);
     return key === undefined ? null : aliasKeys().get(key) ?? null;
   };

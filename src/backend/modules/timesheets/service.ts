@@ -19,6 +19,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
+import { hasTeamRight } from '../../../core/domain/project-writable';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
@@ -599,12 +600,12 @@ export class TimesheetsService {
    *
    * Aucun événement (la liste des personnes n'en inscrit pas).
    */
-  personMerged(absorbedId: string, keepId: string): number {
+  personMerged(absorbedId: string, keepId: string, within?: (projectId: string) => boolean): number {
     if (typeof absorbedId !== 'string' || absorbedId === '' || typeof keepId !== 'string' || keepId === '') {
       throw new Error('Temps passés : une fusion désigne deux personnes de la liste par leur identifiant.');
     }
     if (absorbedId === keepId) return 0;
-    const open = this.mergeableProjects(absorbedId, keepId);
+    const open = this.mergeableProjects(absorbedId, keepId, within);
     this.mergeVisas(absorbedId, keepId, open);
     let moved = 0;
     for (const e of this.s.db.all<NotedRow & { project_id: string }>('SELECT project_id, item_id, person_id, day, quantity, unit, note FROM timesheets_entries WHERE person_id = ?', absorbedId)) {
@@ -628,11 +629,16 @@ export class TimesheetsService {
     return moved;
   }
 
+  /** Dans un projet partagé, les temps se touchent avec le droit « Temps » (D-539) ; ailleurs, toujours. */
+  private mayWrite(projectId: string): boolean {
+    return hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined }, 'temps');
+  }
+
   /**
    * Projets où une fusion peut écrire, parmi ceux où l'une des deux personnes a un temps ou un visa : ceux qui se modifient
    * (`projectWriteRefusal` nul). Lecture seule, sans erreur : un projet clôturé, archivé, à la corbeille ou introuvable n'y est pas.
    */
-  private mergeableProjects(absorbedId: string, keepId: string): Set<string> {
+  private mergeableProjects(absorbedId: string, keepId: string, within: (projectId: string) => boolean = () => true): Set<string> {
     const rows = this.s.db.all<{ id: string; status: Project['status']; deleted_at: string | null }>(
       `SELECT id, status, deleted_at FROM projects WHERE id IN (
          SELECT project_id FROM timesheets_entries WHERE person_id IN (?, ?)
@@ -642,7 +648,7 @@ export class TimesheetsService {
       absorbedId,
       keepId,
     );
-    return new Set(rows.filter((p) => projectWriteRefusal({ status: p.status, deletedAt: p.deleted_at }) === null).map((p) => p.id));
+    return new Set(rows.filter((p) => projectWriteRefusal({ status: p.status, deletedAt: p.deleted_at }) === null && within(p.id) && this.mayWrite(p.id)).map((p) => p.id));
   }
 
   /**

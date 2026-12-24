@@ -168,8 +168,8 @@ describe('suppressions', () => {
       expect(p.s.db.all('SELECT * FROM resources_assignments')).toEqual([]);
     }
     // Ménage : les quantités quittent aussi le registre.
-    const rapport = (p: Poste, autre: Poste, s: TeamScope) => ({ deposited: 99, others: [{ deviceId: autre.deviceId, received: autre.changes.register.received(teamScopeKey(s)), made: autre.changes.register.received(teamScopeKey(s))[autre.deviceId] ?? 0, teamMade: autre.changes.register.received('team')[autre.deviceId] ?? 0 }] });
-    for (const s of [scope, time]) expect(a.changes.tidy(teamScopeKey(s), rapport(a, b, s))).toBe(true);
+    const rapport = (autre: Poste, s: TeamScope) => ({ deposited: 99, others: [{ deviceId: autre.deviceId, received: autre.changes.register.received(teamScopeKey(s)), made: autre.changes.register.received(teamScopeKey(s))[autre.deviceId] ?? 0, teamMade: autre.changes.register.received('team')[autre.deviceId] ?? 0 }] });
+    for (const s of [scope, time]) expect(a.changes.tidy(teamScopeKey(s), rapport(b, s))).toBe(true);
     const restes = a.s.db.all<{ cells: string }>("SELECT cells FROM team_rows WHERE tbl = 'timesheets_entries' AND instr(key, ?) > 0", item);
     expect(restes.length).toBeGreaterThan(0);
     for (const r of restes) expect(r.cells).not.toMatch(/"quantity","value":\d/);
