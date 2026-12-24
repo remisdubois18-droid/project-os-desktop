@@ -315,6 +315,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 /* ---------- Phases, jalons, clôture ---------- */
 .phase-stepper { list-style: none; display: flex; gap: 0; margin: 0 0 14px; padding: 0; counter-reset: phase; flex-wrap: wrap; }
 .phase-step { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border: 1px solid var(--border); background: var(--surface); margin-right: -1px; }
+.step-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--border); margin-right: 6px; }
 .phase-step:first-child { border-radius: 999px 0 0 999px; }
 .phase-step:last-child { border-radius: 0 999px 999px 0; }
 .phase-index { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--size-small); font-weight: var(--weight-strong); background: var(--surface-2); border: 1px solid var(--border-strong); }
