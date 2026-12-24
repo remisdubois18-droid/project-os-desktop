@@ -60,7 +60,9 @@ Une décision importée avec un statut « prise » est signalée ; l’import de
 ## Annuler un lot
 
 Onglet **Imports** du projet : chaque lot est listé avec son auteur. **Annuler ce lot…** (motif obligatoire) défait
-les créations et mises à jour du lot.
+les créations et mises à jour du lot, avancement et dates imposées compris. Il retire aussi les liens et la référence de planning
+créés par le lot. Un avancement, une date imposée ou un lien changé depuis l’import reste tel quel. Pour un lot trop ancien, la
+fenêtre dit que l’avancement restera.
 
 ![Après annulation du lot](images/h06-annulation.webp)
 

@@ -18,6 +18,7 @@ import { plural } from '../../../core/domain/text';
 import { projectBudget } from '../../../core/finance/project-budget';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { withProtectionsLifted } from '../trash/purge';
 import { notFound } from './errors';
 import type { BaselineSnapshotParams } from '../../../core/contracts/api/core';
 
@@ -149,6 +150,21 @@ export class BaselineService {
       const label = params.label.trim();
       const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget: this.currentBudget(project, def, this.s.items.list({ projectId: project.id })) };
       return this.insert(project, this.s.newEntityId(), label, undefined, snapshot);
+    });
+  }
+
+  /**
+   * Retire la référence qu'un import a créée (`captureWithSpans`), quand ce lot est annulé (G-planning-1) ; rend celle retirée, `null` : il n'en a pas
+   * créé. Elle se reconnaît à son nom et à l'instant du lot, le même pour toutes ses écritures. Seul retrait d'une référence hors d'une suppression
+   * définitive ; l'annulation du lot l'inscrit dans l'historique.
+   */
+  removeImported(params: { projectId: string; label: string; capturedAt: string }): Baseline | null {
+    return this.s.tx(() => {
+      this.s.projects.assertWritable(this.s.projects.get(params.projectId));
+      const row = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE project_id = ? AND label = ? AND captured_at = ?', params.projectId, params.label, params.capturedAt);
+      if (!row) return null;
+      withProtectionsLifted(this.s.db, () => this.s.db.run('DELETE FROM project_baselines WHERE id = ?', row.id));
+      return this.toBaseline(row);
     });
   }
 
