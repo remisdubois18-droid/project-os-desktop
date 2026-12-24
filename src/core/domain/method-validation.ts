@@ -3,11 +3,12 @@
  * Utilisée à la publication (UC-13), à l'import de pack et par le Studio (UC-12).
  */
 import type { Issue } from '../contracts/errors';
-import { RESERVED_FIELD_KEYS, type FieldDef, type FormLayoutDef, type MethodDefinition, type MilestoneDef, type ObjectTypeDef } from '../contracts/method';
+import { RESERVED_FIELD_KEYS, type FieldDef, type FormLayoutDef, type MethodDefinition, type MilestoneDef, type ObjectTypeDef, type TransitionDef } from '../contracts/method';
 import type { MethodRuleCondition } from '../contracts/method-v2';
 import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
 import { normalizeFieldValue } from './fields';
+import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
 import { conditionReads } from './obligations';
 import { isModuleColumn, moduleColumns } from './view-columns';
 import { checkDashboard } from './dashboard';
@@ -226,7 +227,74 @@ function duplicates(keys: string[]): string[] {
   return [...dup];
 }
 
-function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, issues: Issue[]) {
+/** Conditions, présentation et listes dépendantes d'un champ (D-595). `withState` : le champ appartient à un type qui a des statuts. */
+function checkFieldRules(f: FieldDef, fields: FieldDef[], withState: boolean, p: string, issues: Issue[]) {
+  const known = new Set(['title', ...(withState ? ['state'] : []), ...fields.map((x) => x.key)]);
+  for (const [member, name] of [['visibleWhen', 'd’affichage'], ['requiredWhen', 'd’obligation']] as const) {
+    const c = f[member];
+    if (!c) continue;
+    const at = `${p}.${member}`;
+    forbidLinked([c], `la condition ${name} de « ${f.label} »`, at, issues);
+    for (const key of new Set(conditionFields(c))) {
+      if (key === f.key) issues.push({ path: at, message: `La condition ${name} de « ${f.label} » ne peut pas porter sur ce champ lui-même.` });
+      else if (!known.has(key)) issues.push({ path: at, message: `La condition ${name} de « ${f.label} » utilise un champ inconnu : ${key}.` });
+    }
+  }
+  if (f.requiredWhen && f.formula) issues.push({ path: `${p}.requiredWhen`, message: `Un champ calculé ne peut pas être obligatoire (« ${f.label} »).` });
+  if (f.visibleWhen && f.defaultValue !== undefined && f.defaultValue !== null) {
+    issues.push({ path: `${p}.defaultValue`, message: `« ${f.label} » s’affiche sous condition : retirez sa valeur par défaut, qui le montrerait toujours.` });
+  }
+  if (f.format && !formatsFor(f.type).includes(f.format)) issues.push({ path: `${p}.format`, message: `La présentation « ${FORMAT_LABELS[f.format]} » ne convient pas au type du champ « ${f.label} ».` });
+  if ((f.unit !== undefined || f.decimals !== undefined) && f.type !== 'number') issues.push({ path: p, message: `Seul un nombre a une unité ou des décimales (« ${f.label} »).` });
+  if (f.unit !== undefined && (f.format === 'percent' || f.format === 'progress' || f.format === 'rating')) issues.push({ path: `${p}.unit`, message: `La présentation « ${FORMAT_LABELS[f.format]} » a déjà son unité (« ${f.label} »).` });
+  if (f.unit !== undefined && /\d/.test(f.unit)) issues.push({ path: `${p}.unit`, message: `L’unité de « ${f.label} » ne peut pas contenir de chiffre.` });
+  if (f.format === 'rating' && !f.formula) {
+    const max = f.max ?? RATING_MAX;
+    if (!Number.isInteger(max) || max < 1 || max > RATING_LIMIT || (f.min !== undefined && f.min !== 0)) issues.push({ path: p, message: `La note « ${f.label} » va de 0 à un nombre entier compris entre 1 et ${RATING_LIMIT}.` });
+  }
+  const options = f.options ?? [];
+  if (options.length > 0 && options.every((o) => o.retired)) issues.push({ path: `${p}.options`, message: `Le champ « ${f.label} » doit garder au moins une option à proposer.` });
+  const defaults = Array.isArray(f.defaultValue) ? f.defaultValue : [f.defaultValue];
+  if (options.some((o) => o.retired && defaults.includes(o.key))) issues.push({ path: `${p}.defaultValue`, message: `La valeur par défaut de « ${f.label} » n’est plus proposée : choisissez-en une autre.` });
+  if (!f.optionsFrom) {
+    if (options.some((o) => o.parents)) issues.push({ path: `${p}.options`, message: `Les options de « ${f.label} » dépendent d’un autre champ qui n’est pas choisi.` });
+    return;
+  }
+  const parent = fields.find((x) => x.key === f.optionsFrom);
+  if (f.type !== 'enum' && f.type !== 'multienum') issues.push({ path: `${p}.optionsFrom`, message: `Seule une liste de choix peut dépendre d’une autre (« ${f.label} »).` });
+  else if (!parent || parent.type !== 'enum' || parent.key === f.key) issues.push({ path: `${p}.optionsFrom`, message: `La liste « ${f.label} » doit dépendre d’une autre liste à choix unique du même formulaire.` });
+  else {
+    const parentKeys = new Set((parent.options ?? []).map((o) => o.key));
+    for (const o of options) for (const k of o.parents ?? []) if (!parentKeys.has(k)) issues.push({ path: `${p}.options`, message: `L’option « ${o.label} » de « ${f.label} » dépend d’un choix absent de « ${parent.label} » : ${k}.` });
+    if (f.defaultValue !== undefined && f.defaultValue !== null) issues.push({ path: `${p}.defaultValue`, message: `La liste « ${f.label} » dépend d’une autre : elle n’a pas de valeur par défaut.` });
+  }
+}
+
+/** Boucles entre champs (D-595) : deux champs qui attendent chacun l'autre ne s'afficheraient jamais. */
+function dependencyLoop(fields: readonly FieldDef[], dependsOn: (f: FieldDef) => string[]): FieldDef[] {
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const done = new Set<string>();
+  const visit = (f: FieldDef, trail: FieldDef[]): FieldDef[] => {
+    const at = trail.indexOf(f);
+    if (at >= 0) return trail.slice(at);
+    if (done.has(f.key)) return [];
+    for (const k of dependsOn(f)) {
+      const next = byKey.get(k);
+      // Un champ qui se cite lui-même a déjà son message.
+      const loop = next && next !== f ? visit(next, [...trail, f]) : [];
+      if (loop.length) return loop;
+    }
+    done.add(f.key);
+    return [];
+  };
+  for (const f of fields) {
+    const loop = visit(f, []);
+    if (loop.length) return loop;
+  }
+  return [];
+}
+
+function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, issues: Issue[], withState = false) {
   for (const d of duplicates(fields.map((f) => f.key))) issues.push({ path, message: `Nom court de champ en double : ${d}.` });
   fields.forEach((f, i) => {
     const p = `${path}[${i}]`;
@@ -254,7 +322,13 @@ function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, is
       if (r.issue) issues.push({ path: `${p}.defaultValue`, message: `Valeur par défaut invalide : ${r.issue}` });
     }
     if (f.formula) checkFormula(f.formula, f, fields, `${p}.formula`, issues);
+    checkFieldRules(f, fields, withState, p, issues);
   });
+  const names = (loop: FieldDef[]) => [...loop, loop[0]!].map((f) => `« ${f.label} »`).join(' → ');
+  const hidden = dependencyLoop(fields, (f) => (f.visibleWhen ? conditionFields(f.visibleWhen) : []));
+  if (hidden.length) issues.push({ path, message: `Ces champs attendent l’un l’autre pour s’afficher : ${names(hidden)}.` });
+  const lists = dependencyLoop(fields, (f) => (f.optionsFrom ? [f.optionsFrom] : []));
+  if (lists.length) issues.push({ path, message: `Ces listes dépendent l’une de l’autre en boucle : ${names(lists)}.` });
   const { cycle } = formulaOrder(fields);
   if (cycle) issues.push({ path, message: `Les champs calculés dépendent les uns des autres en boucle : ${cycle.join(' → ')}.` });
 }
@@ -379,7 +453,7 @@ const ROLE_TYPES: Record<string, string[]> = {
 
 function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys: Set<string>, issues: Issue[]) {
   const p = `objectTypes[${i}]`;
-  checkFields(t.fields, `${p}.fields`, typeKeys, issues);
+  checkFields(t.fields, `${p}.fields`, typeKeys, issues, t.workflow !== undefined);
   if (t.workflow && !def.workflows.some((w) => w.key === t.workflow)) {
     issues.push({ path: `${p}.workflow`, message: `Statuts inconnus pour « ${t.label} » : ${t.workflow}.` });
   }
@@ -404,6 +478,34 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
       if (!known.has(field)) issues.push({ path: `${p}.rules[${j}]`, message: `Le contrôle « ${r.key} » utilise un champ inconnu : ${field}.` });
     }
   });
+}
+
+/** Champs demandés et mis à jour par une transition (D-596). `scope` : types auxquels elle s'applique. */
+function checkTransitionFields(t: TransitionDef, scope: readonly ObjectTypeDef[], target: string, path: string, issues: Issue[]) {
+  const where = `Le passage à « ${target} »`;
+  const asks = t.ask ?? [];
+  const sets = t.set ?? [];
+  for (const d of duplicates([...asks, ...sets].map((x) => x.field))) issues.push({ path, message: `${where} cite deux fois le champ ${d} : demandez-le ou mettez-le à jour, une seule fois.` });
+  for (const x of [...asks, ...sets]) {
+    const defs = scope.flatMap((u) => u.fields.filter((f) => f.key === x.field));
+    if (defs.length === 0) issues.push({ path, message: `${where} cite un champ inconnu : ${x.field}.` });
+    for (const f of defs.filter((d) => d.formula)) issues.push({ path, message: `${where} ne peut pas demander ni mettre à jour « ${f.label} », qui est calculé.` });
+  }
+  for (const e of sets) {
+    if ((e.to === 'value') !== (e.value !== undefined)) issues.push({ path, message: `${where} : la valeur à écrire dans ${e.field} manque ou ne sert pas.` });
+    if (e.to === 'clear' && e.onlyIfEmpty) issues.push({ path, message: `${where} ne peut pas vider ${e.field} seulement s’il est vide.` });
+    for (const u of scope) {
+      const f = u.fields.find((x) => x.key === e.field);
+      if (!f || f.formula) continue;
+      if (e.to === 'today' && f.type !== 'date') issues.push({ path, message: `${where} : la date du jour demande un champ date, « ${f.label} » n’en est pas un.` });
+      if (e.to === 'me' && f.type !== 'person') issues.push({ path, message: `${where} : la personne qui change le statut demande un champ personne, « ${f.label} » n’en est pas un.` });
+      if (e.to === 'clear' && f.required) issues.push({ path, message: `${where} ne peut pas vider « ${f.label} », qui est obligatoire.` });
+      if (e.to === 'value' && e.value !== undefined) {
+        const r = f.type === 'reference' ? { issue: `« ${f.label} » désigne un élément d’un projet.` } : normalizeFieldValue(f, e.value);
+        if (r.issue) issues.push({ path, message: `${where} : valeur invalide. ${r.issue}` });
+      }
+    }
+  }
 }
 
 function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] {
@@ -438,7 +540,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   checkFields(def.projectFields, 'projectFields', typeKeys, issues);
   // Aucun élément n'existe à la création d'un projet : un champ de référence obligatoire rendrait la création impossible.
   def.projectFields.forEach((f, i) => {
-    if (f.type === 'reference' && f.required) {
+    if (f.type === 'reference' && (f.required || f.requiredWhen)) {
       issues.push({ path: `projectFields[${i}]`, message: 'Un champ « Référence à un élément » ne peut pas être obligatoire sur la fiche projet : aucun élément n’existe encore à la création du projet. Rendez-le facultatif.' });
     }
   });
@@ -480,6 +582,7 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
           if (!knownFields.has(field)) issues.push({ path: `${tp}.conditions`, message: `La condition utilise un champ inconnu : ${field}.` });
         }
       }
+      checkTransitionFields(t, scope, w.states.find((s) => s.key === t.to)?.label ?? t.to, tp, issues);
     });
   });
 

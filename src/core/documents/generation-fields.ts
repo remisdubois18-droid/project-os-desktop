@@ -7,6 +7,7 @@ import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
 import { missingRequired, normalizeFieldValue } from '../domain/fields';
+import { dependentIssues } from '../domain/field-rules';
 
 /** Phrase sous un champ obligatoire resté vide. */
 export const REQUIRED_MESSAGE = 'Ce champ est obligatoire.';
@@ -62,6 +63,7 @@ export function checkGenerationValues(defs: readonly FieldDef[], raw: Record<str
   }
   const invalid = new Set(issues.map((i) => i.path));
   for (const m of missingRequired(typed, values)) if (!invalid.has(m.path)) issues.push({ path: m.path, message: REQUIRED_MESSAGE });
+  issues.push(...dependentIssues(typed, values, typed.map((d) => d.key)));
   return { values, issues };
 }
 

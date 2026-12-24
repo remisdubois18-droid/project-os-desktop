@@ -9,6 +9,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/me
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
+import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
@@ -25,7 +26,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
-import { settlePersonFields } from './person-names';
+import { ownPersonName, settlePersonFields } from './person-names';
 
 interface ItemRow {
   id: string;
@@ -304,7 +305,12 @@ export class ItemService {
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = params.fields && !patched.issues.length ? settlePersonFields(this.s, type.fields, current.fields, marked) : marked;
       if (!title || isBlankText(title)) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
-      issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
+      issues.push(
+        ...missingRequired(type.fields, values, { title, state: current.state }),
+        ...dependentIssues(type.fields, values, Object.keys(params.fields ?? {})),
+        ...this.checkReferences(type, project.id, values, current.id),
+        ...resolved.issues,
+      );
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       const changes = [
@@ -350,6 +356,8 @@ export class ItemService {
     to: string;
     comment?: string | undefined;
     derogation?: { reason: string } | undefined;
+    /** Réponses aux champs demandés par le passage (D-596). */
+    fields?: FieldValues | undefined;
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank?: string | undefined;
     correlationId?: string | undefined;
@@ -371,12 +379,19 @@ export class ItemService {
         comment: params.comment,
         derogation: params.derogation,
         linked: itemLinkedResolver(this.s, def, current),
+        fields: params.fields,
+        references: (v) => this.checkReferences(type, project.id, v, current.id),
+        today: toIsoDate(new Date(this.s.now())),
+        me: ownPersonName(this.s),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
+      // Réponses et mises à jour automatiques (D-596) : écrites avec le statut, dans le même événement.
+      const values = decision.values === current.fields ? current.fields : settlePersonFields(this.s, type.fields, current.fields, decision.values);
       this.s.db.run(
-        'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
+        'UPDATE items SET state = ?, fields = COALESCE(?, fields), updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
         params.to,
+        values === current.fields ? null : JSON.stringify(values),
         this.s.now(),
         this.s.actor.name,
         params.rank ?? null,
@@ -387,7 +402,8 @@ export class ItemService {
         entityKind: 'item',
         entityId: current.id,
         action: 'transitioned',
-        changes: [{ field: 'state', before: current.state, after: params.to }],
+        // Le statut d'abord : les lectures du Journal prennent la première ligne.
+        changes: [{ field: 'state', before: current.state, after: params.to }, ...diffRecords(current.fields, values, 'fields.')],
         data: derogation ? { ref: current.ref, comment, derogation } : { ref: current.ref, comment },
         correlationId: params.correlationId ?? null,
       });

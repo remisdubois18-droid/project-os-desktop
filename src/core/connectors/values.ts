@@ -59,6 +59,8 @@ export interface ValueContext {
   /** Objets du projet (références). */
   items: Item[];
   valueMappings?: Record<string, Record<string, string>> | undefined;
+  /** Jour local, pour les mises à jour automatiques d'un changement de statut (D-596). */
+  today?: string | undefined;
 }
 
 /** Index des références des objets non supprimés, construit une fois par liste d'objets (pas à chaque cellule). */
