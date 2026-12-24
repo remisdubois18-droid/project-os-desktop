@@ -26,7 +26,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
   désaccords d’une même fiche sont réunis, et ce qui est seulement à lire est rangé à part, sous « Pour information ».
-  Une fiche supprimée pendant que vous y travailliez vous est toujours signalée.
+  Une fiche mise à la corbeille pendant que vous y travailliez vous est signalée.
 - Inviter dans l’équipe : écrivez simplement le nom de la personne. La fenêtre du code se ferme seule quand sa demande arrive.
 - Projets partagés : une pastille « Partagé » les signale. Un geste que vous n’avez pas le droit de faire ne se propose plus, et l’écran
   dit à qui demander. Quand tous vos projets sont partagés, « Mon travail » s’ouvre sur ce qui vous concerne. Un membre
