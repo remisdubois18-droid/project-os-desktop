@@ -3,10 +3,11 @@
  */
 import { liveEvent } from '../../workspace/aside-events';
 import type { MeetingTypeConfig, MinutesDayState, MinutesDraft, MinutesMode, MinutesSection, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
-import type { Item, Project } from '../../../core/contracts/entities';
+import type { Item, Project, UnreadableItem } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow, roleField, stateCategory } from '../../../core/domain/method-model';
 import { jsonEqual } from '../../../core/domain/canonical';
+import { unreadableNames } from '../../../core/domain/unreadable-items';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { dayStateChanges, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
 import { effectiveMinutesMode, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
@@ -68,6 +69,19 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       out.set(sec.key, ids.length ? this.s.items.listReadable({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey], includeDeleted }) : []);
     }
     return out;
+  }
+
+  /**
+   * Fiches citées par la réunion qui ne se lisent pas (D-532) : liées, à l'ordre du jour, créées par ses propositions, ou décisions prises en
+   * séance. Le compte rendu ne les reprendrait pas, ou pas en entier. Celles de la corbeille comptent si le texte se tire du jour de la réunion.
+   */
+  protected unreadableCited(c: MeetingContext): UnreadableItem[] {
+    const kinds = new Set(this.meetingTypeFor(c).sections.flatMap((x) => (x.kind === 'items' && x.items ? [x.items.linkKind ?? AGENDA_LINK_KIND] : [])));
+    const linked = this.s.links
+      .list({ projectId: c.project.id, itemId: c.meeting.id })
+      .flatMap((l) => (l.fromId === c.meeting.id && kinds.has(l.kind) ? [l.toId] : l.toId === c.meeting.id && l.kind === 'decided_in' ? [l.fromId] : []));
+    const ids = [...linked, ...[...this.agenda(c.meeting.id).map((p) => p.itemId), ...this.minutesProposals(c).map((p) => p.resultItemId)].filter((id): id is string => !!id)];
+    return ids.length ? this.s.items.unreadable({ projectId: c.project.id, ids, includeDeleted: this.meetingDayEnd(c) !== null }) : [];
   }
 
   /**
@@ -453,7 +467,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     const draft = this.draft(meetingId);
     if (!draft) return null;
     const dayState = this.dayState(c, meetingId);
-    const dayGaps = this.dayGaps(c, meetingId, dayState);
+    const lost = this.unreadableCited(c).map((i) => `${unreadableNames([i])} : cette fiche ne se lit pas, ce brouillon ne la reprend pas ou pas en entier.`);
+    const dayGaps = [...lost, ...this.dayGaps(c, meetingId, dayState)];
     return { ...draft, sourceChanged: this.draftSourceChanged(c, draft), ...(dayState ? { dayState } : {}), ...(dayGaps.length ? { dayGaps } : {}) };
   }
 
