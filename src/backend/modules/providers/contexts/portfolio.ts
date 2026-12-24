@@ -31,7 +31,7 @@ import type { MethodDefinition, RoleKey } from '../../../../core/contracts/metho
 import { isIsoDate } from '../../../../core/domain/dates';
 import type { SearchField } from '../../../../core/domain/search-rank';
 import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
-import type { DataClassKey } from '../../../../core/providers/data-classes';
+import { AMOUNT_PARTS, EXTRACT_MAX, LONG_TEXT_PARTS, type DataClassKey } from '../../../../core/providers/data-classes';
 import { questionConcepts, rankFound, type FoundHit } from '../../../../core/providers/question-terms';
 import { CONTEXT_MAX_CHARS, flatten, HISTORY_INSTRUCTION, historyLines, neutralize } from '../context-pack';
 import type { AskContext, ContextBuilder, ContextCall, ContextEntry, ContextRead } from './types';
@@ -45,7 +45,7 @@ export const PORTFOLIO_SYSTEM =
 export const PORTFOLIO_NO_PROJECT = 'Aucun projet en cours : l’assistant « Tous les projets » n’a rien sur quoi répondre. Rien n’a été envoyé.';
 /** Mention de l'aperçu quand les extraits ne partent pas (classe « Textes longs » non cochée). */
 export const PORTFOLIO_NO_EXTRACTS =
-  'Les extraits des descriptions et notes trouvées ne partent pas : seuls le titre, l’état et les dates des éléments trouvés partent. Cochez « Descriptions et textes longs » dans le réglage des données pour les joindre.';
+  'Les extraits des descriptions et notes trouvées ne partent pas : seuls le titre, l’état et les dates des éléments trouvés partent. Cochez « Textes longs » dans le réglage des données pour les joindre.';
 export const PORTFOLIO_TOO_LONG = 'La demande est trop longue, même réduite au premier projet : commencez une nouvelle conversation. Rien n’a été envoyé.';
 export const PORTFOLIO_FOUND_NOTICE = 'Les éléments trouvés pour la question le sont par les mots de la question et leurs voisins (recherche dans tous les projets, sur ce poste).';
 
@@ -59,8 +59,8 @@ export const PORTFOLIO_FOUND_MAX = 40;
 /** Lignes demandées à la recherche pour chaque mot cherché. */
 const SEARCH_LIMIT = 100;
 const TITLE_MAX = 300;
-/** Champs dont l'extrait trouvé peut partir (classe « Textes longs ») : textes longs des éléments seulement. */
-const EXTRACT_FIELDS: ReadonlySet<SearchField> = new Set<SearchField>(['description', 'note']);
+/** Champs dont l'extrait trouvé peut partir (classe « Textes longs ») : ceux que la mention de la classe nomme, et eux seuls. */
+const EXTRACT_FIELDS: ReadonlySet<SearchField> = new Set(Object.keys(LONG_TEXT_PARTS.extract) as (keyof typeof LONG_TEXT_PARTS.extract)[]);
 const FIELD_MAX = 200;
 
 const DATE_ROLES: readonly (readonly [RoleKey, string])[] = [
@@ -102,7 +102,8 @@ function projectParts(row: PortfolioProjectRow, amounts: boolean): string[] {
   if (row.budget.applicable) {
     const b = row.budget.value;
     parts.push(`budget : ${b.overrun ? 'dépassé' : 'dans le prévu'}`);
-    if (amounts) parts.push(`prévu ${money(b.planned, b.currency)}, engagé ${money(b.committed, b.currency)}, réalisé ${money(b.actual, b.currency)}`);
+    // Totaux nommés par la mention de la classe « Montants », avec ses mots.
+    if (amounts) parts.push((Object.keys(AMOUNT_PARTS.project) as (keyof typeof AMOUNT_PARTS.project)[]).map((k) => `${AMOUNT_PARTS.project[k]} ${money(b[k], b.currency)}`).join(', '));
   }
   if (row.dependencyConflicts > 0) parts.push(`dépendances en conflit : ${row.dependencyConflicts}`);
   return parts;
@@ -265,7 +266,7 @@ export const portfolioContext: ContextBuilder = {
       if (h.kind === 'case') parts.push('case d’une liste à cocher');
       // Extrait : seulement d'un texte long d'élément (description, notes d'une réunion), classe « Textes longs » cochée.
       // Jamais le contenu d'un document ou d'une pièce jointe, ni un commentaire, une case ou un responsable (relecture D-354).
-      if (extracts && h.snippet && h.snippetField !== null && EXTRACT_FIELDS.has(h.snippetField)) parts.push(`extrait : ${clean(h.snippet, 200)}`);
+      if (extracts && h.snippet && h.snippetField !== null && EXTRACT_FIELDS.has(h.snippetField)) parts.push(`extrait : ${clean(h.snippet, EXTRACT_MAX)}`);
       const project = projectName.get(h.projectId) ?? '';
       foundSection.entries.push({ ref, itemId: h.itemId, projectId: h.projectId, label: `${project} · ${[h.ref, h.title].filter(Boolean).join(' ')}`, line: parts.join(' | ') });
     }

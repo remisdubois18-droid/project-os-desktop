@@ -60,7 +60,7 @@ function AccordRow({ accord, onDone }: { accord: DataClassAccordState; onDone: (
       ) : (
         <div className="small" data-accord-state="missing">
           <span className="providers-error">
-            Accord manquant ({classNouns(accord.missing)}) : les demandes de l’assistant « Projet » par cette connexion sont refusées, rien n’est envoyé.
+            Accord manquant ({classNouns(accord.missing)}) : les demandes des assistants « Projet » et « Tous les projets » par cette connexion sont refusées, rien n’est envoyé.
           </span>
           <label className="providers-check" htmlFor={`${uid}-ok`}>
             <input id={`${uid}-ok`} type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
@@ -166,7 +166,7 @@ export function DataSettingsPanel() {
             <div>
               <strong className="small">Accord de chaque connexion pour ces données</strong>
               {data.accords.length === 0 ? (
-                <p className="small muted">Aucune connexion activée ne nomme l’assistant « Projet » : rien ne part.</p>
+                <p className="small muted">Aucune connexion activée ne nomme l’assistant « Projet » ni « Tous les projets » : rien ne part.</p>
               ) : (
                 <ul className="providers-list">
                   {data.accords.map((a) => (
