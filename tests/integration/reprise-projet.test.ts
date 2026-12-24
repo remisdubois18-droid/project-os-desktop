@@ -98,7 +98,8 @@ async function withPassword(x: Station, projectId: string): Promise<void> {
 }
 
 beforeEach(() => {
-  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  // `answerMs` : sur une machine lente, un dépôt passe trois secondes ; l’essai attend la réponse du geste, pas l’état du moment.
+  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000, answerMs: 60_000 });
   // Un fichier remis en clair pour l'essai le reste : le passage qui suit l'ouverture a ses propres essais.
   Object.assign(SEAL_PACE, { startMs: 24 * 3600_000 });
   env = testEnv();
