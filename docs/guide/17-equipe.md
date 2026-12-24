@@ -62,7 +62,8 @@ aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajo
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
 dossier partagé, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
-Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, ou si un échange a besoin de vous. Un dossier
+Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, ou si un échange a besoin
+de vous. Un dossier
 injoignable n’est annoncé qu’après une journée.
 
 Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **Il a changé de place…**. Chacun le refait sur son ordinateur.
@@ -71,7 +72,7 @@ Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **I
 
 Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
 qu’un administrateur la retire. Pour revenir, il faut une nouvelle invitation. Le dernier
-administrateur doit d’abord en nommer un autre.
+administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sortir **tous** vos ordinateurs.
 
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
