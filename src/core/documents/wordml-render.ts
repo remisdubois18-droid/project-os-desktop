@@ -16,7 +16,7 @@ import {
   rewriteParagraph,
   elementTextSize,
 } from './wordml-slots';
-import { rawParagraphText, placeholdersIn, PART_ROOTS, paragraphsOf, rowListSlots, WORD_SECTIONS } from './wordml-inspect';
+import { rawParagraphText, placeholdersIn, PART_ROOTS, paragraphsOf, rowListSlots, noteKey, WORD_SECTIONS } from './wordml-inspect';
 import { SectionPass } from './sections';
 
 /* ------------------------------------------------------------------ Rendu */
@@ -359,6 +359,12 @@ export class Renderer {
   renderPart(doc: XmlDocument): void {
     const root = rootElement(doc);
     if (!PART_ROOTS.has(root.name)) return;
+    // Note dont l'appel était dans une partie cachée : vidée, ni remplie ni signalée. Le corps est rendu avant ses notes.
+    for (const n of elements(root)) {
+      if (!this.sections.notes.has(noteKey(n.name, attr(n, 'w:id')))) continue;
+      this.sections.drop(n);
+      n.children = [el('w:p')];
+    }
     this.sections.apply(root);
     planRender(root, this.model, { ...WORD_PLAN, names: (p) => this.sections.note(WORD_PLAN.names(p)) }, this.plan);
     reportSections(this.report, this.sections);

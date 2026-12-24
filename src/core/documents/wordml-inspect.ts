@@ -1,6 +1,6 @@
 /** WordprocessingML : inspection d'un modèle (emplacements trouvés, problèmes signalés). Logique pure. */
 import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, type XmlDocument, type XmlElement, type XmlNode } from './xml';
-import { inspectSections, parseSectionMarker, type SectionEngine } from './sections';
+import { inspectSections, parseSectionMarker, type SectionEngine, type SectionTest } from './sections';
 import { PLACEHOLDER_RE, SLOT_NAME_PHRASE, TAG_PREFIX, atomsOf, matchesOf } from './wordml-slots';
 
 /* ------------------------------------------------------------------ Inspection d'un modèle */
@@ -23,7 +23,7 @@ export interface PartInspection {
   /** Emplacements présents dans le texte mais non remplaçables (lien, révision, champ, contrôle, saut de ligne…). */
   unsupported?: string[];
   /** Données lues par une condition `{{si …}}`, et repères mal posés (D-599). */
-  tests?: string[];
+  tests?: SectionTest[];
   sections?: string[];
 }
 
@@ -121,9 +121,17 @@ function descendants(nodes: readonly XmlNode[], names: ReadonlySet<string>): Xml
 }
 
 const RANGE_NAMES = new Set<string>(RANGES.flat());
+const OTHER_END = new Map<string, string>(RANGES.flatMap(([a, b]) => [[a, b], [b, a]] as const));
 const FIELD_NAMES = new Set(['w:fldChar']);
-const OBJECT_NAMES = new Set(['w:drawing', 'w:pict', 'w:object']);
+const OBJECT_NAMES = new Set(['w:drawing', 'w:pict', 'w:object', 'w:fldChar', 'w:footnoteReference', 'w:endnoteReference']);
+const NOTE_CALLS = new Set(['w:footnoteReference', 'w:endnoteReference']);
+const BREAKS = new Set(['w:br']);
+const PROPERTIES = new Set(['w:pPr']);
+const WRAPPERS = new Set(['w:sdt', 'w:sdtContent', 'w:customXml', 'w:ins', 'w:moveTo']);
 const LAST_PARAGRAPH = new Set(['w:tc', 'w:txbxContent', 'w:hdr', 'w:ftr', 'w:footnote', 'w:endnote']);
+
+/** Clé d'une note de bas de page ou de fin : son élément et son numéro. */
+export const noteKey = (element: string, id: string | undefined): string => `${element} ${id ?? ''}`;
 
 /** Parties sous condition d'un fichier Word (D-599). */
 export const WORD_SECTIONS: SectionEngine = {
@@ -133,21 +141,20 @@ export const WORD_SECTIONS: SectionEngine = {
   isTable: (e) => e.name === 'w:tbl',
   skipped: () => false,
   text: (p) => rawParagraphText(p),
-  hasObjects: (p) => descendants([p], OBJECT_NAMES).length > 0,
+  wraps: (e) => WRAPPERS.has(e.name),
+  hasObjects: (p) => descendants([p], OBJECT_NAMES).length > 0 || descendants([p], BREAKS).some((b) => ['page', 'column'].includes(attr(b, 'w:type') ?? '')),
+  notes: (nodes) => descendants(nodes, NOTE_CALLS).map((n) => noteKey(n.name === 'w:footnoteReference' ? 'w:footnote' : 'w:endnote', attr(n, 'w:id'))),
   needsParagraph: (e) => LAST_PARAGRAPH.has(e.name),
   tablesMerge: true,
   emptyParagraph: () => el('w:p'),
   remains: (removed) => {
     const out: XmlNode[] = [];
     const ranges = descendants(removed, RANGE_NAMES);
-    for (const r of ranges) {
-      const pair = RANGES.find((x) => (x as readonly string[]).includes(r.name))!;
-      const other = r.name === pair[0] ? pair[1] : pair[0];
-      if (!ranges.some((x) => x.name === other && attr(x, 'w:id') === attr(r, 'w:id'))) out.push(r);
-    }
+    const seen = new Set(ranges.map((r) => `${r.name} ${attr(r, 'w:id')}`));
+    for (const r of ranges) if (!seen.has(`${OTHER_END.get(r.name)} ${attr(r, 'w:id')}`)) out.push(r);
     // Saut de section porté par un paragraphe retiré : la mise en page des pages voisines en dépend.
-    for (const n of removed) {
-      const sect = n.type === 'element' && n.name === 'w:p' ? firstElement(firstElement(n, 'w:pPr') ?? el('x'), 'w:sectPr') : undefined;
+    for (const props of descendants(removed, PROPERTIES)) {
+      const sect = firstElement(props, 'w:sectPr');
       if (sect) out.push(el('w:p', {}, [el('w:pPr', {}, [cloneNode(sect)])]));
     }
     return out;
@@ -171,8 +178,8 @@ export function inspectPart(doc: XmlDocument, into?: PartInspection): PartInspec
   const root = rootElement(doc);
   if (!PART_ROOTS.has(root.name)) return acc;
   const sections = inspectSections(root, WORD_SECTIONS);
-  (acc.tests ??= []).push(...sections.tests);
-  (acc.sections ??= []).push(...sections.problems);
+  acc.tests = [...(acc.tests ?? []), ...sections.tests];
+  acc.sections = [...(acc.sections ?? []), ...sections.problems];
   const entry = (slot: string) => {
     let e = acc.slots.get(slot);
     if (!e) {
@@ -231,9 +238,19 @@ export function inspectPart(doc: XmlDocument, into?: PartInspection): PartInspec
 export function summarizeInspection(acc: PartInspection): { slots: SlotUsage[]; problems: TemplateProblem[] } {
   const slots: SlotUsage[] = [];
   const problems: TemplateProblem[] = [...new Set(acc.sections ?? [])].map((message) => ({ message }));
-  for (const slot of acc.tests ?? []) {
-    // Une condition ne dit pas si la donnée est simple ou une liste : l'emploi ailleurs dans le modèle le dit, sinon elle est simple.
-    if (!acc.slots.has(slot)) acc.slots.set(slot, { scalar: 0, list: 0, columns: new Set(), outsideRow: 0, rowsWithOtherList: 0 });
+  const tested = new Map<string, number>();
+  for (const t of acc.tests ?? []) {
+    tested.set(t.slot, (tested.get(t.slot) ?? 0) + 1);
+    // Une condition sans colonne ne dit pas si la donnée est simple ou une liste : l'emploi ailleurs le dit, sinon elle est simple.
+    let e = acc.slots.get(t.slot);
+    if (!e) acc.slots.set(t.slot, (e = { scalar: 0, list: 0, columns: new Set(), outsideRow: 0, rowsWithOtherList: 0 }));
+    if (t.column) e.columns.add(t.column);
+  }
+  for (const t of acc.tests ?? []) {
+    if (t.value !== null && acc.slots.get(t.slot)!.columns.size > 0) {
+      problems.push({ message: `« {{${t.text}}} » compare une liste à une valeur : écrivez {{si ${t.slot}}} ou {{si pas ${t.slot}}}.` });
+      break;
+    }
   }
   const conditions = acc.malformed.filter((m) => parseSectionMarker(m));
   if (conditions.length > 0) problems.push({ message: `Une partie sous condition (${conditions.map((m) => `{{${m}}}`).join(', ')}) n’est possible que dans un modèle Word ou un texte LibreOffice (.odt).` });
@@ -246,11 +263,11 @@ export function summarizeInspection(acc: PartInspection): { slots: SlotUsage[]; 
     });
   }
   for (const [slot, e] of [...acc.slots.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    const kind = e.list > 0 ? 'list' : 'scalar';
-    if (e.list > 0 && e.scalar > 0) problems.push({ message: `« ${slot} » est utilisé à la fois comme valeur simple et comme liste.` });
+    const kind = e.columns.size > 0 ? 'list' : 'scalar';
+    if (kind === 'list' && e.scalar > 0) problems.push({ message: `« ${slot} » est utilisé à la fois comme valeur simple et comme liste.` });
     if (e.outsideRow > 0) problems.push({ message: `La liste « ${slot} » doit être placée dans une ligne de tableau ({{${slot}.colonne}}).` });
     if (e.rowsWithOtherList > 0) problems.push({ message: `La liste « ${slot} » partage une ligne de tableau avec une autre liste : une seule liste par ligne.` });
-    slots.push({ slot, kind, columns: [...e.columns].sort(), occurrences: e.scalar + e.list + (acc.tests ?? []).filter((t) => t === slot).length });
+    slots.push({ slot, kind, columns: [...e.columns].sort(), occurrences: e.scalar + e.list + (tested.get(slot) ?? 0) });
   }
   return { slots, problems };
 }
