@@ -14,7 +14,7 @@ import { AGENDA_MAX_DAYS } from '../../../../core/contracts/api/connectors-agend
 import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project } from '../../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
-import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 import { isKnownTimeZone } from '../../../../core/connectors/ics';
 import { OWN_SUFFIX } from '../../../../core/connectors/agenda/ics-resource';
 import { hasHours, whenKey } from '../../../../core/connectors/agenda/moments';
@@ -44,6 +44,7 @@ import {
   type AgendaRowSource,
 } from '../../../../core/connectors/agenda/plan';
 import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider } from '../../../../core/connectors/agenda/port';
+import { meetingPlaceField } from '../../../../core/meetings/place';
 import { addDays, toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow, roleDate, typesWithTrait } from '../../../../core/domain/method-model';
@@ -150,12 +151,6 @@ const WHAT: Readonly<Record<Exclude<AgendaDecision, 'skip'>, string>> = {
   unfollow: 'Arrêt du suivi',
   follow: 'Reprise du suivi',
 };
-
-/** Champ « Lieu » d'un type de réunion : une clé `lieu` ou `location`, sinon le libellé « Lieu ». Aucun : le lieu n'est pas échangé. */
-export function placeField(type: ObjectTypeDef | undefined): string | null {
-  const texts = (type?.fields ?? []).filter((f) => f.type === 'text');
-  return (texts.find((f) => f.key === 'lieu' || f.key === 'location') ?? texts.find((f) => f.label.trim().toLowerCase() === 'lieu'))?.key ?? null;
-}
 
 export class AgendaService {
   /** Applications en cours : une à la fois par liaison. */
@@ -411,7 +406,7 @@ export class AgendaService {
         continue;
       }
       const h = kind === 'meeting' ? hours.get(item.id) : null;
-      const field = kind === 'meeting' ? placeField(type) : null;
+      const field = kind === 'meeting' ? meetingPlaceField(type) : null;
       const place = field ? item.fields[field] : null;
       objects.push({
         ...base,
@@ -633,7 +628,7 @@ export class AgendaService {
       const role = o.kind === 'action' ? 'due' : roleDate(type, seen.fields, 'date') ? 'date' : 'start';
       patch[type.roles![role]!] = next.when.date;
     }
-    if (fields.includes('place')) patch[placeField(type)!] = next.place;
+    if (fields.includes('place')) patch[meetingPlaceField(type)!] = next.place;
     const title = fields.includes('title') ? next.title : undefined;
     const hours = (w: AgendaObject['when']): MeetingHours | null => (hasHours(w) ? { start: w.start, end: w.end, timeZone: w.timeZone } : null);
     // Contrôle avant la première écriture : l'élément est celui que l'analyse a montré.
@@ -660,7 +655,7 @@ export class AgendaService {
   private async createMeeting(a: Prepared, e: AgendaEvent): Promise<void> {
     if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', CLOSED);
     const when = createdWhen(e, a.zone);
-    const field = placeField(typesWithTrait(a.def, 'meeting')[0]);
+    const field = meetingPlaceField(typesWithTrait(a.def, 'meeting')[0]);
     const place = field ? (e.private ? '' : e.location.replace(/\s+/gu, ' ').trim().slice(0, 500)) : null;
     const title = createdTitle(e);
     const itemId = await this.meetings.schedule({
