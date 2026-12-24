@@ -7,7 +7,7 @@ import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp,
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { sawOp, type OpRef } from '../../../../core/team/merge';
-import { erasedCell } from '../../../../core/team/rights/erased';
+import { eraseLines } from '../../../../core/team/rights/erased';
 import { memberNameKey } from '../../../../core/team/rights/judge';
 import type { Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
@@ -357,8 +357,6 @@ const isFact = (c: TeamCell): c is Extract<TeamCell, { value: unknown }> =>
 /** Identifiants et sortes d'une ligne, sans aucun texte saisi. */
 export const birthFacts = (cells: readonly TeamCell[]): Row => Object.fromEntries(cells.filter(isFact).map((c) => [c.column, c.value]));
 
-/** Les mêmes cases, vidées de ce qui a été saisi : le contrôle des droits y lit encore qui a changé quoi, et sur quel objet. */
-export function blankCells(table: ExchangedTable, key: string, cells: readonly TeamCell[], members: ReadonlySet<string>): TeamCell[] {
-  const parts = keyValues(key);
-  return cells.map((c) => (isFact(c) ? c : erasedCell(table.name, c, parts[table.key.indexOf(c.column)], members)));
-}
+/** Toutes les lignes d'un objet, vidées de ce qui a été saisi : le contrôle des droits y lit encore qui a changé quoi, et sur quel objet. */
+export const blankLines = (table: ExchangedTable, lines: readonly { key: string; cells: readonly TeamCell[] }[], members: ReadonlySet<string>): TeamCell[][] =>
+  eraseLines(table.name, table.key, lines.map((l) => ({ key: keyValues(l.key), cells: l.cells })), isFact, members);

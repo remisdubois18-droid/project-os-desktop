@@ -32,6 +32,7 @@ export async function exportBudget(ctx: ModuleContext, p: ApiParams<'finance.exp
     refuseTypedDirectory: true,
   });
 
+  session.items.requireWhole(p.projectId);
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
   const summary = await ctx.app.call('finance.budget', { projectId: p.projectId });
   let risks: RiskRegister[] | undefined;

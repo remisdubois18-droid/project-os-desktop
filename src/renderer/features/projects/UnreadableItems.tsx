@@ -13,13 +13,13 @@ export const unreadableSentence = (n: number): string => `${plural(n, 'fiche', '
 export const unreadableReason = ({ reason, shown }: Pick<UnreadableItem, 'reason' | 'shown'>): string =>
   reason === 'type'
     ? 'La méthode du projet n’a pas ce type de fiche. Elle n’est dans aucune liste.'
-    : `Une valeur enregistrée ne correspond pas à la méthode du projet. ${shown ? 'La fiche est dans les listes, sans cette valeur.' : 'Elle n’est dans aucune liste.'}`;
+    : `Une valeur enregistrée est abîmée, ou ne correspond pas à la méthode du projet. ${shown ? 'La fiche est dans les listes, sans cette valeur.' : 'Elle n’est dans aucune liste.'}`;
 
 export function UnreadableItemsNotice({ items, onOpen }: { items: readonly UnreadableItem[]; onOpen: () => void }) {
   if (items.length === 0) return null;
   return (
-    <div className="banner banner-warning" role="status" data-testid="unreadable-items">
-      <span>{unreadableSentence(items.length)}</span> <Button onClick={onOpen}>{items.length > 1 ? 'Voir lesquelles' : 'Voir laquelle'}</Button>
+    <div className="banner banner-warning" data-testid="unreadable-items">
+      <span role="status">{unreadableSentence(items.length)}</span> <Button onClick={onOpen}>{items.length > 1 ? 'Voir lesquelles' : 'Voir laquelle'}</Button>
     </div>
   );
 }
@@ -50,9 +50,9 @@ export function UnreadableItemsList({ items }: { items: readonly UnreadableItem[
       </div>
       <p>
         <strong>Que faire ?</strong> Faites d’abord une sauvegarde, dans <strong>Paramètres</strong>, rubrique <strong>Sauvegarde et restauration</strong>. Restaurez ensuite une sauvegarde plus
-        ancienne dans un autre Espace de travail, pour y retrouver la fiche.
+        ancienne dans un autre Espace de travail, pour y retrouver la fiche. Dans ce projet-ci, elle ne peut pas être réparée ni supprimée.
       </p>
-      <p>En attendant, l’export et les rapports de ce projet sont refusés, pour ne rien oublier sans le dire.</p>
+      <p>Tant qu’une fiche ne se lit pas, l’export des vues, des registres et du budget est refusé, les rapports aussi, pour ne rien oublier sans le dire. La sauvegarde reste possible.</p>
     </>
   );
 }
@@ -60,10 +60,12 @@ export function UnreadableItemsList({ items }: { items: readonly UnreadableItem[
 export function UnreadableItems({ projectId, concerns }: { projectId: string; concerns: (n: ChangeNotice[]) => boolean }) {
   const items = useQuery(() => call('items.unreadable', { projectId }), [projectId], concerns).data ?? [];
   const [open, setOpen] = useState(false);
+  // Une fiche redevenue illisible plus tard ne rouvre pas la fenêtre.
+  if (open && items.length === 0) setOpen(false);
   return (
     <>
       <UnreadableItemsNotice items={items} onOpen={() => setOpen(true)} />
-      {open && items.length > 0 && (
+      {open && (
         <Modal title="Fiches qui ne peuvent pas être lues" wide onClose={() => setOpen(false)} footer={<Button onClick={() => setOpen(false)}>Fermer</Button>}>
           <UnreadableItemsList items={items} />
         </Modal>

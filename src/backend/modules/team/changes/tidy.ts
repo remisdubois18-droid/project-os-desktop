@@ -5,10 +5,11 @@
 import type { TeamCell, TeamSeen } from '../../../../core/contracts/team';
 import { isPurgedEventData, scrubPurgedJson, type PurgedEventData } from '../../../../core/trash';
 import type { OpRef } from '../../../../core/team/merge';
+import { ERASED, isErased, markNumber } from '../../../../core/team/rights/marks';
 import type { Db } from '../../../db/sqlite';
 import type { Capture } from './capture';
 import type { Catalog, ExchangedTable } from './catalog';
-import { blankCells, keyValues, type Register } from './register';
+import { blankLines, keyText, keyValues, type Register } from './register';
 
 /** Ce que les autres ordinateurs encore dans l'équipe ont dit au même moment, dans une portée. */
 export interface ScopeReports {
@@ -62,6 +63,28 @@ export function tidyScope(db: Db, catalog: Catalog, register: Register, capture:
   return true;
 }
 
+/** Lignes que la suppression définitive d'un élément emporte sans que la base les y rattache : un lot refusé n'y passe pas, son texte part ici. */
+const GOES_WITH_ITEM: Readonly<Record<string, readonly string[]>> = {
+  proposals: ['target_item_id', 'result_item_id', 'source_id'],
+  flow_runs: ['item'],
+  flow_due: ['item'],
+  rule_runs: ['card'],
+  rule_fired: ['card'],
+  import_rows: ['item_id'],
+};
+
+/** Le nom d'une étiquette de modèle est dans sa clé. */
+function hideLabelNames(db: Db, scope: string, table: ExchangedTable, keys: readonly string[]): void {
+  const at = table.key.indexOf('label_name');
+  let last = Math.max(0, ...keys.map((k) => String(keyValues(k)[at])).map((name) => markNumber(name) ?? 0));
+  for (const key of keys) {
+    const parts = keyValues(key);
+    if (isErased(parts[at])) continue;
+    parts[at] = `${ERASED} ${(last += 1)}`;
+    db.run('UPDATE team_rows SET key = ? WHERE scope = ? AND tbl = ? AND key = ?', keyText(parts), scope, table.name, key);
+  }
+}
+
 function tidyTable(db: Db, register: Register, capture: Capture, scope: string, table: ExchangedTable, gone: Map<string, string>, whole: boolean, members: ReadonlySet<string>, erased: (l: Line) => boolean): void {
   const lines = db.all<Line>('SELECT device_id, seq, n, key, kind, cells FROM team_rows WHERE scope = ? AND tbl = ?', scope, table.name);
   const write = (l: Line, cells: readonly TeamCell[]): void => {
@@ -69,8 +92,7 @@ function tidyTable(db: Db, register: Register, capture: Capture, scope: string, 
     if (text !== l.cells) db.run('UPDATE team_rows SET cells = ? WHERE scope = ? AND device_id = ? AND seq = ? AND n = ?', text, scope, l.device_id, l.seq, l.n);
   };
   const cellsOf = (l: Line): TeamCell[] => JSON.parse(l.cells) as TeamCell[];
-  if (whole) return lines.forEach((l) => write(l, blankCells(table, l.key, cellsOf(l), members)));
-  if (table.name === 'events') return lines.forEach((l) => write(l, withoutErased(capture, table, l, cellsOf(l), gone)));
+  if (table.name === 'events' && !whole) return lines.forEach((l) => write(l, withoutErased(capture, table, l, cellsOf(l), gone)));
   const withoutIds = (c: TeamCell): TeamCell => {
     if (!table.scrubbed.includes(c.column)) return c;
     if ('value' in c) return typeof c.value === 'string' ? { ...c, value: scrubPurgedJson(c.value, ids) ?? c.value } : c;
@@ -78,14 +100,25 @@ function tidyTable(db: Db, register: Register, capture: Capture, scope: string, 
     return text === null ? c : { ...c, large: register.keepText(text) };
   };
   const byKey = new Map<string, Line[]>();
-  for (const l of lines) byKey.set(l.key, [...(byKey.get(l.key) ?? []), l]);
+  for (const l of lines) {
+    const all = byKey.get(l.key);
+    if (all) all.push(l);
+    else byKey.set(l.key, [l]);
+  }
+  const blank = (all: readonly Line[]): void => blankLines(table, all.map((l) => ({ key: l.key, cells: cellsOf(l) })), members).forEach((cells, i) => write(all[i]!, cells));
+  if (whole) {
+    for (const all of byKey.values()) blank(all);
+    if (table.name === 'board_card_template_labels') hideLabelNames(db, scope, table, [...byKey.keys()]);
+    return;
+  }
   const parents = new Set(table.references.filter((r) => r.required && r.from.length === 1).map((r) => r.from[0]!));
   const ids = new Set(gone.keys());
   for (const [key, all] of byKey) {
     const id = table.key.length === 1 ? String(keyValues(key)[0]) : null;
-    const lost = all.some(erased) || (id !== null && gone.has(id)) || (parents.size > 0 && all.some((l) => l.kind === 'insert' && cellsOf(l).some((c) => parents.has(c.column) && 'value' in c && gone.has(String(c.value)))));
+    const cites = GOES_WITH_ITEM[table.name] ?? [];
+    const lost = all.some(erased) || (id !== null && gone.has(id)) || (parents.size > 0 && all.some((l) => l.kind === 'insert' && cellsOf(l).some((c) => parents.has(c.column) && 'value' in c && gone.has(String(c.value))))) || (cites.length > 0 && all.some((l) => cellsOf(l).some((c) => cites.includes(c.column) && 'value' in c && gone.has(String(c.value)))));
     if (lost) {
-      for (const l of all) write(l, blankCells(table, l.key, cellsOf(l), members));
+      blank(all);
       // Ce qui en dépendait part à son tour : les tables se suivent, parentes d'abord.
       if (id !== null && !gone.has(id)) gone.set(id, '');
     } else if (table.scrubbed.length > 0) {

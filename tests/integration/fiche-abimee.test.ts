@@ -1,4 +1,7 @@
 /** D-532 : une fiche abîmée dans la base ne ferme qu'elle ; ce qui fige ou écrit dans un fichier refuse de l'ignorer. */
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { creer, fermerPostes, postes, type Poste } from '../helpers/postes';
 afterEach(fermerPostes);
@@ -77,6 +80,24 @@ describe('ce qui se fige', () => {
       return x.snapshot.map((i) => i.id === f.id ? 'abîmée' : i.id === autre.id ? 'saine' : '?');
     })) as { ok?: string; code?: string; message?: string };
     expect(r).toMatchObject({ code: 'WORKSPACE_INVALID' });
+  }, 90_000);
+});
+
+describe('ce qui s’écrit dans un fichier', () => {
+  it('ni budget, ni tableau de bord, ni registre incomplet sans le dire', async () => {
+    const [a] = (await postes('Ana')) as [Poste];
+    const projet = (await a.app.call('projects.create', { name: 'P', code: 'P', methodKey: 'builtin.phases' })).id;
+    const f = await creer(a, projet, 'Abîmée');
+    a.s.db.run("UPDATE items SET type_key = 'disparu' WHERE id = ?", f.id);
+    const dossier = mkdtempSync(join(tmpdir(), 'exports-'));
+    try {
+      const commun = { projectId: projet, today: '2026-12-24', format: 'xlsx' };
+      const exports: [string, object][] = [['finance.exportBudget', { projectId: projet, format: 'xlsx' }], ['documents.exportDashboard', { ...commun, sections: ['budget'] }], ['documents.exportRegister', { ...commun, register: 'risks' }]];
+      for (const [m, p] of exports) expect(await tente(() => a.app.call(m as never, { ...p, targetPath: join(dossier, 'e.xlsx') } as never)), m).toMatchObject({ code: 'WORKSPACE_INVALID' });
+      expect(readdirSync(dossier)).toEqual([]);
+    } finally {
+      rmSync(dossier, { recursive: true, force: true });
+    }
   }, 90_000);
 });
 
