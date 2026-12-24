@@ -6,11 +6,18 @@ import { projectKey, projectRight, type LotAuthor, type ProjectRight } from './j
 
 export type AuthorVerdict = { ok: true; author: LotAuthor } | { ok: false; reason: TeamRefusal };
 
-/**
- * `informed` : ce que l'auteur savait de l'équipe pour les noms, y compris par les lots qu'il cite (D-549). Un programme modifié qui tairait un nouveau
- * nom, tout en répondant à un lot qui le connaît, serait sinon jugé sur l'ancien.
- */
-export function lotAuthor(team: TeamState, ref: TeamOpRef, informed: TeamSeen = ref.teamSeen): AuthorVerdict {
+/** Les noms de l'équipe pour ce membre, d'après ce qu'un lot savait d'elle. */
+export function namesFor(team: TeamState, { id, personId }: { id: string; personId: string | null }, teamSeen: TeamSeen): Pick<LotAuthor, 'name' | 'names' | 'otherNames'> {
+  const everyone = team.membersKnownBy(teamSeen);
+  // Revenue sous un nouveau membre, avec la même fiche, la personne garde les noms qu'elle avait.
+  const isSame = (m: { id: string; personId: string | null }): boolean => m.id === id || (m.personId !== null && m.personId === personId);
+  const known = team.namesKnownBy(teamSeen, id);
+  const names = new Set([...known, ...everyone.filter(isSame).flatMap((m) => m.names)].map(memberNameKey));
+  const otherNames = new Set(everyone.filter((m) => !isSame(m)).flatMap((m) => m.names.map(memberNameKey)).filter((name) => !names.has(name)));
+  return { name: known.at(-1)!, names, otherNames };
+}
+
+export function lotAuthor(team: TeamState, ref: TeamOpRef): AuthorVerdict {
   const verdict = team.judge(ref);
   if (!verdict.ok) return verdict;
   const members = team.listMembers();
@@ -19,12 +26,5 @@ export function lotAuthor(team: TeamState, ref: TeamOpRef, informed: TeamSeen = 
   const projects = new Map<string, ProjectRight>();
   if (ref.scope.kind === 'team') for (const [key, access] of team.projectsAt(ref)) projects.set(key, projectRight(access));
   else if (ref.scope.kind !== 'admins' && verdict.access !== null) projects.set(projectKey(ref.scope), projectRight(verdict.access));
-  const known = team.namesKnownBy(informed, member.id);
-  const everyone = team.membersKnownBy(informed);
-  // Revenue sous un nouveau membre, avec la même fiche, la personne garde les noms qu'elle avait.
-  const isSame = (m: { id: string; personId: string | null }): boolean => m.id === member.id || (m.personId !== null && m.personId === member.personId);
-  const names = new Set([...known, ...everyone.filter(isSame).flatMap((m) => m.names)].map(memberNameKey));
-  const otherNames = new Set(everyone.filter((m) => !isSame(m)).flatMap((m) => m.names.map(memberNameKey)).filter((name) => !names.has(name)));
-  return { ok: true, author: { otherNames, memberId: member.id, personId: member.personId, name: known.at(-1)!, names, admin: verdict.admin, projects } };
+  return { ok: true, author: { ...namesFor(team, member, ref.teamSeen), memberId: member.id, personId: member.personId, admin: verdict.admin, projects } };
 }
-

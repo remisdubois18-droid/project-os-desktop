@@ -7,8 +7,8 @@ import { teamScopeKey, type TeamAct, type TeamScope, type TeamSeen } from '../..
 import { BUILTIN_METHODS } from '../../../../core/methods/builtin';
 import type { TeamActOp, TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
 import { knewOp, type OpRef } from '../../../../core/team/merge';
-import { lotAuthor } from '../../../../core/team/rights/author';
-import { judgeLot, refusalMessage, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
+import { lotAuthor, namesFor } from '../../../../core/team/rights/author';
+import { judgeLot, refusalMessage, type LotAuthor, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
 import { isGuarded, TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { viewpoint, type JudgedLot, type Reopened, type TeamChanges, type TeamLaw } from '../changes/engine';
@@ -44,10 +44,9 @@ class RightsLaw implements TeamLaw {
     // Les actes d'un lot se jugent dans l'état de l'équipe, un par un ; ici, seules comptent les lignes.
     if (lot.rows.length === 0) return null;
     const { state } = this.here();
-    const ref = refOf(lot.scope, lot.refs[0]!, lot);
-    const verdict = lotAuthor(state, ref, this.informed(ref, lot));
+    const verdict = lotAuthor(state, refOf(lot.scope, lot.refs[0]!, lot));
     if (!verdict.ok) return TEAM_REFUSALS[verdict.reason];
-    const refusal = judgeLot(lot, verdict.author, this.factsFor(lot, state));
+    const refusal = judgeLot(lot, verdict.author, this.factsFor(lot, state, verdict.author));
     return refusal && refusalMessage(refusal);
   }
 
@@ -84,40 +83,21 @@ class RightsLaw implements TeamLaw {
     const after = here.stateOf(this.changes.teamOps());
     const before = here.stateOf(ops);
     const out: Reopened[] = [];
+    // Un nom accepté ou refusé après coup compte aussi pour qui répond à un lot qui le connaissait (`namesAt`).
+    const sameNames = before.namesMark() === after.namesMark();
     for (const { key, scope } of register.scopes()) {
       for (const [deviceId, { seq: last }] of register.heads(key)) {
         for (let seq = 1; seq <= last; seq++) {
           const seens = register.seensOf(key, { deviceId, seq });
           if (!seens) continue;
           const ref = refOf(scope, { deviceId, seq }, seens);
-          const informed = this.informed(ref, seens);
-          if (standing(before, ref, informed) === standing(after, ref, informed)) continue;
+          if (sameNames && standing(before, ref) === standing(after, ref)) continue;
           out.push({ scope: key, deviceId, from: seq });
           break;
         }
       }
     }
     return out;
-  }
-
-  /** Ce que l'auteur savait de l'équipe, avec ce que savaient les lots qu'il cite, tous reçus avant le sien. Un programme honnête l'écrit déjà en entier. */
-  private informed(ref: TeamOpRef, { seen }: { seen: TeamSeen }): TeamSeen {
-    const team: Record<string, number> = { ...ref.teamSeen };
-    if (ref.scope.kind !== 'team') this.follow(teamScopeKey(ref.scope), { ...seen }, (seens) => raise(team, seens.teamSeen));
-    this.follow(TEAM, team, () => undefined);
-    return team;
-  }
-  /** Complète `heads` de ce que citent les lots cités, jusqu'au bout ; les listes d'un ordinateur ne reculent jamais, son dernier lot suffit. */
-  private follow(scope: string, heads: Record<string, number>, each: (seens: { seen: TeamSeen; teamSeen: TeamSeen }) => void): void {
-    const { register } = this.changes;
-    const left = new Set(Object.keys(heads));
-    for (const deviceId of left) {
-      left.delete(deviceId);
-      const seens = register.seensOf(scope, { deviceId, seq: heads[deviceId]! });
-      if (!seens) continue;
-      each(seens);
-      for (const id of raise(heads, seens.seen)) left.add(id);
-    }
   }
 
   private get changes(): TeamChanges {
@@ -130,7 +110,7 @@ class RightsLaw implements TeamLaw {
     return here;
   }
 
-  private factsFor(lot: JudgedLot, state: TeamState): RightsFacts {
+  private factsFor(lot: JudgedLot, state: TeamState, author: LotAuthor): RightsFacts {
     const { changes } = this;
     const scope = teamScopeKey(lot.scope);
     const memberOf = new Map(state.listDevices().map(({ device }) => [device.id, device.memberId]));
@@ -147,6 +127,17 @@ class RightsLaw implements TeamLaw {
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.
       value: (table, key, column) => (scope === TEAM && TEAM_TABLE_RULES[table] ? changes.seenBy(scope, table, key, lot)?.[column] : birth(table, key)?.row[column]) ?? null,
+      // Le lot qui a créé la ligne est toujours reçu avant celui qui y répond : tous le lisent pareil. Un programme modifié ne peut donc pas taire un
+      // nouveau nom en répondant à qui le connaissait (D-549).
+      namesAt: (table, key) => {
+        const born = birth(table, key);
+        const seens = born && changes.register.seensOf(scope, born);
+        if (!seens) return author;
+        const { teamSeen } = refOf(lot.scope, born, seens);
+        const known = refOf(lot.scope, lot.refs[0]!, lot).teamSeen;
+        if (Object.entries(teamSeen).every(([id, seq]) => (known[id] ?? 0) >= seq)) return author;
+        return namesFor(state, { id: author.memberId, personId: author.personId }, furthest(known, teamSeen));
+      },
       seen: (table, key) => {
         const row = changes.seenBy(scope, table, key, lot);
         if (row) return row;
@@ -223,12 +214,7 @@ const refOf = (scope: TeamScope, { deviceId, seq }: OpRef, { seen, teamSeen }: {
   teamSeen: scope.kind === 'team' ? { ...seen, [deviceId]: seq } : teamSeen,
 });
 
-/** Avance `heads` là où `more` va plus loin ; rend les ordinateurs avancés. */
-function raise(heads: Record<string, number>, more: TeamSeen): string[] {
-  const further = Object.entries(more).filter(([id, seq]) => seq > (heads[id] ?? 0));
-  for (const [id, seq] of further) heads[id] = seq;
-  return further.map(([id]) => id);
-}
+const furthest = (a: TeamSeen, b: TeamSeen): TeamSeen => ({ ...a, ...Object.fromEntries(Object.entries(b).filter(([id, seq]) => seq > (a[id] ?? 0))) });
 
 /** L'auteur de ce lot avait-il reçu l'inscription de cet ordinateur ? */
 function isKnownTo(state: TeamState, lot: JudgedLot, deviceId: string): boolean {
@@ -238,8 +224,8 @@ function isKnownTo(state: TeamState, lot: JudgedLot, deviceId: string): boolean 
 }
 
 /** Tout ce qu'un verdict sait de l'auteur, comparable. */
-function standing(state: TeamState, ref: TeamOpRef, informed: TeamSeen): string {
-  const verdict = lotAuthor(state, ref, informed);
+function standing(state: TeamState, ref: TeamOpRef): string {
+  const verdict = lotAuthor(state, ref);
   if (!verdict.ok) return verdict.reason;
   const { projects, names, otherNames, ...rest } = verdict.author;
   return JSON.stringify({ ...rest, projects: [...projects].sort(([a], [b]) => (a < b ? -1 : 1)), names: [...names].sort(), otherNames: [...otherNames].sort() });

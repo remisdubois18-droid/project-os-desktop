@@ -9,7 +9,7 @@ import type { TeamInvitationView, TeamRequestView } from '../../../../core/contr
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamAct, TeamTransport } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
-import type { TeamState } from '../../../../core/team/acts';
+import type { TeamMemberState, TeamState } from '../../../../core/team/acts';
 import { memberNameKey } from '../../../../core/team/names';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -172,7 +172,9 @@ export class Entrance {
         const cards = row.is_new ? teamCards(this.s) : null;
         const card = cards ? cards.cardOf(row.name, row.person_id) : row.person_id;
         // Un homonyme déjà membre garde sa fiche : celui-ci entre sans fiche, et ses temps se saisissent sous un autre nom.
-        const personId = this.team.state()!.listMembers().some((m) => !m.removed && m.personId === card) ? null : card;
+        // De même pour la fiche d'une personne partie trouvée par un ancien nom : sans l'avoir choisie, ce serait signer à sa place (D-549).
+        const isTaken = (m: TeamMemberState): boolean => m.personId === card && (!m.removed || (card !== row.person_id && memberNameKey(m.name) !== memberNameKey(row.name)));
+        const personId = this.team.state()!.listMembers().some(isTaken) ? null : card;
         const add: TeamAct = { kind: 'member-add', member: { id: row.member_id, name: row.name, personId, admin: row.admin === 1 } };
         const { op } = this.team.commit('team.answerRequest', [...(row.is_new ? [add] : []), { kind: 'device-add', device }]);
         if (personId !== null) cards?.share(personId);

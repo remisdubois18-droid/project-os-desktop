@@ -10,6 +10,7 @@
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { evidenceFactsOf } from '../../src/core/domain/obligations';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
@@ -209,7 +210,9 @@ describe('poste seul (D-289, Q4 : V1 sans serveur) — visa reçu inscrit pour u
     const { people } = await app.call('people.list');
     await app.call('people.rename', { id: people.find((p) => p.name === 'Dominique Durand')!.id, name: 'Dominique Petit' });
     expect(await docCheck(id)).toMatchObject({ ok: true });
-    expect((await app.call('docReview.list', { documentId: pv.id })).circuits[0]!.reviewers[0]).toMatchObject({ name: 'Dominique  Durand', otherNames: ['Dominique Petit'] });
+    const relu = await app.call('docReview.list', { documentId: pv.id });
+    expect(evidenceFactsOf(await app.call('documents.get', { documentId: pv.id }), relu.circuits).circuits![0]!.reviewers[0]!.otherNames).toEqual(['Dominique Petit']);
+    expect(relu.circuits[0]!.reviewers[0]).toMatchObject({ name: 'Dominique  Durand', otherNames: ['Dominique Petit'] });
   });
 });
 

@@ -235,7 +235,8 @@ export class DocReviewService {
       if (!teams.has(projectId)) teams.set(projectId, this.s.teamNamesOf?.(this.s, projectId) ?? null);
       // Même lecture qu'au jalon : des espaces en trop ne font pas une autre personne.
       const asked = name.trim().replace(/\s+/g, ' ');
-      const otherNames = [...new Set([...people.namesOf(asked), ...(teams.get(projectId)?.spellings(asked) ?? [])])].filter((n) => n !== asked);
+      const card = people.namesOf(asked);
+      const otherNames = [...new Set(teams.get(projectId)?.spellings(asked, card) ?? card)].filter((n) => n !== asked);
       return otherNames.length === 0 ? {} : { otherNames };
     };
   }

@@ -479,6 +479,7 @@ export function evidenceFactsOf(
   const reviewerOf = (r: EvidenceReviewer): EvidenceReviewer => ({
     accountId: r.accountId,
     name: r.name,
+    ...(r.otherNames ? { otherNames: r.otherNames } : {}),
     verdict: r.verdict,
     ...(r.givenAt ? { givenAt: r.givenAt } : {}),
     ...(r.receivedOn ? { receivedOn: r.receivedOn } : {}),

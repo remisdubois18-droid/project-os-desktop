@@ -385,8 +385,8 @@ export interface ProjectTeamNames {
   own: ReadonlySet<string>;
   /** Noms des autres membres de l'équipe, par `memberNameKey`. */
   others: ReadonlySet<string>;
-  /** Tous les noms de la personne de l'équipe qui porte ou a porté celui-ci (D-549) ; aucun si personne, ou plusieurs homonymes. */
-  spellings(name: string): string[];
+  /** Autres écritures de ce nom : celles données, et les noms qu'a portés cette personne dans l'équipe, sauf ceux d'une autre (D-549). */
+  spellings(name: string, more: readonly string[]): string[];
   /** Noms des membres qui peuvent donner leur visa (Modification des Documents), à proposer. */
   members: string[];
 }

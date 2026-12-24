@@ -69,6 +69,7 @@ const facts: RightsFacts = {
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
   },
   seen: (table, key) => VUES[`${table}/${key.join(',')}`] ?? (facts.known(table, key) ? {} : null),
+  namesAt: () => author({}),
   itemType: (id) => ITEMS[id]?.[0] ?? null,
   projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };

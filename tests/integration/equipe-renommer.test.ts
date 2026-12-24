@@ -161,3 +161,24 @@ it('deux administrateurs renomment la même personne au même moment : le choix 
   await nommer(ana, elle, 'Cyrille');
   expect(await fiches(ana)).toEqual(['Ana', 'Bo', 'Cyrille']);
 });
+
+it('un nouveau venu qui porte l’ancien nom d’une personne partie ne reçoit ni sa fiche ni ce qui lui était demandé', async () => {
+  const { bo, projet } = await projetPartage();
+  await nommer(ana, (await membre(bo)).id, 'Max');
+  await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+  const autre = await ordinateur('Bo-bis');
+  const { code } = await ana.call('team.invite', { who: { kind: 'new', name: 'Bo', personId: null, admin: false } });
+  await ana.echange();
+  await autre.call('team.join', { code, deviceLabel: 'Poste 2', folderPath: dossier });
+  await tour(autre, ana, autre);
+  await ana.call('team.answerRequest', { requestId: (await ana.equipe()).requests[0]!.id, accept: true });
+  await tour(ana, autre, autre);
+  const lui = await membre(autre);
+  expect(lui).toMatchObject({ name: 'Bo', personId: null });
+  const profil = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!.id;
+  await ana.call('team.setAccess', { projectId: projet, memberId: lui.id, access: { kind: 'profile', profileId: profil } });
+  await tour(ana, autre, autre);
+  const noms = autre.s.teamNamesOf!(autre.s, projet)!;
+  expect([...noms.own]).toEqual(['bo']);
+  expect([...noms.others].sort()).toEqual(['ana', 'max']);
+});
