@@ -14,6 +14,9 @@ import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { sha256 } from '../../src/backend/util/hash';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { testEnv, type TestEnv } from './backend';
+import { etat } from './etat-equipe';
+
+export { etat };
 
 export interface Envoi {
   header: TeamHeader;
@@ -101,23 +104,6 @@ export function echanger(postes: readonly Poste[], melange: (liste: Envoi[]) => 
 }
 
 export const suivre = (postes: readonly Poste[], scope: TeamScope): void => postes.forEach((p) => p.changes.follow(scope));
-
-/** Tout ce que l'équipe échange, tel que le poste le montre ; ce qui est propre au poste (révisions, numéros du Journal) n'y est pas. */
-export function etat(p: Poste, scope: TeamScope): Record<string, unknown[]> {
-  const out: Record<string, unknown[]> = {};
-  const key = teamScopeKey(scope);
-  for (const t of p.changes.catalog.tables) {
-    if (t.scope !== (scope.kind === 'team' ? 'team' : 'project')) continue;
-    const lignes = p.s.db.all<Record<string, string | number | null>>(`SELECT * FROM ${t.name}`).flatMap((r) => {
-      const k = JSON.stringify(t.key.map((c) => r[c]));
-      if (!p.changes.register.knows(key, t.name, k)) return [];
-      const vu = Object.fromEntries(t.columns.map((c) => [c, t.split.has(c) && typeof r[c] === 'string' ? JSON.parse(r[c]) : c === t.eventNumber && r[c] !== null ? p.s.db.get<{ id: string }>('SELECT id FROM events WHERE seq = ?', r[c])!.id : r[c]]));
-      return [{ k, texte: canonicalJson(vu) }];
-    });
-    if (lignes.length > 0) out[t.name] = lignes.sort((a, b) => (a.k < b.k ? -1 : 1)).map((l) => l.texte);
-  }
-  return out;
-}
 
 /* ---------------------------------------------------------------- Mises en place */
 
