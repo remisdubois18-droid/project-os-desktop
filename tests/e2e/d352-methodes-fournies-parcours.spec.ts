@@ -141,7 +141,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
     await ongletProjet(page, 'RAID', { exact: true });
     await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
     await dialog.getByLabel('Titre').fill('Retard du prestataire');
-    await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
+    await dialog.getByLabel('Probabilité', { exact: true }).selectOption({ label: 'Probable' });
     await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
@@ -188,7 +188,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });
 
     // Élément principal : un livrable du cadrage, validé ; le jalon de cadrage est validé et le projet passe en réalisation.
-    await ongletProjet(page, 'Livrables');
+    await ongletProjet(page, 'Livrables', { exact: true });
     await page.getByRole('button', { name: '+ Livrable' }).click();
     await dialog.getByLabel('Titre').fill('Note d’objectifs');
     await dialog.getByRole('button', { name: 'Créer' }).click();

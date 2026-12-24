@@ -5,7 +5,7 @@
  * Classeur XLSX (écart EC-30) : une seule feuille est synchronisée ; seules ses cellules synchronisées changent
  * (`core/connectors/xlsx-sheet.ts`), toutes les autres parties du classeur sont reprises avec un contenu identique.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { CONNECTOR_DEFAULT_SHEET, CONNECTOR_MAX_BYTES, CONNECTOR_MAX_ROWS } from '../../../core/contracts/api/connectors';
 import { IMPORT_MAX_XLSX_PART_BYTES, type ImportDelimiter } from '../../../core/contracts/api/imports';
@@ -16,6 +16,7 @@ import { countText, editSheetXml, headerStart, minimalWorkbook, requestRecalcOnL
 import { MAX_SHEET_CELLS, countSheetRows, dateStyles, decodeBytes, detectDelimiter, hasNulBytes, encodeWindows1252, normalizeLabel, parseCsv, readSheet, sharedStrings, sheetRowsBefore, tableFromRecords, workbookSheets, type DecodedText } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
+import { removeWhatCan } from '../../util/private-dir';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
 /** Formats du tableur d'échange, selon l'extension du fichier. */
@@ -481,8 +482,9 @@ export function writeExchange(path: string, content: string | Uint8Array, expect
     // Écriture atomique commune (CH-11) : temporaire exclusif synchronisé, puis renommé sur le fichier.
     writeFileAtomic(path, bytes, { failure: `Le fichier « ${basename(path)} » n’a pas pu être écrit.` });
   } catch (e) {
-    // Rien n'a été écrit : la copie de la version précédente n'a plus d'objet (pas de copie orpheline).
-    if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
+    // Rien n'a été écrit : la copie de la version précédente n'a plus d'objet (pas de copie orpheline). Tenue par un autre programme,
+    // elle reste, sans cacher la cause.
+    if (previousCopy) removeWhatCan(dirname(previousCopy));
     const cause = PosError.is(e) ? ((e.details as { message?: string } | undefined)?.message ?? e.message) : e instanceof Error ? e.message : String(e);
     // Code système (EBUSY, EPERM…) repris du message d'origine, pour expliquer un fichier verrouillé.
     // Refus de l'aide commune (fichier protégé en écriture) : même explication qu'un refus du système (EACCES).
@@ -498,7 +500,7 @@ export function writeExchange(path: string, content: string | Uint8Array, expect
         if (previousCopy) {
           copyFileSync(previousCopy, path);
           // Version remise en place : la copie n'est référencée par aucune synchronisation, elle est retirée.
-          rmSync(dirname(previousCopy), { recursive: true, force: true });
+          removeWhatCan(dirname(previousCopy));
         } else if (existsSync(path)) unlinkSync(path);
         return null;
       } catch (e) {
