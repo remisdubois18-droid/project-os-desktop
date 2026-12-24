@@ -107,7 +107,7 @@ export function ReviewCard({ entry: e, runner, inItem = false, locked = false }:
           ))}
         </dl>
       )}
-      {e.more && <p className="muted small">{late ? 'D’autres temps ne sont pas montrés ici.' : 'Cette saisie a d’autres modifications, non montrées ici.'}{can('again') && ` « ${againLabel} » les reprend toutes.`}</p>}
+      {e.more && <p className="muted small">{late ? 'Seuls les plus grands temps sont montrés ici.' : 'Cette saisie a d’autres modifications, non montrées ici.'}{can('again') && ` « ${againLabel} » les reprend toutes.`}</p>}
       {(can('again') || can('seen') || can('delete')) && (
         <div className="team-review-actions">
           {can('again') && (

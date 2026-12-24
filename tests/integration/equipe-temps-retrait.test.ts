@@ -248,7 +248,43 @@ describe('heures notées après la coupure', () => {
     await tour(ana, ana);
     expect(heures(ana)).toEqual([`${LUN} 5`]);
     expect(visas(ana)).toEqual([{ state: 'approved', created_by: 'Ana' }]);
+    // Ce qui s'en lit encore ne s'ajoute pas d'un clic.
+    expect((await aVerifier(ana, 'late')).filter((e) => e.actions.includes('again'))).toEqual([]);
+  });
+
+  it.each(['membre', 'ordinateur'])('en attente quand le %s est retiré, elles restent à lire', async (quoi) => {
+    const { bo, projet, item, lui } = await monter();
+    fige();
+    await acces(ana, projet, bo, null);
+    await tour(ana);
+    await saisir(bo, projet, lui, item, LUN, 5);
+    await enCachette(bo);
+    await tour(ana);
+    expect((await aVerifier(ana, 'late')).map((e) => e.actions)).toEqual([['again', 'seen']]);
+    if (quoi === 'membre') await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+    else await ana.call('team.removeDevice', { deviceId: soi(bo).device_id });
+    await tour(ana);
+    const [carte] = await aVerifier(ana, 'late');
+    expect(carte).toMatchObject({ actions: ['seen'], lines: [{ text: '5 j' }] });
+    expect(carte!.message).toContain('vérifiez ces temps avec la personne');
+    await saisir(ana, projet, lui, item, LUN, 4);
     expect(await aVerifier(ana, 'late')).toEqual([]);
+  });
+
+  it('plus de douze : le nombre, le total et les plus grands se lisent', async () => {
+    const { bo, projet, item, lui } = await monter();
+    fige();
+    await acces(ana, projet, bo, null);
+    await tour(ana);
+    const jours = Array.from({ length: 14 }, (_, i) => ({ itemId: item, day: `2026-11-${String(i + 1).padStart(2, '0')}`, quantity: i === 13 ? 900 : 1 }));
+    await bo.call('timesheets.setFor', { projectId: projet, personId: lui, entries: jours });
+    await enCachette(bo);
+    await tour(ana);
+    const [carte] = await aVerifier(ana, 'late');
+    expect(carte!.message).toContain('14 temps, 913 j en tout');
+    expect(carte!.more).toBe(true);
+    expect(carte!.lines).toHaveLength(12);
+    expect(carte!.lines.at(-1)!.text).toBe('900 j');
   });
 
   it('deux responsables jugent pareil, quel que soit l’ordre d’arrivée', async () => {
@@ -331,6 +367,26 @@ describe('écritures d’un programme modifié', () => {
     for (const o of [ana, bo]) expect(heures(o), o.nom).not.toContain(`${MER} 2`);
   });
 
+  it('corbeille vidée sans savoir son droit baissé : l’effacement est refusé, les heures de tous restent', async () => {
+    const chloe = await ordinateur('Chloé');
+    const eve = await ordinateur('Eve');
+    const { projet, item } = await monter([eve, 'Suppression'], [chloe, 'Modification']);
+    await saisir(chloe, projet, await idDe(chloe, 'Chloé'), item, LUN, 5);
+    await tour(chloe, ana, eve);
+    await ana.call('items.delete', { id: item, rev: await revDe(ana, item) });
+    await tour(ana, eve, chloe);
+    fige();
+    await acces(ana, projet, eve, 'Modification');
+    await tour(ana, chloe);
+    await eve.call('trash.purge', { projectId: projet, targets: [{ kind: 'item', id: item }] });
+    expect(heures(eve)).toEqual([]);
+    await enCachette(eve);
+    await tour(ana, chloe, eve, ana);
+    await ana.call('items.restore', { id: item, rev: await revDe(ana, item) });
+    await tour(ana, chloe, eve);
+    for (const o of [ana, chloe, eve]) expect(heures(o), o.nom).toEqual([`${LUN} 5`]);
+  });
+
   it('un visa : ni changé sous la signature d’un autre, ni retiré par la personne visée ; elle lève un refus en corrigeant', async () => {
     const { bo, projet, item, lui, elle } = await monter();
     await ana.call('timesheets.setReviewSettings', { projectId: projet, mode: 'visa', period: 'week' });
@@ -366,6 +422,11 @@ describe('écritures d’un programme modifié', () => {
     await tour(bo, ana);
     expect((await personnes(ana)).find((p) => p.id === cousine)).toMatchObject({ name: 'Cousine Zoé', aliases: [] });
     expect((await ana.call('resources.capacities', undefined)).map((c) => c.capacity)).toEqual([4]);
+    // Changée ici ensuite, elle ne part pas non plus.
+    await ana.call('resources.setCapacity', { personId: cousine, unit: 'j', period: 'week', capacity: 5 });
+    await ana.call('resources.setCapacity', { personId: cousine, unit: 'j', period: 'week', capacity: 4 });
+    await tour(ana, bo);
+    for (const o of [ana, bo]) expect(o.s.db.all("SELECT 1 AS x FROM team_rows WHERE tbl = 'people_cited' AND key LIKE ? AND device_id = ?", `%${cousine}%`, soi(ana).device_id), o.nom).toEqual([]);
     // En deux envois non plus.
     triche(bo, 'time', ligne('update', 'people_cited', [projet, cousine], { name: 'Encore autre', capacities: '[{"unit":"j","period":"week","capacity":98}]' }));
     await tour(bo, ana);

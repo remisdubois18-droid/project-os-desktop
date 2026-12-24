@@ -19,7 +19,7 @@ import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
 import { PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { hasSoundValues } from '../../../../core/team/rights/values';
 import { NO_TIMESHEETS_NOTE, TIME_ENTRIES_MAX, TIMESHEETS_NOTE_SERVICE, type TimesheetsNotePort } from '../../../../core/timesheets';
-import { formatAmount } from '../../../../core/finance/format';
+import { formatAmount, roundAmount } from '../../../../core/finance/format';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { decisionPlace } from '../../../../core/quality/reserve-follow';
 import { dbStamp, quoteIdent as q } from '../../../db/sqlite';
@@ -78,7 +78,7 @@ interface Found {
   late?: { free: LateHour[]; settled: Settled };
 }
 type LateLot = OpRef & { memberId: string; at: string; stamp: string };
-type LateHour = { itemId: string; day: string; quantity: number; unit: string; key: string; lot: LateLot };
+type LateHour = { itemId: string; day: string; quantity: number; unit: string; key: string; lot: LateLot; away: boolean };
 type Settled = Record<string, string>;
 const settledWith = (before: Settled, hours: readonly LateHour[]): string => JSON.stringify({ ...before, ...Object.fromEntries(hours.map((h) => [h.key, h.lot.stamp])) });
 const HOURS = 'timesheets_entries';
@@ -429,13 +429,14 @@ export class TeamReview {
       const unit = this.hours().unitOf(project.id);
       return [...new Set(lots.map((l) => l.memberId))].flatMap((memberId) => {
         const member = members.get(memberId);
-        if (!member || member.removed || member.personId === null || unit === null) return [];
+        if (!member || member.personId === null || unit === null) return [];
         const place: Place = ['late', scope, '', memberId, ''];
         const settled = this.settledLate(scope, idOf(place));
         const wanted = new Map<string, LateHour>();
         for (const l of lots) {
-          // Un ordinateur retiré n'est plus celui de la personne : rien n'en est proposé, même si son accès l'avait été avant.
-          if (l.memberId !== memberId || gone.has(l.deviceId)) continue;
+          if (l.memberId !== memberId) continue;
+          // Un ordinateur retiré n'est peut-être plus celui de la personne : ce qu'il dit se lit, sans s'ajouter ni cacher ce que dit un autre.
+          const away = member.removed || gone.has(l.deviceId);
           const seens = register.seensOf(scope, l);
           const verdict = seens && here.state.judge({ deviceId: l.deviceId, seq: l.seq, scope: at, teamSeen: seens.teamSeen });
           if (!verdict || (!verdict.ok && verdict.reason !== 'access')) continue;
@@ -445,10 +446,11 @@ export class TeamReview {
             const [itemId, personId, day] = r.key.map(String) as [string, string, string];
             if (r.table !== HOURS || personId !== member.personId) continue;
             const key = keyText(r.key);
+            if (away && wanted.get(key)?.away === false) continue;
             if (r.kind === 'delete' || r.kind === 'purge') wanted.delete(key);
             const cells = Object.fromEntries(r.cells.filter((c) => c.key === undefined).map((c) => [c.column, this.valueOf(c)]));
             if ((r.kind !== 'insert' && r.kind !== 'update') || typeof cells.quantity !== 'number' || !hasSoundValues(r, ['item_id', 'person_id', 'day'])) continue;
-            wanted.set(key, { itemId, day, quantity: cells.quantity, unit: typeof cells.unit === 'string' ? cells.unit : unit, key, lot: l });
+            wanted.set(key, { itemId, day, quantity: cells.quantity, unit: typeof cells.unit === 'string' ? cells.unit : unit, key, lot: l, away });
           }
         }
         const left = [...wanted.values()].filter((h) => h.unit === unit && !((settled[h.key] ?? '') >= h.lot.stamp));
@@ -462,16 +464,25 @@ export class TeamReview {
         });
         if (hours.length === 0) return [];
         hours.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.item.ref < b.item.ref ? -1 : 1));
-        const free = hours.filter((h) => !h.locked);
+        const free = hours.filter((h) => !h.locked && !h.away);
+        // Trop nombreux pour être tous montrés : les plus grands d'abord, pour qu'aucune valeur étonnante ne reste cachée.
+        const largest = new Set([...hours].sort((a, b) => b.quantity - a.quantity).slice(0, MAX_LINES));
+        const total = roundAmount(hours.reduce((n, h) => n + h.quantity, 0));
         const said = (quantity: number, of: string): string => `${formatAmount(quantity)} ${of}`;
-        const locked = free.length === hours.length ? '' : ' Une période validée ne change pas : pour ajouter ses temps, retirez d’abord son visa.';
+        const message = [
+          `L’accès de ${member.name} au projet ne permettait pas de noter ces temps.`,
+          `Ils ne comptent pas dans le projet : ${hours.length > 1 ? `${hours.length} temps, ${said(total, unit)} en tout` : said(total, unit)}.`,
+          ...(free.length > 0 ? [free.length < hours.length ? `Si ce travail a bien été fait, ajoutez-les : ${free.length} sur ${hours.length} peuvent l’être ici.` : 'Si ce travail a bien été fait, ajoutez-les.'] : []),
+          ...(hours.some((h) => h.locked && !h.away) ? ['Une période validée ne change pas : pour ajouter ses temps, retirez d’abord son visa.'] : []),
+          ...(hours.some((h) => h.away) ? [`${member.removed ? `${member.name} n’est plus dans l’équipe` : 'Un de ses ordinateurs a été retiré de l’équipe'} : vérifiez ces temps avec la personne, puis saisissez-les dans l’onglet Temps.`] : []),
+        ].join(' ');
         return [
           {
-            ...this.make(place, markOf(hours.map(({ key, quantity, lot, now, locked: l }) => [key, quantity, lot.stamp, now, l])), project, { text: `Temps de ${member.name}`, itemId: null }, {
+            ...this.make(place, markOf(hours.map(({ key, quantity, lot, now, locked: l, away }) => [key, quantity, lot.stamp, now, l, away])), project, { text: `Temps de ${member.name}`, itemId: null }, {
               kind: 'late',
-              message: `L’accès de ${member.name} au projet ne permettait pas de noter ces temps. Ils ne comptent pas dans le projet. Si ce travail a bien été fait, ajoutez-les.${locked}`,
-              lines: hours.slice(0, MAX_LINES).map((h) => ({
-                label: `${formatDateFr(h.day)}, ${h.item.ref} « ${shorten(h.item.title, SUMMARY_MAX)} »${h.locked ? ' (période validée)' : ''}`,
+              message,
+              lines: hours.filter((h) => largest.has(h)).map((h) => ({
+                label: `${formatDateFr(h.day)}, ${h.item.ref} « ${shorten(h.item.title, SUMMARY_MAX)} »${h.away ? ' (à vérifier)' : h.locked ? ' (période validée)' : ''}`,
                 text: said(h.quantity, h.unit),
                 now: h.now ? said(h.now.quantity, h.now.unit) : null,
               })),
