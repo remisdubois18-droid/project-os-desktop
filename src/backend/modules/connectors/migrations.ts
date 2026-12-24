@@ -364,4 +364,28 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0018_messagerie_comptes',
+    description: 'Connecteurs (D-588) : messagerie par compte Google ou Microsoft (sans jeton), événement d’une invitation envoyée, pièces reçues reprises comme documents',
+    up(db) {
+      db.exec(`
+        -- Fournisseur, identifiant d'application et annuaire (JSON) ; jamais un jeton. NULL : mot de passe.
+        ALTER TABLE connector_mail_accounts ADD COLUMN login TEXT;
+        -- Invitation ou annulation envoyée (JSON) : méthode, révision, heures. NULL : message, et toute ligne d'avant.
+        ALTER TABLE connector_mail_sends ADD COLUMN event TEXT;
+        -- Pièce jointe d'un message reçu, reprise comme document : jamais son contenu ni son nom.
+        CREATE TABLE connector_mail_files (
+          account_id TEXT NOT NULL REFERENCES connector_mail_accounts(id),
+          message_key TEXT NOT NULL,
+          part TEXT NOT NULL,
+          document_id TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          PRIMARY KEY (account_id, message_key, part, document_id)
+        );
+        CREATE INDEX connector_mail_files_document ON connector_mail_files(document_id);
+      `);
+    },
+  },
 ];

@@ -10,7 +10,7 @@
  * Le panneau ne rend rien sans messagerie du projet.
  */
 import { useEffect, useId, useRef, useState } from 'react';
-import { invitationDefaults } from '../../../core/connectors/microsoft/invitation';
+import { invitationDefaults, invitationSpan } from '../../../core/connectors/microsoft/invitation';
 import { recipientsOf, type SendRoute } from '../../../core/connectors/send-choice';
 import { findType } from '../../../core/domain/method-model';
 import { toApiError, type ApiError } from '../../api/client';
@@ -22,6 +22,7 @@ import { useRecipientsTarget } from '../../components/send-by-mail/recipients-re
 import { loadSendRoutes, routesNotice } from '../../components/send-by-mail/routes';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
+import { InvitationGuests } from './InvitationGuests';
 import type { MeetingPanelContext } from '../types';
 
 export function InvitationMailPanel({ ctx }: { ctx: MeetingPanelContext }) {
@@ -73,6 +74,7 @@ export function InvitationMailForm(props: {
 
   const route = props.routes.find((r) => r.accountId === chosen) ?? props.routes[0]!;
   const to = recipientsOf(toText);
+  const span = invitationSpan(date, start, end);
   const ready = subject.trim() !== '' && date !== '' && start !== '' && end !== '' && to.length > 0;
   const what: SendInput = {
     kind: 'smtp',
@@ -83,7 +85,7 @@ export function InvitationMailForm(props: {
       // Le texte est exigé par l'envoi : sans saisie, le titre de la réunion le remplace.
       body: body.trim() ? body : subject.trim() || ' ',
       meetingId: props.meetingId,
-      invitation: { start: `${date}T${start}`, end: `${date}T${end}`, timeZone: props.timeZone, ...(location.trim() ? { location: location.trim() } : {}) },
+      invitation: { start: span.start, end: span.end, timeZone: props.timeZone, ...(location.trim() ? { location: location.trim() } : {}) },
     },
   };
   const inputKey = inputKeyOf(what);
@@ -157,7 +159,7 @@ export function InvitationMailForm(props: {
           <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${props.timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
             <input id={`${uid}-start`} type="time" value={start} onChange={(e) => setStart(e.target.value)} />
           </FormField>
-          <FormField label="Fin" htmlFor={`${uid}-end`}>
+          <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
             <input id={`${uid}-end`} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
           </FormField>
           <FormField label="Lieu" htmlFor={`${uid}-location`} hint="Salle, adresse ou lien de la visioconférence.">
@@ -180,6 +182,7 @@ export function InvitationMailForm(props: {
           <ErrorBanner error={error} />
         </div>
       )}
+      {props.projectId && <InvitationGuests key={route.accountId} accountId={route.accountId} meetingId={props.meetingId} />}
     </section>
   );
 }

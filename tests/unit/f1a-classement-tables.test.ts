@@ -40,7 +40,7 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['link_ends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends']) {
+      for (const t of ['link_ends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_mail_files']) {
         expect(classes.get(t)?.kind, t).toBe('excluded');
         expect(PRINCIPLE_EXCLUSIONS[t]?.length, t).toBeGreaterThan(15);
       }

@@ -305,8 +305,8 @@ Limites connues :
 
 ## Messagerie
 
-> Le chiffrement TLS est exigé par l’application ; pas d’OAuth ; une seule pièce jointe possible,
-> le compte rendu publié d’une réunion (voir la fin de cette section). Un mot de passe renvoyé par le serveur est masqué
+> Le chiffrement TLS est exigé par l’application. Connexion par compte, pièces reçues et réponses des invités : voir
+> « Messagerie : compte Google ou Microsoft ». À l’envoi, une seule pièce jointe possible, le compte rendu publié d’une réunion (voir la fin de cette section). Un mot de passe renvoyé par le serveur est masqué
 > dans les messages d’erreur ; un mot de passe de moins de 4 caractères est refusé au réglage.
 
 Section **Connecteurs**, **Nouvelle connexion**, « Un compte de messagerie » (nom du compte, serveur et port IMAP,
@@ -861,3 +861,39 @@ raccourci, et l’aperçu le dit ; votre texte libre, lui, n’est jamais coupé
 **Limites.** Un titre qui contient « @channel » ou « @everyone » ne prévient personne : la mention est neutralisée. Aucun
 envoi n’est automatique. Après une coupure, Project OS dit « issue inconnue » : regardez le canal avant de recommencer. La
 trace garde la date, l’auteur et le résultat, pas le texte.
+
+## Messagerie : compte Google ou Microsoft, pièces reçues, réponses des invités
+
+Ces gestes complètent la section « Messagerie ». Ils sont **testés sur serveur simulé** : faites un premier essai avec une
+boîte de test.
+
+**Se connecter par un compte.** À la création du compte, choisissez **Se connecter avec** : un compte Microsoft ou Google. Vous
+saisissez l’adresse de la boîte et l’**identifiant d’application** donné par votre service informatique ; les serveurs sont
+connus. Cliquez ensuite sur **Se connecter** : la page de Microsoft ou de Google s’ouvre dans votre navigateur. Votre mot de
+passe n’est jamais saisi dans Project OS. La connexion reste dans le coffre de ce poste.
+
+Ce que le service informatique doit prévoir :
+
+- **Microsoft** : une application avec retour sur `http://localhost`, et les droits `IMAP.AccessAsUser.All` et `SMTP.Send`
+  d’Exchange Online. IMAP et l’envoi SMTP identifié doivent être permis pour la boîte.
+- **Google** : une application « de bureau » avec le droit `https://mail.google.com/`. Google peut demander de la faire
+  vérifier. S’il a donné un secret d’application, saisissez-le au moment de la connexion.
+
+**Choisir le dossier lu.** **Changer de dossier…** montre les dossiers de la boîte. Le dossier est toujours lu sans rien y
+modifier.
+
+**Reprendre une pièce jointe.** Après **Lire les derniers messages**, **Pièces jointes** montre les fichiers d’un message.
+**Ajouter aux documents…** crée un document du projet, marqué comme venu d’Internet. Un programme est refusé, comme un fichier
+de plus de 15 Mo. Le message reste dans la boîte.
+
+**Suivre une invitation.** Sur la réunion, **Inviter par la messagerie du projet** montre les invités actuels :
+
+- **Lire les réponses** cherche dans le dossier lu qui a accepté, refusé ou répondu « peut-être ». Rien n’est enregistré. Les
+  réponses arrivent à l’adresse d’expéditeur : la boîte lue doit être la même.
+- **Annuler l’invitation…** prévient tous les invités, ou une seule personne, après l’aperçu exact et votre accord. La réunion
+  reste dans Project OS.
+- Une personne retirée d’un nouvel envoi garde la réunion dans son agenda. L’écran le dit et propose de la prévenir.
+- Une heure de fin plus tôt que le début est celle du lendemain. L’écran l’écrit sous le champ.
+
+**Limites.** Une invitation envoyée par Outlook s’annule dans Outlook. Une pièce reçue devient un document, elle ne se joint pas
+à une proposition.

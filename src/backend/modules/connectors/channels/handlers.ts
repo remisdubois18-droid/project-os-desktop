@@ -6,7 +6,7 @@ import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import type { Handlers, ModuleContext } from '../../types';
 import { ChannelService } from './service';
 
-type ChannelMethod = Extract<keyof ConnectorsApi & string, keyof ConnectorsCanauxResults>;
+type ChannelMethod = Extract<keyof ConnectorsApi & string, keyof ConnectorsCanauxResults & `connectors.channel${string}`>;
 
 export function channelHandlers(ctx: ModuleContext): Handlers<ChannelMethod> {
   const svc = () =>

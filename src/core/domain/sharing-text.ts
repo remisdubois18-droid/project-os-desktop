@@ -150,6 +150,7 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   recording_share_grants: (n) => `${plural(n, 'accord de partage d’enregistrement n’est', 'accords de partage d’enregistrements ne sont')} pas repris.`,
   connector_mail_accounts: (n) => `${plural(n, 'réglage de messagerie n’est', 'réglages de messagerie ne sont')} pas repris.`,
   connector_mail_proposals: (n) => `${plural(n, 'proposition de messagerie n’est', 'propositions de messagerie ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  connector_mail_files: (n) => `${plural(n, 'lien entre un message reçu et un document n’est', 'liens entre un message reçu et un document ne sont')} pas repris.`,
   connector_mail_sends: (n) => `${plural(n, 'message envoyé n’est', 'messages envoyés ne sont')} pas repris.`,
   'station:recordings': (n) => `${plural(n, 'enregistrement sonore n’est', 'enregistrements sonores ne sont')} pas repris.`,
   'station:recording_transcripts': (n) => `${plural(n, 'transcription n’est', 'transcriptions ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
