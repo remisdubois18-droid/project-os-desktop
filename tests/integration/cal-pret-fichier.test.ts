@@ -75,7 +75,7 @@ describe('CAL-i : fichiers selon leur genre', () => {
     expect(chez(kit.marie)).toHaveLength(2);
   });
 
-  it('la table de copie est la seule différence de tables reprises : 61 au lieu de 60, sur 64 au plus', async () => {
+  it('la table de copie est la seule différence de tables reprises : 64 au lieu de 63, sur 128 au plus', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await setDays();
     const lend = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
@@ -88,8 +88,9 @@ describe('CAL-i : fichiers selon leur genre', () => {
     // + 1 : `trash_purges` (D-326 : trace minimale des suppressions définitives, citée par les événements effacés du journal).
     expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['survey_defs', 'survey_responses', 'progress_reports', 'analyses', 'mailsend_phrases', 'doc_review_circuits', 'doc_review_reviewers', 'board_status_choice', 'trash_purges']));
     // − 1 : `finance_capacities` (D-328 : la capacité est sur la fiche de la personne, propre au poste ; elle ne part plus avec le fichier).
-    expect(tables).toHaveLength(61);
-    expect(tables.length).toBeLessThanOrEqual(64);
+    // + 3 : `board_column_looks`, `board_card_covers`, `board_views` (D-551, D-552 : la présentation du tableau part avec le fichier).
+    expect(tables).toHaveLength(64);
+    expect(tables.length).toBeLessThanOrEqual(128);
   });
 });
 

@@ -206,6 +206,12 @@ export const ACTION_LABELS: Record<string, string> = {
   'board.templateSaved': 'Modèle de carte enregistré',
   'board.templateArchived': 'Modèle de carte archivé',
   'board.templateRestored': 'Modèle de carte restauré',
+  'board.columnLookSet': 'Présentation d’une colonne modifiée',
+  'board.coverSet': 'Couverture de carte choisie',
+  'board.coverCleared': 'Couverture de carte retirée',
+  'board.viewSaved': 'Affichage du tableau enregistré',
+  'board.viewRemoved': 'Affichage du tableau supprimé',
+  'board.viewDefaultSet': 'Affichage d’ouverture du tableau choisi',
   // Étiquettes d'un projet (D2a) : le détail, avec l'ancienne et la nouvelle valeur, est dans le résumé (`data.summary`).
   'label.created': 'Étiquette créée',
   'label.updated': 'Étiquette modifiée',

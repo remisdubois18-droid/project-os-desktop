@@ -14,7 +14,7 @@
 import { existsSync, lstatSync } from '../../util/fs';
 import { basename, join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import type { CardFile, CardFileCounts, CardFileList } from '../../../core/contracts/api/cardfiles';
+import type { CardFile, CardFileCounts, CardFileImage, CardFileList } from '../../../core/contracts/api/cardfiles';
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, Project } from '../../../core/contracts/entities';
 import {
@@ -37,6 +37,7 @@ import {
   DIRECTION_CONTROL_REFUSAL,
 } from '../../../core/domain/card-notes';
 import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
+import { COVER_IMAGE_MAX_BYTES, isCoverImage } from '../../../core/domain/board-look';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { removeQuietly } from '../../util/files';
@@ -46,6 +47,7 @@ import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { onShares } from '../../workspace/share-run';
+import { verifiedPdfOrImage } from '../documents/view';
 
 interface Row {
   id: string;
@@ -163,6 +165,22 @@ export class CardFileService {
     this.s.projects.get(projectId);
     const rows = this.s.db.all<{ item_id: string; n: number }>('SELECT item_id, COUNT(*) AS n FROM card_files WHERE project_id = ? GROUP BY item_id', projectId);
     return { projectId, counts: Object.fromEntries(rows.map((r) => [r.item_id, Number(r.n)])) };
+  }
+
+  /** Image jointe montrée en couverture (D-552) : octets contrôlés contre l'empreinte enregistrée et le type annoncé, 5 Mo au plus. */
+  image(id: string): CardFileImage | Promise<CardFileImage> {
+    const row = this.s.db.get<Row>('SELECT * FROM card_files WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE);
+    this.card(row.item_id);
+    if (!isCoverImage(row.file_name)) throw new PosError('VALIDATION', 'Cette pièce jointe n’est pas une image.');
+    if (Number(row.size) > COVER_IMAGE_MAX_BYTES) throw new PosError('VALIDATION', 'Cette image dépasse 5 Mo : elle ne peut pas servir de couverture.');
+    return onShares(this.s, () => {
+      const path = this.toFile(row).absolutePath;
+      if (path === null || !existsSync(path)) throw new PosError('NOT_FOUND', 'Cette image n’est pas sur ce poste.');
+      const read = verifiedPdfOrImage(path, row.sha256, row.file_name, 'image', () => 'Cette image est trop grande pour servir de couverture.');
+      if (read.kind !== 'image') throw new PosError('VALIDATION', 'Cette pièce jointe n’est pas une image.');
+      return { id: row.id, imageType: read.imageType, dataBase64: read.bytes.toString('base64') };
+    });
   }
 
   /**
