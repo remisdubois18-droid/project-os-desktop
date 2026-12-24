@@ -301,4 +301,25 @@ export const meetingsMigrations: Migration[] = [
       db.exec(citationTriggers('meeting_attachments', 'meetingfile'));
     },
   },
+  {
+    id: 'meetings.0014_agenda_plan',
+    description: 'Ordre du jour chronométré (D-565) : durée, intervenant, but et devenir de chaque point ; séries de réunions et points repris (D-566)',
+    up(db) {
+      // Ajout seul, colonnes facultatives : une réunion d'avant se lit comme avant. Tables répliquées : tout voyage avec la réunion.
+      // `presenter` porte un nom de personne (`PERSON_NAME_TABLE_COLUMNS`). `carried_from` et `series_id` sans REFERENCES : le point ou
+      // la série d'origine peut avoir été effacé, la valeur n'est qu'un repère, toujours lu dans le même projet.
+      db.exec(`
+        ALTER TABLE meeting_agenda ADD COLUMN duration_min INTEGER CHECK (duration_min IS NULL OR duration_min BETWEEN 1 AND 600);
+        ALTER TABLE meeting_agenda ADD COLUMN presenter TEXT CHECK (presenter IS NULL OR length(presenter) BETWEEN 1 AND 200);
+        ALTER TABLE meeting_agenda ADD COLUMN purpose TEXT CHECK (purpose IS NULL OR purpose IN ('inform', 'discuss', 'decide'));
+        ALTER TABLE meeting_agenda ADD COLUMN outcome TEXT CHECK (outcome IS NULL OR outcome IN ('done', 'postponed'));
+        ALTER TABLE meeting_agenda ADD COLUMN carried_from TEXT;
+        ALTER TABLE meeting_details ADD COLUMN series_id TEXT;
+        ALTER TABLE meeting_details ADD COLUMN series_unit TEXT CHECK (series_unit IS NULL OR series_unit IN ('day', 'week', 'month', 'month_weekday'));
+        ALTER TABLE meeting_details ADD COLUMN series_interval INTEGER CHECK (series_interval IS NULL OR series_interval BETWEEN 1 AND 12);
+        ALTER TABLE meeting_details ADD COLUMN series_origin TEXT;
+        CREATE INDEX meeting_details_series ON meeting_details (series_id) WHERE series_id IS NOT NULL;
+      `);
+    },
+  },
 ];

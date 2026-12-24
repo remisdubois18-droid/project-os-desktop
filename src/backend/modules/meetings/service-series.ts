@@ -1,0 +1,293 @@
+/**
+ * Réunions — d'une réunion à l'autre (D-566) : réunions qui se répètent, points repris de la réunion précédente, suites de toutes les
+ * réunions du projet. Chaque réunion d'une série reste une réunion ordinaire : la série n'est qu'un lien entre elles.
+ */
+import type { AgendaPoint, MeetingDetail, MeetingFollowUp, MeetingRepeat } from '../../../core/contracts/api/meetings';
+import type { FieldValues } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import { addDays, isIsoDate } from '../../../core/domain/dates';
+import { displayValue } from '../../../core/domain/fields';
+import { findState, findType, findWorkflow, roleField, roleValue, stateCategory } from '../../../core/domain/method-model';
+import { foldText, plural } from '../../../core/domain/text';
+import { patternDate, repeatWords, SERIES_MAX, seriesDates } from '../../../core/meetings/recurrence';
+import { MeetingContent } from './service-content';
+import type { AgendaRow, DetailsRow, MeetingContext } from './service-support';
+import { hasTable } from './spoken';
+
+type ScheduleParams = Parameters<MeetingContent['schedule']>[0] & { repeat?: MeetingRepeat | undefined };
+type FollowingChoice = { [K in 'title' | 'hours' | 'access' | 'participants' | 'agenda']?: true | undefined } & { meetingId: string; shiftDays?: number | undefined };
+
+/** Couche des séries et des reprises du service des réunions (voir `service.ts`). */
+export abstract class MeetingAcrossSessions extends MeetingContent {
+  override schedule(params: ScheduleParams): MeetingDetail {
+    const { repeat, ...one } = params;
+    if (!repeat) return super.schedule(one);
+    // Toute la série naît, ou aucune réunion : même transaction que la première.
+    const id = this.s.tx(() => {
+      const first = super.schedule(one).meeting.id;
+      this.createFollowing(first, repeat, one.fields);
+      return first;
+    });
+    return this.get(id);
+  }
+
+  repeat(meetingId: string, repeat: MeetingRepeat): { created: number; detail: MeetingDetail } {
+    const created = this.s.tx(() => this.createFollowing(meetingId, repeat));
+    return { created, detail: this.get(meetingId) };
+  }
+
+  /** Crée les réunions suivantes à partir de `meetingId`, à la suite de sa série s'il en a une. */
+  private createFollowing(meetingId: string, repeat: MeetingRepeat, extra: FieldValues = {}): number {
+    const c = this.context(meetingId);
+    this.assertContentWritable(c);
+    const dateKey = c.type.roles?.date;
+    const first = dateKey ? c.meeting.fields[dateKey] : null;
+    if (!dateKey || !isIsoDate(first)) throw new PosError('VALIDATION', 'Donnez une date à la réunion avant de la répéter.');
+    const details = this.ensureDetails(c);
+    if (details.series_id && this.following(c, details).length > 0) {
+      throw new PosError('CONFLICT', 'Cette réunion a déjà des réunions suivantes dans sa série. Répétez la dernière réunion pour prolonger la série.');
+    }
+    const dates = seriesDates(first, repeat, details.series_origin).slice(1);
+    if (dates.length === 0) throw new PosError('VALIDATION', 'Cette répétition ne donne aucune autre réunion : changez la dernière date ou le nombre de réunions.');
+    const total = this.seriesRows(c, details).length + dates.length;
+    if (total > SERIES_MAX) throw new PosError('VALIDATION', `Une série compte au plus ${SERIES_MAX} réunions.`);
+
+    const seriesId = details.series_id ?? this.s.newEntityId();
+    const origin = patternDate(first, details.series_origin, repeat.unit);
+    const mark = (id: string) =>
+      this.s.db.run('UPDATE meeting_details SET series_id = ?, series_unit = ?, series_interval = ?, series_origin = ? WHERE meeting_id = ?', seriesId, repeat.unit, repeat.interval, origin, id);
+    mark(meetingId);
+    if (details.series_id) this.s.db.run('UPDATE meeting_details SET series_unit = ?, series_interval = ?, series_origin = ? WHERE series_id = ? AND project_id = ?', repeat.unit, repeat.interval, origin, seriesId, c.project.id);
+
+    // Champs repris : ceux que la méthode exige, plus la description et le responsable. Un résultat saisi en séance n'est pas recopié.
+    const roles = c.type.roles ?? {};
+    const kept: FieldValues = {};
+    for (const f of c.type.fields) {
+      if (f.key === dateKey || f.formula !== undefined) continue;
+      if ((f.required || f.key === roles.description || f.key === roles.assignee) && c.meeting.fields[f.key] !== undefined) kept[f.key] = c.meeting.fields[f.key]!;
+    }
+    const points = this.agenda(meetingId).filter((p) => !p.itemId);
+    const people = this.participants(meetingId);
+    for (const date of dates) {
+      const made = super.schedule({
+        projectId: c.project.id,
+        typeKey: c.meeting.typeKey,
+        title: c.meeting.title,
+        date,
+        meetingType: details.meeting_type,
+        fields: { ...kept, ...extra },
+        phase: c.meeting.phase,
+        agenda: [],
+        ...(details.modality ? { modality: details.modality } : {}),
+        ...(details.access_link ? { accessLink: details.access_link } : {}),
+        ...(details.start_time && details.end_time && details.time_zone ? { hours: { start: details.start_time, end: details.end_time, timeZone: details.time_zone } } : {}),
+      });
+      const id = made.meeting.id;
+      mark(id);
+      // L'ordre du jour de cette réunion, tel qu'il a été préparé : un point type retiré ne revient pas.
+      this.copyPoints(points, id);
+      this.copyPeople(people, id);
+    }
+    this.record(this.context(meetingId), 'series_created', `Réunion répétée ${repeatWords(origin, repeat)} : ${plural(dates.length, 'réunion créée', 'réunions créées')}`, { seriesId, dates });
+    return dates.length;
+  }
+
+  /** Copie des points libres absents de la cible (même intitulé), avec durée, intervenant et but ; jamais les notes. */
+  private copyPoints(points: readonly AgendaPoint[], targetId: string): number {
+    // Chaque point de la cible n'est apparié qu'une fois : deux points « Divers » gardent chacun leur durée.
+    const known = new Map<string, AgendaPoint[]>();
+    for (const p of this.agenda(targetId)) if (!p.itemId) known.set(foldText(p.title), [...(known.get(foldText(p.title)) ?? []), p]);
+    let n = 0;
+    for (const p of points) {
+      const same = known.get(foldText(p.title))?.shift();
+      const plan = { durationMin: p.durationMin ?? null, presenter: p.presenter ?? null, purpose: p.purpose ?? null };
+      const before = same && { durationMin: same.durationMin ?? null, presenter: same.presenter ?? null, purpose: same.purpose ?? null };
+      if (before && Object.keys(plan).every((k) => plan[k as keyof typeof plan] === null || plan[k as keyof typeof plan] === before[k as keyof typeof plan])) continue;
+      if (same) this.updateAgendaPoint({ id: same.id, ...(plan.durationMin ? { durationMin: plan.durationMin } : {}), ...(plan.presenter ? { presenter: plan.presenter } : {}), ...(plan.purpose ? { purpose: plan.purpose } : {}) });
+      else this.addAgendaPoint({ meetingId: targetId, title: p.title, ...plan });
+      n += 1;
+    }
+    return n;
+  }
+
+  /** Copie des participants absents de la cible ; la présence se constate à chaque réunion. */
+  private copyPeople(people: ReturnType<MeetingAcrossSessions['participants']>, targetId: string): number {
+    const known = new Set(this.participants(targetId).map((p) => p.name.toLocaleLowerCase('fr')));
+    const missing = people.filter((p) => !known.has(p.name.toLocaleLowerCase('fr')));
+    for (const p of missing) {
+      this.addParticipant({ meetingId: targetId, name: p.name, attendance: 'unknown', ...(p.role ? { role: p.role } : {}), ...(p.email ? { email: p.email } : {}) });
+    }
+    return missing.length;
+  }
+
+  /** Réunions de la série placées après celle-ci et encore à tenir. */
+  private following(c: MeetingContext, details: DetailsRow): { id: string; date: string | null }[] {
+    const all = this.seriesRows(c, details);
+    const at = all.findIndex((m) => m.id === c.meeting.id);
+    return all.slice(at + 1).filter((m) => m.category !== 'done' && m.category !== 'cancelled');
+  }
+
+  private seriesContext(meetingId: string): { c: MeetingContext; details: DetailsRow; next: { id: string; date: string | null }[] } {
+    const c = this.context(meetingId);
+    this.assertContentWritable(c);
+    const details = this.ensureDetails(c);
+    if (!details.series_id) throw new PosError('VALIDATION', 'Cette réunion ne fait partie d’aucune série.');
+    const next = this.following(c, details);
+    if (next.length === 0) throw new PosError('VALIDATION', 'Aucune réunion suivante à tenir dans cette série.');
+    return { c, details, next };
+  }
+
+  updateFollowing(p: FollowingChoice): { updated: number } {
+    return this.s.tx(() => {
+      const { c, details, next } = this.seriesContext(p.meetingId);
+      const wanted = [p.title && 'titre', p.hours && 'heures', p.access && 'modalité et lien', p.participants && 'participants', p.agenda && 'ordre du jour', p.shiftDays && 'date'].filter((x): x is string => typeof x === 'string');
+      if (wanted.length === 0) throw new PosError('VALIDATION', 'Choisissez ce qui doit être repris dans les réunions suivantes.');
+      const points = p.agenda ? this.agenda(c.meeting.id).filter((x) => !x.itemId) : [];
+      const people = p.participants ? this.participants(c.meeting.id) : [];
+      const dateKey = c.type.roles?.date;
+      const here = dateKey ? c.meeting.fields[dateKey] : null;
+      if (p.shiftDays && isIsoDate(here) && next.some((m) => m.date && addDays(m.date, p.shiftDays!) <= here)) {
+        throw new PosError('VALIDATION', 'Ce décalage placerait une réunion suivante avant celle-ci, ou le même jour. Choisissez moins de jours.');
+      }
+      for (const m of next) {
+        const item = this.s.items.get(m.id);
+        const fields = p.shiftDays && dateKey && m.date ? { [dateKey]: addDays(m.date, p.shiftDays) } : undefined;
+        if (p.title || fields) this.s.items.update({ id: m.id, rev: item.rev, ...(p.title ? { title: c.meeting.title } : {}), ...(fields ? { fields } : {}) });
+        if (p.hours || p.access) {
+          const hours = details.start_time && details.end_time && details.time_zone ? { start: details.start_time, end: details.end_time, timeZone: details.time_zone } : null;
+          this.setAccess({ meetingId: m.id, ...(p.hours ? { hours } : {}), ...(p.access ? { modality: details.modality ?? null, accessLink: details.access_link ?? null } : {}) });
+        }
+        if (p.agenda) this.copyPoints(points, m.id);
+        if (p.participants) this.copyPeople(people, m.id);
+      }
+      this.record(c, 'series_updated', `Repris dans ${plural(next.length, 'réunion suivante', 'réunions suivantes')} : ${wanted.join(', ')}`, { seriesId: details.series_id });
+      return { updated: next.length };
+    });
+  }
+
+  removeFollowing(meetingId: string): { removed: number; kept: number } {
+    return this.s.tx(() => {
+      const { c, details, next } = this.seriesContext(meetingId);
+      let removed = 0;
+      for (const m of next) {
+        // Une réunion où quelqu'un a déjà écrit reste : elle s'efface à la main, en connaissance de cause.
+        const written = this.s.db.get(
+          `SELECT 1 FROM meeting_details d WHERE d.meeting_id = ? AND (d.general_notes <> '' OR EXISTS (SELECT 1 FROM meeting_agenda a WHERE a.meeting_id = d.meeting_id AND (a.notes <> '' OR a.outcome IS NOT NULL OR a.uncertain <> 0 OR a.item_id IS NOT NULL OR a.carried_from IS NOT NULL))
+            OR EXISTS (SELECT 1 FROM meeting_attachments f WHERE f.meeting_id = d.meeting_id) OR EXISTS (SELECT 1 FROM meeting_proposals q WHERE q.meeting_id = d.meeting_id)
+            OR EXISTS (SELECT 1 FROM meeting_minutes_drafts b WHERE b.meeting_id = d.meeting_id) OR EXISTS (SELECT 1 FROM meeting_minutes v WHERE v.meeting_id = d.meeting_id)
+            OR EXISTS (SELECT 1 FROM meeting_private_notes n WHERE n.meeting_id = d.meeting_id))`,
+          m.id,
+        );
+        const recorded = hasTable(this.s.db, 'recordings') && this.s.db.get('SELECT 1 FROM recordings WHERE meeting_id = ?', m.id);
+        if (written || recorded) continue;
+        this.s.items.delete({ id: m.id, rev: this.s.items.get(m.id).rev });
+        removed += 1;
+      }
+      if (removed) this.record(c, 'series_cut', `${plural(removed, 'réunion suivante mise', 'réunions suivantes mises')} à la corbeille`, { seriesId: details.series_id });
+      return { removed, kept: next.length - removed };
+    });
+  }
+
+  /* ------------------------------------------------------------ Points repris */
+
+  carryOver(meetingId: string, pointIds: readonly string[]): AgendaPoint[] {
+    return this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertAgendaWritable(c);
+      const here = this.agenda(meetingId);
+      const done = new Set(here.map((p) => p.carriedFrom).filter(Boolean));
+      const linked = new Set(here.map((p) => p.itemId).filter(Boolean));
+      const used = new Set<string>();
+      let taken = 0;
+      for (const id of new Set(pointIds)) {
+        const row: AgendaRow = this.agendaRow(id);
+        const from = this.context(row.meeting_id);
+        if (from.project.id !== c.project.id || from.meeting.id === meetingId) throw new PosError('VALIDATION', 'Un point se reprend d’une autre réunion du même projet.');
+        if (done.has(id)) continue;
+        // Élément déjà à l'ordre du jour, ou mis à la corbeille : le point est repris par son intitulé, sans second lien.
+        const item = row.item_id && !linked.has(row.item_id) ? this.safeItem(row.item_id) : null;
+        // Point libre déjà présent sous le même intitulé (ordre du jour repris dans toute la série) : il est marqué, pas doublé.
+        const twin = row.item_id ? undefined : here.find((p) => !p.itemId && !p.carriedFrom && !used.has(p.id) && foldText(p.title) === foldText(row.title));
+        if (row.item_id && linked.has(row.item_id)) {
+          this.s.db.run('UPDATE meeting_agenda SET carried_from = ? WHERE meeting_id = ? AND item_id = ?', id, meetingId, row.item_id);
+        } else if (twin) {
+          this.s.db.run('UPDATE meeting_agenda SET carried_from = ? WHERE id = ?', id, twin.id);
+          used.add(twin.id);
+        } else {
+          const added = this.addAgendaPoint({
+            meetingId,
+            title: row.title,
+            ...(item && !item.deletedAt ? { itemId: item.id } : {}),
+            durationMin: row.duration_min ?? null,
+            presenter: row.presenter ?? null,
+            purpose: row.purpose ?? null,
+          });
+          this.s.db.run('UPDATE meeting_agenda SET carried_from = ? WHERE id = ?', id, added.id);
+          if (added.itemId) linked.add(added.itemId);
+        }
+        // On voit dans la réunion d'origine que le point continue ailleurs. Tenue, annulée ou avec un compte rendu en cours, elle ne
+        // change plus : son brouillon serait périmé, et sa publication refusée, par un geste fait ailleurs.
+        const settled = from.category === 'done' || from.category === 'cancelled' || this.s.db.get('SELECT 1 FROM meeting_minutes_drafts WHERE meeting_id = ?', row.meeting_id);
+        if (row.outcome !== 'postponed' && !settled) this.updateAgendaPoint({ id, outcome: 'postponed' });
+        taken += 1;
+      }
+      if (taken) this.record(c, 'agenda_carried', `${plural(taken, 'point repris', 'points repris')} d’une réunion précédente`, {});
+      return this.agenda(meetingId);
+    });
+  }
+
+  /* ------------------------------------------------------------ Suites */
+
+  followUps(projectId: string): MeetingFollowUp[] {
+    const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+    const meetings = new Map(this.list(projectId).map((m) => [m.item.id, m]));
+    const origin = new Map<string, NonNullable<ReturnType<typeof meetings.get>>>();
+    // Élément cité par plusieurs réunions : la plus ancienne l'a fait naître.
+    for (const l of this.s.links.list({ projectId, kind: 'produced_by' })) {
+      const m = meetings.get(l.toId);
+      if (!m) continue;
+      const known = origin.get(l.fromId);
+      if (!known || (m.date ?? '') < (known.date ?? '')) origin.set(l.fromId, m);
+    }
+    if (origin.size === 0) return [];
+    return this.s.items
+      .list({ projectId, ids: [...origin.keys()] })
+      .filter((i) => i.projectId === projectId)
+      .map((i) => {
+        const type = findType(def, i.typeKey);
+        const due = roleValue(type, 'due', i.fields);
+        const assignee = roleValue(type, 'assignee', i.fields);
+        const m = origin.get(i.id)!;
+        return {
+          itemId: i.id,
+          ref: i.ref,
+          title: i.title,
+          typeLabel: type?.label ?? i.typeKey,
+          stateLabel: findState(findWorkflow(def, i.typeKey), i.state)?.label ?? i.state,
+          category: stateCategory(def, i.typeKey, i.state),
+          assignee: assignee ? displayValue(roleField(type, 'assignee'), assignee as string) : null,
+          due: isIsoDate(due) ? due : null,
+          meeting: { id: m.item.id, ref: m.item.ref, title: m.item.title, date: m.date },
+        };
+      });
+  }
+
+  /** Ordre complet des points, tel que glissé à l'écran. */
+  reorderAgenda(meetingId: string, ids: readonly string[]): AgendaPoint[] {
+    return this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertAgendaWritable(c);
+      const points = this.agenda(meetingId);
+      const wanted = new Set(ids);
+      if (wanted.size !== ids.length || ids.length !== points.length || points.some((p) => !wanted.has(p.id))) {
+        throw new PosError('CONFLICT', 'L’ordre du jour a changé entre-temps : il est relu, refaites le déplacement.');
+      }
+      if (points.every((p, i) => p.id === ids[i])) return points;
+      ids.forEach((id, i) => this.s.db.run('UPDATE meeting_agenda SET position = ? WHERE id = ?', i + 1, id));
+      this.touch(meetingId);
+      this.record(c, 'agenda_moved', 'Ordre des points modifié', {});
+      return this.agenda(meetingId);
+    });
+  }
+}
+
