@@ -175,7 +175,8 @@ Avec un dossier partagé, la feuille porte son chemin. Avec un serveur, notez-y 
 5. Vos projets partagés arrivent dès qu’un collègue qui les a ouvre Project OS.
 6. Détruisez la feuille : elle ne sert qu’une fois. Imprimez-en une autre.
 
-Les administrateurs voient ce retour en tête de leur page. Si vous n’y êtes pour rien, qu’ils retirent tout de suite cet ordinateur.
+Les administrateurs voient ce retour en tête de leur page. Ils vous appellent, puis cliquent sur **C’est bien cette personne**. Si vous n’y êtes
+pour rien, qu’ils retirent tout de suite cet ordinateur.
 
 **L’annuler**
 

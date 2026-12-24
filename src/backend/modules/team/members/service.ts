@@ -1,7 +1,7 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
 import type { TeamActiveView, TeamOverview, TeamSheetView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
-import type { TeamDevice } from '../../../../core/contracts/team';
+import type { TeamAct, TeamDevice } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
@@ -192,7 +192,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     requests: relink === null ? entrance.requests() : [],
     // Feuille annulée puis employée : rien à départager soi-même, ni pour la personne qui a créé l'équipe, dont personne d'autre ne retire l'ordinateur.
     conflicts: admin ? membership.rivals().filter((rivals) => ![memberId, founderOf(membership)].includes(rivals[0]!.memberId) || !rivals.some((d) => state.isSheet(d.id))).map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label, isSheet: state.isSheet(d.id) })) })) : [],
-    returns: admin ? returnsIn(membership, state, deviceId, labels, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
+    returns: admin ? returnsIn(membership, state, labels, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
   };
 }
 /** Deux ordinateurs d'une même personne sous le même nom : le second arrivé, puis les suivants, portent un numéro. Leur nom, signé par eux, ne change pas. */
@@ -205,16 +205,40 @@ function labelsOf(devices: readonly TeamDevice[], addedAt: ReadonlyMap<string, s
     return [d.id, n === 1 ? d.label : `${d.label} (${n})`];
   }));
 }
-/** Ordinateurs que des feuilles de secours ont fait entrer depuis cette date, et qui y sont encore. */
-function returnsIn(membership: Membership, state: TeamState, here: string, labels: ReadonlyMap<string, string>, since: string): TeamActiveView['returns'] {
+/** Ordinateurs que des feuilles de secours ont fait entrer et qui y sont encore : celui-ci depuis cette date, les autres tant que personne ne les a reconnus ici. */
+function returnsIn(membership: Membership, state: TeamState, labels: ReadonlyMap<string, string>, since: string): TeamActiveView['returns'] {
+  const { device_id: here, known_returns } = membership.self()!;
+  const known = new Set(JSON.parse(known_returns) as string[]);
   const present = new Map(state.listComputers().filter((d) => !d.removed).map(({ device }) => [device.id, device]));
   const names = new Map(state.listMembers().map((m) => [m.id, m.name]));
+  const waiting = new Set(membership.confirmedReturns().map((act) => act.deviceId));
   return membership
     .ops()
-    .filter((op) => state.isSheet(op.deviceId) && instantOf(op.stamp) >= since)
+    .filter((op) => state.isSheet(op.deviceId))
     .flatMap((op) => op.acts.flatMap((act) => {
       const device = act.kind === 'device-add' ? present.get(act.device.id) : undefined;
-      return device ? [{ memberName: names.get(device.memberId) ?? '', deviceLabel: labels.get(device.id) ?? device.label, at: instantOf(op.stamp), here: device.id === here }] : [];
+      if (!device || (device.id === here ? instantOf(op.stamp) < since : known.has(device.id))) return [];
+      return [{ deviceId: device.id, memberName: names.get(device.memberId) ?? '', deviceLabel: labels.get(device.id) ?? device.label, at: instantOf(op.stamp), here: device.id === here, waiting: removedBy(op).some((id) => waiting.has(id)) }];
     }))
     .sort((a, b) => (a.at < b.at ? 1 : -1));
+}
+const removedBy = (op: { acts: readonly TeamAct[] }): string[] => op.acts.flatMap((act) => (act.kind === 'device-remove' ? [act.deviceId] : []));
+
+/** « C'est bien cette personne » : le retour ne s'annonce plus ici, et l'ordinateur perdu ne le défait plus, même si tout n'est pas encore lu. */
+export function knowReturn(s: WorkspaceSession, ctx: ModuleContext, deviceId: string): void {
+  const { membership } = teamMembersOf(s, ctx);
+  s.tx(() => {
+    const state = membership.state();
+    const self = membership.self();
+    if (!state || !self || membership.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
+    if (!state.listMembers().some((m) => m.id === self.member_id && m.admin)) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut répondre. Rien n’a changé.');
+    const op = membership.ops().find((o) => state.isSheet(o.deviceId) && o.acts.some((act) => act.kind === 'device-add' && act.device.id === deviceId));
+    if (!op || !state.listComputers().some((d) => d.device.id === deviceId && !d.removed)) throw new PosError('NOT_FOUND', 'Cet ordinateur n’est plus dans l’équipe.');
+    const lost = new Set(removedBy(op));
+    const acts = membership.confirmedReturns().filter((act) => lost.has(act.deviceId));
+    if (acts.length > 0) membership.commit('team.knowReturn', acts);
+    const known = new Set([...(JSON.parse(self.known_returns) as string[]), deviceId]);
+    s.db.run('UPDATE team_self SET known_returns = ? WHERE id = 1', JSON.stringify([...known]));
+  });
+  teamPort(s, 'places').soon();
 }

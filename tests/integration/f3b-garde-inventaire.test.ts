@@ -457,6 +457,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.sheetCancel',
   'team.sheetUse',
   'team.sheetFinish',
+  'team.knowReturn',
   'team.answerRequest',
   'team.setAdmin',
   'team.removeMember',

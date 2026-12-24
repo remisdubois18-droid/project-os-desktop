@@ -102,12 +102,15 @@ export const giveUpQuestion = (waits: boolean): ConfirmRequest => ({
 /* ------------------------------------------------------------------ Après un retour */
 
 /** Ce que les administrateurs lisent des retours récents. `own` : cet ordinateur-ci, tant que la personne n'a pas de feuille neuve. */
-export function returnNotes({ returns, members, projects }: Pick<TeamActiveView, 'returns' | 'members' | 'projects'>): { own: string | null; others: string[] } {
+export function returnNotes({ returns, members, projects }: Pick<TeamActiveView, 'returns' | 'members' | 'projects'>): { own: string | null; others: { deviceId: string; text: string }[] } {
   const me = members.find((m) => m.me);
   const awaitsProjects = projects.some((p) => !p.here) ? ' Vos projets partagés arrivent dès qu’un collègue qui les a ouvre Project OS.' : '';
   return {
     own: me && me.sheet === null && returns.some((r) => r.here) ? `Cet ordinateur est entré avec votre feuille de secours.${awaitsProjects} Cette feuille ne sert plus : détruisez-la, puis imprimez-en une autre.` : null,
-    others: returns.filter((r) => !r.here).map((r) => `Un ordinateur ${ofPerson(r.memberName)} est entré avec sa feuille de secours, le ${formatDateTime(r.at)} (« ${r.deviceLabel} »).`),
+    others: returns.filter((r) => !r.here).map((r) => ({
+      deviceId: r.deviceId,
+      text: `Un ordinateur ${ofPerson(r.memberName)} est entré avec sa feuille de secours, le ${formatDateTime(r.at)} (« ${r.deviceLabel} »).${r.waiting ? ' Des envois de l’équipe manquent encore ici. Appelez la personne avant de répondre.' : ''}`,
+    })),
   };
 }
 

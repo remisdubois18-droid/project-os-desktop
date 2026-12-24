@@ -77,6 +77,8 @@ export const membersMigrations: Migration[] = [
         );
         -- Retour avec une feuille de secours, en cours ou fini (JSON : la feuille, ce qui manque, ordinateurs perdus, lot signé). Jamais les mots.
         ALTER TABLE team_self ADD COLUMN rescue TEXT CHECK (rescue IS NULL OR json_valid(rescue));
+        -- Ordinateurs entrés avec une feuille de secours et reconnus ici par un administrateur (JSON) : les autres restent annoncés.
+        ALTER TABLE team_self ADD COLUMN known_returns TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(known_returns));
       `);
     },
   },
