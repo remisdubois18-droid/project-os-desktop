@@ -38,7 +38,7 @@ test('D-611 : totaux sur les éléments liés', async () => {
     ...draft.definition,
     workflows,
     objectTypes: objectTypes.map(({ rollups: _r, ...t }) => t),
-    views: [{ key: 'lots', label: 'Tous les lots', kind: 'list', typeKeys: ['lot'], columns: ['ref', 'title'] }],
+    views: [{ key: 'lots', label: 'Tous les lots', kind: 'list', typeKeys: ['lot'], columns: ['ref', 'title'] }, { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['lot'] }],
   };
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
 
@@ -88,5 +88,19 @@ test('D-611 : totaux sur les éléments liés', async () => {
   await api(page, 'items.transition', { id: sols.id, rev: sols.rev, to: 'clos' });
   await expect(fiche).toContainText(/1\s000,00\s€/);
   await expect(cellule).toHaveText([/1\s000,00\s€/]);
+  await expect(fiche).toContainText('Comptés : A-1.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).last().click();
+
+  // Kanban : rien d'office ; choisi dans « Affichage », le total paraît avec son nom.
+  await ongletProjet(page, 'Tableau', { exact: true });
+  const carte = page.locator('.kanban-card').filter({ hasText: 'Peinture' });
+  await expect(carte).toBeVisible();
+  await expect(carte).not.toContainText('€');
+  await page.getByTestId('kanban-display-open').click();
+  await page.locator('.kanban-form-more').first().evaluate((d) => d.setAttribute('open', ''));
+  await page.locator('[data-extra-field="rollup.reste_a_payer"]').check();
+  await page.keyboard.press('Escape');
+  await expect(carte.getByTestId('kanban-card-fields')).toContainText(/Reste à payer\s*1\s000,00\s€/);
+  await shot(page, 'd611-03-carte');
   await app.close();
 });

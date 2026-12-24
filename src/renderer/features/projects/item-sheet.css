@@ -54,6 +54,8 @@
 .item-rollups dt { color: var(--muted); }
 .item-rollups dd { margin: 0; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
 
+  .item-rollups .item-rollups-detail { flex-basis: 100%; font-weight: var(--weight-normal); }
+
 /* Contenu : une partie après l'autre, séparées par de l'air. */
 .editor h3 { font-size: var(--size-lead); }
 .editor-main .editor-form > .item-read-only-frame > .form-grid { margin-top: 14px; }

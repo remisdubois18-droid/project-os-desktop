@@ -94,14 +94,15 @@ const clean = (n: number): number => Math.round(n * 1e6) / 1e6;
 /** Présentation du résultat : celle du champ ; une somme de notes ou d'avancements n'est ni une note ni un avancement. */
 function shownAs(field: FieldDef, op: RollupOp): FieldDef {
   if (op === 'sum' && (field.format === 'rating' || field.format === 'progress' || field.format === 'percent')) return { key: field.key, label: field.label, type: 'number' };
-  return op === 'avg' && field.type === 'number' && field.decimals === undefined ? { ...field, decimals: 2 } : field;
+  return op === 'avg' && field.type === 'number' ? { ...field, decimals: Math.max(field.decimals ?? 2, 2) } : field;
 }
 
 const SHOWN_REFS = 8;
 
 function cellOf(def: MethodDefinition, r: RollupDef, own: readonly Source[]): ModuleCell | null {
-  const cell = (text: string, sort: number | string, used: readonly Source[]): ModuleCell => {
+  const cell = (text: string, sort: number | string | null, used: readonly Source[]): ModuleCell => {
     const missing = own.length - used.length;
+    if (used.length === 0 && missing > 0) return { text, sort, tone: null, color: null, detail: `Sans valeur : ${missing}.` };
     const refs = used.slice(0, SHOWN_REFS).map((i) => i.ref).join(', ');
     const more = used.length > SHOWN_REFS ? ` et ${used.length - SHOWN_REFS} de plus` : '';
     return { text, sort, tone: null, color: null, detail: `${used.length === 0 ? 'Aucun élément compté' : `Comptés : ${refs}${more}`}.${missing > 0 ? ` Sans valeur : ${missing}.` : ''}` };
@@ -110,25 +111,26 @@ function cellOf(def: MethodDefinition, r: RollupDef, own: readonly Source[]): Mo
   if (r.op === 'done') {
     const flow = findWorkflow(def, r.typeKey);
     const done = own.filter((i) => findState(flow, i.state)?.category === 'done').length;
-    return own.length === 0 ? null : cell(`${Math.floor((done / own.length) * 100)} % (${done} sur ${own.length})`, done / own.length, own);
+    // En pour cent, comme un champ de cette présentation ; jamais 100 % s'il en reste un.
+    return own.length === 0 ? null : cell(`${Math.floor((done * 100) / own.length)} % (${done} sur ${own.length})`, Math.round((done * 10_000) / own.length) / 100, own);
   }
   const field = findType(def, r.typeKey)?.fields.find((f) => f.key === r.field);
-  if (!field) return null;
+  if (!field || own.length === 0) return null;
   if (field.type === 'date') {
     const used = own.filter((i) => isIsoDate(i.fields[field.key]));
     const dates = used.map((i) => i.fields[field.key] as string).sort();
     const value = r.op === 'min' ? dates[0] : dates.at(-1);
-    return value === undefined ? null : cell(displayValue(field, value), value, used);
+    return value === undefined ? cell('', null, used) : cell(displayValue(field, value), value, used);
   }
   const used = own.filter((i) => typeof i.fields[field.key] === 'number' && Number.isFinite(i.fields[field.key]));
-  if (used.length === 0) return null;
+  if (used.length === 0) return cell('', null, used);
   const values = used.map((i) => i.fields[field.key] as number);
   const sum = values.reduce((a, b) => a + b, 0);
   const value = clean(r.op === 'sum' ? sum : r.op === 'avg' ? sum / values.length : values.reduce((a, b) => (r.op === 'min' ? Math.min(a, b) : Math.max(a, b))));
   return cell(displayValue(shownAs(field, r.op), value), value, used);
 }
 
-/** Valeurs d'une colonne de total, par élément ; sans valeur à additionner, l'élément est absent (un nombre d'éléments vaut 0). */
+/** Valeurs d'une colonne de total, par élément. Aucun élément relié : absent (un nombre d'éléments vaut 0) ; reliés sans valeur : texte vide. */
 export function rollupCells(def: MethodDefinition, column: string, items: readonly Source[], links: readonly Pick<Link, 'fromId' | 'toId'>[]): Record<string, ModuleCell> {
   const out: Record<string, ModuleCell> = {};
   for (const t of def.objectTypes) {
@@ -150,7 +152,7 @@ export const readsLinks = (def: MethodDefinition, column: string): boolean => de
 const hasLinked = (c: RollupDef['where']): boolean => !!c && JSON.stringify(c).includes('"op":"linked"');
 
 /** Ce qui empêche un total d'être calculé, en phrases. */
-export function rollupProblems(def: MethodDefinition, r: RollupDef): string[] {
+export function rollupProblems(def: MethodDefinition, r: RollupDef, owner?: ObjectTypeDef): string[] {
   const type = findType(def, r.typeKey);
   if (!type) return [`Le total « ${r.label} » compte un type inconnu : ${r.typeKey}.`];
   const out: string[] = [];
@@ -159,6 +161,8 @@ export function rollupProblems(def: MethodDefinition, r: RollupDef): string[] {
     const f = type.fields.find((x) => x.key === reference);
     if (!f) out.push(`Le total « ${r.label} » passe par un champ absent du type « ${type.label} » : ${reference}.`);
     else if (f.type !== 'reference') out.push(`Le total « ${r.label} » passe par « ${f.label} », qui n’est pas une référence.`);
+    // Sinon le total resterait vide : ce champ ne désigne jamais un élément de ce type.
+    else if (owner && f.refType !== owner.key) out.push(`Le total « ${r.label} » passe par « ${f.label} », qui ne mène pas au type « ${owner.label} ».`);
   }
   if (readsField(r.op)) {
     const f = type.fields.find((x) => x.key === r.field);
@@ -180,15 +184,12 @@ export function rollupIssues(def: MethodDefinition, type: ObjectTypeDef, path: s
   const seen = new Set<string>();
   return (type.rollups ?? []).flatMap((r, i) => {
     const p = `${path}.rollups[${i}]`;
-    const out: Issue[] = rollupProblems(def, r).map((message) => ({ path: p, message }));
+    const out: Issue[] = rollupProblems(def, r, type).map((message) => ({ path: p, message }));
     if (seen.has(r.key)) out.push({ path: p, message: `Deux totaux du type « ${type.label} » ont le même nom court : ${r.key}.` });
     seen.add(r.key);
-    // Un champ référence qui vise un autre type ne mènerait jamais à cet élément : le total resterait vide.
-    if (typeof r.via === 'object') {
-      const { reference } = r.via;
-      const f = findType(def, r.typeKey)?.fields.find((x) => x.key === reference);
-      if (f?.type === 'reference' && f.refType !== type.key) out.push({ path: p, message: `Le total « ${r.label} » passe par « ${f.label} », qui ne mène pas au type « ${type.label} ».` });
-    }
+    // Une clé partagée fait une seule colonne : son nom, son calcul et son genre de valeur doivent être les mêmes partout.
+    const kind = (x: RollupDef) => JSON.stringify([x.label, x.op, findType(def, x.typeKey)?.fields.find((f) => f.key === x.field)?.type]);
+    if (def.objectTypes.some((t) => t.key !== type.key && t.rollups?.some((x) => x.key === r.key && kind(x) !== kind(r)))) out.push({ path: p, message: `Le total « ${r.label} » partage sa colonne avec un total différent d’un autre type : ${r.key}.` });
     return out;
   });
 }
