@@ -162,6 +162,8 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     const libre = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`))!;
     expect(await refus('-Donnees', donnees, '-Sauvegarde', `${libre}:\\`)).toContain('estabsentouvide');
     expect(await refus('-Donnees', join(process.env.ProgramFiles!, 'Project OS Serveur', 'donnees'))).toContain('estceluiduprogramme');
+    // Machine neuve et dossier mal écrit : jamais un serveur vide à la place de l'équipe à reprendre.
+    expect(await refus('-Donnees', donnees, '-Reprendre')).toContain('reprendredans');
     // Décompression partielle, ou fichier retiré par un antivirus : dit avant de rien créer.
     const incomplet = join(racine, 'Paquet incomplet');
     cpSync(paquet, incomplet, { recursive: true });
@@ -176,14 +178,18 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     const lien = sortie.trim().split(/\r?\n/).at(-1)!;
     const adresse = parseServerAddress(lien)!;
     expect(adresse).toMatchObject({ origin: `https://127.0.0.1:${port}` });
+    const copies = join(racine, 'sauvegardes', 'Project OS Serveur');
+    expect(sortie).toContain(`Copie de nuit : vers ${copies}`);
     const publics = await lance("@(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' }).Count");
     expect(sortie.includes('Set-NetConnectionProfile')).toBe(publics.trim() !== '0');
     const ana = posteDe(lien);
     ana.equipe = { seen: {}, devices: [ana.fiche(true)] };
     await ana.transport.enter(jamais, adresse.code!);
     await ana.transport.append('team', 1, lots(1, 3), jamais);
-    // Sans aucun réglage, comme le dit le guide : le serveur garde son dossier, qui n'est pas celui par défaut.
-    for (const reglages of [[], ['-Donnees', donnees]]) {
+    // Comme après un premier démarrage raté : le port et l'adresse ne sont que dans la tâche. Le dossier des copies est reconnu en minuscules.
+    rmSync(join(donnees, 'serveur', 'reglages.json'));
+    // Puis sans aucun réglage, comme le dit le guide : le serveur garde son dossier, qui n'est pas celui par défaut.
+    for (const reglages of [['-Donnees', donnees, '-Sauvegarde', join(racine, 'sauvegardes').toLowerCase()], []]) {
       const maj = (await powershell(installer, ...reglages)).trim().split(/\r?\n/).at(-1)!;
       expect(maj).toBe(lien.replace(/&code=.*/, ''));
       expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
@@ -204,7 +210,6 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
     expect(existsSync(autre)).toBe(false);
     expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     // La copie de nuit, sous le compte de service, dans un dossier que les autres comptes ne lisent pas.
-    const copies = join(racine, 'sauvegardes', 'Project OS Serveur');
     await lance("Start-ScheduledTask -TaskName 'Project OS Serveur - sauvegarde'");
     await vi.waitFor(async () => {
       const issue = (await lance("$t = Get-ScheduledTask -TaskName 'Project OS Serveur - sauvegarde'; \"$($t.State) $(($t | Get-ScheduledTaskInfo).LastTaskResult)\"")).trim();
@@ -214,13 +219,22 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
       const acces = await lance(`[IO.Directory]::GetAccessControl('${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
       expect([...new Set(acces.trim().split(/\s+/))].sort()).toEqual(['S-1-5-18', 'S-1-5-19', 'S-1-5-32-544']);
     }
-    // Comme le dit LISEZ-MOI.txt, des mois plus tard : depuis le dossier à retirer. La fin dit où sont les données.
+    // Comme le dit LISEZ-MOI.txt, des mois plus tard : depuis le dossier à retirer. La fin dit où sont les données, et où allait la copie.
     const installe = join(process.env.ProgramFiles!, 'Project OS Serveur');
-    expect(await depuis(installe, '.\\desinstaller.ps1')).toContain(racine);
+    const retrait = await depuis(installe, '.\\desinstaller.ps1');
+    expect(retrait).toContain(racine);
+    expect(retrait.toLowerCase()).toContain(`-sauvegarde "${join(racine, 'sauvegardes').toLowerCase()}"`);
     expect(existsSync(installe)).toBe(false);
     // Dossier déjà là sans serveur : jamais repris sans le dire.
     expect(await refus('-Donnees', donnees)).toContain('-Reprendre');
-    await powershell(installer, '-Donnees', donnees, '-Reprendre');
+    // La sauvegarde copiée avec son propre dossier : l'équipe est un dossier plus bas, et c'est dit.
+    expect(await refus('-Donnees', join(racine, 'sauvegardes'), '-Reprendre')).toContain('sauvegardes\\ProjectOSServeur:copiez');
+    expect(await powershell(installer, '-Donnees', donnees, '-Reprendre')).toContain('Copie de nuit : aucune');
+    expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
+    // Une copie de nuit qui dure : la mise à jour attend son tour, et le serveur continue.
+    const nuit = "-TaskName 'Project OS Serveur - sauvegarde'";
+    await lance(`Register-ScheduledTask ${nuit} -User SYSTEM -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument '-Command Start-Sleep 90'); Start-ScheduledTask ${nuit}; while ((Get-ScheduledTask ${nuit}).State -ne 'Running') { Start-Sleep -Milliseconds 200 }`);
+    expect(await refus()).toContain('copiedenuitestencours');
     expect(await ana.transport.heads(jamais)).toMatchObject([{ seq: 3 }]);
     await powershell(join(paquet, 'desinstaller.ps1'));
     const client = new ServerClient(adresse);
