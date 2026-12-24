@@ -211,6 +211,8 @@ export interface ExtensionGrant {
   revokeReason: string | null;
   /** Où l'accord a été donné, vu de ce poste ; `unknown` : enregistré avant que le poste ne soit noté. Un accord ne vaut que sur son poste. */
   station: ExtensionStation;
+  /** Vrai s'il est en vigueur ici : non retiré, donné sur ce poste et, pour une planification, sous le profil ouvert. */
+  activeHere: boolean;
   /** Vrai s'il est sans effet ici et peut être redonné tel quel (`extensions.grant`, mêmes portée, hôtes et intervalle). */
   toRenew: boolean;
 }

@@ -978,6 +978,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         revokedBy: g.revoked_by,
         revokeReason: g.revoke_reason,
         station: placeOf(g.node, this.station),
+        activeHere: this.grantHere(g),
         toRenew: toRenew.has(g.id),
       };
     });
