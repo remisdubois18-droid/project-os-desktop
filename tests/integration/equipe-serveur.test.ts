@@ -100,7 +100,7 @@ describe('lots', () => {
     STORE_RULES.smallRuns = 8;
     const { transport, deviceId } = ana;
     for (let n = 1; n <= 20; n++) await transport.append(projet, n, lots(n, n), jamais);
-    const suites = () => serveur.ecrits().match(new RegExp(`${projet}/lots-\\d+-\\d+\\.lots\\n`, 'g'))!.length;
+    const suites = () => serveur.ecrits().match(new RegExp(`${projet}[\\\\/]lots-\\d+-\\d+\\.lots\\n`, 'g'))!.length;
     expect(suites()).toBeLessThan(9);
     await transport.retire(projet, 10, jamais);
     await transport.retire(projet, 99, jamais);

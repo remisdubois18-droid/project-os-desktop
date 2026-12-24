@@ -115,7 +115,7 @@ if ($Sauvegarde -ne '') {
     -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" sauvegarder `"$copies`" --donnees `"$Donnees`"" -WorkingDirectory $programme) `
     -Trigger (New-ScheduledTaskTrigger -Daily -At '02:00') `
     -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited) `
-    -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable) | Out-Null
+    -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null
 }
 
 Get-NetFirewallRule -DisplayName $nom -ErrorAction SilentlyContinue | Remove-NetFirewallRule
