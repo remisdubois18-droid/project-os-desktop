@@ -55,8 +55,8 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
     await page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' }).getByRole('button', { name: 'Assistant IA', exact: true }).click();
     // Rien de branché : le choix de la façon de brancher (D-430), sans champ ; la clé n'apparaît qu'une fois la façon choisie.
     await expect(page.getByLabel('Clé API Anthropic')).toHaveCount(0);
-    await page.locator('[data-assistant-ways]').getByLabel(/Une clé API Claude/).check();
-    const setup = page.locator('[data-claude-setup]');
+    await page.locator('[data-assistant-ways]').getByLabel(/Une clé API/).check();
+    const setup = page.locator('[data-key-setup]');
     await expect(setup.getByLabel('Clé API Anthropic')).toBeVisible();
     // L'explication abonnement / clé API est repliée derrière « Pourquoi ? ».
     await expect(setup.locator('[data-subscription-note] .more-help-body')).toBeHidden();

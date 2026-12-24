@@ -22,6 +22,7 @@ export const shellModule: BackendModule = {
     'shell.openPath': unsupported,
     'shell.showItemInFolder': unsupported,
     'shell.copySecret': unsupported,
+    'shell.copyText': unsupported,
     'shell.clearCopiedSecret': unsupported,
     'shell.notifyDesktop': unsupported,
     'shell.getReminderSettings': unsupported,
