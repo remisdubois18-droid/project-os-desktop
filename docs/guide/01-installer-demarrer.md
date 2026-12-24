@@ -224,7 +224,7 @@ s’applique tout de suite et est gardé sur ce poste. Pour agrandir toute la fe
 | Touches | Effet |
 | --- | --- |
 | Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
-| Ctrl + N | Créer, dans « Projets » ou dans un projet ouvert |
+| Ctrl + N | Créer avec le bouton de l’écran : un projet, un élément, une réunion, un document… |
 | Ctrl + S | Enregistrer la saisie en cours (jamais une décision, un visa ou un vote) |
 | Ctrl + 1 à 5 | Ouvrir une des cinq parties, dans l’ordre du menu |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir une rubrique de son menu, dans l’ordre |
@@ -243,7 +243,8 @@ Le bouton **Rechercher ou demander**, en haut de la barre de gauche, ouvre une p
   Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › RAID ») ; un clic ou **Entrée** y va. Dans un projet
   ouvert, les gestes du projet viennent d’abord ; ailleurs, les pages de l’application.
 - **Aide.** Les fiches « Comment faire… » de l’Aide qui répondent sont proposées aussi, sous la forme « Aide : Ajouter
-  une tâche (une action) » : un clic ouvre l’Aide sur cette fiche. Écrire « aide » mène à l’Aide.
+  une tâche (une action) » : un clic ouvre l’Aide sur cette fiche. Écrire « aide » mène à l’Aide, « rappel », « automatisme » ou
+  « raccourcis » à leur fiche.
 - **Demander à l’assistant.** Quand l’assistant IA est branché, le bouton **Demander à l’assistant : « … »** recopie ce
   que vous avez écrit dans la rubrique **Assistant IA** : vous relisez la question et voyez ce qui part avant de l’envoyer.
   Rien n’est envoyé tout seul.
@@ -266,7 +267,14 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 - **Trouver sans rien taper.** Quatre listes sous le champ gardent un type, un statut (**À faire ou en cours**, **Bloqué**,
   **En retard**, **Terminé**), un responsable ou une date. Elles se combinent entre elles et avec les mots tapés. **Plus de
   critères** ajoute le projet et les mots à écarter. Chaque ligne montre ce qui bloque, le retard, la date et la personne.
-  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions.
+  Avec un de ces critères ou un mot à écarter, la liste ne montre que des éléments et des réunions. Un élément bloqué et en retard
+  montre les deux, le blocage en premier.
+- **Projets clôturés ou archivés.** Avec un statut ou une date, la recherche lit seulement les projets actifs. Pour lire aussi les autres,
+  cochez **Chercher aussi dans les éléments archivés** ou choisissez le projet. Par les mots, leurs éléments restent trouvés, avec la mention
+  « Projet clôturé » ou « Projet archivé ».
+- **Une référence avec son projet.** « SITE · A-2 » ou « SITE A-2 » ouvre l’élément A-2 du projet de code SITE.
+- **Ce qui se cherche ailleurs.** Les demandes, les rapports, les programmes et les objectifs ne se cherchent pas ici : la fenêtre dit où les
+  ouvrir.
 - **Enregistrer une recherche.** **Enregistrer cette recherche** la garde sous le nom de votre choix, sur cet Espace de travail.
   À l’ouverture, la fenêtre montre vos recherches et quatre recherches prêtes, comme **Ce qui est bloqué**. « Moi » désigne
   toujours la personne qui utilise l’application. 40 recherches au plus.

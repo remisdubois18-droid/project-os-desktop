@@ -4,7 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
 import type { FileRef } from '../../core/contracts/capture';
-import type { Item, ModuleCell, Project, ProjectTeamRights, WorkspaceOpening } from '../../core/contracts/entities';
+import type { FieldValues, Item, ModuleCell, Project, ProjectTeamRights, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
@@ -309,7 +309,7 @@ export interface BackendModule {
    * Crochet après `items.transition` (fiche SCR-A2b) : appelé dans la transaction de la transition, après `record`.
    * Une erreur levée annule la transition : le module qui ne doit pas la bloquer rattrape ses échecs dans un sous-`tx`.
    */
-  afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string; undo?: boolean }): void;
+  afterItemTransition?(session: WorkspaceSession, e: { item: Item; before: Item; from: string | null; to: string; undo?: boolean }): void;
   /** Ce que ce module ajoute à l'événement d'un changement de statut, dans sa transaction : ce que la personne avait alors sous les yeux. */
   itemTransitionFacts?(session: WorkspaceSession, item: Item): Record<string, unknown> | null;
   /** Crochets après `items.create` et `items.update` (D-603), dans la transaction de l'écriture ; mêmes règles que `afterItemTransition`. */
@@ -318,10 +318,10 @@ export interface BackendModule {
   /** Crochet après la case « Terminé » d'une carte sans statuts (D-66), cochée ou décochée ; mêmes règles. */
   afterItemMarked?(session: WorkspaceSession, e: { item: Item; done: boolean }): void;
   /**
-   * Crochet avant l'annulation d'un geste, dans sa transaction : le module défait ce qu'il avait fait à cause de lui. `fields` : champs que le
-   * geste avait changés ; `null` : il avait changé le statut. Une erreur levée refuse l'annulation entière.
+   * Crochet avant l'annulation d'un geste, dans sa transaction : le module défait ce qu'il avait fait à cause de lui. `to` : où
+   * l'annulation ramène. Une erreur levée refuse l'annulation entière.
    */
-  beforeItemUndo?(session: WorkspaceSession, e: { item: Item; fields: readonly string[] | null }): void;
+  beforeItemUndo?(session: WorkspaceSession, e: { item: Item; to: UndoTarget }): void;
   /**
    * Gestes sur un élément que ce module prête aux automatismes (D-603), par nom : un module n'en importe pas un autre. `text` : ce qu'il faut
    * écrire. Dans la transaction de l'appelant ; une erreur annule l'automatisme.
@@ -372,7 +372,7 @@ export type ProjectDataProbes = ReadonlyMap<string, (session: WorkspaceSession, 
 /** Crochets après création d'un projet, par module (P1a). */
 export type ProjectCreateHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { project: Project }) => void>;
 /** Crochets « après transition d'un objet » par module (fiche SCR-A2b) ; appelés dans la transaction de `items.transition`. */
-export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string; undo?: boolean }) => void>;
+export type ItemTransitionHooks = ReadonlyMap<string, NonNullable<BackendModule['afterItemTransition']>>;
 
 /** Crochets et gestes des modules autour d'un élément (D-603), réunis à l'ouverture de l'espace. */
 export interface ItemHooks {
@@ -382,6 +382,9 @@ export interface ItemHooks {
   undoing: readonly NonNullable<BackendModule['beforeItemUndo']>[];
   gestures: ReadonlyMap<string, ItemGesture>;
 }
+
+/** Où ramène une annulation : des champs, un statut, ou `null`, avant le dernier changement de statut, champs compris. */
+export type UndoTarget = { fields: FieldValues } | { state: string } | null;
 
 export interface ItemGesture {
   /** Rend l'identifiant de ce qui est écrit. */

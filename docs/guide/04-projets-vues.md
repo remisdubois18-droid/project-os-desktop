@@ -1072,7 +1072,7 @@ Terminé », archivée ou supprimée.
 deux listes, « En retard » et « Échéance proche » (une liste vide n’est pas affichée). Chaque ligne donne la référence, le titre, le
 projet et l’échéance en toutes lettres ; un clic ouvre la fiche de la carte. Le nombre du bouton **« Rappels » ne change pas** : il
 compte les rappels des projets et vos propres rappels arrivés à l’heure. Quand au moins une carte est à regarder, un **second nombre « Cartes N »** apparaît à côté ; il n’est
-jamais additionné au premier, et le nom du bouton lit les deux (« Rappels du jour : 2 ; cartes du tableau : 2 »). La phrase « Rien à
+jamais additionné au premier, et le nom du bouton lit les deux (« Rappels du jour : 2 ; cartes du tableau : 2 »). Tant que la lecture n’est pas finie, aucun nombre n’est montré. La phrase « Rien à
 signaler aujourd’hui. » ne s’affiche que si ce nombre est nul, sans carte à regarder ni lecture sautée.
 
 **Les deux réglages** (dans le même panneau, zone « Cartes du tableau », valables pour **ce poste**) :
@@ -1082,13 +1082,13 @@ signaler aujourd’hui. » ne s’affiche que si ce nombre est nul, sans carte �
 - **Me prévenir** : « le jour même », « 1 jour avant », « 3 jours avant » (au départ, comme les échéances proches du projet),
   « 7 jours avant ». C’est une liste déroulante : Tab pour l’atteindre, les flèches pour changer.
 
-Il n’y a pas de réglage par tableau, par carte ni par heure. Le panneau le dit : « Cette notification s’affiche une fois par jour, au
-lancement de l’application ou au passage de minuit si elle reste ouverte. Elle ne dit que des nombres, jamais le titre d’une carte. » et
+Il n’y a pas de réglage par tableau, par carte ni par heure. Le panneau le dit : « Cette notification s’affiche une fois par jour, à
+l’ouverture de l’Espace de travail ou à minuit s’il reste ouvert. Elle ne dit que des nombres, jamais le titre d’une carte. » et
 « Elle est indépendante de la notification de bureau des rappels : le même jour, vous pouvez recevoir les deux. »
 
 **La notification.** « Project OS · Cartes du tableau » : par exemple « 2 cartes en retard, 1 carte à échéance proche ». Elle part **une
-fois par jour et par Espace de travail**, au premier moment de la journée où l’application est ouverte (au lancement, ou au passage de minuit si
-elle reste ouverte), **seulement s’il y a quelque chose à signaler**. Elle ne contient que des nombres. **Rien n’est envoyé application
+fois par jour et par Espace de travail**, au premier moment de la journée où l’Espace de travail est ouvert (à son ouverture, ou à minuit s’il
+reste ouvert), **seulement s’il y a quelque chose à signaler**. Elle ne contient que des nombres. **Rien n’est envoyé application
 fermée** : aucun service, aucun démarrage automatique. Elle est **séparée** de la notification des rappels du projet : le même jour, vous
 pouvez recevoir les deux. Si le poste ne sait pas afficher de notification, une phrase le dit à l’écran.
 
@@ -1652,7 +1652,7 @@ bureau, ces réglages sont grisés.
 Vous choisissez vous-même quand un élément doit revenir devant vous.
 
 - **Depuis une fiche.** Cliquez sur **Me le rappeler**, puis choisissez : dans 1 heure, demain, lundi, la veille ou le jour de
-  l’échéance, ou une date et une heure. Vous pouvez ajouter une note.
+  l’échéance, ou une date et une heure. Vous pouvez ajouter une note. Fermer la fenêtre avec une note écrite demande si vous l’abandonnez.
 - **Sans élément.** Dans le panneau **Rappels**, cliquez sur **Nouveau rappel** et écrivez ce qu’il faut vous rappeler.
 
 À l’heure choisie, Project OS vous prévient, et le rappel passe en tête du panneau. Cliquez sur **Fait** quand c’est réglé, ou sur
@@ -1685,7 +1685,15 @@ du Kanban ; à la reprise, les échéances passées pendant la pause sont trait�
 
 À savoir :
 
-- Un automatisme n’en déclenche jamais un autre, et un projet en exécute 100 par heure au plus.
+- **Annuler** votre geste défait aussi ce que les automatismes avaient fait à cause de lui : statut, champs, commentaire, rappel, élément
+  créé. Ce qui a changé depuis reste, et une phrase le dit. Une annulation ne déclenche rien.
+- L’historique et le Journal nomment l’automatisme qui a agi.
+- Dans un titre, un commentaire ou un rappel, **{titre}**, **{référence}** et **{échéance}** sont remplacés par ceux de l’élément.
+- Un automatisme n’en déclenche jamais un autre. Celui qui crée un élément n’agit pas non plus sur ce qu’il a créé.
+- Un projet en exécute 100 par heure au plus. Au-delà, un message dit combien d’éléments ont été laissés de côté.
+- « Tous ses sous-éléments sont terminés » demande qu’aucun ne reste ouvert et qu’un au moins soit terminé : s’ils sont tous annulés,
+  rien ne se passe. Supprimer ou déplacer le dernier sous-élément ouvert ne déclenche rien non plus.
+- Une tâche qui se répète, terminée par un automatisme, crée bien la suivante.
 - Une validation reste la vôtre : le statut et les champs d’une décision, d’un livrable, d’un document, d’un jalon, d’une réunion ou d’une
   demande de changement ne changent jamais tout seuls.
 - Les échéances sont vérifiées à l’ouverture, puis tous les quarts d’heure. Si Project OS était fermé, elles le sont à l’ouverture

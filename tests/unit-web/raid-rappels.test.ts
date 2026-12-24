@@ -1,5 +1,5 @@
 /**
- * BAO-11, étape 4 — centre « Rappels » (rendu statique) : le groupe « Échéances des modules » s'affiche après les groupes
+ * BAO-11, étape 4 — centre « Rappels » (rendu statique) : le groupe « Risques, marchés et décisions à revoir » s'affiche après les groupes
  * existants, avec son nombre, la référence et le titre de la ligne, et s'ouvre sur la fiche de l'élément ; sans ligne de
  * module, aucune section nouvelle et le rendu est celui d'aujourd'hui.
  */
@@ -35,15 +35,15 @@ const render = (raid: boolean | Record<string, unknown>) =>
     }),
   );
 
-describe('centre « Rappels » : « Échéances des modules »', () => {
+describe('centre « Rappels » : « Risques, marchés et décisions à revoir »', () => {
   it('libellé du groupe', () => {
-    expect(GROUP_LABELS.modules).toBe('Échéances des modules');
+    expect(GROUP_LABELS.modules).toBe('Risques, marchés et décisions à revoir');
   });
 
   it('section après « En retard », avec son nombre, la référence et le titre', () => {
     const html = render({ riskReviews: [REVIEW] });
     expect(html).toContain('data-group="modules"');
-    expect(html).toContain('Échéances des modules (1)');
+    expect(html).toContain('Risques, marchés et décisions à revoir (1)');
     expect(html).toContain('data-reminder-ref="RQ-1"');
     expect(html).toContain('Revue du risque : Retard de livraison');
     expect(html).toContain('Chantier école · en retard de 1 jour de travail (18/11/2026)');
@@ -54,14 +54,14 @@ describe('centre « Rappels » : « Échéances des modules »', () => {
 
   it('la ligne ouvre la fiche de l’élément', () => {
     const g = centerGroups(computeReminders([project({ riskReviews: [REVIEW] })], TODAY)).find((x) => x.key === 'modules')!;
-    expect(g.label).toBe('Échéances des modules');
+    expect(g.label).toBe('Risques, marchés et décisions à revoir');
     expect(lineRoute(g.lines[0]!)).toEqual({ kind: 'project', projectId: 'p1', itemId: 'id-RQ-1' });
   });
 
   it('sans bloc : aucune section nouvelle, rendu identique à celui d’un bloc sans revue', () => {
     const html = render(false);
     expect(html).not.toContain('data-group="modules"');
-    expect(html).not.toContain('Échéances des modules');
+    expect(html).not.toContain('Risques, marchés et décisions à revoir');
     expect(html).toBe(render({ problems: [{ typeKey: 'probleme' }] }));
   });
 });

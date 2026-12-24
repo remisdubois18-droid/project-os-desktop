@@ -16,9 +16,9 @@ export function qualifiedRef(project: { code?: string | null; name?: string | nu
   return prefix ? `${prefix}${QUALIFIED_REF_SEPARATOR}${ref}` : ref;
 }
 
-/** Saisie « SIRH · A-3 », recopiée d'un écran : préfixe du projet et reste ; `null` sans séparateur. */
+/** Saisie « SIRH · A-3 », recopiée d'un écran, ou « SIRH A-3 », tapée au clavier : préfixe du projet et reste ; `null` si ce n'est ni l'une ni l'autre. */
 export function splitQualified(text: string): { prefix: string; rest: string } | null {
-  const m = /^\s*(\S.*?)\s+·\s+(\S.*?)\s*$/s.exec(text);
+  const m = /^\s*(\S.*?)\s+·\s+(\S.*?)\s*$/s.exec(text) ?? /^\s*(\S.*?)\s+(\p{L}+-\d+)\s*$/su.exec(text);
   return m ? { prefix: m[1]!, rest: m[2]! } : null;
 }
 

@@ -69,13 +69,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
 - « Rechercher ou demander » : vous pouvez filtrer par état, personne, échéance ou type, et écarter un mot. Une recherche
   utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées. Une virgule ou des
-  guillemets autour d’un mot ne gênent plus.
+  guillemets autour d’un mot ne gênent plus. Avec un statut ou une date, seuls les projets actifs sont lus.
 - Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
-  ouvre une rubrique de son menu.
+  ouvre une rubrique de son menu. Ctrl + N crée avec le bouton de l’écran, dans vingt écrans de plus.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
-  l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
+  l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ». Le bouton compte tout ce qui est arrivé.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
-  une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
+  une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont. « Annuler » défait aussi ce
+  qu’ils ont fait, et l’historique les nomme.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
   fait que ce que vos droits permettent.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle

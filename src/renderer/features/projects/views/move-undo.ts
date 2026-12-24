@@ -61,8 +61,8 @@ export interface DoneMove {
   /** Rang et statut écrits par le geste ; `null` : inchangés. */
   rank: string | null;
   state: string | null;
-  /** Statut où la carte est arrivée : un automatisme l'a peut-être emmenée plus loin (D-603). Absent : celui du geste. */
-  landed?: string | null;
+  /** La carte telle qu'elle est arrivée : un automatisme l'a peut-être emmenée plus loin (D-603). Absente : telle que le geste l'écrit. */
+  landed?: Pick<Item, 'state' | 'fields' | 'phase'> | undefined;
   /** Valeurs du groupe d'arrivée écrites avec le geste (D-550). */
   changes: readonly AxisChange[];
   /** La carte juste avant l'écriture de `changes`, donc après le passage de statut ; absente : `item`. */
@@ -82,15 +82,15 @@ export function invertChanges(item: Pick<Item, 'fields' | 'phase'>, changes: rea
 /** La carte est-elle encore telle que le geste l'a laissée ? */
 export function untouchedSince(move: DoneMove, now: { item: Item; column: string | null; labelIds: readonly string[] }): boolean {
   const { item } = move;
-  if (now.item.state !== (move.landed ?? move.state ?? item.state)) return false;
+  if (now.item.state !== (move.landed ? move.landed.state : (move.state ?? item.state))) return false;
   if ((now.item.rank ?? null) !== (move.rank ?? item.rank ?? null)) return false;
   // Avec un passage de statut, le rangement a pu être refusé : l'ancien reste alors en place.
   const columns = move.toColumn === null ? [move.rawColumn] : move.state !== null ? [move.toColumn, move.rawColumn] : [move.toColumn];
   if (!columns.includes(now.column)) return false;
   return move.changes.every(
     (c) =>
-      Object.entries(c.fields ?? {}).every(([k, v]) => jsonEqual(now.item.fields[k] ?? null, v ?? null)) &&
-      (c.phase === undefined || now.item.phase === c.phase) &&
+      Object.entries(c.fields ?? {}).every(([k, v]) => jsonEqual(now.item.fields[k] ?? null, (move.landed ? move.landed.fields[k] : v) ?? null)) &&
+      (c.phase === undefined || now.item.phase === (move.landed?.phase ?? c.phase)) &&
       (!c.attach || now.labelIds.includes(c.attach)) &&
       (!c.detach || !now.labelIds.includes(c.detach)),
   );

@@ -25,7 +25,7 @@ export type { Atomic };
 /** Sous-ensemble de `call` employé ici (essais : un faux). */
 export type GanttCall = {
   (method: 'items.get', params: { id: string }): Promise<Item>;
-  (method: 'items.update', params: { id: string; rev: number; fields: Record<string, string | null> }): Promise<Item>;
+  (method: 'items.update', params: { id: string; rev: number; fields: Record<string, string | null>; undo?: true }): Promise<Item>;
   (method: 'items.create', params: { projectId: string; typeKey: string; title: string; fields: Record<string, FieldValue> }): Promise<Item>;
   (method: 'items.delete', params: { id: string; rev: number }): Promise<unknown>;
   (method: 'links.create', params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
@@ -226,7 +226,7 @@ async function undoDates(call: GanttCall, undo: DatesUndo, onSaved?: (saved: Ite
     const now = fresh.fields[key];
     if ((typeof now === 'string' ? now : null) !== value) return { ok: false, why: CHANGED_SINCE };
   }
-  const saved = await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before } });
+  const saved = await call('items.update', { id: undo.itemId, rev: fresh.rev, fields: { ...undo.before }, undo: true });
   if (saved && onSaved) onSaved(saved);
   return { ok: true, value: null };
 }

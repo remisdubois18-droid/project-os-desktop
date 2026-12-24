@@ -212,7 +212,7 @@ function dutyText(duty: FlowDuty): string {
 
 function FlowLine({ flow: f, def, writable, removable, onToggle, onEdit, onRemove, onTakeOver }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; removable: boolean; onTakeOver(): void; onToggle(): void; onEdit(): void; onRemove(): void }) {
   const said = f.spec && flowSentence(f.spec, def);
-  const name = f.name || (said ? `Quand ${said.when}` : 'Automatisme illisible');
+  const name = f.name || (said ? said.when : 'Automatisme illisible');
   return (
     <li className={f.enabled ? 'flow-row' : 'flow-row is-off'} data-flow={f.id}>
       <input type="checkbox" role="switch" className="flow-switch" checked={f.enabled} disabled={!writable} aria-label={`Actif : ${name}`} onChange={onToggle} />
@@ -220,8 +220,8 @@ function FlowLine({ flow: f, def, writable, removable, onToggle, onEdit, onRemov
         {f.name && <strong>{f.name}</strong>}
         {said && (
           <p className="flow-sentence">
-            Quand {said.when}
-            {said.only && `, si ${said.only}`}, alors {said.then.join(', puis ')}.
+            {said.when}
+            {said.only && `, si ${said.only}`}, {said.then.join(', puis ')}.
           </p>
         )}
         {f.problem && (

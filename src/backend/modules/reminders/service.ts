@@ -4,7 +4,7 @@ import type { ApiParsedParams } from '../../../core/contracts/api';
 import type { PersonalReminder } from '../../../core/contracts/api/reminders';
 import { newId } from '../../../core/domain/ids';
 import { addDays } from '../../../core/domain/dates';
-import { findType, roleDate } from '../../../core/domain/method-model';
+import { findType, findWorkflow, roleDate } from '../../../core/domain/method-model';
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { isDoneStatus } from '../../../core/domain/status-repeat';
 import { reminderInstant, REMINDERS_MAX, type ReminderWhen } from '../../../core/reminders/personal';
@@ -97,9 +97,13 @@ export class RemindersService {
     });
   }
 
-  /** Rappel d'un automatisme dont le geste est annulé ; déjà retiré : rien à faire. */
+  /** Rappel d'un automatisme dont le geste est annulé ; déjà retiré : rien à faire, changé ou reporté depuis : il reste. */
   withdraw(id: string): void {
-    this.s.tx(() => void this.s.db.run('DELETE FROM personal_reminders WHERE id = ?', id));
+    this.s.tx(() => {
+      const r = this.find(id);
+      if (r && r.rev > 1) throw new PosError('CONFLICT', 'Ce rappel a été modifié depuis.');
+      if (r) this.remove(id, r.rev);
+    });
   }
 
   markNotified(ids: readonly string[]): { marked: number } {
@@ -169,7 +173,8 @@ export class RemindersService {
   private waitingOf(r: Row, due: string | null): PersonalReminder['waiting'] {
     if (due === null) return 'no-due';
     if (r.project_status !== 'active') return 'project';
-    return r.marked === 1 || isDoneStatus(this.s.methods.definition(r.method_key!, r.method_version!), r.type_key!, r.state) ? 'done' : undefined;
+    const def = this.s.methods.definition(r.method_key!, r.method_version!);
+    return (r.marked === 1 && !findWorkflow(def, r.type_key!)) || isDoneStatus(def, r.type_key!, r.state) ? 'done' : undefined;
   }
 
   private dueOf(r: Row): string | null {
