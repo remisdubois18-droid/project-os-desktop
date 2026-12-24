@@ -205,11 +205,21 @@ export class WritebackService extends WritebackSettingsService {
     const sent = offered.filter((f) => targets.has(f.label));
     const arrived = sent.filter((f) => this.sameNow(ctx, f, item, record));
     const all = arrived.length === sent.length;
+    const some = arrived.length > 0;
+    // Un champ qui n'est plus relié ne se relit pas : son issue reste inconnue, jamais dite arrivée ou non envoyée.
+    const [outcome, cause, note] =
+      sent.length < targets.size
+        ? ['unknown', 'Relu depuis, mais un champ envoyé n’est plus relié : à vérifier dans l’outil.', `L’envoi précédent est d’issue inconnue et un de ses champs n’est plus relié : vérifiez-le dans ${t.adapter.tool}.`]
+        : all
+          ? ['sent', 'Issue inconnue, relue depuis : arrivé.', 'L’envoi précédent, d’issue inconnue, est bien arrivé.']
+          : some
+            ? ['partial', 'Issue inconnue, relue depuis : arrivé en partie.', 'L’envoi précédent, d’issue inconnue, est arrivé en partie.']
+            : ['not_sent', 'Issue inconnue, relue depuis : non retrouvé dans l’outil.', 'L’envoi précédent est d’issue inconnue : la valeur de Project OS n’est pas retrouvée dans l’outil.'];
     this.s.tx(() => {
       this.mergeBase(t, item.id, ctx, arrived, record, fp);
-      for (const p of pending) this.s.db.run('UPDATE connector_writeback_sends SET settled = 1, outcome = ?, cause = ? WHERE id = ?', all ? 'sent' : arrived.length ? 'partial' : 'not_sent', all ? 'Issue inconnue, relue depuis : arrivé.' : arrived.length ? 'Issue inconnue, relue depuis : arrivé en partie.' : 'Issue inconnue, relue depuis : non retrouvé dans l’outil.', p.id);
+      for (const p of pending) this.s.db.run('UPDATE connector_writeback_sends SET settled = 1, outcome = ?, cause = ? WHERE id = ?', outcome, cause, p.id);
     });
-    return all ? 'L’envoi précédent, d’issue inconnue, est bien arrivé.' : arrived.length ? 'L’envoi précédent, d’issue inconnue, est arrivé en partie.' : 'L’envoi précédent est d’issue inconnue : la valeur de Project OS n’est pas retrouvée dans l’outil.';
+    return note;
   }
 
   private sameNow(ctx: ValueContext, f: OfferedField, item: Item, record: ReadRecord): boolean {

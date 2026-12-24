@@ -275,6 +275,16 @@ describe('issue inconnue', () => {
     expect(sim.writes).toHaveLength(1);
   });
 
+  it('issue inconnue d’un champ qui n’est plus relié : jamais dite arrivée', async () => {
+    const { id } = await linked('openproject');
+    await enable(id, 'openproject');
+    await rename('Réseau', 'Réseau 2');
+    await apply(id, (await prepare(id)).fingerprint);
+    g.context.requireSession().db.run("UPDATE connector_writeback_sends SET outcome = 'unknown', targets = '[\"Champ retiré\"]'");
+    expect((await prepare(id)).lines[0]!.note).toContain('n’est plus relié');
+    expect((await g.app.call('connectors.writebackSends', { id }))[0]!.outcome).toBe('unknown');
+  });
+
   it('création coupée après l’envoi : pas de second enregistrement ; relier à celui qui est arrivé', async () => {
     const { sim, id } = await linked('gitlab');
     const made = await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Recette' });
