@@ -7,6 +7,8 @@ import { validateMethodDefinition } from '../../src/core/domain/method-validatio
 import { formatNumber, textFormatIssue, withoutUnit } from '../../src/core/domain/number-format';
 import { removeTypeField, withoutField } from '../../src/core/studio/editing';
 import { simulateMethod } from '../../src/core/studio/simulation';
+import { convertCell } from '../../src/core/imports/convert';
+import { convertFillReply } from '../../src/backend/modules/providers/fill-value';
 import { CHAMPS_INCIDENT as F, methodeIncident } from '../fixtures/champs-sous-condition';
 
 const keys = (list: FieldDef[]) => list.map((f) => f.key);
@@ -66,6 +68,17 @@ describe('présentations', () => {
     expect(applyFieldPatch(F, {}, { contact: 'prenom.nom' }).issues[0]?.message).toContain('adresse électronique');
     expect(textFormatIssue({ format: 'phone', label: 'Tél.' }, '+33 1 23 45 67 89')).toBeNull();
     expect(textFormatIssue({ format: 'phone', label: 'Tél.' }, 'demain')).not.toBeNull();
+  });
+});
+
+describe('ce que l’écran écrit se relit', () => {
+  it('import et réponse de l’assistant : le nombre avec son unité', () => {
+    const jours: FieldDef = { key: 'j', label: 'Durée', type: 'number', unit: 'jours' };
+    expect(convertCell(jours, '12 jours')).toMatchObject({ value: 12, error: null });
+    expect(convertCell({ ...jours, unit: undefined, format: 'percent' } as FieldDef, '40 %')).toMatchObject({ value: 40 });
+    expect(convertCell(field('avis'), '3 sur 5')).toMatchObject({ value: 3 });
+    expect(convertCell(jours, '12 semaines').error).toBeTruthy();
+    expect(convertFillReply(field('avis'), '3 sur 5')).toEqual({ ok: true, value: 3 });
   });
 });
 

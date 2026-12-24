@@ -17,7 +17,7 @@ import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/a
 import type { FieldValues, Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
-import { findType } from '../../../../core/domain/method-model';
+import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
 import { publishCardMoved } from './rules-events';
@@ -202,7 +202,14 @@ export function useStatusDrop(opts: {
         const reasons = [err.message, ...(err.reasons ?? []).filter((r) => r !== err.message)];
         if (pending && (pending.kind === 'comment' || pending.kind === 'derogation')) setError(reasons.join(' '));
         // Champs déjà remplis dans la fenêtre : elle reste ouverte avec sa saisie, et dit ce qui manque.
-        if (pending?.option?.ask?.length) return false;
+        if (pending?.option?.ask?.length) {
+          // Carte modifiée ailleurs : relue, pour que l'essai suivant parte de sa version actuelle.
+          if (err.code === 'CONFLICT') {
+            const fresh = await call('items.get', { id: req.item.id }).catch(() => null);
+            if (fresh) setPending((now) => (now?.req === req ? { ...now, req: { ...req, item: fresh } } : now));
+          }
+          return false;
+        }
         fail(req, option, reasons);
         return false;
       }
@@ -253,7 +260,7 @@ export function useStatusDrop(opts: {
   const askOf = ({ req: { item }, option }: Pending): KanbanTransitionDialogProps['ask'] => {
     const type = findType(opts.def, item.typeKey);
     if (!type || !option?.ask?.length) return undefined;
-    return { item, type, option, referenceOptions: (refType) => opts.items.filter((i) => i.typeKey === refType && i.id !== item.id && !i.deletedAt).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` })) };
+    return { workflow: findWorkflow(opts.def, item.typeKey), item, type, option, referenceOptions: (refType) => opts.items.filter((i) => i.typeKey === refType && i.id !== item.id && !i.deletedAt).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` })) };
   };
   const dialog: KanbanTransitionDialogProps | null = pending
     ? {

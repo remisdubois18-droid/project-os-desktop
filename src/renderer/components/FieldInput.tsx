@@ -187,7 +187,11 @@ function RatingInput({
       ))}
       <span className="small muted">{value === null ? 'Aucune note' : `${value} sur ${max}`}</span>
       {value !== null && !disabled && (
-        <button type="button" className="link-button" onClick={() => onChange(null)}>
+        <button type="button" className="link-button" aria-label={`Effacer la note${label ? ` de « ${label} »` : ''}`} onClick={(e) => {
+          // Le bouton disparaît avec la note : le curseur revient sur la première étoile.
+          e.currentTarget.parentElement?.querySelector<HTMLInputElement>('input')?.focus();
+          onChange(null);
+        }}>
           Effacer
         </button>
       )}

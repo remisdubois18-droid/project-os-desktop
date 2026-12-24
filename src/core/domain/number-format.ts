@@ -1,6 +1,6 @@
 /**
  * Présentation d'un nombre et contrôle d'un texte court selon `FieldDef.format`, `unit` et `decimals` (D-595). Fonctions pures :
- * l'écran, les documents et les exports écrivent la même chose, et `readFormatted` relit ce que `formatNumber` écrit.
+ * l'écran écrit avec `formatNumber`, et `withoutUnit` rend relisible ce qu'il a écrit. Un export de vue garde le nombre exact.
  */
 import { NUMBER_FORMATS, TEXT_FORMATS, type FieldDef, type FieldFormat, type FieldType } from '../contracts/method';
 

@@ -17,6 +17,7 @@ import type { FieldValues, Link, PhaseState } from '../contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../contracts/method';
 import { copyBoardName, isFreeBoardProject } from './board-copy';
 import { copyRecipe, type CopyList } from './card-copy';
+import { dependentIssues, isRequiredNow } from './field-rules';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { compareItemsByRank } from './rank';
 
@@ -112,6 +113,8 @@ export interface ProjectCopyInput {
   projectFields: readonly FieldDef[];
   projectValues: FieldValues;
   types: readonly ObjectTypeDef[];
+  /** Statut de départ d'un type, pour les champs exigés selon le statut (D-595). */
+  initialOf?: (type: ObjectTypeDef) => string | null;
   phases: readonly Pick<PhaseState, 'key' | 'plannedEnd'>[];
   /** Éléments du projet (supprimés compris : écartés ici). */
   items: readonly SourceItem[];
@@ -191,8 +194,6 @@ export const TOO_MANY_ITEMS = (n: number): string => `Ce projet compte ${n} él�
 export const UNKNOWN_TYPE = 'Un élément a un type que la méthode ne connaît plus : rien n’a été créé.';
 export const PARENT_LOOP = 'Le découpage du projet a une boucle (un élément est son propre parent) : rien n’a été créé.';
 export const MEETING_CHOSEN = 'Les réunions ne se dupliquent pas : rien n’a été créé.';
-
-const isRequired = (def: FieldDef): boolean => def.required === true;
 
 /** Le plan d'écriture, vérifié en entier avant la première écriture. Ordre des éléments : **parents d'abord**, puis l'ordre du projet (rang). */
 export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
@@ -276,7 +277,8 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       const value = recipe.fields[def.key]!;
       if (def.type === 'date' && typeof value === 'string') {
         const next = applyDate(value, input.dates);
-        if (next === null && isRequired(def)) {
+        // Exigée d'office ou dans la situation de l'élément (D-595), à son statut de départ.
+        if (next === null && isRequiredNow(def, type.fields, recipe.fields, { title: item.title, state: input.initialOf?.(type) ?? null })) {
           requiredDatesKept += 1;
           fields[def.key] = value;
         } else if (next !== null) fields[def.key] = next;
@@ -294,6 +296,8 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       }
       fields[def.key] = value;
     }
+    // Choix qui ne va plus avec la liste dont il dépend (méthode changée depuis) : la création le refuserait, il est laissé vide (D-595).
+    for (const i of dependentIssues(type.fields, fields, Object.keys(fields))) delete fields[i.path!.slice('fields.'.length)];
     const parentSourceId = parentOf(item);
     if (item.parentId !== undefined && parentSourceId === null) parentsAtRoot += 1;
     created.add(item.id);

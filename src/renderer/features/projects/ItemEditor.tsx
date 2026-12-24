@@ -310,15 +310,14 @@ export function ItemEditor({
   /** Frappes de la personne : un refus qui revient après une nouvelle frappe ne déplace pas le curseur. */
   const strokes = useRef(0);
   const change = (key: ItemKey, value: FieldValue, def: FieldDef | null = null) => {
+    // Liste dont d'autres dépendent (D-595) : leurs choix sans rapport partent dans le même geste, et reviennent avec lui.
+    const next = type && def?.options ? clearDependents(type.fields, currentValues, { ...currentValues, [def.key]: value }, new Set([def.key])) : currentValues;
+    const cleared = (type?.fields ?? []).filter((f) => f.optionsFrom && f.key !== def?.key && next[f.key] !== currentValues[f.key]).map((f): [ItemKey, FieldValue] => [`fields.${f.key}`, next[f.key] ?? null]);
     if (engine) {
       // Refus d'un geste précédent (statut, suppression) : lu, la personne a repris sa saisie.
       if (error) setError(null);
-      engine.edit(key, value, whenOf(key, def));
-    } else setDraft((d) => new Map(d).set(key, value));
-    if (!type || !def?.options) return;
-    // Liste dont d'autres dépendent (D-595) : leurs choix sans rapport partent dans le même geste.
-    const next = clearDependents(type.fields, currentValues, { ...currentValues, [def.key]: value }, new Set([def.key]));
-    for (const f of type.fields) if (f.optionsFrom && next[f.key] !== currentValues[f.key]) change(`fields.${f.key}`, next[f.key] ?? null);
+      engine.edit(key, value, whenOf(key, def), cleared);
+    } else setDraft((d) => new Map([...d, [key, value], ...cleared]));
   };
   const presetTitle = target.mode === 'create' ? (target.preset?.title ?? '') : '';
   const currentTitle = typed.has('title') ? String(typed.get('title') ?? '') : (item?.title ?? presetTitle);
@@ -806,13 +805,14 @@ export function ItemEditor({
                 {pendingTransition && (
                   <ItemTransitionForm
                     key={`${pendingTransition.option.to}:${pendingTransition.derogation}`}
+                    workflow={workflow}
                     type={type}
                     item={item}
                     option={pendingTransition.option}
                     derogation={pendingTransition.derogation}
                     busy={busy}
                     referenceOptions={referenceOptions}
-                    onSubmit={(text, answers) => void doTransition(pendingTransition.option, { comment: text, fields: answers }, pendingTransition.derogation)}
+                    onSubmit={(text, answers, derogation) => void doTransition(pendingTransition.option, { comment: text, fields: answers }, derogation)}
                     onCancel={() => setPendingTransition(null)}
                   />
                 )}

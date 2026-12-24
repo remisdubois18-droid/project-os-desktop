@@ -128,6 +128,8 @@ interface Draft {
   /** Séjour du curseur pendant lequel la saisie a eu lieu : un seul pas d'annulation par séjour. */
   visit: number;
   timer: ReturnType<typeof setTimeout> | null;
+  /** Champ dont le changement a entraîné celui-ci : il part avec lui. */
+  with: ItemKey | null;
 }
 
 type Changes = Map<ItemKey, { before: FieldValue; after: FieldValue }>;
@@ -221,23 +223,28 @@ export class ItemAutosave {
   }
 
   /** Changement d'un champ par la personne. */
-  edit(key: ItemKey, value: FieldValue, when: SendWhen): void {
+  /** `along` : champs changés par le même geste (choix d'une liste dépendante, D-595) ; ils partent et s'annulent avec lui. */
+  edit(key: ItemKey, value: FieldValue, when: SendWhen, along: readonly [ItemKey, FieldValue][] = []): void {
     const { item } = this;
     const type = this.type();
     if (!item || !type || item.deletedAt) return;
     // Un choix (liste, case) est une modification à lui seul ; une frappe continue le séjour du curseur.
     if (when === 'now') this.visit += 1;
-    const d = this.drafts.get(key) ?? this.newDraft(item, key);
-    if (d.settled) d.base = savedValue(item, key);
-    d.value = value;
-    d.settled = false;
-    d.visit = this.visit;
     // La dernière saisie est la dernière de la liste : c'est elle que « Annuler la modification » retire d'abord.
-    this.drafts.delete(key);
-    this.drafts.set(key, d);
-    this.touch(d);
-    d.refused = null;
-    d.ready = when === 'now';
+    for (const [k, v] of [...along, [key, value] as const]) {
+      const d = this.drafts.get(k) ?? this.newDraft(item, k);
+      if (d.settled) d.base = savedValue(item, k);
+      d.value = v;
+      d.settled = false;
+      d.visit = this.visit;
+      this.drafts.delete(k);
+      this.drafts.set(k, d);
+      this.touch(d);
+      d.refused = null;
+      d.ready = when === 'now';
+      d.with = k === key ? null : key;
+    }
+    const d = this.drafts.get(key)!;
     if (typeof when === 'object') d.timer = setTimeout(() => this.commit(key), when.pauseMs);
     this.emit();
     if (d.ready) this.pump();
@@ -408,7 +415,7 @@ export class ItemAutosave {
 
   private newDraft(item: Item, key: ItemKey): Draft {
     const value = savedValue(item, key);
-    return { value, base: value, ready: false, settled: false, refused: null, visit: this.visit, timer: null };
+    return { value, base: value, ready: false, settled: false, refused: null, visit: this.visit, timer: null, with: null };
   }
 
   private emit(): void {
@@ -443,6 +450,7 @@ export class ItemAutosave {
     if (!d) return;
     this.stop(d);
     d.ready = true;
+    for (const other of this.drafts.values()) if (other.with === key) other.ready = true;
     const type = this.type();
     // Valeur revenue à celle d'avant, sans changement ailleurs : rien à enregistrer. Pendant l'envoi de ce champ, c'est la valeur envoyée
     // qui va être enregistrée : la saisie attend la réponse, puis repart.

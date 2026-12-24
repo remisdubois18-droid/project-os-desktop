@@ -8,6 +8,7 @@ import type { MethodRuleCondition } from '../contracts/method-v2';
 import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
 import { normalizeFieldValue } from './fields';
+import { isEmpty } from './empty';
 import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
 import { conditionReads } from './obligations';
 import { isModuleColumn, moduleColumns } from './view-columns';
@@ -503,6 +504,7 @@ function checkTransitionFields(t: TransitionDef, scope: readonly ObjectTypeDef[]
       if (e.to === 'value' && e.value !== undefined) {
         const r = f.type === 'reference' ? { issue: `« ${f.label} » désigne un élément d’un projet.` } : normalizeFieldValue(f, e.value);
         if (r.issue) issues.push({ path, message: `${where} : valeur invalide. ${r.issue}` });
+        else if ('value' in r && isEmpty(r.value)) issues.push({ path, message: `${where} : choisissez la valeur à écrire dans « ${f.label} », ou « est vidé ».` });
       }
     }
   }
