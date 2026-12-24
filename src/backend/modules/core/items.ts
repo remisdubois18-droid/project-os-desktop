@@ -17,6 +17,7 @@ import { linkedResolver, type LinkedResolver } from '../../../core/domain/condit
 import { transitionOptions } from '../../../core/domain/workflow';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
+import { logTech } from '../../app/tech-log';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
@@ -80,14 +81,24 @@ interface ItemRow {
   deadline?: string | null;
 }
 
+export const isFieldValue = (value: unknown): boolean =>
+  value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (Array.isArray(value) && value.every((v) => typeof v === 'string'));
+
+export const ORIGIN_KINDS: readonly string[] = ['manual', 'proposal', 'import', 'connector'];
+
+/** Ce que la méthode ne sait pas lire dans des valeurs enregistrées ; `null` : elle n'a pas ce type. */
+export function fieldIssues(def: MethodDefinition, typeKey: string, fields: Record<string, unknown>): Issue[] | null {
+  const type = findType(def, typeKey);
+  return type ? applyFieldPatch([...type.fields, ...budgetToolReadFields(def, type.key)], {}, fields).issues : null;
+}
+
 export function toItem(r: ItemRow): Item {
   const fields = parseJson<FieldValues>(r.fields, {});
-  if (Object.values(fields).some((value) => value !== null && typeof value !== 'string' && typeof value !== 'boolean' &&
-      !(typeof value === 'number' && Number.isFinite(value)) && !(Array.isArray(value) && value.every((v) => typeof v === 'string')))) {
+  if (!Object.values(fields).every(isFieldValue)) {
     throw new PosError('WORKSPACE_INVALID', 'Les champs enregistrés de cet élément sont invalides. Rien n’a été modifié : conservez une copie de l’Espace de travail pour sa récupération.', { entityId: r.id, column: 'fields' });
   }
   const origin = parseJson<Provenance>(r.origin, { kind: 'manual' });
-  if (!['manual', 'proposal', 'import', 'connector'].includes(origin.kind)) {
+  if (!ORIGIN_KINDS.includes(origin.kind)) {
     throw new PosError('WORKSPACE_INVALID', 'La provenance enregistrée de cet élément est invalide. Rien n’a été modifié.', { entityId: r.id, column: 'origin' });
   }
   return {
@@ -151,15 +162,37 @@ export class ItemService {
     return rows
       .filter((r) => !params.typeKeys || params.typeKeys.includes(r.type_key))
       .filter((r) => !params.ids || params.ids.includes(r.id))
-      .map((row) => this.readItem(row, definition));
+      .flatMap((row) => this.readListed(row, definition));
   }
+
+  /**
+   * Une fiche abîmée ne ferme pas la liste des autres : elle s'y montre sans les valeurs que l'application ne sait pas lire, ou n'y est pas si rien ne
+   * la rend lisible. `get` la refuse toujours : rien ne s'enregistre par-dessus.
+   */
+  private readListed(row: ItemRow, definition: MethodDefinition): Item[] {
+    try {
+      return [this.readItem(row, definition)];
+    } catch (e) {
+      if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+      if (!this.reported.has(row.id)) logTech({ code: 'ITEM_UNREADABLE', ref: row.id });
+      this.reported.add(row.id);
+    }
+    try {
+      const shaped = Object.entries(parseJson<Record<string, unknown>>(row.fields, {})).filter(([, v]) => isFieldValue(v));
+      const unknown = new Set(fieldIssues(definition, row.type_key, Object.fromEntries(shaped))?.map((i) => i.path));
+      return [this.readItem({ ...row, fields: JSON.stringify(Object.fromEntries(shaped.filter(([k]) => !unknown.has(`fields.${k}`)))) }, definition)];
+    } catch (e) {
+      if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+      return [];
+    }
+  }
+  /** Fiches abîmées déjà notées au journal technique du poste. */
+  private readonly reported = new Set<string>();
 
   private readItem(row: ItemRow, definition?: MethodDefinition): Item {
     const item = toItem(row);
-    const ctx = definition ? { def: definition, type: findType(definition, item.typeKey) } : this.context(item.projectId, item.typeKey);
-    const { def, type } = ctx;
-    if (!type) throw new PosError('WORKSPACE_INVALID', 'Le type enregistré de cet élément est absent de sa méthode. Rien n’a été modifié.', { entityId: item.id });
-    const issues = applyFieldPatch([...type.fields, ...budgetToolReadFields(def, type.key)], {}, item.fields).issues;
+    const issues = fieldIssues(definition ?? this.context(item.projectId, item.typeKey).def, item.typeKey, item.fields);
+    if (!issues) throw new PosError('WORKSPACE_INVALID', 'Le type enregistré de cet élément est absent de sa méthode. Rien n’a été modifié.', { entityId: item.id });
     if (issues.length) throw new PosError('WORKSPACE_INVALID', 'Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’Espace de travail pour sa récupération.', { entityId: item.id, issues });
     return item;
   }

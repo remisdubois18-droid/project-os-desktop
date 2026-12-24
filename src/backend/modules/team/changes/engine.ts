@@ -11,6 +11,7 @@ import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } fr
 import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { fieldIssues } from '../../core/items';
 import { Arranger, type Place } from './arrange';
 import { Capture, partsOf, type Captured } from './capture';
 import type { Catalog, Row } from './catalog';
@@ -107,7 +108,15 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n));
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (method, typeKey, values) => {
+      try {
+        return fieldIssues(s.methods.definition(method.key, method.version), typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
+      } catch (e) {
+        // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
+        if (PosError.is(e)) return [];
+        throw e;
+      }
+    });
     this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
     this.afterErasing = () => trash().removeNotedFiles();
     if (this.register.writer()) this.start();
@@ -330,7 +339,9 @@ export class TeamChanges {
         if (r.kind !== 'update') {
           tables.add(r.table);
           for (const { table: child } of this.catalog.childrenOf.get(r.table) ?? []) tables.add(child.name);
-        } else if (r.cells.some((c) => c.column === 'parent_id' || c.column === table.trash || table.unique.some((u) => u.columns.includes(c.column)))) tables.add(r.table);
+          // Une fiche se lit selon la méthode de son projet.
+        } else if (r.table === 'projects' && r.cells.some((c) => c.column === 'method_key' || c.column === 'method_version')) tables.add('items').add('projects');
+        else if (r.cells.some((c) => c.column === 'parent_id' || c.column === table.trash || table.unique.some((u) => u.columns.includes(c.column)))) tables.add(r.table);
         else if (this.s.db.get('SELECT 1 AS x FROM team_aside WHERE scope = ? AND tbl = ? AND key = ?', scope, r.table, keyText(r.key))) places.push({ scope, table: r.table, key: keyText(r.key) });
       }
     }
@@ -692,7 +703,8 @@ export class TeamChanges {
 
     if (parts.some((p) => p.reason === 'malformed')) return this.refuse(key, parts, head, 'malformed', lists);
     const rows = parts.flatMap((p) => this.register.rowsOf(key, p));
-    const problem = rowsProblem(this.catalog, scope, rows, first.schema === this.schema);
+    const known = Object.entries(last.seen).reduce((n, [id, seq]) => (id === deviceId ? n : n + seq), first.seq);
+    const problem = rowsProblem(this.catalog, scope, rows, { sameVersion: first.schema === this.schema, known, shared: scope.kind === 'project' && scope.by === deviceId });
     if (problem === 'later') return this.wait(first, 'version');
     if (problem === 'wrong' || new Set(rows.map((r) => `${r.table} ${keyText(r.key)}`)).size < rows.length) return this.refuse(key, parts, head, 'malformed', lists);
     const large = rows.flatMap((r) => r.cells.filter((c) => 'large' in c));

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FROZEN, KEPT_HERE, UNIQUE_RULES, type Catalog } from '../../src/backend/modules/team/changes/catalog';
+import { FROZEN, FROZEN_COLUMNS, KEPT_HERE, UNIQUE_RULES, type Catalog } from '../../src/backend/modules/team/changes/catalog';
 import { ouvrirPoste, type Poste } from '../helpers/postes';
 
 let p: Poste;
@@ -66,7 +66,7 @@ describe('classement des tables échangées', () => {
   it('chaque table protégée est connue comme figée', () => {
     const protegees = new Set(p.s.db.all<{ tbl_name: string; sql: string }>("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%RAISE%' AND name NOT LIKE '%json_guard%'").map((r) => r.tbl_name));
     // La copie d'état d'un changement de méthode ne change jamais non plus, sans que la base le dise.
-    const regle = catalogue.tables.filter((t) => t.frozen.size > 0 && t.name !== 'project_migrations').map((t) => t.name);
+    const regle = catalogue.tables.filter((t) => t.frozen.size > 0 && !(t.name in FROZEN_COLUMNS)).map((t) => t.name);
     expect(regle.sort()).toEqual(catalogue.tables.filter((t) => protegees.has(t.name)).map((t) => t.name).sort());
     expect([...FROZEN].filter((t) => !catalogue.byName.has(t))).toEqual([]);
   });

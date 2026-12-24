@@ -10,9 +10,8 @@ import type { ProjectFileBlocker, ProjectFileInspection, ProjectFileInspectedFil
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader, type ProjectFileReason } from '../../../core/contracts/project-file';
-import { isPortableSegment, isSafeArchivePath, windowsReservedSegment } from '../../../core/domain/archive-paths';
+import { isSafeArchivePath, windowsReservedSegment } from '../../../core/domain/archive-paths';
 import { UUID_PATTERN } from '../../../core/domain/ids';
-import { hasDirectionControl } from '../../../core/domain/card-notes';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
 import { displayText, historyRelation, migrationSides, parseProjectFileBody } from '../../../core/domain/project-file';
 import { plural } from '../../../core/domain/text';
@@ -29,6 +28,7 @@ import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { readSchema, type Schema } from './schema-info';
 import { relayInspection } from './relay';
+import { hasManagedPath, PATH_COLUMNS } from './managed-paths';
 import { isErased, planUpdate, type UpdatePlan } from './update';
 import { fileStatesOf } from './file-states';
 import { signatureView } from './judge';
@@ -69,7 +69,6 @@ const hostile = (): PosError => fileError('hostile');
 // D-274 (réponse 9 du propriétaire, demande D6 de BAO-21) : les colonnes d'acteur (visas) désignent un ancien compte ou un profil,
 // pas une ligne du fichier ; les visas partent avec le fichier du projet.
 const ID_NOT_A_ROW = new Set(['actor_id', 'author_id', 'account_id', 'source_id', 'correlation_id', 'entity_id', 'decision_ref', 'template_id', 'template_version_id', 'decided_by_account_id', 'created_by_actor_id', 'ended_by_actor_id', 'given_by_actor_id', 'reviewer_account_id']);
-const PATH_COLUMNS = new Set(['relative_path', 'working_path', 'stored_path', 'file_path']);
 const DAY_MS = 86_400_000;
 const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
@@ -172,9 +171,6 @@ function buildControl(session: WorkspaceSession, schema: Schema, header: Project
 
 /* ------------------------------------------------------------------ Règles de ligne ---------------------- */
 
-// ATQ-03 (audit du 21/12/2026) : un nom qui inverse son affichage (« Compte-rendu‮fdp.chm ») rend le fichier reçu hostile.
-const safeSegment = (s: string): boolean => isSafeArchivePath(s, 255) && !s.includes('/') && windowsReservedSegment(s) === null && isPortableSegment(s) && !hasDirectionControl(s);
-
 function pathIsSafe(p: string): boolean {
   return isSafeArchivePath(p, 1024) && windowsReservedSegment(p) === null && !p.split('/').includes('.contents');
 }
@@ -218,7 +214,7 @@ function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header:
         if (PATH_COLUMNS.has(c) && !pathIsSafe(v)) throw hostile();
         if (table.name !== 'events') for (const m of v.matchAll(UUID_IN_TEXT)) uuids.add(m[0]);
       }
-      pathRules(table.name, r);
+      if (!hasManagedPath(table.name, r)) throw hostile();
       if (table.name === 'events') eventRule(r, P, eventKinds, now, uuids, authors);
     }
     void colIndex;
@@ -231,32 +227,6 @@ function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header:
     if (control.get(`SELECT 1 AS x FROM "${pair.child}" c JOIN "${pair.parent}" p ON p.id = c."${pair.ref}" WHERE c."${pair.card}" IS NOT p."${pair.card}" LIMIT 1`)) throw hostile();
   }
   return { uuids, owned, authors };
-}
-
-function pathRules(table: string, r: Record<string, unknown>): void {
-  const s = (c: string): string => String(r[c] ?? '');
-  switch (table) {
-    case 'document_versions':
-      if (s('relative_path') !== `files/documents/${s('document_id')}/versions/${s('file_name')}` || !s('file_name').startsWith(`v${s('version')}-`) || !safeSegment(s('file_name'))) throw hostile();
-      break;
-    case 'document_details': {
-      const prefix = `files/documents/${s('document_id')}/`;
-      const rest = s('working_path').slice(prefix.length);
-      if (!s('working_path').startsWith(prefix) || !safeSegment(rest) || rest === 'versions') throw hostile();
-      break;
-    }
-    case 'meeting_attachments':
-      if (s('relative_path') !== `files/meetings/${s('meeting_id')}/${s('id')}-${s('file_name')}` || !safeSegment(s('file_name'))) throw hostile();
-      break;
-    case 'card_files':
-      if (s('relative_path') !== `files/cards/${s('item_id')}/${s('id')}-${s('file_name')}` || !safeSegment(s('file_name'))) throw hostile();
-      break;
-    case 'import_batches':
-      if (r.stored_path !== null) throw hostile();
-      break;
-    default:
-      for (const c of PATH_COLUMNS) if (c in r && r[c] !== null) throw hostile();
-  }
 }
 
 function eventRule(r: Record<string, unknown>, P: string, eventKinds: ReadonlySet<string>, now: number, uuids: Set<string>, authors: Map<string, { name: string; events: number }>): void {
@@ -377,7 +347,9 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   try {
     try {
       requireDataIntegrity(control, { fullJson: true });
-      requiredFiles(control);
+      requiredFiles(control, undefined, () => {
+        throw hostile();
+      });
     } catch {
       throw hostile();
     }
