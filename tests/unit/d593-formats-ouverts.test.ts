@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { NativeBlock, NativeEditBlock, NativeSpan } from '../../src/core/contracts/api/documents-native';
 import { openFormatLosses, pageHtml, pageMarkdown, pageOdtParts, pageText } from '../../src/core/documents/open-formats';
 import { markdownSpans, pageFromMarkdown, pageFromText, pageTooLong } from '../../src/core/documents/page-import';
+import { joinSpans, spanOf } from '../../src/core/documents/native-spans';
+import { W_NS } from '../../src/core/documents/wordml-build';
+import { lockedFullText, readNativeBody } from '../../src/core/documents/wordml-native';
 import { parseXml } from '../../src/core/documents/xml';
 
 const plain = (text: string): NativeSpan[] => (text ? [{ kind: 'text', text }] : []);
@@ -54,7 +57,7 @@ describe('Markdown', () => {
       { kind: 'table', columns: ['A', 'B'], rows: [{ cells: ['1', '2'] }] },
       { kind: 'heading', text: 'Bas', level: 1 },
     ]);
-    expect(page.losses).toHaveLength(3);
+    expect(page.losses).toHaveLength(4);
   });
 
   it('mises en forme : emboîtées, au milieu d’un mot, signes sans fin gardés tels quels', () => {
@@ -65,11 +68,61 @@ describe('Markdown', () => {
     expect(markdownSpans('&amp;lt; \\*x\\* <https://exemple.org/>')).toEqual([{ kind: 'text', text: '&lt; *x* ' }, { kind: 'link', text: 'https://exemple.org/', href: 'https://exemple.org/' }]);
   });
 
+  it('rien ne disparaît sans être dit : code sur une ligne, commentaires, listes interrompues, titres et tableaux', () => {
+    const texts = (source: string) => pageFromMarkdown(source).blocks.map((b) => ('text' in b ? b.text : b.kind));
+    const lost = (source: string) => pageFromMarkdown(source).losses.join();
+    expect(texts('Lancer :\n\n```npm install```\n\nPuis.')).toEqual(['Lancer :', 'npm install', 'Puis.']);
+    expect(texts('<!-- note --> Texte utile\n\n<!-- sans fin\nsuite')).toEqual(['Texte utile', '<!-- sans fin suite']);
+    expect(lost('<!-- note --> Texte')).toContain('commentaires');
+    expect(pageFromMarkdown('1. Ouvrir\n\n   Détail\n\n2. Fermer').blocks).toMatchObject([{ role: 'number', text: 'Ouvrir\nDétail' }, { role: 'number', text: 'Fermer' }]);
+    expect(lost('1. Ouvrir\n\n   Détail\n\n2. Fermer')).toBe('');
+    expect(lost('1. Ouvrir\n\nPhrase.\n\n2. Fermer')).toContain('recommence à 1');
+    expect(lost('## [a](https://exemple.org)')).toContain('seul le texte');
+    expect(lost('A|B\n-|-\n1|2|3')).toContain('cellules en trop');
+    expect(texts('> Intro\n> - a\n> - b')).toEqual(['Intro\n- a\n- b']);
+    expect(pageFromMarkdown('---\ntitle:\ntags: [a]\n---\nx').title).toBeNull();
+    expect(pageTooLong(pageFromMarkdown('*a* '.repeat(4900)).blocks)).toMatch(/mise en forme plus de/);
+  });
+
+  it('ce que d’autres lecteurs liraient de travers : marques dans un mot, `!` avant un lien, titre en `#`, listes voisines, élément 100', () => {
+    const md = (...blocks: NativeBlock[]) => pageMarkdown('T', blocks).slice(5);
+    expect(md(rich({ kind: 'text', text: 'mot' }, { kind: 'em', text: 'b', plus: ['u'] }, { kind: 'text', text: 'fin' }))).toBe('mot<em><u>b</u></em>fin\n');
+    expect(md(rich({ kind: 'text', text: 'Voir!' }, { kind: 'link', text: 'l', href: 'https://exemple.org/' }))).toBe('Voir\\![l](https://exemple.org/)\n');
+    expect(md({ kind: 'heading', text: 'C #', links: [], level: 1 })).toBe('## C \\#\n');
+    const n = (t: string, list: string, depth?: number) => text(t, { role: 'number', list, ...(depth ? { depth } : {}) });
+    expect(md(n('x', 'a'), n('y', 'a'), n('z', 'b'))).toBe('1. x\n2. y\n\n<!-- -->\n\n1. z\n');
+    expect(md(...Array.from({ length: 100 }, (_, i) => n(`${i}`, 'a')), text('p', { role: 'bullet', depth: 1 }))).toContain('\n100. 99\n     - p\n');
+  });
+
+  it('pages tirées au hasard : écrites puis relues, les mêmes', () => {
+    let seed = 593;
+    const pick = (k: number) => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) % k;
+    const words = ['mot', 'à', 'C#', '*', '_a_', '!', '(x)', '1.', '-', '<b>', '`', '|', '[z]', '~~', '\\', '&amp;', '#', 'x*y'];
+    const formats = ['strong', 'em', 'u', 's'] as const;
+    const spans = () => joinSpans(Array.from({ length: 1 + pick(5) }, () => {
+      const t = Array.from({ length: 1 + pick(3) }, () => words[pick(words.length)]!).join(pick(2) ? ' ' : '');
+      return spanOf(t, formats.filter(() => pick(4) === 0), pick(5) === 0 ? 'https://exemple.org/a_b*c?d=1' : undefined);
+    }));
+    for (let k = 0; k < 3000; k++) {
+      const blocks = Array.from({ length: 1 + pick(4) }, (): NativeBlock => {
+        const role = ([undefined, 'bullet', 'todo', 'done', 'quote', 'callout'] as const)[pick(6)];
+        const s = spans();
+        // Les espaces au bord d'un paragraphe n'y sont pas visibles : Markdown ne les garde pas.
+        s[0]!.text = s[0]!.text.trimStart();
+        s[s.length - 1]!.text = s[s.length - 1]!.text.trimEnd();
+        return rich(...joinSpans(s)).kind === 'text' ? { ...(rich(...joinSpans(s)) as Extract<NativeBlock, { kind: 'text' }>), ...(role ? { role } : {}) } : { kind: 'divider' };
+      }).filter((b) => b.kind !== 'text' || b.text);
+      const source = pageMarkdown('T', blocks);
+      expect(pageFromMarkdown(source).blocks, source).toEqual(blocks.map(asEdit));
+    }
+  });
+
   it('fichier piégé : lu en un temps court', () => {
     const n = 200_000;
-    for (const s of ['*a '.repeat(n), '[a'.repeat(n), '`'.repeat(n), '<b>'.repeat(n), '['.repeat(n), '**a*'.repeat(n / 10), '> '.repeat(n), '| '.repeat(n) + '\n' + '|-'.repeat(n), '- '.repeat(n), '_a_'.repeat(n), '![a]('.repeat(n), '\\'.repeat(n), '`a``'.repeat(n / 10), 'a\n'.repeat(n), '-'.repeat(n) + 'x', '~~a'.repeat(n)]) {
+    for (const s of ['*a '.repeat(n), '[a'.repeat(n), '`'.repeat(n), '<b>'.repeat(n), '['.repeat(n), '**a*'.repeat(n / 10), '> '.repeat(n), '| '.repeat(n) + '\n' + '|-'.repeat(n), '- '.repeat(n), '_a_'.repeat(n), '![a]('.repeat(n), '\\'.repeat(n), '`a``'.repeat(n / 10), 'a\n'.repeat(n), ...['# a§x', '---\ntitle§x\n---', 'a|b\n§x', 'a§x\nb', '`§a§`', '> §x', '- §x', '§x', '|§|\n|-|', '<!--§', '# §#x', '*§x*', '[§](§)'].map((x) => x.replaceAll('§', ' '.repeat(n * 5))), '# a\n'.repeat(n), '\\'.repeat(n) + '\nb', '```a\n'.repeat(n), '<!--\n'.repeat(n), '*[a](b'.repeat(n), '*<a'.repeat(n), '-'.repeat(n) + 'x', '~~a'.repeat(n)]) {
       const started = performance.now();
       pageFromMarkdown(s);
+      pageFromText(s);
       expect(performance.now() - started, s.slice(0, 6)).toBeLessThan(4000);
     }
   });
@@ -103,6 +156,14 @@ describe('HTML, OpenDocument et texte', () => {
     expect(out).toContain('1. Premier\r\n    – Dedans\r\n2. Second\r\n☐ À faire\r\n☒ Fait\r\n');
     expect(out).toContain('lien (https://exemple.org/a?b=1)');
     expect(out.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
+  });
+
+  it('passage verrouillé : tout son texte, une ligne par paragraphe ou ligne de tableau', () => {
+    const p = (t: string) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const long = 'mot '.repeat(200).trim();
+    const xml = `<w:document xmlns:w="${W_NS}"><w:body><w:sdt><w:sdtContent>${p(long)}${p('fin')}</w:sdtContent></w:sdt><w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>${p('a')}${p('b')}</w:tc><w:tc>${p('c')}</w:tc></w:tr><w:tr><w:tc>${p('d')}</w:tc></w:tr></w:tbl></w:body></w:document>`;
+    const body = readNativeBody(parseXml(xml));
+    expect(body.blocks.map(lockedFullText)).toEqual([`${long}\nfin`, 'a\nb ; c\nd']);
   });
 
   it('ce qui est perdu est dit', () => {

@@ -26,6 +26,9 @@ export function joinSpans(spans: readonly NativeSpan[]): NativeSpan[] {
   return out;
 }
 
+/** Texte ramené à une ligne : chaque saut de ligne devient une espace. */
+export const oneLineText = (text: string): string => text.split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
+
 type Listed = Pick<Extract<NativeBlock, { kind: 'text' }>, 'role' | 'depth' | 'list'>;
 
 /**

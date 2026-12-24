@@ -19,6 +19,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
   const [starter, setStarter] = useState(PAGE_STARTERS[0]!.key);
   /** D-593 : page tirée d'un fichier Markdown ou texte. */
   const [file, setFile] = useState<ApiResult<'documents.readPageFile'> | null>(null);
+  const [proposed, setProposed] = useState('');
   const [wantedFolder, setWantedFolder] = useState(folderId ?? '');
   // Dossier supprimé pendant la saisie : la page se crée hors dossier, le choix le montre.
   const folder = folders.some((f) => f.id === wantedFolder) ? wantedFolder : '';
@@ -33,7 +34,10 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
     if (!read) return;
     setFile(read);
     setStarter(FILE);
-    setTitle((t) => (t.trim() ? t : (read.title ?? suggestTitle(read.fileName)).slice(0, TITLE_MAX)));
+    const wanted = (read.title ?? suggestTitle(read.fileName)).slice(0, TITLE_MAX);
+    // Le titre proposé suit le fichier choisi ; un titre écrit par la personne reste.
+    setTitle((t) => (t.trim() && t !== proposed ? t : wanted));
+    setProposed(wanted);
   };
 
   const submit = async (e: FormEvent) => {
@@ -83,7 +87,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
               <input type="radio" name="documents-page-starter" value={FILE} checked={starter === FILE} onChange={() => setStarter(FILE)} />
               <span>
                 <strong>{file.fileName}</strong>
-                <span className="small muted">{file.losses.length ? `À savoir : ${file.losses.join(' ; ')}.` : 'Tout le texte est repris.'}</span>
+                <span className="small muted">{file.losses.length ? `À savoir : ${file.losses.join(' ; ')}.` : 'Le texte est repris avec sa mise en forme.'}{file.title !== null && file.title !== title.trim() ? ` Votre titre remplace celui du fichier, « ${file.title.slice(0, 80)} ».` : ''}</span>
               </span>
             </label>
           )}

@@ -7,6 +7,7 @@ import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry, type InvalidPackage } from './package';
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
+import { lockedFullText } from '../../../core/documents/wordml-native';
 import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
 import { nativePdfObstacle, type NativePdfObstacle } from '../../../core/documents/print-html';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
@@ -334,9 +335,12 @@ export abstract class DocumentNative extends DocumentSync {
   openExport(documentId: string, versionId: string | undefined, format: OpenFormat): { version: number; bytes: Buffer; losses: string[] } {
     const doc = this.readNative({ documentId, versionId });
     if (extname(doc.fileName).toLowerCase() !== '.docx' || !doc.editable) throw new PosError('UNSUPPORTED', `Export en ${OPEN_FORMAT_LABELS[format]} : ${doc.refusal ?? 'seul un document Word (.docx) s’exporte dans ce format.'}`);
+    // L'écran n'a que le début d'un passage verrouillé ; le fichier en reçoit tout le texte.
+    const body = this.nativeSource(documentId, doc.versionId).package?.body.blocks ?? [];
+    const blocks = doc.blocks.map((b, i) => (b.kind === 'locked' && body[i] ? { ...b, preview: lockedFullText(body[i]) } : b));
     const bytes = format === 'odt'
-      ? packageBytes(pageOdtParts(doc.title, doc.blocks).map((p) => ({ name: p.name, data: Buffer.from(p.text, 'utf8') })), ['mimetype'], ['mimetype'])
-      : Buffer.from((format === 'html' ? pageHtml : format === 'md' ? pageMarkdown : pageText)(doc.title, doc.blocks), 'utf8');
+      ? packageBytes(pageOdtParts(doc.title, blocks).map((p) => ({ name: p.name, data: Buffer.from(p.text, 'utf8') })), ['mimetype'], ['mimetype'])
+      : Buffer.from((format === 'html' ? pageHtml : format === 'md' ? pageMarkdown : pageText)(doc.title, blocks), 'utf8');
     return { version: doc.version, bytes, losses: openFormatLosses(doc, format) };
   }
 

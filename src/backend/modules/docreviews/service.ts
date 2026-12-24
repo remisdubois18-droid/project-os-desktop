@@ -321,6 +321,7 @@ export class DocReviewService {
     return this.s.tx(() => {
       const circuit = this.circuit(input.circuitId);
       if (Number(circuit.version) === input.version) throw new PosError('VALIDATION', `La version ${input.version} est déjà celle de ce circuit de visa.`);
+      if (input.version < Number(circuit.version)) throw new PosError('VALIDATION', `La version ${input.version} est plus ancienne que celle de ce circuit de visa.`);
       const reviewers = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', circuit.id).map((r) => ({ name: r.reviewer_name }));
       if (circuit.state === 'open') this.end(circuit.id, 'closed');
       return this.open({ documentId: circuit.document_id, versionId: input.versionId, version: input.version, reviewers, dueOn: input.dueOn }, detail);

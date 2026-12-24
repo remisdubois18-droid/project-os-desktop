@@ -158,7 +158,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const [writeIn, setWriteIn] = useState<string | null>(null);
   const states = [...new Set((list.data ?? []).flatMap((h) => (h.document.stateLabel ? [h.document.stateLabel] : [])))].sort((a, b) => a.localeCompare(b, 'fr'));
   if (state && state !== AWAITING && !states.includes(state)) states.push(state);
-  // D-594 : visas attendus, dits sur la ligne du document et réunis par le filtre. Lecture en échec : rien n'est dit, la liste reste.
+  // D-594 : visas attendus, dits sur la ligne du document et réunis par le filtre. Lecture en échec : elle est dite, la liste reste.
   const pending = useQuery(() => call('docReview.pending', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
   const awaiting = new Map((pending.data ?? []).map((p) => [p.documentId, p]));
   const hits = sortDocuments((list.data ?? []).filter((h) => !state || (state === AWAITING ? awaiting.has(h.document.item.id) : h.document.stateLabel === state)), sort, (h) => h.document);
@@ -281,7 +281,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       {/* D-517 : tant qu'aucun document n'est ouvert, la liste prend toute la largeur. */}
       <div className={current ? 'documents-layout' : 'documents-layout documents-layout-single'}>
         <nav className="documents-list" aria-label="Documents du projet">
-          <ErrorBanner error={list.error ?? shelves.error} />
+          <ErrorBanner error={list.error ?? shelves.error ?? pending.error} />
           {list.loading && !list.data && <Spinner />}
           {!list.data ? null : !flat && shelves.data && shelves.data.folders.length > 0 ? (
             <DocumentsTree
@@ -294,7 +294,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               {...(canAdd ? { onWrite: (id: string) => { setWriteIn(id); setWriting(true); } } : {})}
             />
           ) : hits.length === 0 ? (
-            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : state === AWAITING ? 'Aucun visa n’est attendu.' : state ? `Aucun document au statut « ${state} ».` : 'Aucun document pour l’instant.'}</p>
+            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : state === AWAITING ? (pending.failed ? 'Les visas n’ont pas pu être lus.' : 'Aucun visa n’est attendu.') : state ? `Aucun document au statut « ${state} ».` : 'Aucun document pour l’instant.'}</p>
           ) : (
             <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
               {hits.map((h) => (

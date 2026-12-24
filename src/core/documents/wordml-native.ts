@@ -416,6 +416,25 @@ function lockedPreview(e: XmlElement): string {
   return shown || (image ? '[image]' : '');
 }
 
+/** Texte entier d'un bloc verrouillé, pour un format ouvert (D-593) : une ligne par paragraphe ou par ligne de tableau. */
+export function lockedFullText(b: Pick<NativeBodyBlock, 'nodes'>): string {
+  let out = '';
+  let image = false;
+  for (const n of b.nodes) {
+    if (n.type !== 'element') continue;
+    walk(n, (x) => {
+      if (x.name === 'w:t') out += innerText(x);
+      else if (x.name === 'w:tr' || (x.name === 'w:p' && !out.endsWith('\t')) || x.name === 'w:br') out += '\n';
+      else if (x.name === 'w:tc') out += '\t';
+      else if (x.name === 'w:tab') out += ' ';
+      else if (x.name === 'w:drawing' || x.name === 'w:pict' || x.name === 'w:object') image = true;
+      return x.name === 'w:delText' ? false : undefined;
+    });
+  }
+  const lines = out.split('\n').map((l) => l.replace(/^\t/, '').split('\t').map((c) => c.trim()).join(' ; ')).filter(Boolean);
+  return lines.join('\n') || (image ? '[image]' : '');
+}
+
 /** Lecture du corps de la partie principale. Refus `VALIDATION` si la partie n'est pas un document Word. `parts` (D-590) : styles, listes et liens. */
 export function readNativeBody(doc: XmlDocument, parts: NativeParts = new NativeParts()): NativeBody {
   const root = rootElement(doc);
