@@ -116,6 +116,10 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   board_intake: { key: ['project_id', 'view_key'], place: at.pilotage, remove: 'edit' },
   board_status_choice: { key: ['project_id'], place: at.pilotage, remove: 'edit' },
   board_placements: { key: ['item_id', 'view_key'], place: at.item, remove: 'edit', parents: ofItem },
+  board_column_looks: { key: ['column_id'], place: at.pilotage, remove: 'edit', parents: { column_id: 'board_columns' } },
+  board_card_covers: { key: ['item_id'], place: at.item, remove: 'edit', parents: ofItem },
+  board_views: { key: byId, place: at.pilotage, remove: 'delete' },
+  board_extra: { key: byId, place: at.pilotage, remove: 'delete', hides: ['retired_at'] },
   board_done: { key: ['item_id'], place: at.item, remove: 'edit', parents: ofItem },
   board_archived_cards: { key: ['item_id'], place: at.item, remove: 'delete', isArchive: true, parents: ofItem },
   board_card_templates: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['archived_at'] },
@@ -145,6 +149,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   /* Documents */
   document_details: { key: ['document_id'], place: at.documents, remove: 'delete', hides: ['archived_at'], parents: { document_id: 'items' } },
   document_versions: { key: byId, project: { column: 'document_id', table: 'items' }, place: at.documents, remove: 'delete', frozen: true },
+  document_folders: { key: byId, place: at.documents, remove: 'delete' },
+  document_shelves: { key: ['document_id'], place: at.documents, remove: 'edit', parents: { document_id: 'items' } },
   doc_review_circuits: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { document_id: 'items', version_id: 'document_versions' } },
   doc_review_reviewers: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { circuit_id: 'doc_review_circuits' } },
 
