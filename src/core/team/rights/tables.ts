@@ -40,8 +40,8 @@ export interface ProjectTableRule {
   isArchive?: true;
   /** La ligne ne se change jamais, sauf par une suppression définitive. */
   frozen?: true;
-  /** Colonne de l'auteur : une autre personne que le responsable n'écrit que les siennes. */
-  author?: string;
+  /** Une autre personne que le responsable ne change et ne retire que les lignes qu'elle a créées. */
+  own?: true;
   /** Colonne de la personne : ses propres lignes ne demandent qu'une Modification quelque part dans le projet. */
   person?: string;
   /** Créer la ligne ne demande qu'une Modification quelque part : une étiquette pour ses tâches, une réponse à un sondage. */
@@ -50,8 +50,6 @@ export interface ProjectTableRule {
   goesWith?: { table: string; column: string };
   /** Colonne du nom affiché de l'auteur : à la création, elle ne porte jamais le nom d'un autre membre. */
   signer?: string;
-  /** Colonnes de l'identifiant de l'auteur d'un geste : la personne n'y met que le sien. */
-  actors?: readonly string[];
   /** Une ligne déjà connue ne se recrée pas, même retirée depuis. Vaut aussi, sans l'écrire, pour `hides`, `frozen` et `addAnywhere`. */
   once?: true;
   /** Lignes citées à la création, qui doivent être du même projet : colonne → table. */
@@ -96,7 +94,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
-  card_comments: { key: byId, place: at.item, remove: 'delete', author: 'author_id', parents: ofItem, signer: 'created_by' },
+  card_comments: { key: byId, place: at.item, remove: 'delete', own: true, parents: ofItem, signer: 'created_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
   checklist_lists: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
@@ -140,8 +138,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   /* Documents */
   document_details: { key: ['document_id'], place: at.documents, remove: 'delete', hides: ['archived_at'], parents: { document_id: 'items' } },
   document_versions: { key: byId, project: { column: 'document_id', table: 'items' }, place: at.documents, remove: 'delete', frozen: true },
-  doc_review_circuits: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { document_id: 'items', version_id: 'document_versions' }, actors: ['created_by_actor_id', 'ended_by_actor_id'] },
-  doc_review_reviewers: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { circuit_id: 'doc_review_circuits' }, actors: ['given_by_actor_id'] },
+  doc_review_circuits: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { document_id: 'items', version_id: 'document_versions' } },
+  doc_review_reviewers: { key: byId, place: at.documents, remove: 'delete', once: true, parents: { circuit_id: 'doc_review_circuits' } },
 
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
@@ -156,7 +154,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   import_rows: { key: ['batch_id', 'row_index'], project: { column: 'batch_id', table: 'import_batches' }, place: at.every, remove: 'delete', frozen: true },
 
   /* Journal et suppression définitive : règles propres, dans `judge.ts`. */
-  events: { key: byId, place: at.some, remove: 'delete', frozen: true, author: 'actor_id', signer: 'actor_name' },
+  events: { key: byId, place: at.some, remove: 'delete', frozen: true, signer: 'actor_name' },
   trash_purges: { key: byId, place: at.every, remove: 'delete', isArchive: true, frozen: true },
 };
 
@@ -164,7 +162,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
 export type TeamTableWho =
   /** Administrateur seulement. */
   | 'admin'
-  /** Ajouter : aussi le responsable d'un projet partagé (sa méthode, ses modèles). Changer ou retirer : administrateur. */
+  /** Ajouter : aussi qui modifie quelque chose dans un projet partagé (sa méthode, ses modèles). Changer ou retirer : administrateur. */
   | 'add'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
   | 'people';
@@ -176,13 +174,15 @@ export interface TeamTableRule {
   ownName?: string;
   /** Version publiée : elle ne se recrée jamais, et ces colonnes n'y changent plus, administrateur compris. */
   published?: readonly string[];
+  /** Colonnes que change aussi qui peut ajouter. */
+  shared?: readonly string[];
 }
 
 export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   method_versions: { key: ['method_key', 'version'], who: 'add', published: ['definition', 'checksum'] },
   method_draft_archive: { key: byId, who: 'admin' },
   packs_versions: { key: ['pack_key', 'version'], who: 'add', published: ['content', 'checksum'] },
-  document_templates: { key: byId, who: 'add' },
+  document_templates: { key: byId, who: 'add', shared: ['name', 'description', 'updated_at', 'updated_by'] },
   document_template_versions: { key: byId, who: 'add', published: ['template_id', 'version', 'relative_path', 'size', 'sha256', 'slots', 'bindings'] },
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'people' },
@@ -207,8 +207,9 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
     if (rule.project !== 'self') read.add(rule.project ? rule.project.column : 'project_id');
     if (rule.place.at === 'item') for (const c of rule.place.columns) read.add(c);
     if (rule.place.at === 'type') read.add(rule.place.via ? rule.place.via.column : rule.place.column);
-    for (const c of [rule.author, rule.person, rule.goesWith?.column, ...Object.keys(rule.parents ?? {})]) if (c) read.add(c);
+    for (const c of [rule.person, rule.goesWith?.column, ...Object.keys(rule.parents ?? {})]) if (c) read.add(c);
     if (table === 'proposals') read.add('source_kind');
+    if (table === 'card_comments') read.add('author_id');
     if (table === 'automation_due_occurrences') for (const c of ['card', 'next_card']) read.add(c);
     return [table, [...read].filter((c) => !rule.key.includes(c))];
   }),

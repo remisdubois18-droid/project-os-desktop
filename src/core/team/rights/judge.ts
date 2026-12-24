@@ -46,13 +46,15 @@ export interface MethodRef {
 }
 
 /**
- * Ce que l'auteur savait en écrivant le lot, **sans compter les lignes de ce lot** : les lignes nées dans les lots de la même portée que son
- * en-tête cite (`seen`), et dans ses propres lots d'avant. Jamais ce que cet ordinateur a reçu d'autre : deux ordinateurs rendraient sinon des
- * verdicts différents. `null` : inconnu de l'auteur. Une même clé née deux fois avec des colonnes fixes différentes est inconnue elle aussi.
+ * Ce que l'auteur savait en écrivant le lot, **sans compter les lignes de ce lot** : ce que disent les lots de la même portée que son en-tête
+ * cite (`seen`), et les siens d'avant. Jamais ce que cet ordinateur a reçu d'autre : deux ordinateurs rendraient sinon des verdicts différents.
+ * `null` : inconnu de l'auteur.
  */
 export interface RightsFacts {
   /** Une ligne de cette clé a existé, même retirée ou supprimée définitivement depuis. */
   known(table: string, key: RowKey): boolean;
+  /** Membre dont un lot a créé la ligne. */
+  writer(table: string, key: RowKey): string | null;
   /** Valeur de naissance d'une colonne de `FACT_COLUMNS`. */
   value(table: string, key: RowKey, column: string): TeamValue;
   /** Type de naissance d'un élément, gardé après sa suppression définitive. */
@@ -83,7 +85,7 @@ export type Refusal =
   | { code: 'admin' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
-  /** Ligne signée du nom d'une autre personne, ou commentaire d'une autre personne. */
+  /** Commentaire d'une autre personne. */
   | { code: 'notYours' }
   /** Ligne qui affiche le nom d'un autre membre. */
   | { code: 'otherName' }
@@ -210,7 +212,8 @@ class ProjectJudge {
   }
 
   judge(): Refusal | null {
-    if (this.purging && !this.purgeHolds()) return { code: 'unexpected', table: 'trash_purges' };
+    // La trace d'une suppression définitive ne vaut rien sans ce qu'elle supprime.
+    if (this.purging && !this.lot.rows.some((r) => r.kind === 'purge' && r.table !== 'events')) return { code: 'unexpected', table: 'trash_purges' };
     const missing = new Map<TeamRubric, TeamCellRight>();
     for (const row of this.lot.rows) {
       const wrong = this.structure(row);
@@ -231,19 +234,6 @@ class ProjectJudge {
     return this.right.owner || editsSomething(this.right) || this.lot.rows.every((r) => r.table === 'events') ? null : { code: 'readOnly' };
   }
 
-  /** Une suppression définitive retire vraiment quelque chose, et n'efface pas plus de lignes du Journal qu'elle ne le dit. */
-  private purgeHolds(): boolean {
-    let said = 0;
-    let erased = 0;
-    let gone = 0;
-    for (const row of this.lot.rows) {
-      if (row.table === 'trash_purges' && row.kind === 'insert') said += Number(valueOf(row, 'events') ?? 0);
-      else if (isGone(row)) gone += 1;
-      else if (row.table === 'events' && row.kind === 'update') erased += 1;
-    }
-    return gone > 0 && erased <= said;
-  }
-
   /* ---- Ce qui se contrôle pour tout le monde, responsable compris */
 
   private structure(row: TeamRow): Refusal | null {
@@ -251,7 +241,8 @@ class ProjectJudge {
     const unexpected: Refusal = { code: 'unexpected', table: row.table };
     if (!rule || row.key.length !== rule.key.length) return unexpected;
     if (row.table !== 'events' && (this.scope.kind === 'time') !== (rule.scope === 'time')) return unexpected;
-    if (row.kind === 'purge' && !this.purging && this.scope.kind !== 'time') return unexpected;
+    // Sans sa trace, une suppression définitive est celle du projet entier, ou d'un lien vers un élément effacé dans un autre projet.
+    if (row.kind === 'purge' && !this.purging && this.scope.kind !== 'time' && row.table !== 'projects' && row.table !== 'links') return unexpected;
     const fixed = FIXED_COLUMNS[row.table]!;
     if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.key.includes(c.column))) return unexpected;
     if (row.kind === 'insert') {
@@ -270,14 +261,11 @@ class ProjectJudge {
       // partage du projet le fait.
       if (!this.right.owner && (rule.once || rule.hides || rule.frozen || rule.addAnywhere) && this.facts.known(row.table, row.key)) return unexpected;
     }
-    if (row.table === 'events' && isGone(row)) return unexpected;
+    // Le Journal ne perd jamais une ligne : `purge` y efface un contenu.
+    if (row.table === 'events' && row.kind === 'delete') return unexpected;
     // Un circuit terminé ou retiré ne se rouvre pas.
     if (row.table === 'doc_review_circuits' && row.kind === 'update' && valueOf(row, 'state') === 'open') return unexpected;
-    if (row.kind === 'update' && rule.frozen) {
-      if (!this.erasesOnly(row)) return unexpected;
-      // Hors d'une suppression définitive : l'effacement de ce qui concerne une personne.
-      if (!this.purging && !this.right.owner) return { code: 'owner' };
-    }
+    if (row.kind === 'update' && rule.frozen) return unexpected;
     // Un lien part toujours d'un élément de son projet ; l'autre bout peut être d'un projet que l'auteur est seul à connaître.
     if (row.table === 'links' && this.lot.itemProject(this.lot.birth('links', rule.key, row.key, 'from_id')) !== this.scope.id) return { code: 'unknown', table: row.table };
     const project = this.lot.projectOf(row.table, row.key);
@@ -301,28 +289,18 @@ class ProjectJudge {
     return ['from_id', 'to_id'].map((c) => this.lot.birth('links', ['id'], row.key, c)).filter((id) => this.lot.itemProject(id) === this.scope.id);
   }
 
-  /** Une ligne figée ne change que pour effacer ce qui concerne un objet supprimé définitivement. */
-  private erasesOnly(row: TeamRow): boolean {
-    if (row.table === 'events') {
-      return row.cells.every((c) => c.key === undefined && (c.column === 'changes' ? shown(c) === '[]' : c.column === 'data' && isPurgedToken(shown(c))));
-    }
-    return this.purgedItems.size > 0 && row.table === 'project_baselines' && row.cells.every((c) => c.column === 'snapshot' || (c.column === 'change_id' && shown(c) === null));
-  }
-
   /* ---- Au nom de qui */
 
+  /** Un commentaire ne se change et ne se retire que par la personne qui l'a écrit : celle du lot où il est né, pas celle que dit la ligne. */
   private signed(row: TeamRow): boolean {
     const rule = PROJECT_TABLE_RULES[row.table]!;
-    const mine = (value: TeamValue | undefined): boolean => value === undefined || value === null || value === this.author.memberId;
-    if (!isGone(row) && rule.actors?.some((c) => !mine(valueOf(row, c)))) return false;
-    if (!rule.author) return true;
-    // Une suppression définitive efface le Journal de ce qu'elle retire, et emporte les commentaires des éléments retirés.
-    if (this.purging && row.table === 'events' && row.kind === 'update') return true;
+    if (!rule.own || row.kind === 'insert') return true;
+    // Une suppression définitive emporte les commentaires des éléments retirés.
     if (isGone(row) && this.purgedItems.has(String(this.lot.birth(row.table, rule.key, row.key, 'item_id')))) return true;
-    return this.lot.birth(row.table, rule.key, row.key, rule.author) === this.author.memberId;
+    return this.facts.writer(row.table, row.key) === this.author.memberId;
   }
 
-  /** Le nom affiché s'écrit à côté de l'identifiant : il ne peut pas être celui d'un autre membre. */
+  /** Le nom affiché ne peut pas être celui d'un autre membre. */
   private takesName(row: TeamRow): boolean {
     const column = PROJECT_TABLE_RULES[row.table]!.signer;
     const name = row.kind === 'insert' && column ? valueOf(row, column) : null;
@@ -334,10 +312,10 @@ class ProjectJudge {
   private need(row: TeamRow): Need | Refusal {
     const rule = PROJECT_TABLE_RULES[row.table]!;
     const gone = isGone(row);
-    if (rule.place.at === 'owner') return this.purging && row.kind === 'update' && row.cells.every((c) => c.column === 'snapshot') ? [[]] : { code: 'owner' };
+    if (rule.place.at === 'owner' && !(this.purging && gone)) return { code: 'owner' };
     if (rule.ownerColumns && (row.kind !== 'update' || row.cells.some((c) => rule.ownerColumns!.includes(c.column)))) return { code: 'owner' };
     // Suppression définitive : elle demande déjà la Suppression sur tous les éléments, et emporte tout ce qui s'y rattache.
-    if (this.purging && (gone || row.table === 'events' || rule.frozen)) return [[]];
+    if (this.purging && gone) return [[]];
     if (rule.goesWith && gone) {
       const parent = this.lot.birth(row.table, rule.key, row.key, rule.goesWith.column);
       const parentRow = typeof parent === 'string' ? this.lot.find(rule.goesWith.table, [parent]) : undefined;
@@ -366,14 +344,13 @@ class ProjectJudge {
       return due ? 'edit' : 'delete';
     }
     // Les temps d'un élément supprimé définitivement partent dans un lot à part, sans la trace de cette suppression.
-    if (row.kind === 'purge') return 'delete';
+    if (row.kind === 'purge' && this.scope.kind === 'time') return 'delete';
     if (isGone(row)) return rule.remove;
     if (row.table === 'card_comments') return 'edit';
     if (row.table === 'doc_review_circuits' && valueOf(row, 'state') === 'withdrawn') return 'delete';
     // Une avance par statut met à la corbeille la carte suivante quand on l'annule.
-    if (row.table === 'items' && row.kind === 'update' && this.dueWithdrawn.has(String(row.key[0])) && valueOf(row, 'deleted_at') !== null) return 'edit';
-    const hides = row.cells.some((c) => rule.hides?.includes(c.column) && (row.kind === 'update' || shown(c) !== null));
-    return hides ? 'delete' : 'edit';
+    if (row.table === 'items' && this.dueWithdrawn.has(String(row.key[0]))) return 'edit';
+    return row.kind === 'update' && row.cells.some((c) => rule.hides?.includes(c.column)) ? 'delete' : 'edit';
   }
 
   private place(row: TeamRow, rule: ProjectTableRule, right: TeamCellRight): Need | Refusal {
@@ -446,33 +423,14 @@ class ProjectJudge {
 /** Nom d'un membre, sans ce qui ne se voit pas : casse, espaces, composition des accents. */
 export const memberNameKey = (name: string): string => name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('fr');
 
-/**
- * Effacer un projet efface aussi sa trace dans le Journal des autres projets. Hors du responsable, cet effacement reste sur l'ordinateur : il ne
- * part pas, et le reste du geste se juge sans lui.
- */
-export function withoutLocalErasures(lot: JudgedLot, author: LotAuthor): JudgedLot {
-  if (lot.scope.kind !== 'project' || author.projects.get(projectKey(lot.scope))?.owner || lot.rows.some((r) => r.table === 'trash_purges')) return lot;
-  return { scope: lot.scope, rows: lot.rows.filter((r) => !(r.table === 'events' && r.kind === 'update' && isPurgedToken(valueOf(r, 'data') ?? null))) };
-}
-
-/** Jeton laissé à la place du contenu d'un événement effacé (`PurgedEventData`). */
-function isPurgedToken(value: TeamValue): boolean {
-  if (typeof value !== 'string' || value.length > 200) return false;
-  try {
-    const data = JSON.parse(value) as Record<string, unknown> | null;
-    return typeof data === 'object' && data !== null && Object.keys(data).length === 1 && typeof data.purged === 'string';
-  } catch {
-    return false;
-  }
-}
-
 /* ------------------------------------------------------------------ Portée de l'équipe */
 
 /** Peut tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur tous les éléments d'un projet. */
 export const keepsPeople = (author: LotAuthor): boolean =>
   author.admin || [...author.projects.values()].some((p) => p.owner || ELEMENT_RUBRICS.every((r) => teamProfileRight(p.cells, r) !== 'read'));
 
-const ownsProject = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner);
+/** Fait entrer dans l'équipe une méthode ou un modèle dont un de ses projets se sert. */
+const contributes = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner || editsSomething(p));
 
 function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
@@ -489,9 +447,9 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     case 'admin':
       return { code: 'admin' };
     case 'add':
-      return row.kind === 'insert' && ownsProject(author) ? null : { code: 'admin' };
+      return contributes(author) && !isGone(row) && !row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column)) ? null : { code: 'admin' };
     case 'people': {
-      const own = rule.ownName !== undefined && lot.birth(row.table, rule.key, row.key, rule.ownName) === author.name && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
+      const own = rule.ownName !== undefined && memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName))) === memberNameKey(author.name) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
       if (own) return null;
       if (isGone(row)) return { code: 'admin' };
       return keepsPeople(author) ? null : { code: 'people' };
