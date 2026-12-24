@@ -63,7 +63,7 @@ describe('T11c — la répétition', () => {
     await expect(w.save({ column: otherCol!.id })).rejects.toThrow(/colonne choisie n’existe pas/);
     await expect(w.save({ every: 0 })).rejects.toThrow();
     await expect(w.save({ every: 366 })).rejects.toThrow();
-    await expect(w.save({ unit: 'year' as never })).rejects.toThrow();
+    await expect(w.save({ unit: 'quarter' as never })).rejects.toThrow();
     await expect(w.save({ firstOn: '2026-02-31' })).rejects.toThrow();
     await expect(w.save({ dueOffset: 400 })).rejects.toThrow();
     await expect(w.save({ viewKey: 'inconnue' })).rejects.toThrow(/tableau n’existe pas/);
