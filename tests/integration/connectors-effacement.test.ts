@@ -80,6 +80,12 @@ describe('projet effacé définitivement', () => {
     };
     await eraseProject(mine);
     expect(store.keys()).toHaveLength(3);
+    // Coffre hors service : rien n'est retiré, rien n'est oublié non plus.
+    store.delete = () => false;
+    store.available = () => false;
+    await action(other, 'Entre-temps');
+    expect(db().all('SELECT * FROM connector_secrets_to_forget').length).toBeGreaterThan(0);
+    store.available = () => true;
     expect(JSON.stringify(db().all('SELECT * FROM connector_secrets_to_forget'))).not.toMatch(/mot-de-passe/);
     store.delete = remove;
     await action(other, 'Suite');
@@ -101,6 +107,22 @@ describe('projet effacé définitivement', () => {
 });
 
 describe('élément effacé définitivement', () => {
+  it('l’historique d’un tableur ne garde plus sa ligne ; celles des autres restent', async () => {
+    const projectId = await newProject('builtin.simple');
+    const gone = await action(projectId, 'Titre à oublier');
+    await action(projectId, 'Titre gardé');
+    const c = await app.call('connectors.create', {
+      projectId, kind: 'spreadsheet', label: 'Suivi', filePath: join(env.root, 'suivi.csv'),
+      spreadsheet: { typeKey: 'action', idColumn: 'Identifiant', fields: [{ target: 'title', column: 'Titre', master: 'project' }] },
+    } as never) as { id: string };
+    await app.call('connectors.apply', { id: c.id, fingerprint: (await app.call('connectors.analyse', { id: c.id })).fingerprint });
+    const details = () => JSON.stringify(db().all('SELECT details FROM connector_syncs'));
+    expect(details()).toContain('Titre à oublier');
+    await eraseItem(projectId, gone.id);
+    expect(details()).not.toContain('Titre à oublier');
+    expect(details()).toContain('Titre gardé');
+  });
+
   it('son événement est toujours proposé au retrait, sans que rien de l’élément soit gardé', async () => {
     const projectId = await newProject('builtin.simple');
     const x = await action(projectId, 'Relire le cahier');
