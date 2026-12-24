@@ -207,15 +207,15 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
       'Ordre du jour copié : collez-le dans votre message',
     );
   const remove = async (p: AgendaPoint) => {
-    // Lus au moment du geste : la note privée n'est pas dans la réunion, et des notes tapées en séance sans être enregistrées ne
-    // sont que dans leur copie de secours. Lecture impossible : l'erreur est dite, rien n'est retiré.
-    const read = await run(async () => ({ priv: await call('meetings.privateNotes', { meetingId }), copy: await readRecoveryCopy(`notes:${p.id}`) }));
+    // Lus au moment du geste : la note privée n'est pas dans la réunion, et des notes (privées ou non) tapées en séance sans être
+    // enregistrées ne sont que dans leur copie de secours. Lecture impossible : l'erreur est dite, rien n'est retiré.
+    const read = await run(async () => ({ priv: await call('meetings.privateNotes', { meetingId }), copy: await readRecoveryCopy(`notes:${p.id}`), privCopy: await readRecoveryCopy(`private:${p.id}`) }));
     if (!read) return;
     const loss = pointLossWords({
       title: p.title,
       notes: p.notes,
       unsaved: read.copy?.value ?? '',
-      privateNote: privateTextOf(read.priv, p.id),
+      privateNote: `${privateTextOf(read.priv, p.id)}${read.privCopy?.value ?? ''}`,
       proposals: detail.proposals.filter((x) => x.agendaId === p.id).length,
     });
     if (loss && !(await askConfirm({ title: 'Retirer ce point ?', message: loss, confirmLabel: 'Retirer le point', cancelLabel: 'Garder le point' }))) return;

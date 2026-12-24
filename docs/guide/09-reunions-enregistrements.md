@@ -175,9 +175,9 @@ Onglet **Tenue** de la réunion :
   (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
   jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le
   Journal, la recherche ni une demande à l’IA ; elle n’a pas de bouton **Proposer…**. Elle est relue à la réouverture
-  et gardée par la sauvegarde complète de ce poste. Exception à la reprise d’une saisie décrite plus bas : une note privée
-  **non enregistrée** n’est gardée nulle part et se perd si l’application se ferme ; enregistrez-la. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
-  fait le compte rendu : ne confondez pas les deux zones. 
+  et gardée par la sauvegarde complète de ce poste. Une note privée pas encore enregistrée est retrouvée comme les autres
+  saisies (plus bas) ; elle aussi reste sur ce poste. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
+  fait le compte rendu : ne confondez pas les deux zones.
 - **Pièces jointes** : indiquez le **Chemin du fichier à joindre**, puis **Joindre**. Le fichier est copié dans
   l’Espace de travail. Un fichier introuvable est signalé (« Fichier introuvable ou illisible. »).
 - Si l’application se ferme avant l’enregistrement d’une saisie, elle la retrouve au retour : « Saisie non enregistrée
