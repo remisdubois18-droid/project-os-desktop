@@ -33,7 +33,7 @@ export type TaskUndo =
   | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string; /** Champs changés par le passage (D-596) : réponses, mises à jour automatiques, choix dépendants vidés. */ values?: { before: FieldValues; after: FieldValues } }[] }
   | { kind: 'parent'; rows: { id: string; ref: string; before: string | null; after: string | null }[] }
   | { kind: 'deleted'; rows: { id: string; ref: string }[] }
-  | { kind: 'label'; projectId: string; labelId: string; ids: string[]; attached: boolean };
+  | { kind: 'label'; projectId: string; labelId: string; rows: { id: string; ref: string }[]; attached: boolean };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const pick = (item: Item, keys: readonly string[]): FieldValues => Object.fromEntries(keys.map((k) => [k, item.fields[k] ?? null]));
@@ -255,25 +255,33 @@ export async function setLabel(call: CallFn, projectId: string, labelId: string,
 export const typeHasField = (def: MethodDefinition, item: Item, key: string): boolean => !!findType(def, item.typeKey)?.fields.some((f) => f.key === key && !f.formula);
 
 /** Éléments qu'un geste défait toucherait. */
-export const undoneIds = (undo: TaskUndo): string[] => (undo.kind === 'label' ? undo.ids : undo.rows.map((r) => r.id));
+export const undoneIds = (undo: TaskUndo): string[] => undo.rows.map((r) => r.id);
 
 /** Défait un geste, dans un lot. Rend ce qui n'a pas pu l'être, avec la raison. */
 export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promise<{ restored: number; skipped: Skipped[]; restoredIds: string[] }> {
   return atomic(async (call) => {
-    if (undo.kind === 'label') {
-      const ids = await setLabel(call, undo.projectId, undo.labelId, undo.ids, !undo.attached);
-      return { restored: ids.length, skipped: [], restoredIds: ids };
-    }
-    const restoredIds: string[] = [];
     const skipped: Skipped[] = [];
-    // À rebours : un parent déplacé puis son enfant se défont dans l'autre sens.
-    for (const row of [...undo.rows].reverse()) {
-      const keep = (why: string) => void skipped.push({ ref: row.ref, why });
-      // Effacé pour de bon entre-temps (corbeille vidée) : dit, et les autres sont rendus.
-      const item = await call('items.get', { id: row.id }).catch((e: unknown) => {
+    // Effacé pour de bon entre-temps (corbeille vidée) : dit, et les autres sont rendus.
+    const read = (id: string) =>
+      call('items.get', { id }).catch((e: unknown) => {
         if ((e as { code?: string }).code !== 'NOT_FOUND') throw e;
         return null;
       });
+    if (undo.kind === 'label') {
+      const left: string[] = [];
+      for (const { id, ref } of undo.rows) {
+        const item = await read(id);
+        if (item && !item.deletedAt) left.push(id);
+        else skipped.push({ ref, why: item ? IN_BIN : ERASED });
+      }
+      const ids = await setLabel(call, undo.projectId, undo.labelId, left, !undo.attached);
+      return { restored: ids.length, skipped, restoredIds: ids };
+    }
+    const restoredIds: string[] = [];
+    // À rebours : un parent déplacé puis son enfant se défont dans l'autre sens.
+    for (const row of [...undo.rows].reverse()) {
+      const keep = (why: string) => void skipped.push({ ref: row.ref, why });
+      const item = await read(row.id);
       if (!item) {
         keep(ERASED);
         continue;
