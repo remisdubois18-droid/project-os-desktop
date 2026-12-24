@@ -41,7 +41,7 @@ Inviter est réservé aux **administrateurs** de l’équipe.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés. La
    fenêtre du code se ferme seule quand la demande arrive. Comparez les mots de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
 
-Si un code attend déjà cette personne, Project OS demande s’il faut le remplacer. L’ancien ne sert alors plus.
+Si un code fait sur cet ordinateur attend déjà cette personne, Project OS demande s’il faut le remplacer. L’ancien ne sert alors plus.
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
@@ -134,7 +134,8 @@ personne n’est sur la fiche : la personne a pu masquer sa présence, ou travai
 ## Quand deux personnes changent la même chose
 
 L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule. Rien n’y est perdu, et rien ne s’y règle sans vous.
-Le nombre dans l’onglet compte seulement ce que vous pouvez régler. **Pour information** range le reste : ce qui est à lire. Les désaccords d’une
+Le nombre dans l’onglet compte ce que vous pouvez régler ou ranger. **Pour information** réunit ce qui est seulement à lire. Un choix qui
+attend une autre personne est montré à part, sans être compté. Les désaccords d’une
 même fiche sont réunis.
 
 - **Deux valeurs pour la même chose** : la plus récente s’affiche, l’autre est gardée à côté. **Garder** confirme la première,

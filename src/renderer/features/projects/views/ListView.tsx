@@ -14,7 +14,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { availableColumns, groupList, weekEndOf, type ListGroup } from '../../../../core/domain/list-display';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { itemWritable, typesWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
@@ -151,8 +151,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   /** Groupe où l'on ajoute ; `''` : la liste entière. */
   const [adding, setAdding] = useState<string | null>(null);
 
-  // Gestes sur les lignes : seulement dans un projet modifiable.
-  const writable = projectWritable(ctx.project);
+  // Gestes sur les lignes : seulement si la personne peut en modifier.
+  const writable = typesWritable(ctx.project, def, types.map((t) => t.key));
   const tasks = useTaskGestures(ctx.project.id, def);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const lastPicked = useRef<string | null>(null);
@@ -245,7 +245,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {computed.error && <ErrorBanner error={computed.error} />}
-      {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} onClear={() => setPicked(new Set())} />}
+      {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} canDelete={chosenRows.every((i) => itemWritable(ctx.project, def, i.typeKey, 'delete'))} onClear={() => setPicked(new Set())} />}
       {tasks.dialog}
       {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
@@ -258,7 +258,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
             <EmptyState title={FILTER_EMPTY_LIST}>Le bouton « Effacer » les rend tous.</EmptyState>
           ) : (
           <EmptyState title="Aucun élément à afficher">
-            Utilisez le bouton « + {types[0]?.label ?? 'Élément'} » pour commencer.
+            {canAdd || !ctx.project.teamRights ? `Utilisez le bouton « + ${types[0]?.label ?? 'Élément'} » pour commencer.` : 'Rien ici pour l’instant.'}
           </EmptyState>
           )
         )
@@ -316,7 +316,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     cells={Object.fromEntries(columns.filter((c) => isModuleColumn(c)).map((c) => [c, cells?.[c]?.[i.id]]))}
                     lateColumn={late.has(i.id) ? lateColumn : null}
                     labels={showLabels ? labels.labelsOf(i.id) : null}
-                    writable={writable}
+                    writable={writable && itemWritable(ctx.project, def, i.typeKey)}
                     selected={picked.has(i.id)}
                     editing={editing?.row === `${g.key} ${i.id}` ? editing.column : null}
                     onOpen={gestures.open}

@@ -55,14 +55,14 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
   it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui couvre les éléments du Planning = actif', () => {
     const verdicts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'timeline').map((v) => columnsSource(m, v)).map((r) => (r.ok ? 'ok' : r.reason))]));
     for (const key of ['pret.agile', 'pret.cycle_v', 'pret.hybride', 'pret.iterations_courtes', 'pret.services']) expect(verdicts[key], key).toEqual(['several']);
-    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'none'), key).toBe(true);
+    for (const key of ['pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok' || v === 'mixed'), key).toBe(true);
   });
   it('mode mixte ou projet sans tableau : inactif', () => {
     const m = structuredClone(methods.find((x) => x.key === 'pret.flux')!);
     const kanban = m.views.find((v) => v.kind === 'kanban')!;
     expect(columnsSource(m, { typeKeys: kanban.typeKeys })).toMatchObject({ ok: true });
     expect(columnsSource({ ...m, views: m.views.filter((v) => v.kind !== 'kanban') }, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
-    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'none' });
+    expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'mixed' });
   });
 });
 

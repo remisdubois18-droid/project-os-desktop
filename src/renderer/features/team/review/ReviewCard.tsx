@@ -134,7 +134,7 @@ export function ReviewCard({ entries, runner, inItem = false, locked = false }: 
   const said = several && entries.every((e) => e.message === first.message) ? first.message : null;
   const latest = entries.reduce((a, e) => (e.at > a ? e.at : a), '');
   // Un avis sur le projet lui-même porte déjà son nom.
-  const place = first.projectName !== null && first.subject.includes(first.projectName) ? null : first.projectName;
+  const place = first.projectName !== null && (first.subject === first.projectName || first.subject.includes(`« ${first.projectName} »`)) ? null : first.projectName;
   const title = inItem ? (several ? null : first.field) : first.subject;
   return (
     <article className="card team-review-card" aria-label={inItem ? (first.field ?? first.subject) : first.subject}>

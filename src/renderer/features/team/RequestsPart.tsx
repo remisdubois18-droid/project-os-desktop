@@ -52,6 +52,7 @@ function Actions({ team, request: r, first, runner }: { team: TeamActiveView; re
 export function RequestsPart({ team }: { team: TeamActiveView }) {
   const runner = useTeamRunner();
   const { requests } = team;
+  const one = requests.length === 1 ? requests[0]! : null;
   const from = (r: TeamRequestView) => `Depuis « ${r.deviceLabel} », ${agoText(r.askedAt)}.`;
   return (
     <>
@@ -62,41 +63,26 @@ export function RequestsPart({ team }: { team: TeamActiveView }) {
       <ErrorBanner error={runner.error} />
       {requests.length > 0 && (
         <section className="team-requests" aria-label="Demandes d’entrée">
-          {requests.length === 1 ? (
-            requests.map((r) => (
-              <article key={r.id} className="card team-request" data-request={r.name}>
-                <div>
-                  <h2>{requestTitle(team, r)}</h2>
-                  <p className="muted small">
-                    {from(r)} {isMine(team, r) ? COMPARE_MINE : COMPARE}
-                  </p>
-                </div>
-                <ControlWord word={r.controlWord} />
-                <Actions team={team} request={r} first runner={runner} />
-              </article>
-            ))
-          ) : (
-            // Plusieurs : une seule carte, la consigne une fois, une ligne par demande ; les onglets restent visibles.
-            <article className="card team-request-many">
-              <h2>{requests.length} demandes d’entrée</h2>
-              {requests.some((r) => !isMine(team, r)) && <p className="muted small">Appelez chaque personne et comparez ces mots avec elle.</p>}
-              <ul className="team-list">
-                {requests.map((r, i) => (
-                  <li key={r.id} className="team-row" data-request={r.name}>
-                    <div className="team-row-main">
-                      <span className="team-row-title">{r.forMemberId === null ? r.name : requestTitle(team, r)}</span>
-                      <span className="muted small">
-                        {from(r)}
-                        {isMine(team, r) && ` ${COMPARE_MINE}`}
-                      </span>
-                    </div>
-                    <ControlWord word={r.controlWord} />
-                    <Actions team={team} request={r} first={i === 0} runner={runner} />
-                  </li>
-                ))}
-              </ul>
-            </article>
-          )}
+          {/* La même carte pour une ou plusieurs : une demande qui arrive ne déplace ni la place au clavier, ni les boutons des autres. */}
+          <article className={`card team-request-many${one ? ' is-one' : ''}`}>
+            <h2>{one ? requestTitle(team, one) : `${requests.length} demandes d’entrée`}</h2>
+            {requests.some((r) => !isMine(team, r)) && <p className="muted small">{one ? COMPARE : 'Appelez chaque personne et comparez ces mots avec elle.'}</p>}
+            <ul className="team-list">
+              {requests.map((r, i) => (
+                <li key={r.id} className="team-row" data-request={r.name}>
+                  <div className="team-row-main">
+                    {!one && <span className="team-row-title">{r.forMemberId === null ? r.name : requestTitle(team, r)}</span>}
+                    <span className="muted small">
+                      {from(r)}
+                      {isMine(team, r) && ` ${COMPARE_MINE}`}
+                    </span>
+                  </div>
+                  <ControlWord word={r.controlWord} />
+                  <Actions team={team} request={r} first={i === 0} runner={runner} />
+                </li>
+              ))}
+            </ul>
+          </article>
         </section>
       )}
     </>

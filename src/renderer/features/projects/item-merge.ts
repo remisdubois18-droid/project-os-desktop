@@ -60,11 +60,27 @@ export interface EditConflict {
 
 /** Valeur lisible dans un bandeau : « vide », ou entre guillemets, coupée au-delà de 80 signes (description longue). */
 const SHOWN_MAX = 80;
+const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 const shown = (s: string) => {
-  const t = s.replace(/\s+/g, ' ').trim();
+  const t = flat(s);
   if (t === '') return 'vide';
   return `« ${t.length > SHOWN_MAX ? `${t.slice(0, SHOWN_MAX - 1)}…` : t} »`;
 };
+
+/** Deux longs textes qui commencent pareil : chacun se montre à partir d'un mot avant leur première différence, sinon ils se liraient identiques. */
+const BEFORE = 20;
+function fromDifference(a: string, b: string): [string, string] {
+  const [x, y] = [flat(a), flat(b)];
+  let same = 0;
+  while (same < x.length && x[same] === y[same]) same += 1;
+  if (Math.max(x.length, y.length) <= SHOWN_MAX || same <= BEFORE) return [shown(a), shown(b)];
+  const start = x.lastIndexOf(' ', same - BEFORE) + 1;
+  const cut = (t: string) => {
+    const rest = t.slice(start);
+    return `« ${start > 0 ? '…' : ''}${rest.length > SHOWN_MAX ? `${rest.slice(0, SHOWN_MAX - 1)}…` : rest} »`;
+  };
+  return [cut(x), cut(y)];
+}
 
 /** Valeur lisible d'un champ : « vide », « aucune étape », ou entre guillemets. */
 export function shownValue(type: ObjectTypeDef, key: ItemKey, value: FieldValue, phaseLabel: (key: string | null) => string): string {
@@ -83,7 +99,12 @@ export function inConflict(type: ObjectTypeDef, item: ItemContent, key: ItemKey,
 }
 
 export function conflictOf(type: ObjectTypeDef, item: ItemContent, key: ItemKey, mine: FieldValue, phaseLabel: (key: string | null) => string): EditConflict {
-  return { key, label: keyLabel(type, key), theirs: shownValue(type, key, savedValue(item, key), phaseLabel), mine: shownValue(type, key, mine, phaseLabel) };
+  const their = savedValue(item, key);
+  const label = keyLabel(type, key);
+  if (key === 'phase') return { key, label, theirs: shownValue(type, key, their, phaseLabel), mine: shownValue(type, key, mine, phaseLabel) };
+  const text = (v: FieldValue) => (key === 'title' ? String(v ?? '') : displayValue(defOf(type, key), v));
+  const [theirs, ours] = fromDifference(text(their), text(mine));
+  return { key, label, theirs, mine: ours };
 }
 
 export const CHANGED_ELSEWHERE_TITLE = 'Cet élément a été modifié ailleurs pendant votre saisie.';

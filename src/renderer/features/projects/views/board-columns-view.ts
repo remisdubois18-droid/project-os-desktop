@@ -40,7 +40,7 @@ export function columnsSource(def: MethodDefinition, view: Pick<ViewDef, 'typeKe
   if (boards.length === 0) return { ok: false, reason: 'none' };
   if (boards.length > 1) return { ok: false, reason: 'several' };
   const board = boards[0]!;
-  if (!view.typeKeys.every((k) => board.typeKeys.includes(k))) return { ok: false, reason: 'none' };
+  if (!view.typeKeys.every((k) => board.typeKeys.includes(k))) return { ok: false, reason: 'mixed' };
   return boardMode(def, board).mode === 'mixed' ? { ok: false, reason: 'mixed' } : { ok: true, view: board };
 }
 

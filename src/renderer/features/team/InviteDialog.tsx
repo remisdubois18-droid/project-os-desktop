@@ -29,9 +29,13 @@ function CodeStep({ invited, place, mine, asked, onClose }: { invited: Invited; 
     );
   // Le code a servi : la demande est sur la page, derrière cette fenêtre. La question « Avez-vous donné ce code ? » n'a plus d'objet.
   useEffect(() => {
-    if (!asked) return;
-    refuseOpenConfirms();
-    onClose();
+    if (!asked) return undefined;
+    // Hors du rendu en cours : la question ouverte se ferme aussi.
+    const timer = window.setTimeout(() => {
+      refuseOpenConfirms();
+      onClose();
+    });
+    return () => window.clearTimeout(timer);
   }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps -- une seule fois, à l'arrivée de la demande
   /** Échap, la croix ou un clic à côté : le code serait perdu sans avoir servi. */
   const leave = async () => {
@@ -88,6 +92,7 @@ function CodeStep({ invited, place, mine, asked, onClose }: { invited: Invited; 
 export function InviteDialog({ team, place, member, onClose }: { team: TeamActiveView; place: TeamExchangeView['place']; member: TeamMemberView | null; onClose: () => void }) {
   const id = useId();
   const runner = useTeamRunner();
+  const toast = useToast();
   const list = useQuery(() => call('people.list', undefined), []);
   usePeopleChanged(list.reload);
   const [name, setName] = useState('');
@@ -107,7 +112,8 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
   const wanted = (typing ?? name).trim();
   const inTeam = all.some((c) => c.off && c.name === wanted);
   const near = typing === null || !choices ? null : (closeChoice(wanted, choices) ?? aliasChoice(wanted, choices));
-  const ready = member !== null || (wanted !== '' && !inTeam && near === null);
+  const asking = member === null && wanted !== '' && team.requests.some((r) => r.forMemberId === null && r.name === wanted);
+  const ready = member !== null || (wanted !== '' && !inTeam && !asking && near === null);
   const waiting = team.invitations.filter((i) => (member ? i.forMemberId === member.id : i.forMemberId === null && i.name === wanted));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -124,11 +130,16 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
     }
     const done = await runner.run(async () => {
       if (typing !== null && !all.some((c) => c.name === wanted)) await addPerson(wanted);
-      for (const i of waiting) await call('team.cancelInvitation', { invitationId: i.id });
-      if (member) return call('team.invite', { who: { kind: 'member', memberId: member.id } });
       // Relue maintenant : la fiche vient peut-être d'être ajoutée depuis le champ.
-      const { people } = await call('people.list', undefined);
-      return call('team.invite', { who: { kind: 'new', name: wanted, personId: people.find((p) => p.name === wanted)?.id ?? null, admin } });
+      const people = member ? [] : (await call('people.list', undefined)).people;
+      const made = await call('team.invite', { who: member ? { kind: 'member', memberId: member.id } : { kind: 'new', name: wanted, personId: people.find((p) => p.name === wanted)?.id ?? null, admin } });
+      // Après le nouveau code : un refus ne laisse jamais sans code valable.
+      try {
+        for (const i of waiting) await call('team.cancelInvitation', { invitationId: i.id });
+      } catch {
+        toast.error('L’ancien code sert encore', ['Annulez l’ancienne invitation dans la liste des membres.']);
+      }
+      return made;
     });
     if (done) setInvited(done);
   };
@@ -153,7 +164,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
           <p>{member.me ? 'Votre autre ordinateur recevra' : 'Cet ordinateur recevra'} les mêmes projets, avec les mêmes droits.</p>
         ) : (
           <>
-            <FormField label="Personne" htmlFor={`${id}-person`} required error={inTeam ? IN_TEAM_HELP : undefined}>
+            <FormField label="Personne" htmlFor={`${id}-person`} required error={inTeam ? IN_TEAM_HELP : asking ? 'Cette personne demande déjà à entrer : répondez à sa demande, en haut de la page.' : undefined}>
               <PersonInput id={`${id}-person`} value={name} onChange={setName} onTyping={setTyping} startsAdding={choices?.every((c) => c.off) === true} emptyLabel="Choisir une personne" choices={choices} />
             </FormField>
             <label className="team-check">

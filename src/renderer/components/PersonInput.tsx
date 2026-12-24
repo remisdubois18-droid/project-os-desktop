@@ -102,7 +102,9 @@ export function PersonInput({
   const onAddKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      void confirmAdd();
+      if (!onTyping || exact) void confirmAdd();
+      // L'écran inscrit lui-même le nom : Entrée vaut son bouton ; un nom presque pareil attend d'abord un choix.
+      else if (!near && !alias) e.currentTarget.form?.requestSubmit();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();

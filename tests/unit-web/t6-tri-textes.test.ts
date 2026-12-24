@@ -29,7 +29,7 @@ describe('phrases du tri', () => {
   });
   it('le message du tri et de l’annulation', () => {
     expect(sort.sortedAnnouncement('À faire', 'title')).toBe('Colonne « À faire » triée par titre.');
-    expect(sort.sortBarText('À faire', 'title')).toBe('Colonne « À faire » triée par titre. Annuler');
+    expect(sort.sortBarText('À faire', 'title')).toBe('Colonne « À faire » triée par titre.');
     expect(sort.undoSortName('À faire')).toBe('Annuler le tri de la colonne « À faire »');
     expect(sort.undoDone('À faire', 0)).toBe('Ordre d’avant rétabli dans la colonne « À faire ».');
     expect(sort.undoDone('À faire', 1)).toBe('Ordre d’avant rétabli dans la colonne « À faire ». 1 carte n’est plus dans la colonne : elle n’a pas été remise.');

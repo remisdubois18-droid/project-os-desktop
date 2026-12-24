@@ -427,6 +427,7 @@ export function ProjectPage({
           </div>
           <div className="project-meta">
             <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
+            {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
             {phases.data && (
@@ -436,7 +437,7 @@ export function ProjectPage({
             )}
           </div>
         </div>
-        {!copy && projectWritable(project) && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
+        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
         {announcement}

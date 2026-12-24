@@ -17,7 +17,7 @@
 .team-control-word { font-size: var(--size-title); font-weight: var(--weight-strong); }
 .team-request-many { display: grid; gap: var(--space-2); margin: 0; }
 .team-request-many :is(h2, p) { margin: 0; }
-.team-request-many .team-control-word { font-size: var(--size-body); }
+.team-request-many:not(.is-one) .team-control-word { font-size: var(--size-body); }
 .team-joining { display: grid; justify-items: start; gap: var(--space-3); max-width: 640px; }
 .team-joining p { margin: 0; }
 
