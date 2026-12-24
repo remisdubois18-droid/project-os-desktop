@@ -30,7 +30,7 @@ import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import { plural } from '../../components/text';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { itemWritable } from '../../../core/domain/project-writable';
 import { useRunner } from '../../components/use-runner';
 
 /* ----------------------------------------------------------------------------------------------- Source (RD-3c) */
@@ -250,7 +250,7 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const { run, error, busy } = useRunner();
-  const writable = projectWritable(ctx.project);
+  const writable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
   const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
 
   const reject = async (e: FormEvent) => {
@@ -384,7 +384,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
   const [confirming, setConfirming] = useState(false);
   const [motif, setMotif] = useState('');
   const { run, error, busy } = useRunner();
-  const writable = projectWritable(ctx.project);
+  const writable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
   const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
   const nature = h ? ASSISTANT_NATURE_LABELS[h.nature] : (type?.label ?? p.targetTypeKey);
   const accept = async (note?: string) => {

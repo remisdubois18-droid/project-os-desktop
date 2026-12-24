@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
 import type { Item, Link, MilestoneDecision, Project } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../core/contracts/method';
-import { projectWritable } from '../../core/domain/project-writable';
+import { projectWritable, typesWritable } from '../../core/domain/project-writable';
 import { compareSemver } from '../../core/domain/semver';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import {
@@ -771,7 +771,7 @@ export interface ReserveFollowHook {
 export function useReserveFollow(q: {
   /** Absente (écran rendu sans méthode, par exemple un essai) : rien n'est proposé. */
   def: MethodDefinition | undefined;
-  project: Pick<Project, 'id' | 'status' | 'copy' | 'handedBack'>;
+  project: Pick<Project, 'id' | 'status' | 'copy' | 'handedBack' | 'teamRights'>;
   items: readonly Item[];
   openItem?: ((id: string) => void) | undefined;
 }): ReserveFollowHook {
@@ -781,7 +781,7 @@ export function useReserveFollow(q: {
   const [hint, setHint] = useState<string | null>(null);
   const hintToken = useRef(0);
   const types = useMemo(() => followTypes(p.def), [p.def]);
-  const writable = projectWritable(p.project);
+  const writable = types.ok ? typesWritable(p.project, p.def, types.actionTypes.map((t) => t.key)) : projectWritable(p.project);
   const summary = (d: MilestoneDecision, actionsOf?: (reserveId: string) => Item[]) => {
     if (d.kind !== FOLLOWED_KIND || !d.reserves?.trim() || !types.ok) return null;
     const followed = followedFrom(p.def, d, p.items);

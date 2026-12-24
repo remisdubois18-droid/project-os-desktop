@@ -16,6 +16,7 @@ import { MigrationPanel } from './MigrationPanel';
 import { ProjectTrashPanel } from './ProjectTrashPanel';
 import { projectSheetPanels } from '../registry';
 import { PanelBoundary } from './module-panel-list';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 /** Choix d'un champ « Référence à un élément » : éléments du projet du type visé, libellé « référence — titre » (comme ItemEditor). */
 export function projectReferenceOptions(items: ProjectContext['items'], refType: string | undefined) {
@@ -31,7 +32,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const readOnly = project.status !== 'active' || project.handedBack !== undefined;
+  const readOnly = !projectWritable(project, 'pilotage');
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
   // Contrôles de la fiche (FUN-N27) : aperçu immédiat, la partie locale reste l'autorité à l'enregistrement.
   const ruleCheck = readOnly ? { errors: [], warnings: [] } : evaluateProjectRules(method.definition, { name, fields });

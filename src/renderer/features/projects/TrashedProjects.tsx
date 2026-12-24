@@ -23,6 +23,7 @@ import {
   trashedProjects,
 } from './project-trash-model';
 import './project-trash.css';
+import { ownerNote, ownsProject } from '../../../core/domain/project-writable';
 
 /** Message à annoncer à l'arrivée sur la page « Projets » (après une suppression depuis la fiche) : lu une seule fois. */
 let pendingNotice = '';
@@ -85,12 +86,12 @@ export function TrashedProjectsTable({
                       le {formatDateTime(p.deletedAt ?? p.updatedAt)} par {p.updatedBy}
                     </td>
                     <td className="ptrash-action">
-                      <Button size="sm" aria-label={`Restaurer ${p.name}`} aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore(p)}>
+                      <Button size="sm" aria-label={`Restaurer ${p.name}`} aria-disabled={busy ? 'true' : undefined} disabled={!ownsProject(p)} title={ownerNote(p) ?? undefined} onClick={() => !busy && onRestore(p)}>
                         {busy ? 'Restauration…' : 'Restaurer'}
                       </Button>
                       {onPurge &&
                         (p.status === 'active' ? (
-                          <Button size="sm" variant="danger" aria-label={`Effacer définitivement ${p.name}`} disabled={busy} onClick={() => onPurge(p)}>
+                          <Button size="sm" variant="danger" aria-label={`Effacer définitivement ${p.name}`} disabled={busy || !ownsProject(p)} title={ownerNote(p) ?? undefined} onClick={() => onPurge(p)}>
                             {PURGE_PROJECT_BUTTON}
                           </Button>
                         ) : (

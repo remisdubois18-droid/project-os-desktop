@@ -797,7 +797,7 @@ export function prepareMeetingFromPoint(ctx: Pick<ProjectContext, 'showTab'>, re
 export function PrepareMeetingAction({ ctx, reportId, reportDate }: { ctx: ProjectContext; reportId: string; reportDate: string }) {
   // Méthode inconnue (contexte partiel) : aucun bouton plutôt qu'une supposition.
   const def = ctx.method?.definition;
-  if (!def || typesWithTrait(def, 'meeting').length === 0 || !projectWritable(ctx.project)) return null;
+  if (!def || typesWithTrait(def, 'meeting').length === 0 || !projectWritable(ctx.project, 'reunions')) return null;
   return (
     <Button size="sm" variant="ghost" onClick={() => prepareMeetingFromPoint(ctx, reportId)} aria-label={`Préparer la réunion de comité du point du ${formatDateFr(reportDate)}`}>
       Préparer la réunion de comité…

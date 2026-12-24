@@ -364,10 +364,8 @@ export class WorkspaceSession {
     try {
       this.db.commit();
     } catch (e) {
-      this.batchOpen = false;
-      this.pending = [];
-      this.batchCleanups = [];
-      this.endBatch(false);
+      // Base en échec, ou geste refusé dans un projet partagé (D-535) : tout est annulé, fichiers du lot compris.
+      this.abortBatch();
       throw e;
     }
     this.batchOpen = false;

@@ -14,8 +14,6 @@ type Fn = (method: string, params?: Record<string, unknown>) => unknown;
 let impl: Fn = () => null;
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async () => ({
-  // Le lot de l'écran, sans la partie locale : l'appel simulé tel quel.
-  withBatch: async (fn: (c: unknown) => Promise<unknown>) => fn((await import('../../src/renderer/api/client')).call),
   call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
     calls.push(method);
     return impl(method, params);

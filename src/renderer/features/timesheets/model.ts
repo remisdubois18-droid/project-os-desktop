@@ -157,8 +157,8 @@ export const FOOTER_WORDS = { planned: 'charge totale', actual: 'charge réalis�
 export const READ_ONLY_PROJECT = 'Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.';
 
 /** La grille offre-t-elle la saisie ? Seulement si le projet se modifie ; sinon lecture seule, et la raison à dire. */
-export function entryAccess(projectWritable: boolean): { editable: boolean; reason: string | null } {
-  return projectWritable ? { editable: true, reason: null } : { editable: false, reason: READ_ONLY_PROJECT };
+export function entryAccess(projectWritable: boolean, refused: string | null = null): { editable: boolean; reason: string | null } {
+  return projectWritable ? { editable: true, reason: null } : { editable: false, reason: refused ?? READ_ONLY_PROJECT };
 }
 
 /**

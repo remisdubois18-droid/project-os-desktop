@@ -42,6 +42,7 @@ import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import { IMAGE_ADDRESS, IMAGE_READ_ONLY, imageRefusal, isAddressTransfer, isWhiteboardImageTransfer, prepareWhiteboardImageFile, transferFile, type WhiteboardImageEngine, type WhiteboardTransfer } from './whiteboard-image-input';
 import { addElement, addImage, addStroke, cleanNoteText, defaultColorLabel, describeImage, eraseStroke, linkElements, moveElement, moveImage, newWhiteboardId, placeElement, placeImage, pushUndo, removeElement, removeImage, renameElement, resizeElement, resizeImage, setArrowLabel, setElementColor, setNoteItem, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
 import './whiteboard.css';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 const WhiteboardCanvas = lazy(() => import('../../components/diagram/whiteboard-canvas'));
 
@@ -147,7 +148,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   latest.current = model;
   const imageBusy = useRef(false);
 
-  const mayEdit = opened.mayWrite && ctx.project.status === 'active';
+  const mayEdit = opened.mayWrite && projectWritable(ctx.project, 'documents');
   const readOnly = !mayEdit || (older !== null && !older.restarted);
   const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);

@@ -29,7 +29,7 @@ import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { planningSpan } from '../../../../core/domain/workday-spans';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { typesWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -73,7 +73,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
-  const writableProject = projectWritable(ctx.project);
+  const writableProject = typesWritable(ctx.project, ctx.method.definition, view.typeKeys);
   const viewItems = useMemo(() => ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), [ctx.items, view.typeKeys]);
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
 

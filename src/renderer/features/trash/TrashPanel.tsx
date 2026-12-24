@@ -27,6 +27,8 @@ import {
   groupTrash,
   purgeConfirmMessage,
   restoreBlockedReason,
+  PURGE_RIGHT_NOTE,
+  TRASH_RIGHT_NOTE,
   trashEmptyText,
   trashSummary,
   type TrashGroup,
@@ -35,6 +37,8 @@ import {
 import './trash.css';
 import './trash-purge.css';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
+import { hasTeamRight } from '../../../core/domain/project-writable';
+import { ELEMENT_RUBRICS } from '../../../core/team/rights/rubrics';
 
 /** Tableau (présentation seule, rendu statique testé) : une table par projet, une ligne par élément supprimé. */
 export function TrashTable({
@@ -63,6 +67,9 @@ export function TrashTable({
   onEmpty?: ((group: TrashGroup) => void) | undefined;
 }) {
   const total = groups.reduce((n, g) => n + groupCount(g), 0);
+  /** Restaurer demande la Suppression sur une rubrique au moins ; effacer pour de bon, sur toutes (D-535). */
+  const mayRestore = (p: Project) => ELEMENT_RUBRICS.some((r) => hasTeamRight(p, r, 'delete'));
+  const mayPurge = (p: Project) => ELEMENT_RUBRICS.every((r) => hasTeamRight(p, r, 'delete'));
   return (
     <div className="trash" data-testid="trash">
       <p className="muted small trash-scope">{TRASH_SCOPE_NOTE}</p>
@@ -74,7 +81,8 @@ export function TrashTable({
             {trashSummary(total)}
           </p>
           {groups.map((g) => {
-            const blocked = restoreBlockedReason(g.project);
+            const blocked = restoreBlockedReason(g.project) ?? (mayRestore(g.project) ? null : TRASH_RIGHT_NOTE);
+            const purgeBlocked = blocked !== null || !mayPurge(g.project);
             const purgeButton = (target: TrashTarget, label: string) =>
               onPurge && (
                 <>
@@ -83,7 +91,8 @@ export function TrashTable({
                     type="button"
                     className="link-button trash-purge"
                     aria-label={`Supprimer définitivement ${label}`}
-                    disabled={blocked !== null || busyId !== null}
+                    disabled={purgeBlocked || busyId !== null}
+                    title={blocked === null && purgeBlocked ? PURGE_RIGHT_NOTE : undefined}
                     onClick={() => onPurge(target, label, g.project)}
                   >
                     Supprimer définitivement
@@ -95,7 +104,7 @@ export function TrashTable({
                 {scope === 'all' && <h3 className="trash-project">{g.project.name}</h3>}
                 {onEmpty && (
                   <div className="trash-empty-action">
-                    <Button variant="danger" size="sm" disabled={blocked !== null || busyId !== null} onClick={() => onEmpty(g)} aria-label={`Vider la corbeille du projet ${g.project.name}`}>
+                    <Button variant="danger" size="sm" disabled={purgeBlocked || busyId !== null} title={blocked === null && purgeBlocked ? PURGE_RIGHT_NOTE : undefined} onClick={() => onEmpty(g)} aria-label={`Vider la corbeille du projet ${g.project.name}`}>
                       Vider la corbeille
                     </Button>
                   </div>
