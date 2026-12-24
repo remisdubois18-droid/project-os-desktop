@@ -8,9 +8,11 @@ import { groupChoices, groupList } from '../../src/core/domain/list-display';
 import { searchFacts } from '../../src/core/domain/search-filters';
 import { dueDate, dueKey, isClosedItem, isFreeCard, isSetAside } from '../../src/core/domain/work-due';
 import { boardMethod_1_2_0 as board } from '../../src/core/methods/builtin/board-1.2.0';
+import { phasesMethod as phases } from '../../src/core/methods/builtin';
 import { simpleMethod_1_3_0 as simple } from '../../src/core/methods/builtin/simple-1.3.0';
 import { computeProjectRow } from '../../src/core/portfolio';
 import { proposalInstructions, readAskProposals } from '../../src/core/providers/ask-proposals';
+import { natureTypes, parseMeetingActions } from '../../src/core/providers/assistants';
 import { handoverPlan } from '../../src/core/resources/handover';
 import { rolePatch, shiftDue } from '../../src/renderer/features/projects/tasks/list-edit';
 
@@ -69,6 +71,14 @@ describe('automatismes', () => {
   it('créer une carte avec une échéance est accepté, comme l’écran le propose', () => {
     expect(flowProblem(creer, board)).toBeNull();
   });
+  it('jamais pour une facture ou une ligne budgétaire : leur date dit quand le fait a eu lieu', () => {
+    for (const typeKey of ['facture', 'ligne_budgetaire']) {
+      const type = phases.objectTypes.find((t) => t.key === typeKey)!;
+      expect(type.roles?.date, typeKey).toBeTruthy();
+      const spec = (days: number | null): FlowSpec => ({ typeKey: 'action', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey, title: 'Suite', days, samePerson: false, child: false }] });
+      expect([flowProblem(spec(7), phases), flowProblem(spec(null), phases)], typeKey).toEqual(['Le type d’élément à créer n’a pas d’échéance.', null]);
+    }
+  });
   it('« Donner une échéance de 7 jours » est proposé aussi pour un tableau libre', () => {
     expect(flowRecipes(board).find((r) => r.key === 'default-due')?.spec).toMatchObject({ only: [{ field: 'echeance' }], then: [{ kind: 'date', field: 'echeance', days: 7 }] });
   });
@@ -79,6 +89,16 @@ describe('assistant et passation', () => {
     expect(proposalInstructions(board, ['carte']).join('\n')).toContain('Types qui ont une échéance : Carte.');
     const read = readAskProposals(JSON.stringify({ reponse: 'Voici.', changements: [{ nature: 'creer', type: 'Carte', titre: 'Appeler', echeance: '2027-01-05', pourquoi: 'Demandé.' }] }), { method: board, entries: [] });
     expect(read).toMatchObject({ drafts: [{ kind: 'create', fields: { echeance: '2027-01-05' } }], dropped: 0 });
+  });
+  it('les actions tirées d’un texte gardent leur échéance dans une carte', () => {
+    const read = parseMeetingActions(JSON.stringify({ actions: [{ title: 'Appeler', due: '2027-01-05', assignee: 'Nadia Exemple' }] }), natureTypes(board, 'carte'))!;
+    expect(read.actions[0]!.fields).toEqual({ echeance: '2027-01-05', responsable: 'Nadia Exemple' });
+    expect(read.warnings).toEqual([]);
+  });
+  it('une décision tirée d’un texte ne prend pas une échéance pour sa date', () => {
+    const read = parseMeetingActions(JSON.stringify({ points: [{ point: null, propositions: [{ nature: 'decision', title: 'Retenir', due: '2027-01-05' }] }] }), natureTypes(simple, 'action'))!;
+    expect(read.actions[0]!.fields).toEqual({});
+    expect(read.warnings[0]).toMatch(/ne déclare pas de champ d’échéance/);
   });
   it('la passation dit l’échéance de la carte à reprendre', () => {
     const c = carte('c1', { echeance: '2026-12-21', responsable: 'Nadia Exemple' });

@@ -229,13 +229,15 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   choisit les colonnes et garde vos vues sous un nom.
 - Listes et exports : une colonne comme « Sprint » ou « Fournisseur » montre la référence et le titre de l’élément lié. Les grands
   nombres se lisent par milliers, et un montant porte sa devise.
+- Fiche, Journal et changement de version de la méthode : un élément lié est nommé par sa référence et son titre. Si un lien a changé
+  ailleurs pendant votre saisie, vous voyez lequel garder.
 - « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
   date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
   retards se reportent en une fois.
 - Tableau libre : une carte datée se retrouve dans « Mon travail », dans votre plan du jour et dans la recherche par échéance.
   Cochée « Terminé » ou archivée, elle n’est plus à faire, et son rappel de la veille s’arrête. Un automatisme peut la dater.
-  Une tâche reprise de Microsoft Planner y garde son échéance.
+  Une tâche reprise de Microsoft Planner, ou une action tirée d’un texte par un assistant, y garde son échéance.
 - Tableau libre : l’encart « Cartes » du tableau de bord laisse de côté les cartes terminées ou archivées. La page « Projets » dit
   combien le tableau a d’éléments, et un rapport n’écrit plus « 0 en retard » quand rien n’est suivi.
 - Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps

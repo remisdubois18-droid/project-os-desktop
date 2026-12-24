@@ -74,6 +74,13 @@ describe('automatismes', () => {
     await carte('Départ', null);
     expect((await app.call('items.list', { projectId })).find((i) => i.title === 'Suite')!.fields.echeance).toBe(addDays(today, 3));
   });
+  it('« créer un élément » : une décision reçoit la date avant laquelle décider, jamais celle où elle est prise', async () => {
+    const { app } = await monde();
+    const projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.phases' })).id;
+    await app.call('flow.save', { projectId, name: 'Suite', spec: { typeKey: 'action', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey: 'decision', title: 'Suite', days: 7, samePerson: false, child: false }] } });
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Départ', fields: {} });
+    expect((await app.call('items.list', { projectId, typeKeys: ['decision'] })).map((i) => [i.title, i.fields.date_decision ?? null, i.fields.date_limite])).toEqual([['Suite', null, expect.stringMatching(/^\d{4}-\d\d-\d\d$/)]]);
+  });
 });
 
 describe('recherche', () => {

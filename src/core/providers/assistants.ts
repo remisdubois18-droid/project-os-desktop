@@ -8,6 +8,7 @@
  * consignes ci-dessous, montrés avant l'envoi.
  */
 import { isIsoDate } from '../domain/dates';
+import { dueKey as dueKeyOf } from '../domain/work-due';
 import type { FieldValues, Proposal } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { resolveQualityConfig } from '../quality/config';
@@ -312,7 +313,10 @@ export function replacedDateKept(text: string): string | null {
 }
 
 /** Type de la méthode pour chaque nature (`null` : aucune, la proposition n'est pas créée). */
-export type NatureTypes = Record<AssistantNature, ObjectTypeDef | null>;
+export type NatureTypes = Record<AssistantNature, ObjectTypeDef | null> & {
+  /** Méthode de ces types : elle dit où chacun range son échéance (une carte de Tableau libre n'a pas de rôle « échéance »). */
+  method: MethodDefinition;
+};
 
 /**
  * Types de la méthode par nature : action et question → type choisi pour les actions (`actionTypeKey`) ; décision → premier
@@ -323,6 +327,7 @@ export function natureTypes(def: MethodDefinition, actionTypeKey: string): Natur
   const action = def.objectTypes.find((t) => t.key === actionTypeKey) ?? null;
   const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
   return {
+    method: def,
     action,
     decision: def.objectTypes.find((t) => t.traits.includes('decision')) ?? null,
     reserve: (reserveKey ? def.objectTypes.find((t) => t.key === reserveKey && !t.traits.includes('meeting')) : undefined) ?? null,
@@ -449,7 +454,7 @@ function rawFromPoints(points: unknown): RawProposal[] | null {
 /**
  * Propositions tirées de la réponse : format par points (`{"points":[…]}`, RD-3b), ou ancien format `{"actions":[…]}` (toutes
  * des actions, sans point). Pour chaque élément : type de la méthode selon sa nature (`types`, ou un seul type pour toutes les
- * natures) ; échéance (rôle `due`, champ date) et responsable (rôle `assignee`, champ texte ou personne) seulement si ce type
+ * natures) ; échéance (champ date que désigne `work-due.ts`) et responsable (rôle `assignee`, champ texte ou personne) seulement si ce type
  * les déclare et si la valeur est valide ; « à confirmer » par les règles locales (`undecidedReason`, sur la citation et le
  * titre), par la nature question ou par l'assistant. `null` si la réponse n'est pas exploitable (rien n'est lu).
  */
@@ -490,7 +495,8 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
       warn(`Élément ${i + 1} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`, { code: 'plafond-propositions', part, item: i + 1 });
       return;
     }
-    const dueField = type.roles?.due ? type.fields.find((f) => f.key === type.roles!.due && f.type === 'date') : undefined;
+    const dueKey = 'fields' in types ? type.roles?.due : dueKeyOf(types.method, type.key);
+    const dueField = dueKey ? type.fields.find((f) => f.key === dueKey && f.type === 'date') : undefined;
     const assigneeField = type.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee && (f.type === 'text' || f.type === 'person')) : undefined;
     const fields: FieldValues = {};
     const due = str(e.due, 10);

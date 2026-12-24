@@ -6,7 +6,7 @@
  */
 import type { FieldValue, Item } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
-import { displayValue, normalizeFieldValue } from '../../../core/domain/fields';
+import { displayValue, normalizeFieldValue, type ItemNames } from '../../../core/domain/fields';
 
 /** Champ d'une fiche : `title`, `phase` ou `fields.<clé>` (mêmes chemins que les anomalies de la partie locale). */
 export type ItemKey = string;
@@ -82,14 +82,14 @@ function fromDifference(a: string, b: string): [string, string] {
   return [cut(x), cut(y)];
 }
 
-/** Valeur lisible d'un champ : « vide », « aucune étape », ou entre guillemets. */
-export function shownValue(type: ObjectTypeDef, key: ItemKey, value: FieldValue, phaseLabel: (key: string | null) => string): string {
+/** Valeur lisible d'un champ : « vide », « aucune étape », ou entre guillemets. `names` : éléments du projet, pour nommer un élément lié. */
+export function shownValue(type: ObjectTypeDef, key: ItemKey, value: FieldValue, phaseLabel: (key: string | null) => string, names?: ItemNames): string {
   if (key === 'title') return shown(String(value ?? ''));
   if (key === 'phase') {
     const label = phaseLabel(typeof value === 'string' ? value : null);
     return label.trim() === '' ? 'aucune étape' : shown(label);
   }
-  return shown(displayValue(defOf(type, key), value));
+  return shown(displayValue(defOf(type, key), value, names));
 }
 
 /** Champ changé des deux côtés, avec deux valeurs différentes. */
@@ -98,11 +98,11 @@ export function inConflict(type: ObjectTypeDef, item: ItemContent, key: ItemKey,
   return !sameValue(type, key, base, theirs) && !sameValue(type, key, theirs, mine);
 }
 
-export function conflictOf(type: ObjectTypeDef, item: ItemContent, key: ItemKey, mine: FieldValue, phaseLabel: (key: string | null) => string): EditConflict {
+export function conflictOf(type: ObjectTypeDef, item: ItemContent, key: ItemKey, mine: FieldValue, phaseLabel: (key: string | null) => string, names?: ItemNames): EditConflict {
   const their = savedValue(item, key);
   const label = keyLabel(type, key);
   if (key === 'phase') return { key, label, theirs: shownValue(type, key, their, phaseLabel), mine: shownValue(type, key, mine, phaseLabel) };
-  const text = (v: FieldValue) => (key === 'title' ? String(v ?? '') : displayValue(defOf(type, key), v));
+  const text = (v: FieldValue) => (key === 'title' ? String(v ?? '') : displayValue(defOf(type, key), v, names));
   const [theirs, ours] = fromDifference(text(their), text(mine));
   return { key, label, theirs, mine: ours };
 }
