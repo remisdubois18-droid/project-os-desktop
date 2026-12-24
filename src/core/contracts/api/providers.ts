@@ -526,6 +526,11 @@ export interface AskPreview {
   projectId: string | null;
   /** Genres de données envoyés par cette demande. */
   dataKinds: AskDataKindEntry[];
+  /**
+   * Classes de données du réglage jointes à cette demande (clés seulement) ; `[]` : le minimum seul, ou assistant que le réglage ne
+   * concerne pas. Un changement redemande l'accord sur l'aperçu dans une conversation.
+   */
+  classes: DataClassKey[];
   /** Éléments envoyés, par type (ou par méthode pour l'Administration), avec leur nombre. */
   sent: { label: string; count: number }[];
   /**
@@ -628,6 +633,8 @@ export interface ProviderAnswer {
   question: string | null;
   answer: AskAnswer | null;
   warnings: string[];
+  /** Changements proposés avec cette réponse (D-324), à relire par `proposals.list` ; vide si la réponse est masquée. */
+  proposalIds: string[];
 }
 
 export interface TranscribeResult {

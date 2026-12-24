@@ -168,6 +168,7 @@ export class AskService {
       task: { key: p.task, label: askTask(p.task)!.label },
       projectId: projectIdOf(p),
       dataKinds: taskKinds.map((key) => ({ key, label: DATA_KIND_LABELS[key] })),
+      classes: DATA_CLASS_KEYS.filter((k) => context.classes?.includes(k)),
       sent: context.sent,
       notSent: context.notSent,
       // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps porte sur la conservation (« store: false », effet non vérifié ; étape 2).
