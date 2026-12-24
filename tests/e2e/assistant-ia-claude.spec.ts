@@ -145,6 +145,9 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     const tab = page.locator('[data-project-assistant]');
+    await expect(tab.locator('[data-turn]')).toHaveCount(2);
+    await expect(tab.getByLabel('Votre question')).toHaveValue('Et après ?');
+    await tab.getByRole('button', { name: 'Nouvelle conversation' }).click();
     await tab.getByLabel('Votre question').fill('Où en est-on ?');
     await tab.getByRole('button', { name: 'Envoyer', exact: true }).click();
     await tab.locator('[data-pending-preview]').getByRole('button', { name: 'Envoyer à Claude' }).click();
