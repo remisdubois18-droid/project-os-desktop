@@ -163,6 +163,31 @@ L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule
 
 Une fiche en désaccord le dit aussi, juste sous son statut. **C’est vu** ne range l’avis que sur cet ordinateur.
 
+## Les fichiers et les documents
+
+Les documents et les pièces jointes d’un projet partagé arrivent chez chaque personne qui y a accès. Un gros fichier arrive après le
+reste : en attendant, l’écran dit **fichier en chemin**.
+
+Si deux personnes modifient le même document en même temps, **les deux versions sont gardées**. La plus récente devient la version en
+cours. L’autre porte la mention **à part**, et la page du document propose :
+
+- **Comparer et fusionner**, pour un document Word ;
+- **Consulter**, pour les autres fichiers ;
+- **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe.
+
+## Supprimer un projet partagé
+
+Supprimer un projet partagé le retire **chez tout le monde**, comme toute autre modification. Seul un responsable du projet peut le faire. La
+fenêtre nomme les personnes concernées avant votre accord :
+
+- **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
+- **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
+
+**Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
+ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
+
+Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
+
 ## Quitter ou retirer
 
 Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
