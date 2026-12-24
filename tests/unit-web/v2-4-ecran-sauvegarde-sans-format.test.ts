@@ -6,6 +6,6 @@ describe('V2-4 : écran Sauvegarde, textes sans nom de format', () => {
   it('« chiffrée » et « chiffré » seuls ; jamais POSENC', () => {
     expect(page).not.toContain('POSENC');
     expect(page).toContain("' · chiffrée'");
-    expect(page).toContain("result.encrypted ? 'chiffré' : 'en clair (JSON non chiffré)'");
+    expect(page).toContain("result.encrypted ? 'fichier chiffré' : 'fichier lisible, non chiffré'");
   });
 });
