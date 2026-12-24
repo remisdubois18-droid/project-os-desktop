@@ -11,7 +11,7 @@ import { useQuery } from '../../../api/hooks';
 const listeners = new Set<() => void>();
 
 export function useMyDay() {
-  const q = useQuery<MyDay>(() => call('myday.get', undefined), [], (n) => n.some((x) => x.entityKind === 'item' || x.entityKind === 'project'), { everyMs: 500 });
+  const q = useQuery<MyDay>(() => call('myday.get', undefined), [], (n) => n.some((x) => x.entityKind === 'item' || x.entityKind === 'project' || x.entityKind === 'board'), { everyMs: 500 });
   const { reload } = q;
   useEffect(() => {
     listeners.add(reload);

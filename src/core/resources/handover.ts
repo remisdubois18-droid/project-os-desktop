@@ -23,7 +23,8 @@ import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
 import { personResolver, type PeopleDirectory } from '../people';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
-import { findType, roleDate, stateCategory } from '../domain/method-model';
+import { findType, stateCategory } from '../domain/method-model';
+import { dueDate } from '../domain/work-due';
 import { projectWritable } from '../domain/project-writable';
 import { plural } from '../domain/text';
 
@@ -47,7 +48,7 @@ export interface HandoverCandidate {
   rev: number;
   /** Clé du champ « responsable » (`roles.assignee`) : le seul champ réécrit. */
   field: string;
-  /** Échéance (rôle `due`), pour le message ; `null` sans date. */
+  /** Échéance, pour le message ; `null` sans date. */
   due: string | null;
 }
 
@@ -170,7 +171,7 @@ export function handoverPlan(person: string, projects: readonly HandoverProjectI
           title: item.title,
           rev: item.rev,
           field,
-          due: roleDate(findType(p.def, item.typeKey), item.fields, 'due'),
+          due: dueDate(p.def, item),
         });
         continue;
       }

@@ -7,7 +7,8 @@ import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { findType, stateCategory } from '../../../core/domain/method-model';
+import { dueDate, isClosedItem, isSetAside, type BoardMarks } from '../../../core/domain/work-due';
+import { boardMarks } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface TaskRow {
@@ -27,6 +28,12 @@ interface Target {
   kind: DayKind;
   id: string;
 }
+/** Projet actif d'un élément prévu, avec les repères de son tableau. */
+interface Home {
+  project: Project;
+  def: MethodDefinition;
+  marks: BoardMarks;
+}
 const DONE_KEPT = 50;
 const GONE = 'Cette tâche n’existe plus. Rechargez la page.';
 
@@ -41,7 +48,7 @@ export class MyDayService {
       ...this.s.db.all<TaskRow>('SELECT * FROM myday_tasks WHERE done_at IS NOT NULL ORDER BY done_at DESC, id LIMIT ?', DONE_KEPT),
     ];
     const known = new Set(rows.map((r) => r.id));
-    const projects = new Map<string, { project: Project; def: MethodDefinition } | null>();
+    const projects = new Map<string, Home | null>();
     const entries: DayEntry[] = [];
     for (const r of plan) {
       if (r.day === null) continue;
@@ -51,7 +58,9 @@ export class MyDayService {
         continue;
       }
       const item = this.plannedItem(r.ref_id, projects);
-      if (item) entries.push({ ...line, item });
+      // Une carte archivée quitte le plan ; restaurée, elle y revient.
+      const home = item && projects.get(item.projectId);
+      if (item && home && (item.closed || !isSetAside(home.def, { id: r.ref_id, typeKey: item.typeKey }, home.marks))) entries.push({ ...line, item });
     }
     return { entries, tasks: rows.map((r) => this.task(r, minutesOf.get(r.id) ?? null)), timer: this.timer() };
   }
@@ -162,19 +171,16 @@ export class MyDayService {
     return row && item ? { itemId: row.item_id, projectId: item.projectId, projectName: item.projectName, ref: item.ref, title: item.title, startedAt: row.started_at } : null;
   }
 
-  private plannedItem(id: string, projects: Map<string, { project: Project; def: MethodDefinition } | null>): PlannedItem | null {
+  private plannedItem(id: string, projects: Map<string, Home | null>): PlannedItem | null {
     const row = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', id);
     if (!row || row.deleted_at !== null) return null;
     if (!projects.has(row.project_id)) {
       const project = this.s.projects.get(row.project_id);
-      projects.set(row.project_id, project.status === 'active' && !project.deletedAt ? { project, def: this.s.projects.methodOf(project) } : null);
+      projects.set(row.project_id, project.status === 'active' && !project.deletedAt ? { project, def: this.s.projects.methodOf(project), marks: boardMarks(this.s, project) } : null);
     }
     const home = projects.get(row.project_id);
     if (!home) return null;
     const item = this.s.items.get(id);
-    const due = findType(home.def, item.typeKey)?.roles?.due;
-    const value = due ? item.fields[due] : null;
-    const category = stateCategory(home.def, item.typeKey, item.state);
     return {
       projectId: home.project.id,
       projectName: home.project.name,
@@ -182,8 +188,8 @@ export class MyDayService {
       ref: item.ref,
       title: item.title,
       typeKey: item.typeKey,
-      dueOn: typeof value === 'string' ? value : null,
-      closed: category === 'done' || category === 'cancelled',
+      dueOn: dueDate(home.def, item),
+      closed: isClosedItem(home.def, item, home.marks.done.has(id)),
     };
   }
 

@@ -362,6 +362,17 @@ describe('Planner', () => {
     expectNoTokenIn(JSON.stringify(again));
   });
 
+  it('tableau libre : la carte reprise garde l’échéance de la tâche', async () => {
+    plan();
+    const a = await connected();
+    const board = (await app.call('projects.create', { name: 'Idées', methodKey: 'builtin.board' })).id;
+    const input = { id: a.id, projectId: board, planId: 'plan-intranet' };
+    const preview = await app.call('connectors.m365PlannerPreview', input);
+    expect(preview.filled).toContain('Échéance');
+    const done = await app.call('connectors.m365PlannerImport', { ...input, taskIds: ['t-1'], fingerprint: preview.fingerprint, consent: true });
+    expect((await app.call('items.get', { id: done.created[0]!.itemId })).fields).toMatchObject({ echeance: '2026-12-22', debut: '2026-12-15' });
+  });
+
   it('deux reprises lancées ensemble : chaque tâche n’entre qu’une fois, et la reprise refusée n’ajoute rien (tout ou rien)', async () => {
     plan();
     const a = await connected();

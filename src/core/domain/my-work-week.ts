@@ -9,6 +9,7 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { viewCardEntries, type CockpitEntry } from './cockpit';
 import { findType, roleDate } from './method-model';
+import { dueDate, isFreeCard, isSetAside, type BoardMarks } from './work-due';
 
 /**
  * Éléments ouverts à échéance dans `[today, weekEnd]` (inclus), triés par échéance puis référence. `viewCardEntries` donne les
@@ -37,4 +38,17 @@ export function openWithDue(def: MethodDefinition, items: Item[]): CockpitEntry[
   const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due).map((t) => t.key);
   if (typeKeys.length === 0) return [];
   return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries;
+}
+
+/**
+ * Cartes ouvertes d'un tableau sans statuts, avec leur échéance (`null` sans date), par date puis référence. Elles entrent dans les listes de
+ * la personne ; les nombres du projet ne les comptent pas (D-69).
+ */
+export function openFreeCards(def: MethodDefinition, items: Item[], marks: BoardMarks): CockpitEntry[] {
+  const typeKeys = (def.objectTypes ?? []).filter((t) => isFreeCard(def, t.key)).map((t) => t.key);
+  const open = items.filter((i) => typeKeys.includes(i.typeKey) && !isSetAside(def, i, marks));
+  const due = new Map(open.map((i) => [i.id, dueDate(def, i)]));
+  return viewCardEntries(def, typeKeys, open, { limit: open.length })
+    .entries.map((e) => ({ ...e, date: due.get(e.id) ?? null }))
+    .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
 }

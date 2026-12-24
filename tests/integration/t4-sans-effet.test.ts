@@ -181,6 +181,10 @@ const READERS = [
   // BAO-22 (analyses, Pareto) : lecture seule `board.getArchive` par `call` (`loadArchivedIds`), pour écarter les cartes
   // archivées du comptage montré dans l'analyse ; aucune écriture de l'archive, aucun calcul du projet (cockpit, rappels, portefeuille).
   'src/renderer/features/analyses/data.ts',
+  // Échéance d'une carte d'un tableau libre (`core/domain/work-due.ts`) : une carte archivée n'attend plus rien de la personne
+  // (« Mon travail », plan du jour, rappel personnel, automatismes). Lecture seule ; jamais un nombre du projet.
+  'src/backend/workspace/board-marks.ts',
+  'src/renderer/features/my-work/data.ts',
 ];
 const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board\.archiveColumn|board\.restoreColumn|board\.archiveColumnCards|board\.moveAllCards|board\.setIntakeColumn|board_archived_cards|board_archived_columns|board_intake/;
 

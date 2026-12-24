@@ -11,7 +11,7 @@ vi.mock('../../src/renderer/features/projects/projectNavAdapter', () => ({
   useViewTableOptions: () => ({ options: { query: '', hideClosed: false, sort: { key: 'ref', dir: 1 } }, set: () => undefined, resetNote: null }),
 }));
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
-  useViewFilter: (_ctx: unknown, _types: unknown, rows: unknown[]) => ({ kept: rows, active: false, allowed: [], viewEmpties: () => false, archived: 0, labels: { state: null }, frameProps: {}, barProps: {} }),
+  useViewFilter: (_ctx: unknown, _types: unknown, rows: unknown[]) => ({ kept: rows, active: false, allowed: [], viewEmpties: () => false, archived: 0, datePassed: new Set(), labels: { state: null }, frameProps: {}, barProps: {} }),
 }));
 vi.mock('../../src/renderer/features/projects/views/module-columns', () => ({ useModuleColumnValues: () => ({ data: undefined, error: null }), ModuleCellView: () => null }));
 vi.mock('../../src/renderer/features/projects/views/view-actions', () => ({ ViewActions: () => null }));
