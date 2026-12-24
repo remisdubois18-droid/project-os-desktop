@@ -37,6 +37,7 @@ import { roundAmount } from '../finance/format';
 import { findType, stateCategory } from '../domain/method-model';
 import { planningSpan } from '../domain/workday-spans';
 import { distributeLoadDetailed, isOverload, periodOf, workloadDateKeys, type ResourceDays } from '../finance/workload';
+import { constraintBreach, schedulingOf, type TaskConstraint } from '../domain/task-constraint';
 import { overloadReason, remainingText, type LevelExclusion, type LevelMargin } from './messages';
 
 export type { LevelExclusion, LevelMargin } from './messages';
@@ -63,6 +64,10 @@ export interface LevelTask {
   loadDates: boolean;
   /** Jours de la personne responsable ; `null` : ceux de l'équipe. */
   calendar: WorkCalendar | null;
+  /** Contrainte de date (D-555) : l'élément n'est jamais repoussé au-delà de ce qu'elle permet. */
+  constraint?: TaskConstraint | null;
+  /** Date limite (D-555) : comptée dans la marge. */
+  deadline?: string | null;
 }
 
 export interface LevelingInput {
@@ -164,6 +169,8 @@ export function levelTasksOf(
       parent: parents.has(i.id),
       loadDates: !k || (k.start === startKey && k.end === dueKey),
       calendar: calendarOf(i),
+      ...(i.constraintType ? { constraint: schedulingOf(i).constraint } : {}),
+      ...(i.deadline ? { deadline: i.deadline } : {}),
     };
   });
 }
@@ -270,7 +277,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
 
   // Marges du calcul (chemin critique, jours de la personne responsable) : ordre des candidats, la moins critique d'abord.
   const cpm = criticalPath({
-    tasks: [...taskById.values()].filter((t) => t.category !== 'cancelled').map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, calendar: t.calendar })),
+    tasks: [...taskById.values()].filter((t) => t.category !== 'cancelled').map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, calendar: t.calendar, deadline: t.deadline ?? null })),
     links: a.links,
     calendar: team,
   });
@@ -313,6 +320,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
     const start = shiftWorkdays(cal, cur.start, k);
     const end = shiftWorkdays(cal, cur.end, k);
     if (start === null || end === null) return 'stop';
+    if (constraintBreach(taskById.get(id)?.constraint ?? null, { start, end }) === 'late') return 'stop';
     const plan = planSuccessorShift({
       moved: { id, start, end },
       tasks: [...taskById.values()].map((t) => ({
@@ -322,6 +330,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
         milestone: t.milestone,
         category: t.category,
         calendar: t.calendar,
+        constraint: t.constraint ?? null,
       })),
       links: a.links,
       calendar: team,

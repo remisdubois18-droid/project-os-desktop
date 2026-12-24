@@ -123,6 +123,8 @@ BY_SERVICE.core!.push('items.setParent');
 
 // D-333 (ajout seul) : `items.setProgress` passe par `assertWritable` dans le service (`ItemService.setProgress`).
 BY_SERVICE.core!.push('items.setProgress');
+// D-555 (ajout seul) : `items.setScheduling` passe par `assertWritable` dans le service (`ItemService.setScheduling`).
+BY_SERVICE.core!.push('items.setScheduling');
 
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
