@@ -49,7 +49,7 @@ test('trier par échéance, par titre, par création ; annuler ; relancer retrou
   await expect(live(page)).toContainText('Colonne « À faire » triée par échéance.');
   await expect(bar(page)).toContainText('Colonne « À faire » triée par échéance. Annuler');
   await expect(colMenu(page, todo)).toBeFocused();
-  await shot(page, 't6-trier-message');
+  await shot(page, 't6-trier-message', { hideNotifications: false });
 
   // Annuler : l'ordre d'avant, message d'annonce ; le message du tri a disparu.
   await bar(page).getByTestId('kanban-sort-undo').click();

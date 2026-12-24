@@ -5,14 +5,17 @@
 import { revealCreated } from '../../components/reveal-created';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
-import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, ProjectTeamRights, TransitionOption } from '../../../core/contracts/entities';
+import { DEROGATE_BUTTON } from './status-texts';
+import { ItemTransitionForm } from './ItemTransitionForm';
+import type { FieldValue, FieldValues, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, ProjectTeamRights, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { fieldHint } from '../../../core/domain/sample-options';
 import { applyFormulas } from '../../../core/domain/expressions';
+import { clearDependents } from '../../../core/domain/field-rules';
+import { useShownFields } from '../../components/use-shown-fields';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
 import { failureCauseText } from '../../../core/connectors/failure-cause';
@@ -298,7 +301,6 @@ export function ItemEditor({
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingTransition, setPendingTransition] = useState<{ option: TransitionOption; derogation: boolean } | null>(null);
-  const [comment, setComment] = useState('');
 
   const initialValues = useMemo<Record<string, FieldValue>>(() => {
     if (item) return item.fields;
@@ -314,11 +316,14 @@ export function ItemEditor({
   /** Frappes de la personne : un refus qui revient après une nouvelle frappe ne déplace pas le curseur. */
   const strokes = useRef(0);
   const change = (key: ItemKey, value: FieldValue, def: FieldDef | null = null) => {
+    // Liste dont d'autres dépendent (D-595) : leurs choix sans rapport partent dans le même geste, et reviennent avec lui.
+    const next = type && def?.options ? clearDependents(type.fields, currentValues, { ...currentValues, [def.key]: value }, new Set([def.key])) : currentValues;
+    const cleared = (type?.fields ?? []).filter((f) => f.optionsFrom && f.key !== def?.key && next[f.key] !== currentValues[f.key]).map((f): [ItemKey, FieldValue] => [`fields.${f.key}`, next[f.key] ?? null]);
     if (engine) {
       // Refus d'un geste précédent (statut, suppression) : lu, la personne a repris sa saisie.
       if (error) setError(null);
-      engine.edit(key, value, whenOf(key, def));
-    } else setDraft((d) => new Map(d).set(key, value));
+      engine.edit(key, value, whenOf(key, def), cleared);
+    } else setDraft((d) => new Map([...d, [key, value], ...cleared]));
   };
   const presetTitle = target.mode === 'create' ? (target.preset?.title ?? '') : '';
   const currentTitle = typed.has('title') ? String(typed.get('title') ?? '') : (item?.title ?? presetTitle);
@@ -327,7 +332,10 @@ export function ItemEditor({
     const merged = { ...initialValues, ...fieldEdits };
     return type ? applyFormulas(type.fields, merged, currentTitle) : merged;
   }, [type, fieldEdits, initialValues, currentTitle]);
-  const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: item?.state ?? workflow?.initial ?? null, fields: currentValues }) : { errors: [], warnings: [] };
+  const itemState = item?.state ?? workflow?.initial ?? null;
+  // Champs montrés et obligatoires dans la situation du moment (D-595).
+  const shown = useShownFields(type?.fields ?? [], currentValues, { title: currentTitle, state: itemState }, item?.id ?? `new:${typeKey}`);
+  const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: itemState, fields: currentValues }) : { errors: [], warnings: [] };
   // Fiche existante : une erreur se lit une fois le champ quitté, pas pendant la frappe (`auto.held`) ; s'y ajoute ce que l'élément
   // enregistré ne respecte déjà pas.
   const ruleErrors = item && type ? evaluateRules(type, { title: item.title, state: item.state, fields: item.fields }).errors : ruleCheck.errors;
@@ -492,11 +500,10 @@ export function ItemEditor({
     }
   };
 
-  const doTransition = async (opt: TransitionOption, withComment?: string, derogation = false) => {
+  const doTransition = async (opt: TransitionOption, answer?: { comment: string; fields: FieldValues | undefined }, derogation = false) => {
     if (!engine) return;
-    if ((opt.commentRequired || derogation) && withComment === undefined) {
+    if ((opt.commentRequired || derogation || opt.ask?.length) && !answer) {
       setPendingTransition({ option: opt, derogation });
-      setComment('');
       return;
     }
     setBusy(true);
@@ -508,8 +515,9 @@ export function ItemEditor({
           id: latest.id,
           rev: latest.rev,
           to: opt.to,
-          ...(withComment && !derogation ? { comment: withComment } : {}),
-          ...(withComment && derogation ? { derogation: { reason: withComment } } : {}),
+          ...(answer?.comment && !derogation ? { comment: answer.comment } : {}),
+          ...(answer?.comment && derogation ? { derogation: { reason: answer.comment } } : {}),
+          ...(answer?.fields ? { fields: answer.fields } : {}),
         }),
       );
       // ERG-19 : le message cite le titre, comme les autres.
@@ -604,12 +612,12 @@ export function ItemEditor({
   // NOV-10 point 3, ERG-03 (audit du 21/12) : champs « responsable » et « échéance » de la méthode (rôles), montrés sous le titre ;
   // les autres sections gardent leur ordre. Rien n'est masqué ni retiré.
   const leadKeys = [...new Set([type.roles?.assignee, type.roles?.due].filter((k): k is string => !!k))];
-  const leadFields = leadKeys.map((k) => type.fields.find((f) => f.key === k)).filter((f): f is NonNullable<typeof f> => !!f);
+  const leadFields = leadKeys.map((k) => shown.find((f) => f.key === k)).filter((f): f is NonNullable<typeof f> => !!f);
   const leadSet = new Set(leadFields.map((f) => f.key));
   // Frise (D-514) : une information courte est une case sous le statut ; un texte long vient après. Les sections nommées de la méthode
   // restent telles quelles.
   const isLong = (f: FieldDef) => f.type === 'longtext' || f.type === 'multienum';
-  const sections = formSections(type).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
+  const sections = formSections({ ...type, fields: shown }).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
   const tileFields = [...leadFields, ...sections.filter((section) => section.label === null).flatMap((section) => section.fields.filter((f) => !isLong(f)))];
   const restSections = sections
     .map((section) => (section.label === null ? { ...section, fields: section.fields.filter(isLong) } : section))
@@ -637,6 +645,7 @@ export function ItemEditor({
             id={`item-f-${f.key}`}
             value={currentValues[f.key]}
             onChange={(v) => change(`fields.${f.key}`, v, f)}
+            siblings={currentValues}
             referenceOptions={referenceOptions(f.refType)}
           />
         )}
@@ -800,31 +809,18 @@ export function ItemEditor({
                 )}
                 </div>
                 {pendingTransition && (
-                  <div className="comment-box">
-                    <FormField
-                      label={
-                        pendingTransition.derogation
-                          ? derogationLabel(pendingTransition.option.label)
-                          : commentLabel(pendingTransition.option.label)
-                      }
-                      htmlFor="transition-comment"
-                      required
-                      hint={pendingTransition.derogation ? DEROGATION_HINT : undefined}
-                    >
-                      <textarea id="transition-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-                    </FormField>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={!comment.trim() || busy}
-                      onClick={() => void doTransition(pendingTransition.option, comment.trim(), pendingTransition.derogation)}
-                    >
-                      {pendingTransition.derogation ? SUBMIT_DEROGATION : SUBMIT_COMMENT}
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setPendingTransition(null)}>
-                      Annuler
-                    </Button>
-                  </div>
+                  <ItemTransitionForm
+                    key={`${pendingTransition.option.to}:${pendingTransition.derogation}`}
+                    workflow={workflow}
+                    type={type}
+                    item={item}
+                    option={pendingTransition.option}
+                    derogation={pendingTransition.derogation}
+                    busy={busy}
+                    referenceOptions={referenceOptions}
+                    onSubmit={(text, answers, derogation) => void doTransition(pendingTransition.option, { comment: text, fields: answers }, derogation)}
+                    onCancel={() => setPendingTransition(null)}
+                  />
                 )}
                 {findState(workflow, item.state)?.blocked && <ItemBlockedBox item={item} events={history.data} />}
               </section>

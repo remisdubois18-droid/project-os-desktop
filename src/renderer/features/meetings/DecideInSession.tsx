@@ -8,6 +8,7 @@
  * reprend dans « Décisions et actions validées » (`decidedHere` du noyau). Rien n'est fait sans le clic de la personne. Les écritures
  * (date, champs exigés comme « Décideur », état, lien) forment un seul lot : un refus n'en laisse aucune (`decide-in-session.ts`).
  */
+import { changeField } from '../../../core/domain/field-rules';
 import { useState } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import type { FieldValue, FieldValues, Item } from '../../../core/contracts/entities';
@@ -81,7 +82,8 @@ function DecideDialog({ decision, meetingId, ctx, meetingDate, onClose, onDone }
   const [comment, setComment] = useState('');
   const { run, error, busy } = useRunner();
   const chosen = targets.find((t) => t.to === to) ?? targets[0];
-  const asked = chosen ? fieldsToAsk(def, decision, chosen.to, dateField?.key) : [];
+  const typeFields = findType(def, decision.typeKey)?.fields ?? [];
+  const asked = chosen ? fieldsToAsk(def, decision, chosen.to, dateField?.key, extra) : [];
   const values: FieldValues = { ...(dateField && date ? { [dateField.key]: date } : {}), ...Object.fromEntries(asked.filter((f) => !isEmpty(extra[f.key])).map((f) => [f.key, extra[f.key] ?? null])) };
   const remaining = chosen ? remainingReasons(def, decision, chosen.to, values) : [];
   // Refus que le dialogue ne peut pas lever (autre condition que les champs demandés) : la fiche est proposée.
@@ -148,7 +150,7 @@ function DecideDialog({ decision, meetingId, ctx, meetingDate, onClose, onDone }
       )}
       {asked.map((f) => (
         <FormField key={f.key} label={`${f.label} (exigé par la méthode)`} htmlFor={`decide-session-${f.key}`}>
-          <FieldInput def={f} id={`decide-session-${f.key}`} value={extra[f.key]} onChange={(v) => setExtra({ ...extra, [f.key]: v })} />
+          <FieldInput def={f} id={`decide-session-${f.key}`} value={extra[f.key]} siblings={{ ...decision.fields, ...extra }} onChange={(v) => setExtra(changeField(typeFields, extra, f.key, v))} />
         </FormField>
       ))}
       {commentRequired && (

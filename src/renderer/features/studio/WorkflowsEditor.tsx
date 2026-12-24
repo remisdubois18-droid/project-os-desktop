@@ -10,6 +10,7 @@ import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLi
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
 import { ConditionsEditor } from './ConditionsEditor';
+import { TransitionFieldsEditor } from './TransitionFieldsEditor';
 import { Fold, useFolds } from './Fold';
 import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
@@ -314,6 +315,7 @@ function TransitionCard({
         onChange={(conditions) => setConditions(joinLinked(conditions, splitLinked(t.conditions).linked))}
       />
       <LinkedConditionsEditor linked={splitLinked(t.conditions).linked} def={def} idBase={[...base]} onChange={(linked) => setConditions(joinLinked(splitLinked(t.conditions).others, linked))} />
+      <TransitionFieldsEditor t={t} fields={uniqueFields} idBase={[...base]} onChange={onChange} />
     </fieldset>
   );
 }
@@ -326,6 +328,8 @@ export function transitionLine(t: TransitionDef, workflow: WorkflowDef): { title
   const parts = [
     ...(t.label && t.label !== label(t.to) ? [`« ${t.label} »`] : []),
     ...(conditions > 0 ? [plural(conditions, 'condition', 'conditions')] : []),
+    ...(t.ask ? [plural(t.ask.length, 'champ demandé', 'champs demandés')] : []),
+    ...(t.set ? [plural(t.set.length, 'mise à jour', 'mises à jour')] : []),
     ...(t.commentRequired ? ['commentaire obligatoire'] : []),
     ...(t.derogable ? ['exception possible'] : []),
   ];
