@@ -2,6 +2,7 @@
  * Branche ensemble les lots du mode équipe sur un Espace de travail ouvert : registre des changements (D-532), membres et clés (D-533), dossier partagé
  * (D-534), droits (D-535). Aucune règle ici, seulement qui parle à qui, et quand les échanges commencent ou s'arrêtent.
  */
+import { NAME_MAX, NO_NAME } from '../../../core/domain/session-name';
 import { PosError } from '../../../core/contracts/errors';
 import { teamScopeKey } from '../../../core/contracts/team';
 import { TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
@@ -146,9 +147,16 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     const key = `${self.device_id} ${self.status} ${state} ${as ?? ''}`;
     if (!again && running === key && exchange().deviceId === self.device_id) return;
     running = key;
+    nameProfile();
     book.resume();
     // Sans ses clés, rien ne part ni n'arrive : une base venue d'un autre ordinateur n'écrit jamais dans le sous-dossier du premier.
     startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, as, ledger: book }, state === 'locked' ? LOCKED : state === 'unavailable' ? OUT_OF_SERVICE : reasonOf(() => membership.identity()));
+  };
+  /** Qui n'a jamais dit son nom signe « Utilisateur » : l'équipe, elle, le connaît. Un nom choisi, ou lu du compte, ne change pas. */
+  const nameProfile = (): void => {
+    if (ctx.app.profile().name !== NO_NAME || ctx.app.settings.get().profileNameLock !== null || membership.standing() !== 'in') return;
+    const name = membership.state()?.listMembers().find((m) => m.id === membership.self()!.member_id)?.name.slice(0, NAME_MAX);
+    if (name && name !== NO_NAME) ctx.app.updateProfile(name);
   };
   let running = '';
   let filesTimer: NodeJS.Timeout | undefined;
@@ -156,7 +164,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => cards.pass(),
+    settled: () => (cards.pass(), nameProfile()),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',

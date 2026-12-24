@@ -278,7 +278,8 @@ export class FolderTransport implements TeamTransport {
         /* injoignable : le prochain passage réussi préviendra */
       }
       if (stopped) return;
-      const news = now !== null && now !== before;
+      // Injoignable depuis ce coup d'œil : le passage qui suit dit la panne sans attendre son heure.
+      const news = now === null ? before !== null : now !== before;
       before = now;
       plan();
       if (news) onNews();

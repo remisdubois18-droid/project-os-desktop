@@ -38,6 +38,8 @@ export const BOOK_TIMES = { heldMs: 3_600_000, textsMs: 10 * 60_000, versionsMs:
 const TEXTS_REREAD = 5;
 /** Note où un ordinateur dépose ses versions de lots contestés (`shareVersions`). */
 const VERSIONS = 'versions';
+/** Note que laisse un ordinateur à une place où il ne passe plus (`leave`). */
+const ELSEWHERE = 'ailleurs';
 export const VERSIONS_LIMITS = { most: 50 };
 const VERSIONS_BYTES = 8 * 1024 * 1024;
 /** Lots ouverts par transaction. */
@@ -73,6 +75,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   private readonly placed = new Set<string>();
   /** Lots dont le contenu a été effacé pour de bon : aucune place ne peut les ravoir. */
   private readonly erased = new Set<string>();
+  /** Ordinateur qui a dit ne plus passer à cette place. */
+  private goneDevice: string | null = null;
   /** Au dernier passage, des envois d'autres ordinateurs manquaient à la place. */
   private isMissing = false;
   /** Portées où le dossier a, sous l'identité d'ici, des lots que cet ordinateur n'a pas faits : rien n'y part, le reste continue. */
@@ -1045,8 +1049,32 @@ export class TeamBook implements TeamLedger, TeamLog {
         found.push(...(await local(() => seals.flatMap((second) => this.proofWith(second)))));
       }
     }
+    await this.readLeft(transport, signal, local, there, { teamId, deviceId, devices, keys });
     this.versionsAt = performance.now();
     return found;
+  }
+
+  async leave(transport: TeamTransport, signal: AbortSignal): Promise<void> {
+    const [identity, key] = [this.identity(), this.isIn() ? this.currentTeamKey() : null];
+    if (!identity || !key) return;
+    const place = notePlace(identity.teamId, ELSEWHERE, identity.deviceId);
+    await transport.putBlob({ scope: TEAM, kind: 'file', name: contentName(place, key.key) }, closeContent(place, key.key, Buffer.from(ELSEWHERE)), signal);
+  }
+  gone(): string | null {
+    const state = this.membership.state();
+    const owner = this.goneDevice === null ? undefined : state?.listComputers().find((d) => !d.removed && d.device.id === this.goneDevice);
+    return owner ? (state!.listMembers().find((m) => m.id === owner.device.memberId)?.name ?? null) : null;
+  }
+  /** Qui est revenu, ou dont la place a été copiée avec son mot, le retire lui-même. */
+  private async readLeft(transport: TeamTransport, signal: AbortSignal, local: InBase, there: ReadonlySet<string>, { teamId, deviceId, devices, keys }: { teamId: string; deviceId: string; devices: readonly string[]; keys: readonly Buffer[] }): Promise<void> {
+    const nameOf = (id: string, key: Buffer): string => contentName(notePlace(teamId, ELSEWHERE, id), key);
+    for (const key of keys) if (there.has(nameOf(deviceId, key))) await ifThere(transport.removeBlob({ scope: TEAM, kind: 'file', name: nameOf(deviceId, key) }, signal));
+    let left: string | null = null;
+    for (const id of devices) for (const key of keys) {
+      if (left !== null || !there.has(nameOf(id, key))) continue;
+      await ifThere(transport.getBlob({ scope: TEAM, kind: 'file', name: nameOf(id, key) }, signal, (closed) => openNote(notePlace(teamId, ELSEWHERE, id), key, closed) !== null).then((bytes) => void (left = bytes === null ? left : id)));
+    }
+    await local(() => (this.goneDevice = left));
   }
   /** Versions tenues ici de lots que d'autres citent autrement. Une de chaque personne qui les cite, à tour de rôle : la note n'en porte qu'un nombre borné. */
   private contested(): ReadEnvelope['seal'][] {

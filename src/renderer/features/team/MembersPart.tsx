@@ -14,7 +14,7 @@ import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
 import { CancelSheetDialog, MySheet } from './SheetPart';
-import { ADMIN_CAN, agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, ofPerson, presentText, sortMembers } from './team-texts';
+import { ADMIN_CAN, agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, ofPerson, presentText, projectsText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -42,7 +42,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
               {d.label}
               {d.here && <span className="muted"> (celui-ci)</span>}
             </span>
-            <span className="muted small">{d.here ? '' : d.lastSeenAt === null ? 'Aucun signe pour le moment' : `Vu ${agoText(d.lastSeenAt)}`}</span>
+            <span className="muted small">{d.here ? '' : d.lastSeenAt === null ? 'Pas encore d’échange' : `Vu ${agoText(d.lastSeenAt)}`}</span>
             {/* Retirer son propre dernier ordinateur, c'est quitter l'équipe : ce geste est dans le menu. */}
             {(member.me ? member.devices.length > 1 && team.relink === null : team.admin) && (
               <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void remove(d)} aria-label={`Retirer l’ordinateur ${d.label}`}>
@@ -124,14 +124,14 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onClose 
           {member.name} {member.me && <Badge tone="info">Vous</Badge>} {member.admin && <Badge>Administrateur</Badge>}
         </span>
         <span className="muted small">
-          {conflict ? 'Ordinateurs à départager' : gone ? 'Plus d’ordinateur dans l’équipe' : member.projectCount === 0 ? 'Aucun projet partagé' : plural(member.projectCount, 'projet partagé', 'projets partagés')}
+          {conflict ? 'Ordinateurs à départager' : gone ? 'Plus d’ordinateur dans l’équipe' : projectsText(team, member)}
           {!member.me && !gone && !conflict && present && (
             <>
               {' · '}
               <strong className="team-here">{presentText(present, team.projects)}</strong>
             </>
           )}
-          {!member.me && !gone && !conflict && !present && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
+          {!member.me && !gone && !conflict && !present && ` · ${seen === null ? 'pas encore d’échange' : `vu ${agoText(seen)}`}`}
         </span>
         {theirs && <span className="muted small">Feuille de secours imprimée le {formatDayOf(theirs.printedAt)}</span>}
       </div>
@@ -176,7 +176,6 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
           <MemberRow key={m.id} team={team} member={m} place={place} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onClose={() => void close()} />
         ))}
       </ul>
-      <PresenceSetting />
       {team.invitations.length > 0 && (
         <section aria-label="Invitations en attente">
           <h3>Invitations en attente</h3>
@@ -198,6 +197,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
           </ul>
         </section>
       )}
+      {team.members.length > 1 ? <PresenceSetting /> : <p className="muted">Personne d’autre pour le moment. Invitez une personne, puis partagez un projet avec elle.</p>}
       {inviting && <InviteDialog team={team} place={place} member={inviting.member} onClose={() => setInviting(null)} />}
     </>
   );

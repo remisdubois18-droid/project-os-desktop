@@ -272,6 +272,8 @@ export class ServerTransport implements TeamTransport {
       } catch {
         pause = Math.min(SERVER_WATCH.retryAtMostMs, SERVER_WATCH.retryMs * 2 ** Math.min(failures, 10)) * (0.8 + Math.random() * 0.4);
         failures += 1;
+        // Le passage qui suit dit la panne sans attendre son heure.
+        if (failures === 2 && !stopped.signal.aborted) onNews();
       }
       if (!stopped.signal.aborted) plan(pause);
     };

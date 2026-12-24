@@ -22,7 +22,7 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
     <>
       {team.projects.length === 0 ? (
         <EmptyState title="Aucun projet partagé" action={share}>
-          Un projet partagé est le même pour toutes les personnes que vous choisissez.
+          Les projets que l’équipe vous ouvre s’affichent ici. Vous pouvez aussi partager les vôtres.
         </EmptyState>
       ) : (
         <>

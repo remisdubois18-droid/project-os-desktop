@@ -14,6 +14,7 @@ import { SHARED_FOLDER_RULES } from '../../../shared/rules';
 import { relationOf } from '../../../util/folder-relation';
 import { realPathOf } from '../../../util/paths';
 import { refuseBroadFolder } from '../../../util/system-folders';
+import { TEAM_DIR } from './folder/layout';
 import { teamFolderCause, teamFolderRefusal, type TeamFolderCause } from './folder/causes';
 
 export type TeamPlaceSetting = AppSettings['teamPlaces'][string];
@@ -49,6 +50,7 @@ export interface LookedPlace {
 export function lookAtTeamPlace(chosen: string, workspaceDir: string, forTeam: string | null = null): Promise<LookedPlace> {
   if (!isAbsolute(chosen)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier de l’équipe.');
   const folder = resolve(chosen);
+  if (folder.split(/[\\/]/).includes(TEAM_DIR)) throw teamFolderRefusal('inside');
   refuseBroadFolder(folder, 'le dossier de l’équipe', 'Rien n’a changé.', { allowRoot: true, real: folder });
   if (relationOf(folder, workspaceDir) !== 'apart') throw teamFolderRefusal('inWorkspace');
   return awayFromQueue(async () => {
