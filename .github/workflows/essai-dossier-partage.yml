@@ -87,7 +87,7 @@ jobs:
         run: |
           npm run build
           export TMPDIR="$POS_RESEAU_A" POS_E2E_TMP_ROOT="$POS_RESEAU_A"
-          node scripts/run-e2e.mjs tests/e2e/documents-dossier-partage.spec.ts tests/e2e/f2-partage-dossier.spec.ts --trace off
+          node scripts/run-e2e.mjs tests/e2e/documents-dossier-partage.spec.ts tests/e2e/f2-partage-dossier.spec.ts tests/e2e/equipe-dossier-projet.spec.ts --trace off
       - name: Résultats
         if: always() && matrix.partie != 'parcours'
         shell: bash
