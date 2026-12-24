@@ -215,12 +215,22 @@ export function minutesText(minutes: number): string {
   return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${two(m)}`;
 }
 
-/** Durée saisie (« 45 », « 45 min », « 1h30 », « 1,5 h ») en minutes ; `null` : illisible. */
+/** Une durée saisie tient dans une journée. */
+export const MINUTES_MAX = 24 * 60;
+export const TOO_LONG = 'Une durée ne dépasse pas 24 heures.';
+
+/** Durée saisie (« 45 », « 45 min », « 1h30 », « 1,5 h ») en minutes ; `null` : illisible, ou trop longue (`readDuration` les distingue). */
 export function readMinutes(text: string): number | null {
+  const n = readDuration(text);
+  return n !== null && n <= MINUTES_MAX ? n : null;
+}
+
+/** La même, sans borne : « 30 h » se lit, même si rien ne l'accepte. */
+export function readDuration(text: string): number | null {
   const t = text.trim().toLowerCase().replace(',', '.');
-  const hm = /^(\d{1,2})\s*h(?:eures?)?\s*(?:([0-5]?\d)(?:\s*(?:min|mn))?)?$/.exec(t);
-  const dec = /^(\d{1,2}\.\d+)\s*h(?:eures?)?$/.exec(t);
-  const min = /^(\d{1,4})\s*(?:min(?:utes?)?|mn)?$/.exec(t);
+  const hm = /^(\d{1,3})\s*h(?:eures?)?\s*(?:([0-5]?\d)(?:\s*(?:min|mn))?)?$/.exec(t);
+  const dec = /^(\d{1,3}\.\d+)\s*h(?:eures?)?$/.exec(t);
+  const min = /^(\d{1,5})\s*(?:min(?:utes?)?|mn)?$/.exec(t);
   const n = hm ? Number(hm[1]) * 60 + Number(hm[2] ?? 0) : dec ? Math.round(Number(dec[1]) * 60) : min ? Number(min[1]) : 0;
-  return n > 0 && n <= 24 * 60 ? n : null;
+  return n > 0 ? n : null;
 }

@@ -57,11 +57,12 @@ import { ItemSchedulingSection } from './ItemSchedulingSection';
 import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
 import { ItemTimeSection } from './time/ItemTimeSection';
+import { TimerNotice } from './time/StopTimer';
 import { Sign } from '../../components/icons';
 import { ItemProgressSection } from './ItemProgressSection';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
-import { askConfirm } from '../../components/confirm-dialog';
+import { ConfirmDialog } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -390,6 +391,7 @@ export function ItemEditor({
   /** Statut affiché : reçoit le focus du clavier après un changement de statut (le bouton utilisé disparaît ; ACC-N04, D-380). */
   const stateNow = useRef<HTMLParagraphElement>(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   // « Comprendre les champs » (UI-05) : dialogue ouvert par-dessus la fiche — la saisie n'est ni perdue ni modifiée.
   const [fieldsHelpOpen, setFieldsHelpOpen] = useState(false);
   /** « Enregistrer et fermer » : création valide, ou enregistrement en échec à réessayer. */
@@ -600,7 +602,7 @@ export function ItemEditor({
     }
   };
 
-  const remove = async () => {
+  const askRemove = async () => {
     if (!item || !engine) return;
     await engine.flush();
     // La saisie du titre vient peut-être de partir : la question nomme ce qui est enregistré, pas la version affichée au clic.
@@ -610,7 +612,11 @@ export function ItemEditor({
       .then((links) => links.filter((l) => l.toId === item.id).length)
       .catch(() => 0);
     const warning = (incoming > 0 ? `\n\nAttention : ${plural(incoming, 'élément en dépend', 'éléments en dépendent')} ; la dépendance sera signalée en conflit.` : '') + childrenWarning(items, item.id);
-    if (!(await askConfirm({ title: 'Supprimer cet élément ?', message: `Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }))) return;
+    setRemoving(`Supprimer ${current.ref} « ${current.title} » ? Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du projet.${warning}`);
+  };
+  const remove = async () => {
+    setRemoving(null);
+    if (!item || !engine) return;
     try {
       const deleted = await engine.exclusive((latest) => call('items.delete', { id: latest.id, rev: latest.rev }));
       // NOV-19, ERG-05 (audit du 21/12) : le titre, « Annuler » pendant au moins 10 secondes (restauration ordinaire, mêmes contrôles
@@ -720,7 +726,7 @@ export function ItemEditor({
       footer={
         <>
           {item && !item.deletedAt && !readOnly && (
-            <Button variant="danger" onClick={() => void remove()} className="footer-left" disabled={deleteNote !== null} title={deleteNote ?? undefined}>
+            <Button variant="danger" onClick={() => void askRemove()} className="footer-left" disabled={deleteNote !== null} title={deleteNote ?? undefined}>
               Supprimer
             </Button>
           )}
@@ -1025,6 +1031,11 @@ export function ItemEditor({
     </Modal>
     {item && writable && <ItemLabelsDialog item={item} projectId={projectId} teamRights={teamRights} labels={itemLabels} />}
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
+    {removing !== null && item && (
+      <ConfirmDialog request={{ title: 'Supprimer cet élément ?', message: removing, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>
+        <TimerNotice scope={{ itemIds: [item.id] }} once="l’élément supprimé" />
+      </ConfirmDialog>
+    )}
     {confirmExit && (
       <ConfirmClose
         message={engine ? `${saveState(auto, type).text} Que souhaitez-vous faire ?` : undefined}

@@ -12,7 +12,8 @@ import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
 import { nonWorkedText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
 import { Button } from '../../components/ui';
-import { calendarOf, cellText, DAY_SHORT, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal, WORKDAYS_UNREAD } from './model';
+import { HeldCells } from './HeldCells';
+import { calendarOf, cellKey, cellText, DAY_SHORT, heldCells, nextEnabledRow, otherUnitGridText, parseQuantity, rowTotal, typeCell, WORKDAYS_UNREAD } from './model';
 import { lockedDays, refusalText } from './review';
 import {
   failedText,
@@ -52,13 +53,13 @@ export interface WeekAllViewProps {
   report: readonly SaveResult[] | null;
   onToggle(): void;
   onWeek(day: string): void;
-  onType(projectId: string, itemId: string, day: string, text: string): void;
+  onDraft(projectId: string, next: Draft): void;
   onSave(): void;
   onCancel(): void;
   onOpenItem(projectId: string, itemId: string): void;
 }
 
-export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, report, onToggle, onWeek, onType, onSave, onCancel, onOpenItem }: WeekAllViewProps) {
+export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, report, onToggle, onWeek, onDraft, onSave, onCancel, onOpenItem }: WeekAllViewProps) {
   const table = useRef<HTMLTableElement>(null);
   // Groupes dépliés à la main : « autres:<projet> », « fermes:<projet> ». Non mémorisé.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
@@ -69,6 +70,8 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
   const changes = projects.map((p) => ({ p, changes: projectChanges(p, draftOf(p)) }));
   const pending = changes.reduce((n, c) => n + c.changes.entries.length, 0);
   const invalid = changes.some((c) => c.changes.invalid.length > 0);
+  const held = projects.filter((p) => p.access.editable).map((p) => ({ id: p.projectId, project: p.name, unit: p.unit, draft: draftOf(p), cells: heldCells(p.week, draftOf(p)) }));
+  const blocked = invalid || held.some((g) => g.cells.some((c) => c.why === 'changed'));
   const removedNotes = changes.flatMap((c) => noteRemovals(c.p, c.changes).map((n) => ({ ...n, project: c.p.name })));
   const editable = projects.some((p) => p.access.editable);
   const noPerson = data.self === null;
@@ -94,7 +97,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!busy && pending > 0 && !invalid) onSave();
+    if (!busy && pending > 0 && !blocked) onSave();
   };
 
   // Lignes affichées de toute la grille, numérotées dans l'ordre de lecture (clavier).
@@ -128,12 +131,13 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
                 inputMode="decimal"
                 className="timesheets-cell"
                 value={text}
-                onChange={(e) => onType(p.projectId, r.itemId, d, e.target.value)}
+                onChange={(e) => onDraft(p.projectId, typeCell(draft, r, d, e.target.value))}
                 onKeyDown={(e) => move(e, index, k, rowCount)}
                 disabled={!p.access.editable || busy || locks.has(d)}
                 aria-label={`${p.name}, ${r.ref} ${r.title}${state}, ${dayLongName(d)}, temps en ${p.unit}${note ? ', avec une note' : ''}`}
                 aria-describedby={[p.access.reason ? reasonId : null, locks.has(d) ? lockId : null].filter(Boolean).join(' ') || undefined}
                 aria-invalid={parseQuantity(text) === 'invalid' ? true : undefined}
+                data-cell={cellKey(r.itemId, d)}
                 data-row={index}
                 data-day={k}
                 maxLength={12}
@@ -325,6 +329,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
                   </tfoot>
                 </table>
               </div>
+              <HeldCells groups={held} table={table} disabled={busy} onDraft={onDraft} />
               {invalid && (
                 <p className="field-error" role="alert">
                   Une case contient autre chose qu’un nombre positif ou nul (exemple : 0,5) : corrigez-la avant d’enregistrer.
@@ -337,7 +342,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
               )}
               {editable && (
                 <div className="timesheets-actions">
-                  <Button data-shortcut="save" type="submit" variant="primary" disabled={busy || pending === 0 || invalid}>
+                  <Button data-shortcut="save" type="submit" variant="primary" disabled={busy || pending === 0 || blocked}>
                     Enregistrer la semaine
                   </Button>
                   <Button onClick={onCancel} disabled={busy || drafts.size === 0}>

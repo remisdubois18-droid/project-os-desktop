@@ -128,7 +128,7 @@ const view = (data: WeekAll, more: Record<string, unknown> = {}) =>
       report: null,
       onToggle: noop,
       onWeek: noop,
-      onType: noop,
+      onDraft: noop,
       onSave: noop,
       onCancel: noop,
       onOpenItem: noop,

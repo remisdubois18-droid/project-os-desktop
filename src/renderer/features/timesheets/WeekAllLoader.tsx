@@ -13,7 +13,6 @@ import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';
 import { ErrorBanner } from '../../components/ui';
 import type { ModulePanelContext } from '../types';
-import { cellKey } from './model';
 import { draftsAfterSave, loadWeekAll, saveWeekAll, type Drafts, type SaveResult } from './week-all';
 import { WeekAllView } from './WeekAllView';
 
@@ -76,12 +75,11 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
         setTouched(true);
         setWeekOf(day);
       }}
-      onType={(projectId, itemId, day, text) =>
+      onDraft={(projectId, draft) =>
         setDrafts((prev) => {
           const next = new Map(prev);
-          const draft = new Map(prev.get(projectId) ?? []);
-          draft.set(cellKey(itemId, day), text);
-          next.set(projectId, draft);
+          if (draft.size > 0) next.set(projectId, draft);
+          else next.delete(projectId);
           return next;
         })
       }
