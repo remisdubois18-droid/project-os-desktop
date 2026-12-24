@@ -15,9 +15,9 @@ Relevé fait le 2026-12-24 dans l'aide en ligne des éditeurs. « Fait » veut d
 | Ajouter une tâche dans un groupe | ClickUp, Asana | Fait (D-561) |
 | Colonnes choisies et rangées, vues gardées | ClickUp, Asana, Jira | Fait (D-561) |
 | Champs propres à une organisation, modèles, étiquettes, pièces jointes, commentaires, listes à cocher | tous | Déjà là |
-| Minuteur et temps passé saisi depuis la fiche | ClickUp, Jira | À faire (D-562) |
-| Plan de la journée, tâche personnelle sans projet, ajout rapide en français | Todoist, Asana | À faire (D-563) |
-| Répétition tous les ans, jours choisis, « 2e mardi du mois » | Todoist, Asana | À faire (D-564) |
+| Minuteur et temps passé saisi depuis la fiche | ClickUp, Jira | Construit (D-562) |
+| Plan de la journée, tâche personnelle sans projet, ajout rapide en français | Todoist, Asana | Construit (D-563) |
+| Répétition tous les ans, jours choisis, « 2e mardi du mois » | Todoist, Asana | Construit (D-564) |
 | Rappel à une heure donnée, règles « quand ceci, faire cela » | Todoist, ClickUp | Autre chantier de `version-2` |
 | Une même tâche dans plusieurs projets | Asana, ClickUp | Écarté : chaque projet a ses propres règles et son propre dossier ; un lien entre tâches relie deux projets |
 | Fusionner deux tâches en double | Asana | À étudier |

@@ -71,6 +71,11 @@ import {
   type ScopeMemory,
 } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
+import { dayView } from '../../../core/domain/day-plan';
+import { call } from '../../api/client';
+import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
+import { useMyDay } from '../projects/time/my-day-store';
+import { DayPlan } from './DayPlan';
 import { BlockedSection } from './MyWorkBlocked';
 import { MyProjects } from './MyWorkProjects';
 import { TodaySection } from './MyWorkToday';
@@ -235,6 +240,9 @@ export function MyWorkPage() {
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
   const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)), { everyMs: 500 });
+  // Plan du jour (D-563), et noms pour « @ » dans l'ajout rapide.
+  const day = useMyDay();
+  const people = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('people')));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -270,6 +278,9 @@ export function MyWorkPage() {
   };
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
+  const planned = new Set(day.data && w ? dayView(day.data, w.today).today.flatMap((l) => (l.item ? [l.id] : [])) : []);
+  const plan = w && day.data && <DayPlan work={w} day={day.data} people={people.data?.people.map((p) => p.name) ?? []} onOpen={openItem} />;
+
   const render: Record<string, () => ReactNode> = {
     // D-454 (audit de simplicité, « Ma journée ») et ERG-15 : retards et jour même sous « À faire aujourd’hui », puis « Plus tard cette
     // semaine » (`MyWorkToday.tsx`). La partie prend la place du premier des deux encarts « En retard » et « À faire cette semaine » dans la
@@ -281,6 +292,7 @@ export function MyWorkPage() {
         week={encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week') : []}
         hasBlocked={blocked.length > 0}
         lateShown={encarts.includes('overdue')}
+        planned={planned}
         mineTail={mineTail}
         onOpen={openItem}
         onFull={setFullList}
@@ -585,9 +597,17 @@ export function MyWorkPage() {
         <WeekStrip days={weekOf(all ?? w, { due: encarts.includes(MY_WORK_WEEK), meetings: encarts.includes('meetings-week') })} onOpen={openItem} onMeeting={openMeeting} />
       )}
       {active && <BlockedSection rows={blocked} today={w.today} onOpen={openItem} onFull={() => setFullList('blocked')} />}
-      {active && (shown.length > 0 || side.length > 0) && (
+      {/* D-563 : la répétition d'un élément terminé ici crée le suivant, comme depuis sa fiche. */}
+      <StatusRepeatWatcher defOf={(projectId) => loaded?.projects.find((p) => p.project.id === projectId)?.def ?? null} />
+      {!active && otherExist && plan}
+      {active && (shown.length > 0 || side.length > 0 || plan) && (
         <div className="my-work-grid">
-          {shown.includes(TODAY) && <div className="my-work-main">{render[TODAY]!()}</div>}
+          {(plan || shown.includes(TODAY)) && (
+            <div className="my-work-main">
+              {plan}
+              {shown.includes(TODAY) && render[TODAY]!()}
+            </div>
+          )}
           {side.length > 0 && (
             <div className="my-work-side">
               {side.map((k) => (

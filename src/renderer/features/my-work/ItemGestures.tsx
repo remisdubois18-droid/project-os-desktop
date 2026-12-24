@@ -1,0 +1,112 @@
+/** Gestes sur un élément de projet depuis « Mon travail » (D-563) : le terminer, le reporter, le mettre dans le plan du jour. */
+import { useState } from 'react';
+import type { Item } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { addDays } from '../../../core/domain/dates';
+import { findType } from '../../../core/domain/method-model';
+import { call, toApiError } from '../../api/client';
+import { shortDay } from '../../components/dates';
+import { Sign } from '../../components/icons';
+import { MenuButton } from '../../components/Menu';
+import { useToast } from '../../components/toast';
+import { Button } from '../../components/ui';
+import { useTaskGestures, type TaskGestures } from '../projects/tasks/use-task-gestures';
+import { writeMyDay } from '../projects/time/my-day-store';
+import type { MyWorkRow } from './data';
+import { DayDialog, nextMonday } from './DayDialogs';
+import '../projects/tasks/tasks.css';
+
+/** Case « terminée » d'un élément connu par son identifiant : il est relu au moment du geste. `onDone` : juste après l'avoir terminé. */
+export function ItemCheck({ projectId, def, itemId, checkable, name, checked, onDone }: { projectId: string; def: MethodDefinition; itemId: string; /** Faux : pas de statut « terminé », donc pas de case. */ checkable: boolean; name: string; checked: boolean; onDone?: () => Promise<unknown> }) {
+  const gestures = useTaskGestures(projectId, def);
+  const toast = useToast();
+  if (!checkable) return <span className="task-check-none" />;
+  const check = async (done: boolean) => {
+    try {
+      if ((await gestures.check([await call('items.get', { id: itemId })], done)) && done) await onDone?.();
+    } catch (e) {
+      toast.error('Rien n’a changé', [toApiError(e).message]);
+    }
+  };
+  return (
+    <>
+      <input type="checkbox" className="task-check" aria-label={`Terminer ${name}`} checked={checked} disabled={gestures.busy} onChange={(e) => void check(e.target.checked)} />
+      {gestures.dialog}
+    </>
+  );
+}
+
+/** Reporte l'échéance d'éléments, de plusieurs projets s'il le faut, en un seul geste qui s'annule d'un coup. */
+export async function postpone(gestures: TaskGestures, rows: readonly MyWorkRow[], day: string): Promise<boolean> {
+  const defs = new Map(rows.map(({ p }) => [p.project.id, p.def]));
+  const items: Item[] = await Promise.all(rows.map(({ e }) => call('items.get', { id: e.id })));
+  return gestures.values(
+    items,
+    (item) => {
+      const def = defs.get(item.projectId);
+      const due = def ? findType(def, item.typeKey)?.roles?.due : undefined;
+      return due ? { fields: { [due]: day } } : { why: 'n’a pas d’échéance à reporter' };
+    },
+    `échéance le ${shortDay(day)}`,
+  );
+}
+
+export function RowMenu({ row, today }: { row: MyWorkRow; today: string }) {
+  return row.p.def ? <DefinedRowMenu row={row} def={row.p.def} today={today} /> : null;
+}
+
+function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefinition; today: string }) {
+  const gestures = useTaskGestures(row.p.project.id, def);
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const run = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]));
+  const to = (day: string) => run(() => postpone(gestures, [row], day));
+  return (
+    <span className="my-work-row-menu">
+      <MenuButton
+        size="sm"
+        bare
+        floating
+        label={<Sign kind="more" />}
+        ariaLabel={`Actions pour ${row.e.ref} « ${row.e.title} »`}
+        entries={[
+          { key: 'plan', label: 'Mettre dans mon plan du jour', onSelect: () => run(() => writeMyDay('myday.plan', { day: today, targets: [{ kind: 'item', id: row.e.id }] })) },
+          { key: 'tomorrow', label: 'Reporter l’échéance à demain', separatorBefore: true, onSelect: () => to(addDays(today, 1)) },
+          { key: 'monday', label: 'Reporter l’échéance à lundi prochain', onSelect: () => to(nextMonday(today)) },
+          { key: 'choose', label: 'Choisir une autre échéance…', onSelect: () => setAsking(true) },
+        ]}
+      />
+      {asking && <DayDialog title="Reporter l’échéance" subject={`${row.e.ref} « ${row.e.title} »`} from={today} confirm="Reporter" onPick={to} onClose={() => setAsking(false)} />}
+      {gestures.dialog}
+    </span>
+  );
+}
+
+/** Tous les retards affichés, reportés au même jour en un geste. Rien pour un seul : son menu suffit. */
+export function PostponeLate({ rows, today }: { rows: readonly MyWorkRow[]; today: string }) {
+  const known = rows.filter((r) => r.p.def);
+  return known.length > 1 ? <PostponeButton rows={known} def={known[0]!.p.def!} today={today} /> : null;
+}
+
+function PostponeButton({ rows, def, today }: { rows: readonly MyWorkRow[]; def: MethodDefinition; today: string }) {
+  const gestures = useTaskGestures(rows[0]!.p.project.id, def);
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="ghost" className="my-work-postpone" disabled={gestures.busy} onClick={() => setAsking(true)}>
+        Reporter les {rows.length} retards…
+      </Button>
+      {asking && (
+        <DayDialog
+          title="Reporter les retards"
+          subject={`La nouvelle échéance vaut pour les ${rows.length} éléments en retard. Vous pourrez annuler.`}
+          from={today}
+          confirm="Reporter"
+          onPick={(day) => void postpone(gestures, rows, day).catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]))}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
