@@ -24,6 +24,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe : un administrateur règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. La liste signale un
   projet qui n’a plus de responsable, un projet à la corbeille, ou une autre copie déjà présente sur l’ordinateur.
 - Équipe : avant de quitter l’équipe ou d’en retirer quelqu’un, l’écran demande qui reprend les projets qui n’auraient plus de responsable.
+- Équipe : le Journal dit qui a partagé un projet, changé un accès ou un profil, ou arrêté un partage, et quand, même depuis un autre ordinateur.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
