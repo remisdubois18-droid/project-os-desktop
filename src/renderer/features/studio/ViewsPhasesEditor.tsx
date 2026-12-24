@@ -7,6 +7,7 @@ import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, 
 import { addStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
+import { isRollupColumn } from '../../../core/domain/rollups';
 import { withoutLostStart } from '../../../core/domain/view-start';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
@@ -31,7 +32,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
   for (const t of def.objectTypes.filter((x) => view.typeKeys.includes(x.key))) for (const f of t.fields) available[f.key] ??= f.label;
   // Colonnes calculées par un module pour les types de la vue (écarts EC-09, EC-16).
   const computed = moduleColumnsFor(def, view.typeKeys);
-  for (const c of computed) available[c.key] = `${c.label} (calculée par le module)`;
+  for (const c of computed) available[c.key] = isRollupColumn(c.key) ? `${c.label} (total)` : `${c.label} (calculée par le module)`;
   const columns = view.columns;
   const addable = Object.keys(available).filter((k) => !(columns ?? []).includes(k));
 

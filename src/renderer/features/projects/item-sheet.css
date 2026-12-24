@@ -48,6 +48,12 @@
 .item-tile-labels { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
 .item-late { width: fit-content; margin: 0 0 4px; padding: 1px 8px; border-radius: 6px; background: var(--late-bg); color: var(--late-text); font-size: var(--size-small); font-weight: var(--weight-strong); }
 
+/* Totaux de la fiche (D-611) : une ligne par total, le nom puis la valeur. */
+.item-rollups { display: grid; gap: 6px; margin: 8px 0 0; }
+.item-rollups > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.item-rollups dt { color: var(--muted); }
+.item-rollups dd { margin: 0; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+
 /* Contenu : une partie après l'autre, séparées par de l'air. */
 .editor h3 { font-size: var(--size-lead); }
 .editor-main .editor-form > .item-read-only-frame > .form-grid { margin-top: 14px; }

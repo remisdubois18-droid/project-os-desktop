@@ -9,6 +9,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Totaux : une méthode peut additionner ou compter les éléments liés, par exemple le budget des actions d’un lot. Le total se lit dans
+  la fiche, dans les listes, sur les cartes et dans les exports. Il se règle dans le Studio, onglet « Totaux » d’un type.
 - Vie d’équipe : la page « Équipe » dit qui est là, et une fiche dit qui l’a ouverte ou la modifie. « Mon travail » montre ce que
   vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
