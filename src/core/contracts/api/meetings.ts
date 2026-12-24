@@ -369,7 +369,7 @@ export interface MeetingDetail {
   participants: Participant[];
   attachments: Attachment[];
   proposals: MeetingProposal[];
-  /** Objets produits par la réunion (liens `produced_by`). */
+  /** Objets produits par la réunion (liens `produced_by`), puis décisions qui y ont été prises (liens `decided_in`). */
   produced: Item[];
   minutesDraft: MinutesDraft | null;
   minutesVersions: MinutesVersion[];

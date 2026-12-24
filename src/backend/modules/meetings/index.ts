@@ -195,19 +195,16 @@ export const meetingsModule: BackendModule = {
   migrations: meetingsMigrations,
   createHandlers: (ctx) => whenFolderReady(() => ctx.app.currentSession, projectOfCall, createMeetingsHandlers(ctx), WAIT_FOR_FOLDER),
   /** Comptes rendus validés, pour le dossier du projet (D-485) : versions publiées seulement, jamais une réunion supprimée. */
-  onSessionOpen: ({ db }) =>
-    attachFolderSources(db, {
+  onSessionOpen: (session) =>
+    attachFolderSources(session.db, {
       minutes: (projectId) =>
-        db
+        session.db
           .all<{ id: string; meetingId: string; version: number; ref: string; title: string }>(
             'SELECT m.id, m.meeting_id AS meetingId, m.version, i.ref, i.title FROM meeting_minutes m JOIN items i ON i.id = m.meeting_id WHERE i.project_id = ? AND i.deleted_at IS NULL ORDER BY m.published_at, m.version',
             projectId,
           )
           .map((m) => ({ id: m.id, meetingId: m.meetingId, wanted: folderFileName(m, `Compte rendu v${m.version}.docx`) })),
-      minutesContent: (id) => {
-        const row = db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!;
-        return minutesFile(db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', row.meeting_id)!, toVersion(row));
-      },
+      minutesContent: (id) => minutesFile(session, toVersion(session.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!)),
     }),
   /** Clôture (UC-30, SCR-A2b) : brouillon du compte rendu généré dans la transaction de la transition. */
   afterItemTransition: (session, e) => session.service('meetings', (s) => new MeetingService(s)).generateMinutesOnClosure(e.item.id, e.to),
