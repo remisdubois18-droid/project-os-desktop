@@ -15,6 +15,7 @@ import { ProfilesPart } from './ProfilesPart';
 import { ProjectsPart } from './ProjectsPart';
 import { RelinkPart } from './RelinkPart';
 import { RequestsPart } from './RequestsPart';
+import { ReturnsPart, TeamRescue } from './RescuePart';
 import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
 import { ReviewPart } from './review/ReviewPart';
 import { useReview } from './review/use-review';
@@ -129,6 +130,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
           <AlonePart team={team} place={place} />
           <ConflictsPart team={team} />
           <RequestsPart team={team} />
+          <ReturnsPart team={team} />
         </>
       ) : (
         <RelinkPart team={team} toCheck={toCheck} />
@@ -158,6 +160,7 @@ export function TeamPage() {
       {team?.kind === 'none' && <TeamStart removed={null} />}
       {team?.kind === 'removed' && <TeamStart removed={team} />}
       {team?.kind === 'joining' && <TeamJoining joining={team} />}
+      {team?.kind === 'rescue' && <TeamRescue rescue={team} />}
       {team?.kind === 'active' && <ActiveTeam key={team.id} team={team} />}
     </div>
   );

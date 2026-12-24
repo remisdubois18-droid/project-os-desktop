@@ -7,11 +7,13 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
+import { formatDayOf } from '../../components/dates';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
+import { CancelSheetDialog, MySheet } from './SheetPart';
 import { ADMIN_CAN, agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, ofPerson, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
@@ -63,7 +65,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
   );
 }
 
-function MemberRow({ team, member, present, runner, onAddDevice, onClose }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onClose: () => void }) {
+function MemberRow({ team, member, place, present, runner, onAddDevice, onClose }: { team: TeamActiveView; member: TeamMemberView; place: TeamExchangeView['place']; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onClose: () => void }) {
   /** Ses propres gestes, sauf si cet ordinateur reste à relier. */
   const mine = member.me && team.relink === null;
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
@@ -73,6 +75,9 @@ function MemberRow({ team, member, present, runner, onAddDevice, onClose }: { te
   // Un administrateur sans ordinateur ne peut plus rien décider : il ne compte pas.
   const lastAdmin = member.admin && !team.members.some((m) => m.id !== member.id && m.admin && m.devices.length > 0);
   const why = 'Nommez d’abord un autre administrateur.';
+  /** Feuille de secours d'un collègue : elle se voit, et s'annule. */
+  const theirs = team.admin && !member.me ? member.sheet : null;
+  const [cancelling, setCancelling] = useState(false);
   const setAdmin = async () => {
     const giving = !member.admin;
     const ok = await askConfirm({
@@ -100,6 +105,7 @@ function MemberRow({ team, member, present, runner, onAddDevice, onClose }: { te
     ...(team.admin
       ? [
           ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
+          ...(theirs ? [{ key: 'sheet', label: 'Annuler sa feuille de secours…', onSelect: () => setCancelling(true) }] : []),
         ]
       : []),
     // Seul ordinateur de l'équipe : il n'y a personne à quitter, elle se ferme.
@@ -127,9 +133,12 @@ function MemberRow({ team, member, present, runner, onAddDevice, onClose }: { te
           )}
           {!member.me && !gone && !conflict && !present && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
         </span>
+        {theirs && <span className="muted small">Feuille de secours imprimée le {formatDayOf(theirs.printedAt)}</span>}
       </div>
       {!conflict && <Devices team={team} member={member} runner={runner} />}
       {entries.length > 0 ? <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Gestes pour ${member.name}`} entries={entries} /> : <span className="team-row-end" />}
+      {mine && team.admin && <MySheet me={member} place={place} />}
+      {cancelling && theirs && <CancelSheetDialog sheet={theirs} colleague={member.name} onClose={() => setCancelling(false)} />}
     </li>
   );
 }
@@ -164,7 +173,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onClose={() => void close()} />
+          <MemberRow key={m.id} team={team} member={m} place={place} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onClose={() => void close()} />
         ))}
       </ul>
       <PresenceSetting />
