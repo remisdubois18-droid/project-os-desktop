@@ -9,7 +9,7 @@ Il faut une machine allumée quand l'équipe travaille, et un port ouvert aux or
 
 ## Sous Windows
 
-1. Décompressez `Project-OS-Serveur-equipe-<version>-windows.zip` sur la machine.
+1. Décompressez `Project-OS-Serveur-equipe-<version>-windows.zip` sur la machine. Ce fichier est remis avec l'installateur de Project OS.
 2. Ouvrez PowerShell **en tant qu'administrateur** dans ce dossier.
 3. Lancez, avec le nom par lequel les ordinateurs joignent cette machine :
 
