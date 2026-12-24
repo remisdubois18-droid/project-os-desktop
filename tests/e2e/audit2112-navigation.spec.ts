@@ -73,7 +73,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await expect(m.getByRole('heading', { name: 'Ordre du jour' })).toBeVisible();
     await expect(m.getByRole('heading', { name: 'Horaire et lieu' })).toBeVisible();
     const recording = m.locator('[data-before-recording]');
-    await expect(recording.locator(':scope > summary')).toHaveText('Enregistrer la réunion (facultatif)');
+    await expect(recording.locator(':scope > summary')).toHaveText('Enregistrer le son de la réunion (facultatif)');
     await expect(recording).not.toHaveAttribute('open', '');
     await expect(m.getByRole('button', { name: 'Tester le micro' })).toBeHidden();
     await expect(m.locator('[data-seance-dossier]')).not.toHaveAttribute('open', '');
