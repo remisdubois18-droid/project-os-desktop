@@ -537,7 +537,7 @@ function keepFiles({ session, modules, plan, projectId }: WriteInput): void {
         continue;
       }
       // Un contenu du magasin n'a pas de place à quitter : sa note en prend une à elle, que la suite suivante ne remplacera pas.
-      const moves = t.name === 'document_versions' && (own || keptDocument(db, { rel: path, sha256: content }) !== null);
+      const moves = t.name === 'document_versions' && (own || keptDocument(db, { rel: path, sha256: content, by: { source: 'document_versions', owner: String(row.id) } }) !== null);
       keepFileAside(db, projectId, { path: moves ? asidePlace(String(row.document_id), String(row.id)) : path, sha256: content, origin: moves ? path : null }, session.now());
       for (const { rel, sha256 } of originals) keepFileAside(db, projectId, { path: rel, sha256, origin: null }, session.now());
     }

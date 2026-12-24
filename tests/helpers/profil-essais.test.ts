@@ -26,7 +26,7 @@ const machine = (plateforme: NodeJS.Platform, extra: Partial<Machine> = {}): Mac
 function configHistorique(plateforme: NodeJS.Platform) {
   return {
     test: {
-      include: ['tests/unit/**/*.test.ts', 'tests/unit-web/**/*.test.ts', 'tests/integration/**/*.test.ts'],
+      include: ['tests/unit/**/*.test.ts', 'tests/unit-web/**/*.test.ts', 'tests/integration/**/*.test.ts', 'tests/equipe/**/*.test.ts'],
       setupFiles: ['tests/setup-tmpdir.ts'],
       environment: 'node',
       pool: 'forks',
