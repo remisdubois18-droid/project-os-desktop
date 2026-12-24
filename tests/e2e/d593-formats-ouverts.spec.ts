@@ -44,9 +44,9 @@ test('partir d’un fichier Markdown, enregistrer dans un autre format', async (
   await page.getByRole('button', { name: /Lire|Modifier dans Project OS/ }).first().click();
   const editor = page.getByTestId('native-editor');
   if ((await editor.getAttribute('data-native-mode')) === 'edit') await page.getByRole('button', { name: 'Fermer', exact: true }).click();
-  await editor.getByRole('button', { name: 'Autre format' }).click();
+  await editor.getByRole('button', { name: 'Exporter' }).click();
   await shot(page, 'd593-formats');
-  await page.getByRole('menuitem', { name: 'OpenDocument (.odt)' }).click();
+  await page.getByRole('menuitem', { name: 'OpenDocument (.odt)…' }).click();
   await expect(page.getByText(/Version 1 exportée en ODT/).first()).toBeVisible();
   expect(existsSync(target)).toBe(true);
   await app.close();

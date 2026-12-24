@@ -46,6 +46,8 @@ export class ServerTransport implements TeamTransport {
   private role: ServerRole = 'guest';
   /** Ordinateurs admis, tels que le serveur les connaissait à la dernière réponse. */
   private admitted: ServerHeads['access'] = null;
+  /** Têtes de la dernière réponse, et son repère : le serveur ne redit que ce qui a changé. */
+  private known: { at: string; heads: Map<string, TeamHead> } = { at: '', heads: new Map() };
 
   constructor(private readonly o: TeamServerOptions) {
     if (o.who !== null && !(isDeviceId(o.who.deviceId) && isDeviceId(o.who.teamId))) throw new PosError('VALIDATION', 'Identifiant d’équipe ou d’ordinateur invalide.');
@@ -112,10 +114,15 @@ export class ServerTransport implements TeamTransport {
     });
   }
   private async look(signal: AbortSignal): Promise<TeamHead[]> {
-    const { role, heads, access } = await this.askJson('GET', 'lots', serverHeadsSchema, { signal });
+    // Une autre demande peut finir pendant celle-ci : la réponse complète ce qui a servi de repère, et rien d'autre.
+    const base = this.known;
+    const { role, heads, access, at = '', partial = false } = await this.askJson('GET', base.at === '' ? 'lots' : `lots?depuis=${base.at}`, serverHeadsSchema, { signal });
     this.role = role;
     this.admitted = access;
-    return heads;
+    const all = partial ? new Map(base.heads) : new Map<string, TeamHead>();
+    for (const h of heads) all.set(`${h.scope} ${h.deviceId}`, h);
+    this.known = { at, heads: all };
+    return [...all.values()];
   }
 
   read({ scope, deviceId, from, to }: { scope: string; deviceId: string; from: number; to: number }, signal: AbortSignal): Promise<Uint8Array[]> {
@@ -158,7 +165,13 @@ export class ServerTransport implements TeamTransport {
 
   acknowledge(received: Record<string, TeamSeen>, signal: AbortSignal): Promise<void> {
     return this.write(signal, async () => {
-      if (await this.isAdmitted(signal)) await this.ask('PUT', 'recu', { signal, body: JSON.stringify(received) });
+      if (!(await this.isAdmitted(signal))) return;
+      try {
+        await this.ask('PUT', 'recu', { signal, body: JSON.stringify(received) });
+      } catch (e) {
+        // Ce n'est qu'un signe de vie : faute de place pour lui, les échanges continuent. Un vrai dépôt, lui, dira que la place manque.
+        if (!(e instanceof ServerRefused) || e.reason !== 'full') throw e;
+      }
     });
   }
 
@@ -253,7 +266,7 @@ export class ServerTransport implements TeamTransport {
     const listen = async (): Promise<void> => {
       let pause = SERVER_WATCH.pauseMs;
       try {
-        const { body } = await this.ask('GET', `nouvelles?depuis=${encodeURIComponent(since)}`, { signal: stopped.signal, silenceMs: SERVER_TIMES.listenMs });
+        const { body } = await this.ask('GET', `nouvelles?depuis=${encodeURIComponent(since)}`, { signal: stopped.signal, silenceMs: SERVER_TIMES.listenMs, headers: this.door() });
         const { at, news } = newsSchema.parse(JSON.parse(body.toString('utf8')));
         // La toute première réponse dit seulement où l'on en est ; après une panne, il a pu se passer quelque chose.
         if ((news && since !== '') || failures > 0) onNews();
@@ -284,14 +297,14 @@ export class ServerTransport implements TeamTransport {
   private async publish(signal: AbortSignal): Promise<void> {
     const known = this.o.door.access();
     if (known === null || !this.isIn) return;
-    const { memberId, seen, devices } = known;
+    const { memberId, seen, devices, out: left } = known;
     const sha256 = digest(Buffer.from(accessText(devices)));
     try {
       if (this.role === 'admin' && devices.some((d) => d.admin)) {
         if (this.admitted?.sha256 === sha256) return;
         this.o.requireOwned();
         try {
-          await this.ask('PUT', 'acces', { signal, body: JSON.stringify({ seen, devices }) });
+          await this.ask('PUT', 'acces', { signal, body: JSON.stringify({ seen, devices, out: left }) });
           this.admitted = { sha256, mine: devices.filter((d) => d.memberId === memberId).map((d) => d.id), out: [] };
           return;
         } catch (e) {
@@ -355,6 +368,9 @@ export class ServerTransport implements TeamTransport {
       case 'code':
       case 'full':
         return new TeamServerAway(reason);
+      // Il vient de se présenter : le serveur se connaît sous un autre nom que celui qui a été signé.
+      case 'session':
+        return new TeamServerAway('renamed');
       default:
         return new TeamServerAway('broken');
     }

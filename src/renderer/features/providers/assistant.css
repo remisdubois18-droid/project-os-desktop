@@ -15,3 +15,25 @@
 .assistant-command { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .assistant-command code { overflow-wrap: anywhere; user-select: all; }
 }
+@layer apparence {
+/* Première ouverture : quatre façons de brancher l'assistant, une carte par choix, le nom puis l'explication dessous. */
+.assistant-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 880px; margin: 0; padding: 0; border: 0; }
+.assistant-ways > legend { margin-bottom: 10px; padding: 0; font-size: var(--size-lead); font-weight: var(--weight-strong); }
+.assistant-way { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.assistant-way > input { flex: none; margin-top: 4px; }
+.assistant-way > span { display: grid; gap: 2px; }
+.assistant-way strong { font-weight: var(--weight-medium); }
+.assistant-way-hint { color: var(--muted); font-size: var(--size-small); }
+.assistant-way:hover { border-color: var(--primary); }
+.assistant-way:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+@media (max-width: 900px) { .assistant-ways { grid-template-columns: minmax(0, 1fr); } }
+
+/* Les choix courts (« Interroger », « Logiciel ») : un simple groupe. Les parties de la page : un trait, pas de cadre. */
+.assistant-scope { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; border: 0; }
+.assistant-scope > legend { margin-bottom: 6px; padding: 0; }
+.assistant-page > .card { margin: 0; padding: 20px 0 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; box-shadow: none; }
+.assistant-page > .card > h2 { font-size: var(--size-title); }
+/* Brancher un compte : des champs à largeur lisible, le contrôle en lignes cochées, sans puce. */
+.assistant-page > :is([data-claude-account-setup], [data-chatgpt-setup], [data-local-ai-setup], [data-key-setup]) .form-field { max-width: 440px; }
+[data-claude-test] { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+}

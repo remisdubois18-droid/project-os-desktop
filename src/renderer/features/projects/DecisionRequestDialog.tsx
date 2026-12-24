@@ -131,7 +131,7 @@ export async function readDecisionDocuments(
         evidence,
         carrier: { ref: carrier.ref, currentVersion: detail.currentVersion, validatedVersion: detail.lastValidatedVersion },
         itemId: carrier.id,
-        // Même libellé que le bouton de la fiche (`ExportCopyAction`), proposé seulement pour une version intacte.
+        // Même libellé que le geste de la fiche (`exportCopyEntry`), proposé seulement pour une version intacte.
         exportLabel: current?.intact ? (extension ? `Exporter une copie (${extension})…` : 'Exporter une copie…') : null,
       });
     } catch {
@@ -215,7 +215,7 @@ export function DecisionRequestView({
       )}
       {attachable.length > 0 && (
         <div className="small" data-decision-request="attach">
-          <p>Pour joindre la version à transmettre, ouvrez le document puis utilisez le bouton indiqué sur la ligne de cette version.</p>
+          <p>Pour joindre la version à transmettre, ouvrez le document. Le geste indiqué est dans le menu « … » de cette version.</p>
           <ul>
             {attachable.map((d) => (
               <li key={d.itemId}>
