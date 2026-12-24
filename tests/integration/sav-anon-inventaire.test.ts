@@ -77,6 +77,8 @@ const TABLES_FIGEES = [
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
   // D-532 : registre des changements de l'équipe.
   'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged',
+  // D-533 : l'équipe, vue de cet ordinateur.
+  'team_self', 'team_acts', 'team_invitations',
 ];
 
 /**
@@ -84,6 +86,9 @@ const TABLES_FIGEES = [
  * la sauvegarde complète les garde. Elles n'ont donc aucune colonne à classer ici.
  */
 const HORS_EXPORT: Record<string, string> = {
+  team_self: 'place de cet ordinateur dans l’équipe, et sa demande d’entrée (D-533)',
+  team_acts: 'actes signés de l’équipe reçus ici : ils se reçoivent de nouveau, jamais d’un export (D-533)',
+  team_invitations: 'invitations faites sur ce poste, avec leur code (D-533)',
   project_signers: 'personnes que ce poste a reconnues (F1B, D-88)',
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
@@ -449,6 +454,10 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     general_notes: libre('notes générales de la réunion, saisies'),
     updated_at: DATE,
     modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
+    series_id: ID,
+    series_unit: technique('rythme de la série (D-566) : jour, semaine, mois'),
+    series_interval: technique('pas du rythme de la série, un nombre'),
+    series_origin: DATE,
     start_time: technique('heure de début de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
     end_time: technique('heure de fin de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
     time_zone: technique('fuseau horaire des heures de la réunion (MANDAT-AUTONOMIE heures, CH-385), nom IANA'),

@@ -4,6 +4,8 @@
  * `displayValue`). Jamais une clé technique à l'écran ; sans méthode connue, des libellés génériques en français.
  * Le bloc « Données de l'événement » (JSON brut, audit technique) n'en dépend pas.
  */
+import type { AgendaOutcome, AgendaPurpose } from '../../../core/contracts/api/meetings';
+import { AGENDA_OUTCOME_LABELS, AGENDA_PURPOSE_LABELS } from '../../../core/meetings/agenda-plan';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
@@ -40,6 +42,10 @@ const AGENDA_FIELDS: Record<string, string> = {
   title: 'Titre d’un point de l’ordre du jour',
   notes: 'Notes d’un point de l’ordre du jour',
   uncertain: 'Point à confirmer',
+  durationMin: 'Temps prévu d’un point (minutes)',
+  presenter: 'Intervenant d’un point',
+  purpose: 'But d’un point',
+  outcome: 'Point traité ou reporté',
 };
 
 /** FDP-09 (D-469) : règle de conservation des projets clos (événement de l'espace). */
@@ -60,7 +66,7 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
   if (RETENTION_FIELDS[field]) return RETENTION_FIELDS[field]!;
   const key = field.replace(/^fields\./, '');
   if (field.startsWith('fields.')) return fieldDef(ev, key, method)?.label ?? 'Champ personnalisé';
-  const agenda = /^agenda\.[^.]+\.(title|notes|uncertain)$/.exec(field);
+  const agenda = /^agenda\.[^.]+\.(title|notes|uncertain|durationMin|presenter|purpose|outcome)$/.exec(field);
   if (agenda) return AGENDA_FIELDS[agenda[1]!]!;
   const planned = /^phases\.(.+)\.plannedEnd$/.exec(field);
   if (planned) {
@@ -94,6 +100,8 @@ export function changeValue(ev: AuditEvent, field: string, v: unknown, method: J
   }
   if (field === 'methodKey') return method?.names?.get(String(v)) ?? String(v);
   if (/^roles\..+\.accountId$/.test(field)) return 'un compte';
+  const planned = /^agenda\.[^.]+\.(purpose|outcome)$/.exec(field);
+  if (planned) return (planned[1] === 'purpose' ? AGENDA_PURPOSE_LABELS[v as AgendaPurpose] : AGENDA_OUTCOME_LABELS[v as AgendaOutcome]) ?? String(v);
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (field.startsWith('fields.')) {
     const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue);

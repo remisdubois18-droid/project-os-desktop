@@ -316,8 +316,10 @@ export class ScheduleRunner {
           /* réglages non inscriptibles : recompté à la lecture suivante, jamais bloquant */
         }
       }
-      const reminder = unscheduledState({ now: now.getTime(), createdAt: session.info.createdAt, lastManual: lastManualEncryptedBackup(session, now)?.t ?? null, answers });
-      return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false, ...reminder, ...(snoozeActive(answers, now.getTime()) ? {} : lateFolders(answers, session, now.getTime(), FRESHNESS_DAYS)) };
+      // Faite à la main, la dernière sauvegarde est datée aussi : la page Sauvegarde dirait sinon qu'il n'y en a aucune.
+      const manual = lastManualEncryptedBackup(session, now);
+      const reminder = unscheduledState({ now: now.getTime(), createdAt: session.info.createdAt, lastManual: manual?.t ?? null, answers });
+      return { configured: false, lastSuccessAt: manual?.at ?? null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false, ...reminder, ...(snoozeActive(answers, now.getTime()) ? {} : lateFolders(answers, session, now.getTime(), FRESHNESS_DAYS)) };
     }
     const now = this.now();
     const scheduledAt = stateTime(entry.lastSuccessAt, now);

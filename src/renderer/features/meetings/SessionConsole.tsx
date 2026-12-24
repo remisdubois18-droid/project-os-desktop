@@ -28,15 +28,21 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgendaPoint } from '../../../core/contracts/api/meetings';
-import { Button } from '../../components/ui';
+import { Button, ErrorBanner } from '../../components/ui';
 import type { AppEventName } from '../../../core/contracts/bridge';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { COLLECTION_LABELS, collectionState, type CollectionState } from './collection-state';
 import { consoleKeyCommand, slideKeyCommand } from '../../components/viewer/deck-session';
 import { PUBLIC_KEY_EVENT, SlidesPane, type SlidePosition, type SlideResume } from './SlidesPane';
-import type { MeetingModality } from '../../../core/contracts/api/meetings';
-import { AccessLine } from './BeforeSession';
+import { AGENDA_OUTCOME_LABELS, pointClock } from '../../../core/meetings/agenda-plan';
+import { Sign } from '../../components/icons';
+import { useRunner } from '../../components/use-runner';
+import { plural } from '../../components/text';
+import { toIsoDate } from '../../../core/domain/dates';
+import './agenda.css';
+import type { AgendaOutcome, MeetingHours, MeetingModality } from '../../../core/contracts/api/meetings';
+import { AccessLine, stationZone } from './BeforeSession';
 
 /** Durée écoulée en « mm:ss » (« h:mm:ss » au-delà d'une heure). */
 export function formatElapsed(totalSeconds: number): string {
@@ -65,6 +71,8 @@ export interface SeanceMemory {
   pointId: string | null;
   secondes: number;
   diapo: SlidePosition | null;
+  /** D-565 : secondes déjà passées sur les autres points de la séance ; absent : aucun autre point entamé. */
+  passes?: Record<string, number>;
   /** Heure du dernier changement de la position (ISO) ; pas forcément celle de la coupure (minuteur en pause). */
   at: string;
 }
@@ -79,7 +87,7 @@ export function parseSeanceMemory(raw: string | null): SeanceMemory | null {
     return null;
   }
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
-  const { pointId, secondes, diapo, at } = v as Record<string, unknown>;
+  const { pointId, secondes, diapo, passes, at } = v as Record<string, unknown>;
   if (pointId !== null && (typeof pointId !== 'string' || pointId.length === 0 || pointId.length > SOURCE_MAX)) return null;
   if (typeof secondes !== 'number' || !Number.isFinite(secondes) || secondes < 0 || secondes > SECONDS_MAX) return null;
   if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
@@ -89,7 +97,12 @@ export function parseSeanceMemory(raw: string | null): SeanceMemory | null {
     if (typeof d !== 'object' || typeof d.source !== 'string' || !/^[ad]:/.test(d.source) || d.source.length > SOURCE_MAX || typeof d.page !== 'number' || !Number.isInteger(d.page) || d.page < 1) return null;
     position = { source: d.source, page: d.page };
   }
-  return { pointId, secondes: Math.floor(secondes), diapo: position, at };
+  // Temps des autres points : une valeur inattendue est laissée de côté, la position reste bonne.
+  const kept =
+    typeof passes === 'object' && passes !== null && !Array.isArray(passes)
+      ? Object.entries(passes).filter((e): e is [string, number] => e[0].length <= SOURCE_MAX && typeof e[1] === 'number' && Number.isFinite(e[1]) && e[1] > 0 && e[1] <= SECONDS_MAX)
+      : [];
+  return { pointId, secondes: Math.floor(secondes), diapo: position, ...(kept.length ? { passes: Object.fromEntries(kept) } : {}), at };
 }
 
 /** Une mémoire qui mérite une reprise : un point autre que le premier, un minuteur entamé ou une diapositive ouverte. */
@@ -113,12 +126,12 @@ export function readSeance(meetingId: string): SeanceMemory | null {
 export function writeSeance(meetingId: string, memory: Omit<SeanceMemory, 'at'>): void {
   try {
     const key = SEANCE_PREFIX + meetingId;
-    if (memory.pointId === null && memory.secondes === 0 && memory.diapo === null) {
+    if (memory.pointId === null && memory.secondes === 0 && memory.diapo === null && !memory.passes) {
       window.localStorage.removeItem(key);
       return;
     }
     const prev = parseSeanceMemory(window.localStorage.getItem(key));
-    const same = prev !== null && prev.pointId === memory.pointId && prev.secondes === memory.secondes && prev.diapo?.source === memory.diapo?.source && prev.diapo?.page === memory.diapo?.page;
+    const same = prev !== null && prev.pointId === memory.pointId && prev.secondes === memory.secondes && prev.diapo?.source === memory.diapo?.source && prev.diapo?.page === memory.diapo?.page && JSON.stringify(prev.passes) === JSON.stringify(memory.passes);
     if (!same) window.localStorage.setItem(key, JSON.stringify({ ...memory, at: new Date().toISOString() }));
   } catch {
     /* stockage local indisponible : la séance continue sans reprise possible */
@@ -151,10 +164,10 @@ export async function readCollection(meetingId: string, _projectId: string | nul
 }
 
 /** État relayé à la fenêtre publique : titre, minuteur, noir, diapositive éventuelle, collecte éventuelle ; rien d'autre. */
-export function buildPublicState(p: { titre: string; running: boolean; anchor: { base: number; at: number }; noir: boolean; slide: string | null; collecte: CollectionState | null }) {
+export function buildPublicState(p: { titre: string; running: boolean; anchor: { base: number; at: number }; noir: boolean; slide: string | null; collecte: CollectionState | null; durationMin?: number | null | undefined }) {
   return {
     titre: p.titre,
-    minuteur: { enMarche: p.running, secondesDeBase: p.anchor.base, horodatage: p.anchor.at },
+    minuteur: { enMarche: p.running, secondesDeBase: p.anchor.base, horodatage: p.anchor.at, ...(p.durationMin ? { prevu: p.durationMin * 60 } : {}) },
     noir: p.noir,
     ...(p.slide ? { diapo: p.slide } : {}),
     ...(p.collecte ? { collecte: p.collecte } : {}),
@@ -211,6 +224,32 @@ export function CollectionNotice({ collecte }: { collecte: CollectionState | nul
   );
 }
 
+/** Minutes entre `now` (heure du poste) et la fin de la réunion ; `null` hors du jour, sans heures, ou dans un autre fuseau. */
+export function minutesToEnd(date: string | null, hours: MeetingHours | null, now: Date, zone: string): number | null {
+  if (!hours || !date || date !== toIsoDate(now) || hours.timeZone !== zone) return null;
+  const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const minute = now.getHours() * 60 + now.getMinutes();
+  // Avant l'heure de début (préparation dans la salle), le compte n'aide pas encore.
+  return minute < at(hours.start) ? null : at(hours.end) - minute;
+}
+
+/** « Fin prévue à 11:00, dans 12 minutes » : relu deux fois par minute, le jour de la réunion seulement. */
+function SessionEnd({ date, hours }: { date: string | null; hours: MeetingHours | null }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const left = minutesToEnd(date, hours, now, stationZone());
+  if (left === null) return null;
+  return (
+    <p className={left < 0 ? 'console-end small is-over' : 'console-end small muted'} data-session-end>
+      Fin prévue à {hours!.end}
+      {left > 0 ? `, dans ${plural(left, 'minute', 'minutes')}` : left === 0 ? ', maintenant' : `, dépassée de ${plural(-left, 'minute', 'minutes')}`}
+    </p>
+  );
+}
+
 /** État de l'écran public tel que le principal le dit (L2bis-D8 : `ecran`). */
 type PublicMode = 'plein-ecran' | 'fenetre' | 'replie';
 
@@ -224,6 +263,7 @@ export function SessionConsole({
   projectId,
   editable = true,
   access,
+  schedule,
   children,
 }: {
   points: AgendaPoint[];
@@ -232,6 +272,8 @@ export function SessionConsole({
   editable?: boolean;
   /** Mandat D-288, r3-avant : modalité et lien d'accès de la réunion, dits dans l'en-tête (absent : rien n'est dit). */
   access?: { modality: MeetingModality | null; accessLink: string | null };
+  /** D-565 : jour et heures de la réunion, pour dire l'heure de fin pendant la séance. */
+  schedule?: { date: string | null; hours: MeetingHours | null };
   children: (point: AgendaPoint, index: number, current: boolean) => ReactNode;
 }) {
   // Mémoire de la séance sur ce poste, lue une fois à l'ouverture de la Tenue (L2bis-D9).
@@ -243,6 +285,9 @@ export function SessionConsole({
   const [slidePos, setSlidePos] = useState<SlidePosition | null>(() => memory?.diapo ?? null);
   const [resume, setResume] = useState<SlideResume | null>(null);
   const [paneKey, setPaneKey] = useState(0);
+  // D-565 : temps déjà passé sur chaque point de cette séance ; revenir à un point reprend son temps, sans le remettre à zéro.
+  const spent = useRef(new Map<string, number>(Object.entries(memory?.passes ?? {})));
+  const outcomes = useRunner();
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -250,7 +295,10 @@ export function SessionConsole({
   }, [running]);
   // Écrite à chaque changement (un plantage ne perd au plus qu'une seconde du minuteur) ; rien au montage sans changement.
   useEffect(() => {
-    if (meetingId) writeSeance(meetingId, { pointId: currentId, secondes: seconds, diapo: slidePos });
+    if (meetingId) {
+      const passes = Object.fromEntries([...spent.current].filter(([id, s]) => s > 0 && id !== currentId));
+      writeSeance(meetingId, { pointId: currentId, secondes: seconds, diapo: slidePos, ...(Object.keys(passes).length ? { passes } : {}) });
+    }
   }, [meetingId, currentId, seconds, slidePos]);
   // Journal de séance (r2-seance) : point courant à l'ouverture de la Tenue puis à chaque changement ; diapositive à chaque
   // changement après l'ouverture (une position gardée mais pas encore reprise n'est pas une diapositive affichée).
@@ -289,12 +337,13 @@ export function SessionConsole({
   const projectingRef = useRef(false);
   projectingRef.current = projecting;
   const title = points[currentIndex(points, currentId)]?.title ?? '';
+  const durationMin = points[currentIndex(points, currentId)]?.durationMin ?? null;
   const [slide, setSlide] = useState<string | null>(null);
   // État de la collecte (D-296) : relu à chaque changement des enregistrements, pendant la Tenue seulement (console montée).
   const collectionQ = useQuery(() => (meetingId ? readCollection(meetingId, projectId) : Promise.resolve(null)), [meetingId, projectId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   // Relecture en échec : l'ancien état (« en cours ») n'est pas gardé, il est relayé à la fenêtre publique.
   const collecte = collectionQ.failed ? null : (collectionQ.data ?? null);
-  const publicState = buildPublicState({ titre: title, running, anchor, noir, slide, collecte });
+  const publicState = buildPublicState({ titre: title, running, anchor, noir, slide, collecte, durationMin });
   const callPublic = (method: string, params?: unknown) => {
     window.projectOs?.invoke(method, params).catch(() => undefined);
   };
@@ -314,7 +363,7 @@ export function SessionConsole({
   }, []);
   useEffect(() => {
     if (projecting) callPublic('publicScreen.update', publicState);
-  }, [projecting, title, running, anchor, noir, slide, collecte]);
+  }, [projecting, title, running, anchor, noir, slide, collecte, durationMin]);
 
   // Écran noir au clavier ou à la télécommande (« B » ou « . », L2bis-D1 et D7) : seulement pendant une projection.
   const toggleBlackRef = useRef<() => boolean>(() => false);
@@ -344,6 +393,7 @@ export function SessionConsole({
   };
   const restart = () => {
     if (meetingId) clearSeance(meetingId);
+    spent.current.clear();
     setReprise(null);
     setResume(null);
     setRunning(false);
@@ -425,10 +475,15 @@ export function SessionConsole({
   const point = points[index]!;
   const next = points[index + 1];
   const go = (to: number) => {
+    if (to === index) return;
+    spent.current.set(point.id, seconds);
+    const base = spent.current.get(points[to]!.id) ?? 0;
     setCurrentId(points[to]!.id);
-    setSeconds(0);
-    setAnchor({ base: 0, at: Date.now() });
+    setSeconds(base);
+    setAnchor({ base, at: Date.now() });
   };
+  const clock = pointClock(point.durationMin, seconds);
+  const mark = (outcome: AgendaOutcome) => void outcomes.run(() => call('meetings.updateAgendaPoint', { id: point.id, outcome: point.outcome === outcome ? null : outcome }));
   return (
     <div className="meetings-console" data-console>
       {accessLine}
@@ -445,10 +500,17 @@ export function SessionConsole({
             {next ? `Suivant : ${next.title}` : 'Dernier point de l’ordre du jour'}
           </div>
         </div>
-        <div className="meetings-console-timer" role="group" aria-label="Minuteur du point">
-          <output className="meetings-console-time" aria-live="off">
-            {formatElapsed(seconds)}
-          </output>
+        <div className="meetings-console-timer" role="group" aria-label="Minuteur du point" data-clock={clock.tone}>
+          <span className="console-clock">
+            <output className="meetings-console-time" aria-live="off">
+              {clock.remaining === null ? formatElapsed(seconds) : clock.remaining < 0 ? `+${formatElapsed(-clock.remaining)}` : formatElapsed(clock.remaining)}
+            </output>
+            {clock.remaining !== null && (
+              <span className="console-clock-words" role="status">
+                {clock.tone === 'over' ? 'Temps prévu dépassé' : clock.tone === 'soon' ? 'Bientôt la fin du temps prévu' : `sur ${point.durationMin} min`}
+              </span>
+            )}
+          </span>
           <Button size="sm" onClick={() => { setAnchor({ base: seconds, at: Date.now() }); setRunning(!running); }} aria-pressed={running}>
             {running ? 'Pause' : seconds > 0 ? 'Reprendre' : 'Démarrer'}
           </Button>
@@ -482,6 +544,31 @@ export function SessionConsole({
           </Button>
         </div>
       </div>
+      {editable && (
+        <div className="series-actions" role="group" aria-label="Où en est le point">
+          {(['done', 'postponed'] as const).map((o) => (
+            <Button key={o} size="sm" aria-pressed={point.outcome === o} disabled={outcomes.busy} onClick={() => mark(o)} data-point-outcome={o}>
+              {point.outcome === o && <Sign kind="yes" />} {AGENDA_OUTCOME_LABELS[o]}
+            </Button>
+          ))}
+        </div>
+      )}
+      <ErrorBanner error={outcomes.error} />
+      <ol className="console-points" aria-label="Points de l’ordre du jour">
+        {points.map((p, i) => (
+          <li key={p.id}>
+            <button type="button" className="console-point" aria-current={i === index ? 'step' : undefined} data-outcome={p.outcome ?? undefined} title={p.title} onClick={() => go(i)}>
+              {p.outcome === 'done' ? <Sign kind="yes" /> : <span aria-hidden="true">{i + 1}</span>}
+              <span>
+                {p.title}
+                {p.outcome && <span className="sr-only"> ({AGENDA_OUTCOME_LABELS[p.outcome]})</span>}
+                {p.outcome === 'postponed' && <span aria-hidden="true"> (reporté)</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {schedule && <SessionEnd date={schedule.date} hours={schedule.hours} />}
       {displayNotice}
       {pane(point.meetingId)}
       {/* Tous les points restent montés (seul le courant est visible) : changer de point ne perd aucune saisie non enregistrée. */}

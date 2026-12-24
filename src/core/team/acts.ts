@@ -223,6 +223,18 @@ export class TeamState {
   listDevices(): { device: TeamDevice; removed: boolean }[] {
     return [...this.devices.values()].map(({ device }) => ({ device, removed: this.isDeviceOut(device.id) }));
   }
+  /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre, sans qu'un administrateur ait encore dit lequel est perdu. */
+  listConflicts(): { memberId: string; deviceIds: [string, string] }[] {
+    const removedBy = (target: string, by: string): boolean => (this.ownRemovals.get(target) ?? []).some((c) => c.by.deviceId === by);
+    return [...this.ownRemovals.keys()].flatMap((a) =>
+      [...this.ownRemovals.keys()]
+        .filter((b) => a < b && removedBy(a, b) && removedBy(b, a) && !this.deviceRemovals.has(a) && !this.deviceRemovals.has(b))
+        .flatMap((b) => {
+          const memberId = this.devices.get(a)?.device.memberId;
+          return memberId === undefined || this.memberRemovals.has(memberId) ? [] : [{ memberId, deviceIds: [a, b] as [string, string] }];
+        }),
+    );
+  }
   listProfiles(): { id: string; name: string; cells: TeamProfileCells }[] {
     return [...this.profileChanges].flatMap(([id, changes]) => {
       const profile = latest(changes, null);

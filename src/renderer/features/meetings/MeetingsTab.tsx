@@ -35,6 +35,8 @@ import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEET
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
+import { FollowUps } from './FollowUps';
+import { NO_REPEAT, RepeatFields, repeatToSend, type RepeatChoice } from './RepeatFields';
 import { useRunner } from '../../components/use-runner';
 import './meetings-frise.css';
 
@@ -340,6 +342,9 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const [endTime, setEndTime] = useState('');
   const hoursRefusal = hoursProblem(startTime, endTime);
   const hours = hoursToSend(startTime, endTime);
+  /** D-566 : répétition, facultative ; toute la série est créée d'un coup. */
+  const [repetition, setRepetition] = useState<RepeatChoice>(NO_REPEAT);
+  const repeat = repeatToSend(repetition, date);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
@@ -401,7 +406,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (sending.current || linkProblem || hoursRefusal) return;
+    if (sending.current || linkProblem || hoursRefusal || (!starter && repeat === undefined)) return;
     if (!starter) {
       sending.current = true;
       const r = await run(
@@ -414,9 +419,10 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...(meetingType ? { meetingType } : {}),
             ...access,
             ...(hours ? { hours } : {}),
+            ...(repeat ? { repeat } : {}),
             ...invitationFields,
           }),
-        (d) => `Réunion planifiée : ${d.meeting.ref}`,
+        (d) => (d.series ? `${plural(d.series.meetings.length, 'réunion planifiée', 'réunions planifiées')}, à partir de ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
       );
       sending.current = false;
       if (r) onScheduled(r.meeting.id);
@@ -445,7 +451,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem || !!hoursRefusal}>
+          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem || !!hoursRefusal || (!starter && repeat === undefined)}>
             Planifier
           </Button>
         </>
@@ -500,6 +506,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
+        {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (
@@ -574,6 +581,7 @@ function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: Meeting
           <span className={m.date && !m.hours && !meetingDelay(m.date, today) ? 'sr-only' : undefined}> · </span>
           {m.meetingTypeLabel}
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
+          {m.seriesId && ' · se répète'}
           {m.minutesVersion !== null && ` · compte rendu v${m.minutesVersion}`}
         </span>
         <StateBadge workflow={findWorkflow(ctx.method.definition, m.item.typeKey)} state={m.item.state} />
@@ -597,6 +605,8 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
   const [selected, setSelected] = useState<string | null>(() => takeRequestedMeeting(ctx.project.id));
   const [scheduling, setScheduling] = useState(false);
+  /** Zone de droite tant qu'aucune réunion n'est ouverte : les suites de toutes les réunions (D-566), sur demande. */
+  const [followUps, setFollowUps] = useState(false);
   // Tranche seance-points : point remis par « Préparer la réunion de comité… » (l'onglet est remonté à chaque ouverture).
   const [preparing, setPreparing] = useState<string | null>(ctx.opening?.reportId ?? null);
   // Remonte la réunion ouverte après une préparation : son dossier de séance relit le point remis.
@@ -616,6 +626,18 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           {writable && (
             <Button variant="primary" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
               Planifier une réunion
+            </Button>
+          )}
+          {meetings.length > 0 && (
+            <Button
+              className="meetings-followups-btn"
+              aria-pressed={followUps && !current}
+              onClick={() => {
+                setSelected(null);
+                setFollowUps(!followUps || !!current);
+              }}
+            >
+              Suites des réunions
             </Button>
           )}
           <ErrorBanner error={list.error} />
@@ -651,7 +673,9 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
         </nav>
         <section className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
-            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} />
+            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={setSelected} />
+          ) : followUps ? (
+            <FollowUps ctx={ctx} today={today} onOpenMeeting={setSelected} />
           ) : next ? (
             <NextMeeting m={next} today={today} onOpen={() => setSelected(next.item.id)} />
           ) : (

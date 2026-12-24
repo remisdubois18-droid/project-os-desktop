@@ -19,6 +19,7 @@ const store = new Map<string, string>();
 };
 
 const { consoleKeyCommand, isTypingTarget, pageAfter, slideKeyCommand } = await import('../../src/renderer/components/viewer/deck-session');
+const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { SessionConsole, SEANCE_PREFIX, parseSeanceMemory, readSeance, worthResuming, writeSeance } = await import('../../src/renderer/features/meetings/SessionConsole');
 const { clampStartPage, isPdfOrImageFile, isPresentationFile, projectDocuments } = await import('../../src/renderer/features/meetings/SlidesPane');
 type Ask = NonNullable<Parameters<typeof projectDocuments>[1]>;
@@ -154,7 +155,7 @@ describe('L2bis-D9 : mémoire de reprise sur le poste', () => {
   it('au retour dans la Tenue : point et minuteur restaurés (en pause), avis « Reprendre la projection » / « Repartir du début »', () => {
     store.set(`${SEANCE_PREFIX}m1`, JSON.stringify({ pointId: 'ag2', secondes: 192, diapo: { source: 'a:att1', page: 2 }, at }));
     expect(readSeance('m1')).not.toBeNull();
-    const html = renderToStaticMarkup(createElement(SessionConsole, { points, meetingId: 'm1', children: (p: AgendaPoint, _i: number, current: boolean) => createElement('li', { key: p.id, hidden: !current, 'data-p': p.title }) }));
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionConsole, { points, meetingId: 'm1', children: (p: AgendaPoint, _i: number, current: boolean) => createElement('li', { key: p.id, hidden: !current, 'data-p': p.title }) })));
     expect(html).toContain('data-seance-reprise');
     // L'heure est celle du dernier enregistrement de la position, pas forcément celle de la coupure : dite comme telle.
     expect(html).toMatch(/Position de la séance enregistrée le \d\d\/\d\d à \d\d:\d\d\./);
@@ -168,7 +169,7 @@ describe('L2bis-D9 : mémoire de reprise sur le poste', () => {
   });
   it('autre réunion ou mémoire absente : aucune reprise, premier point et minuteur à zéro (comportement d’avant)', () => {
     store.set(`${SEANCE_PREFIX}autre`, JSON.stringify({ pointId: 'ag2', secondes: 192, diapo: null, at }));
-    const html = renderToStaticMarkup(createElement(SessionConsole, { points, meetingId: 'm1', children: (p: AgendaPoint, _i: number, current: boolean) => createElement('li', { key: p.id, hidden: !current }) }));
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionConsole, { points, meetingId: 'm1', children: (p: AgendaPoint, _i: number, current: boolean) => createElement('li', { key: p.id, hidden: !current }) })));
     expect(html).not.toContain('data-seance-reprise');
     expect(html).toMatch(/data-console-current="true">Budget</);
     expect(html).toContain('0:00');
@@ -183,7 +184,7 @@ describe('L2bis-D9 : mémoire de reprise sur le poste', () => {
     };
     try {
       expect(readSeance('m1')).toBeNull();
-      const html = renderToStaticMarkup(createElement(SessionConsole, { points, meetingId: 'm1', children: (p: AgendaPoint) => createElement('li', { key: p.id }) }));
+      const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionConsole, { points, meetingId: 'm1', children: (p: AgendaPoint) => createElement('li', { key: p.id }) })));
       expect(html).not.toContain('data-seance-reprise');
     } finally {
       w.localStorage = saved;
