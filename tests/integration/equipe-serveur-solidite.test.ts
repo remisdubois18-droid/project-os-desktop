@@ -491,7 +491,7 @@ it('un trou entre les deux places n’est sans suite que si l’auteur est encor
   const essaie = (qui: string, cle: string | null) => carryTeam(teamId, {
     heads: () => Promise.resolve([{ scope: projet0, deviceId: qui, first: 11, seq: 20, sha256: '0'.repeat(64) }]), listBlobs: () => Promise.resolve([]),
   } as unknown as TeamTransport, ana.transport, {
-    identity: () => ana.identity, offer: () => null, isAdmin: () => true, signKeyOf: () => cle, access: () => ({ memberId: ana.memberId, seen: {}, devices: [ana.fiche(true), bo.fiche()] }),
+    identity: () => ana.identity, offer: () => null, isEntering: () => false, isAdmin: () => true, signKeyOf: () => cle, access: () => ({ memberId: ana.memberId, seen: {}, devices: [ana.fiche(true), bo.fiche()] }),
   }, jamais);
   expect(await essaie(bo.deviceId, bo.fiche().signKey)).toBe('whole');
   expect(await essaie(parti.deviceId, parti.fiche().signKey)).toBe('partly');
@@ -507,11 +507,12 @@ describe('quitter un dossier partagé abîmé pour le serveur : le reste passe, 
     return Buffer.from(canonicalJson({ ...seal, signature }));
   };
   const cas = {
-    'dossier intact': [null, 'whole'],
-    'suite de lots remplacée par un lien': [['team'], 'partly'],
-    'ordinateur entier remplacé par un lien': [[], 'partly'],
+    'dossier intact': ['bo', null, 'whole'],
+    'suite de lots remplacée par un lien': ['bo', ['team'], 'partly'],
+    'ordinateur entier remplacé par un lien': ['bo', [], 'partly'],
+    'dossier de l’administrateur lui-même remplacé par un lien': ['ana', [], 'partly'],
   } as const;
-  it.each(Object.entries(cas))('%s', async (_nom, [abime, attendu]) => {
+  it.each(Object.entries(cas))('%s', async (_nom, [qui, abime, attendu]) => {
     const equipe = new DossierEquipe();
     const neuf = await new ServeurEssai().demarre();
     try {
@@ -524,17 +525,18 @@ describe('quitter un dossier partagé abîmé pour le serveur : le reste passe, 
       await a.transport.putBlob(fichier(1), Buffer.from('plan'), jamais);
       await b.transport.append('team', 1, [signe(boS, 1)], jamais);
       if (abime !== null) {
-        renameSync(equipe.dossier(b.deviceId, ...abime), join(equipe.racine, 'ailleurs'));
-        symlinkSync(join(equipe.racine, 'ailleurs'), equipe.dossier(b.deviceId, ...abime), 'junction');
+        const dossier = equipe.dossier((qui === 'bo' ? b : a).deviceId, ...abime);
+        renameSync(dossier, join(equipe.racine, 'ailleurs'));
+        symlinkSync(join(equipe.racine, 'ailleurs'), dossier, 'junction');
       }
       const cles = new Map([anaS, boS].map((p) => [p.deviceId, p.identity.signing.publicKey]));
       const porte = {
-        identity: () => anaS.identity, offer: () => null, isAdmin: () => true, signKeyOf: (id: string) => cles.get(id) ?? null,
+        identity: () => anaS.identity, offer: () => null, isEntering: () => false, isAdmin: () => true, signKeyOf: (id: string) => cles.get(id) ?? null,
         access: () => ({ memberId: anaS.memberId, seen: { [anaS.deviceId]: 1, [boS.deviceId]: 1 }, devices: [anaS.fiche(true), boS.fiche()] }),
       };
       expect(await carryTeam(equipe.teamId, equipe.poste(anaS.deviceId).transport, anaS.transport, porte, jamais)).toBe(attendu);
-      expect(Buffer.from((await anaS.transport.getBlob(fichier(1), jamais)) ?? '').toString()).toBe('plan');
-      expect(neuf.store.heads().map((h) => h.deviceId).sort()).toEqual((abime === null ? [anaS, boS] : [anaS]).map((p) => p.deviceId).sort());
+      expect(Buffer.from((await anaS.transport.getBlob(fichier(1), jamais)) ?? '').toString()).toBe(qui === 'ana' ? '' : 'plan');
+      expect(neuf.store.heads().map((h) => h.deviceId).sort()).toEqual((abime === null ? [anaS, boS] : qui === 'bo' ? [anaS] : [boS]).map((p) => p.deviceId).sort());
     } finally {
       await neuf.retire();
       equipe.retire();
