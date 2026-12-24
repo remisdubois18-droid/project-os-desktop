@@ -60,4 +60,10 @@ describe('installateur du petit serveur', () => {
       for (const [appel] of script.matchAll(/(Test-Path|Get-Item|Get-ChildItem|Get-Content|Copy-Item|Remove-Item|Set-Location|Unblock-File) .*/g)) expect(appel).toContain('-LiteralPath');
     }
   });
+  it('réseau classé public : dit avec la commande à lancer, jamais changé d’office, et l’adresse reste la dernière ligne', () => {
+    dansLOrdre(installer, 'if (-not $repond) {', "Where-Object { $_.NetworkCategory -eq 'Public' }", '& $node $serveur lien');
+    for (const ligne of installer.split('\n').filter((l) => l.includes('Set-NetConnectionProfile'))) expect(ligne).toMatch(/^\s*Write-Host "/);
+    expect(installer).toMatch(/Write-Host ".*Set-NetConnectionProfile -InterfaceIndex \$\(\$reseau\.InterfaceIndex\) -NetworkCategory Private"/);
+    expect(installer).toContain('-Profile Domain, Private');
+  });
 });
