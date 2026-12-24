@@ -89,6 +89,9 @@ BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSen
 // `conn-m365-suite.test.ts`).
 BY_SERVICE.connectors!.push('connectors.m365DepositSend', 'connectors.m365PlannerImport');
 
+// D-589 (ajout seul) : renvoi vers l'outil — `writeback/settings.ts` (`save`, `ready`) passe par `assertWritable` avant tout envoi.
+BY_SERVICE.connectors!.push('connectors.writebackSet', 'connectors.writebackPrepare', 'connectors.writebackApply');
+
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';

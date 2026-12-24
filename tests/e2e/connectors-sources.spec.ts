@@ -50,7 +50,7 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     // Le sous-formulaire de la source s'affiche, un seul bouton de transport est coché, et l'aide de l'adresse vient du descripteur.
     await expect(page.getByLabel('Sur un serveur WebDAV (dont Nextcloud)')).not.toBeChecked();
     await expect(page.getByText('Depuis un outil : Redmine : demandes')).toBeVisible();
-    await expect(page.getByText('Lecture seule : rien n’est jamais écrit dans l’outil.')).toBeVisible();
+    await expect(page.getByText('La lecture n’écrit jamais rien dans l’outil.')).toBeVisible();
     await page.getByLabel('Adresse de base de l’outil (API)').fill(redmine.url);
     await page.getByLabel('Authentification').selectOption('bearer');
     await page.getByLabel('Liaison non chiffrée (http) vers un autre poste acceptée').check().catch(() => undefined);

@@ -81,7 +81,7 @@ export function stateMappingNotice(
 /** Introduction du formulaire : un outil lu par son API, ou un fichier. */
 export function connectionIntro(isSource: boolean): string {
   return isSource
-    ? 'Connexion à un outil de gestion, en lecture seule : l’adresse de l’outil et un jeton ; rien n’est jamais écrit dans l’outil. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.'
+    ? 'Connexion à un outil de gestion : l’adresse de l’outil et un jeton. La lecture n’écrit jamais rien dans l’outil. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.'
     : 'Échange par un fichier que vous choisissez : aucun réseau ni compte. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.';
 }
 
@@ -97,7 +97,7 @@ export function genreHint(kind: ConnectorKind, incoming: boolean, isSource: bool
 
 /** Aide sous le choix de l'emplacement. */
 export function transportHint(transport: ConnectorTransport, isSource: boolean): string {
-  if (isSource) return 'Connecteur testé sur serveur simulé ; compatibilité avec votre outil à vérifier par le test de connexion. L’outil n’est lu, en lecture seule, qu’à l’analyse et à l’application.';
+  if (isSource) return 'Connecteur testé sur serveur simulé ; compatibilité avec votre outil à vérifier par le test de connexion. L’outil n’est lu qu’à l’analyse et à l’application.';
   return transport === 'webdav'
     ? 'Connecteur testé sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test de connexion. Le fichier est lu et écrit par le réseau seulement à l’analyse et à l’application.'
     : 'Aucun réseau ni compte.';

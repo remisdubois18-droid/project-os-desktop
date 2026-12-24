@@ -320,4 +320,43 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0019_renvoi_outils',
+    description: 'Connecteurs (D-589) : réglages du renvoi vers l’outil et trace de chaque envoi, propres au poste, sans aucune valeur envoyée',
+    up(db) {
+      db.exec(`
+        -- Réglages du renvoi : désactivé tant qu'aucune ligne n'existe. scope : empreinte de la connexion accordée.
+        CREATE TABLE connector_writeback (
+          connection_id TEXT PRIMARY KEY REFERENCES connector_connections(id),
+          project_id TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+          fields TEXT NOT NULL,
+          statuses TEXT NOT NULL,
+          create_choices TEXT NOT NULL,
+          scope TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        -- Trace d'un envoi, écrite AVANT la requête (pending) : un arrêt en cours d'envoi reste une issue inconnue. settled : issue
+        -- inconnue relue depuis. Ni valeur envoyée, ni valeur reçue, ni secret.
+        CREATE TABLE connector_writeback_sends (
+          id TEXT PRIMARY KEY,
+          connection_id TEXT NOT NULL REFERENCES connector_connections(id),
+          project_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('update', 'create')),
+          item_id TEXT NOT NULL,
+          row_key TEXT,
+          outcome TEXT NOT NULL CHECK (outcome IN ('pending', 'sent', 'partial', 'refused', 'unknown', 'not_sent')),
+          targets TEXT NOT NULL,
+          cause TEXT,
+          settled INTEGER NOT NULL DEFAULT 0 CHECK (settled IN (0, 1))
+        );
+        CREATE INDEX connector_writeback_sends_connection ON connector_writeback_sends(connection_id, at);
+        CREATE INDEX connector_writeback_sends_item ON connector_writeback_sends(item_id);
+      `);
+    },
+  },
 ];
