@@ -54,6 +54,19 @@ export class Chain {
     return this.db.get<{ seal: string }>('SELECT seal FROM team_links WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq)?.seal ?? null;
   }
 
+  /** Ce qui est gardé des lots d'un ordinateur, le sien compris, à partir de ce numéro : l'enveloppe entière (`isWhole`), ou son seul scellé. */
+  kept(scope: string, deviceId: string, from: number, limit: number): (Link & { text: string; isWhole: 0 | 1 })[] {
+    return this.db.all(
+      `SELECT seq, sha256, coalesce(envelope, seal) AS text, envelope IS NOT NULL AS isWhole FROM team_links WHERE scope = ?1 AND device_id = ?2 AND seq >= ?3
+       UNION ALL SELECT seq, sha256, envelope, json_extract(envelope, '$.data') <> '' FROM team_ops WHERE scope = ?1 AND device_id = ?2 AND seq >= ?3 AND envelope IS NOT NULL
+       ORDER BY seq LIMIT ?4`,
+      scope,
+      deviceId,
+      from,
+      limit,
+    );
+  }
+
   /** Lots pas encore ouverts, dans l'ordre de leur ordinateur. */
   closed(scope: string, deviceId: string, limit: number): ClosedLot[] {
     return this.db.all('SELECT device_id AS deviceId, seq, sha256, envelope FROM team_links WHERE scope = ? AND device_id = ? AND envelope IS NOT NULL ORDER BY seq LIMIT ?', scope, deviceId, limit);

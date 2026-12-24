@@ -2,6 +2,7 @@
 import { useContext, useState } from 'react';
 import type { TeamActiveView, TeamExchangeView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
 import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
@@ -20,7 +21,7 @@ import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
 import { ReviewPart } from './review/ReviewPart';
 import { useReview } from './review/use-review';
 import { TeamJoining, TeamStart } from './TeamStart';
-import { carriedNote, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
+import { carriedNote, restartQuestion, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
 import { useExchange, useTeam, stay, useTeamRunner } from './use-team';
 
 const PARTS = [
@@ -40,6 +41,7 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
   const [moving, setMoving] = useState(false);
   const move = async () => {
     if (place === null) return;
+    if ('restart' in place && !(await askConfirm(restartQuestion(now?.kind === 'folder' && now.folderPath === place.folderPath)))) return;
     setMoving(true);
     const moved = await runner.run(() => call('team.movePlace', place), 'Endroit des échanges changé');
     setMoving(false);
