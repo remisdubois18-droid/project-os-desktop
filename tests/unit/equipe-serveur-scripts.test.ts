@@ -67,3 +67,17 @@ describe('installateur du petit serveur', () => {
     expect(installer).toContain('-Profile Domain, Private');
   });
 });
+
+describe('retrait du petit serveur', () => {
+  it('sort du dossier à retirer, dit où sont les données, et n’efface que le programme', () => {
+    dansLOrdre(desinstaller,
+      `[regex]::Match([string]$posee.Actions[0].Arguments, '--donnees "([^"]+)"')`,
+      'Unregister-ScheduledTask',
+      "Les données de l'équipe sont toujours là ($donnees)",
+      'Set-Location -LiteralPath $env:SystemRoot',
+      '[Environment]::CurrentDirectory = $env:SystemRoot',
+      'Remove-Item -Recurse -Force -LiteralPath $programme',
+      'if (Get-ChildItem -Force -LiteralPath $programme | Select-Object -First 1) { throw }');
+    expect(desinstaller.match(/Remove-Item/g)).toHaveLength(1);
+  });
+});
