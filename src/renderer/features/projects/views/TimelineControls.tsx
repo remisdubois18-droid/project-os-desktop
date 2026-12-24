@@ -5,10 +5,11 @@
  * la frise commence sous une seule ligne d'outils.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { CardGroupBy } from '../../../../core/domain/card-groups';
+import type { CardGroupBy, TimelineGroupBy } from '../../../../core/domain/card-groups';
+import type { PeopleGroupField } from '../../../../core/domain/people-groups';
 import { Button } from '../../../components/ui';
 import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
-import { DISPLAY_NAME, GROUP_GROUP, GROUP_LABELS, SCALE_GROUP, SCALE_LABELS } from './timeline-messages';
+import { DISPLAY_NAME, GROUP_GROUP, groupLabel, SCALE_GROUP, SCALE_LABELS } from './timeline-messages';
 import './timeline-scale.css';
 
 export interface Choice<T extends string> {
@@ -19,7 +20,7 @@ export interface Choice<T extends string> {
 
 const GROUPS: readonly CardGroupBy[] = ['none', 'assignee', 'label', 'column'];
 
-function Radios<T extends string>({ name, title, labels, choices, checked, onChange }: { name: string; title: string; labels: Readonly<Record<T, string>>; choices: readonly Choice<T>[]; checked: T; onChange: (v: T) => void }) {
+function Radios<T extends string>({ name, title, labels, choices, checked, onChange }: { name: string; title: string; labels: (value: T) => string; choices: readonly Choice<T>[]; checked: T; onChange: (v: T) => void }) {
   const base = useId();
   return (
     <div className="timeline-radios" role="radiogroup" aria-label={title} data-testid={`timeline-${name}`}>
@@ -40,7 +41,7 @@ function Radios<T extends string>({ name, title, labels, choices, checked, onCha
               }}
             />
             <span>
-              {labels[c.value]}
+              {labels(c.value)}
               {inactive && (
                 <span id={reasonId} className="timeline-radio-reason">
                   {c.reason}
@@ -56,12 +57,14 @@ function Radios<T extends string>({ name, title, labels, choices, checked, onCha
 
 export interface TimelineControlsProps {
   scale: TimelineScale;
-  groupBy: CardGroupBy;
+  groupBy: TimelineGroupBy;
+  /** Champs « Plusieurs personnes » de la vue : un choix de plus chacun (D-613). */
+  peopleFields?: readonly PeopleGroupField[];
   /** Raison d'indisponibilité par niveau d'échelle (absente : possible). */
   scaleReasons: Partial<Record<TimelineScale, string>>;
   groupReasons: Partial<Record<CardGroupBy, string>>;
   onScale: (scale: TimelineScale) => void;
-  onGroup: (by: CardGroupBy) => void;
+  onGroup: (by: TimelineGroupBy) => void;
   /** Dernière annonce, lue par les lecteurs d'écran. */
   announcement: string;
   /** Ouvert d'emblée, pour l'essai de rendu statique. */
@@ -82,7 +85,7 @@ export function TimelineControls(p: TimelineControlsProps) {
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
-  const chosen = [p.scale === 'auto' ? null : SCALE_LABELS[p.scale], p.groupBy === 'none' ? null : GROUP_LABELS[p.groupBy]].filter(Boolean);
+  const chosen = [p.scale === 'auto' ? null : SCALE_LABELS[p.scale], p.groupBy === 'none' ? null : groupLabel(p.groupBy, p.peopleFields)].filter(Boolean);
   return (
     <div
       className="timeline-controls"
@@ -102,7 +105,7 @@ export function TimelineControls(p: TimelineControlsProps) {
         <Radios
           name="scale"
           title={SCALE_GROUP}
-          labels={SCALE_LABELS}
+          labels={(v) => SCALE_LABELS[v]}
           choices={TIMELINE_SCALES.map((value) => ({ value, reason: p.scaleReasons[value] ?? null }))}
           checked={p.scale}
           onChange={p.onScale}
@@ -110,8 +113,8 @@ export function TimelineControls(p: TimelineControlsProps) {
         <Radios
           name="group"
           title={GROUP_GROUP}
-          labels={GROUP_LABELS}
-          choices={GROUPS.map((value) => ({ value, reason: p.groupReasons[value] ?? null }))}
+          labels={(v) => groupLabel(v, p.peopleFields)}
+          choices={[...GROUPS.map((value): Choice<TimelineGroupBy> => ({ value, reason: p.groupReasons[value] ?? null })), ...(p.peopleFields ?? []).map((f): Choice<TimelineGroupBy> => ({ value: f.key, reason: null }))]}
           checked={p.groupBy}
           onChange={p.onGroup}
         />
