@@ -1,7 +1,6 @@
 @layer ecrans {
 /* Studio de méthodes (chantier B) — classes préfixées « studio- ». */
 .studio-key { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--size-small); color: var(--text-2); background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
-.studio-catalog .studio-older td { border-top-style: dashed; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .studio-ok { color: var(--success); }
 .studio-banner-info { background: var(--info-soft); border-color: var(--info-border); color: var(--info-text); }

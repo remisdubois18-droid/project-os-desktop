@@ -144,7 +144,7 @@ function GroupTable({
             {g.resources.map((r) => (
               <tr key={r.label} data-resource={r.label}>
                 <th scope="row">
-                  {r.label}
+                  <span className="portfolio-workload-name">{r.label}</span>
                   {r.overloadedPeriods > 0 && <span className="portfolio-flag portfolio-flag-danger">Surcharge</span>}
                   {r.byProject.length > 1 && <span className="portfolio-flag portfolio-flag-warning">{r.byProject.length} projets : homonymie possible</span>}
                   {r.resource !== null && warned.has(r.resource) && <span className="portfolio-flag portfolio-flag-warning">écriture voisine</span>}
