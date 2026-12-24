@@ -14,10 +14,11 @@ const SPACES = /[   ]/;
 /**
  * Nombres : `1234`, `-12`, `1234,5` (virgule décimale), `1234.5`, `1 234,5` (espaces, y compris insécables, entre
  * groupes de trois chiffres), `1.234,5`, `1,234.5`, `1.234.567`, notation scientifique `1,5E+3`, symbole `€` final.
+ * Le signe moins typographique (`−12`) vaut celui du clavier.
  * Refusés : pourcentages, textes, séparateurs incohérents.
  */
 export function parseNumber(raw: string): Parsed<number> {
-  let s = raw.trim().replace(/^\+/, '');
+  let s = raw.trim().replace(/^\+/, '').replace(/^\u2212/, '-');
   if (s.endsWith('€')) s = s.slice(0, -1).trim();
   const fail = (why: string): Parsed<number> => ({ ok: false, error: `« ${raw.trim()} » n’est pas un nombre reconnu${why}.` });
   if (s.endsWith('%')) return fail(' (pourcentage : saisissez la valeur sans le symbole %)');

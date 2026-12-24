@@ -35,8 +35,8 @@ export const editTitle = (name: string): string => `Modifier l’étiquette « $
 
 export const removeAsk = (name: string, cards: number): string =>
   cards === 0
-    ? `Retirer l’étiquette « ${name} » ? Elle n’est posée sur aucune carte.`
-    : `Retirer l’étiquette « ${name} » ? Elle est posée sur ${plural(cards, 'carte', 'cartes')} : elle sera enlevée ${cards === 1 ? 'de cette carte' : 'de ces cartes'}. Les cartes ne sont pas modifiées.`;
+    ? `Retirer l’étiquette « ${name} » ? Elle n’est posée sur aucun élément.`
+    : `Retirer l’étiquette « ${name} » ? Elle est posée sur ${plural(cards, 'élément', 'éléments')} : elle sera enlevée ${cards === 1 ? 'de cet élément' : 'de ces éléments'}. Rien d’autre n’y change.`;
 export const REMOVE_CONFIRM = 'Retirer l’étiquette';
 
 /** Annonces de la zone d'état du tableau. */

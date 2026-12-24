@@ -4,8 +4,9 @@
  * charge sans preuve (test automatisé du dépôt) ; aucun format de l'inventaire n'est masqué (R-02, R-20).
  *
  * Textes (demande U-4 du chantier U, guide du ton `docs/ergonomie/TON.md` ; choix réversible R-42) : le tableau
- * principal montre un état court par opération ; module, responsable, lot et fidélité (« couvert F3 ») sont dans un
- * bloc replié « Détails techniques » par famille.
+ * principal montre un état court par opération ; la partie de l'application et la fidélité (« couvert F3 ») sont dans un
+ * bloc replié « Détails techniques » par famille. Responsable, lot, essais et références de décision restent dans
+ * `MATRICE.md` : ils ne servent pas à la personne (G-documents-17).
  */
 import { useMemo, useState } from 'react';
 import { buildMatrix, cellLabel, cellShortLabel, essentialCells, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
@@ -48,6 +49,31 @@ function Cell({ cell }: { cell: MatrixCell }) {
 function TechCell({ cell }: { cell: MatrixCell }) {
   if (cell.state === 'na') return <span className="muted small">sans objet</span>;
   return <span title={cell.fidelity ? `F${cell.fidelity} : ${FIDELITY_LABELS[cell.fidelity]}` : undefined}>{cellLabel(cell)}</span>;
+}
+
+/** Mentions de fabrication : fichiers et essais du dépôt, recette, références de décision, d'écart et de chantier. */
+const MAKING = /`(?:tests|core|docs|portfolio\.|documents\.)|npm run|\.(?:test|spec)\.ts|tests\/|\be2e\b|\brecette\b|\b(?:ADR|D|EC|FMT|L|LIV|R)-[A-Z0-9]|\bmission \d|\bchantier\b|\bcoordination\b|convertisseur simulé|\bqualification\b|qualifié|témoin|\btests? de\b|\bDebian\b|épinglé/iu;
+
+/**
+ * Détail ou limite d'un format, sans ses mentions de fabrication : une parenthèse qui en porte une est retirée, puis chaque
+ * phrase qui en porte une. Texte vide : rien pour la personne.
+ */
+export function personText(text: string): string {
+  let out = '';
+  let inside = '';
+  let depth = 0;
+  for (const c of text) {
+    if (c === '(') depth += 1;
+    if (depth === 0) out += c;
+    else inside += c;
+    if (c !== ')' || depth === 0) continue;
+    depth -= 1;
+    if (depth > 0) continue;
+    out = MAKING.test(inside) ? out.trimEnd() : out + inside;
+    inside = '';
+  }
+  const kept = (out + inside).split(/(?<=\.) (?=[\p{Lu}«])/u).filter((sentence) => !MAKING.test(sentence)).join(' ').trim();
+  return kept.charAt(0).toUpperCase() + kept.slice(1);
 }
 
 const covers = (r: MatrixRow) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'covered');
@@ -124,10 +150,9 @@ export function FormatsPage() {
           <MoreHelp lead="Tapez un nom de fichier ou une extension pour savoir ce que Project OS en fait.">
             <p>
               Pour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter, modifier dans Project OS,
-              diffuser) et avec quelle fidélité. Un format n’est indiqué « pris en charge » que si un test automatisé le prouve. Les
-              autres restent visibles : « à faire » ou « non déclaré ». Une opération indispensable que Project OS ne sait pas encore
-              faire est marquée « écart bloquant » : pour elle, il faut encore ouvrir le fichier dans l’éditeur de votre poste.
-              L’ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette.
+              diffuser). Un format que Project OS ne sait pas encore traiter reste visible : « à faire » ou « non déclaré ». Une opération
+              indispensable qui manque encore est marquée « écart bloquant » : pour elle, ouvrez le fichier dans l’éditeur de votre
+              poste. Avant de diffuser un fichier produit ici, ouvrez-le une fois dans Word, Excel ou LibreOffice.
             </p>
           </MoreHelp>
         </div>
@@ -228,11 +253,10 @@ export function FormatsPage() {
                   <thead>
                     <tr>
                       <th>Format</th>
-                      <th>Module</th>
+                      <th>Partie de l’application</th>
                       {FORMAT_OPERATIONS.map((op) => (
                         <th key={op}>{OPERATION_LABELS[op]}</th>
                       ))}
-                      <th>Lot</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -240,18 +264,13 @@ export function FormatsPage() {
                       <tr key={`${r.format.key}/${r.module}`} data-format={r.format.key} data-module={r.module}>
                         <td>
                           {r.format.label}
-                          {r.format.technicalNote && r.first && <div className="muted small">{r.format.technicalNote}</div>}
                         </td>
-                        <td className="small">
-                          {FORMAT_MODULES[r.module].label}
-                          <div className="muted">{FORMAT_MODULES[r.module].owner}</div>
-                        </td>
+                        <td className="small">{FORMAT_MODULES[r.module].label}</td>
                         {FORMAT_OPERATIONS.map((op) => (
                           <td key={op} data-operation={op}>
                             <TechCell cell={r.cells[op]} />
                           </td>
                         ))}
-                        <td className="small">{r.format.lot}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -259,19 +278,24 @@ export function FormatsPage() {
               </div>
             </details>
             {familyRows
-              .filter((r) => r.limits.length > 0)
-              .map((r) => (
+              .map((r) => ({
+                r,
+                details: FORMAT_OPERATIONS.map((op) => ({ op, text: personText(r.cells[op].detail ?? '') })).filter((d) => d.text),
+                limits: r.limits.map(personText).filter(Boolean),
+              }))
+              .filter(({ limits }) => limits.length > 0)
+              .map(({ r, details, limits }) => (
                 <details key={`${r.format.key}/${r.module}/limits`} className="content-review">
                   <summary>
                     {r.format.label} ({r.format.extensions.join(', ')}) : détail et limites
                   </summary>
                   <ul>
-                    {FORMAT_OPERATIONS.filter((op) => r.cells[op].detail).map((op) => (
+                    {details.map(({ op, text }) => (
                       <li key={op}>
-                        {OPERATION_LABELS[op]} — {cellLabel(r.cells[op])} : {r.cells[op].detail}
+                        {OPERATION_LABELS[op]} ({cellShortLabel(r.cells[op])}) : {text}
                       </li>
                     ))}
-                    {r.limits.map((l) => (
+                    {limits.map((l) => (
                       <li key={l}>Limite : {l}</li>
                     ))}
                   </ul>

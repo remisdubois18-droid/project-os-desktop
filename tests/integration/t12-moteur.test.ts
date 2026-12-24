@@ -151,7 +151,8 @@ describe('T12a : garde-fous', () => {
     expect(r.outcomes).toEqual([{ ruleId: id, status: 'skipped', reason: 'steps' }]);
     expect(s.count('comment.add')).toBe(0);
     expect(runsOf(w.app)).toMatchObject([{ status: 'skipped', reason: 'steps' }]);
-    expect(eventsOf(w.app, 'rules.skipped').map((e) => JSON.parse(e.data).summary)).toEqual(['Une règle automatique n’a pas pu agir : la carte a des statuts']);
+    expect(eventsOf(w.app, 'rules.skipped').map((e) => JSON.parse(e.data).summary)).toEqual(['Une règle automatique n’a pas pu agir : la carte a des statuts', 'Une règle automatique n’a pas pu être appliquée']);
+    expect(eventsOf(w.app, 'rules.applied')).toEqual([]);
   }, 300_000);
 
   it('une action faite, une refusée par le service (FORBIDDEN) → exécution « partielle », la raison est dite', async () => {

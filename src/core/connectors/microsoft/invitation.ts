@@ -2,15 +2,7 @@
  * Invitation Outlook (chantier CONN-M365 ; UC-29, UC-32) : corps exact de la création d'un événement avec invités par
  * Microsoft Graph (`POST /me/events`) — Outlook envoie lui-même les invitations aux invités. Fonctions pures : le même
  * corps sert à l'aperçu montré avant l'accord et à l'envoi (aucune reconstruction entre les deux).
- *
- * `invitationFields` : ce que l'invitation reprend de la réunion, règle unique d'Outlook et de la messagerie du projet.
  */
-import type { MeetingDetail, MeetingHours } from '../../contracts/api/meetings';
-import type { FieldValues } from '../../contracts/entities';
-import type { ObjectTypeDef } from '../../contracts/method';
-import { meetingPlace } from '../../meetings/place';
-import { civilOf, zonedInstant } from '../agenda/moments';
-import { isKnownTimeZone } from '../ics';
 
 export interface InvitationInput {
   subject: string;
@@ -90,87 +82,6 @@ export function invitationDefaults(value: unknown): { date: string; start: strin
   const minutes = Math.min(Number(m[2]) * 60 + Number(m[3]) + 60, 23 * 60 + 59);
   const pad = (n: number) => String(n).padStart(2, '0');
   return { date: m[1]!, start: `${m[2]}:${m[3]}`, end: `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}` };
-}
-
-/** Longueur du champ « Lieu » acceptée par les deux envois. */
-const LOCATION_MAX = 500;
-
-/** Ce que l'invitation reprend de la réunion. Les heures et le lien se lisent à part : ils peuvent arriver après le reste. */
-export interface InvitationMeeting {
-  /** Valeur du champ de date de la réunion. */
-  date: unknown;
-  hours: MeetingHours | null | 'reading' | 'unreadable';
-  place: string;
-  accessLink: string | null;
-}
-
-/** La réunion telle que l'écran la connaît : sa fiche tout de suite, puis `meetings.get` (heures et lien) une fois lu. */
-export function invitationMeeting(
-  type: ObjectTypeDef | undefined,
-  item: { fields: FieldValues } | undefined,
-  read: { data: Pick<MeetingDetail, 'meeting' | 'hours' | 'accessLink'> | undefined; failed: boolean },
-): InvitationMeeting {
-  const fields = (read.data?.meeting ?? item)?.fields;
-  const hours = read.data ? (read.data.hours ?? null) : read.failed ? 'unreadable' : 'reading';
-  return {
-    date: type?.roles?.date ? fields?.[type.roles.date] : undefined,
-    hours: hours !== null && typeof hours === 'object' && !isKnownTimeZone(hours.timeZone) ? 'unreadable' : hours,
-    place: meetingPlace(type, fields),
-    accessLink: read.data?.accessLink ?? null,
-  };
-}
-
-export interface InvitationFields {
-  date: string;
-  start: string;
-  end: string;
-  /** Fuseau des deux heures : il part avec l'invitation. */
-  timeZone: string;
-  location: string;
-  body: string;
-}
-
-/** Saisie de la personne. Un champ absent n'a pas été touché : il suit la réunion. */
-export type InvitationTyped = { [K in keyof InvitationFields]?: string };
-
-export type InvitationField = Exclude<keyof InvitationFields, 'timeZone'>;
-
-/** Une heure saisie garde le fuseau montré à ce moment-là (`timeZone`), même si celui de la réunion est lu ou change ensuite. */
-export function typeInvitation(typed: InvitationTyped, field: InvitationField, value: string, timeZone: string): InvitationTyped {
-  return { ...typed, [field]: value, ...(field === 'start' || field === 'end' ? { timeZone } : {}) };
-}
-
-const knownHours = (m: InvitationMeeting): MeetingHours | null => (typeof m.hours === 'object' ? m.hours : null);
-
-/** Jour et heures de la réunion, lus dans `zone`. */
-function meetingTimes(m: InvitationMeeting, zone: string): { date: string; start: string; end: string } {
-  const day = invitationDefaults(m.date);
-  const h = knownHours(m);
-  if (!h) return day;
-  if (h.timeZone === zone) return { date: day.date, start: h.start, end: h.end };
-  if (!day.date) return day;
-  const start = civilOf(zonedInstant(day.date, h.start, h.timeZone), zone);
-  return { date: start.date, start: start.time, end: civilOf(zonedInstant(day.date, h.end, h.timeZone), zone).time };
-}
-
-/**
- * Champs de l'invitation : la saisie de la personne, sinon la réunion. Pour arriver chez l'invité, le lien d'accès tient lieu de lieu
- * quand la réunion n'en a pas, sinon il est écrit dans le texte, que la personne reste libre de changer.
- */
-export function invitationFields(m: InvitationMeeting, typed: InvitationTyped, stationZone: string): InvitationFields {
-  const timeZone = typed.timeZone ?? knownHours(m)?.timeZone ?? stationZone;
-  const link = m.accessLink ?? '';
-  const location = typed.location ?? (m.place || (link.length <= LOCATION_MAX ? link : ''));
-  const body = typed.body ?? (link && !location.includes(link) ? `Lien pour rejoindre la réunion : ${link}` : '');
-  return { ...meetingTimes(m, timeZone), ...typed, timeZone, location, body };
-}
-
-/** Aide sous l'heure de début : de quel fuseau sont les heures, et pourquoi elles seraient à saisir. */
-export function invitationHoursHint(m: InvitationMeeting, timeZone: string, stationZone: string): string {
-  const zone = timeZone === stationZone ? `Heures de ce poste (${timeZone}).` : `Heures du fuseau ${timeZone}, différent de celui de ce poste.`;
-  if (m.hours === 'reading') return `${zone} Lecture des heures de la réunion…`;
-  if (m.hours === 'unreadable') return `${zone} L’horaire et le lien de la réunion n’ont pas pu être lus : saisissez-les.`;
-  return m.hours || invitationDefaults(m.date).start ? zone : `${zone} La réunion n’a pas d’heure dans Project OS : saisissez-la.`;
 }
 
 /**

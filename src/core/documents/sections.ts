@@ -48,12 +48,14 @@ export function parseSectionMarker(inner: string): SectionMarker | null {
 
 /**
  * La condition est-elle remplie ? Une donnée simple l'est si elle a une valeur autre que « Non » (case décochée) ; une liste, si elle a au
- * moins une ligne. Une valeur se compare sans accents ni casse.
+ * moins une ligne. Une valeur se compare sans accents ni casse ; un nombre, avec ou sans son unité.
  */
 export function sectionHolds(test: SectionTest, model: RenderModel): boolean {
   const list = model.lists[test.slot];
-  const text = model.scalars[test.slot]?.text ?? null;
-  const holds = test.value !== null ? text !== null && plain(text) === plain(test.value) : list ? list.rows.length > 0 : text !== null && text.trim() !== '' && plain(text) !== 'non';
+  const cell = model.scalars[test.slot];
+  const text = cell?.text ?? null;
+  const expected = test.value === null ? null : plain(test.value);
+  const holds = expected !== null ? [text, cell?.bare].some((t) => typeof t === 'string' && plain(t) === expected) : list ? list.rows.length > 0 : text !== null && text.trim() !== '' && plain(text) !== 'non';
   return holds !== test.negated;
 }
 

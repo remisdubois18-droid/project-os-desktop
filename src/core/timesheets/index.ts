@@ -9,6 +9,7 @@
  */
 import { dayLongName, weekOf } from '../domain/calendar-weeks';
 import { MAX_DATE, MIN_DATE, workWeight, type WorkCalendar } from '../domain/workdays';
+import { formatAmount } from '../finance/format';
 
 export * from './summary';
 export * from './workload';
@@ -82,6 +83,11 @@ export function otherUnitText(count: number, unit: string): string | null {
   return count === 1
     ? `1 temps a été saisi dans une autre unité que celle de la méthode (« ${unit} ») : il n’est ni compté ni converti.`
     : `${count} temps ont été saisis dans une autre unité que celle de la méthode (« ${unit} ») : ils ne sont ni comptés ni convertis.`;
+}
+
+/** Une case changée depuis sa lecture (D-562) : la même phrase dans la grille et dans le refus du service. `now` nul : temps retiré. */
+export function cellChangedText(ref: string, day: string, now: number | null, unit: string): string {
+  return `${ref}, ${dayLongName(day)} : le temps enregistré ${now === null ? 'a été retiré' : `est passé à ${formatAmount(now)} ${unit}`} depuis votre saisie.`;
 }
 
 /** Refus unique d'un élément inconnu, supprimé ou d'un autre projet. */

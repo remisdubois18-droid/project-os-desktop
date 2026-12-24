@@ -311,7 +311,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
                 </span>
               ) : carrier ? (
                 <span className="small">
-                  À fournir : un élément existe, pas encore réussi —{' '}
+                  À fournir : un élément existe, pas encore terminé —{' '}
                   <button type="button" className="link-button" onClick={() => ctx.openItem(carrier.id)}>
                     {carrier.ref} {carrier.title}
                   </button>

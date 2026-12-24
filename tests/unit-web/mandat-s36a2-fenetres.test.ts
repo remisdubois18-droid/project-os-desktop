@@ -63,7 +63,7 @@ describe('« Ouvrir une archive de projet » : carte et fenêtre', () => {
   });
 
   it('accueil sans espace ouvert : « Ouvrir une archive de projet… » déclaré dans `welcomeActions`', () => {
-    expect(backupIndexSource).toContain("welcomeActions: [{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }]");
+    expect(backupIndexSource).toContain("{ key: 'backup-dossier-open', order: 50, render: () => <WelcomeDossierOpen /> }");
     const html = renderToStaticMarkup(createElement(open.WelcomeDossierOpen));
     expect(html).toContain('Ouvrir une archive de projet…');
     expect(calls).toEqual([]);
@@ -135,7 +135,7 @@ describe('raccourci « Exporter une archive du projet (à lire)… » de la fich
     expect(projectSheetSource).not.toContain('features/backup');
     expect(projectSheetSource).not.toContain("'../backup/");
     expect(backupIndexSource).toContain("projectSheetPanels: [{ key: 'backup-dossier-shortcut'");
-    expect(backupIndexSource).toContain('<ProjectDossierShortcut project={ctx.project.project} />');
+    expect(backupIndexSource).toContain('<ProjectDossierShortcut project={ctx.project.project} opening={ctx.project.opening} />');
   });
 
   it('même fenêtre que la carte, projet déjà choisi (aucune liste de projets)', () => {

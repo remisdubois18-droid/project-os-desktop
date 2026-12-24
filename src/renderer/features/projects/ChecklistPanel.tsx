@@ -7,7 +7,7 @@
  * L6 — le panneau est monté avec `key={itemId}` par la fiche : aucun état (renommage en cours, confirmation) ne passe d'une
  * carte à l'autre. L5 — le focus est rendu à un contrôle visible après un retrait ou un déplacement.
  */
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { isCaseLate } from '../../../core/domain/checklist-cases';
@@ -17,12 +17,14 @@ import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist, type Checkli
 import { ApiError, call, toApiError, withBatch } from '../../api/client';
 import { missingTemplateLists, type ChecklistTemplate } from '../../../core/domain/checklist-templates';
 import { useQuery } from '../../api/hooks';
+import { notAddedText, useAddQueue, type PushAdd } from '../../components/add-queue';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
 import { focusWhenReady } from '../../components/focus-when-ready';
 import { Button, ErrorBanner } from '../../components/ui';
 import { ChecklistCaseConvert } from './ChecklistCaseConvert';
+import { NOTHING_ADDED, titlesPaste } from './tasks/add-titles';
 import type { ConvertResult } from './views/case-convert-run';
 import {
   ADD_CASE,
@@ -83,6 +85,8 @@ interface CaseContext {
 }
 /** Contrôle qui reçoit le focus quand la relecture est arrivée (le contrôle qui l'avait a pu disparaître). */
 type FocusTarget = { selector: string; fallback?: string };
+/** Collage dans un champ « Nouvelle case » : il prend son tour dans la file de ce champ. */
+type PasteCases = (e: ClipboardEvent<HTMLInputElement>, listId: string | null, push: PushAdd) => void;
 
 function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntry; editable: boolean; busy: boolean; run: Run; ctx: CaseContext }) {
   const people = usePeople();
@@ -332,11 +336,11 @@ function ListHead({ list, index, last, editable, busy, run, onAskRemove }: { lis
 }
 
 /** Bouton d'ajout ; tant que le champ est vide, il est indisponible et dit pourquoi (DSA-21). */
-function AddButton({ label, wait, empty, busy }: { label: string; wait: string; empty: boolean; busy: boolean }) {
+function AddButton({ label, wait, empty }: { label: string; wait: string; empty: boolean }) {
   const whyId = useId();
   return (
     <>
-      <Button size="sm" type="submit" disabled={busy || empty} aria-describedby={empty ? whyId : undefined}>
+      <Button size="sm" type="submit" disabled={empty} aria-describedby={empty ? whyId : undefined}>
         {label}
       </Button>
       {empty && (
@@ -348,15 +352,14 @@ function AddButton({ label, wait, empty, busy }: { label: string; wait: string; 
   );
 }
 
-function ListSection({ itemId, list, index, last, editable, canAddCase, busy, run, single, ctx }: { itemId: string; list: ChecklistList; index: number; last: boolean; editable: boolean; canAddCase: boolean; busy: boolean; run: Run; single: boolean; ctx: CaseContext }) {
-  const [text, setText] = useState('');
+function ListSection({ itemId, list, index, last, editable, canAddCase, busy, run, onPaste, onNotAdded, begun, single, ctx }: { itemId: string; list: ChecklistList; index: number; last: boolean; editable: boolean; canAddCase: boolean; busy: boolean; run: Run; onPaste: PasteCases; onNotAdded: (texts: readonly string[]) => void; /** Texte déjà tapé dans le champ de la toute première case, qui disparaît quand la liste arrive. */ begun: string; single: boolean; ctx: CaseContext }) {
+  const [text, setText] = useState(begun);
   const [asking, setAsking] = useState(false);
-  const add = async (e: FormEvent) => {
+  const push = useAddQueue({ value: text, setValue: setText, notAdded: onNotAdded });
+  const add = (e: FormEvent) => {
     e.preventDefault();
     const sent = text;
-    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
-    // (recette Windows du 2026-12-16).
-    if (await run(() => call('checklist.add', { itemId, text: sent, listId: list.id }), { selector: `[data-focus="new-case-${list.id}"]` })) setText((t) => (t === sent ? '' : t));
+    if (sent.trim()) void push(sent, () => run(() => call('checklist.add', { itemId, text: sent, listId: list.id }), { selector: `[data-focus="new-case-${list.id}"]` }));
   };
   const cancelAsk = () => {
     setAsking(false);
@@ -389,8 +392,8 @@ function ListSection({ itemId, list, index, last, editable, canAddCase, busy, ru
           <label className="sr-only" htmlFor={`checklist-new-${list.id}`}>
             {newCaseLabel(single ? null : list.title)}
           </label>
-          <input id={`checklist-new-${list.id}`} data-focus={`new-case-${list.id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
-          <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} busy={busy} />
+          <input id={`checklist-new-${list.id}`} data-focus={`new-case-${list.id}`} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => onPaste(e, list.id, push)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
+          <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} />
         </form>
       )}
     </section>
@@ -423,6 +426,7 @@ export function ChecklistPanel({
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
+  const [notAdded, setNotAdded] = useState('');
   const [busy, setBusy] = useState(false);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const stopFocus = useRef<() => void>(() => undefined);
@@ -456,6 +460,7 @@ export function ChecklistPanel({
   const run: Run = async (fn, focusAfter) => {
     setBusy(true);
     setError(null);
+    setNotAdded('');
     try {
       await fn();
       if (focusAfter) pendingFocus.current = focusAfter;
@@ -468,23 +473,44 @@ export function ChecklistPanel({
       setBusy(false);
     }
   };
-  const addFirst = async (e: FormEvent) => {
+  const onNotAdded = (texts: readonly string[]) => setNotAdded(notAddedText(texts));
+  // Le champ de la toute première case s'efface quand la liste arrive : ce qui y était écrit passe dans celui de la liste (`begun`).
+  const listed = (list.data?.lists.length ?? 0) > 0;
+  const pushFirst = useAddQueue({ value: text, setValue: (t) => (t !== '' && listed ? onNotAdded([t]) : setText(t)), notAdded: onNotAdded });
+  useEffect(() => {
+    if (listed) setText('');
+  }, [listed]);
+  const addFirst = (e: FormEvent) => {
     e.preventDefault();
     const sent = text;
-    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
-    // (recette Windows du 2026-12-16).
-    if (await run(() => call('checklist.add', { itemId, text: sent }))) setText((t) => (t === sent ? '' : t));
+    if (sent.trim()) void pushFirst(sent, () => run(() => call('checklist.add', { itemId, text: sent }), { selector: '[data-focus^="new-case-"]' }));
   };
-  const addList = async (e: FormEvent) => {
+  const pushList = useAddQueue({ value: title, setValue: setTitle, notAdded: onNotAdded });
+  const addList = (e: FormEvent) => {
     e.preventDefault();
     const sent = title;
-    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
-    // (recette Windows du 2026-12-16).
-    if (await run(() => call('checklist.addList', { itemId, title: sent }), { selector: '[data-focus="new-list"]' })) setTitle((t) => (t === sent ? '' : t));
+    if (sent.trim()) void pushList(sent, () => run(() => call('checklist.addList', { itemId, title: sent }), { selector: '[data-focus="new-list"]' }));
   };
 
   const data = list.data;
   const lists = data?.lists ?? [];
+  // Plusieurs lignes collées : une case par ligne, toutes ou aucune.
+  const onPaste: PasteCases = (e, listId, push) => {
+    const read = titlesPaste(e, CHECKLIST_MAX_ENTRIES - (data?.total ?? 0));
+    if (!read) return;
+    e.preventDefault();
+    if ('why' in read) return setError(new ApiError('VALIDATION', `${NOTHING_ADDED}. ${read.why}`));
+    // Refusé : ce qui était tapé avant le collage revient dans le champ.
+    void push(e.currentTarget.value, () =>
+      run(
+        () =>
+          withBatch(async (inBatch) => {
+            for (const line of read.lines) await inBatch('checklist.add', { itemId, text: line, ...(listId === null ? {} : { listId }) });
+          }),
+        { selector: listId === null ? '[data-focus^="new-case-"]' : `[data-focus="new-case-${listId}"]` },
+      ),
+    );
+  };
   const canAddList = editable && lists.length < CHECKLIST_MAX_LISTS;
   // Audit US-037 : listes du modèle encore absentes, ajoutées en une seule écriture (tout ou rien) ; une liste présente n'est jamais doublée.
   const missing = template && data ? missingTemplateLists(template, lists.map((l) => l.title)) : [];
@@ -512,6 +538,11 @@ export function ChecklistPanel({
         )}
       </h3>
       <ErrorBanner error={list.error ?? error} />
+      {notAdded && (
+        <p className="small error" role="alert">
+          {notAdded}
+        </p>
+      )}
       {editable && missing.length > 0 && (
         <div className="checklist-template" data-testid="checklist-template">
           <p className="small">
@@ -537,12 +568,12 @@ export function ChecklistPanel({
           <label className="sr-only" htmlFor={`checklist-new-${itemId}`}>
             Nouvelle case
           </label>
-          <input id={`checklist-new-${itemId}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
-          <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} busy={busy} />
+          <input id={`checklist-new-${itemId}`} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => onPaste(e, null, pushFirst)} maxLength={CHECKLIST_TEXT_MAX} placeholder={NEW_CASE_PLACEHOLDER} />
+          <AddButton label={ADD_CASE} wait={ADD_CASE_WAIT} empty={!text.trim()} />
         </form>
       )}
       {lists.map((l, i) => (
-        <ListSection key={l.id} itemId={itemId} list={l} index={i} last={i === lists.length - 1} editable={editable} canAddCase={(data?.total ?? 0) < CHECKLIST_MAX_ENTRIES} busy={busy} run={run} single={lists.length === 1} ctx={ctx} />
+        <ListSection key={l.id} itemId={itemId} list={l} index={i} last={i === lists.length - 1} editable={editable} canAddCase={(data?.total ?? 0) < CHECKLIST_MAX_ENTRIES} busy={busy} run={run} onPaste={onPaste} onNotAdded={onNotAdded} begun={i === 0 ? text : ''} single={lists.length === 1} ctx={ctx} />
       ))}
       {convertMessage && (
         <p className="small" role="status" data-testid="convert-status">
@@ -556,7 +587,7 @@ export function ChecklistPanel({
             {NEW_LIST_LABEL}
           </label>
           <input id={`checklist-new-list-${itemId}`} data-focus="new-list" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={CHECKLIST_LIST_TITLE_MAX_LENGTH} placeholder={NEW_LIST_PLACEHOLDER} />
-          <AddButton label={ADD_LIST} wait={ADD_LIST_WAIT} empty={!title.trim()} busy={busy} />
+          <AddButton label={ADD_LIST} wait={ADD_LIST_WAIT} empty={!title.trim()} />
         </form>
       )}
       {editable && lists.length >= CHECKLIST_MAX_LISTS && <p className="small muted">{LISTS_LIMIT}</p>}

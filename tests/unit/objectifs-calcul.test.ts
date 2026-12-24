@@ -64,8 +64,8 @@ describe('chiffres d’un programme', () => {
     expect([f.totals.projectIds.length, f.totals.ratio, f.lateDays]).toEqual([4, 0.25, 2]);
     expect(f.goals).toEqual({ total: 2, reached: 1, late: 0, behind: 0 });
   });
-  it('ce qui reste ouvert dans un projet clôturé n’alerte plus', () => {
-    const late = (id: string, status: string) => ({ ...row(id, null, status), overdue: { applicable: true, value: [{}, {}] }, blocked: { applicable: true, value: [{}] } }) as unknown as PortfolioProjectRow;
+  it('projet clôturé : la synthèse rend ses alertes sans objet, son avancement compte encore', () => {
+    const late = (id: string, status: string) => ({ ...row(id, null, status), ...(status === 'active' ? { overdue: { applicable: true, value: [{}, {}] }, blocked: { applicable: true, value: [{}] } } : {}) }) as unknown as PortfolioProjectRow;
     expect(programFigures(program, [late('a', 'active'), late('b', 'closed'), late('c', 'archived')], [], TODAY).totals).toMatchObject({ overdue: 2, blocked: 1, counted: 12 });
   });
   it('programme sans projet, ou dont tous les projets sont clôturés : ni montant, ni retard', () => {

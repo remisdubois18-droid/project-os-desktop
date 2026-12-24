@@ -11,6 +11,9 @@
 > CH-87 : l'enveloppe sert aussi au **coffre applicatif** `.posvault` (`kind: 'vault'`, `docs/formats/POSVAULT.md`) —
 > un fichier du poste, jamais de l'espace : il ne quitte rien, mais réutilise la même trame prouvée.
 >
+> Relecture des exports (`kind: 'export'` et `'audit-csv'`) : `backup.openEncryptedExport` contrôle le mot de passe, dit le contenu et, sur
+> demande confirmée, écrit une copie en clair hors de tout espace (« Ouvrir un export chiffré », avec ou sans espace ouvert).
+>
 > Instantanés internes en clair, hors périmètre SEC-01 : l'état initial servi par un point de
 > synchronisation et l'archive initiale d'un point local restent des ZIP **en clair** — le point les
 > restaure sans connaître de mot de passe. Ils ne prennent jamais le nom `.posbackup` (convention

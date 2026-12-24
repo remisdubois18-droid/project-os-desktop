@@ -7,9 +7,11 @@
  */
 import { mimeForDisplay } from '../../../core/connectors/microsoft/mime';
 import { MINUTES_FORMAT_NAMES, readableCalendar, readableMessage } from '../../../core/connectors/send-choice';
+import { calendarFacts } from '../../../core/connectors/invitation-when';
 import { plural } from '../text';
 import { Button } from '../ui';
 import type { Shown } from './consent';
+import { InvitationFactsLine } from './invitation-when';
 
 export function ExactPreview(props: { preview: Shown; consent: boolean; busy: boolean; onConsent: (checked: boolean) => void; onSend: () => void }) {
   const data = props.preview.data;
@@ -17,6 +19,7 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
   const readable = readableMessage(data.message);
   // US-021 (D-353) : invitation portée par le message, montrée en clair avant l'accord.
   const calendar = readableCalendar(data.message);
+  const facts = calendar === null || /^METHOD:CANCEL$/m.test(calendar) ? null : calendarFacts(calendar);
   return (
     <div aria-label="Message exact" className="send-mail-preview" data-send-mail-preview>
       <p className="small">
@@ -34,6 +37,7 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
           <p className="small">
             <strong>{/^METHOD:CANCEL$/m.test(calendar) ? 'Annulation lue' : 'Invitation lue'} dans le message exact</strong> — ce que l’agenda des invités recevra
           </p>
+          {facts && <InvitationFactsLine facts={facts} />}
           <pre className="small">{calendar}</pre>
         </div>
       )}

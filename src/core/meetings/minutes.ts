@@ -187,7 +187,7 @@ function keyFacts(method: MethodDefinition, typeKey: string, fields: Item['field
   return parts.length ? ` (${parts.join(', ')})` : '';
 }
 
-function participantsBody(participants: Participant[]): string {
+export function participantsBody(participants: Pick<Participant, 'name' | 'role' | 'attendance'>[]): string {
   const groups: [string, Participant['attendance']][] = [
     ['Présents', 'present'],
     ['Excusés', 'excused'],

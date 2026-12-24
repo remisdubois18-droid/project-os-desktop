@@ -75,6 +75,8 @@ export interface HistoryListParams {
   includeIncomingLinks?: boolean | undefined;
   /** Genres d'événement à garder (TL2) : filtrés dans la requête, avant la borne ; absent : tous. Valeurs déjà validées par le contrat. */
   kinds?: readonly string[] | undefined;
+  /** Exceptions justifiées seules (`isDerogation` de l'écran) : filtrées dans la requête, avant la borne. */
+  derogations?: true | undefined;
 }
 
 /**
@@ -118,6 +120,7 @@ export class HistoryService {
       where.push(`entity_kind IN (${kinds.map(() => '?').join(', ')})`);
       args.push(...kinds);
     }
+    if (params.derogations) where.push(`action = 'transitioned' AND json_extract(data, '$.derogation') IS NOT NULL`);
     return this.s.db
       .all<EventRow>(`SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`, ...args, params.limit ?? HISTORY_DEFAULT_LIMIT)
       .map((r) => this.withEnd(toEvent(r)));

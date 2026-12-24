@@ -156,11 +156,15 @@ const READERS = [
   'src/renderer/features/projects/views/KanbanArchivePanel.tsx',
   'src/renderer/features/projects/views/kanban-archive-messages.ts',
   'src/renderer/features/projects/views/KanbanView.tsx',
+  'src/renderer/features/projects/views/team-others.ts',
   'src/renderer/features/projects/views/use-shared-filter.ts',
   'src/renderer/features/reminders/data.ts',
   // T11a : un bouton archive et restaure des cartes (`board.archiveCards`, `board.restoreCards`) par les méthodes existantes, après aperçu ; jamais un calcul du projet.
   'src/renderer/features/projects/views/automation-run.ts',
   'src/renderer/features/projects/views/automation-undo.ts',
+  // D-605 : annuler un déplacement laisse de côté les cartes et les colonnes archivées depuis ; jamais un calcul du projet.
+  'src/renderer/features/projects/views/group-undo.ts',
+  'src/renderer/features/projects/views/move-undo.ts',
   // T11b/T11c : l'avance range l'occurrence (`board.archiveCards`) et l'ouverture lit l'archive pour l'annulation ; jamais un calcul du projet.
   'src/renderer/features/projects/views/automation-due.ts',
   'src/renderer/features/projects/views/use-due-repeat.ts',
@@ -173,6 +177,8 @@ const READERS = [
   // T12c : une règle d'échéance range, coche « Terminé » ou archive la carte à l'ouverture (mêmes méthodes, droits lus avant) ; jamais un calcul du projet.
   'src/renderer/features/projects/views/rules-due.ts',
   'src/renderer/features/projects/views/use-due-rules.ts',
+  // D-564 : l'avance d'une échéance annulée relit l'archive, pour reprendre la carte propre revenue sur le tableau au lieu de la doubler ; jamais un calcul du projet.
+  'src/backend/modules/automations/service.ts',
   // T12a : le service relit les colonnes archivées pour dire qu'une règle est « à corriger » (colonne disparue) ; aucune carte archivée n'est lue.
   'src/backend/modules/rules/service.ts',
   // T10 (recherche globale, D-111) : lit l'archive pour marquer « Archivée » ; l'état n'est montré qu'à qui lit le tableau

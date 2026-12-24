@@ -73,7 +73,7 @@ export function validateNewLabelCount(count: number): string | null {
 
 /** `count` : étiquettes déjà posées sur la carte. */
 export function validateAttachCount(count: number): string | null {
-  return count >= LABELS_PER_CARD_MAX ? `Une carte porte au plus ${LABELS_PER_CARD_MAX} étiquettes : enlevez-en une avant d’en poser une autre.` : null;
+  return count >= LABELS_PER_CARD_MAX ? `Un élément porte au plus ${LABELS_PER_CARD_MAX} étiquettes : enlevez-en une avant d’en poser une autre.` : null;
 }
 
 /** Ordre d'affichage, identique partout : nom plié (sans accents ni casse) puis identifiant. */

@@ -164,11 +164,16 @@ export interface SavingLine {
   plannedField: string;
   planned: number;
   rev: number;
+  /** D-571 : solde des virements validés de la ligne (absent : aucun). `planned` reste le montant saisi, le seul qui s'écrit. */
+  transferred?: number;
   /** D-571 : ce qui peut être retiré, virements validés compris : jamais plus que le prévu saisi, ni que le prévu actuel. */
   available: number;
   /** Peut porter l'économie : `available` ≥ montant (la baisse ne rend jamais le prévu négatif). */
   canGive: boolean;
 }
+
+/** Prévu à montrer pour un montant saisi : celui de l'onglet Budget, virements validés compris. */
+export const plannedShown = (entered: number, l: { transferred?: number | undefined }): number => roundCents(entered + (l.transferred ?? 0));
 
 /**
  * Lignes qui peuvent porter ou recevoir une économie, dans l'ordre reçu : lignes des types budgétaires qui suivent le prévu (`setup.types`,
@@ -192,8 +197,9 @@ export function savingLineCandidates(
     const planned = i.fields[t.plannedField];
     if (typeof planned !== 'number' || !Number.isFinite(planned)) continue;
     if (stateCategory(def, i.typeKey, i.state) === 'cancelled') continue;
-    const available = roundCents(Math.min(planned, planned + (transferred.get(i.id) ?? 0)));
-    out.push({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, plannedField: t.plannedField, planned, rev: i.rev, available, canGive: available >= amount });
+    const moved = transferred.get(i.id);
+    const available = roundCents(Math.min(planned, plannedShown(planned, { transferred: moved })));
+    out.push({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, plannedField: t.plannedField, planned, rev: i.rev, ...(moved === undefined ? {} : { transferred: moved }), available, canGive: available >= amount });
   }
   return out;
 }
@@ -213,13 +219,14 @@ export function plannedChangeOf(line: { planned: number }, delta: number): { ok:
  * budget, à constater plus tard** (le défaut de D-290) ; `released`, économie libérée : enveloppe baissée (ligne ancre de la trace, date de la
  * première trace), `planned` vrai si le prévu de cette ligne a aussi baissé ; `reallocated`, économie réaffectée (lignes source et cible ; une
  * cible absente dit une réaffectation interrompue, la source seule baissée) ; `no_amount`, impact nul, non chiffré ou non réglé.
+ * `gone` (`fromGone`, `toGone`) : la ligne changée est supprimée, son montant n'est plus dans le prévu et ne compte pas dans les écarts.
  */
 export type BudgetDecisionEffect =
-  | { kind: 'reported'; refs: string[]; at: string | null }
+  | { kind: 'reported'; refs: string[]; at: string | null; gone?: true }
   | { kind: 'not_reported' }
   | { kind: 'saving' }
-  | { kind: 'released'; refs: string[]; at: string | null; planned: boolean }
-  | { kind: 'reallocated'; from: string[]; to: string[]; at: string | null }
+  | { kind: 'released'; refs: string[]; at: string | null; planned: boolean; gone?: true }
+  | { kind: 'reallocated'; from: string[]; to: string[]; at: string | null; fromGone?: true; toGone?: true }
   | { kind: 'no_amount'; status: 'unset' | 'unrated' | 'zero' };
 
 export interface BudgetDecision {
@@ -231,10 +238,11 @@ export interface BudgetDecision {
   effect: BudgetDecisionEffect;
 }
 
-/** Trace d'un report au budget : référence de la ligne (ou « élément non lu ») et date de la trace (`Link.createdAt`). */
+/** Trace d'un report au budget : référence de la ligne, date de la trace (`Link.createdAt`), `gone` si la ligne n'est plus au budget (supprimée ou non lue). */
 export interface BudgetTrace {
   ref: string;
   at: string;
+  gone?: boolean;
 }
 
 /**
@@ -250,6 +258,8 @@ export interface SavingTraces {
 
 /** Date de la première trace datée, sinon `null`. */
 const firstAt = (traces: readonly BudgetTrace[]) => traces.map((t) => t.at).filter((d) => d !== '').sort()[0] ?? null;
+/** Des lignes ont porté l'effet, et aucune n'est restée au budget. */
+const allGone = (traces: readonly BudgetTrace[]) => traces.length > 0 && traces.every((t) => t.gone);
 
 /**
  * Décisions approuvées et leur effet posé, dans l'ordre reçu. Une même règle que le report (`budgetReportAmount`) : une économie n'est jamais
@@ -266,15 +276,17 @@ export function budgetDecisions(
     const traces = tracesOf(r.id);
     const base = { id: r.id, ref: r.ref, title: r.title, amount };
     if (traces.length > 0) {
-      return { ...base, effect: { kind: 'reported', refs: traces.map((t) => t.ref), at: firstAt(traces) } };
+      const gone = allGone(traces);
+      return { ...base, effect: { kind: 'reported', refs: traces.map((t) => t.ref), at: firstAt(gone ? traces : traces.filter((t) => !t.gone)), ...(gone ? { gone } : {}) } };
     }
     const s = savingTracesOf?.(r.id);
     if (s && s.released.length + s.releasedPlanned.length > 0) {
       const all = [...s.released, ...s.releasedPlanned];
-      return { ...base, effect: { kind: 'released', refs: [...new Set(all.map((t) => t.ref))], at: firstAt(all), planned: s.releasedPlanned.length > 0 } };
+      return { ...base, effect: { kind: 'released', refs: [...new Set(all.map((t) => t.ref))], at: firstAt(all), planned: s.releasedPlanned.length > 0, ...(allGone(s.releasedPlanned) ? { gone: true } : {}) } };
     }
     if (s && s.reallocated.length + s.reallocatedTo.length > 0) {
-      return { ...base, effect: { kind: 'reallocated', from: s.reallocated.map((t) => t.ref), to: s.reallocatedTo.map((t) => t.ref), at: firstAt([...s.reallocated, ...s.reallocatedTo]) } };
+      const gone = { ...(allGone(s.reallocated) ? { fromGone: true as const } : {}), ...(allGone(s.reallocatedTo) ? { toGone: true as const } : {}) };
+      return { ...base, effect: { kind: 'reallocated', from: s.reallocated.map((t) => t.ref), to: s.reallocatedTo.map((t) => t.ref), at: firstAt([...s.reallocated, ...s.reallocatedTo]), ...gone } };
     }
     const a = budgetReportAmount(true, r.cost);
     if (a.ok) return { ...base, effect: { kind: 'not_reported' } };
@@ -303,17 +315,18 @@ export interface BudgetVarianceRow {
   unexplained: number | null;
 }
 
+/** Mots du reste du budget (« Montant commandé », « Total payé »), registres-14. */
 export const BUDGET_VARIANCE_LABELS: Record<BudgetVarianceMeasure, string> = {
   planned: 'Prévu',
   envelope: 'Enveloppe',
-  committed: 'Engagé',
-  actual: 'Réalisé',
+  committed: 'Commandé',
+  actual: 'Payé',
 };
 
 const cents = (n: number) => Math.round(n * 100);
 
 /**
- * Écarts entre une référence (montants initiaux) et aujourd'hui (montants révisés et réalisés), expliqués par les hausses reportées et les
+ * Écarts entre une référence (montants initiaux) et aujourd'hui, expliqués par les hausses reportées et les
  * économies libérées après la référence. Une mesure absente des deux côtés n'a pas de rangée. Pur : reçoit la comparaison de `baselines.compare` (même calcul que l'onglet des
  * références) et les décisions.
  */
@@ -322,7 +335,7 @@ export function budgetVariances(
   capturedAt: string,
   decisions: readonly BudgetDecision[],
 ): BudgetVarianceRow[] {
-  const raisedAfter = decisions.reduce((sum, d) => (d.effect.kind === 'reported' && d.amount !== null && d.amount > 0 && d.effect.at !== null && d.effect.at > capturedAt ? sum + cents(d.amount) : sum), 0);
+  const raisedAfter = decisions.reduce((sum, d) => (d.effect.kind === 'reported' && !d.effect.gone && d.amount !== null && d.amount > 0 && d.effect.at !== null && d.effect.at > capturedAt ? sum + cents(d.amount) : sum), 0);
   const savingAfter = decisions.reduce((sum, d) => (d.amount !== null && d.amount < 0 && savingAt(d.effect) > capturedAt ? sum + savingPlannedCents(d.effect, cents(-d.amount)) : sum), 0);
   const byPlanned = raisedAfter + savingAfter;
   const valueOf = (s: BudgetSnapshotLike | null, m: BudgetVarianceMeasure) => (s === null ? null : m === 'envelope' ? (s.envelope?.value ?? null) : s[m]);
@@ -344,11 +357,12 @@ const savingAt = (e: BudgetDecisionEffect) => ((e.kind === 'released' || e.kind 
 
 /**
  * Effet au prévu d'une économie posée, en centimes, lu de ses traces (une par écriture) : libérée avec le prévu, −montant ; libérée sur
- * l'enveloppe seule, 0 ; réaffectée, −montant (source) + montant (cible), donc 0 ; interrompue (source seule), −montant.
+ * l'enveloppe seule, 0 ; réaffectée, −montant (source) + montant (cible), donc 0 ; interrompue (source seule), −montant. Une ligne supprimée
+ * emporte son effet : elle ne compte pas.
  */
 function savingPlannedCents(e: BudgetDecisionEffect, amount: number): number {
-  if (e.kind === 'released') return e.planned ? -amount : 0;
-  if (e.kind === 'reallocated') return (e.to.length > 0 ? amount : 0) - (e.from.length > 0 ? amount : 0);
+  if (e.kind === 'released') return e.planned && !e.gone ? -amount : 0;
+  if (e.kind === 'reallocated') return (e.to.length > 0 && !e.toGone ? amount : 0) - (e.from.length > 0 && !e.fromGone ? amount : 0);
   return 0;
 }
 

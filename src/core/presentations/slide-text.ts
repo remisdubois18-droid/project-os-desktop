@@ -41,7 +41,7 @@ export const SLIDE_LOSSES: readonly string[] = [
   'La disposition n’est pas recalculée : un texte plus long peut déborder de sa zone.',
   'Les marques de vérification orthographique sont retirées des paragraphes réécrits.',
   'Le texte hérité du masque et des dispositions n’est pas modifiable ici ; masques, dispositions, thème, graphiques, SmartArt et médias sont gardés à l’identique.',
-  'L’aperçu fidèle n’existe qu’avec le convertisseur (LibreOffice) ; l’éditeur montre le texte seulement.',
+  'L’aperçu fidèle demande LibreOffice ou, sous Windows, PowerPoint sur ce poste ; l’éditeur montre le texte seulement.',
   'Déplacer, dupliquer ou retirer une diapositive ne met pas à jour les renvois écrits dans le texte (« voir la diapositive 3 »).',
 ];
 

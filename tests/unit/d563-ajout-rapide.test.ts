@@ -1,6 +1,6 @@
 /** D-563 — ajout rapide en français : ce qui est reconnu, ce qui reste dans le titre. */
 import { describe, expect, it } from 'vitest';
-import { minutesText, parseQuickAdd, readMinutes } from '../../src/core/domain/quick-add';
+import { minutesText, parseQuickAdd, readDuration, readMinutes } from '../../src/core/domain/quick-add';
 
 /** Jeudi 24 décembre 2026. */
 const today = '2026-12-24';
@@ -86,5 +86,8 @@ describe('D-563 — ajout rapide', () => {
     expect(['Relire 1h30', 'Relire 2 h', 'Relire 45min', 'Relire pendant 1 heure'].map((t) => read(t).minutes)).toEqual([90, 120, 45, 60]);
     expect([5, 60, 95, 150].map(minutesText)).toEqual(['5 min', '1 h', '1 h 35', '2 h 30']);
     expect(['45', '45 min', '1h30', '1,5 h', '2 h', '0', 'x', '25 h'].map(readMinutes)).toEqual([45, 45, 90, 90, 120, null, null, null]);
+    expect(['24 h', '24 h 01', '100 h', '1441'].map(readMinutes)).toEqual([1440, null, null, null]);
+    // Trop long n'est pas illisible : l'écran dit lequel des deux.
+    expect(['25 h', '100 h 30', 'x', '0'].map(readDuration)).toEqual([1500, 6030, null, null]);
   });
 });

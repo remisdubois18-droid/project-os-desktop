@@ -187,9 +187,7 @@ export function ToolProfileBar({ preview, settings, busy, onApply }: { preview: 
     <div className="imports-saved" data-imports="profil-outil">
       <h3>Profil d’outil</h3>
       <p>Choisissez l’outil d’où vient le fichier : ses colonnes reçoivent une destination proposée, que vous pouvez modifier. Rien n’est renvoyé à l’outil.</p>
-      <p className="small">
-        Essayé sur fichier fabriqué : les noms de colonnes sont à confirmer sur un export réel.
-      </p>
+      <p className="small">Vérifiez les noms de colonnes avant d’importer.</p>
       <p className="small">
         Un élément déjà présent est retrouvé d’abord par le numéro de ticket de l’outil (« Clé externe »), puis par la référence Project OS, puis par le titre. Le numéro de ticket n’est connu que des
         éléments importés avec lui, sur ce poste : pour un élément créé avant, ou à la main, un titre modifié crée un doublon, annulable par lot.

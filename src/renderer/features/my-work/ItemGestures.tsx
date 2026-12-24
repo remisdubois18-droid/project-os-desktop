@@ -2,15 +2,18 @@
 import { useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { cardHasDoneBox, doneAnnouncement } from '../../../core/domain/board-done';
 import { addDays } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { call, toApiError } from '../../api/client';
+import { refusalText } from '../../api/refusal';
 import { formatDayOf } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import { useTaskGestures, type TaskGestures } from '../projects/tasks/use-task-gestures';
+import { advanceDue, undoDue } from '../projects/views/use-due-repeat';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyWorkRow } from './data';
@@ -18,27 +21,54 @@ import { DayDialog, nextMonday } from './DayDialogs';
 import '../projects/tasks/tasks.css';
 
 /** Case « terminée » d'un élément connu par son identifiant : il est relu au moment du geste. `onDone` : juste après l'avoir terminé. */
-export function ItemCheck({ projectId, def, itemId, checkable, name, checked, onDone }: { projectId: string; def: MethodDefinition; itemId: string; /** Faux : pas de statut « terminé », donc pas de case. */ checkable: boolean; name: string; checked: boolean; onDone?: () => Promise<unknown> }) {
+export function ItemCheck({ projectId, def, itemId, checkable, name, checked, onDone }: { projectId: string; def: MethodDefinition; itemId: string; /** Faux : ni statut « terminé », ni case « Terminé » sur un tableau. */ checkable: boolean; name: string; checked: boolean; onDone?: () => Promise<unknown> }) {
   const gestures = useTaskGestures(projectId, def);
   const toast = useToast();
+  const [marking, setMarking] = useState(false);
   if (!checkable) return <span className="task-check-none" />;
+  /** Carte sans étapes d'un tableau : sa case « Terminé », la même que sur le tableau et dans sa fiche (D-65, D-66). */
+  const mark = async (item: Item, done: boolean): Promise<boolean> => {
+    setMarking(true);
+    try {
+      await call('board.setDone', { itemId: item.id, done });
+    } finally {
+      setMarking(false);
+    }
+    // Une échéance qui se répète avance d'ici comme du tableau ; « Annuler » défait la case et l'avance ensemble.
+    const advance = done ? advanceDue({ projectId, def }, item.id, () => true) : Promise.resolve(null);
+    const undo = () =>
+      void advance
+        .then(async (note) => {
+          if (!note?.run || !note.viewKey) return void (await call('board.setDone', { itemId: item.id, done: !done }));
+          return undoDue({ projectId, viewKey: note.viewKey, def }, note.run, (c) => c('board.setDone', { itemId: item.id, done: !done }));
+        })
+        .then(
+          (said) => toast.success(['C’est annulé.', said].filter(Boolean).join(' ')),
+          (e: unknown) => toast.error('Rien n’a été annulé', [refusalText(toApiError(e))]),
+        );
+    void advance.then((note) => note && toast.info(note.text));
+    toast.success(doneAnnouncement(item.ref, done), { actions: [{ label: 'Annuler', run: undo }] });
+    return true;
+  };
   const check = async (box: HTMLInputElement, done: boolean) => {
     // La ligne terminée quitte la liste : le clavier passe à la case voisine au lieu de se perdre.
     const line = box.closest('li');
     const near = [line?.nextElementSibling, line?.previousElementSibling].map((x) => x?.querySelector<HTMLElement>('.task-check')).find(Boolean) ?? line?.closest('section')?.querySelector<HTMLElement>('button, input') ?? null;
     try {
-      if (!(await gestures.check([await call('items.get', { id: itemId })], done)) || !done) return;
+      const item = await call('items.get', { id: itemId });
+      const changed = cardHasDoneBox(def, item.typeKey) ? await mark(item, done) : await gestures.check([item], done);
+      if (!changed || !done) return;
       await onDone?.();
       setTimeout(() => {
         if (!box.isConnected && document.activeElement === document.body) near?.focus();
       }, 900);
     } catch (e) {
-      toast.error('Rien n’a changé', [toApiError(e).message]);
+      toast.error('Rien n’a changé', [refusalText(toApiError(e))]);
     }
   };
   return (
     <>
-      <input type="checkbox" className="task-check" aria-label={`Terminer ${name}`} checked={checked} disabled={gestures.busy} onChange={(e) => void check(e.currentTarget, e.target.checked)} />
+      <input type="checkbox" className="task-check" aria-label={`Terminer ${name}`} checked={checked} disabled={gestures.busy || marking} onChange={(e) => void check(e.currentTarget, e.target.checked)} />
       {gestures.dialog}
     </>
   );
@@ -67,7 +97,7 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
   const gestures = useTaskGestures(row.p.project.id, def);
   const toast = useToast();
   const [asking, setAsking] = useState(false);
-  const run = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]));
+  const run = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [refusalText(toApiError(e))]));
   const to = (day: string) => run(() => postpone(gestures, [row], day));
   return (
     <span className="my-work-row-menu">
@@ -111,7 +141,7 @@ function PostponeButton({ rows, def, today }: { rows: readonly MyWorkRow[]; def:
           subject={`La nouvelle échéance vaut pour les ${rows.length} éléments en retard. Vous pourrez annuler.`}
           from={today}
           confirm="Reporter"
-          onPick={(day) => void postpone(gestures, rows, day).catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]))}
+          onPick={(day) => void postpone(gestures, rows, day).catch((e: unknown) => toast.error('Rien n’a changé', [refusalText(toApiError(e))]))}
           onClose={() => setAsking(false)}
         />
       )}

@@ -156,17 +156,17 @@ describe('relance 1 — gestes de l’outil et somme gardée (réponses 3 et 6)'
     expect(paidOverrunGesture(paid, { kind: 'cause', cause: 'x', cost: null })).toEqual({ [T.cause]: 'x', [T.cost]: null, [T.treated]: 500, [T.committed]: 6000, [T.gone]: null });
   });
 
-  it('retour à la hausse : vu pour 500 €, puis payé 6 800 € → alerte de 800 €, « revenue : traitée pour 500 € »', () => {
+  it('retour à la hausse : vu pour 500 €, puis payé 6 800 € → alerte de 800 €, « revenu : traité pour 500 € »', () => {
     const s = line(method(), { ...F, montant_realise: 6800, [T.seen]: true, [T.treated]: 500 });
     expect(alertsOf(s)).toEqual([['paid_overrun_optional', OPT(800)]]);
     expect(s.lines[0]!.paidOverrun).toMatchObject({ returned: true, treatedFor: 500 });
-    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenue : traitée pour ${money(500)}`);
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenu : traité pour ${money(500)}`);
   });
 
   it('retour à la hausse aussi pour une cause écrite (obligatoire) : « dépassement à expliquer (800 €) »', () => {
     const s = line(method(REQUIRED), { ...F, montant_realise: 6800, [T.cause]: 'Licences', [T.treated]: 500 });
     expect(alertsOf(s)).toEqual([['paid_overrun', REQ(800)]]);
-    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement à expliquer (${money(800)}) — revenue : traitée pour ${money(500)}`);
+    expect(paidOverrunLabel(s.lines[0]!, money)).toBe(`Dépassement à expliquer (${money(800)}) — revenu : traité pour ${money(500)}`);
   });
 
   it('rien à la baisse : vu pour 500 €, puis 300 € → aucune alerte, la somme gardée ne change pas', () => {
@@ -539,7 +539,7 @@ describe('relance 2 — un nouveau dépassement, après la disparition du préc�
     expect([partial[T.gone], alertsOf(line(def, partial))]).toEqual([undefined, []]);
     const up = edit(def, SEEN500, { montant_realise: 6800 });
     expect(alertsOf(line(def, up))).toEqual([['paid_overrun_optional', OPT(800)]]);
-    expect(paidOverrunLabel(line(def, up).lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenue : traitée pour ${money(500)}`);
+    expect(paidOverrunLabel(line(def, up).lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenu : traité pour ${money(500)}`);
     const both = edit(def, SEEN500, { montant_engage: 6500, montant_realise: 7000 });
     expect([both[T.gone], alertsOf(line(def, both))]).toEqual([undefined, []]);
   });
@@ -684,7 +684,7 @@ describe('relance 3 — le geste garde le commandé compté du moment', () => {
 });
 
 describe('relance 3 — réponse 17 : retour exact aux montants du geste', () => {
-  it('exemple 17 : commandé 7 000 € (marque posée), corrigé à 6 000 € (marque retirée, pas d’alerte), payé 6 400 € (il baisse : rien), payé 6 800 € (alerte de 800 €, « revenue : traitée pour 500 € »)', () => {
+  it('exemple 17 : commandé 7 000 € (marque posée), corrigé à 6 000 € (marque retirée, pas d’alerte), payé 6 400 € (il baisse : rien), payé 6 800 € (alerte de 800 €, « revenu : traité pour 500 € »)', () => {
     const def = method();
     const wrong = edit(def, SEEN, { montant_engage: 7000 });
     expect(wrong[T.gone]).toBe(true);
@@ -700,7 +700,7 @@ describe('relance 3 — réponse 17 : retour exact aux montants du geste', () =>
     const higher = edit(def, lower, { montant_realise: 6800 });
     const h = line(def, higher);
     expect(alertsOf(h)).toEqual([['paid_overrun_optional', OPT(800)]]);
-    expect(paidOverrunLabel(h.lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenue : traitée pour ${money(500)}`);
+    expect(paidOverrunLabel(h.lines[0]!, money)).toBe(`Dépassement de ${money(800)} — revenu : traité pour ${money(500)}`);
   });
 
   it('cause de l’outil comme geste : retour exact reconnu de même', () => {
@@ -805,7 +805,7 @@ describe('relance 3 — réponse 17 : retour exact aux montants du geste', () =>
     expect(alertsOf(line(def, back))).toEqual([]);
   });
 
-  it('R1, suite : le dépassement de 300 € a reçu un « vu » (dernier geste) ; payé 6 500 € → alerte de 500 €, « revenue : traitée pour 300 € »', () => {
+  it('R1, suite : le dépassement de 300 € a reçu un « vu » (dernier geste) ; payé 6 500 € → alerte de 500 €, « revenu : traité pour 300 € »', () => {
     const def = method();
     const fresh = edit(def, edit(def, SEEN, { montant_realise: 5900 }), { montant_realise: 6300 });
     const seen300 = edit(def, fresh, paidOverrunGesture(line(def, fresh).lines[0]!.paidOverrun!, { kind: 'seen' }));
@@ -813,7 +813,7 @@ describe('relance 3 — réponse 17 : retour exact aux montants du geste', () =>
     expect(Object.prototype.hasOwnProperty.call(seen300, T.gone)).toBe(false);
     const up = line(def, edit(def, seen300, { montant_realise: 6500 }));
     expect(alertsOf(up)).toEqual([['paid_overrun_optional', OPT(500)]]);
-    expect(paidOverrunLabel(up.lines[0]!, money)).toBe(`Dépassement de ${money(500)} — revenue : traitée pour ${money(300)}`);
+    expect(paidOverrunLabel(up.lines[0]!, money)).toBe(`Dépassement de ${money(500)} — revenu : traité pour ${money(300)}`);
   });
 
   it('(67) le retrait ne touche aucune autre clé de l’outil (cause, « vu », coût, somme, commandé au geste)', () => {

@@ -48,6 +48,7 @@ import { dependentIssues } from '../domain/field-rules';
 import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
 import { linkedResolver, type LinkedLink, type LinkedResolver } from '../domain/conditions';
+import { ERASED_NOTE, firstExchangeNote, projectReplacedNote } from './master-notes';
 import { walkStates } from './state-walk';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
@@ -152,6 +153,8 @@ export interface SheetInput {
    */
   followedElsewhere?: ReadonlyMap<string, string>;
   links: SheetLink[];
+  /** Enregistrements dont l'objet a été effacé définitivement (clés de ligne) : jamais recréés d'office. */
+  erasedKeys?: readonly string[];
   /**
    * Liens du projet (table des liens), pour les conditions de transition `linked` par genre de lien. Absents : une
    * telle condition échoue avec un message clair (jamais un passage silencieux) ; la voie par champ `reference`
@@ -211,8 +214,6 @@ export interface SheetPlan {
    */
   fixedKeys: Map<string, number>;
 }
-
-const MASTER_LABEL = { project: 'Project OS', file: 'le fichier' } as const;
 
 /** Codes d'avertissement de `buildPlan` montrés tels quels à la première synchronisation. */
 const KEPT_PLAN_WARNINGS = new Set<ImportWarningCode>(['other_type_ref', 'same_title_other_ref', 'ambiguous_title']);
@@ -470,6 +471,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       // `first_synchronisation`) ; le lien posé garde ensuite le numéro du nouvel outil (`incomingUids`).
       const sourceTitles = input.mode === 'incoming' && first && (colIdx.get('title') ?? -1) >= 0;
       const unlinkedSource: number[] = [];
+      const erased = new Set((input.erasedKeys ?? []).map(keyOf));
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       for (const [k, lines] of linesByKey) {
         const live = liveByKey.get(k) ?? [];
@@ -510,7 +512,8 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           continue;
         }
         if (incoming) {
-          if (sourceTitles) unlinkedSource.push(i);
+          if (erased.has(k)) Object.assign(note(i), { proposeSkip: true }).warnings.push(ERASED_NOTE);
+          else if (sourceTitles) unlinkedSource.push(i);
           continue;
         }
         // CF-E1a (R3 d) : une référence de la forme des références Project OS de ce type, qu'aucun objet disponible
@@ -1087,11 +1090,7 @@ function compareRow(
     } else if (baseV === undefined) {
       final = f.master === 'project' ? posV : fileV;
       direction = f.master === 'project' ? 'to_file' : 'to_project';
-      noteText = link
-        ? `Champ encore jamais synchronisé : ${MASTER_LABEL[f.master]} est maître.`
-        : input.first
-          ? `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`
-          : `Ligne encore jamais synchronisée par cette connexion : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
+      noteText = firstExchangeNote(f.master, input.mode, link ? 'field' : input.first ? 'connection' : 'line');
     } else {
       const posChanged = changedSince(posV, baseV);
       const fileChanged = changedSince(fileV, baseV);
@@ -1106,7 +1105,7 @@ function compareRow(
       } else if (posChanged) {
         final = f.master === 'project' ? posV : fileV;
         direction = f.master === 'project' ? 'to_file' : 'to_project';
-        if (f.master === 'file') noteText = 'Modification faite dans Project OS remplacée par la valeur du fichier : le fichier est maître de ce champ.';
+        if (f.master === 'file') noteText = projectReplacedNote(input.mode);
       } else {
         final = f.master === 'file' ? fileV : posV;
         direction = f.master === 'file' ? 'to_project' : 'to_file';

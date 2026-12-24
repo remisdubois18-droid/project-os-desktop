@@ -51,6 +51,7 @@ describe('composition du tableau de bord', () => {
       // et prochaine action), puis l'avancement, puis ce qui attend une vérification ou une validation.
       'Blocages',
       'En retard',
+      'À venir',
       'Décisions attendues',
       'Prochaine réunion',
       'Prochain jalon',
@@ -66,7 +67,7 @@ describe('composition du tableau de bord', () => {
     ]);
     const withRisks = withRecommendedRisks(def);
     const cards = defaultDashboard(withRisks);
-    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(8, 12)).toEqual(['propositions', 'module:reports', 'module:risks', 'module:documents']);
+    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(9, 13)).toEqual(['propositions', 'module:reports', 'module:risks', 'module:documents']);
     // « Composer » à partir du défaut garde l'encart des documents : la composition est valide.
     expect(issuesOf({ ...def, dashboard: { cards: defaultDashboard(def) } })).toEqual([]);
   });

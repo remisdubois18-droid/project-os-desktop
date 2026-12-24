@@ -18,10 +18,10 @@ export const COMMENT_EMPTY_MESSAGE = 'Le commentaire est vide : écrivez quelque
 export const COMMENT_DELETED_MESSAGE = 'Ce commentaire a été supprimé : il ne peut plus être modifié.';
 export const COMMENT_NOT_AUTHOR_MESSAGE = 'Ce commentaire a été écrit sous un autre profil de ce poste : seul son auteur peut le modifier.';
 export const COMMENT_NOT_AUTHOR_TEAM_MESSAGE = 'Seul l’auteur d’un commentaire peut le modifier ou le supprimer.';
-export const COMMENT_CARD_DELETED_MESSAGE = 'Cette carte a été supprimée : restaurez-la avant de modifier ses commentaires.';
+export const COMMENT_CARD_DELETED_MESSAGE = 'Cet élément a été supprimé : restaurez-le avant de modifier ses commentaires.';
 
 export const commentTooLongMessage = (): string => `Le commentaire est trop long : ${COMMENT_TEXT_MAX.toLocaleString('fr-FR')} caractères au plus.`;
-export const commentLimitMessage = (): string => `Une carte porte au plus ${COMMENT_MAX_PER_ITEM} commentaires.`;
+export const commentLimitMessage = (): string => `Un élément porte au plus ${COMMENT_MAX_PER_ITEM} commentaires.`;
 
 /** Nombre de caractères tels que la personne les compte (un caractère hors plan de base compte pour un). */
 export const characterCount = (text: string): number => Array.from(text).length;
@@ -57,15 +57,15 @@ export const CARD_FILE_NAME_MAX = 80;
 
 export const CARD_FILE_MEETING_MESSAGE = 'Les fichiers d’une réunion se joignent dans l’onglet « Tenue » de la réunion.';
 export const CARD_FILE_DOCUMENT_MESSAGE = 'Un document garde ses fichiers dans la rubrique « Documents ».';
-export const CARD_FILE_INVALID_MESSAGE = 'Cette carte ou cette pièce jointe n’est pas valide : rien n’a été appliqué.';
-export const CARD_FILE_CARD_DELETED_MESSAGE = 'Cette carte a été supprimée : restaurez-la avant de modifier ses pièces jointes.';
-export const CARD_FILE_NOT_FOUND_MESSAGE = 'Cette pièce jointe n’existe plus : rouvrez la carte et recommencez.';
+export const CARD_FILE_INVALID_MESSAGE = 'Cet élément ou cette pièce jointe n’est pas valide : rien n’a été appliqué.';
+export const CARD_FILE_CARD_DELETED_MESSAGE = 'Cet élément a été supprimé : restaurez-le avant de modifier ses pièces jointes.';
+export const CARD_FILE_NOT_FOUND_MESSAGE = 'Cette pièce jointe n’existe plus : rouvrez la fiche et recommencez.';
 export const CARD_FILE_NOT_A_FILE_MESSAGE = 'Le chemin indiqué n’est pas un fichier.';
 export const CARD_FILE_LINK_MESSAGE = 'Ce fichier est un lien : joignez le fichier lui-même.';
 
 const formatMegabytes = (bytes: number): string => `${(Math.round((bytes / 1024 / 1024) * 10) / 10).toString().replace('.', ',')} Mo`;
 export const cardFileTooBigMessage = (): string => `Le fichier dépasse la taille maximale de ${formatMegabytes(CARD_FILE_MAX_BYTES)}.`;
-export const cardFileLimitMessage = (): string => `Une carte porte au plus ${CARD_FILE_MAX_PER_ITEM} pièces jointes.`;
+export const cardFileLimitMessage = (): string => `Un élément porte au plus ${CARD_FILE_MAX_PER_ITEM} pièces jointes.`;
 
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 
@@ -126,7 +126,7 @@ export function isRefusedCardFileType(name: string): boolean {
 
 /** Phrase du refus (rien n'est ajouté). */
 export const CARD_FILE_TYPE_REFUSAL =
-  'Ce type de fichier ne peut pas être joint à une carte : en double-cliquant dessus, il peut lancer un programme ou se connecter à un autre ordinateur (aide compilée, image disque, complément Excel, connexion à distance, paquet d’installation). Rien n’a été ajouté.';
+  'Ce type de fichier ne peut pas être joint à un élément : en double-cliquant dessus, il peut lancer un programme ou se connecter à un autre ordinateur (aide compilée, image disque, complément Excel, connexion à distance, paquet d’installation). Rien n’a été ajouté.';
 
 /**
  * ATQ-03 (audit du 21/12/2026) : caractères invisibles qui changent l'ordre d'affichage des lettres (forçages et isolements de

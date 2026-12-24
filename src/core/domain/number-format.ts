@@ -54,12 +54,20 @@ export function formatNumber(def: Pick<FieldDef, 'format' | 'unit' | 'decimals' 
   return unit ? `${text} ${unit}` : text;
 }
 
+/** Nombre écrit dans un document ou un compte rendu : sa présentation ; sans présentation, le nombre exact avec une virgule. */
+export function writtenNumber(def: Pick<FieldDef, 'type' | 'format' | 'unit' | 'decimals' | 'max'>, value: number): string {
+  return isFormattedNumber(def) ? formatNumber(def, value) : String(value).replace('.', ',');
+}
+
+/** Forme de comparaison d'une unité : sans casse, espaces insécables ramenés à l'espace. */
+const plainUnit = (text: string): string => text.replace(/[\u00a0\u202f]/g, ' ').toLocaleLowerCase('fr-FR');
+
 /** Retire l'unité d'un texte à relire comme nombre (« 40 % » → « 40 ») ; tout autre texte est rendu tel quel. */
 export function withoutUnit(def: Pick<FieldDef, 'type' | 'format' | 'unit' | 'decimals' | 'max'>, raw: string): string {
   if (!isFormattedNumber(def)) return raw;
   const text = raw.trim();
   const unit = unitOf(def);
-  return unit && text.toLocaleLowerCase('fr-FR').endsWith(unit.toLocaleLowerCase('fr-FR')) ? text.slice(0, -unit.length).trim() : raw;
+  return unit && plainUnit(text).endsWith(plainUnit(unit)) ? text.slice(0, -unit.length).trim() : raw;
 }
 
 const EMAIL = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\.]+(\.[^\s@<>(),;:"[\]\\.]+)+$/u;

@@ -15,6 +15,11 @@
 /* La colonne des fichiers, sans cadre. */
 .documents-list { padding: 0; border: 0; box-shadow: none; background: transparent; }
 .documents-layout { grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-5); }
+/* Fenêtre étroite : la liste passe au-dessus du document ouvert, sur une hauteur bornée, et lui laisse toute la largeur. */
+@media (max-width: 1180px) {
+  .documents-layout { grid-template-columns: minmax(0, 1fr); }
+  .documents-layout:not(.documents-layout-single) .documents-list { max-height: 35vh; overflow: auto; }
+}
 /* Écrire une page : le document a toute la largeur ; la liste et la recherche reviennent à la fermeture. */
 .documents:has([data-native-mode='edit']) :is(.documents-bar, .documents-list) { display: none; }
 .documents:has([data-native-mode='edit']) .documents-layout { grid-template-columns: minmax(0, 1fr); }
@@ -37,6 +42,11 @@
 .documents-detail > * + * { margin-top: var(--space-4); }
 .documents-versions tr[aria-current='true'] .documents-version-actions .btn-secondary:not(:disabled) { background: var(--surface); }
 .documents-versions .documents-version-actions .btn { font-weight: var(--weight-normal); }
+/* Les gestes d'une version restent visibles à droite quand le tableau défile (cellule simple : une cellule en `flex` ne se fixe pas). */
+.table-wrap .documents-versions tr > :last-child { position: sticky; right: 0; z-index: 1; }
+.table-wrap .documents-versions thead th:last-child { z-index: 3; }
+.documents-versions td.documents-version-actions { display: table-cell; min-width: 12rem; background: inherit; }
+.documents-versions .documents-version-actions > .btn { margin: 0 4px 4px 0; }
 /* Dossiers (D-591) : une ligne par dossier, son contenu en retrait. */
 .documents-folder-line { display: flex; align-items: center; gap: var(--space-1); }
 .documents-folder-name { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); text-align: left; cursor: pointer; }

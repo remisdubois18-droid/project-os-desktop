@@ -6,13 +6,15 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { COVER_IMAGE_MAX_BYTES, isCoverImage } from '../../../../core/domain/board-look';
 import type { LabelColorKey } from '../../../../core/domain/labels';
 import { findType } from '../../../../core/domain/method-model';
-import { call, toApiError } from '../../../api/client';
+import { call, toApiError, withBatch } from '../../../api/client';
+import { refusalText } from '../../../api/refusal';
 import { useQuery } from '../../../api/hooks';
 import { usePeople } from '../../../components/people-context';
 import { PersonInput } from '../../../components/PersonInput';
 import { Button, FormField, Modal, Spinner } from '../../../components/ui';
 import { CoverImage } from './KanbanCardCover';
 import { KanbanColorChoice } from './KanbanColorChoice';
+import { SAVE_AGAIN, TITLE, changedElsewhere, saveQuickEdit, valueOf, type Typed } from './quick-edit';
 import './kanban-look.css';
 
 const CANCEL = 'Annuler';
@@ -29,8 +31,7 @@ function useSave(onDone: () => void) {
       await write();
       onDone();
     } catch (e) {
-      const err = toApiError(e);
-      setError([err.message, ...(err.reasons ?? []).filter((r) => r !== err.message)].join(' '));
+      setError(refusalText(toApiError(e)));
       setBusy(false);
     }
   };
@@ -71,11 +72,8 @@ export function CardFormModal({ title, submit, busy, disabled = false, error, on
   );
 }
 
-const text = (v: unknown): string => (typeof v === 'string' ? v : '');
-
-/** `item` est relu pendant la saisie : la fiche de l'ouverture sert de base, pour qu'une modification faite entre-temps soit refusée, jamais effacée. */
-export function KanbanQuickEdit({ item: now, def, onClose, onSaved }: { item: Item; def: MethodDefinition; onClose: () => void; onSaved: () => void }) {
-  const [item] = useState(now);
+/** `item` est relu pendant la saisie : un champ que la personne n'a pas touché suit la carte ; les autres gardent ce qu'elle a tapé. */
+export function KanbanQuickEdit({ item, def, onClose, onSaved }: { item: Item; def: MethodDefinition; onClose: () => void; onSaved: () => void }) {
   const id = useId();
   const people = usePeople();
   const type = findType(def, item.typeKey);
@@ -83,31 +81,35 @@ export function KanbanQuickEdit({ item: now, def, onClose, onSaved }: { item: It
   const person = field(type?.roles?.assignee);
   const priority = field(type?.roles?.priority);
   const due = field(type?.roles?.due ?? type?.roles?.date);
-  const shown = [person, priority, due].filter((f) => f !== undefined);
-  const [title, setTitle] = useState(item.title);
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(shown.map((f) => [f.key, text(item.fields[f.key])])));
+  const [typed, setTyped] = useState<Typed>({});
   const { busy, error, setError, save } = useSave(onSaved);
-  const set = (key: string) => (value: string) => setValues((v) => ({ ...v, [key]: value }));
+  const shown = (key: string): string => typed[key]?.value ?? valueOf(item, key);
+  const set = (key: string) => (value: string) => setTyped((t) => ({ ...t, [key]: { value, base: t[key]?.base ?? valueOf(item, key) } }));
   const submit = () => {
-    if (title.trim() === '') return setError('Le titre est obligatoire.');
-    const changed = Object.fromEntries(shown.filter((f) => values[f.key] !== text(item.fields[f.key])).map((f) => [f.key, values[f.key] || null]));
-    const renamed = title.trim() !== item.title;
-    if (!renamed && Object.keys(changed).length === 0) return onClose();
-    void save(() => call('items.update', { id: item.id, rev: item.rev, ...(renamed ? { title: title.trim() } : {}), ...(Object.keys(changed).length > 0 ? { fields: changed } : {}) }));
+    const title = shown(TITLE).trim();
+    if (title === '') return setError('Le titre est obligatoire.');
+    const mine: Typed = typed[TITLE] ? { ...typed, [TITLE]: { ...typed[TITLE], value: title } } : typed;
+    if (Object.entries(mine).every(([key, t]) => t.value === valueOf(item, key))) return onClose();
+    void save(async () => {
+      const { changed } = await saveQuickEdit(withBatch, item.id, mine);
+      if (changed.length === 0) return;
+      setTyped({ ...mine, ...Object.fromEntries(changed.map((c) => [c.key, { value: mine[c.key]!.value, base: c.now }])) });
+      throw new Error([...changed.map((c) => changedElsewhere(field(c.key) ?? null, c.now)), SAVE_AGAIN].join(' '));
+    });
   };
   return (
     <CardFormModal title={`Modifier ${item.ref}`} submit="Enregistrer" busy={busy} error={error} onSubmit={submit} onClose={onClose}>
       <FormField label="Titre" htmlFor={`${id}-title`}>
-        <input id={`${id}-title`} type="text" value={title} maxLength={500} autoComplete="off" autoFocus onChange={(e) => setTitle(e.target.value)} />
+        <input id={`${id}-title`} type="text" value={shown(TITLE)} maxLength={500} autoComplete="off" data-autofocus="" onChange={(e) => set(TITLE)(e.target.value)} />
       </FormField>
       {person && (
         <FormField label={person.label} htmlFor={`${id}-person`}>
-          <PersonInput id={`${id}-person`} value={values[person.key]!} choices={people} onChange={set(person.key)} />
+          <PersonInput id={`${id}-person`} value={shown(person.key)} choices={people} onChange={set(person.key)} />
         </FormField>
       )}
       {priority && (
         <FormField label={priority.label} htmlFor={`${id}-priority`}>
-          <select id={`${id}-priority`} value={values[priority.key]} onChange={(e) => set(priority.key)(e.target.value)}>
+          <select id={`${id}-priority`} value={shown(priority.key)} onChange={(e) => set(priority.key)(e.target.value)}>
             <option value="">—</option>
             {(priority.options ?? []).map((o) => (
               <option key={o.key} value={o.key}>
@@ -119,7 +121,7 @@ export function KanbanQuickEdit({ item: now, def, onClose, onSaved }: { item: It
       )}
       {due && (
         <FormField label={due.label} htmlFor={`${id}-due`}>
-          <input id={`${id}-due`} type="date" value={values[due.key]} onChange={(e) => set(due.key)(e.target.value)} />
+          <input id={`${id}-due`} type="date" value={shown(due.key)} onChange={(e) => set(due.key)(e.target.value)} />
         </FormField>
       )}
     </CardFormModal>
@@ -133,7 +135,7 @@ export function KanbanMoveDialog({ item, columns, current, onMove, onClose }: { 
   return (
     <CardFormModal title={`Déplacer ${item.ref}`} submit="Déplacer" busy={false} error="" onSubmit={() => onMove(column, at)} onClose={onClose}>
       <FormField label="Colonne" htmlFor={`${id}-column`}>
-        <select id={`${id}-column`} value={column} autoFocus onChange={(e) => setColumn(e.target.value)}>
+        <select id={`${id}-column`} value={column} data-autofocus="" onChange={(e) => setColumn(e.target.value)}>
           {columns.map((c) => (
             <option key={c.key} value={c.key}>
               {c.key === current ? `${c.label} (colonne actuelle)` : c.label}

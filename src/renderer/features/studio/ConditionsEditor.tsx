@@ -47,6 +47,9 @@ function ListInput({ id, label, values, onCommit }: { id: string; label: string;
   );
 }
 
+/** Statut ou choix cité par la condition et retiré de la méthode ; sans valeur : rien n'est encore choisi. */
+const goneLabel = (value: Scalar): string => (value === null || value === '' ? 'Choisir…' : `« ${String(value)} » (n’existe plus)`);
+
 function ValueInput({
   row,
   choice,
@@ -69,6 +72,7 @@ function ValueInput({
   if (row.op === 'in') {
     const values = row.values ?? [];
     if (options) {
+      const gone = values.filter((v) => !options.some((o) => o.key === v));
       return (
         <div className="checkbox-group" role="group" aria-label={label} id={id}>
           {options.map((o) => (
@@ -79,6 +83,13 @@ function ValueInput({
                 onChange={(e) => onChange({ ...row, values: e.target.checked ? [...values, o.key] : values.filter((v) => v !== o.key) })}
               />
               {o.label}
+            </label>
+          ))}
+          {/* Une valeur retirée de la méthode se voit et se décoche. */}
+          {gone.map((v) => (
+            <label key={`gone-${String(v)}`} className="checkbox">
+              <input type="checkbox" checked onChange={() => onChange({ ...row, values: values.filter((x) => x !== v) })} />
+              {goneLabel(v)}
             </label>
           ))}
         </div>
@@ -94,8 +105,10 @@ function ValueInput({
     );
   }
   if (options) {
+    const value = String(row.value ?? '');
     return (
-      <select id={id} aria-label={label} value={String(row.value ?? '')} onChange={(e) => onChange({ ...row, value: e.target.value })}>
+      <select id={id} aria-label={label} value={value} onChange={(e) => onChange({ ...row, value: e.target.value })}>
+        {!options.some((o) => o.key === value) && <option value={value}>{goneLabel(value)}</option>}
         {options.map((o) => (
           <option key={o.key} value={o.key}>
             {o.label}

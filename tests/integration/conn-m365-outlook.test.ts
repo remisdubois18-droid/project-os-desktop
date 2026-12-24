@@ -18,6 +18,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore, vaultLockedError, type SecretStore } from '../../src/backend/app/secrets';
 import { setOAuthBrowser } from '../../src/backend/modules/connectors/oauth-browser';
 import type { M365Account } from '../../src/core/contracts/api/connectors';
+import type { ChangeNotice } from '../../src/core/contracts/entities';
 import { parseIcs } from '../../src/core/connectors/ics';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedM365, type SimulatedEvent, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
@@ -286,6 +287,29 @@ describe('Microsoft 365 : jetons renouvelés', () => {
     const p = await app.call('connectors.m365Connect', { id: a.id });
     await sim.approve(p.pending!.authorizationUrl);
     expect((await waitFor(a.id, (x) => x.state !== 'pending')).state).toBe('connected');
+  });
+
+  it('reconnexion devenue nécessaire : l’écran en est averti, sans ligne au Journal ; un renouvellement réussi ne dit rien', async () => {
+    const a = await connected();
+    const notices: ChangeNotice[] = [];
+    app.onChange((n) => notices.push(...n));
+    sim.validAccess.clear();
+    expect((await app.call('connectors.m365Test', { id: a.id })).ok).toBe(true);
+    expect(notices).toEqual([]);
+    const journal = () => app.requireSession().db.all('SELECT * FROM events');
+    const before = journal();
+    const notice = { entityKind: 'm365_account', entityId: a.id, projectId: null, action: 'updated' };
+    // Coffre en échec après la rotation : le compte ne tient plus qu'en mémoire, l'écran doit le dire.
+    vault.failSet = true;
+    sim.validAccess.clear();
+    expect((await app.call('connectors.m365Test', { id: a.id })).ok).toBe(true);
+    expect(notices).toEqual([notice]);
+    vault.failSet = false;
+    sim.validAccess.clear();
+    sim.options.tokenError = { status: 400, body: { error: 'invalid_grant', error_description: 'jeton expiré' } };
+    expect((await app.call('connectors.m365Test', { id: a.id })).ok).toBe(false);
+    expect(notices).toEqual([notice, notice]);
+    expect(journal()).toEqual(before);
   });
 
   it('coffre en échec après la rotation : jetons gardés en mémoire pour la session, reconnexion ensuite ; l’ancien jeton n’est jamais renvoyé, même après redémarrage', async () => {

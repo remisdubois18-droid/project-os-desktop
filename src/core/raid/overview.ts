@@ -45,7 +45,7 @@ export interface RaidRow {
   category: StateCategory | null;
   /** Personne en charge (rôle `assignee`), sinon `null`. */
   assignee: string | null;
-  /** Date (rôle `due`, sinon `date`), AAAA-MM-JJ, sinon `null`. */
+  /** Date (rôle `due`, sinon `date` ; l'inverse une fois terminé), AAAA-MM-JJ, sinon `null`. */
   date: string | null;
   /** Priorité affichée (rôle `priority`), sinon `null`. */
   priority: string | null;
@@ -108,7 +108,8 @@ function rowOf(def: MethodDefinition, type: ObjectTypeDef, it: Item): RaidRow {
     stateLabel: st?.label ?? null,
     category: st?.category ?? null,
     assignee: typeof who === 'string' && who.trim() ? who : null,
-    date: roleDate(type, it.fields, 'due', 'date'),
+    // Terminé : le jour où c'est arrivé ; ouvert : l'échéance.
+    date: st && !OPEN_STATE_CATEGORIES.includes(st.category) ? roleDate(type, it.fields, 'date', 'due') : roleDate(type, it.fields, 'due', 'date'),
     priority: prioField && !isEmpty(prio) ? displayValue(prioField, prio) : null,
   };
 }
@@ -131,13 +132,10 @@ export function compareRows(sort: RaidSort): (a: RaidRow, b: RaidRow) => number 
 
 function noteOf(key: RaidSectionKey, configured: boolean, state: RaidConfigState): string | null {
   if (configured) return null;
-  if (key === 'assumptions') {
-    if (state.issues.length) return 'Le bloc « modules.raid » de la méthode est invalide : aucun type d’hypothèse n’est reconnu (corrigez-le dans Méthodes).';
-    return 'La méthode ne désigne aucun type d’hypothèse (bloc « modules.raid ») : la section « Hypothèses » est vide.';
-  }
-  if (key !== 'problems') return `La méthode de ce projet n’a aucun type « ${RAID_SECTION_LABELS[key].toLowerCase()} ».`;
-  if (state.issues.length) return 'Le bloc « modules.raid » de la méthode est invalide : aucun type de problème n’est reconnu (corrigez-le dans Méthodes).';
-  return 'La méthode ne désigne aucun type de problème (bloc « modules.raid ») : la section « Problèmes » est vide.';
+  if (key !== 'assumptions' && key !== 'problems') return `La méthode de ce projet n’a aucun type « ${RAID_SECTION_LABELS[key].toLowerCase()} ».`;
+  const what = RAID_SECTION_LABELS[key].toLowerCase();
+  if (state.issues.length) return `Le suivi des ${what} est mal réglé dans la méthode : corrigez-le dans Méthodes, onglet « Modules ».`;
+  return `La méthode de ce projet ne suit pas ${key === 'assumptions' ? 'd’' : 'de '}${what}.`;
 }
 
 export function computeRaidOverview(

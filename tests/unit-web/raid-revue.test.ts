@@ -55,7 +55,7 @@ describe('revues dans l’onglet RAID', () => {
     expect(h).toMatch(/data-review-ref="RQ-2" data-review-status="late"/);
     expect(h).toContain('(jours de travail de l’équipe)');
     expect(h).toContain('4 · Moyen');
-    expect(h).toContain('>Résiduel<');
+    expect(h).toContain('>Après traitement<');
     expect(h.match(/Marquer revu/g)).toHaveLength(3);
     expect(state.calls).toEqual([]);
   });

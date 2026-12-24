@@ -19,13 +19,14 @@ import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { jsonEqual } from '../domain/canonical';
 import { applyFieldPatch, displayValue } from '../domain/fields';
-import { findState, findWorkflow } from '../domain/method-model';
-import { columnValueChoices, normalizeLabel, readTargetCell } from './convert';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+import { columnValueChoices, convertCell, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
-import { importTargets, statePath, suggestMapping } from './mapping';
+import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
-import { assignProgress } from './progress';
+import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
+import { assignProgress, SUMMARY_HEADER } from './progress';
 import { assignScheduling } from './scheduling';
 import { TOOL_PROFILES } from './profiles';
 
@@ -193,6 +194,20 @@ export function buildPlan(input: PlanInput): Plan {
 
   /* ------------------------------------------------------------------------------ Objets existants */
   const typeItems = input.existing.filter((i) => i.typeKey === type.key && !i.deletedAt);
+  // D-559 : planning exporté par Project OS depuis ce projet : chaque tâche retrouve son élément par son identifiant, quel que soit le type importé.
+  const titleColumn = mapping.indexOf('title');
+  const back = planningReturn(table.planningOrigins, input.existing, (row) => (titleColumn < 0 ? '' : (table.rows[row]?.cells[titleColumn] ?? '')));
+  const follows = back.ids.size ? followedPeriods(def, input.existing) : new Map<string, Period>();
+  const parentIds = new Set(input.existing.filter((i) => !i.deletedAt && i.parentId).map((i) => i.parentId!));
+  /** Colonne d'un planning reconnu, sauf si la personne l'a écartée ; un type importé sans champ pour elle ne l'écarte pas. */
+  const planningColumn = (header: string): number => {
+    const at = table.headers.indexOf(header);
+    return at >= 0 && mapping[at] === '' && suggested[at] !== '' ? -1 : at;
+  };
+  const periodColumns = [PLANNING_START_HEADER, PLANNING_END_HEADER, PLANNING_PERSON_HEADER].map(planningColumn);
+  const [startColumn, endColumn, personColumn] = periodColumns as [number, number, number];
+  const summaryColumn = table.headers.indexOf(SUMMARY_HEADER);
+  const rowNumber = planningRowNumber(table.headers);
   const byRef = new Map(input.existing.filter((i) => !i.deletedAt).map((i) => [i.ref.toUpperCase(), i]));
   const byTitle = new Map<string, Item[]>();
   for (const it of typeItems) {
@@ -224,15 +239,15 @@ export function buildPlan(input: PlanInput): Plan {
   // planning : aucun rapprochement par identifiant, et les identifiants de ce fichier ne sont pas retenus.
   let uidTrusted = planningUid >= 0;
   if (uidTrusted) {
-    const titleCol = mapping.indexOf('title');
     let found = 0;
     let differ = 0;
-    for (const r of table.rows) {
+    for (const [i, r] of table.rows.entries()) {
+      if (back.items[i]) continue;
       const key = r.cells[planningUid]?.trim();
       const same = key ? (byExternal.get(normalizeKey(key)) ?? []) : [];
       if (same.length !== 1) continue;
       found++;
-      if (titleCol < 0 || normalizeLabel(r.cells[titleCol] ?? '') !== normalizeLabel(same[0]!.title)) differ++;
+      if (titleColumn < 0 || normalizeLabel(r.cells[titleColumn] ?? '') !== normalizeLabel(same[0]!.title)) differ++;
     }
     if (found > 0 && differ * 2 > found) uidTrusted = false;
   }
@@ -251,10 +266,9 @@ export function buildPlan(input: PlanInput): Plan {
   };
 
   const dateMessages = ambiguousDateMessages(table, mapping, targetByKey);
-  const workflow = findWorkflow(def, type.key);
   const refSeen = new Map<string, number>(); // référence → première ligne
   const keySeen = new Map<string, number>(); // clé externe → première ligne
-  const titleSeen = new Map<string, { line: number; ref: string | null; key: string | null }>(); // titre → première ligne
+  const titleSeen = new Map<string, { line: number; ref: string | null; key: string | null; number: string | null }>(); // titre → première ligne
   const claimed = new Map<string, number>(); // objet rapproché → ligne
 
   const rows: PlannedRow[] = table.rows.map((r, index) => {
@@ -266,6 +280,12 @@ export function buildPlan(input: PlanInput): Plan {
       warnings.push(message);
     };
     if (r.issue) errors.push({ column: null, message: r.issue });
+    /** Élément reconnu par son identifiant ; mis à jour (`updates`), la ligne s'écrit selon le type de cet élément. */
+    const known = back.items[index] ?? null;
+    const requested = settings.decisions?.[String(index)];
+    const updates = requested === 'create' ? null : known;
+    const rowType = (updates && findType(def, updates.typeKey)) ?? type;
+    const workflow = findWorkflow(def, rowType.key);
     const cells: ImportRowPreview['cells'] = [];
     const patch: FieldValues = {};
     let titleValue: string | null = null;
@@ -286,8 +306,14 @@ export function buildPlan(input: PlanInput): Plan {
         cells.push({ target: key, label: t.label, raw, display: trimmed });
         return;
       }
+      // Dates et personne d'un élément reconnu : écrites plus bas, d'après la période du fichier.
+      const fromPeriod = updates !== null && periodColumns.includes(ci);
+      const f = t.kind === 'field' ? (fromPeriod ? type : rowType).fields.find((x) => !x.formula && `field:${x.key}` === key) : undefined;
+      if (t.kind === 'field' ? !f : t.kind === 'state' && rowType.key !== type.key) {
+        if (trimmed) warn('method_rule', `« ${t.label} » non repris : ${updates!.ref} est de type « ${rowType.label} ».`);
+        return;
+      }
       // Lecture de la cellule : règle commune de l'import et des connecteurs (CH-31).
-      const f = t.kind === 'field' ? type.fields.find((x) => `field:${x.key}` === key)! : undefined;
       const read = readTargetCell(t, f, raw, { valueMap: settings.valueMappings?.[key], lookupRef });
       if (t.kind === 'title') {
         if (read.error) errors.push({ column: header, message: read.error });
@@ -303,6 +329,10 @@ export function buildPlan(input: PlanInput): Plan {
         cells.push({ target: key, label: t.label, raw, display: read.display });
       } else {
         const fd = f!;
+        if (fromPeriod) {
+          cells.push({ target: key, label: t.label, raw, display: read.display });
+          return;
+        }
         // La colonne est indiquée à part : le libellé du champ en tête du message serait redondant.
         if (read.error) errors.push({ column: header, message: read.error.replace(`« ${fd.label} » : `, '') });
         else if (read.value !== null) patch[fd.key] = read.value;
@@ -314,13 +344,25 @@ export function buildPlan(input: PlanInput): Plan {
     });
 
     /* --------------------------------------------------------------------------- Rapprochement */
-    let match: ImportRowPreview['match'] = null;
+    let match: ImportRowPreview['match'] = known ? { itemId: known.id, ref: known.ref, title: known.title, by: 'ref' } : null;
+    if (updates) {
+      const cell = (ci: number) => (ci < 0 ? null : r.cells[ci]!.trim() || null);
+      const returned = returnedFields(def, updates, { start: cell(startColumn), end: cell(endColumn), person: cell(personColumn), summary: cell(summaryColumn) === 'Oui', filledActuals: table.planningOrigins?.[index]?.filledActuals }, { hasChildren: parentIds.has(updates.id), computed: follows.get(updates.id) ?? null });
+      if (returned.note) warn('method_rule', returned.note);
+      for (const [key, value] of Object.entries(returned.values)) {
+        const f = rowType.fields.find((x) => x.key === key && !x.formula);
+        if (!f) continue;
+        const c = convertCell(f, value);
+        if (c.error) errors.push({ column: null, message: c.error });
+        else patch[key] = c.value;
+      }
+    }
     let ambiguous: ImportRowPreview['ambiguous'] = [];
     const rv = refValue as string | null;
     const tv = titleValue as string | null;
     const ek = externalKey as string | null;
-    const sameKey = ek && (planningUid < 0 || uidTrusted) ? (byExternal.get(normalizeKey(ek)) ?? []) : [];
-    if (planningUid >= 0 && !uidTrusted && !otherPlanningWarned) {
+    const sameKey = !known && ek && (planningUid < 0 || uidTrusted) ? (byExternal.get(normalizeKey(ek)) ?? []).filter((i) => !back.ids.has(i.id)) : [];
+    if (planningUid >= 0 && !uidTrusted && !otherPlanningWarned && back.ids.size === 0) {
       otherPlanningWarned = true;
       warn('other_planning', `Les identifiants de ce planning désignent des tâches de titres différents déjà importées depuis un fichier de même nom : autre planning probable, rapprochement par titre seulement.`);
     }
@@ -334,13 +376,15 @@ export function buildPlan(input: PlanInput): Plan {
     }
     if (!match && tv) {
       // Un objet qui porte le numéro de ticket d'un autre ticket n'est pas celui-ci, même sous le même titre.
-      const same = (byTitle.get(normalizeLabel(tv)) ?? []).filter((i) => !ek || !hasOtherKey(i, ek));
+      const same = (byTitle.get(normalizeLabel(tv)) ?? []).filter((i) => !back.ids.has(i.id) && (!ek || !hasOtherKey(i, ek)));
       if (same.length === 1) match = { itemId: same[0]!.id, ref: same[0]!.ref, title: same[0]!.title, by: 'title' };
       else if (same.length > 1) {
         ambiguous = same.map((i) => ({ itemId: i.id, ref: i.ref, title: i.title }));
         warn('ambiguous_title', `${same.length} objets portent déjà ce titre (${same.map((i) => i.ref).join(', ')}) : aucun rapprochement proposé.`);
       }
     }
+    const note = match ? undefined : back.notes.get(index);
+    if (note) warn('unknown_ref', note);
     if (rv && !match) {
       warn('unknown_ref', `Référence « ${rv} » absente du projet : l’objet reçoit une référence du projet, « ${rv} » est gardée dans sa provenance.`);
     }
@@ -362,12 +406,17 @@ export function buildPlan(input: PlanInput): Plan {
     }
     if (duplicateOf === null && tv) {
       const first = titleSeen.get(normalizeLabel(tv));
-      if (!first) titleSeen.set(normalizeLabel(tv), { line: r.line, ref: rv ? normalizeLabel(rv) : null, key: ek ? normalizeKey(ek) : null });
-      else if (first.ref && rv && first.ref !== normalizeLabel(rv)) {
+      const number = rowNumber >= 0 ? r.cells[rowNumber]!.trim() || null : null;
+      if (!first) titleSeen.set(normalizeLabel(tv), { line: r.line, ref: rv ? normalizeLabel(rv) : null, key: ek ? normalizeKey(ek) : null, number });
+      else if (known) {
+        // Reconnue par son identifiant : le même titre qu'une autre ligne n'en fait pas un doublon.
+      } else if (first.ref && rv && first.ref !== normalizeLabel(rv)) {
         warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec une autre référence : vérifiez qu’il ne s’agit pas d’un doublon.`);
       } else if (first.key && ek && first.key !== normalizeKey(ek)) {
         // D-379 : deux lignes du fichier qui portent des identifiants différents sont deux objets ; l'avertissement reste.
         warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec un autre ${planningUid >= 0 ? 'identifiant' : 'numéro de ticket'} : les deux sont gardées, vérifiez qu’il ne s’agit pas d’un doublon.`);
+      } else if (first.number && number && first.number !== number) {
+        warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec un autre numéro : les deux sont gardées, vérifiez qu’il ne s’agit pas d’un doublon.`);
       } else {
         duplicateOf = first.line;
         warn('duplicate_title', `Doublon de la ligne ${first.line} (même titre).`);
@@ -390,14 +439,13 @@ export function buildPlan(input: PlanInput): Plan {
       else allowed.push('skip');
     }
     const proposed: ImportDecision | null = errors.length ? null : duplicateOf !== null ? 'skip' : match ? 'update' : 'create';
-    const requested = settings.decisions?.[String(index)];
     const decision: ImportDecision | null = errors.length ? null : requested && allowed.includes(requested) ? requested : proposed;
 
     /* -------------------------------------------------------- Statut visé et changements prévus */
     let path: string[] = [];
     let state: ImportRowPreview['state'] = null;
     const changes: ImportRowPreview['changes'] = [];
-    const current = match ? typeItems.find((i) => i.id === match!.itemId) ?? null : null;
+    const current = known ?? (match ? typeItems.find((i) => i.id === match!.itemId) ?? null : null);
     if (workflow && decision && decision !== 'skip') {
       const from = decision === 'update' && current ? current.state : workflow.initial;
       const to = stateKey ?? (decision === 'create' ? workflow.initial : from);
@@ -416,7 +464,7 @@ export function buildPlan(input: PlanInput): Plan {
     }
     // Option retirée du choix (D-595) : le fichier peut encore la porter, la personne le voit avant d'importer.
     for (const [k, v] of Object.entries(patch)) {
-      const f = type.fields.find((x) => x.key === k);
+      const f = rowType.fields.find((x) => x.key === k);
       const chosen = Array.isArray(v) ? v : [v];
       for (const o of f?.options ?? []) if (o.retired && chosen.includes(o.key) && !jsonEqual(current?.fields[k] ?? null, v)) warn('method_rule', `« ${f!.label} » : l’option « ${o.label} » n’est plus proposée.`);
     }
@@ -429,13 +477,13 @@ export function buildPlan(input: PlanInput): Plan {
           delete patch[k];
           continue;
         }
-        const f = type.fields.find((x) => x.key === k);
+        const f = rowType.fields.find((x) => x.key === k);
         const show = (x: FieldValue | undefined) => (f?.type === 'reference' ? refLabel(x) : displayValue(f, x ?? null));
         changes.push({ label: f?.label ?? k, before: show(current.fields[k]), after: show(v) });
       }
       // Choix qui ne va plus avec la liste dont il dépend (D-595) : l'écriture le videra, l'aperçu le dit.
-      const after = applyFieldPatch(type.fields, current.fields, patch).values;
-      for (const f of type.fields) if (f.optionsFrom && !(f.key in patch) && !jsonEqual(current.fields[f.key] ?? null, after[f.key] ?? null)) changes.push({ label: f.label, before: displayValue(f, current.fields[f.key] ?? null), after: displayValue(f, after[f.key] ?? null) });
+      const after = applyFieldPatch(rowType.fields, current.fields, patch).values;
+      for (const f of rowType.fields) if (f.optionsFrom && !(f.key in patch) && !jsonEqual(current.fields[f.key] ?? null, after[f.key] ?? null)) changes.push({ label: f.label, before: displayValue(f, current.fields[f.key] ?? null), after: displayValue(f, after[f.key] ?? null) });
       if (path.length) changes.push({ label: 'Statut', before: findState(workflow, current.state)?.label ?? '', after: state?.label ?? '' });
       if (phaseValue !== undefined && phaseValue !== current.phase) {
         changes.push({ label: 'Étape', before: def.phases.find((p) => p.key === current.phase)?.label ?? '', after: def.phases.find((p) => p.key === phaseValue)?.label ?? '' });
@@ -483,8 +531,8 @@ export function buildPlan(input: PlanInput): Plan {
       statePath: path,
       phaseValue,
       sourceLabel,
-      externalKey: planningUid >= 0 && !uidTrusted ? null : ek,
-      externalSource: ek && (planningUid < 0 || uidTrusted) ? (toolSource ?? null) : null,
+      externalKey: known || (planningUid >= 0 && !uidTrusted) ? null : ek,
+      externalSource: !known && ek && (planningUid < 0 || uidTrusted) ? (toolSource ?? null) : null,
     };
   });
 
@@ -493,9 +541,9 @@ export function buildPlan(input: PlanInput): Plan {
   // D-337 : avancement réel et référence (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
   if (settings.keepProgress === true && input.today) {
     const byId = new Map(input.existing.map((i) => [i.id, i]));
-    const parents = new Set(input.existing.filter((i) => !i.deletedAt && i.parentId).map((i) => i.parentId!));
-    assignProgress(rows, table, (id) => byId.get(id), input.today, (id) => parents.has(id));
-    assignScheduling(rows, table, (id) => byId.get(id), (id) => parents.has(id));
+    const hasChildren = (id: string) => parentIds.has(id);
+    assignProgress(rows, table, (id) => byId.get(id), input.today, hasChildren);
+    assignScheduling(rows, table, (id) => byId.get(id), hasChildren, (i) => table.planningOrigins?.[i]?.heldStart ?? null);
   }
 
   return { columns, targets, valueChoices, rows, problems };

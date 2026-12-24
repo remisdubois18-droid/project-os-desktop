@@ -3,7 +3,7 @@
  * Noyau pur : met en phrases des valeurs déjà calculées. Le rapport d’un point ne lit que ses valeurs figées (D-288) ;
  * les éléments supprimés depuis en sont retirés (`readable`).
  */
-import { buildCommunicationContext, type ContextInput, type ContextRisk } from '../communications/context';
+import { buildCommunicationContext, type ContextInput } from '../communications/context';
 import { TO_COMPLETE, type CommunicationContext } from '../communications/model';
 import type { Block } from '../communications/render';
 import type {
@@ -266,8 +266,7 @@ export function pointCommunicationContext(p: {
 }): CommunicationContext {
   const f = p.frozen;
   const empty: ContextCockpit = { progress: [], overdue: [], blocked: [], pendingDecisions: [], nextAction: null, nextMeeting: null };
-  const risks: ContextRisk[] | null = f?.risks ? f.risks.map((r) => ({ ref: r.ref, title: r.title, level: r.level, score: r.score })) : null;
-  const context = buildCommunicationContext({ ...p.base, today: f ? f.asOf : p.reportDate, phase: f ? f.phase : null, cockpit: f ? frozenCockpit(f, p.snapshot) : empty, risks, report: p.report });
+  const context = buildCommunicationContext({ ...p.base, today: f ? f.asOf : p.reportDate, phase: f ? f.phase : null, cockpit: f ? frozenCockpit(f, p.snapshot) : empty, risks: f?.risks ?? null, report: p.report });
   if (!f) return toComplete(context, DAY_VARIABLES);
   // Tranche l3-5 (Q13) : « retards du responsable » se lit sur les noms figés ; un point plus ancien, sans eux, reste « à compléter ».
   return toComplete(context, [...(keepsOverdueAssignees(f) ? [] : ['retards_responsable']), ...f.incompleteParts.flatMap((part) => PART_VARIABLES[part])]);

@@ -5,7 +5,7 @@ import type { Binding, Divergence, DivergenceReport, GenerationReport, TemplateS
 import type { FieldValue, FieldValues, Item, Project } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { buildRenderModel, parseColumn, parseDocumentValue, parseSource, sameText, valueKey, type BuiltModel } from '../../../core/documents/sources';
+import { buildRenderModel, isRollupSource, parseColumn, parseDocumentValue, parseSource, sameData, sameText, sameWritten, valueKey, type BuiltModel, type WrittenValue } from '../../../core/documents/sources';
 import type { ReadControl } from '../../../core/documents/wordml';
 import { findType } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
@@ -16,9 +16,12 @@ import { generationStartValues } from '../../../core/documents/generation-fields
 import { checkOtherProjectSource, OTHER_PROJECT_NOTE, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
-import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, projectDeletedAt, restrictionMap, storedRestriction } from './service-support';
+import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, projectDeletedAt, restrictionMap, storedRestriction, type VersionRow } from './service-support';
 import { DocumentNative } from './service-native';
 import { storedMerge } from '../../../core/documents/merge-list';
+
+/** Motif d'un total (D-611) : calculé sur les éléments reliés, il se lit et ne s'écrit pas. */
+const TOTAL_READ_ONLY = 'Un total se calcule : modifiez les éléments qu’il compte.';
 
 /** Couche de la reprise et des divergences du service des documents (voir `service.ts`). */
 export abstract class DocumentReuse extends DocumentNative {
@@ -227,7 +230,7 @@ export abstract class DocumentReuse extends DocumentNative {
     } catch {
       // Format inconnu de ce poste : valeurs du fichier non relues.
     }
-    let availability = slotsAvailability(rows.map((r) => ({ version: Number(r.version), source: r.source })), Number(row.version), readsBack);
+    let availability = slotsAvailability(rows.map((r) => ({ version: Number(r.version), source: r.source, startedFrom: this.startedFrom(rows, r) })), Number(row.version), readsBack);
     let divergences: Divergence[] = [];
     let sourceBindings: Binding[] = [];
     if (availability.available) {
@@ -245,6 +248,33 @@ export abstract class DocumentReuse extends DocumentNative {
     out.slots = slots.lines;
     notes.push(...slots.notes);
     return out;
+  }
+
+  /**
+   * Numéro de la version dont le fichier de `row` est la suite : il en garde les repères du modèle. 0 : page écrite dans Project OS, sans
+   * modèle ; `undefined` : fichier importé d'ailleurs, ou origine non prouvée. Une saisie dans Project OS se reconnaît à l'événement écrit au
+   * même instant, qui dit sa version de départ (`from`) ; la note ne prouve rien, la personne peut l'écrire à l'import.
+   */
+  private startedFrom(rows: readonly VersionRow[], row: VersionRow): number | undefined {
+    const at = rows.indexOf(row);
+    const numberOf = (id: unknown) => rows.slice(0, at).find((r) => r.id === id)?.version;
+    const before = Number(numberOf(row.made_from) ?? rows[at - 1]?.version ?? 0);
+    if (row.source !== 'imported') return before;
+    const events = this.s.db.all<{ action: string; data: string | null }>(
+      `SELECT action, data FROM events WHERE entity_id = ? AND at = ? AND action IN ('documents.imported', 'documents.version_imported')`,
+      row.document_id,
+      row.created_at,
+    );
+    const said = events.length === 1 ? parseJson<{ summary?: unknown; from?: unknown; version?: unknown; merge?: { versions?: unknown; ids?: unknown } } | null>(events[0]!.data, null) : null;
+    if (said?.summary === 'Page créée') return 0;
+    if (!said || typeof said.from !== 'number') return undefined;
+    // Fusion : les identifiants disent la version de départ, même si les numéros ont changé depuis.
+    if (Array.isArray(said.merge?.versions) && Array.isArray(said.merge.ids)) {
+      const from = numberOf((said.merge.ids as unknown[])[said.merge.versions.indexOf(said.from)]);
+      return from === undefined ? undefined : Number(from);
+    }
+    if (said.from === Number(said.version) - 1) return before;
+    return Number(said.version) === Number(row.version) ? said.from : undefined;
   }
 
   /**
@@ -272,7 +302,7 @@ export abstract class DocumentReuse extends DocumentNative {
       const adapter = adapterFor(target.relative_path);
       // Format sans relecture des valeurs générées (mission 2 de L) : dit, jamais des divergences inventées.
       if (!adapter.readsBack) {
-        return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : une présentation ne reçoit aucun repère fiable pour retrouver les valeurs après une modification dans son éditeur, et deviner les valeurs inventerait des écarts. Comparez le document avec les données dans son éditeur, ou régénérez-le depuis le modèle pour reprendre les données actuelles.`);
+        return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : Project OS n’y pose aucun repère pour les retrouver après une modification. Parmi les présentations, seul le format .pptx les relit. Comparez le document avec les données dans son éditeur, ou régénérez-le depuis le modèle pour reprendre les données actuelles.`);
       }
       const path = this.contentPath(target, 'document_versions');
       const check = this.checkFile(path, target, false);
@@ -337,8 +367,9 @@ export abstract class DocumentReuse extends DocumentNative {
           push({ ...base, kind: 'removed_from_document', provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? null, documentValue: null, referenceValue: cur?.text ?? null, generatedValue: gen.text });
           continue;
         }
-        const doc = docs.find((d) => !sameText(d, gen.text)) ?? docs[0]!;
-        const kind = this.kindOf(doc, gen.text, cur?.text ?? null);
+        const field = this.boundField(c, b, b.source);
+        const doc = docs.find((d) => !sameWritten(field, { text: d }, gen)) ?? docs[0]!;
+        const kind = this.kindOf(field, doc, gen, cur ?? { text: null });
         if (kind) push({ ...base, kind, provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? null, documentValue: doc, referenceValue: cur?.text ?? null, generatedValue: gen.text });
         continue;
       }
@@ -377,8 +408,9 @@ export abstract class DocumentReuse extends DocumentNative {
             push({ ...base, kind: 'removed_from_document', provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? gen.itemId, documentValue: null, referenceValue: cur?.text ?? null, generatedValue: gen.text });
             continue;
           }
-          const doc = docs.find((d) => !sameText(d, gen.text)) ?? docs[0]!;
-          const kind = this.kindOf(doc, gen.text, cur?.text ?? null);
+          const field = this.boundField(c, b, col.source);
+          const doc = docs.find((d) => !sameWritten(field, { text: d }, gen)) ?? docs[0]!;
+          const kind = this.kindOf(field, doc, gen, cur ?? { text: null });
           if (kind) push({ ...base, kind, provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? gen.itemId, documentValue: doc, referenceValue: cur?.text ?? null, generatedValue: gen.text });
         }
       }
@@ -386,13 +418,27 @@ export abstract class DocumentReuse extends DocumentNative {
     return out;
   }
 
-  protected kindOf(doc: string | null, gen: string | null, cur: string | null): Divergence['kind'] | null {
-    const docChanged = !sameText(doc, gen);
-    const dataChanged = !sameText(cur, gen);
-    if (!docChanged && !dataChanged) return null;
-    if (docChanged && !dataChanged) return 'document_changed';
-    if (!docChanged && dataChanged) return 'data_changed';
-    return sameText(doc, cur) ? null : 'both_changed';
+  /** Champ relié à un emplacement ou à une colonne ; absent pour un titre, un statut, une donnée calculée ou un champ disparu. */
+  protected boundField(c: { def: MethodDefinition; type: ObjectTypeDef }, b: Binding, source: string): FieldDef | undefined {
+    if (b.kind === 'list') {
+      const p = parseColumn(source);
+      return p && 'field' in p ? findType(c.def, b.typeKey)?.fields.find((x) => x.key === p.field) : undefined;
+    }
+    const p = parseSource(source);
+    if (!p || !('field' in p)) return undefined;
+    return (p.scope === 'project' ? c.def.projectFields : c.type.fields).find((x) => x.key === p.field);
+  }
+
+  /**
+   * Nature de l'écart, sur les valeurs relues quand le champ a une définition : ni une autre écriture de la même valeur, ni un
+   * arrondi d'affichage, ni une présentation nouvelle ne sont un écart.
+   */
+  protected kindOf(field: FieldDef | undefined, doc: string | null, gen: WrittenValue, cur: WrittenValue): Divergence['kind'] | null {
+    if (sameText(doc, cur.text)) return null;
+    const dataChanged = !sameData(field, gen, cur);
+    if (sameWritten(field, { text: doc }, gen)) return dataChanged ? 'data_changed' : null;
+    if (sameWritten(field, { text: doc }, cur)) return null;
+    return dataChanged ? 'both_changed' : 'document_changed';
   }
 
   /** Cible d'écriture d'une divergence (donnée de référence modifiable), ou raison du refus. */
@@ -406,6 +452,7 @@ export abstract class DocumentReuse extends DocumentNative {
     }
     const b = bindings.find((x) => x.slot === d.slot);
     if (!b) return { reason: 'Correspondance introuvable.' };
+    if (isRollupSource(b.kind === 'scalar' ? b.source : (b.columns.find((x) => x.column === d.column)?.source ?? ''))) return { reason: TOTAL_READ_ONLY };
     if (b.kind === 'scalar') {
       const p = parseSource(b.source);
       if (!p || p.scope === 'generation') return { reason: 'Donnée de génération : elle ne se modifie pas.' };

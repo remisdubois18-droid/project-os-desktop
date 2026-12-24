@@ -12,6 +12,11 @@ export const RULES_TITLE = 'Règles automatiques';
 export const RULES_CLOSE = 'Fermer';
 export const RULES_LOADING = 'Chargement des règles automatiques…';
 export const RULES_FAILED = 'Les règles automatiques n’ont pas pu être lues. Fermez la fenêtre et réessayez.';
+/** Tableau dont toutes les cartes ont un statut : aucune règle n'y agit (D-603), la fenêtre mène aux automatismes du projet. */
+export const RULES_NOT_HERE = 'Ces règles valent pour les cartes sans statut. Toutes les cartes de ce tableau en ont un : utilisez les automatismes.';
+export const RULES_OPEN_FLOWS = 'Ouvrir les automatismes';
+/** Tableau qui mêle les deux. */
+export const RULES_SOME_CARDS = 'Ces règles n’agissent que sur les cartes sans statut. Pour les autres, utilisez les automatismes.';
 export const RULES_READ_ONLY = 'Vous pouvez lire les règles automatiques de ce tableau, pas les changer.';
 export const RULES_NONE = 'Aucune règle automatique pour l’instant. Exemple : « Quand une carte arrive dans « Fait », alors la cocher « Terminé » ».';
 
@@ -40,7 +45,7 @@ export const RULE_DISABLE = 'Désactiver';
 export const RULE_ENABLE = 'Activer';
 export const RULE_SET_ASIDE = 'Mettre de côté';
 export const RULE_RESTORE = 'Remettre en service';
-export const RULE_STATE: Record<'active' | 'disabled' | 'fix' | 'aside', string> = { active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Mise de côté' };
+export const RULE_STATE: Record<'active' | 'disabled' | 'fix' | 'aside' | 'idle', string> = { active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Mise de côté', idle: 'Sans effet ici' };
 export const RULE_FIX_HELP = 'Cette règle cite une colonne ou une étiquette qui n’existe plus (ou elle est illisible) : elle n’agit pas. Modifiez-la pour la corriger.';
 export const RULES_ASIDE_TITLE = 'Règles mises de côté';
 export const RULE_UNNAMED = 'Règle sans nom';

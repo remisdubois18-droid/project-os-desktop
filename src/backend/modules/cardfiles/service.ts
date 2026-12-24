@@ -70,7 +70,7 @@ export interface CardFileRefCall {
 }
 
 /** Refus du contenu absent du magasin de ce poste — le seul message d'un refus par empreinte (présent ou non : même texte). */
-const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la carte.';
+const CARD_FILE_CONTENT_ABSENT_MESSAGE = 'Le contenu de la pièce jointe n’est pas sur ce poste : ajoutez le fichier depuis la fiche.';
 
 export class CardFileService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -227,7 +227,7 @@ export class CardFileService {
   }
 
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
-    if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
+    if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de l’élément : pièce refusée.');
     const fileName = cardFileName(ref.fileName);
     if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
     if (isRefusedCardFileType(ref.fileName) || isRefusedCardFileType(fileName)) throw new PosError('VALIDATION', CARD_FILE_TYPE_REFUSAL); // ATQ-03 (décision du 21/12)
@@ -250,7 +250,7 @@ export class CardFileService {
           placed = true;
         } catch (e) {
           // Rien n'est posé, rien n'est enregistré.
-          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
+          throw new PosError('INTERNAL', `La copie du fichier dans l’Espace de travail a échoué (${copyFailureReason(e)}) ; rien n’a été joint.`, { cause: ioCode(e) });
         }
       } else {
         throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);

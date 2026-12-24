@@ -46,6 +46,7 @@ describe('règle unique de la composition par défaut (point 2 bis)', () => {
     expect(ids(projectDefaultDashboard(full, {}))).toEqual([
       'builtin:blocages',
       'builtin:retards',
+      'builtin:a-venir',
       'builtin:decisions',
       'builtin:prochaine-reunion',
       'builtin:prochain-jalon',
@@ -105,7 +106,7 @@ describe('plan de l’export : la disposition choisie', () => {
     expect(plan.omitted).toEqual([]);
     const d = doc(full, plan);
     // ERG-11 (audit du 21/12) : même ordre qu'à l'écran.
-    expect(headings(d).slice(0, 9)).toEqual(['Blocages (0)', 'En retard (0)', 'Décisions attendues (0)', 'Prochaine réunion', 'Prochain jalon', 'Prochaine action', 'Avancement', 'À vérifier (0)', 'Propositions à valider']);
+    expect(headings(d).slice(0, 10)).toEqual(['Blocages (0)', 'En retard (0)', 'À venir (0)', 'Décisions attendues (0)', 'Prochaine réunion', 'Prochain jalon', 'Prochaine action', 'Avancement', 'À vérifier (0)', 'Propositions à valider']);
     expect(headings(d).slice(-1)).toEqual(['Dernières modifications']);
     expect(headings(d)).not.toContain('Encarts non repris');
   });

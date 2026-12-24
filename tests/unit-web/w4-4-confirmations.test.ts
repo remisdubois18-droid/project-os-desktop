@@ -1,6 +1,6 @@
 /**
  * W4-4 (D-222) — les confirmations de gestes sont la fenêtre de l'application, jamais la boîte du système (`window.confirm` :
- * titre, boutons et langue du système). Preuve par le code (chaque geste appelle `askConfirm` avec son titre et ses deux boutons
+ * titre, boutons et langue du système). Preuve par le code (chaque geste ouvre `askConfirm` ou `ConfirmDialog`, avec son titre et ses deux boutons
  * nommés par le geste, plus aucun `window.confirm`) et par le rendu de la fenêtre (rôle `dialog`, boutons en français, bouton
  * sûr au focus, bouton dangereux en style « danger »). Le comportement de bout en bout (refuser ne fait rien) est prouvé par
  * l'essai e2e `w4-4-confirmations`.
@@ -49,9 +49,9 @@ const GESTES: { geste: string; fichier: string; titre: string; confirmer: string
 
 describe('W4-4 — chaque geste confirme dans la fenêtre de l’application', () => {
   for (const g of GESTES) {
-    it(`${g.geste} : titre, bouton du geste et bouton « ${g.garder} » en français, par askConfirm`, () => {
+    it(`${g.geste} : titre, bouton du geste et bouton « ${g.garder} » en français, dans la fenêtre commune`, () => {
       const code = src(g.fichier);
-      expect(code, g.fichier).toMatch(/askConfirm\(/);
+      expect(code, g.fichier).toMatch(/askConfirm\(|<ConfirmDialog /);
       for (const mot of [g.titre, g.confirmer, g.garder]) expect(code, `${g.fichier} : « ${mot} »`).toContain(`'${mot}'`);
     });
   }

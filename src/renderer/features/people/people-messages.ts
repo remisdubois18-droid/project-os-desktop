@@ -5,7 +5,7 @@ import { closeReasonText, type MergeProposal } from '../../../core/people';
 export const PEOPLE_SECTION_LABEL = 'Liste des personnes';
 
 export const PEOPLE_INTRO =
-  'Les personnes que l’on choisit dans les champs « personne » des projets (responsable, propriétaire…) : chaque personne a une fiche unique, que l’on renomme ici. Une personne n’a qu’un nom et ses autres écritures ; rien d’autre n’est gardé.';
+  'Les personnes que l’on choisit dans les champs « personne » des projets (responsable, propriétaire…) : chaque personne a une fiche unique, que l’on renomme ici. Sa fiche garde son nom, ses autres écritures et, si vous la notez, sa capacité. Ses jours de travail se notent dans Paramètres, « Mes jours de travail ».';
 export const PEOPLE_STATION_NOTE =
   'Cette liste est gardée sur ce poste. Dans une équipe, chaque membre y a sa fiche, et les personnes citées dans un projet partagé arrivent chez ceux qui y ont accès.';
 export const PEOPLE_MERGE_RULE =

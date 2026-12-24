@@ -20,10 +20,10 @@ import type { SharedWorkload, WorkloadScenarioRequest, WorkloadScenarioSlipChang
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
-import { dependencyGap, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
+import { dependencyGap, shifted, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import { schedulingOf } from '../domain/task-constraint';
-import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
+import { planSuccessorShift, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance';
 import { REPLACEMENT_END_LABEL, timedTaskOf } from './dependencies';
@@ -47,7 +47,7 @@ export const SLIP_RULES: readonly string[] = [
   `Glissement : l’élément de départ est repoussé de ${SLIP_MIN_DAYS} à ${SLIP_MAX_DAYS} jours de travail de sa personne responsable (sinon de l’équipe de son projet), comme dans le Gantt ; seulement repousser, jamais avancer ; un jalon glisse d’un bloc.`,
   'Les éléments qui en dépendent, dans son projet et dans les autres projets liés, sont repoussés juste assez, lien par lien, par la règle du Gantt (type et décalage du lien, jours de travail de chaque élément comme une ligne du Gantt) ; un élément qui a assez de marge ne bouge pas.',
   `Jamais déplacés, et dits : élément terminé ou annulé, sans dates, supprimé, d’un projet dont les jours de l’équipe ne sont pas lus (aucun repli sur un autre calendrier), élément ou projet qui n’a pas été lu (« ${SLIP_UNREAD} », sans titre ni projet).`,
-  'Fin de chaque projet : la dernière fin des éléments lus non annulés, avant et après le glissement. Les fins prévues des étapes (onglet « Étapes ») ne sont pas déplacées.',
+  'Fin de chaque projet : la dernière fin des éléments lus non annulés, avant et après le glissement. Les fins prévues des étapes (rubrique « Étapes et jalons ») ne sont pas déplacées.',
   `Refusé : départ terminé, annulé, sans dates ou qui a des sous-éléments ; dépendances en boucle ; plus de ${SHIFT_MAX} éléments à repousser. Au-delà de ${SLIP_MAX_PROJECTS} projets liés, les suivants ne sont pas lus.`,
   `Charge : la charge portée par les éléments déplacés est celle d’aujourd’hui (Portefeuille > « Charge partagée »). ${SLIP_LOAD_AFTER_RULE}`,
 ];
@@ -151,6 +151,8 @@ const localDay = (at: string): string => {
 const refused = (why: string): SlipResult => ({ status: 'refused', text: `Glissement non simulé : ${why}.`, rules: [...SLIP_RULES] });
 
 const KEPT_WORDS: Record<KeptReason | 'deleted' | 'no_days' | 'unread', string> = {
+  parent: 'suit ses sous-éléments : le lien n’est pas tenu',
+  started: 'déjà commencé : non déplacé, à vérifier',
   done: 'terminé : non déplacé (ses dates réelles comptent), à vérifier',
   cancelled: 'annulé : non déplacé, à vérifier',
   no_dates: 'sans dates : non déplacé, à vérifier',
@@ -208,6 +210,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
       milestone: t?.milestone ?? false,
       category: stateCategory(r.input.def, r.item.typeKey, r.item.state),
       calendar: d.calendar,
+      started: !!r.item.actualStart,
       mention: d.mention,
       constraint: schedulingOf(r.item).constraint,
     });

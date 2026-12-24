@@ -6,10 +6,9 @@
  * Rien n'est synchronisé à la création : la première synchronisation passe par l'analyse puis la confirmation.
  * Transport (lot P2) : fichier sur ce poste, ou le même fichier sur un serveur WebDAV (adresse, authentification,
  * identifiant ; le secret se saisit ensuite et reste dans le coffre du poste).
- * Source d'enregistrements (tranche CF1a, fiche `connecteurs-familles` §3.2, point 11) : le choix « Depuis un outil »
- * n'est rendu, pour un tableur, que si le catalogue chargé offre un genre de source (`offeredSourceKinds`) : **jamais en
- * CF1a**, faute d'entrée activable. Pour une source, l'envoi passe par `sourceCreateRequest` (sens entrant, maîtres « la
- * source », colonne des identifiants distants) et rien d'autre.
+ * Source d'enregistrements (tranche CF1a, fiche `connecteurs-familles` §3.2, point 11) : « Un outil (GLPI, Jira…) », choisi dès
+ * « Que voulez-vous relier ? », ouvre ce formulaire avec `tool`. L'envoi passe par `sourceCreateRequest` (sens entrant,
+ * maîtres « la source », colonne des identifiants distants) et rien d'autre.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import {
@@ -89,7 +88,7 @@ export function connectionIntro(isSource: boolean): string {
 export function genreHint(kind: ConnectorKind, incoming: boolean, isSource: boolean): string {
   if (kind === 'spreadsheet') {
     return isSource
-      ? 'Entrant : les enregistrements de l’outil vers les objets du projet, après analyse et confirmation ; l’outil n’est jamais modifié.'
+      ? 'Entrant : les enregistrements de l’outil vers les objets du projet, après analyse et confirmation ; l’outil n’est jamais modifié sans votre accord.'
       : 'Bidirectionnel : chaque champ a un système maître ; les conflits sont tranchés un à un.';
   }
   return incoming ? 'Entrant : événements individuels vers les objets du projet, après analyse et confirmation ; fichier conservé à l’identique.' : 'Sortant : Project OS est maître ; échéances, jalons et réunions, lisibles par les agendas courants.';
@@ -113,23 +112,23 @@ export function effectiveAuth(chosen: WebdavAuth, offered: readonly WebdavAuth[]
   return offered.includes(chosen) ? chosen : offered[0] ?? chosen;
 }
 
-export function ConnectionForm({ existing, onDone, onCancel }: { existing?: ConnectorSummary; onDone: (c: ConnectorSummary) => void; onCancel: () => void }) {
+/** `tool` : nouvelle connexion à un outil (GLPI, Jira…) ; le genre et l'emplacement sont alors connus. */
+export function ConnectionForm({ existing, tool = false, onDone, onCancel }: { existing?: ConnectorSummary; tool?: boolean; onDone: (c: ConnectorSummary) => void; onCancel: () => void }) {
   const uid = useId();
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
-  /** Catalogue des connecteurs : genres de source proposés (vide sans entrée activable, donc choix caché en CF1a). */
+  /** Catalogue des connecteurs : outils et genres de source offerts. */
   const catalog = useQuery(() => call('connectors.catalog'), [], neverChanges);
-  const offeredSources = offeredSourceKinds(catalog.data ?? []);
   const [projectId, setProjectId] = useState(existing?.projectId ?? '');
   const [kind, setKind] = useState<ConnectorKind>(existing?.kind ?? 'spreadsheet');
   const [label, setLabel] = useState(existing?.label ?? '');
   const [filePath, setFilePath] = useState(existing?.filePath ?? '');
-  const [transport, setTransport] = useState<ConnectorTransport>(existing?.transport ?? 'file');
+  const [transport, setTransport] = useState<ConnectorTransport>(existing?.transport ?? (tool ? 'webdav' : 'file'));
   /**
    * Protocole réseau : fichier sur WebDAV, ou collection d'agenda CalDAV (agenda seulement, mission 4). Typé sur tous les
    * genres du contrat (tranche CF0) : une connexion rangée d'un genre de source garde son genre ; seuls WebDAV et CalDAV
    * sont proposés à la création tant qu'aucune source n'est traitée.
    */
-  const [remoteKind, setRemoteKind] = useState<RemoteKind>(existing?.remote?.kind ?? 'webdav');
+  const [remoteKind, setRemoteKind] = useState<RemoteKind>(existing?.remote?.kind ?? (tool ? 'rest' : 'webdav'));
   /** Valeurs d'une source REST (`remote.source`), saisies par son sous-formulaire (vide en CF0). */
   const [sourceValues, setSourceValues] = useState<SourceValues | null>(existing?.remote?.source ?? null);
   const SourceForm = transport === 'webdav' ? remoteKindSlot(remoteKind).Form : null;
@@ -172,6 +171,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const detail = useQuery(() => (projectId ? call('projects.get', { id: projectId }) : Promise.resolve(null)), [projectId]);
   const types = detail.data?.method.definition.objectTypes ?? [];
 
+  // Outil : le premier genre de source que le catalogue offre.
+  useEffect(() => {
+    const kinds = offeredSourceKinds(catalog.data ?? []);
+    if (tool && kinds[0] && !kinds.some((k) => k === remoteKind)) setRemoteKind(kinds[0]);
+  }, [tool, catalog.data, remoteKind]);
   useEffect(() => {
     if (!projectId && projects.data?.length === 1) setProjectId(projects.data[0]!.id);
   }, [projects.data, projectId]);
@@ -298,7 +302,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
 
   return (
     <section onChangeCapture={() => { touched.current = true; }} className="connectors-card" aria-labelledby={`${uid}-title`}>
-      <h2 id={`${uid}-title`}>{existing ? `Modifier la connexion « ${existing.label} »` : 'Nouvelle connexion'}</h2>
+      <h2 id={`${uid}-title`}>{existing ? `Modifier la connexion « ${existing.label} »` : tool ? 'Nouvelle connexion à un outil' : 'Nouvelle connexion'}</h2>
       <p className="muted">{connectionIntro(isSource)}</p>
       <div className="connectors-grid">
         <FormField label="Projet" htmlFor={`${uid}-project`} required>
@@ -315,7 +319,13 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. Suivi partagé avec l’équipe" />
         </FormField>
       </div>
-      {!existing && (
+      {!existing && tool && (
+        <>
+          <p className="hint">{genreHint(kind, incoming, true)}</p>
+          <p className="hint">{transportHint(transport, true)}</p>
+        </>
+      )}
+      {!existing && !tool && (
         <fieldset className="connectors-fieldset">
           <legend>Genre de connecteur</legend>
           <div className="connectors-radios">
@@ -325,7 +335,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               </label>
             ))}
           </div>
-          <p className="hint">{genreHint(kind, incoming, isSource)}</p>
+          <p className="hint">{genreHint(kind, incoming, false)}</p>
         </fieldset>
       )}
       {kind === 'calendar' && (
@@ -341,7 +351,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           {incoming && <p className="hint">Fichier local, confirmation manuelle. UID stables, aucun rapprochement par titre. Récurrences refusées ; annulations et disparitions signalées sans supprimer les objets. Dates, heures et fuseaux sont des colonnes distinctes.</p>}
         </fieldset>
       )}
-      {!existing && (
+      {!existing && !tool && (
         <fieldset className="connectors-fieldset">
           <legend>Emplacement du fichier</legend>
           <div className="connectors-radios">
@@ -349,20 +359,15 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               <input type="radio" name={`${uid}-transport`} checked={transport === 'file'} onChange={() => { setTransport('file'); setFilePath(''); }} /> Sur ce poste
             </label>
             <label>
-              <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && !isSource && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
+              <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
             </label>
-            {kind === 'spreadsheet' && offeredSources.length > 0 && (
-              <label>
-                <input type="radio" name={`${uid}-transport`} checked={isSource} onChange={() => { setTransport('webdav'); setRemoteKind(offeredSources[0]!); setFilePath(''); }} /> Depuis un outil
-              </label>
-            )}
             {kind === 'calendar' && (
               <label>
                 <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && remoteKind === 'caldav'} onChange={() => { setTransport('webdav'); setRemoteKind('caldav'); setFilePath(''); }} /> Dans un agenda CalDAV
               </label>
             )}
           </div>
-          <p className="hint">{transportHint(transport, isSource)}</p>
+          <p className="hint">{transportHint(transport, false)}</p>
         </fieldset>
       )}
       {transport === 'file' ? (
@@ -430,7 +435,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         <>
           <div className="connectors-grid">
             <FormField
-              label="Type d’objet synchronisé"
+              label="Type d’élément synchronisé"
               htmlFor={`${uid}-type`}
               required
               hint={
@@ -447,7 +452,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                 ))}
               </select>
             </FormField>
-            {incoming ? <p className="hint">Identité : UID exact de l’événement, conservé dans le lien avec l’objet. Le fichier n’est jamais réécrit.</p> : isSource ? <p className="hint">Identité : l’identifiant de chaque enregistrement dans l’outil, conservé dans le lien avec l’objet. Rien n’est écrit dans l’outil.</p> : <FormField label="Colonne des références" htmlFor={`${uid}-id`} required hint="Écrite par Project OS (ex. A-12) : elle reconnaît chaque ligne après la première synchronisation.">
+            {incoming ? <p className="hint">Identité : UID exact de l’événement, conservé dans le lien avec l’objet. Le fichier n’est jamais réécrit.</p> : isSource ? <p className="hint">Identité : l’identifiant de chaque enregistrement dans l’outil, conservé dans le lien avec l’objet. La lecture n’écrit rien dans l’outil.</p> : <FormField label="Colonne des références" htmlFor={`${uid}-id`} required hint="Écrite par Project OS (ex. A-12) : elle reconnaît chaque ligne après la première synchronisation.">
               <input id={`${uid}-id`} value={idColumn} onChange={(e) => setIdColumn(e.target.value)} />
             </FormField>}
           </div>

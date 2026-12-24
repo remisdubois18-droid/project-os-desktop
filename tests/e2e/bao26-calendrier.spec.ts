@@ -108,7 +108,7 @@ test('glisser une date dans le calendrier : souris, suivantes par le bouton, un 
   await expect(chip(page, '2027-03-12', 'A-1')).toHaveAttribute('draggable', 'true');
   expect(await drag(page, '2027-03-12', 'A-1', '2027-03-17')).toBe(true);
   await expect(announce(page)).toContainText('A-1 déplacé au 17/03/2027. Début au 11/03/2027 : durée gardée en jours de travail (');
-  await expect(announce(page)).toContainText('1 suivante ne respecte plus son lien : A-2. Dans le calendrier, les suivantes ne bougent que par le bouton.');
+  await expect(announce(page)).toContainText('1 suivante ne respecte plus son lien : A-2. Ici, les suivantes ne bougent que par le bouton.');
   await expect(chip(page, '2027-03-17', 'A-1')).toBeVisible();
   expect(await dates(page, a1.id)).toEqual(['2027-03-11', '2027-03-17']);
   expect(await dates(page, a2.id)).toEqual(['2027-03-15', '2027-03-16']);

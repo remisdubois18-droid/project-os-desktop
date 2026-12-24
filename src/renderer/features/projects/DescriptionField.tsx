@@ -13,7 +13,7 @@ import { RichEditor } from '../../components/rich-editor/RichEditor';
 import { RICH_EDITOR_MARKS_MODE } from '../../components/rich-editor/labels';
 import { RichText } from './RichText';
 import {
-  RICH_BOLD, RICH_BULLETS, RICH_HEADING, RICH_HINT, RICH_ITALIC, RICH_NUMBERS, RICH_PREVIEW, RICH_PREVIEW_EMPTY, RICH_PREVIEW_ON, RICH_TOOLBAR_LABEL, RICH_UNDERLINE,
+  RICH_BOLD, RICH_BULLETS, RICH_HEADING, RICH_HINT, RICH_ITALIC, RICH_LINK, RICH_NUMBERS, RICH_PREVIEW, RICH_PREVIEW_EMPTY, RICH_PREVIEW_ON, RICH_TOOLBAR_LABEL, RICH_UNDERLINE,
   applyGesture, type RichGesture,
 } from './rich-text-text';
 import './rich-text.css';
@@ -25,6 +25,7 @@ const GESTURES: ReadonlyArray<[RichGesture, string]> = [
   ['heading', RICH_HEADING],
   ['bullets', RICH_BULLETS],
   ['numbers', RICH_NUMBERS],
+  ['link', RICH_LINK],
 ];
 
 export function DescriptionField({

@@ -13,6 +13,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { SOURCE_DELETED, SOURCE_DEPRECATED, SOURCE_FREE_BOARD, SOURCE_LENT_HERE } from '../../src/core/domain/project-copy';
+import { schedulingOf } from '../../src/core/domain/task-constraint';
 import { performProjectCopy, type CopyCall } from '../../src/renderer/features/projects/project-copy/project-copy-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -114,6 +115,42 @@ describe('BAO-18 B : dupliquer un projet géré par une méthode', () => {
     expect(links.every((l) => items.some((i) => i.id === l.toId))).toBe(true);
     const phases = (await t.app.call('phases.overview', { projectId: copy.id })).phases;
     expect(phases.find((p) => p.key === 'cadrage')!.plannedEnd).toBe('2026-03-06');
+    expect(await footprint(t.app, t.projectId)).toBe(before);
+  }, 120_000);
+
+  it('contrainte de date, date limite, responsable et échéance des cases, couleur de couverture : repris selon le choix des dates', async () => {
+    const t = await setup();
+    const call = callOf(t.app);
+    // Contrainte posée sur le livrable avant qu'il soit parent dans la copie : elle passe avant ses sous-éléments.
+    await t.app.call('items.setScheduling', { id: t.A1.id, constraint: { type: 'fnlt', date: '2026-01-19' }, deadline: '2026-01-31' });
+    await t.app.call('items.setScheduling', { id: t.A2.id, constraint: { type: 'alap', date: null }, deadline: '2026-02-10' });
+    const list = await t.app.call('checklist.add', { itemId: t.A1.id, text: 'Prévenir' });
+    const entry = list.entries.find((e) => e.text === 'Prévenir')!;
+    await t.app.call('checklist.setDetails', { id: entry.id, assignee: 'Nadia Petit', dueOn: '2026-01-12' });
+    await t.app.call('board.setCover', { itemId: t.A1.id, cover: { color: 'bleu' } });
+    const before = await footprint(t.app, t.projectId);
+    const copyWith = async (dates: Parameters<typeof performProjectCopy>[1]['dates']) => {
+      const out = await performProjectCopy(call, { sourceId: t.projectId, name: `Copie ${dates.mode}`, typeKeys: ['livrable', 'action'], dates });
+      expect(out.refusal ?? out.result!.failure).toBeNull();
+      const projectId = out.result!.project!.id;
+      const items = await t.app.call('items.list', { projectId });
+      const by = (title: string) => items.find((i) => i.title === title)!;
+      const cases = (await t.app.call('checklist.list', { itemId: by('Recenser').id })).entries.map((e) => [e.text, e.done, e.assignee, e.dueOn]);
+      const def = (await t.app.call('projects.get', { id: projectId })).method.definition;
+      const covers = (await t.app.call('board.getLook', { projectId, viewKey: def.views.find((v) => v.kind === 'kanban')!.key })).covers;
+      return { scheduling: [schedulingOf(by('Recenser')), schedulingOf(by('Rédiger')), schedulingOf(by('Arbitrer'))], cases, covers: covers.map((c) => ['color' in c ? c.color : null, c.itemId === by('Recenser').id]) };
+    };
+    const none = { constraint: null, deadline: null };
+    expect(await copyWith({ mode: 'shift', days: 7 })).toEqual({
+      scheduling: [{ constraint: { type: 'fnlt', date: '2026-01-26' }, deadline: '2026-02-07' }, { constraint: { type: 'alap', date: null }, deadline: '2026-02-17' }, none],
+      cases: [['Lister les services', false, null, null], ['Prévenir', false, 'Nadia Petit', '2026-01-19']],
+      covers: [['bleu', true]],
+    });
+    expect((await copyWith({ mode: 'keep' })).scheduling[0]).toEqual({ constraint: { type: 'fnlt', date: '2026-01-19' }, deadline: '2026-01-31' });
+    expect(await copyWith({ mode: 'clear' })).toMatchObject({
+      scheduling: [none, { constraint: { type: 'alap', date: null }, deadline: null }, none],
+      cases: [['Lister les services', false, null, null], ['Prévenir', false, 'Nadia Petit', null]],
+    });
     expect(await footprint(t.app, t.projectId)).toBe(before);
   }, 120_000);
 

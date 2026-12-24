@@ -55,6 +55,37 @@ describe('items.undoTransition', () => {
     expect(await refusal(app.call('items.undoTransition', { id: card.id, rev: start.rev }))).toBe('CONFLICT');
   });
 
+  it('colonne d’origine archivée depuis : la carte revient dans celle où la personne la voyait', async () => {
+    const { app, project, card, column, placed, go, move, undo } = await setup();
+    const started = await go(card, 'en_cours');
+    await app.call('board.archiveColumn', { projectId: project.id, viewKey: VIEW, id: column('Bloquée').id });
+    await go(started, 'terminee');
+    await app.call('board.placeCard', { itemId: card.id, viewKey: VIEW, columnId: column('Terminée').id });
+    expect(await undo(move(started, { state: 'terminee', rawColumn: column('Bloquée').id, fromColumn: { key: column('En cours').id, label: 'En cours' }, toColumn: column('Terminée').id }))).toBe(true);
+    expect(await placed()).toBe(column('En cours').id);
+  });
+
+  it('un autre passage a eu lieu entre-temps et a fini au même statut : rien n’est annulé', async () => {
+    const { app, card, go, move, undo } = await setup();
+    const started = await go(card, 'en_cours');
+    const again = await go(await go(started, 'terminee'), 'en_cours');
+    expect(await refusal(undo(move(card, { state: 'en_cours' })))).toBe('CONFLICT');
+    expect(await app.call('items.get', { id: card.id })).toEqual(again);
+  });
+
+  it('les mesures du tableau ne voient ni le passage ni son annulation ; le Journal garde les deux (relevé kanban-2)', async () => {
+    const { app, project, card, go } = await setup();
+    const at = { projectId: project.id, viewKey: VIEW };
+    const started = await go(card, 'en_cours');
+    const before = await app.call('board.getFlow', at);
+    const done = await go(started, 'terminee');
+    expect(await app.call('board.getFlow', at)).not.toEqual(before);
+    await app.call('items.undoTransition', { id: card.id, rev: done.rev });
+    expect(await app.call('board.getFlow', at)).toEqual(before);
+    const journal = await app.call('history.list', { projectId: project.id, limit: 300 });
+    expect(journal.filter((e) => e.entityId === card.id && e.action === 'transitioned')).toHaveLength(3);
+  });
+
   it('sans chemin de retour dans la méthode, le statut revient quand même', async () => {
     const { app, project, go } = await setup();
     const def = (await app.call('projects.get', { id: project.id })).method.definition;

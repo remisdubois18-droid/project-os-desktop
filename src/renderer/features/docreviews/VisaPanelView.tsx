@@ -68,8 +68,6 @@ export interface VisaPanelViewProps {
   fieldError: FieldIssue | null;
   /** Ce qui vient d'être fait (annoncé). */
   notice: string | null;
-  /** Faux : la personne n'a pas la Modification des Documents dans un projet partagé (D-535). Absent : vrai. */
-  writable?: boolean;
   onMode: (mode: VisaMode, fieldError?: FieldIssue | null) => void;
   onSubmit: () => void;
 }
@@ -150,7 +148,7 @@ function VisaForm({ name, mode, receivedHint, busy, fieldError, onMode, onSubmit
       }}
     >
       <h4>{visaFormTitle(mode.action, name)}</h4>
-      {mode.action === 'inscribe' && <p className="small muted">Vous inscrivez le visa que {name} vous a donné hors du logiciel. L’encart dira « inscrit par vous », jamais « posé par {name} ».</p>}
+      {mode.action === 'inscribe' && <p className="small muted">Vous inscrivez un visa donné hors du logiciel par {name}. L’encart dira « inscrit par vous », jamais « posé par {name} ».</p>}
       <fieldset className="doc-visas-verdicts">
         <legend>Visa</legend>
         {VISA_VERDICTS.map((v) => (
@@ -318,7 +316,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
   const current = openCircuit(list);
   const past = list.circuits.filter((c) => c !== current);
   const editing = mode.kind === 'visa' ? (current?.reviewers.find((r) => r.id === mode.reviewerId) ?? null) : null;
-  const idle = mode.kind === 'idle' && p.writable !== false;
+  const idle = mode.kind === 'idle' && list.readOnly === undefined;
   /** D-594 : dernier circuit posé sur une autre version que la version courante. */
   const last = current ?? list.circuits[0];
   const renewable = last && p.currentVersion !== null && last.version < p.currentVersion ? last : null;
@@ -329,6 +327,11 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         <div className="banner banner-info" role="status" data-testid="visa-notice">
           {p.notice}
         </div>
+      )}
+      {list.readOnly !== undefined && (
+        <p className="muted small" data-testid="visa-read-only">
+          {list.readOnly}
+        </p>
       )}
       {list.circuits.length === 0 && <p className="muted small">{VISAS_NONE}</p>}
       {current && (

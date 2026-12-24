@@ -8,6 +8,7 @@ import { formatDate } from '../../components/dates';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { timerWarning } from '../projects/time/StopTimer';
 import { NO_REPEAT, RepeatFields, repeatToSend, rhythmOf, useWorkdays, type RepeatChoice } from './RepeatFields';
 import './agenda.css';
 
@@ -123,7 +124,7 @@ export function SeriesPanel({ detail, onOpen }: { detail: MeetingDetail; onOpen?
   const stop = async () => {
     const ok = await askConfirm({
       title: 'Arrêter la série ?',
-      message: stopSeriesWords(next.length),
+      message: `${stopSeriesWords(next.length)}${await timerWarning({ itemIds: next.map((m) => m.id) }, 'ces réunions supprimées')}`,
       confirmLabel: 'Mettre à la corbeille',
       cancelLabel: 'Garder la série',
     });

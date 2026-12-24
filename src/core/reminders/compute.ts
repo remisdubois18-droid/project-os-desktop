@@ -17,6 +17,7 @@ import { compareMeetingStart } from '../meetings/order';
 import type { WorkCalendar } from '../domain/workdays';
 import { riskReviewDeadlines } from '../raid/review';
 import { decisionReviewDeadlines } from '../decisions/follow-up';
+import { deliverableAcceptDeadlines } from '../deliverables/to-accept';
 import { procurementNoticeDeadlines } from '../procurement/reminders';
 import type { ModuleDeadlineHelper } from './module-deadlines';
 import { assigneeOf, reminderWork, SOON_DAYS, type CalendarOfPerson, type ReminderWork } from './work';
@@ -109,7 +110,7 @@ export interface Reminders {
 }
 
 /** Aides « échéances des modules », dans l'ordre d'appel. Un module ajoute ici une ligne, rien d'autre. */
-export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines];
+export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines, deliverableAcceptDeadlines];
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
@@ -229,7 +230,13 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
     for (const helper of MODULE_DEADLINES) {
       for (const d of helper(def, items, today, calOf, p.links)) {
-        if (placed.has(d.item.id) || !byId.has(d.item.id)) continue;
+        if (!byId.has(d.item.id)) continue;
+        if (placed.has(d.item.id)) {
+          // Livrable remis, déjà en retard ou proche : sa ligne dit qu'une réponse est attendue, et de qui.
+          const line = helper === deliverableAcceptDeadlines ? REMINDER_GROUP_ORDER.flatMap((k) => lines[k]).find((l) => l.itemId === d.item.id && l.projectId === p.id) : undefined;
+          if (line) line.title = d.title;
+          continue;
+        }
         add('modules', d.item, d.date);
         lines.modules[lines.modules.length - 1]!.title = d.title;
       }

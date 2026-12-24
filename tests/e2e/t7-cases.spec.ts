@@ -110,7 +110,7 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   const win = page.getByTestId('convert-window');
   await expect(win).toContainText('Titre de la carte : « Faire valider »');
   await expect(win).toContainText('L’échéance de la case est reprise');
-  await expect(win).toContainText('l’un après l’autre');
+  await expect(win).toContainText('si l’une échoue, rien n’est créé');
   await expect(win).not.toContainText('en retard');
   await shot(page, 't7b-02-fenetre');
   // Échap ferme ; le focus revient au bouton de la case.

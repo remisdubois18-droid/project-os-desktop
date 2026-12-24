@@ -24,7 +24,7 @@ import { parseTag } from './wordml-render';
 import { hasRevision } from './wordml-review';
 import { RICH_LINK_REFUSAL, safeRichLink } from '../domain/rich-text-links';
 import type { NativeLevel, NativeRole } from '../contracts/api/documents';
-import type { NativeAlign } from '../contracts/api/documents-native';
+import { NATIVE_LIMITS, type NativeAlign } from '../contracts/api/documents-native';
 import { NativeParts } from './wordml-parts';
 import { alignedProps, alignOfJc, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
 import { changedImageParagraph, imageParagraphXml, drawingIds, readImageParagraph, type NativeImage } from './wordml-image';
@@ -424,23 +424,53 @@ function lockedPreview(e: XmlElement): string {
   return shown || (image ? '[image]' : '');
 }
 
+/**
+ * Texte d'un passage verrouillé, une tabulation devant chaque cellule. `sheet` : une ligne de tableau reste sur une ligne, et une cellule
+ * fusionnée compte pour toutes ses colonnes, comme l'attend un tableur. La lecture s'arrête passé `max` signes.
+ */
+function lockedLines(b: Pick<NativeBodyBlock, 'nodes'>, sheet: boolean, max = Infinity): { text: string; image: boolean } {
+  const out: string[] = [];
+  let length = 0;
+  let image = false;
+  const put = (t: string) => {
+    if (t) out.push(t);
+    length += t.length;
+  };
+  const visit = (x: XmlElement, cell: boolean) => {
+    // Une zone de texte est écrite deux fois dans le fichier : `mc:Fallback` est la copie destinée aux anciens Word.
+    if (length > max || x.name === 'w:delText' || x.name === 'w:pPr' || x.name === 'mc:Fallback') return;
+    const line = sheet && cell ? ' ' : '\n';
+    if (x.name === 'w:t') return put(innerText(x));
+    if (x.name === 'w:tr' || x.name === 'w:br' || x.name === 'w:cr' || (x.name === 'w:p' && out[out.length - 1] !== '\t')) put(line);
+    else if (x.name === 'w:tc') put(sheet && cell ? ' ' : '\t');
+    else if (x.name === 'w:tab') put(' ');
+    else if (x.name === 'w:noBreakHyphen') put('\u2011');
+    else if (x.name === 'w:drawing' || x.name === 'w:pict' || x.name === 'w:object') image = true;
+    for (const c of x.children) if (c.type === 'element') visit(c, cell || x.name === 'w:tc');
+    if (x.name !== 'w:tc' || !sheet || cell) return;
+    const props = firstElement(x, 'w:tcPr');
+    const span = props && firstElement(props, 'w:gridSpan');
+    if (span) put('\t'.repeat(Math.min(NATIVE_LIMITS.columns, Math.max(1, Number(attr(span, 'w:val')) || 1)) - 1));
+  };
+  for (const n of b.nodes) if (n.type === 'element') visit(n, false);
+  return { text: out.join(''), image };
+}
+
 /** Texte entier d'un bloc verrouillé, pour un format ouvert (D-593) : une ligne par paragraphe ou par ligne de tableau. */
 export function lockedFullText(b: Pick<NativeBodyBlock, 'nodes'>): string {
-  let out = '';
-  let image = false;
-  for (const n of b.nodes) {
-    if (n.type !== 'element') continue;
-    walk(n, (x) => {
-      if (x.name === 'w:t') out += innerText(x);
-      else if (x.name === 'w:tr' || (x.name === 'w:p' && !out.endsWith('\t')) || x.name === 'w:br') out += '\n';
-      else if (x.name === 'w:tc') out += '\t';
-      else if (x.name === 'w:tab') out += ' ';
-      else if (x.name === 'w:drawing' || x.name === 'w:pict' || x.name === 'w:object') image = true;
-      return x.name === 'w:delText' ? false : undefined;
-    });
-  }
-  const lines = out.split('\n').map((l) => l.replace(/^\t/, '').split('\t').map((c) => c.trim()).join(' ; ')).filter(Boolean);
+  const { text, image } = lockedLines(b, false);
+  const lines = text.split('\n').map((l) => l.replace(/^\t/, '').split('\t').map((c) => c.trim()).join(' ; ')).filter(Boolean);
   return lines.join('\n') || (image ? '[image]' : '');
+}
+
+/** Écrit dans le texte même, pour être lu là où il est collé. */
+const LOCKED_REST = '\n[La suite de ce passage est dans le document d’origine.]';
+/** Texte d'un bloc verrouillé pour la copie (`full` du contrat) : cellules séparées par une tabulation. */
+function lockedCopyText(b: Pick<NativeBodyBlock, 'nodes'>): string {
+  const max = NATIVE_LIMITS.lockedText;
+  const { text } = lockedLines(b, true, max);
+  const lines = text.slice(0, max).split('\n').map((l) => (l.startsWith('\t') ? l.slice(1).split('\t').map((c) => c.replace(/\s+/g, ' ').trim()).join('\t') : l.trim()));
+  return lines.filter((l) => l.trim()).join('\n') + (text.length > max ? LOCKED_REST : '');
 }
 
 /** Lecture du corps de la partie principale. Refus `VALIDATION` si la partie n'est pas un document Word. `parts` (D-590) : styles, listes et liens. */
@@ -535,7 +565,8 @@ export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
     const align = b.look ? b.align : alignOfJc(b.jc ?? body.parts.defaultJc);
     return align ? { align } : {};
   };
-  return body.blocks.map(({ parsed: b }): NativeBlock => {
+  return body.blocks.map((block): NativeBlock => {
+    const { parsed: b } = block;
     switch (b.kind) {
       case 'title':
       case 'heading':
@@ -550,8 +581,10 @@ export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
         return { kind: 'divider', ...(b.page ? { page: true } : {}) };
       case 'image':
         return b;
-      case 'locked':
-        return { kind: 'locked', reason: b.reason, preview: b.preview, ...(b.tied ? { tied: b.tied } : {}) };
+      case 'locked': {
+        const full = lockedCopyText(block);
+        return { kind: 'locked', reason: b.reason, preview: b.preview, ...(b.tied ? { tied: b.tied } : {}), ...(full && full !== b.preview ? { full } : {}) };
+      }
     }
   });
 }

@@ -105,7 +105,7 @@ export function otherVersionMessage(name: string, readyFor: string | null, proje
   const newer = readyFor !== null && compareSemver(readyFor, projectVersion) > 0;
   const orMigrate = newer ? ` Ou bien faites passer ce projet à la version ${readyFor} de sa méthode, depuis sa « Fiche projet » (le changement dit d’avance ce qui serait retiré) : le modèle prêt lui servira tel quel.` : '';
   return (
-    `« ${name} » est déjà prêt ${forWhat}, et ses correspondances ne valent pas pour la version ${projectVersion} de ce projet : ${issues.join(' ')} ` +
+    `« ${name} » est déjà prêt ${forWhat}, et ses liens ne valent pas pour la version ${projectVersion} de ce projet : ${issues.join(' ')} ` +
     `Rien n’a été écrit ni généré. ${how}${orMigrate}`
   );
 }

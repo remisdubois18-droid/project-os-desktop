@@ -37,7 +37,8 @@ portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure 
 cochée — le périmètre est écrit au-dessus des totaux ; la recherche et les filtres d’affichage ne modifient pas ces
 valeurs). La règle de calcul de chaque synthèse est repliée sous « Comment est-ce calculé ? ». Dans la liste des
 projets, la carte d’un projet indique le nombre d’éléments en retard. Un
-indicateur sans objet est marqué « Non applicable », avec l’explication. Quand les points d’avancement d’un projet ne
+indicateur que la méthode du projet ne permet pas est marqué « Sans objet », avec l’explication. Les retards, les blocages,
+les décisions et les dépendances d’un projet clôturé ou archivé aussi : seuls son avancement et ses montants comptent encore. Quand les points d’avancement d’un projet ne
 sont pas lus, une phrase sous
 les synthèses le dit : les éditions diffusées de ses points restent alors comptées dans l’« Avancement global » et dans
 l’avancement de ce projet.
@@ -143,7 +144,7 @@ de la personne, réduite des jours non travaillés de la ressource ; elle est di
 
 **Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre Espace de travail : ils réduisent la capacité de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre Espace de travail ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre Espace de travail.
 
-**Simuler un arbitrage.** Sous chaque personne chargée, le bouton **« Simuler un arbitrage »** ouvre une fenêtre où l’on compose un ou deux scénarios : reporter un élément de quelques jours de travail (les tâches qui le suivent dans le même projet sont repoussées avec lui, comme dans le Gantt et le lissage), le réaffecter à une autre personne en entier ou en partie (renfort ; la personne se choisit dans la liste des personnes de l’unité, et un nom hors de cette liste est signalé), ou reprendre un reste en retard sur la semaine en cours ou les suivantes. La fenêtre compare côte à côte l’état actuel et chaque scénario : capacité, charge de la période en cours et disponible ou surcharge, reste en retard, charge par période, éléments déplacés, jalons et fin de chaque projet. À côté du reste en retard d’une personne, **« Simuler la reprise cette semaine »** ouvre la même fenêtre avec la reprise de tout ce reste déjà composée. Simulation : rien n’est écrit. Projets, éléments, personnes et capacités restent inchangés tant que vous n’appliquez pas un scénario.
+**Simuler un arbitrage.** Sous chaque personne chargée, le bouton **« Simuler un arbitrage »** ouvre une fenêtre où l’on compose un ou deux scénarios : reporter un élément de quelques jours de travail (les tâches qui le suivent dans le même projet sont repoussées avec lui, comme dans le Gantt et le lissage), le réaffecter à une autre personne en entier ou en partie (renfort ; la personne se choisit dans la liste des personnes de l’unité, et un nom hors de cette liste est signalé), ou reprendre un reste en retard sur la semaine en cours ou les suivantes. La fenêtre compare côte à côte l’état actuel et chaque scénario : capacité, charge de la période en cours et disponible ou surcharge, reste en retard, charge par période, éléments déplacés, jalons et fin de chaque projet. À côté du reste en retard d’une personne, **« Simuler la reprise cette semaine »** ouvre la même fenêtre avec la reprise de tout ce reste déjà composée. Simulation : rien n’est écrit. Projets, éléments, personnes et capacités restent inchangés tant que vous n’appliquez pas un scénario. Fermer la fenêtre demande de confirmer si vous avez composé un scénario.
 
 **Appliquer un scénario.** Sous chaque scénario, **« Appliquer le scénario A »** (ou B ; **« Confirmer la reprise »** pour une reprise du retard) écrit exactement ce que montre la simulation, après l’avoir refaite : si un élément ou une affectation a changé depuis, ou si un scénario contient un changement refusé, rien n’est écrit et la fenêtre dit pourquoi ; le report d’un élément déjà commencé qui repousse d’autres tâches ou la fin du projet demande de cocher une case. Un échec en cours défait ce qui avait été écrit, et un seul « Annuler » défait l’ensemble (un élément changé depuis est gardé, et dit) ; **« Consigner la décision »** (offert tant que le scénario n’est pas annulé) ouvre ensuite la fiche d’une décision préremplie (scénario, chiffres avant et après, éléments cités par leur référence) dans le projet que vous choisissez, créée seulement quand vous l’enregistrez.
 
@@ -160,7 +161,7 @@ ne change rien aux projets.
   que la frise du planning). Un projet sans élément daté n’a pas de barre : la ligne dit « Aucune date ».
 - **▲** marque la fin prévue d’une étape (planifiée dans l’onglet Étapes du projet) ; **▲!** dit qu’elle est dépassée
   pour l’étape en cours d’un projet actif. **◆** marque un jalon daté (élément de type jalon qui a une date) ; un jalon
-  sans date n’est pas placé. Le trait pointillé est **aujourd’hui**.
+  sans date n’est pas placé. Un élément ou un jalon annulé ne compte plus. Le trait pointillé est **aujourd’hui**.
 - Si les étapes d’un projet n’ont pas pu être lues, la ligne dit « Étapes non lues ».
 - « N dépendances en conflit » reprend le nombre de la rubrique « Dépendances » et y mène d’un clic.
 - Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
@@ -220,18 +221,19 @@ acceptée. Le score reste une aide, jamais une décision.
 - **Exporter…** écrit les demandes affichées en PDF ou en Excel : leurs chiffres, leurs totaux, leur besoin et leur
   dernière décision.
 - **Qualifier.** Un clic sur l’intitulé ouvre la fiche. Sa section **Qualification** note la demande de 1 à 5 sur les
-  mêmes critères de priorité que les projets (vue **Priorités**, voir plus haut ; sans critère, la fiche renvoie à cet
-  onglet). La première note, ou le bouton **Commencer la qualification**, fait passer la demande « En qualification ». Le
+  mêmes critères de priorité que les projets (vue **Priorités**, voir plus haut ; sans critère, la fiche renvoie à cette
+  vue). La première note, ou le bouton **Commencer la qualification**, fait passer la demande « En qualification ». Le
   **Score** s’affiche en pour cent, ou « Incomplet (n/m) » tant qu’une note manque, ou « Sans critère » ; la
   fiche le rappelle : une aide à la décision, jamais une décision. **Modifier** reprend la saisie tant que la demande
-  n’est pas décidée.
+  n’est pas décidée. Si un champ a été modifié ailleurs pendant votre saisie, la fenêtre le dit avant d’enregistrer.
 - **Décider.** La section **Décision** propose **Accepter (devient un projet)**, **Traiter sans projet**, **Refuser** ou
   **Reporter**, avec une **Justification** obligatoire, puis **Enregistrer la décision**. Chaque décision reste écrite dans
   la fiche, avec sa date et son auteur. **Reprendre en qualification** rouvre une demande décidée.
 - **Créer le projet.** Sur une demande acceptée, **Créer le projet** ouvre la création guidée d’un projet déjà remplie
   (nom, description tirée du besoin et du résultat attendu, et dans la fiche le coût et la charge prévus si la méthode a un
   champ « Moyens ») ; le projet est créé rattaché à la demande, qui passe à « Devenue
-  projet ». **Ouvrir le projet** y mène ensuite.
+  projet ». Il reprend les notes de la demande et sa place dans les essais de **Choix selon le budget**. **Ouvrir le
+  projet** y mène ensuite.
 ![Une demande qualifiée puis acceptée](images/demande-acceptee.webp)
 
 ## Programmes et objectifs
@@ -253,6 +255,8 @@ archivés comptent dans l’avancement et le budget, mais plus dans les alertes.
 - **L’état d’un objectif** se calcule seul. « À surveiller » : le chemin parcouru a plus de 10 points de retard sur le temps
   passé entre le début et l’échéance. « Dans les temps » : il suit. « En cours » : sans début ou sans échéance, rien ne se
   compare. S’y ajoutent « Pas encore mesuré », « Atteint » et « En retard ».
+- **Modifier** un programme ou un objectif : si un champ a été modifié ailleurs pendant votre saisie, la fenêtre le dit avant
+  d’enregistrer.
 - **Exporter** (sur la fiche) : un fichier PDF ou Excel avec les chiffres, les objectifs et les projets.
 - **Classer les projets** (replié) : un tableau donne, pour chaque projet, son **Programme** et sa **Direction** ; le changement
   s’enregistre aussitôt. **Totaux par direction** compte les projets, l’avancement et les retards de chaque direction.
@@ -270,6 +274,7 @@ demandes tiennent dans le budget ?
   part du score total. Un dépassement s’écrit en rouge.
 - Chaque ligne dit **pourquoi** elle est retenue ou non. **Votre choix** l’emporte sur le calcul : **Toujours retenir** ou
   **Toujours écarter**. Un coût absent se saisit dans la ligne ; il ne change ni le projet ni la demande.
+- Un projet né d’une demande garde le coût de la demande tant que son budget est vide : la ligne cite la demande.
 - Un élément sans toutes ses notes ne peut pas être choisi par le calcul : **Noter les projets** ouvre les priorités.
 - **Ce que rapporte chaque budget** : la courbe montre à partir de quel montant dépenser plus n’apporte presque plus rien.
 - **Copier dans un nouvel essai** garde le premier et permet d’en régler un autre. **Comparer les essais** les met côte à côte ;
@@ -278,7 +283,8 @@ demandes tiennent dans le budget ?
   chiffres : le modifier ensuite ne change pas la décision gardée. Une demande retenue reste à accepter dans sa fiche.
 - **Exporter…** donne l’essai en PDF ou en Excel. **Mettre cet essai de côté** le range ; **Remettre** le fait revenir.
 
-Les réglages d’un essai s’enregistrent tout seuls. Rien ne change dans les projets ni dans les demandes.
+Les réglages d’un essai s’enregistrent tout seuls, et deux essais n’ont jamais le même nom. Si un projet né d’une demande est
+effacé pour de bon, votre choix revient à la demande. Rien ne change dans les projets ni dans les demandes.
 
 ## Rapports
 
@@ -290,14 +296,16 @@ La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en un
   même chose avec sa valeur ; un second clic ou **Tout afficher** revient à l’ensemble. Un cadre qui ne connaît pas un filtre le dit.
 - **Voir d’où vient un nombre** : un clic sur le nombre, ou **Voir les lignes**, ouvre la liste. Ce qui est bloqué vient d’abord, puis
   ce qui est en retard. Un clic sur une ligne ouvre la tâche, le projet ou la demande.
-- **Modifier** ouvre la composition : **Ajouter un cadre**, **Régler**, déplacer avec les flèches, **Retirer**. Un cadre est un nombre,
-  des barres, une courbe ou un tableau. L’aperçu suit chaque réglage. Tout s’enregistre tout seul ; **Terminer** revient à la lecture.
+- **Modifier** ouvre la composition : **Ajouter un cadre**, **Régler**, déplacer avec les flèches, **Retirer**, qui demande de
+  confirmer. Un cadre est un nombre, des barres, une courbe ou un tableau. L’aperçu suit chaque réglage. Tout s’enregistre tout seul ; **Terminer** revient à la lecture.
 - **Garder ces filtres dans le rapport** les applique à chaque ouverture. Un filtre sur une personne ne se garde jamais.
+  Si le projet gardé est clôturé depuis, le rapport le dit et propose **Compter aussi les projets clôturés**.
 - **Exporter…** donne le rapport en PDF ou en Excel, avec les filtres affichés. **Mettre ce rapport de côté** le range ; **Remettre** le
-  fait revenir.
+  fait revenir. Deux rapports n’ont jamais le même nom.
 
-Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case. Les montants d’une autre devise ne sont pas
-convertis : le cadre dit combien de lignes manquent.
+Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case ; leurs éléments ne sont alors ni bloqués ni en
+retard. Un tiret remplace le nombre quand la méthode du projet ne suit pas les retards ou les blocages. Les montants d’une autre
+devise ne sont pas convertis : le cadre dit combien de lignes manquent.
 
 ## Arbitrages
 

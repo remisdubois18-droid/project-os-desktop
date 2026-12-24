@@ -139,7 +139,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await api(page, 'projects.archive', { id: alpha.id, rev: await rev(page, alpha.id) });
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveAccessibleDescription('Ce projet est archivé : désarchivez-le pour restaurer cet élément.');
+  await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveAccessibleDescription('Ce projet est archivé : sortez-le des archives, puis rouvrez-le pour restaurer cet élément.');
   await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click(); // projet archivé : consultation seule (D-386)
   await app.close();
 });

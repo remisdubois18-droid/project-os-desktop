@@ -44,7 +44,7 @@ describe('taille des fichiers : essais, cliquet et exceptions mortes', () => {
   it('un fichier toléré qui raccourcit demande d’abaisser son plafond', () => {
     const r = check({ 'src/core/connectors/spreadsheet.ts': lines(1510) });
     expect(r.status).toBe(1);
-    expect(r.out).toContain('src/core/connectors/spreadsheet.ts : 1510 lignes, moins que son plafond de 1525 : abaisser ce plafond à 1510');
+    expect(r.out).toContain('src/core/connectors/spreadsheet.ts : 1510 lignes, moins que son plafond de 1524 : abaisser ce plafond à 1510');
   });
 
   it('une exception dont le fichier a disparu est signalée', () => {

@@ -16,9 +16,11 @@ import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import type { WbsRollup, WbsRollups } from '../../../../core/domain/wbs-rollup';
 import { call, toApiError } from '../../../api/client';
+import { useQuery } from '../../../api/hooks';
 import { Button, EmptyState } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
+import { createDeletedItemsLoader } from '../deleted-items';
 import { ViewHidesAll } from '../views/FilterHidesAll';
 import { VIEW_EMPTY_FOUND, VIEW_EMPTY_LIST } from '../views/kanban-filter-messages';
 import { useViewTableOptions } from '../projectNavAdapter';
@@ -42,7 +44,7 @@ import {
   UNDO,
 } from './wbs-messages';
 import { wbsKeyAction } from './wbs-keys';
-import { moveTarget, wbsModel, type TreeSort, type WbsRow } from './wbs-model';
+import { lostParents, moveTarget, wbsModel, type TreeSort, type WbsRow } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
 import { Sign } from '../../../components/icons';
 
@@ -126,7 +128,7 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
                   {row.number}
                 </td>
                 {columns.map((c, k) => (
-                  <td key={c} role="gridcell" style={k === 0 ? { paddingLeft: `calc(${row.level - 1} * 1.25em + 0.5em)` } : undefined}>
+                  <td key={c} role="gridcell" className={k === 0 ? 'wbs-first' : undefined} style={k === 0 ? { paddingLeft: `calc(${row.level - 1} * 1.25em + 0.5em)` } : undefined}>
                     {k === 0 && (
                       <span className="wbs-title">
                         {row.hasChildren ? (
@@ -166,7 +168,7 @@ export function WbsTreeTable(p: WbsTreeTableProps) {
           })}
         </tbody>
       </table>
-      <p className="muted small" id="wbs-keys-help">
+      <p className="muted small wbs-keys-help" id="wbs-keys-help">
         {p.canMove ? KEYS_HELP : KEYS_HELP_READ}
       </p>
     </div>
@@ -186,9 +188,14 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   const kept = useMemo(() => new Set(filter.kept.map((i) => i.id)), [filter.kept]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<TreeSort>(null);
+  const lost = useMemo(() => lostParents(ctx.items), [ctx.items]);
+  const loader = useMemo(() => createDeletedItemsLoader(), []);
+  useEffect(() => () => loader.cancel(), [loader]);
+  const deleted = useQuery(() => (lost.length > 0 ? loader.load(ctx.project, lost) : Promise.resolve([])), [ctx.project.id, lost.join()], () => false);
+  const deletedIds = useMemo(() => new Set((deleted.data ?? []).map((i) => i.id)), [deleted.data]);
   const model = useMemo(
-    () => wbsModel({ def, view, items: ctx.items, options, cells, kept, collapsed, sort }),
-    [def, view, ctx.items, options, cells, kept, collapsed, sort],
+    () => wbsModel({ def, view, items: ctx.items, deletedIds, options, cells, kept, collapsed, sort }),
+    [def, view, ctx.items, deletedIds, options, cells, kept, collapsed, sort],
   );
   const writable = !copy && typesWritable(ctx.project, ctx.method.definition, view.typeKeys);
   const canMove = writable;

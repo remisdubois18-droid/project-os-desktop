@@ -50,7 +50,7 @@ function LockAfter({ asksPassword }: { asksPassword: boolean }) {
         error={failure ?? undefined}
         hint={
           asksPassword
-            ? 'L’Espace de travail se verrouille aussi quand vous verrouillez Windows et à la mise en veille, même avec « Jamais ». Une saisie en cours est gardée et proposée à la réouverture. Rien ne se verrouille pendant un enregistrement, une projection ou une sauvegarde.'
+            ? 'L’Espace de travail se verrouille aussi quand vous verrouillez Windows et à la mise en veille, même avec « Jamais ». Une saisie en cours est gardée et proposée à la réouverture. Rien ne se verrouille pendant un enregistrement, une projection, une sauvegarde ou le travail d’une extension.'
             : 'Sans effet pour cet Espace de travail : ce poste l’ouvre sans demander de mot de passe. Pour qu’il se verrouille, choisissez un mot de passe et faites oublier ce poste.'
         }
       >

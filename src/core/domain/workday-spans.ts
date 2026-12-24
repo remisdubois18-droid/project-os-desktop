@@ -5,13 +5,13 @@
  * - `nonWorkingSpans` : les jours (ou demi-journées) non travaillés d'un calendrier, jours consécutifs de même partie fusionnés. Un jour hors de 2000 à 2999 n'est jamais
  *   grisé et rien ne lève d'exception.
  * - `planningSpan` : la période d'un élément au planning (début par les rôles début, date, échéance ; fin par échéance, date, début ; inversées, échangées).
- * - `planningDays` : pour chaque élément vivant et daté d'un Planning, le calendrier de sa personne responsable (`calendarFor` : la personne, sinon l'équipe, sinon lundi à
- *   vendredi) ; **un calcul par calendrier distinct**, jamais par ligne ; les plages d'un calendrier sont limitées à la réunion des périodes de ses lignes.
+ * - `planningDays` : pour chaque élément vivant et daté d'un Planning (période montrée, `spanOf`), le calendrier de sa personne responsable (`calendarFor` : la personne,
+ *   sinon l'équipe, sinon lundi à vendredi) ; **un calcul par calendrier distinct**, jamais par ligne ; les plages d'un calendrier sont limitées à la réunion des périodes de ses lignes.
  * - `workdayGap` : l'écart entre deux dates en jours de travail (les écarts des références, UC-19) ; une demi-journée compte 1, comme « en retard de N jours ».
  */
 import type { PlanningCalendar, PlanningCalendarKey, PlanningDays, PlanningRow } from '../contracts/api/planning';
 import type { Item } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { assigneeOf } from '../reminders/compute';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { findType, roleDate } from './method-model';
@@ -63,9 +63,17 @@ export function nonWorkingSpans(cal: WorkCalendar, from: string, to: string): Of
   return fuse(days);
 }
 
-/** Période d'un élément au planning : même règle que la vue (`TimelineView`) ; `null` sans date. */
+/** Une décision tient en un jour au planning, même avec une date limite (aussi à la référence, `reference-spans.ts`). */
+export const oneDayDecision = (type: ObjectTypeDef | undefined): boolean => !!type?.traits.includes('decision') && !type.roles?.start;
+
+/** Dates propres d'un élément au planning ; `null` sans date. Un parent est montré autrement : `shownSpans` (`wbs-rollup.ts`). */
 export function planningSpan(def: MethodDefinition, item: Item): { start: string; end: string } | null {
   const type = findType(def, item.typeKey);
+  // Une décision tient en un jour : le sien, sinon sa date limite ; jamais une barre de l'un à l'autre.
+  if (oneDayDecision(type)) {
+    const day = roleDate(type, item.fields, 'date', 'due');
+    return day ? { start: day, end: day } : null;
+  }
   const start = roleDate(type, item.fields, 'start', 'date', 'due');
   const end = roleDate(type, item.fields, 'due', 'date', 'start');
   if (!start || !end) return null;
@@ -101,6 +109,8 @@ export interface PlanningDaysInput {
   items: readonly Item[];
   /** Types de la vue Planning : seuls leurs éléments sont lus. */
   typeKeys: readonly string[];
+  /** Période montrée d'un élément (`shownSpans(...).of` : un parent couvre ses sous-éléments) ; absente : ses dates propres. */
+  spanOf?: (item: Item) => { start: string; end: string } | null;
   from: string;
   to: string;
 }
@@ -126,7 +136,7 @@ export function planningDays(a: PlanningDaysInput): Omit<PlanningDays, 'projectI
   const groups = new Map<string, { key: PlanningCalendarKey; origin: PlanningCalendar['origin']; calendar: WorkCalendar; intervals: [number, number][] }>();
   for (const item of a.items) {
     if (item.deletedAt || !a.typeKeys.includes(item.typeKey)) continue;
-    const period = planningSpan(a.def, item);
+    const period = a.spanOf ? a.spanOf(item) : planningSpan(a.def, item);
     if (!period) continue;
     const start = period.start < a.from ? a.from : period.start;
     const end = period.end > a.to ? a.to : period.end;

@@ -11,6 +11,7 @@
  * `formatVersion` supérieur au sien ; tout changement non additif incrémente `formatVersion`.
  */
 import { z } from 'zod';
+import { MOTIVE_LENGTH } from './project-relay';
 import { SIGNATURE_PHRASES, SIGNATURE_REASONS } from './project-signature';
 
 export const PROJECT_FILE_FORMAT = 'project-os/project-file';
@@ -104,7 +105,7 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   folder_unreachable: 'Le dossier partagé est injoignable : vérifiez qu’il est accessible et que vous pouvez y écrire, puis réessayez. Rien n’a été écrit.',
   clock_ahead: 'Les dates de ce fichier sont dans le futur par rapport à l’horloge de ce poste : vérifiez la date et l’heure des deux postes, puis réessayez. Rien n’a été modifié.',
   motive_required: 'Ce fichier ne vous est pas adressé : indiquez le motif de la reprise, puis réessayez. Rien n’a été modifié.',
-  motive_invalid: 'Le motif doit faire de 3 à 500 caractères, sans caractère de contrôle ni code technique. Rien n’a été modifié.',
+  motive_invalid: `Le motif doit faire de ${MOTIVE_LENGTH}, sans caractère de contrôle ni code technique. Rien n’a été modifié.`,
   recipient_invalid: 'Le nom de la personne à qui donner le projet ne doit pas ressembler à un code technique. Rien n’a été écrit.',
   offer_changed: 'Ce fichier a changé depuis que vous l’avez regardé : regardez-le de nouveau avant de le reprendre. Rien n’a été modifié.',
   update_unknown: 'Ce projet n’a pas été donné ni rendu depuis ce poste : il n’est pas remplacé par ce fichier. Rien n’a été modifié.',

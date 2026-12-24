@@ -130,7 +130,7 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
       const target = await call('shell.chooseSaveTarget', { title: 'Reprendre le fichier sur ce poste', defaultPath: name });
       if (!target) return;
       const got = await call('connectors.m365Fetch', { id: account.id, driveId: folder.driveId, itemId, targetPath: target.path, ...(target.replaceConfirmed ? { overwrite: true } : {}) });
-      setNotice(`« ${got.fileName} » enregistré sur ce poste (${got.filePath}). Pour l’ajouter à un projet : « Documents », puis « Importer ».`);
+      setNotice(`« ${got.fileName} » enregistré sur ce poste (${got.filePath}). Pour l’ajouter à un projet : « Documents », puis « Ajouter un document… ».`);
     });
   return (
     <fieldset className="connectors-fieldset" data-m365-files={account.id}>

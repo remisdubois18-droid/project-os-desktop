@@ -26,6 +26,10 @@ export const MOTS = {
   problemesSyntaxe: (n: number) => `${plural(n, 'problème de syntaxe signalé', 'problèmes de syntaxe signalés')} après import.`,
   importe: (name: string, n: number) => `Modèle importé : ${name} (${plural(n, 'champ à remplir détecté', 'champs à remplir détectés')})`,
   nouvelleVersionIndice: 'Les liens des champs conservés sont repris.',
+  introuvableMethode: ' (introuvable dans la méthode)',
+  /** Modèle de compte rendu : ses données viennent d'une réunion, pas d'une méthode. */
+  reunionExemple: 'Choisissez une réunion pour relier aussi ses champs et chaque section de son compte rendu. Ce choix sert seulement ici : il n’est pas gardé.',
+  absenteDeLExemple: ' (absente de la réunion d’exemple)',
   corrigerLiens: 'et corrigez les liens avant de changer la version des projets.',
 
   /** Méthode du modèle (ex-rattachement, association). */

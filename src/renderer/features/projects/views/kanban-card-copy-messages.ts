@@ -9,7 +9,7 @@ import type { CopyFailure, CopyResult } from './card-copy-run';
 export const REUSE_TITLE = 'Réutiliser cet élément';
 export const COPY_BUTTON = 'Copier l’élément';
 export const COPY_HELP =
-  'Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». L’élément d’origine ne change pas.';
+  'Copier l’élément reprend le titre, les champs saisis, les étiquettes, la contrainte de date et la date limite. Les listes à cocher suivent avec leur titre, cases décochées, sans responsable ni échéance. Les commentaires, les pièces jointes, la couverture et la marque « Terminé » ne suivent pas. L’élément d’origine ne change pas.';
 /** Bouton qui déplie l'explication de la section « Réutiliser cette carte » (reste de UX-N08 : aides de la fiche repliées). */
 export const REUSE_HELP_TOGGLE = 'Qu’est-ce qui est repris ?';
 export const COPY_DATES = 'Les dates sont reprises : changez-les si besoin.';
@@ -41,6 +41,8 @@ export function copyOutcome(result: CopyResult, opts: { placementWanted: boolean
   const ref = result.item.ref;
   const parts: string[] = [copied(ref)];
   if (opts.placementWanted && !result.placed) parts[0] = `${copied(ref)} · la nouvelle carte n’a pas pu être mise sous la carte d’origine : elle est restée où arrivent les cartes nouvelles.`;
+  const imposed = result.failures.find((x) => x.stage === 'scheduling');
+  if (imposed) parts.push(`Ses dates imposées n’ont pas pu être reprises (${reasonOf(imposed)}).`);
   const labels = result.failures.find((x) => x.stage === 'labels');
   if (labels) parts.push(`Les étiquettes n’ont pas pu être posées : ${labelsMissing(result.labelsDone, result.labelsTotal, reasonOf(labels))}`);
   const entries = result.failures.find((x) => x.stage === 'entries');

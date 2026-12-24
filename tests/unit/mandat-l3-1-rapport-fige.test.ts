@@ -10,7 +10,7 @@
  *   diaporama d'un point ; tableau des retards « à compléter » quand la liste l'est.
  */
 import { describe, expect, it } from 'vitest';
-import type { ReportFrozen, ReportSnapshotItem } from '../../src/core/contracts/api/reports';
+import { reportFrozenSchema, type ReportFrozen, type ReportSnapshotItem } from '../../src/core/contracts/api/reports';
 import type { Item } from '../../src/core/contracts/entities';
 import { workdayGap } from '../../src/core/domain/workday-spans';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
@@ -118,6 +118,20 @@ describe('mandat-l3-1 — L3.8-b : valeurs figées au jour du point', () => {
     expect(ctx.retards).toMatchObject({ items: ['A1 — Relancer le fournisseur (échéance 10/11/2026, 6 jours de travail de retard ; responsable : Zed Secret)'] }); // 11 novembre férié
     expect(ctx.avancement).toEqual({ kind: 'text', value: '50 % (1 élément terminé sur 2)' });
     expect(ctx.risques).toMatchObject({ items: ['R-1 — Risque lu (niveau : Fort)'] });
+  });
+
+  it('D-570 : la mention « opportunité » est gardée et relue ; un point enregistré sans elle se lit comme avant', () => {
+    const chance = { id: 'd2', ref: 'R-2', title: 'Subvention possible', level: null, score: 16 };
+    const stored = { ...frozen, risks: [...frozen.risks!, { ...chance, opportunity: true as const }] };
+    const rebuilt = buildReportFrozen(simpleMethod, items, { reportDate: '2026-11-19', phase: null, risks: stored.risks, baselineGaps: null });
+    expect(rebuilt.risks).toEqual(stored.risks);
+    const lines = (f: ReportFrozen) => {
+      const read = readableFrozen(reportFrozenSchema.parse(JSON.parse(JSON.stringify(f))), new Set(['d1', 'd2']), { risks: true, baseline: true }, []);
+      const v = pointCommunicationContext({ base: { projectName: 'Alpha' }, reportDate: '2026-11-19', frozen: read, snapshot: [], report: null }).risques!;
+      return v.kind === 'list' ? v.items : null;
+    };
+    expect(lines(stored)).toEqual(['R-1 — Risque lu (niveau : Fort)', 'Opportunité : R-2 — Subvention possible']);
+    expect(lines({ ...stored, risks: [...frozen.risks!, chance] })).toEqual(['R-2 — Subvention possible', 'R-1 — Risque lu (niveau : Fort)']);
   });
 });
 
