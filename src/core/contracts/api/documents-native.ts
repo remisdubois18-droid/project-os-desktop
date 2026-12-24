@@ -16,9 +16,10 @@ export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 
 
 /**
  * Formats d'export d'une version, écrits sans programme tiers (`documents.exportNative`). D-288 (Doc-C, ajout) : `original`,
- * copie à l'identique d'une version de **tout** format (XLSX, PPTX, DOCX, PDF, ODT…) dans son extension d'origine.
+ * copie à l'identique d'une version de **tout** format (XLSX, PPTX, DOCX, PDF, ODT…) dans son extension d'origine. D-593 (ajout) :
+ * `odt`, `html`, `md`, `txt`, écrits depuis les blocs d'un document Word (`core/documents/open-formats.ts`).
  */
-export const NATIVE_EXPORT_FORMATS = ['docx', 'pdf', 'original'] as const;
+export const NATIVE_EXPORT_FORMATS = ['docx', 'pdf', 'original', 'odt', 'html', 'md', 'txt'] as const;
 export type NativeExportFormat = (typeof NATIVE_EXPORT_FORMATS)[number];
 
 /**

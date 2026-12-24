@@ -94,6 +94,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'documents.importTemplateVersion': { sourcePath: R },
   'documents.inspectFile': { sourcePath: R },
   'documents.readMergeList': { sourcePath: R },
+  'documents.readPageFile': { sourcePath: R },
   'documents.prepareFileOpen': { path: R },
   'documents.setFolder': { folderPath: WD },
   'documents.checkFolder': { folderPath: WD },

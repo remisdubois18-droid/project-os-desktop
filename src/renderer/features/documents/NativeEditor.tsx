@@ -14,6 +14,8 @@
  * `SheetCellEditor` ; les pertes sont dites en tête, avant toute saisie (`NativeLosses`) ; même enregistrement, même refus pour
  * version concurrente et même reprise ; comparer, fusionner, reprendre des données et exporter restent réservés au DOCX.
  */
+import { OPEN_FORMATS, OPEN_FORMAT_LABELS, type OpenFormat } from '../../../core/documents/open-formats';
+import { MenuButton } from '../../components/Menu';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NativeBlock, NativeDocument } from '../../../core/contracts/api/documents';
 import { portableFileName } from '../../../core/domain/archive-paths';
@@ -232,13 +234,13 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     setNotice(`${n === 0 ? 'Aucune valeur reliée à reprendre' : `${n} valeur${n > 1 ? 's' : ''} reliée${n > 1 ? 's' : ''} reprise${n > 1 ? 's' : ''} des données`}${rows ? ` ; ${rows} ligne${rows > 1 ? 's' : ''} ajoutée${rows > 1 ? 's' : ''} ou retirée${rows > 1 ? 's' : ''} dans le projet depuis la génération : régénérez le document pour les reprendre` : ''}. Le texte saisi n’est pas modifié.`);
   };
 
-  const exportAs = async (format: 'docx' | 'pdf') => {
-    const label = format === 'pdf' ? 'PDF (.pdf)' : 'Document Word (.docx)';
+  const exportAs = async (format: 'docx' | 'pdf' | OpenFormat) => {
+    const label = format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format];
     const target = await run(() => call('shell.chooseSaveTarget', { title: `Exporter la version ${doc.version} en ${format.toUpperCase()}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${doc.version}.${format}`, filters: [{ name: label, extensions: [format] }] }));
     if (!target) return;
     await run(
       () => call('documents.exportNative', { documentId: doc.documentId, versionId: doc.versionId, format, targetPath: target.path, overwrite: target.replaceConfirmed }),
-      (r) => `Version ${r.version} exportée en ${r.format.toUpperCase()} par ${r.engine}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`,
+      (r) => `Version ${r.version} exportée en ${r.format.toUpperCase()} par ${r.engine}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}${r.losses?.length ? `. À savoir : ${r.losses.join(' ; ')}.` : ''}`,
     );
   };
 
@@ -326,6 +328,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           <>
             <Button disabled={busy} onClick={() => void exportAs('docx')} data-native-export="docx">Exporter en DOCX…</Button>
             <Button disabled={busy} onClick={() => void exportAs('pdf')} data-native-export="pdf">Exporter en PDF…</Button>
+            <MenuButton label="Autre format" entries={OPEN_FORMATS.map((f) => ({ key: f, label: OPEN_FORMAT_LABELS[f], onSelect: () => void exportAs(f) }))} />
           </>
         )}
         <Button variant="ghost" onClick={onOpenExternal} title="Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version">

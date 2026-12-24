@@ -36,7 +36,11 @@ export const VISAS_HISTORY_NOTE = 'Chaque visa et chaque changement, avec sa cau
 export const VISAS_OPEN = 'Ouvrir un circuit de visa';
 export const VISAS_CLOSE = 'Clore le circuit';
 export const VISAS_WITHDRAW = 'Retirer le circuit';
-export const VISAS_END_TEXT: Readonly<Record<'close' | 'withdraw', string>> = {
+export type VisaEnd = 'close' | 'withdraw' | 'renew';
+export const VISAS_RENEW = 'Demander ces visas';
+export const renewLabel = (version: number): string => `Faire viser la version ${version} par les mêmes relecteurs`;
+export const VISAS_END_TEXT: Readonly<Record<VisaEnd, string>> = {
+  renew: 'Un circuit s’ouvre sur la nouvelle version, avec les mêmes relecteurs. L’ancien est clos : ses visas restent lisibles, aucun n’est repris.',
   close: 'Clore le circuit : ses visas ne pourront plus être posés ni changés. Le document ne change pas d’état.',
   withdraw: 'Retirer le circuit : il est abandonné, ses visas ne pourront plus être posés ni changés, et il reste lisible dans les circuits précédents. Le document ne change pas d’état.',
 };
@@ -65,7 +69,7 @@ export type VisaMode =
   | { kind: 'idle' }
   | { kind: 'open'; draft: OpenDraft }
   | { kind: 'visa'; action: VisaAction; reviewerId: string; draft: VisaDraft }
-  | { kind: 'end'; end: 'close' | 'withdraw'; circuitId: string };
+  | { kind: 'end'; end: VisaEnd; circuitId: string };
 
 export interface FieldIssue {
   path: string;

@@ -663,6 +663,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Un document montre aussi ceux auxquels il est lié.
 - Tableau blanc : des sections qui emportent leur contenu, le choix de plusieurs éléments à aligner, grouper ou dupliquer, une
   note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
+- Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
+- Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en

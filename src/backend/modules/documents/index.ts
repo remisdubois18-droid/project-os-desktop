@@ -33,6 +33,7 @@ import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { rmSync, writeFileSync } from '../../util/fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
+import { isOpenFormat } from '../../../core/documents/open-formats';
 import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { join } from 'node:path';
@@ -161,9 +162,14 @@ async function exportNative(ctx: ModuleContext, documents: Documents, p: ApiPars
   if (p.format === 'original') return exportVersionCopy(ctx, documents, p);
   const session = ctx.requireSession();
   const extension = `.${p.format}`;
-  const what = p.format === 'pdf' ? 'Le PDF du document' : 'La copie DOCX du document';
+  const what = p.format === 'pdf' ? 'Le PDF du document' : p.format === 'docx' ? 'La copie DOCX du document' : `Le fichier ${extension}`;
   const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\document${extension}`, extension, refuseTypedDirectory: true });
   checkFileName(target.path);
+  if (isOpenFormat(p.format)) {
+    const page = await documents.openExport(p.documentId, p.versionId, p.format);
+    const w = writeExportFile(target, page.bytes, `${what} n’a pas pu être écrit à cet emplacement.`);
+    return { path: w.path, format: p.format, version: page.version, sha256: w.sha256, size: w.size, replaced: w.replaced, engine: 'Project OS', losses: page.losses };
+  }
   const v = await documents.nativeExport(p.documentId, p.versionId, p.format);
   let bytes: Buffer;
   if (v.print) {
@@ -242,6 +248,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d();
       await documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
       return documents.withChosenSourceCopy(p.sourcePath, (path) => withImportableSource(path, async (sourcePath, c) => (c ? { ...(await documents.inspectFile(sourcePath)), convertedFrom: conversionNote(c) } : documents.inspectFile(sourcePath))));
+    },
+    'documents.readPageFile': async (p) => {
+      const documents = d();
+      await documents.refuseLinkElsewhere(p.sourcePath);
+      return documents.withChosenSourceCopy(p.sourcePath, (path) => documents.readPageFile(path));
     },
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),

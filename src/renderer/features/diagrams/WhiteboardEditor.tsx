@@ -803,7 +803,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                   <li>Alt + L : relier à un autre élément</li>
                   <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
                   <li>Suppr : supprimer ; Ctrl + D : dupliquer</li>
-                  <li>Plusieurs éléments : Maj + flèches, ou Ctrl + flèches puis Ctrl + Espace, ou Ctrl + clic ; dans le dessin, Maj et glisser ; Ctrl + A pour tout</li>
+                  <li>Plusieurs éléments : Maj + flèches, ou Ctrl + flèches puis Ctrl + barre d’espacement, ou Ctrl + clic ; dans le dessin, Maj et glisser ; Ctrl + A pour tout</li>
                   <li>Ctrl + Z : annuler ; Ctrl + Y : rétablir ; Ctrl + S : enregistrer</li>
                   <li>Ctrl + V : coller une image PNG ou JPEG (un seul fichier) ; F2 la décrit</li>
                   <li>Crayon : à la souris, au stylet ou au doigt seulement</li>

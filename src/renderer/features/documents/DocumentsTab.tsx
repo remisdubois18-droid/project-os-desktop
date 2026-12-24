@@ -1,9 +1,12 @@
 /** Onglet « Documents » d'un projet (UC-25 à UC-28) : recherche, génération, document sélectionné. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DocReviewPending } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
 import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
 import { DOCUMENT_SORTS, folderPaths, folderTree, sortDocuments, type DocumentSort } from '../../../core/documents/shelves';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { toIsoDate } from '../../../core/domain/dates';
+import { formatDate } from '../../components/dates';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { OtherActions } from '../../components/OtherActions';
@@ -42,7 +45,20 @@ export const isHandover = (key: string | undefined): boolean => key === HANDOVER
 const EMPTY_TEXT =
   'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Un fichier Word, Excel ou PowerPoint s’affiche si ce logiciel, ou LibreOffice, est installé sur votre poste. Sinon, ouvrez-le dans l’éditeur de votre poste.';
 
-function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
+/** Choix « Visas attendus » du filtre par statut (D-594) : aucun statut de méthode ne porte ce signe. */
+const AWAITING = '*visas';
+
+/** Visas encore attendus : « Visas : 1 sur 3 », en jaune une fois la date souhaitée passée. */
+function VisasBadge({ visas }: { visas: DocReviewPending }) {
+  const late = visas.dueOn !== null && visas.dueOn < toIsoDate(new Date());
+  return (
+    <Badge {...(late ? { tone: 'warning' } : {})} title={`Attendus : ${visas.waiting.join(', ')}`}>
+      Visas : {visas.given} sur {visas.total}{visas.dueOn ? (late ? `, en retard (${formatDate(visas.dueOn)})` : `, pour le ${formatDate(visas.dueOn)}`) : ''}
+    </Badge>
+  );
+}
+
+function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas }: { visas?: DocReviewPending | undefined; d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
   return (
     <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
       <span className="documents-row-title">
@@ -59,6 +75,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder }: { d: Docum
         {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
         {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
         {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
+        {visas && <VisasBadge visas={visas} />}
         {d.archived && <Badge tone="muted">Archivé</Badge>}
       </span>
       {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
@@ -140,13 +157,16 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   /** Dossier où ranger la page qui s'écrit. */
   const [writeIn, setWriteIn] = useState<string | null>(null);
   const states = [...new Set((list.data ?? []).flatMap((h) => (h.document.stateLabel ? [h.document.stateLabel] : [])))].sort((a, b) => a.localeCompare(b, 'fr'));
-  if (state && !states.includes(state)) states.push(state);
-  const hits = sortDocuments((list.data ?? []).filter((h) => !state || h.document.stateLabel === state), sort, (h) => h.document);
+  if (state && state !== AWAITING && !states.includes(state)) states.push(state);
+  // D-594 : visas attendus, dits sur la ligne du document et réunis par le filtre. Lecture en échec : rien n'est dit, la liste reste.
+  const pending = useQuery(() => call('docReview.pending', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
+  const awaiting = new Map((pending.data ?? []).map((p) => [p.documentId, p]));
+  const hits = sortDocuments((list.data ?? []).filter((h) => !state || (state === AWAITING ? awaiting.has(h.document.item.id) : h.document.stateLabel === state)), sort, (h) => h.document);
   const flat = query.trim() !== '' || state !== '';
   const folders = folderPaths(folderTree(shelves.data?.folders ?? []));
   const paths = new Map(folders.map((f) => [f.id, f.path]));
   const row = (h: SearchHit) => (
-    <DocumentRow d={h.document} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
+    <DocumentRow d={h.document} visas={awaiting.get(h.document.item.id)} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
   );
   // Le document ouvert le reste quand le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
   const current = (list.data ?? []).some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
@@ -239,11 +259,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               </select>
             </FormField>
           )}
-          {(states.length > 1 || state) && (
+          {(states.length > 1 || state || awaiting.size > 0) && (
             <FormField label="Statut" htmlFor="documents-state">
               <select id="documents-state" value={state} onChange={(e) => setState(e.target.value)}>
                 <option value="">Tous</option>
                 {states.map((x) => <option key={x} value={x}>{x}</option>)}
+                {(awaiting.size > 0 || state === AWAITING) && <option value={AWAITING}>Visas attendus</option>}
               </select>
             </FormField>
           )}
@@ -273,7 +294,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               {...(canAdd ? { onWrite: (id: string) => { setWriteIn(id); setWriting(true); } } : {})}
             />
           ) : hits.length === 0 ? (
-            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : state ? `Aucun document au statut « ${state} ».` : 'Aucun document pour l’instant.'}</p>
+            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : state === AWAITING ? 'Aucun visa n’est attendu.' : state ? `Aucun document au statut « ${state} ».` : 'Aucun document pour l’instant.'}</p>
           ) : (
             <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
               {hits.map((h) => (
