@@ -199,6 +199,9 @@ personnes : renommer ou fusionner une fiche les met à jour. Une personne citée
 
 Le **responsable** reste un champ **Personne** : une seule personne répond de l’élément. La charge et le coût ne comptent que lui.
 
+Une liste et un Kanban se **regroupent** par ce champ : l’élément paraît sous chaque personne citée. Glisser une carte d’une personne à
+l’autre échange ces deux noms et garde les autres.
+
 ### Totaux sur les éléments liés
 
 L’onglet **Totaux** d’un type compte ou additionne les éléments reliés à chaque élément. Exemple : le budget des actions d’un lot.
@@ -225,7 +228,7 @@ Ces réglages valent aussi pour les **champs du projet**. L’onglet **Simulatio
 ### Formulaires en sections
 
 **Organiser en sections** regroupe les champs d’un type en sections (repliables). Les champs non placés vont dans
-« Autres informations ». L’aperçu du formulaire est affiché. Dans le projet, une section repliée s’ouvre d’elle-même
+« Autres informations ». Chaque section tient sur une ligne : un clic l’ouvre. L’aperçu du formulaire est affiché. Dans le projet, une section repliée s’ouvre d’elle-même
 si un de ses champs est en erreur.
 
 ![Sections du formulaire](images/studio2-01-sections.webp)

@@ -802,7 +802,7 @@ export function DraftEditor({
                 {place.projectSection === 'layout' && (
                   <section aria-label="Mise en page de la fiche projet">
                     <h3>Mise en page de la fiche projet</h3>
-                    <FormLayoutEditor type={projectLayoutType(def)} ti={-1} idBase={['projectForm']} onChange={(edited) => setDef(withProjectForm(def, edited))} />
+                    <FormLayoutEditor type={projectLayoutType(def)} ti={-1} idBase={['projectForm']} issues={issues} onChange={(edited) => setDef(withProjectForm(def, edited))} />
                   </section>
                 )}
               </div>
@@ -810,6 +810,7 @@ export function DraftEditor({
             {tab === 'types' && (
               <TypesEditor
                 def={def}
+                issues={issues}
                 onChange={setDef}
                 selected={typeIndex}
                 onSelect={(index) => setView({ typeIndex: index })}

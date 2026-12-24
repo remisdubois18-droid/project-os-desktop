@@ -37,7 +37,7 @@ import { isIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { ACTION_DELETED, ACTION_DUE_CHANGED, ACTION_NOT_CARRIER, hasDoneState, isStatusType, NO_DONE_STATE, NOT_AT_DONE_STATE, UNKNOWN_TYPE } from '../../../core/domain/status-repeat';
 import type { WorkspaceSession } from '../../workspace/session';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
 
 interface ButtonRow {
@@ -699,12 +699,12 @@ export class ButtonPersonNames implements PersonNameHolder {
     return this.rows().filter((r) => ButtonPersonNames.rewritten(r, name, null) !== null).length;
   }
 
-  replace(from: string, to: string, correlationId: string): number {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     const now = this.s.now();
     for (const r of this.rows()) {
       const text = ButtonPersonNames.rewritten(r, from, to);
-      if (text === null || text === r.steps || this.s.handedBack(r.project_id)) continue;
+      if (text === null || text === r.steps || this.s.handedBack(r.project_id) || within?.(r.project_id) === false) continue;
       this.s.projects.assertLentConfirmed({ id: r.project_id });
       this.s.db.run('UPDATE automation_buttons SET steps = ?, updated_at = ?, updated_by = ? WHERE id = ?', text, now, this.s.actor.name, r.id);
       this.s.record({ projectId: r.project_id, entityKind: 'board', entityId: r.project_id, action: 'automation.button_saved', data: { summary: `Bouton « ${r.title} » : « ${from} » renommée « ${to} »`, Bouton: r.title }, correlationId });

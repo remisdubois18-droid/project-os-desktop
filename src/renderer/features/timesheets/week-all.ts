@@ -17,7 +17,7 @@ import { dayTotal, draftChanges, entryAccess, rowTotal, type Draft, type DraftCh
 import { lockedDays } from './review';
 
 /** Phrase fixe sous le titre du panneau et au guide (relecture R3-6) : elle ne dépend d'aucune donnée. */
-export const WEEK_ALL_NOTE = 'Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.';
+export const WEEK_ALL_NOTE = 'Seuls vos temps des projets actifs sont montrés.';
 export const WEEK_ALL_OPEN = 'Saisir mes temps de la semaine';
 export const WEEK_ALL_CLOSE = 'Replier mes temps de la semaine';
 
@@ -147,7 +147,7 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
         return { kind: toApiError(e).code === 'NOT_FOUND' ? 'omitted' : 'failed' };
       }
       if (!week.configured || week.unit === null) return { kind: 'untracked' };
-      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project), readOnlyNote(project)) } };
+      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project, 'temps'), readOnlyNote(project, 'temps')) } };
     }),
   );
   const shown = read.flatMap((r) => (r.kind === 'shown' ? [r.value] : []));
