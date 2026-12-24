@@ -174,7 +174,7 @@ export class FolderTogether {
           if (this.access.placeOf(f.rel) !== null || taken.has(`${f.dir}/${nameKey(f.name)}`)) continue;
           this.s.db.run('INSERT INTO project_folder_files (rel, project_id, dir, file_name) VALUES (?, ?, ?, ?)', f.rel, projectId, f.dir, f.name);
           // Les écrans ouverts relisent l'état du document.
-          this.s.notify({ entityKind: 'document', entityId: trackedId(wanted, f.rel), projectId, action: 'projectfolder.bound' });
+          this.s.notify({ entityKind: 'document', entityId: trackedId(wanted, f.rel), projectId, action: 'updated' });
         }
       });
     }
