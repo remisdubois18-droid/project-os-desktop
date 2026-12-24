@@ -263,7 +263,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
           <SearchShelf
             saved={saved}
             onRun={runSaved}
-            onRemoved={(s) => toast.success(`Recherche « ${s.name} » supprimée`, { actions: [{ label: 'Annuler', run: () => void restore(s) }] })}
+            onRemoved={(gone) => toast.success(`Recherche « ${gone.name} » supprimée`, { actions: [{ label: 'Annuler', run: () => void restore(gone) }] })}
             onFailed={() => toast.error('La recherche n’a pas pu être supprimée.')}
           />
         )}

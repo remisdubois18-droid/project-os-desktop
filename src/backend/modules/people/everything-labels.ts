@@ -44,7 +44,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   meeting_participants: ['reunions', 'Participation à une réunion'],
   meeting_minutes: ['reunions', 'Compte rendu publié'],
   meeting_minutes_drafts: ['reunions', 'Brouillon de compte rendu'],
-  meeting_private_notes: ['reunions', 'Note privée (de cet Espace de travail)'],
+  meeting_private_notes: ['reunions', 'Note privée (sur ce poste)'],
   meeting_unsaved_copies: ['reunions', 'Saisie non enregistrée (sur ce poste)'],
   meeting_attachments: ['reunions', 'Pièce d’une réunion'],
   meeting_session_log: ['reunions', 'Déroulé d’une réunion'],
@@ -103,7 +103,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   automation_rules: ['autres', 'Règle automatique'],
   automation_buttons: ['autres', 'Bouton de carte'],
   board_models: ['autres', 'Modèle de tableau'],
-  ui_preferences: ['autres', 'Recherche enregistrée ou réglage d’affichage (sur ce poste)'],
+  ui_preferences: ['autres', 'Recherche enregistrée ou réglage d’affichage (de cet Espace de travail)'],
   ui_unsaved_copies: ['autres', 'Saisie non enregistrée (sur ce poste)'],
 };
 
