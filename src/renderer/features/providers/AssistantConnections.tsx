@@ -3,7 +3,7 @@
  *
  * - **Mon compte Claude** : Claude Code installé sur le poste, connecté par la personne (`providers.connectClaudeCode`) ;
  * - **Mon compte ChatGPT** : connexion par la page d'OpenAI dans le navigateur (`providers.connectChatGpt`) ;
- * - **Une clé API Claude** : la connexion d'avant (`ClaudeSetup` de `AssistantPage.tsx`) ;
+ * - **Une clé API** : Claude, OpenAI, Gemini ou Mistral (`KeySetup.tsx`, `providers.connectKey`, D-581) ;
  * - **Une IA installée sur ce poste** : Ollama ou LM Studio, adresse locale, rien ne quitte le poste.
  *
  * Chaque façon finit par le même accord (`ConsentBlock`) et la même vérification ; les réglages fins restent dans
@@ -12,22 +12,28 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ProviderConfig, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID } from '../../../core/providers/claude-code';
+import { assistantModels, isServiceAddress, KEY_SERVICE_IDS, keyService } from '../../../core/providers/key-services';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
 import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data-classes';
-import { call } from '../../api/client';
+import { call, platform } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { VerificationPanel } from './VerificationPanel';
+import { CopyButton, UsageLine } from './conversation-parts';
+import { MoreHelp } from '../../components/MoreHelp';
 import { CheckSign } from '../../components/icons';
+import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import { useRunner } from '../../components/use-runner';
 
 export const CHATGPT_PROVIDER = 'chatgpt-account';
+/** Page de ChatGPT qui montre l'usage de l'abonnement (recommandation d'OpenAI). */
+const CHATGPT_USAGE_PAGE = 'https://chatgpt.com/settings/usage';
 export const LOCAL_PROVIDERS = ['ollama', 'lmstudio'] as const;
 
 /** Les façons de brancher l'assistant, dans l'ordre de l'écran. */
 export const ASSISTANT_WAYS = [
   { key: 'claude-account', providers: [CLAUDE_CODE_PROVIDER_ID], label: 'Mon compte Claude (abonnement Pro ou Max)', hint: 'Par Claude Code, installé sur ce poste et connecté à votre compte. Sans clé API.' },
   { key: 'chatgpt-account', providers: [CHATGPT_PROVIDER], label: 'Mon compte ChatGPT (abonnement Plus ou Pro)', hint: 'Connexion par la page d’OpenAI dans votre navigateur. Sans clé API.' },
-  { key: 'claude-key', providers: ['anthropic'], label: 'Une clé API Claude (Anthropic)', hint: 'Facturée à part de l’abonnement, selon l’usage.' },
+  { key: 'key', providers: [...KEY_SERVICE_IDS], label: 'Une clé API (Claude, OpenAI, Gemini, Mistral)', hint: 'Facturée à part de l’abonnement, selon l’usage.' },
   { key: 'local', providers: [...LOCAL_PROVIDERS], label: 'Une IA installée sur ce poste (Ollama, LM Studio)', hint: 'Rien ne quitte le poste. L’IA doit être installée et démarrée.' },
 ] as const;
 export type AssistantWay = (typeof ASSISTANT_WAYS)[number]['key'];
@@ -47,10 +53,16 @@ export function connectionFor(configs: readonly ProviderConfig[], providers: rea
   return configs.find((c) => providers.includes(c.providerId) && !c.archivedAt) ?? null;
 }
 
+/** Destinataire nommé : le service, seulement si l'adresse de la connexion est bien la sienne ; sinon l'adresse. */
+export const companyOf = (c: ProviderConfig): string => {
+  const service = keyService(c.providerId);
+  return service && (!c.sendsOutside || isServiceAddress(c.providerId, c.baseUrl)) ? service.company : c.destination;
+};
+
 /** Ce que l'accord couvre, dit simplement, selon la destination. */
 export function consentText(c: ProviderConfig): string {
   if (!c.sendsOutside) return 'J’accepte que mes questions et les éléments des projets que j’interroge soient lus par l’IA installée sur ce poste (rien ne quitte le poste). Je pourrai désactiver l’assistant à tout moment.';
-  const who = c.providerId === CHATGPT_PROVIDER ? 'OpenAI (ChatGPT)' : c.providerId === CLAUDE_CODE_PROVIDER_ID || c.providerId === 'anthropic' ? 'Anthropic' : c.destination;
+  const who = c.providerId === CHATGPT_PROVIDER ? 'OpenAI (ChatGPT)' : c.providerId === CLAUDE_CODE_PROVIDER_ID ? 'Anthropic' : companyOf(c);
   return `J’accepte que mes questions et les éléments des projets que j’interroge partent chez ${who}, hors de ce poste, après masquage des noms de personnes. Je pourrai désactiver l’assistant à tout moment.`;
 }
 
@@ -116,9 +128,12 @@ export function ConsentBlock({ config, busy, run, title, onActivated }: { config
 }
 
 /** Choix du modèle parmi ceux de la connexion, puis test du réglage. */
-function ModelPicker({ config, busy, run, onTest, hint }: { config: ProviderConfig; busy: boolean; run: (fn: () => Promise<void>) => Promise<void>; onTest: (t: ProviderTestResult) => void; hint: string }) {
+export function ModelPicker({ config, busy, run, onTest, hint }: { config: ProviderConfig; busy: boolean; run: (fn: () => Promise<void>) => Promise<void>; onTest: (t: ProviderTestResult) => void; hint: string }) {
   const uid = useId();
-  const models = (config.options.models ?? []).map((m) => m.id);
+  const known = config.options.models ?? [];
+  // Modèles utiles à l'assistant seulement (ni son, ni image) ; le modèle en place reste toujours visible.
+  const useful = new Set(assistantModels(config.providerId, known.map((m) => m.id)));
+  const models = known.filter((m) => useful.has(m.id) || m.id === config.model);
   if (!models.length) return null;
   return (
     <FormField label="Modèle" htmlFor={`${uid}-model`} hint={hint}>
@@ -129,13 +144,12 @@ function ModelPicker({ config, busy, run, onTest, hint }: { config: ProviderConf
         onChange={(e) => {
           const model = e.target.value;
           void run(async () => {
-            await call('providers.update', { id: config.id, rev: config.rev, model });
-            onTest(await call('providers.test', { id: config.id }));
+            onTest((await call('providers.chooseModel', { id: config.id, model })).test);
           });
         }}
       >
         {!config.model && <option value="">Choisissez un modèle</option>}
-        {(config.options.models ?? []).map((m) => (
+        {models.map((m) => (
           <option key={m.id} value={m.id}>
             {m.label ?? m.id}
           </option>
@@ -146,7 +160,7 @@ function ModelPicker({ config, busy, run, onTest, hint }: { config: ProviderConf
 }
 
 /** Partie basse commune : accord, vérification, désactivation ou déconnexion. */
-function Finish({ config, busy, setBusy, run, onChanged, title, extra }: { config: ProviderConfig; busy: boolean; setBusy: (b: boolean) => void; run: (fn: () => Promise<void>) => Promise<void>; onChanged: () => void; title: string; extra?: ReactNode }) {
+export function Finish({ config, busy, setBusy, run, onChanged, title, extra }: { config: ProviderConfig; busy: boolean; setBusy: (b: boolean) => void; run: (fn: () => Promise<void>) => Promise<void>; onChanged: () => void; title: string; extra?: ReactNode }) {
   const active = isActive(config);
   const testOk = !!config.lastTest?.ok && !!config.lastTest.current;
   return (
@@ -161,18 +175,19 @@ function Finish({ config, busy, setBusy, run, onChanged, title, extra }: { confi
         )}
         {extra}
       </div>
+      <UsageLine configId={config.id} />
     </>
   );
 }
 
-function stateLine(config: ProviderConfig | null, ready: string, missing: string): { tone: 'success' | 'warning' | 'neutral'; text: string } {
+export function stateLine(config: ProviderConfig | null, ready: string, missing: string): { tone: 'success' | 'warning' | 'neutral'; text: string } {
   if (!config) return { tone: 'neutral', text: missing };
   if (isActive(config)) return { tone: 'success', text: `${ready}, modèle « ${config.model ?? ''} ».` };
   if (config.lastTest?.ok && config.lastTest.current) return { tone: 'warning', text: 'Connexion vérifiée : il reste à donner votre accord pour activer l’assistant.' };
   return { tone: 'warning', text: 'Connexion à terminer.' };
 }
 
-function StateBadge({ s }: { s: { tone: 'success' | 'warning' | 'neutral'; text: string } }) {
+export function StateBadge({ s }: { s: { tone: 'success' | 'warning' | 'neutral'; text: string } }) {
   return (
     <p data-claude-state={s.tone}>
       <Badge tone={s.tone}>{s.tone === 'success' ? 'Prêt' : s.tone === 'warning' ? 'À terminer' : 'Non branché'}</Badge> {s.text}
@@ -182,24 +197,47 @@ function StateBadge({ s }: { s: { tone: 'success' | 'warning' | 'neutral'; text:
 
 /* ---------------------------------------------------------------- Compte Claude (Claude Code du poste) */
 
+/** Lignes à coller par la personne (documentation d'Anthropic, lue le 24/12/2026) : Project OS ne les lance jamais lui-même. */
+export function claudeCodeCommands(os: string): { terminal: string; install: string; signIn: string } {
+  return os === 'win32'
+    ? { terminal: 'PowerShell (menu Démarrer)', install: 'irm https://claude.ai/install.ps1 | iex', signIn: '& "$env:USERPROFILE\\.local\\bin\\claude.exe" auth login' }
+    : { terminal: 'un terminal', install: 'curl -fsSL https://claude.ai/install.sh | bash', signIn: '~/.local/bin/claude auth login' };
+}
+
+function CommandLine({ text, name }: { text: string; name: string }) {
+  return (
+    <span className="assistant-command">
+      <code>{text}</code> <CopyButton text={text} label="Copier" name={`Copier ${name}`} />
+    </span>
+  );
+}
+
 export function ClaudeAccountSetup({ config, onChanged }: { config: ProviderConfig | null; onChanged: () => void }) {
   const uid = useId();
   const { busy, setBusy, error, run } = useRunner({ onSettled: onChanged });
   const [model, setModel] = useState<(typeof CLAUDE_CODE_MODELS)[number]['id']>((CLAUDE_CODE_MODELS.find((m) => m.id === config?.model)?.id ?? 'sonnet'));
   const [test, setTest] = useState<ProviderTestResult | null>(null);
   const shown = test ?? (config?.lastTest && !config.lastTest.ok ? config.lastTest : null);
+  const commands = claudeCodeCommands(platform());
   return (
     <section className="card" aria-labelledby={`${uid}-title`} data-claude-account-setup>
       <h2 id={`${uid}-title`}>Mon compte Claude</h2>
       <StateBadge s={stateLine(config, 'Assistant prêt : Claude par votre compte', 'Votre compte Claude n’est pas encore branché.')} />
       {!isActive(config) && (
         <div className="banner" data-claude-code-steps>
-          <strong>Votre abonnement Claude passe par Claude Code, le programme d’Anthropic installé sur ce poste.</strong> Anthropic ne permet pas à un autre logiciel de se connecter à votre
-          compte claude.ai ; il permet en revanche d’utiliser Claude Code avec votre propre compte. Project OS le lance sans lui donner aucun outil (ni fichier, ni commande, ni Internet) et ne voit
-          jamais vos identifiants.
+          <MoreHelp lead={<strong>Votre abonnement passe par Claude Code, le programme d’Anthropic installé sur ce poste.</strong>} label="Pourquoi ?">
+            <p>
+              Anthropic ne permet pas à un autre logiciel de se connecter à votre compte claude.ai. Il permet d’utiliser Claude Code avec votre propre compte. Project OS le lance sans lui donner
+              aucun outil (ni fichier, ni commande, ni Internet) et ne voit jamais vos identifiants.
+            </p>
+          </MoreHelp>
           <ol className="small">
-            <li>Installez Claude Code avec l’installateur d’Anthropic (code.claude.com, rubrique « Installation »).</li>
-            <li>Ouvrez un terminal, tapez « claude », puis connectez-vous avec votre compte Claude (une seule fois).</li>
+            <li>
+              Une seule fois : ouvrez {commands.terminal}, collez cette ligne, puis Entrée. <CommandLine text={commands.install} name="la ligne d’installation" />
+            </li>
+            <li>
+              Collez ensuite celle-ci : la page de connexion d’Anthropic s’ouvre dans votre navigateur. <CommandLine text={commands.signIn} name="la ligne de connexion" />
+            </li>
             <li>Revenez ici et cliquez sur « Vérifier Claude Code ».</li>
           </ol>
         </div>
@@ -249,23 +287,27 @@ export function ChatGptAccountSetup({ config, onChanged }: { config: ProviderCon
     const t = setInterval(onChanged, 2000);
     return () => clearInterval(t);
   }, [pending, onChanged]);
-  // Compte tout juste connecté : les modèles de l'abonnement sont lus une fois (test sans modèle choisi).
+  // Compte tout juste connecté : les modèles de l'abonnement sont lus une fois, un modèle est proposé et essayé.
   const listedOnce = useRef<string | null>(null);
   // Réglage et lanceur lus au moment de l'effet, qui ne repart qu'au changement de compte ou de connexion.
   const latest = useRef({ config, run });
   latest.current = { config, run };
   useEffect(() => {
     const { config, run } = latest.current;
-    if (!config || !connected || (config.options.models ?? []).length || listedOnce.current === config.id) return;
+    if (!config || !connected || config.model || listedOnce.current === config.id) return;
     listedOnce.current = config.id;
-    void run(async () => setTest(await call('providers.test', { id: config.id })));
+    void run(async () => setTest((await call('providers.chooseModel', { id: config.id })).test));
   }, [config?.id, connected]);
   const shown = test && (!test.ok || !config?.model) ? test : config?.lastTest && !config.lastTest.ok && config.model ? config.lastTest : null;
   return (
     <section className="card" aria-labelledby={`${uid}-title`} data-chatgpt-setup>
       <h2 id={`${uid}-title`}>Mon compte ChatGPT</h2>
       <StateBadge s={connected ? stateLine(config, 'Assistant prêt : ChatGPT par votre compte', '') : { tone: config ? 'warning' : 'neutral', text: 'Votre compte ChatGPT n’est pas encore connecté.' }} />
-      {connected && account?.name && <p className="small" data-chatgpt-account>Compte connecté : {account.name}.</p>}
+      {connected && account?.name && (
+        <p className="small" data-chatgpt-account>
+          Compte connecté : {account.name}. Vous utilisez votre abonnement ChatGPT. <RichLinkButton text="Gérer l’usage" address={CHATGPT_USAGE_PAGE} />
+        </p>
+      )}
       {!connected && !pending && (
         <>
           <p className="small">
@@ -274,7 +316,7 @@ export function ChatGptAccountSetup({ config, onChanged }: { config: ProviderCon
           </p>
           <div className="providers-actions">
             <Button variant="primary" disabled={busy} onClick={() => run(async () => void (await call('providers.connectChatGpt', undefined)))}>
-              Se connecter avec ChatGPT
+              Continuer avec ChatGPT
             </Button>
           </div>
         </>
@@ -298,6 +340,13 @@ export function ChatGptAccountSetup({ config, onChanged }: { config: ProviderCon
         <p className="small" role="alert" data-chatgpt-error>
           {account.lastError}
         </p>
+      )}
+      {config && connected && !config.model && (
+        <div className="providers-actions">
+          <Button size="sm" disabled={busy} onClick={() => run(async () => setTest((await call('providers.chooseModel', { id: config.id })).test))}>
+            {busy ? 'Lecture des modèles…' : 'Relire les modèles'}
+          </Button>
+        </div>
       )}
       {config && connected && <ModelPicker config={config} busy={busy} run={run} onTest={setTest} hint="Modèles de votre abonnement, lus auprès d’OpenAI. Changer de modèle demande de redonner votre accord." />}
       {shown && <TestSteps test={shown} />}
@@ -366,7 +415,7 @@ export function LocalAiSetup({ configs, onChanged }: { configs: readonly Provide
           onClick={() =>
             run(async () => {
               const c = config ?? (await call('providers.create', { providerId: engine }));
-              setTest(await call('providers.test', { id: c.id }));
+              setTest((await call('providers.chooseModel', { id: c.id })).test);
             })
           }
         >

@@ -138,7 +138,7 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
     await expect(current.locator('[data-source="builtin.simple"]')).toContainText('vérifiée');
     await expect(current.locator('[data-source="builtin.simple"]')).not.toContainText('non vérifiée');
     await expect(current.locator('[data-source="zz.inconnue"]')).toContainText('non vérifiée');
-    await expect(current.getByRole('button')).toHaveCount(1); // seul « Effacer cette réponse » : une clé ne s'ouvre pas
+    await expect(current.getByRole('button')).toHaveText(['Copier la réponse', 'Effacer cette réponse']); // une clé ne s'ouvre pas
     await expect(current.locator('[data-no-verified-source="non"]')).toHaveCount(1);
     await expect(panel).toContainText('clés de méthode');
     await current.scrollIntoViewIfNeeded();
