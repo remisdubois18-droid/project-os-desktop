@@ -188,10 +188,11 @@ export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   ],
   timesheets_visas: [{ kind: 'apart', columns: ['period_start', 'period_end'], per: ['project_id', 'person_id'] }],
   // Deux administrateurs créent chacun leur « DEM-004 » : la plus récente prend le numéro suivant.
+  // Une demande cachée ne prend pas de numéro : elle passe donc d'abord.
   portfolio_requests: [
+    { kind: 'hide', columns: ['project_id'] },
     { kind: 'number', columns: ['seq'], number: 'seq', also: (_, n) => ({ ref: requestRef(n) }) },
     { kind: 'hide', columns: ['ref'] },
-    { kind: 'hide', columns: ['project_id'] },
   ],
   portfolio_arbitrations: [
     { kind: 'number', columns: ['seq'], number: 'seq', also: (_, n) => ({ ref: arbitrationRef(n) }) },

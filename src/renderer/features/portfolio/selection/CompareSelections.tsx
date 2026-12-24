@@ -1,10 +1,10 @@
 /** Essais côte à côte (D-576) : les résultats d'abord, puis qui est retenu dans chacun. Une ligne où les essais diffèrent est marquée. */
 import type { PortfolioSelection, SelectionCandidate } from '../../../../core/contracts/api/portfolio-selection';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
-import { scoreShare, selectionKey, solveSelection } from '../../../../core/portfolio/selection';
+import { scoreShare, selectionKey, solveSelection, uncountedProjects } from '../../../../core/portfolio/selection';
 import { Sign } from '../../../components/icons';
 
-export function CompareSelections({ selections, candidates }: { selections: readonly PortfolioSelection[]; candidates: readonly SelectionCandidate[] }) {
+export function CompareSelections({ selections, candidates, isShared }: { selections: readonly PortfolioSelection[]; candidates: readonly SelectionCandidate[]; isShared: boolean }) {
   const results = selections.map((s) => {
     const outcome = solveSelection(s, candidates);
     return { s, outcome, kept: new Set(outcome.rows.filter((r) => r.kept).map(selectionKey)) };
@@ -21,6 +21,9 @@ export function CompareSelections({ selections, candidates }: { selections: read
         return share === null ? '—' : `${Math.round(share * 100)} %`;
       },
     },
+    ...(isShared && selections.some((s) => uncountedProjects(s.entries, candidates) > 0)
+      ? [{ label: 'Projets non comptés (clos, ou absents d’ici)', cell: ({ s }: (typeof results)[number]) => String(uncountedProjects(s.entries, candidates)) }]
+      : []),
   ];
   const lines = candidates
     .map((c) => ({ c, on: results.map((r) => r.kept.has(selectionKey(c))) }))

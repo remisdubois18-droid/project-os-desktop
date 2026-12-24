@@ -118,7 +118,12 @@ const REOPENABLE: ReadonlySet<RequestStatus> = new Set(['accepted', 'simple', 'r
 /** Devise d'une demande où l'on n'en a pas choisi, comme celle du budget d'un projet. */
 const DEFAULT_CURRENCY = '€';
 
-const nextSeq = (s: WorkspaceSession, table: 'portfolio_requests' | 'portfolio_arbitrations') => (s.db.get<{ n: number | null }>(`SELECT MAX(seq) AS n FROM ${table}`)?.n ?? 0) + 1;
+const nextSeq = (s: WorkspaceSession, table: 'portfolio_requests' | 'portfolio_arbitrations') => {
+  // Un numéro démesuré, reçu d'un autre ordinateur, n'arrête pas la suite.
+  let seq = (s.db.get<{ n: number | null }>(`SELECT MAX(seq) AS n FROM ${table} WHERE seq < 1000000`)?.n ?? 0) + 1;
+  while (s.db.get(`SELECT 1 AS x FROM ${table} WHERE seq = ?`, seq)) seq++;
+  return seq;
+};
 
 function requireRev(current: number, expected: number): void {
   if (current !== expected) throw new PosError('CONFLICT', 'Cette demande a été modifiée entre-temps. Rechargez-la puis recommencez.', { currentRev: current, expectedRev: expected });

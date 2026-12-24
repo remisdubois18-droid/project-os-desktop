@@ -12,6 +12,7 @@ import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../u
 import { checkFileName } from './export-board';
 import { packageBytes } from './package';
 import type { ModuleContext } from '../types';
+import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 
 /** Destination contrôlée avant toute lecture : rien n'est lu ni imprimé si elle est refusée. */
 export function screenExportTarget(ctx: ModuleContext, p: { targetPath: string; overwrite?: boolean | undefined; format: ScreenExportFormat }, what: string, stem: string): ExportTarget {
@@ -52,3 +53,6 @@ export async function writeScreenExport(
   }
   return { path: written.path, format, tables: doc.tables.length, truncated, sha256: written.sha256, replaced: written.replaced };
 }
+
+/** Avec qui cette personne partage ses demandes et ses arbitrages (D-543). */
+export const portfolioSharingOf = (ctx: ModuleContext): ReturnType<PortfolioSharingOf> => ctx.requireSession().service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => NOT_SHARED)();

@@ -8,7 +8,7 @@ import { BUILTIN_METHODS } from '../../../../core/methods/builtin';
 import type { TeamOpRef, TeamRefusal, TeamState } from '../../../../core/team/acts';
 import { sawOp, type OpRef } from '../../../../core/team/merge';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { judgeLot, refusalMessage, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
+import { judgeLot, memberNameKey, refusalMessage, type MethodFacts, type RightsFacts } from '../../../../core/team/rights/judge';
 import { isGuarded, TEAM_TABLE_RULES } from '../../../../core/team/rights/tables';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { JudgedLot, TeamChanges, TeamLaw } from '../changes/engine';
@@ -109,10 +109,13 @@ class RightsLaw implements TeamLaw {
       if (!births.has(id)) births.set(id, changes.catalog.byName.has(table) ? changes.birth(scope, table, key, lot) : null);
       return births.get(id)!;
     };
+    // Retirée puis admise de nouveau, une personne garde son nom sous une identité neuve : chez les administrateurs, elle redonne ce qu'elle avait fait.
+    const names = lot.scope.kind === 'admins' ? new Map(state.listMembers().map((m) => [m.id, memberNameKey(m.name)])) : null;
+    const isAuthor = (memberId: string): boolean => memberId === lot.memberId || (names !== null && names.get(memberId) === names.get(lot.memberId));
     return {
       // Ou par un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
       made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf].some(([deviceId, memberId]) => memberId === lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
-      madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => memberId !== lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
+      madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => !isAuthor(memberId) && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.

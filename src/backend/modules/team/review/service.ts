@@ -313,8 +313,9 @@ export class TeamReview {
   private asides(): Found[] {
     const scopes = this.openScopes();
     const me = this.changes.register.writer()?.memberId;
-    // « twin » : la même chose saisie deux fois, une seule se montre ; « taken » : identifiant d'un autre projet. Rien à en faire.
-    return this.s.db.all<AsideLine>("SELECT scope, tbl, key, reason, hidden, wanted, shown FROM team_aside WHERE reason NOT IN ('twin', 'taken') AND tbl <> 'events'").flatMap((a) => {
+    // « twin » : la même chose saisie deux fois, une seule se montre ; « taken » : identifiant d'un autre projet. Rien à en faire, sauf
+    // d'une demande : elle disparaît en entier.
+    return this.s.db.all<AsideLine>("SELECT scope, tbl, key, reason, hidden, wanted, shown FROM team_aside WHERE (reason NOT IN ('twin', 'taken') OR (reason = 'twin' AND tbl = 'portfolio_requests')) AND tbl <> 'events'").flatMap((a) => {
       if (!scopes.has(a.scope)) return [];
       const authors = this.s.db.all<{ m: string; at: string }>(
         "SELECT o.member_id AS m, max(o.at) AS at FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE r.scope = ? AND r.tbl = ? AND r.key = ? AND o.state = 'accepted' GROUP BY o.member_id",
@@ -350,6 +351,7 @@ export class TeamReview {
         ? `Le numéro ${String(before)} était déjà pris par une saisie plus ancienne : c’est maintenant le ${now}.`
         : `« ${String(before)} » était déjà pris par une saisie plus ancienne : c’est maintenant « ${String(now)} ».`;
     }
+    if (a.reason === 'twin') return 'Votre demande n’est pas montrée : une autre demande est déjà devenue ce projet.';
     if (a.reason === 'cycle') return a.tbl === 'links' ? 'Cette dépendance n’est pas montrée : avec une autre, ajoutée au même moment, elle tournerait en rond.' : 'Deux rattachements faits au même moment tournaient en rond : le plus récent est retiré.';
     if (a.reason === 'parent') return 'Votre saisie n’est pas montrée : ce dont elle fait partie a été retiré. Elle revient si l’élément revient.';
     if (a.reason === 'reference') {

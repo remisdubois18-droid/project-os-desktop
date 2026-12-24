@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import type { PortfolioSelection, SelectionCandidate, SelectionEntry, SelectionMode } from '../../../../core/contracts/api/portfolio-selection';
 import { parseNumber } from '../../../../core/domain/values';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
-import { budgetCurve, displayOrder, scoreShare, SELECTION_MODE_LABELS, SELECTION_REASON_LABELS, selectionKey, solveSelection, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
+import { budgetCurve, displayOrder, scoreShare, SELECTION_MODE_LABELS, SELECTION_REASON_LABELS, selectionKey, solveSelection, uncountedProjects, uncountedText, type SelectionOutcome, type SelectionRow } from '../../../../core/portfolio/selection';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
@@ -22,7 +22,7 @@ import { useRunner } from '../../../components/use-runner';
 import { useNavigation } from '../../../shell/navigation';
 import { ArbitrationForm, type ArbitrationDraft } from '../arbitrations/ArbitrationsPanel';
 import { Rules, useOpenProject } from '../shared';
-import { usePortfolioSharing } from '../SharingNote';
+import { SharingNote, usePortfolioSharing } from '../SharingNote';
 import { CompareSelections } from './CompareSelections';
 import './selection.css';
 
@@ -269,11 +269,11 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
   // Les jours ne se montrent que lorsqu'ils comptent : une limite donnée, ou une charge saisie dans l'essai.
   const showLoad = current.loadDays !== null || current.entries.some((e) => e.loadDays !== null);
   const byKey = new Map(candidates.map((c) => [selectionKey(c), c]));
-  // Un essai partagé peut porter sur des projets que cet ordinateur n'a pas : son résultat n'est alors pas celui des autres.
-  const uncounted = sharing === 'none' ? 0 : current.entries.filter((e) => e.kind === 'project' && !byKey.has(selectionKey(e))).length;
+  const uncounted = sharing === 'none' ? 0 : uncountedProjects(current.entries, candidates);
 
   return (
     <div className="portfolio-panel selection">
+      <SharingNote />
       <div className="selection-tabs">
         <span role="group" aria-label="Essais" className="selection-trials">
           {active.map((s) => (
@@ -330,7 +330,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
       <ErrorBanner error={edits.error} />
       <ErrorBanner error={actions.error} />
       {comparing ? (
-        <CompareSelections selections={active.map(edits.shown)} candidates={candidates} />
+        <CompareSelections selections={active.map(edits.shown)} candidates={candidates} isShared={sharing !== 'none'} />
       ) : (
         <div key={saved.id}>
           <div className="selection-limits">
@@ -343,7 +343,7 @@ export function SelectionPanel({ today, onRecorded, onShowPriorities }: { today:
           {!outcome.exact && <p className="muted small">Bon ensemble trouvé ; toutes les combinaisons n’ont pas été examinées.</p>}
           {uncounted > 0 && (
             <p className="selection-hint" data-essai-non-comptes="">
-              {plural(uncounted, 'projet de cet essai ne compte pas : il est clos, ou absent de cet ordinateur', 'projets de cet essai ne comptent pas : ils sont clos, ou absents de cet ordinateur')}.
+              {uncountedText(uncounted)}
             </p>
           )}
           {unrated > 0 && (

@@ -79,10 +79,10 @@ export class TeamBook implements TeamLedger, TeamLog {
   /** Portées dont la lecture est incomplète, et depuis quand, quels que soient les ordinateurs en cause : ils pourraient sinon se relayer. */
   private readonly heldSince = new Map<string, number>();
   /** Portées dont la dernière lecture était incomplète. */
-  private held: ReadonlySet<string> = new Set();
+  private adminsHeld = false;
   /** Depuis quand cette personne administre l'équipe, vu de cette session ; et si le portefeuille d'ici est donné aux autres administrateurs. */
   private adminSince: number | null = null;
-  private portfolioShared = false;
+  private portfolioShared: string | null = null;
   /** Dernier contrôle des textes longs, et où reprendre leur relecture. */
   private textsAt = -Infinity;
   private textsFrom = 0;
@@ -421,10 +421,16 @@ export class TeamBook implements TeamLedger, TeamLog {
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
     // De même pour les demandes et les arbitrages, chez qui n'administre plus l'équipe.
     const lost = this.roleIn(state, ADMINS) === 'read' ? '' : ADMINS;
-    const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND scope <> ? AND ${LIVE} GROUP BY device_id`, lost), ...this.chain.countClosed(lost)];
+    const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND scope <> ? AND ${LIVE} GROUP BY device_id`, lost), ...this.chain.countClosed(lost).filter((l) => l.scope !== ADMINS || this.isAdminDevice(l.deviceId))];
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
     const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND scope <> ? AND ${LIVE}`, lost).some(({ d }) => present === null || present.has(d));
     return { toSend, waiting, outdated };
+  }
+  /** N'importe qui peut déposer dans la portée des administrateurs ; seul ce qui vient de l'un d'eux s'attend. */
+  private isAdminDevice(deviceId: string): boolean {
+    const state = this.membership.state();
+    const memberId = state?.listDevices().find((d) => d.device.id === deviceId && !d.removed)?.device.memberId;
+    return state?.listMembers().some((m) => m.id === memberId && m.admin && !m.removed) ?? false;
   }
   private unsent(): number {
     const state = this.membership.state();
@@ -671,7 +677,8 @@ export class TeamBook implements TeamLedger, TeamLog {
     }
     await local(() => {
       const state = this.membership.state();
-      const held = (this.held = this.stillHeld(troubled));
+      const held = this.stillHeld(troubled);
+      this.adminsHeld = [...troubled].some((at) => at.startsWith(`${ADMINS} `) && this.isAdminDevice(at.slice(ADMINS.length + 1)));
       // Une portée sans rôle ici n'a pas été lue : qui devient administrateur ensuite ne doit pas la croire vide.
       for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope) && this.roleIn(state, scope) !== null) this.chain.look(scope);
     });
@@ -822,12 +829,15 @@ export class TeamBook implements TeamLedger, TeamLog {
    * récrirait sinon par-dessus la leur. Un lot dont la clé manque ne retient que `BOOK_TIMES.heldMs`.
    */
   private sharePortfolio(): void {
-    if (this.role(ADMINS) !== 'read') return void ([this.adminSince, this.portfolioShared] = [null, false]);
+    const me = this.membership.self()?.member_id ?? null;
+    if (this.role(ADMINS) !== 'read') return void ([this.adminSince, this.portfolioShared] = [null, null]);
+    // Retirée puis admise de nouveau, une personne revient sous une autre identité.
+    if (this.portfolioShared !== me) this.portfolioShared = null;
     this.adminSince ??= performance.now();
-    const isRead = !this.held.has(ADMINS) && this.chain.closedDevices(ADMINS).length === 0;
-    if (!this.portfolioShared && (isRead || performance.now() - this.adminSince >= BOOK_TIMES.heldMs)) {
+    const isRead = !this.adminsHeld && !this.chain.closedDevices(ADMINS).some((id) => this.isAdminDevice(id));
+    if (this.portfolioShared === null && (isRead || performance.now() - this.adminSince >= BOOK_TIMES.heldMs)) {
       this.changes.shareAdminData();
-      this.portfolioShared = true;
+      this.portfolioShared = me;
     }
     this.changes.tellErasures();
   }

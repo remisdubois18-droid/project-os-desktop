@@ -2,13 +2,14 @@
  * D-543 : un administrateur, un ancien administrateur ou un membre dont le programme est modifié. Rien de ce qu'il envoie ne récrit la décision d'un
  * autre, ne sort du portefeuille, ni n'arrête les écrans : le même verdict partout, et la suite se lit toujours.
  */
+import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TeamAct, TeamRow, TeamScope } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
 import { sha256 } from '../../src/backend/util/hash';
 import { teamHere } from '../../src/backend/modules/team/rights/port';
 import { equipe, idDe, membre, partout, refus } from '../helpers/equipe-droits';
-import { creer, echanger, etat, fermerPostes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { creer, echanger, etat, fermerPostes, postes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
 
 afterEach(fermerPostes);
 
@@ -86,6 +87,8 @@ describe('un administrateur au programme modifié', () => {
     ['change le numéro d’une demande', (x) => [ligne('update', 'portfolio_requests', [x.demande], { ref: 'DEM-009', seq: 9 })]],
     ['change qui a écrit une demande', (x) => [ligne('update', 'portfolio_requests', [x.demande], { created_by: 'Cleo' })]],
     ['signe une décision du nom de Cleo', (x) => { const id = idDe(x.b); return [ligne('insert', 'portfolio_request_decisions', [id], { id, request_id: x.demande, outcome: 'rejected', note: 'Non', decided_at: QUAND, decided_by: 'Cleo' })]; }],
+    ['signe du nom d’Ana, sous un identifiant sans marque', (x) => { const id = randomUUID(); return [ligne('insert', 'portfolio_request_decisions', [id], { id, request_id: x.demande, outcome: 'rejected', note: 'Non', decided_at: QUAND, decided_by: 'Ana' })]; }],
+    ['efface un « projet » qui est un mot des données figées', () => [ligne('purge', 'projects', ['criteria'])]],
     ['glisse une fiche de projet', (x) => [ligne('update', 'items', [x.fiche], { title: 'Glissé' })]],
     ['change un projet', (x) => [ligne('update', 'projects', [x.projet], { name: 'Glissé' })]],
     ['donne une valeur sans sens', (x) => [demandeNeuve(idDe(x.b), { status: 'inventé' })]],
@@ -174,4 +177,64 @@ it('l’effacement inventé d’un projet vivant ne touche que les arbitrages, p
     expect((await p.app.call('portfolio.arbitrations', {}))[0]!.projects, p.nom).toEqual([]);
   }
   await toujoursLa(x.a, x.c);
+}, 90_000);
+
+it('un numéro au bout de la numérotation n’empêche personne de créer une demande', async () => {
+  const x = await administrateurs();
+  const lot = await fabriquer(x.b, [demandeNeuve(idDe(x.b), { ref: 'DEM-1000000000', seq: 1e9 })]);
+  for (const p of [x.a, x.c]) p.recevoir([lot]);
+  expect((await x.a.app.call('portfolio.createRequest', { title: 'Suivante' })).ref).toBe('DEM-002');
+  x.c.recevoir(x.a.envoyer());
+  await toujoursLa(x.a, x.c);
+}, 90_000);
+
+it('l’effacement du projet d’un autre, imité par un simple membre, n’est pas répété par un administrateur', async () => {
+  const e = await equipe(partout('edit'));
+  for (const p of e.liste) p.changes.forAdmin(() => estAdmin(p));
+  nommer(e.a, e.b, true);
+  echanger(e.liste);
+  suivre([e.a, e.b], ADMINS);
+  const prive = (await e.a.app.call('projects.create', { name: 'Refonte interne', methodKey: 'builtin.simple' })).id;
+  await e.a.app.call('portfolio.recordArbitration', { title: 'Budget', decidedOn: JOUR, decision: 'On garde.', projects: [{ projectId: prive, note: 'ensuite' }] });
+  echanger(e.liste);
+  // Cao partage puis efface un leurre ; ses lots portent l'identifiant du projet d'Ana.
+  const leurre = (await e.c.app.call('projects.create', { name: 'Leurre', methodKey: 'builtin.simple' })).id;
+  const portee = { kind: 'project' as const, id: leurre, by: e.c.deviceId };
+  e.c.changes.shareProject(leurre, [{ kind: 'access-set', project: portee, memberId: membre(e.b), access: { kind: 'owner' }, cut: {} }]);
+  const imite = (lots: Envoi[]): Envoi[] => JSON.parse(JSON.stringify(lots).replaceAll(leurre, prive)) as Envoi[];
+  const partage = imite(e.c.envoyer());
+  const deLequipe = partage.filter((l) => l.header.scope.kind === 'team');
+  e.b.recevoir(deLequipe);
+  e.b.changes.follow({ ...portee, id: prive });
+  e.b.recevoir(partage.filter((l) => l.header.scope.kind !== 'team'));
+  await e.c.app.call('projects.delete', { id: leurre, rev: (await e.c.app.call('projects.get', { id: leurre })).project.rev });
+  await e.c.app.call('trash.purgeProject', { projectId: leurre, confirmName: 'Leurre' });
+  e.b.recevoir(imite(e.c.envoyer()));
+  e.b.changes.tellErasures();
+  e.a.recevoir([...deLequipe, ...e.b.envoyer()]);
+  for (const p of [e.a, e.b]) expect((await p.app.call('portfolio.arbitrations', {}))[0]!.projects.map((x) => x.projectId), p.nom).toEqual([prive]);
+  expect(etat(e.b, ADMINS)).toEqual(etat(e.a, ADMINS));
+}, 90_000);
+
+it('deux demandes devenues le même projet : une seule se montre, la même partout, et la suite se numérote pareil', async () => {
+  const x = await administrateurs();
+  const prete = async (title: string): Promise<string> => {
+    const d = await x.a.app.call('portfolio.createRequest', { title });
+    await x.a.app.call('portfolio.decideRequest', { id: d.id, rev: d.rev, outcome: 'accepted', note: 'Oui' });
+    return d.id;
+  };
+  const [une, deux] = [await prete('Première'), await prete('Seconde')];
+  echanger(x.liste);
+  const rev = (p: Poste, id: string): number => p.s.db.get<{ rev: number }>('SELECT rev FROM portfolio_requests WHERE id = ?', id)!.rev;
+  await x.a.app.call('portfolio.convertRequest', { id: une, rev: rev(x.a, une), projectId: x.projet });
+  await x.c.app.call('portfolio.convertRequest', { id: deux, rev: rev(x.c, deux), projectId: x.projet });
+  echanger(x.liste);
+  await x.a.app.call('portfolio.createRequest', { title: 'Troisième' });
+  echanger(x.liste);
+  const [tard] = (await postes('Dao')) as [Poste];
+  tard.changes.follow(ADMINS);
+  tard.recevoir(x.liste.flatMap((p) => ['team', 'admins'].flatMap((s) => p.changes.envelopes(s, 1, 100_000).map((e): Envoi => ({ ...(JSON.parse(e.envelope) as Envoi), sha256: e.sha256 })))));
+  for (const p of [x.b, x.c, tard]) expect(etat(p, ADMINS), p.nom).toEqual(etat(x.a, ADMINS));
+  // Qui a saisi celle qui ne se montre plus le voit dit.
+  expect(JSON.stringify((await x.a.app.call('team.review', {})).entries)).toContain('une autre demande est déjà devenue ce projet');
 }, 90_000);

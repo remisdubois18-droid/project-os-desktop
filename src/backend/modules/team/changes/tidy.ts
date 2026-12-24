@@ -87,7 +87,7 @@ function tidyTable(db: Db, register: Register, capture: Capture, scope: string, 
   const ids = new Set(gone.keys());
   for (const [key, all] of byKey) {
     const id = table.key.length === 1 ? String(keyValues(key)[0]) : null;
-    const lost = all.some(erased) || (id !== null && gone.has(id)) || (parents.size > 0 && all.some((l) => l.kind === 'insert' && cellsOf(l).some((c) => parents.has(c.column) && 'value' in c && gone.has(String(c.value)))));
+    const lost = all.some(erased) || (id !== null && table.scope !== 'admins' && gone.has(id)) || (parents.size > 0 && all.some((l) => l.kind === 'insert' && cellsOf(l).some((c) => parents.has(c.column) && 'value' in c && gone.has(String(c.value)))));
     if (lost) {
       for (const l of all) write(l, blankCells(cellsOf(l)));
       // Ce qui en dépendait part à son tour : les tables se suivent, parentes d'abord.
