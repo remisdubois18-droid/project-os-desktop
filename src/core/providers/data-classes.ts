@@ -23,6 +23,7 @@
  * une migration retire la classe des accords enregistrés (`providers.0012`).
  */
 import { PosError } from '../contracts/errors';
+import { SEARCH_SNIPPET_MAX } from '../domain/search-text';
 
 /** Clés des classes, dans l'ordre d'affichage. */
 export const DATA_CLASS_KEYS = ['project.long-text', 'project.people', 'project.amounts'] as const;
@@ -42,8 +43,8 @@ export interface DataClassDefinition {
 
 /** Taille maximale d'un texte long envoyé, par champ (caractères ; hypothèse à mesurer, comme les bornes du contexte). */
 export const LONG_TEXT_MAX = 1500;
-/** Taille maximale d'un extrait trouvé par « Tous les projets » (caractères). */
-export const EXTRACT_MAX = 200;
+/** Taille maximale d'un extrait trouvé par « Tous les projets » : celle d'un extrait de la recherche (caractères). */
+export const EXTRACT_MAX = SEARCH_SNIPPET_MAX;
 /** Taille maximale d'un nom de personne envoyé (caractères). */
 export const PERSON_MAX = 120;
 
