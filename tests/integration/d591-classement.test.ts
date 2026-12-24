@@ -1,4 +1,4 @@
-/** D-591 — classement des documents en dossiers : gestes, refus, et rien de perdu à la suppression ni dans un fichier de projet. */
+/** D-591 — classement des documents en dossiers : gestes, refus, et rien de perdu à la suppression. */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -61,5 +61,32 @@ describe('D-591 — dossiers de documents', () => {
     const doc = await page('Note');
     await expect(app.call('documents.shelve', { documentId: doc, folderId: foreign.id })).rejects.toThrow(/autre projet/);
     expect((await shelves()).places).toEqual({});
+  });
+
+  it('un homonyme remonté prend un numéro ; seul un document se range ; une page se crée rangée ou pas du tout', async () => {
+    await folder('Plans');
+    const a = await folder('Marchés');
+    const inner = await folder('Plans', a.id);
+    await app.call('documents.removeShelf', { folderId: a.id });
+    expect((await shelves()).folders.map((f) => f.name).sort()).toEqual(['Plans', 'Plans (2)']);
+    const { method } = await app.call('projects.get', { id: projectId });
+    const action = await app.call('items.create', { projectId, typeKey: typesWithTrait(method.definition, 'action')[0]!.key, title: 'Relire' });
+    await expect(app.call('documents.shelve', { documentId: action.id, folderId: inner.id })).rejects.toThrow(/Seul un document/);
+    const typeKey = typesWithTrait(method.definition, 'document')[0]!.key;
+    const made = await app.call('documents.createPage', { projectId, typeKey, title: 'Rangée', folderId: inner.id });
+    expect((await shelves()).places).toEqual({ [made.item.id]: inner.id });
+    await app.call('documents.removeShelf', { folderId: inner.id });
+    await expect(app.call('documents.createPage', { projectId, typeKey, title: 'Perdue', folderId: inner.id })).rejects.toThrow(/n’existe plus/);
+    expect((await app.call('documents.list', { projectId })).map((d) => d.item.title)).toEqual(['Rangée']);
+  });
+
+  it('projet clôturé : rien ne se range', async () => {
+    const doc = await page('Note');
+    const a = await folder('Marchés');
+    const { project } = await app.call('projects.get', { id: projectId });
+    await app.call('projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Terminé' });
+    await expect(app.call('documents.shelve', { documentId: doc, folderId: a.id })).rejects.toThrow();
+    await expect(app.call('documents.removeShelf', { folderId: a.id })).rejects.toThrow();
+    expect((await shelves()).folders).toHaveLength(1);
   });
 });

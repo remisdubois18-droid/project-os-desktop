@@ -2,17 +2,20 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { PAGE_STARTERS } from '../../../core/documents/page-docx';
 import { typesWithTrait } from '../../../core/domain/method-model';
-import { withBatch } from '../../api/client';
+import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 import { TITLE_MAX } from './add-document';
 
-export function NewPageDialog({ ctx, folderId, onClose, onDone }: { ctx: ProjectContext; /** Dossier où la page se range (D-591). */ folderId: string | null; onClose: () => void; onDone: (documentId: string) => void }) {
+export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx: ProjectContext; /** Dossiers du projet (D-591) et celui d'où la fenêtre s'ouvre. */ folders: readonly { id: string; path: string }[]; folderId: string | null; onClose: () => void; onDone: (documentId: string) => void }) {
   const types = typesWithTrait(ctx.method.definition, 'document');
   const [title, setTitle] = useState('');
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? 'document');
   const [starter, setStarter] = useState(PAGE_STARTERS[0]!.key);
+  const [wantedFolder, setWantedFolder] = useState(folderId ?? '');
+  // Dossier supprimé pendant la saisie : la page se crée hors dossier, le choix le montre.
+  const folder = folders.some((f) => f.id === wantedFolder) ? wantedFolder : '';
   const { run, error, busy } = useRunner();
   // Un double clic (ou Entrée répétée) ne crée qu'une page.
   const submitting = useRef(false);
@@ -23,12 +26,7 @@ export function NewPageDialog({ ctx, folderId, onClose, onDone }: { ctx: Project
     submitting.current = true;
     try {
       const blocks = PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
-      // Page et rangement : un seul lot, jamais une page créée à moitié rangée.
-      const doc = await run(() => withBatch(async (send) => {
-        const made = await send('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), blocks });
-        if (folderId) await send('documents.shelve', { documentId: made.item.id, folderId });
-        return made;
-      }), 'Page créée');
+      const doc = await run(() => call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), blocks, ...(folder ? { folderId: folder } : {}) }), 'Page créée');
       if (doc) onDone(doc.item.id);
     } finally {
       submitting.current = false;
@@ -73,6 +71,14 @@ export function NewPageDialog({ ctx, folderId, onClose, onDone }: { ctx: Project
                   {t.label}
                 </option>
               ))}
+            </select>
+          </FormField>
+        )}
+        {folders.length > 0 && (
+          <FormField label="Rangée dans" htmlFor="documents-page-folder">
+            <select id="documents-page-folder" value={folder} onChange={(e) => setWantedFolder(e.target.value)}>
+              <option value="">Aucun dossier</option>
+              {folders.map((f) => <option key={f.id} value={f.id}>{f.path}</option>)}
             </select>
           </FormField>
         )}

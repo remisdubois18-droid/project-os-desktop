@@ -18,6 +18,7 @@ import { concernsDocuments } from './common';
 import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
 import { DocumentView } from './DocumentView';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { DocumentsTree, FolderDialog, type FolderDialogState } from './DocumentsTree';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
@@ -139,22 +140,29 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   /** Dossier où ranger la page qui s'écrit. */
   const [writeIn, setWriteIn] = useState<string | null>(null);
   const states = [...new Set((list.data ?? []).flatMap((h) => (h.document.stateLabel ? [h.document.stateLabel] : [])))].sort((a, b) => a.localeCompare(b, 'fr'));
-  const wantedState = states.includes(state) ? state : '';
-  const hits = sortDocuments((list.data ?? []).filter((h) => !wantedState || h.document.stateLabel === wantedState), sort, (h) => h.document);
-  const flat = query.trim() !== '' || wantedState !== '';
-  const paths = new Map(folderPaths(folderTree(shelves.data?.folders ?? [])).map((f) => [f.id, f.path]));
+  if (state && !states.includes(state)) states.push(state);
+  const hits = sortDocuments((list.data ?? []).filter((h) => !state || h.document.stateLabel === state), sort, (h) => h.document);
+  const flat = query.trim() !== '' || state !== '';
+  const folders = folderPaths(folderTree(shelves.data?.folders ?? []));
+  const paths = new Map(folders.map((f) => [f.id, f.path]));
   const row = (h: SearchHit) => (
-    <DocumentRow d={h.document} ctx={ctx} selected={h.document.item.id === current} onSelect={() => setSelected(h.document.item.id)} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
+    <DocumentRow d={h.document} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
   );
-  const current = hits.some((h) => h.document.item.id === selected) || (selected && !flat) ? selected : null;
+  // Le document ouvert le reste quand le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
+  const current = (list.data ?? []).some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+  /** Ouvre un document : ce qui pourrait cacher sa ligne est effacé. */
+  const open = (id: string) => {
+    setQuery('');
+    setState('');
+    setSelected(id);
+  };
 
   /**
    * Document généré (fenêtre « Générer un document », ou directement par « Créer ce livrable », NOV-01) : sélectionné ; pour un
    * livrable, sa page ouvre l'éditeur et l'élément « Livrable » du même nom est créé ou retrouvé (FUN-N15, D-366).
    */
   const generated = (id: string, from: { title: string; key: string } | null) => {
-    setQuery('');
-    setSelected(id);
+    open(id);
     setDeliverable(from ? { step: 'generated', documentId: id, title: from.title, key: from.key } : null);
     setAttached(null);
     if (from) {
@@ -231,9 +239,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               </select>
             </FormField>
           )}
-          {states.length > 1 && (
+          {(states.length > 1 || state) && (
             <FormField label="Statut" htmlFor="documents-state">
-              <select id="documents-state" value={wantedState} onChange={(e) => setState(e.target.value)}>
+              <select id="documents-state" value={state} onChange={(e) => setState(e.target.value)}>
                 <option value="">Tous</option>
                 {states.map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
@@ -258,13 +266,14 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             <DocumentsTree
               shelves={shelves.data}
               hits={hits}
+              current={current}
               writable={writable}
               renderRow={row}
               onDialog={setFolderDialog}
               {...(canAdd ? { onWrite: (id: string) => { setWriteIn(id); setWriting(true); } } : {})}
             />
           ) : hits.length === 0 ? (
-            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : 'Aucun document pour l’instant.'}</p>
+            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : state ? `Aucun document au statut « ${state} ».` : 'Aucun document pour l’instant.'}</p>
           ) : (
             <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
               {hits.map((h) => (
@@ -282,7 +291,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                 </p>
               )}
               {deliverable?.step === 'generated' && deliverable.documentId === current && attached?.documentId === current && (() => {
-                const doc = hits.find((h) => h.document.item.id === current)?.document.item;
+                const doc = list.data?.find((h) => h.document.item.id === current)?.document.item;
                 const text = attachSentence(attached.result, doneLabel(doc?.typeKey ?? ''));
                 return text ? (
                   <p className={`banner ${attached.result.kind === 'failed' ? 'banner-warning' : 'banner-info'} small`} role="status" data-deliverable-item={attached.result.kind}>
@@ -295,7 +304,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   {HANDOVER_HINT}
                 </p>
               )}
-              <DocumentView key={current} documentId={current} ctx={ctx} onOpenDocument={(id) => { setQuery(''); setState(''); setSelected(id); }} openNative={fresh === current || (deliverable?.step === 'generated' && deliverable.documentId === current)} startInEdit={fresh === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
+              <DocumentView key={current} documentId={current} ctx={ctx} onOpenDocument={(id) => afterLeaveGuards(() => open(id))} openNative={fresh === current || (deliverable?.step === 'generated' && deliverable.documentId === current)} startInEdit={fresh === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
             </>
           ) : (
             <>
@@ -320,6 +329,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       {writing && (
         <NewPageDialog
           ctx={ctx}
+          folders={folders}
           folderId={writeIn}
           onClose={() => {
             setWriting(false);
@@ -328,10 +338,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           onDone={(id) => {
             setWriting(false);
             setWriteIn(null);
-            setQuery('');
-            setState('');
             setFresh(id);
-            setSelected(id);
+            open(id);
           }}
         />
       )}
@@ -342,8 +350,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           onClose={() => setAdding(false)}
           onDone={(id) => {
             setAdding(false);
-            setQuery('');
-            setSelected(id);
+            open(id);
           }}
         />
       )}
@@ -366,8 +373,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           onClose={() => setMerging(false)}
           onDone={(id) => {
             setMerging(false);
-            setQuery('');
-            setSelected(id);
+            open(id);
           }}
         />
       )}

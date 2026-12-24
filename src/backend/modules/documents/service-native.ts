@@ -22,6 +22,7 @@ import { removeQuietly, removeTemp } from './copy-io';
 import { blankPageParts } from '../../../core/documents/page-docx';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
+import { DocumentShelving } from './shelves';
 import { temporaryFolder } from '../../util/private-dir';
 
 const PAGE_EXTENSION = '.docx';
@@ -280,7 +281,7 @@ export abstract class DocumentNative extends DocumentSync {
   }
 
   /** `documents.createPage` (D-590) : page écrite dans Project OS, document Word d'une version. */
-  createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined }): DocumentDetail {
+  createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined; folderId?: string | undefined }): DocumentDetail {
     const written: string[] = [];
     try {
       const entries = blankPageParts().map((x): Entry => ({ name: x.name, data: Buffer.from(x.text, 'utf8') }));
@@ -299,6 +300,7 @@ export abstract class DocumentNative extends DocumentSync {
         const details = this.details(item.id)!;
         this.writeVersion(this.planFileVersion(item, details, content, 'imported', text, 'Page créée dans Project OS', 1), details, written);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', 'Page créée', { ref: item.ref });
+        if (p.folderId) new DocumentShelving(this.s).shelve(item.id, p.folderId);
         return item.id;
       });
       return this.get(id);

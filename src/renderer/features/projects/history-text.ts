@@ -63,6 +63,7 @@ export { PROPOSAL_SOURCE_LABELS } from '../../../core/journal/proposal-sources';
 
 /** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1, K-8, M-5). */
 const MODULE_KIND_LABELS: Record<string, string> = {
+  document_folder: 'Dossier de documents',
   access_account: 'Compte',
   access_role: 'Rôle',
   access_assignment: 'Attribution',

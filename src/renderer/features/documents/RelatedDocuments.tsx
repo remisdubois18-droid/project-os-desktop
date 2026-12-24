@@ -21,7 +21,7 @@ export function RelatedDocuments({ doc, projectId, writable, onOpen }: { doc: Do
     const other = byId.get(l.fromId === id ? l.toId : l.fromId);
     return other && other.item.id !== id ? [{ link: l, other, cites: l.fromId === id }] : [];
   });
-  const taken = new Set(related.filter((r) => r.cites).map((r) => r.other.item.id));
+  const taken = new Set(related.map((r) => r.other.item.id));
   const wanted = foldText(query.trim());
   const found = (all.data ?? []).filter((d) => d.item.id !== id && !d.archived && !taken.has(d.item.id) && foldText(`${d.item.ref} ${d.item.title}`).includes(wanted));
   const group = (cites: boolean, title: string) => {
