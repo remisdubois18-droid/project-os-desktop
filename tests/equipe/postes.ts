@@ -119,6 +119,7 @@ export class Poste {
   call = <T = any>(methode: string, params?: object): Promise<T> => this.demander<T>('appeler', { methode, params });
   passage = (): Promise<TeamExchangeView> => this.demander('echange');
   gestes = (projet: string, combien: number): Promise<void> => this.demander('gestes', { projet, combien });
+  fichiers = (projet: string): Promise<Record<string, string>> => this.demander('fichiers', { projet });
   armer = (etape: number | null): Promise<void> => this.demander('armer', { etape });
   etapes = (): Promise<number> => this.demander('etapes');
   etat = (): Promise<Etat> => this.demander('etat');
@@ -135,6 +136,14 @@ export class Poste {
     return vue;
   }
   titres = async (projectId: string): Promise<string[]> => (await this.call<{ title: string }[]>('items.list', { projectId })).map((i) => i.title).sort();
+  /** Un fichier au contenu `texte`, joint à cette fiche ou importé comme document. */
+  private depose(texte: string): string {
+    const chemin = join(this.equipe.racine, `${texte}.txt`);
+    writeFileSync(chemin, texte);
+    return chemin;
+  }
+  joint = (itemId: string, texte: string): Promise<unknown> => this.call('cardfile.add', { itemId, sourcePath: this.depose(texte) });
+  importe = (projectId: string, title: string): Promise<{ item: { id: string } }> => this.call('documents.importFile', { projectId, typeKey: 'document', title, sourcePath: this.depose(title) });
   cree = (projectId: string, title: string): Promise<{ id: string; rev: number }> => this.call('items.create', { projectId, typeKey: 'action', title });
 
   async tue(): Promise<void> {
@@ -159,6 +168,16 @@ export interface Dehors {
 const ouvertes = new Set<Equipe>();
 /** Après chaque essai : retire toute équipe encore là, même quand l'essai s'est arrêté pendant sa mise en place. */
 export const retirerEquipes = async (): Promise<void> => void (await Promise.all([...ouvertes].map((e) => e.retire())));
+
+/** Le contenu d'un fichier vu dans une liste ; rien s'il a disparu depuis, comme un fichier provisoire renommé entre-temps par un poste qui travaille. */
+function siEncoreLa(chemin: string): Buffer {
+  try {
+    return readFileSync(chemin);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return Buffer.alloc(0);
+    throw e;
+  }
+}
 
 /** L'endroit où l'équipe échange, et ses ordinateurs. Tout tient dans `racine`. */
 export class Equipe {
@@ -230,7 +249,7 @@ export class Equipe {
   /** Tout ce qui a été écrit à l'endroit des échanges : noms et contenus. */
   ecrits(): Buffer {
     const fichiers = readdirSync(this.partage, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
-    return Buffer.concat(fichiers.flatMap((f) => [Buffer.from(`${f.slice(this.partage.length)}\n`), readFileSync(f)]));
+    return Buffer.concat(fichiers.flatMap((f) => [Buffer.from(`${f.slice(this.partage.length)}\n`), siEncoreLa(f)]));
   }
   /** Copie de cet état, prête à servir ; tous les processus doivent être arrêtés. */
   copie(): Equipe {
