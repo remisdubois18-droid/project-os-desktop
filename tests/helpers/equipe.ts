@@ -13,7 +13,7 @@ import { teamMembersOf } from '../../src/backend/modules/team/members/service';
 import { instantOf } from '../../src/backend/modules/team/members/membership';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import type { TeamActiveView } from '../../src/core/contracts/api/team';
-import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamHeads, type TeamScope, type TeamTransport } from '../../src/core/contracts/team';
+import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, type TeamCut, type TeamHeads, type TeamScope, type TeamTransport } from '../../src/core/contracts/team';
 import { PosError } from '../../src/core/contracts/errors';
 import { formatHlc, parseHlc } from '../../src/core/team/hlc';
 import { extendHeads, isWellDated } from '../../src/core/team/merge';
@@ -122,6 +122,8 @@ class TestLog implements TeamLog {
   }
   private row = (deviceId: string, seq: number) => this.db.get<{ sha256: string; seen: string; bytes: string; stamp: string }>(`SELECT * FROM essai_lots WHERE scope = 'team' AND device_id = ? AND seq = ?`, deviceId, seq);
 
+  heldFrom = (): TeamCut => ({});
+  digestOf = (): null => null;
   ownDigest = (scope: string, seq: number): string | null => (scope === 'team' ? this.row(this.me().device_id, seq)?.sha256 ?? null : null);
 
   /** Lots lus que rien ne permet encore de ranger. */
