@@ -607,7 +607,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const past = meetings.filter((m) => m.date && m.date < today).reverse();
   const next = openUpcoming(meetings, today).find((m) => m.date !== null) ?? null;
   const current = meetings.find((m) => m.item.id === selected) ? selected : null;
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'reunions');
 
   return (
     <div className="meetings">

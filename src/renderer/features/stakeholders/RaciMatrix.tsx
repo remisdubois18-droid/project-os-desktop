@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice, Link } from '../../../core/contracts/entities';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { typesWritable } from '../../../core/domain/project-writable';
 import { RACI_LABELS, RACI_LETTERS, computeRaciMatrix, isRaciKind, type RaciCell, type RaciLetter, type RaciScope, type StakeholdersConfig } from '../../../core/stakeholders';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -173,7 +173,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   const activityLabels = (config.raci?.activityTypes ?? []).map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ');
 
   const matrix = computeRaciMatrix(def, config, ctx.items, links.filter((l) => isRaciKind(l.kind)), { scope });
-  const writable = projectWritable(ctx.project);
+  const writable = typesWritable(ctx.project, def, config.raci?.activityTypes ?? []);
 
   return (
     <section className="stk-block" aria-labelledby="stk-raci-title" data-stk="raci">

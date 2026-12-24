@@ -12,11 +12,11 @@ export interface AnalysesView {
   canWrite: boolean;
 }
 
-type WritableProject = Pick<Project, 'id' | 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined };
+type WritableProject = Pick<Project, 'id' | 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined; teamRights?: Project['teamRights'] | undefined };
 
 export async function loadAnalyses(project: WritableProject, includeArchived: boolean): Promise<AnalysesView> {
   const records = await call('analysis.list', { projectId: project.id, includeArchived });
-  return { records, canWrite: projectWritable(project) };
+  return { records, canWrite: projectWritable(project, 'pilotage') };
 }
 
 /** Cartes archivées du projet (identifiants), pour les écarter d'un comptage. */

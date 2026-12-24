@@ -107,6 +107,7 @@ export class TeamRightsService {
     this.checkMember(here, p.memberId);
     this.checkProfile(here, p.access);
     if (sameAccess(here.state.accessOf(scope, p.memberId), p.access)) return this.project(p.projectId);
+    if (p.memberId === here.memberId && !this.isAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
     const act = this.accessAct(here, scope, p.memberId, p.access);
     const after = here.preview([act]);
     if (!sameAccess(after.accessOf(scope, p.memberId), p.access)) {

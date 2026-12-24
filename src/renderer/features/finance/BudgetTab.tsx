@@ -130,7 +130,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   if (!s.configured) return <NotConfigured what="Budget" text={s.explanations[0]?.text ?? ''} issues={s.issues} testId="budget-non-configure" />;
 
   const def = ctx.method.definition;
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'budget');
   const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [] };
   // NOV-12 : où se saisit l'enveloppe — la section de la fiche projet qui porte son champ (« Fiche projet › Cadrage »).
   const envelopeField = resolveFinanceConfig(def).config?.budget?.envelopeField;

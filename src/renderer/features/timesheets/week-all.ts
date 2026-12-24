@@ -6,7 +6,7 @@
  * rien et ne saisit jamais pour une autre personne (`timesheets.set` n'a pas de paramètre de personne).
  */
 import type { TimesheetPerson, TimesheetWeek, TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { weekDays } from '../../../core/timesheets';
@@ -147,7 +147,7 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
         return { kind: toApiError(e).code === 'NOT_FOUND' ? 'omitted' : 'failed' };
       }
       if (!week.configured || week.unit === null) return { kind: 'untracked' };
-      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project)) } };
+      return { kind: 'shown', value: { projectId: project.id, name: project.name, week, unit: week.unit, access: entryAccess(projectWritable(project), readOnlyNote(project)) } };
     }),
   );
   const shown = read.flatMap((r) => (r.kind === 'shown' ? [r.value] : []));

@@ -6,4 +6,4 @@
 import type { CopyCall } from './card-copy-run';
 import { withBatch, type Atomic } from '../../../api/client';
 
-export const inOneLot = withBatch as unknown as Atomic<CopyCall>;
+export const inOneLot: Atomic<CopyCall> = (fn) => (withBatch as unknown as Atomic<CopyCall>)(fn);

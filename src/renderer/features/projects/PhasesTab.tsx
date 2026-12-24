@@ -49,6 +49,7 @@ import { useAnchorFocus } from '../../components/anchor-focus';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
 import { Sign } from '../../components/icons';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
@@ -338,7 +339,7 @@ function MilestonePlanning({ ctx, overview, reload }: { ctx: ProjectContext; ove
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const def = ctx.method.definition;
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project, 'pilotage');
   // Contrôle de version (DATA-08, US-010, D-351) : la date montrée part avec la saisie ; changée entre-temps, le refus dit la date actuelle
   // et le tableau est relu (la saisie suivante part de la date à jour).
   // Dernière date écrite par cet écran pour une étape, tant que le tableau n'est pas relu : deux saisies rapides de suite ne se heurtent pas à
@@ -428,7 +429,7 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
   useDirtyGuard(Object.entries(drafts).some(([key, d]) => d.trim() !== (roles.find((r) => r.key === key)?.person ?? '').trim()));
   // Absence du titulaire (mandat D-288, j4a) : rôle dont la fenêtre de saisie est ouverte.
   const [absenceOf, setAbsenceOf] = useState<ProjectRoleView | null>(null);
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project, 'pilotage');
   const people = usePeople();
   const assign = async (r: ProjectRoleView, person: string | null) => {
     setError(null);
@@ -680,7 +681,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const missing = o.missingPoints ?? [];
   // Un point obligatoire manquant ne se règle pas par l'exception de la sortie : chaque point a la sienne (SM-14).
   const kinds = exitKinds(o);
-  const canDecide = ctx.project.status === 'active';
+  const canDecide = projectWritable(ctx.project, 'pilotage');
   const roleOf = (key: string | undefined) => (key ? o.roles?.find((r) => r.key === key) : undefined);
   // Décideur d'un jalon : celui de l'approbation réservée, sinon la personne du rôle décideur de la méthode.
   const deciderOf = (approval: PointOverview['approval'], roleKey: string | undefined) => approval?.role ?? roleOf(roleKey);
@@ -780,7 +781,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                       </Button>
                     )}
                     {/* Point déjà validé ou passé par exception : plus de décision à demander (non décidé ou refusé : oui). */}
-                    {ctx.project.status === 'active' && (p.state === 'undecided' || p.state === 'refused') && (
+                    {canDecide && (p.state === 'undecided' || p.state === 'refused') && (
                       <DecisionRequestButton
                         decider={deciderOf(p.approval, phaseDef.points?.find((x) => x.id === p.key)?.deciderRole)}
                         label={`Préparer la demande de décision du point « ${p.label} »…`}
@@ -800,7 +801,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {o.approval && <ApprovalNote approval={o.approval} what="du jalon" />}
           <CheckList checks={o.checks} ctx={ctx} />
-          {ctx.project.status === 'active' && (
+          {canDecide && (
             <DecisionRequestButton
               decider={deciderOf(o.approval, phaseDef.exit?.deciderRole)}
               label={`Préparer la demande de décision du jalon « ${o.milestoneLabel ?? phaseDef.label} »…`}

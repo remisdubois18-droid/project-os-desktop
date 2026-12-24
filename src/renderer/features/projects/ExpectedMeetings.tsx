@@ -57,7 +57,7 @@ export function ExpectedMeetings({ ctx, phaseKey }: { ctx: ProjectContext; phase
   const pointLabel = (id: string) => model.phases.flatMap((p) => p.points).find((p) => p.id === id)?.label ?? 'point de validation';
   const roleLabel = (key: string) => (def.projectRoles ?? []).find((r) => r.key === key)?.label;
   const itemOf = (id: string) => ctx.items.find((i) => i.id === id);
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'reunions');
   const kind = typesWithTrait(def, 'meeting')[0];
   const dateKey = kind ? findType(def, kind.key)?.roles?.date : undefined;
 

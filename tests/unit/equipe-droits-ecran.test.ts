@@ -1,0 +1,74 @@
+/** D-535 : ce que l'écran offre, grise et explique d'après les droits portés par le projet. */
+import { describe, expect, it } from 'vitest';
+import type { ProjectTeamRights } from '../../src/core/contracts/entities';
+import {
+  everyTypeWritable, hasItemRight, itemReadOnlyReason, itemRightNote, ownerNote, ownsProject, projectReadOnlyReason, projectWritable, readOnlyNote, teamRightNote, typesWritable,
+} from '../../src/core/domain/project-writable';
+import { TAB_RUBRIC, teamTabNote } from '../../src/core/domain/team-tabs';
+import { simpleMethod as def } from '../../src/core/methods/builtin';
+import { TEAM_RUBRICS, type TeamProfileCells } from '../../src/core/team/profiles';
+
+const rights = (cells: TeamProfileCells, owner = false): ProjectTeamRights => ({ owner, rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, cells[r] ?? 'read'])) as ProjectTeamRights['rights'] });
+const project = (cells?: TeamProfileCells, owner = false) => ({ status: 'active' as const, ...(cells ? { teamRights: rights(cells, owner) } : {}) });
+
+describe('projet non partagé', () => {
+  it('rien ne change', () => {
+    const p = project();
+    expect([projectWritable(p, 'budget', 'delete'), ownsProject(p), everyTypeWritable(p), typesWritable(p, def, [])]).toEqual([true, true, true, true]);
+    expect([teamRightNote(p, 'budget'), ownerNote(p), itemReadOnlyReason(p, def, 'action'), teamTabNote(p, def, 'tab:finance')]).toEqual([null, null, null, null]);
+  });
+});
+
+describe('projet partagé', () => {
+  const tasks = project({ taches: 'edit' });
+  it('offre les gestes de la rubrique ouverte, et dit ce qui manque ailleurs', () => {
+    expect([projectWritable(tasks), projectWritable(tasks, 'taches'), projectWritable(tasks, 'taches', 'delete'), projectWritable(tasks, 'budget')]).toEqual([true, true, false, false]);
+    expect(teamRightNote(tasks, 'budget')).toMatch(/Modification.*Budget/);
+    expect(itemReadOnlyReason(tasks, def, 'action')).toBeNull();
+    expect(itemReadOnlyReason(tasks, def, 'risque')).toMatch(/Risques/);
+    expect(itemRightNote(tasks, def, 'action', 'delete')).toMatch(/Suppression/);
+  });
+  it('un type que la méthode ne connaît plus demande toutes les rubriques, comme le jugement des lots', () => {
+    expect(hasItemRight(tasks, def, 'disparu')).toBe(false);
+    expect(hasItemRight(project(Object.fromEntries(TEAM_RUBRICS.map((r) => [r, 'edit']))), def, 'disparu')).toBe(true);
+  });
+  it('un écran à plusieurs types reste offert dès qu’un type se modifie', () => {
+    expect(typesWritable(tasks, def, ['risque', 'action'])).toBe(true);
+    expect(typesWritable(tasks, def, ['risque'])).toBe(false);
+  });
+  it('la Lecture partout se dit une fois, pour tout le projet', () => {
+    const reader = project({});
+    expect(projectWritable(reader)).toBe(false);
+    expect(projectReadOnlyReason(reader)).toBe(teamTabNote(reader, def, 'cockpit'));
+    expect(readOnlyNote(reader)).toMatch(/Lecture/);
+  });
+  it('les gestes du projet entier restent à la personne responsable', () => {
+    expect([ownsProject(tasks), ownsProject(project({}, true))]).toEqual([false, true]);
+    expect(ownerNote(tasks)).toMatch(/responsable/);
+    expect(projectWritable(project({}, true), 'budget', 'delete')).toBe(true);
+  });
+  it('un projet clôturé garde sa propre phrase', () => {
+    const closed = { status: 'closed' as const, teamRights: rights({}) };
+    expect(projectReadOnlyReason(closed)).toMatch(/clôturé/);
+    expect(teamTabNote(closed, def, 'tab:finance')).toBeNull();
+  });
+});
+
+describe('phrase en haut d’une rubrique', () => {
+  const tasks = project({ taches: 'edit' });
+  it('ne se montre que là où la personne ne peut que lire', () => {
+    expect(teamTabNote(tasks, def, 'tab:finance')).toMatch(/Budget/);
+    expect(teamTabNote(project({ budget: 'edit' }), def, 'tab:finance')).toBeNull();
+    expect(teamTabNote(tasks, def, 'cockpit')).toBeNull();
+    expect(teamTabNote(tasks, def, 'tab:imports')).toMatch(/Modification/);
+    const kanban = def.views.find((v) => v.typeKeys.includes('action'))!;
+    expect(teamTabNote(tasks, def, `view:${kanban.key}`)).toBeNull();
+    expect(teamTabNote(project({ budget: 'edit' }), def, `view:${kanban.key}`)).toMatch(/Tâches|Modification/);
+  });
+  it('chaque phrase reste courte', () => {
+    for (const tab of [...Object.keys(TAB_RUBRIC), 'tab:imports']) {
+      const note = teamTabNote(project({ autres: 'edit' }), def, tab)!;
+      for (const sentence of note.split(/(?<=[.!?])\s+/)) expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(25);
+    }
+  });
+});

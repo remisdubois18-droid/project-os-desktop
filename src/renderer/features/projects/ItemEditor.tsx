@@ -247,6 +247,7 @@ export function ItemEditor({
   onOpenItem,
   onShowDecisions,
   readOnly = null,
+  deleteNote = null,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -264,6 +265,8 @@ export function ItemEditor({
    * La partie locale reste l'autorité (elle refuse toute écriture) ; l'écran ne fait plus croire le contraire.
    */
   readOnly?: string | null;
+  /** Pourquoi la suppression est grisée dans un projet partagé (D-535). */
+  deleteNote?: string | null;
 }) {
   const toast = useToast();
   // Navigation facultative (fiche rendue seule dans les essais) : sans elle, pas de lien « Voir les éléments supprimés ».
@@ -674,7 +677,7 @@ export function ItemEditor({
       footer={
         <>
           {item && !item.deletedAt && !readOnly && (
-            <Button variant="danger" onClick={() => void remove()} className="footer-left">
+            <Button variant="danger" onClick={() => void remove()} className="footer-left" disabled={deleteNote !== null} title={deleteNote ?? undefined}>
               Supprimer
             </Button>
           )}
@@ -901,13 +904,13 @@ export function ItemEditor({
             {/* Relecture du 21/12 : parent et sous-éléments restent visibles (une information, pas un geste rare). */}
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
-            {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
+            {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} />}
           </div>
         )}
         </div>
         {item && (
           <aside className="editor-side" aria-label="Commentaires et historique">
-            <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
+            <CardComments itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} />
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
               <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
             </fieldset>

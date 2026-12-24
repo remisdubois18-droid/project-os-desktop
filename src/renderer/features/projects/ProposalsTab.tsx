@@ -18,7 +18,7 @@ import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../compo
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { PROPOSAL_SOURCE_LABELS } from './history-text';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { itemWritable } from '../../../core/domain/project-writable';
 import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 import { askProposalReason, isAskProposal } from '../../../core/providers/ask-proposals';
 
@@ -154,7 +154,7 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
   const header = readAssistantHeader(p);
   const toConfirm = header?.confirm ? `${CONFIRM_REASON_LABELS[header.confirm]}${header.keptDate ? `, date retenue « ${header.keptDate} »` : ''}` : null;
   const [confirming, setConfirming] = useState(false);
-  const editable = projectWritable(ctx.project);
+  const editable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
   const noteRequired = !!check?.commentRequired;
   const blocked = check && !check.allowed ? check.reasons : [];
   return (

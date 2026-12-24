@@ -22,11 +22,11 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
-import type { Item, Link, MilestoneDecision } from '../../../core/contracts/entities';
+import type { Item, Link, MilestoneDecision, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
-import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
+import { itemRightNote, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
@@ -509,8 +509,8 @@ export function RecetteView(p: {
 }) {
   const { ctx, def, config, overview } = p;
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
-  const writable = projectWritable(ctx.project);
-  const note = readOnlyNote(ctx.project);
+  const writable = qualityWritable(ctx.project, def, config);
+  const note = readOnlyNote(ctx.project) ?? qualityNote(ctx.project, def, config);
   // Audit de simplicité (S3, « rien de vide ») : un bloc sans rien à montrer n'est pas affiché ; une recette encore vide tient en une
   // phrase, au-dessus de « Préparer une campagne ».
   const rc = overview.reserveCounts;
@@ -588,11 +588,17 @@ export function RecetteView(p: {
   );
 }
 
+/** Droits sur les types d'éléments de la recette, dans un projet partagé (D-535). */
+const qualityTypes = (config: QualityConfig | null): string[] => Object.values(config ?? {}).flatMap((role) => (role ? [role.typeKey] : []));
+const qualityWritable = (project: Project, def: MethodDefinition, config: QualityConfig | null): boolean => typesWritable(project, def, qualityTypes(config));
+const qualityNote = (project: Project, def: MethodDefinition, config: QualityConfig | null): string | null =>
+  project.status !== 'active' || qualityWritable(project, def, config) ? null : itemRightNote(project, def, qualityTypes(config)[0] ?? '');
+
 export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const config = resolveQualityConfig(def).config;
   const projectId = ctx.project.id;
-  const writable = projectWritable(ctx.project);
+  const writable = qualityWritable(ctx.project, def, config);
   const concerns = (n: { projectId?: string | null }[]) => n.some((x) => x.projectId === projectId);
   const links = useQuery(() => call('links.list', { projectId }), [projectId], concerns);
   const hasPhases = (def.phases?.length ?? 0) > 0;

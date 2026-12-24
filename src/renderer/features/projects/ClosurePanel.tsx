@@ -16,7 +16,7 @@ import { ApprovalNote, CheckList, DECISION_LABELS, DecisionDialog, DecisionHisto
 import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
-import { readOnlyNote } from '../../../core/domain/project-writable';
+import { ownerNote, readOnlyNote } from '../../../core/domain/project-writable';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { decisionWhy } from './decision-why';
 import { closureRemaining, closureRemainingLines } from '../../../core/domain/closure-remaining';
@@ -194,6 +194,9 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
     }
   };
 
+  // Projet partagé (D-535) : clôturer, rouvrir et archiver sont réservés à la personne responsable.
+  const notMine = ownerNote(project);
+
   return (
     <section className="card closure-panel" aria-labelledby="closure-title">
       <h2 id="closure-title">
@@ -219,13 +222,13 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
           <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(++opened.current)} />
           <p>
             {/* S2 (audit de simplicité) : le bouton bleu de la fiche est « Enregistrer la fiche » ; clôturer est un geste rare. */}
-            <Button disabled={kinds.length === 0} onClick={() => setClosing(true)}>
+            <Button disabled={kinds.length === 0 || notMine !== null} onClick={() => setClosing(true)}>
               Clôturer le projet…
             </Button>
-            {kinds.length === 0 && (
+            {(notMine ?? (kinds.length === 0 ? CLOSE_BLOCKED_NOTE : null)) && (
               <span className="small muted" data-closure="blocked">
                 {' '}
-                {CLOSE_BLOCKED_NOTE}
+                {notMine ?? CLOSE_BLOCKED_NOTE}
               </span>
             )}
           </p>
@@ -233,13 +236,15 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       )}
       {project.status === 'closed' && (
         <p className="closure-actions">
-          <Button onClick={() => setReopening(true)}>Rouvrir le projet…</Button>
-          <Button onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
+          <Button disabled={notMine !== null} onClick={() => setReopening(true)}>Rouvrir le projet…</Button>
+          <Button disabled={notMine !== null} onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
+          {notMine && <span className="small muted"> {notMine}</span>}
         </p>
       )}
       {project.status === 'archived' && (
         <p>
-          <Button onClick={() => void act(() => call('projects.unarchive', { id: project.id, rev: project.rev }), 'Projet sorti des archives')}>Sortir des archives</Button>
+          <Button disabled={notMine !== null} onClick={() => void act(() => call('projects.unarchive', { id: project.id, rev: project.rev }), 'Projet sorti des archives')}>Sortir des archives</Button>
+          {notMine && <span className="small muted"> {notMine}</span>}
         </p>
       )}
       <h3>Décisions de clôture</h3>

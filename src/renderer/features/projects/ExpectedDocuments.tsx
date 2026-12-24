@@ -240,7 +240,7 @@ export function ExpectedDocuments({ ctx, phaseKey }: { ctx: ProjectContext; phas
     const version = s.evidence.proof?.version ?? read.current;
     return version === null ? null : sectionsToWriteText(read.counts.get(version), version);
   };
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'documents');
 
   const create = async (s: DeliverableStatus) => {
     const d = s.obligation.deliverable;

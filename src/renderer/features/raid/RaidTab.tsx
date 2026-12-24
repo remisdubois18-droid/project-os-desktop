@@ -17,7 +17,7 @@ import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { itemWritable, projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
 import { loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
@@ -281,7 +281,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <h2 id={`raid-${s.key}-title`}>
               {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
             </h2>
-            {writable && createTypes[s.key]?.map((t) => (
+            {writable && createTypes[s.key]?.filter((t) => itemWritable(ctx.project, def, t.key)).map((t) => (
               <Button key={t.key} size="sm" onClick={() => ctx.createItem(t.key)}>
                 Nouvel élément : {t.label}
               </Button>
@@ -325,7 +325,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} ctx={ctx} />
             </>
           )}
-          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={writable} />}
+          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={projectWritable(ctx.project, 'risques')} />}
         </section>
         {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} />}
         </Fragment>

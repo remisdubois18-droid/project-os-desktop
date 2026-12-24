@@ -12,7 +12,7 @@ import { toApiError } from '../../../api/client';
 import { Sign } from '../../../components/icons';
 import { Button, Modal, formatDateTime } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
-import { useProjectActive } from '../CardComments';
+import { useProjectWrite } from '../CardComments';
 import {
   ARCHIVE_BUTTON,
   ARCHIVE_HELP,
@@ -287,13 +287,13 @@ export function ArchivePanel({ cards, archivedColumns = [], allColumns, onRestor
  * supprimée.
  */
 export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, copy, onArchived }: { item: Item; kanbanViewKey: string | null; inKanban: boolean; projectId: string; copy: boolean; onArchived: () => void }) {
-  const active = useProjectActive(projectId);
-  const archive = useArchiveState({ projectId, viewKey: kanbanViewKey ?? undefined, readOnly: !active || !!item.deletedAt || !inKanban, copy, skip: kanbanViewKey === null });
+  const write = useProjectWrite(projectId, item.typeKey, 'delete');
+  const archive = useArchiveState({ projectId, viewKey: kanbanViewKey ?? undefined, readOnly: !write.active || write.note !== null || !!item.deletedAt || !inKanban, copy, skip: kanbanViewKey === null });
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   if (!inKanban || kanbanViewKey === null || item.deletedAt || !archive.ready || archive.failed) return null;
   const isArchived = archive.archivedCards.has(item.id);
-  if (!archive.canWrite && !isArchived) return null;
+  if (!archive.canWrite && !isArchived) return write.active && write.note ? <p className="small muted" data-testid="item-archive-refused">{write.note}</p> : null;
   const run = async (fn: () => Promise<void>, failed: (m: string) => string, done: (() => void) | null) => {
     setBusy(true);
     try {

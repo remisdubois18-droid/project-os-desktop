@@ -78,3 +78,18 @@ export function projectReadOnlyReason(project: WritableInput, rubric?: TeamRubri
   if (project.status === 'archived') return 'Ce projet est archivé : il est consultable mais plus modifiable. Sortez-le des archives puis rouvrez-le depuis sa « Fiche projet » pour le modifier.';
   return 'Ce projet est en lecture : il est consultable mais plus modifiable.';
 }
+
+type DefTypes = Pick<MethodDefinition, 'objectTypes'>;
+
+/** Gestes d'écriture offerts sur un élément de ce type. */
+export const itemWritable = (project: WritableInput, def: DefTypes, typeKey: string, right: TeamCellRight = 'edit'): boolean => projectWritable(project) && hasItemRight(project, def, typeKey, right);
+
+/** Un écran qui mêle plusieurs types : offert dès que la personne peut en modifier un ; un geste sur un autre type est refusé avec sa raison. */
+export const typesWritable = (project: WritableInput, def: DefTypes, typeKeys: Iterable<string>, right: TeamCellRight = 'edit'): boolean =>
+  projectWritable(project) && (project.teamRights === undefined || [...typeKeys].some((key) => hasItemRight(project, def, key, right)));
+
+/** Un geste qui peut toucher n'importe quel élément (import, planning entier). */
+export const everyTypeWritable = (project: WritableInput): boolean => projectWritable(project) && ELEMENT_RUBRICS.every((r) => hasTeamRight(project, r));
+
+/** Pourquoi la fiche d'un élément s'ouvre en consultation ; `null` : elle se modifie. */
+export const itemReadOnlyReason = (project: WritableInput, def: DefTypes, typeKey: string): string | null => projectReadOnlyReason(project) ?? itemRightNote(project, def, typeKey);

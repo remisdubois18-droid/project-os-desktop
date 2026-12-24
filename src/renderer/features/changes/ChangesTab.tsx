@@ -165,7 +165,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const money = (n: number) => moneyIn(n, currency);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'decisions');
   const linksFailed = readFailed(links);
   // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
   // demande. Le suivi du budget reste montré dès qu'il existe une ligne budgétaire (écart au budget initial).

@@ -8,7 +8,7 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import { findWorkflow } from '../../../core/domain/method-model';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { typesWritable } from '../../../core/domain/project-writable';
 import { computeStakeholderRegister, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
 import { plural } from '../../components/text';
 import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
@@ -198,7 +198,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   }
   const type = def.objectTypes.find((t) => t.key === cfg.typeKey)!;
   const personField = cfg.personField ? type.fields.find((f) => f.key === cfg.personField) : undefined;
-  const writable = projectWritable(ctx.project);
+  const writable = typesWritable(ctx.project, ctx.method.definition, [cfg.typeKey]);
 
   const tabs: { key: SubTab; label: string }[] = [
     { key: 'registre', label: 'Registre et carte' },
