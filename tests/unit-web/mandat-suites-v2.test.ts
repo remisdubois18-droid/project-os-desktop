@@ -50,7 +50,7 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const tab = await import('../../src/renderer/features/finance/WorkloadTab');
 const { watchDue, watchMeta } = await import('../../src/renderer/features/my-work/data');
-const { closesToMyWork, myWorkReturnOf } = await import('../../src/renderer/features/projects/ProjectPage');
+const { closesToMyWork, myWorkReturnOf, returnRoute } = await import('../../src/renderer/features/projects/ProjectPage');
 
 const ctx = { project: { id: 'p1', name: 'Travaux', status: 'active', rev: 3, fields: {}, methodKey: 'builtin.phases', methodVersion: '1.0.0' }, method: { definition: phasesMethod }, items: [], openItem: () => undefined, showTab: () => undefined } as never;
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
@@ -200,6 +200,13 @@ describe('suites-v2 — retour à « Mon travail » à la fermeture de la fiche 
     // @ts-expect-error — aucun autre écran de retour n'est permis.
     const other: Route = { kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'projects' };
     expect(other).toBeDefined();
+  });
+
+  it('une fiche ouverte depuis « À vérifier » ramène à cet onglet de la page Équipe', () => {
+    const route: Route = { kind: 'project', projectId: 'p1', itemId: 'i1', returnTo: 'team-review' };
+    expect(myWorkReturnOf(route, 'p1')).toBe('i1');
+    expect(returnRoute(route)).toEqual({ kind: 'section', key: 'team', anchor: 'a-verifier' });
+    expect(returnRoute({ ...route, returnTo: 'my-work' })).toEqual({ kind: 'my-work' });
   });
 
   it('règle pure `myWorkReturnOf` : l’élément de la route seulement si elle vient de « Mon travail », pour ce projet, avec un élément', () => {
