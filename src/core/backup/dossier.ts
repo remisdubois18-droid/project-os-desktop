@@ -134,15 +134,17 @@ export function isDossierEntryName(name: string): boolean {
  * - `altered-copied` : même taille mais autre empreinte, vue à l'écriture : copiée, ne vaut pas preuve ;
  * - `altered` : autre taille que la version enregistrée : non copiée ;
  * - `missing` : introuvable : non copiée ;
+ * - `awaited` : son fichier n'est pas arrivé de l'équipe (D-538), il n'est donc pas perdu ici : non copiée ;
  * - `unverified` : lecture impossible (accès refusé, dossier injoignable) ou lien en chemin, jamais suivi : non copiée.
  */
-export type DossierPieceState = 'copied' | 'altered-copied' | 'altered' | 'missing' | 'unverified';
+export type DossierPieceState = 'copied' | 'altered-copied' | 'altered' | 'missing' | 'awaited' | 'unverified';
 
 export const PIECE_STATE_LABELS: Readonly<Record<DossierPieceState, string>> = {
   copied: 'conforme, empreinte vérifiée',
   'altered-copied': 'autre contenu que la version enregistrée, ne vaut pas preuve',
   altered: 'autre contenu, non copiée',
   missing: 'introuvable, non copiée',
+  awaited: 'pas arrivée sur cet ordinateur, non copiée',
   unverified: 'non vérifiée, non copiée',
 };
 
