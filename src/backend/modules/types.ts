@@ -13,6 +13,7 @@ import type { BackendApp } from '../app/backend-app';
 import type { SecretStore } from '../app/secrets';
 import type { MediaGate } from '../app/media-gate';
 import type { PrintPort } from '../app/print-gate';
+import type { FileProblem } from '../workspace/integrity';
 import type { WorkspaceSession } from '../workspace/session';
 import type { DecisionEntry } from '../../core/decisions';
 import type { TrashEntry, TrashKind } from '../../core/trash';
@@ -33,6 +34,8 @@ export interface BeforeMigrateInput {
   /** Identifiants des migrations qui vont être appliquées. */
   pending: string[];
   appVersion: string;
+  /** Fichiers conservés absents ou modifiés, laissés de côté à la demande de la personne (D-619) : la sauvegarde ne les exige pas. */
+  leftOut?: readonly FileProblem[];
   /** Progression à afficher pendant l'ouverture (EC-25) ; facultatif pour le crochet. */
   progress?: (step: BeforeMigrateStep) => void;
   /** Annulation demandée par l'utilisateur : un crochet asynchrone s'arrête et lève `CANCELLED` (EC-25). */

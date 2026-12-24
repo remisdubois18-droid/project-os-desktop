@@ -302,6 +302,11 @@ export const coreParams = {
      */
     withoutMissingDocuments: z.boolean().optional(),
     /**
+     * D-619 : mettre à jour l'espace alors que ce nombre de fichiers conservés manque ou a changé (réponse au refus
+     * `damaged_before_update`, qui le donne). S'il y en a plus entre-temps, l'ouverture est de nouveau refusée et les nomme.
+     */
+    updateWithoutFiles: z.number().int().positive().optional(),
+    /**
      * Accord pour protéger un espace antérieur au chiffrement (SEC-N02, réponse à `WORKSPACE_NOT_PROTECTED`) : mot de passe
      * choisi pour lui (12 caractères au moins, pas un mot de passe courant). Sa base est alors chiffrée, une fois, et le journal le dit.
      */
@@ -341,6 +346,7 @@ export const coreParams = {
     takeOverLock: z.strictObject({ host: z.string().min(1).max(255), since: z.string().min(1).max(64) }).optional(),
     documentsFolderPath: z.string().min(1).max(1024).optional(),
     withoutMissingDocuments: z.boolean().optional(),
+    updateWithoutFiles: z.number().int().positive().optional(),
   }),
   /** Nouveau mot de passe d'un espace que sa feuille vient d'ouvrir ; refusé dans tout autre cas. */
   'workspace.recoverySetPassword': z.strictObject({ password: workspacePassword }),
