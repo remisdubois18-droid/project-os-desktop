@@ -1,22 +1,11 @@
 @layer ecrans {
 /* Éditeur du tableau blanc (chantier TABLEAU-BLANC, TB-5). Complète la feuille de l'écran des schémas (`diagrams.css`) ;
    couleurs par les jetons existants du produit, aucune couleur écrite en dur, aucun jeton nouveau, aucune adresse. */
-.whiteboard-tools {
-  gap: 8px 16px;
-}
-.whiteboard-tools__group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.whiteboard-tools .btn[aria-pressed='true'] {
-  background: var(--primary-soft);
-  border-color: var(--focus);
-  font-weight: var(--weight-strong);
-}
+/* Réglages du crayon : sous la barre d'outils, seulement quand il est pris. */
+.whiteboard-pen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0; }
+.whiteboard-pen select { width: auto; min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+.whiteboard-pen > p { flex-basis: 100%; margin: 0; }
 .whiteboard-arrange { flex-wrap: wrap; }
-.whiteboard-tools__group select { width: auto; min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
 [data-plan-at] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .whiteboard-timer { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .whiteboard-votes { margin: 0 0 8px; padding-left: 20px; }
@@ -26,8 +15,4 @@
   padding-left: 14px;
   font-weight: var(--weight-normal);
 }
-}
-/* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
-@layer apparence {
-.whiteboard-tools .btn[aria-pressed='true'] { border-color: var(--focus); font-weight: var(--weight-strong); }
 }

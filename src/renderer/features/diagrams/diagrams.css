@@ -5,7 +5,13 @@
   margin: 12px 0 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+}
+/* Une ligne par schéma, séparée par un filet. */
+.diagrams-list > li {
+  border-top: 1px solid var(--border);
+}
+.diagrams-list > li:last-child {
+  border-bottom: 1px solid var(--border);
 }
 .diagrams-row {
   display: flex;
@@ -14,9 +20,8 @@
   gap: 8px 16px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 0;
+  background: none;
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -26,7 +31,9 @@
   background: var(--surface-2);
 }
 .diagrams-row-title {
-  font-weight: var(--weight-strong);
+  flex: 1;
+  min-width: 200px;
+  font-weight: var(--weight-medium);
 }
 .diagrams-toolbar {
   display: flex;
@@ -35,17 +42,44 @@
   gap: 8px;
   margin: 8px 0;
 }
-.diagrams-toolbar-title {
-  margin: 0 8px 0 0;
-  font-size: var(--size-lead);
+/* Le nom et la version se serrent à gauche : les gestes restent sur une ligne. */
+.diagrams-toolbar-name {
+  flex: 1 1 240px;
+  min-width: 0;
 }
-.diagrams-toolbar-spacer {
-  flex: 1;
+.diagrams-toolbar-title {
+  margin: 0;
+  font-size: var(--size-lead);
+  overflow-wrap: anywhere;
+}
+/* Barre d'outils du dessin : une seule bande claire, les groupes séparés par un trait. */
+.diagrams-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.diagrams-tools__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+.diagrams-tools__group + .diagrams-tools__group {
+  margin-left: -4px;
+  border-left: 0;
 }
 .diagrams-editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
   align-items: start;
 }
 @media (max-width: 1100px) {
@@ -53,15 +87,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* À droite du dessin, seul cadré : des parties séparées par un filet. */
 .diagrams-side {
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
-.diagrams-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  padding: 10px 12px;
+.diagrams-panel + .diagrams-panel {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.diagrams-panel > .diagrams-row-inline,
+.diagrams-panel > details {
+  margin-top: 8px;
 }
 .diagrams-panel h3 {
   margin: 0 0 6px;
@@ -69,11 +106,10 @@
 }
 .diagrams-plan {
   list-style: none;
-  margin: 0;
+  margin: 0 -6px;
   padding: 2px;
   max-height: 260px;
   overflow: auto;
-  border: 1px solid var(--border);
   border-radius: 6px;
 }
 .diagrams-plan:focus-visible {
@@ -132,4 +168,21 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+}
+@layer apparence {
+/* Mêmes boutons de barre que les autres écrans : sans bord, sur fond clair. */
+.diagrams-toolbar .btn-secondary:not(:disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+.diagrams-toolbar .btn-secondary:not(:disabled):hover { background: var(--sidebar-active); }
+.diagrams-tools .btn { padding-inline: 8px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); }
+.diagrams-tools .btn:not(:disabled):hover { background: var(--border); color: var(--text); }
+/* L'outil pris se voit au fond, au trait et au gras. */
+.diagrams-tools .btn[aria-pressed='true'] { border-color: var(--focus); background: var(--primary-soft); color: var(--text); font-weight: var(--weight-strong); }
+/* Un titre qui suit un bloc, dans le panneau de droite : de l'air au-dessus, pas de trait. */
+.diagrams-panel > * + h3 { margin-top: var(--space-4); }
+/* « Nouveau schéma » : le nom de chaque sorte, son explication dessous ; pas de cadre autour de la liste. */
+.diagrams-kinds { display: grid; gap: var(--space-2); padding: 0; border: 0; }
+.diagrams-kinds > legend { padding: 0; margin-bottom: var(--space-2); }
+.diagrams-kind { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 var(--space-2); margin: 0; font-weight: var(--weight-medium); }
+.diagrams-kind-hint { display: block; font-weight: var(--weight-normal); }
+.diagrams-kind-hint::first-letter { text-transform: uppercase; }
 }
