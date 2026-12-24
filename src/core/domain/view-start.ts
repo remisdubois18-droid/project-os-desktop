@@ -4,15 +4,17 @@
  * peut toujours tout montrer, trier et regrouper autrement, et son choix passe devant.
  */
 import type { FieldValue, Item } from '../contracts/entities';
-import type { Condition, FieldDef, MethodDefinition, ViewDef, WorkflowStateDef } from '../contracts/method';
+import type { Condition, FieldDef, MethodDefinition, ViewDef, ViewPeriod, WorkflowStateDef } from '../contracts/method';
 import { axisChoices, knownAxis } from './board-axes';
 import { DEFAULT_DISPLAY, type BoardDisplay } from './board-display';
 import { conditionFields, evaluateCondition } from './conditions';
+import { addDays, isIsoDate } from './dates';
 import { normalizeFieldValue } from './fields';
 import { dependentIssues } from './field-rules';
 import { availableColumns, groupChoices, type GroupChoice } from './list-display';
 import { findState, findType, findWorkflow } from './method-model';
 import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from './view-table';
+import { describeCondition } from '../studio/condition-builder';
 
 /** Champs des types de la vue, une fois par clé. */
 export function viewFields(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): FieldDef[] {
@@ -21,6 +23,9 @@ export function viewFields(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'
   return [...out.values()];
 }
 
+/** Dates des types de la vue, sur lesquelles une période peut porter. */
+export const periodFields = (def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): FieldDef[] => viewFields(def, view).filter((f) => f.type === 'date');
+
 /** Statuts des types de la vue, une fois par clé. */
 export function viewStates(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): WorkflowStateDef[] {
   const out = new Map<string, WorkflowStateDef>();
@@ -28,15 +33,71 @@ export function viewStates(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'
   return [...out.values()];
 }
 
-/** L'élément remplit-il la condition de la vue ? Une vue sans condition montre tout. */
-export function viewShows(def: MethodDefinition, view: { showWhen?: Condition | undefined }, item: Pick<Item, 'typeKey' | 'title' | 'state' | 'fields'>): boolean {
+/** Ce que la méthode choisit de montrer dans une vue : une condition, une période, ou les deux. */
+export interface ViewScope {
+  showWhen?: Condition | undefined;
+  showPeriod?: ViewPeriod | undefined;
+}
+
+/** Une date (« AAAA-MM-JJ ») est-elle dans la période, vue ce jour-là ? Sans date : non. */
+export function inPeriod(period: ViewPeriod, value: unknown, today: string): boolean {
+  if (!isIsoDate(value)) return false;
+  switch (period.when) {
+    case 'past':
+      return value < today;
+    case 'today':
+      return value === today;
+    case 'next':
+      return value >= today && value <= addDays(today, period.days);
+    case 'until':
+      return value <= addDays(today, period.days);
+    case 'last':
+      return value <= today && value >= addDays(today, -period.days);
+  }
+}
+
+const inDays = (n: number): string => (n === 1 ? 'd’ici demain' : `dans les ${n} prochains jours`);
+
+/** La période en mots, avec le nom du champ : « Échéance dans les 30 prochains jours ». */
+export function periodWords(period: ViewPeriod, label: string): string {
+  switch (period.when) {
+    case 'past':
+      return `${label} avant aujourd’hui`;
+    case 'today':
+      return `${label} aujourd’hui`;
+    case 'next':
+      return `${label} ${inDays(period.days)}`;
+    case 'until':
+      return `${label} déjà passée ou ${inDays(period.days)}`;
+    case 'last':
+      return `${label} ${period.days === 1 ? 'hier ou aujourd’hui' : `dans les ${period.days} derniers jours`}`;
+  }
+}
+
+/** Tout ce que la vue demande, en mots ; vide : elle montre tout. */
+export function scopeWords(def: MethodDefinition, view: ViewScope & Pick<ViewDef, 'typeKeys'>): string {
+  const fields = viewFields(def, view);
+  const stateLabels = Object.fromEntries(viewStates(def, view).map((s) => [s.key, s.label]));
+  const { showWhen, showPeriod } = view;
+  return [
+    ...(showWhen ? [describeCondition(showWhen, { fields, stateLabels })] : []),
+    ...(showPeriod ? [periodWords(showPeriod, fields.find((f) => f.key === showPeriod.field)?.label ?? showPeriod.field)] : []),
+  ].join(', et ');
+}
+
+/** L'élément est-il de ceux que la vue montre, ce jour-là ? Une vue sans condition ni période montre tout. */
+export function viewShows(def: MethodDefinition, view: ViewScope, item: Pick<Item, 'typeKey' | 'title' | 'state' | 'fields'>, today: string): boolean {
+  if (view.showPeriod && !inPeriod(view.showPeriod, item.fields[view.showPeriod.field], today)) return false;
   if (!view.showWhen) return true;
   const category = findState(findWorkflow(def, item.typeKey), item.state)?.category ?? null;
   return evaluateCondition(view.showWhen, { title: item.title, state: item.state, fields: item.fields, category }).ok;
 }
 
-/** La condition lit-elle le statut ? Une copie partielle ne le porte pas : la condition n'y est pas appliquée. */
-export const readsState = (c: Condition): boolean => conditionFields(c).includes('state');
+/** La condition lit-elle le statut ? */
+const readsState = (c: Condition): boolean => conditionFields(c).includes('state');
+
+/** Ce que la vue applique ici ; une copie partielle ne porte pas les statuts : une condition sur le statut y cacherait tout. */
+export const scopeFor = (view: ViewScope, partialCopy: boolean): ViewScope => ({ showWhen: view.showWhen && !(partialCopy && readsState(view.showWhen)) ? view.showWhen : undefined, showPeriod: view.showPeriod });
 
 /** Regroupements que la méthode peut choisir : ceux de l'écran, sans l'étiquette, qui appartient au projet. Vide : ce genre de vue ne se regroupe pas. */
 export function startGroups(def: MethodDefinition, view: ViewDef): GroupChoice[] {
@@ -88,11 +149,14 @@ function accepts(f: FieldDef, value: string | number | boolean): boolean {
 }
 
 /** Valeurs qu'un élément créé depuis la vue reçoit pour y rester (« Criticité = Forte ») ; le statut se gagne, il n'est jamais posé. */
-export function startFields(def: MethodDefinition, view: ViewDef, typeKey: string): Record<string, FieldValue> {
-  if (!view.showWhen || !view.typeKeys.includes(typeKey)) return {};
+export function startFields(def: MethodDefinition, view: ViewDef, typeKey: string, today: string): Record<string, FieldValue> {
+  const { showWhen, showPeriod } = view;
+  if ((!showWhen && !showPeriod) || !view.typeKeys.includes(typeKey)) return {};
   const fields = findType(def, typeKey)?.fields ?? [];
   const out: Record<string, FieldValue> = {};
-  for (const { field, value } of wanted(view.showWhen)) {
+  // Seule la période « Aujourd'hui » dit une date ; dans une période plus longue, la personne choisit la sienne.
+  const dated = showPeriod?.when === 'today' ? [{ field: showPeriod.field, value: today }] : [];
+  for (const { field, value } of [...(showWhen ? wanted(showWhen) : []), ...dated]) {
     const f = fields.find((x) => x.key === field);
     if (!f || !accepts(f, value)) continue;
     out[field] = f.type === 'multienum' ? [...(Array.isArray(out[field]) ? out[field] : []), String(value)] : value;
@@ -108,9 +172,10 @@ export function startFields(def: MethodDefinition, view: ViewDef, typeKey: strin
 
 /** Réglages de départ sans ce que la vue ne propose plus (champ retiré, genre ou types changés) ; la condition, elle, reste à corriger. */
 export function withoutLostStart(def: MethodDefinition, view: ViewDef): ViewDef {
-  const { sort, groupBy, hideClosed, ...rest } = view;
+  const { sort, groupBy, hideClosed, showPeriod, ...rest } = view;
   return {
     ...rest,
+    ...(showPeriod && periodFields(def, view).some((f) => f.key === showPeriod.field) ? { showPeriod } : {}),
     ...(sort && startSorts(def, view).includes(sort.key) ? { sort } : {}),
     ...(groupBy && startGroups(def, view).some((g) => g.key === groupBy) ? { groupBy } : {}),
     ...(hideClosed && view.kind === 'list' ? { hideClosed } : {}),

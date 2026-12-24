@@ -65,7 +65,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
         links.set(kind, new Set(ids));
       }
       const ids = [...links.get(kind)!];
-      out.set(sec.key, ids.length ? this.s.items.list({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey], includeDeleted }) : []);
+      out.set(sec.key, ids.length ? this.s.items.listReadable({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey], includeDeleted }) : []);
     }
     return out;
   }

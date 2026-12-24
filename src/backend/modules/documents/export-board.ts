@@ -44,6 +44,7 @@ export async function exportBoard(ctx: ModuleContext, p: ApiParams<'documents.ex
   const def = withProjectBoards(detail.method.definition, detail.boards);
   const view = def.views.find((v) => v.key === p.viewKey);
   if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
+  session.items.requireWhole(p.projectId);
   const listed = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });
   const readable = new Map(listed.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
 

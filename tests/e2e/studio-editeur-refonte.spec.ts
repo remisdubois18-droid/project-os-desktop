@@ -121,7 +121,7 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
   // Types d'éléments : quatre volets ; les champs sont repliés en lignes, un seul s'ouvre à la fois.
   await parties.getByRole('tab', { name: 'Types d’éléments', exact: true }).click();
   const volets = page.getByRole('tablist', { name: /^Parties du type/ });
-  await expect(volets.getByRole('tab')).toHaveText([/^Champs \(\d+\)$/, 'Identité et usages', 'Formulaire', /^Contrôles de cohérence/]);
+  await expect(volets.getByRole('tab')).toHaveText([/^Champs \(\d+\)$/, 'Identité et usages', 'Formulaire', /^Contrôles de cohérence/, /^Totaux/]);
   const champs = page.locator('.studio-fields fieldset.studio-field');
   expect(await champs.count()).toBeGreaterThan(1);
   await expect(page.locator('.studio-fields fieldset.studio-field.open')).toHaveCount(0);
@@ -132,7 +132,7 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
   await expect(champs.nth(1).getByLabel('Libellé', { exact: true })).toBeVisible();
   mesures.push(await mesurer(page, 'Types d’éléments › Champs (un champ ouvert)'));
   await shot(page, 'refonte-04-champ-ouvert');
-  for (const volet of ['Identité et usages', 'Formulaire', /^Contrôles de cohérence/]) {
+  for (const volet of ['Identité et usages', 'Formulaire', /^Contrôles de cohérence/, /^Totaux/]) {
     await volets.getByRole('tab', { name: volet }).click();
     mesures.push(await mesurer(page, `Types d’éléments › ${String(volet)}`));
   }

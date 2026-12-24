@@ -1,25 +1,32 @@
 /** Ce qu'un lot reçu a le droit de contenir (D-532), jugé sur lui seul : deux ordinateurs rendent le même verdict. */
-import type { TeamCell, TeamRow, TeamScope } from '../../../../core/contracts/team';
+import { TEAM_LIMITS, type TeamCell, type TeamRow, type TeamScope } from '../../../../core/contracts/team';
 import type { Catalog, ExchangedTable } from './catalog';
 import { projectOf } from './time-scope';
 
 /** `later` : écrit par une version plus récente ; le lot attend la mise à jour de ce poste. `wrong` : à refuser. */
 export type RowsProblem = 'later' | 'wrong';
 
-/** `sameVersion` : l'auteur a exactement les mêmes tables qu'ici ; un nom inconnu ne vient alors pas d'une version plus récente. */
-export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly TeamRow[], sameVersion: boolean): RowsProblem | null {
+export interface Author {
+  /** Il a exactement les mêmes tables qu'ici : un nom inconnu ne vient alors pas d'une version plus récente. */
+  sameVersion: boolean;
+  /** Nombre de lots de cette portée qu'il avait reçus ou écrits. */
+  known: number;
+}
+
+export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly TeamRow[], { sameVersion, known }: Author): RowsProblem | null {
   const unknown: RowsProblem = sameVersion ? 'wrong' : 'later';
+  const highest = Math.min(MAX_NUMBER, NUMBERS + known * NUMBERS_PER_LOT);
   let later = false;
   for (const row of rows) {
     const table = catalog.byName.get(row.table);
-    const problem = table ? rowProblem(table, scope, row, unknown) : unknown;
+    const problem = table ? rowProblem(table, scope, row, unknown, highest) : unknown;
     if (problem === 'wrong') return 'wrong';
     later ||= problem === 'later';
   }
   return later ? 'later' : null;
 }
 
-function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unknown: RowsProblem): RowsProblem | null {
+function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unknown: RowsProblem, highest: number): RowsProblem | null {
   if (table.scope !== scope.kind) return unknown;
   const project = projectOf(scope);
   if (row.key.length !== table.key.length) return 'wrong';
@@ -33,7 +40,7 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
   for (const cell of row.cells) {
     if (!table.columns.includes(cell.column)) return unknown;
     if (row.kind === 'update' && (table.key.includes(cell.column) || cell.column === direct || table.frozen.has(cell.column))) return 'wrong';
-    if (!isFit(table, cell)) return 'wrong';
+    if (!isFit(table, cell, highest)) return 'wrong';
     if (cell.key === undefined) whole.set(cell.column, cell);
   }
   if (row.kind !== 'insert') return null;
@@ -45,10 +52,19 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
   return direct !== null && value(direct) !== project ? 'wrong' : null;
 }
 
-/** Un numéro plus grand n'est pas une saisie : il empêcherait de donner le suivant. */
-const MAX_NUMBER = 899_999_999;
+/** Un nombre plus grand n'est pas une saisie : il empêcherait de donner le numéro ou le rang suivant. */
+const MAX_NUMBER = 4e15;
+/**
+ * Le plus grand nombre permis monte avec les lots que l'auteur connaît, de plus que ce qu'un lot peut faire monter ceux d'ici. Le numéro qui suit le
+ * plus grand qu'on voit est donc toujours permis, et aucun lot n'amène les autres d'un coup au bout de la numérotation.
+ */
+const NUMBERS = 1e15;
+const NUMBERS_PER_LOT = 2 * TEAM_LIMITS.rows;
 
-function isFit(table: ExchangedTable, cell: TeamCell): boolean {
+/** Un partage neuf repart de la borne la plus basse : un nombre au-delà, reçu dans un partage d'avant, y ferait tout refuser. */
+export const hasHugeNumber = (rows: readonly TeamRow[]): boolean => rows.some((r) => r.cells.some((c) => 'value' in c && typeof c.value === 'number' && Math.abs(c.value) > NUMBERS));
+
+function isFit(table: ExchangedTable, cell: TeamCell, highest: number): boolean {
   if ('value' in cell && typeof cell.value === 'string' && isTooDeep(cell.value)) return false;
   if (cell.key !== undefined) return table.split.has(cell.column) && (!('value' in cell) || cell.value === null || (typeof cell.value === 'string' && isJson(cell.value)));
   if (!('value' in cell)) return !table.numeric.has(cell.column);
@@ -56,9 +72,9 @@ function isFit(table: ExchangedTable, cell: TeamCell): boolean {
   // Un numéro d'événement voyage sous l'identifiant de l'événement.
   if (cell.column === table.eventNumber) return typeof cell.value === 'string';
   if (!table.numeric.has(cell.column)) return typeof cell.value === 'string';
-  // Au-delà, la base rend un entier que l'application ne sait pas lire.
-  if (typeof cell.value !== 'number' || Math.abs(cell.value) > Number.MAX_SAFE_INTEGER) return false;
-  return !table.unique.some((u) => u.kind === 'number' && u.number === cell.column) || (Number.isInteger(cell.value) && cell.value >= 0 && cell.value <= MAX_NUMBER);
+  // Numéros, rangs, quantités : au-delà, le suivant serait un entier que l'application ne sait pas lire.
+  if (typeof cell.value !== 'number' || Math.abs(cell.value) > highest) return false;
+  return !table.unique.some((u) => u.kind === 'number' && u.number === cell.column) || (Number.isInteger(cell.value) && cell.value >= 0);
 }
 
 /** Texte long arrivé à part : mêmes règles que dans une case. */

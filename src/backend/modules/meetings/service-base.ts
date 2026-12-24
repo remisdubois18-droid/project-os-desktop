@@ -113,7 +113,7 @@ export abstract class MeetingServiceBase {
     const config = resolveMeetingsConfig(def).config;
     const typeKeys = typesWithTrait(def, 'meeting').map((t) => t.key);
     if (typeKeys.length === 0) return [];
-    const meetings = this.s.items.list({ projectId, typeKeys });
+    const meetings = this.s.items.listReadable({ projectId, typeKeys });
     const count = (sql: string, id: string) => Number(this.s.db.get<{ n: number }>(sql, id)?.n ?? 0);
     return meetings
       .map((item) => {
@@ -142,7 +142,7 @@ export abstract class MeetingServiceBase {
     if (!details?.series_id) return [];
     const ids = this.s.db.all<{ id: string }>('SELECT meeting_id AS id FROM meeting_details WHERE series_id = ? AND project_id = ?', details.series_id, c.project.id).map((r) => r.id);
     return this.s.items
-      .list({ projectId: c.project.id, ids })
+      .listReadable({ projectId: c.project.id, ids })
       .map((i) => ({ i, entry: { id: i.id, ref: i.ref, date: meetingDate(c.def, i), category: stateCategory(c.def, i.typeKey, i.state) } }))
       .sort((a, b) => (a.entry.date ?? '9999').localeCompare(b.entry.date ?? '9999') || a.i.createdAt.localeCompare(b.i.createdAt) || a.i.ref.localeCompare(b.i.ref, 'fr', { numeric: true }))
       .map((x) => x.entry);
@@ -240,7 +240,7 @@ export abstract class MeetingServiceBase {
     const agendaOf = new Map(
       this.s.db.all<{ proposal_id: string; agenda_id: string | null }>('SELECT proposal_id, agenda_id FROM meeting_proposals WHERE meeting_id = ?', c.meeting.id).map((r) => [r.proposal_id, r.agenda_id]),
     );
-    const items = this.s.items.list({ projectId: c.project.id });
+    const items = this.s.items.listReadable({ projectId: c.project.id });
     const pending = this.s.proposals.list({ projectId: c.project.id, status: ['pending'] });
     return all.map((proposal) => ({
       proposal,
@@ -291,7 +291,7 @@ export abstract class MeetingServiceBase {
 
   protected produced(c: MeetingContext): Item[] {
     const ids = new Set(this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind: 'produced_by' }).filter((l) => l.toId === c.meeting.id).map((l) => l.fromId));
-    return ids.size ? this.s.items.list({ projectId: c.project.id, ids: [...ids] }) : [];
+    return ids.size ? this.s.items.listReadable({ projectId: c.project.id, ids: [...ids] }) : [];
   }
 
   protected draft(meetingId: string): MinutesDraft | null {

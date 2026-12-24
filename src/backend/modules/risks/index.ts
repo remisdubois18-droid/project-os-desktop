@@ -21,7 +21,7 @@ function createRisksHandlers(ctx: ModuleContext): Handlers<keyof RisksApi & stri
     'risks.validateConfig': (p) => ({ issues: validateRisksBlock(p.block, p.definition) }),
     'risks.register': (p) => {
       const def = methodOf(p.projectId);
-      const items = ctx.requireSession().items.list({ projectId: p.projectId });
+      const items = ctx.requireSession().items.listReadable({ projectId: p.projectId });
       return computeRiskRegister(def, resolveRisksConfig(def), items, { typeKey: p.typeKey, scope: p.scope });
     },
     'risks.trend': (p) => {
@@ -30,7 +30,7 @@ function createRisksHandlers(ctx: ModuleContext): Handlers<keyof RisksApi & stri
       const { config } = resolveRisksConfig(def);
       if (!config) return [];
       const types = new Set(config.types.map((t) => t.typeKey));
-      const items = s.items.list({ projectId: p.projectId, includeDeleted: true }).filter((i) => types.has(i.typeKey));
+      const items = s.items.listReadable({ projectId: p.projectId, includeDeleted: true }).filter((i) => types.has(i.typeKey));
       if (items.length === 0) return [];
       return computeRiskTrend({
         def,
@@ -64,7 +64,7 @@ export const risksModule: BackendModule = {
   validateMethodBlock: (block, definition) => validateRisksBlock(block, definition),
   // Colonne « Niveau de risque » des vues génériques (EC-09) : règle du registre, sans copie.
   viewColumnValues: (session, project, definition, column) =>
-    column === RISK_LEVEL_COLUMN ? riskLevelCells(definition, session.items.list({ projectId: project.id })) : {},
+    column === RISK_LEVEL_COLUMN ? riskLevelCells(definition, session.items.listReadable({ projectId: project.id })) : {},
   migrations: [],
   createHandlers: createRisksHandlers,
 };

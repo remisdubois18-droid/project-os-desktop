@@ -192,6 +192,18 @@ arrive cochée ; décochez-la si les projets de la copie n’en ont pas besoin. 
 en barre, avec son **unité** et son nombre de **décimales montrées**. Un texte court peut être une **adresse électronique** ou un
 **téléphone** : une saisie qui n’en a pas la forme est refusée. La présentation ne change pas la valeur enregistrée.
 
+### Totaux sur les éléments liés
+
+L’onglet **Totaux** d’un type compte ou additionne les éléments reliés à chaque élément. Exemple : le budget des actions d’un lot.
+
+1. Écrivez le **Nom du nouveau total**, puis **Ajouter le total**.
+2. Choisissez le **Calcul** : nombre d’éléments, somme, moyenne, plus petite ou plus grande valeur, part terminée.
+3. Choisissez les **Éléments comptés**, comment ils sont **reliés**, et le **Champ à lire**.
+4. **Compter seulement certains éléments** ajoute une condition, par exemple un statut.
+
+Le total se met à jour tout seul. Il se lit dans la fiche, et devient une colonne à choisir dans l’onglet **Vues**. Les éléments
+annulés ne comptent pas. Un total ne peut pas servir dans une formule.
+
 ### Champs affichés ou obligatoires dans certains cas
 
 - **Afficher seulement dans certains cas** : le champ n’apparaît que si la condition est vraie (« Domaine est égal à Matériel »).
@@ -378,6 +390,8 @@ Sous **À l’ouverture**, choisissez le point de départ d’une vue :
 
 - **Montrer seulement certains éléments** : par exemple une vue « Risques forts » où la criticité vaut « Forte ». Un élément
   ajouté depuis cette vue reçoit la valeur demandée. Un encart du tableau de bord qui liste la vue suit la même condition.
+- **Montrer seulement une période** : par exemple « Échéance, dans les 30 prochains jours », avec ou sans les retards. La période suit
+  le jour où la vue est ouverte. Elle s’ajoute à la condition. Un élément sans cette date n’y figure pas.
 - **Trier par**, **Regrouper par** et **Masquer les éléments terminés ou annulés**, pour une liste.
 - **Lignes du tableau**, pour un Kanban.
 

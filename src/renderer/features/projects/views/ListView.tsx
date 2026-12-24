@@ -90,16 +90,17 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const saved = useListDisplay(ctx.project.id, view.key);
   const chosen = saved.current?.columns ?? undefined;
   const columns = useMemo(() => viewColumnKeys(def, view, chosen), [def, view, chosen]);
-  // Copie : pas d'appel aux règles des modules — leurs données ne sont pas rendues en copie.
-  const computed = useModuleColumnValues(
-    ctx,
-    copy ? [] : columns.filter((c) => isModuleColumn(c)),
-  );
-  const cells = computed.data;
   // UI-10 : recherche, masquage et tri mémorisés pour la session — la liste filtrée est retrouvée à la
   // fermeture d'une fiche ou au retour sur le projet ; un tri devenu incompatible est remis à zéro et dit.
   const { options, set: setOptions, resetNote } = useViewTableOptions(ctx.project.id, view.key, availableColumns(def, view), startOptions(def, view));
   const { query, hideClosed, sort } = options;
+  // La colonne du tri compte même quand elle n'est pas affichée : sans ses valeurs, l'ordre serait celui des références.
+  // Copie : pas d'appel aux règles des modules — leurs données ne sont pas rendues en copie.
+  const computed = useModuleColumnValues(
+    ctx,
+    copy ? [] : [...columns, sort.key].filter((c) => isModuleColumn(c)),
+  );
+  const cells = computed.data;
   const setQuery = (q: string) => setOptions({ ...options, query: q });
   const setHideClosed = (h: boolean) => setOptions({ ...options, hideClosed: h });
   const toggleSort = (key: string) =>
