@@ -1,17 +1,15 @@
 /** Programme du petit serveur d'équipe (D-541). Mode d'emploi : `docs/guide/SERVEUR-EQUIPE.md`. */
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, realpath, rm } from 'node:fs/promises';
-import { request as askHttp, type IncomingMessage } from 'node:http';
-import { request as askHttps } from 'node:https';
+import { mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { connect, createServer, type Server } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { parseServerAddress, serverAddressText, TEAM_SERVER_FORMAT, TEAM_SERVER_PORT, TEAM_SERVER_VERSION } from '../core/contracts/team-server';
+import { parseServerAddress, serverAddressText, TEAM_SERVER_PORT } from '../core/contracts/team-server';
 import { Access, SERVER_DIR } from './access';
 import { serverCertificate } from './certificate';
-import { placeBytes } from './disk';
+import { placeBytes, TEMPORARY } from './disk';
 import { Refusal } from './refusal';
 import { TeamServer } from './server';
 import { TeamStore } from './store';
@@ -36,20 +34,30 @@ Réglages (ou variable d'environnement) :
 /** Erreur à lire telle quelle, sans trace. */
 class Plain extends Error {}
 
+/** Réponse du verrou quand le serveur écoute : la commande « verifier » la demande, sans passer par le réseau. */
+const READY = 'pret';
+async function lockPath(data: string): Promise<string> {
+  const name = `project-os-equipe-${createHash('sha256').update(await realpath(data)).digest('hex').slice(0, 24)}`;
+  return process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
+}
+/** Ce que dit le programme qui tient le verrou ; lève si personne ne le tient. */
+const asked = (path: string): Promise<string> => new Promise((done, fail) => {
+  let text = '';
+  const socket = connect(path).setEncoding('utf8').setTimeout(5_000, () => socket.destroy(new Error('silence')));
+  socket.on('data', (part: string) => (text += part)).once('error', fail).once('end', () => (socket.destroy(), done(text)));
+});
+
 /**
  * Deux serveurs sur les mêmes données se contrediraient. Le système tient ce verrou et le rend de lui-même, même après une coupure : aucun fichier à
  * effacer à la main.
  */
-async function lock(data: string): Promise<Server> {
-  const name = `project-os-equipe-${createHash('sha256').update(await realpath(data)).digest('hex').slice(0, 24)}`;
-  const path = process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
+async function lock(data: string, isReady: () => boolean): Promise<Server> {
+  const path = await lockPath(data);
   const listen = (): Promise<Server> => new Promise((done, fail) => {
-    const server = createServer((socket) => socket.destroy()).once('error', fail);
+    const server = createServer((socket) => void socket.on('error', () => undefined).end(isReady() ? READY : '')).once('error', fail);
     server.listen(path, () => done(server));
   });
-  const isHeld = (): Promise<boolean> => new Promise((done) => {
-    const socket = connect(path, () => (socket.destroy(), done(true))).once('error', () => done(false));
-  });
+  const isHeld = (): Promise<boolean> => asked(path).then(() => true, () => false);
   try {
     return await listen();
   } catch (e) {
@@ -106,7 +114,8 @@ async function address({ data, origin, plain }: Setup, code: string | null): Pro
 
 async function start(setup: Setup): Promise<void> {
   await mkdir(join(setup.data, SERVER_DIR), { recursive: true, mode: 0o700 });
-  const held = await lock(setup.data);
+  let isReady = false;
+  const held = await lock(setup.data, () => isReady);
   try {
     const store = await TeamStore.open(setup.data);
     const access = await Access.open(setup.data, store.teamId);
@@ -114,6 +123,7 @@ async function start(setup: Setup): Promise<void> {
     const server = new TeamServer({ store, access, tls, origin: setup.origin });
     if (store.isEmpty && (await access.code()) === null) await access.drawCode();
     await server.listen(setup.port, setup.host);
+    isReady = true;
     const { port, plain, host = null, address } = setup;
     await placeBytes(join(setup.data, SERVER_DIR), SETUP_FILE, [`${JSON.stringify({ port, plain, address, host })}\n`]);
     console.log(`Le serveur d’équipe écoute sur le port ${setup.port}. Données : ${setup.data}`);
@@ -151,6 +161,12 @@ async function copy(data: string, target: string): Promise<number> {
   }
 }
 
+/** Clé, certificat, admis et réglages. Copiés un à un : le compte de service ne peut pas toujours lire les dossiers du dessus, que `cp` interroge. */
+async function copyOwn(from: string, to: string): Promise<void> {
+  await mkdir(to, { recursive: true, mode: 0o700 });
+  for (const name of await readdir(from)) if (!name.startsWith(TEMPORARY)) await placeBytes(to, name, [await readFile(join(from, name))]);
+}
+
 async function run(argv: string[]): Promise<void> {
   const text = { type: 'string' } as const;
   let args;
@@ -176,22 +192,12 @@ async function run(argv: string[]): Promise<void> {
       const at = await setup();
       const target = targetOf(at.data, folder);
       const files = await copy(at.data, target);
-      if (command === 'sauvegarder') await cp(join(at.data, SERVER_DIR), join(target, SERVER_DIR), { recursive: true });
+      if (command === 'sauvegarder') await copyOwn(join(at.data, SERVER_DIR), join(target, SERVER_DIR));
       return void console.log(`Copie faite dans ${target} : ${files} fichier(s) nouveau(x).`);
     }
     case 'verifier': {
-      const { port, plain, host } = await setup();
-      const answer = await new Promise<string>((done, fail) => {
-        const options = { host: host === undefined || ['0.0.0.0', '::'].includes(host) ? '127.0.0.1' : host, port, path: `/v${TEAM_SERVER_VERSION}/etat`, timeout: 5_000 };
-        const read = (res: IncomingMessage): void => {
-          let text = '';
-          res.setEncoding('utf8').on('data', (part: string) => (text += part)).on('end', () => done(text));
-        };
-        // Sur cette machine même, et rien de secret n'est envoyé : le certificat n'a pas à être contrôlé.
-        const req = plain ? askHttp(options, read) : askHttps({ ...options, rejectUnauthorized: false }, read);
-        req.on('timeout', () => req.destroy(new Error('silence'))).on('error', fail).end();
-      }).catch(() => '');
-      if (!answer.includes(TEAM_SERVER_FORMAT)) throw new Plain('Le serveur ne répond pas sur cette machine.');
+      const { data } = await setup();
+      if ((await asked(await lockPath(data)).catch(() => null)) !== READY) throw new Plain('Le serveur ne répond pas sur cette machine.');
       return void console.log('Le serveur répond.');
     }
     default:
