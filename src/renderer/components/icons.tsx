@@ -42,6 +42,7 @@ import {
   FolderKanban,
   FolderLock,
   FolderOpen,
+  GripVertical,
   Hand,
   History,
   Import,
@@ -200,6 +201,7 @@ const SIGNS = {
   files: Paperclip,
   labels: Tag,
   archive: Archive,
+  grip: GripVertical,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */

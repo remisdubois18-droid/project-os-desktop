@@ -1,0 +1,225 @@
+/**
+ * Parties d'un document Word dont dépend la lecture d'un paragraphe (D-590) : styles, listes et adresses des liens. Lecture, et
+ * ajouts demandés par l'éditeur (une liste, un lien) sans rien retirer ni réécrire de ce qui s'y trouve. Logique pure : l'appelant
+ * donne le texte des parties et range celles qui changent.
+ */
+import { MAIN_PART_NAME, W_NS } from './wordml-build';
+import { attr, elements, escapeXml, firstElement, parseXml, rootElement, serializeXml, type XmlDocument, type XmlElement } from './xml';
+
+const OFFICE_RELS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PACKAGE_RELS = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const MAIN_FOLDER = 'word/';
+const RELS_PART = `${MAIN_FOLDER}_rels/${MAIN_PART_NAME.slice(MAIN_FOLDER.length)}.rels`;
+const TYPES_PART = '[Content_Types].xml';
+const NUMBERING_PART = `${MAIN_FOLDER}numbering.xml`;
+const NUMBERING_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml';
+const LEVELS = 9;
+/** Marques (`w:nsid`) des deux définitions de liste écrites par Project OS : elles se reconnaissent à la relecture. */
+const OWN_LIST = { bullet: '504F5331', number: '504F5332' } as const;
+/** Chaîne de styles suivie au plus (un fichier fabriqué peut se citer en boucle). */
+const STYLE_CHAIN = 20;
+
+export type ListKind = 'bullet' | 'number';
+
+/** Ce que dit un style de paragraphe, hérité compris. */
+export interface ParagraphStyle {
+  /** Nom du style en minuscules (`heading 1`, `title`, `quote`…). */
+  name: string;
+  /** Niveau de plan (0 à 8), `null` sans niveau. */
+  outline: number | null;
+  numId: string | null;
+  ilvl: number;
+}
+
+/** Lecture du texte d'une partie du paquet par son nom, `null` si elle n'existe pas. */
+export type PartReader = (name: string) => string | null;
+
+const xmlDocument = (text: string): XmlDocument => parseXml(text);
+const val = (e: XmlElement | undefined) => (e ? (attr(e, 'w:val') ?? null) : null);
+
+/** Nom de partie visé par une relation de la partie principale. */
+function targetPart(target: string): string {
+  if (target.startsWith('/')) return target.slice(1);
+  const path = [...MAIN_FOLDER.split('/').filter(Boolean)];
+  for (const step of target.split('/')) {
+    if (step === '..') path.pop();
+    else if (step !== '.' && step !== '') path.push(step);
+  }
+  return path.join('/');
+}
+
+export class NativeParts {
+  private readonly rels: XmlDocument | null;
+  private readonly numbering: XmlDocument | null;
+  private readonly numberingName: string;
+  private readonly styles = new Map<string, XmlElement>();
+  private readonly nums = new Map<string, { formats: Map<number, string>; own: boolean }>();
+  private readonly links = new Map<string, string>();
+  private addedNumbering: XmlDocument | null = null;
+  private newRels: { id: string; type: string; target: string; external: boolean }[] = [];
+  private numberingTouched = false;
+  private bulletNum: string | null = null;
+
+  constructor(private readonly read: PartReader = () => null) {
+    this.rels = this.parse(RELS_PART);
+    const related = (kind: string): string | null => {
+      const r = this.rels && elements(rootElement(this.rels)).find((e) => (attr(e, 'Type') ?? '').endsWith(`/${kind}`));
+      return r ? targetPart(attr(r, 'Target') ?? '') : null;
+    };
+    for (const r of this.rels ? elements(rootElement(this.rels)) : []) {
+      if ((attr(r, 'Type') ?? '').endsWith('/hyperlink') && attr(r, 'TargetMode') === 'External') this.links.set(attr(r, 'Id') ?? '', attr(r, 'Target') ?? '');
+    }
+    const styles = related('styles');
+    const doc = styles ? this.parse(styles) : null;
+    for (const s of doc ? elements(rootElement(doc), 'w:style') : []) if (attr(s, 'w:type') === 'paragraph') this.styles.set(attr(s, 'w:styleId') ?? '', s);
+    this.numberingName = related('numbering') ?? NUMBERING_PART;
+    this.numbering = related('numbering') ? this.parse(this.numberingName) : null;
+    if (this.numbering) this.readNumbering(this.numbering);
+  }
+
+  private parse(name: string): XmlDocument | null {
+    const text = this.read(name);
+    return text === null ? null : xmlDocument(text);
+  }
+
+  private readNumbering(doc: XmlDocument): void {
+    const root = rootElement(doc);
+    const abstracts = new Map(elements(root, 'w:abstractNum').map((a) => [attr(a, 'w:abstractNumId') ?? '', a]));
+    for (const n of elements(root, 'w:num')) {
+      const a = abstracts.get(val(firstElement(n, 'w:abstractNumId')) ?? '');
+      if (!a) continue;
+      const formats = new Map(elements(a, 'w:lvl').map((l) => [Number(attr(l, 'w:ilvl')), val(firstElement(l, 'w:numFmt')) ?? 'decimal']));
+      const nsid = val(firstElement(a, 'w:nsid'));
+      const own = nsid === OWN_LIST.bullet || nsid === OWN_LIST.number;
+      const id = attr(n, 'w:numId') ?? '';
+      this.nums.set(id, { formats, own });
+      if (nsid === OWN_LIST.bullet) this.bulletNum ??= id;
+    }
+  }
+
+  /** Style de paragraphe, propriétés héritées comprises ; `null` : style inconnu. */
+  style(id: string): ParagraphStyle | null {
+    const first = this.styles.get(id);
+    if (!first) return null;
+    const out: ParagraphStyle = { name: (val(firstElement(first, 'w:name')) ?? '').toLowerCase(), outline: null, numId: null, ilvl: 0 };
+    let s: XmlElement | undefined = first;
+    for (let i = 0; s && i < STYLE_CHAIN; i++) {
+      const pPr = firstElement(s, 'w:pPr');
+      const outline = pPr ? val(firstElement(pPr, 'w:outlineLvl')) : null;
+      if (out.outline === null && outline !== null) out.outline = Number(outline);
+      const numPr = pPr ? firstElement(pPr, 'w:numPr') : undefined;
+      if (out.numId === null && numPr) {
+        out.numId = val(firstElement(numPr, 'w:numId'));
+        out.ilvl = Number(val(firstElement(numPr, 'w:ilvl')) ?? 0);
+      }
+      s = this.styles.get(val(firstElement(s, 'w:basedOn')) ?? '');
+    }
+    return out;
+  }
+
+  /** Genre d'une liste à une profondeur ; `null` : liste inconnue ou sans repère visible. */
+  list(numId: string, depth: number): { kind: ListKind; own: boolean } | null {
+    const n = this.nums.get(numId);
+    const format = n?.formats.get(depth);
+    if (!n || format === undefined || format === 'none') return null;
+    return { kind: format === 'bullet' ? 'bullet' : 'number', own: n.own };
+  }
+
+  /** Adresse visée par une relation « lien » du document. */
+  linkTarget(id: string): string | null {
+    return this.links.get(id) ?? null;
+  }
+
+  /** Relation vers cette adresse, ajoutée si le document n'en a pas. */
+  linkId(href: string): string {
+    for (const [id, target] of this.links) if (target === href) return id;
+    const id = this.addRelation('hyperlink', href, true);
+    this.links.set(id, href);
+    return id;
+  }
+
+  /** Liste à puces de Project OS : une seule par document. */
+  bullets(): string {
+    this.bulletNum ??= this.addList('bullet');
+    return this.bulletNum;
+  }
+
+  /** Nouvelle liste numérotée, qui commence à 1. */
+  numbers(): string {
+    return this.addList('number');
+  }
+
+  private addRelation(kind: string, target: string, external: boolean): string {
+    const used = new Set([...(this.rels ? elements(rootElement(this.rels)).map((r) => attr(r, 'Id')) : []), ...this.newRels.map((r) => r.id)]);
+    let n = used.size + 1;
+    while (used.has(`rId${n}`)) n++;
+    this.newRels.push({ id: `rId${n}`, type: `${OFFICE_RELS}/${kind}`, target, external });
+    return `rId${n}`;
+  }
+
+  private addList(kind: ListKind): string {
+    let doc = this.numbering ?? this.addedNumbering;
+    if (!doc) {
+      doc = this.addedNumbering = xmlDocument(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering xmlns:w="${W_NS}"/>`);
+      this.addRelation('numbering', this.numberingName.slice(MAIN_FOLDER.length), false);
+    }
+    this.numberingTouched = true;
+    const root = rootElement(doc);
+    const free = (name: string, key: string) => String(Math.max(0, ...elements(root, name).map((e) => Number(attr(e, key)) || 0)) + 1);
+    let abstract = elements(root, 'w:abstractNum').find((a) => val(firstElement(a, 'w:nsid')) === OWN_LIST[kind]);
+    if (!abstract) {
+      abstract = rootElement(xmlDocument(abstractXml(kind, free('w:abstractNum', 'w:abstractNumId'))));
+      // Le schéma veut toutes les définitions avant les listes qui les citent.
+      const at = root.children.findIndex((c) => c.type === 'element' && c.name !== 'w:numPicBullet' && c.name !== 'w:abstractNum');
+      root.children.splice(at < 0 ? root.children.length : at, 0, abstract);
+    }
+    const numId = free('w:num', 'w:numId');
+    const restart = kind === 'number' ? Array.from({ length: LEVELS }, (_, i) => `<w:lvlOverride w:ilvl="${i}"><w:startOverride w:val="1"/></w:lvlOverride>`).join('') : '';
+    const num = rootElement(xmlDocument(`<w:num w:numId="${numId}"><w:abstractNumId w:val="${attr(abstract, 'w:abstractNumId')}"/>${restart}</w:num>`));
+    const last = root.children.map((c) => c.type === 'element' && (c.name === 'w:num' || c.name === 'w:abstractNum')).lastIndexOf(true);
+    root.children.splice(last + 1, 0, num);
+    this.nums.set(numId, { formats: new Map(Array.from({ length: LEVELS }, (_, i) => [i, kind === 'bullet' ? 'bullet' : 'decimal'])), own: true });
+    return numId;
+  }
+
+  /** Parties ajoutées ou complétées depuis la lecture ; vide si rien n'a été demandé. */
+  changes(): { name: string; text: string }[] {
+    const out: { name: string; text: string }[] = [];
+    const numbering = this.numbering ?? this.addedNumbering;
+    if (this.numberingTouched && numbering) out.push({ name: this.numberingName, text: serializeXml(numbering) });
+    if (this.addedNumbering) {
+      const types = xmlDocument(this.read(TYPES_PART) ?? '');
+      const root = rootElement(types);
+      const name = `/${this.numberingName}`;
+      if (!elements(root, 'Override').some((o) => (attr(o, 'PartName') ?? '').toLowerCase() === name.toLowerCase())) {
+        root.children.push({ type: 'element', name: 'Override', attrs: [{ name: 'PartName', raw: name }, { name: 'ContentType', raw: NUMBERING_TYPE }], children: [] });
+      }
+      out.push({ name: TYPES_PART, text: serializeXml(types) });
+    }
+    if (this.newRels.length > 0) {
+      const rels = this.rels ?? xmlDocument(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PACKAGE_RELS}"/>`);
+      const root = rootElement(rels);
+      for (const r of this.newRels) {
+        root.children.push({
+          type: 'element',
+          name: 'Relationship',
+          attrs: [{ name: 'Id', raw: r.id }, { name: 'Type', raw: r.type }, { name: 'Target', raw: escapeXml(r.target) }, ...(r.external ? [{ name: 'TargetMode', raw: 'External' }] : [])],
+          children: [],
+        });
+      }
+      out.push({ name: RELS_PART, text: serializeXml(rels) });
+    }
+    return out;
+  }
+}
+
+const BULLETS = ['•', '–', '▪'];
+const NUMBER_FORMATS = ['decimal', 'lowerLetter', 'lowerRoman'];
+
+function abstractXml(kind: ListKind, id: string): string {
+  const levels = Array.from({ length: LEVELS }, (_, i) => {
+    const mark = kind === 'bullet' ? `<w:numFmt w:val="bullet"/><w:lvlText w:val="${BULLETS[i % 3]}"/>` : `<w:numFmt w:val="${NUMBER_FORMATS[i % 3]}"/><w:lvlText w:val="%${i + 1}."/>`;
+    return `<w:lvl w:ilvl="${i}"><w:start w:val="1"/>${mark}<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${360 * (i + 1)}" w:hanging="360"/></w:pPr></w:lvl>`;
+  }).join('');
+  return `<w:abstractNum w:abstractNumId="${id}"><w:nsid w:val="${OWN_LIST[kind]}"/><w:multiLevelType w:val="hybridMultilevel"/>${levels}</w:abstractNum>`;
+}

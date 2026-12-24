@@ -17,7 +17,8 @@ import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 // D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
-import type { NativeBlock } from '../contracts/api/documents';
+import { NATIVE_DEPTH_MAX, type NativeBlock, type NativeLevel, type NativeSpan } from '../contracts/api/documents-native';
+import { blockMark, listNumbers, spanFormats } from './native-spans';
 // D-288 (Doc-I, ajout) : échappement des chaînes CSS des boîtes de marge, règle unique déjà utilisée par l'impression du planning.
 import { cssString } from './timeline-print';
 // Relance 2 (R2) : bornes et poids des en-têtes et pieds, une seule constante et une seule règle (lecture et impression).
@@ -122,15 +123,34 @@ function runningStyle(running: PrintDocument['running']): string {
 }
 
 /** Passage d'un paragraphe imprimé : texte, mis en forme ou non. */
-export interface PrintSpan {
-  kind: 'text' | 'strong' | 'em' | 'u';
-  text: string;
+export type PrintSpan = NativeSpan;
+
+const PRINT_TAG = { strong: 'strong', em: 'em', u: 'u', s: 's' } as const;
+const PRINT_BOX: Record<'quote' | 'callout' | 'code', string> = {
+  quote: 'border-left: 2pt solid #a6a6a6; padding-left: 3mm; color: #444;',
+  callout: 'border: 0.5pt solid #c7d2fe; background: #eef2ff; padding: 2mm 3mm;',
+  code: 'font-family: Consolas, "Liberation Mono", monospace; font-size: 8.5pt; background: #f3f4f6; padding: 2mm 3mm;',
+};
+
+/** Passages échappés, mise en forme en liste blanche ; un lien s'imprime suivi de son adresse si son texte ne la dit pas. */
+function printSpans(spans: readonly PrintSpan[], cell: (text: string) => string): string {
+  return spans
+    .map((s) => {
+      const text = String(s.text);
+      const shown = s.kind === 'link' && s.href !== undefined && s.href !== text ? `${text} (${s.href.replace(/^mailto:/, '')})` : text;
+      return spanFormats(s).reduceRight((inner, f) => `<${PRINT_TAG[f]}>${inner}</${PRINT_TAG[f]}>`, cell(shown));
+    })
+    .join('');
 }
 
 /** Bloc du corps d'un document rédigé (D-288, Doc-A). */
 export type PrintBodyBlock =
-  | { kind: 'heading'; text: string }
+  | { kind: 'heading'; text: string; level?: NativeLevel }
   | { kind: 'paragraph'; spans: PrintSpan[]; label?: string }
+  /** D-590 : paragraphe de liste (`mark` : puce, numéro ou case), citation, encadré ou code. */
+  | { kind: 'item'; spans: PrintSpan[]; mark: string; depth: number }
+  | { kind: 'box'; spans: PrintSpan[]; role: 'quote' | 'callout' | 'code' }
+  | { kind: 'divider'; page: boolean }
   | { kind: 'table'; columns: string[]; rows: string[][] };
 
 /**
@@ -233,14 +253,12 @@ export function printHtml(doc: PrintDocument): string {
   // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
   if (doc.body !== undefined && !Array.isArray(doc.body)) throw new PosError('VALIDATION', 'Impression impossible : le corps du document est une liste de blocs. Rien n’a été imprimé.');
   for (const b of doc.body ?? []) {
-    if (b.kind === 'heading') push(`<h2>${cell(String(b.text))}</h2>`);
-    else if (b.kind === 'paragraph') {
-      const tag = { strong: 'strong', em: 'em', u: 'u', text: '' } as const;
-      const spans = b.spans.map((sp) => {
-        const t = tag[sp.kind] ?? '';
-        return t ? `<${t}>${cell(String(sp.text))}</${t}>` : cell(String(sp.text));
-      });
-      push(`<p style="margin: 0 0 2mm; white-space: pre-wrap;">${b.label !== undefined ? `<strong>${cell(String(b.label))} :</strong> ` : ''}${spans.join('')}</p>`);
+    if (b.kind === 'heading') push(b.level === undefined || b.level === 1 ? `<h2>${cell(String(b.text))}</h2>` : `<h${b.level + 1} style="font-size: ${b.level === 2 ? '10.5' : '9.5'}pt; margin: 4mm 0 1.5mm; break-after: avoid;">${cell(String(b.text))}</h${b.level + 1}>`);
+    else if (b.kind === 'paragraph') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap;">${b.label !== undefined ? `<strong>${cell(String(b.label))} :</strong> ` : ''}${printSpans(b.spans, cell)}</p>`);
+    else if (b.kind === 'item') push(`<p style="margin: 0 0 1mm ${Math.min(b.depth, NATIVE_DEPTH_MAX) * 6 + 6}mm; text-indent: -5mm; white-space: pre-wrap;"><span style="display: inline-block; min-width: 5mm; text-indent: 0;">${cell(String(b.mark))}</span>${printSpans(b.spans, cell)}</p>`);
+    else if (b.kind === 'box') push(`<p style="margin: 0 0 2mm; white-space: pre-wrap; ${PRINT_BOX[b.role]}">${printSpans(b.spans, cell)}</p>`);
+    else if (b.kind === 'divider') {
+      push(b.page ? '<div style="break-after: page;"></div>' : '<hr style="border: 0; border-top: 0.5pt solid #999; margin: 3mm 0;">');
     } else if (b.kind === 'table') {
       push('<table style="margin: 0 0 3mm;"><thead><tr>');
       for (const c of b.columns) push(`<th>${cell(String(c))}</th>`);
@@ -369,10 +387,16 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
   const title = first?.kind === 'title' && first.text.trim() ? first.text : documentTitle;
   const rest = first?.kind === 'title' ? blocks.slice(1) : blocks;
   const body: PrintBodyBlock[] = [];
-  for (const b of rest) {
-    if (b.kind === 'title' || b.kind === 'heading') body.push({ kind: 'heading', text: b.text });
+  const numbers = listNumbers(rest);
+  for (const [i, b] of rest.entries()) {
+    const spans = b.kind !== 'text' ? [] : b.spans.length ? b.spans : [{ kind: 'text' as const, text: b.text }];
+    const mark = blockMark(b, numbers[i]!);
+    if (b.kind === 'title' || b.kind === 'heading') body.push({ kind: 'heading', text: b.text, ...(b.kind === 'heading' && b.level ? { level: b.level } : {}) });
     else if (b.kind === 'field') body.push({ kind: 'paragraph', label: b.label, spans: [{ kind: 'text', text: b.text }] });
-    else if (b.kind === 'text') body.push({ kind: 'paragraph', spans: b.spans.length ? b.spans : [{ kind: 'text', text: b.text }] });
+    else if (b.kind === 'divider') body.push({ kind: 'divider', page: !!b.page });
+    else if (b.kind === 'text' && mark !== null) body.push({ kind: 'item', spans, mark, depth: b.depth ?? 0 });
+    else if (b.kind === 'text' && (b.role === 'quote' || b.role === 'callout' || b.role === 'code')) body.push({ kind: 'box', spans, role: b.role });
+    else if (b.kind === 'text') body.push({ kind: 'paragraph', spans });
     else if (b.kind === 'table') body.push({ kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
     else throw new PosError('UNSUPPORTED', 'Impression impossible : un passage verrouillé ne s’imprime pas sans convertisseur.');
   }
@@ -386,10 +410,13 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
  * l'écran (refus dit d'avance) : un passage verrouillé (il ne serait pas imprimé fidèlement), puis une révision non acceptée dans
  * l'en-tête ou le pied de page (l'état accepté serait imprimé). `why` complète « la version N … » ; `null` : rien n'empêche l'impression.
  */
+const STYLED_REASON = 'mise en forme de Word';
 export type NativePdfObstacle = { kind: 'locked'; reason: string; why: string } | { kind: 'running-revision'; why: string };
 export function nativePdfObstacle(blocks: readonly NativeBlock[], runningRevised: boolean): NativePdfObstacle | null {
   const locked = blocks.find((b): b is Extract<NativeBlock, { kind: 'locked' }> => b.kind === 'locked');
   if (locked) return { kind: 'locked', reason: locked.reason, why: `contient un passage que Project OS n’imprime pas fidèlement (${locked.reason})` };
+  // D-590 : mise en forme de Word gardée dans le fichier, que l'impression de Project OS ne sait pas rendre.
+  if (blocks.some((b) => 'styled' in b && b.styled)) return { kind: 'locked', reason: STYLED_REASON, why: `contient un passage que Project OS n’imprime pas fidèlement (${STYLED_REASON})` };
   if (runningRevised) return { kind: 'running-revision', why: 'porte une révision non acceptée dans son en-tête ou son pied de page, que Project OS n’imprime pas fidèlement' };
   return null;
 }

@@ -26,9 +26,30 @@ export type NativeExportFormat = (typeof NATIVE_EXPORT_FORMATS)[number];
  * réécrit avec les marques de l'éditeur riche (`**gras**`, `*italique*`, `++souligné++`).
  */
 export interface NativeSpan {
-  kind: 'text' | 'strong' | 'em' | 'u';
+  /** D-590 (ajout) : `s` (barré) et `link` (lien vers `href`). */
+  kind: 'text' | 'strong' | 'em' | 'u' | 's' | 'link';
   text: string;
+  /** D-590 (ajout) : autres mises en forme du même passage (gras **et** italique…), dans l'ordre de `NATIVE_FORMATS`. */
+  plus?: NativeFormat[];
+  /** D-590 (ajout) : adresse d'un lien, jugée sûre par `safeRichLink`. */
+  href?: string;
 }
+
+/** D-590 — mises en forme d'un passage, dans l'ordre où elles s'écrivent. */
+export const NATIVE_FORMATS = ['strong', 'em', 'u', 's'] as const;
+export type NativeFormat = (typeof NATIVE_FORMATS)[number];
+
+/**
+ * D-590 — rôle d'un paragraphe : élément de liste à puces ou numérotée, case à cocher (`todo`, `done` : cochée), citation, encadré,
+ * code. Absent : paragraphe ordinaire.
+ */
+export const NATIVE_ROLES = ['bullet', 'number', 'todo', 'done', 'quote', 'callout', 'code'] as const;
+export type NativeRole = (typeof NATIVE_ROLES)[number];
+
+/** D-590 — niveau d'un intertitre. Absent : intertitre des modèles de la bibliothèque (se montre comme un niveau 1). */
+export type NativeLevel = 1 | 2 | 3;
+/** D-590 — retrait le plus profond d'un élément de liste (0 : premier niveau). */
+export const NATIVE_DEPTH_MAX = 8;
 
 /**
  * Valeur reliée à une donnée du projet (contrôle de contenu `pos:` posé par la génération) : `key` est la clé de l'écart
@@ -46,12 +67,17 @@ export interface NativeLink {
  * champ « libellé : valeur », paragraphe, tableau). `links` : valeurs reliées du bloc, dans l'ordre. Un contenu hors de ce
  * sous-ensemble (image, style, révision, commentaire, champ calculé, cellule fusionnée…) est un bloc `locked` : montré, gardé tel
  * quel à l'enregistrement, jamais modifié par Project OS ; `reason` dit pourquoi.
+ *
+ * D-590 (ajouts) : `level` (intertitre), `role` et `depth` (paragraphe de liste, case, citation, encadré, code), `list` (numérotation
+ * Word à laquelle appartient un élément numéroté), `divider` (trait de séparation, ou saut de page si `page`). `styled` : le bloc
+ * porte une mise en forme de Word (style, couleur, alignement…) que Project OS garde telle quelle sans la montrer ni l'imprimer.
  */
 export type NativeBlock =
-  | { kind: 'title' | 'heading'; text: string; links: NativeLink[] }
+  | { kind: 'title' | 'heading'; text: string; links: NativeLink[]; level?: NativeLevel; styled?: true }
   | { kind: 'field'; label: string; text: string; links: NativeLink[] }
-  | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[] }
-  | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[] }
+  | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[]; role?: NativeRole; depth?: number; list?: string; styled?: true }
+  | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[]; styled?: true }
+  | { kind: 'divider'; page?: true }
   | { kind: 'locked'; reason: string; preview: string };
 
 /** Résultat de `documents.readNative`. */
@@ -248,16 +274,35 @@ const nativeFrom = z.number().int().min(0).max(NATIVE_LIMITS.blocks * 2);
  * Bloc envoyé à `documents.saveNativeVersion`. `keep` : bloc de la version de départ gardé tel quel (obligatoire pour un bloc
  * `locked`). `from` : bloc de départ modifié (ses valeurs reliées gardent leur lien quand le texte fixe autour d'elles est
  * inchangé) ; absent : bloc nouveau. `marks` (paragraphe) : le texte porte les marques de l'éditeur riche.
+ *
+ * D-590 (ajouts). `spans` : passages du paragraphe (prioritaires sur `text`, qui reste le texte brut). `like` : rang d'un bloc de la
+ * version de départ dont le bloc nouveau prend la mise en forme (jamais ses valeurs reliées) ; un même rang peut servir plusieurs
+ * fois. `columnsFrom` : rang de départ de chaque colonne d'un tableau repris (`null` : colonne nouvelle), obligatoire quand le
+ * nombre ou l'ordre des colonnes change. Un bloc repris peut changer de place et de genre.
  */
+const nativeSpanSchema = z
+  .strictObject({ kind: z.enum(['text', ...NATIVE_FORMATS, 'link']), text: nativeText, plus: z.array(z.enum(NATIVE_FORMATS)).max(NATIVE_FORMATS.length).optional(), href: z.string().max(2048).optional() })
+  .refine((s) => (s.kind === 'link') === (s.href !== undefined), 'Un lien porte une adresse, et lui seul.');
 export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('keep'), from: nativeFrom }),
-  z.strictObject({ kind: z.enum(['title', 'heading']), text: nativeText, from: nativeFrom.optional() }),
+  z.strictObject({ kind: z.enum(['title', 'heading']), text: nativeText, level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), from: nativeFrom.optional(), like: nativeFrom.optional() }),
   z.strictObject({ kind: z.literal('field'), label: nativeText, text: nativeText, from: nativeFrom.optional() }),
-  z.strictObject({ kind: z.literal('text'), text: nativeText, marks: z.boolean().optional(), from: nativeFrom.optional() }),
+  z.strictObject({
+    kind: z.literal('text'),
+    text: nativeText,
+    marks: z.boolean().optional(),
+    spans: z.array(nativeSpanSchema).max(NATIVE_LIMITS.paragraphs).optional(),
+    role: z.enum(NATIVE_ROLES).optional(),
+    depth: z.number().int().min(0).max(NATIVE_DEPTH_MAX).optional(),
+    from: nativeFrom.optional(),
+    like: nativeFrom.optional(),
+  }),
+  z.strictObject({ kind: z.literal('divider'), page: z.literal(true).optional() }),
   z.strictObject({
     kind: z.literal('table'),
     from: nativeFrom.optional(),
     columns: z.array(nativeText).min(1).max(NATIVE_LIMITS.columns),
+    columnsFrom: z.array(z.number().int().min(0).max(NATIVE_LIMITS.columns).nullable()).max(NATIVE_LIMITS.columns).optional(),
     rows: z.array(z.strictObject({ cells: z.array(nativeText).max(NATIVE_LIMITS.columns), from: nativeFrom.optional() })).max(NATIVE_LIMITS.rows, `Un tableau compte au plus ${NATIVE_LIMITS.rows} lignes.`),
   }),
 ]);

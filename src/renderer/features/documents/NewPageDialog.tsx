@@ -1,0 +1,78 @@
+/** Fenêtre « Écrire une page » (D-590) : un titre et un point de départ, puis la page s'ouvre en écriture. C'est un vrai fichier Word. */
+import { useRef, useState, type FormEvent } from 'react';
+import { PAGE_STARTERS } from '../../../core/documents/page-docx';
+import { typesWithTrait } from '../../../core/domain/method-model';
+import { call } from '../../api/client';
+import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
+import type { ProjectContext } from '../types';
+import { TITLE_MAX } from './add-document';
+
+export function NewPageDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onClose: () => void; onDone: (documentId: string) => void }) {
+  const types = typesWithTrait(ctx.method.definition, 'document');
+  const [title, setTitle] = useState('');
+  const [typeKey, setTypeKey] = useState(types[0]?.key ?? 'document');
+  const [starter, setStarter] = useState(PAGE_STARTERS[0]!.key);
+  const { run, error, busy } = useRunner();
+  // Un double clic (ou Entrée répétée) ne crée qu'une page.
+  const submitting = useRef(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || submitting.current) return;
+    submitting.current = true;
+    try {
+      const blocks = PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
+      const doc = await run(() => call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), blocks }), 'Page créée');
+      if (doc) onDone(doc.item.id);
+    } finally {
+      submitting.current = false;
+    }
+  };
+
+  return (
+    <Modal
+      title="Écrire une page"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="documents-page" disabled={!title.trim() || busy}>
+            Créer la page
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <form id="documents-page" onSubmit={submit}>
+        <FormField label="Titre de la page" htmlFor="documents-page-title" required>
+          <input id="documents-page-title" value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} />
+        </FormField>
+        <fieldset className="page-starters">
+          <legend>Point de départ</legend>
+          {PAGE_STARTERS.map((s) => (
+            <label key={s.key} className="page-starter">
+              <input type="radio" name="documents-page-starter" value={s.key} checked={starter === s.key} onChange={() => setStarter(s.key)} />
+              <span>
+                <strong>{s.label}</strong>
+                <span className="small muted">{s.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {types.length > 1 && (
+          <FormField label="Type de document" htmlFor="documents-page-type">
+            <select id="documents-page-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
+              {types.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        <p className="muted small">La page est un fichier Word rangé avec les documents du projet : elle s’ouvre aussi sans Project OS.</p>
+      </form>
+    </Modal>
+  );
+}

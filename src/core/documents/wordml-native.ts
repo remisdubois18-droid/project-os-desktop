@@ -22,6 +22,10 @@ import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_S
 import { TRANSPARENT } from './wordml-slots';
 import { parseTag } from './wordml-render';
 import { hasRevision } from './wordml-review';
+import { RICH_LINK_REFUSAL, safeRichLink } from '../domain/rich-text-links';
+import type { NativeLevel, NativeRole } from '../contracts/api/documents';
+import { NativeParts } from './wordml-parts';
+import { languageOf, lookAtDepth, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
 
@@ -33,12 +37,14 @@ import { hasRevision } from './wordml-review';
  * fusionnée, mise en forme partielle…) est un bloc verrouillé, gardé à l'octet, avec son motif. Fonctions pures.
  */
 export type NativeParsed =
-  | { kind: 'title' | 'heading'; segments: NativeSegment[]; lang?: NativeLang }
+  /** `look` (D-590) : mise en forme gardée d'un paragraphe hors des formes de la bibliothèque ; `styled` : elle ne se voit pas à l'écran. */
+  | { kind: 'title' | 'heading'; segments: NativeSegment[]; lang?: NativeLang; level?: NativeLevel; look?: NativeLook; styled?: true }
   | { kind: 'field'; label: string; segments: NativeSegment[]; lang?: NativeLang }
   /** `runs` : paragraphe libre mis en forme (aucune valeur reliée) ; `null` : texte sans mise en forme. */
-  | { kind: 'text'; segments: NativeSegment[]; runs: NativeRun[] | null; lang?: NativeLang }
-  /** `langs` (tranche word-langue) : langue du paragraphe de chaque cellule, ligne d'en-tête comprise (rang 0), si l'une en porte. */
-  | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][] }
+  | { kind: 'text'; segments: NativeSegment[]; runs: NativeRun[] | null; lang?: NativeLang; role?: NativeRole; depth?: number; list?: string; look?: NativeLook; styled?: true }
+  /** `langs` (tranche word-langue) : langue du paragraphe de chaque cellule, ligne d'en-tête comprise (rang 0), si l'une en porte. `looks` (D-590) : de même, mise en forme gardée d'une cellule. */
+  | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][] }
+  | { kind: 'divider'; page?: true }
   | { kind: 'locked'; reason: string; preview: string };
 
 /** Bloc du corps : sa lecture et ses nœuds (l'élément principal `main`, plus signets et blancs qui l'accompagnent). */
@@ -53,6 +59,8 @@ export interface NativeBody {
   blocks: NativeBodyBlock[];
   /** Fin du corps gardée telle quelle (propriétés de section). */
   tail: XmlNode[];
+  /** D-590 : styles, listes et liens du document ; reçoit ceux que la réécriture ajoute. */
+  parts: NativeParts;
 }
 
 interface RunInfo {
@@ -122,6 +130,8 @@ function langKeyOf(rPr: XmlElement | undefined): string | null {
   return l ? l.attrs.map((a) => `${a.name}=${decodeXml(a.raw)}`).sort().join('\u0000') : null;
 }
 const MIXED_LANGUAGES = 'plusieurs langues dans le paragraphe';
+const PARTICULAR_LANGUAGE = 'langue notée de façon particulière';
+const LANGUAGE_REASONS: ReadonlySet<string> = new Set([MIXED_LANGUAGES, PARTICULAR_LANGUAGE]);
 /** Nœuds qu'une réécriture peut laisser sans rien perdre (marques de vérification, cache de saut de page) ; tout autre nœud est lu ou verrouille. */
 const NATIVE_DROPPABLE = new Set(['w:proofErr', 'w:lastRenderedPageBreak']);
 /** Motif du verrouillage d'une propriété de caractère non réécrite, ou `null`. */
@@ -129,7 +139,7 @@ const runPropsRefusal = (rPr: XmlElement): Refusal | null =>
   elements(rPr).some((p) => !RUN_PROPS_ALLOWED.has(p.name))
     ? refuse('mise en forme de caractères (police, couleur, style…)')
     : langOf(rPr) === undefined
-      ? refuse('langue notée de façon particulière')
+      ? refuse(PARTICULAR_LANGUAGE)
       : null;
 
 function readRun(r: XmlElement): RunInfo | Refusal {
@@ -181,7 +191,7 @@ function sameAttrs(e: XmlElement | undefined, want: Record<string, string>): boo
 }
 
 /** Lecture d'un paragraphe : genre, morceaux, passages ; ou motif du verrouillage. */
-function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'table' | 'locked' }> | Refusal {
+function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'table' | 'locked' | 'divider' }> | Refusal {
   let spacing: XmlElement | undefined;
   let markLang: string | null = null;
   const parts: ReadPart[] = [];
@@ -302,7 +312,7 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
 
 const MERGED_CELL = new Set(['w:gridSpan', 'w:vMerge', 'w:hMerge']);
 
-function readNativeTable(tbl: XmlElement): Extract<NativeParsed, { kind: 'table' }> | Refusal {
+function readNativeTable(tbl: XmlElement, parts: NativeParts): Extract<NativeParsed, { kind: 'table' }> | Refusal {
   const rows: XmlElement[] = [];
   for (const c of tbl.children) {
     if (c.type !== 'element' || c.name === 'w:tblPr' || c.name === 'w:tblGrid' || NATIVE_DROPPABLE.has(c.name)) continue;
@@ -332,6 +342,7 @@ function readNativeTable(tbl: XmlElement): Extract<NativeParsed, { kind: 'table'
   const columns: string[] = [];
   const data: NativeSegment[][][] = [];
   const langs: (NativeLang | undefined)[][] = [];
+  const looks: (NativeLook | undefined)[][] = [];
   let width = -1;
   for (const [n, tr] of rows.entries()) {
     const cells = cellsOf(tr);
@@ -340,25 +351,54 @@ function readNativeTable(tbl: XmlElement): Extract<NativeParsed, { kind: 'table'
     width = cells.length;
     const row: NativeSegment[][] = [];
     const rowLangs: (NativeLang | undefined)[] = [];
+    const rowLooks: (NativeLook | undefined)[] = [];
     langs.push(rowLangs);
+    looks.push(rowLooks);
     for (const [cp] of cells) {
-      const read = readNativeParagraph(cp!);
-      if (isRefusal(read)) return read;
-      rowLangs.push(read.lang);
-      if (n === 0) {
-        // En-tête : texte en gras, sans valeur reliée.
-        if (read.kind !== 'text' || read.segments.some((s) => s.tag !== null) || (read.runs !== null && read.runs.some((r) => r.kind !== 'strong'))) return refuse('ligne d’en-tête particulière');
-        if (read.runs === null && read.segments.some((s) => s.text !== '')) return refuse('ligne d’en-tête particulière');
-        columns.push(read.segments.map((s) => s.text).join(''));
-      } else {
-        if (read.kind !== 'text' || read.runs !== null) return refuse('mise en forme d’une cellule');
-        row.push(read.segments);
+      const read = readNativeCell(cp!, n === 0);
+      if (isRefusal(read)) {
+        // D-590 : cellule mise en forme dans Word, d'une seule façon pour tout son texte.
+        const uniform = LANGUAGE_REASONS.has(read.reason) || cp!.children.some((x) => x.type === 'element' && x.name === 'w:sdt') ? read : readUniformParagraph(cp!, parts, reasonOf);
+        if (isRefusal(uniform)) return read;
+        rowLangs.push(undefined);
+        rowLooks.push(uniform.look);
+        if (n === 0) columns.push(uniform.text);
+        else row.push(uniform.text ? [{ text: uniform.text, tag: null, alias: null, marker: false }] : []);
+        continue;
       }
+      rowLangs.push(read.lang);
+      rowLooks.push(undefined);
+      if (n === 0) columns.push(read.segments.map((s) => s.text).join(''));
+      else row.push(read.segments);
     }
     if (n > 0) data.push(row);
   }
   if (width === 0) return refuse('tableau vide');
-  return { kind: 'table', columns, rows: data, element: tbl, ...(langs.some((r) => r.some((l) => l !== undefined)) ? { langs } : {}) };
+  return { kind: 'table', columns, rows: data, element: tbl, ...(langs.some((r) => r.some((l) => l !== undefined)) ? { langs } : {}), ...(looks.some((r) => r.some((l) => l !== undefined)) ? { looks } : {}) };
+}
+
+/** Cellule d'un tableau de la bibliothèque : en-tête en gras sans valeur reliée, donnée sans mise en forme. */
+function readNativeCell(p: XmlElement, header: boolean): { segments: NativeSegment[]; lang?: NativeLang } | Refusal {
+  const read = readNativeParagraph(p);
+  if (isRefusal(read)) return read;
+  if (header) {
+    if (read.kind !== 'text' || read.segments.some((s) => s.tag !== null) || (read.runs !== null && read.runs.some((r) => r.kind !== 'strong'))) return refuse('ligne d’en-tête particulière');
+    if (read.runs === null && read.segments.some((s) => s.text !== '')) return refuse('ligne d’en-tête particulière');
+  } else if (read.kind !== 'text' || read.runs !== null) return refuse('mise en forme d’une cellule');
+  return read;
+}
+
+/** D-590 : paragraphe hors des formes de la bibliothèque, lu avec sa mise en forme ; le motif d'origine si elle ne peut pas être gardée. */
+function readStyled(p: XmlElement, parts: NativeParts): NativeParsed | Refusal {
+  const read = readStyledParagraph(p, parts, reasonOf);
+  if (isRefusal(read)) return read;
+  const { shape, runs, look } = read;
+  const styled = read.styled ? ({ styled: true } as const) : {};
+  const text = runs.map((r) => r.text).join('');
+  const segments: NativeSegment[] = text ? [{ text, tag: null, alias: null, marker: false }] : [];
+  if (shape.kind === 'divider') return shape;
+  if (shape.kind !== 'text') return { ...shape, segments, look, ...styled };
+  return { ...shape, segments, runs, look, ...styled };
 }
 
 /** Texte montré pour un bloc verrouillé (borné). */
@@ -376,8 +416,8 @@ function lockedPreview(e: XmlElement): string {
   return shown || (image ? '[image]' : '');
 }
 
-/** Lecture du corps de la partie principale. Refus `VALIDATION` si la partie n'est pas un document Word. */
-export function readNativeBody(doc: XmlDocument): NativeBody {
+/** Lecture du corps de la partie principale. Refus `VALIDATION` si la partie n'est pas un document Word. `parts` (D-590) : styles, listes et liens. */
+export function readNativeBody(doc: XmlDocument, parts: NativeParts = new NativeParts()): NativeBody {
   const root = rootElement(doc);
   const body = root.name === 'w:document' ? firstElement(root, 'w:body') : undefined;
   if (!body) throw new PosError('VALIDATION', 'Ce fichier n’a pas le corps d’un document Word.');
@@ -397,10 +437,12 @@ export function readNativeBody(doc: XmlDocument): NativeBody {
     // le dit ; elle n'est jamais acceptée ni rejetée par une réécriture.
     if (hasRevision(c)) parsed = { kind: 'locked', reason: NATIVE_REASONS['w:ins']!, preview: lockedPreview(c) };
     else if (c.name === 'w:p') {
-      const r = readNativeParagraph(c);
+      let r: NativeParsed | Refusal = readNativeParagraph(c);
+      // Une langue que la forme simple ne sait pas garder ne l'est pas davantage ici : le motif reste dit.
+      if (isRefusal(r) && !LANGUAGE_REASONS.has(r.reason)) r = readStyled(c, parts);
       parsed = isRefusal(r) ? { kind: 'locked', reason: r.reason, preview: lockedPreview(c) } : r;
     } else if (c.name === 'w:tbl') {
-      const r = readNativeTable(c);
+      const r = readNativeTable(c, parts);
       parsed = isRefusal(r) ? { kind: 'locked', reason: `Tableau : ${r.reason}`, preview: lockedPreview(c) } : r;
     } else {
       parsed = { kind: 'locked', reason: c.name === 'w:sdt' ? 'contrôle de contenu' : reasonOf(c.name), preview: lockedPreview(c) };
@@ -409,7 +451,7 @@ export function readNativeBody(doc: XmlDocument): NativeBody {
     pending = [];
   }
   const tail = tailStart < 0 ? pending : [...pending, ...body.children.slice(tailStart)];
-  return { body, blocks, tail };
+  return { body, blocks, tail, parts };
 }
 
 /** Clé d'écart d'une valeur reliée (même règle que `documents.divergences`). */
@@ -428,13 +470,15 @@ export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
     switch (b.kind) {
       case 'title':
       case 'heading':
-        return { kind: b.kind, text: segText(b.segments), links: linksOf(b.segments) };
+        return { kind: b.kind, text: segText(b.segments), links: linksOf(b.segments), ...(b.level ? { level: b.level } : {}), ...(b.styled ? { styled: true } : {}) };
       case 'field':
         return { kind: 'field', label: b.label, text: segText(b.segments), links: linksOf(b.segments) };
       case 'text':
-        return { kind: 'text', text: segText(b.segments), links: linksOf(b.segments), spans: b.runs ?? (segText(b.segments) ? [{ kind: 'text', text: segText(b.segments) }] : []) };
+        return { kind: 'text', text: segText(b.segments), links: linksOf(b.segments), spans: b.runs ?? (segText(b.segments) ? [{ kind: 'text', text: segText(b.segments) }] : []), ...(b.role ? { role: b.role } : {}), ...(b.depth ? { depth: b.depth } : {}), ...(b.list ? { list: b.list } : {}), ...(b.styled ? { styled: true } : {}) };
       case 'table':
-        return { kind: 'table', columns: b.columns, rows: b.rows.map((r) => ({ cells: r.map(segText), links: r.map(linksOf) })) };
+        return { kind: 'table', columns: b.columns, rows: b.rows.map((r) => ({ cells: r.map(segText), links: r.map(linksOf) })), ...(b.looks ? { styled: true } : {}) };
+      case 'divider':
+        return { kind: 'divider', ...(b.page ? { page: true } : {}) };
       case 'locked':
         return { kind: 'locked', reason: b.reason, preview: b.preview };
     }
@@ -481,26 +525,56 @@ export function alignSegments(previous: readonly NativeSegment[], text: string):
 
 const raw = (xml: string): XmlNode => ({ type: 'raw', raw: xml });
 
-/** Tableau modifié : propriétés et grille gardées ; chaque ligne reprise garde ses propriétés, une ligne nouvelle copie la forme de la dernière. */
-function rewriteNativeTable(table: XmlElement, columns: string[], rows: { source: number | null; cells: NativeSegment[][] }[], langs: readonly (NativeLang | undefined)[][] = []): XmlElement {
-  const out = cloneNode(table);
+/** Total des largeurs de la grille réparti sur ses colonnes : les colonnes gardées restent en proportion. */
+function rewriteGrid(table: XmlElement, columnsFrom: readonly (number | null)[]): number[] {
+  const grid = firstElement(table, 'w:tblGrid');
+  const before = grid ? elements(grid, 'w:gridCol').map((c) => Number(attr(c, 'w:w')) || 0) : [];
+  const total = before.reduce((a, b) => a + b, 0) || 9000;
+  const wanted = columnsFrom.map((f) => (f === null ? 0 : (before[f] ?? 0)) || total / Math.max(1, before.length));
+  const sum = wanted.reduce((a, b) => a + b, 0);
+  const widths = wanted.map((w) => Math.floor((w * total) / sum));
+  if (grid) grid.children = widths.map((w): XmlElement => ({ type: 'element', name: 'w:gridCol', attrs: [{ name: 'w:w', raw: String(w) }], children: [] }));
+  return widths;
+}
+
+/**
+ * Tableau modifié : propriétés gardées ; chaque ligne reprise garde ses propriétés, une ligne nouvelle copie la forme de la dernière.
+ * D-590 : une colonne nouvelle copie la forme de sa voisine ; la grille n'est réécrite que si les colonnes changent.
+ */
+function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns: string[], rows: { source: number | null; cells: NativeSegment[][] }[], columnsFrom: readonly (number | null)[] | null, parts: NativeParts): XmlElement {
+  const out = cloneNode(t.element);
   const trs = out.children.filter((c): c is XmlElement => c.type === 'element' && c.name === 'w:tr');
   const header = trs[0]!;
   const model = trs[trs.length - 1]!;
+  const widths = columnsFrom ? rewriteGrid(out, columnsFrom) : null;
+  /** Colonne dont une cellule prend la forme : la sienne, sinon la plus proche avant elle, sinon la première. */
+  const shapeColumn = (i: number): number => {
+    if (!columnsFrom) return i;
+    for (let k = i; k >= 0; k--) if (columnsFrom[k] !== null) return columnsFrom[k]!;
+    return 0;
+  };
   // Tranche word-langue : chaque cellule garde la langue de la cellule d'origine (une ligne nouvelle, celle de la ligne copiée).
   const fill = (tr: XmlElement, cells: NativeSegment[][], isHeader: boolean): XmlElement => {
     const row = cloneNode(tr);
-    const rowLangs = langs[trs.indexOf(tr)] ?? [];
-    let i = 0;
-    for (const tc of row.children) {
-      if (tc.type !== 'element' || tc.name !== 'w:tc') continue;
-      const tcPr = firstElement(tc, 'w:tcPr');
-      tc.children = [...(tcPr ? [tcPr] : []), raw(nativeCellParagraphXml(cells[i] ?? [], isHeader, rowLangs[i]))];
-      i++;
-    }
+    const at = trs.indexOf(tr);
+    const tcs = elements(row, 'w:tc');
+    const written = columns.map((_, i): XmlElement => {
+      const source = shapeColumn(i);
+      const tcPr = cloneNode(tcs[source]!).children.find((c): c is XmlElement => c.type === 'element' && c.name === 'w:tcPr');
+      const tcW = tcPr && firstElement(tcPr, 'w:tcW');
+      if (widths && tcW) tcW.attrs = [{ name: 'w:w', raw: String(widths[i]) }, { name: 'w:type', raw: 'dxa' }];
+      const look = t.looks?.[at]?.[source];
+      // Une ligne ajoutée sous un tableau réduit à son en-tête ne prend pas le gras de l'en-tête.
+      const own = look && (at > 0 || isHeader) ? look : undefined;
+      const text = cells[i] ?? [];
+      const xml = own ? styledParagraphXml([{ kind: 'text', text: segText(text) }], own, parts) : nativeCellParagraphXml(text, isHeader, t.langs?.[at]?.[source]);
+      return { type: 'element', name: 'w:tc', attrs: tcs[source]!.attrs, children: [...(tcPr ? [tcPr] : []), raw(xml)] };
+    });
+    const first = row.children.indexOf(tcs[0]!);
+    row.children = [...row.children.slice(0, first), ...written, ...row.children.slice(first).filter((c) => !(c.type === 'element' && c.name === 'w:tc'))];
     return row;
   };
-  const literal = (t: string): NativeSegment[] => (t ? [{ text: t, tag: null, alias: null, marker: false }] : []);
+  const literal = (text: string): NativeSegment[] => (text ? [{ text, tag: null, alias: null, marker: false }] : []);
   const newRows = [fill(header, columns.map(literal), true), ...rows.map((r) => fill(r.source === null ? model : trs[r.source + 1]!, r.cells, false))];
   const firstRow = out.children.indexOf(header);
   out.children = [...out.children.slice(0, firstRow).filter((c) => !(c.type === 'element' && c.name === 'w:tr')), ...newRows];
@@ -510,12 +584,37 @@ function rewriteNativeTable(table: XmlElement, columns: string[], rows: { source
 /** Refus d'une demande d'enregistrement mal formée (rien n'est écrit). */
 const badEdit = (message: string) => new PosError('VALIDATION', `${message} Rien n’a été enregistré : rouvrez le document dans l’éditeur.`);
 
+/** Rôle demandé d'un paragraphe : retrait compris, là où il a un sens. */
+const roleShape = (e: { role?: NativeRole | undefined; depth?: number | undefined }): Extract<StyledShape, { kind: 'text' }> => ({
+  kind: 'text',
+  ...(e.role ? { role: e.role } : {}),
+  ...(e.depth && e.role && LIST_ROLES.has(e.role) ? { depth: e.depth } : {}),
+});
+const LIST_ROLES: ReadonlySet<NativeRole> = new Set(['bullet', 'number', 'todo', 'done']);
+/** Une case cochée et une case à cocher ont la même mise en forme. */
+const formOf = (role: NativeRole | undefined) => (role === 'done' ? 'todo' : role);
+
+/** Passages reçus de l'écran : adresse d'un lien rejugée, texte d'un lien sur une ligne. */
+function safeRuns(spans: readonly NativeRun[]): NativeRun[] {
+  return spans.map((s) => {
+    if (s.kind !== 'link') return s;
+    const safe = safeRichLink(s.href ?? '');
+    if (!safe) throw badEdit(`Un lien n’a pas une adresse permise. ${RICH_LINK_REFUSAL}`);
+    return { ...s, href: safe.href, text: s.text.replace(/\n/g, ' ') };
+  });
+}
+
 /**
  * Nouveau corps à partir des blocs envoyés par l'écran et du corps de la version de départ. Un bloc `keep` reprend les nœuds de
  * départ à l'octet ; un bloc modifié est réécrit (ses valeurs reliées recalées par `alignSegments`) ; un bloc nouveau est écrit
  * sans valeur reliée. Chaque bloc verrouillé doit être gardé une fois ; un rang n'est repris qu'une fois.
+ *
+ * D-590 : un bloc réécrit garde sa mise en forme (`NativeLook`) tant qu'il ne change pas de genre ; un bloc nouveau prend celle du
+ * bloc cité par `like`, sinon celle de Project OS. Les listes et liens nouveaux sont demandés à `base.parts`, dont l'appelant range
+ * les changements dans le paquet (`parts.changes()`).
  */
 export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlock[]): XmlNode[] {
+  const { parts } = base;
   const used = new Set<number>();
   const take = (from: number): NativeBodyBlock => {
     const b = base.blocks[from];
@@ -526,54 +625,112 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
   };
   const replaceMain = (b: NativeBodyBlock, nodes: XmlNode[]) => b.nodes.flatMap((n) => (n === b.main ? nodes : [n]));
   // Tranche word-langue : un paragraphe repris garde sa langue (texte et marque) ; un paragraphe nouveau n'en porte aucune.
-  const langFrom = (b: NativeBodyBlock | null): { lang?: NativeLang } => (b && b.parsed.kind !== 'table' && b.parsed.kind !== 'locked' && b.parsed.lang ? { lang: b.parsed.lang } : {});
+  const langFrom = (b: NativeBodyBlock | null): { lang?: NativeLang } => {
+    if (!b || !('segments' in b.parsed)) return {};
+    if (b.parsed.lang) return { lang: b.parsed.lang };
+    const lang = 'look' in b.parsed && b.parsed.look ? languageOf(b.parsed.look) : null;
+    return lang ? { lang: { text: lang, mark: null } } : {};
+  };
   const segmentsFrom = (b: NativeBodyBlock): NativeSegment[] => {
     if (b.parsed.kind === 'table') throw badEdit('Un tableau ne devient pas un paragraphe.');
     if (b.parsed.kind === 'locked') throw badEdit('Un passage verrouillé ne se modifie pas dans Project OS.');
-    return b.parsed.segments;
+    return b.parsed.kind === 'divider' ? [] : b.parsed.segments;
+  };
+  /** Liste numérotée en cours : ses éléments voisins, même ajoutés, se suivent ; tout autre bloc l'interrompt. */
+  let numbering: string | null = null;
+  const listOf = (shape: StyledShape): string => {
+    if (shape.kind !== 'text' || (shape.role !== 'bullet' && shape.role !== 'number')) return '';
+    return shape.role === 'bullet' ? parts.bullets() : (numbering ??= parts.numbers());
+  };
+  /** Paragraphe écrit avec la mise en forme de `source` si le genre est le même, sinon avec celle de Project OS. */
+  const styledXml = (shape: StyledShape, runs: readonly NativeRun[], from: NativeBodyBlock | null, like: number | undefined): string => {
+    const source = from ?? (like === undefined ? null : (base.blocks[like] ?? null));
+    const p = source?.parsed;
+    if (p && (p.kind === 'title' || p.kind === 'heading' || p.kind === 'text') && p.look && p.kind === shape.kind) {
+      const same = shape.kind === 'text' ? p.kind === 'text' && formOf(p.role) === formOf(shape.role) : shape.kind === 'title' || (p.kind === 'heading' && p.level === shape.level);
+      if (same) {
+        const { box: own, ...rest } = p.look;
+        const depth = shape.kind === 'text' ? (shape.depth ?? 0) : 0;
+        const moved = shape.kind === 'text' && p.kind === 'text' && (p.depth ?? 0) !== depth;
+        const canonical = ownLook(shape);
+        const box = shape.kind === 'text' && p.kind === 'text' && p.role === shape.role ? own : canonical.box;
+        const look: NativeLook = { ...(moved && !LISTED.has(formOf(shape.kind === 'text' ? shape.role : undefined)) ? { ...rest, pPr: canonical.pPr } : moved ? lookAtDepth(rest, depth) : rest), ...(box ? { box } : {}) };
+        // Signets et case de départ appartiennent au bloc repris, jamais à un bloc qui prend seulement sa mise en forme.
+        const kept = from ? look : { ...look, lead: '', trail: '', ...(canonical.box ? { box: canonical.box } : {}) };
+        if (shape.kind === 'text' && shape.role === 'number' && p.kind === 'text' && p.list) numbering = p.list;
+        return styledParagraphXml(runs, kept, parts);
+      }
+    }
+    const marks = p && from && 'look' in p && p.look ? { lead: p.look.lead, trail: p.look.trail } : {};
+    return styledParagraphXml(runs, { ...withLanguage(ownLook(shape, listOf(shape)), langFrom(from).lang?.text ?? null, langFrom(from).lang?.mark ?? null), ...marks }, parts);
   };
   const out: XmlNode[] = [];
-  for (const e of edits) {
+  for (const [at, e] of edits.entries()) {
+    const listed = e.kind === 'keep' ? base.blocks[e.from]?.parsed : e.kind === 'text' ? e : null;
+    if (!(listed && 'role' in listed && listed.role && LIST_ROLES.has(listed.role))) numbering = null;
     if (e.kind === 'keep') {
+      if (listed && 'list' in listed && listed.list) numbering = listed.list;
       out.push(...take(e.from).nodes);
+      continue;
+    }
+    if (e.kind === 'divider') {
+      out.push(raw(e.page ? PAGE_BREAK_XML : styledParagraphXml([], ownLook({ kind: 'divider' }), parts)));
       continue;
     }
     const from = e.from === undefined ? null : take(e.from);
     const emit = (xml: string) => out.push(...(from ? replaceMain(from, [raw(xml)]) : [raw(xml)]));
+    const lookAt = (b: NativeBodyBlock | null | undefined) => (b && 'look' in b.parsed ? b.parsed.look : undefined);
+    const look = lookAt(from) ?? ('like' in e && e.like !== undefined && !from ? lookAt(base.blocks[e.like]) : undefined);
+    const literal = (text: string): NativeRun[] => [{ kind: 'text', text }];
     switch (e.kind) {
       case 'title':
-      case 'heading':
-        emit(nativeBlockXml({ kind: e.kind, segments: alignSegments(from ? segmentsFrom(from) : [], e.text), ...langFrom(from) }));
+      case 'heading': {
+        const previous = from ? segmentsFrom(from) : [];
+        const segments = alignSegments(previous, e.text);
+        const linked = segments.some((s) => s.tag !== null);
+        if (!linked && (e.level || look)) emit(styledXml(e.kind === 'title' ? { kind: 'title' } : { kind: 'heading', level: e.level ?? 1 }, literal(segText(segments)), from, e.like));
+        else emit(nativeBlockXml({ kind: e.kind, segments, ...langFrom(from) }));
         break;
+      }
       case 'field':
         emit(nativeBlockXml({ kind: 'field', label: e.label, segments: alignSegments(from ? segmentsFrom(from) : [], e.text), ...langFrom(from) }));
         break;
       case 'text': {
         const previous = from ? segmentsFrom(from) : [];
-        if (e.marks) {
-          if (previous.some((s) => s.tag !== null)) throw badEdit('Un paragraphe qui porte une valeur reliée se modifie en texte simple.');
-          emit(nativeBlocksFromMarks(e.text).map((b) => nativeBlockXml({ ...b, ...langFrom(from) })).join(''));
-        } else emit(nativeBlockXml({ kind: 'text', segments: alignSegments(previous, e.text), ...langFrom(from) }));
+        const linked = previous.some((s) => s.tag !== null);
+        if (linked && (e.marks || e.spans || e.role)) throw badEdit('Un paragraphe qui porte une valeur reliée se modifie en texte simple.');
+        if (e.spans || e.role || (look && !e.marks)) emit(styledXml(roleShape(e), safeRuns(e.spans ?? literal(e.text)), from, e.like));
+        else if (e.marks) emit(nativeBlocksFromMarks(e.text).map((b) => (look && b.kind === 'rich' ? styledXml({ kind: 'text' }, b.runs, from, e.like) : nativeBlockXml({ ...b, ...langFrom(from) }))).join(''));
+        else emit(nativeBlockXml({ kind: 'text', segments: alignSegments(previous, e.text), ...langFrom(from) }));
         break;
       }
       case 'table': {
         if (e.rows.some((r) => r.cells.length !== e.columns.length)) throw badEdit('Une ligne du tableau n’a pas le nombre de colonnes de son en-tête.');
         if (!from) {
-          emit(nativeBlockXml({ kind: 'table', columns: e.columns, rows: e.rows.map((r) => r.cells.map((c) => alignSegments([], c))) }));
+          const xml = nativeBlockXml({ kind: 'table', columns: e.columns, rows: e.rows.map((r) => r.cells.map((c) => alignSegments([], c))) });
+          // Word veut un paragraphe après un tableau : la ligne vide écrite d'office n'est gardée que si aucun texte ne suit.
+          const next = edits[at + 1];
+          const kind = next?.kind === 'keep' ? base.blocks[next.from]?.parsed.kind : next?.kind;
+          emit(kind && kind !== 'table' && kind !== 'locked' ? xml.slice(0, xml.lastIndexOf('</w:tbl>') + '</w:tbl>'.length) : xml);
           break;
         }
         if (from.parsed.kind !== 'table') throw badEdit('Seul un tableau devient un tableau.');
         const t = from.parsed;
-        if (e.columns.length !== t.columns.length) throw badEdit('Le nombre de colonnes d’un tableau ne change pas dans Project OS.');
+        const columnsFrom = e.columnsFrom ?? null;
+        if (columnsFrom ? columnsFrom.length !== e.columns.length : e.columns.length !== t.columns.length) throw badEdit('Les colonnes du tableau ne correspondent pas à celles de la version de départ.');
+        const taken = (columnsFrom ?? []).filter((c) => c !== null);
+        if (taken.some((c) => c >= t.columns.length) || new Set(taken).size !== taken.length) throw badEdit('Une colonne du tableau renvoie à une colonne absente ou déjà reprise.');
+        const column = (i: number) => (columnsFrom ? columnsFrom[i]! : i);
         const rowsUsed = new Set<number>();
         const rows = e.rows.map((r) => {
           if (r.from === undefined) return { source: null, cells: r.cells.map((c) => alignSegments([], c)) };
           if (!t.rows[r.from] || rowsUsed.has(r.from)) throw badEdit('Une ligne du tableau renvoie à une ligne absente ou déjà reprise.');
           rowsUsed.add(r.from);
           const prev = t.rows[r.from]!;
-          return { source: r.from, cells: r.cells.map((c, i) => alignSegments(prev[i] ?? [], c)) };
+          return { source: r.from, cells: r.cells.map((c, i) => alignSegments(column(i) === null ? [] : (prev[column(i)!] ?? []), c)) };
         });
-        out.push(...replaceMain(from, [rewriteNativeTable(t.element, e.columns, rows, t.langs)]));
+        const changed = columnsFrom && (columnsFrom.length !== t.columns.length || columnsFrom.some((c, i) => c !== i));
+        out.push(...replaceMain(from, [rewriteNativeTable(t, e.columns, rows, changed ? columnsFrom : null, parts)]));
         break;
       }
     }
@@ -583,7 +740,32 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
   });
   // Un corps compte au moins un paragraphe (exigence de Word).
   if (!out.some((n) => n.type === 'raw' || (n.type === 'element' && (n.name === 'w:p' || n.name === 'w:tbl')))) out.push(raw('<w:p></w:p>'));
-  return out;
+  return pairedBookmarks(out);
+}
+const LISTED: ReadonlySet<NativeRole | undefined> = new Set(['bullet', 'number']);
+
+/**
+ * D-590 : un bloc déplacé emporte ses signets ; la fin d'un signet passée devant son début est remise juste après lui (sinon Word
+ * dit le fichier endommagé). L'ordre des autres nœuds ne change pas.
+ */
+function pairedBookmarks(nodes: XmlNode[]): XmlNode[] {
+  const idOf = (n: XmlNode, name: string) => (n.type === 'element' && n.name === name ? attr(n, 'w:id') : undefined);
+  const started = new Set<string>();
+  const early = new Map<string, XmlNode>();
+  for (const n of nodes) {
+    const start = idOf(n, 'w:bookmarkStart');
+    const end = idOf(n, 'w:bookmarkEnd');
+    if (start !== undefined) started.add(start);
+    if (end !== undefined && !started.has(end)) early.set(end, n);
+  }
+  const later = new Set([...early.keys()].filter((id) => started.has(id)));
+  if (later.size === 0) return nodes;
+  return nodes.flatMap((n) => {
+    const end = idOf(n, 'w:bookmarkEnd');
+    if (end !== undefined && later.has(end) && early.get(end) === n) return [];
+    const start = idOf(n, 'w:bookmarkStart');
+    return start !== undefined && later.has(start) ? [n, early.get(start)!] : [n];
+  });
 }
 
 /** Partie principale réécrite : racine, déclarations et propriétés de section gardées ; corps remplacé. */

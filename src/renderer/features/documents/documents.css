@@ -67,4 +67,9 @@
 .content-review-list ul { margin: 0 0 6px; padding-left: 18px; }
 .documents-formats-table td, .documents-formats-table th { padding: 6px 8px; vertical-align: top; }
 .documents-formats-table .badge { white-space: normal; }
+.page-starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+.page-starters legend { padding: 0; margin-bottom: 6px; font-weight: var(--weight-medium); }
+.page-starter { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.page-starter > span { display: grid; gap: 2px; }
+.page-starter:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
 }
