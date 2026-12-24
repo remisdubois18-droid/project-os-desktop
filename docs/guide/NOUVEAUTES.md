@@ -54,6 +54,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
 - Fichiers en ligne : le nom proposé pour enregistrer un fichier sur ce poste est toujours accepté par Windows.
+- Documents et pièces jointes : un fichier provisoire encore tenu par l’antivirus ne fait plus échouer une opération réussie.
 - Kanban en lignes : le bouton « Affichage » range les cartes par responsable, priorité, échéance ou étiquette. Glisser une
   carte dans une autre ligne change sa valeur. Vous choisissez aussi ce que les cartes montrent.
 - Kanban, affichages gardés : donnez un nom à un affichage et à son filtre. Vous le retrouvez d’un clic, ou à l’ouverture.
