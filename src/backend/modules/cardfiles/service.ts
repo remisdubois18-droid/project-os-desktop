@@ -42,6 +42,7 @@ import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { removeQuietly } from '../../util/files';
 import { rethrowSilence } from '../../util/temp-files';
+import { isUnproven } from '../../workspace/awaited-contents';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import type { FilesPort } from '../types';
@@ -113,6 +114,7 @@ export class CardFileService {
   }
 
   private contentHere(r: Row): boolean {
+    if (isUnproven(this.s.db, { sha256: r.sha256, by: { source: 'card_files', owner: r.id } })) return false;
     try {
       return this.deps?.files.has({ sha256: r.sha256, size: Number(r.size), fileName: r.file_name }) ?? false;
     } catch {

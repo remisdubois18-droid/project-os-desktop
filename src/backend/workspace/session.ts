@@ -8,7 +8,7 @@
  */
 import { extendEventChain } from './event-chain';
 import { PosError } from '../../core/contracts/errors';
-import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
+import type { Actor, Change, ChangeNotice, EntityKind, Id, Item, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { inView } from '../util/fs';
 import { currentCall, currentOperation, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
@@ -113,6 +113,8 @@ export class WorkspaceSession {
   readonly teamNamesOf: TeamNamesOf | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
+  /** Ce que chaque module note avec un changement de statut (`itemTransitionFacts`). */
+  readonly itemTransitionFacts: readonly ((s: WorkspaceSession, item: Item) => Record<string, unknown> | null)[];
   /** Crochets après création et modification d'un élément, et gestes prêtés aux automatismes (D-603). */
   readonly itemHooks: ItemHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
@@ -148,6 +150,7 @@ export class WorkspaceSession {
     teamRightsOf?: TeamRightsOf | null;
     teamNamesOf?: TeamNamesOf | null;
     itemTransitionHooks?: ItemTransitionHooks;
+    itemTransitionFacts?: WorkspaceSession['itemTransitionFacts'];
     itemHooks?: ItemHooks;
     projectCreateHooks?: ProjectCreateHooks;
   }) {
@@ -165,6 +168,7 @@ export class WorkspaceSession {
     this.teamRightsOf = opts.teamRightsOf ?? null;
     this.teamNamesOf = opts.teamNamesOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
+    this.itemTransitionFacts = opts.itemTransitionFacts ?? [];
     this.itemHooks = opts.itemHooks ?? { created: [], updated: [], gestures: new Map() };
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
