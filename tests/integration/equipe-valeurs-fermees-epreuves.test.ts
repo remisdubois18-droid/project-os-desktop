@@ -111,7 +111,7 @@ describe('perte de données', () => {
 });
 
 describe('copie gardée après un partage arrêté', () => {
-  it('P7 changée, elle ne se suit plus et reste telle quelle : ses notes aussi', async () => {
+  it('P7 changée, puis partage repris en Lecture : ses heures vont dans « À vérifier », et sa note, que l’équipe n’a pas, reste ici', async () => {
     const { bo, cleo, dan, projet, item } = await quatre();
     const lui = await idDe(bo, 'Bo');
     await saisir(bo, projet, lui, item, LUN, 2, NOTE);
@@ -123,7 +123,11 @@ describe('copie gardée après un partage arrêté', () => {
     expect(notes(dan)).toEqual(['Écrite dans ma copie']);
     await ana.call('team.shareProject', await partage(projet, [bo, 'Tâches'], [dan, 'Lecture']));
     await tour(ana, dan, ana, dan);
-    expect(dan.s.db.all('SELECT quantity, note FROM timesheets_entries')).toEqual([{ quantity: 4, note: 'Écrite dans ma copie' }]);
+    expect(dan.s.db.all('SELECT quantity, note FROM timesheets_entries')).toEqual([{ quantity: 2, note: 'Écrite dans ma copie' }]);
+    const { entries } = await dan.call('team.review', {});
+    expect(entries.map((e) => [e.kind, e.lines.map((l) => [l.text, l.now])])).toEqual([['refused', [['4 j', '2 j']]]]);
+    // Rien de sa copie n'est passé chez les autres.
+    expect(ana.s.db.all('SELECT quantity, note FROM timesheets_entries')).toEqual([{ quantity: 2, note: NOTE }]);
   });
 });
 
