@@ -1,0 +1,219 @@
+/**
+ * D-617 : les autorités de certification posées dans Windows valent pour les échanges de Project OS, et un certificat refusé est dit comme tel. Vrais
+ * serveurs https sur le poste de l'essai, vrais certificats, vrai transport des connecteurs.
+ */
+import { execFile } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:https';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { getCACertificates, setDefaultCACertificates } from 'node:tls';
+import { buildSync } from 'esbuild';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { configureTechLog } from '../../src/backend/app/tech-log';
+import { caldavPort } from '../../src/backend/modules/connectors/agenda/caldav-port';
+import { postToChannel } from '../../src/backend/modules/connectors/channels/post';
+import { googleSend } from '../../src/backend/modules/connectors/google/api';
+import { downloadPreauthorized, graphSend } from '../../src/backend/modules/connectors/microsoft/graph';
+import { refreshTokens } from '../../src/backend/modules/connectors/oauth';
+import { exchange, exchangeTyped } from '../../src/backend/modules/connectors/remote';
+import { webdavStore } from '../../src/backend/modules/connectors/storage/webdav-folders';
+import { askTool, type ToolAccess } from '../../src/backend/modules/connectors/writeback/exchange';
+import { ServerClient } from '../../src/backend/modules/team/transport/server/client';
+import { trustWindowsAuthorities } from '../../src/backend/process/authorities';
+import { STORAGE_ROOT } from '../../src/core/connectors/storage/files';
+import type { RemoteConfig } from '../../src/core/contracts/api/connectors';
+import { pinOf } from '../../src/team-server/certificate';
+import { AutoriteEssai } from '../helpers/autorite-essai';
+
+const jamais = new AbortController().signal;
+const dossier = mkdtempSync(join(tmpdir(), 'pos-autorites-'));
+const organisation = new AutoriteEssai();
+const inconnue = new AutoriteEssai();
+const serveurs: Server[] = [];
+/** Demandes arrivées jusqu'aux serveurs : un certificat refusé n'en laisse passer aucune. */
+let recues = 0;
+
+async function serveur(tls: { key: string; cert: string }): Promise<string> {
+  const s = createServer(tls, (_req, res) => {
+    recues++;
+    res.end('bonjour');
+  });
+  serveurs.push(s);
+  await new Promise<void>((fait) => s.listen(0, '127.0.0.1', fait));
+  return `https://127.0.0.1:${(s.address() as AddressInfo).port}`;
+}
+const fichier = (url: string): RemoteConfig => ({ kind: 'webdav', url: `${url}/suivi.csv`, auth: 'none' });
+const ouvre = async (url: string) => {
+  const r = await exchangeTyped(fichier(url), null, 'GET');
+  return r.ok ? r.response.status : r.failure;
+};
+const refuse = (code: string) => ({ kind: 'certificate', sent: 'no', code });
+
+/** Liste de Node, telle que le programme l'a reçue ; remise après chaque essai. */
+const depart = getCACertificates('default');
+const listeDeNode = () => new Set(getCACertificates('default').map((c) => new X509Certificate(c).fingerprint256));
+const liste = listeDeNode();
+/** Magasin de Windows imité : il contient l'autorité de l'organisation. */
+const magasin = (systeme: () => string[]) => ({ getCACertificates: ((type) => (type === 'system' ? systeme() : getCACertificates(type))) as typeof getCACertificates, setDefaultCACertificates });
+
+/** Serveur de l'organisation, neuf à chaque essai : une liaison déjà acceptée ne se contrôle pas une seconde fois. */
+let interne: string;
+beforeEach(async () => {
+  interne = await serveur(organisation.serveur());
+});
+afterEach(() => {
+  setDefaultCACertificates(depart);
+  configureTechLog(null);
+  recues = 0;
+});
+afterAll(async () => {
+  await Promise.all(serveurs.map((s) => new Promise((fait) => {
+    s.close(fait);
+    s.closeAllConnections();
+  })));
+  rmSync(dossier, { recursive: true, force: true });
+});
+
+describe('autorités de Windows ajoutées à celles de Node', () => {
+  it('serveur signé par l’organisation : refusé avant, accepté après ; la liste de Node reste entière', async () => {
+    expect(await ouvre(interne)).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    expect(recues).toBe(0);
+    trustWindowsAuthorities('win32', magasin(() => [organisation.cert]));
+    expect(await ouvre(interne)).toBe(200);
+    const apres = listeDeNode();
+    expect([...liste].filter((c) => !apres.has(c))).toEqual([]);
+    expect(apres.size).toBe(liste.size + 1);
+  });
+
+  it('chaque certificat reste contrôlé : autorité inconnue, dates, nom du serveur', async () => {
+    trustWindowsAuthorities('win32', magasin(() => [organisation.cert]));
+    expect(await ouvre(await serveur(inconnue.serveur()))).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    expect(await ouvre(await serveur(organisation.serveur({ expire: true })))).toEqual(refuse('CERT_HAS_EXPIRED'));
+    expect(await ouvre(await serveur(organisation.serveur({ autreNom: true })))).toEqual(refuse('ERR_TLS_CERT_ALTNAME_INVALID'));
+    expect(recues).toBe(0);
+  });
+
+  it('hors de Windows : rien n’est lu ni changé', () => {
+    let appels = 0;
+    const compte = () => {
+      appels++;
+      return [];
+    };
+    for (const systeme of ['linux', 'darwin'] as const) trustWindowsAuthorities(systeme, { getCACertificates: compte, setDefaultCACertificates: compte });
+    expect(appels).toBe(0);
+    trustWindowsAuthorities('win32', { getCACertificates: compte, setDefaultCACertificates: compte });
+    expect(appels).toBe(3);
+  });
+
+  it('magasin illisible : l’application démarre avec la liste de Node, le journal technique le dit', async () => {
+    configureTechLog(dossier);
+    trustWindowsAuthorities('win32', magasin(() => {
+      throw Object.assign(new Error('refusé'), { code: 'ERR_ESSAI' });
+    }));
+    trustWindowsAuthorities('win32', magasin(() => [organisation.cert, '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n']));
+    expect(listeDeNode()).toEqual(liste);
+    expect(await ouvre(interne)).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    const lignes = readFileSync(join(dossier, 'tech-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(lignes).toMatchObject([{ code: 'WINDOWS_AUTHORITIES_UNREAD', process: 'backend', systemCode: 'ERR_ESSAI' }, { code: 'WINDOWS_AUTHORITIES_UNREAD', process: 'backend' }]);
+  });
+
+  it('serveur d’équipe : l’empreinte de l’adresse décide seule, même si Windows reconnaît le certificat', async () => {
+    trustWindowsAuthorities('win32', magasin(() => [organisation.cert]));
+    const tls = organisation.serveur();
+    const origin = await serveur(tls);
+    const autre = pinOf(organisation.serveur().cert);
+    await expect(new ServerClient({ origin, pin: autre }).state(jamais)).rejects.toMatchObject({ why: 'pin' });
+    expect(recues).toBe(0);
+    // Bonne empreinte : la demande part (ce serveur-ci n'est pas un serveur d'équipe, il est refusé ensuite).
+    await expect(new ServerClient({ origin, pin: pinOf(tls.cert) }).state(jamais)).rejects.toMatchObject({ why: 'notServer' });
+    expect(recues).toBe(1);
+    // Sans empreinte, un certificat que rien ne garantit reste refusé.
+    await expect(new ServerClient({ origin: await serveur(inconnue.serveur()), pin: null }).state(jamais)).rejects.toMatchObject({ why: 'certificate' });
+  });
+
+  it('la partie locale les ajoute à son démarrage, avant de construire l’application', () => {
+    const service = readFileSync('src/backend/process/service.ts', 'utf8');
+    expect(service).toMatch(/watchUncaught\(logTech\);\n(?:\s*\/\/[^\n]*\n)*\s+trustWindowsAuthorities\(\);\n/);
+    expect(service.match(/trustWindowsAuthorities\(/g)).toHaveLength(1);
+  });
+});
+
+describe('certificat refusé : dit comme tel, rien n’est parti', () => {
+  const CAUSE = 'certificat du serveur non reconnu (UNABLE_TO_VERIFY_LEAF_SIGNATURE)';
+  const message = async (p: Promise<unknown>): Promise<string> => p.then(() => 'aucune erreur', (e: unknown) => (e as Error).message);
+
+  it('fichier d’échange, dossier en ligne et agenda : jamais une issue inconnue, même en écriture', async () => {
+    expect(await exchangeTyped(fichier(interne), null, 'PUT', {}, 'contenu')).toMatchObject({ ok: false, failure: { kind: 'certificate', sent: 'no' } });
+    expect(await message(exchange(fichier(interne), null, 'GET'))).toBe(`Serveur « ${new URL(interne).host} » : ${CAUSE}. Voyez avec votre service informatique. Rien n’a été envoyé ni modifié.`);
+    const dossierEnLigne = webdavStore({ id: 'c1', label: 'Dossier', url: `${interne}/dav/`, username: 'ana' }, 'mot-de-passe');
+    expect(await message(dossierEnLigne.folder('dossier', STORAGE_ROOT))).toContain(CAUSE);
+    const agenda = caldavPort({ server: { url: `${interne}/agendas/`, auth: 'basic', username: 'ana' }, secret: 'mot-de-passe', stationZone: 'Europe/Paris', now: () => '2026-12-24T10:00:00.000Z' });
+    const draft = { ownKey: 'k1@project-os', title: 'Revue', description: '', location: '', start: { date: '2026-12-24' }, end: { date: '2026-12-25' } };
+    expect(await message(agenda.create({ calendarId: '/agendas/a/', draft }))).toBe(`Création de l’événement : serveur « ${new URL(interne).host} » : ${CAUSE}. Rien n’a été écrit.`);
+    expect(recues).toBe(0);
+  });
+
+  it('outil, connexion, Google, Microsoft et canaux', async () => {
+    const outil = { tool: 'Outil', remote: { kind: 'rest', url: `${interne}/api/`, auth: 'none' }, secret: null, descriptor: {} } as unknown as ToolAccess;
+    expect(await askTool(outil, { method: 'POST', path: ['fiches'], body: { titre: 'x' } } as unknown as Parameters<typeof askTool>[1])).toEqual({ kind: 'not_sent', cause: `Outil : ${CAUSE}. Voyez avec votre service informatique.`, stop: true });
+    const fournisseur = { authorizationEndpoint: `${interne}/a`, tokenEndpoint: `${interne}/t`, clientId: 'client', scopes: ['s'] } as unknown as Parameters<typeof refreshTokens>[0];
+    await expect(refreshTokens(fournisseur, 'jeton-de-rafraichissement')).rejects.toMatchObject({ kind: 'network', message: `Service de connexion : ${CAUSE}.` });
+    await expect(googleSend(interne, 'jeton', { method: 'POST', target: '/drive/v3/files' })).rejects.toMatchObject({ sent: 'no', message: `Google : ${CAUSE}.` });
+    await expect(graphSend(`${interne}/v1.0/`, 'jeton', { method: 'POST', target: 'me/events' })).rejects.toMatchObject({ sent: 'no', message: `Microsoft Graph : ${CAUSE}.` });
+    expect(await message(downloadPreauthorized(`${interne}/f`, 1000))).toBe(`Le fichier n’a pas pu être lu depuis ${new URL(interne).host} : ${CAUSE}. Rien n’a été écrit.`);
+    expect(await postToChannel('slack', `${interne}/hook`, '{}')).toEqual({ outcome: 'failed', error: `Slack : ${CAUSE}. Rien n’a été envoyé.` });
+    expect(recues).toBe(0);
+  });
+});
+
+/** Vrai magasin de l'ordinateur, lu par un processus neuf : Node ne le lit qu'une fois par processus. */
+describe('vrai magasin de l’ordinateur', () => {
+  const programme = join(dossier, 'demande.cjs');
+  beforeAll(() => {
+    buildSync({
+      stdin: {
+        contents: `
+          import { exchangeTyped } from './src/backend/modules/connectors/remote';
+          import { trustWindowsAuthorities } from './src/backend/process/authorities';
+          const [url, ajout] = process.argv.slice(2);
+          if (ajout === 'avec') trustWindowsAuthorities('win32');
+          void exchangeTyped({ kind: 'webdav', url, auth: 'none' }, null, 'GET').then((r) => process.stdout.write(JSON.stringify(r.ok ? r.response.status : r.failure)));`,
+        resolveDir: resolve('.'),
+        loader: 'ts',
+      },
+      bundle: true, platform: 'node', format: 'cjs', outfile: programme, logLevel: 'silent',
+    });
+    writeFileSync(join(dossier, 'autorite.pem'), organisation.cert);
+  });
+  const lance = (commande: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> => new Promise((fait, rate) => {
+    execFile(commande, args, { timeout: 60_000, env }, (e, sortie, erreurs) => (e ? rate(new Error(`${commande} ${args.join(' ')}\n${sortie}\n${erreurs}`)) : fait(sortie)));
+  });
+  const demande = async (url: string, ajout: 'avec' | 'sans', env?: NodeJS.ProcessEnv): Promise<unknown> => JSON.parse(await lance(process.execPath, [programme, `${url}/suivi.csv`, ajout], env));
+
+  it.runIf(process.platform === 'linux')('Linux : même lecture, autorité désignée par le système', async () => {
+    // `NODE_OPTIONS` : l'application livrée ne la lit pas, elle peut déjà faire lire le magasin.
+    const env = { ...process.env, NODE_OPTIONS: '', SSL_CERT_FILE: join(dossier, 'autorite.pem') };
+    expect(await demande(interne, 'sans', env)).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    expect(await demande(interne, 'avec', env)).toBe(200);
+    expect(await demande(await serveur(inconnue.serveur()), 'avec', env)).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+  }, 60_000);
+
+  /** Change la machine (magasin de l'ordinateur) : sur les machines jetables de GitHub seulement. */
+  it.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true')('Windows : autorité posée dans le magasin de l’ordinateur, puis retirée', async () => {
+    const certutil = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'certutil.exe');
+    const empreinte = new X509Certificate(organisation.cert).fingerprint.replaceAll(':', '');
+    expect(await demande(interne, 'avec')).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    try {
+      await lance(certutil, ['-f', '-addstore', 'Root', join(dossier, 'autorite.pem')]);
+      expect(await demande(interne, 'sans')).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+      expect(await demande(interne, 'avec')).toBe(200);
+      expect(await demande(await serveur(inconnue.serveur()), 'avec')).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+    } finally {
+      await lance(certutil, ['-delstore', 'Root', empreinte]);
+    }
+    expect(await demande(interne, 'avec')).toEqual(refuse('UNABLE_TO_VERIFY_LEAF_SIGNATURE'));
+  }, 480_000);
+});
