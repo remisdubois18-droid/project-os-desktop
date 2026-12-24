@@ -11,6 +11,7 @@
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { isPointMilestone } from '../../../core/domain/link-timing';
+import { isPeopleGroup, peopleGroupFields } from '../../../core/domain/people-groups';
 import { shownSpans } from '../../../core/domain/wbs-rollup';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { timelinePrintCounts, timelinePrintDocument, withRunningHeads, type TimelinePrintGroup } from '../../../core/documents/timeline-print';
@@ -29,6 +30,9 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
   const def = detail.method.definition;
   const view = def.views.find((v) => v.key === p.viewKey);
   if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
+  // Regroupement par un champ (D-613) : son libellé vient de la méthode, jamais de l'écran.
+  const field = isPeopleGroup(p.groupBy) ? peopleGroupFields(def, view.typeKeys).find((f) => f.key === p.groupBy) : undefined;
+  if (isPeopleGroup(p.groupBy) && !field) throw new PosError('VALIDATION', 'Le champ de ce regroupement n’existe plus dans la méthode du projet.');
   session.items.requireWhole(p.projectId);
   const listed = await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: view.typeKeys });
   const readable = new Map(listed.filter((i) => !i.deletedAt).map((i) => [i.id, i]));
@@ -67,7 +71,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
   if (counts.items + counts.unplanned === 0) throw new PosError('VALIDATION', 'Aucun élément à imprimer.');
 
   const footer = printedBy(new Date());
-  const doc = timelinePrintDocument({ projectName: detail.project.name, viewLabel: view.label, level: p.scale, groupBy: p.groupBy, groups, unplanned, footer });
+  const doc = timelinePrintDocument({ projectName: detail.project.name, viewLabel: view.label, level: p.scale, groupBy: p.groupBy, groupField: field?.label, groups, unplanned, footer });
   const pdf = Buffer.from(await ctx.print.htmlToPdf(withRunningHeads(printHtml(doc), detail.project.name, footer), { orientation: 'landscape', pageSize: 'A4' }));
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
 
