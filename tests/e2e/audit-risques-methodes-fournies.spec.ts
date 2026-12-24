@@ -25,7 +25,7 @@ async function coterUnRisque(page: Page, titre: string): Promise<void> {
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
   await dialog.getByLabel('Titre').fill(titre);
-  await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
+  await dialog.getByLabel('Probabilité', { exact: true }).selectOption({ label: 'Probable' });
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
