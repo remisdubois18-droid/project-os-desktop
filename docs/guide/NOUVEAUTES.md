@@ -26,6 +26,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   avec le motif. Les retards sont écrits en jours, et « Mes projets » montre où en est chaque projet.
 - Portefeuille : les projets bloqués viennent en premier, puis ceux en retard. Une barre montre l’avancement de chacun ;
   le graphique s’ouvre sous le tableau.
+- Écran d’accueil : le nom de l’application et un dessin à gauche, une seule chose à faire à droite, écrite en grand. Vos
+  Espaces de travail sont de grandes lignes à cliquer. Les fenêtres ont un titre plus grand et moins de traits. Un écran
+  encore vide porte un petit dessin au lieu d’un cadre en pointillé.
 - Paramètres : chaque page se lit de la même façon, le nom du réglage à gauche et ce qui se règle à droite. La page
   « Sauvegarde et restauration » dit d’abord de quand date la dernière sauvegarde.
 - Studio : chaque carte de méthode montre ses étapes en une petite frise. L’éditeur de méthode est plus calme, et ses

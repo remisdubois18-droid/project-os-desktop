@@ -36,7 +36,7 @@ connaissent ; ils disent qui a fait quoi dans l’historique et dans les fichier
 ranger l’Espace de travail ; pour le changer, ouvrez **Changer l’emplacement** (replié), qui montre **Dossier de l’Espace de travail** et la
 case **Se souvenir sur ce poste**, décochée par défaut. Vous avez le dossier d’un projet ? Voir
 [Ouvrir le projet d’un dossier](08-documents-modeles.md#ouvrir-le-projet-dun-dossier). Vous changez de poste et vous avez une sauvegarde ? Le lien
-**Restaurer une sauvegarde…**, sous la carte, reprend vos projets. Le mot de passe fait au moins **12 caractères**, comptés pendant la saisie (« 5 caractères sur 12 ») ; un mot de passe
+**Restaurer une sauvegarde…**, sous le bouton, reprend vos projets. Le mot de passe fait au moins **12 caractères**, comptés pendant la saisie (« 5 caractères sur 12 ») ; un mot de passe
 trop courant (« motdepasse2024 », « azertyuiop12 », une suite du clavier) est refusé, et un indicateur dit sa
 robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartable orage velours ») est la plus simple à
 retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de

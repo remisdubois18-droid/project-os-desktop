@@ -78,7 +78,9 @@ Exceptions : une feuille d'impression s'écrit en points (`print.css`) ; `font-s
 - **Champ** : libellé au-dessus, précision dessous (`.hint`), erreur sous le champ (`.field-error`).
 - **Pastille** : `.badge` et ses variantes d'état ; le mot de l'état est toujours écrit.
 - **Bandeau** : `.banner-info`, `.banner-warning`, `.banner-error`, pour ce qui concerne l'écran affiché.
-- **État vide** : `.empty`, une phrase et au plus une action.
+- **État vide** : `.empty`, un petit dessin, une phrase et au plus une action, sans cadre (D-519).
+- **Fenêtre** : `.modal`, titre en 20 px sans trait dessous, un trait fin au-dessus des boutons, action principale à droite ;
+  le fond est assombri, pas flouté (D-519).
 - **Ligne d'un tableau** : le survol ne recouvre jamais la couleur d'une ligne en erreur ou choisie.
 - **Focus** : contour de 2 px `--focus`, jamais retiré sans remplacement.
 - **Mouvement** : position seulement, jamais une couleur, un fond ni une opacité ; rien quand le système demande moins
@@ -93,6 +95,8 @@ Une seule famille (`lucide-react`), déclarée dans `src/renderer/components/ico
    Kanban (D-514) : la date, les compteurs et les gestes au survol ont une icône ; le mot entier est lu et paraît au survol.
 3. Deux tailles (16 et 20 px), un trait, la couleur du texte.
 4. Toujours cachée aux lecteurs d'écran : le texte porte le nom.
+   Dessin : `components/frise-drawing.tsx` seulement (accueil et écrans vides), dans les couleurs du thème, sans mot, caché de
+   même ; jamais de rouge ni de jaune, réservés au blocage et au retard.
 5. Un caractère (▸, ▾, ✓, ⌕, ✕) ne sert jamais d'icône : il change de dessin d'un poste à l'autre.
 
 ## 7. Dates
