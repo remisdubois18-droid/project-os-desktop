@@ -62,6 +62,7 @@ const OF_WORKSPACE = (): [string, unknown?][] => [
   ['projectfile.signers', {}],
   ['projectfile.signer', {}],
   ['extensions.isolation'],
+  ['backup.updateNotice'],
 ];
 const readAll = async (reads: [string, unknown?][]) => Object.fromEntries(await Promise.all(reads.map(async ([m, p]) => [m, JSON.stringify(await call(m, p))])));
 
