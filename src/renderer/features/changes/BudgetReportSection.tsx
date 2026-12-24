@@ -239,7 +239,7 @@ export function BudgetPreview({
       <p className="small muted">Ni commandé, ni payé, ni devis, ni date : aucun autre montant n’est rempli.</p>
       {type.asked.map((f) => (
         <p key={f.key} className="changes-budget-field">
-          <label htmlFor={`${id}-${f.key}`}>{f.label} (obligatoire)</label> <FieldInput def={f} id={`${id}-${f.key}`} value={answers[f.key]} onChange={(v) => onAnswer(f.key, v)} disabled={busy} />
+          <label htmlFor={`${id}-${f.key}`}>{f.label} (obligatoire)</label> <FieldInput def={f} id={`${id}-${f.key}`} value={answers[f.key]} siblings={answers} onChange={(v) => onAnswer(f.key, v)} disabled={busy} />
         </p>
       ))}
       {missing.length > 0 && <p className="small text-warning">À remplir avant de confirmer : {missing.map((f) => f.label).join(', ')}.</p>}

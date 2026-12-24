@@ -4,7 +4,7 @@
  */
 import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Condition, FieldDef, LinkedCondition, MethodDefinition, Scalar } from '../contracts/method';
-import { isEmpty } from './fields';
+import { isEmpty } from './empty';
 import { findState, findType, findWorkflow } from './method-model';
 
 export interface ConditionSubject {

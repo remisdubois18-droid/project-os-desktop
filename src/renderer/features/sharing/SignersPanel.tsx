@@ -64,7 +64,7 @@ export function SignersPanel({ signers, self, reload }: { signers: ProjectSigner
 
   const copy = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await call('shell.copyText', { text });
       setNote('Repère copié.');
     } catch {
       setNote('La copie n’a pas fonctionné : recopiez le repère à la main.');
