@@ -12,7 +12,7 @@ import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
+import { agoText, closeQuestion, cutQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, ofPerson, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -52,7 +52,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
         {cut.map((d) => (
           <li key={d.id}>
             <span>{d.label}</span>
-            <span className="muted small">Sorti par un autre ordinateur de {member.name}</span>
+            <span className="muted small">Sorti par un autre ordinateur {ofPerson(member.name)}</span>
             <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void removeForGood(d)} aria-label={`Retirer pour de bon l’ordinateur ${d.label}`}>
               Retirer pour de bon…
             </Button>

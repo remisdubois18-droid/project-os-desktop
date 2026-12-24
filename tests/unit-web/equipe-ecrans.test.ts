@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, closeQuestion, defaultDeviceLabel, exchangeSummary, keepOutQuestion, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, relinkText, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, closeQuestion, defaultDeviceLabel, exchangeSummary, keepOutQuestion, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, relinkText, rightsLines, sortMembers, waitingText } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -66,6 +66,14 @@ describe('personnes et ordinateurs', () => {
     // Un administrateur parti de l'équipe ne peut plus donner de code.
     expect(relinkText({ relink: 'missing', members: [moi, { ...autre, devices: [] }] }).lines[1]).toMatch(/^Un autre de vos ordinateurs peut donner un code/);
     expect(relinkText({ relink: 'damaged', members: [moi] }).title).toBe('Cet ordinateur n’est plus relié à l’équipe');
+  });
+
+  it('en attendant les mots, la page nomme l’ordinateur à ouvrir', () => {
+    const waitingFor = { name: 'Ana', deviceLabel: 'Portable', me: false };
+    expect(waitingText({ teamName: 'Projets', waitingFor })).toBe('Nous attendons l’ordinateur « Portable » d’Ana. Project OS doit y être ouvert.');
+    expect(waitingText({ teamName: 'Projets', waitingFor: { ...waitingFor, name: 'Bruno' } })).toContain('« Portable » de Bruno.');
+    expect(waitingText({ teamName: 'Projets', waitingFor: { ...waitingFor, me: true } })).toBe('Nous attendons votre ordinateur « Portable ». Project OS doit y être ouvert.');
+    expect(waitingText({ teamName: null, waitingFor: null })).toMatch(/^La réponse pour l’équipe s’affichera ici\./);
   });
 
   it('fermer l’équipe, ou garder sa copie à part : la question dit ce qui reste et ce qui ne servira plus', () => {

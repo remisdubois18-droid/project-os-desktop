@@ -8,7 +8,7 @@ import { useLockGuard } from '../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
 import { ControlWord } from './ControlWord';
 import { PlaceField, type PlaceChoice } from './PlaceField';
-import { agoText, defaultDeviceLabel, knownName } from './team-texts';
+import { agoText, defaultDeviceLabel, knownName, waitingText } from './team-texts';
 import { stay, useTeamRunner } from './use-team';
 
 /** La personne de cet ordinateur : sa fiche « moi », sinon le nom du profil. */
@@ -181,7 +181,7 @@ export function TeamJoining({ joining }: { joining: Extract<TeamOverview, { kind
         <>
           <h2>{joining.controlWord === null ? 'Demande envoyée' : 'Comparez ces mots avec la personne qui vous a invité'}</h2>
           {joining.controlWord === null ? (
-            <p>La réponse pour {team} s’affichera ici. Project OS doit être ouvert chez la personne qui vous a invité, sur l’ordinateur où elle a créé le code.</p>
+            <p>{waitingText(joining)}</p>
           ) : (
             <>
               <ControlWord word={joining.controlWord} />

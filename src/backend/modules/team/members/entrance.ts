@@ -5,7 +5,7 @@
  * Échange et raisons : `entry-blobs.ts`.
  */
 import { z } from 'zod';
-import type { TeamInvitationView, TeamRequestView } from '../../../../core/contracts/api/team';
+import type { TeamInvitationView, TeamOverview, TeamRequestView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamAct, TeamTransport } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
@@ -94,8 +94,8 @@ export class Entrance {
     const self = this.team.self();
     if (!state || !self || this.team.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
     const members = state.listMembers();
-    const admin = members.find((m) => m.id === self.member_id)?.admin === true;
-    if (!admin && !(who.kind === 'member' && who.memberId === self.member_id)) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut inviter quelqu’un.', { reason: 'teamActs' });
+    const me = members.find((m) => m.id === self.member_id);
+    if (me?.admin !== true && !(who.kind === 'member' && who.memberId === self.member_id)) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut inviter quelqu’un.', { reason: 'teamActs' });
     const member = who.kind === 'member' ? members.find((m) => m.id === who.memberId && !m.removed) : null;
     if (who.kind === 'member' && !member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
     if (who.kind === 'new' && who.personId !== null && members.some((m) => !m.removed && m.personId === who.personId)) {
@@ -108,7 +108,7 @@ export class Entrance {
     const expiresAt = new Date(Date.parse(createdAt) + DAYS * DAY_MS).toISOString();
     const memberId = member?.id ?? newId();
     const name = member?.name ?? (who as { name: string }).name;
-    const offer: EntryOffer = { v: 1, teamId: self.team_id, teamName: state.name, root: self.root, by: deviceCard(identity, self.member_id, self.device_label), memberId, memberName: name, expiresAt, commitment: commitmentOf(nonce) };
+    const offer: EntryOffer = { v: 1, teamId: self.team_id, teamName: state.name, root: self.root, by: deviceCard(identity, self.member_id, self.device_label), byName: me!.name, memberId, memberName: name, expiresAt, commitment: commitmentOf(nonce) };
     const id = newId();
     this.s.tx(() => {
       this.s.db.run(
@@ -259,9 +259,11 @@ export class Entrance {
     teamPort(this.s, 'log').begin(at);
   }
 
-  entry(): { teamName: string; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null } | null {
+  entry(): Omit<Extract<TeamOverview, { kind: 'joining' }>, 'kind'> | null {
     const entry = this.readEntry();
-    return entry && { teamName: entry.offer.teamName, deviceLabel: entry.request.device.label, controlWord: entry.words, askedAt: entry.request.askedAt, refused: entry.refused };
+    if (!entry) return null;
+    const { offer, request, words, refused } = entry;
+    return { teamName: offer.teamName, deviceLabel: request.device.label, waitingFor: { name: offer.byName, deviceLabel: offer.by.label, me: offer.by.memberId === offer.memberId }, controlWord: words, askedAt: request.askedAt, refused };
   }
   /** Nom de l'invitation à laquelle répond la demande en cours : le petit serveur l'exige d'un ordinateur qu'il ne connaît pas (D-541). */
   offerName(): string | null {
