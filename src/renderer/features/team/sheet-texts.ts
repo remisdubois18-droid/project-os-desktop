@@ -15,9 +15,9 @@ export const sheetUnderstand = (replacing: boolean): string[] => [
   ...(replacing ? ['La feuille d’avant ne servira plus : détruisez-la quand celle-ci sera prête.'] : []),
 ];
 export const SHEET_PDF_WARNING = 'Imprimez sur du papier. Un fichier PDF donnerait votre place dans l’équipe à qui le trouve : ne le laissez pas sur cet ordinateur.';
-/** Mode d'emploi imprimé, sous les mots ; l'endroit des échanges est dit à part (`SheetPlace`). */
+/** Mode d'emploi imprimé, sous les mots ; l'endroit des échanges est dit à part (`SheetPlace`). Espaces insécables : un guillemet seul en fin de ligne se lit mal sur le papier. */
 export const SHEET_HOW_TO = [
-  'Ordinateur perdu, volé ou en panne : installez Project OS sur un ordinateur neuf. Ouvrez « Équipe », cliquez « J’ai une feuille de secours… », puis recopiez les mots dans l’ordre.',
+  'Ordinateur perdu, volé ou en panne : installez Project OS sur un ordinateur neuf. Ouvrez «\u00a0Équipe\u00a0», cliquez «\u00a0J’ai une feuille de secours…\u00a0», puis recopiez les mots dans l’ordre.',
   'Cette feuille ne sert qu’une fois. Gardez-la sous clé : qui la trouve peut prendre votre place dans l’équipe. Une fois utilisée ou annulée, détruisez-la.',
   NOT_THE_KEY,
 ] as const;
@@ -55,7 +55,7 @@ export function spentText(why: Spent['why']): { title: string; lines: string[]; 
     case 'used':
       return { ...said, title: 'Cette feuille de secours a déjà servi', lines: [`Elle ne sert qu’une fois. ${ask}`, 'Si ce n’est pas vous qui l’avez employée, prévenez tout de suite un administrateur : quelqu’un a pris votre place.'] };
     case 'cancelled':
-      return { ...said, title: 'Cette feuille de secours a été annulée', lines: [`Si vous en avez imprimé une plus récente, recommencez avec elle. Sinon, demandez un code à un administrateur.`] };
+      return { ...said, title: 'Cette feuille de secours a été annulée', lines: ['Si vous en avez imprimé une plus récente, recommencez avec elle. Sinon, demandez un code à un administrateur.'] };
     case 'removed':
       return { ...said, title: 'Vous ne faites plus partie de cette équipe', lines: ['Votre feuille de secours ne sert donc plus. Pour revenir, demandez une invitation à un administrateur.'] };
     case 'twice':

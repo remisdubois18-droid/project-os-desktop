@@ -29,7 +29,8 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
 
 **Ne restez pas seul administrateur.** Si votre seul ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un. Dès
-qu’une personne est entrée, la page le rappelle en tête. Elle propose **Nommer un second administrateur…** et **Ajouter un ordinateur…**.
+qu’une personne est entrée, la page le rappelle en tête. Elle propose d’imprimer [une feuille de secours](#feuille-de-secours),
+de **Nommer un second administrateur…** ou d’**Ajouter un ordinateur…**.
 
 ## Inviter une personne
 
@@ -124,8 +125,41 @@ Une sauvegarde contient vos projets, mais pas ce qui relie un ordinateur à l’
 
 La même page paraît si les mots de passe gardés par Windows ont été effacés : les étapes 3 à 5 suffisent.
 
-**Personne ne peut donner de code ?** **Garder cette copie hors de l’équipe…** fait des projets partagés vos propres copies. Elles ne se
+**Personne ne peut donner de code ?** Servez-vous de votre [feuille de secours](#feuille-de-secours). Sans elle, **Garder cette copie hors de l’équipe…** fait des projets partagés vos propres copies. Elles ne se
 mettent plus à jour, même si vous revenez plus tard dans cette équipe. Vous pouvez ensuite créer une autre équipe et les y partager.
+
+## Feuille de secours
+
+Votre ordinateur est perdu, volé ou en panne ? Une feuille imprimée fait entrer un ordinateur neuf à sa place, sans code d’invitation. Chaque
+personne imprime la sienne. Ce n’est pas la clé de secours de l’Espace de travail : elle n’ouvre ni un Espace de travail, ni une sauvegarde.
+
+**L’imprimer et la garder**
+
+1. Onglet **Membres**, sous votre nom, cliquez sur **Imprimer une feuille de secours…**.
+2. Imprimez-la sur du papier, ou recopiez les mots à la main. Ils ne seront plus jamais montrés. Ne gardez pas de fichier PDF.
+3. Recopiez les trois mots demandés, puis cliquez sur **Garder cette feuille**. Elle servira après le prochain échange.
+4. Gardez-la sous clé, loin de l’ordinateur. Qui la trouve peut prendre votre place dans l’équipe.
+
+Avec un dossier partagé, la feuille porte son chemin. Avec un serveur, notez-y à qui demander l’adresse.
+
+**S’en servir**
+
+1. Sur l’ordinateur neuf, installez Project OS et ouvrez **Équipe**. Cliquez sur **J’ai une feuille de secours…**.
+2. Recopiez les mots dans l’ordre, nommez l’ordinateur, puis choisissez l’endroit où l’équipe échange.
+3. Cochez les ordinateurs perdus : ils sortent de l’équipe. Cliquez sur **Revenir dans l’équipe**.
+4. Si des envois manquent, la page dit quel ordinateur les a. Mieux vaut attendre qu’il ouvre Project OS.
+5. Vos projets partagés arrivent dès qu’un collègue qui les a ouvre Project OS.
+6. Détruisez la feuille : elle ne sert qu’une fois. Imprimez-en une autre.
+
+Les administrateurs voient ce retour en tête de leur page. Si vous n’y êtes pour rien, qu’ils retirent tout de suite cet ordinateur.
+
+**L’annuler**
+
+Feuille égarée ? Sous votre nom, cliquez sur **Annuler cette feuille…**. En imprimer une autre annule aussi l’ancienne. Un administrateur
+peut annuler celle d’un collègue, depuis le menu de sa ligne.
+
+**Ce qu’elle ne rend pas :** ce que l’ordinateur perdu n’avait pas encore envoyé, et un projet que personne d’autre n’avait. Pour cela, il
+faut une [sauvegarde](02-espace-sauvegarde.md#restaurer).
 
 ## Qui est là, qui modifie cette fiche
 
