@@ -898,7 +898,10 @@ export abstract class DocumentVersions extends DocumentRendering {
     const details = this.details(documentId);
     if (!details || this.copyLink(details.working_path) !== null) return false;
     const path = this.abs(details.working_path);
-    return presentIn(path) && this.lookAtLock(documentId, path);
+    if (!presentIn(path)) return false;
+    const open = this.lookAtLock(documentId, path);
+    if (!open) this.closeIfRead(documentId, path);
+    return open;
   }
 
   /**
@@ -918,6 +921,18 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (open) this.s.db.run('UPDATE document_openings SET locked = 1 WHERE document_id = ? AND locked = 0', documentId);
     return open;
   }
+  /** Refermé sans rien y changer, ou dossier revenu à une version connue : ce qui s'y écrira ensuite n'est pas de la personne d'ici. */
+  protected closeIfRead(documentId: string, path: string): void {
+    const open = this.s.db.get<{ seen: string }>('SELECT seen FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
+    if (open === undefined) return;
+    const now = this.digestNow(path);
+    if (now !== null && (now === open.seen || this.versionRows(documentId).some((v) => v.sha256 === now))) this.closeIfDone(documentId);
+  }
+  /** Empreinte du fichier en ce moment ; `null` : il ne se lit pas. */
+  protected digestNow(path: string): string | null {
+    const read = readDigest(path, lstatSync(path, { throwIfNoEntry: false })?.size ?? 0);
+    return typeof read === 'object' ? read.sha : null;
+  }
   protected closeIfDone(documentId: string): void {
     this.s.db.run('DELETE FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
   }
@@ -925,8 +940,7 @@ export abstract class DocumentVersions extends DocumentRendering {
   /** La personne va ouvrir ce fichier. Un collègue le tient déjà : son logiciel le montrera en lecture seule, elle n'y écrira pas. */
   private noteOpening(documentId: string, path: string): void {
     if (this.isOpenElsewhere(path)) return;
-    const read = readDigest(path, lstatSync(path, { throwIfNoEntry: false })?.size ?? 0);
-    const seen = typeof read === 'object' ? read.sha : null;
+    const seen = this.digestNow(path);
     if (seen !== null) this.s.db.run('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen) VALUES (?, ?, ?)', documentId, this.s.now(), seen);
   }
   /** Ce que la personne a écrit est enregistré : son logiciel montre maintenant ce contenu. */
