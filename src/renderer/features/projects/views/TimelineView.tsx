@@ -12,7 +12,8 @@ import { stateCategory, findType } from '../../../../core/domain/method-model';
 import { groupCards, type CardGroup, type CardGroupBy } from '../../../../core/domain/card-groups';
 import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
-import { barDays, nonWorkingSpans, planningSpan, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
+import { shownSpans } from '../../../../core/domain/wbs-rollup';
+import { barDays, nonWorkingSpans, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
 import { unitOf } from '../../../../core/documents/timeline-print';
 import { BlockedTag, OverdueTag, blockedWords, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
@@ -50,7 +51,11 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const late = overdueIds(def, ctx.items, today);
   const blocked = blockedWords(def, ctx.items, today);
   const viewItems = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey));
-  const isPlanned = (i: Item) => planningSpan(def, i) !== null;
+  // Période montrée : règle unique du noyau, celle du Gantt et des jours lus par le serveur ; un parent couvre ses sous-éléments, filtrés ou non.
+  const spans = useMemo(() => shownSpans(def, ctx.items, view.typeKeys), [def, ctx.items, view.typeKeys]);
+  const isPlanned = (i: Item) => spans.of(i) !== null;
+  // Jalon ponctuel (BAO-26) ; un jalon qui a des sous-éléments est une barre, comme dans le Gantt.
+  const isPoint = (i: Item) => isPointMilestone(def, i.typeKey) && !spans.parentIds.has(i.id);
   // Filtre commun des vues (TL3) : une ligne masquée n'est pas rendue ; « Non planifiés » ne liste que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
   const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
@@ -58,7 +63,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // DSA-22 : « Exporter la frise en PDF… » est offert par la fenêtre « Exporter… » ; le geste lit la frise au moment du clic.
   const openPrint = useRef<() => void>(() => undefined);
   const [printWaiting, setPrintWaiting] = useState(false);
-  const hasDates = useMemo(() => filter.kept.some((i) => planningSpan(def, i) !== null), [filter.kept, def]);
+  const hasDates = useMemo(() => filter.kept.some((i) => spans.of(i) !== null), [filter.kept, spans]);
   // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »), chaque élément une fois.
   const exportScope = useMemo<ViewExportScope>(
     () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, ...(hasDates ? { drawing: { label: TIMELINE_PRINT_ENTRY, hint: TIMELINE_PRINT_ENTRY_HINT, wait: printWaiting ? TIMELINE_PRINT_WAIT : null, open: () => openPrint.current() } } : {}) }),
@@ -68,11 +73,10 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const rows = useMemo(
     () =>
       items.map((i) => {
-        // Période d'un élément : règle unique du noyau (`planningSpan`, CAL-h), la même que celle des jours non travaillés lus par le serveur.
-        const span = planningSpan(def, i);
+        const span = spans.of(i);
         return span ? { item: i, start: span.start, end: span.end } : { item: i, start: null, end: null };
       }),
-    [items, def],
+    [items, spans],
   );
   const planned = rows.filter((r): r is Row => !!r.start && !!r.end);
   const unplanned = rows.filter((r) => !r.start);
@@ -101,7 +105,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   // Jalon ponctuel posé un jour non travaillé (jalon-ferme, CH-390) : hors de l'échelle « par jour », les mêmes jours sont lus pour le seul signal des jalons dessinés,
   // sur la fenêtre du premier au dernier de ces jalons (au plus 1 200 jours) ; rien n'est alors grisé ni hachuré et aucune phrase des jours n'est écrite (rendu d'avant).
   const byDay = plan.ticks === 'day';
-  const points = drawn.filter((r) => isPointMilestone(def, r.item.typeKey)).map((r) => dayNumber(r.end));
+  const points = drawn.filter((r) => isPoint(r.item)).map((r) => dayNumber(r.end));
   const readFrom = byDay ? from : Math.min(...points);
   const readTo = byDay ? lastDrawn : Math.max(...points);
   const planDays = usePlanDays({
@@ -170,7 +174,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     // Jours de la personne responsable (sinon de l'équipe) pendant la période de l'élément : tirés de la seule réponse du serveur, hachurés SUR la barre.
     const read = planDays?.persons === 'ready' && planDays.response ? barDays(planDays.response, item.id) : null;
     // Jalon ponctuel (BAO-26) : trait `milestone` seulement ; dessiné comme un point à sa date.
-    const point = isPointMilestone(def, item.typeKey);
+    const point = isPoint(item);
     // Jalon posé un jour non travaillé : même règle que « Mon travail » (`milestoneOffDay`), sur les seuls jours rendus par la partie locale.
     const offDay = point && milestoneOffDay(read, end);
     const own = byDay ? read : null;

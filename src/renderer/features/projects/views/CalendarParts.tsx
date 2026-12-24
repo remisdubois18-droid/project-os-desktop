@@ -1,5 +1,5 @@
 /** Parties du Calendrier (D-557, UC-16) : suite d'une barre sur plusieurs jours, absences d'un jour, ajout dans une case, liste du mois. */
-import { useState } from 'react';
+import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dayLongName } from '../../../../core/domain/calendar-weeks';
@@ -8,6 +8,7 @@ import type { DayMark } from '../../../../core/domain/day-marks';
 import { findState, findType, findWorkflow, stateCategory } from '../../../../core/domain/method-model';
 import { Avatar } from '../../../components/Avatar';
 import { BlockedTag, OverdueTag } from '../../../components/overdue';
+import { keyDelta } from '../calendar-move/calendar-move-plan';
 import { typeColor } from './common';
 import { ADD_FIELD, ADD_TYPE, LIST_EMPTY, absentText } from './calendar-messages';
 
@@ -29,6 +30,22 @@ export function SpanTail({ entry, def, first, titled, onOpen }: { entry: Calenda
       </span>
     </li>
   );
+}
+
+/** Pastille dont la date ne se change pas ici, posé sur les gestes de `useCalendarMove` : glisser ou Alt + flèche dit pourquoi, rien d'autre. */
+export function fixedChipProps(say: () => void) {
+  return {
+    onDragStart: (e: DragEvent<HTMLElement>) => {
+      e.preventDefault();
+      say();
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (keyDelta(e) === null) return;
+      e.preventDefault();
+      say();
+    },
+    'aria-keyshortcuts': undefined,
+  };
 }
 
 /** Personnes absentes ce jour-là : deux initiales au plus, tous les noms au survol et pour la lecture. */
