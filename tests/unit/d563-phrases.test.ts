@@ -166,14 +166,14 @@ describe('périodes et délais', () => {
     Livrer le rapport le mois prochain → Livrer le rapport | 01/01/2027
     Livrer le rapport d'ici la fin de l'année → Livrer le rapport | 31/12/2026
     Livrer le rapport en fin d'année → Livrer le rapport | 31/12/2026
-    Répondre à la mairie sous 8 jours → Répondre à la mairie | 01/01/2027
-    Répondre à la mairie sous trois jours → Répondre à la mairie | 27/12/2026
-    Répondre à la mairie d'ici 3 semaines → Répondre à la mairie | 14/01/2027
-    Répondre à la mairie d’ici deux jours → Répondre à la mairie | 26/12/2026
-    Répondre à la mairie dans une semaine → Répondre à la mairie | 31/12/2026
-    Répondre à la mairie dans quinze jours → Répondre à la mairie | 08/01/2027
-    Répondre à la mairie dans 1 mois → Répondre à la mairie | 24/01/2027
-    Dans 3 jours, répondre à la mairie → répondre à la mairie | 27/12/2026
+    Répondre au client sous 8 jours → Répondre au client | 01/01/2027
+    Répondre au client sous trois jours → Répondre au client | 27/12/2026
+    Répondre au client d'ici 3 semaines → Répondre au client | 14/01/2027
+    Répondre au client d’ici deux jours → Répondre au client | 26/12/2026
+    Répondre au client dans une semaine → Répondre au client | 31/12/2026
+    Répondre au client dans quinze jours → Répondre au client | 08/01/2027
+    Répondre au client dans 1 mois → Répondre au client | 24/01/2027
+    Dans 3 jours, répondre au client → répondre au client | 27/12/2026
   `);
 });
 
