@@ -96,6 +96,9 @@ BY_SERVICE.connectors!.push('connectors.channelCreate', 'connectors.mailFileImpo
 // tout échange (essai : `conn-storage-webdav.test.ts`, « projet clos »).
 BY_SERVICE.connectors!.push('connectors.storageDepositSend');
 
+// D-586 (ajout seul) : agenda dans les deux sens — `agenda/service.ts` passe par `assertWritable` avant tout changement.
+BY_SERVICE.connectors!.push('connectors.agendaCreate', 'connectors.agendaUpdate', 'connectors.agendaApply');
+
 // D-589 (ajout seul) : renvoi vers l'outil — `writeback/settings.ts` (`save`, `ready`) passe par `assertWritable` avant tout envoi.
 BY_SERVICE.connectors!.push('connectors.writebackSet', 'connectors.writebackPrepare', 'connectors.writebackApply');
 
@@ -237,6 +240,11 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'connectors.m365PlannerPreview',
   'connectors.m365Fetch',
   // D-587 : vie des comptes de ce poste, relevé et aperçu sans écriture dans un projet, reprise hors de l'espace.
+  // D-586 et D-585 : mot de passe au coffre, liaison du poste détachée, connexion par la page de l'outil ; aucune ligne de projet.
+  'connectors.agendaSetSecret',
+  'connectors.agendaArchive',
+  'connectors.toolConnect',
+  'connectors.toolDisconnect',
   'connectors.googleCreate',
   'connectors.googleSetSecret',
   'connectors.googleArchive',

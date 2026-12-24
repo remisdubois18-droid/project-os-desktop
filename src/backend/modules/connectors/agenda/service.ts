@@ -118,6 +118,8 @@ interface Prepared {
   plan: AgendaPlan;
   zone: string;
   analysis: AgendaAnalysis;
+  /** Refus d'écrire dans le projet, tel que le noyau le dit ; `null` : le projet s'écrit. */
+  refusal: unknown;
 }
 
 /** Résultat d'une unité ; `message` : ce que la personne doit savoir. */
@@ -131,6 +133,9 @@ const MAX_SILENT = 3;
 const NO_COUNTS: AgendaRunCounts = { done: 0, changed: 0, unknown: 0, failed: 0 };
 const UNKNOWN = 'L’agenda n’a pas répondu : ce changement a pu aboutir ou non. Relancez l’analyse, elle le dira sans créer de doublon.';
 const CLOSED = 'L’Espace de travail a été fermé pendant ce geste. Rouvrez-le, puis relancez l’analyse.';
+
+/** Raison du refus d'écrire dans un projet prêté (`projectfile/lent-guard.ts`, module que celui-ci n'importe pas). */
+const LENT_CONFIRMATION_REQUIRED = 'lent_confirmation_required';
 
 const secretKey = (id: string) => `connectors/agenda-${id}`;
 const accountOf = (s: AgendaServer) => `${s.auth}:${s.username ?? ''}`;
@@ -478,12 +483,15 @@ export class AgendaService {
         stationZone: zone,
         writable: calendar.writable,
       });
-      let problem: string | null = null;
+      let refusal: unknown = null;
       try {
         this.s.projects.assertWritable(now.project);
       } catch (e) {
-        problem = errorMessages(e).join(' ');
+        refusal = e;
       }
+      // Projet prêté : l'accord se demande au moment d'appliquer (la fenêtre rejoue le geste), pas à l'analyse.
+      const askable = PosError.is(refusal) && (refusal.details as { reason?: unknown } | undefined)?.reason === LENT_CONFIRMATION_REQUIRED;
+      const problem = refusal && !askable ? errorMessages(refusal).join(' ') : null;
       const analysis: AgendaAnalysis = {
         connection: this.toConnection(row),
         from,
@@ -496,7 +504,7 @@ export class AgendaService {
         problem,
         fingerprint: checksumOf({ id: row.id, rev: Number(row.rev), from, to, zone, writable: calendar.writable, rows: plan.rows }),
       };
-      return { row, port, project: now.project, def: now.def, items: now.items, plan, zone, analysis };
+      return { row, port, project: now.project, def: now.def, items: now.items, plan, zone, analysis, refusal };
     } catch (e) {
       throw this.readable(row.id, e);
     }
@@ -513,7 +521,7 @@ export class AgendaService {
     this.running.add(p.id);
     try {
       const a = await this.prepare(p.id);
-      if (a.analysis.problem) throw new PosError('FORBIDDEN', a.analysis.problem);
+      if (a.refusal) throw a.refusal;
       if (a.analysis.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le projet ou l’agenda a changé depuis l’analyse : relancez-la. Rien n’a été modifié.');
       const wrong = choicesProblem(a.plan.rows, p.choices);
       if (wrong) throw new PosError('VALIDATION', `${wrong} Relancez l’analyse. Rien n’a été modifié.`);
