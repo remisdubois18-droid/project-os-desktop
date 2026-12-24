@@ -64,6 +64,14 @@ describe('« Pour vous » : visa posé sur ma demande', () => {
     expect(kinds([opened(), visa('visaInscribed', PAUL, null, 'favorable', { source: 'courriel' })], PAUL)).toEqual([]);
   });
 
+  it('visa d’un relecteur inscrit par une autre personne (projet partagé, D-535) : la ligne dit de qui il vient', () => {
+    const [ligne] = lines([opened(), visa('visaInscribed', MARC, LUCIE, 'favorable', { source: 'courriel' })], PAUL);
+    expect(ligne).toMatchObject({ by: 'Marc', receivedFrom: 'Lucie' });
+    const [change] = lines([opened(), visa('visaInscribed', MARC, LUCIE, 'favorable'), visa('visaChanged', MARC, LUCIE, 'unfavorable', { inscribed: true })], PAUL);
+    expect(change).toMatchObject({ kind: 'visa_changed', receivedFrom: 'Lucie' });
+    expect(lines([opened(), visa('visaGiven', LUCIE, LUCIE, 'favorable')], PAUL)[0]).not.toHaveProperty('receivedFrom');
+  });
+
   it('circuit dont l’ouverture n’est pas lue (hors de l’horizon) : rien n’est deviné', () => {
     expect(kinds([visa('visaGiven', LUCIE, LUCIE, 'favorable')], PAUL)).toEqual([]);
   });

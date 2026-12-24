@@ -217,7 +217,7 @@ for (const m of ['providers.localModelDownload', 'providers.localModelImport', '
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).
 MODULE_DIR.docReview = 'src/backend/modules/docreviews';
-BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw', 'docReview.renew'];
+BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.giveVisa', 'docReview.close', 'docReview.withdraw', 'docReview.renew'];
 
 /**
  * Méthodes d'écriture sans effet sur une ligne de projet transmise : jusqu'à D-313 (retrait du travail en équipe), elles étaient
