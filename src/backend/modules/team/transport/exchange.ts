@@ -58,6 +58,12 @@ interface PassEnd {
   unfinished: boolean;
 }
 type Problem = { kind: TeamProblemKind; message: string };
+/** Même certificat : même serveur, même données. Sans empreinte (`--sans-tls`), rien ne le prouve. */
+function isSameServer(a: PlaceAt, b: PlaceAt): boolean {
+  if (!('server' in a) || !('server' in b)) return false;
+  const { pin } = addressOf(a.server);
+  return pin !== null && pin === addressOf(b.server).pin;
+}
 export type TransportMaker = (session: WorkspaceSession, place: PlaceAt, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId' | 'door'>) => TeamTransport;
 
 const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne sait pas où l’équipe échange. Montrez le dossier partagé, ou donnez l’adresse du serveur.' };
@@ -96,6 +102,8 @@ export class TeamExchange {
   private problem: TeamExchangeView['problem'] = null;
   private failures = 0;
   private lastOkAt: string | null = null;
+  /** Dernier échange réussi depuis l'ouverture. */
+  private heard: string | null = null;
   private noted = 0;
   private said: { text: string; at: number } | null = null;
   private readonly unlisten: () => void;
@@ -123,12 +131,12 @@ export class TeamExchange {
     this.held = held;
     this.place = teamPlaceOf(this.settings, this.s.info.id, who.teamId);
     this.lastOkAt = this.place?.lastOkAt ?? null;
-    if (this.place === null) {
-      this.fail(NO_PLACE);
-      return;
-    }
     if (held !== null) {
       this.fail({ kind: 'other', message: held });
+      return;
+    }
+    if (this.place === null) {
+      this.fail(NO_PLACE);
       return;
     }
     this.transport = this.make(this.s, this.place, who);
@@ -145,7 +153,7 @@ export class TeamExchange {
     this.timers = {};
     this.again = false;
     this.signs = new Map();
-    this.who = this.place = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
+    this.who = this.place = this.heard = this.transport = this.unwatch = this.pass = this.problem = this.said = this.lastOkAt = this.held = null;
     this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
   }
 
@@ -195,12 +203,16 @@ export class TeamExchange {
     const { who, held, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
     const { signal } = this.stopped;
+    // Un serveur ne parle qu'à qui signe : sans les clés, rien ne serait porté.
+    if (held !== null && (isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', held, { reason: 'teamHeld' });
     const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who);
     const { door } = who;
     let carried: TeamCarried = 'whole';
     if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
       const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
       carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal)));
+      // Le même serveur, à une nouvelle adresse : l'ancienne ne répond plus, et il a déjà tout.
+      if (carried === 'nothing' && isSameServer(old, place)) carried = 'whole';
     }
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
     storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt });
@@ -237,9 +249,28 @@ export class TeamExchange {
     this.wake('any', 0);
   }
 
+  /** Dernier échange réussi depuis l'ouverture : avant lui, ce que les autres ont fait entre-temps n'est pas connu ici. */
+  heardAt(): string | null {
+    return this.heard;
+  }
+
   /** Dernier signe connu d'un ordinateur, sans rien demander au réseau. */
   lastSeenAt(deviceId: string): string | null {
     return this.signs.get(deviceId) ?? null;
+  }
+
+  /**
+   * Un échange à côté des passages (D-540) : ne les retarde pas, ne change rien à ce que l'écran en dit. `null` : rien à joindre, place en panne, ou
+   * échec. Ne lève jamais.
+   */
+  async beside<T>(work: (transport: TeamTransport, signal: AbortSignal, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>) => Promise<T>): Promise<T | null> {
+    const { transport, who, failures } = this;
+    if (transport === null || who === null || failures > 0) return null;
+    try {
+      return await inBackground(() => work(transport, this.stopped.signal, who));
+    } catch {
+      return null;
+    }
   }
 
   /* ------------------------------------------------------------------ Quand */
@@ -295,7 +326,7 @@ export class TeamExchange {
       this.left = whole ? this.toSend() : 0;
       if (done.problem === null) {
         this.problem = null;
-        this.lastOkAt = this.s.now();
+        this.lastOkAt = this.heard = this.s.now();
         this.note(false);
       } else this.fail(done.problem);
       this.planNext(whole);
@@ -511,6 +542,9 @@ export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsS
     return made;
   });
 }
+
+/** Dernier échange réussi depuis l'ouverture ; `null` : aucun, ou pas d'équipe. */
+export const lastExchangeAt = (session: WorkspaceSession): string | null => live.get(session)?.heardAt() ?? null;
 
 /** À appeler quand l'Espace de travail a une équipe active : à l'ouverture, après une création et après une entrée. */
 export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity, held: string | null = null): void => teamExchangeOf(session, ctx.app.settings).start({ ...who, door: who.door ?? teamDoor(session, ctx, who) }, held);

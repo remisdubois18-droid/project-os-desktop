@@ -135,6 +135,8 @@ Dans un projet modifiable, la vue **Liste** se remplit et se corrige sans ouvrir
   sont nommées, avec la raison. Un seul « Annuler » défait tout le geste.
 - **Ajouter une ligne** : sous la liste, un titre et Entrée. Dans un groupe, « Ajouter » donne à la nouvelle ligne la
   personne, la priorité ou l'étiquette de ce groupe.
+- **Vue réglée par la méthode** : une ligne sous la barre dit ce que la vue montre et combien d’éléments elle cache.
+  **Tout montrer** les affiche jusqu’à la fermeture de l’application ou au changement de projet.
 - **Affichage…** : regroupez les lignes (par statut, échéance, personne, étape, étiquette…), choisissez les colonnes et leur
   ordre, et gardez cet affichage sous un nom. Ces choix sont les vôtres : ils ne changent ni la méthode ni le projet. L'export
   reprend les colonnes affichées et l'ordre des groupes.
@@ -1689,6 +1691,10 @@ du Kanban ; à la reprise, les échéances passées pendant la pause sont trait�
 - Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
 - Un champ de texte long ne déclenche rien : il s’enregistre pendant que vous écrivez.
 - Les automatismes ne suivent pas la copie d’un projet. Ils suivent son fichier.
+- Dans un projet partagé avec une équipe, un seul ordinateur vérifie les échéances : celui où l’automatisme a été réglé en
+  dernier. Son nom est écrit sous l’automatisme. S’il reste fermé longtemps, **Vérifier depuis cet ordinateur** prend le relais.
+  Il attend d’avoir échangé avec l’équipe, pour ne rien refaire.
+- Dans un projet partagé, un automatisme ne fait que ce que vos droits permettent. Sinon il n’agit pas, et la raison est écrite.
 - Les cartes d’un Kanban sans statut gardent leurs propres règles : voir « Règles automatiques ».
 
 ### Pour vous
@@ -1704,7 +1710,8 @@ Dans le panneau du bouton **Rappels**, après les rappels du jour, la section **
 Vos propres gestes n’y figurent jamais. Un commentaire supprimé, ou une mention retirée en modifiant le commentaire, ne vous
 concerne plus. Chaque ligne ouvre l’élément. Les lignes que vous n’avez pas encore vues sont marquées **« Nouveau »** et comptées à
 côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues. Ce compteur est **à part** : le nombre du bouton
-« Rappels » et la notification de bureau ne changent pas.
+« Rappels » ne change pas. Dans une [équipe](17-equipe.md), une notification de l’ordinateur dit combien de nouveautés arrivent quand vous
+êtes dans une autre fenêtre.
 
 À savoir :
 

@@ -151,15 +151,17 @@ describe('fichier écrit dans Word', () => {
     const p = '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/><w:color w:val="FF0000"/></w:rPr><w:t>Rouge</w:t></w:r><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t xml:space="preserve"> suite</w:t></w:r></w:p>';
     const files = wordFile(p);
     const [b] = blocksOf(files) as [Extract<NativeBlock, { kind: 'text' }>];
-    expect(b.spans).toEqual([{ kind: 'strong', text: 'Rouge' }, { kind: 'text', text: ' suite' }]);
-    expect(bodyXml(save(files, [{ kind: 'text', text: '', spans: b.spans, from: 0 }]))).toBe(p.replace('<w:t>Rouge', '<w:t xml:space="preserve">Rouge'));
-    // Un export PDF ne montrerait pas ces couleurs : il est refusé, et dit pourquoi.
-    expect(nativePdfObstacle([b], false)).toMatchObject({ kind: 'locked', why: expect.stringContaining('mise en forme de Word') });
+    expect(b.spans).toEqual([{ kind: 'strong', text: 'Rouge', color: 'FF0000' }, { kind: 'text', text: ' suite', color: 'FF0000' }]);
+    expect(b).toMatchObject({ align: 'center' });
+    expect(b.styled).toBeUndefined();
+    expect(bodyXml(save(files, [{ kind: 'text', text: '', spans: b.spans, align: 'center', from: 0 }]))).toBe(p.replace('<w:t>Rouge', '<w:t xml:space="preserve">Rouge'));
+    // Le PDF montre ces couleurs et cet alignement (D-608) : plus rien ne le refuse.
+    expect(nativePdfObstacle([b], false)).toBeNull();
   });
 
-  it('deux couleurs dans le même paragraphe : verrouillé, gardé à l’octet', () => {
+  it('deux couleurs dans le même paragraphe se lisent et se gardent à l’octet (D-608)', () => {
     const p = '<w:p><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>a</w:t></w:r><w:r><w:rPr><w:color w:val="00FF00"/></w:rPr><w:t>b</w:t></w:r></w:p>';
-    expect(blocksOf(wordFile(p))).toMatchObject([{ kind: 'locked', reason: 'plusieurs mises en forme dans le paragraphe' }]);
+    expect(blocksOf(wordFile(p))).toMatchObject([{ kind: 'text', spans: [{ text: 'a', color: 'FF0000' }, { text: 'b', color: '00FF00' }] }]);
     expect(bodyXml(save(wordFile(p), keepAll(1)))).toBe(p);
   });
 
@@ -176,7 +178,7 @@ describe('fichier écrit dans Word', () => {
 
   it('un paragraphe ajouté peut prendre la mise en forme de son voisin, jamais son signet', () => {
     const p = '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:bookmarkStart w:id="1" w:name="a"/><w:r><w:t>x</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>';
-    const out = bodyXml(save(wordFile(p), [{ kind: 'keep', from: 0 }, text('y', { like: 0 })]));
+    const out = bodyXml(save(wordFile(p), [{ kind: 'keep', from: 0 }, text('y', { like: 0, align: 'center' })]));
     expect(out).toBe(`${p}<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">y</w:t></w:r></w:p>`);
   });
 });
@@ -246,10 +248,10 @@ describe('comparer et fusionner', () => {
     const p = (t: string) => `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`;
     const theirsFile = wordFile(p('leur texte'));
     const base = blocksOf(wordFile(p('texte')));
-    const mine: NativeBlock = { kind: 'text', text: 'mon texte', links: [], spans: [{ kind: 'text', text: 'mon texte' }] };
+    const mine: NativeBlock = { kind: 'text', text: 'mon texte', align: 'center', links: [], spans: [{ kind: 'text', text: 'mon texte' }] };
     const merge = mergeNativeVersions(base, [{ from: 0, block: mine }], blocksOf(theirsFile));
     expect(merge.conflicts).toHaveLength(1);
-    const result = nativeMergeEdits(merge, { [merge.conflicts[0]!]: 'mine' }, (_, from) => ({ kind: 'text', text: 'mon texte', ...(from === null ? {} : { from }) }));
+    const result = nativeMergeEdits(merge, { [merge.conflicts[0]!]: 'mine' }, (_, from) => ({ kind: 'text', text: 'mon texte', align: 'center', ...(from === null ? {} : { from }) }));
     if (!('edits' in result)) throw new Error('choix attendu');
     expect(bodyXml(save(theirsFile, result.edits))).toBe(p('mon texte').replace('<w:t>', '<w:t xml:space="preserve">'));
   });

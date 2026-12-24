@@ -10,8 +10,13 @@ import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, read
 import { lockedFullText } from '../../../core/documents/wordml-native';
 import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
 import { nativePdfObstacle, type NativePdfObstacle } from '../../../core/documents/print-html';
-import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
+import { rootElement, serializeXml, type XmlDocument } from '../../../core/documents/xml';
+import { parseHtml } from '../../../core/documents/page-html';
+import { odtTree } from '../../../core/documents/page-odt';
+import { pageFromTree } from '../../../core/documents/page-tree';
 import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
+import type { NativePictureInput } from '../../../core/contracts/api/documents-native';
+import { assertPageSize, offerPictures, pictureReader, settlePictures, shownPictures } from './native-pictures';
 import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
 import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from './xlsx';
@@ -22,7 +27,7 @@ import { DOCUMENT_ENTITY, NATIVE_DOCUMENT_MAIN, NATIVE_OFFICE, type VersionPlan,
 import { removeQuietly, removeTemp } from './copy-io';
 import { blankPageParts } from '../../../core/documents/page-docx';
 import { OPEN_FORMAT_LABELS, openFormatLosses, pageHtml, pageMarkdown, pageOdtParts, pageText, type OpenFormat } from '../../../core/documents/open-formats';
-import { PAGE_FILE_EXTENSIONS, PAGE_FILE_MAX_BYTES, pageFromMarkdown, pageFromText, pageTooLong, type ImportedPage } from '../../../core/documents/page-import';
+import { PAGE_FILE_EXTENSIONS, PAGE_FILE_MAX_BYTES, PAGE_PACKAGE_MAX_BYTES, pageFromMarkdown, pageFromText, pageTooLong, type ImportedPage, type Lost } from '../../../core/documents/page-import';
 import { decodeBytes, detectUtf16WithoutBom, hasNulBytes } from '../../../core/imports/encoding';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
@@ -34,6 +39,8 @@ const PAGE_EXTENSION = '.docx';
 const decodedAsBinary = (bytes: Buffer): boolean => !(bytes[0] === 0xff && bytes[1] === 0xfe) && !(bytes[0] === 0xfe && bytes[1] === 0xff) && detectUtf16WithoutBom(bytes) === null && hasNulBytes(bytes);
 
 /** Couche de l'édition native du service des documents (voir `service.ts`). */
+const invalidOdt = invalidPackage('un texte OpenDocument (.odt)');
+
 export abstract class DocumentNative extends DocumentSync {
   /**
    * Paquet et corps lus d'une version Word (`.docx`) pour l'éditeur natif : empreinte contrôlée (`versionFile`), taille bornée
@@ -66,11 +73,12 @@ export abstract class DocumentNative extends DocumentSync {
     return new NativeParts((name) => {
       const entry = entryByPartName(entries, name);
       return entry ? serializeXml(parsePackagePart(entry, invalid)) : null;
-    });
+    }, pictureReader(entries));
   }
 
-  /** D-590 : paquet dont la partie principale est réécrite, complété des listes et liens nouveaux. */
-  private nativePackage(pkg: { entries: Entry[]; main: Entry; body: NativeBody }, xml: string): Buffer {
+  /** D-590 : paquet dont la partie principale est réécrite, complété des listes et liens nouveaux. D-608 : ses images ajoutées (`offered`) ou retirées. */
+  private nativePackage(pkg: { entries: Entry[]; main: Entry; body: NativeBody }, xml: string, offered: readonly Entry[] = []): Buffer {
+    const dropped = pkg.body.parts.dropPictures(xml);
     const changes = new Map(pkg.body.parts.changes().map((c) => [c.name, c.text]));
     const entries = pkg.entries.map((e) => {
       const changed = [...changes.keys()].find((name) => entryByPartName(pkg.entries, name) === e);
@@ -79,7 +87,8 @@ export abstract class DocumentNative extends DocumentSync {
       changes.delete(changed);
       return { name: e.name, data: encodeLike(e, text) };
     });
-    return packageBytes([...entries, ...[...changes].map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') }))], ['[Content_Types].xml']);
+    const written = [...entries, ...[...changes].map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') }))];
+    return packageBytes(settlePictures(written, pkg.body.parts, offered, dropped), ['[Content_Types].xml']);
   }
 
   /**
@@ -135,7 +144,7 @@ export abstract class DocumentNative extends DocumentSync {
       return { ...head, editable: false, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}`, blocks: [] };
     }
     const { runningRevision: _revised, ...shown } = extras as typeof extras & { runningRevision?: true };
-    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body), ...shown };
+    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body), ...shownPictures(src.package.entries, src.package.body), ...shown };
   }
 
   /**
@@ -210,7 +219,7 @@ export abstract class DocumentNative extends DocumentSync {
    * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
    * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
    */
-  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; slideOrder?: string[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined }): DocumentDetail {
+  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; slideOrder?: string[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined; pictures?: NativePictureInput[] | undefined }): DocumentDetail {
     const written: string[] = [];
     try {
       // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
@@ -224,7 +233,7 @@ export abstract class DocumentNative extends DocumentSync {
           throw new PosError('VALIDATION', 'Ce document n’est ni un document Word (.docx), ni une présentation PowerPoint (.pptx), ni un classeur Excel (.xlsx) : il ne se modifie pas dans Project OS.');
         }
         // D-288 (Doc-G) : une seule forme de demande par format ; rien n'est écrit sinon.
-        if (ext === '.docx' ? p.slides !== undefined || p.slideOrder !== undefined || p.cells !== undefined : p.blocks.length > 0 || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined || p.slideOrder !== undefined)) {
+        if (ext === '.docx' ? p.slides !== undefined || p.slideOrder !== undefined || p.cells !== undefined : p.blocks.length > 0 || p.pictures !== undefined || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined || p.slideOrder !== undefined)) {
           throw new PosError('VALIDATION', `Demande incohérente pour ce ${ext === '.docx' ? 'document Word' : ext === '.pptx' ? 'fichier de présentation' : 'classeur'} : rien n’a été enregistré.`);
         }
         if (releve) {
@@ -253,7 +262,9 @@ export abstract class DocumentNative extends DocumentSync {
           const src = this.nativeSource(c.item.id, sourceRow.id);
           if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
           const { doc, body } = src.package;
-          content = this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks)));
+          const offered = offerPictures(body.parts, p.blocks, p.pictures ?? [], () => this.otherPackages(c.item.id, sourceRow.id));
+          content = this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks)), offered);
+          if (offered.length > 0) assertPageSize(content);
         } else {
           // D-288 (Doc-G) : paquet de la version de départ dont seules les parties touchées sont réécrites (adaptateur).
           if (extname(sourceRow.file_name).toLowerCase() !== ext) throw new PosError('VALIDATION', `La version ${sourceNumber} n’est pas un fichier ${ext} : rien n’a été enregistré.`);
@@ -283,6 +294,15 @@ export abstract class DocumentNative extends DocumentSync {
     } catch (e) {
       for (const f of written) removeQuietly(f);
       throw e;
+    }
+  }
+
+  /** D-608 : paquets des autres versions Word du document, la plus récente d'abord. */
+  private *otherPackages(documentId: string, except: string): Iterable<Entry[]> {
+    const rows = this.versionRows(documentId).filter((r) => r.id !== except && extname(r.file_name).toLowerCase() === '.docx').reverse().slice(0, 20);
+    for (const r of rows) {
+      const found = this.nativeSource(documentId, r.id).package;
+      if (found) yield found.entries;
     }
   }
 
@@ -339,22 +359,49 @@ export abstract class DocumentNative extends DocumentSync {
     const body = this.nativeSource(documentId, doc.versionId).package?.body.blocks ?? [];
     const blocks = doc.blocks.map((b, i) => (b.kind === 'locked' && body[i] ? { ...b, preview: lockedFullText(body[i]) } : b));
     const bytes = format === 'odt'
-      ? packageBytes(pageOdtParts(doc.title, blocks).map((p) => ({ name: p.name, data: Buffer.from(p.text, 'utf8') })), ['mimetype'], ['mimetype'])
-      : Buffer.from((format === 'html' ? pageHtml : format === 'md' ? pageMarkdown : pageText)(doc.title, blocks), 'utf8');
+      ? packageBytes(pageOdtParts(doc.title, blocks, doc.pictures).map((p) => ({ name: p.name, data: p.base64 === undefined ? Buffer.from(p.text, 'utf8') : Buffer.from(p.base64, 'base64') })), ['mimetype'], ['mimetype'])
+      : Buffer.from((format === 'html' ? pageHtml : format === 'md' ? pageMarkdown : pageText)(doc.title, blocks, doc.pictures), 'utf8');
     return { version: doc.version, bytes, losses: openFormatLosses(doc, format) };
   }
 
-  /** `documents.readPageFile` (D-593) : page tirée d'un fichier Markdown ou texte. Lecture seule. */
+  /** `documents.readPageFile` (D-593, D-609) : page tirée d'un fichier Markdown, texte, page web ou OpenDocument. Lecture seule. */
   readPageFile(sourcePath: string): ImportedPage & { fileName: string } {
     const extension = extname(sourcePath).slice(1).toLowerCase();
-    if (!(PAGE_FILE_EXTENSIONS as readonly string[]).includes(extension)) throw new PosError('VALIDATION', 'Choisissez un fichier Markdown (.md) ou texte (.txt).');
-    const bytes = this.readNoFollow(sourcePath, PAGE_FILE_MAX_BYTES, 'Le fichier choisi');
-    if (decodedAsBinary(bytes)) throw new PosError('VALIDATION', 'Ce fichier ne contient pas de texte lisible.');
-    const { text } = decodeBytes(bytes);
-    const page = extension === 'txt' ? pageFromText(text) : pageFromMarkdown(text);
+    if (!(PAGE_FILE_EXTENSIONS as readonly string[]).includes(extension)) throw new PosError('VALIDATION', 'Choisissez un fichier Markdown (.md), texte (.txt), page web (.html) ou OpenDocument (.odt).');
+    let page: ImportedPage;
+    if (extension === 'odt') page = this.pageFromOdt(sourcePath);
+    else {
+      const bytes = this.readNoFollow(sourcePath, PAGE_FILE_MAX_BYTES, 'Le fichier choisi');
+      if (decodedAsBinary(bytes)) throw new PosError('VALIDATION', 'Ce fichier ne contient pas de texte lisible.');
+      const { text } = decodeBytes(bytes);
+      if (extension === 'txt') page = pageFromText(text);
+      else if (extension === 'html' || extension === 'htm') {
+        const { root, title } = parseHtml(text);
+        page = pageFromTree(root, title);
+      } else page = pageFromMarkdown(text);
+    }
     const refusal = pageTooLong(page.blocks);
     if (refusal) throw new PosError('VALIDATION', refusal);
     return { ...page, fileName: basename(sourcePath) };
+  }
+
+  private pageFromOdt(sourcePath: string): ImportedPage {
+    if (this.readNoFollow(sourcePath, PAGE_PACKAGE_MAX_BYTES, 'Le fichier choisi').length === 0) throw invalidOdt('fichier vide');
+    const entries = readPackageEntries(sourcePath, invalidOdt, ['content.xml']);
+    const root = (name: string) => {
+      const entry = entries.find((e) => e.name === name);
+      if (!entry) return null;
+      if (entry.data.length > 5 * PAGE_FILE_MAX_BYTES) throw new PosError('VALIDATION', 'Ce fichier contient trop de texte pour une page. Partagez-le, puis recommencez.');
+      return rootElement(parsePackagePart(entry, invalidOdt));
+    };
+    try {
+      const lost: Lost = new Set();
+      return pageFromTree(odtTree(root('content.xml')!, root('styles.xml'), lost), null, lost);
+    } catch (e) {
+      // Un numéro de caractère hors de la norme, par exemple.
+      if (e instanceof RangeError) throw invalidOdt(e.message);
+      throw e;
+    }
   }
 
   /**
@@ -386,6 +433,6 @@ export abstract class DocumentNative extends DocumentSync {
     }
     refuse(nativePdfObstacle(blocks, !!running.runningRevision));
     const repeated = running.header || running.footer ? { ...(running.header ? { header: running.header.lines } : {}), ...(running.footer ? { footer: running.footer.lines } : {}) } : undefined;
-    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, blocks, printedBy(new Date()), repeated) };
+    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, blocks, printedBy(new Date()), repeated, shownPictures(src.package.entries, src.package.body).pictures) };
   }
 }

@@ -1,8 +1,9 @@
 /** Équipe assemblée par le petit serveur (D-541) : vrais projets, vraie boucle d'échange. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { vaultLockedError } from '../../src/backend/app/secrets';
 import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { SERVER_WATCH } from '../../src/backend/modules/team/transport/server/transport';
-import { ana, equipeAssemblee, ordinateur, passage, projetPartage, renomme, tour, membre, type Ordinateur } from '../helpers/equipe-assemblee';
+import { ana, dossier, equipeAssemblee, ordinateur, passage, projetPartage, renomme, tour, membre, type Ordinateur } from '../helpers/equipe-assemblee';
 import { ServeurEssai } from '../helpers/equipe-serveur';
 
 equipeAssemblee();
@@ -67,4 +68,21 @@ it('équipe née sur le serveur : un geste arrive chez l’autre en quelques sec
   await eva.call('team.invite', { who: { kind: 'new', name: 'Zoé', personId: null, admin: false } });
   await eva.call('team.saveProfile', { profileId: null, name: 'Profil neuf', cells: {} });
   await vi.waitFor(async () => expect((await noe.equipe()).profiles.map((p) => p.name)).toContain('Profil neuf'), { timeout: 10_000, interval: 50 });
+}, 60_000);
+
+it('coffre verrouillé : changer entre le dossier et le serveur est refusé, la place reste la même', async () => {
+  await ana.call('team.movePlace', { serverAddress: await serveur.adresseNeuve() });
+  const avant = (await ana.call('team.exchangeNow')).place;
+  expect(avant).toMatchObject({ kind: 'server' });
+  await ana.call('workspace.close');
+  const { get } = ana.coffre;
+  ana.coffre.get = () => {
+    throw vaultLockedError();
+  };
+  await ana.demarre(false);
+  await expect(ana.call('team.movePlace', { folderPath: dossier })).rejects.toThrow(/coffre/);
+  Object.assign(ana.coffre, { get });
+  await ana.call('workspace.close');
+  await ana.demarre(false);
+  expect((await ana.call('team.exchangeNow')).place).toEqual(avant);
 }, 60_000);
