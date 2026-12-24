@@ -707,7 +707,8 @@ dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rap
 - **Ouvrir pour exporter** : la fiche du projet permet d’enregistrer son dossier complet
   ([voir plus haut](#exporter-une-archive-du-projet-à-lire)) ;
 - **Geler…** : un motif est obligatoire (contentieux, versement aux archives) ; le projet n’est plus ni annoncé ni effacé tant
-  que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main ;
+  que vous ne choisissez pas **Dégeler**, et ne s’efface pas non plus à la main. Le gel ne vaut que sur cet ordinateur : un projet
+  partagé peut encore être effacé chez tout le monde par un responsable. Faites d’abord arrêter le partage ;
 - **Effacer maintenant…** : proposé pour un projet dont la durée est dépassée ; il faut taper son nom.
 
 **Ce qui part.** Le projet, ses éléments, réunions, enregistrements, documents et fichiers, et la fiche d’une personne qui

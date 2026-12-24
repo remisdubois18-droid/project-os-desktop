@@ -49,7 +49,7 @@ test('projet partagé : supprimer et effacer nomment les personnes ; arrêter le
     expect(await phrasesARevoir(page)).toEqual([]);
     await shot(page, 'equipe-supprimer-projet');
     await supprimer.getByRole('button', { name: 'Supprimer pour tout le monde' }).click();
-    await expect(page.getByTestId('projects-notice')).toContainText('ici et chez les personnes avec qui il est partagé');
+    await expect(page.getByTestId('projects-notice')).toContainText('ici et partout où il est partagé');
 
     await repondre(app, { 'team.project': { data: vue() } });
     await page.getByRole('button', { name: 'Supprimés (1)' }).click();
@@ -59,7 +59,7 @@ test('projet partagé : supprimer et effacer nomment les personnes ; arrêter le
     await expect(effacer.getByRole('button', { name: 'Effacer pour tout le monde' })).toBeDisabled();
     await shot(page, 'equipe-effacer-projet');
     await effacer.getByRole('button', { name: 'Arrêter le partage' }).click();
-    await expect(effacer.getByText('Chacun garde sa copie : le projet ne sera effacé qu’ici.')).toBeVisible();
+    await expect(effacer.getByText('Chacun garde sa copie et peut la restaurer : le projet ne sera effacé qu’ici.')).toBeFocused();
     expect(await dernierAppel(app, 'team.unshareProject')).toEqual({ projectId: id });
     await expect(effacer.getByTestId('shared-project-warning')).toHaveCount(0);
     await effacer.getByLabel('Pour confirmer, tapez le nom du projet').fill('Refonte du portail');

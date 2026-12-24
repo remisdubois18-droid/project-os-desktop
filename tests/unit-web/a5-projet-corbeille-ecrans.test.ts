@@ -73,7 +73,7 @@ describe('projet partagé avec une équipe', () => {
   it('la section ne dit plus « vos listes » ; la fenêtre nomme les personnes, propose d’arrêter le partage, et son bouton dit « pour tout le monde »', () => {
     expect(html(createElement(ProjectTrashSectionView, { project: { ...project, teamRights: owner }, onAsk: noop }))).toContain('il disparaît aussi chez les personnes qui y ont accès');
     const warning = createElement(SharedProjectWarning, { shared: shared(), gesture: 'delete', disabled: false });
-    const out = html(createElement(DeleteProjectDialogView, { project, itemCount: 3, busy: false, error: null, shared: true, warning, onCancel: noop, onConfirm: noop }));
+    const out = html(createElement(DeleteProjectDialogView, { project, itemCount: 3, busy: false, error: null, shared: shared().reach, warning, onCancel: noop, onConfirm: noop }));
     expect(out).toContain('Ce projet est partagé avec Bo et Cy.');
     expect(out).toContain('>Arrêter le partage</button>');
     expect(out).toContain('>Supprimer pour tout le monde</button>');

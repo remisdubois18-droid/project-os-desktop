@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runRetentionTick } from '../../src/backend/modules/retention';
 import { sharedReach } from '../../src/core/team/reach';
-import { ana, equipeAssemblee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { ana, equipeAssemblee, membre, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 afterEach(() => void vi.useRealTimers());
@@ -82,4 +82,21 @@ it('la durée de conservation n’efface pas un projet partagé, même à éché
 
   await ana.call('team.unshareProject', { projectId: projet });
   expect(await vue()).toMatchObject({ block: null, due: true });
+}, 60_000);
+
+it('sans plus d’accès, ou hors de l’équipe : la page des durées ne dit pas « arrêtez le partage », qui n’est plus possible', async () => {
+  const { bo, projet } = await projetPartage();
+  await ana.call('projects.close', { id: projet, rev: ana.s.projects.get(projet).rev, kind: 'approved', comment: 'Terminé' });
+  await tour(ana, bo);
+  const vue = async () => (await bo.call('retention.state')).projects.find((p) => p.id === projet)?.block;
+  expect(await vue()).toBe('shared');
+  await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'none' } });
+  await tour(ana, bo);
+  expect(await vue()).toBe('no_access');
+  const { fingerprint } = await bo.call('retention.preview', { years: 1, mode: 'announce' });
+  await bo.call('retention.setRule', { years: 1, mode: 'announce', fingerprint });
+  await expect(bo.call('retention.eraseNow', { projectId: projet, confirmName: 'Site public' })).rejects.toThrow(/plus accès/);
+  await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+  await tour(ana, bo);
+  expect(await vue()).toBe('no_access');
 }, 60_000);

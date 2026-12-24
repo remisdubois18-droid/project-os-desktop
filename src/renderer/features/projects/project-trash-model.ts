@@ -24,7 +24,7 @@ export function trashedChipLabel(count: number): string {
 }
 
 export function projectDeletedMessage(name: string, shared = false): string {
-  return `« ${name} » a été supprimé${shared ? ', ici et chez les personnes avec qui il est partagé' : ''}. Rien n’est effacé : retrouvez-le dans « Projets », rubrique « Supprimés ».`;
+  return `« ${name} » a été supprimé${shared ? ', ici et partout où il est partagé' : ''}. Rien n’est effacé : retrouvez-le dans « Projets », rubrique « Supprimés ».`;
 }
 
 /** D-379 (DATA-N07) : effacement définitif d'un projet supprimé. */
@@ -41,14 +41,14 @@ export const PURGE_PROJECT_LINES: readonly string[] = [
   'Si le projet a son propre dossier, Project OS y efface les fichiers qu’il a posés. Vos autres fichiers y restent. Un ancien dossier quitté par « Reprendre sans le dossier… » garde les siens : effacez-les vous-même.',
 ];
 export function projectPurgedMessage(name: string, folder?: ProjectFolderRemovalReport, shared = false): string {
-  const done = `« ${name} » a été effacé définitivement${shared ? ', ici et chez les personnes avec qui il était partagé' : ''}.`;
+  const done = `« ${name} » a été effacé définitivement${shared ? ', ici et partout où il était partagé' : ''}.`;
   if (folder === undefined) return done;
   if (folder.message !== null) return `${done} ${folder.message}`;
   return folder.others > 0 ? `${done} ${plural(folder.others, 'fichier ou dossier à vous reste', 'fichiers ou dossiers à vous restent')} dans ${folder.folder}.` : done;
 }
 
 export function projectRestoredMessage(name: string, shared = false): string {
-  return `« ${name} » a été restauré : il revient dans vos projets${shared ? ', et chez les personnes avec qui il est partagé' : ''}.`;
+  return `« ${name} » a été restauré : il revient dans vos projets${shared ? ', et partout où il est partagé' : ''}.`;
 }
 
 /* ---- Projet partagé avec une équipe : supprimer ou effacer vaut pour tout le monde, l'écran le dit avant le geste. */
@@ -63,29 +63,36 @@ function nameList(names: readonly string[]): string {
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}`;
 }
 
-const sharedWith = (reach: SharedReach): string => `Ce projet est partagé avec ${reach.names && reach.names.length > 0 ? nameList(reach.names) : 'votre équipe'}.`;
+/** Personne d'autre n'a le projet : seuls les autres ordinateurs de la personne le perdent. */
+const onlyMine = (reach: SharedReach | null): boolean => reach?.names?.length === 0;
+const sharedWith = (reach: SharedReach): string => (onlyMine(reach) ? 'Ce projet est aussi sur vos autres ordinateurs.' : `Ce projet est partagé avec ${reach.names ? nameList(reach.names) : 'votre équipe'}.`);
 function alsoAt(reach: SharedReach): string {
-  if (reach.names?.length === 0) return 'sur vos autres ordinateurs';
-  return `${reach.names?.length === 1 ? 'chez cette personne' : 'chez ces personnes'}${reach.mine ? ' et sur vos autres ordinateurs' : ''}`;
+  if (!reach.names) return 'chez les personnes qui y ont accès';
+  return `${reach.names.length === 1 ? 'chez cette personne' : 'chez ces personnes'}${reach.mine ? ' et sur vos autres ordinateurs' : ''}`;
 }
 
 /** Ce qui arrive aux autres : la première phrase dit avec qui le projet est partagé, la suite ce qu'ils perdent. */
 export function sharedWarning(reach: SharedReach, gesture: 'delete' | 'erase'): { who: string; what: string } {
+  const mine = onlyMine(reach);
   return {
     who: sharedWith(reach),
     what:
       gesture === 'delete'
-        ? `Il disparaîtra aussi ${alsoAt(reach)}. Restauré, il reviendra partout.`
-        : `Il sera effacé aussi ${alsoAt(reach)}, avec tout le travail qui s’y trouve. Personne ne pourra le retrouver, sauf dans une sauvegarde faite avant.`,
+        ? `${mine ? 'Il y sera supprimé aussi' : `Il disparaîtra aussi ${alsoAt(reach)}`}. Restauré, il reviendra partout.`
+        : `${mine ? 'Il y sera effacé aussi' : `Il sera effacé aussi ${alsoAt(reach)}`}, avec tout le travail qui s’y trouve. Personne ne pourra le retrouver, sauf dans une sauvegarde faite avant.`,
   };
 }
 export const STOP_SHARING_BUTTON = 'Arrêter le partage';
-export const stopSharingAdvice = (reach: SharedReach): string =>
-  reach.canStop ? 'Pour que chacun garde sa copie, arrêtez d’abord le partage.' : 'Pour que chacun garde sa copie, demandez d’abord à un administrateur de l’équipe d’arrêter le partage.';
+/** `null` : on ne sait pas encore si la personne peut arrêter le partage. */
+export function stopSharingAdvice(reach: SharedReach): string | null {
+  if (!reach.names) return null;
+  const keep = onlyMine(reach) ? 'Pour garder vos autres copies' : 'Pour que chacun garde sa copie';
+  return reach.canStop ? `${keep}, arrêtez d’abord le partage. Il s’arrête aussitôt, même si vous annulez ensuite.` : `${keep}, demandez d’abord à un administrateur de l’équipe d’arrêter le partage.`;
+}
 export const sharingStopped = (gesture: 'delete' | 'erase'): string =>
-  gesture === 'delete' ? 'Le partage est arrêté. Chacun garde sa copie : le projet ne sera supprimé qu’ici.' : 'Le partage est arrêté. Chacun garde sa copie : le projet ne sera effacé qu’ici.';
-export const DELETE_FOR_ALL = 'Supprimer pour tout le monde';
-export const ERASE_FOR_ALL = 'Effacer pour tout le monde';
+  gesture === 'delete' ? 'Le partage est arrêté. Chacun garde sa copie : le projet ne sera supprimé qu’ici.' : 'Le partage est arrêté. Chacun garde sa copie et peut la restaurer : le projet ne sera effacé qu’ici.';
+export const deleteEverywhere = (reach: SharedReach): string => (onlyMine(reach) ? 'Supprimer partout' : 'Supprimer pour tout le monde');
+export const eraseEverywhere = (reach: SharedReach): string => (onlyMine(reach) ? 'Effacer partout' : 'Effacer pour tout le monde');
 
 export function deleteDialogTitle(name: string): string {
   return `Supprimer le projet « ${name} » ?`;
