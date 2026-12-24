@@ -7,3 +7,5 @@
 a76302ae7f36ada59124aa851c5899ae27282c93:tests/unit/migrations-frozen.test.ts:generic-api-key:436
 # Demande 253 (D-581) : clé inventée du serveur simulé, jamais envoyée à un vrai service.
 7580cd4d26c8c4289618159ed99fffb8298625e7:tests/integration/d581-cles-et-arret.test.ts:generic-api-key:9
+# Demande 293 (D-613) : clé inventée du serveur simulé, jamais envoyée à un vrai service.
+30649b2b0be4f0c72b1f14bc6495bf2981e73cf6:tests/integration/d613-assistant.test.ts:generic-api-key:11
