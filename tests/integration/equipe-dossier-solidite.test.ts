@@ -291,6 +291,8 @@ describe('équipe assemblée', () => {
     await passage(ana);
     await carl.call('team.join', { code, deviceLabel: 'Poste Carl', folderPath: dossier });
     await passage(carl);
+    // Ici seulement, les passages demandés sont finis : une nouveauté vue pendant un passage en demande un autre.
+    EXCHANGE_TIMES.againMs = 50;
     await vi.waitFor(async () => {
       const vue = await carl.call('team.overview');
       const [demande] = (await ana.equipe()).requests;

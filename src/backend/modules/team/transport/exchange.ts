@@ -26,6 +26,8 @@ import { ServerTransport } from './server/transport';
 export const EXCHANGE_TIMES = {
   /** Après un geste, le temps que les suivants le rejoignent. */
   soonMs: 2_000,
+  /** Après un passage pendant lequel une nouveauté est arrivée. */
+  againMs: 2_000,
   /** Après l'ouverture. */
   openMs: 3_000,
   /** Après une panne : ce délai, doublé à chaque nouvel échec. */
@@ -385,7 +387,7 @@ export class TeamExchange {
     const T = EXCHANGE_TIMES;
     const later = (first: number, times: number) => Math.min(T.retryAtMostMs, first * 2 ** Math.min(times - 1, 10));
     if (!whole) this.wake('any', later(T.retryMs, this.failures));
-    else if (this.again) this.wake('any', T.soonMs);
+    else if (this.again) this.wake('any', T.againMs);
     else this.wake('any', this.unfinished > 0 ? later(T.soonMs, this.unfinished) : T.retryAtMostMs);
   }
 
