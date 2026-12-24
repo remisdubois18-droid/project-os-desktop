@@ -36,12 +36,14 @@ export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
     );
   }
   const top = r.legend.at(-1)?.key ?? null;
-  const atTop = r.rows.filter((row) => top !== null && row.level?.key === top).length;
-  const rated = r.rows.filter((row) => row.score !== null);
-  const unrated = r.rows.length - rated.length;
+  // D-570 : une opportunité n'est pas un risque à surveiller ici.
+  const threats = r.rows.filter((row) => !row.opportunity);
+  const atTop = threats.filter((row) => top !== null && row.level?.key === top).length;
+  const rated = threats.filter((row) => row.score !== null);
+  const unrated = threats.length - rated.length;
   return (
-    <DashboardCard title="Risques principaux" count={r.rows.length} tone={atTop > 0 ? 'danger' : undefined} testId="risques">
-      {r.rows.length === 0 ? (
+    <DashboardCard title="Risques principaux" count={threats.length} tone={atTop > 0 ? 'danger' : undefined} testId="risques">
+      {threats.length === 0 ? (
         <p className="muted small">Aucun risque ouvert.</p>
       ) : (
         <>

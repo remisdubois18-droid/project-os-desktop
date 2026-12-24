@@ -43,6 +43,7 @@ import {
   FolderKanban,
   FolderLock,
   FolderOpen,
+  GripVertical,
   Hand,
   History,
   Import,
@@ -51,7 +52,7 @@ import {
   KeyRound,
   LayoutDashboard,
   ListChecks,
-  Menu,
+  Lock, Menu,
   MessageSquare,
   MessagesSquare,
   Mic,
@@ -120,6 +121,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   backup: ArchiveRestore,
   // D-375 : rubriques qui avaient le repli neutre (un rond vide dans le menu, lu comme un oubli).
   people: Contact,
+  team: Users,
   'documents-folder': FolderOpen,
   sharing: Share2,
   'disques-montes': FolderLock,
@@ -202,6 +204,9 @@ const SIGNS = {
   files: Paperclip,
   labels: Tag,
   archive: Archive,
+  grip: GripVertical,
+  folder: FolderOpen,
+  lock: Lock,
 } satisfies Record<string, LucideIcon>;
 
 /** Signe à côté d'un texte qui dit la même chose, ou d'un bouton dont l'état est annoncé (`aria-expanded`, `aria-sort`). */

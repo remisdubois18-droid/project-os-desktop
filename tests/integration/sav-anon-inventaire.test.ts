@@ -35,11 +35,11 @@ const AIDE = 'src/backend/modules/backup/anonymize-columns.ts';
 /** Tables d'un espace neuf, toutes migrations appliquées (relevé du 2026-11-19, tête de `claude/scr-integration` ; puis `integ-g54`, D-260). */
 const TABLES_FIGEES = [
   '_migrations',   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
-  'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_template_entries',
-  'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
-  'board_placements', 'board_status_choice', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
-  'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
-  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
+  'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
+  'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
+  'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
+  'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_storage_accounts', 'connector_syncs',
+  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
@@ -52,11 +52,15 @@ const TABLES_FIGEES = [
   'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_preferences', 'ui_unsaved_copies',
   'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
+  // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
+  'connector_channels', 'connector_channel_sends',
   // Vagues D-258 et D-259 (intégration D-260).
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
+  // D-589 : réglages et trace du renvoi vers un outil, propres au poste.
+  'connector_writeback', 'connector_writeback_sends',
   // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
   'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
@@ -76,6 +80,8 @@ const TABLES_FIGEES = [
   // D-500 : à qui sert chaque contenu gardé par l'application.
   'stored_contents',
   'project_events_aside', 'project_rows_aside', 'project_files_aside', 'project_takes_begun',
+  // D-532 : registre des changements de l'équipe.
+  'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
 ];
@@ -120,6 +126,16 @@ const HORS_EXPORT: Record<string, string> = {
   project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
+  team_scopes: 'projets que ce poste échange avec l’équipe (D-532)',
+  team_writer: 'identité sous laquelle ce poste écrit dans l’équipe (D-532)',
+  team_seens: 'listes de numéros de lots (D-532)',
+  team_ops: 'en-têtes des lots échangés, et enveloppes prêtes à partir (D-532)',
+  team_rows: 'copie des lignes échangées : l’export les a déjà dans leurs tables (D-532)',
+  team_heads: 'dernier lot reçu de chaque ordinateur (D-532)',
+  team_texts: 'textes longs des lignes échangées (D-532)',
+  team_aside: 'lignes mises de côté en réunissant les changements (D-532)',
+  team_conflicts: 'saisies faites en même temps, à vérifier (D-532)',
+  team_purged: 'identifiants des objets effacés pour de bon (D-532)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -170,6 +186,23 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     updated_at: DATE,
     archived_at: DATE,
   },
+  connector_google_accounts: {
+    id: ID,
+    client_id: technique('identifiant de l’application de l’organisation'),
+    uses: technique('usages choisis (JSON de listes fermées)'),
+    auth_state: ETAT,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
+  connector_storage_accounts: {
+    id: ID,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
   connector_m365_sends: {
     id: ID,
     project_id: ID,
@@ -188,6 +221,62 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     attachment_size: SHA,
     attachment_sha256: SHA,
     content_sha256: SHA,
+  },
+  connector_agenda_connections: {
+    id: ID,
+    project_id: ID,
+    provider: ETAT,
+    include: technique('ce qui est échangé (JSON de booléens)'),
+    propose_new: ETAT,
+    back_days: technique('période lue, en jours'),
+    ahead_days: technique('période lue, en jours'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
+  connector_agenda_links: {
+    connection_id: ID,
+    own_key: technique('clé de l’événement, faite de l’identifiant de l’élément'),
+    item_id: ID,
+    event_id: technique('identifiant de l’événement chez le service'),
+    event_uid: technique('identifiant iCalendar de l’événement'),
+    origin: ETAT,
+    state: ETAT,
+    base: limite('JSON du dernier titre, de la date et du lieu échangés : même limite que `connector_links.base` (question Q3)'),
+    updated_at: DATE,
+  },
+  connector_agenda_runs: {
+    id: ID,
+    connection_id: ID,
+    project_id: ID,
+    at: DATE,
+    counts: technique('JSON de compteurs'),
+    lines: technique('JSON des issues par événement : référence, date et message, jamais de titre ni de lieu'),
+  },
+  connector_writeback: {
+    connection_id: ID,
+    project_id: ID,
+    enabled: ETAT,
+    fields: technique('JSON des clés de champs permis'),
+    statuses: libre('JSON des statuts de l’outil choisis (nom de statut ou de liste)'),
+    create_choices: technique('JSON des identifiants choisis dans l’outil pour une création (type, projet, liste)'),
+    scope: SHA,
+    rev: REV,
+    updated_at: DATE,
+  },
+  connector_writeback_sends: {
+    id: ID,
+    connection_id: ID,
+    project_id: ID,
+    at: DATE,
+    kind: ETAT,
+    item_id: ID,
+    row_key: technique('identifiant de l’enregistrement dans l’outil'),
+    outcome: ETAT,
+    targets: technique('JSON des libellés de champs envoyés, sans valeur'),
+    cause: technique('cause écrite par Project OS, jamais le texte de l’outil'),
+    settled: ETAT,
   },
   connector_connections: {
     id: ID,
@@ -229,13 +318,42 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     mode: ETAT,
     policy: libre('JSON de la politique appliquée, avec le nom de son auteur (compte connu : remplacé)'),
   },
-  connector_mail_accounts: {
+  connector_channels: {
     id: ID,
     project_id: ID,
+    tool: ETAT,
     rev: REV,
     created_at: DATE,
     updated_at: DATE,
     archived_at: DATE,
+  },
+  connector_channel_sends: {
+    id: ID,
+    channel_id: ID,
+    project_id: ID,
+    at: DATE,
+    kind: ETAT,
+    item_id: ID,
+    size: SHA,
+    content_sha256: SHA,
+    outcome: ETAT,
+    error: technique('phrase du produit : jamais la réponse de l’outil ni l’adresse du canal'),
+  },
+  connector_mail_accounts: {
+    id: ID,
+    project_id: ID,
+    login: limite('JSON : fournisseur, identifiant d’application et annuaire de l’organisation ; ni nom de personne, ni jeton (coffre du poste)'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    archived_at: DATE,
+  },
+  connector_mail_files: {
+    message_key: technique('clé du message dans la boîte (numéros), jamais son contenu'),
+    part: technique('numéro de la pièce dans le message'),
+    document_id: ID,
+    sha256: SHA,
+    at: DATE,
   },
   connector_mail_proposals: {
     message_key: technique('clé du message dans la boîte (numéros de la boîte et du message), jamais son contenu'),
@@ -256,6 +374,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     meeting_id: ID,
     // US-021 (D-353) : message ou invitation.
     kind: ETAT,
+    event: technique('JSON : méthode, révision, heures et fuseau d’une invitation envoyée'),
     content_sha256: SHA,
   },
   people: {
@@ -263,6 +382,37 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     created_at: DATE,
     // D-319 : marque « moi » de la fiche de ce poste (0 ou 1).
     me: ETAT,
+  },
+  // Présentation du tableau Kanban (D-551, D-552).
+  board_column_looks: {
+    column_id: ID,
+    project_id: ID,
+    view_key: technique('clé de la vue de la méthode'),
+    color: ETAT,
+    note: libre('consigne de la colonne, saisie par une personne'),
+    min_cards: NOMBRE,
+    updated_at: DATE,
+  },
+  board_extra: {
+    id: ID,
+    project_id: ID,
+    view_key: technique('clé de vue tirée de l’identifiant du tableau'),
+    name: libre('nom du tableau, saisi par une personne'),
+    type_keys: technique('clés de types de la méthode, en JSON'),
+    label_id: ID,
+    retired_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+  },
+  board_views: {
+    id: ID,
+    project_id: ID,
+    view_key: technique('clé de la vue de la méthode'),
+    name: libre('nom de l’affichage, saisi par une personne'),
+    config: libre('JSON de l’affichage : le filtre gardé peut citer des responsables et un texte cherché'),
+    is_default: ETAT,
+    created_at: DATE,
+    updated_at: DATE,
   },
   people_aliases: {
     person_id: ID,

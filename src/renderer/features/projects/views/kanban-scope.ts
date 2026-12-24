@@ -18,6 +18,8 @@ export interface BoardScope {
   def: MethodDefinition;
   /** Éléments du projet ; `items` : ceux du tableau, sans les cartes archivées. */
   allItems: Item[];
+  /** Appartenance d'une carte au tableau (type, et étiquette d'un tableau ajouté). */
+  inBoard: (card: Item) => boolean;
   items: Item[];
   board: BoardUiState;
   /** Le tableau sans ses colonnes archivées. */

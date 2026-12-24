@@ -1,0 +1,110 @@
+/**
+ * Contenus proposés à l'envoi dans un canal (D-588) : point d'avancement, compte rendu publié, un élément, texte libre. Tout
+ * vient des données du projet ; les règles sont celles du produit (tableau de bord pour les retards et les blocages, version
+ * publiée pour le compte rendu). Fonctions pures.
+ */
+import { buildCommunicationContext, frenchDate, type ContextInput } from '../../communications/context';
+import type { MinutesSection, MinutesVersion } from '../../contracts/api/meetings';
+import type { Item } from '../../contracts/entities';
+import type { MethodDefinition } from '../../contracts/method';
+import { computeCockpit } from '../../domain/cockpit';
+import { findState, findType, findWorkflow, roleDate } from '../../domain/method-model';
+import { EMPTY_SECTION } from '../../meetings/minutes';
+import { AI_SUMMARY_SECTION_KEY } from '../../meetings/spoken';
+import { oneLine } from './text';
+
+export interface ChannelSection {
+  title: string | null;
+  lines: string[];
+  /** Une puce devant chaque ligne ; sinon texte suivi. */
+  bullets: boolean;
+}
+
+export interface ChannelMessage {
+  title: string;
+  /** Ligne sous le titre (date, projet). */
+  subtitle: string | null;
+  sections: ChannelSection[];
+  /** Vrai : rien ne peut être raccourci (texte de la personne) ; un message trop long est refusé. */
+  whole: boolean;
+}
+
+const MILESTONES_MAX = 5;
+const TITLE_MAX = 140;
+
+export function progressMessage(p: { projectName: string; def: MethodDefinition; items: Item[]; today: string; calendarOf?: ContextInput['calendarOf'] }): ChannelMessage {
+  const cockpit = computeCockpit(p.def, p.items, p.today);
+  const c = buildCommunicationContext({ projectName: p.projectName, today: p.today, cockpit, calendarOf: p.calendarOf });
+  const lines = (key: 'retards' | 'blocages'): ChannelSection => {
+    const v = c[key];
+    const items = v?.kind === 'list' ? (v.items ?? []) : [];
+    const name = key === 'retards' ? 'En retard' : 'Bloqué';
+    return { title: items.length ? `${name} (${items.length})` : name, lines: items.length ? items : [v?.kind === 'list' ? v.empty : ''], bullets: items.length > 0 };
+  };
+  const milestones = p.items
+    .filter((i) => {
+      const category = findState(findWorkflow(p.def, i.typeKey), i.state)?.category ?? null;
+      return !i.deletedAt && findType(p.def, i.typeKey)?.traits.includes('milestone') && category !== 'done' && category !== 'cancelled';
+    })
+    .map((i) => ({ item: i, date: roleDate(findType(p.def, i.typeKey), i.fields, 'date', 'due', 'start') }))
+    .filter((x): x is { item: Item; date: string } => x.date !== null && x.date >= p.today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.item.ref.localeCompare(b.item.ref, 'fr', { numeric: true }))
+    .slice(0, MILESTONES_MAX)
+    .map((x) => `${x.item.ref} — ${oneLine(x.item.title)} (le ${frenchDate(x.date)})`);
+  return {
+    title: oneLine(`Point d’avancement — ${p.projectName}`, TITLE_MAX),
+    subtitle: `Au ${frenchDate(p.today)}`,
+    sections: [
+      lines('blocages'),
+      lines('retards'),
+      { title: 'Prochains jalons', lines: milestones.length ? milestones : ['Aucun jalon à venir.'], bullets: milestones.length > 0 },
+    ],
+    whole: false,
+  };
+}
+
+/**
+ * Rubriques d'un compte rendu qui partent : décisions et actions validées, éléments suivis, résumé (celui de l'assistant, ou une
+ * rubrique libre intitulée « Résumé », « Synthèse » ou « Conclusion »). Jamais les présences, les notes de séance, le texte parlé,
+ * les propositions en attente ou rejetées, ni les points incertains : ils restent dans le compte rendu.
+ */
+const isSummary = (s: MinutesSection) => s.key === AI_SUMMARY_SECTION_KEY || (s.kind === 'free' && /r[ée]sum[ée]|synth[èe]se|conclusion/i.test(s.title));
+
+export function minutesMessage(p: { projectName: string; meetingTitle: string; meetingDate: string | null; version: Pick<MinutesVersion, 'version' | 'sections'> }): ChannelMessage {
+  const sections: ChannelSection[] = [];
+  const kept = p.version.sections.filter((s) => s.kind === 'validated' || s.kind === 'items' || isSummary(s));
+  const rank = (s: MinutesSection) => (isSummary(s) ? 0 : s.kind === 'validated' ? 1 : 2);
+  for (const s of [...kept].sort((a, b) => rank(a) - rank(b))) {
+    const lines = s.body
+      .split('\n')
+      .map((l) => oneLine(l.replace(/^\s*[-•*]\s+/, '')))
+      .filter((l) => l !== '');
+    if (!lines.length || (lines.length === 1 && lines[0] === EMPTY_SECTION)) continue;
+    sections.push({ title: oneLine(s.title, TITLE_MAX), lines, bullets: s.kind === 'validated' || s.kind === 'items' });
+  }
+  if (!sections.length) sections.push({ title: null, lines: ['Aucune décision ni action dans ce compte rendu.'], bullets: false });
+  return {
+    title: oneLine(`Compte rendu — ${p.meetingTitle}`, TITLE_MAX),
+    subtitle: [p.meetingDate ? `Réunion du ${frenchDate(p.meetingDate)}` : null, `projet ${oneLine(p.projectName, 120)}`, `version ${p.version.version}`].filter(Boolean).join(', '),
+    sections,
+    whole: false,
+  };
+}
+
+export function itemMessage(p: { projectName: string; def: MethodDefinition; item: Item }): ChannelMessage {
+  const type = findType(p.def, p.item.typeKey);
+  const state = findState(findWorkflow(p.def, p.item.typeKey), p.item.state)?.label;
+  const due = roleDate(type, p.item.fields, 'due', 'date');
+  const who = type?.roles?.assignee ? p.item.fields[type.roles.assignee] : null;
+  const lines = [state ? `Statut : ${state}` : '', due ? `Échéance : ${frenchDate(due)}` : '', typeof who === 'string' && who.trim() ? `Responsable : ${oneLine(who)}` : ''].filter(Boolean);
+  return {
+    title: oneLine(`${p.item.ref} — ${p.item.title}`, TITLE_MAX),
+    subtitle: `${type?.label ?? 'Élément'}, projet ${oneLine(p.projectName, 120)}`,
+    sections: lines.length ? [{ title: null, lines, bullets: true }] : [],
+    whole: false,
+  };
+}
+
+export function textMessage(p: { projectName: string; text: string }): ChannelMessage {
+  return { title: oneLine(p.projectName, TITLE_MAX), subtitle: null, sections: [{ title: null, lines: p.text.replace(/\r\n?/g, '\n').trim().split('\n').map((l) => l.trimEnd()), bullets: false }], whole: true };
+}

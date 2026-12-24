@@ -16,7 +16,7 @@ import type { GestureArgs, GestureName, GestureResult } from '../../../../shared
 import { locationOf } from '../../../../shared/location';
 import { SHARED_FOLDER_RULES } from '../../../../shared/rules';
 import { withPassage } from '../../../../workspace/passage';
-import { teamFolderCause, TeamFolderAway } from './causes';
+import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
   BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lastStretch, openContainer, packContainer, parseHead, parseReceived,
   payloadSize, receivedText, runName, runsOf, sealDigest, stretchFrom, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
@@ -138,20 +138,34 @@ export class FolderTransport implements TeamTransport {
   putBlob(ref: TeamBlobRef, bytes: Uint8Array, signal: AbortSignal): Promise<void> {
     return this.call(signal, async () => {
       const { sub, file } = this.blobAt(ref);
-      if (bytes.length > FOLDER_LIMITS.blobBytes) throw new PosError('VALIDATION', 'Ce contenu est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
+      if (bytes.length > FOLDER_LIMITS.blobBytes[ref.kind]) throw new PosError('VALIDATION', 'Ce contenu est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
       const parts = packContainer({ teamId: this.o.teamId, deviceId: this.o.deviceId, scope: ref.scope, name: file }, [bytes]);
       await this.alone(() => this.placeFile(sub, file, parts, true, signal));
     });
   }
 
-  /** Déposé par plusieurs ordinateurs : le premier exemplaire entier que `fits` accepte. */
+  /**
+   * Déposé par plusieurs ordinateurs : le premier exemplaire entier que `fits` accepte. Un exemplaire tenu ou interdit ne cache pas les suivants ; il
+   * n'est dit que si aucun ne convient. Un fichier trop gros n'est pas rapatrié.
+   */
   getBlob(ref: TeamBlobRef, signal: AbortSignal, fits: (bytes: Uint8Array) => boolean = () => true): Promise<Uint8Array | null> {
     return this.call(signal, async () => {
       const { sub, file } = this.blobAt(ref);
-      for (const { deviceId } of await this.ask('findTeamFiles', { ...this.place, sub, name: file }, signal)) {
-        const parts = await this.fetch(deviceId, sub, file, ref.scope, FOLDER_LIMITS.blobBytes, signal);
+      const maxBytes = FOLDER_LIMITS.blobBytes[ref.kind];
+      let refused: unknown = null;
+      for (const { deviceId, size } of await this.ask('findTeamFiles', { ...this.place, sub, name: file }, signal)) {
+        if (size > maxBytes + FOLDER_LIMITS.containerHeaderBytes) continue;
+        let parts: Awaited<ReturnType<FolderTransport['fetch']>>;
+        try {
+          parts = await this.fetch(deviceId, sub, file, ref.scope, maxBytes, signal);
+        } catch (e) {
+          if (!isOneDevice(e)) throw e;
+          refused ??= e;
+          continue;
+        }
         if (parts !== 'absent' && parts?.[0] && fits(parts[0])) return parts[0];
       }
+      if (refused !== null) throw refused;
       return null;
     });
   }

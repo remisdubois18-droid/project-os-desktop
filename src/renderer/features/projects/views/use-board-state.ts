@@ -19,6 +19,7 @@ import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { orderColumn } from './kanban-order';
 import { stepNote } from './kanban-columns-messages';
+import { hasTeamRight } from '../../../../core/domain/project-writable';
 
 /** Colonne telle que le tableau l'affiche. */
 export interface ViewColumn {
@@ -139,5 +140,5 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   );
   // Prêt dès la première lecture (réussie ou non : une erreur de lecture se replie sur les colonnes de la méthode).
   const ready = skip || q.data !== undefined || q.failed;
-  return { board: q.data ?? null, fallback: copy, canArrange: !readOnly && !skip && q.data !== undefined, ready, reload: q.reload };
+  return { board: q.data ?? null, fallback: copy, canArrange: !readOnly && hasTeamRight(ctx.project, 'pilotage') && !skip && q.data !== undefined, ready, reload: q.reload };
 }

@@ -38,9 +38,9 @@ const refusal = async (p: Promise<unknown>): Promise<string> => {
 };
 
 describe('D-386 — versions courantes', () => {
-  it('simple 1.15.0 et par phases 1.13.0 (mots-finaux) sont proposées aux projets neufs', async () => {
-    expect((await app.call('projects.create', { name: 'S', methodKey: 'builtin.simple' })).methodVersion).toBe('1.15.0');
-    expect((await app.call('projects.create', { name: 'P', methodKey: 'builtin.phases' })).methodVersion).toBe('1.13.0');
+  it('simple 1.16.0 et par phases 1.14.0 (mots-finaux) sont proposées aux projets neufs', async () => {
+    expect((await app.call('projects.create', { name: 'S', methodKey: 'builtin.simple' })).methodVersion).toBe('1.16.0');
+    expect((await app.call('projects.create', { name: 'P', methodKey: 'builtin.phases' })).methodVersion).toBe('1.14.0');
   });
 });
 
@@ -91,7 +91,7 @@ describe('FUN-N19 — impacts des changements réglés par la méthode par phase
     const r = resolveChangesConfig(phasesMethod);
     expect(r.issues).toEqual([]);
     expect(r.source).toBe('method');
-    expect(r.config?.types).toEqual([{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }]);
+    expect(r.config?.types).toEqual([{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout', urgencyField: 'urgence', deciderField: 'decideur', dueField: 'reponse_avant' }]);
   });
 });
 

@@ -23,7 +23,7 @@
  * rattachées à un autre texte (le lien est retiré, jamais deviné).
  */
 import { diffIndices } from 'node-diff3';
-import type { NativeBlock, NativeEditBlock } from '../contracts/api/documents';
+import type { NativeBlock, NativeEditBlock, NativeSpan } from '../contracts/api/documents';
 import { mergeMinutesSections } from '../meetings/merge';
 import { modernMarker } from './missing-marker';
 
@@ -36,6 +36,10 @@ export interface NativeMergeMine {
   block: NativeBlock;
   /** Tableau : rang de chaque ligne dans le tableau de `base` (`null` : ligne ajoutée). Absent : lignes sans rang. */
   rowsFrom?: readonly (number | null)[];
+  /** Bloc déplacé (`from` à `null`) : son rang dans `base`. */
+  movedFrom?: number;
+  /** Bloc nouveau : rang dans `base` du bloc dont il prend la mise en forme de Word. */
+  like?: number;
 }
 
 /** État d'un morceau repris sans choix. */
@@ -60,7 +64,8 @@ export type NativeMergeRow =
 export type NativeMergeTaken =
   | { kind: 'theirs'; theirs: number; status: 'same' | 'theirs' | 'locked' }
   /** `from` : rang dans `theirs` à rendre comme rang de départ (bloc de `theirs` identique à celui de `base`), sinon `null`. */
-  | { kind: 'mine'; mine: number; from: number | null; status: 'mine' };
+  /** `like` (D-590) : rang dans `theirs` du bloc dont la mise en forme de Word est gardée quand le texte vient du brouillon. */
+  | { kind: 'mine'; mine: number; from: number | null; like?: number; status: 'mine' };
 
 export type NativeMergePiece =
   | NativeMergeTaken
@@ -92,7 +97,9 @@ function rule(base: string, mine: string, theirs: string): string | null {
 /** Marque d'un corps structuré (une seule ligne : jamais fusionné ligne à ligne, seulement repris d'un côté). */
 const STRUCT = '\u0000';
 const linkKeys = (links: readonly { key: string }[]) => links.map((l) => l.key);
-const plainSpans = (b: Extract<NativeBlock, { kind: 'text' }>) => b.spans.every((s) => s.kind === 'text');
+const plainSpans = (b: Extract<NativeBlock, { kind: 'text' }>) => !b.role && b.spans.every((s) => s.kind === 'text');
+/** D-590 : ce qui distingue un passage à l'écran ; un passage à une seule mise en forme se compare comme avant. */
+const spanKey = (s: NativeSpan) => (s.plus || s.href !== undefined ? [s.kind, s.text, s.plus ?? [], s.href ?? ''] : [s.kind, s.text]);
 
 /**
  * Corps comparé d'un bloc. Texte simple (sans valeur reliée ni mise en forme) : son texte, fusionnable ligne à ligne ; champ simple :
@@ -103,11 +110,13 @@ function bodyOf(b: NativeBlock): string {
   switch (b.kind) {
     case 'title':
     case 'heading':
-      return b.links.length ? STRUCT + JSON.stringify([b.kind, b.text, linkKeys(b.links)]) : b.text;
+      return b.links.length || b.level ? STRUCT + JSON.stringify([b.kind, b.text, linkKeys(b.links), ...(b.level ? [b.level] : [])]) : b.text;
+    case 'divider':
+      return STRUCT + JSON.stringify([b.kind, !!b.page]);
     case 'field':
       return b.links.length ? STRUCT + JSON.stringify([b.kind, b.label, b.text, linkKeys(b.links)]) : `${b.label}\n${b.text}`;
     case 'text':
-      return b.links.length || !plainSpans(b) ? STRUCT + JSON.stringify([b.kind, b.text, b.spans.map((s) => [s.kind, s.text]), linkKeys(b.links)]) : b.text;
+      return b.links.length || !plainSpans(b) ? STRUCT + JSON.stringify([b.kind, b.text, b.spans.map(spanKey), linkKeys(b.links), ...(b.role ? [b.role, b.depth ?? 0] : [])]) : b.text;
     case 'table':
       return STRUCT + JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells)]);
     case 'locked':
@@ -116,7 +125,7 @@ function bodyOf(b: NativeBlock): string {
 }
 
 /** Valeurs absentes d'un bloc, avec leur texte. */
-const missingLinks = (b: NativeBlock) => (b.kind === 'locked' ? [] : b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : b.links).filter((l) => l.missing);
+const missingLinks = (b: NativeBlock) => (b.kind === 'locked' || b.kind === 'divider' ? [] : b.kind === 'table' ? b.rows.flatMap((r) => r.links.flat()) : b.links).filter((l) => l.missing);
 
 /**
  * NOV-01, point 5 : le repère d'une valeur absente se dit autrement depuis la version 0.9.1. Des versions à comparer qui n'emploient
@@ -131,7 +140,7 @@ function markersMixed(sides: readonly (readonly NativeBlock[])[]): boolean {
 
 function withModernMarkers(b: NativeBlock): NativeBlock {
   const old = missingLinks(b).filter((l) => modernMarker(l.text) !== l.text);
-  if (old.length === 0 || b.kind === 'locked') return b;
+  if (old.length === 0 || b.kind === 'locked' || b.kind === 'divider') return b;
   const text = (t: string) => old.reduce((s, l) => s.replace(l.text, () => modernMarker(l.text)), t);
   const link = <T extends { text: string; missing: boolean }>(l: T): T => (l.missing ? { ...l, text: modernMarker(l.text) } : l);
   if (b.kind === 'table') return { ...b, rows: b.rows.map((r) => ({ ...r, cells: r.cells.map(text), links: r.links.map((ls) => ls.map(link)) })) };
@@ -142,7 +151,7 @@ function withModernMarkers(b: NativeBlock): NativeBlock {
 /** Famille d'appariement : deux blocs ne s'apparient que s'ils sont du même genre (et, pour un champ, du même libellé). */
 const familyOf = (b: NativeBlock) => (b.kind === 'field' ? `field:${b.label}` : b.kind);
 const textOf = (b: NativeBlock): string =>
-  b.kind === 'table' ? [b.columns, ...b.rows.map((r) => r.cells)].flat().join('\t') : b.kind === 'locked' ? b.preview : b.text;
+  b.kind === 'table' ? [b.columns, ...b.rows.map((r) => r.cells)].flat().join('\t') : b.kind === 'locked' ? b.preview : b.kind === 'divider' ? '' : b.text;
 
 /** Proximité de deux textes dans [0, 1) : part commune en tête et en queue. */
 function closeness(a: string, b: string): number {
@@ -343,7 +352,20 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
   const pieces: NativeMergePiece[] = [];
   const conflicts: string[] = [];
   const takeTheirs = (i: number, status: 'same' | 'theirs' | 'locked'): NativeMergeTaken => ({ kind: 'theirs', theirs: i, status });
-  const takeMine = (i: number, from: number | null): NativeMergeTaken => ({ kind: 'mine', mine: i, from, status: 'mine' });
+  const takeMine = (i: number, from: number | null, like?: number): NativeMergeTaken => {
+    const t = like === undefined ? undefined : theirs[like]!;
+    const shaped = t && (t.kind === 'heading' || t.kind === 'title' || t.kind === 'text') && (t.styled || (t.kind === 'heading' && t.level) || (t.kind === 'text' && t.role));
+    return { kind: 'mine', mine: i, from, ...(shaped ? { like: like! } : {}), status: 'mine' };
+  };
+  /** Bloc ajouté ou déplacé par le brouillon : un bloc que la version arrivée n'a pas touché garde tout (mise en forme, valeurs reliées) ; sinon sa mise en forme. */
+  const takeAdded = (i: number): NativeMergeTaken => {
+    const { movedFrom, like } = mine[i]!;
+    const at = (rank: number | undefined) => (rank === undefined ? -1 : theirsFrom.indexOf(rank));
+    const moved = at(movedFrom);
+    if (moved >= 0 && tBodies[moved] === bBodies[movedFrom!]) return takeMine(i, moved);
+    const shape = moved >= 0 ? moved : at(like);
+    return takeMine(i, null, shape >= 0 ? shape : undefined);
+  };
   const conflict = (id: string, reason: string, options: { side: NativeMergeSide; pieces: NativeMergeTaken[] }[]) => {
     conflicts.push(id);
     pieces.push({ kind: 'conflict', id, reason, options });
@@ -354,7 +376,7 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
     if (slot.gap) {
       const locked = slot.theirs.filter((i) => theirs[i]!.kind === 'locked');
       const open = slot.theirs.filter((i) => theirs[i]!.kind !== 'locked');
-      const minePieces = slot.mine.map((i) => takeMine(i, null));
+      const minePieces = slot.mine.map(takeAdded);
       const same = slot.mine.length === slot.theirs.length && slot.mine.every((i, k) => mBodies[i] === tBodies[slot.theirs[k]!]);
       if (same) slot.theirs.forEach((i) => pieces.push(takeTheirs(i, 'same')));
       else if (!slot.mine.length || !open.length) {
@@ -365,7 +387,8 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
         const theirsPieces = slot.theirs.map((i) => takeTheirs(i, theirs[i]!.kind === 'locked' ? 'locked' : 'theirs'));
         conflict(id, 'Ajouts différents au même endroit', [
           { side: 'mine', pieces: [...minePieces, ...locked.map((i) => takeTheirs(i, 'locked'))] },
-          { side: 'theirs', pieces: theirsPieces },
+          // Un bloc que j'ai déplacé et que la version arrivée a gardé tel quel reste dans le document, quel que soit le choix.
+          { side: 'theirs', pieces: [...minePieces.filter((p) => p.kind === 'mine' && p.from !== null), ...theirsPieces] },
           { side: 'both', pieces: [...minePieces, ...theirsPieces] },
         ]);
       }
@@ -403,7 +426,7 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
     const t = theirs[ti]!;
     const bm = mBodies[mi]!;
     const bt = tBodies[ti]!;
-    const both = () => conflict(id, 'Modifié des deux côtés', [{ side: 'mine', pieces: [takeMine(mi, null)] }, { side: 'theirs', pieces: [takeTheirs(ti, 'theirs')] }]);
+    const both = () => conflict(id, 'Modifié des deux côtés', [{ side: 'mine', pieces: [takeMine(mi, null, ti)] }, { side: 'theirs', pieces: [takeTheirs(ti, 'theirs')] }]);
     if (m.kind !== b.kind || t.kind !== b.kind) return both();
     if (bm === bt || bm === bb) return void pieces.push(takeTheirs(ti, bt === bb || bm === bt ? 'same' : 'theirs'));
     if (bt === bb) return void pieces.push(takeMine(mi, ti));
@@ -415,7 +438,7 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
     const r = rule(bb, bm, bt);
     if (r === null || r.includes(STRUCT)) return both();
     if (r === bt) return void pieces.push(takeTheirs(ti, 'theirs'));
-    if (r === bm) return void pieces.push(takeMine(mi, null));
+    if (r === bm) return void pieces.push(takeMine(mi, null, ti));
     // Lignes distinctes d'un texte simple modifiées de chaque côté : texte fusionné.
     if (b.kind === 'field') {
       const cut = r.indexOf('\n');
@@ -532,7 +555,11 @@ export function missingChoices(merge: NativeMerge, choices: NativeMergeChoices):
 export function nativeMergeEdits(merge: NativeMerge, choices: NativeMergeChoices, mineEdit: (mine: number, from: number | null) => NativeEditBlock): { edits: NativeEditBlock[] } | { missing: string[] } {
   const missing = missingChoices(merge, choices);
   if (missing.length) return { missing };
-  const taken = (p: NativeMergeTaken): NativeEditBlock => (p.kind === 'theirs' ? { kind: 'keep', from: p.theirs } : mineEdit(p.mine, p.from));
+  const taken = (p: NativeMergeTaken): NativeEditBlock => {
+    if (p.kind === 'theirs') return { kind: 'keep', from: p.theirs };
+    const edit = mineEdit(p.mine, p.from);
+    return p.like !== undefined && (edit.kind === 'title' || edit.kind === 'heading' || edit.kind === 'text') ? { ...edit, like: p.like } : edit;
+  };
   const edits: NativeEditBlock[] = [];
   for (const p of merge.pieces) {
     switch (p.kind) {

@@ -102,9 +102,10 @@ describe('TB-5 — éditeur du tableau blanc : ce que montre l’écran', () => 
     expect(html).toContain('2 tracés à main levée, sans équivalent textuel');
     // Outils et crayon.
     for (const tool of ['select', 'rect', 'ellipse', 'diamond', 'note', 'text', 'arrow', 'pen', 'eraser']) expect(html, tool).toContain(`data-testid="whiteboard-tool-${tool}"`);
-    expect(html).toMatch(/data-testid="whiteboard-pen-note"[^>]*>[^<]*Le crayon n’a pas d’équivalent au clavier/);
+    // D-592 : les réglages du crayon et sa note n'apparaissent qu'avec le crayon.
+    expect(html).not.toContain('whiteboard-pen-note');
     // Le plan annonce les raccourcis.
-    expect(html).toMatch(/aria-keyshortcuts="Alt\+N Alt\+L F2 Delete Alt\+ArrowLeft Alt\+ArrowRight Alt\+ArrowUp Alt\+ArrowDown Control\+Z Control\+S"/);
+    expect(html).toMatch(/aria-keyshortcuts="Alt\+N Alt\+L F2 Delete Alt\+ArrowLeft Alt\+ArrowRight Alt\+ArrowUp Alt\+ArrowDown Control\+Z Control\+S Control\+Y Control\+D Control\+A Control\+Space"/);
     // Aucun titre ni identifiant de tâche venu du contenu.
     expect(html).not.toContain('tache-secrete-0001');
   });
@@ -262,6 +263,8 @@ describe('TB-5 — gestes du canevas', () => {
     (canvas(ed.tree).onLink as (a: string, b: string) => void)('e1', 'e2');
     ed.step();
     expect(canvas(ed.tree).notice).toMatch(/déjà reliés/);
+    (find(ed.tree, 'data-testid', 'whiteboard-tool-pen').props.onClick as () => void)();
+    ed.step();
     (find(ed.tree, 'id', 'whiteboard-ink-color').props.onChange as (e: unknown) => void)({ target: { value: 'green' } });
     (find(ed.tree, 'id', 'whiteboard-ink-width').props.onChange as (e: unknown) => void)({ target: { value: 'thick' } });
     ed.step();

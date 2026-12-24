@@ -143,7 +143,7 @@ function barItems(editor: LexicalEditor, state: BarState, onLink: () => void, on
   return items;
 }
 
-interface LinkDraft {
+export interface LinkDraft {
   text: string;
   address: string;
   existing: boolean;
@@ -153,7 +153,7 @@ interface LinkDraft {
  * Petite fenêtre du lien : le texte et l'adresse. L'adresse est jugée par la règle du noyau avant d'être posée ; un refus est dit en
  * clair, dans la fenêtre. Rien n'est ouvert ici : poser un lien n'ouvre jamais son adresse.
  */
-function LinkDialog({ draft, onApply, onRemove, onClose }: { draft: LinkDraft; onApply: (text: string, address: string) => boolean; onRemove: () => void; onClose: () => void }) {
+export function LinkDialog({ draft, onApply, onRemove, onClose }: { draft: LinkDraft; onApply: (text: string, address: string) => boolean; onRemove: () => void; onClose: () => void }) {
   const [text, setText] = useState(draft.text);
   const [address, setAddress] = useState(draft.address);
   const [errors, setErrors] = useState<{ text?: string; address?: string }>({});

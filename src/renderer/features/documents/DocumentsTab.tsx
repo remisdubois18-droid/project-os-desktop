@@ -1,10 +1,15 @@
 /** Onglet « Documents » d'un projet (UC-25 à UC-28) : recherche, génération, document sélectionné. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DocReviewPending } from '../../../core/contracts/api/docReviews';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
 import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
+import { DOCUMENT_SORTS, folderPaths, folderTree, sortDocuments, type DocumentSort } from '../../../core/documents/shelves';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { toIsoDate } from '../../../core/domain/dates';
+import { formatDate } from '../../components/dates';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { OtherActions } from '../../components/OtherActions';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { takeRequestedDocument } from '../../shell/menu/document-request';
@@ -16,11 +21,15 @@ import { concernsDocuments } from './common';
 import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
 import { DocumentView } from './DocumentView';
+import { afterLeaveGuards } from '../../components/leave-guard';
+import { DocumentsTree, FolderDialog, type FolderDialogState } from './DocumentsTree';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
+import { NewPageDialog } from './NewPageDialog';
 import { MOTS } from './mots-modeles';
 import './documents-frise.css';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -37,28 +46,41 @@ export const isHandover = (key: string | undefined): boolean => key === HANDOVER
 const EMPTY_TEXT =
   'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Un fichier Word, Excel ou PowerPoint s’affiche si ce logiciel, ou LibreOffice, est installé sur votre poste. Sinon, ouvrez-le dans l’éditeur de votre poste.';
 
-function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
+/** Choix « Visas attendus » du filtre par statut (D-594) : aucun statut de méthode ne porte ce signe. */
+const AWAITING = '*visas';
+
+/** Visas encore attendus : « Visas : 1 sur 3 », en jaune une fois la date souhaitée passée. */
+function VisasBadge({ visas }: { visas: DocReviewPending }) {
+  const late = visas.dueOn !== null && visas.dueOn < toIsoDate(new Date());
   return (
-    <li>
-      <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
-        <span className="documents-row-title">
-          <span className="ref">{d.item.ref}</span> {d.item.title}
-        </span>
-        <span className="documents-row-meta small">
-          {d.typeLabel}
-          {d.currentVersion !== null ? ` · version ${d.currentVersion}` : ' · sans fichier'}
-          {d.templateName ? ` · ${d.templateName}` : ''}
-        </span>
-        <span className="documents-row-badges">
-          <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
-          {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
-          {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
-          {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
-          {d.archived && <Badge tone="muted">Archivé</Badge>}
-        </span>
-        {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
-      </button>
-    </li>
+    <Badge {...(late ? { tone: 'warning' } : {})} title={`Attendus : ${visas.waiting.join(', ')}`}>
+      Visas : {visas.given} sur {visas.total}{visas.dueOn ? (late ? `, en retard (${formatDate(visas.dueOn)})` : `, pour le ${formatDate(visas.dueOn)}`) : ''}
+    </Badge>
+  );
+}
+
+function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas }: { visas?: DocReviewPending | undefined; d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null; /** Chemin du dossier, dit quand la liste n'est pas en dossiers. */ folder?: string | undefined }) {
+  return (
+    <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
+      <span className="documents-row-title">
+        <span className="ref">{d.item.ref}</span> {d.item.title}
+      </span>
+      <span className="documents-row-meta small">
+        {d.typeLabel}
+        {d.currentVersion !== null ? ` · version ${d.currentVersion}` : ' · sans fichier'}
+        {d.templateName ? ` · ${d.templateName}` : ''}
+        {folder ? ` · ${folder}` : ''}
+      </span>
+      <span className="documents-row-badges">
+        <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
+        {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
+        {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
+        {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
+        {visas && <VisasBadge visas={visas} />}
+        {d.archived && <Badge tone="muted">Archivé</Badge>}
+      </span>
+      {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
+    </button>
   );
 }
 
@@ -89,7 +111,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
   const toastRef = useRef(toast);
   toastRef.current = toast;
-  const writable = ctx.project.status === 'active';
+  const writable = projectWritable(ctx.project, 'documents');
   const list = useQuery(
     () =>
       query.trim()
@@ -106,6 +128,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   /** D-345 (US-052) : « Générer depuis une liste » ouvert. */
   const [merging, setMerging] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** D-590 : fenêtre « Écrire une page » ouverte ; page tout juste créée, à ouvrir en écriture. */
+  const [writing, setWriting] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null);
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
   const [generateWith, setGenerateWith] = useState<string | null>(null);
   /**
@@ -125,16 +150,40 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const docTypeKeys = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
   const templates = useQuery(() => (writable ? call('documents.listTemplates', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, ctx.project.methodKey, writable], concernsDocuments(null));
   const noTemplate = canAdd && !!templates.data && !templates.data.some((t) => t.publishedVersion !== null && !!t.typeKey && docTypeKeys.includes(t.typeKey));
-  const hits = list.data ?? [];
-  const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+  // D-591 : dossiers, tri et statut. Une recherche ou un statut choisi montre une seule liste, chaque ligne dit son dossier.
+  const shelves = useQuery(() => call('documents.shelves', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
+  const [sort, setSort] = useState<DocumentSort>('recent');
+  const [state, setState] = useState('');
+  const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
+  /** Dossier où ranger la page qui s'écrit. */
+  const [writeIn, setWriteIn] = useState<string | null>(null);
+  const states = [...new Set((list.data ?? []).flatMap((h) => (h.document.stateLabel ? [h.document.stateLabel] : [])))].sort((a, b) => a.localeCompare(b, 'fr'));
+  if (state && state !== AWAITING && !states.includes(state)) states.push(state);
+  // D-594 : visas attendus, dits sur la ligne du document et réunis par le filtre. Lecture en échec : elle est dite, la liste reste.
+  const pending = useQuery(() => call('docReview.pending', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
+  const awaiting = new Map((pending.data ?? []).map((p) => [p.documentId, p]));
+  const hits = sortDocuments((list.data ?? []).filter((h) => !state || (state === AWAITING ? awaiting.has(h.document.item.id) : h.document.stateLabel === state)), sort, (h) => h.document);
+  const flat = query.trim() !== '' || state !== '';
+  const folders = folderPaths(folderTree(shelves.data?.folders ?? []));
+  const paths = new Map(folders.map((f) => [f.id, f.path]));
+  const row = (h: SearchHit) => (
+    <DocumentRow d={h.document} visas={awaiting.get(h.document.item.id)} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
+  );
+  // Le document ouvert le reste quand le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
+  const current = (list.data ?? []).some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+  /** Ouvre un document : ce qui pourrait cacher sa ligne est effacé. */
+  const open = (id: string) => {
+    setQuery('');
+    setState('');
+    setSelected(id);
+  };
 
   /**
    * Document généré (fenêtre « Générer un document », ou directement par « Créer ce livrable », NOV-01) : sélectionné ; pour un
    * livrable, sa page ouvre l'éditeur et l'élément « Livrable » du même nom est créé ou retrouvé (FUN-N15, D-366).
    */
   const generated = (id: string, from: { title: string; key: string } | null) => {
-    setQuery('');
-    setSelected(id);
+    open(id);
     setDeliverable(from ? { step: 'generated', documentId: id, title: from.title, key: from.key } : null);
     setAttached(null);
     if (from) {
@@ -174,9 +223,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               Générer un document
             </Button>
           )}
-          {writable && (
-            <Button onClick={() => setMerging(true)}>
-              Générer depuis une liste…
+          {canAdd && (
+            <Button onClick={() => setWriting(true)} data-documents-page>
+              Écrire une page
             </Button>
           )}
           {canAdd && !noTemplate && (
@@ -190,10 +239,36 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             </Button>
           )}
         </div>
+        {writable && (
+          <OtherActions>
+            <Button size="sm" onClick={() => setFolderDialog({ kind: 'create', parentId: null })}>
+              Nouveau dossier…
+            </Button>
+            <Button size="sm" onClick={() => setMerging(true)}>
+              Générer depuis une liste…
+            </Button>
+          </OtherActions>
+        )}
         <div className="documents-bar-tools">
           <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
             <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
           </FormField>
+          {(list.data?.length ?? 0) > 1 && (
+            <FormField label="Trier par" htmlFor="documents-sort">
+              <select id="documents-sort" value={sort} onChange={(e) => setSort(e.target.value as DocumentSort)}>
+                {DOCUMENT_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </FormField>
+          )}
+          {(states.length > 1 || state || awaiting.size > 0) && (
+            <FormField label="Statut" htmlFor="documents-state">
+              <select id="documents-state" value={state} onChange={(e) => setState(e.target.value)}>
+                <option value="">Tous</option>
+                {states.map((x) => <option key={x} value={x}>{x}</option>)}
+                {(awaiting.size > 0 || state === AWAITING) && <option value={AWAITING}>Visas attendus</option>}
+              </select>
+            </FormField>
+          )}
           <label className="checkbox small">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
           </label>
@@ -207,14 +282,24 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       {/* D-517 : tant qu'aucun document n'est ouvert, la liste prend toute la largeur. */}
       <div className={current ? 'documents-layout' : 'documents-layout documents-layout-single'}>
         <nav className="documents-list" aria-label="Documents du projet">
-          <ErrorBanner error={list.error} />
+          <ErrorBanner error={list.error ?? shelves.error ?? pending.error} />
           {list.loading && !list.data && <Spinner />}
-          {!list.data ? null : hits.length === 0 ? (
-            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : 'Aucun document pour l’instant.'}</p>
+          {!list.data ? null : !flat && shelves.data && shelves.data.folders.length > 0 ? (
+            <DocumentsTree
+              shelves={shelves.data}
+              hits={hits}
+              current={current}
+              writable={writable}
+              renderRow={row}
+              onDialog={setFolderDialog}
+              {...(canAdd ? { onWrite: (id: string) => { setWriteIn(id); setWriting(true); } } : {})}
+            />
+          ) : hits.length === 0 ? (
+            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : state === AWAITING ? (pending.failed ? 'Les visas n’ont pas pu être lus.' : 'Aucun visa n’est attendu.') : state ? `Aucun document au statut « ${state} ».` : 'Aucun document pour l’instant.'}</p>
           ) : (
             <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
               {hits.map((h) => (
-                <DocumentRow key={h.document.item.id} d={h.document} ctx={ctx} selected={h.document.item.id === current} onSelect={() => setSelected(h.document.item.id)} excerpt={h.excerpt} />
+                <li key={h.document.item.id}>{row(h)}</li>
               ))}
             </ul>
           )}
@@ -228,7 +313,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                 </p>
               )}
               {deliverable?.step === 'generated' && deliverable.documentId === current && attached?.documentId === current && (() => {
-                const doc = hits.find((h) => h.document.item.id === current)?.document.item;
+                const doc = list.data?.find((h) => h.document.item.id === current)?.document.item;
                 const text = attachSentence(attached.result, doneLabel(doc?.typeKey ?? ''));
                 return text ? (
                   <p className={`banner ${attached.result.kind === 'failed' ? 'banner-warning' : 'banner-info'} small`} role="status" data-deliverable-item={attached.result.kind}>
@@ -241,7 +326,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   {HANDOVER_HINT}
                 </p>
               )}
-              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
+              <DocumentView key={current} documentId={current} ctx={ctx} onOpenDocument={(id) => afterLeaveGuards(() => open(id))} openNative={fresh === current || (deliverable?.step === 'generated' && deliverable.documentId === current)} startInEdit={fresh === current} initialVersionId={current === requested?.documentId ? requested.versionId || undefined : undefined} />
             </>
           ) : (
             <>
@@ -263,14 +348,31 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       </div>
+      {writing && (
+        <NewPageDialog
+          ctx={ctx}
+          folders={folders}
+          folderId={writeIn}
+          onClose={() => {
+            setWriting(false);
+            setWriteIn(null);
+          }}
+          onDone={(id) => {
+            setWriting(false);
+            setWriteIn(null);
+            setFresh(id);
+            open(id);
+          }}
+        />
+      )}
+      {folderDialog && shelves.data && <FolderDialog projectId={ctx.project.id} shelves={shelves.data} state={folderDialog} onClose={() => setFolderDialog(null)} />}
       {adding && (
         <AddDocumentDialog
           ctx={ctx}
           onClose={() => setAdding(false)}
           onDone={(id) => {
             setAdding(false);
-            setQuery('');
-            setSelected(id);
+            open(id);
           }}
         />
       )}
@@ -293,8 +395,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           onClose={() => setMerging(false)}
           onDone={(id) => {
             setMerging(false);
-            setQuery('');
-            setSelected(id);
+            open(id);
           }}
         />
       )}

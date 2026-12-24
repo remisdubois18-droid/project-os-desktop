@@ -141,13 +141,13 @@ describe('TB-3, TB-D4 — « plus récent » se juge par sorte', () => {
     expect(refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: '2' })).message).toMatch(/un tableau blanc s’écrit en version 2/);
   });
 
-  it('tableau blanc en version 4 : refusé « plus récent », avec `newerFormat: 4` et le format lu (3 depuis TB-7 : tableau blanc à image)', () => {
-    const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: 4, champFutur: true }));
+  it('tableau blanc en version 5 : refusé « plus récent », avec `newerFormat: 5` et le format lu (4 depuis D-592)', () => {
+    const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: 5, champFutur: true }));
     expect(refusal.code).toBe('VALIDATION');
-    expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 4 ; ce poste lit le format 3). Mettez l’application à jour pour le modifier.');
-    expect(refusal.details).toEqual({ newerFormat: 4 });
-    expect(newerDiagramFormat(refusal.details)).toBe(4);
-    expect(newerDiagramFormat(refusalOf(() => parseDiagramBytes(new TextEncoder().encode(JSON.stringify({ ...sampleWhiteboard(), schemaVersion: 4 })))).details)).toBe(4);
+    expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 5 ; ce poste lit le format 4). Mettez l’application à jour pour le modifier.');
+    expect(refusal.details).toEqual({ newerFormat: 5 });
+    expect(newerDiagramFormat(refusal.details)).toBe(5);
+    expect(newerDiagramFormat(refusalOf(() => parseDiagramBytes(new TextEncoder().encode(JSON.stringify({ ...sampleWhiteboard(), schemaVersion: 5 })))).details)).toBe(5);
   });
 
   it('carte ou procédure en version 2 : « plus récente », comme avant, avec `newerFormat: 2`', () => {

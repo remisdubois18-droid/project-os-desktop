@@ -98,3 +98,17 @@ export function teamsJoinUrl(event: Record<string, unknown>): string | null {
     return null;
   }
 }
+
+/**
+ * Début et fin d'une réunion saisis avec un seul jour (D-588) : une fin plus tôt que le début est celle du lendemain (réunion
+ * qui passe minuit), et l'écran le dit. Deux heures égales restent telles quelles : `invitationProblems` les refuse.
+ */
+export function invitationSpan(date: string, start: string, end: string): { start: string; end: string; nextDay: boolean } {
+  const nextDay = date !== '' && start !== '' && end !== '' && end < start;
+  let day = date;
+  if (nextDay) {
+    const d = new Date(`${date}T00:00:00Z`);
+    if (!Number.isNaN(d.getTime())) day = new Date(d.getTime() + 86_400_000).toISOString().slice(0, 10);
+  }
+  return { start: `${date}T${start}`, end: `${day}T${end}`, nextDay };
+}

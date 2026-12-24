@@ -20,11 +20,13 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { plainLines } from './whiteboard-ops';
 import { olderOpenSentence, openLatestValid, RESTART_LABEL, type OpenCall } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import { isWhiteboardImageTransfer } from './whiteboard-image-input';
 import type { WhiteboardOpened } from './WhiteboardEditor';
 import './diagrams.css';
+import { projectWritable } from '../../../core/domain/project-writable';
 
 const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'));
 // TABLEAU-BLANC (TB-5) : un tableau blanc a son propre éditeur, chargé à la demande (aucun import statique en retour).
@@ -134,7 +136,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   }, [documentId, projectId]);
 
   latest.current = { model, selectedId };
-  const mayEdit = mayWrite && ctx.project.status === 'active';
+  const mayEdit = mayWrite && projectWritable(ctx.project, 'documents');
   const readOnly = !mayEdit || (older !== null && !older.restarted);
   const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
@@ -332,8 +334,9 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     const files = data.files.length > 0 || types.includes('Files');
     if (!files && !types.includes('text/html')) return;
     e.preventDefault();
-    const plain = files ? '' : cleanLabel(data.getData('text/plain'));
     const target = e.target as HTMLElement;
+    // Un champ de plusieurs lignes garde ses lignes : une liste copiée d'un document reste une liste.
+    const plain = files ? '' : target.tagName === 'TEXTAREA' ? plainLines(data.getData('text/plain')) : cleanLabel(data.getData('text/plain'));
     if (plain && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
       globalThis.document.execCommand('insertText', false, plain);
       setMessage(PASTE_PLAIN);

@@ -10,10 +10,11 @@ import { describe, expect, it } from 'vitest';
 import type { NativeDocument } from '../../src/core/contracts/api/documents';
 import { formatDateTime } from '../../src/renderer/components/ui';
 import nativeEditorSource from '../../src/renderer/features/documents/NativeEditor.tsx?raw';
-import { DraftBlockEditor } from '../../src/renderer/features/documents/NativeEditor';
+import { PageWidget } from '../../src/renderer/features/documents/PageWidget';
 import { NativeReviewNotes, NativeReviewResult, NativeReviewSection, pdfRefusal, runningLabel } from '../../src/renderer/features/documents/NativeReviewNotes';
 import documentViewSource from '../../src/renderer/features/documents/DocumentView.tsx?raw';
 import reviewSource from '../../src/renderer/features/documents/NativeReviewNotes.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 /** Réponse de `documents.readNative` pour `writeAnnotatedDocx` (extrait ; la lecture est prouvée par l'intégration). */
 const annotated: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> = {
@@ -28,7 +29,7 @@ const annotated: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted'
   ],
 };
 const html = (doc: typeof annotated) => renderToStaticMarkup(createElement(NativeReviewNotes, { doc }));
-const visible = (markup: string) => markup.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const visible = (markup: string) => withoutTags(markup).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
   it('liste les commentaires : auteur, date, passage visé, texte', () => {
@@ -57,7 +58,7 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
 
   it('un paragraphe verrouillé par une révision le dit', () => {
     const markup = renderToStaticMarkup(
-      createElement(DraftBlockEditor, { d: { key: 'b2', from: 2, block: { kind: 'locked', reason: 'révisions (suivi des modifications)', preview: 'La mise en service est prévue après la recette.' }, marks: null, dirty: false }, index: 2, onText: () => undefined, onMarks: () => undefined, onCell: () => undefined, onAddRow: () => undefined, onRemoveRow: () => undefined }),
+      createElement(PageWidget, { block: { kind: 'locked', reason: 'révisions (suivi des modifications)', preview: 'La mise en service est prévue après la recette.' }, id: 'b2', index: 2, onChange: () => undefined, onBelow: () => undefined }),
     );
     expect(visible(markup)).toContain('Passage verrouillé (révisions (suivi des modifications)) : gardé tel quel.');
   });

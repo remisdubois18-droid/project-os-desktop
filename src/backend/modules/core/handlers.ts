@@ -19,15 +19,22 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     });
   };
 
-  /** `projects.list` : projets de l'espace, avec le signal « copie rendue ». */
-  const projectsList = (p: ApiParsedParams<'projects.list'>): ProjectSummary[] => withHandedBack(s(), s().projects.list(p ?? {}));
+  /** D-535 : droits de la personne dans un projet partagé avec son équipe ; rien n'est ajouté sinon. */
+  const withTeamRights = <T extends { id: string }>(session: ReturnType<typeof s>, project: T): T => {
+    const teamRights = session.teamRightsOf?.(session, project.id);
+    return teamRights ? { ...project, teamRights } : project;
+  };
 
-  /** `projects.get` : le détail, avec le signal « copie rendue ». */
+  /** `projects.list` : projets de l'espace, avec le signal « copie rendue » et les droits d'équipe. */
+  const projectsList = (p: ApiParsedParams<'projects.list'>): ProjectSummary[] => withHandedBack(s(), s().projects.list(p ?? {})).map((r) => withTeamRights(s(), r));
+
+  /** `projects.get` : le détail, avec les mêmes signaux. */
   const projectDetail = (id: string): ProjectDetail => {
     const session = s();
     const detail = session.projects.detail(id);
     const back = session.handedBack(id);
-    return back ? { ...detail, project: { ...detail.project, handedBack: { to: back.to, at: back.at } } } : detail;
+    const project = withTeamRights(session, back ? { ...detail.project, handedBack: { to: back.to, at: back.at } } : detail.project);
+    return project === detail.project ? detail : { ...detail, project };
   };
 
   return {
@@ -154,9 +161,11 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.update': (p) => s().items.update(p),
     'items.availableTransitions': (p) => s().items.availableTransitions(p.id),
     'items.transition': (p) => s().items.transition(p),
+    'items.undoTransition': (p) => s().items.undoTransition(p),
     'items.reorder': (p) => s().items.reorder(p),
     'items.setParent': (p) => s().items.setParent(p),
     'items.setProgress': (p) => s().items.setProgress(p),
+    'items.setScheduling': (p) => s().items.setScheduling(p),
     'items.delete': (p) => s().items.delete(p),
     'items.restore': (p) => s().items.restore(p),
 

@@ -9,12 +9,16 @@
  * - `NativeVersionsCompare` : comparaison en lecture seule de deux versions (règle `compareNativeVersions`), « Comparer avec la
  *   version N-1 » de l'éditeur et « deux versions quelconques » de la page. Rien n'est fusionné ni écrit.
  */
-import { useMemo, type ReactNode } from 'react';
-import type { NativeBlock, NativeDocument, NativeLink } from '../../../core/contracts/api/documents';
+import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import type { NativeBlock, NativeDocument, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
 import { withoutSignature } from '../../../core/documents/missing-marker';
 import { compareNativeVersions, type NativeCompareRow } from '../../../core/documents/native-merge';
+import { blockMark, listNumbers, spanFormats } from '../../../core/documents/native-spans';
 import { plural } from '../../components/text';
+import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import { Button } from '../../components/ui';
+import { PagePlan } from '../../components/rich-editor/page/PagePlan';
+import '../../components/rich-editor/page/page-editor.css';
 
 /** Valeur absente : marqueur encore en place (dit par le service), montré comme un champ vide à compléter par une personne. */
 export const isMarker = (b: { text: string; links: readonly Pick<NativeLink, 'text' | 'missing'>[] }) => b.links.length === 1 && b.links[0]!.missing && b.links[0]!.text === b.text;
@@ -46,26 +50,40 @@ export function LockedBlock({ block }: { block: LockedBlockData }) {
   );
 }
 
+/** Passage d'un paragraphe : ses mises en forme, et un lien qui s'ouvre après confirmation. */
+function spanView(span: NativeSpan, links: readonly NativeLink[], key: number): ReactNode {
+  const base: ReactNode = span.href === undefined ? marked(span.text, links) : <RichLinkButton text={span.text} address={span.href} />;
+  const dressed = spanFormats(span).reduceRight<ReactNode>((within, f) => (f === 'strong' ? <strong>{within}</strong> : f === 'em' ? <em>{within}</em> : f === 'u' ? <u>{within}</u> : <s>{within}</s>), base);
+  return <span key={key}>{dressed}</span>;
+}
+
 /** Rendu d'un bloc : `whole` vrai dans une version entière, faux pour un bloc seul (voir l'en-tête du fichier). */
-function blockView(b: NativeBlock, whole: boolean, key?: number) {
+function blockView(b: NativeBlock, whole: boolean, key?: number, number: number | null = null) {
   switch (b.kind) {
     case 'title':
     case 'heading':
-      if (whole) return b.kind === 'title' ? <h3 key={key}>{marked(b.text, b.links)}</h3> : <h4 key={key}>{marked(b.text, b.links)}</h4>;
+      if (whole) {
+        const level = b.kind === 'title' ? 0 : (b.level ?? 1);
+        const Tag = `h${3 + level}` as 'h3' | 'h4' | 'h5' | 'h6';
+        return <Tag key={key} className={`page-block ${level ? `page-h${level}` : 'page-title'}`} data-read-block={key}>{marked(b.text, b.links)}</Tag>;
+      }
       return <p key={key} className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{marked(b.text, b.links)}</strong></p>;
     case 'field':
       return <p key={key}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : marked(b.text, b.links)}</p>;
     case 'text':
       // Paragraphe vide : omis dans une version entière (ligne vide du document), dit tel quand il est montré seul.
-      if (!b.text) return whole ? null : <p key={key}><span className="muted">(paragraphe vide)</span></p>;
-      return (
-        <p key={key} style={{ whiteSpace: 'pre-wrap' }}>
-          {b.spans.map((s, n) => {
-            const text = marked(s.text, b.links);
-            return s.kind === 'strong' ? <strong key={n}>{text}</strong> : s.kind === 'em' ? <em key={n}>{text}</em> : s.kind === 'u' ? <u key={n}>{text}</u> : <span key={n}>{text}</span>;
-          })}
-        </p>
-      );
+      if (!b.text && (whole || !b.role)) return whole ? null : <p key={key}><span className="muted">(paragraphe vide)</span></p>;
+      {
+        const Tag = b.role === 'quote' ? 'blockquote' : 'p';
+        const mark = b.role === 'bullet' || b.role === 'number' ? blockMark(b, number) : null;
+        return (
+          <Tag key={key} className={`page-block page-${b.role ?? 'text'}`} style={{ whiteSpace: 'pre-wrap', ...(b.depth ? ({ '--depth': String(b.depth) } as CSSProperties) : {}) }} {...(mark ? { 'data-mark': mark } : {})}>
+            {b.spans.map((s, n) => spanView(s, b.links, n))}
+          </Tag>
+        );
+      }
+    case 'divider':
+      return b.page ? <p key={key} className="page-break small muted">Saut de page</p> : <hr key={key} />;
     case 'table':
       return (
         <div className="table-wrap" key={key}>
@@ -82,9 +100,14 @@ function blockView(b: NativeBlock, whole: boolean, key?: number) {
 
 /** Lecture seule d'une version entière en blocs (retrouver une version, aperçu sans LibreOffice). */
 export function NativeReadView({ blocks }: { blocks: readonly NativeBlock[] }) {
+  const body = useRef<HTMLDivElement>(null);
+  const numbers = useMemo(() => listNumbers(blocks), [blocks]);
   return (
-    <div className="native-read" data-testid="native-read">
-      {blocks.map((b, i) => blockView(b, true, i))}
+    <div className="native-read-body">
+      <PagePlan blocks={blocks} onGo={(i) => body.current?.querySelector(`[data-read-block="${i}"]`)?.scrollIntoView({ block: 'start' })} />
+      <div ref={body} className="native-read" data-testid="native-read">
+        {blocks.map((b, i) => blockView(b, true, i, numbers[i]))}
+      </div>
     </div>
   );
 }

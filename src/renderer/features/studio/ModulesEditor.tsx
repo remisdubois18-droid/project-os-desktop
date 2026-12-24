@@ -7,7 +7,7 @@
  */
 import { WordHelp } from '../../components/word-help';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { WORKLOAD_PERIODS, type BudgetTypeConfig, type FinanceConfig, type WorkloadTypeConfig } from '../../../core/contracts/api/finance';
+import { WORKLOAD_PERIODS, type BudgetConfig, type BudgetTransferConfig, type BudgetTypeConfig, type FinanceConfig, type WorkloadTypeConfig } from '../../../core/contracts/api/finance';
 import { MINUTES_SECTION_KINDS, type MeetingsConfig, type MeetingTypeConfig, type MinutesSectionConfig, type MinutesSectionKind } from '../../../core/contracts/api/meetings';
 import type { RiskLevelConfig, RisksConfig, RiskTypeConfig } from '../../../core/contracts/api/risks';
 import type { Issue } from '../../../core/contracts/errors';
@@ -202,6 +202,69 @@ function Unrecognized({ block }: { block: unknown }) {
 
 /* ---------------------------------------------------------------------------- Risques */
 
+/** D-570 : opportunités, famille, chance chiffrée, coûts et délai d'un type de risque ; repliés, tous facultatifs. */
+function RiskMoneyFields({ def, cfg, base, onChange }: { def: MethodDefinition; cfg: RiskTypeConfig; base: readonly (string | number)[]; onChange: (cfg: RiskTypeConfig) => void }) {
+  const type = def.objectTypes.find((t) => t.key === cfg.typeKey);
+  const options = (key: string | undefined) => type?.fields.find((x) => x.key === key)?.options ?? [];
+  const f = (types: FieldType[]) => fieldsOfType(def, cfg.typeKey, types);
+  const id = (k: string) => fid(...base, k);
+  const known = options(cfg.probabilityField);
+  // Une chance réglée pour une option qui n'existe plus reste montrée, pour pouvoir être vidée.
+  const probabilities = [...known, ...Object.keys(cfg.probabilityPercents ?? {}).filter((k) => !known.some((o) => o.key === k)).map((key) => ({ key, label: `${key} (option absente)` }))];
+  const setPercent = (key: string, raw: string) => {
+    const next = { ...(cfg.probabilityPercents ?? {}) };
+    const n = Number(raw.replace(',', '.'));
+    if (raw.trim() === '' || !Number.isFinite(n)) delete next[key];
+    else next[key] = n;
+    onChange(withOptional(cfg, 'probabilityPercents', Object.keys(next).length > 0 ? next : undefined));
+  };
+  const numbers = [
+    ['costField', 'Coût s’il arrive'],
+    ['delayField', 'Jours de retard s’il arrive'],
+    ['treatmentCostField', 'Coût du traitement'],
+    ['residualCostField', 'Coût après traitement'],
+  ] as const;
+  return (
+    <details className="studio-more" id={id('money')}>
+      <summary>Opportunités, coût probable et réserve</summary>
+      <div className="studio-grid">
+        <FieldSelect
+          id={id('natureField')}
+          label="Menace ou opportunité (liste)"
+          value={cfg.natureField}
+          fields={f(['enum'])}
+          optional="(menaces seulement)"
+          onChange={(k) => onChange(withOptional(withOptional(cfg, 'natureField', k), 'opportunityOption', k ? options(k).at(-1)?.key : undefined))}
+        />
+        {cfg.natureField && (
+          <div className="studio-label">
+            <label htmlFor={id('opportunityOption')}>Option « opportunité »</label>
+            <select id={id('opportunityOption')} value={cfg.opportunityOption ?? ''} onChange={(e) => onChange(withOptional(cfg, 'opportunityOption', e.target.value || undefined))}>
+              <option value="">— choisir —</option>
+              {options(cfg.natureField).map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <FieldSelect id={id('categoryField')} label="Famille (liste)" value={cfg.categoryField} fields={f(['enum'])} optional="(aucune)" onChange={(k) => onChange(withOptional(cfg, 'categoryField', k))} />
+        <FieldSelect id={id('proximityField')} label="Date probable" value={cfg.proximityField} fields={f(['date'])} optional="(aucune)" onChange={(k) => onChange(withOptional(cfg, 'proximityField', k))} />
+        {numbers.map(([key, label]) => (
+          <FieldSelect key={key} id={id(key)} label={label} value={cfg[key]} fields={f(['number'])} optional="(non suivi)" onChange={(k) => onChange(withOptional(cfg, key, k))} />
+        ))}
+        {probabilities.map((o) => (
+          <div key={o.key} className="studio-label">
+            <label htmlFor={id(`percent-${o.key}`)}>Chance de « {o.label} » (%)</label>
+            <input id={id(`percent-${o.key}`)} type="number" min={0} max={100} value={cfg.probabilityPercents?.[o.key] ?? ''} onChange={(e) => setPercent(o.key, e.target.value)} />
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: RisksConfig; onBlock: (b: RisksConfig) => void }) {
   const [levelLabel, setLevelLabel] = useState('');
   const base = ['modules', 'risks'] as const;
@@ -253,6 +316,7 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
                 onChange={(k) => setType(i, withOptional(cfg, 'ownerField', k))}
               />
             </div>
+            <RiskMoneyFields def={def} cfg={cfg} base={tb} onChange={(c) => setType(i, c)} />
             <fieldset className="studio-radios" id={fid(...tb, 'treatmentFields')}>
               <legend>Champs de traitement affichés au registre</legend>
               <div className="checkbox-group">
@@ -344,6 +408,72 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
 
 /* ---------------------------------------------------------------------------- Finance */
 
+/** D-571 : type des virements entre lignes et catégories qui sont une réserve. */
+function BudgetTransferSettings({ def, budget, onChange }: { def: MethodDefinition; budget: BudgetConfig; onChange: (b: BudgetConfig) => void }) {
+  const base = ['modules', 'finance', 'budget'] as const;
+  const t = budget.transfers;
+  const lineTypes = new Set(budget.types.map((x) => x.typeKey));
+  const usable = def.objectTypes.filter((x) => !lineTypes.has(x.key) && fieldsOfType(def, x.key, ['reference']).length >= 2 && fieldsOfType(def, x.key, ['number']).length > 0);
+  const start = (typeKey: string): BudgetTransferConfig => {
+    const refs = fieldsOfType(def, typeKey, ['reference']);
+    return { typeKey, fromField: refs[0]!.key, toField: refs[1]!.key, amountField: fieldsOfType(def, typeKey, ['number'])[0]!.key };
+  };
+  const categories = budget.types.flatMap((c) => [...(def.objectTypes.find((x) => x.key === c.typeKey)?.fields.find((x) => x.key === c.categoryField)?.options ?? [])]);
+  const reserve = budget.reserveCategories ?? [];
+  categories.push(...reserve.filter((k) => !categories.some((o) => o.key === k)).map((key) => ({ key, label: `${key} (option absente)` })));
+  if (usable.length === 0 && categories.length === 0) return null;
+  return (
+    <details className="studio-more" id={fid(...base, 'transfers')}>
+      <summary>Virements et réserve</summary>
+      {usable.length > 0 && (
+        <div className="studio-grid">
+          <div className="studio-label">
+            <label htmlFor={fid(...base, 'transfers', 'typeKey')}>Type des virements</label>
+            <select id={fid(...base, 'transfers', 'typeKey')} value={t?.typeKey ?? ''} onChange={(e) => onChange(withOptional(budget, 'transfers', e.target.value ? start(e.target.value) : undefined))}>
+              <option value="">(non suivis)</option>
+              {usable.map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {t &&
+            (
+              [
+                ['fromField', 'Ligne de départ', 'reference'],
+                ['toField', 'Ligne d’arrivée', 'reference'],
+                ['amountField', 'Montant du virement', 'number'],
+              ] as const
+            ).map(([key, label, kind]) => (
+              <FieldSelect key={key} id={fid(...base, 'transfers', key)} label={label} value={t[key]} fields={fieldsOfType(def, t.typeKey, [kind])} onChange={(k) => k && onChange({ ...budget, transfers: { ...t, [key]: k } })} />
+            ))}
+        </div>
+      )}
+      {categories.length > 0 && (
+        <fieldset className="studio-radios" id={fid(...base, 'reserveCategories')}>
+          <legend>Catégories qui sont une réserve pour imprévus</legend>
+          <div className="checkbox-group">
+            {categories.map((o) => (
+              <label key={o.key} className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={reserve.includes(o.key)}
+                  onChange={(e) => {
+                    const next = e.target.checked ? [...reserve, o.key] : reserve.filter((k) => k !== o.key);
+                    onChange(withOptional(budget, 'reserveCategories', next.length > 0 ? next : undefined));
+                  }}
+                />
+                {o.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </details>
+  );
+}
+
 function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: FinanceConfig; onBlock: (b: FinanceConfig | undefined) => void }) {
   const base = ['modules', 'finance'] as const;
   const f = (typeKey: string, types: FieldType[]) => fieldsOfType(def, typeKey, types);
@@ -391,6 +521,10 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                   {/* BAO-8, sous-étape 4c-1 (CH-177) : fin de la ligne (plusieurs années) et répartition prévue « année : montant », facultatives. */}
                   <FieldSelect id={fid(...tb, 'endDateField')} label="Fin de la ligne" value={cfg.endDateField} fields={f(cfg.typeKey, ['date'])} optional="(une seule année)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'endDateField', k))} />
                   <FieldSelect id={fid(...tb, 'plannedSplitField')} label="Répartition prévue" value={cfg.plannedSplitField} fields={f(cfg.typeKey, ['text'])} optional="(aucune)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'plannedSplitField', k))} />
+                  {/* D-571 : prévu calculé et date du paiement prévu. */}
+                  <FieldSelect id={fid(...tb, 'quantityField')} label="Quantité" value={cfg.quantityField} fields={f(cfg.typeKey, ['number'])} optional="(non suivie)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'quantityField', k))} />
+                  <FieldSelect id={fid(...tb, 'unitPriceField')} label="Prix unitaire" value={cfg.unitPriceField} fields={f(cfg.typeKey, ['number'])} optional="(non suivi)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'unitPriceField', k))} />
+                  <FieldSelect id={fid(...tb, 'plannedDateField')} label="Date du paiement prévu" value={cfg.plannedDateField} fields={f(cfg.typeKey, ['date'])} optional="(date de la ligne)" onChange={(k) => setBudgetType(i, withOptional(cfg, 'plannedDateField', k))} />
                   {/* BAO-8, relance 1 de 4a (D-271, CH-216) : la cause et le coût du dépassement s'écrivent dans l'outil (onglet Budget) ;
                       la méthode dit seulement si la cause est obligatoire. Anciens champs désignés montrés, lus en repli, gardés à la réédition. */}
                   <label className="checkbox studio-check">
@@ -422,6 +556,7 @@ function FinanceEditor({ def, block, onBlock }: { def: MethodDefinition; block: 
                 Ajouter le type « {costTypes[0]!.label} »
               </Button>
             )}
+            <BudgetTransferSettings def={def} budget={budget} onChange={(b) => setPart('budget', b)} />
             <div className="studio-grid">
               <div className="studio-label">
                 <label htmlFor={fid(...base, 'budget', 'currency')}>Devise affichée</label>

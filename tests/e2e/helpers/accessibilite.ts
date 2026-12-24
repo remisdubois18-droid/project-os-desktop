@@ -9,7 +9,7 @@
  * Une mesure automatique ne vaut pas un audit RGAA : elle trouve environ un tiers des défauts (contraste, nom accessible,
  * rôles et attributs ARIA, structure). Le parcours avec un lecteur d'écran (NVDA) reste à faire par une personne.
  */
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -76,4 +76,14 @@ export function decrire(violations: Violation[]): string {
 /** Gravités qui font échouer un essai (critère d'acceptation d'US-047 : 0 violation « serious » ou « critical »). */
 export function graves(violations: Violation[]): Violation[] {
   return violations.filter((v) => GRAVITES_BLOQUANTES.has(v.gravite));
+}
+
+/** Aucune violation grave relevée par axe sur l'écran montré, en clair puis en sombre. */
+export async function lisibleClairEtSombre(page: Page, ecran: string): Promise<void> {
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
+    const axe = graves((await mesurerAccessibilite(page)).violations);
+    expect.soft(axe, `${ecran} (${theme})\n${decrire(axe)}`).toEqual([]);
+  }
+  await page.evaluate(`document.documentElement.setAttribute('data-theme', 'light')`);
 }

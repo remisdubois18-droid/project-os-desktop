@@ -10,14 +10,15 @@
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort as CoreSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { itemWritable, projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
 import { loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
@@ -29,6 +30,10 @@ import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
+import { formatMoney } from '../../../core/finance/format';
+import { residualPlaces } from '../../../core/raid/review';
+import { computeExposure } from '../../../core/risks/exposure';
+import { RiskExposureDetails, RiskFigures, RiskTrendDetails, useBudgetReserve } from './RiskMoney';
 import './raid-frise.css';
 
 /** Tri de l'écran (D-517) : « level » place les risques les plus critiques en tête ; les autres sections suivent la date. */
@@ -133,6 +138,7 @@ function riskColumns(levels: RiskLevels | undefined): { level: RaidColumn[]; res
         label: 'Niveau',
         // La criticité accompagne le niveau tant que sa colonne n'est pas affichée : la valeur reste lisible à l'ouverture.
         cell: (r, shown) => {
+          if (levels.rows.get(r.id)?.opportunity) return <span className="raid-opportunity">Opportunité</span>;
           const score = levels.scores.get(r.id);
           return (
             <>
@@ -159,8 +165,33 @@ function riskColumns(levels: RiskLevels | undefined): { level: RaidColumn[]; res
           return v ? <span className="risks-treatment">{v}</span> : NONE;
         },
       })),
+      ...followedColumns(levels),
     ],
   };
+}
+
+/** Colonnes ajoutées par D-570, seulement pour les champs que la méthode suit et qu'un risque au moins remplit. */
+function followedColumns(levels: Extract<RiskLevels, { status: 'ready' }>): RaidColumn[] {
+  const rows = [...levels.rows.values()];
+  const column = (key: 'categoryLabel' | 'cost' | 'delay' | 'proximity', label: string, text: (v: string | number) => string): RaidColumn[] =>
+    rows.some((r) => r[key] !== null)
+      ? [
+          {
+            key,
+            label,
+            cell: (r) => {
+              const v = levels.rows.get(r.id)?.[key];
+              return v === null || v === undefined ? NONE : text(v);
+            },
+          },
+        ]
+      : [];
+  return [
+    ...column('categoryLabel', 'Famille', String),
+    ...column('cost', 'Coût s’il arrive', (v) => formatMoney(Number(v))),
+    ...column('delay', 'Jours s’il arrive', (v) => String(v)),
+    ...column('proximity', 'Date probable', (v) => formatDateFr(String(v))),
+  ];
 }
 
 function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
@@ -229,6 +260,10 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
         : null,
     [reviewsWanted, side.data, def, state.config, ctx.items, today],
   );
+  // D-570 : case de chaque risque après traitement, tous statuts (la matrice ne garde que les risques affichés).
+  const after = useMemo(() => residualPlaces(state.config, ctx.items), [state.config, ctx.items]);
+  const exposure = useMemo(() => computeExposure(def, resolveRisksConfig(def).config, state.config, ctx.items), [def, state.config, ctx.items]);
+  const budget = useBudgetReserve(ctx, exposure.lines.length > 0);
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
   const assumptionTypes = def.objectTypes.filter((t) => (state.config?.assumptions ?? []).some((p) => p.typeKey === t.key));
   const riskTypes = typesWithTrait(def, 'risk');
@@ -260,6 +295,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <option value="ref">Par référence</option>
           </select>
         </FormField>
+        {ctx.items.some((i) => !i.deletedAt && !!findType(ctx.method.definition, i.typeKey)?.traits.includes('risk')) && <RegisterExportButton register="risks" project={ctx.project} />}
       </div>
       </SmallWindowGroup>
       {view.issues.length > 0 && (
@@ -281,7 +317,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <h2 id={`raid-${s.key}-title`}>
               {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
             </h2>
-            {writable && createTypes[s.key]?.map((t) => (
+            {writable && createTypes[s.key]?.filter((t) => itemWritable(ctx.project, def, t.key)).map((t) => (
               <Button key={t.key} size="sm" onClick={() => ctx.createItem(t.key)}>
                 Nouvel élément : {t.label}
               </Button>
@@ -290,6 +326,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           {s.note && <p className="small muted">{s.note}</p>}
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
+          {s.key === 'risks' && levels.data?.status === 'ready' && <RiskFigures register={levels.data.register} exposure={exposure} reviews={reviews} budget={budget} />}
           {s.key === 'risks' && s.configured && treat.error && !treat.data && <TreatmentsNote />}
           {s.key === 'decisions' && s.configured && (
             // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
@@ -322,10 +359,12 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           {s.key === 'risks' && s.configured && levels.data?.status === 'ready' && (
             <>
               <RiskTypeChoice register={levels.data.register} onChange={setRiskType} />
-              <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} ctx={ctx} />
+              <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} after={after} ctx={ctx} />
+              <RiskExposureDetails ctx={ctx} exposure={exposure} budget={budget} writable={writable} />
+              <RiskTrendDetails ctx={ctx} register={levels.data.register} today={today} currency={budget.currency} />
             </>
           )}
-          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={writable} />}
+          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={projectWritable(ctx.project, 'risques')} />}
         </section>
         {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} />}
         </Fragment>

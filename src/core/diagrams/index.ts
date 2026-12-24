@@ -10,5 +10,7 @@ export * from './whiteboard-model';
 export * from './whiteboard-simplify';
 export * from './whiteboard-svg';
 export * from './whiteboard-outline';
+export * from './whiteboard-zones';
+export * from './whiteboard-templates';
 // Images d'un tableau blanc (TB-7, passage CH-287).
 export * from './whiteboard-image';

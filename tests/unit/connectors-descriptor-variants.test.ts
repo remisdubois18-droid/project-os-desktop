@@ -550,8 +550,8 @@ describe('variantes résolues par une fonction pure (correction 9)', () => {
 describe('descripteurs existants inchangés (ajouts facultatifs)', () => {
   it('chaque descripteur fourni reste valide tel quel, avec ou sans l’origine « fourni »', () => {
     expect(PROVIDED_DESCRIPTORS.length).toBeGreaterThanOrEqual(10);
-    // D-347 : GLPI est le premier descripteur fourni à session (essayé à part, `connectors-glpi*.test.ts`).
-    for (const d of PROVIDED_DESCRIPTORS.filter((x) => x.id !== 'glpi-tickets')) {
+    // GLPI seul ouvre une session (D-347) ou une page de connexion (D-585) : essayé à part, `connectors-glpi*.test.ts`.
+    for (const d of PROVIDED_DESCRIPTORS.filter((x) => !x.id.startsWith('glpi-tickets'))) {
       expect(parseDescriptor(d), d.id).toEqual(d);
       expect(parseDescriptor(d, FOURNI), d.id).toEqual(d);
       expect(d.session, d.id).toBeUndefined();
@@ -590,12 +590,15 @@ describe('règle d’usage (correction 11)', () => {
 
   it('OAuth jamais en http, même avec l’accord explicite', () => {
     expect(rest('oauth2', 'v2', 'http://outil.exemple.test/', { allowInsecure: true })).toContain('https');
-    expect(rest('none', 'v2', 'http://127.0.0.1/')).toContain('https');
+    expect(rest('none', 'v2', 'http://outil.exemple.test/')).toContain('https');
+    // Ce poste seul (serveur simulé des essais) : rien ne passe sur le réseau. Un nom qui lui ressemble est refusé.
+    expect(rest('oauth2', 'v2', 'http://127.0.0.1/')).toBeNull();
+    expect(rest('oauth2', 'v2', 'http://127.0.0.1.exemple.test/')).toContain('https');
   });
 
-  it('genre que le moteur ne traite pas encore (E7-2) : refusé, rien ne part ; « session-key » traité depuis D-347', () => {
+  it('« session-key » traité depuis D-347, « oauth2 » depuis D-585', () => {
     expect(rest('session-key', 'historique')).toBeNull();
-    expect(rest('oauth2', 'v2')).toContain('pas encore traitée par cette version');
+    expect(rest('oauth2', 'v2')).toBeNull();
   });
 
   it('blocs d’accès d’un descripteur qui ne serait pas fourni : refus', () => {

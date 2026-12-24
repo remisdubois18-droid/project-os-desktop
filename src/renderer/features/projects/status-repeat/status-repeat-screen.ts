@@ -14,6 +14,7 @@ import { loadDueDays, STATION } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
 import { runStatusRepeat, undoStatusRepeat, type StatusCall } from './status-repeat-run';
 import { STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_UNDONE, statusCreated, statusPartial, statusRefused } from './status-repeat-messages';
+import { inOneLot } from '../views/one-lot';
 
 /** Ce qu'il faut pour annuler tout de suite : l'exécution, l'action suivante et sa version au moment de la création. */
 export interface StatusUndoInfo {
@@ -46,7 +47,7 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
     const today = toIsoDate(new Date());
     const dueDays = repeat.unit === 'workday' ? await loadDueDays(today, cur.projectId) : undefined;
     const ctx = await readButtonContext(screenCall, { projectId: cur.projectId, viewKey: repeat.viewKey, def: cur.def, me: scope.me ?? '', withoutTemplates: true, ...(dueDays ? { dueDays } : {}) });
-    const out = await runStatusRepeat(screenCall, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION });
+    const out = await inOneLot((c) => runStatusRepeat(c, { ctx, item, series: repeat.series, rule: { unit: repeat.unit, every: repeat.every, anchorDay: repeat.anchorDay }, today, station: STATION }));
     if (!stillHere()) return null;
     if (!out.started) return { text: statusRefused(out.refusal ?? 'la création n’a pas pu démarrer.'), undo: null };
     if (out.failures.some((f) => f.reason === LENT_REASON)) return { text: dueLentRefused, undo: null };
@@ -62,7 +63,7 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
 export async function undoStatus(projectId: string, info: StatusUndoInfo): Promise<string> {
   try {
     const state = (await call('automation.list', { projectId })) as AutomationState;
-    const out = await undoStatusRepeat(screenCall, { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state });
+    const out = await inOneLot((c) => undoStatusRepeat(c, { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state }));
     return out.ok ? STATUS_UNDONE : (out.why ?? STATUS_UNDONE);
   } catch (e) {
     return toApiError(e).message;

@@ -146,6 +146,39 @@ describe('fraude à l’entrée', () => {
     await bo.pass();
     expect(await bo.call('team.overview')).toMatchObject({ kind: 'joining', refused: null });
   });
+  it('de faux exemplaires sous les mêmes noms, même écrits avec le code, ne cachent pas les vrais', async () => {
+    const bo = await post('bo');
+    const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
+    await ana.pass();
+    const fake = drawIdentity(new MemorySecretStore(), ana.members.membership.self()!.team_id);
+    const offer = openEntry(code, 'offer', place.blobs.get(blob(code, 'offer'))!)!;
+    const steps = ['offer', 'request', 'reveal', 'answer'] as const;
+    for (const step of steps) place.decoys.set(blob(code, step), [Buffer.from('faux')]);
+    place.decoys.get(blob(code, 'offer'))!.push(sealEntry(code, 'offer', { ...offer, by: { ...offer.by, label: 'Autre' } }));
+    place.decoys.get(blob(code, 'request'))!.push(sealEntry(code, 'request', { v: 1, device: deviceCard(fake, newId(), 'Autre'), nonce: drawNonce(), askedAt: new Date().toISOString() }));
+    await bo.call('team.join', { code, deviceLabel: 'P', folderPath: at });
+    await passAll([bo, ana], 1);
+    const reveal = openEntry(code, 'reveal', place.blobs.get(blob(code, 'reveal'))!)!;
+    place.decoys.get(blob(code, 'reveal'))!.push(sealEntry(code, 'reveal', { ...reveal, request: 'a'.repeat(64) }));
+    place.decoys.get(blob(code, 'answer'))!.push(sealEntry(code, 'answer', { v: 1, request: reveal.request, accepted: false, keys: [], signature: 'fausse' }));
+    await bo.pass();
+    const [request] = (await ana.view()).requests;
+    expect(await bo.call('team.overview')).toMatchObject({ controlWord: request!.controlWord, refused: null });
+    await ana.call('team.answerRequest', { requestId: request!.id, accept: true });
+    await passAll([ana, bo, ana, bo], 1);
+    expect((await bo.view()).members).toHaveLength(2);
+  });
+  it('un contenu tenu par un autre logiciel ne retarde que son invitation, et la panne se dit', async () => {
+    const bo = await post('bo');
+    const held = await ana.call('team.invite', { who: newcomer('Cy') });
+    const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
+    await ana.pass();
+    await bo.call('team.join', { code, deviceLabel: 'P', folderPath: at });
+    await bo.pass();
+    place.busy.add(blob(held.code, 'request'));
+    await expect(ana.pass()).rejects.toMatchObject({ why: 'busy' });
+    expect((await ana.view()).requests.map((r) => r.name)).toEqual(['Bo']);
+  });
   it('un contenu écrit sans le code ne bloque pas l’invitation', async () => {
     const { bo, code } = await start();
     place.blobs.set(blob(code, 'request'), Buffer.from('n’importe quoi, mais assez long pour être lu'));
@@ -436,6 +469,21 @@ describe('relecture de sécurité', () => {
     expect((await cy.view()).members.map((m) => m.name)).toEqual(['Ana', 'Cy']);
   });
 
+  it('renoncer dans une opération annulée ensuite : la demande revient, avec son identité', async () => {
+    const bo = await post('bo');
+    const { code } = await ana.call('team.invite', { who: newcomer('Bo') });
+    await ana.pass();
+    await bo.call('team.join', { code, deviceLabel: 'P', folderPath: at });
+    const kept = bo.store.keys();
+    bo.session.beginBatch();
+    bo.members.entrance.cancelJoin();
+    bo.session.abortBatch();
+    expect([bo.members.membership.standing(), bo.members.membership.identityState().state, bo.store.keys()]).toEqual(['joining', 'ready', kept]);
+    bo.session.beginBatch();
+    bo.members.entrance.cancelJoin();
+    bo.session.commitBatch();
+    expect([bo.members.membership.standing(), bo.store.keys()]).toEqual(['none', []]);
+  });
   it('partir, demander à revenir, renoncer, puis revenir : l’équipe est là', async () => {
     const cy = await post('cy');
     await admit(ana, cy, newcomer('Cy'));

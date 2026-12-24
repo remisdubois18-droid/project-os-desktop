@@ -277,7 +277,7 @@ export async function runTemplateCard(
   projectId: string,
   recipe: TemplateRecipe,
   title: string,
-  place: { viewKey: string; columnId: string | null } | null,
+  place: { viewKey: string; columnId: string | null; labelId?: string | null } | null,
 ): Promise<TemplateResult> {
   const out: TemplateResult = { item: null, placed: false, missingLabels: [], labelsDone: 0, entriesTotal: recipe.entries.length, entriesDone: 0, failures: [] };
   let item: Item;
@@ -296,6 +296,15 @@ export async function runTemplateCard(
       out.failures.push(failureOf('place', e));
     }
   } else if (place && place.columnId === null) out.placed = true;
+  // D-606 : l'étiquette qui fait entrer la carte dans un tableau ajouté.
+  if (place?.labelId) {
+    try {
+      await call('label.attach', { itemId: item.id, labelId: place.labelId });
+    } catch (e) {
+      out.placed = false;
+      out.failures.push(failureOf('place', e));
+    }
+  }
   if (recipe.labelNames.length > 0) {
     try {
       const state = (await call('label.get', { projectId })) as LabelState;
@@ -335,6 +344,8 @@ export interface PasteTarget {
   viewKey: string;
   /** Colonne où ranger chaque carte ; `first` : c'est la colonne qui reçoit les cartes nouvelles (rien à ranger). Absent : colonne provisoire ou repli. */
   place?: { columnId: string; first: boolean } | undefined;
+  /** Étiquette qui fait entrer la carte dans un tableau ajouté (D-606). */
+  labelId?: string | null;
 }
 
 export interface PasteOutcome {
@@ -384,6 +395,10 @@ export async function runPaste(
       if (placeHere) {
         stage = 'place';
         await c('board.placeCard', { itemId: item.id, viewKey: target.viewKey, columnId: target.place!.columnId });
+      }
+      if (target.labelId) {
+        stage = 'place';
+        await c('label.attach', { itemId: item.id, labelId: target.labelId });
       }
       return item;
     };

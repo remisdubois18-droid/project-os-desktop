@@ -471,7 +471,7 @@ export function dossierNotCarriedLines(counts: Readonly<Record<string, number>>)
     { label: 'Enregistrements audio des réunions (propres au poste)', count: take('station:recordings', 'station:recording_captures') },
     { label: 'Transcriptions et extraits parlés (propres au poste)', count: take('station:recording_transcripts', 'station:recording_extractions', 'station:recording_excerpts') },
     { label: 'Brouillons de compte rendu qui reprennent du texte parlé', count: take('meeting_minutes_drafts') },
-    { label: 'Messagerie du projet', count: take('connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends') },
+    { label: 'Messagerie du projet', count: take('connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_mail_files') },
     // s36a2 : les pièces jointes des cartes et des réunions sont copiées ; le lien d'accès d'une réunion ne l'est jamais.
     { label: 'Liens d’accès des réunions (ils peuvent porter un code)', count: take(WITHHELD_NOT_CARRIED_KEY) },
     { label: 'Modèles de documents (portée de l’Espace de travail ; seul leur nom est cité)', count: take('document_templates') },

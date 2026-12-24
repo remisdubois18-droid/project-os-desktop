@@ -13,7 +13,7 @@ import { useCurrentPerson } from './use-current-person';
 
 /** `anchor` : jour de repère (date ISO) ; `null` : le jour courant, lu à l'écran, jamais par la mémoire. */
 export interface CalendarDisplay {
-  mode: 'month' | 'week';
+  mode: 'month' | 'week' | 'list';
   anchor: string | null;
 }
 export interface TimelineDisplay {
@@ -26,6 +26,8 @@ export interface SpreadDisplay {
 /** Échelle choisie dans le Gantt (D-440) ; « auto » : selon la durée montrée. */
 export interface GanttDisplay {
   scale: TimelineScale;
+  /** Largeur du tableau à gauche des barres (D-555) ; absente : celle de départ. */
+  table?: number;
 }
 
 export const CALENDAR_DEFAULT: CalendarDisplay = { mode: 'month', anchor: null };
@@ -35,7 +37,16 @@ export const TIMELINE_DEFAULT: TimelineDisplay = { scale: 'auto', groupBy: 'none
 export const SPREAD_DEFAULT: SpreadDisplay = { folded: true };
 export const GANTT_DEFAULT: GanttDisplay = { scale: 'auto' };
 
-type Kind = 'calendar' | 'timeline' | 'spread' | 'gantt';
+/** Plan de l'équipe (D-558) : premier lundi montré (`null` : cette semaine), nombre de semaines, compléments demandés. */
+export interface TeamDisplay {
+  anchor: string | null;
+  weeks: 2 | 4 | 8;
+  others: boolean;
+  everyone: boolean;
+}
+export const TEAM_DEFAULT: TeamDisplay = { anchor: null, weeks: 4, others: false, everyone: false };
+
+type Kind = 'calendar' | 'timeline' | 'spread' | 'gantt' | 'team';
 
 interface Memory {
   projectId: string | null;

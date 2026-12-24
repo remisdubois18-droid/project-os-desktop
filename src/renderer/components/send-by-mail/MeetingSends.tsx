@@ -63,7 +63,7 @@ export function MeetingSendsList({ meetingId, rows }: { meetingId: string; rows:
       <ul className="small">
         {rows.map((send) => (
           <li key={`${send.route}-${send.id}`} data-meeting-send={send.outcome} data-send-route={send.route}>
-            <strong>{formatDateTime(send.at)}</strong> — {send.via}, {send.kind === 'invitation' ? 'invitation' : 'courriel'} « {send.subject} » par {send.by}{' '}
+            <strong>{formatDateTime(send.at)}</strong> — {send.via}, {send.cancel ? 'annulation d’invitation' : send.kind === 'invitation' ? 'invitation' : 'courriel'} « {send.subject} » par {send.by}{' '}
             <Badge tone={send.outcome === 'sent' ? 'success' : 'warning'}>{send.outcome === 'sent' ? 'Envoyé' : (send.error ?? '').startsWith(OUTCOME_UNKNOWN) ? 'Issue inconnue' : 'Échec'}</Badge>
             <div className="small" data-send-recipients>
               {send.recipients.length > 1 ? 'Destinataires' : 'Destinataire'} : {send.recipients.join(', ')}

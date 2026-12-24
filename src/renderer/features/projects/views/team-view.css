@@ -1,0 +1,37 @@
+/* Plan de l'équipe (D-558) : une ligne par personne, même grille de jours pour l'en-tête, le fond et les barres. */
+@layer apparence {
+.team-plan { border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+.team-row { display: grid; grid-template-columns: 210px minmax(560px, 1fr); border-top: 1px solid var(--line); }
+.team-head { border-top: 0; }
+.team-person { position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border-right: 1px solid var(--line); background: var(--surface); font-size: var(--size-body); font-weight: var(--weight-medium); }
+.team-person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.team-person small { display: block; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.team-view .view-toolbar select { width: auto; }
+.team-person .team-blocked { color: var(--danger); font-weight: var(--weight-strong); }
+.team-person .team-late { color: var(--warning); font-weight: var(--weight-strong); }
+.team-person .team-several { color: var(--text); font-weight: var(--weight-medium); }
+.team-track { position: relative; display: grid; row-gap: 3px; padding-bottom: 6px; }
+.team-track[data-drop-target] { outline: 2px solid var(--primary); outline-offset: -2px; }
+.team-head .team-track { padding: 0; }
+.team-date { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 44px; padding-bottom: 4px; color: var(--muted); font-size: var(--size-small); text-align: center; }
+.team-date b { position: absolute; top: 4px; left: 6px; overflow: hidden; color: var(--text); font-weight: var(--weight-medium); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.team-date i { font-style: normal; }
+.team-date.is-today i { align-self: center; min-width: 22px; border-radius: 999px; background: var(--primary); color: var(--on-accent); }
+.team-day { grid-row: 1 / -1; margin-bottom: -6px; color: var(--text-2); font-size: var(--size-small); text-align: center; }
+.team-day:nth-child(7n + 1) { box-shadow: inset 1px 0 0 var(--line); }
+.team-day.is-off { background: var(--surface-2); }
+.team-day.is-absent { background: repeating-linear-gradient(135deg, var(--surface-2) 0 4px, var(--border) 4px 6px); }
+.team-day.is-today { box-shadow: inset 2px 0 0 var(--primary); }
+.team-day b { display: inline-block; min-width: 18px; margin-top: 2px; border-radius: 6px; background: var(--sidebar-active); color: var(--text); font-weight: var(--weight-medium); line-height: 16px; }
+.team-bar { z-index: 1; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; min-height: 24px; margin: 0 1px; padding: 0 8px; overflow: hidden; border: 0; border-radius: 6px; background: var(--bar-planned); color: var(--text); font: inherit; font-size: var(--size-small); text-align: left; cursor: pointer; }
+.team-bar[draggable='true'] { cursor: grab; }
+.team-bar > svg { flex: none; }
+.team-bar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-bar.is-blocked { background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-medium); }
+.team-bar.is-late { background: var(--warning-soft); color: var(--warning); font-weight: var(--weight-medium); }
+.team-bar.is-closed { background: var(--success-soft); color: var(--success); }
+.team-bar.is-other { border: 1px dashed var(--border-strong); background: var(--surface); color: var(--muted); cursor: default; }
+.team-bar.is-cut-left { margin-left: 0; border-radius: 0 6px 6px 0; }
+.team-bar.is-cut-right { margin-right: 0; border-radius: 6px 0 0 6px; }
+.team-bar.is-cut-left.is-cut-right { border-radius: 0; }
+}

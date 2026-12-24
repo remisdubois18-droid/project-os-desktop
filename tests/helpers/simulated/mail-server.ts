@@ -21,6 +21,9 @@ export interface SimMessage {
   uid: number;
   headers: string;
   body: string;
+  /** Structure IMAP (`BODYSTRUCTURE`) et octets tels que transmis de chaque partie (D-588). */
+  structure?: string;
+  parts?: Record<string, string>;
 }
 
 export interface SimulatedMail {
@@ -30,6 +33,10 @@ export interface SimulatedMail {
   password: string;
   /** Boîte « INBOX » : messages (en-têtes bruts CRLF, corps brut). */
   inbox: SimMessage[];
+  /** Autres dossiers (D-588) ; mêmes numéros de boîte et de message possibles que dans « INBOX ». */
+  folders: Record<string, SimMessage[]>;
+  /** Jetons acceptés par `XOAUTH2` (annoncé si `mode.xoauth2`). */
+  tokens: Set<string>;
   uidValidity: number;
   imapLog: string[];
   smtpLog: string[];
@@ -40,7 +47,7 @@ export interface SimulatedMail {
   fetchWritten: number;
   /** Octets des réponses non étiquetées écrites en masse (modes `floodExamine`, `floodSearch`, MC88-M-2). */
   floodWritten: number;
-  mode: { floodExamine?: boolean; floodSearch?: boolean; noStarttls?: boolean; announceId?: boolean; manyFetch?: number; echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
+  mode: { xoauth2?: boolean; floodExamine?: boolean; floodSearch?: boolean; noStarttls?: boolean; announceId?: boolean; manyFetch?: number; echoSecret?: boolean; echoSecretOnExamine?: boolean | string; hugeFetch?: boolean; smtpStarttlsAnnounced?: boolean; cutAfterData?: boolean; replyAfterData?: string; replyMailFrom?: string };
   /** Port d'un serveur IMAP en TLS directe (certificat d'essai). */
   imapsPort: number;
   close(): Promise<void>;
@@ -70,6 +77,8 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
     user: 'alice@exemple.test',
     password: 'mot-de-passe-MESSAGERIE-simule',
     inbox: [],
+    folders: {},
+    tokens: new Set(),
     uidValidity: 7,
     imapLog: [],
     smtpLog: [],
@@ -95,12 +104,31 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
     };
     step();
   };
-  const caps = () => `IMAP4rev1${state.mode.noStarttls ? '' : ' STARTTLS'}${state.mode.announceId ? ' ID' : ''}`;
+  const caps = () => `IMAP4rev1${state.mode.noStarttls ? '' : ' STARTTLS'}${state.mode.announceId ? ' ID' : ''}${state.mode.xoauth2 ? ' AUTH=XOAUTH2' : ''}`;
+  /** Réponse initiale XOAUTH2 : `user=<identifiant>^Aauth=Bearer <jeton>^A^A`, en base64. */
+  const tokenOk = (b64: string) => {
+    const m = /^user=([^\x01]*)\x01auth=Bearer ([^\x01]+)\x01\x01$/.exec(Buffer.from(b64, 'base64').toString('utf8'));
+    return !!m && m[1] === state.user && state.tokens.has(m[2]!);
+  };
 
   const imapSession = (sock: Socket | TLSSocket, greet: boolean) => {
     let authed = false;
+    let waiting: string | null = null;
+    let refused = false;
+    let open: SimMessage[] = state.inbox;
     if (greet) sock.write(`* OK [CAPABILITY ${caps()}] serveur simulé prêt\r\n`);
     const stop = lines(sock, (l) => {
+      if (waiting) {
+        const t = waiting;
+        authed = !refused && tokenOk(l);
+        // Refus : détail en base64, réponse vide du client, puis `NO` (documentation de Google).
+        if (!authed && !refused) {
+          refused = true;
+          return void sock.write(`+ ${Buffer.from('{"status":"400"}').toString('base64')}\r\n`);
+        }
+        waiting = null;
+        return void sock.write(authed ? `${t} OK AUTHENTICATE completed\r\n` : `${t} NO AUTHENTICATE failed\r\n`);
+      }
       state.imapLog.push(l.replace(state.password, '***'));
       const m = /^(\S+) (.*)$/.exec(l);
       if (!m) return;
@@ -120,6 +148,11 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         if (!authed && state.mode.echoSecret) return w(`${tag} NO [AUTHENTICATIONFAILED] identifiants refusés : ${rest}\r\n`);
         return w(authed ? `${tag} OK LOGIN completed\r\n` : `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`);
       }
+      if (cmd === 'AUTHENTICATE XOAUTH2') {
+        waiting = tag!;
+        refused = false;
+        return w('+ \r\n');
+      }
       if (cmd === 'CAPABILITY') {
         w(`* CAPABILITY ${caps()}\r\n`);
         return w(`${tag} OK CAPABILITY completed\r\n`);
@@ -133,21 +166,28 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       if (!authed) return w(`${tag} BAD not authenticated\r\n`);
       if (cmd.startsWith('LIST ')) {
         if (/""\s*""$/.test(rest!)) w('* LIST (\\Noselect) "/" ""\r\n');
-        else if (/INBOX"?$/i.test(rest!)) w('* LIST () "/" INBOX\r\n');
+        else if (/"?\*"?$/.test(rest!)) {
+          w('* LIST () "/" INBOX\r\n* LIST (\\Noselect) "/" "Archives"\r\n');
+          for (const f of Object.keys(state.folders)) w(`* LIST () "/" "${f}"\r\n`);
+        } else if (/INBOX"?$/i.test(rest!)) w('* LIST () "/" INBOX\r\n');
         return w(`${tag} OK LIST completed\r\n`);
       }
       if (cmd.startsWith('EXAMINE ') || cmd.startsWith('SELECT ')) {
         // Chaîne : texte placé avant le mot de passe (position choisie par l'essai, MC17-M-1).
         if (typeof state.mode.echoSecretOnExamine === 'string') return w(`${tag} NO ${state.mode.echoSecretOnExamine}${state.password}\r\n`);
         if (state.mode.echoSecretOnExamine) return w(`${tag} NO boîte indisponible pour le mot de passe ${state.password}\r\n`);
-        if (!/^(EXAMINE|SELECT) "?INBOX"?(\s|$)/i.test(rest!)) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
+        const name = /^\S+ (?:"([^"]*)"|(\S+))/.exec(rest!);
+        const box = name?.[1] ?? name?.[2] ?? '';
+        const known = box.toUpperCase() === 'INBOX' ? state.inbox : state.folders[box];
+        if (!known) return w(`${tag} NO [NONEXISTENT] Unknown Mailbox\r\n`);
         if (state.mode.floodExamine) return flood(sock, () => w(`${tag} OK [READ-ONLY] done\r\n`));
-        w(`* ${state.inbox.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n`);
+        open = known;
+        w(`* ${open.length} EXISTS\r\n* OK [UIDVALIDITY ${state.uidValidity}] UIDs valid\r\n`);
         return w(`${tag} OK [${cmd.startsWith('EXAMINE') ? 'READ-ONLY' : 'READ-WRITE'}] done\r\n`);
       }
       if (cmd === 'UID SEARCH ALL' && state.mode.floodSearch) return flood(sock, () => w(`* SEARCH\r\n${tag} OK SEARCH completed\r\n`));
-      if (cmd === 'UID SEARCH ALL') {
-        w(`* SEARCH ${state.inbox.map((x) => x.uid).join(' ')}\r\n`);
+      if (cmd === 'UID SEARCH ALL' || cmd.startsWith('UID SEARCH SINCE ')) {
+        w(`* SEARCH ${open.map((x) => x.uid).join(' ')}\r\n`);
         return w(`${tag} OK SEARCH completed\r\n`);
       }
       if (cmd.startsWith('UID FETCH ') && state.mode.manyFetch) {
@@ -174,7 +214,7 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         return w(`${tag} OK FETCH completed\r\n`);
       }
       if (cmd.startsWith('UID FETCH ')) {
-        const max = Math.max(0, ...state.inbox.map((x) => x.uid));
+        const max = Math.max(0, ...open.map((x) => x.uid));
         const set = rest!
           .split(' ')[2]!
           .split(',')
@@ -187,8 +227,21 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
           });
         // Section d'en-têtes rendue telle que demandée (la bibliothèque relie la réponse à sa demande).
         const fields = /BODY\.PEEK\[(HEADER\.FIELDS \([^)]*\))\]/i.exec(rest!)?.[1] ?? 'HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID CONTENT-TYPE CONTENT-TRANSFER-ENCODING)';
-        state.inbox.forEach((msg, i) => {
+        const piece = /BODY\.PEEK\[([\d.]+)\]<(\d+)\.(\d+)>/i.exec(rest!);
+        open.forEach((msg, i) => {
           if (!set.includes(msg.uid)) return;
+          if (piece) {
+            const all = Buffer.from(msg.parts?.[piece[1]!] ?? '', 'latin1');
+            const cut = all.subarray(Number(piece[2]), Number(piece[2]) + Number(piece[3]));
+            sock.write(`* ${i + 1} FETCH (UID ${msg.uid} BODY[${piece[1]}]<${piece[2]}> {${cut.length}}\r\n`);
+            sock.write(cut);
+            return void sock.write(')\r\n');
+          }
+          if (cmd.includes('BODYSTRUCTURE')) {
+            const from = Buffer.from(/^From: .*$/im.exec(msg.headers)?.[0].concat('\r\n\r\n') ?? '\r\n', 'utf8');
+            const head = cmd.includes('HEADER.FIELDS') ? ` BODY[${fields}] {${from.length}}\r\n${from.toString('latin1')}` : '';
+            return w(`* ${i + 1} FETCH (UID ${msg.uid} BODYSTRUCTURE ${msg.structure ?? '("TEXT" "PLAIN" NIL NIL NIL "7BIT" 1 1 NIL NIL NIL)'}${head})\r\n`);
+          }
           const head = Buffer.from(msg.headers + '\r\n', 'utf8');
           const body = Buffer.from(msg.body, 'utf8').subarray(0, 16384);
           const size = head.length + Buffer.byteLength(msg.body, 'utf8');
@@ -216,6 +269,7 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
   const smtpSession = (sock: Socket | TLSSocket, greet: boolean) => {
     let inData = false;
     let data: string[] = [];
+    let xoauth = 0;
     let from = '';
     let to: string[] = [];
     if (greet) sock.write('220 smtp.simule ESMTP\r\n');
@@ -239,15 +293,31 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
         data.push(l.startsWith('..') ? l.slice(1) : l);
         return;
       }
+      if (xoauth) {
+        if (xoauth === 1 && tokenOk(l)) {
+          xoauth = 0;
+          return void sock.write('235 2.7.0 accepté\r\n');
+        }
+        if (xoauth === 1) {
+          xoauth = 2;
+          return void sock.write(`334 ${Buffer.from('{"status":"400"}').toString('base64')}\r\n`);
+        }
+        xoauth = 0;
+        return void sock.write('535 5.7.8 jeton refusé\r\n');
+      }
       state.smtpLog.push(l.startsWith('AUTH PLAIN') ? 'AUTH PLAIN ***' : l);
       const u = l.toUpperCase();
-      if (u.startsWith('EHLO')) return void sock.write(`250-smtp.simule\r\n${state.mode.smtpStarttlsAnnounced ? '250-STARTTLS\r\n' : ''}250-AUTH PLAIN\r\n250 8BITMIME\r\n`);
+      if (u.startsWith('EHLO')) return void sock.write(`250-smtp.simule\r\n${state.mode.smtpStarttlsAnnounced ? '250-STARTTLS\r\n' : ''}250-AUTH PLAIN${state.mode.xoauth2 ? ' XOAUTH2' : ''}\r\n250 8BITMIME\r\n`);
       if (u === 'STARTTLS') {
         sock.write('220 2.0.0 prêt pour TLS\r\n');
         stop();
         const secure = new TLSSocket(sock as Socket, { isServer: true, ...TLS_OPTS });
         secure.on('error', () => undefined);
         return void smtpSession(secure, false);
+      }
+      if (u === 'AUTH XOAUTH2') {
+        xoauth = 1;
+        return void sock.write('334 \r\n');
       }
       if (u.startsWith('AUTH PLAIN ')) {
         const [, user, pass] = Buffer.from(l.slice(11), 'base64').toString('utf8').split('\0');

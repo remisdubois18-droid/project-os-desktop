@@ -245,7 +245,7 @@ export class AutomationService {
 
   /** Vue Kanban du projet, et colonne ou modèle désignés par un geste : ceux de **ce** projet (refus en entier sinon). */
   private checkReferences(project: Project, viewKey: string, spec: ReturnType<typeof validateSpec> & { ok: true }): void {
-    const def = this.s.projects.methodOf(project);
+    const def = this.s.projects.boardMethodOf(project);
     if (!def.views.some((v) => v.key === viewKey && v.kind === 'kanban')) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey });
     const { target, steps } = spec.value;
     const columns = new Set<string>();
@@ -382,7 +382,7 @@ export class AutomationService {
         if (!r.ok) throw new PosError('VALIDATION', r.message, [{ path: 'rule', message: r.message }]);
         return r.value;
       })();
-      const def = this.s.projects.methodOf(project);
+      const def = this.s.projects.boardMethodOf(project);
       const type = findType(def, item.typeKey);
       const view = def.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(item.typeKey));
       if (!view) throw new PosError('VALIDATION', 'Cette carte n’est dans aucun tableau : son échéance ne se répète pas.');
@@ -467,7 +467,7 @@ export class AutomationService {
       const project = this.project(p.projectId, true);
       const v = validateRepeat({ unit: p.unit, every: p.every, firstOn: p.firstOn, dueOffset: p.dueOffset });
       if (!v.ok) throw new PosError('VALIDATION', v.message, [{ path: 'repeat', message: v.message }]);
-      const def = this.s.projects.methodOf(project);
+      const def = this.s.projects.boardMethodOf(project);
       if (!def.views.some((x) => x.key === p.viewKey && x.kind === 'kanban')) throw new PosError('NOT_FOUND', 'Ce tableau n’existe pas dans la méthode du projet.', { viewKey: p.viewKey });
       const tpl = this.s.db.get<{ id: string; archived_at: string | null }>('SELECT id, archived_at FROM board_card_templates WHERE id = ? AND project_id = ?', p.templateId, project.id);
       if (!tpl) throw new PosError('NOT_FOUND', 'Le modèle de carte choisi n’existe pas dans ce projet.', { id: p.templateId });

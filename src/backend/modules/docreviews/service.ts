@@ -4,7 +4,7 @@
  * Le rôle au moment du visa (D-298) est toujours calculé ici ; la date déclarée d'un visa reçu est contrôlée (D-301).
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../../core/contracts/api/docReviews';
+import type { DocReviewCircuit, DocReviewList, DocReviewPending, DocReviewReviewer } from '../../../core/contracts/api/docReviews';
 import { dayOfInstant, visaStandingOf, type EvidenceReviewer } from '../../../core/domain/obligations';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import type { Item, Project } from '../../../core/contracts/entities';
@@ -310,6 +310,44 @@ export class DocReviewService {
       });
       return this.thread(d.item.id);
     });
+  }
+
+  documentOf(circuitId: string): string {
+    return this.circuit(circuitId).document_id;
+  }
+
+  /** D-594 : mêmes relecteurs, autre version. L'ancien circuit est clos s'il est ouvert ; tout ou rien. */
+  renew(input: { circuitId: string; versionId: string; version: number; dueOn?: string | undefined }, detail: DocumentDetail): DocReviewList {
+    return this.s.tx(() => {
+      const circuit = this.circuit(input.circuitId);
+      if (Number(circuit.version) === input.version) throw new PosError('VALIDATION', `La version ${input.version} est déjà celle de ce circuit de visa.`);
+      if (input.version < Number(circuit.version)) throw new PosError('VALIDATION', `La version ${input.version} est plus ancienne que celle de ce circuit de visa.`);
+      const reviewers = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', circuit.id).map((r) => ({ name: r.reviewer_name }));
+      if (circuit.state === 'open') this.end(circuit.id, 'closed');
+      return this.open({ documentId: circuit.document_id, versionId: input.versionId, version: input.version, reviewers, dueOn: input.dueOn }, detail);
+    });
+  }
+
+  /** D-594 : circuits ouverts du projet auxquels il manque un visa. */
+  pending(projectId: string): DocReviewPending[] {
+    this.s.projects.get(projectId);
+    const rows = this.s.db.all<{ id: string; document_id: string; version: number; due_on: string | null; name: string; verdict: string | null }>(
+      `SELECT c.id, c.document_id, c.version, c.due_on, r.reviewer_name AS name, r.verdict FROM doc_review_circuits c JOIN doc_review_reviewers r ON r.circuit_id = c.id
+       WHERE c.project_id = ? AND c.state = 'open' ORDER BY c.id, r.position, r.id`,
+      projectId,
+    );
+    if (rows.length === 0) return [];
+    const kept = new Set(this.s.items.list({ projectId, ids: [...new Set(rows.map((r) => r.document_id))] }).filter((i) => !i.deletedAt).map((i) => i.id));
+    const out = new Map<string, DocReviewPending>();
+    for (const r of rows) {
+      if (!kept.has(r.document_id)) continue;
+      const p = out.get(r.id) ?? { documentId: r.document_id, circuitId: r.id, version: Number(r.version), given: 0, total: 0, waiting: [], dueOn: r.due_on };
+      p.total++;
+      if (r.verdict === null) p.waiting.push(r.name);
+      else p.given++;
+      out.set(r.id, p);
+    }
+    return [...out.values()].filter((p) => p.waiting.length > 0);
   }
 
   /** Motif tel qu'il est gardé, contrôlé. */

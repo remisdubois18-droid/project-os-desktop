@@ -30,12 +30,12 @@ import { copyLimit } from './views/kanban-select-messages';
 import { copyCards, useCopyBoard } from './views/use-card-copy';
 import { useLimitGuard } from './views/use-limit-guard';
 import { useArchiveState } from './views/use-archive-state';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { itemWritable } from '../../../core/domain/project-writable';
 
 export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; dirty: boolean; onOpenItem?: ((id: string) => void) | undefined }) {
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
-  const writable = !item.deletedAt && project.data != null && !isCopy(project.data) && projectWritable(project.data);
+  const writable = !item.deletedAt && project.data != null && !isCopy(project.data) && itemWritable(project.data, def, item.typeKey);
   const board = useCopyBoard(projectId, def, item.typeKey, items, writable);
   const archive = useArchiveState({ projectId, viewKey: board.viewKey ?? undefined, readOnly: true, copy: false, skip: !writable || board.viewKey === null });
   const guard = useLimitGuard();

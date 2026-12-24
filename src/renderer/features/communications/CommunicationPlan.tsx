@@ -169,7 +169,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
   if (q.loading && q.data === undefined) return <Spinner />;
   const type = def.objectTypes.find((t) => t.key === plan.typeKey)!;
   const workflow = findWorkflow(def, plan.typeKey);
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'pilotage');
   const late = plan.rows.filter((r) => r.late).length;
 
   return (

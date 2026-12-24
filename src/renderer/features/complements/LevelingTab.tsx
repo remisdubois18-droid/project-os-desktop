@@ -53,7 +53,7 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'taches');
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal')) || workspaceChanged(n);
   const workload = useQuery(() => call('finance.workload', { projectId }), [projectId], concerns);
   const days = useQuery(() => loadLevelDays(projectId), [projectId], planRefresh(projectId));

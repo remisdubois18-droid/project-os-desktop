@@ -19,6 +19,7 @@ import {
   VISAS_NOT_DECIDING,
   VISAS_NO_VERSIONS,
   VISAS_OPEN,
+  VISAS_RENEW,
   VISAS_REVIEWERS_FIXED,
   VISAS_TITLE,
   VISAS_UNREAD,
@@ -35,12 +36,14 @@ import {
   reviewerActions,
   reviewerRoleText,
   receivedOnHint,
+  renewLabel,
   reviewerText,
   visaFormTitle,
   type FieldIssue,
   type OpenDraft,
   type VersionChoice,
   type VisaDraft,
+  type VisaEnd,
   type VisaMode,
 } from './visa-model';
 
@@ -278,12 +281,17 @@ export function VisasUnread() {
   );
 }
 
+const END_LABEL: Readonly<Record<VisaEnd, string>> = { close: VISAS_CLOSE, withdraw: VISAS_WITHDRAW, renew: VISAS_RENEW };
+
 export function VisaPanelView(p: VisaPanelViewProps) {
   const { list, mode } = p;
   const current = openCircuit(list);
   const past = list.circuits.filter((c) => c !== current);
   const editing = mode.kind === 'visa' ? (current?.reviewers.find((r) => r.id === mode.reviewerId) ?? null) : null;
   const idle = mode.kind === 'idle';
+  /** D-594 : dernier circuit posé sur une autre version que la version courante. */
+  const last = current ?? list.circuits[0];
+  const renewable = last && p.currentVersion !== null && last.version < p.currentVersion ? last : null;
   return (
     <section className="doc-visas" aria-label={VISAS_TITLE} data-testid="visa-panel">
       <h3>{VISAS_TITLE}</h3>
@@ -313,11 +321,11 @@ export function VisaPanelView(p: VisaPanelViewProps) {
       {mode.kind === 'visa' && editing && <VisaForm name={editing.name} mode={mode} receivedHint={receivedOnHint(editing)} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
       {mode.kind === 'open' && <OpenForm mode={mode} versions={p.versions} sections={p.sections} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
       {mode.kind === 'end' && (
-        <div className="doc-visas-form" role="group" aria-label={mode.end === 'close' ? VISAS_CLOSE : VISAS_WITHDRAW} data-testid="visa-end-confirm">
+        <div className="doc-visas-form" role="group" aria-label={END_LABEL[mode.end]} data-testid="visa-end-confirm">
           <p>{VISAS_END_TEXT[mode.end]}</p>
           <div className="doc-visas-actions">
             <Button variant="primary" disabled={p.busy} data-testid="visa-end-submit" onClick={p.onSubmit}>
-              {mode.end === 'close' ? VISAS_CLOSE : VISAS_WITHDRAW}
+              {END_LABEL[mode.end]}
             </Button>
             <Button disabled={p.busy} onClick={() => p.onMode({ kind: 'idle' })} data-testid="visa-cancel">
               Annuler
@@ -326,6 +334,11 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         </div>
       )}
       <ErrorBanner error={p.error} />
+      {idle && renewable && (
+        <Button size="sm" disabled={p.busy} data-testid="visa-renew" onClick={() => p.onMode({ kind: 'end', end: 'renew', circuitId: renewable.id })}>
+          {renewLabel(p.currentVersion!)}
+        </Button>
+      )}
       {idle && current && (
         <div className="doc-visas-actions">
           <Button size="sm" disabled={p.busy} data-testid="visa-close" onClick={() => p.onMode({ kind: 'end', end: 'close', circuitId: current.id })}>

@@ -29,12 +29,13 @@ import { plural } from '../../../../core/domain/text';
 import { scrubSecrets } from '../../../../core/providers/transport';
 import { isVaultLockedError } from '../../../app/secrets';
 import { writeFileAtomic } from '../../../util/files';
+import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { isWithinDirectory } from '../../../util/paths';
 import { documentsFolderOf } from '../../../workspace/integrity';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { OUTCOME_UNKNOWN } from '../mail-wire';
-import { GraphTransportFailure, downloadPreauthorized, graphJson, graphProblem } from './graph';
+import { GraphTransportFailure, downloadPreauthorized, graphJson, graphProblem, type GraphRequest } from './graph';
 import { MicrosoftService, type AccountRow } from './service';
 
 /** Genre d'historique d'un dépôt de document (dans le projet) : nom du fichier et dossier, jamais le contenu ni une adresse. */
@@ -90,17 +91,24 @@ function plannerFields(type: ObjectTypeDef): { due: string | null; start: string
 
 export class MicrosoftSuiteService extends MicrosoftService {
   /** Compte connecté, à soi, avec l'usage demandé ; sinon refus net avant tout réseau. */
-  private async using(id: string, use: 'files' | 'planner'): Promise<AccountRow> {
+  private async using(id: string, use: 'files' | 'planner' | 'agenda'): Promise<AccountRow> {
     const r = await this.ready(id);
     if (!this.usesOf(r)[use]) {
       throw new PosError(
         'VALIDATION',
-        use === 'files'
+        use === 'agenda'
+          ? 'Ce compte Microsoft 365 n’a pas été connecté pour l’agenda dans les deux sens (usage non coché à sa création) : ajoutez un compte avec cet usage. Rien n’a été lu ni écrit.'
+          : use === 'files'
           ? 'Ce compte Microsoft 365 n’a pas été connecté pour les documents OneDrive et SharePoint (usage non coché à sa création) : ajoutez un compte avec cet usage. Rien n’a été lu ni envoyé.'
           : 'Ce compte Microsoft 365 n’a pas été connecté pour Planner (usage non coché à sa création) : ajoutez un compte avec cet usage. Rien n’a été lu.',
       );
     }
     return r;
+  }
+
+  /** Échange du port d'agenda (D-586, `agenda/graph-port.ts`) : compte à soi, connecté, avec l'usage « agenda ». */
+  async agendaExchange(id: string, req: GraphRequest): ReturnType<MicrosoftService['graph']> {
+    return this.graph((await this.using(id, 'agenda')).id, req);
   }
 
   /** Lecture JSON d'une cible de Graph ; refus lisible hors 200. */
@@ -314,6 +322,8 @@ export class MicrosoftSuiteService extends MicrosoftService {
     const nowExists = existsSync(p.targetPath);
     if (nowExists && !p.overwrite) throw new PosError('CONFLICT', 'Ce fichier est apparu sur ce poste pendant la lecture : il n’est pas remplacé. Rien n’a été écrit.');
     writeFileAtomic(p.targetPath, bytes, { failure: 'Le fichier n’a pas pu être écrit sur ce poste.' });
+    // Fichier venu d'ailleurs (D-377) : Office l'ouvre en lecture protégée.
+    writeZoneMark(p.targetPath, INTERNET_ZONE);
     const name = typeof meta.name === 'string' && meta.name ? meta.name : basename(p.targetPath);
     return { filePath: p.targetPath, fileName: name, size: bytes.byteLength, sha256: sha256(bytes), replaced: nowExists };
   }

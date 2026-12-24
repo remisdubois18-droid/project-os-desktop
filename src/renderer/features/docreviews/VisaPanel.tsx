@@ -66,6 +66,7 @@ const DONE: Readonly<Record<string, string>> = {
   inscribe: 'Le visa reçu est inscrit.',
   change: 'Le visa est changé ; l’ancien visa et la cause sont gardés dans l’historique.',
   close: 'Circuit de visa clos. Le document n’a pas changé d’état.',
+  renew: 'Circuit de visa ouvert sur la nouvelle version, avec les mêmes relecteurs.',
   withdraw: 'Circuit de visa retiré. Le document n’a pas changé d’état.',
 };
 
@@ -123,7 +124,10 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       else void run('change', () => call('docReview.changeVisa', visaParams('change', mode.reviewerId, mode.draft, extra)));
     } else if (mode.kind === 'end') {
       const circuitId = mode.circuitId;
-      void run(mode.end, () => (mode.end === 'close' ? call('docReview.close', { circuitId }) : call('docReview.withdraw', { circuitId })));
+      if (mode.end === 'renew') {
+        const target = data.versions.find((v) => v.version === data.currentVersion);
+        if (target) void run('renew', () => call('docReview.renew', { circuitId, versionId: target.id, version: target.version }));
+      } else void run(mode.end, () => (mode.end === 'close' ? call('docReview.close', { circuitId }) : call('docReview.withdraw', { circuitId })));
     }
   };
 
