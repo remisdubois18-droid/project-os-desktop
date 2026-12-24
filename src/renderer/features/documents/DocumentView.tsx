@@ -1,6 +1,6 @@
 /** Document sélectionné : statut, ouverture, versions, compte rendu de génération, divergences. */
-import { useMemo, useState, type FormEvent } from 'react';
-import type { Divergence, DocumentDetail, DocumentVersion, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { ApartVersionView, Divergence, DocumentDetail, DocumentVersion, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -218,6 +218,15 @@ export function workingCopyNotice(d: Pick<DocumentDetail, 'workingCopyBase' | 'c
     : `Le fichier a été modifié hors de l’application depuis la version ${d.currentVersion}.`;
 }
 
+/** Versions faites en même temps que la version en cours (D-538) : ce qui s'est passé, sans juger laquelle est la bonne. */
+export function apartNotice(d: Pick<DocumentDetail, 'apart' | 'currentVersion'>): string | null {
+  const [first, ...others] = d.apart ?? [];
+  if (!first) return null;
+  if (others.length === 0) return `La version ${first.version}, de ${first.createdBy}, a été faite en même temps que la version ${d.currentVersion}. La version en cours ne la reprend pas.`;
+  const each = d.apart!.map((a) => `version ${a.version} (${a.createdBy})`).join(', ');
+  return `Des versions ont été faites en même temps que la version ${d.currentVersion} : ${each}. La version en cours ne les reprend pas.`;
+}
+
 /** Version d'un document Word lisible dans Project OS (candidate à la comparaison et à la fusion, doc-h2). */
 const isNativeWord = (v: DocumentVersion) => v.intact && /\.docx$/i.test(v.fileName);
 
@@ -228,11 +237,17 @@ const isNativeWord = (v: DocumentVersion) => v.intact && /\.docx$/i.test(v.fileN
  * `mergeSavedVersions` du noyau ; écran de fusion : `NativeMergePanel` (mêmes choix que la fusion d'un brouillon) ; enregistrement
  * par `documents.saveNativeVersion` avec la provenance (`merge`).
  */
-function VersionsCompareMerge({ d, writable, onSaved }: { d: DocumentDetail; writable: boolean; onSaved: (versionId: string | undefined) => void }) {
+function VersionsCompareMerge({ d, writable, onSaved, start }: { d: DocumentDetail; writable: boolean; onSaved: (versionId: string | undefined) => void; /** Version à part à fusionner avec la version en cours. */ start: ApartVersionView | null }) {
   const candidates = d.versions.filter(isNativeWord);
-  const [firstId, setFirstId] = useState<string>(candidates.at(-2)?.id ?? '');
+  const [firstId, setFirstId] = useState<string>(start?.versionId ?? candidates.at(-2)?.id ?? '');
   const [secondId, setSecondId] = useState<string>(candidates.at(-1)?.id ?? '');
-  const [commonChoice, setCommonChoice] = useState<number | null>(null);
+  const [commonChoice, setCommonChoice] = useState<number | null>(start?.common ?? null);
+  const place = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (start === null) return;
+    place.current?.scrollIntoView({ block: 'start' });
+    place.current?.focus();
+  }, [start]);
   const [shown, setShown] = useState<{ kind: 'compare'; before: NativeDocument; after: NativeDocument } | { kind: 'merge'; common: NativeDocument; first: NativeDocument; second: NativeDocument; latest: number } | null>(null);
   const { run, error, busy } = useRunner();
   const canSave = writable;
@@ -267,7 +282,7 @@ function VersionsCompareMerge({ d, writable, onSaved }: { d: DocumentDetail; wri
     </option>
   );
   return (
-    <section className="documents-block" aria-labelledby="documents-two-versions" data-testid="documents-two-versions">
+    <section ref={place} tabIndex={-1} className="documents-block" aria-labelledby="documents-two-versions" data-testid="documents-two-versions">
       <h3 id="documents-two-versions">Comparer ou fusionner deux versions</h3>
       <p className="small muted">Choisissez deux versions du document Word, consécutives ou non. La comparaison ne change rien ; la fusion crée une nouvelle version, les versions existantes restent telles quelles.</p>
       <div className="input-row" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -390,6 +405,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
   const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
+  const [merging, setMerging] = useState<ApartVersionView | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
@@ -495,6 +511,33 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           <Button size="sm" disabled={busy} onClick={() => void run(() => call('documents.syncExternal', { documentId }), (r) => (r.length ? `Version ${r[0]!.version} enregistrée` : 'Aucune modification'))}>
             Enregistrer comme version {(d.currentVersion ?? 0) + 1}
           </Button>
+        </div>
+      )}
+      {d.apart && latest && (
+        <div className="banner banner-warning documents-banner" role="status" data-testid="document-apart">
+          <span>{apartNotice(d)}</span>
+          {d.apart.map((a) => {
+            const other = d.versions.find((v) => v.id === a.versionId);
+            return writable && other && isNativeWord(other) && isNativeWord(latest) && a.common !== null ? (
+              <Button key={a.versionId} size="sm" onClick={() => setMerging(a)}>
+                Comparer et fusionner la version {a.version}
+              </Button>
+            ) : (
+              <Button key={a.versionId} size="sm" disabled={busy || !other?.intact} onClick={() => void open(a.versionId)}>
+                Consulter la version {a.version}
+              </Button>
+            );
+          })}
+          {writable && (
+            <Button
+              size="sm"
+              disabled={busy}
+              title="Les autres versions restent dans la liste des versions."
+              onClick={() => void run(() => call('documents.keepCurrentVersion', { documentId, versionId: latest.id, seen: d.apart!.map((a) => a.versionId) }), `Version ${latest.version} gardée comme version en cours`)}
+            >
+              Garder la version {latest.version}
+            </Button>
+          )}
         </div>
       )}
       {d.workingCopy === 'unreachable' && (
@@ -612,7 +655,23 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                           <Badge tone="success">validée</Badge>
                         </>
                       )}
-                      {!v.intact && (
+                      {d.apart?.some((a) => a.versionId === v.id) && (
+                        <>
+                          {' '}
+                          <Badge tone="warning" title="Faite en même temps que la version en cours, qui ne la reprend pas">
+                            à part
+                          </Badge>
+                        </>
+                      )}
+                      {v.awaited && (
+                        <>
+                          {' '}
+                          <Badge tone="info" title={v.awaited === 'coming' ? 'Le fichier viendra de l’équipe lors d’un prochain échange' : 'Le partage du projet s’est arrêté avant l’arrivée du fichier'}>
+                            {v.awaited === 'coming' ? 'fichier en chemin' : 'fichier jamais arrivé'}
+                          </Badge>
+                        </>
+                      )}
+                      {!v.intact && !v.awaited && (
                         <>
                           {' '}
                           <Badge tone="warning" title="Le fichier ne correspond plus à son empreinte">
@@ -678,7 +737,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
 
       {d.versions.filter(isNativeWord).length > 1 && (
         <VersionsCompareMerge
-          key={d.item.id}
+          key={`${d.item.id}:${merging?.versionId ?? ''}`}
+          start={merging}
           d={d}
           writable={writable}
           onSaved={(versionId) => {

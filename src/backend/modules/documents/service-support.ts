@@ -156,6 +156,8 @@ export interface VersionRow {
   created_at: string;
   created_by: string;
   project_id: string | null;
+  /** Version dont celle-ci part (D-538) ; vide : aucune ; `null` : version d'avant ce suivi. */
+  made_from: string | null;
 }
 
 /** Modèle et version de modèle validés avant l'écriture (DOC-2) : forme commune aux gestes d'import, de bibliothèque et de copie. */
