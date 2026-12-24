@@ -11,6 +11,7 @@
 import { basename, extname } from 'node:path';
 import { SHA256_HEX } from '../../core/contracts/capture';
 import type { Db } from '../db/sqlite';
+import { isUnproven, type Citer } from './awaited-contents';
 import { keptContentsOf } from './kept-contents';
 import { projectFoldersOf } from './project-folders';
 import { STORED_CONTENTS_TABLE } from './stored-contents';
@@ -26,6 +27,8 @@ export interface DocumentContent {
   /** Chemin d'avant, relatif à l'Espace de travail. */
   rel: string;
   sha256: string;
+  /** La ligne qui le cite, à juger par `isUnproven` ; `null` : écrit sur cet ordinateur seulement. */
+  by: Citer | null;
 }
 
 /** Place du fichier d'origine d'une version. Nom court et sûr : le nom d'origine n'est gardé que dans l'historique. */
@@ -43,10 +46,10 @@ export function ownFolderOf(db: Db, rel: string): boolean {
   return project ? folders!.hasFolder(project.id) : false;
 }
 
-/** Chemin par lequel lire ce fichier dans le magasin ; `null` : il n'y est pas. Abîmé, il y est encore : le lire le dira. */
-export function keptDocument(db: Db, { rel, sha256 }: DocumentContent): string | null {
+/** Chemin par lequel lire ce fichier dans le magasin ; `null` : il n'y est pas, ou le collègue qui le cite ne l'a pas encore fourni. Abîmé, il y est encore : le lire le dira. */
+export function keptDocument(db: Db, { rel, sha256, by }: DocumentContent): string | null {
   const contents = keptContentsOf(db);
-  return contents !== null && SHA256_HEX.test(sha256) && contents.holds(sha256) ? contents.pathOf(sha256, basename(rel)) : null;
+  return contents !== null && SHA256_HEX.test(sha256) && !isUnproven(db, { sha256, by }) && contents.holds(sha256) ? contents.pathOf(sha256, basename(rel)) : null;
 }
 
 const has = (db: Db, table: string): boolean => db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", table) !== undefined;
@@ -55,7 +58,7 @@ const has = (db: Db, table: string): boolean => db.get("SELECT 1 AS x FROM sqlit
 export function originalContents(db: Db, versionId?: string): DocumentContent[] {
   if (!has(db, STORED_CONTENTS_TABLE) || !has(db, 'document_versions')) return [];
   return db
-    .all<{ sha256: string; versionId: string; documentId: string; fileName: string }>(
+    .all<{ sha256: string; versionId: string; documentId: string; fileName: unknown }>(
       `SELECT c.sha256, v.id AS versionId, v.document_id AS documentId, json_extract(e.data, '$.original.fileName') AS fileName
          FROM ${STORED_CONTENTS_TABLE} c JOIN document_versions v ON v.id = c.owner_id
          JOIN events e ON e.entity_id = v.document_id AND e.action IN ('documents.imported', 'documents.version_imported') AND json_extract(e.data, '$.original.versionId') = v.id
@@ -64,19 +67,22 @@ export function originalContents(db: Db, versionId?: string): DocumentContent[] 
       versionId ?? null,
       versionId ?? null,
     )
-    .map((o) => ({ rel: originalRel(o.documentId, o.versionId, o.fileName), sha256: o.sha256 }));
+    .map((o) => ({ rel: originalRel(o.documentId, o.versionId, typeof o.fileName === 'string' ? o.fileName : ''), sha256: o.sha256, by: { source: 'original', owner: o.versionId } }));
 }
 
 /** Tous les fichiers de documents que la base cite : versions, modèles, fichiers d'origine. Une base d'avant n'a pas la table des derniers. */
 export function documentContents(db: Db): (DocumentContent & { original: boolean })[] {
-  const files = ['document_versions', 'document_template_versions'].flatMap((table) => (has(db, table) ? db.all<DocumentContent>(`SELECT relative_path AS rel, sha256 FROM ${table}`) : []));
+  const files = (['document_versions', 'document_template_versions'] as const).flatMap((source) =>
+    has(db, source) ? db.all<{ id: string; rel: string; sha256: string }>(`SELECT id, relative_path AS rel, sha256 FROM ${source}`).map(({ id, ...f }) => ({ ...f, by: { source, owner: id } })) : [],
+  );
   return [...files.map((f) => ({ ...f, original: false })), ...originalContents(db).map((o) => ({ ...o, original: true }))];
 }
 
 /** Sons des réunions et fichiers sources des imports que la base garde. Un son supprimé n'en est plus un ; un import sans empreinte notée reste en clair. */
 export function stationContents(db: Db): DocumentContent[] {
+  const named = (sql: string): DocumentContent[] => db.all<{ rel: string; sha256: string }>(sql).map((f) => ({ ...f, by: null }));
   return [
-    ...(has(db, 'recordings') ? db.all<DocumentContent>("SELECT file_path AS rel, sha256 FROM recordings WHERE audio_deleted_at IS NULL AND file_path <> ''") : []),
-    ...(has(db, 'import_batches') ? db.all<DocumentContent>('SELECT stored_path AS rel, file_sha256 AS sha256 FROM import_batches WHERE stored_path IS NOT NULL AND file_sha256 IS NOT NULL') : []),
+    ...(has(db, 'recordings') ? named("SELECT file_path AS rel, sha256 FROM recordings WHERE audio_deleted_at IS NULL AND file_path <> ''") : []),
+    ...(has(db, 'import_batches') ? named('SELECT stored_path AS rel, file_sha256 AS sha256 FROM import_batches WHERE stored_path IS NOT NULL AND file_sha256 IS NOT NULL') : []),
   ];
 }

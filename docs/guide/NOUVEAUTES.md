@@ -9,11 +9,6 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
-- Écrans allégés : le Planning et le Kanban n’ont plus qu’une ligne d’outils. Les réglages de la frise sont sous « Affichage ».
-  Un élément bloqué n’est montré qu’une fois sur le tableau de bord, avec son retard, et passe en premier dans les rappels.
-  « Étapes et jalons », « Dépendances » et « Fiche projet » n’ont plus de cadres empilés.
-- « Toutes les tâches », dans le Portefeuille : un seul Kanban réunit les tâches de tous vos projets actifs. Chaque carte porte le code de son
-  projet. Déplacer une carte change son statut dans son projet, avec les règles de ce projet. Vous pouvez filtrer et ranger par projet.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
   « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste et un Kanban se regroupent par ce champ.
 - Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.
@@ -31,8 +26,6 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
-- Fiche qui ne peut pas être lue : le projet le dit en haut de l’écran, avec sa référence, la raison et quoi faire. Les autres fiches
-  restent utilisables. L’export des vues et du budget attend, les rapports aussi, pour ne rien oublier.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour

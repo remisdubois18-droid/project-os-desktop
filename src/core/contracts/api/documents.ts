@@ -694,6 +694,8 @@ export const documentsParams = {
   'documents.oneStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
   'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
+  /** D-538 : garde la version en cours `versionId` après avoir vu les versions à part `seen` ; elles restent dans la liste. */
+  'documents.keepCurrentVersion': z.strictObject({ documentId: idSchema, versionId: idSchema, seen: z.array(idSchema).min(1).max(100) }),
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
    * Plan de reprise des valeurs d'un document (B3, lecture seule, aucune écriture, non captée) : ce qui serait repris du
@@ -825,6 +827,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.oneStatus': OneReaderStatus;
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
+  'documents.keepCurrentVersion': DocumentDetail;
   'documents.divergences': DivergenceReport;
   'documents.reusePlan': ReusePlan;
   'documents.reuseSources': ReuseSources;
