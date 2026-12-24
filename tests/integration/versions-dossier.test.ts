@@ -86,7 +86,8 @@ const take = async (x: Station, password: string | null): Promise<FolderTaken> =
 };
 
 beforeEach(async () => {
-  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000 });
+  // `answerMs` : sur une machine lente, un dépôt passe trois secondes ; l’essai attend la réponse du geste, pas l’état du moment.
+  Object.assign(COPY_TIMES, TIMES, { tickMs: 24 * 3600_000, answerMs: 60_000 });
   env = testEnv();
   a = await poste(env, 'Alice');
   projectId = (await call(a, 'projects.create', { name: 'École Jaurès', methodKey: METHOD_KEY })).id;

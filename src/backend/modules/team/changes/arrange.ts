@@ -203,6 +203,8 @@ class Pass {
   run(places: Iterable<Place>): Place[] {
     const first = !this.started;
     for (const d of this.deferred) this.foreign.delete(`${d.scope} ${d.table} ${d.key}`);
+    // Une ligne de temps dit elle-même son projet : la vraie, écrite au passage d'avant, change la réponse pour qui tenait la case à tort.
+    for (const id of [...this.foreign.keys()]) if (id.startsWith('time.')) this.foreign.delete(id);
     this.deferred = [];
     this.readers.clear();
     this.todo.clear();
@@ -246,7 +248,7 @@ class Pass {
     if (!this.foreign.has(id)) {
       const t = this.catalog.byName.get(table)!;
       const now = this.rowAt(t, key);
-      const foreign = now !== undefined && isForeign(this.db, t, now, this.projects.get(scope)!);
+      const foreign = now !== undefined && !this.isMisplaced(t, now) && isForeign(this.db, t, now, this.projects.get(scope)!);
       this.foreign.set(id, foreign);
       if (foreign) this.taken.push({ table: t, scope, key });
     }
@@ -259,6 +261,26 @@ class Pass {
     rows.set(key, scope);
     this.todo.set(table, rows);
     return true;
+  }
+
+  /** Temps ou part notés, dans un autre projet, sur une fiche d'ici : la case revient au projet de la fiche. */
+  private isMisplaced(table: ExchangedTable, row: Row): boolean {
+    if (table.scope !== 'time' || typeof row.item_id !== 'string') return false;
+    const item = this.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.item_id);
+    return item !== undefined && item.project_id !== row.project_id;
+  }
+  /** Des fiches viennent d'arriver : les cases prises par un autre projet avant elles se règlent au passage suivant. */
+  private freeCells(items: readonly Entry[]): void {
+    for (const table of this.catalog.tables) {
+      if (table.scope !== 'time' || !table.columns.includes('item_id')) continue;
+      for (const { key: item } of items) {
+        for (const row of this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE item_id = ?`, keyValues(item)[0])) {
+          if (!this.isMisplaced(table, row)) continue;
+          const key = keyOf(table, row);
+          for (const { key: scope } of this.register.scopesOf(table.name, key)) this.deferred.push({ scope, table: table.name, key });
+        }
+      }
+    }
   }
 
   /** Projet effacé pour de bon : tout part d'un coup, et rien de ce qui arrive encore ne se montre. */
@@ -285,8 +307,10 @@ class Pass {
     const entries = this.evaluate(table);
     if (table.name === 'items') this.dropOwned('item', table, entries);
     if (table.name === 'survey_defs') this.dropOwned('survey', table, entries);
-    const arrived = [...entries.values()].some((e) => e.want === null || (e.show !== null && !this.rowAt(table, e.key)));
+    const born = [...entries.values()].filter((e) => e.show !== null && !this.rowAt(table, e.key));
+    const arrived = born.length > 0 || [...entries.values()].some((e) => e.want === null);
     this.write(table, entries);
+    if (table.name === 'items') this.freeCells(born);
     settled?.();
     // Une personne citée fait entrer sa fiche dans la liste d'ici : ce qui l'attendait se relit.
     this.wakeChildren(table.name === CITED ? this.catalog.byName.get('people')! : table, arrived || table.name === CITED);
@@ -431,6 +455,7 @@ class Pass {
     if (!e.show) return;
     this.keepReadableKeys(e);
     if (!e.show) return;
+    if (this.isMisplaced(e.table, e.show)) return this.hide(e, 'taken', null);
     for (const r of e.table.references) {
       const wanted = r.from.map((c) => e.show![c] ?? null);
       if (wanted.some((v) => v === null)) continue;
