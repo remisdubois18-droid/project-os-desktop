@@ -51,6 +51,7 @@ const result = (over: Partial<ProjectCopyResult> = {}): ProjectCopyResult => ({
   itemsDone: 4,
   itemsTotal: 4,
   schedulingDone: 0,
+  peopleLeftOut: [],
   refsDone: 1,
   refsTotal: 1,
   linksDone: 2,
@@ -127,6 +128,13 @@ describe('le bilan', () => {
     expect(many).toContain('3 cartes archivées du tableau ne sont pas dupliquées.');
     expect(many).toContain('2 étiquettes posées sur aucun élément dupliqué ne sont pas recréées.');
     expect(M.PROJECT_COPY_NEVER).toContain('Les cartes archivées du tableau.');
+  });
+  it('noms laissés vides : combien et où, trois endroits au plus', () => {
+    expect(M.projectCopyOutcome(result({ peopleLeftOut: [{ name: 'Helene Petit', on: 'Recenser' }] }), 'X')).toContain(
+      '1 nom de personne n’est pas repris : il ressemble à un autre nom de votre liste des personnes. À choisir vous-même : « Helene Petit » (« Recenser »).',
+    );
+    const many = M.projectCopyOutcome(result({ peopleLeftOut: ['A', 'B', 'C', 'D', 'E'].map((on) => ({ name: 'Helene Petit', on })) }), 'X');
+    expect(many).toContain('« Helene Petit » (« C »), et 2 autres endroits.');
   });
   it('arrêté : projet en partie créé, à ouvrir ; source inchangée', () => {
     expect(M.projectCopyOutcome(result({ complete: false, stopped: true, itemsDone: 1, linksDone: 0 }), 'X')).toBe(
