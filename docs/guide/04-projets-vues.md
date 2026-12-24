@@ -557,8 +557,8 @@ laisse la ligne « Commentaire supprimé par … le … ». **Le texte d’avant
 carte : sa date de dernière modification et sa version restent celles d’avant, et un commentaire publié ne fait pas
 échouer l’enregistrement de la fiche ouverte. **Limite de l’Espace de travail d’une personne seule** : l’auteur est le
 profil de cette installation ; après une réinstallation, sur un nouveau PC ou avec une sauvegarde restaurée ailleurs,
-vous ne pouvez plus modifier ni supprimer vos anciens commentaires (ils restent lisibles). Un commentaire tapé mais
-pas publié est perdu quand on ferme la fiche. L’ordre du fil suit l’horloge de l’ordinateur de chaque auteur, pas
+vous ne pouvez plus modifier ni supprimer vos anciens commentaires (ils restent lisibles). Fermer la fiche
+avec un commentaire tapé mais pas publié pose d’abord une question. L’ordre du fil suit l’horloge de l’ordinateur de chaque auteur, pas
 l’ordre d’arrivée.
 
 **Pièces jointes.** **Ajouter un fichier…** copie le fichier choisi dans le dossier de l’Espace de travail (l’original n’est pas touché) :
