@@ -490,7 +490,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           )}
           {d.currentVersion !== null && (
             <Button variant={isDiagram ? 'secondary' : 'primary'} disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
-              {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
+              {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Ouvrir dans l’éditeur du poste'}
             </Button>
           )}
           {latest?.intact && !isDiagram && (
@@ -532,7 +532,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               </Button>
             ) : isDiagramFileName(other?.fileName ?? '') ? null : (
               <Button key={a.versionId} size="sm" disabled={busy || !other?.intact} onClick={() => void open(a.versionId)}>
-                Consulter la version {a.version}
+                Ouvrir la version {a.version} dans l’éditeur du poste
               </Button>
             );
           })}
@@ -733,11 +733,11 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                     <td className="documents-version-actions">
                       {!isDiagramFileName(v.fileName) && (
                         <>
-                          <Button size="sm" disabled={!v.intact} onClick={() => setViewing({ documentId, versionId: v.id })} aria-label={`Voir la version ${v.version} dans l’application`}>
-                            Voir
+                          <Button size="sm" disabled={!v.intact} onClick={() => setViewing({ documentId, versionId: v.id })} aria-label={`Voir ici la version ${v.version}`}>
+                            Voir ici
                           </Button>
-                          <Button size="sm" disabled={busy || !v.intact} onClick={() => void open(v.id)} aria-label={`Consulter la version ${v.version}`}>
-                            Consulter
+                          <Button size="sm" disabled={busy || !v.intact} onClick={() => void open(v.id)} aria-label={`Ouvrir la version ${v.version} dans l’éditeur du poste, en lecture seule`}>
+                            Ouvrir dans l’éditeur du poste
                           </Button>
                         </>
                       )}

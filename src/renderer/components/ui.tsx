@@ -367,7 +367,7 @@ export function Modal({
       // Seulement si une fenêtre reste ouverte : sinon la page rend elle-même le focus (résultat affiché, etc.).
       if (!atteignable && fallback && prev?.isConnected && prev.matches(':disabled')) restoreFocus(prev, 3000, cible);
     };
-  }, [me]);
+  }, [me, before]);
 
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {

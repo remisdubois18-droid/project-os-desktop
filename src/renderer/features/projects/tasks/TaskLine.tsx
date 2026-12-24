@@ -5,7 +5,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { dueDate } from '../../../../core/domain/work-due';
 import { Avatar } from '../../../components/Avatar';
-import { shortDay } from '../../../components/dates';
+import { nearDay } from '../../../components/dates';
 import { LateWords, overdueIds } from '../../../components/overdue';
 import { StateBadge } from '../StateBadge';
 import { canCheck, isChecked } from './task-gestures';
@@ -36,7 +36,7 @@ export function TaskLine({ item, def, onOpen, onCheck, children }: { item: Item;
         <span className="task-line-name">{name}</span>
       )}
       {state && <StateBadge workflow={findWorkflow(def, item.typeKey)} state={item.state} />}
-      {due && <span className={late ? 'badge badge-late' : 'task-line-due'}>{late ? <LateWords due={due} /> : shortDay(due)}</span>}
+      {due && <span className={late ? 'badge badge-late' : 'task-line-due'}>{late ? <LateWords due={due} /> : nearDay(due)}</span>}
       {person && (
         <span className="task-line-person" title={person}>
           <Avatar name={person} />

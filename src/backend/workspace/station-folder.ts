@@ -25,7 +25,7 @@ import type { AcceptedFolders } from './project-folders';
  * (`probeFolder`, délai borné). Rend le chemin résolu ; le refus dit que rien n'a été créé ni réglé.
  */
 export async function checkNewStationFolder(folderPath: string, workspaceDir: string): Promise<string> {
-  if (!isAbsolute(folderPath)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS). Rien n’a été créé.');
+  if (!isAbsolute(folderPath)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents Project OS). Rien n’a été créé.');
   const folder = resolve(folderPath);
   const real = await realPlaceOf(folder, 'Rien n’a été créé.');
   // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un disque qui n'est pas le

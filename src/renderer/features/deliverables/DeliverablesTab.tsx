@@ -18,6 +18,7 @@ import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
+import { lateDaysText } from '../../components/overdue';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
@@ -256,7 +257,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
                       </td>
                       <td>
                         {row.due ? formatDate(row.due) : <span className="muted">—</span>}
-                        {row.late > 0 && <div className="small deliverables-late">En retard de {plural(row.late, 'jour', 'jours')}</div>}
+                        {row.late > 0 && <div className="small deliverables-late">{lateDaysText(row.late)}</div>}
                       </td>
                       <td>
                         <Badge tone={TONES[row.status]}>{row.stateLabel}</Badge>

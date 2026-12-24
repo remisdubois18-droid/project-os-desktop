@@ -105,7 +105,7 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
         </ul>
       </fieldset>
       <form className="list-saved" onSubmit={(e) => void save(e)}>
-        <FormField label="Garder cet affichage sous un nom" htmlFor="list-save-name" hint={warning || 'Colonnes, regroupement, tri et éléments masqués.'} error={full && !taken ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
+        <FormField label="Enregistrer cette vue sous le nom" htmlFor="list-save-name" hint={warning || 'Colonnes, regroupement, tri et éléments masqués.'} error={full && !taken ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
           <input ref={nameField} id="list-save-name" type="text" maxLength={60} value={name} disabled={!state.keeps} onChange={(e) => setName(e.target.value)} />
         </FormField>
         <span className="sr-only" role="status">

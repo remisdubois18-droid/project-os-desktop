@@ -9,7 +9,7 @@
  * - ERG-06 : planning sans élément daté — phrase utile, ni frise vide ni export ;
  * - ERG-12 : risques — « Créer une action de traitement » et « Le risque s'est réalisé » dans la fenêtre en 1024 × 768 ;
  * - NOV-18 : fiche projet d'une méthode à jour — « Votre méthode est à jour », versions antérieures repliées ;
- * - NOV-19 : « Corbeille du projet » sous le menu du projet ouvre les éléments supprimés.
+ * - NOV-19 : « Éléments supprimés » sous le menu du projet ouvre les éléments supprimés.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -220,7 +220,7 @@ test('audit du 21/12, navigation : réunion, compte rendu, budget, planning, ris
     await avis.getByRole('button', { name: 'Annuler' }).click();
     await expect(page.locator('.toasts')).toContainText('« Demander trois devis » est restauré');
 
-    // --- NOV-19 : « Corbeille du projet » sous le menu du projet.
+    // --- NOV-19 : « Éléments supprimés » sous le menu du projet.
     await page.getByTestId('project-menu-trash').click();
     await expect(page.locator('[data-tab="tab:trash"][aria-current="page"]')).toBeVisible();
   } finally {

@@ -240,7 +240,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col">Réf.</th>
                   <th scope="col">Objet</th>
                   <th scope="col">Alerte</th>
-                  <th scope="col">État</th>
+                  <th scope="col">Statut</th>
                   <th scope="col">Catégorie</th>
                   {showYear && <th scope="col">Année</th>}
                   {o?.natureConfigured && <th scope="col">Nature</th>}
@@ -380,7 +380,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
 
         <div className="finance-grid">
           {s.byCategory.length > 0 && <GroupTable title="Par catégorie" groups={s.byCategory} summary={s} testId="par-categorie" />}
-          <GroupTable title="Par état" groups={s.byState} summary={s} testId="par-etat" />
+          <GroupTable title="Par statut" groups={s.byState} summary={s} testId="par-etat" />
           <BudgetOutlookNatures summary={s} />
         </div>
 

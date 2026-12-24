@@ -559,7 +559,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   for (const [key, label, what] of [
     ['overdue', 'Éléments en retard', 'Éléments ouverts dont l’échéance est passée'],
     ['blocked', 'Éléments bloqués', 'Éléments dans un état « bloqué » de leur méthode'],
-    ['pendingDecisions', 'Décisions attendues', 'Décisions ouvertes'],
+    ['pendingDecisions', 'Décisions à prendre', 'Décisions ouvertes'],
   ] as const) {
     const list = applicable(key);
     const n = list.reduce((a, r) => a + r[key].value.length, 0);
@@ -636,7 +636,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'dependencyConflicts',
     label: 'Dépendances en conflit',
     value: String(rows.reduce((a, r) => a + r.dependencyConflicts, 0)),
-    rule: 'Dépendances (« dépend de ») dont l’élément amont est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément aval ; comptées dans le projet de l’élément aval, s’il est actif.',
+    rule: 'Dépendances (« dépend de ») dont l’élément attendu est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément qui attend ; comptées dans le projet de celui-ci, s’il est actif.',
     projectIds: deps.map((r) => r.projectId),
   });
   return totals;

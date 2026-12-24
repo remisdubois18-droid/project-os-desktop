@@ -68,7 +68,7 @@ const FIELD_LABELS: Record<keyof FormValues, string> = {
   title: 'Intitulé',
   requester: 'Demandeur',
   direction: 'Direction ou service',
-  sponsor: 'Sponsor pressenti',
+  sponsor: 'Commanditaire pressenti',
   need: 'Besoin exprimé',
   expectedResult: 'Résultat attendu et bénéfices',
   constraints: 'Contraintes connues',
@@ -193,7 +193,7 @@ export function RequestFormDialog({
               ))}
             </datalist>
           </FormField>
-          <FormField label="Sponsor pressenti" htmlFor="dm-sponsor">
+          <FormField label="Commanditaire pressenti" htmlFor="dm-sponsor">
             <input id="dm-sponsor" value={v.sponsor} onChange={(e) => set('sponsor', e.target.value)} />
           </FormField>
           <FormField label="Urgence" htmlFor="dm-urgency">

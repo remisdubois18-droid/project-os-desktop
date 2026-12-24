@@ -1,6 +1,6 @@
 /**
  * Écran « Dossier des documents » (P4B, UC-25/27, RC-18) : réglage de ce poste. Les fichiers des documents (versions,
- * modèles) peuvent être rangés dans un dossier partagé de l'entreprise ; ProjectOS ne synchronise aucun fichier.
+ * modèles) peuvent être rangés dans un dossier partagé de l'entreprise ; Project OS ne synchronise aucun fichier.
  * Limites affichées telles qu'elles sont écrites au guide 08 : pas de coédition, pas de verrou entre postes, dossier
  * sauvegardé par l'entreprise, droits du partage.
  */
@@ -218,7 +218,7 @@ export function FolderSettings() {
           {state.folder !== null && state.notInBackups > 0 && (
             <p className="muted">
               {plural(state.notInBackups, 'fichier de document est rangé', 'fichiers de documents sont rangés')} dans ce dossier : {state.notInBackups > 1 ? 'ils ne sont' : 'il n’est'} pas inclus
-              dans les sauvegardes de ProjectOS. L’entreprise doit sauvegarder ce dossier.
+              dans les sauvegardes de Project OS. L’entreprise doit sauvegarder ce dossier.
             </p>
           )}
           <p>
@@ -242,7 +242,7 @@ export function FolderSettings() {
         <h2>À savoir</h2>
         <ul>
           <li>Pas de modification à plusieurs : si deux personnes changent le même document en même temps, l’une peut écraser l’autre. Project OS ne bloque pas le fichier.</li>
-          <li>Le dossier est sauvegardé par l’entreprise, pas par ProjectOS. Restaurer une sauvegarde ne rend pas ces documents.</li>
+          <li>Le dossier est sauvegardé par l’entreprise, pas par Project OS. Restaurer une sauvegarde ne rend pas ces documents.</li>
           <li>Toute personne qui a accès à ce dossier peut lire les documents, quel que soit le projet : ils n’y sont pas chiffrés. Ce sont les droits du partage qui protègent le dossier.</li>
           <li>Chaque poste règle son propre dossier. Pour un chemin réseau Windows (\\serveur\partage), essayez d’abord avec un dossier vide, puis contrôlez le dossier.</li>
         </ul>

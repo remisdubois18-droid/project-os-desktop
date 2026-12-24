@@ -9,6 +9,7 @@ import { computeCockpit } from '../../core/domain/cockpit';
 import { dayNumber, toIsoDate } from '../../core/domain/dates';
 import { findState, findWorkflow } from '../../core/domain/method-model';
 import { Sign } from './icons';
+import { plural } from './text';
 
 /** Identifiants des éléments en retard au jour donné (aujourd'hui par défaut), selon la règle du noyau. */
 export function overdueIds(def: MethodDefinition, items: Item[], today: string = toIsoDate(new Date())): ReadonlySet<string> {
@@ -40,12 +41,15 @@ export function OverdueTag({ compact = false, due }: { compact?: boolean; due?: 
   );
 }
 
-/** « 12 j de retard » pour l'œil, « En retard » pour la lecture ; sans échéance passée, « En retard » pour les deux. */
+/** Seule écriture d'un retard en jours du calendrier (mots-12). */
+export const lateDaysText = (days: number): string => `${plural(days, 'jour', 'jours')} de retard`;
+
+/** « 12 jours de retard » pour l'œil, « En retard » pour la lecture ; sans échéance passée, « En retard » pour les deux. */
 export function LateWords({ due, today = toIsoDate(new Date()) }: { due?: string | undefined; today?: string }) {
   const days = due ? dayNumber(today) - dayNumber(due) : 0;
   return (
     <>
-      {days > 0 && <span aria-hidden="true">{`${days} j de retard`}</span>}
+      {days > 0 && <span aria-hidden="true">{lateDaysText(days)}</span>}
       <span className={days > 0 ? 'sr-only' : undefined}>En retard</span>
     </>
   );

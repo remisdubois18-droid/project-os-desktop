@@ -629,8 +629,8 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
                   <Button size="sm" onClick={() => setVersionId(tv.id)} disabled={tv.id === version.id} aria-label={`Afficher la version ${tv.version}`}>
                     Afficher
                   </Button>{' '}
-                  <Button size="sm" onClick={() => void consult(tv)} aria-label={`Consulter le fichier de la version ${tv.version}`}>
-                    Consulter
+                  <Button size="sm" onClick={() => void consult(tv)} aria-label={`Ouvrir le fichier de la version ${tv.version} dans l’éditeur du poste, en lecture seule`}>
+                    Ouvrir dans l’éditeur du poste
                   </Button>{' '}
                   <RecoverFileButton version={tv} runner={runner} />
                 </td>

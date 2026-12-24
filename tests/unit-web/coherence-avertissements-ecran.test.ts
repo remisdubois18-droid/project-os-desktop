@@ -30,7 +30,7 @@ vi.mock('../../src/renderer/features/projects/use-item-autosave', async (orig) =
   const real = await orig<typeof import('../../src/renderer/features/projects/use-item-autosave')>();
   return {
     ...real,
-    useItemAutosave: (_id: string, method: never) => ({ ...real.useItemAutosave(null, method, undefined), engine: { flush: async () => true, snapshot: () => ({ item: sheet.item }) }, snapshot: { ...real.useItemAutosave(null, method, undefined).snapshot, item: sheet.item } }),
+    useItemAutosave: (_id: string, method: never) => ({ ...real.useItemAutosave(null, method, [], undefined), engine: { flush: async () => true, snapshot: () => ({ item: sheet.item }) }, snapshot: { ...real.useItemAutosave(null, method, [], undefined).snapshot, item: sheet.item } }),
   };
 });
 vi.mock('../../src/renderer/components/ui', async (orig) => {

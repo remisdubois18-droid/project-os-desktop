@@ -210,7 +210,7 @@ function countInFolder(db: Db): number {
 }
 
 export async function folderState(db: Db, candidate?: string): Promise<DocumentsFolderState> {
-  if (candidate !== undefined && !isAbsolute(candidate)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS).');
+  if (candidate !== undefined && !isAbsolute(candidate)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents Project OS).');
   const folder = candidate === undefined ? documentsFolderOf(db) : resolve(candidate);
   if (folder === null) return { folder: null, status: 'none', message: null, notInBackups: 0 };
   const reason = await probeFolder(folder);
@@ -397,7 +397,7 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
   const workspaceDir = s.info.directory;
   const target = input.folder === null ? null : resolve(input.folder);
   if (target !== null) {
-    if (!isAbsolute(input.folder!)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS).');
+    if (!isAbsolute(input.folder!)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents Project OS).');
     const real = await realPlaceOf(target, UNCHANGED);
     // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un disque qui n'est pas le
     // disque système (disque USB dédié `E:\`) ou d'un partage reste acceptée, comme avant (même règle que `checkNewStationFolder`).

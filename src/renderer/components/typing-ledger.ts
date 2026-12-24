@@ -8,6 +8,7 @@
  * qu'aucune écriture n'a suivis.
  */
 import type { UnsavedAboutRef } from '../../core/contracts/api/ui';
+import { readDuration } from '../../core/domain/quick-add';
 
 export type FieldKind = 'text' | 'rich' | 'choice' | 'secret';
 
@@ -104,6 +105,12 @@ function sameNumber(value: string, texts: readonly string[]): boolean {
   return /^[+-]?\d+(\.\d+)?$/.test(n) && texts.some((t) => t !== '' && Number(t) === Number(n));
 }
 
+/** « 35 min » tapé, 35 envoyé ; un entier nu et court, trop banal, ne prouve rien. */
+function sameAmount(value: string, texts: readonly string[]): boolean {
+  const minutes = /\p{L}/u.test(value) ? readDuration(value) : null;
+  return minutes === null ? !/^\s*\d{1,2}\s*$/.test(value) && sameNumber(value, texts) : texts.includes(String(minutes));
+}
+
 /** Texte parti tel quel dans l'envoi, ou nombre écrit autrement. */
 const given = (value: string, texts: readonly string[], within: boolean): boolean => contained(value, texts, within) || sameNumber(value, texts);
 
@@ -167,7 +174,7 @@ export class TypingLedger {
       if (how === 'write') e.followed = true;
       const within = how === 'copy' || e.field.kind === 'rich';
       e.pieces = e.pieces.filter((p) => !contained(p, texts, within));
-      if (e.last !== '' && e.pieces.length === 0 && contained(e.last, texts, within)) e.kept = how;
+      if (e.last !== '' && e.pieces.length === 0 && (contained(e.last, texts, within) || (how === 'write' && sameAmount(e.last, texts)))) e.kept = how;
     }
   }
 

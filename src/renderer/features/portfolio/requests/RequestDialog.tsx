@@ -123,7 +123,7 @@ export function RequestDialog({
         <dl className="demand-details">
           <Detail label="Demandeur" value={r.requester} />
           <Detail label="Direction ou service" value={r.direction} />
-          <Detail label="Sponsor pressenti" value={r.sponsor} />
+          <Detail label="Commanditaire pressenti" value={r.sponsor} />
           <Detail label="Programme" value={program?.name ?? ''} />
           <Detail label="Responsable" value={r.owner} />
           <Detail label="Réponse promise pour le" value={formatDateFr(r.answerBy)} />

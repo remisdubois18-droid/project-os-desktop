@@ -17,7 +17,7 @@ export function progressChartModel(rows: readonly PortfolioProjectRow[]): ChartM
     categoryHeader: 'Projet',
     categoryNoun: ['projet', 'projets'],
     categories: rows.map(projectLabel),
-    series: [{ key: 'progress', label: 'Part terminée', tone: 'progress', values: rows.map((r) => (r.progress.applicable && r.progress.value.ratio !== null ? r.progress.value.ratio * 100 : null)) }],
+    series: [{ key: 'progress', label: 'Avancement', tone: 'progress', values: rows.map((r) => (r.progress.applicable && r.progress.value.ratio !== null ? r.progress.value.ratio * 100 : null)) }],
     unit: { kind: 'percent' },
     horizontal: true,
     missing: rows.map((r) => (!r.progress.applicable ? 'Sans objet' : r.progress.value.ratio === null ? 'Aucun objet de travail' : null)),

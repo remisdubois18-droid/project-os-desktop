@@ -306,7 +306,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   return (
     <details className="meetings-block meetings-fold" data-seance-dossier open={handed}>
       <summary>
-        <h3 id="meetings-seance-h">Dossier de séance</h3> <span className="muted small">— {plural(detail.attachments.length, 'pièce jointe', 'pièces jointes', 'aucune pièce jointe')}, répétition, reprise de la réunion précédente</span>
+        <h3 id="meetings-seance-h">Dossier de séance</h3> <span className="muted small">— {plural(detail.attachments.length, 'pièce jointe', 'pièces jointes', 'aucune pièce jointe')}, essai avant la séance, reprise de la réunion précédente</span>
       </summary>
       <p className="small muted">Composez le dossier à partir d’un point d’avancement, de la réunion précédente et des versions des documents du projet. Chaque reprise est un geste de votre part.</p>
       <ErrorBanner error={error} />
@@ -507,7 +507,7 @@ function Rehearse({ detail }: { detail: MeetingDetail }) {
         (image fixe), et motif de tout échec. Puis choisissez l’écran de projection et essayez-le.
       </p>
       <Button size="sm" disabled={running || pieces.length === 0} onClick={() => void rehearse()} data-seance-rehearse-start>
-        {running ? 'Répétition en cours…' : pieces.length === 0 ? 'Aucune pièce projetable jointe' : 'Répéter'}
+        {running ? 'Essai en cours…' : pieces.length === 0 ? 'Aucune pièce projetable jointe' : 'Essayer'}
       </Button>
       {results && (
         <ul className="meetings-dossier" data-seance-rehearse-results>
