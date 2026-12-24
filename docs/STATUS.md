@@ -121,6 +121,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Demandes chiffrées et suivies (branche `version-2`) : responsable, réponse promise et son retard, coût, charge, tableau par statut, demandes proches signalées, export PDF et Excel | D-575 |
 | — | Choix selon le budget (branche `version-2`) : essais sous un budget et des jours disponibles, projets imposés ou écartés, comparaison, courbe, décision gardée comme arbitrage, export PDF et Excel | D-576 |
 | — | Rapports sur tous les projets (branche `version-2`) : trois modèles, cadres à composer, filtres reliés, lignes d’origine de chaque valeur, export PDF et Excel | D-577 |
+| — | Programmes et objectifs (branche `version-2`) : fiche d’un programme, enveloppe face aux budgets, objectifs mesurés dans le temps, calendrier de ses projets, export PDF et Excel | D-578 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

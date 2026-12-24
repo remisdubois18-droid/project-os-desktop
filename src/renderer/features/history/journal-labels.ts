@@ -42,6 +42,27 @@ const AGENDA_FIELDS: Record<string, string> = {
   uncertain: 'Point à confirmer',
 };
 
+/** Portefeuille : demandes, programmes, objectifs, essais de choix (D-575 à D-578). */
+const PORTFOLIO_FIELDS: Record<string, string> = {
+  sponsor: 'Commanditaire',
+  owner: 'Responsable',
+  startsOn: 'Début',
+  endsOn: 'Fin prévue',
+  dueOn: 'Échéance',
+  envelope: 'Enveloppe',
+  currency: 'Devise',
+  budget: 'Budget',
+  loadDays: 'Charge en jours',
+  cost: 'Coût',
+  start: 'Valeur de départ',
+  target: 'Valeur à atteindre',
+  value: 'Mesure',
+  program: 'Programme',
+  projects: 'Projets',
+  direction: 'Direction',
+  note: 'Remarque',
+};
+
 /** FDP-09 (D-469) : règle de conservation des projets clos (événement de l'espace). */
 const RETENTION_FIELDS: Record<string, string> = { 'retention.years': 'Nombre d’années après la clôture', 'retention.mode': 'À l’échéance' };
 const RETENTION_MODES: Record<string, string> = { announce: 'Signaler seulement', erase: 'Effacer' };
@@ -56,6 +77,7 @@ function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): Fi
 }
 
 export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod | null): string {
+  if (PORTFOLIO_FIELDS[field] && ev.entityKind.startsWith('portfolio_')) return PORTFOLIO_FIELDS[field]!;
   if (GENERIC_FIELDS[field]) return GENERIC_FIELDS[field]!;
   if (RETENTION_FIELDS[field]) return RETENTION_FIELDS[field]!;
   const key = field.replace(/^fields\./, '');

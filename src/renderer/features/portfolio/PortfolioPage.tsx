@@ -34,8 +34,8 @@ export const OTHER_VIEWS: readonly { key: Exclude<PanelKey, 'indicators'>; label
   { key: 'workload', label: 'Charge partagée' },
   { key: 'roadmap', label: 'Feuille de route' },
   { key: 'priorities', label: 'Priorités' },
-  // Audit du 2026-12-11 (FUN-03, FUN-08) : programmes et directions, arbitrages enregistrés.
-  { key: 'programs', label: 'Programmes' },
+  // Programmes, objectifs et directions (FUN-03, D-578) ; arbitrages enregistrés (FUN-08).
+  { key: 'programs', label: 'Programmes et objectifs' },
   { key: 'selection', label: 'Choix selon le budget' },
   { key: 'arbitrations', label: 'Arbitrages' },
 ];
@@ -126,8 +126,8 @@ export function PortfolioPage() {
           {viewLabel}
         </h2>
         <span className="portfolio-toolbar-end">
-          {/* L'essai ne porte que sur ce qui reste à décider : la case n'y ferait rien. */}
-          {panel !== 'selection' && (
+          {/* L'essai ne porte que sur ce qui reste à décider, un programme sur tous ses projets : la case n'y ferait rien. */}
+          {panel !== 'selection' && panel !== 'programs' && (
             <span className="portfolio-closed">
               <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
               <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
@@ -153,7 +153,7 @@ export function PortfolioPage() {
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}
         {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
-        {panel === 'programs' && (overview.error ? <ErrorBanner error={overview.error} /> : <ProgramsPanel overview={overview.data} />)}
+        {panel === 'programs' && <ProgramsPanel today={today} />}
         {panel === 'selection' && <SelectionPanel today={today} onRecorded={() => setPanel('arbitrations')} onShowPriorities={() => setPanel('priorities')} />}
         {panel === 'arbitrations' && <ArbitrationsPanel anchor={opening} />}
       </div>
