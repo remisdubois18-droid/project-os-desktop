@@ -203,6 +203,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_sent',
   'team_looked',
   'team_links',
+  'team_unsent',
 ]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {
