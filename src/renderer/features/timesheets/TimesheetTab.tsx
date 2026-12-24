@@ -24,6 +24,7 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
+import { HeldCells } from './HeldCells';
 import { NoteField } from './NoteField';
 import { ReplanView } from './ReplanView';
 import { lockedDays, refusalText } from './review';
@@ -40,6 +41,7 @@ import {
   draftChanges,
   entryAccess,
   FOOTER_WORDS,
+  heldCells,
   minePlannedText,
   nextEnabledRow,
   otherUnitGridText,
@@ -49,6 +51,7 @@ import {
   quantityText,
   rowTotal,
   splitRows,
+  typeCell,
   varianceText,
   type Draft,
   type NoteDraft,
@@ -93,6 +96,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
   const closedGroupId = `timesheets-closed-group-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft, notes), [week, draft, notes]);
+  const held = useMemo(() => heldCells(week, draft), [week, draft]);
   // RCI-05 (audit du 21/12/2026) : heures ou notes tapées et non enregistrées : quitter la rubrique, changer de semaine ou de
   // personne demande confirmation (la grille est remontée à chaque semaine, la saisie serait perdue).
   useDirtyGuard(changes.entries.length + changes.invalid.length + changes.invalidNotes.length + changes.noteWithoutTime.length > 0);
@@ -104,12 +108,6 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   // Signalement, jamais un refus : cases remplies (enregistrées ou en cours de saisie) un jour non travaillé de la personne.
   const offNotes = week.days.filter((d) => offDays.has(d) && week.rows.some((r) => (parseQuantity(cellText(r, d, draft)) || 0) !== 0)).map((d) => nonWorkedText(calendar, d, person.name)!);
 
-  const type = (itemId: string, day: string, text: string) =>
-    setDraft((prev) => {
-      const next = new Map(prev);
-      next.set(cellKey(itemId, day), text);
-      return next;
-    });
   const typeNote = (itemId: string, day: string, text: string) =>
     setNotes((prev) => {
       const next = new Map(prev);
@@ -120,7 +118,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const activeKey = active ? cellKey(active.itemId, active.day) : null;
   const noteError = activeKey === null ? null : changes.noteWithoutTime.includes(activeKey) ? NOTE_NEEDS_TIME : changes.invalidNotes.includes(activeKey) ? NOTE_ONE_LINE : null;
   const savedNotes = ordered.flatMap((row) => row.cells.flatMap((c) => (c.note ? [{ row, day: c.day, note: c.note }] : [])));
-  const blocked = changes.invalid.length > 0 || changes.invalidNotes.length > 0 || changes.noteWithoutTime.length > 0;
+  const blocked = held.some((c) => c.why === 'changed') || changes.invalid.length > 0 || changes.invalidNotes.length > 0 || changes.noteWithoutTime.length > 0;
   /**
    * Flèches haut et bas : la même colonne, à la case active la plus proche (une case désactivée est sautée, elle ne prend pas le
    * curseur) ; Tab et Maj+Tab parcourent les cases dans l'ordre de lecture.
@@ -148,7 +146,10 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       toast.success(`Temps de la semaine enregistrés (${r.written + r.removed} case${r.written + r.removed > 1 ? 's' : ''} modifiée${r.written + r.removed > 1 ? 's' : ''})`);
       onSaved();
     } catch (err) {
-      setError(toApiError(err));
+      const refused = toApiError(err);
+      setError(refused);
+      // Un temps a changé entre la lecture et l'envoi : la feuille relue montre lequel, et le choix.
+      if (refused.code === 'CONFLICT') onSaved();
     } finally {
       setBusy(false);
     }
@@ -173,13 +174,14 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
               inputMode="decimal"
               className="timesheets-cell"
               value={text}
-              onChange={(e) => type(r.itemId, d, e.target.value)}
+              onChange={(e) => setDraft((prev) => typeCell(prev, r, d, e.target.value))}
               onKeyDown={(e) => move(e, i, k)}
               onFocus={() => setActive({ itemId: r.itemId, day: d })}
               disabled={!writable || busy || locks.has(d)}
               aria-label={`${r.ref} ${r.title}${r.status === 'open' ? '' : r.status === 'done' ? ' (terminé)' : ' (annulé)'}, ${dayLongName(d)}, temps en ${unit}${hasNote ? ', avec une note' : ''}`}
               aria-describedby={[access.reason ? reasonId : null, locks.has(d) ? lockId : null, writable ? noteId : null].filter(Boolean).join(' ') || undefined}
               aria-invalid={invalid ? true : undefined}
+              data-cell={cellKey(r.itemId, d)}
               data-row={i}
               data-day={k}
               maxLength={12}
@@ -253,6 +255,15 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
           </tfoot>
         </table>
       </div>
+      <HeldCells
+        groups={[{ id: week.projectId, unit, draft, cells: held }]}
+        table={table}
+        disabled={busy}
+        onDraft={(_, next) => {
+          setDraft(next);
+          setError(null);
+        }}
+      />
       {locks.size > 0 && (
         <p className="timesheets-note" role="note" id={lockId} data-timesheets="verrou">
           {[...new Set(locks.values())].join(' ')} Jours verrouillés : {[...locks.keys()].map((d) => dayLongName(d)).join(', ')}. La réestimation du reste à faire reste possible.

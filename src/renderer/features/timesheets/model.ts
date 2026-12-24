@@ -8,14 +8,23 @@ import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { roundAmount } from '../../../core/finance/format';
 import { workloadDaysResolver } from '../../../core/finance/workload';
 import { personResolver } from '../../../core/people';
-import { cleanNote, isOneLine, otherUnitText, TIME_NOTE_MAX, TIME_QUANTITY_MAX } from '../../../core/timesheets';
+import { cellChangedText, cleanNote, isOneLine, otherUnitText, TIME_NOTE_MAX, TIME_QUANTITY_MAX } from '../../../core/timesheets';
+import { dayLongName } from '../../../core/domain/calendar-weeks';
+import { lockedDays } from './review';
 
+/** Saisie d'une case (D-562) : son texte, et le temps enregistré que la personne avait sous les yeux en commençant. */
+export interface Typed {
+  text: string;
+  from: number | null;
+  ref: string;
+}
 /** Ce que la personne a tapé, par case (`élément|jour`) ; une case absente garde la valeur enregistrée. */
-export type Draft = ReadonlyMap<string, string>;
+export type Draft = ReadonlyMap<string, Typed>;
 /** R-b : notes tapées, par case (`élément|jour`) ; une case absente garde la note enregistrée. */
 export type NoteDraft = ReadonlyMap<string, string>;
 
 export const cellKey = (itemId: string, day: string): string => `${itemId}|${day}`;
+const dayOfKey = (key: string): string => key.slice(key.lastIndexOf('|') + 1);
 
 /** Texte d'une case → quantité ; vide : `null` (aucun temps) ; texte qui n'est pas un nombre positif ou nul borné : `'invalid'`. */
 export function parseQuantity(text: string): number | null | 'invalid' {
@@ -44,15 +53,66 @@ export const noteValid = (text: string): boolean => text.length <= TIME_NOTE_MAX
 
 /** Texte affiché d'une case : ce qui a été tapé, sinon la valeur enregistrée. */
 export function cellText(row: TimesheetWeekRow, day: string, draft: Draft): string {
-  return draft.get(cellKey(row.itemId, day)) ?? quantityText(saved(row, day));
+  return draft.get(cellKey(row.itemId, day))?.text ?? quantityText(saved(row, day));
 }
 
 /** Valeur comptée d'une case (une saisie invalide ne compte pas). */
 function cellValue(row: TimesheetWeekRow, day: string, draft: Draft): number {
   const typed = draft.get(cellKey(row.itemId, day));
   if (typed === undefined) return saved(row, day) ?? 0;
-  const q = parseQuantity(typed);
+  const q = parseQuantity(typed.text);
   return q === 'invalid' || q === null ? 0 : q;
+}
+
+/** Texte tapé dans une case ; revenu au temps enregistré, ce n'est plus une saisie. */
+export function typeCell(draft: Draft, row: TimesheetWeekRow, day: string, text: string): Draft {
+  const key = cellKey(row.itemId, day);
+  const now = saved(row, day);
+  const next = new Map(draft);
+  if (text === quantityText(now)) next.delete(key);
+  else next.set(key, { text, from: draft.has(key) ? draft.get(key)!.from : now, ref: row.ref });
+  return next;
+}
+
+/** Saisie qui ne part pas telle quelle : un choix à faire (`changed`), ou une case où rien ne s'écrit plus (`gone`, `locked`). */
+export interface HeldCell {
+  key: string;
+  ref: string;
+  day: string;
+  text: string;
+  saved: number | null;
+  why: 'changed' | 'gone' | 'locked';
+}
+
+/** Saisies que la feuille relue ne permet plus d'enregistrer en silence (D-562). Une valeur tapée égale à celle enregistrée n'écrase rien. */
+export function heldCells(week: Pick<TimesheetWeek, 'rows' | 'review'>, draft: Draft): HeldCell[] {
+  const locks = lockedDays(week.review);
+  return [...draft].flatMap(([key, t]): HeldCell[] => {
+    const day = dayOfKey(key);
+    const row = week.rows.find((r) => cellKey(r.itemId, day) === key);
+    const now = row ? saved(row, day) : null;
+    const q = parseQuantity(t.text);
+    if ((q === 0 ? null : q) === now) return [];
+    const why = !row ? 'gone' : locks.has(day) ? 'locked' : now !== t.from ? 'changed' : null;
+    return why ? [{ key, ref: t.ref, day, text: t.text, saved: now, why }] : [];
+  });
+}
+
+/** Garde la saisie d'une case dont le temps a changé : ce temps, maintenant vu, sera remplacé. */
+export function keepTyped(draft: Draft, cell: HeldCell): Draft {
+  const typed = draft.get(cell.key);
+  return typed ? new Map(draft).set(cell.key, { ...typed, from: cell.saved }) : draft;
+}
+
+/** Prend le temps enregistré : la saisie de cette case s'efface. */
+export const takeSaved = (draft: Draft, cell: HeldCell): Draft => new Map([...draft].filter(([key]) => key !== cell.key));
+
+/** Phrase d'une saisie retenue ; `project` : dans la feuille tous projets. */
+export function heldText(cell: HeldCell, unit: string, project?: string): string {
+  const ref = project ? `${project}, ${cell.ref}` : cell.ref;
+  if (cell.why === 'changed') return `${cellChangedText(ref, cell.day, cell.saved, unit)} Choisissez avant d’enregistrer.`;
+  const why = cell.why === 'gone' ? 'l’élément n’est plus dans cette feuille' : 'ce jour est maintenant verrouillé par un visa';
+  return `${ref}, ${dayLongName(cell.day)} : ${why}. Votre saisie (${cell.text.trim()}) ne sera pas enregistrée.`;
 }
 
 export const rowTotal = (row: TimesheetWeekRow, days: readonly string[], draft: Draft): number => roundAmount(days.reduce((n, d) => n + cellValue(row, d, draft), 0));
@@ -61,9 +121,9 @@ export const dayTotal = (rows: readonly TimesheetWeekRow[], day: string, draft: 
 export interface DraftChanges {
   /**
    * Cases à enregistrer : seulement celles dont la valeur ou la note change (`null` retire le temps, et sa note). `note` : présente
-   * seulement si elle change (`null` la retire) ; absente, la note enregistrée reste.
+   * seulement si elle change (`null` la retire) ; absente, la note enregistrée reste. `expected` : le temps lu au début de la saisie.
    */
-  entries: { itemId: string; day: string; quantity: number | null; note?: string | null }[];
+  entries: { itemId: string; day: string; quantity: number | null; expected: number | null; note?: string | null }[];
   /** Cases dont le texte n'est pas un nombre admis. */
   invalid: string[];
   /** R-b : cases dont la note tapée n'est pas une ligne de texte simple de 500 caractères au plus. */
@@ -75,20 +135,23 @@ export interface DraftChanges {
 /**
  * Compare la saisie à la semaine enregistrée : rien n'est envoyé pour une case inchangée (0 et vide valent « aucun temps » ; une note
  * vaut ce qu'elle vaut rognée de ses espaces). Retirer le temps d'une case retire sa note : seule une note **tapée** sur une case sans
- * temps est signalée.
+ * temps est signalée. Un temps tapé un jour verrouillé par un visa n'est jamais envoyé (`heldCells` le dit) ; une note l'est, et le service
+ * la refuse en le disant.
  */
-export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days'>, draft: Draft, notes: NoteDraft = new Map()): DraftChanges {
+export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days' | 'review'>, draft: Draft, notes: NoteDraft = new Map()): DraftChanges {
   const entries: DraftChanges['entries'] = [];
   const invalid: string[] = [];
   const invalidNotes: string[] = [];
   const noteWithoutTime: string[] = [];
+  const locks = lockedDays(week.review);
   for (const row of week.rows) {
     for (const day of week.days) {
       const key = cellKey(row.itemId, day);
       const typed = draft.get(key);
       const typedNote = notes.get(key);
-      if (typed === undefined && typedNote === undefined) continue;
-      const q = typed === undefined ? saved(row, day) : parseQuantity(typed);
+      if (typedNote === undefined && (typed === undefined || locks.has(day))) continue;
+      const now = saved(row, day);
+      const q = typed === undefined ? now : parseQuantity(typed.text);
       if (q === 'invalid') {
         invalid.push(key);
         continue;
@@ -104,7 +167,7 @@ export function draftChanges(week: Pick<TimesheetWeek, 'rows' | 'days'>, draft: 
         continue;
       }
       const noteChanged = note !== undefined && next !== null && note !== savedNote(row, day);
-      if (next !== saved(row, day) || noteChanged) entries.push({ itemId: row.itemId, day, quantity: next, ...(noteChanged ? { note } : {}) });
+      if (next !== now || noteChanged) entries.push({ itemId: row.itemId, day, quantity: next, expected: typed ? typed.from : now, ...(noteChanged ? { note } : {}) });
     }
   }
   return { entries, invalid, invalidNotes, noteWithoutTime };

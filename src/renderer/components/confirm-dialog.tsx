@@ -4,6 +4,7 @@
  * geste (« Annuler la migration » / « Garder »). Échap, la croix et le fond refusent ; le focus est sur le bouton sûr et
  * revient au déclencheur à la fermeture (`Modal`). Le bouton du geste a le style « danger » quand le geste détruit quelque chose.
  */
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, Modal } from './ui';
 
@@ -20,8 +21,8 @@ export interface ConfirmRequest {
   danger?: boolean;
 }
 
-/** Fenêtre de confirmation (présentation seule) : `onCancel` pour Échap, la croix, le fond et le bouton sûr. */
-export function ConfirmDialog({ request, onConfirm, onCancel }: { request: ConfirmRequest; onConfirm: () => void; onCancel: () => void }) {
+/** Fenêtre de confirmation (présentation seule) : `onCancel` pour Échap, la croix, le fond et le bouton sûr. `children` : après la phrase. */
+export function ConfirmDialog({ request, onConfirm, onCancel, children }: { request: ConfirmRequest; onConfirm: () => void; onCancel: () => void; children?: ReactNode }) {
   return (
     <Modal
       title={request.title}
@@ -38,6 +39,7 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: { request: Confi
       }
     >
       <p style={{ whiteSpace: 'pre-line' }}>{request.message}</p>
+      {children}
     </Modal>
   );
 }

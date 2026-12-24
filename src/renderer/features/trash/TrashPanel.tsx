@@ -13,6 +13,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ensureLatest, loadGenerations } from '../../api/load-generations';
 import { askConfirm } from '../../components/confirm-dialog';
+import { timerWarning } from '../projects/time/StopTimer';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import type { TrashEntry, TrashTarget } from '../../../core/trash';
@@ -256,12 +257,12 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
     }
   };
   const onPurge = async (target: TrashTarget, label: string, project: Project) => {
-    const ok = await confirmWithAside(project.id, (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, aside), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
+    const ok = await confirmWithAside(project.id, async (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, aside) + (await timerWarning({ itemIds: [target.id] })), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
     if (ok) await act(target.id, async () => (await call('trash.purge', { projectId: project.id, targets: [target] }), setErasedAt(new Date().toISOString())), `« ${label} » supprimé définitivement`);
   };
   const onEmpty = async (group: TrashGroup) => {
     const n = groupCount(group);
-    const ok = await confirmWithAside(group.project.id, (aside) => askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, aside), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' }));
+    const ok = await confirmWithAside(group.project.id, async (aside) => askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, aside) + (await timerWarning({ itemIds: group.items.map((i) => i.id) })), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' }));
     if (ok) await act(`empty:${group.project.id}`, async () => (await call('trash.purge', { projectId: group.project.id, targets: groupTargets(group) }), setErasedAt(new Date().toISOString())), 'Corbeille vidée');
   };
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);

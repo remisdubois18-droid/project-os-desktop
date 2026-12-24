@@ -77,7 +77,8 @@ const shown = (projectId: string, unit: string, rows: TimesheetWeekRow[], more: 
   calendars: null,
   ...more,
 });
-const draft = (...cells: [string, string, string][]) => new Map(cells.map(([itemId, day, text]) => [`${itemId}|${day}`, text]));
+/** `from` : le temps lu au début de la saisie (aucun par défaut). */
+const draft = (...cells: [itemId: string, day: string, text: string, from?: number][]) => new Map(cells.map(([itemId, day, text, from = null]) => [`${itemId}|${day}`, { text, from, ref: itemId.toUpperCase() }]));
 
 describe('BAO-4 étape 3 : totaux par unité', () => {
   const hours = shown('h', 'h', [row('a', [[MON, 7], [TUE, 3.5]])]);
@@ -110,7 +111,7 @@ describe('BAO-4 étape 3 : cases à enregistrer d’un projet', () => {
 
   it('un jour verrouillé par un visa n’est jamais envoyé, même tapé ; les autres jours le sont', () => {
     const p = shown('a', 'j', [row('x', [[MON, 1]])], {}, { review: locks });
-    expect(projectChanges(p, draft(['x', MON, '3'], ['x', TUE, '2'])).entries).toEqual([{ itemId: 'x', day: TUE, quantity: 2 }]);
+    expect(projectChanges(p, draft(['x', MON, '3', 1], ['x', TUE, '2'])).entries).toEqual([{ itemId: 'x', day: TUE, quantity: 2, expected: null }]);
   });
 
   it('projet en lecture seule : rien n’est envoyé', () => {
@@ -120,8 +121,8 @@ describe('BAO-4 étape 3 : cases à enregistrer d’un projet', () => {
 
   it('aucune note n’est envoyée (note absente = inchangée) ; vider une case qui porte une note est signalé avant l’envoi', () => {
     const p = shown('a', 'j', [row('x', [[MON, 1, 'Atelier'], [TUE, 2]])]);
-    const changes = projectChanges(p, draft(['x', MON, ''], ['x', TUE, '']));
-    expect(changes.entries).toEqual([{ itemId: 'x', day: MON, quantity: null }, { itemId: 'x', day: TUE, quantity: null }]);
+    const changes = projectChanges(p, draft(['x', MON, '', 1], ['x', TUE, '', 2]));
+    expect(changes.entries).toEqual([{ itemId: 'x', day: MON, quantity: null, expected: 1 }, { itemId: 'x', day: TUE, quantity: null, expected: 2 }]);
     expect(changes.entries.every((e) => !('note' in e))).toBe(true);
     expect(noteRemovals(p, changes)).toEqual([{ ref: 'X', title: 'Élément x', day: MON }]);
     expect(noteRemovals(p, projectChanges(p, draft(['x', MON, '3'])))).toEqual([]);
@@ -261,9 +262,9 @@ describe('BAO-4 étape 3 : enregistrer la semaine, projet par projet', () => {
     noyau.handlers = { 'timesheets.set': (p) => ({ written: (p.entries as unknown[]).length, removed: 0 }) };
     const results = await saveWeekAll(data(), drafts());
     expect(noyau.calls).toEqual([
-      ['timesheets.set', { projectId: 'a', entries: [{ itemId: 'x', day: MON, quantity: 7 }], expectedPersonId: ME.id }],
-      ['timesheets.set', { projectId: 'b', entries: [{ itemId: 'y', day: MON, quantity: 0.5 }], expectedPersonId: ME.id }],
-      ['timesheets.set', { projectId: 'c', entries: [{ itemId: 'z', day: TUE, quantity: 1 }], expectedPersonId: ME.id }],
+      ['timesheets.set', { projectId: 'a', entries: [{ itemId: 'x', day: MON, quantity: 7, expected: null }], expectedPersonId: ME.id }],
+      ['timesheets.set', { projectId: 'b', entries: [{ itemId: 'y', day: MON, quantity: 0.5, expected: null }], expectedPersonId: ME.id }],
+      ['timesheets.set', { projectId: 'c', entries: [{ itemId: 'z', day: TUE, quantity: 1, expected: null }], expectedPersonId: ME.id }],
     ]);
     for (const [, params] of noyau.calls) expect(Object.keys(params as object).sort()).toEqual(['entries', 'expectedPersonId', 'projectId']);
     expect(results.map((r) => [r.projectId, r.ok])).toEqual([['a', true], ['b', true], ['c', true]]);
@@ -287,6 +288,9 @@ describe('BAO-4 étape 3 : enregistrer la semaine, projet par projet', () => {
     const kept = draftsAfterSave(drafts(), results);
     expect([...kept.keys()]).toEqual(['b']);
     expect(kept.get('b')).toEqual(draft(['y', MON, '0,5']));
+    // Un projet non lu au moment d'enregistrer : sa saisie reste aussi.
+    const unread = await saveWeekAll({ ...data(), projects: data().projects.slice(0, 1) }, drafts());
+    expect([...draftsAfterSave(drafts(), unread).keys()]).toEqual(['b', 'c']);
   });
 
   it('sans personne rattachée : rien n’est envoyé', async () => {
