@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { PROVIDED_DESCRIPTORS } from '../../src/core/connectors/descriptors/index';
 import { authChoices, effectiveAuth } from '../../src/renderer/features/connectors/ConnectionForm';
 import { OneReaderStatusView } from '../../src/renderer/features/documents/FormatsPage';
+import { ToastProvider } from '../../src/renderer/components/toast';
 import { SessionConsole } from '../../src/renderer/features/meetings/SessionConsole';
 import { LinkedConditionsEditor } from '../../src/renderer/features/studio/WorkflowsEditor';
 import { newLinkedCondition } from '../../src/core/studio/workflow-models';
@@ -37,13 +38,13 @@ describe('UC-25 — état du lecteur OneNote dans « Types de fichiers lus »', 
 
 describe('UC-30 — console de séance sans point à l’ordre du jour', () => {
   it('la phrase d’aide reste et la projection reste proposée quand la réunion est connue', () => {
-    const html = renderToStaticMarkup(createElement(SessionConsole, { points: [], meetingId: 'm1', children: () => null }));
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionConsole, { points: [], meetingId: 'm1', children: () => null })));
     expect(html).toContain('L’ordre du jour est vide');
     expect(html).toContain('data-public-start');
     expect(html).toContain('Projeter');
   });
   it('sans réunion connue (ancien appel), seule la phrase est affichée', () => {
-    const html = renderToStaticMarkup(createElement(SessionConsole, { points: [], children: () => null }));
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionConsole, { points: [], children: () => null })));
     expect(html).toContain('L’ordre du jour est vide');
     expect(html).not.toContain('Projeter');
   });

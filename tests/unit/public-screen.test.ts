@@ -21,6 +21,12 @@ describe('état reçu de la console', () => {
     expect(Object.keys(parsed!.minuteur).sort()).toEqual(['enMarche', 'horodatage', 'secondesDeBase']);
   });
 
+  it('garde le temps prévu du point (D-565) et refuse un temps impossible', () => {
+    const timed = (prevu: unknown) => ({ ...state(), minuteur: { ...state().minuteur, prevu } });
+    expect(parsePublicState(timed(900))!.minuteur.prevu).toBe(900);
+    for (const bad of [0, -1, 1.5, Number.NaN, '900', null]) expect(parsePublicState(timed(bad)), String(bad)).toBeNull();
+  });
+
   it('refuse les formes invalides et borne le titre', () => {
     for (const bad of [null, 'x', 3, [], {}, state({ titre: 5 as unknown as string }), { ...state(), noir: 'oui' }, { ...state(), minuteur: null }, { ...state(), minuteur: { enMarche: true, secondesDeBase: -1, horodatage: 1 } }, { ...state(), minuteur: { enMarche: true, secondesDeBase: Number.NaN, horodatage: 1 } }, { ...state(), minuteur: { enMarche: 1, secondesDeBase: 1, horodatage: 1 } }]) {
       expect(parsePublicState(bad), JSON.stringify(bad)).toBeNull();

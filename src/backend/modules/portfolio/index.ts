@@ -3,7 +3,7 @@
  * Migrations : identifiants `portfolio.NNNN_nom`. Méthodes d'API : `portfolio.*` (contrat : src/core/contracts/api/portfolio.ts).
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; la capacité est celle de la fiche de chaque personne (D-328).
  */
-import type { PortfolioApi, PortfolioDemandApi } from '../../../core/contracts/api';
+import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import {
   archiveProgram,
@@ -23,13 +23,16 @@ import {
 } from './demand';
 import { portfolioDecisions } from './decisions';
 import { exportDependenciesVsdx } from './export-vsdx';
+import { archiveGoal, listGoals, measureGoal, saveGoal } from './goals';
 import { portfolioMigrations } from './migrations';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
 import { purgePortfolioProject } from './purge-project';
+import { archiveReport, computeReport, computeReportRows, listReports, saveReport } from './reports';
 import { portfolioRoadmap } from './roadmap';
+import { archiveSelection, frozenSelection, listSelections, saveSelection } from './selections';
 import { PortfolioService } from './service';
 
-function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi) & string> {
+function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi | keyof PortfolioGoalApi | keyof PortfolioReportApi | keyof PortfolioSelectionApi) & string> {
   const svc = () => ctx.requireSession().service('portfolio', (s) => new PortfolioService(s));
   return {
     'portfolio.overview': (p) => svc().overview(p.today, p.includeClosed ?? false),
@@ -57,8 +60,23 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.saveProgram': (p) => saveProgram(ctx.requireSession(), p),
     'portfolio.archiveProgram': (p) => archiveProgram(ctx.requireSession(), p.id, p.archived),
     'portfolio.classifyProject': (p) => classifyProject(ctx.requireSession(), p),
+    // D-578 : objectifs mesurés (`goals.ts`).
+    'portfolio.goals': () => listGoals(ctx.requireSession()),
+    'portfolio.saveGoal': (p) => saveGoal(ctx.requireSession(), p),
+    'portfolio.measureGoal': (p) => measureGoal(ctx.requireSession(), p),
+    'portfolio.archiveGoal': (p) => archiveGoal(ctx.requireSession(), p.id, p.archived),
     'portfolio.arbitrations': (p) => listArbitrations(ctx.requireSession(), p?.projectId),
-    'portfolio.recordArbitration': (p) => recordArbitration(ctx.requireSession(), svc(), p),
+    'portfolio.recordArbitration': (p) => recordArbitration(ctx.requireSession(), svc(), p, p.selection ? frozenSelection(ctx.requireSession(), svc(), p.selection.id, p.selection.today) : null),
+    // D-576 : choix selon le budget (`selections.ts`).
+    'portfolio.selections': (p) => listSelections(ctx.requireSession(), svc(), p.today),
+    'portfolio.saveSelection': (p) => saveSelection(ctx.requireSession(), p),
+    'portfolio.archiveSelection': (p) => archiveSelection(ctx.requireSession(), p.id, p.archived),
+    // D-577 : rapports sur tous les projets (`reports.ts`).
+    'portfolio.reports': () => listReports(ctx.requireSession()),
+    'portfolio.runReport': (p) => computeReport(ctx.requireSession(), svc(), p),
+    'portfolio.reportRows': (p) => computeReportRows(ctx.requireSession(), svc(), p),
+    'portfolio.saveReport': (p) => saveReport(ctx.requireSession(), p),
+    'portfolio.archiveReport': (p) => archiveReport(ctx.requireSession(), p.id, p.archived),
   };
 }
 
@@ -91,5 +109,10 @@ export const portfolioModule: BackendModule = {
     portfolio_request_decisions: { kind: 'workspace' },
     portfolio_arbitrations: { kind: 'workspace' },
     portfolio_arbitration_projects: { kind: 'workspace' },
+    portfolio_selections: { kind: 'workspace' },
+    portfolio_reports: { kind: 'workspace' },
+    portfolio_goals: { kind: 'workspace' },
+    portfolio_goal_projects: { kind: 'workspace' },
+    portfolio_goal_measures: { kind: 'workspace' },
   },
 };

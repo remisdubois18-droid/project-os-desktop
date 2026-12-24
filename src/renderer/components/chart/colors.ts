@@ -15,7 +15,7 @@ export interface ChartColors {
   font: string;
 }
 
-const TONES: ChartTone[] = ['planned', 'committed', 'actual', 'envelope', 'progress'];
+const TONES: ChartTone[] = ['planned', 'committed', 'actual', 'envelope', 'progress', 'blocked', 'late'];
 
 /** `read('--chart-text')` → valeur calculée du jeton (vide si absent). */
 export function readChartColors(read: (name: string) => string): ChartColors {

@@ -18,6 +18,11 @@ export const MOTS = {
   champsDetectes: (n: number) => plural(n, 'champ à remplir détecté', 'champs à remplir détectés'),
   champsListe: 'Champs à remplir',
   placerChamps: 'Placez des champs à remplir {{nom}} dans le texte, et {{liste.colonne}} dans une ligne de tableau à répéter. Le fichier est copié dans l’Espace de travail ; l’original n’est jamais modifié.',
+  partiesSousCondition: 'Une partie peut ne paraître que dans certains cas (Word et .odt) : {{si budget}} seul sur une ligne avant, {{fin si}} seul sur une ligne après.',
+  partiesCachees: (parts: readonly { condition: string; shown: boolean }[]) => {
+    const hidden = [...new Set(parts.filter((p) => !p.shown).map((p) => `« ${p.condition} »`))];
+    return hidden.length === 0 ? null : `${plural(hidden.length, 'condition non remplie, sa partie n’est pas montrée', 'conditions non remplies, leurs parties ne sont pas montrées')} : ${hidden.join(', ')}.`;
+  },
   problemesSyntaxe: (n: number) => `${plural(n, 'problème de syntaxe signalé', 'problèmes de syntaxe signalés')} après import.`,
   importe: (name: string, n: number) => `Modèle importé : ${name} (${plural(n, 'champ à remplir détecté', 'champs à remplir détectés')})`,
   nouvelleVersionIndice: 'Les liens des champs conservés sont repris.',

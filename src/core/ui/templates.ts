@@ -36,7 +36,7 @@ interface GroupDef {
  * « Personne seule », dépliés dans « Complet »).
  */
 const QUOTIDIEN: GroupDef = { key: 'principal', label: 'Au quotidien', entries: [SHELL_KEYS.myWork, 'assistant-ia'] };
-const PROJETS: GroupDef = { key: 'projets', label: 'Projets', entries: [SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people', 'studio'] };
+const PROJETS: GroupDef = { key: 'projets', label: 'Projets', entries: [SHELL_KEYS.projects, 'requests', 'portfolio', 'reports', 'decisions', 'people', 'studio'] };
 const REUNIONS_DOCUMENTS: GroupDef = { key: 'reunions', label: 'Réunions et documents', entries: [SHELL_KEYS.meetings, 'recordings', 'documents'] };
 const REGLAGES_OUTILS = [
   'backup',
