@@ -294,7 +294,7 @@ export function ItemEditor({
   // Navigation facultative (fiche rendue seule dans les essais) : sans elle, pas de lien « Voir les éléments supprimés ».
   const nav = useContext(NavigationContext);
   // D-478 (ERG-07) : la fiche d'un élément existant s'enregistre seule, champ par champ ; la création garde son bouton « Créer ».
-  const { engine, snapshot: auto } = useItemAutosave(target.mode === 'edit' ? target.itemId : null, method.definition, onSaved);
+  const { engine, snapshot: auto } = useItemAutosave(target.mode === 'edit' ? target.itemId : null, method.definition, items, onSaved);
   const { frame, whenOf } = useFieldGestures(engine, auto.unsaved);
   const existing = useQuery(
     () =>
