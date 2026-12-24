@@ -420,6 +420,9 @@ const INTEGRATED: Record<string, string> = {
   'portfolio.0004_drop_capacities': '6b7f1e785d58e1dbaade26b934ee0ceba99b1c94b0d333a6b24093429796a8c1',
   // D-575 : demandes chiffrées et suivies (branche `version-2`).
   'portfolio.0005_demandes_chiffrees': '7659bc23aeda39547ddd7d408df9c53344908e23bd94e97e2ec3fd9ab7b291d1',
+  'portfolio.0006_choix_budget': 'b03227ecb927d952c73bf8d6628f092e881273588f56dcbb0b5f50689c0e0ad3',
+  'portfolio.0007_rapports': 'e344b3f6f2e54295bad370f5474fee08a7153d7e4fd47c330175e5989f7e9c35',
+  'portfolio.0008_programmes_objectifs': '6356cedc474a3aff39dd38ede4c1a3f4f8ed4f6235391fd5f2b77ba412da5a17',
   // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
   // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.
@@ -447,6 +450,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0023_stored_contents': 'b3679478007da1e215d28736835caec973a789ac6dad37f286d8eeecc1570568',
   'cardfiles.0002_contents': '064e7a1ed8fde2535b90ec86f59b3ab7df3be5babfaf1753f1e83ce13f0189de',
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
+  // D-565 et D-566 : plan des points de l'ordre du jour et séries ; colonnes facultatives ajoutées, aucune lecture.
+  'meetings.0014_agenda_plan': '3387c345396e4d1310d9e09b535aa37786f18f93afcdc54a2a2838b5840f4eb0',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
@@ -464,6 +469,8 @@ const INTEGRATED: Record<string, string> = {
   'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
   // Chantier `accord-envoi` : empreinte du contenu d'un envoi, sans l'heure de son aperçu ; colonnes ajoutées, aucune lecture.
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
+  // Équipe : membres, actes et invitations de ce poste (D-533).
+  'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
 };
 
 /**

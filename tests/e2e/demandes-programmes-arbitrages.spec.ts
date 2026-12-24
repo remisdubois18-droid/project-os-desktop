@@ -105,12 +105,13 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
 
   // Programmes : classement hérité, totaux, filtre de la synthèse.
   await openSection(page, 'Vue d’ensemble');
-  await vuePortefeuille(page, 'Programmes');
-  await expect(page.locator('[data-totaux="program"] [data-groupe="Relation clients"]')).toContainText('1');
+  await vuePortefeuille(page, 'Programmes et objectifs');
+  await expect(page.locator('[data-programme="Relation clients"]')).toContainText('1 projet');
+  await page.getByRole('button', { name: 'Classer les projets' }).click();
   await expect(page.getByLabel('Direction de Rendez-vous en ligne')).toHaveValue('Support');
   await page.getByLabel('Programme de Projet existant').selectOption({ label: 'Relation clients' });
-  await expect(page.locator('[data-totaux="program"] [data-groupe="Relation clients"] td').first()).toHaveText('2');
-  await page.getByRole('radio', { name: 'direction' }).check();
+  await expect(page.locator('[data-programme="Relation clients"]')).toContainText('2 projets');
+  await page.getByRole('button', { name: 'Totaux par direction' }).click();
   await expect(page.locator('[data-totaux="direction"] [data-groupe="Support"]')).toBeVisible();
   await expect(page.locator('[data-totaux="direction"] [data-groupe="Sans direction"]')).toBeVisible();
   await shot(page, 'portefeuille-programmes');

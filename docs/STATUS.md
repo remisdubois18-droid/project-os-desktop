@@ -41,7 +41,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-26 | Ouvrir avec un éditeur | vérifié (Linux) avec ouverture système simulée | `fin-b1-editeur.spec.ts`, `documents.spec.ts` |
 | UC-27 | Statut, version, recherche | vérifié (Linux) | `documents-dossier-partage.spec.ts`, `module-data.spec.ts` |
 | UC-28 | Divergence documentaire | vérifié (Linux) pour DOCX, ODT, XLSX et ODS ; présentations : limite dite à l’écran (non prises en charge) | `fin-d-divergence-formats.spec.ts` |
-| UC-29 | Préparer une réunion | vérifié (Linux) ; invitation par Outlook ou par la messagerie du projet (D-353) | `meetings.spec.ts`, `studio-2.spec.ts`, `meetings-invite.spec.ts`, `us021-invitation-smtp.spec.ts` |
+| UC-29 | Préparer une réunion | vérifié (Linux) ; invitation par Outlook ou par la messagerie du projet (D-353) | `meetings.spec.ts`, `reunions-series.spec.ts`, `studio-2.spec.ts`, `meetings-invite.spec.ts`, `us021-invitation-smtp.spec.ts` |
 | UC-30 | Tenir une réunion | vérifié (Linux) sans audio ; enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) | `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings-slide-page.spec.ts` |
 | UC-31 | Transcrire | moteur externe vérifié (Linux, serveur simulé) ; moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible ; transcription d'un tiers importée en `.vtt`, `.srt`, `.txt` ou Word Teams `.docx` (D-355, jamais essayé sur un vrai fichier Teams) | `fin-b2-transcription-externe.spec.ts`, `providers.spec.ts`, `fin-b2-transcription-locale.spec.ts`, `us041-transcription-teams-docx.spec.ts` |
 | UC-32 | Compte rendu par type | vérifié (Linux), manuel | `scr-seance-compte-rendu.spec.ts`, `meetings.spec.ts`, `studio-2.spec.ts` |
@@ -119,6 +119,9 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Restes du mode équipe retirés de l'écran, deuxième lot : gardes d'appel qui disaient toujours oui (`callIfAllowed`, `callFor`, `decisionFor`, `permissionFor`, compte épinglé) remplacées par l'appel direct, champs de contrat à valeur fixe retirés ; protections locales (projet clôturé, copie, prêt, pause) inchangées (ARCH-N02) | D-428 |
 | — | Restes du mode équipe nettoyés, troisième lot : essais d'écran sur `call` seul, commentaires qui citaient les fonctions retirées réécrits, neuf méthodes internes de rejeu retirées de l'API, colonnes de compte jamais lues retirées par migration (essai sur une base à l'ancien schéma) ; aucun changement visible | D-460 |
 | — | Demandes chiffrées et suivies (branche `version-2`) : responsable, réponse promise et son retard, coût, charge, tableau par statut, demandes proches signalées, export PDF et Excel | D-575 |
+| — | Choix selon le budget (branche `version-2`) : essais sous un budget et des jours disponibles, projets imposés ou écartés, comparaison, courbe, décision gardée comme arbitrage, export PDF et Excel | D-576 |
+| — | Rapports sur tous les projets (branche `version-2`) : trois modèles, cadres à composer, filtres reliés, lignes d’origine de chaque valeur, export PDF et Excel | D-577 |
+| — | Programmes et objectifs (branche `version-2`) : fiche d’un programme, enveloppe face aux budgets, objectifs mesurés dans le temps, calendrier de ses projets, export PDF et Excel | D-578 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
