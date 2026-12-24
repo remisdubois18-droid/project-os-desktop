@@ -37,7 +37,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await transition.getByRole('button', { name: 'Ajouter une condition sur les éléments liés' }).click();
   const condition = transition.getByRole('group', { name: 'Condition sur les éléments liés 1' });
   await condition.getByLabel('Type d’élément lié').selectOption({ label: 'Décision' });
-  await condition.getByLabel('Genre de lien').fill('depends_on');
+  await condition.getByLabel('Genre de lien').selectOption('depends_on');
   await condition.getByRole('group', { name: 'Statuts des éléments liés' }).getByLabel('À instruire').check();
   await condition.getByLabel(/^Message d’explication/).fill('{n} décision(s) liée(s) restent à instruire.');
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();

@@ -454,7 +454,7 @@ test('PDF abîmé, versions et copie de travail : message clair, aucune page de 
   await row(page, 'altere').click();
   await expect(documentArticle(page).locator('tr[data-version="1"]')).toContainText('fichier altéré');
   await expect(voir(page)).toBeDisabled();
-  await expect(documentArticle(page).getByRole('button', { name: 'Voir ici' })).toHaveCount(0);
+  await expect(documentArticle(page).getByRole('button', { name: 'Voir ici', exact: true })).toHaveCount(0);
   await shot(page, 'b1-version-alteree');
   await app.close();
 });

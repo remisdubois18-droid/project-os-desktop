@@ -108,7 +108,11 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
         </button>
       </th>
       <td>
-        <select aria-label={`Programme de ${row.name}`} value={programId ?? ''} onChange={(e) => void save({ programId: e.target.value || null })}>
+        <select aria-label={`Programme de ${row.name}`} value={programId ?? ''} onChange={(e) => {
+            // La direction en cours de frappe part d'abord : choisir un programme n'attend pas que le champ dise l'avoir quitté.
+            leave();
+            void save({ programId: e.target.value || null });
+          }}>
           <option value="">Aucun</option>
           {choices.map((p) => (
             <option key={p.id} value={p.id}>
@@ -128,7 +132,9 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
           }}
           onBlur={leave}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            if (e.key !== 'Enter') return;
+            (e.target as HTMLInputElement).blur();
+            leave();
           }}
         />
       </td>

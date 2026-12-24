@@ -411,7 +411,7 @@ export function ItemEditor({
   const exitMessage = () =>
     [
       type ? saveState(auto, type).text.replace(/([^.!?…])$/, '$1.') : '',
-      !othersGivenUp.current && otherTyping() ? 'Un autre texte commencé dans cette fiche n’est pas enregistré non plus.' : '',
+      !othersGivenUp.current && (otherTyping() || sectionDrafts().length > 0) ? 'Un autre texte commencé dans cette fiche n’est pas enregistré non plus.' : '',
       'Que souhaitez-vous faire ?',
     ]
       .filter(Boolean)
@@ -430,10 +430,11 @@ export function ItemEditor({
   const openedAt = useRef(0);
   openedAt.current ||= nextRank();
   const sectionDrafts = () => dirtyGuards().filter((g) => (g.since ?? 0) > openedAt.current);
-  /** « Enregistrer et fermer » : la fiche, puis chaque section ; la première qui refuse garde la fiche ouverte et dit pourquoi. */
+  /** « Enregistrer et fermer » : la fiche, puis chaque section ; la première qui refuse garde la fiche ouverte et dit pourquoi. Une saisie
+   * qui ne s'enregistre que par son propre bouton (commentaire) est demandée ensuite (`leaveSheet`). */
   const saveAll = async () => {
     if (!(await saveAndClose())) return false;
-    for (const g of sectionDrafts()) if (!(await g.save?.())) return false;
+    for (const g of sectionDrafts()) if (g.save && !(await g.save())) return false;
     return true;
   };
   /** Champ à corriger ou à trancher en premier. */
@@ -443,6 +444,8 @@ export function ItemEditor({
     if (key) focusField(itemControlId(key));
   };
   const closing = useRef(false);
+  /** Ferme la fiche. Une seule question : celle des textes commencés ou, à défaut, celle des sections remplies par des boutons. */
+  const leaveSheet = (left = () => sectionDrafts().length > 0) => leaveOthers(() => (!othersGivenUp.current && !leaveAnswered() && left() ? setConfirmExit(true) : onClose()));
   /** Fermeture demandée : la saisie du moment est d'abord enregistrée ; ce qui ne peut pas l'être (ou une création) ouvre le dialogue de sortie. */
   const requestClose = () => {
     if (!engine) {
@@ -454,18 +457,16 @@ export function ItemEditor({
     // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest(ITEM_FIELDS)) active.blur();
-    // Une seule question : celle des textes commencés ou, à défaut, celle des sections remplies par des boutons.
-    const leave = () => leaveOthers(() => (!othersGivenUp.current && !leaveAnswered() && sectionDrafts().length > 0 ? setConfirmExit(true) : onClose()));
     const now = engine.snapshot();
     if (!now.dirty && !now.failure) {
-      leave();
+      leaveSheet();
       return;
     }
     if (closing.current) return;
     closing.current = true;
     void engine.flush().then((ok) => {
       closing.current = false;
-      if (ok) leave();
+      if (ok) leaveSheet();
       else setConfirmExit(true);
     });
   };
@@ -751,9 +752,9 @@ export function ItemEditor({
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
 
-  /** Sections à demander avant de sortir ; « Enregistrer et fermer » seulement si tout ce qui attend sait s'enregistrer. */
+  /** Sections à demander avant de sortir ; « Enregistrer et fermer » s'il y a quelque chose que ce bouton enregistre. */
   const waiting = confirmExit ? sectionDrafts() : [];
-  const canSaveAll = (canSave || (waiting.length > 0 && !engine?.blocked())) && waiting.every((g) => g.save);
+  const canSaveAll = canSave || (!engine?.blocked() && waiting.some((g) => g.save));
 
   // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
   return (
@@ -1084,8 +1085,8 @@ export function ItemEditor({
     )}
     {confirmExit && (
       <ConfirmClose
-          // L'état de la fiche ne parle que de ses champs (« Le reste est enregistré ») : avec une section en attente, la phrase générale.
-          message={engine && waiting.length === 0 ? exitMessage() : undefined}
+        // Seule une section attend : la phrase générale. L'état de la fiche ne parle que de ses champs (« Le reste est enregistré »).
+        message={engine && (engine.blocked() || waiting.length === 0) ? exitMessage() : undefined}
         onContinue={() => {
           setConfirmExit(false);
           othersGivenUp.current = false;
@@ -1104,7 +1105,8 @@ export function ItemEditor({
                   // Échec : la fenêtre de sortie se ferme, la fiche montre l'erreur.
                   if (!engine && ok) return onClose();
                   setConfirmExit(false);
-                  if (ok) leaveOthers(onClose);
+                  // Ce qui sait s'enregistrer vient de l'être.
+                  if (ok) leaveSheet(() => sectionDrafts().some((g) => !g.save));
                   else othersGivenUp.current = false;
                 })
             : undefined

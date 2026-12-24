@@ -35,7 +35,9 @@ export function useRunner(options: RunnerOptions = {}): Runner {
     async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string), onError?: (e: ApiError) => void): Promise<T | undefined> => {
       if (latest.current.once && running.current > 0) return undefined;
       // Un bouton désactivé pendant le geste perd le focus : il le retrouve à la fin, si la personne n'est pas allée ailleurs.
-      const origin = focusOrigin();
+      // Un champ quitté avant le geste (Entrée, puis envoi) n'est pas repris : son prochain départ enverrait de nouveau.
+      const last = focusOrigin();
+      const origin = last !== null && document.activeElement === last ? last : null;
       running.current += 1;
       setBusy(true);
       setError(null);
