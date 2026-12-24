@@ -69,7 +69,11 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
   // Dernier classement demandé : le programme et la direction partent ensemble, deux gestes rapprochés ne s'effacent pas l'un l'autre.
   const wanted = useRef({ programId, direction: row.direction });
   const sending = useRef<{ count: number; last: Promise<unknown> }>({ count: 0, last: Promise.resolve() });
-  if (sending.current.count === 0) wanted.current = { programId, direction: row.direction };
+  // Suivi de la ligne relue, seulement quand elle change : entre la fin d'un envoi et sa relecture, elle montre encore l'ancien classement.
+  const read = useRef(wanted.current);
+  if (sending.current.count === 0 && (read.current.programId !== programId || read.current.direction !== row.direction)) {
+    read.current = wanted.current = { programId, direction: row.direction };
+  }
   // Saisie en cours : enregistrée en quittant le champ, gardée si l'application se ferme avant ; sinon, la direction enregistrée.
   const [typed, setTyped] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
@@ -108,7 +112,11 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
         </button>
       </th>
       <td>
-        <select aria-label={`Programme de ${row.name}`} value={programId ?? ''} onChange={(e) => void save({ programId: e.target.value || null })}>
+        <select aria-label={`Programme de ${row.name}`} value={programId ?? ''} onChange={(e) => {
+            // La direction en cours de frappe part d'abord : choisir un programme n'attend pas que le champ dise l'avoir quitté.
+            leave();
+            void save({ programId: e.target.value || null });
+          }}>
           <option value="">Aucun</option>
           {choices.map((p) => (
             <option key={p.id} value={p.id}>
@@ -128,7 +136,9 @@ function ClassifyRow({ row, programs, run }: { row: PortfolioProjectRow; program
           }}
           onBlur={leave}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            if (e.key !== 'Enter') return;
+            (e.target as HTMLInputElement).blur();
+            leave();
           }}
         />
       </td>
