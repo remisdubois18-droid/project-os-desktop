@@ -29,6 +29,16 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Calendrier : une tâche de plusieurs jours est une barre, du début à la fin. Les jours fériés portent leur nom, les absences
   se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne.
 - Échange avec Microsoft Project : les contraintes de date et les dates limites partent et reviennent avec le planning.
+- Agenda dans les deux sens : un projet et un agenda (Nextcloud, Outlook, Google…) s’échangent leurs dates. Vous voyez chaque
+  changement avant de l’accepter, et vous tranchez quand les deux côtés ont changé. Outlook demande l’accord du service informatique.
+- Nouveaux outils à relier : Jira Data Center, Azure DevOps en ligne, Asana et Todoist. GLPI 11 se relie aussi par sa page de
+  connexion, sans clé à recopier. Ces liaisons sont essayées seulement sur des serveurs simulés.
+- Canaux de discussion : envoyez un point d’avancement, un compte rendu ou une tâche dans Teams, Slack, Mattermost,
+  Rocket.Chat, Google Chat ou Discord. Le message est montré, puis part avec votre accord.
+- Messagerie du projet : connexion par un compte Google ou Microsoft, choix du dossier lu, pièces jointes reçues à ajouter
+  aux documents, réponses des invités et annulation d’une invitation.
+- Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
+  l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
@@ -703,6 +713,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
+- Google Agenda, Google Drive et dossiers Nextcloud se relient depuis « Connecteurs ». Proposez des réunions à un projet, déposez un document
+  après un aperçu, reprenez un fichier. Votre organisation doit d’abord déclarer l’application chez Google. Essayé seulement sur des serveurs simulés.
 - Portefeuille, « Choix selon le budget » : donnez un budget, l’application montre quels projets et quelles demandes retenir.
   Vous pouvez en imposer ou en écarter, comparer plusieurs essais, puis garder la décision avec ses chiffres.
 - Portefeuille, nouvelle rubrique « Rapports » : tous vos projets en une page. Cliquez une barre pour filtrer, un nombre pour voir

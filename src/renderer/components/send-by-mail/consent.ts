@@ -26,8 +26,10 @@ export interface SmtpInput {
   minutes?: { version: number; format: 'docx' | 'html' };
   /** US-021 (D-353) : invitation iCalendar portée par le message (messagerie du projet seulement), jamais avec `minutes`. */
   invitation?: { start: string; end: string; timeZone: string; location?: string };
+  /** D-588 : annulation de l'invitation de la réunion `meetingId` pour ces destinataires, jamais avec `invitation` ni `minutes`. */
+  cancelInvitation?: true;
 }
-export interface OutlookInput extends Omit<SmtpInput, 'invitation'> {
+export interface OutlookInput extends Omit<SmtpInput, 'invitation' | 'cancelInvitation'> {
   projectId: string;
 }
 /** Ce qui sera envoyé, par la voie choisie. */

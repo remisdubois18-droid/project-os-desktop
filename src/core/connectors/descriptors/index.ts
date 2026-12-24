@@ -4,7 +4,7 @@
  * `descriptors/<id>.ts` par descripteur), une tranche à la fois. Un descripteur n'est offert que si une entrée **activable** du catalogue porte son identifiant
  * et sa version (`descriptor-source.ts` côté service, `source-choice.ts` côté écran).
  */
-export const PROVIDED_DESCRIPTORS: readonly RestSourceDescriptor[] = [REDMINE_DESCRIPTOR, GITLAB_DESCRIPTOR, OPENPROJECT_DESCRIPTOR, AZURE_DEVOPS_SERVER_DESCRIPTOR, JIRA_DESCRIPTOR, JIRA_JQL_DESCRIPTOR, TRELLO_CARDS_DESCRIPTOR, TRELLO_LISTS_DESCRIPTOR, TRELLO_BOARDS_DESCRIPTOR, GITHUB_DESCRIPTOR, GLPI_DESCRIPTOR];
+export const PROVIDED_DESCRIPTORS: readonly RestSourceDescriptor[] = [REDMINE_DESCRIPTOR, GITLAB_DESCRIPTOR, OPENPROJECT_DESCRIPTOR, AZURE_DEVOPS_SERVER_DESCRIPTOR, JIRA_DESCRIPTOR, JIRA_JQL_DESCRIPTOR, TRELLO_CARDS_DESCRIPTOR, TRELLO_LISTS_DESCRIPTOR, TRELLO_BOARDS_DESCRIPTOR, GITHUB_DESCRIPTOR, GLPI_DESCRIPTOR, GLPI_LOGIN_DESCRIPTOR, JIRA_DATA_CENTER_DESCRIPTOR, AZURE_DEVOPS_SERVICES_DESCRIPTOR, ASANA_DESCRIPTOR, TODOIST_DESCRIPTOR];
 
 import type { RestSourceDescriptor } from '../descriptor';
 import { REDMINE_DESCRIPTOR } from './redmine';
@@ -17,4 +17,8 @@ import { TRELLO_CARDS_DESCRIPTOR } from './trello-cards';
 import { TRELLO_LISTS_DESCRIPTOR } from './trello-lists';
 import { TRELLO_BOARDS_DESCRIPTOR } from './trello-boards';
 import { GITHUB_DESCRIPTOR } from './github';
-import { GLPI_DESCRIPTOR } from './glpi';
+import { GLPI_DESCRIPTOR, GLPI_LOGIN_DESCRIPTOR } from './glpi';
+import { JIRA_DATA_CENTER_DESCRIPTOR } from './jira-data-center';
+import { AZURE_DEVOPS_SERVICES_DESCRIPTOR } from './azure-devops-services';
+import { ASANA_DESCRIPTOR } from './asana';
+import { TODOIST_DESCRIPTOR } from './todoist';

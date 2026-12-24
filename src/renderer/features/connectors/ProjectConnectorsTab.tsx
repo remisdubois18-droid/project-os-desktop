@@ -9,6 +9,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
+import { AgendaPanel } from './agenda/AgendaPanel';
 import { StateCell } from './ConnectorsPage';
 import { SYNC_KIND_LABELS } from './labels';
 import { SyncHistory } from './SyncHistory';
@@ -23,15 +24,20 @@ export function ProjectConnectorsTab({ ctx }: { ctx: ProjectContext }) {
     (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync'),
   );
   const [open, setOpen] = useState<{ id: string; view: 'sync' | 'history' } | null>(null);
+  const [linking, setLinking] = useState(false);
   if (list.loading && !list.data) return <Spinner />;
   return (
     <div className="connectors connectors-tab">
       <ErrorBanner error={list.error} />
       <div className="connectors-head">
         <p className="muted">Connexions de ce projet à des fichiers d’échange ou d’agenda. Chaque synchronisation est analysée, puis confirmée.</p>
-        <Button onClick={() => nav.navigate({ kind: 'section', key: 'connectors' })}>Gérer les connexions</Button>
+        <div className="connectors-actions">
+          <Button onClick={() => setLinking(true)}>Relier un agenda</Button>
+          <Button onClick={() => nav.navigate({ kind: 'section', key: 'connectors' })}>Gérer les connexions</Button>
+        </div>
       </div>
-      {list.data?.length === 0 && <EmptyState title="Aucune connexion pour ce projet" />}
+      <AgendaPanel projectId={projectId} creating={linking} onCreatingChange={setLinking} />
+      {list.data?.length === 0 && <EmptyState title="Aucun fichier d’échange pour ce projet" />}
       <ul className="connectors-history" aria-label="Connexions du projet">
         {list.data?.map((c) => (
           <li key={c.id} data-connection={c.label}>

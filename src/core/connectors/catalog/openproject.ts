@@ -8,7 +8,7 @@ export const openprojectEntries: readonly ConnectorCatalogDescriptor[] = [
     family: 'Gestion de projet',
     standard: 'API REST v3 d’OpenProject (JSON HAL), clé d’API',
     transport: 'network',
-    capabilities: ['lots de travaux → tâches, statuts (lecture seule : rien n’est renvoyé à OpenProject)', 'clé d’API dans le coffre du poste (identifiant « apikey »)', 'adresse de l’instance saisie par le client', 'authentification Basic de l’API à autoriser par l’administrateur de l’instance'],
+    capabilities: ['lots de travaux → tâches, statuts', 'renvoi des changements vers OpenProject, seulement si vous l’activez, après votre accord', 'clé d’API dans le coffre du poste (identifiant « apikey »)', 'adresse de l’instance saisie par le client', 'authentification Basic de l’API à autoriser par l’administrateur de l’instance'],
     status: 'simulated',
     evidence: 'tests/integration/connectors-openproject.test.ts',
     descriptor: { id: 'openproject-work-packages', version: 1 },

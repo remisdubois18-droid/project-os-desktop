@@ -47,7 +47,7 @@ test('parcours GitHub Enterprise Server de bout en bout (UC-39)', async () => {
     await page.getByLabel('Depuis un outil').click();
     await page.getByLabel('Connecteur', { exact: true }).selectOption({ label: 'GitHub : tickets d’un dépôt' });
     await expect(page.getByText('Depuis un outil : GitHub : tickets d’un dépôt')).toBeVisible();
-    await expect(page.getByText('Lecture seule : rien n’est jamais écrit dans l’outil.')).toBeVisible();
+    await expect(page.getByText('La lecture n’écrit jamais rien dans l’outil.')).toBeVisible();
     // L'aide de l'adresse vient du descripteur : racine de l'API, « /api/v3 » pour Enterprise Server.
     await expect(page.getByText(/https:\/\/votre-instance\/api\/v3 pour GitHub Enterprise Server/)).toBeVisible();
     const owner = page.getByLabel('Propriétaire du dépôt (compte ou organisation)');

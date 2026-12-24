@@ -136,12 +136,13 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['file-spreadsheet', TESTED_FILE],
       ['file-calendar', TESTED_FILE],
       ['webdav', TESTED_NETWORK],
+      ['webdav-documents', TESTED_NETWORK],
       ['caldav', TESTED_NETWORK],
       ['imap-smtp', TESTED_NETWORK],
       ['carddav', 'conçu'],
       ['ldap', 'conçu'],
       ['microsoft-graph', TESTED_NETWORK],
-      ['google', 'conçu'],
+      ['google', TESTED_NETWORK],
       ['jira', TESTED_NETWORK],
       ['jira-jql', TESTED_NETWORK],
       ['trello', TESTED_NETWORK],
@@ -153,8 +154,11 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['confluence-notion', 'conçu'],
       ['redmine', TESTED_NETWORK],
       ['glpi', TESTED_NETWORK],
+      ['glpi-connexion', TESTED_NETWORK],
       ['openproject', TESTED_NETWORK],
       ['azure-devops-server', TESTED_NETWORK],
+      ...['jira-data-center', 'azure-devops-services', 'asana', 'todoist'].map((t) => [t, TESTED_NETWORK]),
+      ...['teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord'].map((t) => [`canal-${t}`, TESTED_NETWORK]),
     ]);
     expect(OFFICE_FILE_ENTRIES).toEqual(['file-spreadsheet', 'webdav']);
   });

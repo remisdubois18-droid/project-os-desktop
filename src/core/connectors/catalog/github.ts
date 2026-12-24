@@ -15,7 +15,7 @@ export const githubEntries: readonly ConnectorCatalogDescriptor[] = [
     alsoFamilies: ['Gestion de projet'],
     standard: 'API REST de GitHub (JSON), jeton d’accès',
     transport: 'network',
-    capabilities: ['tickets d’un dépôt → tâches, états (lecture seule : rien n’est renvoyé à GitHub)', 'demandes de fusion écartées', 'jeton d’accès dans le coffre du poste', 'github.com ou GitHub Enterprise Server (racine de l’API saisie par le client)'],
+    capabilities: ['tickets d’un dépôt → tâches, états', 'renvoi des changements vers GitHub, seulement si vous l’activez, après votre accord', 'demandes de fusion écartées', 'jeton d’accès dans le coffre du poste', 'github.com ou GitHub Enterprise Server (racine de l’API saisie par le client)'],
     status: 'simulated',
     evidence: 'tests/integration/connectors-github.test.ts',
     descriptor: { id: 'github-repo-issues', version: 1 },
