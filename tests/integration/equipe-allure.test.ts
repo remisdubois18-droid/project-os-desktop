@@ -57,7 +57,7 @@ it('bases tirées au hasard : ce qui est écrit ici et ce qui reste à envoyer, 
   const [moi, autre] = [newId(), newId()];
   // Le journal, sans clés ni membres : tout projet se lit, ou s'est fermé.
   const livre = Object.assign(Object.create(TeamBook.prototype) as { own(): Record<string, { made: number }>; unsent(): number }, {
-    s: { db }, foreign: new Map(), members: { membership: { state: () => null } }, deviceId: () => moi, isRenewing: () => false, roleIn: () => 'read', ownDigest: () => null,
+    s: { db }, foreign: new Map(), members: { membership: { state: () => null, self: () => ({ device_id: moi }) } }, deviceId: () => moi, isRenewing: () => false, roleIn: () => 'read', ownDigest: () => null,
   });
   const seen = db.run("INSERT INTO team_seens (seen) VALUES ('{}')").lastInsertRowid;
   const lot = (scope: string, de: string, seq: number, ferme: boolean): unknown =>
