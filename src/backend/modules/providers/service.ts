@@ -18,8 +18,10 @@ import { defaultLimits, endpointSettings, testMaxTokens } from '../../../core/pr
 import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
-import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, TRANSCRIPTION_MAX_UPLOAD_BYTES, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
+import { meetingDate } from '../../../core/meetings/preparation';
+import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, meetingReference, MEETING_DATE_SENT, consentKinds, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, TRANSCRIPTION_MAX_UPLOAD_BYTES, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -877,16 +879,15 @@ export class ProviderService {
     const assistant = this.assistant(p.assistant);
     if (!type) throw new PosError('VALIDATION', `Le type « ${p.targetTypeKey} » n’existe pas dans la méthode du projet.`);
     if (!type.traits.includes(assistant.targetTrait)) throw new PosError('VALIDATION', `Le type « ${type.label} » n’est pas un type d’action : choisissez un type d’action.`);
-    if (p.sourceItemId) {
-      const source = this.s.items.get(p.sourceItemId);
-      if (source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
-    }
+    const source = p.sourceItemId ? this.s.items.get(p.sourceItemId) : null;
+    if (source && source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
     // Accord par assistant et par genre (D6, T3) : avant toute lecture du coffre et tout réseau. À l'envoi, la source est
     // connue (transcription avec `recordingGuard`, texte sinon) ; à l'aperçu, ses genres non couverts sont rendus.
     const consent = parseJson<StoredConsent | null>(r.consent ?? 'null', null);
     const task = RUN_TASKS[p.assistant];
     if (moment === 'run') checkConsent(consent, { assistant: p.assistant, task, source: p.recordingGuard ? 'transcription' : 'text' });
     const { gaps } = checkPreviewConsent(consent, { assistant: p.assistant, task });
+    const reference = meetingReference({ today: toIsoDate(new Date(this.s.clockNow())), meetingDate: source && findType(def, source.typeKey)?.traits.includes('meeting') ? meetingDate(def, source) : null, covered: consentKinds(consent).includes('meeting.date') });
     // « store: false » (IA-ANON, étape 2 ; effet non vérifié, voir `retention.ts`) : seulement en ligne, pour le seul service OpenAI.
     const settings = endpointSettings(d, { url: endpoint.url!, model, apiVersion: o.apiVersion, sendsOutside });
     let secret: string | null = null;
@@ -897,7 +898,7 @@ export class ProviderService {
     const parts = splitForAssistant(masked ? masked.text : p.text.trim());
     let specs;
     try {
-      specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? defaultLimits(d).maxTokens)));
+      specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? defaultLimits(d).maxTokens, reference.line)));
     } catch (e) {
       throw new PosError('VALIDATION', errorMessages(e).join(' '));
     }
@@ -910,7 +911,7 @@ export class ProviderService {
       assistant,
       target: { key: type.key, label: type.label },
       // Mentions d'IA-ANON (étiquettes posées, paramètre transmis sur la conservation) : seulement pour une connexion hors du poste.
-      dataSent: [...assistant.dataSent, ...(masked ? masked.notices : []), ...[retentionNotice(body, sendsOutside)].filter((n): n is string => n !== null)],
+      dataSent: [...assistant.dataSent.flatMap((x) => (x === MEETING_DATE_SENT ? reference.sent : [x])), ...(masked ? masked.notices : []), ...[retentionNotice(body, sendsOutside)].filter((n): n is string => n !== null)],
       request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
       requests: specs.map((x) => ({ method: x.method, url: x.url, headers: redactHeaders(x.headers), body: x.body ?? '' })),
       size: bodies.reduce((n, b) => n + b.length, 0),

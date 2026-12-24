@@ -309,7 +309,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                   ))}
               </select>
             </FormField>
-            <FormField label="Compte rendu (texte envoyé)" htmlFor={`${uid}-text`} hint="Seul ce texte et des consignes fixes sont envoyés ; aucune autre donnée du projet.">
+            <FormField label="Compte rendu (texte envoyé)" htmlFor={`${uid}-text`} hint="Sont envoyés : ce texte, la date de la réunion choisie (sinon celle du jour) et des consignes fixes. Aucune autre donnée du projet.">
               <textarea
                 id={`${uid}-text`}
                 rows={6}
