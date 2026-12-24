@@ -263,6 +263,13 @@ describe('phrases d’une proposition (assistant-17, assistant-24, assistant-25,
     await settle();
     expect(client.calls.at(-1)).toEqual({ method: 'proposals.reject', params: { id: 'x', note: 'Rejetée depuis l’écran de la réunion' } });
   });
+
+  it('rejet depuis l’onglet : la note nomme l’onglet « Assistant IA » (G-assistant-11)', async () => {
+    const view = await playing(ProposalCard, { p: proposal({}), ctx: ctx(), onDone: noop });
+    (elements(view()).find((e) => 'onReject' in e.props)!.props as unknown as { onReject: () => void }).onReject();
+    await settle();
+    expect(client.calls.at(-1)).toEqual({ method: 'proposals.reject', params: { id: 'x', note: 'Rejetée depuis l’onglet « Assistant IA »' } });
+  });
 });
 
 describe('« Envois » (assistant-9)', () => {
