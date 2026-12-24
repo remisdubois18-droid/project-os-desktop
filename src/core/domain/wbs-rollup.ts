@@ -22,12 +22,12 @@
  *   pondérée **par parent** (`byId`) garde la règle BAO-2 (feuilles chargées seulement) : elle n'est pas changée ici.
  */
 import type { Item } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
+import type { MethodDefinition, ViewDef } from '../contracts/method';
 import { resolveFinanceConfig } from '../finance/config';
 import { plannedLoad } from '../timesheets/summary';
 import { stateCategory } from './method-model';
 import { planningSpan } from './workday-spans';
-import type { WbsNode } from './wbs-tree';
+import { buildWbsTree, type WbsNode } from './wbs-tree';
 
 export const WBS_NO_LOAD_TEXT = 'La méthode ne suit pas la charge : pas de cumul de charge.';
 
@@ -198,4 +198,36 @@ export function computeWbsRollups(def: MethodDefinition, roots: readonly ItemNod
     unloaded: top.reduce((s, p) => s + p.share.unloaded, 0),
   };
   return { byId, project, loadUnit: workload?.unit ?? null, loadNote: workload ? null : WBS_NO_LOAD_TEXT };
+}
+
+/** Période montrée des éléments d'un Planning (D-557). */
+export interface ShownSpans {
+  /** Du premier au dernier jour montré, compris ; `null` : sans date. */
+  of: (item: Item) => { start: string; end: string } | null;
+  /** Dates tirées des sous-éléments ; `null` : aucun n'est daté, l'élément garde ses dates propres. */
+  rolled: (item: Item) => { start: string; end: string } | null;
+  /** Éléments qui ont des sous-éléments : leur barre suit les leurs, elle ne se déplace pas. */
+  parentIds: ReadonlySet<string>;
+}
+
+/**
+ * Règle unique de la période montrée, celle du Gantt : un parent va du début le plus tôt à la fin la plus tardive de ses sous-éléments ; sans
+ * sous-élément daté, et pour tout autre élément, ses dates propres (`planningSpan`). L'arbre est fait des types du Planning (`typeKeys`) ; un
+ * élément d'un autre type garde ses dates propres. `items` : tous les éléments du projet, jamais ceux que le filtre retient (cacher un
+ * sous-élément ne change pas les dates de son parent). Un seul calcul pour toute la liste : à mémoriser par l'écran.
+ */
+export function shownSpans(def: MethodDefinition, items: readonly Item[], typeKeys: readonly string[]): ShownSpans {
+  const tree = buildWbsTree(items.filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey)));
+  const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
+  const rollups = parentIds.size > 0 ? computeWbsRollups(def, tree.roots).byId : null;
+  const rolled: ShownSpans['rolled'] = (item) => {
+    const dates = rollups?.get(item.id)?.dates;
+    return dates ? { start: dates.start, end: dates.end } : null;
+  };
+  return { parentIds, rolled, of: (item) => rolled(item) ?? planningSpan(def, item) };
+}
+
+/** Types de l'arbre qui donne ses dates à une vue : le Planning a les siens, une autre vue suit le premier Planning de la méthode. */
+export function spanTypeKeys(def: MethodDefinition, view: ViewDef): readonly string[] {
+  return (view.kind === 'timeline' ? view : (def.views.find((v) => v.kind === 'timeline') ?? view)).typeKeys;
 }

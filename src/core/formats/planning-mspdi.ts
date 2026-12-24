@@ -1,8 +1,9 @@
 /**
  * Planning d'un projet → XML de projet de Microsoft Project (MSPDI ; D-337, suite de D-323, D-329 et D-333 ; UC-16, UC-19, UC-21) : noyau pur, sans
  * base ni horloge. Construit le modèle écrit par `mspdiXml` à partir de ce que montre le Gantt : mêmes éléments (types de la vue), même arbre
- * (`buildWbsTree`, barre d'un parent calculée par `computeWbsRollups`), mêmes dates (`planningSpan`), mêmes dépendances (`depends_on` d'un même projet,
- * type et décalage), avancement réel saisi (D-333) et, si une référence est choisie, ses dates (`referenceSpans`, D-329) en référence n° 0.
+ * (`buildWbsTree`, barre d'un parent calculée par `computeWbsRollups`), mêmes dates (`exportedPeriod`), mêmes dépendances (`depends_on` d'un même projet,
+ * type et décalage), même avancement (D-333 ; une tâche terminée est à 100 %, `exportedProgress`) et, si une référence est choisie, ses dates
+ * (`referenceSpans`, D-329) en référence n° 0.
  *
  * Choix (réversibles) :
  * - une tâche feuille non commencée porte une contrainte « Ne pas commencer avant » sa date écrite : Microsoft Project replanifie à l'ouverture, la
@@ -11,6 +12,7 @@
  * - durée en jours de travail du calendrier de l'équipe, comptée en jours de 8 h (calendrier « Standard » de Microsoft Project) ; sans calendrier lu,
  *   aucune durée (Microsoft Project la déduit du début et de la fin) ;
  * - tâche annulée : écrite inactive (`Active` 0) ; un parent n'a ni pourcentage ni réel propres (Microsoft Project les calcule) ;
+ * - référence et identifiant de l'élément : champs texte personnalisés, pour le retrouver au retour (D-559, `imports/planning-return.ts`) ;
  * - ressource : la personne en charge (rôle « responsable ») ; le numéro hiérarchique est recalculé dans l'ordre du Gantt.
  * Non écrit : calendriers des personnes, charge, coûts, liens vers un autre projet (comptés), notes.
  */
@@ -22,11 +24,11 @@ import type { ReferenceSpan } from '../domain/reference-spans';
 import { schedulingOf } from '../domain/task-constraint';
 import { computeWbsRollups } from '../domain/wbs-rollup';
 import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
-import { planningSpan } from '../domain/workday-spans';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import { DEPENDENCY_KIND } from '../portfolio/dependencies';
 import { assigneeOf } from '../reminders/work';
 import type { MspdiResource } from '../imports/mspdi';
+import { exportedPeriod, exportedProgress } from '../imports/planning-return';
 import type { MspdiWriteTask } from './mspdi-writer';
 
 export interface PlanningExportInput {
@@ -40,6 +42,8 @@ export interface PlanningExportInput {
   calendar: WorkCalendar | null;
   /** Dates de la référence choisie par élément (`referenceSpans`) ; `null` : aucune référence écrite. */
   reference: ReadonlyMap<string, ReferenceSpan> | null;
+  /** Jour du poste : aucune date réelle écrite n'est après lui. */
+  today: string;
 }
 
 export interface PlanningExport {
@@ -74,7 +78,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     for (const n of [...nodes].sort((x, y) => byRef(x.item, y.item))) {
       const hasKids = n.children.length > 0;
       const computed = hasKids ? roll.byId.get(n.item.id)?.dates : undefined;
-      const span = computed ? { start: computed.start, end: computed.end } : planningSpan(a.def, n.item);
+      const span = computed ? { start: computed.start, end: computed.end } : exportedPeriod(a.def, n.item, hasKids);
       if (!span) {
         // Sans période (ni propre ni calculée) : non écrit ; ses sous-éléments datés restent au niveau du parent écrit le plus proche (comme le Gantt).
         unplanned += 1;
@@ -84,7 +88,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       k += 1;
       const outline = prefix ? `${prefix}.${k}` : String(k);
       const milestone = !hasKids && isMilestoneType(a.def, n.item.typeKey);
-      rows.push({ item: n.item, level, outline, start: milestone ? span.end : span.start, end: span.end, summary: hasKids, milestone });
+      rows.push({ item: n.item, level, outline, start: span.start, end: span.end, summary: hasKids, milestone });
       if (hasKids) walk(n.children, level + 1, outline);
     }
   };
@@ -136,11 +140,14 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     const ref = a.reference?.get(item.id);
     const span = ref && ref !== 'absent' ? ref : null;
     if (span) withReference += 1;
-    const actualStart = r.summary ? null : (item.actualStart ?? null);
+    const progress = r.summary ? null : exportedProgress(a.def, item, { start: r.start, end: r.end }, a.today);
+    // Sans contrainte ni début réel, la tâche est tenue à sa date (« Ne pas commencer avant ») : c'est noté, pour ne pas la reprendre au retour.
+    const held = r.summary || progress?.actualStart ? null : r.start;
     return {
       uid: String(i + 1),
       id: String(i + 1),
       name: item.title || item.ref,
+      origin: { ref: item.ref, id: item.id, ...(progress?.filled ? { filledActuals: progress.filled } : {}), ...(held && !item.constraintType ? { heldStart: held } : {}) },
       outlineLevel: r.level,
       outlineNumber: r.outline,
       wbs: r.outline,
@@ -149,16 +156,16 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       durationHours,
       milestone: r.milestone,
       summary: r.summary,
-      percentComplete: r.summary ? null : (item.percentComplete ?? 0),
+      percentComplete: progress?.percentComplete ?? null,
       notes: '',
       predecessors: preds.get(item.id) ?? [],
       resourceNames: assignee ? [assignee] : [],
-      actualStart,
-      actualFinish: r.summary ? null : (item.actualEnd ?? null),
+      actualStart: progress?.actualStart ?? null,
+      actualFinish: progress?.actualEnd ?? null,
       baselineStart: span ? (r.milestone ? span.end : span.start) : null,
       baselineFinish: span ? span.end : null,
       baselineDurationHours: span ? hoursOf(span.start, span.end) : null,
-      constraintStart: r.summary || actualStart ? null : r.start,
+      constraintStart: held,
       ...(item.constraintType || item.deadline ? { scheduling: r.summary ? { constraint: null, deadline: item.deadline ?? null } : schedulingOf(item) } : {}),
       ...(cancelled ? { inactive: true } : {}),
     };

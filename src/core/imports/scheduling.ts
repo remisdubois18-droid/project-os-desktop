@@ -32,8 +32,11 @@ export function schedulingText(s: TaskScheduling): string {
 
 type Row = ImportRowPreview & { scheduling?: TaskScheduling; parentIndex?: number };
 
-/** Pose `scheduling` sur chaque ligne qui change quelque chose. Une case vide du fichier n'efface jamais ce qui est déjà saisi. */
-export function assignScheduling(rows: Row[], table: CsvTable, current: (itemId: string) => Item | undefined, hasChildren: (itemId: string) => boolean): void {
+/**
+ * Pose `scheduling` sur chaque ligne qui change quelque chose. Une case vide du fichier n'efface jamais ce qui est déjà saisi. `heldAt(i)` : début que notre
+ * export a posé en « Ne pas commencer avant » sur cette ligne ; une tâche repoussée dans Microsoft Project garde cette contrainte, que personne n'a choisie.
+ */
+export function assignScheduling(rows: Row[], table: CsvTable, current: (itemId: string) => Item | undefined, hasChildren: (itemId: string) => boolean, heldAt: (index: number) => string | null): void {
   const read = table.planningScheduling;
   if (!read) return;
   const parents = new Set(rows.flatMap((r) => (r.parentIndex === undefined ? [] : [r.parentIndex])));
@@ -46,7 +49,8 @@ export function assignScheduling(rows: Row[], table: CsvTable, current: (itemId:
     const before = schedulingOf(item ?? {});
     // Une tâche parente suit ses sous-tâches : elle garde une date limite, jamais une contrainte.
     const parent = parents.has(i) || (matched !== undefined && hasChildren(matched));
-    const after: TaskScheduling = { constraint: parent ? before.constraint : (found.constraint ?? before.constraint), deadline: found.deadline ?? before.deadline };
+    const held = before.constraint === null && found.constraint?.type === 'snet' && found.constraint.date === heldAt(i);
+    const after: TaskScheduling = { constraint: parent || held ? before.constraint : (found.constraint ?? before.constraint), deadline: found.deadline ?? before.deadline };
     if (JSON.stringify(after) === JSON.stringify(before)) return;
     const verdict = checkScheduling(after);
     if (!verdict.ok) {

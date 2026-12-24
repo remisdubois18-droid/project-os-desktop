@@ -11,12 +11,13 @@
  * - ses successeurs suivent la règle de GANTT-LIENS : `planSuccessorShift` (`core/domain/successor-shift.ts`), importé tel quel, **appelé en boucle**
  *   sur chaque élément concerné repoussé (le plan ne prend qu'une tâche bougée) ; un élément atteint plusieurs fois prend **le plus grand
  *   repoussement** (chaque plan respecte ses liens et un écart de lien croît avec le repoussement du successeur : le plus grand les respecte tous) ;
- *   aucun second calcul de décalage (CH-12) : le décalage d'un élément concerné est `shifted` (`successor-shift.ts`, sur `shiftWorkdays`) ;
+ *   aucun second calcul de décalage (CH-12) : le décalage d'un élément concerné est `shifted` (`link-timing.ts`) ;
  * - **borne de `SHIFT_MAX` (200) éléments repoussés sur le total du report** : au-delà, aucun plan, rien n'est écrit ;
  * - dépendances en boucle : refus (règle de GANTT-LIENS) ; jours de l'équipe non lus : aucun repoussement ;
  * - les jalons d'étape (`phases.overview`) ne sont pas des éléments : jamais déplacés (question 3 au propriétaire).
  */
-import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
+import { shifted } from '../domain/link-timing';
+import { planSuccessorShift, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { FieldValue } from '../contracts/entities';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import type { ChangeStatus, ImpactValue } from './impacts';
@@ -35,6 +36,8 @@ export interface ReportInput {
   tasks: readonly ShiftTask[];
   /** Dépendances (`depends_on`) du projet, comme le Gantt les passe au plan. */
   links: readonly ShiftLink[];
+  /** Parents et leurs sous-éléments (`shiftTree`) : leur barre suit les éléments repoussés. */
+  bars?: ReadonlyMap<string, readonly string[]>;
   /** Jours de l'équipe ; `null` : non lus, aucun repoussement. */
   calendar: WorkCalendar | null;
   projectItemIds?: ReadonlySet<string>;
@@ -55,8 +58,11 @@ export interface ReportStep {
 
 export type ReportRefusal = 'not_approved' | 'unset' | 'unrated' | 'zero' | 'negative' | 'not_integer' | 'no_affected';
 
+/** `absent` : élément concerné qui n'est plus dans le projet (un lien « concerne » n'en sort jamais) : supprimé, ou hors de la copie tenue sur ce poste. */
+export type ReportKeptReason = KeptReason | 'absent';
+
 export type ReportPlan =
-  | { status: 'ok'; days: number; steps: ReportStep[]; kept: { id: string; reason: KeptReason }[] }
+  | { status: 'ok'; days: number; steps: ReportStep[]; kept: { id: string; reason: ReportKeptReason }[] }
   | { status: ReportRefusal }
   | { status: 'no_calendar' }
   | { status: 'cycle'; ids: string[] }
@@ -76,7 +82,7 @@ export function reportDays(approved: boolean, delay: ImpactValue): { ok: true; d
 
 /**
  * Dates d'un élément concerné repoussé de `n` jours de travail de `cal` (jalon : d'un bloc, à sa date) ; `null` hors de 2000 à 2999. Le décalage est
- * `shifted` de GANTT-LIENS (`successor-shift.ts`, aide commune, CH-12, BAO-15 demande 5) ; seule la remise en ordre de deux dates inversées est ici.
+ * `shifted` (`link-timing.ts`, aide commune, CH-12, BAO-15 demande 5) ; seule la remise en ordre de deux dates inversées est ici.
  */
 function pushed(cal: WorkCalendar, t: ShiftTask & { start: string; end: string }, n: number): { start: string; end: string } | null {
   const [s, e] = t.start <= t.end ? [t.start, t.end] : [t.end, t.start];
@@ -98,8 +104,8 @@ export function planChangeReport(a: ReportInput): ReportPlan {
   for (const t of a.tasks) if (!byId.has(t.id)) byId.set(t.id, t);
 
   const steps = new Map<string, ReportStep>();
-  const kept: { id: string; reason: KeptReason }[] = [];
-  const keep = (id: string, reason: KeptReason) => {
+  const kept: { id: string; reason: ReportKeptReason }[] = [];
+  const keep = (id: string, reason: ReportKeptReason) => {
     if (!kept.some((k) => k.id === id)) kept.push({ id, reason });
   };
   const take = (s: ReportStep) => {
@@ -113,7 +119,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
   for (const id of affected) {
     const t = byId.get(id);
     if (!t) {
-      keep(id, a.projectItemIds && !a.projectItemIds.has(id) ? 'other_project' : 'outside_view');
+      keep(id, a.projectItemIds && !a.projectItemIds.has(id) ? 'absent' : 'outside_view');
       continue;
     }
     if (t.category === 'done' || t.category === 'cancelled') {
@@ -135,7 +141,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
 
   // 2. Leurs successeurs : le plan de GANTT-LIENS, en boucle sur chaque élément concerné repoussé ; le plus grand repoussement l'emporte.
   for (const m of moved) {
-    const plan = planSuccessorShift({ moved: m, tasks: a.tasks, links: a.links, calendar: team, max, ...(a.projectItemIds ? { projectItemIds: a.projectItemIds } : {}) });
+    const plan = planSuccessorShift({ moved: m, tasks: a.tasks, links: a.links, ...(a.bars ? { bars: a.bars } : {}), calendar: team, max, ...(a.projectItemIds ? { projectItemIds: a.projectItemIds } : {}) });
     if (plan.status === 'cycle') return { status: 'cycle', ids: plan.ids };
     if (plan.status === 'too_many') return { status: 'too_many', max };
     if (plan.status === 'no_calendar') return { status: 'no_calendar' };

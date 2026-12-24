@@ -2,7 +2,8 @@
 @layer apparence {
 .plan-split { display: flex; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .view.gantt .plan-split > .pos-gantt { flex: 1 1 0; min-width: 0; margin: 0; border: 0; border-radius: 0; }
-.plan-table { flex: none; height: min(60vh, 520px); max-width: 70%; overflow: hidden; }
+/* `scroll-padding` : la case atteinte au clavier ne s'arrête pas sous l'en-tête, qui reste en haut. */
+.plan-table { flex: none; height: min(60vh, 520px); max-width: 70%; overflow: hidden; scroll-padding-top: 61px; }
 /* La barre de défilement du bas du diagramme laisse la place d'atteindre la dernière ligne. */
 .gantt-list { overflow-x: auto; }
 .plan-table > table { width: 100%; margin-bottom: 24px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--size-small); }
@@ -34,7 +35,7 @@ button.plan-table-title:hover { color: var(--primary); text-decoration: underlin
 .plan-table-mark.is-late { background: var(--late-bg); color: var(--late-text); }
 .plan-table-mark.is-alert { box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
 .plan-table-value { display: block; width: calc(100% + 8px); height: 28px; margin: 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: inherit; cursor: text; }
-.plan-table-value:not(:disabled):hover { border-color: var(--border-strong); background: var(--surface); }
+.plan-table-value:not([aria-disabled='true']):hover { border-color: var(--border-strong); background: var(--surface); }
 .plan-table input.plan-table-input { width: calc(100% + 10px); min-height: 0; height: 28px; margin: 0 -5px; padding: 0 3px; font-size: var(--size-small); }
 .plan-table input[type='date']::-webkit-calendar-picker-indicator { margin-left: 0; }
 .plan-table .kanban-card-person { position: static; display: inline-flex; }

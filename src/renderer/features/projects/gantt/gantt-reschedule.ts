@@ -1,6 +1,6 @@
 /**
  * « Recalculer le planning » dans la vue Gantt (D-323 ; audit du 2026-12-11, FUN-05), sans React : entrée du recalcul du noyau (`reschedule.ts`) lue
- * sur les éléments les plus récents, puis plan d'écriture sur les clés réelles des rôles (`planMove`). Aucune écriture ici : la vue montre le
+ * sur les éléments les plus récents, puis plan d'écriture sur les clés réelles des rôles (`planSpan`). Aucune écriture ici : la vue montre le
  * résultat, puis l'écrit en un seul lot (`writeShift` avec `atomic`) et un seul « Annuler ».
  *
  * Deux façons de recalculer, au choix de la personne à chaque fois :
@@ -14,11 +14,12 @@
  */
 import type { Item } from '../../../../core/contracts/entities';
 import { reschedule, type FixedReason, type RescheduleTask } from '../../../../core/domain/reschedule';
+import { withParentLinks } from '../../../../core/domain/parent-links';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import * as M from './gantt-messages';
-import { planMove } from './gantt-model';
-import { daysNote, type ShiftContext } from './gantt-shift';
+import { planSpan } from './gantt-model';
+import { daysNote, type ShiftContext, writtenSpan } from './gantt-shift';
 import type { ShiftWrite } from './gantt-write';
 
 export type RescheduleMode = 'push' | 'asap';
@@ -52,9 +53,6 @@ export type RescheduleProposal =
     }
   | { ok: false; why: string };
 
-/** Les dates d'un élément `from` deviennent `to` (début et fin, chacun sur sa clé réelle). */
-const moveTo = (from: { start: string; end: string }, to: { start: string; end: string }) => (iso: string) => (iso === from.start ? to.start : iso === from.end ? to.end : null);
-
 /**
  * `late` (D-337, « Replanifier le travail inachevé » de Microsoft Project) : le jour du poste `today` sert de jour d'état ; le reste d'une tâche
  * commencée en retard et le début d'une tâche non commencée en retard sont reportés au premier jour de travail qui suit (`reschedule.ts`).
@@ -65,12 +63,26 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
   const fresh = new Map<string, Item | undefined>(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)]));
   // Parent dans le Planning : un lien posé sur lui contraint ses sous-tâches (D-329 (2)).
   const parentOf = (item: Item | undefined): string | null => (item?.parentId && fresh.has(item.parentId) ? item.parentId : null);
+  // « Dès que possible » : seule une tâche placée par un lien (le sien ou celui d'un parent) peut avancer ; les autres restent à leur date.
+  // Un lien ne place que s'il compte au calcul : ses deux bouts y sont, non annulés, avec des dates (pour un parent, celles de ses sous-tâches suffisent).
+  const parents = new Map([...fresh].map(([id, item]) => [id, parentOf(item)]));
+  const counted = new Set<string>();
+  for (const t of ctx.model.planTasks) {
+    const item = fresh.get(t.id);
+    if (t.category === 'cancelled' || !(item ? planningSpan(ctx.def, item) : t.start && t.end)) continue;
+    const seen = new Set<string>();
+    for (let id: string | null = t.id; id !== null && !seen.has(id); id = parents.get(id) ?? null) seen.add(id);
+    for (const id of seen) counted.add(id);
+  }
+  for (const t of ctx.model.planTasks) if (t.category === 'cancelled') counted.delete(t.id);
+  const known = ctx.model.cpmLinks.filter((l) => !l.external && counted.has(l.pred) && counted.has(l.succ));
+  const placed = new Set(withParentLinks(parents, known, counted).map((l) => l.succ));
   const tasks: RescheduleTask[] = ctx.model.planTasks.map((t) => {
     const item = fresh.get(t.id);
     const span = item ? planningSpan(ctx.def, item) : { start: t.start, end: t.end };
     const start = span?.start ?? null;
     const end = span?.end ?? null;
-    const writable = !!item && planMove(ctx.def, item, (iso) => iso).ok;
+    const writable = !!item && start !== null && end !== null && planSpan(ctx.def, item, { start, end }).ok;
     return {
       id: t.id,
       start,
@@ -81,7 +93,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       hasChildren: ctx.parentIds.has(t.id),
       parentId: parentOf(item),
       locked: !writable,
-      notBefore: mode === 'push' ? (t.milestone ? end : start) : null,
+      notBefore: mode === 'push' || !placed.has(t.id) ? (t.milestone ? end : start) : null,
       // Contrainte de date et date limite (D-555) : sans effet sur un parent, dont la barre suit ses sous-éléments.
       ...(item && !ctx.parentIds.has(t.id) ? schedulingOf(item) : {}),
       // Avancement réel (D-333) : le réel fait foi (dates alignées, successeurs repoussés d'après lui).
@@ -100,7 +112,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
   const kept: Extract<RescheduleProposal, { ok: true }>['kept'] = plan.fixed.map((f) => ({ ref: ctx.refOf(f.id), why: f.reason, days: f.days }));
   for (const m of plan.moves) {
     const item = fresh.get(m.id)!;
-    const p = planMove(ctx.def, item, moveTo(planningSpan(ctx.def, item)!, { start: m.start, end: m.end }));
+    const p = planSpan(ctx.def, item, writtenSpan(ctx.def, item, ctx.rowDays.get(m.id)?.calendar ?? ctx.team, { start: m.start, end: m.end }));
     // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
     if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
     writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });

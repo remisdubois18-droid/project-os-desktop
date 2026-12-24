@@ -73,7 +73,7 @@ test('profil GLPI (D-284) : ID en clé externe, statuts, personnes non importée
   const bar = page.locator('[data-imports="profil-outil"]');
   await expect(bar.locator('[role="alert"]')).toContainText('« Demandeur - Demandeur »');
   await expect(bar.locator('[role="alert"]')).toContainText('« Description »');
-  await expect(bar).toContainText('Essayé sur fichier fabriqué');
+  await expect(bar).toContainText('Vérifiez les noms de colonnes avant d’importer.');
   await shot(page, 'cf-fin-t6-01-profil-glpi');
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(counts(page).locator('[data-count="create"]')).toHaveText('6 à créer');

@@ -1,7 +1,7 @@
 /**
  * Impression de la frise du projet (PLAN-PDF, UC-16) : règle pure qui construit le `PrintDocument` de la vue Planning **telle qu'affichée**
  * (échelle, regroupement, filtre) sans toucher à `print-html.ts`. Une frise imprimée est un tableau : une ligne par élément (numéro, titre,
- * début, fin) puis une colonne par unité de temps de l'échelle (jour, semaine, mois) où une barre « █ » marque les unités couvertes.
+ * début, fin) puis une colonne par unité de temps de l'échelle (jour, semaine, mois) où une barre « █ » marque les unités couvertes ; un jalon est un « ◆ ».
  * Une frise plus large qu'une page est coupée en fenêtres de temps successives (un tableau par fenêtre, mêmes éléments, titrée « Du … au … »).
  * Un regroupement devient des lignes de titre (« Responsable : … ») dans chaque fenêtre. Les éléments sans date suivent dans « Non planifiés ».
  *
@@ -35,6 +35,8 @@ export interface TimelinePrintRow {
   /** AAAA-MM-JJ, début au plus égal à la fin. */
   start: string;
   end: string;
+  /** Jalon ponctuel, dessiné comme à l'écran : un losange à sa date. */
+  milestone?: boolean;
 }
 export interface TimelinePrintGroup {
   /** Nom du groupe (écran) ; `null` : le groupe « sans … » (ou l'absence de regroupement). */
@@ -58,9 +60,10 @@ export const LEVEL_WORDS: Readonly<Record<TimelinePrintLevel, string>> = { day: 
 export const GROUP_WORDS: Readonly<Record<FixedGroup, { title: string; none: string }>> = {
   assignee: { title: 'Responsable', none: 'Sans responsable' },
   label: { title: 'Étiquette', none: 'Sans étiquette' },
-  column: { title: 'Colonne', none: 'Sans colonne' },
+  column: { title: 'Colonne', none: 'Dans aucune colonne' },
 };
 export const BAR = '█';
+export const MILESTONE = '◆';
 
 const ymd = (n: number): [number, number, number] => {
   const [y = 0, m = 1, d = 1] = fromDayNumber(n).split('-').map(Number);
@@ -126,7 +129,7 @@ export function timelinePrintDocument(input: TimelinePrintInput): PrintDocument 
         for (const r of rows) {
           const a = unitOf(input.level, dayNumber(r.start));
           const b = unitOf(input.level, dayNumber(r.end));
-          body.push([`${r.ref} · ${r.title}`, shortDate(r.start), shortDate(r.end), ...cols.map((u) => (u >= a && u <= b ? BAR : ''))]);
+          body.push([`${r.ref} · ${r.title}`, shortDate(r.start), shortDate(r.end), ...cols.map((u) => (u < a || u > b ? '' : r.milestone ? MILESTONE : BAR))]);
         }
       }
       if (body.length === 0) continue;
