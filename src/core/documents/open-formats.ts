@@ -4,7 +4,7 @@
  * dit chaque perte. Logique pure : aucun fichier, aucun réseau.
  */
 import type { NativeBlock, NativeDocument, NativeFormat, NativeSpan } from '../contracts/api/documents-native';
-import { blockMark, listNumbers, spanFormats } from './native-spans';
+import { blockMark, listNumbers, oneLineText, spanFormats } from './native-spans';
 import { escapeXml, xmlLineText } from './xml';
 
 export const OPEN_FORMATS = ['odt', 'html', 'md', 'txt'] as const;
@@ -31,6 +31,7 @@ export function openFormatLosses(doc: Pick<NativeDocument, 'blocks' | 'comments'
     ...(styled ? ['les couleurs et alignements de Word ne sont pas repris'] : []),
     ...(doc.comments?.length || doc.revisions?.length ? ['les commentaires et les marques de révision ne sont pas repris'] : []),
     ...(doc.header || doc.footer ? ['l’en-tête et le pied de page ne sont pas repris'] : []),
+    ...((format === 'md' || format === 'txt') && doc.blocks.some((b) => b.kind === 'divider' && b.page) ? ['les sauts de page deviennent un simple trait'] : []),
     ...(format === 'txt' && doc.blocks.some((b) => b.kind === 'text' && b.spans.some((s) => spanFormats(s).length > 0)) ? ['le gras, l’italique et les autres mises en forme ne sont pas repris'] : []),
   ];
 }
@@ -67,7 +68,7 @@ export function pageText(documentTitle: string, blocks: readonly NativeBlock[]):
     out += isItem(b) && isItem(rest[i - 1]) ? '' : '\n';
     if (isHeading(b)) out += `${b.text}\n${(b.level ?? 1) === 1 ? `${'-'.repeat(Math.min(Math.max(b.text.length, 3), 80))}\n` : ''}`;
     else if (b.kind === 'field') out += `${b.label} : ${b.text}\n`;
-    else if (b.kind === 'table') out += [b.columns, ...b.rows.map((r) => r.cells)].map((r) => `${r.map((c) => c.replace(/\s*[\n\t]\s*/g, ' ')).join('\t')}\n`).join('');
+    else if (b.kind === 'table') out += [b.columns, ...b.rows.map((r) => r.cells)].map((r) => `${r.map((c) => oneLineText(c.replaceAll('\t', ' '))).join('\t')}\n`).join('');
     else if (b.kind === 'divider') out += `${'-'.repeat(20)}\n`;
     else if (b.kind === 'locked') out += `${lockedText(b)}\n`;
     else {
@@ -95,15 +96,22 @@ function mdSpans(spans: readonly NativeSpan[]): string {
   let out = '';
   spans.forEach((s, i) => {
     const formats = spanFormats(s);
-    const [, before, core, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(s.text)!;
+    const core = s.text.trim();
     if (!core) return void (out += s.text);
+    const before = s.text.slice(0, s.text.length - s.text.trimStart().length);
+    const after = s.text.slice(s.text.trimEnd().length);
     const inner = s.kind === 'link' && s.href !== undefined ? `[${mdEscape(core)}](${/[()\s]/.test(s.href) ? `<${s.href}>` : s.href})` : mdEscape(core);
     // Une marque `**` collée à un mot et suivie d'un signe, ou à une autre marque, ne se lirait pas : la balise dit la même chose.
     const next = after ? ' ' : (spans[i + 1]?.text[0] ?? ' ');
     const last = before ? ' ' : (out.at(-1) ?? ' ');
-    const glued = (WORD.test(last) && !WORD.test(core[0]!)) || (WORD.test(next) && !WORD.test(core.at(-1)!)) || /[*~>]/.test(last) || (!after && spans[i + 1] !== undefined && spanFormats(spans[i + 1]!).length > 0);
+    // Ce qui touche la marque : la balise ou le lien, sinon le texte lui-même.
+    const boxed = s.kind === 'link' || formats.includes('u');
+    const glued = (WORD.test(last) && (boxed || !WORD.test(core[0]!))) || (WORD.test(next) && (boxed || !WORD.test(core.at(-1)!))) || /[*~>]/.test(last) || (!after && spans[i + 1] !== undefined && spanFormats(spans[i + 1]!).length > 0);
     const wrap = (text: string, f: NativeFormat) => (f === 'u' || glued || core.includes('\n') ? `<${HTML_TAG[f]}>${text}</${HTML_TAG[f]}>` : `${MD_MARK[f]}${text}${MD_MARK[f]}`);
-    out += `${before}${formats.reduceRight(wrap, inner)}${after}`;
+    const shown = formats.reduceRight(wrap, inner);
+    // `!` collé à un lien en ferait une image.
+    if (!before && shown.startsWith('[') && out.endsWith('!')) out = `${out.slice(0, -1)}\\!`;
+    out += `${before}${shown}${after}`;
   });
   return out;
 }
@@ -112,12 +120,17 @@ export function pageMarkdown(documentTitle: string, blocks: readonly NativeBlock
   const { title, rest } = split(documentTitle, blocks);
   const numbers = listNumbers(rest);
   const depth = depths(rest);
-  const oneLine = (text: string) => mdEscape(text.replace(/\s*\n\s*/g, ' '));
-  let out = `# ${oneLine(title)}\n`;
+  const oneLine = (text: string) => mdEscape(oneLineText(text));
+  /** Un titre qui finit par `#` : sans `\\`, Markdown lirait la fin du titre. */
+  const headingText = (text: string) => oneLine(text).replace(/#$/, '\\#');
+  /** Listes ouvertes : place du texte de chaque niveau, et dernier numéro donné. */
+  let places: { at: number; number: number | null }[] = [];
+  let out = `# ${headingText(title)}\n`;
   rest.forEach((b, i) => {
     const before = rest[i - 1];
     out += isItem(b) && isItem(before) ? '' : '\n';
-    if (isHeading(b)) out += `${'#'.repeat((b.level ?? 1) + 1)} ${oneLine(b.text)}\n`;
+    if (!isItem(b)) places = [];
+    if (isHeading(b)) out += `${'#'.repeat((b.level ?? 1) + 1)} ${headingText(b.text)}\n`;
     else if (b.kind === 'field') out += `**${oneLine(b.label)} :** ${mdLines(mdEscape(b.text))}\n`;
     else if (b.kind === 'divider') out += '---\n';
     else if (b.kind === 'locked') out += `> ${mdLines(mdEscape(lockedText(b)), '> ')}\n`;
@@ -132,8 +145,14 @@ export function pageMarkdown(documentTitle: string, blocks: readonly NativeBlock
       const text = mdSpans(spansOf(b));
       if (isItem(b)) {
         const mark = b.role === 'number' ? `${numbers[i] ?? 1}. ` : b.role === 'bullet' ? '- ' : b.role === 'todo' ? '- [ ] ' : '- [x] ';
-        const lead = '    '.repeat(depth[i]!);
-        out += `${lead}${mark}${mdLines(text, `${lead}    `)}\n`;
+        const d = depth[i]!;
+        const lead = ' '.repeat(places[d - 1]?.at ?? 0);
+        const number = b.role === 'number' ? (numbers[i] ?? 1) : null;
+        const last = places[d]?.number ?? null;
+        // Deux listes numérotées qui se suivent : un commentaire vide les sépare, sinon la seconde continuerait la première.
+        if (number !== null && last !== null && number !== last + 1) out += `\n${lead}<!-- -->\n\n`;
+        places = [...places.slice(0, d), { at: lead.length + (b.role === 'number' ? Math.max(4, mark.length) : 4), number }];
+        out += `${lead}${mark}${mdLines(text, ' '.repeat(places[d]!.at))}\n`;
       } else if (b.role === 'quote') out += `> ${mdLines(text, '> ')}\n`;
       else if (b.role === 'callout') out += `> [!NOTE]\n> ${mdLines(text, '> ')}\n`;
       else out += `${mdLines(text)}\n`;

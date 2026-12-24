@@ -50,8 +50,17 @@ describe('D-594 — visas', () => {
     // Un ancien circuit ne ferme pas celui qui est ouvert.
     const next = (await renew(first!.id, 2)).circuits[0]!;
     versions = await save(2);
+    await expect(renew(next.id, 1)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('plus ancienne') });
     await expect(renew(first!.id, 3)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('docReview.list', { documentId })).circuits[0]).toMatchObject({ id: next.id, state: 'open' });
+  });
+
+  it('document supprimé : ses visas ne sont plus attendus', async () => {
+    await open(2);
+    expect(await app.call('docReview.pending', { projectId })).toHaveLength(1);
+    const item = await app.call('items.get', { id: documentId });
+    await app.call('items.delete', { id: documentId, rev: item.rev });
+    expect(await app.call('docReview.pending', { projectId })).toEqual([]);
   });
 
   it('visas attendus du projet : ce qui manque, puis plus rien', async () => {

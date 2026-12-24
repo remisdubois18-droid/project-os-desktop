@@ -490,8 +490,8 @@ examiner », dans l’onglet et au tableau de bord.
 
 ## Formats ouverts
 
-Une page est un fichier Word. Vous pouvez aussi l’enregistrer dans un format qui se lit partout, sans autre logiciel : ouvrez-la dans
-Project OS, puis choisissez **Autre format** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
+Une page est un fichier Word. Elle s’enregistre aussi dans un format qui se lit partout. Ouvrez-la dans Project OS, puis choisissez
+**Autre format** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
 Le message final dit ce que le format ne reprend pas, par exemple une image, un commentaire ou un pied de page.
 
 Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier Markdown ou texte…** reprend un fichier de Notion ou d’un autre
