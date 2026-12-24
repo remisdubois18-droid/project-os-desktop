@@ -38,6 +38,7 @@ function useCardRunner(root: React.RefObject<HTMLDivElement | null>): Runner {
 }
 
 function Group({ group: g, alone, runner }: { group: ReviewGroup; alone: boolean; runner: Runner }) {
+  const toast = useToast();
   const cards = reviewCards(g.entries).map((entries) => <ReviewCard key={entries[0]!.id} entries={entries} runner={runner} />);
   if (g.key === 'waiting')
     return (
@@ -49,6 +50,7 @@ function Group({ group: g, alone, runner }: { group: ReviewGroup; alone: boolean
     runner.run(
       () => call('team.readReview', { entries: g.entries.map(({ id, mark }) => ({ id, mark })) }),
       () => `${plural(g.entries.length, 'avis rangé', 'avis rangés')}`,
+      (e) => toast.error(e.message),
     );
   // Ce groupe porte son bouton : son titre se montre même seul, pour dire de quels avis il s'agit.
   const all = g.key === 'info' && g.entries.length > 1;

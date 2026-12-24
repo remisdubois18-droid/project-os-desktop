@@ -150,17 +150,24 @@ test('inviter : le nom tapé suffit, un membre est reconnu, la demande ferme la 
     await expect(obtenir).toBeDisabled();
     await nom.fill('Zoé Garnier');
     await shot(page, 'equipe-inviter-nom', { hideNotifications: true });
-    await obtenir.click();
+    // Entrée vaut « Obtenir le code » : une seule fiche est inscrite.
+    await nom.press('Enter');
     await expect(fenetre(page, 'Code pour Zoé Garnier').getByTestId('team-code')).toBeVisible();
     const { people } = await appelPont<{ people: { id: string; name: string }[] }>(page, 'people.list');
+    expect(people.filter((p) => p.name === 'Zoé Garnier')).toHaveLength(1);
     expect(await dernierAppel(app, 'team.invite')).toEqual({ who: { kind: 'new', name: 'Zoé Garnier', personId: people.find((p) => p.name === 'Zoé Garnier')!.id, admin: false } });
 
     const demande = { id: ID.invitation, name: 'Zoé Garnier', forMemberId: null, deviceLabel: 'Ordinateur de Zoé', controlWord: 'ardoise · colline · pinceau', askedAt: new Date().toISOString() };
     const autre = { ...demande, id: ID.demande, name: 'Inès Petit', deviceLabel: 'Ordinateur d’Inès', controlWord: 'rivage · tilleul · carton' };
-    await repondre(app, { 'team.overview': { data: equipe({ requests: [demande, autre] }) } });
+    await repondre(app, { 'team.overview': { data: equipe({ requests: [demande] }) } });
     // Le code a servi : la fenêtre se ferme seule, sans demander s'il a été donné.
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.getByRole('heading', { name: '2 demandes d’entrée' })).toBeVisible();
+    // Une seconde demande arrive : la place au clavier reste sur la première.
+    const refuser = page.locator('[data-request="Zoé Garnier"]').getByRole('button', { name: /refus/i });
+    await refuser.focus();
+    await repondre(app, { 'team.overview': { data: equipe({ requests: [demande, autre] }) } });
+    await expect(page.getByRole('heading', { name: '2 demandes d’entrée' })).toBeVisible({ timeout: 15_000 });
+    await expect(refuser).toBeFocused();
     await expect(page.locator('[data-request="Inès Petit"]')).toContainText('rivage · tilleul · carton');
     await expect(page.getByText('Appelez chaque personne et comparez ces mots avec elle.')).toHaveCount(1);
     expect(await phrasesARevoir(page)).toEqual([]);

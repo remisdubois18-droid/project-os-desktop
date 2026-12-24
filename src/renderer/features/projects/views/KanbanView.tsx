@@ -115,7 +115,7 @@ import { SORT_BAR_CLOSE, SORT_UNDO, sortBarText, undoSortName } from './kanban-s
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, columnFolded, columnUnfolded } from './kanban-fold-messages';
 import { HEADER_HINT } from './kanban-arrange-messages';
 import { useExportOffer } from '../../../components/ExportProjectPanel';
-import { hasItemRight, hasTeamRight, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
+import { hasItemRight, hasTeamRight, ownsProject, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
 import { stateOfColumn, statusEligibility, switchPreview } from '../../../../core/domain/board-status';
 import { KanbanStatusDialog } from './KanbanStatusDialog';
 import { KanbanTransitionDialog } from './KanbanTransitionDialog';
@@ -188,7 +188,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const moveLocked = readOnly || board.fallback;
   /** Régler le tableau, ses colonnes et ses affichages demande la rubrique Pilotage dans un projet partagé (D-535). */
   const canPilot = !board.fallback && projectWritable(ctx.project, 'pilotage');
-  const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
+  const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy && canPilot });
   // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
   const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: canPilot });
   useRulesEngine({ projectId: ctx.project.id, viewKey: view.key, def, active: !moveLocked && !copy, onSay: (text) => toast.info(text) });
@@ -461,6 +461,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Menu du tableau (modèle pur) : l'historique y est toujours, comme l'onglet « Historique ».
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
+    owner: ownsProject(ctx.project),
     canColumns: arrangeable,
     canBoards: canPilot,
     canFlow: workflow !== null,

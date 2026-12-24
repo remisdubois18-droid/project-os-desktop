@@ -25,6 +25,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
   désaccords d’une même fiche sont réunis, et ce qui est seulement à lire est rangé à part, sous « Pour information ».
 - Inviter dans l’équipe : écrivez simplement le nom de la personne. La fenêtre du code se ferme seule quand sa demande arrive.
+- Projets partagés : une pastille « Partagé » les signale. Un geste que vous n’avez pas le droit de faire ne se propose plus, et l’écran
+  dit à qui demander. « Mon travail » reste sur ce qui vous concerne. Un membre de l’équipe porte la pastille « Équipe » dans
+  les personnes, et sa fiche ne s’y retire plus par erreur. Beaucoup d’éléments confiés d’un coup font une seule ligne dans « Pour vous ».
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.

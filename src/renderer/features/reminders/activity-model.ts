@@ -2,7 +2,7 @@
  * Textes et itinéraires de « Pour vous » (BAO-21, étape 2), fonctions pures essayées sans écran. Le nombre du bouton « Rappels » et
  * la notification de bureau ne changent pas (Q4, appliqué en attendant) : « Pour vous » a son propre compteur, à côté de « Cartes ».
  */
-import { unseenCount, type ActivityLine } from '../../../core/activity';
+import type { ActivityLine } from '../../../core/activity';
 import { VISA_LABELS } from '../../../core/doc-reviews';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Route } from '../../shell/navigation';
@@ -13,7 +13,7 @@ export const ACTIVITY_TITLE = 'Pour vous';
 export const ACTIVITY_EMPTY = 'Rien pour vous dans cette période.';
 export const ACTIVITY_MARK_ALL = 'Tout marquer comme vu';
 export const ACTIVITY_NEW = 'Nouveau';
-export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique de vos projets. Rien ne sort du poste ; « vu » est gardé sur ce poste.`;
+export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique de vos projets. « Vu » ne vaut que sur cet ordinateur.`;
 export const ACTIVITY_SOLO_NOTE = 'Sur un poste seul, tous les gestes sont les vôtres : « Pour vous » reste normalement vide (sauf projet reçu d’une autre personne).';
 /** Dans une équipe (D-540). */
 export const ACTIVITY_TEAM_NOTE = 'Vos collègues apparaissent ici quand ils vous mentionnent, vous confient un élément ou commentent les vôtres. Vos propres gestes, sur tous vos ordinateurs, n’y sont pas.';
@@ -21,10 +21,36 @@ export const ACTIVITY_UNIDENTIFIED = 'Votre nom n’est pas connu sur ce poste :
 export const ACTIVITY_PEOPLE_UNREAD = 'Liste des personnes non lue : les mentions ne sont pas comptées.';
 export const ACTIVITY_SEEN_UNREAD = 'Marque « vu » non lue : toutes les lignes sont montrées comme nouvelles.';
 
+/** Une ligne de « Pour vous » ; `count` : plusieurs éléments confiés d'un coup, dits ensemble par le plus récent. */
+export interface ActivityRow {
+  line: ActivityLine;
+  count: number;
+}
+
+/** Au-delà, les éléments confiés par une même personne dans un même projet ne font qu'une ligne : un projet qui arrive ne noie pas une mention. */
+const ASSIGNED_APART = 3;
+export function activityRows(lines: readonly ActivityLine[]): ActivityRow[] {
+  const groupOf = (l: ActivityLine) => (l.kind === 'assigned' ? JSON.stringify([l.projectId, l.by]) : null);
+  const groups = new Map<string, ActivityLine[]>();
+  for (const l of lines) {
+    const key = groupOf(l);
+    if (key !== null) groups.set(key, [...(groups.get(key) ?? []), l]);
+  }
+  const said = new Set<string>();
+  return lines.flatMap((line) => {
+    const key = groupOf(line);
+    const all = key === null ? [] : groups.get(key)!;
+    if (all.length <= ASSIGNED_APART) return [{ line, count: 1 }];
+    if (said.has(key!)) return [];
+    said.add(key!);
+    return [{ line: all.reduce((a, b) => (b.seq > a.seq ? b : a)), count: all.length }];
+  });
+}
+
 /** Compteur du bouton : nombre de lignes non vues ; `0` : ni compteur ni nom accessible ajouté. */
 export function activityBadgeCount(load: ActivityLoad | null): number {
   if (!load || !load.identified) return 0;
-  return unseenCount(load.result.lines, load.mark);
+  return activityRows(load.result.lines).filter((r) => load.mark === null || r.line.seq > load.mark).length;
 }
 
 /**
@@ -41,7 +67,7 @@ export function activityNoticesRelevant(notices: readonly ChangeNotice[]): boole
 export function arrivedForYou(before: ActivityLoad | null, now: ActivityLoad): number {
   if (!before || !before.identified || !now.identified || now.team !== true || now.seenFailed) return 0;
   const from = Math.max(before.lastSeq ?? 0, now.mark ?? 0);
-  return now.result.lines.filter((l) => l.seq > from).length;
+  return activityRows(now.result.lines).filter((r) => r.line.seq > from).length;
 }
 
 /** Ajout au nom accessible du bouton (après la phrase actuelle, inchangée). */

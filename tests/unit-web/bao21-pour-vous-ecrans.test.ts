@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActivityLine } from '../../src/core/activity';
 import { EMPTY_ACTIVITY, type ActivityLoad } from '../../src/renderer/features/reminders/activity-data';
 import {
+  activityRows,
   ACTIVITY_HORIZON_NOTE,
   ACTIVITY_PEOPLE_UNREAD,
   ACTIVITY_SOLO_NOTE,
@@ -39,7 +40,7 @@ describe('section « Pour vous »', () => {
   it('titre avec le nombre et les nouveaux, une ligne par élément, « Nouveau » écrit, « Tout marquer comme vu »', () => {
     const html = render(load({ mark: 7 }));
     expect(html).toContain('aria-label="Pour vous"');
-    expect(html).toContain('<h3>Pour vous (2, dont 1 nouveau)</h3>');
+    expect(html).toContain('>Pour vous (2, dont 1 nouveau)</h3>');
     expect(html.match(/class="reminders-line"/g)).toHaveLength(2);
     expect(html.match(/Nouveau /g)).toHaveLength(1);
     expect(html).toContain('data-activity-kind="mention"');
@@ -53,9 +54,20 @@ describe('section « Pour vous »', () => {
     const seen = render(load({ mark: 12 }));
     expect(seen).not.toContain('Nouveau');
     expect(seen).not.toContain('Tout marquer comme vu');
-    expect(seen).toContain('<h3>Pour vous (2)</h3>');
+    expect(seen).toContain('>Pour vous (2)</h3>');
     const empty = render(load({ result: { lines: [], mentionsUnread: false } }));
     expect(empty).toContain('Rien pour vous dans cette période.');
+  });
+
+  it('un projet qui arrive avec beaucoup d’éléments : une seule ligne pour ce qu’une personne a confié', () => {
+    const given = (n: number, o: Partial<ActivityLine> = {}) => Array.from({ length: n }, (_, i) => line({ key: `assigned:${o.projectId ?? 'p1'}:${i}`, kind: 'assigned', itemId: `g${i}`, ref: `A-${i}`, seq: 20 + i, ...o }));
+    expect(activityRows(given(3)).map((r) => r.count)).toEqual([1, 1, 1]);
+    const rows = activityRows([line({}), ...given(5), ...given(4, { projectId: 'p2' })]);
+    expect(rows.map((r) => r.count)).toEqual([1, 5, 4]);
+    expect(rows[1]!.line.seq).toBe(24);
+    const html = render(load({ mark: 7, result: { lines: [line({}), ...given(5)], mentionsUnread: false } }));
+    expect(html).toContain('Paul vous a confié 5 éléments');
+    expect(html).toContain('>Pour vous (2, dont 2 nouveaux)</h3>');
   });
 
   it('lectures en échec et liste des personnes non lue : dites, jamais une liste vide trompeuse', () => {
