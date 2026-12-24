@@ -161,8 +161,8 @@ describe('écarts initial / révisé expliqués par les décisions (EXT-D5, S19)
     expect(rows).toEqual([
       { measure: 'planned', label: 'Prévu', initial: 2000, revised: 3000, delta: 1000, byDecisions: 1000, unexplained: 0 },
       { measure: 'envelope', label: 'Enveloppe', initial: 10000, revised: 11000, delta: 1000, byDecisions: null, unexplained: null },
-      { measure: 'committed', label: 'Engagé', initial: null, revised: 1500, delta: null, byDecisions: null, unexplained: null },
-      { measure: 'actual', label: 'Réalisé', initial: 0, revised: 1200, delta: 1200, byDecisions: null, unexplained: null },
+      { measure: 'committed', label: 'Commandé', initial: null, revised: 1500, delta: null, byDecisions: null, unexplained: null },
+      { measure: 'actual', label: 'Payé', initial: 0, revised: 1200, delta: 1200, byDecisions: null, unexplained: null },
     ]);
   });
   it('report antérieur à la référence : déjà dans l’initial, jamais compté deux fois ; modification à la main : reste sans décision', () => {

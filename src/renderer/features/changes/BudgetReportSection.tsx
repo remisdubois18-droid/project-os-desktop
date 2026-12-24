@@ -11,7 +11,7 @@
  * d'enveloppe dans la fiche du projet déjà chargée.
  *
  * Mandat D-288, tranche x-d (EXT-D5, S19) : bloc « Écarts au budget et décisions », en lecture : montants initiaux (première référence du
- * projet), révisés et réalisés (aujourd'hui), par `baselines.compare` (même calcul que l'onglet des références), et chaque demande approuvée avec l'effet posé (hausse reportée, ligne et date ; économie libérée ou
+ * projet) et d'aujourd'hui, par `baselines.compare` (même calcul que l'onglet des références), et chaque demande approuvée avec l'effet posé (hausse reportée, ligne et date ; économie libérée ou
  * réaffectée, lignes et date ; économie sans effet : à constater plus tard). Rien n'est écrit par ce bloc ; il attend les traces des effets
  * d'économie, pour ne jamais dire « à constater » d'une économie déjà libérée.
  *
@@ -91,7 +91,7 @@ export const BUDGET_REFUSAL: Record<BudgetRefusal, string> = {
 /* ------------------------------------------------ Écarts au budget et décisions (mandat D-288, tranche x-d : EXT-D5, S19) */
 
 export const VARIANCE_INTRO =
-  'Montants initiaux (première référence du projet), révisés et réalisés (aujourd’hui), et les demandes approuvées qui expliquent les écarts. Lecture seule : rien n’est écrit ici.';
+  'Montants de la première référence du projet et d’aujourd’hui, avec les demandes approuvées qui expliquent les écarts. Lecture seule : rien n’est écrit ici.';
 export const VARIANCE_UNREAD = 'Les références du projet n’ont pas pu être lues : montants initiaux non montrés.';
 export const VARIANCE_NONE = 'Aucune référence : prenez une référence du projet pour garder ses montants initiaux.';
 export const VARIANCE_NOT_CAPTURED = 'La première référence ne capturait pas le budget : montants initiaux non connus.';
@@ -152,7 +152,7 @@ export function BudgetVarianceBlock({ comparison, decisions, currency }: { compa
                 <tr>
                   <th scope="col">Mesure</th>
                   <th scope="col">Initial</th>
-                  <th scope="col">Révisé ou réalisé</th>
+                  <th scope="col">Aujourd’hui</th>
                   <th scope="col">Écart</th>
                   <th scope="col">Dont décisions posées depuis</th>
                   <th scope="col">Reste sans décision</th>

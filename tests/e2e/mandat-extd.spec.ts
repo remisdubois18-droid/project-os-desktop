@@ -94,7 +94,7 @@ test('arbitrages financiers : hausse reportée, économie sans effet, écarts ex
 
     await expect(cells('planned')).toHaveText(['Prévu', eur(2000), eur(3000), `+${eur(1000)}`, `+${eur(1000)}`, eur(0)]);
     await expect(cells('envelope')).toHaveText(['Enveloppe', eur(10000), eur(11000), `+${eur(1000)}`, '—', '—']);
-    await expect(cells('actual')).toHaveText(['Réalisé', eur(0), eur(1200), `+${eur(1200)}`, '—', '—']);
+    await expect(cells('actual')).toHaveText(['Payé', eur(0), eur(1200), `+${eur(1200)}`, '—', '—']);
     await expect(ecarts.locator('caption')).toContainText('Référence n° 1 « Référence initiale »');
     await expect(ecarts.locator('[data-decision="C-1"]')).toContainText(`+${eur(1000)} : reportée au budget (B-2) le `);
     await expect(ecarts.locator('[data-decision="C-2"]')).toContainText('aucun effet au budget');
