@@ -145,7 +145,7 @@ export function reviewerText(r: DocReviewReviewer, formatDate: (iso: string) => 
  * (sans relevé : le rôle d'aujourd'hui, dit comme tel) et les deux dates d'un visa reçu daté. Même règle que la preuve au jalon
  * (`isRolePerson`). Rôles non lus ou aucun rôle : `null`.
  */
-export function reviewerRoleText(r: Pick<DocReviewReviewer, 'accountId' | 'name'> & Partial<Pick<DocReviewReviewer, 'verdict' | 'givenAs' | 'receivedOn' | 'givenAt'>>, roles: readonly ProjectRoleView[] | null | undefined): string | null {
+export function reviewerRoleText(r: Pick<DocReviewReviewer, 'accountId' | 'name'> & Partial<Pick<DocReviewReviewer, 'otherNames' | 'verdict' | 'givenAs' | 'receivedOn' | 'givenAt'>>, roles: readonly ProjectRoleView[] | null | undefined): string | null {
   const today = (roles ?? []).filter((x) => x.inMethod && x.person !== null && isRolePerson(x, r)).map((x) => x.label);
   if (r.verdict === null || r.verdict === undefined) {
     if (today.length === 0) return null;

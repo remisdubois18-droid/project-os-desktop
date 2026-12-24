@@ -2,6 +2,7 @@
  * Fiches de personnes des membres (D-539) : chaque membre a la sienne, la même sur chaque ordinateur, et c'est sa fiche « moi ». Après un échange, ce que
  * la liste reçue a changé (nom) se suit dans les projets d'ici.
  */
+import { PosError } from '../../../../core/contracts/errors';
 import { sameName } from '../../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../../core/people/fields';
 import { NO_PEOPLE_FOLLOW, PEOPLE_FOLLOW_SERVICE, type PeopleFollow, type TeamPeople } from '../../../../core/people/team';
@@ -24,6 +25,15 @@ export function memberCards(s: WorkspaceSession, changes: TeamChanges): TeamCard
       return card ? changes.settleCard(card.id) : null;
     },
     share: (personId) => void changes.shareCards([personId]),
+    rename(personId, name) {
+      const { people } = registry().directory();
+      if (!people.some((p) => p.id === personId)) return;
+      const other = people.find((p) => p.id !== personId && [p.name, ...p.aliases].some((n) => sameName(n, name)));
+      if (other) {
+        throw new PosError('CONFLICT', `Une autre fiche de votre liste de personnes porte déjà ce nom : « ${other.name} ». Si c’est la même personne, réunissez d’abord les deux fiches, puis recommencez. Rien n’a changé.`, { reason: 'teamCardName' });
+      }
+      registry().rename(personId, name);
+    },
   };
 }
 

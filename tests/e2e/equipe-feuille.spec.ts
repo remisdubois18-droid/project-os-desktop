@@ -368,7 +368,7 @@ test('s’en servir : mots recopiés, puis lecture, ordinateurs perdus, et retou
     expect(await phrasesARevoir(page)).toEqual([]);
     await shot(page, 'feuille-15-en-route');
 
-    const revenue = equipe({ returns: [{ deviceId: ID.demande, waiting: false, memberName: 'Camille Martin', deviceLabel: 'Ordinateur du bureau', at: ilYa(1), here: true }], projects: [{ id: ID.lecture, name: 'Projet pas encore reçu', here: false, ownerNames: ['Camille Martin'], memberCount: 2, ownerIds: [], holderIds: [], canManage: false, canNameOwners: false, access: [] }] });
+    const revenue = equipe({ returns: [{ deviceId: ID.demande, waiting: false, memberName: 'Camille Martin', deviceLabel: 'Ordinateur du bureau', at: ilYa(1), here: true }], projects: [{ id: ID.lecture, name: 'Projet pas encore reçu', here: false, ownerNames: ['Camille Martin'], holderIds: [], memberCount: 2, ownerIds: [], canManage: false, canNameOwners: false, access: [] }] });
     await repondre(app, { 'team.overview': { data: revenue } });
     await expect(page.getByTestId('team-returns')).toContainText('Cette feuille ne sert plus : détruisez-la, puis imprimez-en une autre.', { timeout: 15_000 });
     expect(await phrasesARevoir(page)).toEqual([]);

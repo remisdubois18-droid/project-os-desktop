@@ -90,6 +90,7 @@ export const peopleModule: BackendModule = {
     session.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, (s) => ({
       directory: () => readPeopleDirectory(s.db),
       register: (names) => s.service('people', (x) => new PeopleService(x)).register(names),
+      rename: (id, name) => void s.service('people', (x) => new PeopleService(x)).rename(id, name),
     }));
     // D-539 : ce que l'équipe a changé dans la liste se suit dans les projets d'ici.
     session.service<PeopleFollow>(PEOPLE_FOLLOW_SERVICE, (s) => s.service('people', (x) => new PeopleService(x)));

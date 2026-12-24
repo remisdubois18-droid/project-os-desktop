@@ -220,6 +220,15 @@ export const teamActSchema = z.discriminatedUnion('kind', [
    * ni volé. `cut` cite alors tout ce qu'il a reçu. De la personne elle-même, l'acte est refusé.
    */
   z.strictObject({ kind: z.literal('device-remove'), deviceId: uuid, cut: teamCutSchema, notStolen: z.literal(true).optional() }),
+  /**
+   * D-549. Un administrateur nomme l'équipe ou un membre, chacun ses propres ordinateurs. Ce qu'a signé l'ordinateur ne change pas : ce nom s'affiche
+   * à la place du premier. Un membre garde tous ses noms, et ne prend pas celui, d'hier ou d'aujourd'hui, d'un autre.
+   */
+  z.strictObject({
+    kind: z.literal('rename'),
+    target: z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('team') }), z.strictObject({ kind: z.literal('member'), id: uuid }), z.strictObject({ kind: z.literal('device'), id: uuid })]),
+    name: label,
+  }),
   z.strictObject({ kind: z.literal('profile-set'), profile: teamProfileSchema, cut: teamCutSchema }),
   z.strictObject({ kind: z.literal('profile-remove'), profileId: uuid, cut: teamCutSchema }),
   /** Même ordinateur, même portée, même numéro, deux contenus : la preuve suffit, tout membre peut la déposer. */

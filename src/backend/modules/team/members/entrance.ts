@@ -9,7 +9,8 @@ import type { TeamInvitationView, TeamOverview, TeamRequestView } from '../../..
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamAct, TeamTransport } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
-import type { TeamActOp } from '../../../../core/team/acts';
+import type { TeamActOp, TeamMemberState, TeamState } from '../../../../core/team/acts';
+import { memberNameKey } from '../../../../core/team/names';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { awayFromQueue } from '../../../shared/call-place';
@@ -22,7 +23,7 @@ import {
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import { lineOf } from '../rights/journal';
 import { eachApart } from '../transport/folder/causes';
-import { placeSchema, type Membership } from './membership';
+import { placeSchema, SENIOR_DEVICE, type Membership } from './membership';
 import { teamCards, teamPort } from './ports';
 import { forgetOnceKept, onceKept, quietTx } from './quiet';
 
@@ -83,6 +84,11 @@ async function readEntry<K extends EntryStep>(transport: TeamTransport, code: st
   return found;
 }
 
+/** Personne encore dans l'équipe qui a porté ce nom et en a changé (D-549) ; `null` : personne. */
+function formerHolder(state: TeamState, name: string, personId: string | null): string | null {
+  return state.holdersOf(name, { id: null, personId }).find((m) => !m.removed && memberNameKey(m.name) !== memberNameKey(name))?.name ?? null;
+}
+
 export class Entrance {
   constructor(
     private readonly s: WorkspaceSession,
@@ -101,9 +107,13 @@ export class Entrance {
     if (me?.admin !== true && !(who.kind === 'member' && who.memberId === self.member_id)) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut inviter quelqu’un.', { reason: 'teamActs' });
     const member = who.kind === 'member' ? members.find((m) => m.id === who.memberId && !m.removed) : null;
     if (who.kind === 'member' && !member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
+    if (member && member.id !== self.member_id && state.isSenior(member.id, self.member_id)) throw new PosError('FORBIDDEN', SENIOR_DEVICE, { reason: 'teamRank' });
     if (who.kind === 'new' && who.personId !== null && members.some((m) => !m.removed && m.personId === who.personId)) {
       throw new PosError('CONFLICT', 'Cette personne est déjà dans l’équipe. Pour un ordinateur de plus, choisissez « Ajouter un ordinateur… » dans le menu de sa ligne.', { reason: 'teamAlreadyMember' });
     }
+    // Une personne renommée garde ses anciens noms (D-549) : un nouveau venu n'en prend pas un, il répondrait à ce qui lui était demandé.
+    const former = who.kind === 'new' ? formerHolder(state, who.name, who.personId) : null;
+    if (former) throw new PosError('CONFLICT', `${former} a porté ce nom dans l’équipe. Invitez cette personne sous un autre nom.`, { reason: 'teamNameTaken' });
     const identity = this.team.identity();
     const code = drawInvitationCode();
     const nonce = drawNonce();
@@ -160,10 +170,15 @@ export class Entrance {
         if (!row.is_new && this.team.state()?.listMembers().find((m) => m.id === row.member_id)?.removed !== false) {
           throw new PosError('CONFLICT', 'Cette personne n’est plus dans l’équipe : son ordinateur ne peut pas être ajouté. Refusez la demande.', { reason: 'teamMemberGone' });
         }
+        // L'invitation a pu partir avant que quelqu'un de ce nom n'en change.
+        const former = row.is_new ? formerHolder(this.team.state()!, row.name, row.person_id) : null;
+        if (former) throw new PosError('CONFLICT', `${former} a porté ce nom dans l’équipe depuis l’invitation. Refusez la demande, puis invitez cette personne sous un autre nom.`, { reason: 'teamNameTaken' });
         const cards = row.is_new ? teamCards(this.s) : null;
         const card = cards ? cards.cardOf(row.name, row.person_id) : row.person_id;
         // Un homonyme déjà membre garde sa fiche : celui-ci entre sans fiche, et ses temps se saisissent sous un autre nom.
-        const personId = this.team.state()!.listMembers().some((m) => !m.removed && m.personId === card) ? null : card;
+        // De même pour la fiche d'une personne partie trouvée par un ancien nom : sans l'avoir choisie, ce serait signer à sa place (D-549).
+        const isTaken = (m: TeamMemberState): boolean => m.personId === card && (!m.removed || (card !== row.person_id && memberNameKey(m.name) !== memberNameKey(row.name)));
+        const personId = this.team.state()!.listMembers().some(isTaken) ? null : card;
         const add: TeamAct = { kind: 'member-add', member: { id: row.member_id, name: row.name, personId, admin: row.admin === 1 } };
         const { op } = this.team.commit('team.answerRequest', [...(row.is_new ? [add] : []), { kind: 'device-add', device }]);
         signed = op;
@@ -394,6 +409,7 @@ export class Entrance {
       });
       return;
     }
+    // Place perdue ou vidée (D-546) : ce qui y était déposé pour cette invitation y est remis.
     await this.placeAgain(row, transport, signal);
     const offer = JSON.parse(row.offer) as EntryOffer;
     if (row.placed === null) await this.place(row, 'offer', sealEntry(row.code, 'offer', offer), transport, signal);

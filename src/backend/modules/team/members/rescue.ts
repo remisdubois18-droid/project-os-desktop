@@ -171,7 +171,7 @@ export class Rescue {
   /** Ordinateurs que la personne a encore dans l'équipe, hors celui-ci. */
   private computers(): { id: string; label: string }[] {
     const self = this.team.self()!;
-    return (this.team.state()?.listComputers() ?? []).filter((d) => !d.removed && d.device.memberId === self.member_id && d.device.id !== self.device_id).map(({ device: { id, label } }) => ({ id, label }));
+    return (this.team.state()?.listComputers() ?? []).filter((d) => !d.removed && d.device.memberId === self.member_id && d.device.id !== self.device_id).map(({ device: { id }, label }) => ({ id, label }));
   }
 
   /** `null` : pas de retour en cours, ou déjà abouti. */
@@ -186,7 +186,7 @@ export class Rescue {
     if (sheet !== 'ready') return { ...at, step: 'spent', why: this.whySpent(mark, sheet) };
     if (mark.lot !== null || (mark.lost !== null && this.isCovered(mark))) return { ...at, step: 'finishing', signed: mark.lot !== null };
     const members = new Map(this.team.state()!.listMembers().map((m) => [m.id, m.name]));
-    const devices = new Map(this.team.state()!.listDevices().map(({ device }) => [device.id, device]));
+    const devices = new Map(this.team.state()!.listDevices().map(({ device, label }) => [device.id, { ...device, label }]));
     return {
       ...at,
       step: 'choose',
@@ -202,8 +202,8 @@ export class Rescue {
     if (state.isForkedAt('team', { deviceId: mark.deviceId, seq: 1 })) return 'twice';
     const mine = mark.lot === null ? null : readEnvelope(Buffer.from(mark.lot, 'base64'))?.sha256;
     if (!this.team.ops().some((op) => op.deviceId === mark.deviceId && op.seq === 1 && op.sha256 === mine)) return 'used';
-    // Personne ne tranche pour la personne qui a créé l'équipe, ni quand l'ordinateur qui a annulé la feuille est sorti par un autre des siens.
-    const isOpen = state.founderId !== this.team.self()!.member_id && state.listConflicts().some((c) => c.deviceIds.includes(mark.deviceId));
+    // Personne ne tranche quand l'ordinateur qui a annulé la feuille est sorti par un autre des siens.
+    const isOpen = state.listConflicts().some((c) => c.deviceIds.includes(mark.deviceId));
     return isOpen ? 'crossed' : 'cancelled';
   }
 

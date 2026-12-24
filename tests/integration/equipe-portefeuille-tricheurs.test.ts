@@ -10,7 +10,7 @@ import { sha256 } from '../../src/backend/util/hash';
 import { teamLawOf } from '../../src/backend/modules/team/rights/law';
 import { provideTeam, teamHere, type TeamHere } from '../../src/backend/modules/team/rights/port';
 import { equipe, idDe, membre, ordinateur, partout, refus, stateOf } from '../helpers/equipe-droits';
-import { creer, echanger, etat, fermerPostes, fermesPar, ouvrir, postes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { creer, echanger, envoisDe, etat, fermerPostes, ouvrir, postes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
 
 afterEach(fermerPostes);
 
@@ -234,7 +234,7 @@ it('deux demandes devenues le même projet : une seule se montre, la même parto
   echanger(x.liste);
   const [tard] = (await postes('Dao')) as [Poste];
   tard.changes.follow(ADMINS);
-  tard.recevoir(x.liste.flatMap((p) => ['team', 'admins'].flatMap((s) => fermesPar(p, s))));
+  tard.recevoir(x.liste.flatMap((p) => ['team', 'admins'].flatMap((s) => envoisDe(p, s))));
   for (const p of [x.b, x.c, tard]) expect(etat(p, ADMINS), p.nom).toEqual(etat(x.a, ADMINS));
   // Qui a saisi celle qui ne se montre plus le voit dit.
   expect(JSON.stringify((await x.a.app.call('team.review', {})).entries)).toContain('une autre demande est déjà devenue ce projet');
@@ -269,7 +269,7 @@ it('un homonyme invité par un administrateur ne récrit ni l’arbitrage ni la 
   z.changes.forAdmin(() => true);
   e.b.changes.act([{ kind: 'member-add', member: { id: membre(z), name: 'Ana', personId: null, admin: true } }, { kind: 'device-add', device: ordinateur(z) }]);
   suivre([e.a, e.b, z], ADMINS);
-  const equipeLots = e.liste.flatMap((p) => fermesPar(p, 'team'));
+  const equipeLots = e.liste.flatMap((p) => envoisDe(p, 'team'));
   echanger([...e.liste, z]);
   z.recevoir(equipeLots);
   echanger([...e.liste, z]);
@@ -310,7 +310,7 @@ it.each(['le vrai lot d’abord', 'le faux lot d’abord', 'le faux lot, l’app
   e.a.changes.act([{ kind: 'member-add', member: { id: membre(z), name: 'Zoé', personId: null, admin: true } }, { kind: 'device-add', device: ordinateur(z) }]);
   suivre([z], ADMINS);
   z.recevoir(e.a.envoyer());
-  const equipeLots = e.liste.flatMap((p) => fermesPar(p, 'team'));
+  const equipeLots = e.liste.flatMap((p) => envoisDe(p, 'team'));
   for (const p of [z, z, e.a, e.c]) p.recevoir(equipeLots);
 
   const projet = (await z.app.call('projects.create', { name: 'De Zoé', methodKey: 'builtin.simple' })).id;

@@ -5,7 +5,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { TeamAccess } from '../../src/core/contracts/team';
-import type { TeamMemberView, TeamOverview, TeamProjectView } from '../../src/core/contracts/api/team';
+import type { TeamDisputeView, TeamMemberView, TeamOverview, TeamProjectView } from '../../src/core/contracts/api/team';
 import type { ProjectDetail } from '../../src/core/contracts/entities';
 import { TEAM_RUBRICS } from '../../src/core/team/profiles';
 import { launch, sandbox, shot } from './app';
@@ -205,7 +205,7 @@ test('dernier administrateur, refus lisible et panne d’échange', async () => 
 });
 
 test('ordinateur à relier : un code, ou une copie hors de l’équipe ; aucun geste qui échouerait', async () => {
-  const relier = equipe({ relink: 'missing', projects: [{ id: ID.lecture, name: 'Refonte du portail', here: false, ownerNames: ['Nadia Leroy'], memberCount: 2, ownerIds: [], holderIds: [], canManage: false, canNameOwners: false, access: [] }] });
+  const relier = equipe({ relink: 'missing', projects: [{ id: ID.lecture, name: 'Refonte du portail', here: false, ownerNames: ['Nadia Leroy'], holderIds: [], memberCount: 2, ownerIds: [], canManage: false, canNameOwners: false, access: [] }] });
   const attente = { kind: 'joining', teamName: 'Projets communs', deviceLabel: 'Neuf', waitingFor: { name: 'Nadia Leroy', deviceLabel: 'Ordinateur de Nadia', me: false }, controlWord: null, askedAt: new Date().toISOString(), refused: null } as const;
   const { app, page } = await ouvrir({ 'team.overview': { data: relier }, 'team.exchange': { data: echange({ place: null }) }, ...choisirDossier, 'team.checkPlace': { data: { state: 'team', message: null } }, 'team.join': { data: attente, next: { 'team.overview': attente } }, 'team.cancelJoin': { data: relier, next: { 'team.overview': relier } }, 'team.close': { data: { kind: 'none' }, next: { 'team.overview': { kind: 'none' } } } });
   try {
@@ -394,7 +394,7 @@ test('« Ses projets… » : vingt projets, un choix pour tous, une seule questi
 
 test('après l’entrée d’une personne, ses projets s’ouvrent seuls ; un refus se lit et garde les choix', async () => {
   const demande = { id: ID.demande, name: 'Inès Petit', forMemberId: null, deviceLabel: 'Ordinateur d’Inès', controlWord: 'ardoise · colline · pinceau', askedAt: new Date().toISOString() };
-  const ines = { id: idDe(90), name: 'Inès Petit', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: idDe(91), label: 'Ordinateur d’Inès', here: false, addedAt: new Date().toISOString(), lastSeenAt: null }], sheet: null };
+  const ines = { id: idDe(90), name: 'Inès Petit', personId: null, admin: false, founder: false, senior: false, me: false, projectCount: 0, devices: [{ id: idDe(91), label: 'Ordinateur d’Inès', here: false, addedAt: new Date().toISOString(), lastSeenAt: null }], sheet: null };
   const projets = [partage(idDe(1), 'Archives'), partage(idDe(2), 'Site public')];
   const entree = (projects: typeof projets) => equipe({ projects, members: [...equipe().members, ines] });
   const accepte = (vue: ReturnType<typeof equipe>) => ({ 'team.answerRequest': { data: vue, next: { 'team.overview': vue } } });
@@ -560,7 +560,7 @@ test('quitter l’équipe : la suite est dite, un projet sans repreneur aussi, e
   const base = equipe();
   const membre = equipe({ admin: false, projects: [projet], members: base.members.map((m) => ({ ...m, admin: m.name === 'Nadia Leroy' })) });
   const orphelin = equipe({ ...membre, projects: [{ ...projet, ownerNames: [], ownerIds: [], held: true }] });
-  const sorti: TeamOverview = { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), projects: [] };
+  const sorti: TeamOverview = { kind: 'removed', teamName: 'Projets communs', removedAt: new Date().toISOString(), removedBy: null, projects: [] };
   const { app, page } = await ouvrir({ 'team.overview': { data: orphelin }, 'team.exchange': { data: echange({ toSend: 1 }) }, 'team.exchangeNow': { data: echange({ toSend: 2, problem: { kind: 'unreachable', message: 'Le dossier ne répond pas.', since: new Date().toISOString() } }) }, 'team.removeMember': { data: sorti, next: { 'team.overview': sorti } } });
   try {
     await rubrique(page, 'Équipe');
@@ -709,6 +709,42 @@ test('verrouillage pendant la saisie du code : il n’est gardé nulle part', as
   }
 });
 
+test('renommer l’équipe, une personne et son propre ordinateur', async () => {
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.rename': { data: equipe() } });
+  try {
+    await rubrique(page, 'Équipe');
+    const changer = async (titre: string, champ: string, avant: string, apres: string) => {
+      const boite = fenetre(page, titre);
+      await expect(boite.getByLabel(champ)).toHaveValue(avant);
+      await expect(boite.getByRole('button', { name: 'Changer le nom' })).toBeDisabled();
+      expect(await phrasesARevoir(page)).toEqual([]);
+      await boite.getByLabel(champ).fill(apres);
+      await shot(page, `equipe-renommer-${titre.split(' ').at(-1)}`);
+      await boite.getByRole('button', { name: 'Changer le nom' }).click();
+      await expect(boite).toHaveCount(0);
+      return dernierAppel(app, 'team.rename');
+    };
+    await page.getByRole('button', { name: 'Renommer l’équipe…' }).click();
+    expect(await changer('Renommer l’équipe', 'Nom de l’équipe', 'Projets communs', 'Voirie')).toEqual({ target: { kind: 'team' }, name: 'Voirie' });
+    await page.getByRole('button', { name: 'Gestes pour Nadia Leroy' }).click();
+    await page.getByRole('menuitem', { name: 'Renommer…' }).click();
+    expect(await changer('Renommer cette personne', 'Nom', 'Nadia Leroy', 'Nadia Morel')).toEqual({ target: { kind: 'member', id: ID.nadia }, name: 'Nadia Morel' });
+
+    // Un nom déjà pris : la fenêtre reste ouverte et dit pourquoi.
+    await repondre(app, { 'team.rename': { refus: 'Hugo Bernard porte déjà ce nom dans l’équipe. Choisissez-en un autre.' } });
+    const moi = page.locator('[data-member="Camille Martin"]');
+    await moi.locator('summary').click();
+    await expect(page.locator('[data-member="Nadia Leroy"]').getByRole('button', { name: /^Renommer l’ordinateur/ })).toHaveCount(0);
+    await moi.getByRole('button', { name: /^Renommer l’ordinateur/ }).first().click();
+    const boite = fenetre(page, 'Renommer cet ordinateur');
+    await boite.getByLabel('Nom de l’ordinateur').fill('Portable');
+    await boite.getByRole('button', { name: 'Changer le nom' }).click();
+    await expect(boite.getByRole('alert')).toContainText('porte déjà ce nom');
+  } finally {
+    await app.close();
+  }
+});
+
 test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur dit lequel est perdu', async () => {
   const conflicts = [{ memberId: ID.nadia, memberName: 'Nadia Leroy', devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', isSheet: false }, { id: ID.posteHugo, label: 'Portable de Nadia', isSheet: false }] }];
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ conflicts }) }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: equipe(), next: { 'team.overview': equipe() } } });
@@ -730,7 +766,7 @@ test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur
 
     // Son propre rôle ne se change pas.
     await page.getByRole('button', { name: 'Gestes pour Camille Martin' }).click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Ajouter un ordinateur…', 'Quitter l’équipe…']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Ajouter un ordinateur…', 'Renommer…', 'Quitter l’équipe…']);
   } finally {
     await app.close();
   }
@@ -770,6 +806,85 @@ test('rendre le travail d’un ordinateur retiré trop tôt : les projets sont n
     await expect.poll(() => dernierAppel(app, 'team.removeDevice')).toEqual({ deviceId: ID.portable, notStolen: true });
     await gestes.click();
     await expect(page.getByRole('menuitem', { name: /Rendre le travail/ })).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+/** Nadia et Hugo se sont retirés l'un l'autre ; Camille peut choisir. */
+const croise = (plus: Partial<TeamDisputeView> = {}): TeamDisputeView => {
+  const [nadia, hugo] = [{ memberId: ID.nadia, name: 'Nadia Leroy' }, { memberId: ID.hugo, name: 'Hugo Bernard' }];
+  const at = '2026-12-24T09:00:00.000Z';
+  return {
+    parties: [{ ...nadia, device: null }, { ...hugo, device: null }],
+    removals: [{ by: hugo, target: nadia, device: null, rankOnly: false, at }, { by: nadia, target: hugo, device: null, rankOnly: false, at }],
+    canSettle: true,
+    voterNames: ['Camille Martin'],
+    ...plus,
+  };
+};
+
+test('retirer la personne qui a créé l’équipe : la question le dit ; ses propres gestes ne se font pas à sa place (D-545)', async () => {
+  const base = equipe();
+  const members = base.members.map((m) => (m.me ? { ...m, founder: false } : m.name === 'Nadia Leroy' ? { ...m, admin: true, founder: true, senior: true } : m));
+  const apres = equipe({ members: members.filter((m) => m.name !== 'Nadia Leroy') });
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ members }) }, 'team.exchange': { data: echange() }, 'team.removeMember': { data: apres, next: { 'team.overview': apres } } });
+  try {
+    await rubrique(page, 'Équipe');
+    // À trois, deux administrateurs : le conseil est là.
+    await expect(page.getByText('Nommez trois administrateurs.')).toBeVisible();
+    await page.getByRole('button', { name: 'Gestes pour Nadia Leroy' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Ajouter un ordinateur…' })).toBeDisabled();
+    await expect(page.getByRole('menuitem', { name: 'Retirer le rôle d’administrateur…' })).toBeDisabled();
+    await expect(page.getByRole('menu')).toContainText('Cette personne a été nommée avant vous.');
+    await page.getByRole('menuitem', { name: 'Retirer de l’équipe…' }).click();
+    const question = fenetre(page, 'Retirer Nadia Leroy de l’équipe ?');
+    await expect(question).toContainText('Vous allez retirer Nadia Leroy, qui a créé l’équipe. Cette personne ne peut pas s’y opposer.');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-retirer-createur', { hideNotifications: true });
+    await question.getByRole('button', { name: 'Retirer de l’équipe' }).click();
+    await expect(page.locator('[data-member="Nadia Leroy"]')).toHaveCount(0);
+    expect(await dernierAppel(app, 'team.removeMember')).toEqual({ memberId: ID.nadia });
+
+    // Chez la personne retirée : par qui, et quand.
+    await repondre(app, { 'team.overview': { data: { kind: 'removed', teamName: 'Projets communs', removedAt: '2026-12-24T09:00:00.000Z', removedBy: 'Camille Martin', projects: [] } } });
+    await expect(page.getByText(/Retrait fait par Camille Martin le 24\/12\/2026/)).toBeVisible();
+    expect(await phrasesARevoir(page)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('deux administrateurs qui se sont retirés l’un l’autre : un troisième choisit ; les autres le voient (D-545)', async () => {
+  const members = equipe().members.map((m) => ({ ...m, admin: true }));
+  const note = croise({ removals: [...croise().removals, { by: { memberId: ID.camille, name: 'Camille Martin' }, target: { memberId: ID.hugo, name: 'Hugo Bernard' }, device: null, rankOnly: false, at: '2026-12-24T10:00:00.000Z' }] });
+  const attend = equipe({ members, disputes: [note] });
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ members, disputes: [croise()] }) }, 'team.exchange': { data: echange() }, 'team.removeMember': { data: attend, next: { 'team.overview': attend } } });
+  try {
+    await rubrique(page, 'Projets');
+    await expect(page.getByTestId('team-banner')).toContainText('Nadia Leroy et Hugo Bernard se sont retirés l’un l’autre.');
+    await page.getByTestId('team-banner').getByRole('button', { name: 'Ouvrir « Équipe »' }).click();
+    const question = page.locator('[data-dispute]');
+    await expect(question).toContainText('Hugo Bernard a retiré Nadia Leroy, le 24/12/2026');
+    await expect(question).toContainText('puis retirez la personne qui doit partir');
+    expect(await phrasesARevoir(page)).toEqual([]);
+    await shot(page, 'equipe-retraits-croises', { hideNotifications: true });
+    await question.getByRole('button', { name: 'Retirer Hugo Bernard…' }).click();
+    const confirmer = fenetre(page, 'Retirer Hugo Bernard de l’équipe ?');
+    await expect(confirmer).toContainText('Votre choix ne se reprend pas.');
+    await confirmer.getByRole('button', { name: 'Retirer de l’équipe' }).click();
+    // Il en faut parfois un second : l'écran le dit, et ne redemande pas le même.
+    await expect(page.getByText('Votre choix est noté.')).toBeVisible();
+    await expect(question.getByRole('button', { name: 'Retirer Hugo Bernard…' })).toBeDisabled();
+    await expect(question.getByRole('button', { name: 'Retirer Nadia Leroy…' })).toBeEnabled();
+
+    // Chez l'une des deux personnes en cause, sans tiers : rien à choisir, et ce qu'il reste à faire.
+    const parties = [{ memberId: ID.camille, name: 'Camille Martin', device: null }, { memberId: ID.hugo, name: 'Hugo Bernard', device: null }];
+    await repondre(app, { 'team.overview': { data: equipe({ members, disputes: [croise({ parties, canSettle: false, voterNames: [] })] }) } });
+    await expect(question).toContainText('Vous et Hugo Bernard vous êtes retirés l’un l’autre');
+    await expect(question).toContainText('créez une nouvelle équipe');
+    await expect(question.getByRole('button')).toHaveCount(0);
+    expect(await phrasesARevoir(page)).toEqual([]);
   } finally {
     await app.close();
   }

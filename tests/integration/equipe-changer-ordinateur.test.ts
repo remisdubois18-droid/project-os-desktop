@@ -179,7 +179,7 @@ it('retiré, puis une demande abandonnée : l’ordinateur reste celui qui a ét
   await bo.call('team.cancelJoin');
   expect(await bo.call('team.overview')).toMatchObject({ kind: 'removed', teamName: 'Équipe projets' });
   await enCommun(bo, 'ensuite');
-  await expect(ajoute(bo, projet, 'Refusé')).rejects.toThrow(/en lecture/);
+  await expect(ajoute(bo, projet, 'Refusé')).rejects.toThrow(/ne faites plus partie de l’équipe/);
   await admet(ana, bo);
   await tour(ana, bo);
   expect((await bo.equipe()).members.map((m) => m.name)).toEqual(['Ana', 'Bo']);

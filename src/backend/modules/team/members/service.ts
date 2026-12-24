@@ -1,8 +1,10 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
-import type { TeamActiveView, TeamOverview, TeamRestorableView, TeamSheetView } from '../../../../core/contracts/api/team';
+import type { TeamActiveView, TeamDisputeView, TeamOverview, TeamRestorableView, TeamSheetView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct, type TeamDevice } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
+import { normalizeName } from '../../../../core/domain/workcal-resolve';
+import { memberNameKey } from '../../../../core/team/names';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -76,6 +78,39 @@ function activeAdmins(state: TeamState): string[] {
   return state.listMembers().filter((m) => m.admin && !m.removed && present.has(m.id)).map((m) => m.id);
 }
 const founderOf = (membership: Membership): string | undefined => membership.ops().flatMap((op) => (op.sha256 === membership.self()!.root ? op.acts : [])).flatMap((act) => (act.kind === 'open' ? [act.member.id] : []))[0];
+
+/** Administrateurs qui se sont retirés l'un l'autre, et ce qu'un autre peut y faire (D-545). */
+function disputesOf(state: TeamState, membership: Membership, memberId: string): TeamDisputeView[] {
+  const names = new Map(state.listMembers().map((m) => [m.id, m.name]));
+  const devices = new Map(state.listDevices().map(({ device, label }) => [device.id, { ...device, label }]));
+  const known = (id: string): { memberId: string; name: string } => ({ memberId: id, name: names.get(id) ?? 'Personne inconnue ici' });
+  const removals = membership.ops().flatMap((op) => {
+    const author = membership.memberOf(op.deviceId);
+    return (state.pendingActs.get(`${op.deviceId} ${op.seq}`) ?? []).flatMap((i) => {
+      const act = op.acts[i]!;
+      const device = act.kind === 'device-remove' ? devices.get(act.deviceId) : undefined;
+      const target = act.kind === 'member-remove' || act.kind === 'member-admin' ? act.memberId : device?.memberId;
+      if (author === undefined || target === undefined) return [];
+      return [{ by: known(author), target: known(target), device: device ? { id: device.id, label: device.label } : null, rankOnly: act.kind === 'member-admin', at: instantOf(op.stamp) }];
+    });
+  });
+  return state.listDisputes().map(({ parties, voters }) => {
+    // Un même retrait se redit parfois : une fois suffit à l'écran.
+    const mine = new Map(removals.filter((r) => parties.includes(r.target.memberId)).sort((a, b) => (a.at < b.at ? 1 : -1)).map((r) => [JSON.stringify([r.by.memberId, r.target.memberId, r.device?.id, r.rankOnly]), r]));
+    const shown = [...mine.values()].reverse();
+    return {
+      parties: parties.map((id) => {
+        const against = shown.filter((r) => r.target.memberId === id && r.by.memberId !== memberId);
+        // Seul un ordinateur est en cause : c'est lui qu'on retire.
+        const only = against.length > 0 && against.every((r) => r.device !== null && r.device.id === against[0]!.device!.id) ? against[0]!.device : null;
+        return { ...known(id), device: only };
+      }),
+      removals: shown,
+      canSettle: voters.includes(memberId),
+      voterNames: voters.filter((id) => state.listDevices().some((d) => !d.removed && d.device.memberId === id)).map((id) => known(id).name).sort((a, b) => a.localeCompare(b, 'fr')),
+    };
+  });
+}
 const NO_ADMIN = 'C’est le dernier administrateur de l’équipe. Nommez d’abord un autre administrateur : sans lui, personne ne pourrait plus inviter ni retirer quelqu’un.';
 
 /** Pour chaque projet à rendre avec le retrait redit de cet ordinateur, un accès à redire dans le même lot (`TeamState.sharesToRestate`), tel qu'il sera. */
@@ -93,6 +128,8 @@ function accessesToRestate(s: WorkspaceSession, membership: Membership, state: T
     return reader ? [{ kind: 'access-set', project, memberId: reader.id, access: after.accessOf(project, reader.id), cut: {} }] : [];
   });
 }
+/** Retrait croisé, ou choix d'un tiers qui ne suffit pas encore : l'équipe le garde, sans effet pour le moment. */
+const isPending = (state: TeamState, { deviceId, seq }: { deviceId: string; seq: number }): boolean => state.pendingActs.has(`${deviceId} ${seq}`);
 
 /** Sorti par une feuille de secours : perdu, volé ou en panne. Personne ne répond « ni perdu ni volé » à sa place (D-547). */
 const isCutBySheet = (membership: Membership, state: TeamState, deviceId: string): boolean =>
@@ -104,7 +141,7 @@ function restorableDevices(s: WorkspaceSession, membership: Membership, state: T
   const rivals = new Set(membership.rivals().flat().map((d) => d.id));
   const me = membership.self()!.member_id;
   const shared = new Set(state.listProjects().map(teamScopeKey));
-  return state.listDevices().flatMap(({ device: { id: deviceId, memberId, label } }) => {
+  return state.listDevices().flatMap(({ device: { id: deviceId, memberId }, label }) => {
     if (memberId === me || rivals.has(deviceId) || !state.isCutByOwn(deviceId)) return [];
     const cut = membership.cutInTime(deviceId);
     const removal = { kind: 'device-remove' as const, deviceId, cut: cut ?? membership.receivedFrom(deviceId) };
@@ -139,10 +176,6 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     const last = admins.length === 1 && admins[0] === member.id;
     const theirs = live.filter((d) => d.memberId === member.id);
     const leaving = change.kind === 'remove' && member.id === membership.self()!.member_id;
-    if (member.id === founderOf(membership) && (leaving || (change.kind === 'removeDevice' && theirs.length === 1))) {
-      if (last && leaving) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
-      throw new PosError('CONFLICT', 'La personne qui a créé l’équipe y garde au moins un ordinateur : personne d’autre ne pourrait l’y remettre. Rien n’a changé.', { reason: 'teamFounder' });
-    }
     if (change.kind === 'admin') {
       if (change.admin === member.admin) return;
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
@@ -151,8 +184,8 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     } else if (change.kind === 'remove') {
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
       // Partir, c'est retirer ses propres ordinateurs : un ordinateur volé ne doit pas pouvoir exclure la personne.
-      const { op } = membership.commit('team.removeMember', leaving ? [...theirs, ...sheets.filter((d) => d.memberId === member.id)].map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
-      entrance.tell('member_remove', { name: member.name }, op);
+      const { op, state: after } = membership.commit('team.removeMember', leaving ? [...theirs, ...sheets.filter((d) => d.memberId === member.id)].map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
+      entrance.tell(isPending(after, op) ? 'member_dispute' : 'member_remove', { name: member.name }, op);
     } else {
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
@@ -169,12 +202,61 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
       const removal = { kind: 'device-remove' as const, deviceId: change.deviceId, cut, ...(change.notStolen && { notStolen: true as const }) };
       // Une feuille imprimée depuis cet ordinateur sort avec lui : qui l'a volé a pu en imprimer une.
       const printed = membership.sheetsAddedBy(change.deviceId).map((deviceId) => ({ kind: 'device-remove' as const, deviceId, cut: {} }));
-      const { op } = membership.commit('team.removeDevice', [removal, ...printed, ...(restated ? accessesToRestate(s, membership, state, removal) : [])]);
-      entrance.tell('device_remove', { name: member.name, device: device!.label }, op);
+      const { op, state: after } = membership.commit('team.removeDevice', [removal, ...printed, ...(restated ? accessesToRestate(s, membership, state, removal) : [])]);
+      entrance.tell(isPending(after, op) ? 'member_dispute' : 'device_remove', { name: member.name, device: state.listDevices().find((d) => d.device.id === change.deviceId)!.label }, op);
     }
     releaseProjects(s);
   });
   // Ce qu'un retrait doit citer (dernier lot de chaque ordinateur écarté) se complète au passage, d'après le transport.
+  teamPort(s, 'places').soon();
+}
+
+/** D-549 : nomme l'équipe, une personne ou un ordinateur. Le même nom : sans effet. */
+export function rename(s: WorkspaceSession, ctx: ModuleContext, target: Extract<TeamAct, { kind: 'rename' }>['target'], raw: string): void {
+  const { membership, entrance } = teamMembersOf(s, ctx);
+  s.tx(() => {
+    const state = membership.state();
+    if (!state || membership.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
+    const name = target.kind === 'member' ? normalizeName(raw) : raw.trim();
+    if (memberNameKey(name) === '') throw new PosError('VALIDATION', 'Écrivez un nom.');
+    const me = membership.self()!.member_id;
+    const members = state.listMembers();
+    const admin = members.some((m) => m.id === me && m.admin);
+    const act: TeamAct = { kind: 'rename', target, name };
+    if (target.kind === 'device') {
+      const found = state.listComputers().find((d) => d.device.id === target.id && !d.removed);
+      if (!found) throw new PosError('NOT_FOUND', 'Cet ordinateur n’est plus dans l’équipe.');
+      if (found.device.memberId !== me) throw new PosError('FORBIDDEN', 'Chaque personne nomme ses propres ordinateurs. Rien n’a changé.', { reason: 'teamActs' });
+      if (found.label === name) return;
+      membership.commit('team.rename', [act]);
+      entrance.tell('device_rename', { name: `${found.label} devient ${name}` });
+      return;
+    }
+    if (!admin) throw new PosError('FORBIDDEN', 'Seul un administrateur de l’équipe peut changer ce nom. Rien n’a changé.', { reason: 'teamActs' });
+    if (target.kind === 'team') {
+      if (state.name === name) return;
+      const before = state.name;
+      membership.commit('team.rename', [act]);
+      entrance.tell('team_rename', { name: `${before} devient ${name}` });
+      return;
+    }
+    const member = members.find((m) => m.id === target.id && !m.removed);
+    if (!member) throw new PosError('NOT_FOUND', 'Cette personne n’est plus dans l’équipe.');
+    const cards = member.personId === null ? null : teamCards(s);
+    // Déjà son nom dans l'équipe : sa fiche a pu en prendre un autre, changée au même moment ou depuis la liste des personnes.
+    if (member.name === name) return cards?.rename(member.personId!, name);
+    const holders = state.holdersOf(name, member);
+    const isHeld = (m: { name: string }): boolean => memberNameKey(m.name) === memberNameKey(name);
+    const other = holders.find(isHeld) ?? holders[0];
+    if (other) {
+      const isNow = isHeld(other);
+      throw new PosError('CONFLICT', isNow ? `${other.name} porte déjà ce nom dans l’équipe. Choisissez-en un autre.` : `${other.name} a porté ce nom dans l’équipe : le donner à une autre personne prêterait à confusion. Choisissez-en un autre.`, { reason: 'teamNameTaken' });
+    }
+    membership.commit('team.rename', [act]);
+    // Sa fiche porte le même nom : c'est elle que citent les projets.
+    cards?.rename(member.personId!, name);
+    entrance.tell('member_rename', { name: `${member.name} devient ${name}` });
+  });
   teamPort(s, 'places').soon();
 }
 
@@ -193,7 +275,9 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
   if (!state || standing === 'waiting') return { kind: 'joining', teamName: self.name, deviceLabel: self.device_label, waitingFor: null, controlWord: null, askedAt: self.since, refused: null };
   if (standing === 'out') {
     const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
-    return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }), ...projectsLeft(s) };
+    const removal = membership.removal();
+    const by = removal === null || removal.memberId === self.member_id ? undefined : state.listMembers().find((m) => m.id === removal.memberId);
+    return { kind: 'removed', teamName: state.name, removedAt: removal?.at ?? self.since, removedBy: by?.name ?? null, ...(toSettle && { toSettle }), ...projectsLeft(s) };
   }
   return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance, sheets.views());
 }
@@ -205,9 +289,12 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   for (const op of membership.ops()) for (const act of op.acts) if ((act.kind === 'open' || act.kind === 'device-add') && !addedAt.has(act.device.id)) addedAt.set(act.device.id, instantOf(op.stamp));
   const members = state.listMembers().filter((m) => !m.removed);
   const relink = membership.relink();
-  const devices = state.listComputers().filter((d) => !d.removed).map((d) => d.device);
+  /** Le nom du moment (D-549), pour tous, même sortis. */
+  const labelNow = new Map(state.listDevices().map((d) => [d.device.id, d.label]));
+  const devices = state.listComputers().filter((d) => !d.removed).map(({ device, label }) => ({ ...device, label }));
   const labels = labelsOf(devices, addedAt);
   const admin = members.some((m) => m.id === memberId && m.admin);
+  const founder = founderOf(membership);
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
   const projects = sharedProjects(s, state, membership.ops(), memberId);
   const accesses = state.listProjects().filter((p) => !isErased(s, p) && (admin || state.accessOf(p, memberId).kind !== 'none')).flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
@@ -225,6 +312,8 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         name: m.name,
         personId: m.personId,
         admin: m.admin,
+        founder: m.id === founder,
+        senior: state.isSenior(m.id, memberId),
         me: m.id === memberId,
         devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: labels.get(d.id)!, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
@@ -236,10 +325,11 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     // À relier : la base remise porte les invitations de l'autre ordinateur, et lui seul peut y répondre.
     invitations: relink === null ? entrance.invitations() : [],
     requests: relink === null ? entrance.requests() : [],
-    // Feuille annulée puis employée : rien à départager soi-même, ni pour la personne qui a créé l'équipe, dont personne d'autre ne retire l'ordinateur.
-    conflicts: admin ? membership.rivals().filter((rivals) => ![memberId, founderOf(membership)].includes(rivals[0]!.memberId) || !rivals.some((d) => state.isSheet(d.id))).map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label, isSheet: state.isSheet(d.id) })) })) : [],
+    // Feuille annulée puis employée : rien à départager soi-même.
+    conflicts: admin ? membership.rivals().filter((rivals) => rivals[0]!.memberId !== memberId || !rivals.some((d) => state.isSheet(d.id))).map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: labelNow.get(d.id)!, isSheet: state.isSheet(d.id) })) })) : [],
     returns: admin ? returnsIn(membership, state, labels, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
-    restorable: admin ? restorableDevices(s, membership, state) : [],
+    restorable: admin && relink === null ? restorableDevices(s, membership, state) : [],
+    disputes: disputesOf(state, membership, memberId),
   };
 }
 /** Deux ordinateurs d'une même personne sous le même nom : le second arrivé, puis les suivants, portent un numéro. Leur nom, signé par eux, ne change pas. */

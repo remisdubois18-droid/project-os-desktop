@@ -22,8 +22,9 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 1. Cliquez sur **Créer une équipe…**.
 2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
-3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide**, sauvegardé, où chacun a le droit **Modification** ; il est essayé tout
-   de suite. **Un petit serveur** : collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
+3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **réservé à l’équipe**, qui est sauvegardé et où chacun a le droit
+   **Modification** ; il est essayé tout de suite. **Un petit serveur** : collez son adresse entière, avec son code. Si l’endroit ne convient
+   pas, l’écran dit pourquoi.
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
 
 **Ne restez pas seul administrateur.** Si votre seul ordinateur se perd, plus personne ne pourra inviter ni retirer quelqu’un. Dès
@@ -52,6 +53,15 @@ Si un code fait sur cet ordinateur attend déjà cette personne, Project OS dema
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
+
+## Changer un nom
+
+- **L’équipe** : bouton **Renommer l’équipe…**, en haut de la page. Réservé aux administrateurs.
+- **Une personne** : son menu, **Renommer…**. Réservé aux administrateurs. Le nom change aussi sur sa fiche et dans les projets partagés.
+- **Un ordinateur** : dépliez vos ordinateurs, puis **Renommer…**. Chacun nomme les siens.
+
+Une personne garde ce qui lui a été demandé sous son ancien nom, par exemple un visa à donner. Le nom d’une autre personne de l’équipe ne peut
+pas être repris, même si elle ne le porte plus.
 
 ## Partager un projet
 
@@ -158,6 +168,9 @@ projet.
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
 dossier ou le serveur, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
+Une longue réception, par exemple à l’entrée dans l’équipe, dit où elle en est. Vous pouvez travailler pendant ce temps, ou fermer
+Project OS : la suite reprend là où elle en est.
+
 Si un projet n’a plus de responsable, vos modifications peuvent y attendre. La même ligne le dit, avec le nom du projet. Elles partent quand un
 administrateur a échangé ou nommé un responsable.
 
@@ -187,6 +200,9 @@ administrateur passe le premier.
 
 Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
 serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
+
+La **taille du dossier** partagé s’affiche au même endroit. Il garde tous les échanges de l’équipe et grandit avec eux. Au-delà de 1 Go,
+vérifiez qu’il reste assez de place sur ce serveur. Rien n’est bloqué.
 
 ## Changer d’ordinateur
 
@@ -356,6 +372,8 @@ fenêtre nomme les personnes concernées avant votre accord :
 
 - **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
 - **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
+  Les fichiers quittent aussi l’endroit où l’équipe échange, à mesure que chaque ordinateur se connecte. Les textes y restent
+  **chiffrés** : Project OS ne les montre plus à personne.
 
 **Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
 ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
@@ -444,6 +462,17 @@ de l’équipe, vos projets s’y consultent seulement aussi : vous les modifiez
 Une personne a retiré trop tôt son autre ordinateur, et son travail a disparu chez les autres ? Un administrateur ouvre le menu de cette personne, puis
 **Rendre le travail de…**. La question nomme les projets concernés. L’ordinateur retiré, lui, ne revient pas.
 Si votre ordinateur a appris ce retrait en retard, il demande d’abord si l’autre a été perdu ou volé. Dans le doute, laissez un autre administrateur le faire.
+
+### Retirer un administrateur
+
+Un administrateur peut en retirer un autre, y compris la personne qui a créé l’équipe. Elle ne peut pas s’y opposer. Son écran lui dit qui l’a
+retirée, et quand. En revanche, on n’enlève le rôle d’administrateur qu’à quelqu’un nommé après soi.
+
+**Nommez au moins trois administrateurs.** Si deux d’entre eux se retirent l’un l’autre au même moment, rien ne dit qui a commencé. La page
+« Équipe » le montre alors à tout le monde, et le troisième choisit qui part avec **Retirer…**. En attendant, tous deux lisent encore les projets, mais leurs
+décisions d’administrateur ne comptent pas.
+
+Sans troisième administrateur, l’un des deux peut quitter l’équipe. Sinon, créez une nouvelle équipe.
 
 ## Fermer l’équipe
 

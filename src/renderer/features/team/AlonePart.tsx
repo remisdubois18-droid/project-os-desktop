@@ -26,11 +26,11 @@ function SecondAdminDialog({ team, onClose }: { team: TeamActiveView; onClose: (
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button disabled={runner.busy} onClick={onClose}>
-            Annuler
-          </Button>
           <Button variant="primary" type="submit" form={id} disabled={!member || runner.busy}>
             Nommer administrateur
+          </Button>
+          <Button disabled={runner.busy} onClick={onClose}>
+            Annuler
           </Button>
         </>
       }

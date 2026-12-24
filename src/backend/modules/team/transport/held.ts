@@ -16,8 +16,8 @@ export interface TeamHeld {
 
 /** « l'ordinateur « Portable » (Ana) » ; `null` : pas encore connu ici. */
 export function deviceNamed(state: TeamState | null | undefined, deviceId: string): string | null {
-  const device = state?.listDevices().find((d) => d.device.id === deviceId)?.device;
-  const member = device && state?.listMembers().find((m) => m.id === device.memberId);
+  const device = state?.listDevices().find((d) => d.device.id === deviceId);
+  const member = device && state?.listMembers().find((m) => m.id === device.device.memberId);
   return device && member ? `l’ordinateur « ${device.label} » (${member.name})` : null;
 }
 

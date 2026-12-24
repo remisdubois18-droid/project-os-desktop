@@ -18,6 +18,7 @@ import { folderProblem, isOneDevice, TEAM_FOLDER_CAUSES, TeamFolderAway, teamFol
 import { FolderTransport } from './folder/transport';
 import { bringBack, carryTeam } from './carry';
 import { deviceNamed, heldProblem } from './held';
+import { Incoming, receiveInParts } from './incoming';
 import type { InBase, TeamLedger } from './ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type LookedPlace, type TeamPlaceSetting } from './place';
 import { addressOf, isServerPlace, lookAtServer, readable, serverSetting, transportTo, type PlaceAt } from './places';
@@ -140,6 +141,7 @@ export class TeamExchange {
   private signs = new Map<string, string>();
   private signsAt = 0;
   private pass: Promise<void> | null = null;
+  private incoming: TeamExchangeView['incoming'];
   private problem: TeamExchangeView['problem'] = null;
   private failures = 0;
   private lastOkAt: string | null = null;
@@ -210,6 +212,7 @@ export class TeamExchange {
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
     const { toSend, waiting, filesLeft = false, files } = this.who.ledger.counts();
+    const bytes = this.transport instanceof FolderTransport ? this.transport.weight() : null;
     return {
       place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
@@ -220,6 +223,8 @@ export class TeamExchange {
       // Sorti de l'équipe, et il le sait : ce qui arrive aux échanges ne le regarde plus.
       problem: this.who.door?.isOut() === true ? null : this.problem,
       ...(files ? { files } : {}),
+      ...(this.pass !== null && this.incoming !== undefined && { incoming: this.incoming }),
+      ...(bytes !== null && { placeBytes: bytes }),
     };
   }
 
@@ -421,8 +426,12 @@ export class TeamExchange {
       let done: PassEnd = { problem: null, unfinished: true, lost: false, missing: false, notice: null };
       let whole = true;
       this.again = false;
+      this.incoming = undefined;
+      const incoming = new Incoming((id) => !who.door || who.door.signKeyOf(id) !== null, (view) => {
+        if (!signal.aborted) this.incoming = view;
+      });
       try {
-        done = await new Pass(this.s, transport, who, signal, this.said, (said) => (this.said = said)).run();
+        done = await new Pass(this.s, transport, who, signal, this.said, (said) => (this.said = said), incoming).run();
         await this.readSigns(transport, signal);
       } catch (e) {
         whole = false;
@@ -529,6 +538,7 @@ class Pass {
     private readonly signal: AbortSignal,
     private readonly said: { text: string; at: number } | null,
     private readonly say: (said: { text: string; at: number }) => void,
+    private readonly incoming: Incoming,
   ) {
     this.ledger = who.ledger;
   }
@@ -537,9 +547,15 @@ class Pass {
     const { transport, ledger, signal, local, said, say } = this;
     const heads = (await transport.heads(signal)).sort((a, b) => rank(a.scope) - rank(b.scope));
     const stuck = await this.settleOwn(heads.filter((h) => h.deviceId === this.who.deviceId));
-    for (const head of heads) if (head.deviceId !== this.who.deviceId) await this.take(head);
+    const others = heads.filter((h) => h.deviceId !== this.who.deviceId);
+    // La portée « équipe » dit lesquelles des autres se lisent ici : le compte se fait en deux fois.
+    for (const wave of [others.filter((h) => rank(h.scope) === 0), others.filter((h) => rank(h.scope) > 0)]) {
+      await this.incoming.count(ledger, local, wave);
+      for (const head of wave) await this.take(head);
+    }
+    this.incoming.end();
     // Le contenu d'un seul lot ne se dépose pas : ce lot attend, les autres portées passent.
-    await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local));
+    await this.unlessOneFile(async () => ledger.prepare?.(transport, signal, local, this.incoming));
     await this.deposit(stuck);
     await bringBack(ledger, transport, heads, this.who.door, signal, local);
     const received = await local(() => ledger.received());
@@ -577,6 +593,7 @@ class Pass {
   /** Lots d'un ordinateur, tranche par tranche. */
   private async take(head: TeamHead): Promise<void> {
     const { scope, deviceId, seq } = head;
+    const isPast = (): Promise<boolean> => this.local(() => this.ledger.isPast?.(head) ?? false);
     /** Abîmé là où il est déposé ; sinon, c'est la base qui n'en veut pas, et elle dit pourquoi. */
     let reading = true;
     try {
@@ -584,26 +601,30 @@ class Pass {
         const from = await this.local(() => this.ledger.next(head));
         if (from === null || from > seq) return;
         if (from <= before) {
-          this.stall(deviceId);
+          if (!(await isPast())) this.stall(deviceId);
           return;
         }
+        if (from < head.first && (await isPast())) return;
         if (from < head.first) return await this.gap(head);
         const envelopes = await this.transport.read({ scope, deviceId, from, to: seq }, this.signal);
         // Annoncés mais pas encore visibles : au passage suivant.
         if (envelopes.length === 0) {
+          if (await isPast()) return;
           this.unfinished = true;
           this.stall(deviceId);
           return;
         }
         reading = false;
-        await this.local(() => this.ledger.receive(scope, deviceId, from, envelopes));
+        await receiveInParts(this.ledger, this.local, head, from, envelopes, this.incoming);
         reading = true;
         before = from;
       }
     } catch (e) {
       const reason = e instanceof TeamTransportError ? e.reason : null;
+      const isOne = reason === 'retired' || reason === 'damaged' || isOneDevice(e);
+      if (isOne && (await isPast())) return;
       if (reason === 'retired') await this.gap(head);
-      else if (reason === 'damaged' || isOneDevice(e)) {
+      else if (isOne) {
         this.unfinished = true;
         this.problem ??= reason === 'damaged' && reading ? this.spoiled(deviceId) : problemOf(e);
       } else throw e;

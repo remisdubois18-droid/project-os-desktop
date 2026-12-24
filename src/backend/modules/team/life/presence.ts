@@ -161,13 +161,13 @@ export class TeamPresence {
     const now = Date.now();
     const { state, memberId: me } = here;
     const members = new Map(state.listMembers().filter((m) => !m.removed).map((m) => [m.id, m]));
-    return state.listComputers().flatMap(({ device, removed }) => {
+    return state.listComputers().flatMap(({ device, label, removed }) => {
       const heard = this.heardIn === here.deviceId ? this.heard.get(device.id) : undefined;
       const member = members.get(device.memberId);
       if (removed || !member || heard === undefined || heard.until <= now || device.id === here.deviceId) return [];
       const open = (scope: TeamProjectScope): boolean => [me, member.id].every((id) => state.accessOf(scope, id).kind !== 'none');
       const opened = heard.opened.filter(({ scope }) => open(scope)).map(({ what }): TeamOpenedView => ({ ...what }));
-      return [{ memberId: member.id, name: member.name, me: member.id === me, deviceLabel: device.label, opened }];
+      return [{ memberId: member.id, name: member.name, me: member.id === me, deviceLabel: label, opened }];
     });
   }
 

@@ -245,8 +245,9 @@ describe('ce qui manque, ce qui se croise', () => {
     expect((await ana.equipe()).conflicts).toHaveLength(1);
   });
 
-  it('la même chose pour la personne qui a créé l’équipe : personne ne peut trancher, la feuille est dite annulée', async () => {
-    const { bo } = await projetPartage();
+  it('la même chose pour la personne qui a créé l’équipe : un autre administrateur tranche (D-545)', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo, true);
     const feuille = await imprime(ana);
     await tour(bo, ana);
     const neuf = await revient(feuille);
@@ -257,8 +258,8 @@ describe('ce qui manque, ce qui se croise', () => {
     await passage(ana);
     await passage(neuf);
     await tour(bo, ana);
-    expect(await etape(neuf)).toBe('cancelled');
-    expect((await bo.equipe()).conflicts).toEqual([]);
+    expect(await etape(neuf)).toBe('crossed');
+    expect((await bo.equipe()).conflicts).toHaveLength(1);
     expect((await ana.call('team.overview')).kind).toBe('active');
   });
 

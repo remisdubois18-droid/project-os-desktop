@@ -59,16 +59,25 @@ export const teamParams = {
   'team.knowReturn': z.strictObject({ deviceId: idSchema }),
   /** Réponse d'un administrateur, après avoir comparé le mot de contrôle. */
   'team.answerRequest': z.strictObject({ requestId: idSchema, accept: z.boolean() }),
-  /** Refusé sur soi-même et sur quelqu'un nommé administrateur avant soi. */
+  /** Refusé sur soi-même, sur quelqu'un nommé administrateur avant soi, et sur la personne qui a créé l'équipe. */
   'team.setAdmin': z.strictObject({ memberId: idSchema, admin: z.boolean() }),
   /**
-   * Par un administrateur ; ou par la personne elle-même, qui quitte l'équipe : cela s'écrit, dans les échanges, comme le retrait de tous ses
-   * ordinateurs. Refusé pour le dernier administrateur qui a encore un ordinateur (un administrateur parti ne compte pas), et sur quelqu'un nommé administrateur avant soi.
+   * Par un administrateur, quel que soit le rang de l'autre, la personne qui a créé l'équipe comprise (D-545) ; ou par la personne elle-même, qui quitte
+   * l'équipe : cela s'écrit, dans les échanges, comme le retrait de tous ses ordinateurs. Refusé pour le dernier administrateur qui a encore un ordinateur
+   * (un administrateur parti ne compte pas). Deux personnes qui se retirent l'une l'autre sans le savoir restent toutes deux : voir `TeamDisputeView`.
    */
   'team.removeMember': z.strictObject({ memberId: idSchema }),
   /** Tranche aussi un conflit (`TeamActiveView.conflicts`) : l'ordinateur donné est le perdu, le travail de l'autre revient. */
   /** `notStolen` : la personne dit que l'ordinateur, déjà retiré par son autre ordinateur, n'a été ni perdu ni volé ; tout son travail revient. */
   'team.removeDevice': z.strictObject({ deviceId: idSchema, notStolen: z.boolean().optional() }),
+  /**
+   * D-549. L'équipe et une personne : par un administrateur ; un ordinateur : par la personne à qui il est. Le nom, présent ou passé, d'une autre personne
+   * de l'équipe est refusé. Le nouveau nom d'une personne est aussi celui de sa fiche.
+   */
+  'team.rename': z.strictObject({
+    target: z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('team') }), z.strictObject({ kind: z.literal('member'), id: idSchema }), z.strictObject({ kind: z.literal('device'), id: idSchema })]),
+    name,
+  }),
 
   /* ---- Droits : lot « droits » (D-535) */
   /** `profileId` nul : profil nouveau. */
@@ -123,6 +132,10 @@ export interface TeamMemberView {
   name: string;
   personId: string | null;
   admin: boolean;
+  /** A créé l'équipe. */
+  founder: boolean;
+  /** Nommé administrateur avant la personne de cet ordinateur, et l'est encore : elle ne change ni son rôle ni ses ordinateurs, sauf pour les retirer. */
+  senior: boolean;
   /** La personne de cet ordinateur. */
   me: boolean;
   /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
@@ -216,6 +229,30 @@ export interface TeamRestorableView {
   projects: { id: string; name: string }[];
 }
 
+export interface TeamDisputeRemovalView {
+  by: { memberId: string; name: string };
+  target: { memberId: string; name: string };
+  /** Cet ordinateur seulement ; `null` : la personne. */
+  device: { id: string; label: string } | null;
+  /** Seulement le rôle d'administrateur. */
+  rankOnly: boolean;
+  at: string;
+}
+/**
+ * Des administrateurs se sont retirés l'un l'autre sans le savoir, et ce que les autres avaient reçu ne dit pas qui a commencé (D-545). En attendant, tous
+ * restent et lisent encore ; ce qu'ils décident comme administrateurs ne compte pas.
+ */
+export interface TeamDisputeView {
+  /** Personnes en cause. `device` : on ne lui reproche que cet ordinateur. */
+  parties: { memberId: string; name: string; device: { id: string; label: string } | null }[];
+  /** Qui a retiré qui, les choix déjà faits par d'autres compris ; du plus ancien au plus récent. */
+  removals: TeamDisputeRemovalView[];
+  /** La personne de cet ordinateur peut départager, en retirant l'une des personnes en cause. */
+  canSettle: boolean;
+  /** Ceux qui le peuvent ; vide : personne, l'équipe est à refaire. */
+  voterNames: string[];
+}
+
 /** Qui a accès à un projet partagé, et ce que la personne de cet ordinateur peut y régler. */
 export interface TeamProjectRules {
   /** La personne peut partager ce projet, ou changer l'accès des personnes qui n'en sont pas responsables. */
@@ -279,6 +316,8 @@ export interface TeamActiveView {
   /** Ordinateurs d'une même personne qui se sont retirés l'un l'autre : tous sont sortis, un administrateur dit lequel est perdu. Avec une feuille annulée puis employée
    * (`isSheet`), seul l'ordinateur neuf attend. Vide pour les autres. */
   conflicts: TeamDeviceConflictView[];
+  /** Retraits croisés entre administrateurs, montrés à toute l'équipe. */
+  disputes: TeamDisputeView[];
   /** Pour un administrateur seulement, jamais ses propres ordinateurs. Rendre : `team.removeDevice`, qui redit le retrait. */
   restorable: TeamRestorableView[];
 }
@@ -300,6 +339,8 @@ export interface TeamRemovedView {
   kind: 'removed';
   teamName: string;
   removedAt: string;
+  /** La personne qui l'a retiré ; `null` : elle-même, ou inconnue ici. */
+  removedBy: string | null;
   /** Sorti par un conflit entre ses propres ordinateurs ; un administrateur peut encore le faire revenir. Absent : non. */
   toSettle?: boolean;
   /** Cet ordinateur seulement : la personne est encore dans l'équipe par un autre. Absent : non. */
@@ -358,6 +399,10 @@ export interface TeamExchangeView {
   files?: TeamFilesLeft;
   /** Panne en cours ; les gestes ordinaires n'en dépendent jamais. `message` : phrase entière, lisible. */
   problem: { kind: TeamProblemKind; message: string; since: string } | null;
+  /** Longue réception en cours : modifications reçues, sur celles qui étaient à recevoir. */
+  incoming?: { done: number; total: number } | undefined;
+  /** Taille du dossier partagé à la dernière mesure, en octets. */
+  placeBytes?: number;
 }
 
 /** Ce qui est passé d'une sorte de place à l'autre. `partly` : des envois d'un ordinateur étaient abîmés ou mal signés ; `nothing` : l'ancienne place ne répondait plus. */
@@ -385,6 +430,7 @@ export interface TeamResults {
   'team.setAdmin': TeamOverview;
   'team.removeMember': TeamOverview;
   'team.removeDevice': TeamOverview;
+  'team.rename': TeamOverview;
   'team.saveProfile': TeamOverview;
   'team.removeProfile': TeamOverview;
   'team.project': TeamProjectView;

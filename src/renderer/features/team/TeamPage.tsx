@@ -9,6 +9,7 @@ import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { AlonePart } from './AlonePart';
 import { ConflictsPart } from './ConflictsPart';
+import { DisputesPart } from './DisputesPart';
 import { ExchangeLine, moveLabel } from './ExchangeLine';
 import { heldNote } from './leave-texts';
 import { MembersPart } from './MembersPart';
@@ -17,13 +18,14 @@ import { PlaceLine } from './PlaceLine';
 import { ProfilesPart } from './ProfilesPart';
 import { ProjectsPart } from './ProjectsPart';
 import { RelinkPart } from './RelinkPart';
+import { RenameDialog } from './RenameDialog';
 import { RequestsPart } from './RequestsPart';
 import { ReturnsPart, TeamRescue } from './RescuePart';
 import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
 import { ReviewPart } from './review/ReviewPart';
 import { useReview } from './review/use-review';
 import { TeamJoining, TeamStart } from './TeamStart';
-import { carriedNote, quoted, restartQuestion, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
+import { carriedNote, isBigPlace, placeSizeText, quoted, restartQuestion, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
 import { useExchange, useTeam, stay, useTeamRunner } from './use-team';
 
 const PARTS = [
@@ -109,15 +111,18 @@ const PLACE_NOTES = { folder: 'Personne d’autre que l’équipe ne peut lire c
 const ELSEWHERE_KINDS: readonly (string | undefined)[] = ['unreachable', 'otherTeam', 'other'];
 
 /** `isOffered` : la première ligne de la page propose déjà ce geste, il n'est pas répété ici. */
-function PlacePart({ place, problem, isOffered, onMove }: { place: Place; problem: TeamExchangeView['problem']; isOffered: boolean; onMove: () => void }) {
+function PlacePart({ exchange, isOffered, onMove }: { exchange: TeamExchangeView; isOffered: boolean; onMove: () => void }) {
+  const { place, problem } = exchange;
+  const size = placeSizeText(exchange);
   return (
-    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={!isOffered && (place === null || ELSEWHERE_KINDS.includes(problem?.kind))}>
+    <OtherActions label={place === null ? 'Endroit des échanges' : PLACE_LABELS[place.kind]} openWhen={isBigPlace(exchange) || (!isOffered && (place === null || ELSEWHERE_KINDS.includes(problem?.kind)))}>
       {place === null ? (
         <p>Cet ordinateur ne sait pas où l’équipe échange. Indiquez le dossier partagé ou le serveur.</p>
       ) : (
         <>
           <PlaceLine place={place} />
           <p className="muted small">{PLACE_NOTES[place.kind]}</p>
+          {size !== null && <p className={isBigPlace(exchange) ? 'banner banner-warning' : 'muted small'}>{size}</p>}
         </>
       )}
       {!isOffered && <Button onClick={onMove}>{place === null ? 'Indiquer l’endroit…' : 'Changer d’endroit…'}</Button>}
@@ -143,6 +148,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         <>
           <ExchangeLine exchange={exchange} held={heldNote(team)} onMove={team.admin ? move : undefined} />
           <AlonePart team={team} place={place} />
+          <DisputesPart team={team} />
           <ConflictsPart team={team} />
           <RequestsPart team={team} />
           <ReturnsPart team={team} />
@@ -156,7 +162,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
         {part === 'profiles' && <ProfilesPart team={shown} />}
         {part === 'review' && <ReviewPart review={review} />}
       </Tabs>
-      {linked && exchange.data && <PlacePart place={place} problem={exchange.data.problem} isOffered={team.admin && moveLabel(exchange.data) !== null} onMove={move} />}
+      {linked && exchange.data && <PlacePart exchange={exchange.data} isOffered={team.admin && moveLabel(exchange.data) !== null} onMove={move} />}
       {moving && <MoveDialog now={place} onClose={() => setMoving(false)} />}
     </>
   );
@@ -181,12 +187,18 @@ export function TeamPage() {
     heading.current?.focus();
     if (from === 'joining' || from === 'rescue') toast.success(`Vous êtes dans l’équipe « ${teamName} ». Les projets qu’on vous ouvre arriveront dans « Projets ».`);
   }, [kind, teamName, toast]);
+  const [renaming, setRenaming] = useState(false);
   return (
     <div className="page team-page">
       <header className="page-header">
         <h1 ref={heading} tabIndex={-1}>
           {team?.kind === 'active' ? `${TEAM_SECTION_LABEL} ${quoted(team.name)}` : TEAM_SECTION_LABEL}
         </h1>
+        {team?.kind === 'active' && team.admin && (
+          <Button size="sm" variant="ghost" onClick={() => setRenaming(true)}>
+            Renommer l’équipe…
+          </Button>
+        )}
       </header>
       <ErrorBanner error={error} />
       {!team && !error && <Spinner />}
@@ -200,6 +212,7 @@ export function TeamPage() {
         </>
       )}
       {team?.kind === 'active' && <ActiveTeam key={team.id} team={team} />}
+      {renaming && team?.kind === 'active' && <RenameDialog team={team} target={{ kind: 'team' }} onClose={() => setRenaming(false)} />}
     </div>
   );
 }

@@ -88,13 +88,6 @@ export async function ouvrirPoste(nom: string, law: TeamLaw = regles(), avant?: 
     fermer: () => env.cleanup(),
   };
 }
-/** Tout ce que ce poste a déjà fermé dans une portée. */
-export const fermesPar = (p: Poste, scope: string): Envoi[] =>
-  p.s.db.all<{ text: string; sha256: string }>('SELECT envelope AS text, sha256 FROM team_ops WHERE scope = ? AND device_id = ? AND envelope IS NOT NULL ORDER BY seq', scope, p.deviceId).map(({ text, sha256: sha }) => {
-    const { header, data } = JSON.parse(text) as { header: TeamHeader; data: TeamOp };
-    return { header, op: data, sha256: sha };
-  });
-
 /** Contenus à part déjà partis : tous les postes les trouvent. */
 const textes = new Map<string, string>();
 
@@ -151,3 +144,12 @@ export const modifier = (p: Poste, id: string, change: Record<string, unknown>):
 export const creer = async (p: Poste, projectId: string, title: string): Promise<Item> => (await p.app.call('items.create', { projectId, typeKey: 'action', title })) as Item;
 export const supprimer = (p: Poste, id: string): Promise<unknown> => p.app.call('items.delete', { id, rev: lire(p, id).rev });
 export const effacer = (p: Poste, projectId: string, id: string): Promise<unknown> => p.app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] } as never);
+
+/** Tous les lots qu'un poste a écrits dans cette portée, tels qu'il les a déposés. */
+export const envoisDe = (p: Poste, scope: string): Envoi[] =>
+  p.s.db
+    .all<{ sha256: string; envelope: string }>('SELECT o.sha256, o.envelope FROM team_ops o JOIN team_writer w ON w.device_id = o.device_id WHERE o.scope = ? AND o.envelope IS NOT NULL ORDER BY o.seq', scope)
+    .map((e) => {
+      const { header, data } = JSON.parse(e.envelope) as { header: Envoi['header']; data: Envoi['op'] };
+      return { header, op: data, sha256: e.sha256 };
+    });

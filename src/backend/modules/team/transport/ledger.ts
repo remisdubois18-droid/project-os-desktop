@@ -9,6 +9,7 @@
 import type { TeamFilesLeft } from '../../../../core/contracts/api/team';
 import type { TeamHead, TeamSeen, TeamTransport } from '../../../../core/contracts/team';
 import type { TeamHeld } from './held';
+import type { Incoming } from './incoming';
 
 /** Suite de lots de cet ordinateur, dans une portée. */
 export interface OutgoingLots {
@@ -75,6 +76,8 @@ export interface TeamLedger {
    * Demandé de nouveau après chaque remise.
    */
   next(head: TeamHead): number | null;
+  /** Tout ce qui compte de cet ordinateur écarté est reçu : un lot suivant, absent ou abîmé, ne se signale pas et ne s'attend pas. */
+  isPast?(head: TeamHead): boolean;
   /**
    * Juge et applique des lots lus, dans l'ordre, à partir de `from`. Un lot fautif est refusé et **compté comme reçu** ; un lot qui attend un autre
    * ordinateur est gardé, et compté aussi. Si `next` n'avance pas après cela, la boucle laisse cet ordinateur jusqu'au passage suivant.
@@ -98,9 +101,9 @@ export interface TeamLedger {
 
   /**
    * Avant les dépôts : les contenus que citent les lots à déposer (`putBlob`). Un lot ne cite ainsi jamais un contenu absent. Toute lecture
-   * ou écriture de la base y passe par `local`.
+   * ou écriture de la base y passe par `local`. `incoming` : à qui dire où en est ce qui s'y lit encore, comme un projet qui vient de s'ouvrir ici.
    */
-  prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
+  prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase, incoming?: Incoming): Promise<void>;
   /** Cet ordinateur échange désormais ailleurs : il le laisse écrit à cette place. */
   leave?(transport: TeamTransport, signal: AbortSignal): Promise<void>;
   /** Noms sous lesquels un tel mot se pose, par n'importe quel ordinateur : ils ne suivent pas l'équipe à une autre place. */
