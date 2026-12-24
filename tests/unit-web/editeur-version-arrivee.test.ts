@@ -28,6 +28,8 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
 vi.mock('../../src/renderer/components/use-runner', () => ({
   useRunner: () => ({ busy: false, error: null, run: async (f: () => Promise<unknown>, _done?: unknown, failed?: (e: unknown) => void) => f().catch((e: unknown) => void failed?.(e)) }),
 }));
+// « Ouvert par » a sa propre lecture : personne d'autre n'a le document ouvert ici.
+vi.mock('../../src/renderer/features/documents/opened-documents', () => ({ useOpenedDocuments: () => new Map() }));
 vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(await orig<object>()), useDirtyGuard: () => undefined }));
 
 const { DocumentView } = await import('../../src/renderer/features/documents/DocumentView');
