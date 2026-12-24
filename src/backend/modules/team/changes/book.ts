@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { PosError } from '../../../../core/contracts/errors';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, TeamTransportError, teamScopeKey, teamSealSchema, type TeamAct, type TeamCell, type TeamHead, type TeamHeads, type TeamProjectScope, type TeamScope, type TeamSeen, type TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
+import { isAhead, MAX_AHEAD_MS, parseHlc } from '../../../../core/team/hlc';
 import { boundedHeads } from '../../../../core/team/devices';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { closeContent, contentName, notePlace, openContent, openNote } from '../keys/content';
@@ -22,6 +23,7 @@ import type { FilesPort } from '../../types';
 import type { TeamLog } from '../members/ports';
 import type { TeamMembers } from '../members/service';
 import { isOneDevice } from '../transport/folder/causes';
+import type { TeamHeld } from '../transport/held';
 import type { InBase, OutgoingLots, OwnLots, TeamLedger } from '../transport/ledger';
 import { Chain, type Link } from './chain';
 import type { AsideOp, TeamChanges, Unsealed } from './engine';
@@ -410,17 +412,28 @@ export class TeamBook implements TeamLedger, TeamLog {
     return verdict;
   }
 
-  counts(): { toSend: number; waiting: number; outdated: boolean } {
+  counts(): { toSend: number; waiting: number } {
     const toSend = this.isIn() ? this.unsent() : 0;
     // Ordinateur retiré : ce qui restait fermé le restera.
-    if (this.membership.standing() === 'out') return { toSend, waiting: 0, outdated: false };
+    if (this.membership.standing() === 'out') return { toSend, waiting: 0 };
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
     const state = this.membership.state();
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
     const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND ${LIVE} GROUP BY device_id`), ...this.chain.countClosed()];
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND ${LIVE}`).some(({ d }) => present === null || present.has(d));
-    return { toSend, waiting, outdated };
+    return { toSend, waiting };
+  }
+
+  held(): TeamHeld | null {
+    if (this.membership.standing() === 'out') return null;
+    const now = Date.parse(this.s.clockNow());
+    const early = (stamp: string): boolean => isAhead(parseHlc(stamp), now);
+    const present = new Set(this.membership.state()?.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+    const lots = this.s.db.all<{ d: string; reason: string; stamp: string }>(`SELECT device_id AS d, reason, stamp FROM team_ops WHERE state = 'waiting' AND reason IN ('version', 'clock') AND ${LIVE} ORDER BY rowid`).filter(({ d }) => present.has(d));
+    const by = (test: (lot: { reason: string; stamp: string }) => boolean): string[] => [...new Set(lots.filter(test).map(({ d }) => d))];
+    const own = this.s.db.get<{ stamp: string | null }>(`SELECT max(stamp) AS stamp FROM team_ops WHERE device_id = ? AND sha256 IS NULL AND ${LIVE}`, this.deviceId())?.stamp;
+    const held = { newer: by((l) => l.reason === 'version'), ahead: by((l) => l.reason === 'clock' && early(l.stamp)), until: own && early(own) ? new Date(parseHlc(own).wall - MAX_AHEAD_MS).toISOString() : null };
+    return held.newer.length + held.ahead.length > 0 || held.until !== null ? held : null;
   }
   private unsent(): number {
     const state = this.membership.state();
@@ -596,8 +609,9 @@ export class TeamBook implements TeamLedger, TeamLog {
   private follow(state: TeamState, scope: TeamProjectScope): boolean {
     const memberOf = (id: string): string | undefined => state.listDevices().find(({ device }) => device.id === id)?.device.memberId;
     const before = this.changes.register.lastScopeOf(scope.id);
-    // Partagé de nouveau par la même personne : la copie d'ici vient d'elle.
-    if (before?.kind === 'project' && memberOf(before.by) === memberOf(scope.by)) return this.changes.resume(scope, before);
+    // Partagé de nouveau par la même personne : la copie d'ici vient d'elle. Effacée entre-temps, elle se reçoit du début.
+    const isHere = this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', scope.id) !== undefined;
+    if (isHere && before?.kind === 'project' && memberOf(before.by) === memberOf(scope.by)) return this.changes.resume(scope, before);
     try {
       this.s.tx(() => {
         this.changes.follow(scope, this.hooks.isMine(scope.by));

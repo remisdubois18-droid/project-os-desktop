@@ -105,6 +105,11 @@ Hors de cette page, un bandeau ne paraît que si quelque chose vous attend ou vo
 départager ou une de vos saisies à vérifier. C’est aussi un changement fait par un collègue, ou un échange qui a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
 
+Deux causes se disent aussitôt, avec le nom de l’ordinateur et de la personne :
+
+- **une heure fausse** : au-delà de cinq minutes d’écart, les envois attendent. Réglez l’heure dans Windows ;
+- **une version plus récente de Project OS** chez un collègue : mettez Project OS à jour sur cet ordinateur. Rien n’est perdu en attendant.
+
 ## Si l’application s’arrête ou si l’endroit d’échange coupe
 
 Vous n’avez rien à refaire. Si Project OS s’arrête d’un coup pendant un échange, rouvrez-le : l’échange reprend où il en était, sans perdre ni

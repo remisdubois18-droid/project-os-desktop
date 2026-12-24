@@ -342,7 +342,8 @@ export class TeamChanges {
         // Ses lots ont pu être refusés quand le partage est tombé, et valoir de nouveau : une saisie d'ici s'écarte de ce que l'équipe montrait avant,
         // et de ce qu'elle montre maintenant, valeur par valeur. Le reste vient de ce nouveau jugement.
         const was = new Map(wholes().flatMap((c) => c.rows.map((r) => [`${r.table} ${keyText(r.key)}`, r] as const)));
-        const erased: Place[] = [];
+        // Mis à la corbeille ici pendant l'arrêt, ou repris : ce geste ne valait que pour cette copie. L'état de l'équipe revient.
+        const erased: Place[] = [{ scope: old, table: 'projects', key: keyText([scope.id]) }];
         const isOwn = (of: string, r: TeamRow): TeamRow[] => {
           const then = was.get(`${r.table} ${keyText(r.key)}`);
           if (!then) return [];
@@ -353,6 +354,7 @@ export class TeamChanges {
           }
           if (r.kind !== 'update' || then.kind !== 'update') return [r];
           const touched = new Set(then.cells.map(cellId));
+          if (r.table === 'projects' && touched.delete('deleted_at') && [...touched].every((c) => c === 'updated_at' || c === 'updated_by')) return [];
           const cells = r.cells.filter((c) => touched.has(cellId(c)));
           return cells.length > 0 ? [{ ...r, cells }] : [];
         };

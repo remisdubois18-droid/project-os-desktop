@@ -208,7 +208,7 @@ export interface TeamPlaceCheck {
   message: string | null;
 }
 
-export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'damaged' | 'other';
+export type TeamProblemKind = 'unreachable' | 'readOnly' | 'full' | 'otherTeam' | 'needsUpdate' | 'clock' | 'damaged' | 'other';
 export interface TeamExchangeView {
   /** `null` : pas d'équipe. */
   place: { kind: 'folder'; folderPath: string } | { kind: 'server'; address: string } | null;

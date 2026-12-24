@@ -36,6 +36,7 @@ const PROBLEM_TITLES: Readonly<Record<TeamProblemKind, string>> = {
   full: 'Dossier de l’équipe plein',
   otherTeam: 'Ce dossier est celui d’une autre équipe',
   needsUpdate: 'Project OS est à mettre à jour',
+  clock: 'Heure d’un ordinateur à régler',
   damaged: 'Envois de l’équipe à vérifier',
   other: 'Échange à vérifier',
 };
