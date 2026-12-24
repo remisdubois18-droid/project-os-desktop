@@ -585,6 +585,7 @@ export const DASHBOARD_BUILTIN_CARDS = [
   'prochaine-reunion',
   'prochain-jalon',
   'retards',
+  'a-venir',
   'blocages',
   'decisions',
   'alertes',
