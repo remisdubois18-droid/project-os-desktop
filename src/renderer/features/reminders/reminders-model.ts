@@ -69,20 +69,29 @@ const BREAKDOWN_WORDS: Record<ReminderGroupKey, [string, string]> = {
   modules: ['échéance des modules', 'échéances des modules'],
 };
 
+/** Nombre du bouton « Rappels » : les lignes des projets et les rappels demandés par la personne dont l'heure est venue (D-602). */
+export const buttonTotal = (reminders: Reminders, personalDue: number): number => reminders.total + personalDue;
+
 /**
- * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 23 du bouton additionne : 3 en retard, 8 jalons, 12
- * échéances proches, dans tous vos projets actifs. » ; `null` quand il est nul. Le nombre de « Mon travail » peut différer : il ne garde
- * que ce qui concerne la personne et sépare la semaine ; la phrase le dit.
+ * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 25 du bouton additionne : 3 en retard, 8 jalons, 12
+ * échéances proches, dans tous vos projets actifs, et 2 rappels demandés pour maintenant. » ; `null` quand il est nul. Le nombre de
+ * « Mon travail » peut différer : il ne garde que ce qui concerne la personne et sépare la semaine ; la phrase le dit. Les cartes du
+ * tableau et « Pour vous » ont leur propre nombre sur le bouton : elles n'y sont pas.
  */
-export function totalBreakdown(reminders: Reminders): string | null {
-  if (reminders.total === 0) return null;
+export function totalBreakdown(reminders: Reminders, personalDue: number): string | null {
+  const total = buttonTotal(reminders, personalDue);
+  if (total === 0) return null;
   const parts = reminders.groups
     .filter((g) => g.lines.length > 0)
     .map((g) => {
       const [one, many] = BREAKDOWN_WORDS[g.key];
       return g.key === 'overdue' ? `${g.lines.length} ${one}` : plural(g.lines.length, one, many);
     });
-  return `Le nombre ${reminders.total} du bouton additionne : ${parts.join(', ')}, dans tous vos projets actifs (pas seulement ce qui vous concerne).`;
+  const terms = [
+    ...(parts.length > 0 ? [`${parts.join(', ')}, dans tous vos projets actifs (pas seulement ce qui vous concerne)`] : []),
+    ...(personalDue > 0 ? [`${plural(personalDue, 'rappel demandé', 'rappels demandés')} pour maintenant`] : []),
+  ];
+  return `Le nombre ${total} du bouton additionne : ${terms.join(', et ')}.`;
 }
 
 /** Itinéraire d'une ligne : la fiche de l'élément, ou l'onglet « Phases et jalons » pour la sortie d'une phase. */

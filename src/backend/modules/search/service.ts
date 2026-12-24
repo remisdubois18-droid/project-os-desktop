@@ -22,7 +22,7 @@ import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/con
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
 import { excludedWords, factsMatch, hasCriteria, searchFacts, typeMatches, type SearchCriteria } from '../../../core/domain/search-filters';
-import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
+import { matchText, parseQuery, searchFold, trimPunctuation, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -196,10 +196,11 @@ export class SearchService {
   }
 
   async run(p: SearchRunParams): Promise<SearchRawResult> {
-    // RCD-19 : « SIRH · A-3 », recopié d'un écran, cherche « A-3 » dans les projets dont c'est le préfixe.
+    // RCD-19 : « SIRH · A-3 », recopié d'un écran (même entre guillemets), cherche « A-3 » dans les projets dont c'est le préfixe.
     const all = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     const split = splitQualified(p.query);
-    const named = split ? all.filter((r) => searchFold(projectPrefix(r)) === searchFold(split.prefix)) : [];
+    const key = (prefix: string): string => trimPunctuation(searchFold(prefix));
+    const named = split ? all.filter((r) => key(projectPrefix(r)) === key(split.prefix)) : [];
     const projects = named.length > 0 ? named : all;
     const filtered = hasCriteria(p.criteria);
     const parsed = parseQuery(split && named.length > 0 ? split.rest : p.query);

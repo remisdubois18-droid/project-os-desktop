@@ -55,15 +55,35 @@ describe('t10 — pliage et correspondance', () => {
     expect(finds('a.b', '.*')).toBe(false);
     expect(finds('un_deux', '_d')).toBe(true);
   });
+  it('ponctuation, guillemets et parenthèses aux deux bouts d’un mot : ignorés ; les autres signes comptent', () => {
+    const words = (query: string) => parseQuery(query).words;
+    expect(words('budget,')).toEqual(['budget']);
+    expect(words('budget, marie. (plan) fini ?!')).toEqual(['budget', 'marie', 'plan', 'fini']);
+    expect(words('"note de cadrage"')).toEqual(['note', 'de', 'cadrage']);
+    for (const site of ['« site »', '«\u00a0site\u00a0»', '«site»', '“site”', '„site“', '‹site›', "'site'", '‘site’', '(« site ».)', 'site…', 'site...']) expect(words(site), site).toEqual(['site']);
+    expect(words('C++ C# 50% A-3 l’accord 1.2 a_b [rh]')).toEqual(['c++', 'c#', '50%', 'a-3', "l'accord", '1.2', 'a_b', '[rh]']);
+  });
+  it('virgule et point-virgule séparent les mots même sans espace, sauf entre deux chiffres', () => {
+    expect(parseQuery('budget,marie;plan').words).toEqual(['budget', 'marie', 'plan']);
+    expect(parseQuery('3,5 budget,2027').words).toEqual(['3,5', 'budget', '2027']);
+    expect(finds('Charge de 3,5 jours', '3,5')).toBe(true);
+    expect(finds('Charge de 3 jours et 5 lots', '3,5')).toBe(false);
+  });
+  it('rien que de la ponctuation : la phrase habituelle, jamais une recherche vide', () => {
+    for (const x of [',', '"', '« »', '...', '(a', 'a,b']) expect(parseQuery(x), x).toEqual({ words: [], problem: 'short' });
+  });
   it('requête de 10 000 signes : coupée, jamais une exception ; mots en double', () => {
     const long = 'abcd '.repeat(2000);
     expect(() => parseQuery(long)).not.toThrow();
     expect(cutQuery(long).length).toBeLessThanOrEqual(200);
     expect(parseQuery('plan plan PLAN').words).toEqual(['plan']);
     expect(cutQuery(Array.from({ length: 30 }, (_, i) => `mot${i}`).join(' ')).split(' ')).toHaveLength(10);
+    // Dix mots au plus, quel que soit ce qui les sépare ; un signe seul ne prend pas la place d'un mot.
+    expect(parseQuery(Array.from({ length: 30 }, (_, i) => `mot${i}`).join(',')).words).toHaveLength(10);
+    expect(parseQuery('un : deux : trois : quatre : cinq : six : sept').words).toHaveLength(7);
   });
   it('idempotence : cutQuery, cutText, extrait (leçon 7)', () => {
-    for (const x of ['x'.repeat(500), 'é'.repeat(300), '😀'.repeat(150), 'é'.repeat(150), 'a b  c\t d '.repeat(40), 'œ'.repeat(121)]) {
+    for (const x of ['x'.repeat(500), 'é'.repeat(300), '😀'.repeat(150), 'é'.repeat(150), 'a b  c\t d '.repeat(40), 'œ'.repeat(121), '3,5,a;"b" (« c,d »). '.repeat(20), `${'x'.repeat(197)}3,5`]) {
       expect(cutQuery(cutQuery(x))).toBe(cutQuery(x));
       for (const n of [119, 120, 121]) expect(cutText(cutText(x, n), n)).toBe(cutText(x, n));
     }
@@ -113,6 +133,9 @@ describe('t10 — parité avec le filtre du tableau', () => {
     ['Risque élevé', 'élev'],
     ['Décision prise', 'decision'],
     ['Ça va', 'ça'],
+    ['Budget, planning et « site »', 'budget, « site »'],
+    ['Suivi (budget,planning)', '(budget,planning)'],
+    ['Version 1.2 en C++', '1.2 C++'],
   ];
   it('mots de deux lettres et plus : filtre oui ⇒ recherche oui', () => {
     for (const [text, query] of cases) if (filterSays(text, query)) expect(finds(text, query), `${text} / ${query}`).toBe(true);
@@ -120,6 +143,10 @@ describe('t10 — parité avec le filtre du tableau', () => {
   it('écarts écrits : une lettre (recherche refuse), œ/æ, apostrophes, insécables (recherche plus tolérante)', () => {
     expect(filterSays('x y z', 'y')).toBe(true);
     expect(finds('x y z', 'y')).toBe(false); // une lettre : refusée
+    expect(filterSays('Plan (a)', '(a)')).toBe(true);
+    expect(finds('Plan (a)', '(a)')).toBe(false); // une lettre une fois les parenthèses retirées : refusée
+    expect(filterSays('Budget annuel', 'budget,')).toBe(false);
+    expect(finds('Budget annuel', 'budget,')).toBe(true); // ponctuation : la recherche est plus tolérante
     expect(filterSays('Une œuvre', 'oeuvre')).toBe(false);
     expect(finds('Une œuvre', 'oeuvre')).toBe(true);
     expect(filterSays("l’Espace de travail", "l'Espace de travail")).toBe(false);

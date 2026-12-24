@@ -1,34 +1,14 @@
 /** D-603 : automatismes d'un projet sur l'API réelle (déclencheurs, conditions, gestes, échec sans perte, plafond, pause, échéances). */
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FlowSpec } from '../../src/core/contracts/api/flows';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
 import { FLOW_CAP } from '../../src/core/domain/flows';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { AUTO_REMINDERS_MAX } from '../../src/core/reminders/personal';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { monde, nettoyer } from '../helpers/automatismes';
 
-let env: TestEnv;
-afterEach(() => env?.cleanup());
+afterEach(nettoyer);
 
 const today = toIsoDate(new Date());
-
-async function monde() {
-  env = testEnv();
-  const app = env.makeApp();
-  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
-  const p = await app.call('projects.create', { name: 'Refonte', code: 'REF', methodKey: 'builtin.simple' });
-  const regle = (spec: Partial<FlowSpec> & Pick<FlowSpec, 'when' | 'then'>, name = 'Essai') => app.call('flow.save', { projectId: p.id, name, spec: { typeKey: 'action', only: [], ...spec } });
-  const action = (title: string, fields: Record<string, unknown> = {}, more: object = {}) => app.call('items.create', { projectId: p.id, typeKey: 'action', title, fields, ...more } as never);
-  const lire = (id: string) => app.call('items.get', { id });
-  const vers = async (id: string, ...states: string[]) => {
-    let it = await lire(id);
-    for (const to of states) it = await app.call('items.transition', { id, rev: it.rev, to });
-    return it;
-  };
-  const etat = () => app.call('flow.list', { projectId: p.id });
-  return { app, p, regle, action, lire, vers, etat };
-}
 
 describe('D-603 — automatismes d’un projet', () => {
   it('à la création : échéance donnée à ce qui n’en a pas ; la réponse porte déjà le résultat et sa révision', async () => {

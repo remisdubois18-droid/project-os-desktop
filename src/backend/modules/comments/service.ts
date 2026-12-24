@@ -169,6 +169,15 @@ export class CommentService {
     });
   }
 
+  /** Commentaire d'un automatisme dont le geste est annulé ; déjà supprimé : rien à faire, modifié depuis : il reste. */
+  withdraw(id: string): void {
+    this.s.tx(() => {
+      const row = this.row(id);
+      if (row.edited_at) throw new PosError('CONFLICT', 'Ce commentaire a été modifié depuis.');
+      if (!row.deleted_at) this.remove(id);
+    });
+  }
+
   remove(id: string): CommentThread {
     return this.s.tx(() => {
       const row = this.row(id);

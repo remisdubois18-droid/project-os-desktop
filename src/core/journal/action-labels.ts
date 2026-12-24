@@ -258,6 +258,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'flows.restored': 'Automatisme remis',
   'flows.fired': 'Un automatisme a agi',
   'flows.failed': 'Un automatisme n’a pas pu agir',
+  'flows.undone': 'Annulation de ce qu’un automatisme avait fait',
   'automation.button_added': 'Bouton ajouté',
   'automation.button_saved': 'Bouton modifié',
   'automation.button_archived': 'Bouton mis de côté',

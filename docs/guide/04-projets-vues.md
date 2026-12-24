@@ -1071,9 +1071,9 @@ Terminé », archivée ou supprimée.
 **Où.** Dans le panneau « Rappels du jour », un groupe **« Cartes du tableau (N) »** est placé **sous** les groupes du projet, avec
 deux listes, « En retard » et « Échéance proche » (une liste vide n’est pas affichée). Chaque ligne donne la référence, le titre, le
 projet et l’échéance en toutes lettres ; un clic ouvre la fiche de la carte. Le nombre du bouton **« Rappels » ne change pas** : il
-compte les rappels du projet. Quand au moins une carte est à regarder, un **second nombre « Cartes N »** apparaît à côté ; il n’est
+compte les rappels des projets et vos propres rappels arrivés à l’heure. Quand au moins une carte est à regarder, un **second nombre « Cartes N »** apparaît à côté ; il n’est
 jamais additionné au premier, et le nom du bouton lit les deux (« Rappels du jour : 2 ; cartes du tableau : 2 »). La phrase « Rien à
-signaler aujourd’hui. » ne s’affiche que s’il n’y a ni rappel du projet, ni carte, ni lecture sautée.
+signaler aujourd’hui. » ne s’affiche que si ce nombre est nul, sans carte à regarder ni lecture sautée.
 
 **Les deux réglages** (dans le même panneau, zone « Cartes du tableau », valables pour **ce poste**) :
 

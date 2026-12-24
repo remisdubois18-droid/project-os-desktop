@@ -7,11 +7,11 @@ import { jsonEqual } from '../../../../core/domain/canonical';
 import type { AxisChange } from '../../../../core/domain/board-axes';
 import type { Atomic, CallFn } from '../../../api/atomic';
 
-/** Écrit les changements sur la carte, dans le lot du geste ; rend la carte telle qu'elle est après. */
-export async function writeChanges(call: CallFn, item: Item, changes: readonly AxisChange[]): Promise<Item> {
+/** Écrit les changements sur la carte, dans le lot du geste ; rend la carte telle qu'elle est après. `undo` : ils en défont d'autres. */
+export async function writeChanges(call: CallFn, item: Item, changes: readonly AxisChange[], undo = false): Promise<Item> {
   let now = item;
   for (const c of changes) {
-    if (c.fields || c.phase !== undefined) now = await call('items.update', { id: item.id, rev: now.rev, ...(c.fields ? { fields: c.fields } : {}), ...(c.phase !== undefined ? { phase: c.phase } : {}) });
+    if (c.fields || c.phase !== undefined) now = await call('items.update', { id: item.id, rev: now.rev, ...(c.fields ? { fields: c.fields } : {}), ...(c.phase !== undefined ? { phase: c.phase } : {}), ...(undo ? { undo } : {}) });
     if (c.detach) await call('label.detach', { itemId: item.id, labelId: c.detach });
     if (c.attach) await call('label.attach', { itemId: item.id, labelId: c.attach });
   }
@@ -20,7 +20,7 @@ export async function writeChanges(call: CallFn, item: Item, changes: readonly A
 
 /** Valeurs du groupe d'arrivée (D-550) : `write` dans le même lot que le déplacement, `written` une fois le lot validé. */
 export interface SideWrite {
-  write: (call: CallFn, item: Item) => Promise<void>;
+  write: (call: CallFn, item: Item) => Promise<Item>;
   written: () => void;
   /** Les mêmes valeurs, pour les remettre si le geste est annulé (D-605). */
   changes: readonly AxisChange[];
@@ -38,9 +38,10 @@ export function groupWrite(changes: readonly AxisChange[], plan: (card: Item) =>
     write: async (call, card) => {
       const now = plan(card);
       if (!now.ok) throw new Error(now.reason);
-      await writeChanges(call, card, now.changes);
+      const after = await writeChanges(call, card, now.changes);
       side.changes = now.changes;
       side.base = card;
+      return after;
     },
     written: () => written(side.changes),
   };
@@ -60,6 +61,8 @@ export interface DoneMove {
   /** Rang et statut écrits par le geste ; `null` : inchangés. */
   rank: string | null;
   state: string | null;
+  /** Statut où la carte est arrivée : un automatisme l'a peut-être emmenée plus loin (D-603). Absent : celui du geste. */
+  landed?: string | null;
   /** Valeurs du groupe d'arrivée écrites avec le geste (D-550). */
   changes: readonly AxisChange[];
   /** La carte juste avant l'écriture de `changes`, donc après le passage de statut ; absente : `item`. */
@@ -79,7 +82,7 @@ export function invertChanges(item: Pick<Item, 'fields' | 'phase'>, changes: rea
 /** La carte est-elle encore telle que le geste l'a laissée ? */
 export function untouchedSince(move: DoneMove, now: { item: Item; column: string | null; labelIds: readonly string[] }): boolean {
   const { item } = move;
-  if (now.item.state !== (move.state ?? item.state)) return false;
+  if (now.item.state !== (move.landed ?? move.state ?? item.state)) return false;
   if ((now.item.rank ?? null) !== (move.rank ?? item.rank ?? null)) return false;
   // Avec un passage de statut, le rangement a pu être refusé : l'ancien reste alors en place.
   const columns = move.toColumn === null ? [move.rawColumn] : move.state !== null ? [move.toColumn, move.rawColumn] : [move.toColumn];
@@ -104,7 +107,7 @@ export async function undoMove(move: DoneMove, batch: Atomic<CallFn>): Promise<b
     const column = board.placements.find((p) => p.itemId === item.id)?.columnId ?? null;
     if (!untouchedSince(move, { item: now, column, labelIds: labels.filter((l) => l.itemId === item.id).map((l) => l.labelId) })) return false;
     // Dans l'ordre inverse du geste : les valeurs d'abord, puis le passage, qui rend ses propres champs (D-596).
-    now = await writeChanges(inBatch, now, invertChanges(move.base ?? item, move.changes));
+    now = await writeChanges(inBatch, now, invertChanges(move.base ?? item, move.changes), true);
     if (move.state !== null) now = await inBatch('items.undoTransition', { id: item.id, rev: now.rev });
     // Un rangement ne se retire pas : une carte qui n'en avait pas est rangée dans la colonne où elle était affichée.
     const back = rawColumn ?? fromColumn?.key ?? null;

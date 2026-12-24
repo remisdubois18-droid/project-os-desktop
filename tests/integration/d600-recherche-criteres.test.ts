@@ -55,6 +55,13 @@ describe('D-600 — critères', () => {
     expect(titles(await app.call('search.run', { query: 'devis', criteria: { type: 'Action', without: 'relire' } }))).toEqual(['Envoyer le devis']);
     expect((await app.call('search.run', { query: 'x', criteria: { type: 'Action' } }).catch((e: { code: string }) => e.code))).toBe('VALIDATION');
   });
+  it('ponctuation et guillemets collés aux mots : ni la recherche ni les mots à écarter n’en souffrent', async () => {
+    const { app } = await monde();
+    const find = async (query: string, criteria?: Record<string, unknown>) => titles(await app.call('search.run', { query, ...(criteria ? { criteria } : {}) } as never));
+    expect(await find('« Relire », devis.')).toEqual(['Relire le devis']);
+    expect(await find('"relire le devis"')).toEqual(['Relire le devis']);
+    expect(await find('', { type: 'Action', without: 'relire, trouver' })).toEqual(['Envoyer le devis']);
+  });
   it('une seule lettre à écarter n’est pas un critère ; « sans responsable » laisse les réunions de côté', async () => {
     const { app } = await monde();
     await expect(run(app, { without: 'a' })).rejects.toMatchObject({ code: 'VALIDATION' });
