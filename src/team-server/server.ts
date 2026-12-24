@@ -66,6 +66,8 @@ export class TeamServer {
   /** Par personne : ses ordinateurs ne font garder en mémoire que quelques réponses et quelques envois. */
   private readonly answers = new Slots(TEAM_SERVER_LIMITS.personAnswers);
   private readonly arrivals = new Slots(TEAM_SERVER_LIMITS.personAnswers);
+  /** La présence n'attend pas derrière de gros échanges : elle a ses places. */
+  private readonly presence = new Slots(TEAM_SERVER_LIMITS.personAnswers);
   private readonly seats: Seats;
   /** La demande en cours de chaque connexion. */
   private readonly talks = new WeakMap<Socket, Talk>();
@@ -185,8 +187,8 @@ export class TeamServer {
   }
 
   /** Une réponse qui peut être grosse : préparée seulement quand elle peut partir, et par morceaux, au rythme de qui la lit. */
-  private deliver(d: Demand, { device, role }: Caller, make: (now: Caller) => unknown): Promise<void> {
-    return this.inTurn(this.answers, d.res, { device, role }, async () => {
+  private deliver(d: Demand, { device, role }: Caller, make: (now: Caller) => unknown, slots = this.answers): Promise<void> {
+    return this.inTurn(slots, d.res, { device, role }, async () => {
       // Relu : l'attente a pu durer.
       const made = await make({ device, role: this.o.access.roleOf(device) });
       const isBytes = made instanceof Uint8Array;
@@ -235,17 +237,17 @@ export class TeamServer {
     if (req.method === 'GET') return this.give(d, caller);
     // Un contenu va droit au disque ; le reste passe par la mémoire.
     if (parts[0] === 'contenus') await this.takeContent(d, caller);
-    else await this.inTurn(this.arrivals, res, caller, () => this.take(d, caller));
+    else await this.inTurn(parts[0] === 'ici' ? this.presence : this.arrivals, res, caller, () => this.take(d, caller));
     this.json(res, {});
   }
 
   /** Ce qu'un ordinateur admis vient lire. */
   private give(d: Demand, caller: Caller): Promise<void> {
     const { parts } = d;
-    const still = this.stillIn(caller.device);
-    const list = (make: () => unknown): Promise<void> => this.deliver(d, caller, () => (still(), make()));
+    const still = this.stillIn(caller.device, parts[2] === 'join');
+    const list = (make: () => unknown, slots?: Slots): Promise<void> => this.deliver(d, caller, () => (still(), make()), slots);
     if (parts[0] === 'signes') return list(() => this.signs());
-    if (parts[0] === 'ici') return list(() => this.pulsesNow());
+    if (parts[0] === 'ici') return list(() => this.pulsesNow(), this.presence);
     if (parts[0] !== 'contenus') throw new Refusal('absent');
     if (parts[3] !== undefined) return this.sendBlob(d);
     // Un nom de demande d'entrée ouvre un dépôt à un inconnu : seuls les administrateurs, qui portent tout d'une place à l'autre, en ont la liste.
@@ -268,6 +270,7 @@ export class TeamServer {
       case 'POST lots':
         return this.append(id, this.scopeOf(parts[1]), this.numberOf(d, 'de'), await this.framesOf(d), { check: still }, caller.device);
       case 'DELETE lots':
+        still();
         return store.retire(id, this.scopeOf(parts[1]), this.numberOf(d, 'jusque'));
       case 'POST reprise':
         return this.takeOver(d, caller);
