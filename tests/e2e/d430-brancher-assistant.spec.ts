@@ -46,7 +46,7 @@ test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : fau
 
 test('brancher l’assistant sur le compte Claude (Claude Code du poste) puis sur le compte ChatGPT', async () => {
   const siwc = await startSimulatedSiwc();
-  const server = await startSimulatedAssistantServer({ key: null });
+  const server = await startSimulatedAssistantServer({ key: null, accountModels: true });
   const s = sandbox();
   const { app, page } = await launch(s, { env: { POS_CLAUDE_CODE_PROGRAM: fauxClaude(), POS_CHATGPT_AUTH_BASE: siwc.base, POS_CHATGPT_API_BASE: server.base.openai, FAUX_CLAUDE_ETAT: 'connecte' } });
   try {
@@ -81,12 +81,12 @@ test('brancher l’assistant sur le compte Claude (Claude Code du poste) puis su
     await expect(claude.locator('[data-claude-state="success"]')).toContainText('Claude par votre compte');
     await shot(page, 'd430-02-compte-claude');
 
-    // 2. Compte ChatGPT : la page d'OpenAI (simulée) s'ouvre ; retour, modèles lus, modèle choisi, test réussi.
+    // 2. Compte ChatGPT : la page d'OpenAI (simulée) s'ouvre ; retour, modèles lus, un modèle proposé et essayé.
     await api(page, 'providers.create', { providerId: 'chatgpt-account', label: 'ChatGPT (mon compte)', baseUrl: server.base.openai });
     await stubBrowser(app);
     await ways.getByLabel(/Mon compte ChatGPT/).check();
     const gpt = page.locator('[data-chatgpt-setup]');
-    await gpt.getByRole('button', { name: 'Se connecter avec ChatGPT' }).click();
+    await gpt.getByRole('button', { name: 'Continuer avec ChatGPT' }).click();
     await expect(gpt.locator('[data-chatgpt-pending]')).toContainText('ouverte dans votre navigateur');
     const seen = await browserSeen(app);
     expect(seen.opened).toHaveLength(1);
@@ -94,8 +94,8 @@ test('brancher l’assistant sur le compte Claude (Claude Code du poste) puis su
     expect((await siwc.approve(seen.opened[0]!)).status).toBe(200);
     await expect(gpt.locator('[data-chatgpt-account]')).toContainText('camille@example.test');
     const model = gpt.getByLabel('Modèle');
-    await expect(model.locator('option')).toHaveText(['Choisissez un modèle', 'modele-simule-a', 'modele-simule-b']);
-    await model.selectOption('modele-simule-a');
+    await expect(model.locator('option')).toHaveText(['MODELE-SIMULE-A', 'MODELE-SIMULE-B']);
+    await expect(model).toHaveValue('modele-simule-a');
     await expect(gpt.locator('[data-claude-consent]')).toContainText('Ce qui peut partir chez OpenAI');
     await shot(page, 'd430-03-compte-chatgpt');
     const cfg = (await api<{ providerId: string; lastTest: { ok: boolean } | null }[]>(page, 'providers.list', {})).find((c) => c.providerId === 'chatgpt-account')!;
