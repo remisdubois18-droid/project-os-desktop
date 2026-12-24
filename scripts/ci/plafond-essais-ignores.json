@@ -6,6 +6,7 @@
   "tests/integration/d229-copies-sans-lien-revue.test.ts": 1,
   "tests/integration/d234-import-document-sans-lien.test.ts": 3,
   "tests/integration/documents-print-pdf-chromium.test.ts": 2,
+  "tests/integration/equipe-serveur-conteneur.test.ts": 2,
   "tests/integration/equipe-serveur-programme.test.ts": 1,
   "tests/integration/f1a-deux-espaces.test.ts": 1,
   "tests/integration/f2-depot.test.ts": 2,
