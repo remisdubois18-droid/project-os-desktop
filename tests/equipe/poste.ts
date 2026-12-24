@@ -91,15 +91,35 @@ const ORDRES: Record<string, (a: never) => unknown> = {
   async gestes(a: { projet: string; combien: number }) {
     for (let i = 0; i < a.combien; i++) await geste(poste(), tirage, a.projet, [...GESTES_DU_PROJET, ...GESTES_DE_TEMPS]);
   },
+  /** Contenu de chaque version de document et de chaque fichier joint, lu comme l'écran le lit ; ou la raison pour laquelle il ne se lit pas. */
+  async fichiers(a: { projet: string }) {
+    const { db } = app.requireSession();
+    const lire = async (chemin: () => Promise<string | null>): Promise<string> => {
+      try {
+        const ou = await chemin();
+        return ou === null ? 'pas de chemin' : readFileSync(ou, 'utf8');
+      } catch (e) {
+        return `illisible : ${(e as Error).message}`;
+      }
+    };
+    const out: Record<string, string> = {};
+    const versions = db.all<{ id: string; document_id: string }>('SELECT v.id, v.document_id FROM document_versions v JOIN items i ON i.id = v.document_id WHERE i.project_id = ? AND i.deleted_at IS NULL ORDER BY v.id', a.projet);
+    for (const v of versions) out[`version ${v.id}`] = await lire(async () => ((await appeler('documents.pathToOpen', { documentId: v.document_id, versionId: v.id })) as { path: string }).path);
+    const fiches = db.all<{ id: string }>('SELECT DISTINCT i.id FROM card_files f JOIN items i ON i.id = f.item_id WHERE i.project_id = ? AND i.deleted_at IS NULL ORDER BY i.id', a.projet);
+    for (const { id: itemId } of fiches) for (const f of ((await appeler('cardfile.list', { itemId })) as { files: { id: string; absolutePath: string | null }[] }).files) out[`fichier ${f.id}`] = await lire(async () => f.absolutePath);
+    return out;
+  },
   armer: (a: { etape: number | null }) => armer(a.etape),
   etapes: () => etapes(),
   /** Ce que ce poste montre de l'équipe et de ses projets, et ce qui cloche. */
   etat() {
     const p = poste();
     const portees = p.changes.register.scopes();
+    const montre = (admins: boolean) => Object.fromEntries(portees.filter((x) => (x.scope.kind === 'admins') === admins).map((x) => [x.key, etat(p, x.scope)]));
     return {
       horsEquipe: horsEquipe(p),
-      partage: Object.fromEntries(portees.map((x) => [x.key, etat(p, x.scope)])),
+      partage: montre(false),
+      entreAdministrateurs: montre(true),
       refuses: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'refused'"),
       attentes: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'waiting'"),
       liens: p.s.db.all('PRAGMA foreign_key_check'),

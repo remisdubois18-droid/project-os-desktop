@@ -264,3 +264,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-611 | Méthodes : totaux calculés sur les éléments reliés, jamais écrits | Demande du propriétaire (« compléter »), construction validée par la coordination, 2026-12-24. [détail](decisions/D-611.md) |
 | D-612 | Méthodes : une vue limitée à une période, sans date dans les conditions | Demande du propriétaire (« compléter »), construction validée par la coordination, 2026-12-24. [détail](decisions/D-612.md) |
 | D-613 | Studio : champ « Plusieurs personnes », avec toujours un seul responsable | Demande du propriétaire (« compléter »), construction validée par la coordination, 2026-12-24. [détail](decisions/D-613.md) |
+| D-614 | « Toutes les tâches » : un Kanban pour tous les projets | Demande du propriétaire (un Kanban de tous les projets), construction choisie par la session, 2026-12-24. [détail](decisions/D-614.md) |
+| D-615 | « Toutes les tâches » : un calendrier pour les dates de tous les projets | Demande du propriétaire (un Kanban de tous les projets), construction choisie par la session, 2026-12-24. [détail](decisions/D-615.md) |
+| D-616 | « Toutes les tâches » : un planning pour les périodes de tous les projets | Demande du propriétaire (un Kanban de tous les projets), construction choisie par la session, 2026-12-24. [détail](decisions/D-616.md) |
+| D-617 | Certificats installés dans Windows acceptés pour les échanges avec un serveur | Choix de la session, réversible, 2026-12-24. [détail](decisions/D-617.md) |
