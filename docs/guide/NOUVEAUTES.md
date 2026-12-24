@@ -9,8 +9,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
-- Agenda dans les deux sens : un projet et un agenda (Nextcloud, Outlook…) s’échangent leurs dates. Vous voyez chaque
+- Agenda dans les deux sens : un projet et un agenda (Nextcloud, Outlook, Google…) s’échangent leurs dates. Vous voyez chaque
   changement avant de l’accepter, et vous tranchez quand les deux côtés ont changé. Outlook demande l’accord du service informatique.
+- Nouveaux outils à relier : Jira Data Center, Azure DevOps en ligne, Asana et Todoist. GLPI 11 se relie aussi par sa page de
+  connexion, sans clé à recopier. Ces liaisons sont essayées seulement sur des serveurs simulés.
 - Canaux de discussion : envoyez un point d’avancement, un compte rendu ou une tâche dans Teams, Slack, Mattermost,
   Rocket.Chat, Google Chat ou Discord. Le message est montré, puis part avec votre accord.
 - Messagerie du projet : connexion par un compte Google ou Microsoft, choix du dossier lu, pièces jointes reçues à ajouter

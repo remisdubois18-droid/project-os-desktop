@@ -22,6 +22,7 @@ import { hostOf, originOf } from '../../../core/providers/endpoint';
 import { bindSecret } from '../../../core/providers/secret-binding';
 import { keyTokenPartsProblem, packKeyToken } from '../../../core/connectors/key-token';
 import { packSessionKey, sessionKeyPartsProblem } from '../../../core/connectors/session-key';
+import type { OAuthBrowser } from './oauth-browser';
 import { twoWayAgendaAt } from './agenda/places';
 import { remoteProbe, remoteProblems } from './remote';
 import { DEFAULT_SHEET_NAME, EXCHANGE_FORMAT_MESSAGE, exchangeFormat, readExchange } from './files';
@@ -60,9 +61,31 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
 
   clearSecret(p: { id: string }): ConnectorSummary {
     const r = this.row(p.id);
+    // Sans le secret du client, les jetons ne se renouvellent plus : ils partent avec lui.
+    if (this.remoteOf(r)?.auth === 'oauth2') this.toolLogins.forget(r.id);
     if (this.secrets.delete(`connectors/${r.id}`)) {
       this.s.tx(() => this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_cleared', data: { ref: 'Connecteur', title: r.label, summary: `Secret de la connexion « ${r.label} » effacé du coffre du poste` } }));
     }
+    return this.get(r.id);
+  }
+
+  /** Ouvre la page de connexion de l'outil (D-585) : la règle d'usage exige https avant tout envoi. */
+  async toolConnect(id: string, browser: OAuthBrowser | null): Promise<ConnectorSummary> {
+    const r = this.row(id);
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
+    this.assertUsable(r);
+    const t = this.toolTarget(r);
+    if (!t) throw new PosError('VALIDATION', 'Cette connexion emploie un secret enregistré : elle n’a pas de page de connexion.');
+    const problems = remoteProblems(t.remote);
+    if (problems.length) throw new PosError('VALIDATION', problems.join(' '));
+    await this.toolLogins.connect(t, browser);
+    return this.get(r.id);
+  }
+
+  toolDisconnect(id: string): ConnectorSummary {
+    const r = this.row(id);
+    this.toolLogins.forget(r.id);
+    this.s.tx(() => this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_cleared', data: { ref: 'Connecteur', title: r.label, summary: `Connexion « ${r.label} » déconnectée de l’outil : jetons effacés du coffre du poste` } }));
     return this.get(r.id);
   }
 
@@ -76,7 +99,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     if (source) this.sourceContext(r, remote, null);
     try {
       // Source : un `GET` de la première page (module de la source), jamais `PROPFIND`.
-      const raw = source ? await sourceOf(remote.kind)!.probe(this.sourceContext(r, remote, this.secretOf(r))) : await remoteProbe(remote, this.secretOf(r));
+      const raw = source ? await sourceOf(remote.kind)!.probe(this.sourceContext(r, remote, await this.accessOf(r))) : await remoteProbe(remote, this.secretOf(r));
       const steps = raw.map((x) => ({ ...x, detail: this.scrub(r.id, x.detail) }));
       const failed = steps.find((x) => !x.ok);
       return { ok: !failed, at, steps, error: failed ? failed.detail : null };
@@ -471,6 +494,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     try {
       this.secrets.delete(`connectors/${p.id}`);
       this.secrets.delete(linkKeyName(p.id));
+      this.toolLogins.forget(p.id);
     } catch {
       /* coffre illisible : la connexion reste retirée, le secret ne sert plus */
     }

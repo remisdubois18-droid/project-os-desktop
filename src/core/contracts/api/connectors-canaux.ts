@@ -11,6 +11,7 @@
  * pièces jointes reçues, invitations en cours et réponses des invités.
  */
 import { z } from 'zod';
+import type { LoginState, PendingLogin } from './connectors-login';
 import { CHANNEL_TOOLS, type ChannelTool } from '../../connectors/channels/tools';
 import type { GuestReply } from '../../connectors/mail/invited';
 import { MAIL_LOGIN_PROVIDERS, type MailLoginProvider } from '../../connectors/mail/login';
@@ -116,15 +117,14 @@ export interface ChannelSend {
   error: string | null;
 }
 
-export type MailLoginState = 'disconnected' | 'pending' | 'connected' | 'locked';
+export type MailLoginState = LoginState;
 
 export interface MailLoginSummary {
   provider: MailLoginProvider;
   clientId: string;
   tenant: string | null;
   state: MailLoginState;
-  /** Connexion ouverte dans le navigateur ; `opened` faux : l'adresse est à ouvrir par la personne. */
-  pending: { authorizationUrl: string; expiresAt: string; opened: boolean } | null;
+  pending: PendingLogin | null;
   lastError: string | null;
 }
 

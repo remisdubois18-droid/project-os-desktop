@@ -446,3 +446,26 @@ describe('Google Drive', () => {
     await expect(app.call('connectors.storageFetch', { ...at, itemId: 'form', targetPath: join(env.root, 'f') })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('agenda dans les deux sens avec un compte Google', () => {
+  it('envoie une échéance dans Google, puis reprend dans le projet la date changée dans Google', async () => {
+    clockAt = '2026-11-02T08:00:00.000Z';
+    sim.calendars = [{ id: 'equipe@group.calendar.google.com', summary: 'Équipe', accessRole: 'owner' }];
+    sim.events.set('equipe@group.calendar.google.com', []);
+    const a = await connected();
+    const calendars = await app.call('connectors.agendaCalendars', { provider: 'google', accountId: a.id });
+    const calendarId = calendars[0]!.id;
+    const x = await app.call('items.create', { projectId, typeKey: 'action', title: 'Relire', fields: { echeance: '2026-11-12' } });
+    const c = await app.call('connectors.agendaCreate', { projectId, provider: 'google', accountId: a.id, calendarId, label: 'Équipe', include: { actions: true, meetings: true, milestones: true }, proposeNew: true, backDays: 7, aheadDays: 90 });
+    const send = await app.call('connectors.agendaAnalyse', { id: c.id });
+    expect((await app.call('connectors.agendaApply', { id: c.id, fingerprint: send.fingerprint, choices: {}, consent: true })).counts).toMatchObject({ done: 1, failed: 0 });
+    const port = googleAgendaPort(app.requireSession(), secrets, a.id);
+    const event = (await port.list({ calendarId, from: '2026-11-01', to: '2026-12-01' })).find((e) => e.title === 'Relire')!;
+    const { title, description, location } = event;
+    await port.update({ calendarId, id: event.id, etag: event.etag!, draft: { ownKey: event.ownKey!, title, description, location, start: { date: '2026-11-16' }, end: { date: '2026-11-17' } } });
+    const back = await app.call('connectors.agendaAnalyse', { id: c.id });
+    await app.call('connectors.agendaApply', { id: c.id, fingerprint: back.fingerprint, choices: {}, consent: true });
+    expect((await app.call('items.get', { id: x.id })).fields.echeance).toBe('2026-11-16');
+    expect(await app.call('connectors.agendaAnalyse', { id: c.id })).toMatchObject({ rows: [], unchanged: 1 });
+  });
+});

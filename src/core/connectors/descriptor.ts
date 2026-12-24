@@ -202,6 +202,20 @@ const restSourceObject = z.strictObject({
       params: z.array(descriptorValue).max(10),
       query: z.record(z.string().min(1).max(64), z.string().max(500)).refine((q) => Object.keys(q).length <= 20, '20 paramètres de requête au plus.'),
       filters: z.array(descriptorValue).max(10).optional(),
+      /**
+       * Lecture en deux temps (D-585, GLPI 11) : l'outil rend d'abord la liste des **liens** d'un projet (`path`, enregistrements
+       * à `at`, numéro lié à `id`), puis les enregistrements par paquets de numéros. « {ids} » dans `template` devient la
+       * liste des numéros du paquet, séparés par des virgules. Seulement avec une pagination `start-limit`.
+       */
+      linkedIds: z
+        .strictObject({
+          path: z.string().min(1).max(500).regex(/^[^?#\\\s:]+$/, 'Chemin invalide : ni « ? », ni « # », ni « : », ni espace.').refine((p) => !p.split('/').some((x) => x === '.' || x === '..'), 'Le chemin ne contient ni « . » ni « .. ».'),
+          at: pointer,
+          id: pointer,
+          param: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/),
+          template: z.string().max(200).includes('{ids}', 'Le gabarit porte « {ids} ».'),
+        })
+        .optional(),
     }),
     pagination: z.strictObject({
       kind: z.enum(PAGINATION_KINDS),
@@ -287,6 +301,7 @@ function refineDescriptor(d: DescriptorShape, ctx: z.RefinementCtx, provided: bo
       if (d.auth.includes('key-token')) ctx.addIssue({ code: 'custom', path: ['tokenHeader'], message: 'Un en-tête de jeton ne vaut pas avec l’authentification « key-token » : l’en-tête de la clé et du jeton est composé par l’échange.' });
     }
     const keys = new Set(d.resource.params.map((p) => p.key));
+    if (d.resource.linkedIds && d.pagination.kind !== 'start-limit') ctx.addIssue({ code: 'custom', path: ['resource', 'linkedIds'], message: 'La lecture en deux temps suppose une pagination « start-limit ».' });
     for (const m of d.resource.path.matchAll(/\{([^}]*)\}/g)) {
       if (!keys.has(m[1]!)) ctx.addIssue({ code: 'custom', path: ['resource', 'path'], message: `Paramètre « ${m[1]} » du chemin non déclaré.` });
     }
@@ -447,7 +462,7 @@ const DOT_SEGMENT = /^\.{1,2}$/;
  * descripteur (où « {clé} » d'un paramètre déclaré est remplacé par sa valeur, D-JT-5) et filtres renseignés ajoutés. Ne contrôle ni l'origine ni le chemin de base (c'est l'échange du service).
  * Seconde défense : `INTERNAL` si un segment du chemin vaut « . » ou « .. » une fois les valeurs substituées.
  */
-export function resourceUrl(base: string, d: Pick<RestSourceDescriptor, 'resource'>, values: SourceValuesInput): string {
+export function resourceUrl(base: string, d: { resource: Pick<RestSourceDescriptor['resource'], 'path' | 'params' | 'query' | 'filters'> }, values: SourceValuesInput): string {
   const path = d.resource.path.replace(/\{([a-z][a-z0-9_-]*)\}/g, (_m, k: string) => encodeURIComponent(values.params[k] ?? ''));
   if (path.split('/').some((seg) => DOT_SEGMENT.test(seg))) {
     throw new PosError('INTERNAL', 'Adresse de la source refusée : un segment du chemin vaut « . » ou « .. ». Rien n’est lu ni écrit.');

@@ -45,6 +45,7 @@ export function remoteProblems(remote: RemoteConfig): string[] {
   }
   if (remote.kind === 'caldav') problems.push(...caldavProblems(remote));
   if (remote.auth === 'basic' && !remote.username?.trim()) problems.push('Saisissez l’identifiant du compte (mot de passe d’application gardé dans le coffre du poste).');
+  if (remote.auth === 'oauth2' && !remote.username?.trim()) problems.push('Saisissez l’identifiant du client donné par l’administrateur de l’outil.');
   return problems;
 }
 
@@ -66,6 +67,11 @@ function headers(remote: RemoteConfig, secret: string | null, tokenHeader?: stri
   }
   // « Clé et jeton » (CONN-JT2) : les deux parties de la valeur du coffre, dans l'en-tête seulement ; refus lisible, sans
   // secret, si l'une manque ou ne peut pas être envoyée (`key-token.ts`).
+  // Connexion par la page de l'outil (D-585) : le jeton d'accès en vigueur, rendu par `tool-login.ts`.
+  if (remote.auth === 'oauth2') {
+    if (!secret) throw new PosError('VALIDATION', 'Cette connexion n’est pas reliée à l’outil : connectez-vous d’abord. Rien n’est lu ni écrit.');
+    return { authorization: `Bearer ${secret}` };
+  }
   if (remote.auth === 'key-token') return { authorization: keyTokenAuthorization(secret) };
   return {};
 }

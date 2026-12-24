@@ -126,8 +126,8 @@ export function ConnectorsPage() {
       <ErrorBanner error={list.error} />
       {list.data && list.data.length === 0 && mode.kind === 'none' && (
         // Audit de simplicité : « Nouvelle connexion », en tête, est le seul bouton de création (plus de doublon ici).
-        <EmptyState title="Aucune connexion">
-          Une connexion relie un projet à un fichier : tableur d’échange (CSV ou classeur Excel .xlsx) ou agenda (ICS).
+        <EmptyState title="Aucune connexion à un fichier ou à un outil">
+          Une connexion relie un projet à un tableur, à un agenda exporté ou à un outil de gestion. Les comptes et agendas reliés sont plus bas.
         </EmptyState>
       )}
       {list.data && list.data.length > 0 && (
