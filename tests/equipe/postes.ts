@@ -187,13 +187,14 @@ export class Equipe {
   }
   demande = (qui: Poste, code: string): Promise<TeamOverview> => qui.call('team.join', { code, deviceLabel: `Poste ${qui.nom}`, ...this.endroit(qui) });
   async accepte(par: Poste, qui: Poste): Promise<void> {
-    await tour(qui, par, qui);
-    const vue = await qui.call<TeamOverview>('team.overview');
-    const [demande] = (await par.equipeVue()).requests;
+    const demandes = async () => (await par.equipeVue()).requests;
+    const vue = () => qui.call<TeamOverview>('team.overview');
+    await jusqua(async () => (await demandes()).length > 0, qui, par, qui);
+    const [demande] = await demandes();
     // Le même mot des deux côtés : ce que les deux personnes comparent de vive voix.
-    expect(vue).toMatchObject({ kind: 'joining', controlWord: demande?.controlWord });
+    expect(await vue()).toMatchObject({ kind: 'joining', controlWord: demande?.controlWord });
     await par.call('team.answerRequest', { requestId: demande!.id, accept: true });
-    await tour(par, qui, qui);
+    await jusqua(async () => (await vue()).kind === 'active', par, qui, qui);
   }
   async admet(par: Poste, qui: Poste, admin = false): Promise<void> {
     await this.demande(qui, await this.invite(par, qui, admin));
@@ -235,6 +236,15 @@ export class Equipe {
 export async function tour(...postes: Poste[]): Promise<void> {
   for (const p of postes) await p.echange();
 }
+/** Des passages jusqu'à ce que `fait` soit vrai : dès le premier sur un disque ; un vrai partage montre parfois un fichier neuf un peu plus tard. */
+export async function jusqua(fait: () => Promise<boolean>, ...postes: Poste[]): Promise<void> {
+  for (const fin = Date.now() + 120_000; ; ) {
+    await tour(...postes);
+    if (await fait()) return;
+    if (Date.now() > fin) throw new Error('Après deux minutes de passages, ce qui était attendu n’est pas arrivé.');
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
 export const membre = async (p: Poste): Promise<string> => (await p.equipeVue()).members.find((m) => m.me)!.id;
 export const profil = async (p: Poste, nom: string): Promise<{ kind: 'profile'; profileId: string }> => ({ kind: 'profile', profileId: (await p.equipeVue()).profiles.find((x) => x.name === nom)!.id });
 
@@ -252,7 +262,7 @@ export async function troisPostes(lieu: Lieu, rythme: Rythme = {}, dehors: Dehor
     await ana.cree(projet, 'Écrire le cahier des charges');
     const access = await profil(ana, 'Modification');
     await ana.call('team.shareProject', { projectId: projet, access: await Promise.all([bo, cleo].map(async (p) => ({ memberId: await membre(p), access }))) });
-    await tour(ana, bo, cleo);
+    await jusqua(async () => (await Promise.all([bo, cleo].map((p) => p.titres(projet).catch(() => [])))).every((t) => t.length === 1), ana, bo, cleo);
     return { equipe, ana, bo, cleo, projet };
   } catch (e) {
     await equipe.retire();

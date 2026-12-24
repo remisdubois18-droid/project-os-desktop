@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, expect, it } from 'vitest';
 import { journee } from '../equipe/journee';
-import { memeEtat, retirerProgrammes, tour, troisPostes, type Dehors, type Equipe } from '../equipe/postes';
+import { jusqua, memeEtat, retirerProgrammes, tour, troisPostes, type Dehors, type Equipe } from '../equipe/postes';
 import { dossierEssai, noter, relais, retablir } from './montage';
 
 let equipe: Equipe | null = null;
@@ -27,7 +27,8 @@ it('une équipe se forme, travaille et se retrouve', async () => {
   ({ equipe } = t);
   const { ana, bo, cleo, projet } = t;
   for (const p of [ana, bo, cleo]) await p.cree(projet, `Fiche de ${p.nom}`);
-  await tour(ana, bo, cleo, ana, bo);
+  await jusqua(async () => (await Promise.all([ana, bo, cleo].map((p) => p.titres(projet)))).every((x) => x.length === 4), ana, bo, cleo);
+  await tour(ana, bo, cleo);
   await memeEtat(ana, bo, cleo);
   expect(await cleo.titres(projet)).toHaveLength(4);
   noter('Équipe de trois ordinateurs sur le partage : entrée, partage d’un projet, échange', 'le même état partout', `le même état, en ${Math.round((Date.now() - debut) / 1000)} s`, true);

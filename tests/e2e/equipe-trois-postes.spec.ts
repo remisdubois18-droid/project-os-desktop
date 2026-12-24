@@ -1,0 +1,109 @@
+/**
+ * D-542 : trois applications assemblées et un vrai dossier partagé, sans rien simuler. La mise en place passe par les mêmes demandes que l'écran ; le
+ * travail et ce que chacun voit se lisent à l'écran. L'une des applications est arrêtée net, puis rouverte.
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { TeamActiveView, TeamOverview } from '../../src/core/contracts/api/team';
+import { arretBrutal, ensureTestVault, launch, sandbox, shot, type Sandbox } from './app';
+import { rubrique } from './helpers/espaces';
+import { appelPont } from './helpers/pont';
+
+const MOT_DE_PASSE = 'essai-chiffrement';
+interface Ordinateur {
+  nom: string;
+  s: Sandbox;
+  app: ElectronApplication;
+  page: Page;
+}
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
+
+async function ouvrir(nom: string): Promise<Ordinateur> {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’Espace de travail').fill(nom);
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, nom));
+  await page.locator('#ws-password').fill(MOT_DE_PASSE);
+  await page.locator('#ws-password2').fill(MOT_DE_PASSE);
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(menu(page)).toBeVisible();
+  // Les clés de l'équipe vivent au coffre : sans trousseau du système (Linux des essais), il s'ouvre avec un mot de passe.
+  await ensureTestVault(page);
+  return { nom, s, app, page };
+}
+async function rouvrir(o: Ordinateur): Promise<void> {
+  Object.assign(o, await launch(o.s));
+  const { page } = o;
+  const motDePasse = page.locator('input[type="password"]').first();
+  await expect(menu(page).or(motDePasse).first()).toBeVisible({ timeout: 30_000 });
+  if (await motDePasse.isVisible()) {
+    await motDePasse.fill(MOT_DE_PASSE);
+    await motDePasse.press('Enter');
+    await expect(menu(page)).toBeVisible({ timeout: 30_000 });
+  }
+  await ensureTestVault(page);
+}
+const vue = (o: Ordinateur): Promise<TeamOverview> => appelPont<TeamOverview>(o.page, 'team.overview');
+/** « Échanger maintenant », sur chacun de ces ordinateurs. */
+const echanger = async (...ordinateurs: Ordinateur[]): Promise<void> => {
+  for (const o of ordinateurs) await appelPont(o.page, 'team.exchangeNow');
+};
+const actions = async (o: Ordinateur, projectId: string): Promise<string[]> => (await appelPont<{ title: string }[]>(o.page, 'items.list', { projectId })).map((i) => i.title).sort();
+
+test('trois ordinateurs partagent un projet ; l’un s’arrête net et retrouve tout', async () => {
+  test.setTimeout(420_000);
+  const [ana, bo, cleo] = [await ouvrir('Ana'), await ouvrir('Bo'), await ouvrir('Cléo')];
+  const folderPath = join(ana.s.root, 'partage');
+  mkdirSync(folderPath);
+  try {
+    await appelPont(ana.page, 'team.create', { name: 'Projets communs', memberName: 'Ana', personId: null, deviceLabel: 'Ordinateur d’Ana', folderPath });
+    for (const o of [bo, cleo]) {
+      const { code } = await appelPont<{ code: string }>(ana.page, 'team.invite', { who: { kind: 'new', name: o.nom, personId: null, admin: false } });
+      // L'invitation doit être dans le dossier avant que la personne s'en serve.
+      await echanger(ana);
+      await appelPont(o.page, 'team.join', { code, deviceLabel: `Ordinateur de ${o.nom}`, folderPath });
+      await echanger(o, ana, o);
+      await expect.poll(async () => ((await vue(ana)) as TeamActiveView).requests.length, { timeout: 60_000 }).toBe(1);
+      const [demande] = ((await vue(ana)) as TeamActiveView).requests;
+      await expect.poll(() => vue(o), { timeout: 60_000 }).toMatchObject({ kind: 'joining', controlWord: demande!.controlWord });
+      await appelPont(ana.page, 'team.answerRequest', { requestId: demande!.id, accept: true });
+      await echanger(ana, o);
+      await expect.poll(async () => (await vue(o)).kind, { timeout: 60_000 }).toBe('active');
+    }
+    const { id: projet } = await appelPont<{ id: string }>(ana.page, 'projects.create', { name: 'Refonte du portail', methodKey: 'builtin.simple', fields: {} });
+    await appelPont(ana.page, 'items.create', { projectId: projet, typeKey: 'action', title: 'Écrire le cahier des charges' });
+    const equipe = (await vue(ana)) as TeamActiveView;
+    const access = { kind: 'profile', profileId: equipe.profiles.find((p) => p.name === 'Modification')!.id };
+    await appelPont(ana.page, 'team.shareProject', { projectId: projet, access: equipe.members.filter((m) => !m.me).map((m) => ({ memberId: m.id, access })) });
+
+    // Chez Bo et Cléo, le projet arrive de lui-même ; ils l'ouvrent depuis la page de l'équipe.
+    for (const o of [bo, cleo]) {
+      await rubrique(o.page, 'Équipe');
+      await o.page.getByRole('tab', { name: 'Projets partagés' }).click();
+      await o.page.locator('[data-shared-project]').getByRole('button', { name: 'Refonte du portail', exact: true }).click({ timeout: 60_000 });
+      await expect(o.page.getByRole('heading', { name: 'Refonte du portail' })).toBeVisible();
+    }
+
+    // Cléo vient d'enregistrer : son application s'arrête net, pendant que les autres continuent.
+    await appelPont(cleo.page, 'items.create', { projectId: projet, typeKey: 'action', title: 'Juste avant la panne' });
+    await arretBrutal(cleo.app);
+    await appelPont(bo.page, 'items.create', { projectId: projet, typeKey: 'action', title: 'Pendant la panne' });
+    await rouvrir(cleo);
+    const attendues = ['Juste avant la panne', 'Pendant la panne', 'Écrire le cahier des charges'];
+    for (const o of [ana, bo, cleo]) await expect.poll(() => actions(o, projet), { timeout: 90_000, message: o.nom }).toEqual(attendues);
+
+    for (const o of [ana, bo, cleo]) {
+      await rubrique(o.page, 'Équipe');
+      await expect(o.page.getByRole('heading', { name: 'Équipe « Projets communs »' })).toBeVisible();
+      await expect(o.page.getByTestId('team-exchange')).toContainText('Tout est à jour', { timeout: 60_000 });
+    }
+    await shot(cleo.page, 'equipe-trois-postes-apres-panne', { hideNotifications: true });
+
+    const ecrits = Buffer.concat(readdirSync(folderPath, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(join(f.parentPath, f.name))));
+    expect(ecrits.length).toBeGreaterThan(5_000);
+    for (const mot of ['Refonte du portail', 'cahier des charges', 'Projets communs', 'Juste avant']) expect(ecrits.includes(mot), mot).toBe(false);
+  } finally {
+    for (const o of [ana, bo, cleo]) await o.app.close().catch(() => undefined);
+  }
+});
