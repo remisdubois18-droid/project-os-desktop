@@ -104,7 +104,9 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
   const { key, dir } = options.sort;
   if (isModuleColumn(key)) {
     const byItem = cells?.[key] ?? {};
-    return [...list].sort((a, b) => compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
+    // Sans valeur : en dernier dans les deux sens.
+    const without = (i: Item) => (byItem[i.id]?.sort ?? null) === null;
+    return [...list].sort((a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
   }
   const value = (i: Item): string | number => {
     if (key === 'ref') return refNumber(i.ref) + view.typeKeys.indexOf(i.typeKey) * 1e6;

@@ -20,7 +20,8 @@ export function ItemRollups({ item, type, projectId }: { item: Item; type: Objec
             return (
               <div key={r.key}>
                 <dt>{r.label}</dt>
-                <dd title={cell?.detail ?? undefined}>{cell?.text ?? 'Rien à compter'}</dd>
+                <dd>{cell ? cell.text || 'Aucune valeur' : 'Aucun élément relié'}</dd>
+                {cell?.detail && cell.sort !== 0 && <dd className="small muted item-rollups-detail">{cell.detail}</dd>}
               </div>
             );
           })}

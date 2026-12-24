@@ -69,7 +69,7 @@ export function RollupsEditor({ def, ti, onChange }: { def: MethodDefinition; ti
         const fields = rollupFields(source, r.op);
         const ways = viaChoices(source, type);
         const states = def.workflows.find((w) => w.key === source?.workflow)?.states ?? [];
-        const problems = rollupProblems(def, r);
+        const problems = rollupProblems(def, r, type);
         const first = source?.fields[0];
         const { where: _w, ...bare } = r;
         return (
