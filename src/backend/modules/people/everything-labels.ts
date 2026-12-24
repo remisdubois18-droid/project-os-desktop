@@ -96,6 +96,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   portfolio_arbitration_projects: ['portefeuille', 'Arbitrage'],
   portfolio_programs: ['portefeuille', 'Programme'],
   portfolio_selections: ['portefeuille', 'Essai de choix'],
+  portfolio_reports: ['portefeuille', 'Rapport'],
   portfolio_project_class: ['portefeuille', 'Classement d’un projet'],
   method_versions: ['autres', 'Méthode'],
   method_draft_archive: ['autres', 'Brouillon de méthode'],

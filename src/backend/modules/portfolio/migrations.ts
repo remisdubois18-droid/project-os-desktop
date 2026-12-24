@@ -204,4 +204,23 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'portfolio.0007_rapports',
+    description: 'D-577 : rapports composés sur tous les projets',
+    up(db) {
+      db.exec(`
+        CREATE TABLE portfolio_reports (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          definition TEXT NOT NULL,
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+      `);
+    },
+  },
 ];

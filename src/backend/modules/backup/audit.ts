@@ -82,6 +82,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   portfolio_program: 'Programme',
   portfolio_arbitration: 'Arbitrage de portefeuille',
   portfolio_selection: 'Essai de choix des projets',
+  portfolio_report: 'Rapport sur les projets',
   portfolio_priority: 'Note de priorité',
   import: 'Import',
   extension: 'Extension',

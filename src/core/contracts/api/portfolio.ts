@@ -87,6 +87,8 @@ export interface PortfolioBudget {
   planned: number | null;
   committed: number | null;
   actual: number | null;
+  /** Mesures saisies sur au moins une ligne comptée (D-577) : un total 0 sans saisie n'est pas un montant connu. */
+  entered?: ('planned' | 'committed' | 'actual')[];
   /** Dépassement : engagé ou réalisé supérieur au prévu (totaux du projet ou d'une ligne). */
   overrun: boolean;
   /** Messages d'alerte du module Finance (dépassements, seuil). */

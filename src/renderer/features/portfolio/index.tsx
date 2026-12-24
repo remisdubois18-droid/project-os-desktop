@@ -10,6 +10,7 @@ import type { FeatureModule } from '../types';
 const DependenciesTab = lazyScreen(() => import('./DependenciesTab'), 'DependenciesTab');
 const PortfolioPage = lazyScreen(() => import('./PortfolioPage'), 'PortfolioPage');
 const RequestsPage = lazyScreen(() => import('./requests/RequestsPage'), 'RequestsPage');
+const ReportsPage = lazyScreen(() => import('./reports/ReportsPage'), 'ReportsPage');
 import './portfolio.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
@@ -20,6 +21,8 @@ export const portfolioFeature: FeatureModule = {
     { key: 'portfolio', label: 'Vue d’ensemble', order: 5, render: () => <PortfolioPage /> },
     // Audit du 2026-12-11 (FUN-02) : demandes reçues avant tout projet.
     { key: 'requests', label: 'Demandes', order: 4, render: () => <RequestsPage /> },
+    // D-577 : rapports composés sur tous les projets.
+    { key: 'reports', label: 'Rapports', order: 6, render: () => <ReportsPage /> },
   ],
   projectTabs: [
     {

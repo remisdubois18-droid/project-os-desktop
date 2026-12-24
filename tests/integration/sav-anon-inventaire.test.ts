@@ -63,7 +63,7 @@ const TABLES_FIGEES = [
   'trash_purges',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
-  'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections',
+  'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'portfolio_reports',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
   // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
@@ -366,6 +366,15 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     load_days: NOMBRE,
     note: libre('note de l’essai, saisie'),
     entries: technique('choix imposés : identifiants, modes et nombres (JSON)'),
+    archived_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+    rev: REV,
+  },
+  portfolio_reports: {
+    id: ID,
+    name: libre('nom du rapport, saisi'),
+    definition: libre('titres des cadres, saisis ; filtres sans aucun nom de personne (JSON)'),
     archived_at: DATE,
     created_at: DATE,
     updated_at: DATE,
