@@ -65,7 +65,7 @@ export class BoardStatusChoiceService {
       const project = this.s.projects.get(p.projectId);
       if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : son tableau ne se règle pas.');
       this.s.projects.assertWritable(project);
-      const def = this.s.projects.methodOf(project);
+      const def = this.s.projects.boardMethodOf(project);
       if (statusEligibility(def, def.views, {}) === 'no-shared-status') throw new PosError('VALIDATION', STATUS_CHOICE_INELIGIBLE);
       const current = readStatusChoice(this.s, project.id);
       if (current && current.followsStatus === p.followsStatus) return { projectId: project.id, statusChoice: current };

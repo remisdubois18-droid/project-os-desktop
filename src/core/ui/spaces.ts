@@ -41,7 +41,7 @@ export const SPACES: readonly SpaceDef[] = [
     label: 'Portefeuille',
     groups: [
       // Audit du 21/12/2026 (NOV-13, choix du propriétaire du 21/12) : la partie s'ouvre sur la synthèse, « Vue d'ensemble ».
-      { key: 'projets', label: 'Projets', entries: ['portfolio', SHELL_KEYS.projects, 'requests', 'reports', 'decisions', 'people'] },
+      { key: 'projets', label: 'Projets', entries: ['portfolio', SHELL_KEYS.projects, 'requests', 'reports', 'decisions', 'people', 'team'] },
       { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
     ],
   },

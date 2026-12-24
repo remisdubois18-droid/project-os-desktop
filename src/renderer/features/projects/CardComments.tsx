@@ -37,6 +37,8 @@ import {
   editedOn,
 } from './card-notes-text';
 import './card-notes.css';
+import { itemRightNote, teamRightNote } from '../../../core/domain/project-writable';
+import type { TeamCellRight } from '../../../core/team/profiles';
 
 /** D-288 (Doc-C) : mention d'un commentaire rattaché à une version (page du document). */
 export function versionTopic(version: number): string {
@@ -89,14 +91,19 @@ export interface CommentsModel {
   };
 }
 
-/** Le projet accepte les écritures (actif) ; pas encore lu, ou lecture en échec : actif (le serveur reste l'autorité). */
-export function useProjectActive(projectId: string): boolean {
+/**
+ * Ce qui empêche d'écrire sur un élément : projet qui n'est plus actif, ou droit manquant dans un projet partagé (D-535), avec sa raison. Pas encore
+ * lu, ou lecture en échec : rien (la partie locale reste l'autorité).
+ */
+export function useProjectWrite(projectId: string, typeKey?: string, right: TeamCellRight = 'edit'): { active: boolean; note: string | null } {
   const project = useQuery(() => call('projects.get', { id: projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
-  return project.data === undefined ? true : project.data.project.status === 'active' && project.data.project.handedBack === undefined;
+  if (project.data === undefined) return { active: true, note: null };
+  const { project: p, method } = project.data;
+  return { active: p.status === 'active' && p.handedBack === undefined, note: p.teamRights ? (typeKey ? itemRightNote(p, method.definition, typeKey, right) : teamRightNote(p)) : null };
 }
 
 /** Chargement et gestes d'un fil. */
-export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, options: { topics?: readonly string[]; idScope?: string } = {}): CommentsModel {
+export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, options: { topics?: readonly string[]; idScope?: string; typeKey?: string } = {}): CommentsModel {
   const topics = options.topics ?? NO_TOPICS;
   const { idScope } = options;
   const thread = useQuery(
@@ -105,7 +112,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'comment' && x.projectId === projectId)),
   );
   // Projet clos ou archivé : le serveur refuse l'écriture ; l'écran ne propose pas de commande qu'il sait refusée.
-  const projectActive = useProjectActive(projectId);
+  const write = useProjectWrite(projectId, options.typeKey);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -120,7 +127,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   useEffect(() => setTopic(firstTopic), [firstTopic]);
   // Où rendre le focus quand le geste est fait : le champ, ou le bouton « Modifier » du commentaire modifié.
   const [focusAfter, setFocusAfter] = useState<{ kind: 'field' } | { kind: 'edit-button'; id: string } | null>(null);
-  const readOnlyNote = cardDeleted ? COMMENTS_CARD_DELETED : !projectActive ? COMMENTS_PROJECT_CLOSED : null;
+  const readOnlyNote = cardDeleted ? COMMENTS_CARD_DELETED : !write.active ? COMMENTS_PROJECT_CLOSED : write.note;
   const canWrite = readOnlyNote === null;
 
   useEffect(() => {
@@ -210,8 +217,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 }
 
 /** Bloc « Commentaires » de la fiche d'une carte (chargé). */
-export function CardComments({ itemId, projectId, deleted, topics, idScope }: { itemId: string; projectId: string; deleted: boolean; topics?: readonly string[]; idScope?: string }) {
-  const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}) });
+export function CardComments({ itemId, projectId, typeKey, deleted, topics, idScope }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean; topics?: readonly string[]; idScope?: string }) {
+  const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}), ...(typeKey ? { typeKey } : {}) });
   return <CommentsPanel model={model} />;
 }
 

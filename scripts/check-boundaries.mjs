@@ -33,6 +33,8 @@ const DECLARED_EXCEPTIONS = [
   // Passage accordé le 2026-12-07 par ORCH (mandat D-288, CTRL-5, CH-331).
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/view.ts', names: ['verifiedPdfOrImage'] },
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/pptx.ts', names: ['slideEffects'] },
+  // D-552 : l'image jointe à une carte, montrée en couverture au Kanban, passe par le même contrôle unique de la visionneuse, sans le recopier.
+  { from: 'backend/modules/cardfiles/service.ts', to: 'backend/modules/documents/view.ts', names: ['verifiedPdfOrImage'] },
   // Mandat D-288, s36a1 (S36-a, D-303) : le dossier d'un projet reprend les tables du projet par la règle unique du fichier du projet
   // (`collectProject`), sans la recopier ; F1A est clos, lecture seule de `select.ts`.
   { from: 'backend/modules/backup/project-dossier.ts', to: 'backend/modules/projectfile/select.ts', names: ['collectProject'] },
@@ -154,6 +156,12 @@ const DECLARED_EXCEPTIONS = [
     names: ['closeSync', 'constants', 'existsSync', 'fstatSync', 'fsyncSync', 'mkdirSync', 'openSync', 'readdirSync', 'renameSync', 'rmdirSync', 'rmSync', 'writeSync'],
   },
   { from: 'backend/workspace/shared-documents-diagnostic.ts', to: 'node:fs', names: ['statSync'] },
+  // D-532 : les tables échangées dans une équipe suivent le classement et l'ordre du fichier du projet (portées déclarées des modules), et les
+  // projets d'une ligne se trouvent de la même façon. Rien n'est recopié.
+  { from: 'backend/modules/team/changes/ownership.ts', to: 'backend/modules/projectfile/scopes.ts', names: ['resolveProjectPath'] },
+  { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/select.ts', names: ['classifyTables', 'orderByDependencies'] },
+  { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/schema-info.ts', names: ['primaryKeyOf', 'readSchema', 'ForeignKeyInfo'] },
+  { from: 'backend/modules/team/changes/catalog.ts', to: 'backend/modules/projectfile/station-data.ts', names: ['isStationHistory', 'stationDataOf'] },
 ];
 // `--exceptions <fichier.json>` remplace la liste (essais du script seulement, sur un arbre témoin).
 const exceptionsArg = process.argv.indexOf('--exceptions');

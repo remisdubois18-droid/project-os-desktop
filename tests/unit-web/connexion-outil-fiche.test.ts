@@ -11,7 +11,7 @@ describe('vocabulaire de la fiche d’une connexion', () => {
   it('outil REST ou standard : genre, colonne, maître et légende d’un outil', () => {
     for (const kind of ['rest', 'git']) {
       const f = connectionFacts({ ...base, transport: 'webdav', remote: { kind } } as never);
-      expect(f.genre).toBe('Connexion à un outil (lecture seule)');
+      expect(f.genre).toBe('Connexion à un outil');
       expect(f.columnHeader).toBe('Donnée de l’outil');
       expect(f.master('file')).toBe('Source');
       expect(f.master('project')).toBe('Project OS');

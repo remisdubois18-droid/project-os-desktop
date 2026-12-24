@@ -1,0 +1,65 @@
+/* Tableau du planning à côté des barres (D-555) : mêmes hauteurs que le diagramme (en-tête de 61 px, lignes de 36 px). */
+@layer apparence {
+.plan-split { display: flex; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.view.gantt .plan-split > .pos-gantt { flex: 1 1 0; min-width: 0; margin: 0; border: 0; border-radius: 0; }
+.plan-table { flex: none; height: min(60vh, 520px); max-width: 70%; overflow: hidden; }
+/* La barre de défilement du bas du diagramme laisse la place d'atteindre la dernière ligne. */
+.gantt-list { overflow-x: auto; }
+.plan-table > table { width: 100%; margin-bottom: 24px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--size-small); }
+.plan-table thead { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.plan-table thead tr { height: 30px; }
+.plan-table thead tr:last-child { height: 31px; }
+.plan-table tbody tr { height: 36px; }
+.plan-table :is(th, td) { height: inherit; padding: 0 6px; border: 0; border-bottom: 1px solid var(--border); overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-normal); vertical-align: middle; }
+.plan-table .plan-table-spacer > td { padding: 0; border: 0; }
+.plan-table thead th { color: var(--muted); font-weight: var(--weight-strong); }
+.plan-table :is(th, td):first-child { padding-left: 10px; }
+.plan-table .is-number { text-align: right; font-variant-numeric: tabular-nums; }
+.plan-table tbody tr:hover { background: var(--surface-2); }
+.plan-table-corner .gantt-scale-choice { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); }
+.plan-table-corner select { width: auto; min-height: 0; height: 24px; padding: 0 22px 0 6px; font-size: var(--size-small); }
+.plan-table-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.plan-table-title { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; overflow: hidden; background: none; color: var(--text); font: inherit; font-weight: var(--weight-medium); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+button.plan-table-title { cursor: pointer; }
+button.plan-table-title:hover { color: var(--primary); text-decoration: underline; }
+.plan-table-title .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-size: inherit; font-weight: var(--weight-normal); }
+.plan-table-fold { flex: none; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--text-2); cursor: pointer; }
+.plan-table .is-parent .plan-table-title { font-weight: var(--weight-strong); }
+.plan-table .is-phase { background: var(--surface-2); }
+.plan-table :is(.is-done, .is-cancelled) .plan-table-title { color: var(--muted); }
+.plan-table .is-cancelled .plan-table-title { text-decoration: line-through; }
+/* Bloqué : rouge plein et la main. En retard : jaune et le nombre de jours. Jamais la seule couleur. */
+.plan-table-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; font-weight: var(--weight-strong); }
+.plan-table-mark.is-blocked { background: var(--danger); color: var(--on-accent); }
+.plan-table-mark.is-late { background: var(--late-bg); color: var(--late-text); }
+.plan-table-mark.is-alert { box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
+.plan-table-value { display: block; width: calc(100% + 8px); height: 28px; margin: 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: inherit; cursor: text; }
+.plan-table-value:not(:disabled):hover { border-color: var(--border-strong); background: var(--surface); }
+.plan-table input.plan-table-input { width: calc(100% + 10px); min-height: 0; height: 28px; margin: 0 -5px; padding: 0 3px; font-size: var(--size-small); }
+.plan-table input[type='date']::-webkit-calendar-picker-indicator { margin-left: 0; }
+.plan-table .kanban-card-person { position: static; display: inline-flex; }
+.plan-table .avatar { width: 26px; height: 26px; }
+.plan-splitter { flex: none; position: relative; width: 7px; border-inline: 1px solid var(--border); background: var(--surface-2); cursor: col-resize; touch-action: none; }
+.plan-splitter::after { content: ''; position: absolute; top: calc(50% - 12px); left: 2px; width: 1px; height: 24px; background: var(--border-strong); }
+.plan-splitter:is(:hover, :active) { background: var(--primary-soft); }
+.plan-splitter:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.plan-add { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 0 10px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); }
+.plan-add > input { flex: 1 1 auto; min-height: 36px; border: 0; background: transparent; box-shadow: none; }
+
+/* Barres : bloqué en rouge plein, en retard un trait jaune jusqu'à aujourd'hui, terminé en vert calme (comme la Frise, D-520). */
+.pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-done) { border-color: var(--success-border); background: var(--success-soft); }
+.pos-gantt .pos-gantt-bar.is-done { color: var(--success); }
+.pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-blocked) { border-color: var(--danger); background: var(--danger); }
+.pos-gantt .pos-gantt-bar.is-narrow { color: transparent; }
+.pos-gantt-late { position: absolute; top: 50%; left: 100%; height: 8px; margin-top: -4px; border-radius: 0 4px 4px 0; background: var(--late-bg); pointer-events: none; }
+.pos-gantt-late.is-blocked { top: 0; height: 100%; margin-top: 0; border-radius: 0 6px 6px 0; background: var(--bar-blocked-late); }
+/* Date limite : une flèche vers le bas, comme Microsoft Project ; pleine et rouge quand elle est dépassée. */
+.pos-gantt-limit { position: absolute; top: -7px; z-index: 1; width: 18px; height: 22px; margin-left: -9px; }
+.pos-gantt-limit::before, .pos-gantt-limit::after { content: ''; position: absolute; inset: 0; clip-path: polygon(32% 0, 68% 0, 68% 42%, 100% 42%, 50% 100%, 0 42%, 32% 42%); background: var(--surface); }
+.pos-gantt-limit::after { inset: 2px 3px 4px; background: var(--success); }
+.pos-gantt-limit.is-missed::after { background: var(--danger); }
+@media (forced-colors: active) {
+  .plan-table-mark { border: 1px solid; }
+  .pos-gantt-limit::after { background: CanvasText; }
+}
+}

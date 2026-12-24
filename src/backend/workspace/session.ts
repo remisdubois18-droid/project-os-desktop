@@ -30,6 +30,7 @@ import type {
   LentWriteGate,
   HandedBackOf,
   HandedBackInfo,
+  TeamRightsOf,
   ViewColumnProviders,
 } from '../modules/types';
 import type { WorkspaceLock } from './lock';
@@ -82,6 +83,12 @@ export interface SessionCallInfo {
   service: ServiceOperation | null;
 }
 
+/** Crochets d'une transaction de premier niveau ou d'un lot (D-532), dans la transaction : un refus de `beforeCommit` annule tout. */
+export interface TransactionHooks {
+  afterBegin(): void;
+  beforeCommit(): void;
+}
+
 export class WorkspaceSession {
   readonly db: Db;
   private baseActor: Actor;
@@ -99,11 +106,14 @@ export class WorkspaceSession {
   readonly lentWriteGate: LentWriteGate | null;
   /** Copies rendues (F3D), fournies par le module `projectfile` ; `null` : aucune. */
   readonly handedBackProvider: HandedBackOf | null;
+  /** Droits d'équipe d'un projet (D-535), fournis par le module `team` ; `null` : aucune équipe. */
+  readonly teamRightsOf: TeamRightsOf | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
   readonly projectCreateHooks: ProjectCreateHooks;
   private pending: ChangeNotice[] = [];
+  private hooks: TransactionHooks | null = null;
   /** Lot atomique ouvert (DATA-01) : transaction de premier niveau tenue entre plusieurs appels. */
   private batchOpen = false;
   /** D-345 : nettoyages des fichiers écrits pendant le lot ouvert, faits seulement s'il est annulé. */
@@ -130,6 +140,7 @@ export class WorkspaceSession {
     viewColumnProviders?: ViewColumnProviders;
     lentWriteGate?: LentWriteGate | null;
     handedBackOf?: HandedBackOf | null;
+    teamRightsOf?: TeamRightsOf | null;
     itemTransitionHooks?: ItemTransitionHooks;
     projectCreateHooks?: ProjectCreateHooks;
   }) {
@@ -144,6 +155,7 @@ export class WorkspaceSession {
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
     this.lentWriteGate = opts.lentWriteGate ?? null;
     this.handedBackProvider = opts.handedBackOf ?? null;
+    this.teamRightsOf = opts.teamRightsOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
@@ -283,7 +295,12 @@ export class WorkspaceSession {
     this.requireLockOwned();
     let result: T;
     try {
-      result = this.db.transaction(fn);
+      result = this.db.transaction(() => {
+        this.hooks?.afterBegin();
+        const out = fn();
+        this.hooks?.beforeCommit();
+        return out;
+      });
     } catch (e) {
       this.pending = [];
       throw e;
@@ -318,6 +335,12 @@ export class WorkspaceSession {
     this.db.begin();
     this.pending = [];
     this.batchOpen = true;
+    try {
+      this.hooks?.afterBegin();
+    } catch (e) {
+      this.abortBatch();
+      throw e;
+    }
   }
 
   private lockLostLogged = false;
@@ -357,12 +380,16 @@ export class WorkspaceSession {
       this.requireLockOwned();
     }
     try {
+      this.hooks?.beforeCommit();
+    } catch (e) {
+      this.abortBatch();
+      throw e;
+    }
+    try {
       this.db.commit();
     } catch (e) {
-      this.batchOpen = false;
-      this.pending = [];
-      this.batchCleanups = [];
-      this.endBatch(false);
+      // Base en échec, ou geste refusé dans un projet partagé (D-535) : tout est annulé, fichiers du lot compris.
+      this.abortBatch();
       throw e;
     }
     this.batchOpen = false;
@@ -451,6 +478,17 @@ export class WorkspaceSession {
     extendEventChain(this.db, r.lastInsertRowid - 1);
     this.pending.push({ entityKind: input.entityKind, entityId: input.entityId, projectId: input.noticeWithoutProject ? null : input.projectId, action: input.action });
     return { id, seq: r.lastInsertRowid };
+  }
+
+  /** Mode équipe (D-532) : un seul abonné, le relevé des changements. */
+  setTransactionHooks(hooks: TransactionHooks | null): void {
+    this.hooks = hooks;
+  }
+
+  /** Avis de changement sans événement : lignes reçues d'un autre ordinateur. Part après la validation, comme ceux de `record`. */
+  notify(notice: ChangeNotice): void {
+    if (!this.db.inTransaction) throw new Error('notify() doit être appelé dans une transaction.');
+    this.pending.push(notice);
   }
 
   onChange(listener: (notices: ChangeNotice[]) => void): () => void {

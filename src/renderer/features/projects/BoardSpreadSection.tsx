@@ -5,6 +5,7 @@
  * l'assemblage commun avec le Planning (`board-columns-view.ts`), le rangement de `card-groups.ts`, le responsable de la règle du
  * filtre ; les lectures passent par les crochets existants ; une lecture en échec est dite dans son bloc.
  */
+import { ownBoardOf } from '../../../core/domain/project-boards';
 import { useMemo } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
@@ -146,7 +147,7 @@ function SpreadBlock({ ctx, view }: { ctx: ProjectContext; view: ViewDef }) {
 
 export function BoardSpreadSection({ ctx }: { ctx: ProjectContext }) {
   const [display, setDisplay] = useDisplay<SpreadDisplay>('spread', ctx.project.id, 'cockpit', SPREAD_DEFAULT);
-  const boards = ctx.method.definition.views.filter((v) => v.kind === 'kanban');
+  const boards = ctx.method.definition.views.filter((v) => v.kind === 'kanban' && ownBoardOf(v) === null);
   // Copie partielle ou méthode sans tableau : aucune section, aucun titre, aucune phrase.
   if (isCopy(ctx.project) || boards.length === 0) return null;
   return (

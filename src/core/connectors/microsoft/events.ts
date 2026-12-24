@@ -115,8 +115,8 @@ export function selectAgendaEvents(
  * Fichier ICS du relevé. `stamp` : horodatage du relevé. Deux événements de même identifiant : seul le premier est
  * gardé (rendu dans `duplicates`), jamais deux lignes de même identité.
  */
-export function graphEventsToIcs(p: { calendarName: string; events: readonly GraphEvent[]; stamp: string }): { ics: string; written: number; duplicates: number; writtenEvents: GraphEvent[] } {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:${M365_ICS_PRODID}`, 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${escapeText(p.calendarName)}`];
+export function graphEventsToIcs(p: { calendarName: string; events: readonly GraphEvent[]; stamp: string; prodId?: string }): { ics: string; written: number; duplicates: number; writtenEvents: GraphEvent[] } {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:${p.prodId ?? M365_ICS_PRODID}`, 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${escapeText(p.calendarName)}`];
   const seen = new Set<string>();
   const writtenEvents: GraphEvent[] = [];
   let duplicates = 0;

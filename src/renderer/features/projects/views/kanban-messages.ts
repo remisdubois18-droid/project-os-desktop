@@ -2,6 +2,8 @@
 import type { KeyEdge } from './kanban-order';
 
 export const KEYBOARD_HINT = 'Au clavier : les flèches passent d’une carte à l’autre, Alt + flèches déplace la carte.';
+export const LANES_HINT = 'Alt + Maj + haut ou bas change la carte de ligne.';
+export const CARD_KEYS_HINT = 'Sur une carte : e modifie, d déplace, l ouvre les étiquettes.';
 
 export function announcePosition(ref: string, position: number, total: number, column: string): string {
   return `${ref} est maintenant en position ${position} sur ${total} dans « ${column} ».`;

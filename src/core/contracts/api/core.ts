@@ -5,6 +5,7 @@
 import type { RecoverySheet, RecoveryStatus } from '../../domain/recovery-key';
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
+import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
 import { workspacePasswordProblem } from '../../domain/workspace-password';
 import type {
   Actor,
@@ -99,14 +100,17 @@ export const HISTORY_KINDS = [
   'comment',
   'communication',
   'connector',
+  'connector_channel',
   'connector_sync',
   'document',
+  'document_folder',
   // Mandat D-288, tranche j2 : preuve gardée avec une décision de jalon (ligne à part, masquée hors du module Documents).
   'document_proof',
   'document_review',
   'document_template',
   'element_pack',
   'extension',
+  'google_account',
   'import',
   'item',
   'label',
@@ -146,6 +150,8 @@ export const HISTORY_KINDS = [
   'resource_assignment',
   'resource_capacity',
   'resource_rate',
+  'storage_account',
+  'storage_file',
   'survey',
   'sync_point',
   'team',
@@ -643,6 +649,11 @@ export const coreParams = {
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank: rankSchema.optional(),
   }),
+  /**
+   * Annule le dernier changement de statut d'un élément (D-605) : la personne qui l'a fait, sur ce poste, dans les dix minutes. Le statut
+   * d'avant revient sans repasser par les conditions de la méthode ; le Journal garde les deux passages.
+   */
+  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema }),
   /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
@@ -656,6 +667,15 @@ export const coreParams = {
     percentComplete: z.number().int('Le pourcentage achevé est un nombre entier.').min(0, 'Le pourcentage achevé va de 0 à 100.').max(100, 'Le pourcentage achevé va de 0 à 100.'),
     actualStart: actualDate.nullable(),
     actualEnd: actualDate.nullable(),
+  }),
+  /**
+   * Contrainte de date et date limite d'un élément (D-555), les deux valeurs voulues ensemble (`null` : aucune). Ni `rev`, ni dates, ni auteur de la
+   * fiche, comme `items.setProgress` ; aucune date de la tâche ne change. Règles : `task-constraint.ts`.
+   */
+  'items.setScheduling': z.strictObject({
+    id: idSchema,
+    constraint: z.strictObject({ type: z.enum(CONSTRAINT_TYPES), date: actualDate.nullable() }).nullable(),
+    deadline: actualDate.nullable(),
   }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
@@ -831,9 +851,11 @@ export interface CoreResults {
   'items.update': Item;
   'items.availableTransitions': TransitionOption[];
   'items.transition': Item;
+  'items.undoTransition': Item;
   'items.reorder': Item;
   'items.setParent': Item;
   'items.setProgress': Item;
+  'items.setScheduling': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */

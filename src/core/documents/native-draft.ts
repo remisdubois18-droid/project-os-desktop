@@ -1,0 +1,170 @@
+/**
+ * Brouillon d'une page (D-590) : les blocs à l'écran, chacun avec son rang dans la version de départ. Lu par l'éditeur, par la demande
+ * d'enregistrement (`nativeEdits`), par la fusion (`draftForMerge`) et par la fusion de deux versions enregistrées. Logique pure, sans
+ * Lexical : l'éditeur (`PageEditorCore.tsx`) est chargé à la demande.
+ */
+import type { NativeBlock, NativeDocument, NativeEditBlock, NativeSpan } from '../contracts/api/documents';
+import type { NativeMergeMine } from './native-merge';
+import { joinSpans } from './native-spans';
+
+export type TableBlock = Extract<NativeBlock, { kind: 'table' }>;
+
+/** Rangs de départ d'un tableau : chaque ligne et chaque colonne garde le sien, ses valeurs reliées gardent ainsi leur lien. */
+export interface TableRanks {
+  rowsFrom?: (number | null)[];
+  columnsFrom?: (number | null)[];
+}
+
+/** Bloc du brouillon : rang dans la version de départ (`null` : nouveau), bloc courant, modifié ou non. */
+export interface DraftBlock extends TableRanks {
+  key: string;
+  from: number | null;
+  /** Bloc nouveau : rang du bloc de départ dont il prend la mise en forme de Word. */
+  like?: number;
+  /** Fusion : rang de départ d'un bloc déplacé (`mergeDraft`). */
+  movedFrom?: number;
+  block: NativeBlock;
+  dirty: boolean;
+}
+
+const ranks = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+export const tableRanks = (b: NativeBlock): TableRanks => (b.kind === 'table' ? { rowsFrom: ranks(b.rows.length), columnsFrom: ranks(b.columns.length) } : {});
+
+/** Brouillon de départ d'une version lue. */
+export function initialDraft(doc: Pick<NativeDocument, 'blocks'>): DraftBlock[] {
+  return doc.blocks.map((block, i) => ({ key: `b${i}`, from: i, block, dirty: false, ...tableRanks(block) }));
+}
+
+/** Passages réunis ; un saut de ligne n'a pas de mise en forme visible, il prend celle du passage qui le précède. */
+export function flowSpans(spans: readonly NativeSpan[]): NativeSpan[] {
+  const out: NativeSpan[] = [];
+  for (const s of spans) {
+    for (const piece of s.text.split(/(\n)/)) {
+      const before = out[out.length - 1];
+      if (piece === '\n') out.push(before ? { ...before, text: piece } : { kind: 'text', text: piece });
+      else if (piece) out.push({ ...s, text: piece });
+    }
+  }
+  return joinSpans(out);
+}
+
+/** Ce que la personne voit d'un bloc : deux blocs de même contenu ont le même. Numéro de liste et style de Word n'y entrent pas. */
+export function contentOf(b: NativeBlock): string {
+  switch (b.kind) {
+    case 'title':
+    case 'heading':
+      return JSON.stringify([b.kind, b.text, b.kind === 'heading' ? (b.level ?? 0) : 0]);
+    case 'field':
+      return JSON.stringify([b.kind, b.label, b.text]);
+    case 'text':
+      return JSON.stringify([b.kind, b.text, b.role ?? '', b.depth ?? 0, b.links.length ? [] : flowSpans(b.spans).map((s) => [s.kind, s.text, s.plus ?? [], s.href ?? ''])]);
+    case 'table':
+      return JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells)]);
+    case 'divider':
+      return JSON.stringify([b.kind, !!b.page]);
+    case 'locked':
+      return JSON.stringify([b.kind, b.reason, b.preview]);
+  }
+}
+
+const straight = (list: readonly (number | null)[] | undefined, length: number) => !list || (list.length === length && list.every((n, i) => n === i));
+
+/** Le bloc diffère-t-il de celui de la version de départ (contenu, ou lignes et colonnes déplacées) ? */
+export function differs(d: Pick<DraftBlock, 'block'> & TableRanks, origin: NativeBlock | undefined): boolean {
+  if (!origin || contentOf(d.block) !== contentOf(origin)) return true;
+  return origin.kind === 'table' && !(straight(d.rowsFrom, origin.rows.length) && straight(d.columnsFrom, origin.columns.length));
+}
+
+/** Quelque chose a-t-il changé depuis la version de départ ? */
+export const draftChanged = (draft: readonly DraftBlock[], blocks: readonly NativeBlock[]): boolean => draft.length !== blocks.length || draft.some((d, i) => d.dirty || d.from !== i);
+
+/**
+ * Demande d'un bloc du brouillon. Sans `at` : un bloc inchangé est gardé à l'octet (`keep`), un bloc modifié ou nouveau est réécrit
+ * avec son rang de départ. Avec `at` (fusion, Doc-H) : le bloc est réécrit avec ce rang dans la version arrivée (tableau identique à
+ * celui de départ : rangs de lignes gardés), ou sans aucun rang (`null` : valeurs reliées jamais rattachées à un autre texte).
+ */
+export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
+  const merging = at !== undefined;
+  const start = merging ? at : d.from;
+  const from = start === null ? (!merging && d.like !== undefined ? { like: d.like } : {}) : { from: start };
+  if (!merging && !d.dirty && d.from !== null) return { kind: 'keep', from: d.from };
+  const b = d.block;
+  switch (b.kind) {
+    case 'title':
+      return { kind: 'title', text: b.text, ...from };
+    case 'heading':
+      return { kind: 'heading', text: b.text, ...(b.level ? { level: b.level } : {}), ...from };
+    case 'field':
+      return { kind: 'field', label: b.label, text: b.text, ...(start === null ? {} : { from: start }) };
+    case 'text':
+      if (b.links.length > 0) return { kind: 'text', text: b.text, ...from };
+      return { kind: 'text', text: b.text, spans: flowSpans(b.spans), ...(b.role ? { role: b.role, ...(b.depth ? { depth: b.depth } : {}) } : {}), ...from };
+    case 'table': {
+      const columnsFrom = d.columnsFrom;
+      return {
+        kind: 'table',
+        columns: b.columns,
+        ...(start !== null && columnsFrom && !straight(columnsFrom, b.columns.length) ? { columnsFrom } : {}),
+        rows: b.rows.map((r, n) => {
+          const row = d.rowsFrom?.[n] ?? null;
+          return { cells: r.cells, ...(row !== null && start !== null ? { from: row } : {}) };
+        }),
+        ...(start === null ? {} : { from: start }),
+      };
+    }
+    case 'divider':
+      return start === null ? { kind: 'divider', ...(b.page ? { page: true as const } : {}) } : { kind: 'keep', from: start };
+    case 'locked':
+      // natif-vues (CH-389), comme `savedMergeEdit` de doc-h2 : un passage verrouillé n'est jamais réécrit ; sans rang, aucun
+      // autre passage (le rang 0) n'est gardé à sa place.
+      if (start === null) throw new Error('Passage verrouillé sans rang dans la version de départ : jamais recopié ni remplacé par un autre passage.');
+      return { kind: 'keep', from: start };
+  }
+}
+
+/** Demande d'enregistrement : un bloc inchangé est gardé à l'octet (`keep`), un bloc modifié ou nouveau est réécrit. */
+export function nativeEdits(draft: readonly DraftBlock[]): NativeEditBlock[] {
+  return draft.map((d) => draftEdit(d));
+}
+
+/** Rangs qui restent dans l'ordre de la version de départ (plus longue suite croissante) : les autres blocs ont été déplacés. */
+export function inOrder(froms: readonly (number | null)[]): Set<number> {
+  const tails: number[] = [];
+  const before = new Map<number, number | null>();
+  for (const f of froms) {
+    if (f === null) continue;
+    let at = tails.findIndex((t) => t >= f);
+    if (at < 0) at = tails.length;
+    before.set(f, at === 0 ? null : tails[at - 1]!);
+    tails[at] = f;
+  }
+  const kept = new Set<number>();
+  for (let f: number | null = tails[tails.length - 1] ?? null; f !== null; f = before.get(f) ?? null) kept.add(f);
+  return kept;
+}
+
+/**
+ * Le brouillon tel que la fusion le compare (Doc-H) : chaque bloc avec son rang de départ, dans l'ordre de la version de départ. Un bloc
+ * déplacé est présenté comme retiré d'un endroit et ajouté à l'autre ; un passage verrouillé déplacé reste à la place que lui donne la
+ * version arrivée. La même liste sert à écrire les blocs retenus (`draftEdit`).
+ */
+export function mergeDraft(draft: readonly DraftBlock[]): DraftBlock[] {
+  const kept = inOrder(draft.map((d) => d.from));
+  return draft.flatMap((d): DraftBlock[] => {
+    if (d.from === null || kept.has(d.from)) return [d];
+    return d.block.kind === 'locked' ? [] : [{ ...d, from: null, dirty: true, movedFrom: d.from }];
+  });
+}
+
+/** Blocs du brouillon (`mergeDraft`) au format de la fusion. */
+export function draftForMerge(draft: readonly DraftBlock[]): NativeMergeMine[] {
+  return draft.map((d): NativeMergeMine => {
+    const b = d.block;
+    const place = { ...(d.movedFrom === undefined ? {} : { movedFrom: d.movedFrom }), ...(d.like === undefined ? {} : { like: d.like }) };
+    if (b.kind !== 'table') return { from: d.from, block: b, ...place };
+    // Colonnes changées : les lignes ne se comparent plus une à une à celles de départ.
+    const rows = straight(d.columnsFrom, b.columns.length) ? d.rowsFrom : undefined;
+    const known = rows ? inOrder(rows) : new Set<number>();
+    return { from: d.from, block: b, ...place, rowsFrom: b.rows.map((_, n) => (rows?.[n] != null && known.has(rows[n]!) ? rows[n]! : null)) };
+  });
+}

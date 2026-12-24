@@ -26,6 +26,7 @@ import { useDoneState } from './use-done-state';
 import { useLabelsState, type LabelsUiState } from './use-labels-state';
 import { useArchiveState } from './use-archive-state';
 import { withoutArchived } from '../../../../core/domain/board-archive';
+import { projectWritable } from '../../../../core/domain/project-writable';
 
 export interface FilterContext {
   /** Retard du noyau (`overdueIds`) : celui que les cartes marquent. */
@@ -212,7 +213,7 @@ export interface ViewFilter {
 export function useViewFilter(ctx: ProjectContext, typeKeys: readonly string[], items: readonly Item[]): ViewFilter {
   const def = ctx.method.definition;
   const copy = isCopy(ctx.project);
-  const readOnly = copy || ctx.project.status !== 'active';
+  const readOnly = !projectWritable(ctx.project);
   const reads = viewFilterReads({ def, typeKeys, copy });
   const labels = useLabelsState(ctx, readOnly);
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy: !reads.done });

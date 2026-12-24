@@ -18,7 +18,7 @@ import type { FieldValues, Item, TransitionOption } from '../../../../core/contr
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
-import { call, toApiError, withBatch } from '../../../api/client';
+import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
 import { publishCardMoved } from './rules-events';
 import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
@@ -126,6 +126,10 @@ export interface StatusDropRequest {
   limitAsk: string | null;
   /** Phrase ajoutée à l'annonce (limite atteinte, colonne repliée sautée). */
   note: string | null;
+  /** Écrit avec le passage : les valeurs du groupe d'arrivée d'un tableau regroupé (D-550) ; un refus annule tout. */
+  also?: { write: (call: CallFn, item: Item) => Promise<void>; written: () => void } | undefined;
+  /** Une fois le passage validé : le geste peut être annulé (D-605). */
+  onWritten?: () => void;
 }
 
 interface Pending {
@@ -188,6 +192,7 @@ export function useStatusDrop(opts: {
             ...(text && derogation ? { derogation: { reason: text } } : {}),
             ...(fields ? { fields } : {}),
           });
+          await req.also?.write(inBatch, done);
           if (req.rawColumn !== req.column.key) {
             try {
               await inBatch('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });
@@ -218,6 +223,8 @@ export function useStatusDrop(opts: {
       // la carte est arrivée dans la colonne de son statut même si son rangement n'a pas pu être écrit.
       publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
       publishCardMoved(opts.projectId, moved.id);
+      req.also?.written();
+      req.onWritten?.();
       const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
       if (outcome.error) opts.toastError(outcome.error);
       opts.say(outcome.say);

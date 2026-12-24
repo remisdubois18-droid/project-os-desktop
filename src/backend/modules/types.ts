@@ -4,7 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
 import type { FileRef } from '../../core/contracts/capture';
-import type { Item, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Item, ModuleCell, Project, ProjectTeamRights, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
@@ -219,6 +219,8 @@ export interface BackendModule {
   id: string;
   migrations: Migration[];
   createHandlers?(ctx: ModuleContext): HandlerTable;
+  /** Appelé avant tous les `onSessionOpen` : le mode équipe relève aussi ce que les modules écrivent à l'ouverture (D-532). */
+  onSessionStart?(session: WorkspaceSession, modules: readonly BackendModule[]): void;
   /** Appelé après ouverture ou création d'un espace (installation de données par défaut…). */
   onSessionOpen?(session: WorkspaceSession): void;
   /**
@@ -315,6 +317,11 @@ export interface BackendModule {
    */
   handedBackOf?(session: WorkspaceSession, projectId?: string): Map<string, HandedBackInfo>;
   /**
+   * Droits de la personne de cet ordinateur dans un projet partagé avec son équipe (D-535) ; `null` : projet non partagé, rien n'est limité. Fourni par
+   * `team`. Le noyau refuse d'après lui toute écriture à une personne en Lecture ; le détail par rubrique se juge à la validation.
+   */
+  teamRightsOf?(session: WorkspaceSession, projectId: string): ProjectTeamRights | null;
+  /**
    * Garde fournie par le module, appelée pour chaque appel d'API de tous les modules (les réunions s'en servent pour
    * refuser la clôture d'une réunion par un autre chemin que le leur).
    */
@@ -340,6 +347,8 @@ export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession
 
 /** Garde d'un projet donné (F3B) : lève `FORBIDDEN` quand la personne doit confirmer. */
 export type LentWriteGate = (session: WorkspaceSession, projectId: string) => void;
+/** Droits d'équipe d'un projet (D-535) ; `null` : rien n'est limité. */
+export type TeamRightsOf = (session: WorkspaceSession, projectId: string) => ProjectTeamRights | null;
 /** Une copie rendue (F3D) : à qui (nom nettoyé), quand, et si le fichier de retour est écrit. */
 export interface HandedBackInfo {
   to: string | null;

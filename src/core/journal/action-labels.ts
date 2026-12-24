@@ -72,6 +72,12 @@ export const ACTION_LABELS: Record<string, string> = {
   'projectfolder.brought_back': 'Projet ramené dans l’Espace de travail',
   'projectfolder.file_found': 'Fichier retrouvé dans le dossier du projet',
   'documents.copy_recreated': 'Fichier recréé dans le dossier du projet',
+  // D-591 : classement des documents.
+  'documents.shelf_created': 'Dossier de documents créé',
+  'documents.shelf_renamed': 'Dossier de documents renommé',
+  'documents.shelf_moved': 'Dossier de documents déplacé',
+  'documents.shelf_removed': 'Dossier de documents supprimé',
+  'documents.shelved': 'Document rangé',
   'projectfolder.relocated': 'Dossier du projet retrouvé',
   'projectfolder.recovered': 'Projet repris sans son dossier',
   'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
@@ -206,6 +212,12 @@ export const ACTION_LABELS: Record<string, string> = {
   'board.templateSaved': 'Modèle de carte enregistré',
   'board.templateArchived': 'Modèle de carte archivé',
   'board.templateRestored': 'Modèle de carte restauré',
+  'board.columnLookSet': 'Présentation d’une colonne modifiée',
+  'board.coverSet': 'Couverture de carte choisie',
+  'board.coverCleared': 'Couverture de carte retirée',
+  'board.viewSaved': 'Affichage du tableau enregistré',
+  'board.viewRemoved': 'Affichage du tableau supprimé',
+  'board.viewDefaultSet': 'Affichage d’ouverture du tableau choisi',
   // Étiquettes d'un projet (D2a) : le détail, avec l'ancienne et la nouvelle valeur, est dans le résumé (`data.summary`).
   'label.created': 'Étiquette créée',
   'label.updated': 'Étiquette modifiée',
@@ -284,6 +296,7 @@ export const ACTION_LABELS: Record<string, string> = {
   received: 'Fichier du projet reçu',
   // Dépôt du fichier du projet dans le dossier partagé (F2) : genre `project_file_out` ; le libellé du genre (`KIND_ACTION_LABELS`) a priorité.
   deposited: 'Projet enregistré dans le dossier partagé',
+  deposit_unknown: 'Dépôt sans réponse du service',
   // Relais d'un projet (F3) : noms qui ne collisionnent avec aucun libellé plat (`updated`, `created`…).
   relay_given: 'Projet donné',
   relay_handed_back: 'Projet rendu',
@@ -312,6 +325,8 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
   },
   recording_share_gap: { gap: 'Écart avec le point', updated: 'Écart avec le point' },
   // Partage de projet par le dossier partagé (F2) : libellés distincts de « Fichier du projet reçu » (genre `project_file`, F1A).
+  storage_file: { deposited: 'Document déposé' },
+  m365_file: { deposited: 'Document déposé' },
   project_file_out: { deposited: 'Projet enregistré dans le dossier partagé' },
   // Relais d'un projet (F3) : `project_relay_out` est propre au poste ; `project_relay` voyage avec le projet.
   // Personnes reconnues (F1B) : propre au poste, sans projet.

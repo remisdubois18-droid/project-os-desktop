@@ -34,7 +34,7 @@ export const GITHUB_DESCRIPTOR: RestSourceDescriptor = {
     hint: 'Racine de l’API : https://api.github.com pour github.com, ou https://votre-instance/api/v3 pour GitHub Enterprise Server.',
   },
   auth: ['bearer'],
-  tokenHint: 'Jeton d’accès personnel (à portée fine : lecture des tickets du dépôt ; ou classique : portée « repo » pour un dépôt privé). Paramètres, Developer settings. Rien n’est renvoyé à GitHub.',
+  tokenHint: 'Jeton d’accès personnel (à portée fine : lecture des tickets du dépôt ; ou classique : portée « repo » pour un dépôt privé). Paramètres, Developer settings. La lecture n’écrit rien dans GitHub ; le renvoi, à activer ensuite, demande des droits d’écriture.',
   headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Project-OS-Desktop' },
   resource: {
     path: 'repos/{owner}/{repo}/issues',

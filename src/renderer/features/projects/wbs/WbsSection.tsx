@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { itemWritable } from '../../../../core/domain/project-writable';
 import { judgeParentMove } from '../../../../core/domain/wbs-tree';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -143,7 +143,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
 
 export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined }) {
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
-  const writable = !item.deletedAt && !item.copy && project.data != null && !isCopy(project.data) && projectWritable(project.data);
+  const writable = !item.deletedAt && !item.copy && project.data != null && !isCopy(project.data) && itemWritable(project.data, def, item.typeKey);
   // Supprimés du projet, lus seulement si le geste est permis : niveaux comptés comme le service.
   const loader = useMemo(() => createDeletedItemsLoader(), []);
   useEffect(() => () => loader.cancel(), [loader]);

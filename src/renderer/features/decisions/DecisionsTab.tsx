@@ -8,6 +8,7 @@ import { decisionTypes, type DecisionEntry } from '../../../core/decisions';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
@@ -18,7 +19,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const reg = useQuery(() => call('decisions.register', { projectId }), [projectId, ctx.items]);
   const types = decisionTypes(ctx.method.definition);
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'decisions');
   const open = (e: DecisionEntry) => {
     const t = e.target;
     if (!t) return;
@@ -39,14 +40,19 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
           register={reg.data}
           workspace={false}
           onOpen={open}
+          onOpenItem={ctx.openItem}
+          project={writable ? { id: projectId, method: ctx.method.definition } : null}
           actions={
-            writable &&
-            // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-            types.map((t, i) => (
-              <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.key)}>
-                {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
-              </Button>
-            ))
+            <>
+              {reg.data.entries.length > 0 && <RegisterExportButton register="decisions" project={ctx.project} />}
+              {writable &&
+                // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
+                types.map((t, i) => (
+                  <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.key)}>
+                    {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
+                  </Button>
+                ))}
+            </>
           }
         />
       )}

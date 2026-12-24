@@ -27,6 +27,8 @@ export interface BoardFocus {
   /** Rend le focus à un contrôle dès qu'il existe (au prochain rendu, 2 s au plus). */
   focusUi: (selector: string) => void;
   focusCardSoon: (id: string) => void;
+  /** Case où se trouve la carte du dernier geste : une carte à plusieurs étiquettes est dessinée plusieurs fois (D-550). */
+  cardCell: RefObject<{ id: string; cell: string } | null>;
   /** Le menu de la colonne ou du tableau d'où une fenêtre est partie. */
   focusColumnMenu: (columnId: string) => void;
   focusBoardMenu: () => void;
@@ -54,8 +56,12 @@ export function useBoardFocus({
   const doneFocus = useRef<{ id: string; ref: string } | null>(null);
   const startFocus = useRef(false);
   const uiFocus = useRef<{ selector: string; until: number } | null>(null);
+  const cardCell = useRef<{ id: string; cell: string } | null>(null);
   const openButton = (id: string): HTMLElement | null => {
-    const button = boardRef.current?.querySelector<HTMLElement>(`.kanban-card[data-item-id="${id}"] .kanban-card-open`) ?? null;
+    const all = [...(boardRef.current?.querySelectorAll<HTMLElement>(`.kanban-card[data-item-id="${id}"] .kanban-card-open`) ?? [])];
+    const cell = cardCell.current?.id === id ? cardCell.current.cell : null;
+    // La case d'arrivée ; sinon l'exemplaire qui a déjà le focus, tant que la liste n'est pas revenue ; sinon le premier.
+    const button = all.find((b) => b.closest<HTMLElement>('[data-cell]')?.dataset.cell === cell) ?? all.find((b) => b === document.activeElement) ?? all[0] ?? null;
     if (!button) showCard.current(id);
     return button;
   };
@@ -69,6 +75,16 @@ export function useBoardFocus({
     }
     pendingFocus.current = { id, until: Date.now() + 2500 };
   };
+
+  useEffect(() => {
+    const remember = (e: FocusEvent) => {
+      const id = cardIdOf(e.target);
+      const cell = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[data-cell]')?.dataset.cell : undefined;
+      if (id !== null && cell !== undefined && pendingFocus.current?.id !== id) cardCell.current = { id, cell };
+    };
+    document.addEventListener('focusin', remember);
+    return () => document.removeEventListener('focusin', remember);
+  }, []);
 
   // Le nœud de la carte change de place quand l'ordre change : le focus est rendu explicitement à la carte déplacée.
   useEffect(() => {
@@ -138,6 +154,7 @@ export function useBoardFocus({
       uiFocus.current = { selector, until: Date.now() + 2000 };
     },
     focusCardSoon,
+    cardCell,
     focusColumnMenu: (columnId) => void window.setTimeout(() => focusIn(`.kanban-col[data-column-id="${columnId}"] [data-testid="kanban-col-menu"]`), 0),
     focusBoardMenu: () => void window.setTimeout(() => focusIn('[data-testid="kanban-board-menu"]'), 0),
     focusFilter: () => focusIn('.kanban-filter-open'),

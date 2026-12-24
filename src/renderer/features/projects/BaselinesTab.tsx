@@ -323,7 +323,7 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
       <section className="card" aria-labelledby="baselines-title">
         <div className="section-header">
           <h2 id="baselines-title">Références du projet</h2>
-          {projectWritable(ctx.project) && (
+          {projectWritable(ctx.project, 'pilotage') && (
             <Button variant="primary" onClick={() => setCapturing(true)}>
               Créer une référence…
             </Button>
@@ -331,7 +331,7 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
         </div>
         <p className="small muted">
           Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence
-          {projectWritable(ctx.project) ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
+          {projectWritable(ctx.project, 'pilotage') ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
           Les précédentes restent consultables et comparables.
         </p>
         {pending.length > 0 && (

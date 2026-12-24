@@ -137,7 +137,7 @@ export function sectionsToWrite(blocks: readonly NativeBlock[]): number {
   const isSection = (l: { text: string; missing: boolean }) => l.missing && isRedactionMarker(l.text);
   let n = 0;
   for (const b of blocks) {
-    if (b.kind === 'locked') continue;
+    if (b.kind === 'locked' || b.kind === 'divider') continue;
     if (b.kind === 'table') n += b.rows.reduce((sum, r) => sum + r.links.flat().filter(isSection).length, 0);
     else n += b.links.filter(isSection).length;
   }

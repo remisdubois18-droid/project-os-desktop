@@ -26,6 +26,7 @@ import { IMPORT_APPLY_LIMITS } from '../../../core/contracts/api/imports';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { schedulingOf, type TaskScheduling } from '../../../core/domain/task-constraint';
 import { plural } from '../../../core/domain/text';
 import { groupDocumentVersions, normalizeLabel, reportCsv, externalMatchNote } from '../../../core/imports';
 import { keepContent } from '../../workspace/keep-content';
@@ -346,6 +347,7 @@ export class ImportService extends ImportSources {
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
       let deleted = 0;
       let restored = 0;
+      const datesBefore: { id: string; before: TaskScheduling; after: TaskScheduling }[] = [];
       // D-424 : liens créés par le lot, retirés d'abord (ceux déjà retirés à la main sont passés).
       let unlinked = 0;
       for (const linkId of parseJson<ImportLinksWritten | null>(b.links ?? 'null', null)?.createdIds ?? []) {
@@ -369,8 +371,13 @@ export class ImportService extends ImportSources {
             ...(Object.keys(before.fields).length ? { fields: before.fields } : {}),
             ...(before.phase !== current.phase ? { phase: before.phase } : {}),
           });
+          if (before.scheduling) datesBefore.push({ id: current.id, ...before.scheduling });
           restored++;
         }
+      }
+      // D-559 : dates imposées d'avant, une fois les sous-tâches créées par le lot retirées ; changées à la main depuis, elles restent.
+      for (const d of datesBefore) {
+        if (JSON.stringify(schedulingOf(this.s.items.get(d.id))) === JSON.stringify(d.after)) this.s.items.setScheduling({ id: d.id, ...d.before, correlationId: id });
       }
       this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
       this.s.record({

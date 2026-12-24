@@ -17,9 +17,11 @@ import type {
   FinanceConfigState,
 } from '../contracts/api/finance';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from './format';
+import { computeTransfers, invalidTransferText, negativePlannedText, plannedOf } from './budget-transfers';
 import { computeBudgetOutlook, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
 import { lineYearsOutlook } from './budget-years';
 
@@ -217,6 +219,9 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   const cfgs = config.types.filter((c) => findType(def, c.typeKey));
   const cfgOf = new Map(cfgs.map((c) => [c.typeKey, c]));
 
+  const { transfers, net } = computeTransfers(def, config, items);
+  const reserveKeys = new Set(config.reserveCategories ?? []);
+
   const lines: BudgetLine[] = items
     .filter((i) => !i.deletedAt && cfgOf.has(i.typeKey))
     .map((i): BudgetLine => {
@@ -226,7 +231,10 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       const catField = fieldIn(type, cfg.categoryField);
       const cat = catField ? i.fields[catField.key] : undefined;
       const catKey = typeof cat === 'string' ? cat : null;
-      const planned = num(i.fields, cfg.plannedField);
+      // D-571 : prévu saisi, sinon quantité × prix unitaire ; les virements validés s'y ajoutent.
+      const transferred = net.get(i.id);
+      const { planned, initial: initialPlanned, fromQuantity } = plannedOf(cfg, i.fields, transferred);
+      const plannedDate = cfg.plannedDateField ? i.fields[cfg.plannedDateField] : undefined;
       const linked = extra?.lines?.[i.id];
       const enteredCommitted = num(i.fields, cfg.committedField);
       const enteredActual = num(i.fields, cfg.actualField);
@@ -249,6 +257,10 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         planned,
         committed,
         actual,
+        ...(transferred !== undefined ? { initialPlanned, transferred } : {}),
+        ...(fromQuantity ? { plannedFromQuantity: true } : {}),
+        ...(cfg.plannedDateField ? { plannedDate: isIsoDate(plannedDate) ? plannedDate : null } : {}),
+        ...(catKey !== null && reserveKeys.has(catKey) ? { reserve: true } : {}),
         excluded: st?.category === 'cancelled',
         overruns,
         ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual }),
@@ -340,7 +352,11 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       }
     }
   }
+  for (const t of transfers?.rows ?? []) {
+    if (t.status === 'invalid') alerts.push({ level: 'warning', itemId: t.id, message: invalidTransferText(t) });
+  }
   for (const l of counted) {
+    if (l.planned !== null && l.planned < 0) alerts.push({ level: 'danger', itemId: l.id, message: negativePlannedText(l, l.initialPlanned ?? null, money) });
     for (const m of l.overruns) {
       alerts.push({ level: 'danger', itemId: l.id, message: `${l.ref} « ${l.title} » : ${MEASURE_NAME[m]} ${money(l[m]!)} supérieur au prévu ${money(l.planned!)}.` });
     }
@@ -366,6 +382,15 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     const paidKind = paidOverrunAlertKind(l.paidOverrun);
     if (l.paidOverrun && paidKind) alerts.push({ level: 'warning', itemId: l.id, kind: paidKind, message: paidOverrunMessage(l, l.paidOverrun, money) });
   }
+
+  /* Réserve pour imprévus (D-571). */
+  const reserveLines = counted.filter((l) => l.reserve);
+  const reserve = reserveLines.length
+    ? {
+        planned: reserveLines.reduce((n, l) => n + cents(l.planned), 0) / 100,
+        remaining: reserveLines.reduce((n, l) => n + Math.max(0, cents(l.planned) - Math.max(cents(l.committed), cents(l.actual))), 0) / 100,
+      }
+    : null;
 
   /* Ventilations. */
   const byCategoryMap = new Map<string, BudgetGroup>();
@@ -431,6 +456,8 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     alerts,
     explanations,
     types: cfgs.map((c) => ({ typeKey: c.typeKey, label: findType(def, c.typeKey)!.label })),
+    ...(transfers ? { transfers } : {}),
+    ...(reserve ? { reserve } : {}),
     outlook: computeBudgetOutlook({ def, cfgs, lines, totals, hasPlanned: has.planned, envelope, currency, addAmounts: add }),
   };
 }

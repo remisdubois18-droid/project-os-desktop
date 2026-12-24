@@ -29,6 +29,15 @@ export const RiskTypeConfigSchema = z.strictObject({
   scoreField: keySchema.optional(),
   treatmentFields: z.array(keySchema).max(20).optional(),
   ownerField: keySchema.optional(),
+  natureField: keySchema.optional(),
+  opportunityOption: keySchema.optional(),
+  categoryField: keySchema.optional(),
+  probabilityPercents: z.record(keySchema, z.number().min(0, 'La chance est un pourcentage, de 0 à 100.').max(100, 'La chance est un pourcentage, de 0 à 100.')).optional(),
+  costField: keySchema.optional(),
+  delayField: keySchema.optional(),
+  residualCostField: keySchema.optional(),
+  treatmentCostField: keySchema.optional(),
+  proximityField: keySchema.optional(),
 });
 
 export const RisksConfigSchema = z.strictObject({
@@ -73,6 +82,25 @@ export function crossCheckRisksConfig(config: RisksConfig, def: MethodDefinition
     checkField(def, cfg, cfg.impactField, ['enum'], `${p}.impactField`, 'Impact', issues);
     checkField(def, cfg, cfg.scoreField, ['number'], `${p}.scoreField`, 'Criticité', issues);
     checkField(def, cfg, cfg.ownerField, ['person', 'text'], `${p}.ownerField`, 'Propriétaire', issues);
+    checkField(def, cfg, cfg.natureField, ['enum'], `${p}.natureField`, 'Menace ou opportunité', issues);
+    checkField(def, cfg, cfg.categoryField, ['enum'], `${p}.categoryField`, 'Famille', issues);
+    checkField(def, cfg, cfg.costField, ['number'], `${p}.costField`, 'Coût si le risque arrive', issues);
+    checkField(def, cfg, cfg.delayField, ['number'], `${p}.delayField`, 'Délai si le risque arrive', issues);
+    checkField(def, cfg, cfg.residualCostField, ['number'], `${p}.residualCostField`, 'Coût après traitement', issues);
+    checkField(def, cfg, cfg.treatmentCostField, ['number'], `${p}.treatmentCostField`, 'Coût du traitement', issues);
+    checkField(def, cfg, cfg.proximityField, ['date'], `${p}.proximityField`, 'Date probable', issues);
+    if (!!cfg.natureField !== !!cfg.opportunityOption) {
+      issues.push({ path: `${p}.${cfg.natureField ? 'opportunityOption' : 'natureField'}`, message: 'Le champ « menace ou opportunité » et son option « opportunité » se règlent ensemble.' });
+    } else if (cfg.opportunityOption) {
+      const nature = fieldOf(def, cfg.typeKey, cfg.natureField);
+      if (nature?.type === 'enum' && !nature.options?.some((o) => o.key === cfg.opportunityOption)) {
+        issues.push({ path: `${p}.opportunityOption`, message: `Option « ${cfg.opportunityOption} » inconnue dans le champ « ${nature.label} ».` });
+      }
+    }
+    const scaleKeys = fieldOf(def, cfg.typeKey, cfg.probabilityField)?.options?.map((o) => o.key) ?? [];
+    for (const k of Object.keys(cfg.probabilityPercents ?? {})) {
+      if (!scaleKeys.includes(k)) issues.push({ path: `${p}.probabilityPercents.${k}`, message: `Chance chiffrée : option de probabilité « ${k} » inconnue.` });
+    }
     (cfg.treatmentFields ?? []).forEach((k, j) => {
       if (!fieldOf(def, cfg.typeKey, k)) issues.push({ path: `${p}.treatmentFields.${j}`, message: `Traitement : champ « ${k} » inconnu dans le type « ${type.label} ».` });
     });

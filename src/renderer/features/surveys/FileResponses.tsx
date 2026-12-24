@@ -18,13 +18,13 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { AnswerForm, issuesByPath, type Answers } from './AnswerForm';
-import { sendWithDuplicateChoice } from './duplicate';
+import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import { SEND_CANCELLED } from './messages';
 
 const FORM_FILTER = [{ name: 'Questionnaire de sondage', extensions: [SURVEY_FORM_EXTENSION] }];
 const RESPONSE_FILTER = [{ name: 'Réponse à un sondage', extensions: [SURVEY_RESPONSE_EXTENSION] }];
 
-export function FilePanel({ survey }: { survey: Survey }) {
+export function FilePanel({ survey, replaceNote }: { survey: Survey; replaceNote?: string | undefined }) {
   const id = useId();
   const toast = useToast();
   const [format, setFormat] = useState<CommunicationFormat>('mail');
@@ -61,7 +61,7 @@ export function FilePanel({ survey }: { survey: Survey }) {
       const filePath = await call('shell.chooseFile', { title: 'Importer un fichier de réponse', filters: RESPONSE_FILTER });
       if (!filePath) return;
       // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'import.
-      const imported = await sendWithDuplicateChoice((onDuplicate) => call('survey.importResponse', { surveyId: survey.id, filePath, ...(onDuplicate ? { onDuplicate } : {}) }));
+      const imported = await sendWithDuplicateChoice((onDuplicate) => call('survey.importResponse', { surveyId: survey.id, filePath, ...(onDuplicate ? { onDuplicate } : {}) }), () => askDuplicateChoice(replaceNote));
       if (imported === null) {
         toast.info(SEND_CANCELLED);
         return;

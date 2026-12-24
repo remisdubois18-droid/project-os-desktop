@@ -18,7 +18,7 @@ Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du proj
 | **Risques et décisions** | Suivre les risques, les décisions et les changements. | **RAID**, **Registre des décisions**, **Impacts et fins réelles**, **Changements** |
 | **Réunions et communication** | Préparer les réunions et informer. | **Réunions** (la liste des réunions de la méthode, **Registre des réunions**, y est un onglet), **Parties prenantes**, **Communications**, **Sondages** |
 | **Budget et achats** | Suivre l’argent prévu, commandé et payé. | **Budget**, **Marchés et achats** |
-| **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Schémas**, **Recette**, **Imports**, **Mises en production** |
+| **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Suivi des livrables** (si la méthode a des livrables), **Schémas**, **Recette**, **Imports**, **Mises en production** |
 | **Fiche projet** | Décrire le projet et retrouver son historique. | **Fiche projet**, **Historique**, **Assistant IA**, **Connecteurs**, **Éléments supprimés** |
 
 **Seul le volet ouvert montre ses rubriques**, juste sous son nom : dans **Planning**, on ne voit que ce qui touche au
@@ -155,7 +155,8 @@ et le calendrier, ce mot remplace le nombre de jours. Le mot est toujours écrit
 
 **Exporter la frise en PDF.** Sur la vue Planning, le bouton **« Exporter la frise en PDF… »** (dans la fenêtre qu’ouvre « Exporter… ») imprime la frise **telle que vous la voyez** : l'échelle du temps choisie (par jour, par semaine ou par mois), le regroupement (responsable, étiquette, colonne) et le filtre actif. Le PDF est en **A4 paysage** (l'A3 n'est pas offert) : une ligne par élément (numéro, titre, dates de début et de fin) et une barre « █ » sur les jours, semaines ou mois qu'il couvre ; une frise plus large qu'une page est coupée en plusieurs pages dans l'ordre du temps. Les éléments sans date sont listés à la fin, sous « Non planifiés ». Chaque page porte le titre du projet, la date de production et son numéro (« Page 1 / 3 »). La fenêtre dit ce qui sera imprimé avant le clic, vous choisissez l'emplacement du fichier, et un fichier existant n'est remplacé que si vous le confirmez. La même fenêtre « Exporter… » exporte aussi la **vue en tableau** (classeur ou PDF) : les deux ne se remplacent pas. **Limites** : une frise de plus de 400 jours, semaines ou mois est refusée (choisissez une échelle plus large ou filtrez) ; au plus 2 000 éléments ; les éléments dont les dates sont trop éloignées pour être dessinés à l'écran ne sont pas imprimés (la fenêtre le dit) ; la barre ne distingue ni le retard ni les jours non travaillés. L'impression ne modifie rien dans le projet.
 
-- **Calendrier** : éléments à leur date, par mois ou par semaine ; « +N autres » ouvre la liste complète du jour. La **Liste** montre aussi les étiquettes.
+- **Équipe** (dans la vue Planning) : une ligne par personne, ses tâches et ses absences (voir « Le plan de l'équipe ») ;
+- **Calendrier** : éléments à leur date, par mois, par semaine ou en liste ; « +N autres » ouvre la liste complète du jour. La **Liste** montre aussi les étiquettes.
 
 **Beaucoup d’éléments ?** Le Kanban et la Liste montrent d’abord 200 cartes par colonne ou 200 lignes. La suite s’affiche quand vous descendez, ou avec
 **« Afficher plus »**. Les comptes, le tri, le filtre et l’export portent toujours sur tous les éléments.
@@ -175,6 +176,22 @@ change de place ; lâchée dans une autre, elle est **rangée dans cette colonne
 Lâchée à sa place, elle ne bouge pas et rien n’est écrit. L’ordre est gardé quand vous fermez puis rouvrez l’application. Il est propre au Kanban : la
 Liste, le Planning et le Calendrier gardent leur tri (par colonne choisie, par référence, par date). Une carte créée
 arrive toujours **en bas**.
+
+**Plusieurs tableaux.** « **Menu du tableau** », puis **Tableaux du projet…**, puis **Nouveau tableau**. Donnez-lui un nom et
+choisissez ses cartes :
+
+- **celles que j’y ajoute** : une étiquette au nom du tableau les réunit. Posez-la sur une carte existante pour l’y faire entrer ;
+- **celles d’une étiquette** que vous avez déjà ;
+- **toutes celles du projet**, rangées autrement.
+
+Le tableau apparaît dans le menu, sous le Kanban, avec ses propres colonnes. Une carte présente dans deux tableaux est la même :
+son statut et son responsable changent partout. **Retirer du menu** ne supprime rien, et **Remettre** le fait revenir. Un projet
+garde dix tableaux ajoutés au plus.
+
+**Annuler un déplacement.** Après chaque carte déplacée, un message propose **Annuler**. **Ctrl + Z** fait pareil, et remonte
+jusqu’à dix déplacements du même tableau. La carte retrouve sa colonne, sa place, son statut et les valeurs changées par le
+geste. Si la carte a changé entre-temps, rien n’est écrit et une phrase le dit. Un changement de statut ne s’annule que dans
+les dix minutes, par la personne qui l’a fait. Pour un document ou une réunion, changez le statut depuis la fiche.
 
 **Au clavier.** Placez-vous sur une carte avec Tab, puis **Alt + ↑** ou **Alt + ↓** pour la monter ou la descendre d’une
 place, **Alt + ←** ou **Alt + →** pour la passer dans la colonne voisine, **en bas**. Le focus reste sur la carte ; une
@@ -458,6 +475,45 @@ archivée, et revient avec elle). Les cartes archivées ne comptent pas dans la 
 
 Un projet clôturé ou archivé reste lisible (pastilles, limites) sans aucune commande ; une copie reçue n’a pas de vue
 Kanban.
+
+### Ranger le tableau en lignes et garder un affichage
+
+Le bouton **Affichage**, au-dessus du tableau, change ce que vous voyez, jamais les cartes.
+
+- **Lignes** : une ligne par responsable, priorité, échéance, étiquette, type, étape ou champ à choix de la méthode. Un clic
+  sur le nom d’une ligne la referme.
+- **Colonnes** : remplacer les colonnes du tableau par un autre regroupement, par exemple l’échéance.
+- **Sur les cartes** : cochez ce que vous voulez lire. Le titre et le blocage restent toujours.
+
+**Glisser une carte dans une autre ligne change sa valeur** : dans la ligne de Nadia, la carte est confiée à Nadia. Au
+clavier, **Alt + Maj + flèche haut ou bas** fait la même chose. La ligne « En retard » n’accepte pas de carte : un retard se
+constate, il ne se choisit pas.
+
+**Garder un affichage.** Dans la même fenêtre, donnez-lui un nom et choisissez **Garder**. Il retient aussi le filtre en
+cours, et paraît au-dessus du tableau. Vous pouvez en choisir un pour l’ouverture de l’application.
+
+### Le menu d’une carte
+
+Le bouton **…** de la carte, ou un **clic droit**, donne les gestes courants :
+
+- **Modifier rapidement…** : le titre, le responsable, la priorité et l’échéance ;
+- **Déplacer vers…** : la colonne, en haut ou en bas ;
+- **Couverture…** : une couleur, ou une image déjà jointe à la carte (5 Mo au plus) ;
+- **Étiquettes…**, **Copier la carte** et **Archiver**.
+
+Un clic sur le nombre de cases ouvre la liste sur la carte, et vous cochez sans ouvrir la fiche. **Ctrl + clic** choisit
+plusieurs cartes. Au clavier, sur une carte : **e** modifie, **d** déplace, **l** ouvre les étiquettes.
+
+### Couleur, consigne et minimum d’une colonne
+
+Dans le **Menu** d’une colonne, **Couleur, consigne et minimum…** règle trois choses : un trait de couleur, une phrase écrite
+sous le nom, et un nombre minimum de cartes. En dessous du minimum, la colonne le signale. Rien n’est bloqué.
+
+### Mesures du tableau
+
+Dans le **Menu du tableau**, **Mesures du tableau…** montre les cartes terminées sur 30, 90 ou 180 jours et le temps qu’elles
+ont pris. La fenêtre cite aussi les cartes qui n’ont pas changé de statut depuis sept jours. Les mesures portent sur les
+cartes, jamais sur les personnes. Elles demandent des cartes à statuts.
 
 ### Commentaires et pièces jointes d’une carte
 
@@ -1023,7 +1079,7 @@ avec dates et responsable ».
 
 Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le projet, l'avancement, les rappels, le fichier exporté et les nombres du projet restent exactement ce qu'ils étaient.
 
-**Calendrier : mois ou semaine.** Deux boutons, « Mois » et « Semaine », choisissent l'affichage. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
+**Calendrier : mois, semaine ou liste.** Trois boutons, « Mois », « Semaine » et « Liste », choisissent l'affichage. La **liste** montre les jours du mois qui portent quelque chose, dans l'ordre, avec la personne en charge et ce qui est bloqué ou en retard. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
 
 **Planning : échelle du temps et regroupement.** Deux séries de choix sous le filtre. « Échelle du temps » : «
 Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par
@@ -1068,6 +1124,10 @@ répartition des cartes » la replie.
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
+**Calendrier : plusieurs jours, jours non travaillés, absences.** Un élément qui a un début est une **barre**, du début à l'échéance ; la pastille à glisser est au bout, le jour de l'échéance. Les jours non travaillés de l'équipe sont grisés et un jour férié porte son nom. Les initiales entourées de pointillés, en haut d'une case, sont les responsables du projet qui ne travaillent pas ce jour-là.
+
+**Ajouter depuis le calendrier.** Passez sur un jour et cliquez sur **+** : tapez un titre, puis Entrée. L'élément est créé à cette date, avec un « Annuler ». Au clavier, le bouton + du jour courant s'atteint avec Tab.
+
 ### Glisser une date dans le calendrier
 
 Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou **au clavier** ; la phrase sous la grille le rappelle.
@@ -1085,11 +1145,13 @@ Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou *
 
 ### Le Gantt
 
-Chaque vue **Planning** propose deux affichages, au choix par les boutons « Frise » et « Gantt » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.
+Chaque vue **Planning** propose trois affichages, au choix par les boutons « Frise », « Gantt » et « Équipe » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.
 
 **Ce que montre le Gantt.** Une barre par élément daté (sa période est la même que sur la frise : début, échéance, date) ; un **jalon** (losange) pour un élément qui n'a qu'une date ou dont le type est un jalon ; les **jalons d'étape** prévus, en lecture (leurs dates se changent dans la rubrique « Étapes et jalons ») ; une **flèche** pour chaque dépendance (« dépend de ») entre deux éléments du projet. Les jours non travaillés de l'**équipe** sont hachurés (une demi-journée plus légèrement). Les éléments sans date sont listés sous « Non planifiés ». Le filtre commun des vues s'applique aussi au Gantt.
 
-**Échelle.** Par défaut (« Automatique »), le diagramme choisit son échelle selon la durée montrée, comme la frise : jours jusqu'à 120 jours, semaines (qui commencent le lundi) jusqu'à un an, mois au-delà. La liste **« Échelle »**, sur la ligne des outils, permet de choisir **Par jour**, **Par semaine** ou **Par mois** ; une échelle trop fine pour la durée (un projet de trois ans jour par jour, par exemple) est marquée « trop fine pour cette durée » et ne se choisit pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque. Les gestes déplacent toujours les barres de jours entiers.
+**Échelle.** Par défaut (« Automatique »), le diagramme choisit son échelle selon la durée montrée, comme la frise : jours jusqu'à 120 jours, semaines (qui commencent le lundi) jusqu'à un an, mois au-delà. La liste **« Échelle »**, en haut du tableau, permet de choisir **Par jour**, **Par semaine** ou **Par mois** ; une échelle trop fine pour la durée (un projet de trois ans jour par jour, par exemple) est marquée « trop fine pour cette durée » et ne se choisit pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque. Les gestes déplacent toujours les barres de jours entiers.
+
+**Le tableau à gauche des barres.** Chaque ligne donne le titre, la personne, le début, la fin, la durée et l'avancement, à la hauteur de sa barre. Cliquez sur une valeur pour la changer, puis Entrée ; Échap abandonne. Une durée tapée déplace la fin, en jours de travail. Tirez le trait entre le tableau et les barres pour montrer plus ou moins de colonnes (au clavier : flèches gauche et droite). La dernière ligne ajoute une tâche : un titre, puis Entrée. « Planifier » donne des dates à une tâche qui n'en a pas. Une barre **rouge avec une main** est bloquée ; un **trait jaune** va de la fin prévue à aujourd'hui quand la tâche est en retard ; une **flèche** marque la date limite.
 
 **Chemin critique et marges.** Sous le diagramme, une liste donne pour chaque ligne le début, la fin, la durée en
 jours de travail, la **marge totale**, la **marge libre**, « critique » (oui ou non) et les prédécesseurs. Un élément
@@ -1159,6 +1221,29 @@ Les dates d'un parent sont calculées et montrées, jamais écrites : elles ne s
 **Lecture seule.** Dans un projet qui n'est pas modifiable (clos, par exemple), le Gantt se lit sans rien changer et une phrase le dit.
 
 Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que les polices du logiciel. Il suit le thème clair ou sombre.
+
+### Dates imposées et date limite
+
+Dans la fiche d'un élément du planning, le cadre **« Dates imposées »** règle deux choses, comme dans Microsoft Project.
+
+- **La contrainte** dit ce que le recalcul a le droit de faire : dès que possible (aucune contrainte), le plus tard possible, ne pas commencer ou ne pas finir **avant** une date, commencer ou finir **au plus tard** à une date, commencer ou finir **exactement** à une date.
+- **La date limite** est un repère. Elle ne bloque rien, mais elle réduit la marge, et son dépassement est signalé.
+
+Régler une contrainte ne déplace rien : les dates changent au prochain **« Recalculer le planning… »**, qui montre d'abord le résultat. Si une dépendance demande plus tard qu'une date imposée, la date imposée est tenue et le conflit est dit. Une tâche qui a des sous-éléments accepte une date limite, pas une contrainte.
+
+**« Pourquoi cette date ? »**, dans le même cadre, dit ce qui retient la tâche : la tâche dont elle dépend, sa contrainte, ou un choix fait à la main.
+
+### Le plan de l'équipe
+
+Le bouton **« Équipe »** du Planning montre **une ligne par personne**, avec ses tâches dans le temps. Sous chaque nom : les jours pris sur les jours travaillés, les tâches bloquées, les tâches en retard. « Sans responsable » vient en premier. Rien n'est à régler dans la méthode.
+
+- **Donner une tâche à quelqu'un d'autre** : glissez-la sur sa ligne, au jour voulu. La personne et la date changent ensemble, et un seul « Annuler » remet les deux. Au clavier, sur une tâche : **Alt + flèche gauche / droite** change le jour, **Alt + flèche haut / bas** change la personne.
+- **Une absence** est hachurée ; un jour que l'équipe ne travaille pas est grisé.
+- **Un chiffre au-dessus des barres** compte les tâches de la personne ce jour-là, quand il y en a plusieurs. Ce n'est pas forcément trop : une tâche peut ne demander qu'une heure.
+- **« Autres projets »** ajoute les tâches de ces personnes dans les autres projets en cours, en pointillés. Elles se changent dans leur projet.
+- **« Personnes sans tâche »** ajoute le reste de la liste des personnes.
+
+Limite : le plan compte des jours, pas des heures. Pour une charge en jours ou en heures par personne, la méthode doit la prévoir (rubrique « Charge »).
 
 ### Les sprints
 
@@ -1561,7 +1646,11 @@ Le plan numérote les étapes dans l’ordre de lecture et écrit les décisions
 Un tableau blanc se dessine librement : rien n’est rangé automatiquement. Il est enregistré, versionné, exporté et
 imprimé comme les autres schémas.
 
-**Ce que montre l’écran.** En haut, **Ajouter** (note, texte, rectangle, ellipse, losange) et les **outils** :
+À la création, **Point de départ** propose un tableau vide ou des sections déjà posées : idées, retour d’expérience, pour et
+contre, effort et effet. Elles se changent librement.
+
+**Ce que montre l’écran.** En haut, **Ajouter** (note, texte, rectangle, ellipse, losange, section, plusieurs notes), les
+**outils** et le **minuteur** :
 
 - **Sélection** : choisir un élément, le déplacer, le redimensionner par ses poignées, tirer une flèche d’un élément vers
   un autre ; glisser le fond déplace la vue ; la molette et les boutons en bas du dessin zooment.
@@ -1571,10 +1660,26 @@ imprimé comme les autres schémas.
 - **Crayon** : un tracé à main levée, à la souris, au stylet ou au doigt, avec la couleur et l’épaisseur choisies
   (fin, moyen, épais). Un tracé très long est coupé et l’écran le dit sous le dessin.
 - **Gomme** : un clic sur un tracé le retire entier.
+- **Vote** : un clic sur une note ajoute un vote, Maj + clic en retire un.
 
-À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite ; les flèches
+À droite, le **plan du tableau blanc** : les textes des éléments de haut en bas, puis de gauche à droite, hors section
+d’abord, puis chaque section avec ce qu’elle contient ; les flèches
 (« A → B ») ; puis le nombre de tracés à main levée, qui n’ont pas d’équivalent en texte. Sous le plan, l’**élément
 choisi** : son texte, sa couleur, la tâche reliée (pour une note), ses flèches.
+
+**Sections.** Une section est un cadre titré. Prenez-la par son titre : tout ce qu’elle contient la suit. Agrandir une section ne
+déplace rien, et la supprimer garde son contenu.
+
+**Plusieurs éléments.** Tirez un cadre en tenant **Maj**, ou cliquez en tenant **Ctrl**. À droite, vous pouvez alors :
+
+- **Aligner** ou répartir à distance égale ; un élément verrouillé sert de repère ;
+- **Grouper** : un clic choisit ensuite tout le groupe, un second clic un seul élément ;
+- **Dupliquer**, **Verrouiller** la position, ou supprimer ;
+- **Changer ces notes en tâches** : chaque note libre donne un élément du projet, relié à la note. Le tableau blanc est
+  enregistré en même temps ; en cas d’échec, rien n’est écrit.
+
+**Atelier.** **Plusieurs notes…** pose une note par ligne de texte. Les notes les plus votées sont classées à droite. Les votes
+sont un simple compte : aucun nom n’est gardé. Le minuteur n’est pas enregistré.
 
 **Notes.** Une note est jaune tant qu’on ne lui donne pas d’autre couleur, et son texte peut tenir sur plusieurs lignes
 (30 lignes et 2 000 signes au plus). Dans le texte d’une note, **Entrée fait un retour à la ligne** ; **Ctrl + Entrée**
@@ -1587,16 +1692,18 @@ titre suit la tâche. Une forme ou un texte reste libre.
 | Geste | Touches |
 |---|---|
 | Choisir un élément | flèches haut et bas |
-| Ajouter une note, un texte ou une forme | Alt + N, flèches gauche et droite pour choisir, Entrée |
+| Choisir plusieurs éléments | Maj + flèches haut et bas ; Ctrl + flèches puis Ctrl + barre d’espacement pour des éléments séparés ; Ctrl + A pour tout |
+| Ajouter une note, un texte, une forme ou une section | Alt + N, flèches gauche et droite pour choisir, Entrée |
 | Modifier le texte | F2, saisir, Entrée (dans une note : Ctrl + Entrée) |
 | Tirer une flèche vers un autre élément | Alt + L, choisir l’élément, puis « Relier » |
 | Déplacer | Alt + flèches (avec Maj : grand pas) |
 | Supprimer (avec ses flèches) | Suppr |
-| Annuler le dernier changement | Ctrl + Z |
+| Dupliquer | Ctrl + D |
+| Annuler le dernier changement, le rétablir | Ctrl + Z, Ctrl + Y |
 | Enregistrer | Ctrl + S |
 
 **Le crayon n’a pas d’équivalent au clavier** : un tracé se dessine à la souris, au stylet ou au doigt. Tout le reste se
-fait aussi au clavier. L’écran le rappelle sous les outils.
+fait aussi au clavier. L’écran le rappelle quand le crayon est pris.
 
 **Exports.** **SVG**, **PDF** et **PNG**, comme les autres schémas. L’export pour Visio (.vsdx) n’est pas proposé pour
 un tableau blanc.
@@ -1626,6 +1733,8 @@ un tableau blanc.
   l’application dit « écrit par une version plus récente » et l’ouvre en lecture seule sur sa dernière version
   lisible. Sans image, rien ne change. Dans un SVG exporté, l’image est incluse dans le fichier ; un logiciel ancien peut ne pas
   l’afficher.
+- Une section, un groupe, un verrou ou un vote demandent aussi un format plus récent, avec le même message sur une version plus
+  ancienne.
 - Tout autre fichier ne se colle ni ne se dépose sur un tableau blanc.
 - Un tableau blanc compte au plus 2 000 éléments, 2 000 tracés et 100 000 points de tracé en tout ; son fichier, 4 Mio.
 - **Image PNG d’un grand tableau blanc** : elle est réduite comme celle des schémas, et l’application le dit (« Schéma

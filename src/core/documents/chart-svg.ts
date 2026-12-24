@@ -35,8 +35,8 @@ import { escapeXml } from './xml';
 export const CHART_TONES = ['planned', 'committed', 'actual', 'envelope', 'progress', 'blocked', 'late'] as const;
 export type ChartTone = (typeof CHART_TONES)[number];
 
-/** Unité : montant et devise ; part en pour cent ; quantité avec son libellé. */
-export type ChartUnit = { kind: 'amount'; currency: string } | { kind: 'percent' } | { kind: 'count'; label: string };
+/** Unité : montant et devise ; part en pour cent ; quantité avec son libellé (`one` : au singulier, facultatif). */
+export type ChartUnit = { kind: 'amount'; currency: string } | { kind: 'percent' } | { kind: 'count'; label: string; one?: string };
 
 export interface ChartSeries {
   key: string;
@@ -142,8 +142,9 @@ function unit(value: unknown): ChartUnit {
     return { kind: 'percent' };
   }
   if (kind === 'count') {
-    const o = record(value, 'Unité', new Set(['kind', 'label']));
-    return { kind: 'count', label: label(o.label, 'Unité', CHART_LIMITS.maxUnitSigns) };
+    const o = record(value, 'Unité', new Set(['kind', 'label', 'one']));
+    const one = o.one === undefined ? {} : { one: label(o.one, 'Unité', CHART_LIMITS.maxUnitSigns) };
+    return { kind: 'count', label: label(o.label, 'Unité', CHART_LIMITS.maxUnitSigns), ...one };
   }
   return refuse('unité inconnue.');
 }
@@ -179,7 +180,8 @@ export function chartValueText(u: ChartUnit, value: number): string {
     case 'percent':
       return `${Math.round(value)} %`;
     case 'count':
-      return u.label ? `${formatAmount(value)} ${u.label}` : formatAmount(value);
+      if (!u.label) return formatAmount(value);
+      return `${formatAmount(value)} ${u.one !== undefined && Math.abs(value) < 2 ? u.one : u.label}`;
   }
 }
 

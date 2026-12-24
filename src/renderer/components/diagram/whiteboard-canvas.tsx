@@ -19,9 +19,10 @@
  * sous le canevas, jamais en console.
  */
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { applyNodeChanges, Background, Controls, Handle, NodeResizer, Position, ReactFlow, type AriaLabelConfig, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import { DIAGRAM_LIMITS, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
-import { toolShape, toWhiteboardFlowEdges, toWhiteboardFlowImages, toWhiteboardFlowNodes, type WhiteboardAnyFlowNode, type WhiteboardImageData, type WhiteboardNodeData, type WhiteboardTool } from './whiteboard-flow';
+import { applyNodeChanges, Background, Controls, Handle, NodeResizer, Position, ReactFlow, SelectionMode, type AriaLabelConfig, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
+import { DIAGRAM_LIMITS, WHITEBOARD_LIMITS, whiteboardDragged, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { toolShape, toWhiteboardFlowEdges, toWhiteboardFlowImages, toWhiteboardFlowNodes, toWhiteboardFlowSections, type WhiteboardAnyFlowNode, type WhiteboardImageData, type WhiteboardNodeData, type WhiteboardSectionData, type WhiteboardTool } from './whiteboard-flow';
+import { Sign } from '../icons';
 import WhiteboardInk from './whiteboard-ink';
 import type { InkResult } from './whiteboard-ink-points';
 import { ARIA_FR, useColorMode } from './DiagramCanvas';
@@ -43,6 +44,13 @@ const ARIA_WHITEBOARD: Partial<AriaLabelConfig> = {
 const ResizeEnd = createContext<(id: string, box: { x: number; y: number; w: number; h: number }) => void>(() => undefined);
 
 const ATTRIBUTION_LABEL = 'Tableau blanc dessiné avec la bibliothèque React Flow';
+
+/** Repère d'un élément verrouillé (D-592). */
+const Lock = () => (
+  <span className="whiteboard-lock" title="Position verrouillée">
+    <Sign kind="lock" />
+  </span>
+);
 
 const WhiteboardNodeView = memo(function WhiteboardNodeView({ id, data, selected }: NodeProps & { data: WhiteboardNodeData }) {
   const resized = useContext(ResizeEnd);
@@ -78,6 +86,12 @@ const WhiteboardNodeView = memo(function WhiteboardNodeView({ id, data, selected
           </span>
         )}
       </span>
+      {data.votes !== null && (
+        <span className="whiteboard-node__votes" data-whiteboard-votes={id}>
+          {data.votes}
+        </span>
+      )}
+      {data.locked && <Lock />}
       <Handle type="source" position={Position.Right} isConnectable={data.connectable} />
     </div>
   );
@@ -88,11 +102,37 @@ const WhiteboardImageView = memo(function WhiteboardImageView({ id, data, select
   return (
     <div className={`whiteboard-image${selected ? ' is-selected' : ''}`} data-whiteboard-image={id} data-selected={selected ? 'true' : 'false'}>
       <img src={data.src} alt={data.alt} draggable={false} />
+      {data.locked && <Lock />}
     </div>
   );
 });
 
-const NODE_TYPES = { whiteboard: WhiteboardNodeView, whiteboardImage: WhiteboardImageView };
+/** Section (D-592) : le titre se prend à la souris, le fond laisse passer les gestes vers le dessin. */
+const WhiteboardSectionView = memo(function WhiteboardSectionView({ id, data, selected }: NodeProps & { data: WhiteboardSectionData }) {
+  const resized = useContext(ResizeEnd);
+  return (
+    <div className={`whiteboard-section diagram-color--${data.color}${selected ? ' is-selected' : ''}`} data-whiteboard-section={id} data-selected={selected ? 'true' : 'false'}>
+      <NodeResizer
+        isVisible={data.resizable && selected}
+        minWidth={DIAGRAM_LIMITS.minSize}
+        minHeight={DIAGRAM_LIMITS.minSize}
+        maxWidth={WHITEBOARD_LIMITS.sectionSize}
+        maxHeight={WHITEBOARD_LIMITS.sectionSize}
+        handleClassName="whiteboard-resize"
+        lineClassName="whiteboard-resize-line"
+        onResizeEnd={(_event, p) => resized(id, { x: p.x, y: p.y, w: p.width, h: p.height })}
+      />
+      <span className="whiteboard-section__title">
+        {data.label}
+        {data.locked && <Lock />}
+      </span>
+    </div>
+  );
+});
+
+const encloses = (f: { x: number; y: number; w: number; h: number }, n: WhiteboardAnyFlowNode) => n.position.x >= f.x && n.position.y >= f.y && n.position.x + (n.width ?? 0) <= f.x + f.w && n.position.y + (n.height ?? 0) <= f.y + f.h;
+
+const NODE_TYPES = { whiteboard: WhiteboardNodeView, whiteboardImage: WhiteboardImageView, whiteboardSection: WhiteboardSectionView };
 
 /** Vue du canevas, pour poser une image (TB-7) : centre de la vue et point du dessin sous un point de l'écran. */
 export interface WhiteboardView {
@@ -104,6 +144,8 @@ export interface WhiteboardView {
 export interface WhiteboardCanvasProps {
   model: WhiteboardModel;
   selectedId: string | null;
+  /** Plusieurs éléments choisis (D-592) ; absent : `selectedId` seul. */
+  selectedIds?: readonly string[];
   readOnly: boolean;
   tool: WhiteboardTool;
   /** Nom accessible du canevas (titre du tableau blanc). */
@@ -115,7 +157,13 @@ export interface WhiteboardCanvasProps {
   inkWidth: WhiteboardStrokeWidth;
   /** Phrase de l'appelant à montrer sous le canevas (refus d'une opération), ou `null`. */
   notice: string | null;
-  onSelect(id: string | null): void;
+  /** `add` : Ctrl (ou Commande) tenue, l'élément s'ajoute au choix ou en sort. */
+  onSelect(id: string | null, add?: boolean): void;
+  /** Éléments pris par un cadre tiré avec Maj. */
+  onSelectMany?(ids: string[]): void;
+  /** Fin d'un glisser de plusieurs éléments, d'un groupe ou d'une section : décalage commun. */
+  onMove?(ids: string[], dx: number, dy: number): void;
+  onVote?(id: string, delta: 1 | -1): void;
   /** Fin d'un glisser : nouvelle position de l'élément. */
   onPlace(id: string, x: number, y: number): void;
   /** Fin d'un redimensionnement : nouveau cadre de l'élément. */
@@ -123,7 +171,7 @@ export interface WhiteboardCanvasProps {
   /** Flèche tirée d'un élément vers un autre (poignées, ou outil flèche). */
   onLink(from: string, to: string): void;
   /** Clic dans le dessin avec un outil de forme : position en points du dessin. */
-  onCreate(shape: WhiteboardShape, x: number, y: number): void;
+  onCreate(shape: WhiteboardShape | 'section', x: number, y: number): void;
   /** Fin d'un geste du crayon : points prêts à ranger, et la phrase d'un tracé coupé. */
   onStroke(points: number[], notice: string | null): void;
   onErase(strokeId: string): void;
@@ -134,6 +182,7 @@ export interface WhiteboardCanvasProps {
 export default function WhiteboardCanvas({
   model,
   selectedId,
+  selectedIds,
   readOnly,
   tool,
   label,
@@ -142,6 +191,9 @@ export default function WhiteboardCanvas({
   inkWidth,
   notice,
   onSelect,
+  onSelectMany,
+  onMove,
+  onVote,
   onPlace,
   onResize,
   onLink,
@@ -150,12 +202,25 @@ export default function WhiteboardCanvas({
   onErase,
   view,
 }: WhiteboardCanvasProps) {
-  // Images d'abord (sous les éléments), puis les éléments.
-  const fromModel = useMemo<WhiteboardAnyFlowNode[]>(() => [...toWhiteboardFlowImages(model, selectedId, readOnly), ...toWhiteboardFlowNodes(model, selectedId, taskLabelOf, readOnly)], [model, selectedId, taskLabelOf, readOnly]);
+  const chosen = selectedIds ?? selectedId;
+  // Sections, puis images, puis les éléments.
+  const fromModel = useMemo<WhiteboardAnyFlowNode[]>(() => [...toWhiteboardFlowSections(model, chosen, readOnly), ...toWhiteboardFlowImages(model, chosen, readOnly), ...toWhiteboardFlowNodes(model, chosen, taskLabelOf, readOnly)], [model, chosen, taskLabelOf, readOnly]);
   const edges = useMemo(() => toWhiteboardFlowEdges(model), [model]);
   // Copie locale le temps d'un glisser ou d'un redimensionnement ; toute nouvelle version du modèle la remplace.
   const [nodes, setNodes] = useState<WhiteboardAnyFlowNode[]>(fromModel);
   useEffect(() => setNodes(fromModel), [fromModel]);
+  /** Glisser en cours : ce qui est pris, ce qui suit (groupe, contenu d'une section) et d'où chacun part. */
+  const drag = useRef<{ seeds: string[]; from: Map<string, { x: number; y: number }> } | null>(null);
+  /** Cadre de choix en cours (Maj + glisser) : la brique tient le choix jusqu'à son relâchement. */
+  const framing = useRef(false);
+  /** Point de départ du geste et cadre tiré, en points du dessin. */
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const frame = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  /** Éléments touchés par le cadre ; une section seulement si le cadre l'entoure : tracé dedans, il choisit ce qu'elle contient. */
+  const framed = (all: WhiteboardAnyFlowNode[]): string[] => {
+    const f = frame.current;
+    return all.filter((n) => n.selected && (n.type !== 'whiteboardSection' || (f !== null && encloses(f, n)))).map((n) => n.id);
+  };
   // Phrase du crayon (refus, tracé coupé), montrée sous le canevas jusqu'au geste suivant.
   const [inkNotice, setInkNotice] = useState<string | null>(null);
   // Outil flèche : élément de départ choisi, en attente de l'élément d'arrivée.
@@ -171,7 +236,7 @@ export default function WhiteboardCanvas({
 
   const colorMode = useColorMode();
   const editing = !readOnly;
-  const shape = editing ? toolShape(tool) : null;
+  const shape = !editing ? null : tool === 'section' ? tool : toolShape(tool);
   const selecting = tool === 'select' || readOnly;
 
   const ink = (r: InkResult) => {
@@ -182,7 +247,13 @@ export default function WhiteboardCanvas({
   const shown = inkNotice ?? notice;
   return (
     <div className={`whiteboard-canvas whiteboard-canvas--${tool}`} data-tool={tool}>
-      <div className="diagram-canvas" ref={root} role="group" aria-label={`Dessin du tableau blanc « ${label} »`} data-testid="whiteboard-canvas" data-color-mode={colorMode}>
+      <div className="diagram-canvas" ref={root} role="group" aria-label={`Dessin du tableau blanc « ${label} »`} data-testid="whiteboard-canvas" tabIndex={-1} onMouseDownCapture={(e) => {
+          // Le dessin prend la saisie : un texte en cours est validé (perte de focus) et Ctrl + D, Suppr agissent ensuite sur le choix.
+          root.current?.focus({ preventScroll: true });
+          // Maj étendrait la sélection du texte de la page.
+          if (e.shiftKey) e.preventDefault();
+          from.current = flow.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY }) ?? null;
+        }} data-color-mode={colorMode}>
         <ResizeEnd.Provider value={onResize}>
           <ReactFlow
             nodes={nodes}
@@ -193,20 +264,31 @@ export default function WhiteboardCanvas({
             onNodesChange={(changes: NodeChange<WhiteboardAnyFlowNode>[]) =>
               setNodes((current) =>
                 applyNodeChanges(
-                  changes.filter((c) => c.type === 'position' || c.type === 'dimensions'),
+                  changes.filter((c) => c.type === 'position' || c.type === 'dimensions' || (c.type === 'select' && framing.current)),
                   current,
                 ),
               )
             }
-            onNodeClick={(_event, node) => {
-              if (tool === 'arrow' && editing && node.type !== 'whiteboardImage') {
+            onSelectionStart={() => void (framing.current = true)}
+            onSelectionEnd={(event) => {
+              const [a, b] = [from.current, flow.current?.screenToFlowPosition({ x: event.clientX, y: event.clientY })];
+              frame.current = a && b ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) } : null;
+              framing.current = false;
+              onSelectMany?.(framed(flow.current?.getNodes() ?? []));
+            }}
+            onNodeClick={(event, node) => {
+              if (tool === 'vote' && editing) {
+                onVote?.(node.id, event.shiftKey ? -1 : 1);
+                return;
+              }
+              if (tool === 'arrow' && editing && node.type === 'whiteboard') {
                 if (arrowFrom === null || arrowFrom === node.id) setArrowFrom(node.id);
                 else {
                   onLink(arrowFrom, node.id);
                   setArrowFrom(null);
                 }
               }
-              onSelect(node.id);
+              onSelect(node.id, event.ctrlKey || event.metaKey);
             }}
             onInit={(instance) => {
               flow.current = instance;
@@ -232,7 +314,30 @@ export default function WhiteboardCanvas({
                 onCreate(shape, p.x, p.y);
               }
             }}
-            onNodeDragStop={(_event, node) => onPlace(node.id, node.position.x, node.position.y)}
+            onNodeDragStart={(_event, node) => {
+              const seeds = Array.isArray(chosen) && chosen.includes(node.id) ? [...chosen] : [node.id];
+              const moved = new Set(whiteboardDragged(model, seeds));
+              drag.current = { seeds, from: new Map(fromModel.filter((n) => moved.has(n.id)).map((n) => [n.id, n.position])) };
+            }}
+            onNodeDrag={(_event, node) => {
+              const from = drag.current?.from;
+              const start = from?.get(node.id);
+              if (!from || !start || from.size < 2) return;
+              const [dx, dy] = [node.position.x - start.x, node.position.y - start.y];
+              setNodes((current) => current.map((n) => {
+                const p = from.get(n.id);
+                return p && n.id !== node.id ? { ...n, position: { x: p.x + dx, y: p.y + dy } } : n;
+              }));
+            }}
+            onNodeDragStop={(_event, node) => {
+              const { seeds, from } = drag.current ?? { seeds: [node.id], from: new Map<string, { x: number; y: number }>() };
+              const start = from.get(node.id);
+              drag.current = null;
+              if (start && onMove && (seeds.length > 1 || from.size > 1 || node.type === 'whiteboardSection')) onMove(seeds, node.position.x - start.x, node.position.y - start.y);
+              else onPlace(node.id, node.position.x, node.position.y);
+              // Geste refusé (bornes) : le modèle ne change pas, l'écran y revient.
+              setNodes(fromModel);
+            }}
             onConnect={(c) => {
               if (c.source && c.target) onLink(c.source, c.target);
             }}
@@ -244,7 +349,9 @@ export default function WhiteboardCanvas({
             panOnDrag={selecting}
             disableKeyboardA11y
             deleteKeyCode={null}
-            selectionKeyCode={null}
+            elevateNodesOnSelect={false}
+            selectionKeyCode={selecting ? 'Shift' : null}
+            selectionMode={SelectionMode.Partial}
             multiSelectionKeyCode={null}
             zoomOnDoubleClick={false}
             minZoom={0.1}

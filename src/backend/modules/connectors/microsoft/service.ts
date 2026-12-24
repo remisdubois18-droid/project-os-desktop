@@ -25,48 +25,39 @@
  *   travail privé créé puis effacé ici ; il part en pièce jointe d'un message `multipart/mixed`. L'empreinte de
  *   l'accord couvre le message entier, pièce comprise, et la dernière version publiée.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, isAbsolute } from 'node:path';
-import { CONNECTOR_MAX_BYTES } from '../../../../core/contracts/api/connectors';
 import type {
   ConnectorRemoteTest,
-  IncomingCalendarConfig,
   M365Account,
-  M365AgendaEntry,
   M365AgendaReading,
   M365InvitePreview,
   M365MailAttachment,
   M365MailPreview,
   M365SendTrace,
   M365State,
-  SyncChoices,
 } from '../../../../core/contracts/api/connectors';
 import type { DocumentDetail } from '../../../../core/contracts/api/documents';
 import type { MeetingDetail, MinutesExport } from '../../../../core/contracts/api/meetings';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import { M365_DEFAULT_AUTHORITY, M365_DEFAULT_GRAPH, m365ConfigProblems, m365Endpoints, m365Scopes, m365UsesOf, type M365Uses } from '../../../../core/connectors/microsoft/config';
-import { M365_ICS_PRODID, graphEventsToIcs, readGraphEvent, selectAgendaEvents, type GraphEvent } from '../../../../core/connectors/microsoft/events';
+import { M365_ICS_PRODID, readGraphEvent, type GraphEvent } from '../../../../core/connectors/microsoft/events';
 import { invitationProblems, invitationRequest, invitationTransactionId, teamsJoinUrl, type InvitationInput } from '../../../../core/connectors/microsoft/invitation';
 import { addDays } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
-import { findType, typesWithTrait } from '../../../../core/domain/method-model';
 import { plural } from '../../../../core/domain/text';
 import { originOf } from '../../../../core/providers/endpoint';
 import { scrubSecrets } from '../../../../core/providers/transport';
 import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
-import { writeFileAtomic } from '../../../util/files';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
-import { isWithinDirectory } from '../../../util/paths';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
+import { checkAgendaReading, proposeAgendaReading } from '../agenda-reading';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, usedError, type AccordWords } from '../accord';
 import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, validAddress } from '../mail-wire';
 import { MINUTES_CONTENT_TYPES, minutesPiece } from '../minutes-piece';
 import { OAuthError, refreshTokens, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
 import { openAuthorization, type OAuthBrowser } from '../oauth-browser';
 import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } from '../oauth-store';
-import { ConnectorService } from '../service';
 import { GraphTransportFailure, graphJson, graphProblem, graphSend, type GraphRequest } from './graph';
 
 /** Genre d'historique de la **vie du compte** (création, connexion, déconnexion, retrait) : propre au poste, sans projet. */
@@ -75,8 +66,8 @@ export const M365_ENTITY = 'm365_account';
 export const M365_SEND_ENTITY = 'm365_send';
 /** Marge avant l'échéance du jeton d'accès : en deçà, il est renouvelé avant l'appel. */
 const REFRESH_MARGIN_MS = 120_000;
+const OUTLOOK_READING = { name: 'Outlook', prodId: M365_ICS_PRODID };
 /** Bornes du relevé d'agenda. */
-const AGENDA_MAX_DAYS = 366;
 const AGENDA_PAGE = 100;
 const AGENDA_MAX_PAGES = 20;
 
@@ -657,20 +648,6 @@ export class MicrosoftService {
 
   /* ------------------------------------------------------------------------------------------- Agenda */
 
-  private connectors(): ConnectorService {
-    return this.s.service('connectors', (x) => new ConnectorService(x, this.secrets));
-  }
-
-  /** Emplacement du relevé : hors de l'espace ; un fichier existant n'est remplacé que s'il est un relevé écrit ici (`PRODID`). */
-  private assertReplaceable(filePath: string): void {
-    if (isWithinDirectory(this.s.info.directory, filePath)) throw new PosError('VALIDATION', 'Le relevé d’agenda doit être hors du dossier de l’Espace de travail (celui-ci est géré par Project OS).');
-    if (!existsSync(filePath)) return;
-    const st = statSync(filePath);
-    if (!st.isFile() || st.size > CONNECTOR_MAX_BYTES || !readFileSync(filePath, 'utf8').includes(`PRODID:${M365_ICS_PRODID}`)) {
-      throw new PosError('CONFLICT', 'Ce fichier existe et n’a pas été écrit par Project OS comme relevé d’agenda Outlook : il n’est pas remplacé. Choisissez un autre nom.');
-    }
-  }
-
   /** Identifiants des événements Outlook créés par une invitation envoyée depuis une réunion (encore présente) de ce projet. */
   private linkedEvents(projectId: string): { uids: Set<string>; ids: Set<string> } {
     const uids = new Set<string>();
@@ -700,18 +677,7 @@ export class MicrosoftService {
   async agenda(p: { id: string; projectId: string; from: string; to: string; filePath: string; typeKey?: string | undefined; includeSensitive?: boolean | undefined }): Promise<M365AgendaReading> {
     let r = this.active(p.id);
     this.assertMine(r);
-    // Contrôles sans réseau d'abord : période, projet, type, fichier.
-    const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
-    if (!Number.isFinite(days) || addDays(p.from, 0) !== p.from || addDays(p.to, 0) !== p.to) throw new PosError('VALIDATION', 'Période invalide : dates AAAA-MM-JJ attendues.');
-    if (days < 0) throw new PosError('VALIDATION', 'Période invalide : la fin précède le début.');
-    if (days >= AGENDA_MAX_DAYS) throw new PosError('VALIDATION', `Période trop longue : ${AGENDA_MAX_DAYS} jours au plus.`);
-    const project = this.s.projects.get(p.projectId);
-    this.s.projects.assertWritable(project);
-    const def = this.s.projects.methodOf(project);
-    const type = p.typeKey ? findType(def, p.typeKey) : typesWithTrait(def, 'meeting')[0];
-    if (!type || !type.traits.includes('meeting')) throw new PosError('VALIDATION', p.typeKey ? `Le type « ${p.typeKey} » n’est pas un type de réunion de la méthode du projet.` : 'La méthode de ce projet n’a pas de type de réunion : les événements ne peuvent pas y être proposés comme réunions.');
-    if (!isAbsolute(p.filePath) || extname(p.filePath).toLowerCase() !== '.ics') throw new PosError('VALIDATION', 'Choisissez l’emplacement du relevé d’agenda : un fichier .ics (chemin complet).');
-    this.assertReplaceable(p.filePath);
+    const { project, type } = checkAgendaReading(this.s, p, OUTLOOK_READING);
     r = await this.ready(r.id);
 
     // Heures rendues par Graph dans le fuseau de ce poste (jour civil et heure tels que la personne les lit).
@@ -741,41 +707,8 @@ export class MicrosoftService {
       const next: unknown = body['@odata.nextLink'];
       target = typeof next === 'string' && next ? next : null;
     }
-    const skipped = problems.length;
-    // Tri avant toute écriture : les événements privés, personnels ou confidentiels ne sont ni écrits ni rendus (sauf
-    // demande explicite) ; un événement créé par une invitation envoyée depuis une réunion du projet n'est pas reproposé.
     const linked = this.linkedEvents(project.id);
-    const selected = selectAgendaEvents(events, { includeSensitive: p.includeSensitive === true, linkedUids: linked.uids, linkedIds: linked.ids });
-    const built = graphEventsToIcs({ calendarName: `Agenda Outlook — ${r.username ?? r.label}`, events: selected.kept, stamp: this.s.now() });
-    if (built.duplicates) problems.push(`${plural(built.duplicates, 'événement en double ignoré', 'événements en double ignorés')} (même identifiant).`);
-    if (Buffer.byteLength(built.ics, 'utf8') > CONNECTOR_MAX_BYTES) throw new PosError('VALIDATION', 'Le relevé de cette période dépasse la taille maximale d’un agenda : réduisez la période. Rien n’a été écrit.');
-    // Le fichier a pu changer pendant la lecture de l'agenda : contrôles refaits juste avant l'écriture.
-    this.assertReplaceable(p.filePath);
-    writeFileAtomic(p.filePath, built.ics, { failure: 'Le relevé d’agenda n’a pas pu être écrit.' });
-
-    // Suite par l'agenda entrant existant : connexion du fichier (créée au premier relevé), analyse sans écriture.
-    const svc = this.connectors();
-    let connection = svc.list({ projectId: project.id }).find((c) => c.kind === 'calendar' && c.transport === 'file' && c.filePath === p.filePath && c.calendar?.direction === 'incoming');
-    const created = !connection;
-    if (!connection) {
-      const fields: IncomingCalendarConfig['fields'] = [{ target: 'title', column: 'Titre' }];
-      if (type.roles?.date) fields.push({ target: `field:${type.roles.date}`, column: 'Début' });
-      if (type.roles?.description) fields.push({ target: `field:${type.roles.description}`, column: 'Description' });
-      connection = svc.create({ projectId: project.id, kind: 'calendar', label: `Agenda Outlook — ${r.username ?? r.label}`, filePath: p.filePath, calendar: { direction: 'incoming', typeKey: type.key, fields } });
-    }
-    // Aucun événement nouveau n'est retenu d'office : chaque ligne qui créerait une réunion est proposée « ne pas
-    // ajouter », et l'analyse rendue (donc son empreinte) porte ces choix. La personne retient ligne à ligne.
-    const first = await svc.analyseAny(connection.id, {});
-    const choices: SyncChoices = { rows: Object.fromEntries(first.rows.filter((x) => x.allowed.includes('create') && x.allowed.includes('skip')).map((x) => [x.id, 'skip' as const])) };
-    const analysis = await svc.analyseAny(connection.id, choices);
-    // Date et heure de chaque événement, rapprochées de sa ligne d'analyse : n-ième événement du fichier = n-ième ligne
-    // de données (la ligne 1 porte les en-têtes) ; sans titre identique, pas de rapprochement (jamais deviné).
-    const byLine = new Map(analysis.rows.filter((x) => x.line !== null).map((x) => [x.line!, x]));
-    const entries: M365AgendaEntry[] = built.writtenEvents.map((e, i) => {
-      const row = byLine.get(i + 2);
-      return { rowId: row && row.title === (e.subject || '(sans objet)') ? row.id : null, subject: e.subject, start: e.start, end: e.end, allDay: e.allDay, cancelled: e.cancelled, sensitivity: e.sensitivity };
-    });
-    return { filePath: p.filePath, from: p.from, to: p.to, timeZone, events: built.written, skipped, withheld: selected.withheld, alreadyInProject: selected.linked, problems, entries, connectionId: connection.id, created, choices, analysis };
+    return proposeAgendaReading(this.s, this.secrets, p, OUTLOOK_READING, { project, type, calendarName: `Agenda Outlook — ${r.username ?? r.label}`, timeZone, events, problems, linkedUids: linked.uids, linkedIds: linked.ids });
   }
 
   /* ------------------------------------------------------------------------------- Invitation, courriel */

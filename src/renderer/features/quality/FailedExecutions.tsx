@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { FailedExecution } from '../../../core/quality/chains';
 import { reserveDraft } from '../../../core/quality/chains';
 import type { QualityConfig } from '../../../core/quality/config';
+import { hasItemRight, itemRightNote } from '../../../core/domain/project-writable';
 import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
@@ -51,7 +52,7 @@ export function FailedExecutions(p: {
   const { ctx, def, config, failed } = p;
   if (failed.length === 0 || !config.executions) return null;
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
-  const offer = p.canCreate && p.linksRead === true && !!config.reserves;
+  const offer = p.canCreate && p.linksRead === true && !!config.reserves && !!config.executions && [config.reserves.typeKey, config.executions.typeKey].every((key) => hasItemRight(ctx.project, def, key));
   return (
     <section className="quality-block" aria-labelledby="quality-failed-title" data-quality="echecs">
       <h2 id="quality-failed-title">{FAILED_TITLE}</h2>
@@ -111,6 +112,7 @@ export function FailedExecutions(p: {
                       {execution && (
                         <LinkedCreate
                           label="Ouvrir une réserve"
+                          undoNote={itemRightNote(ctx.project, def, config.reserves!.typeKey, 'delete')}
                           ariaLabel={`Ouvrir une réserve pour ${f.ref}`}
                           sourceRef={f.ref}
                           call={p.call}

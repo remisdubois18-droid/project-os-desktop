@@ -50,6 +50,8 @@ export interface NativeMergePanelProps {
   /** Rendu en lecture d'un bloc ; par défaut `NativeBlockView`, la vue partagée de l'éditeur et de la page du document. */
   renderBlock?: (block: NativeBlock) => ReactNode;
   onSaved: (detail: DocumentDetail) => void;
+  /** L'enregistrement est en cours : le brouillon ne doit plus changer. */
+  onBusy?: (busy: boolean) => void;
   /**
    * Une version plus récente est arrivée pendant la fusion : la relire et comparer de nouveau (brouillon) ; deux versions
    * enregistrées : `latest` est la version arrivée, d'où partira l'enregistrement (la fusion elle-même ne change pas).
@@ -103,8 +105,12 @@ const defaultBlock = (block: NativeBlock): ReactNode => <NativeBlockView block={
 
 const STATUS_TONE: Record<NativeMergeStatus, 'neutral' | 'info' | 'success' | 'warning'> = { same: 'neutral', mine: 'info', theirs: 'info', merged: 'success', locked: 'warning' };
 
-export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable, renderBlock = defaultBlock, onSaved, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
+export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable, renderBlock = defaultBlock, onSaved, onBusy, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
   const { run, busy, error } = useRunner();
+  useEffect(() => {
+    onBusy?.(busy);
+    return () => onBusy?.(false);
+  }, [busy, onBusy]);
   const [choices, setChoices] = useState<NativeMergeChoices>({});
   const [newer, setNewer] = useState<{ message: string; latest: number } | null>(null);
   // doc-h2 : refus d'une copie de travail changée hors de Project OS pendant l'enregistrement d'une fusion (sans numéro de version).

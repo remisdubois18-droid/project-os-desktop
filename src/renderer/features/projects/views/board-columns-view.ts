@@ -9,12 +9,14 @@
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef, WorkflowDef } from '../../../../core/contracts/method';
 import { boardMode, type BoardMode } from '../../../../core/domain/board';
+import { ownBoardOf } from '../../../../core/domain/project-boards';
 import { intakeColumnId, withoutArchived } from '../../../../core/domain/board-archive';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { useArchiveState } from './use-archive-state';
 import { buildColumns, useBoardState, withoutArchivedColumns } from './use-board-state';
 import { layoutFromBoard } from './use-status-follow';
+import { projectWritable } from '../../../../core/domain/project-writable';
 
 /** État d'un tableau tel que `useBoardState` le rend (type repris de la fonction, sans importer le contrat de l'API). */
 type BoardRead = Parameters<typeof withoutArchivedColumns>[0];
@@ -31,10 +33,10 @@ export type ColumnsSource = { ok: true; view: ViewDef } | { ok: false; reason: C
 
 /**
  * Le tableau dont les colonnes regroupent les éléments de `view` : le projet doit avoir **exactement une** vue Kanban dont les types
- * couvrent ceux de `view`, et ce tableau doit avoir un mode `fixed` ou `free`.
+ * couvrent ceux de `view` (les tableaux ajoutés au projet ne comptent pas, D-606), et ce tableau doit avoir un mode `fixed` ou `free`.
  */
 export function columnsSource(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): ColumnsSource {
-  const boards = def.views.filter((v) => v.kind === 'kanban');
+  const boards = def.views.filter((v) => v.kind === 'kanban' && ownBoardOf(v) === null);
   if (boards.length === 0) return { ok: false, reason: 'none' };
   if (boards.length > 1) return { ok: false, reason: 'several' };
   const board = boards[0]!;
@@ -84,7 +86,7 @@ export interface BoardColumnsView {
 export function useBoardColumnsView(ctx: ProjectContext, view: ViewDef | null): BoardColumnsView {
   const def = ctx.method.definition;
   const copy = isCopy(ctx.project);
-  const readOnly = copy || ctx.project.status !== 'active';
+  const readOnly = !projectWritable(ctx.project);
   const info = view ? boardMode(def, view) : ({ mode: 'mixed', workflow: null } as const);
   const board = useBoardState(ctx, view?.key ?? '', info.mode, readOnly);
   const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view?.key, readOnly, copy, skip: view === null || info.mode === 'mixed' });

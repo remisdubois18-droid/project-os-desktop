@@ -39,6 +39,8 @@ const LINK_KIND_LABELS: Record<string, string> = {
   depends_on: 'dépendance',
   produced_by: 'issu de la réunion',
   decided_in: 'décision prise en réunion',
+  supersedes: 'décision remplacée par une autre',
+  reserve_on: 'réserve sur un livrable',
   delivered_by: 'livrable porté par le document',
 };
 
@@ -74,6 +76,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   report: 'Point d’avancement',
   mailsend_phrase: 'Phrase d’envoi du compte rendu',
   document: 'Document',
+  document_folder: 'Dossier de documents',
   document_proof: 'Preuve d’un jalon',
   document_template: 'Modèle de document',
   document_review: 'Visa d’un document',
@@ -112,9 +115,13 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   ui_template: 'Modèle d’équipe',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
+  connector_channel: 'Canal de discussion',
   m365_account: 'Compte Microsoft 365',
   m365_send: 'Envoi par Microsoft 365',
   m365_file: 'Dépôt sur Microsoft 365',
+  google_account: 'Compte Google',
+  storage_account: 'Dossier Nextcloud ou WebDAV',
+  storage_file: 'Dépôt d’un document hors du poste',
   workcal_team: 'Jours de travail de l’équipe',
   workcal_person: 'Jours de travail d’une personne',
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).

@@ -4,6 +4,7 @@
  * est réutilisée d'un tableau à l'autre).
  */
 import { useState } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
@@ -73,7 +74,7 @@ export interface ArchiveView {
   intakeId: string | null;
 }
 
-export async function readColumn(projectId: string, viewKey: string, columnId: string, def: MethodDefinition, typeKeys: readonly string[], archive: ArchiveView): Promise<SortCard[]> {
+export async function readColumn(projectId: string, viewKey: string, columnId: string, def: MethodDefinition, inBoard: (card: Item) => boolean, archive: ArchiveView): Promise<SortCard[]> {
   const [board, items] = await Promise.all([call('board.get', { projectId, viewKey }), call('items.list', { projectId })]);
   const archivedColumns = archive.archivedColumns;
   const archivedCards = archive.archivedCards;
@@ -83,7 +84,7 @@ export async function readColumn(projectId: string, viewKey: string, columnId: s
   const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
   const layout = layoutFromBoard(board, archivedColumns);
   return items
-    .filter((i) => typeKeys.includes(i.typeKey) && !i.deletedAt && !archivedCards.has(i.id))
+    .filter((i) => inBoard(i) && !i.deletedAt && !archivedCards.has(i.id))
     .filter((i) => {
       const at = layout?.follows ? effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state }) : placed.get(i.id);
       return (at !== undefined && known.has(at) ? at : intake) === columnId;

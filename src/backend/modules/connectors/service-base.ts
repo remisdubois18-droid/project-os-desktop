@@ -21,16 +21,25 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { hostOf, originOf } from '../../../core/providers/endpoint';
 import { SECRET_OTHER_ADDRESS, rawSecret, readBoundSecret, type BoundSecret } from '../../../core/providers/secret-binding';
 import { secretsToMask, unpackKeyToken } from '../../../core/connectors/key-token';
+import { ToolLogins, type ToolTarget } from './tool-login';
 import { unpackSessionKey } from '../../../core/connectors/session-key';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { remoteGet, remoteProblems } from './remote';
 import { plural } from '../../../core/domain/text';
-import { type Analysis, CONNECTOR_SYNC_ENTITY, type Config, type ConnectionRow, EMPTY_COUNTS, type Fingerprint, HASHED_PREFIX, type LinkRow, POLICY_WITHOUT_ACCOUNT, SOURCE_READ_BUDGET_MS, type Snapshot, type StoredPolicy, type SyncRow, type WriteAccount, accountOf, causeOf, fileNameOf, fileOutcomeOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName } from './service-support';
+import { type Analysis, CONNECTOR_ENTITY, CONNECTOR_SYNC_ENTITY, type Config, type ConnectionRow, EMPTY_COUNTS, type Fingerprint, HASHED_PREFIX, type LinkRow, POLICY_WITHOUT_ACCOUNT, SOURCE_READ_BUDGET_MS, type Snapshot, type StoredPolicy, type SyncRow, type WriteAccount, accountOf, causeOf, fileNameOf, fileOutcomeOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName } from './service-support';
+
+/** Un seul verrou par connexion et par espace ouvert : la lecture et le renvoi vers l'outil ne se croisent jamais. */
+const IN_FLIGHT = new WeakMap<WorkspaceSession, Set<string>>();
+function inFlightOf(s: WorkspaceSession): Set<string> {
+  let set = IN_FLIGHT.get(s);
+  if (!set) IN_FLIGHT.set(s, (set = new Set()));
+  return set;
+}
 
 /** Socle commun des couches du service des connecteurs (voir `service.ts`). */
 export abstract class ConnectorServiceBase {
-  /** Applications distantes en cours (une à la fois par connexion). */
-  protected readonly inFlight = new Set<string>();
+  /** Échanges distants en cours (un à la fois par connexion). */
+  protected readonly inFlight: Set<string>;
 
   constructor(
     protected readonly s: WorkspaceSession,
@@ -40,7 +49,40 @@ export abstract class ConnectorServiceBase {
      * contexte sert à la règle (règles 5 et 6) et à la lecture d'une source. Remplaçable dans les essais du moteur.
      */
     protected readonly usage: UsageContext = usageContextFor(s),
-  ) {}
+  ) {
+    this.inFlight = inFlightOf(s);
+    this.toolLogins = new ToolLogins(
+      secrets,
+      () => Date.parse(this.s.clockNow()),
+      (id, connected) => {
+        if (!connected || this.s.isClosed) return;
+        const r = this.row(id);
+        this.s.tx(() => this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_set', data: { ref: 'Connecteur', title: r.label, summary: `Connexion « ${r.label} » reliée par la page de l’outil : jetons gardés dans le coffre du poste, jamais dans l’Espace de travail` } }));
+      },
+    );
+  }
+
+  /** Connexions par la page de l'outil (D-585). */
+  protected readonly toolLogins: ToolLogins;
+
+  /** Fermeture de l'espace : connexions en attente abandonnées. */
+  dispose(): void {
+    this.toolLogins.dispose();
+  }
+
+  /** Connexion reliée par la page de l'outil ; `null` pour toute autre authentification. */
+  protected toolTarget(r: ConnectionRow): ToolTarget | null {
+    const remote = this.remoteOf(r);
+    if (remote?.auth !== 'oauth2' || !remote.source) return null;
+    const oauth = this.usage.descriptorOf?.(remote.source.descriptor)?.descriptor.oauth;
+    return oauth ? { id: r.id, remote, oauth, clientSecret: this.boundSecret(r).secret } : null;
+  }
+
+  /** Secret à employer pour lire : celui du coffre, ou un jeton d'accès renouvelé au besoin. */
+  protected async accessOf(r: ConnectionRow): Promise<string | null> {
+    const t = this.toolTarget(r);
+    return t ? this.toolLogins.accessToken(t) : this.secretOf(r);
+  }
 
   /** Objets reliés à une autre connexion active du même projet → nom de cette connexion (D-310 Q9, mandat D-288 x-c-titre). */
   protected followedElsewhere(r: ConnectionRow): Map<string, string> {
@@ -205,7 +247,7 @@ export abstract class ConnectorServiceBase {
   /** Message conservé sans le secret de la connexion ni aucun fragment reconnaissable (revue du moment C, C3). */
   protected scrub(id: string, text: string): string {
     // « Clé et jeton » (CONN-JT2) : chacune des deux parties est masquée, jamais la seule valeur rangée.
-    return scrubSecrets(text, secretsToMask(rawSecret(this.storedSecret(id))));
+    return scrubSecrets(text, [...secretsToMask(rawSecret(this.storedSecret(id))), ...this.toolLogins.secretsOf(id)]);
   }
 
   /** Périmètre accordé à une politique : fichier ou serveur, genre, correspondances. */
@@ -301,7 +343,7 @@ export abstract class ConnectorServiceBase {
     try {
       const problems = remoteProblems(remote);
       if (problems.length) return { error: problems.join(' ') };
-      if (source) return { source: await sourceOf(remote.kind)!.read(this.sourceContext(r, remote, this.secretOf(r))) };
+      if (source) return { source: await sourceOf(remote.kind)!.read(this.sourceContext(r, remote, await this.accessOf(r))) };
       return await remoteGet(remote, this.secretOf(r));
     } catch (e) {
       return { error: this.scrub(r.id, errorMessages(e).join(' ')), ...(PosError.is(e) ? { code: e.code } : {}) };
@@ -333,6 +375,7 @@ export abstract class ConnectorServiceBase {
     // deux parties) ne serait jamais envoyée : elle est « à ressaisir », jamais « dans le coffre ».
     const auth = this.remoteOf(r)?.auth;
     const wrongForm = secret.state === 'ok' && ((auth === 'key-token' && unpackKeyToken(secret.secret) === null) || (auth === 'session-key' && unpackSessionKey(secret.secret) === null));
+    const tool = r.archived_at ? null : this.toolTarget(r);
     const cfg = this.config(r);
     const spreadsheet = 'spreadsheet' in cfg ? cfg.spreadsheet : null;
     const typeKey = spreadsheet?.typeKey ?? incomingCalendar(cfg)?.typeKey ?? null;
@@ -358,6 +401,7 @@ export abstract class ConnectorServiceBase {
       fileName: fileNameOf(r.file_path),
       remote: this.remoteOf(r),
       hasSecret: secret.state === 'ok' && !wrongForm,
+      login: tool ? this.toolLogins.summary(tool) : null,
       secretToReEnter: secret.state === 'other-address' || wrongForm,
       policy: this.policyOf(r),
       typeKey,

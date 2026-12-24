@@ -14,6 +14,28 @@ pour le procès-verbal de mise en production et le dossier d’exploitation dans
 « En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
 méthode (rubrique **Méthodes** (partie **Studio**)).
 
+## Écrire une page
+
+Dans la rubrique **Documents** du projet, **Écrire une page** ouvre une page neuve dans Project OS. Donnez-lui un titre et un
+point de départ : page vide, note, mode d’emploi, comparaison ou liste de contrôle. La page est un vrai fichier Word (.docx),
+rangé avec les autres documents : elle s’ouvre sans Project OS.
+
+- **Ajouter un bloc.** Tapez « / » au début d’une ligne vide, puis quelques lettres : titre, liste, case à cocher, citation,
+  encadré, code, tableau, trait ou saut de page. Le bouton **Insérer** donne la même liste.
+- **Aller plus vite.** Au début d’une ligne, « # » puis une espace fait un titre (« ## » et « ### » pour les suivants), « - »
+  une liste, « 1. » une liste numérotée, « [] » une case à cocher et « > » une citation.
+- **Mettre en forme.** Gras, italique, souligné, barré et lien se trouvent au-dessus de la page.
+- **Déplacer, dupliquer, supprimer.** Passez sur un bloc : une poignée apparaît à gauche. Glissez-la pour déplacer le bloc,
+  ou cliquez dessus pour voir les gestes. Alt et les flèches haut ou bas déplacent aussi le bloc.
+- **Tableau.** Écrivez dans les cases. Entrée passe à la ligne du dessous, et en ajoute une à la fin. Les lignes et les colonnes
+  s’ajoutent sous le tableau.
+- **Plan.** Les titres de la page sont listés à gauche ; un clic y mène.
+- **Annuler** et **Rétablir** valent pour toute la page, tableaux compris.
+- **Coller.** Un texte venu d’ailleurs est collé sans sa mise en forme ; ses listes et ses tableaux sont reconnus.
+
+**Enregistrer comme version N** garde la page. Les versions d’avant ne changent pas. Une image ne s’ajoute pas encore ici :
+ouvrez la page dans l’éditeur du poste.
+
 ## Ajouter un document
 
 Dans la rubrique **Documents** du projet, **Ajouter un document…** range un fichier que vous avez déjà (PDF, image, Word,
@@ -292,7 +314,7 @@ lien **Remplir la fiche projet**.
 
 ## Modifier dans Project OS (document Word généré)
 
-Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**), écrivez des paragraphes avec gras, italique ou souligné, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, style, police, couleur, signet, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
+Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**, **Ajouter une colonne**), écrivez, mettez en forme et déplacez les blocs comme dans **Écrire une page**, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, passages de polices ou de couleurs différentes, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
 
 **Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
 
@@ -469,6 +491,19 @@ dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-tê
   illisible) n’est pas relevé : la fenêtre dit « Relevé impossible » et pourquoi, aussitôt, sans bloquer l’application. Une
   première version, ou un autre format, le dit aussi.
 
+## Classer les documents dans des dossiers
+
+- **Créer un dossier.** Dans **Autres gestes**, choisissez **Nouveau dossier…**. Le bouton « … » d’un dossier permet d’en créer
+  un dedans, de le renommer, de le déplacer ou d’y écrire une page.
+- **Ranger un document.** Glissez-le sur un dossier, ou ouvrez-le et cliquez **Ranger dans un dossier…** sous
+  le titre. Pour l’en sortir, glissez-le sur la zone qui apparaît sous la liste.
+- **Supprimer un dossier.** Son contenu remonte d’un niveau. Aucun document n’est supprimé.
+- **Trier.** La liste se trie avec **Trier par**. Le choix **Statut** ne montre que les documents dans ce statut.
+- **Chercher.** Le résultat est une seule liste ; chaque ligne dit dans quel dossier est le document.
+- **Lier deux documents.** Dans un document, **Lier un document…** le relie à un autre. Le lien se voit des deux côtés.
+
+Les dossiers servent à s’y retrouver dans Project OS. Les fichiers, eux, ne bougent pas sur le disque.
+
 ## Statut, recherche, versions à examiner
 
 **Fiche et statut** fait avancer le document dans le cycle défini par la méthode (aucun cycle n’est imposé). La
@@ -476,6 +511,16 @@ recherche porte sur le titre, le statut et le texte. Une version postérieure à
 examiner », dans l’onglet et au tableau de bord.
 
 ![Version à examiner](images/d06-a-examiner.webp)
+
+## Formats ouverts
+
+Une page est un fichier Word. Elle s’enregistre aussi dans un format qui se lit partout. Ouvrez-la dans Project OS, puis choisissez
+**Autre format** : OpenDocument (`.odt`), page web (`.html`), Markdown (`.md`) ou texte simple (`.txt`).
+Le message final dit ce que le format ne reprend pas, par exemple une image, un commentaire ou un pied de page.
+
+Dans l’autre sens, **Écrire une page**, puis **Partir d’un fichier Markdown ou texte…** reprend un fichier de Notion ou d’un autre
+outil : titres, listes, cases, tableaux et liens. Les images ne sont pas reprises : leur description les remplace. Le fichier de
+départ n’est pas modifié.
 
 ## Visas d'un document
 
@@ -510,6 +555,12 @@ restent dans l’historique).
 - **Clore** ou **Retirer** le circuit : ses visas ne peuvent plus être posés ni changés ; il reste lisible sous « Circuits
   précédents ». Le document ne change pas d’état.
 
+**Nouvelle version, mêmes relecteurs.** Quand le document a changé, **Faire viser la version 3 par les mêmes relecteurs** ouvre un
+circuit sur la nouvelle version. L’ancien est clos en même temps : ses visas restent lisibles, aucun n’est repris.
+
+**Visas attendus.** Dans la liste des documents, une ligne dit « Visas : 1 sur 3, pour le 12/01/2027 ». Elle passe en jaune une fois la
+date souhaitée passée. Le choix **Visas attendus**, dans **Statut**, ne montre que ces documents.
+
 **Avis de nature différente (avis SSI, visa métier…).** La nature d’un avis est le **rôle du projet** de la personne
 qui le donne : la méthode déclare un rôle par nature d’avis (par exemple « RSSI » et « Référent métier ») et peut
 exiger leurs visas sur un document (« Visas nominatifs »). Nommez chaque personne dans **Rôles du projet** (rubrique
@@ -534,8 +585,7 @@ décision. Une demande de visa et les visas posés sur vos demandes apparaissent
 Limites connues :
 
 - **Nouvelle version** : un visa porte sur la version numérotée du circuit. Une version plus récente ne reprend pas les visas ;
-  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »). Pour la faire viser, cliquez **Clore le circuit**
-  (ou **Retirer le circuit**), puis ouvrez un circuit sur la nouvelle version.
+  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »).
 - **Visa reçu** : chaque visa est inscrit sur ce poste, sous le profil du poste,
   avec sa source (« Visa de X, inscrit sur ce poste par Y (nom du profil) le …, source : … »). Le logiciel ne peut pas prouver
   que le relecteur a lui-même donné son visa.

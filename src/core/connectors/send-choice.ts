@@ -314,7 +314,7 @@ export function readableMessage(message: string): { subject: string | null; body
  * message ne porte pas d'invitation lisible. Les composants de fuseau (`VTIMEZONE`) sont omis : techniques, sans choix.
  */
 export function readableCalendar(message: string): string | null {
-  const part = /(?:^|\r\n)Content-Type: text\/calendar; charset=utf-8; method=REQUEST\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]*?)(?:\r\n)?(?:--|$)/.exec(message);
+  const part = /(?:^|\r\n)Content-Type: text\/calendar; charset=utf-8; method=(?:REQUEST|CANCEL)\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]*?)(?:\r\n)?(?:--|$)/.exec(message);
   const text = part ? decodeBase64Utf8(part[1]!) : null;
   if (text === null) return null;
   const lines = text.replace(/\r\n[ \t]/g, '').split('\r\n').filter((l) => l !== '');
@@ -341,6 +341,8 @@ export interface MeetingSend {
   id: string;
   route: SendRouteKind;
   kind: 'mail' | 'invitation';
+  /** D-588 : annulation d'une invitation (genre « invitation »). */
+  cancel?: boolean;
   at: string;
   by: string;
   /** Voie lisible : « Messagerie du projet — <compte> » ou « Outlook ». */
@@ -375,7 +377,7 @@ export function minutesVersionOf(fileName: string | null | undefined): number | 
 export function meetingSends(meetingId: string, mail: readonly { account: { id: string; label: string }; sends: readonly MailSendTrace[] }[], outlook: readonly M365SendTrace[]): MeetingSend[] {
   const common = (t: MailSendTrace) => ({ id: t.id, at: t.at, by: t.by, recipients: [...t.recipients], subject: t.subject, outcome: t.outcome, error: t.error, attachment: t.attachment?.fileName ?? null, minutesVersion: minutesVersionOf(t.attachment?.fileName) });
   const rows: MeetingSend[] = [
-    ...mail.flatMap(({ account, sends }) => sends.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'smtp', kind: t.kind ?? 'mail', via: `Messagerie du projet — ${account.label}` }))),
+    ...mail.flatMap(({ account, sends }) => sends.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'smtp', kind: t.kind ?? 'mail', ...(t.cancel ? { cancel: true } : {}), via: `Messagerie du projet — ${account.label}` }))),
     ...outlook.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'outlook', kind: t.kind, via: 'Outlook' })),
   ];
   return rows.sort((x, y) => (x.at === y.at ? (x.id < y.id ? 1 : x.id > y.id ? -1 : 0) : x.at < y.at ? 1 : -1));
