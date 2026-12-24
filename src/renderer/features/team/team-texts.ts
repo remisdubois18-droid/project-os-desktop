@@ -5,6 +5,7 @@ import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight
 import type { ConfirmRequest } from '../../components/confirm-dialog';
 import { plural } from '../../components/text';
 import { formatDateTime } from '../../components/dates';
+import type { PresentPerson } from './presence-store';
 
 export const TEAM_SECTION_KEY = 'team';
 export const TEAM_SECTION_LABEL = 'Équipe';
@@ -157,3 +158,41 @@ export function defaultDeviceLabel(person: string): string {
 /** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */
 const PLACEHOLDER_NAME = 'Utilisateur';
 export const knownName = (name: string | undefined): string => (name === undefined || name === PLACEHOLDER_NAME ? '' : name);
+
+/* ------------------------------------------------------------------ Présence (D-540) */
+
+export const PRESENCE_LABEL = 'Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte';
+export const HIDDEN_NOTE = 'Seules les personnes qui ont accès au projet voient la fiche ouverte. Rien n’est gardé. Si vous la décochez, vous ne voyez plus non plus qui est là.';
+export const HERE_NOW = 'Là maintenant';
+
+export interface SheetLine {
+  key: string;
+  name: string;
+  editing: boolean;
+  text: string;
+}
+/** Ce que les autres font d'une fiche : ceux qui la modifient d'abord. */
+export function sheetLines(people: readonly PresentPerson[], itemId: string): SheetLine[] {
+  return people
+    .flatMap(({ memberId, name, me, computers }): SheetLine[] => {
+      const there = computers.flatMap((c) => c.opened.filter((o) => o.itemId === itemId).map((o) => ({ label: c.deviceLabel, editing: o.editing })));
+      if (there.length === 0) return [];
+      const editing = there.some((o) => o.editing);
+      const { label } = there.find((o) => o.editing) ?? there[0]!;
+      const text = me
+        ? `Cette fiche est aussi ${editing ? 'en cours de modification' : 'ouverte'} sur votre ordinateur « ${label} ».`
+        : `${name} ${editing ? 'modifie cette fiche en ce moment' : 'a aussi ouvert cette fiche'}.`;
+      return [{ key: memberId, name, editing, text }];
+    })
+    .sort((a, b) => Number(b.editing) - Number(a.editing));
+}
+
+/** « Là maintenant : Bo (dans ce projet), Cléo ». */
+export const withPresent = (people: readonly { name: string; here: boolean }[]): string =>
+  `${HERE_NOW} : ${[...people].sort((a, b) => Number(b.here) - Number(a.here)).map((p) => (p.here ? `${p.name} (dans ce projet)` : p.name)).join(', ')}.`;
+
+/** Où en est une personne présente, dans la liste des membres. */
+export function presentText(person: PresentPerson, projects: readonly { id: string; name: string }[]): string {
+  const names = projects.filter((p) => person.computers.some((c) => c.opened.some((o) => o.projectId === p.id))).map((p) => p.name);
+  return names.length > 0 ? `${HERE_NOW}, dans ${names.map((n) => `« ${n} »`).join(' et ')}` : HERE_NOW;
+}

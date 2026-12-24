@@ -169,7 +169,7 @@ export class TeamPresence {
 
   private plan(ms: number): void {
     const at = Math.max(Date.now() + ms, this.restUntil);
-    if (this.s.isClosed || this.turn !== null || (this.timer !== null && this.timer.at <= at)) return;
+    if (this.s.isClosed || this.turn !== null || (this.timer !== null && this.timer.at <= at) || teamHere(this.s) === null) return;
     if (this.timer !== null) clearTimeout(this.timer.handle);
     const handle = inBackground(() => setTimeout(() => {
       this.timer = null;

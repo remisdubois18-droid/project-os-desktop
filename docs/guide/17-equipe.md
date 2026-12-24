@@ -68,6 +68,27 @@ injoignable n’est annoncé qu’après une journée.
 
 Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **Il a changé de place…**. Chacun le refait sur son ordinateur.
 
+## Qui est là, qui modifie cette fiche
+
+Dans l’onglet **Membres**, chaque ligne dit si la personne est **là maintenant**. Le nom du projet qu’elle a ouvert ne s’affiche que si vous y avez accès.
+
+En haut d’une fiche, une ligne prévient quand un collègue l’a **ouverte** ou la **modifie en ce moment**. C’est un signal, pas un verrou : vous
+pouvez continuer à écrire.
+
+Pour ne pas être vu, décochez **Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte**. Vous ne voyez alors plus qui est là non
+plus. Aucun historique de présence n’est gardé.
+
+**À savoir :** un signe met quelques secondes à arriver et disparaît après deux minutes sans nouvelles. Ne rien voir ne prouve pas que
+personne n’est sur la fiche : la personne a pu masquer sa présence, ou travailler sans le dossier partagé.
+
+## Mentions et éléments confiés
+
+- **Mentionner** : écrivez « @ » puis le nom dans un commentaire. La personne le retrouve dans **Pour vous**, bouton **Rappels**. Si le projet ne
+  lui est pas ouvert, l’écran le dit avant que vous publiiez.
+- **Confier** : mettez son nom dans **Responsable**. L’élément paraît chez elle dans **Mon travail**, encart **Confié par vos collègues**.
+- **Être prévenu** : si vous êtes dans une autre fenêtre, une notification de l’ordinateur dit combien de nouveautés vous attendent, sans dire
+  lesquelles.
+
 ## Quitter ou retirer
 
 Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
