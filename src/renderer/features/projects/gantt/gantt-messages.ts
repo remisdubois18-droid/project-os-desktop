@@ -300,7 +300,7 @@ export const PROGRESS_END = 'Fin réelle';
 export const PROGRESS_SUBMIT = 'Enregistrer';
 export const PROGRESS_CLOSE = 'Fermer';
 export const PROGRESS_HINT =
-  'Comme Microsoft Project : au-dessus de 0 %, le début réel est proposé au début prévu ; à 100 %, la fin réelle à la fin prévue (jamais après aujourd’hui). Dates au format AAAA-MM-JJ. « Recalculer le planning… » aligne ensuite les dates prévues sur le réel et repousse les successeurs.';
+  'Comme Microsoft Project : au-dessus de 0 %, le début réel est proposé au début prévu ; à 100 %, la fin réelle à la fin prévue (jamais après aujourd’hui). « Recalculer le planning… » aligne ensuite les dates prévues sur le réel et repousse les successeurs.';
 export const PROGRESS_PARENT = 'Calculé depuis ses sous-éléments : saisissez l’avancement de chacun d’eux.';
 export const progressSaved = (ref: string, p: { percentComplete: number; actualStart: string | null; actualEnd: string | null }): string =>
   `Avancement de ${ref} : ${p.percentComplete} %${p.actualStart ? `, commencé le ${formatDateFr(p.actualStart)}` : ''}${p.actualEnd ? `, fini le ${formatDateFr(p.actualEnd)}` : ''}.`;

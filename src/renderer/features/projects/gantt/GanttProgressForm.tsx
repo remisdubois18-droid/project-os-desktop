@@ -51,12 +51,11 @@ export function GanttProgressForm(props: {
     // Le pourcentage reste tel que tapé (la proposition ne le réécrit pas pendant la frappe).
     setDraft({ ...next, percent: value });
   };
-  const field = (key: keyof ProgressDraft, label: string, testId: string, extra: { inputMode?: 'numeric'; size: number; placeholder?: string }) => (
+  const field = (key: keyof ProgressDraft, label: string, testId: string, extra: { type: 'date' } | { type: 'text'; inputMode: 'numeric'; size: number }) => (
     <label>
       {label}{' '}
       <input
         ref={key === 'percent' ? first : undefined}
-        type="text"
         value={draft[key]}
         onChange={(e) => change(key, e.target.value)}
         aria-invalid={error?.field === key ? true : undefined}
@@ -87,9 +86,9 @@ export function GanttProgressForm(props: {
         }
       }}
     >
-      {field('percent', M.PROGRESS_PERCENT, `${tp}-percent`, { inputMode: 'numeric', size: 4 })}{' '}
-      {field('actualStart', M.PROGRESS_START, `${tp}-start`, { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
-      {field('actualEnd', M.PROGRESS_END, `${tp}-end`, { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
+      {field('percent', M.PROGRESS_PERCENT, `${tp}-percent`, { type: 'text', inputMode: 'numeric', size: 4 })}{' '}
+      {field('actualStart', M.PROGRESS_START, `${tp}-start`, { type: 'date' })}{' '}
+      {field('actualEnd', M.PROGRESS_END, `${tp}-end`, { type: 'date' })}{' '}
       <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={props.busy || undefined} data-testid={`${tp}-submit`}>
         {M.PROGRESS_SUBMIT}
       </button>{' '}
