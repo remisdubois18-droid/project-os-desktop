@@ -261,7 +261,7 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
           <strong>À faire avant de tenir la réunion.</strong> {blocking}
         </div>
       )}
-      <Participants detail={detail} />
+      <Participants detail={detail} ctx={ctx} inSession />
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>
         <SessionConsole points={detail.agenda} meetingId={detail.meeting.id} projectId={detail.meeting.projectId} editable={editable} access={{ modality: detail.modality ?? null, accessLink: detail.accessLink ?? null }} schedule={{ date: detail.date, hours: detail.hours ?? null }}>
