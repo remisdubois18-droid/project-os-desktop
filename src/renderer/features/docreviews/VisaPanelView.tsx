@@ -8,7 +8,7 @@
 import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../../core/contracts/api/docReviews';
 import type { ProjectRoleView } from '../../../core/contracts/entities';
 import { sectionsToWriteText } from '../../../core/documents/sources';
-import { VISA_CAUSE_MAX, VISA_LIMIT_MESSAGE, VISA_REASON_MAX, VISA_SOURCE_MAX, VISA_VERDICTS, versionNotice, visaReasonRequired } from '../../../core/doc-reviews';
+import { VISA_CAUSE_MAX, VISA_LIMIT_MESSAGE, VISA_TEAM_LIMIT_MESSAGE, VISA_REASON_MAX, VISA_SOURCE_MAX, VISA_VERDICTS, versionNotice, visaReasonRequired } from '../../../core/doc-reviews';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import {
@@ -21,6 +21,7 @@ import {
   VISAS_OPEN,
   VISAS_RENEW,
   VISAS_REVIEWERS_FIXED,
+  VISAS_TEAM_HINT,
   VISAS_TITLE,
   VISAS_UNREAD,
   VISAS_WITHDRAW,
@@ -31,6 +32,8 @@ import {
   dueOnText,
   emptyOpenDraft,
   emptyVisaDraft,
+  isChangeAction,
+  isOwnAction,
   localToday,
   movedUp,
   openCircuit,
@@ -65,16 +68,18 @@ export interface VisaPanelViewProps {
   fieldError: FieldIssue | null;
   /** Ce qui vient d'être fait (annoncé). */
   notice: string | null;
+  /** Faux : la personne n'a pas la Modification des Documents dans un projet partagé (D-535). Absent : vrai. */
+  writable?: boolean;
   onMode: (mode: VisaMode, fieldError?: FieldIssue | null) => void;
   onSubmit: () => void;
 }
 
-function ReviewerLine({ r, roles, actions }: { r: DocReviewReviewer; roles?: readonly ProjectRoleView[] | null | undefined; actions: React.ReactNode }) {
+function ReviewerLine({ r, roles, shared, actions }: { r: DocReviewReviewer; shared: boolean; roles?: readonly ProjectRoleView[] | null | undefined; actions: React.ReactNode }) {
   const changed = changedText(r, formatDateTime);
   const role = reviewerRoleText(r, roles);
   return (
     <li className="doc-visas-reviewer" data-testid={`visa-reviewer-${r.id}`} data-visa-verdict={r.verdict ?? 'none'}>
-      <span className={r.verdict === null ? 'muted' : undefined}>{reviewerText(r, formatDateTime)}</span>
+      <span className={r.verdict === null ? 'muted' : undefined}>{reviewerText(r, formatDateTime, shared)}</span>
       {role && (
         <span className="small doc-visas-detail" data-testid="visa-reviewer-role">
           {role}
@@ -98,7 +103,7 @@ function SectionsNote({ sections, version }: { sections: ReadonlyMap<number, num
   );
 }
 
-function CircuitBlock({ c, currentVersion, sections, roles, renderActions }: { c: DocReviewCircuit; currentVersion: number | null; sections?: ReadonlyMap<number, number> | null | undefined; roles?: readonly ProjectRoleView[] | null | undefined; renderActions?: (r: DocReviewReviewer) => React.ReactNode }) {
+function CircuitBlock({ c, shared, currentVersion, sections, roles, renderActions }: { c: DocReviewCircuit; shared: boolean; currentVersion: number | null; sections?: ReadonlyMap<number, number> | null | undefined; roles?: readonly ProjectRoleView[] | null | undefined; renderActions?: (r: DocReviewReviewer) => React.ReactNode }) {
   const notice = versionNotice(c.version, currentVersion);
   return (
     <div className="doc-visas-circuit" data-testid={`visa-circuit-${c.id}`} data-circuit-state={c.state}>
@@ -121,7 +126,7 @@ function CircuitBlock({ c, currentVersion, sections, roles, renderActions }: { c
       <SectionsNote sections={sections} version={c.version} />
       <ul className="doc-visas-list">
         {c.reviewers.map((r) => (
-          <ReviewerLine key={r.id} r={r} roles={roles} actions={renderActions ? renderActions(r) : null} />
+          <ReviewerLine key={r.id} r={r} shared={shared} roles={roles} actions={renderActions ? renderActions(r) : null} />
         ))}
       </ul>
     </div>
@@ -133,6 +138,7 @@ function VisaForm({ name, mode, receivedHint, busy, fieldError, onMode, onSubmit
   const set = (patch: Partial<VisaDraft>) => onMode({ ...mode, draft: { ...d, ...patch } });
   const err = (path: string) => (fieldError?.path === path ? fieldError.message : undefined);
   const required = visaReasonRequired(d.verdict);
+  const own = isOwnAction(mode.action);
   return (
     <form
       className="doc-visas-form"
@@ -156,35 +162,39 @@ function VisaForm({ name, mode, receivedHint, busy, fieldError, onMode, onSubmit
       <FormField label="Motif" htmlFor="visa-reason" required={required} hint={required ? `Obligatoire pour une réserve ou un refus (${VISA_REASON_MAX.toLocaleString('fr-FR')} caractères au plus).` : 'Facultatif.'} error={err('reason')}>
         <textarea id="visa-reason" rows={3} value={d.reason} onChange={(e) => set({ reason: e.target.value })} />
       </FormField>
-      {mode.action === 'change' && (
+      {isChangeAction(mode.action) && (
         <FormField label="Cause du changement" htmlFor="visa-cause" required hint={`Obligatoire : elle est gardée dans l’historique, avec l’ancien visa (${VISA_CAUSE_MAX.toLocaleString('fr-FR')} caractères au plus).`} error={err('cause')}>
           <textarea id="visa-cause" rows={2} value={d.cause} onChange={(e) => set({ cause: e.target.value })} />
         </FormField>
       )}
-      <FormField
-        label="Date du visa reçu"
-        htmlFor="visa-received-on"
-        hint={
-          mode.action === 'change' && receivedHint
-            ? `Gardée telle quelle (${receivedHint}) ; changez-la seulement si le visa a été redonné un autre jour. Jamais dans le futur ni avant l’ouverture du circuit.`
-            : 'Le jour où le visa a été donné (courriel, papier, réunion) ; aujourd’hui par défaut. Jamais dans le futur ni avant l’ouverture du circuit. La date d’inscription reste gardée à côté.'
-        }
-        error={err('receivedOn')}
-      >
-        <input id="visa-received-on" type="date" value={d.receivedOn ?? ''} onChange={(e) => set({ receivedOn: e.target.value })} data-testid="visa-received-on" />
-      </FormField>
-      <FormField
-        label="Source du visa reçu"
-        htmlFor="visa-source"
-        required={mode.action === 'inscribe'}
-        hint={mode.action === 'inscribe' ? `D’où vient ce visa : courriel du…, papier signé, réunion du… (${VISA_SOURCE_MAX} caractères au plus).` : 'Laissez vide pour garder la source déjà dite.'}
-        error={err('source')}
-      >
-        <input id="visa-source" type="text" value={d.source} onChange={(e) => set({ source: e.target.value })} />
-      </FormField>
+      {!own && (
+        <>
+          <FormField
+            label="Date du visa reçu"
+            htmlFor="visa-received-on"
+            hint={
+              mode.action === 'change' && receivedHint
+                ? `Gardée telle quelle (${receivedHint}) ; changez-la seulement si le visa a été redonné un autre jour. Jamais dans le futur ni avant l’ouverture du circuit.`
+                : 'Le jour où le visa a été donné (courriel, papier, réunion) ; aujourd’hui par défaut. Jamais dans le futur ni avant l’ouverture du circuit. La date d’inscription reste gardée à côté.'
+            }
+            error={err('receivedOn')}
+          >
+            <input id="visa-received-on" type="date" value={d.receivedOn ?? ''} onChange={(e) => set({ receivedOn: e.target.value })} data-testid="visa-received-on" />
+          </FormField>
+          <FormField
+            label="Source du visa reçu"
+            htmlFor="visa-source"
+            required={mode.action === 'inscribe'}
+            hint={mode.action === 'inscribe' ? `D’où vient ce visa : courriel du…, papier signé, réunion du… (${VISA_SOURCE_MAX} caractères au plus).` : 'Laissez vide pour garder la source déjà dite.'}
+            error={err('source')}
+          >
+            <input id="visa-source" type="text" value={d.source} onChange={(e) => set({ source: e.target.value })} />
+          </FormField>
+        </>
+      )}
       <div className="doc-visas-actions">
         <Button type="submit" variant="primary" disabled={busy} data-testid="visa-submit">
-          {mode.action === 'change' ? 'Enregistrer le changement' : 'Inscrire ce visa reçu'}
+          {isChangeAction(mode.action) ? 'Enregistrer le changement' : own ? 'Donner ce visa' : 'Inscrire ce visa reçu'}
         </Button>
         <Button disabled={busy} onClick={() => onMode({ kind: 'idle' })} data-testid="visa-cancel">
           Annuler
@@ -194,7 +204,7 @@ function VisaForm({ name, mode, receivedHint, busy, fieldError, onMode, onSubmit
   );
 }
 
-function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit }: { mode: Extract<VisaMode, { kind: 'open' }>; versions: readonly VersionChoice[]; sections?: ReadonlyMap<number, number> | null | undefined; busy: boolean; fieldError: FieldIssue | null; onMode: VisaPanelViewProps['onMode']; onSubmit: () => void }) {
+function OpenForm({ mode, versions, sections, members, busy, fieldError, onMode, onSubmit }: { mode: Extract<VisaMode, { kind: 'open' }>; versions: readonly VersionChoice[]; sections?: ReadonlyMap<number, number> | null | undefined; members: readonly string[] | undefined; busy: boolean; fieldError: FieldIssue | null; onMode: VisaPanelViewProps['onMode']; onSubmit: () => void }) {
   const d = mode.draft;
   const set = (draft: OpenDraft, issue: FieldIssue | null = null) => onMode({ kind: 'open', draft }, issue);
   const err = (path: string) => (fieldError?.path === path ? fieldError.message : undefined);
@@ -223,11 +233,18 @@ function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit
       <FormField
         label="Relecteur"
         htmlFor="visa-open-extra"
-        hint="Sur ce poste, chaque visa reçu est inscrit par vous avec sa source."
+        hint={members ? VISAS_TEAM_HINT : 'Sur ce poste, chaque visa reçu est inscrit par vous avec sa source.'}
         error={err('extra')}
       >
-        <input id="visa-open-extra" type="text" value={d.extra} onChange={(e) => set({ ...d, extra: e.target.value })} />
+        <input id="visa-open-extra" type="text" list={members ? 'visa-open-members' : undefined} value={d.extra} onChange={(e) => set({ ...d, extra: e.target.value })} />
       </FormField>
+      {members && (
+        <datalist id="visa-open-members">
+          {members.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      )}
       <Button
         disabled={busy}
         data-testid="visa-open-add"
@@ -301,7 +318,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
   const current = openCircuit(list);
   const past = list.circuits.filter((c) => c !== current);
   const editing = mode.kind === 'visa' ? (current?.reviewers.find((r) => r.id === mode.reviewerId) ?? null) : null;
-  const idle = mode.kind === 'idle';
+  const idle = mode.kind === 'idle' && p.writable !== false;
   /** D-594 : dernier circuit posé sur une autre version que la version courante. */
   const last = current ?? list.circuits[0];
   const renewable = last && p.currentVersion !== null && last.version < p.currentVersion ? last : null;
@@ -317,13 +334,14 @@ export function VisaPanelView(p: VisaPanelViewProps) {
       {current && (
         <CircuitBlock
           c={current}
+          shared={list.members !== undefined}
           currentVersion={p.currentVersion}
           sections={p.sections}
           roles={p.roles}
           renderActions={(r) =>
             idle
               ? reviewerActions(r).map((a) => (
-                  <Button key={a.action} size="sm" disabled={p.busy} data-testid={`visa-${a.action}-${r.id}`} onClick={() => p.onMode({ kind: 'visa', action: a.action, reviewerId: r.id, draft: a.action === 'change' ? emptyVisaDraft(r, p.today ?? localToday()) : emptyVisaDraft(undefined, p.today ?? localToday()) })}>
+                  <Button key={a.action} size="sm" disabled={p.busy} data-testid={`visa-${a.action}-${r.id}`} onClick={() => p.onMode({ kind: 'visa', action: a.action, reviewerId: r.id, draft: isChangeAction(a.action) ? emptyVisaDraft(r, p.today ?? localToday()) : emptyVisaDraft(undefined, p.today ?? localToday()) })}>
                     {a.label}
                   </Button>
                 ))
@@ -332,7 +350,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         />
       )}
       {mode.kind === 'visa' && editing && <VisaForm name={editing.name} mode={mode} receivedHint={receivedOnHint(editing)} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
-      {mode.kind === 'open' && <OpenForm mode={mode} versions={p.versions} sections={p.sections} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
+      {mode.kind === 'open' && <OpenForm mode={mode} versions={p.versions} sections={p.sections} members={list.members} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
       {mode.kind === 'end' && (
         <div className="doc-visas-form" role="group" aria-label={END_LABEL[mode.end]} data-testid="visa-end-confirm">
           <p>{VISAS_END_TEXT[mode.end]}</p>
@@ -372,13 +390,13 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         <details className="doc-visas-past" data-testid="visa-past">
           <summary>Circuits précédents ({past.length})</summary>
           {past.map((c) => (
-            <CircuitBlock key={c.id} c={c} currentVersion={null} sections={p.sections} roles={p.roles} />
+            <CircuitBlock key={c.id} c={c} shared={list.members !== undefined} currentVersion={null} sections={p.sections} roles={p.roles} />
           ))}
         </details>
       )}
       <p className="muted small">{VISAS_NOT_DECIDING}</p>
       {list.circuits.length > 0 && <p className="muted small">{VISAS_HISTORY_NOTE}</p>}
-      <p className="muted small">{VISA_LIMIT_MESSAGE}</p>
+      <p className="muted small">{list.members ? VISA_TEAM_LIMIT_MESSAGE : VISA_LIMIT_MESSAGE}</p>
     </section>
   );
 }
