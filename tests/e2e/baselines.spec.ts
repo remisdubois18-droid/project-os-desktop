@@ -28,7 +28,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
 
   // Un livrable planifié.
   const dialog = page.getByRole('dialog');
-  await ongletProjet(page, 'Livrables');
+  await ongletProjet(page, 'Livrables', { exact: true });
   await page.getByRole('button', { name: '+ Livrable' }).click();
   await dialog.getByLabel('Titre').fill('Maquettes validées');
   await dialog.getByLabel('Échéance').fill('2027-03-01');
@@ -77,7 +77,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(changeRow).toContainText('Approuvée');
 
   // Le planning bouge en conséquence.
-  await ongletProjet(page, 'Livrables');
+  await ongletProjet(page, 'Livrables', { exact: true });
   await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: 'Maquettes validées' }).click();
   await dialog.getByLabel('Échéance').fill('2027-03-15');
   await enregistrerEtFermer(dialog);
