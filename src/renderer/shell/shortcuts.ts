@@ -40,7 +40,7 @@ export function newButton(root: ParentNode = document): HTMLButtonElement | null
 
 /** Bouton de l'espace n du menu du projet affiché ; il est cliqué même si le menu est replié, avec les mêmes gardes qu'à la souris. */
 export function projectSpaceButton(index: number, root: ParentNode = document): HTMLButtonElement | null {
-  return root.querySelectorAll<HTMLButtonElement>('.project-spaces button[data-espace]')[index] ?? null;
+  return root.querySelectorAll<HTMLButtonElement>('.project-spaces-list > li > button')[index] ?? null;
 }
 
 const marked = (b: HTMLButtonElement): boolean => b.dataset.shortcut === 'save';

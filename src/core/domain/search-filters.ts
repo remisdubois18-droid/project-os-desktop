@@ -45,7 +45,7 @@ export interface SearchFacts {
 }
 
 export const hasCriteria = (c: SearchCriteria | undefined): boolean =>
-  !!c && (!!c.type?.trim() || c.status !== undefined || c.people !== undefined || c.due !== undefined || !!c.without?.trim());
+  !!c && (!!c.type?.trim() || c.status !== undefined || c.people !== undefined || c.due !== undefined || excludedWords(c).length > 0);
 
 export function searchFacts(def: MethodDefinition, item: { typeKey: string; state: string | null; fields: FieldValues }, today: string): SearchFacts {
   const type = findType(def, item.typeKey);

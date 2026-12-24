@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { SEARCH_RAW_MAX } from '../../src/core/domain/search-rank';
 import type { SearchResult } from '../../src/core/contracts/api/search';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -53,6 +54,25 @@ describe('D-600 — critères', () => {
     expect(titles(await app.call('search.run', { query: 'devis', criteria: { type: 'Action' } }))).toEqual(['Envoyer le devis', 'Relire le devis']);
     expect(titles(await app.call('search.run', { query: 'devis', criteria: { type: 'Action', without: 'relire' } }))).toEqual(['Envoyer le devis']);
     expect((await app.call('search.run', { query: 'x', criteria: { type: 'Action' } }).catch((e: { code: string }) => e.code))).toBe('VALIDATION');
+  });
+  it('une seule lettre à écarter n’est pas un critère ; « sans responsable » laisse les réunions de côté', async () => {
+    const { app } = await monde();
+    await expect(run(app, { without: 'a' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(titles(await run(app, { people: [] }))).toEqual(['Trouver une salle']);
+  });
+  it('au-delà du plafond : les archivées ne prennent pas de place, et l’ordre par échéance garde les plus proches', async () => {
+    const { app, p } = await monde();
+    const s = app.requireSession();
+    const cols = s.db.all<{ name: string }>('PRAGMA table_info(items)').map((c) => c.name);
+    const copy = (n: number, prefix: string) =>
+      s.tx(() => {
+        const pick = cols.map((c) => (c === 'id' ? `'0' || '${prefix}' || printf('%05d', k.n)` : c === 'ref' ? `'${prefix}-' || k.n` : c === 'title' ? `'${prefix} ' || k.n` : `i.${c}`));
+        s.db.run(`WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ${n}) INSERT INTO items (${cols.join(', ')}) SELECT ${pick.join(', ')} FROM k, (SELECT * FROM items WHERE project_id = ? AND title = 'Trouver une salle') i`, p.id);
+      });
+    copy(SEARCH_RAW_MAX + 50, 'sans');
+    const due = await run(app, { type: 'Action' }, { sort: 'due' });
+    expect(due.capped).toBe(true);
+    expect(due.hits.slice(0, 2).map((h) => h.title)).toEqual(['Relire le devis', 'Envoyer le devis']);
   });
   it('ordre par échéance : la plus ancienne d’abord, sans date en dernier ; chaque ligne dit son statut, sa date et sa personne', async () => {
     const { app, today } = await monde();

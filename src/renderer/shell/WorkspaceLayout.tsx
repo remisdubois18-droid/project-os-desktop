@@ -245,7 +245,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       if (s.kind === 'project-space') {
         const space = projectSpaceButton(s.index);
         if (space) space.click();
-        else sayRef.current(currentProjectNav() ? 'Ce projet n’a pas autant d’espaces.' : 'Ouvrez d’abord un projet.');
+        else sayRef.current(currentProjectNav() ? 'Le menu de ce projet n’a pas autant de rubriques.' : 'Ouvrez d’abord un projet.');
         return;
       }
       const button = newButton();
