@@ -20,9 +20,9 @@ import {
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
 import { isOneDevice } from '../transport/folder/causes';
-import type { Membership } from './membership';
+import { placeSchema, type Membership } from './membership';
 import { teamCards, teamPort } from './ports';
-import { forgetOnceKept, quietTx } from './quiet';
+import { forgetOnceKept, onceKept, quietTx } from './quiet';
 
 const DAYS = 7;
 const DAY_MS = 24 * 60 * 60_000;
@@ -48,8 +48,8 @@ interface InvitationRow {
   expires_at: string;
 }
 
-/** Demande d'entrée faite par cet ordinateur. */
-const entrySchema = z.strictObject({ code: z.string(), offer: offerSchema, request: requestSchema, placed: z.boolean(), words: z.string().nullable(), refused: z.string().nullable() });
+/** Demande d'entrée faite par cet ordinateur. `before` : la place qu'il avait, si elle était encore lisible. */
+const entrySchema = z.strictObject({ code: z.string(), offer: offerSchema, request: requestSchema, placed: z.boolean(), words: z.string().nullable(), refused: z.string().nullable(), before: placeSchema.nullable() });
 type Entry = z.infer<typeof entrySchema>;
 
 /** Tirages déjà dévoilés, et pour quelle demande : dans le coffre, voir `mayReveal`. */
@@ -213,10 +213,12 @@ export class Entrance {
     const gone = this.goneDevice();
     try {
       await awayFromQueue(() => places.open(folderPath, 'team', { teamId: offer.teamId, deviceId: identity.deviceId }));
-      const entry: Entry = { code, offer, request: { v: 1, device: deviceCard(identity, offer.memberId, deviceLabel), nonce: drawNonce(), askedAt: now }, placed: false, words: null, refused: null };
+      const request: EntryRequest = { v: 1, device: deviceCard(identity, offer.memberId, deviceLabel), nonce: drawNonce(), askedAt: now };
       this.s.tx(() => {
         // Relu dans la transaction : une autre fenêtre a pu créer une équipe pendant la lecture du dossier.
         this.requireFree();
+        const before = this.s.db.get('SELECT team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome FROM team_self') ?? null;
+        const entry: Entry = { code, offer, request, placed: false, words: null, refused: null, before: placeSchema.nullable().parse(before) };
         this.leaveBehind();
         this.s.db.run(
           `INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, device_label, since, entry) VALUES (1, 'joining', ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -278,17 +280,61 @@ export class Entrance {
     return text ? entrySchema.parse(JSON.parse(text)) : null;
   }
 
-  /** Renonce à la demande, ou à une entrée acceptée que l'équipe n'a jamais confirmée ici (invitation retirée entre-temps, fausse équipe). */
+  /**
+   * Renonce à la demande, ou à une entrée acceptée que l'équipe n'a jamais confirmée ici (invitation retirée entre-temps, fausse équipe). La place d'avant
+   * revient. Entrée déjà acceptée : le registre a changé de main ; ce que l'équipe partageait ici redevient un travail ordinaire.
+   */
   cancelJoin(): void {
     const self = this.team.self();
     const standing = this.team.standing();
     if (!self || (standing !== 'joining' && standing !== 'waiting')) return;
+    const before = this.readEntry()?.before;
     this.s.tx(() => {
+      if (standing === 'waiting') teamPort(this.s, 'log').end();
       this.leaveBehind();
+      if (before) {
+        const { team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome } = before;
+        this.s.db.run(
+          `INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome) VALUES (1, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome,
+        );
+      }
       teamPort(this.s, 'places').forget();
       this.tell('join_cancel', { name: self.name });
     });
     forgetOnceKept(this.s, this.secrets, self.device_id);
+  }
+
+  /**
+   * Ferme l'équipe sur cet ordinateur, sans rien écrire pour les autres : les projets restent, plus rien ne s'en relève ni ne s'échange. Permis quand aucun
+   * autre ordinateur n'y est, ou sans clés (`relink`) : l'équipe continue alors sans cette copie. Le dossier ou le serveur garde ce qu'il a.
+   */
+  close(): void {
+    const { self, invited } = this.s.tx(() => {
+      const [self, state] = [this.team.self(), this.team.state()];
+      if (!self || !state || this.team.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
+      // Coffre verrouillé ou hors service : les clés y sont peut-être, et `identity` dit quoi faire.
+      const relink = this.team.relink();
+      if (relink === null && this.team.identity() && !this.team.isAlone()) {
+        throw new PosError('CONFLICT', 'D’autres ordinateurs sont encore dans l’équipe : elle ne peut pas se fermer d’ici. Vous pouvez la quitter. Rien n’a changé.', { reason: 'teamNotAlone' });
+      }
+      const invited = this.s.db.all<{ id: string }>('SELECT id FROM team_invitations').map((r) => r.id);
+      this.tell(relink === null ? 'close' : 'keep_out', { name: state.name });
+      teamPort(this.s, 'log').end();
+      this.leaveBehind();
+      this.s.db.run('DELETE FROM team_acts');
+      teamPort(this.s, 'places').forget();
+      return { self, invited };
+    });
+    for (const id of [self.device_id, self.next_device_id]) if (id !== null) forgetOnceKept(this.s, this.secrets, id);
+    onceKept(this.s, () => this.forgetRevealed(invited));
+  }
+  /** Le coffre est commun à tous les Espaces de travail : seules les invitations d'ici en partent. */
+  private forgetRevealed(invited: readonly string[]): void {
+    const known = readRevealed(this.secrets.get(REVEALED));
+    const kept = known?.filter((r) => !invited.includes(r.id));
+    if (kept?.length === 0) this.secrets.delete(REVEALED);
+    else if (kept && kept.length < known!.length) this.secrets.set(REVEALED, JSON.stringify(kept));
   }
 
   /* ---------------------------------------------------------------- Passage */

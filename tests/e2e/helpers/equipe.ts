@@ -71,6 +71,8 @@ export function equipe(plus: Partial<TeamActiveView> = {}): TeamActiveView {
     id: ID.equipe,
     name: 'Projets communs',
     admin: true,
+    relink: null,
+    closable: false,
     members: [
       { id: ID.hugo, name: 'Hugo Bernard', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: ID.posteHugo, label: 'Ordinateur de Hugo', here: false, addedAt: avant(9000), lastSeenAt: null }] },
       { id: ID.nadia, name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 1, devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia', here: false, addedAt: avant(9000), lastSeenAt: avant(12) }] },

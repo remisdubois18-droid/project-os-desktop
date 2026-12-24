@@ -448,6 +448,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.cancelInvitation',
   'team.join',
   'team.cancelJoin',
+  'team.close',
   'team.answerRequest',
   'team.setAdmin',
   'team.removeMember',

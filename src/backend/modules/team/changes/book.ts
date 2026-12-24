@@ -157,9 +157,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     const { db } = this.s;
     const writer = this.changes.register.writer();
     if (db.get<{ team_id: string }>('SELECT team_id FROM team_book')?.team_id !== teamId) {
-      if (writer) this.changes.leave();
-      this.chain.clear();
-      for (const t of ['team_sent', 'team_unsent', 'team_book']) db.run(`DELETE FROM ${t}`);
+      this.end();
       db.run('INSERT INTO team_book (id, team_id) VALUES (1, ?)', teamId);
     } else if (writer && writer.deviceId !== deviceId) {
       // Ce qui n'est pas parti sous l'ancienne identité repartira sous la neuve.
@@ -170,6 +168,14 @@ export class TeamBook implements TeamLedger, TeamLog {
     this.ready.clear();
     this.halted = true;
     if (this.isIn()) this.giveAgain();
+  }
+
+  end(): void {
+    // Une saisie mise de côté pendant un changement d'identité ne se montre plus : elle revient d'abord.
+    if (this.isIn()) this.giveAgain();
+    if (this.changes.register.writer()) this.changes.leave();
+    this.chain.clear();
+    for (const t of ['team_sent', 'team_unsent', 'team_book']) this.s.db.run(`DELETE FROM ${t}`);
   }
 
   draft(): Pick<TeamActOp, 'seq' | 'stamp' | 'seen'> {

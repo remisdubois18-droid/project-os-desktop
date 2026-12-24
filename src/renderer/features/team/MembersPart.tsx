@@ -12,7 +12,7 @@ import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
+import { agoText, closeQuestion, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -37,7 +37,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
             </span>
             <span className="muted small">{d.here ? '' : d.lastSeenAt === null ? 'Aucun signe pour le moment' : `Vu ${agoText(d.lastSeenAt)}`}</span>
             {/* Retirer son propre dernier ordinateur, c'est quitter l'équipe : ce geste est dans le menu. */}
-            {(member.me ? member.devices.length > 1 : team.admin) && (
+            {(member.me ? member.devices.length > 1 && team.relink === null : team.admin) && (
               <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void remove(d)} aria-label={`Retirer l’ordinateur ${d.label}`}>
                 Retirer…
               </Button>
@@ -49,7 +49,9 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
   );
 }
 
-function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void }) {
+function MemberRow({ team, member, present, runner, onAddDevice, onClose }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onClose: () => void }) {
+  /** Ses propres gestes, sauf si cet ordinateur reste à relier. */
+  const mine = member.me && team.relink === null;
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
   const conflict = team.conflicts.some((c) => c.memberId === member.id);
   /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
@@ -80,15 +82,18 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
     if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), member.me ? 'Vous avez quitté l’équipe' : `${member.name} ne fait plus partie de l’équipe`);
   };
   const entries: MenuEntry[] = [
-    ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
+    ...(team.admin || mine ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
     ...(team.admin
       ? [
           ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
         ]
       : []),
-    ...(team.admin || member.me
-      ? [{ key: 'remove', label: member.me ? 'Quitter l’équipe…' : 'Retirer de l’équipe…', onSelect: () => void remove(), separatorBefore: true, ...(lastAdmin ? { disabled: why } : {}) }]
-      : []),
+    // Seul ordinateur de l'équipe : il n'y a personne à quitter, elle se ferme.
+    ...(mine && team.closable
+      ? [{ key: 'close', label: 'Fermer cette équipe…', onSelect: onClose, separatorBefore: true }]
+      : team.admin || mine
+        ? [{ key: 'remove', label: member.me ? 'Quitter l’équipe…' : 'Retirer de l’équipe…', onSelect: () => void remove(), separatorBefore: true, ...(lastAdmin ? { disabled: why } : {}) }]
+        : []),
   ];
   const seen = lastSeenOf(member);
   return (
@@ -115,7 +120,7 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
   );
 }
 
-export function MembersPart({ team, place }: { team: TeamActiveView; place: TeamExchangeView['place'] }) {
+export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; place: TeamExchangeView['place']; toCheck: number }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
   const present = byPerson(usePresence().present);
@@ -128,6 +133,9 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
       cancelLabel: 'Garder',
     });
     if (ok) await runner.run(() => call('team.cancelInvitation', { invitationId: id }), 'Invitation annulée');
+  };
+  const close = async () => {
+    if (await askConfirm(closeQuestion(team, place, toCheck))) await runner.run(() => call('team.close'), 'Équipe fermée');
   };
   return (
     <>
@@ -142,7 +150,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} />
+          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onClose={() => void close()} />
         ))}
       </ul>
       <PresenceSetting />

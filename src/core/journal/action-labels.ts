@@ -355,6 +355,8 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
     join_words: 'Mots de contrôle reçus',
     join_refused: 'Entrée dans l’équipe refusée',
     join_cancel: 'Demande d’entrée abandonnée',
+    close: 'Équipe fermée sur cet ordinateur',
+    keep_out: 'Copie gardée hors de l’équipe',
     join: 'Entrée dans l’équipe',
     device_renew: 'Ordinateur inscrit de nouveau dans l’équipe',
     admin_add: 'Administrateur de l’équipe nommé',

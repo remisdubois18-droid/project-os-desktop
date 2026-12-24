@@ -23,6 +23,8 @@ export interface TeamLog {
    * même après une demande d'entrée abandonnée, ou sous une identité neuve : il garde tout, et redonne sous elle les saisies mises de côté par `recover`. Dans la transaction de l'appelant.
    */
   begin(at: { teamId: string; deviceId: string }): void;
+  /** Plus d'équipe ici : le registre est vidé, les données restent telles que l'écran les montre. Dans la transaction de l'appelant. */
+  end(): void;
   /** Numéro, date et lots reçus du prochain lot de la portée « équipe » ; ne réserve rien. `seen` : liste entière, hors ses propres lots. */
   draft(): Pick<TeamActOp, 'seq' | 'stamp' | 'seen'>;
   /** Écrit, dans la transaction de l'appelant, le lot annoncé par `draft`, fermé avec `key` (`sealOp`) et prêt à partir. */
@@ -57,7 +59,7 @@ export interface TeamPlaces {
   unfinished(folderPath: string): string | null;
   /** Retient cette place pour la suite, dans la transaction de l'appelant. */
   adopt(folderPath: string): void;
-  /** Oublie la place, dans la transaction de l'appelant. */
+  /** Oublie la place, dans la transaction de l'appelant, sauf si c'est celle de l'équipe que cet ordinateur garde. */
   forget(): void;
   /** Demande un passage bientôt ; sans attente. */
   soon(): void;
