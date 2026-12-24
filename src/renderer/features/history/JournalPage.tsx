@@ -34,6 +34,7 @@ export const KIND_LABELS: Record<string, string> = {
   project_file_out: 'Fichier du projet déposé',
   project_relay_out: 'Don ou prêt de projet',
   project_signer_out: 'Personne reconnue',
+  team: 'Équipe',
   project_relay: 'Reprise de projet',
   profile: 'Nom de session',
   project: 'Projet',

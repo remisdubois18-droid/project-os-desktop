@@ -14,6 +14,7 @@ import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/a
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { isDirectTransition } from '../../../core/domain/workflow';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
@@ -77,7 +78,7 @@ function MarkHeldSuggestion({ meeting: m, ctx }: { meeting: Item; ctx: ProjectCo
   if (!workflow) return null;
   const toDone = (options.data ?? []).filter((o) => findState(workflow, o.to)?.category === 'done');
   if (toDone.length === 0) return null;
-  const direct = toDone.length === 1 && toDone[0]!.allowed && !toDone[0]!.commentRequired ? toDone[0]! : null;
+  const direct = toDone.length === 1 && isDirectTransition(toDone[0]!) ? toDone[0]! : null;
   const target = findState(workflow, toDone[0]!.to)?.label ?? toDone[0]!.label;
   return (
     <div className="banner meetings-banner-info" role="status" data-testid="mark-held">
@@ -172,12 +173,15 @@ export function MeetingContent({
   ctx,
   types,
   reload,
+  onOpenMeeting,
 }: {
   detail: MeetingDetail;
   ctx: ProjectContext;
   /** Types de réunion proposés (configuration du projet). */
   types: MeetingTypeConfig[];
   reload: () => void;
+  /** Ouvre une autre réunion de la série (D-566) ; absent : les dates sont seulement lues. */
+  onOpenMeeting?: ((meetingId: string) => void) | undefined;
 }) {
   const [step, setStep] = useState<Step>('preparation');
   const { run, error } = useRunner();
@@ -286,7 +290,7 @@ export function MeetingContent({
           },
         ]}
       >
-        {step === 'preparation' && <PreparationPanel detail={d} ctx={ctx} />}
+        {step === 'preparation' && <PreparationPanel detail={d} ctx={ctx} onOpenMeeting={onOpenMeeting} />}
         {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={reload} />}
         {step === 'review' && (
           <>
@@ -311,7 +315,7 @@ export function MeetingContent({
   );
 }
 
-export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: ProjectContext }) {
+export function MeetingView({ meetingId, ctx, onOpenMeeting }: { meetingId: string; ctx: ProjectContext; onOpenMeeting?: ((meetingId: string) => void) | undefined }) {
   const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId], concernsProject(ctx.project.id));
   const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id], exceptProjectContent);
 
@@ -319,5 +323,5 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
   const d = detail.data;
   if (!d) return <Spinner />;
   const types = config.data?.config.meetingTypes ?? [d.meetingType];
-  return <MeetingContent detail={d} ctx={ctx} types={types} reload={detail.reload} />;
+  return <MeetingContent detail={d} ctx={ctx} types={types} reload={detail.reload} onOpenMeeting={onOpenMeeting} />;
 }

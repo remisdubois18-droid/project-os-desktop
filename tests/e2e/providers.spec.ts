@@ -133,6 +133,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     // 5. Validation humaine : l'une devient un objet (provenance « proposition », source assistant), l'autre est rejetée.
     const first = page.locator('[data-proposal="Envoyer le compte rendu aux participants"]');
     await expect(first).toContainText('Responsable : Alice');
+    await shot(page, 'm03-propositions');
     await first.getByRole('button', { name: 'Valider' }).click();
     await page.locator('[data-proposal="Préparer le budget révisé"]').getByRole('button', { name: 'Rejeter' }).click();
     await expect(page.getByText('Aucune proposition en attente.')).toBeVisible();
@@ -140,7 +141,6 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const created = after.find((i) => i.title === 'Envoyer le compte rendu aux participants')!;
     expect(created.origin).toMatchObject({ kind: 'proposal', sourceKind: 'ai', validatedBy: 'Camille Test' });
     expect(after.map((i) => i.title)).not.toContain('Préparer le budget révisé');
-    await shot(page, 'm03-propositions');
 
     // 6. Relance : connexion toujours activée, envoi conservé.
     await app.close();

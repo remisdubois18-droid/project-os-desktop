@@ -64,10 +64,10 @@ describe('proposition « Où garder une copie ? » (D-371)', () => {
     expect(await freshness(c)).toMatchObject({ configured: true, stale: true, daysSince: 8, offer: false, unscheduled: null });
   });
 
-  it('sauvegarde chiffrée faite à la main : la proposition disparaît', async () => {
+  it('sauvegarde chiffrée faite à la main : la proposition disparaît, la sauvegarde est datée', async () => {
     const c = await setup();
     await manual(c, 'premiere');
-    expect(await freshness(c)).toMatchObject({ offer: false, unscheduled: null });
+    expect(await freshness(c)).toMatchObject({ offer: false, unscheduled: null, lastSuccessAt: new Date(c.clock.t).toISOString() });
   });
 
   it('la proposition ne dure que les 7 premiers jours, puis le rappel prend le relais', async () => {
