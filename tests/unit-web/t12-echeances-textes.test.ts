@@ -29,7 +29,8 @@ describe('T12c : phrases', () => {
     const help = m.RULES_HELP.join(' ');
     expect(help).toContain('Une règle d’échéance agit, elle, quand vous ouvrez l’application.');
     expect(help).toContain('Une règle d’échéance agit une seule fois par carte et par échéance : si l’échéance de la carte change, elle peut agir de nouveau. Elle ne touche jamais l’échéance elle-même.');
-    expect(help).toContain('Rien ne tourne quand l’application est fermée, et rien ne part de cet ordinateur.');
+    expect(help).toContain('Rien ne tourne quand l’application est fermée.');
+    expect(help).toContain('Dans un projet partagé, une règle agit aussi quand un collègue fait le geste, sur son ordinateur.');
     // Intégration de CAL-d (D-160) : la conséquence de PD-2 est dite à l'écran (D-158), et l'éditeur dit le compte en jours de travail (Demande 27).
     expect(help).toContain('Une règle « dans N jours de travail ou moins » agit aussi après l’échéance, une seule fois, si elle existait déjà avant l’échéance : une règle créée ensuite n’agit pas sur les cartes déjà en retard.');
     expect(m.DUE_EDITOR_NOTE).toBe('Cette règle agit quand vous ouvrez l’application, une fois par carte et par échéance. « Dans N jours » compte les jours de travail de la personne responsable de la carte, sinon ceux de l’équipe. Elle ne touche pas aux cartes sans échéance, ni à celles qui suivent des étapes.');

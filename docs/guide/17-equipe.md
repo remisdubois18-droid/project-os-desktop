@@ -2,9 +2,6 @@
 
 [Retour au sommaire](README.md)
 
-> **À savoir.** Les fichiers joints d’un projet ne sont pas encore envoyés aux collègues. Pour les donner, passez le projet par un fichier
-> ([chapitre 16](16-partage-de-projet.md)).
-
 ## À quoi ça sert
 
 Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Les ordinateurs échangent leurs
@@ -12,9 +9,10 @@ modifications par un **dossier partagé** que toute l’équipe peut ouvrir, ou 
 ce qui s’y trouve est chiffré.
 
 Le dossier ne demande aucune installation. Le serveur convient à une équipe sans dossier commun ; une personne doit l’installer sur une
-machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)).
+machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)). Le fichier à installer, `Project-OS-Serveur-equipe-…-windows.zip`, est remis
+avec l’installateur de Project OS.
 
-Rien n’est partagé d’office : vos projets restent à vous seul tant que vous ne les partagez pas, un par un.
+Rien n’est partagé d’office : personne ne voit vos projets tant que vous ne les partagez pas, un par un.
 
 ## Où le trouver
 
@@ -38,7 +36,10 @@ Inviter est réservé aux **administrateurs** de l’équipe.
 4. La personne ouvre **Équipe**, clique sur **J’ai reçu un code…** et choisit le même dossier, ou colle l’adresse du serveur. Le bouton
    **Copier l’adresse** la donne, sous le code.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
-   comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
+   comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot est différent, cliquez sur **Refuser…** :
+   quelqu’un d’autre se sert peut-être du code.
+6. Dès son entrée, la fenêtre de ses projets s’ouvre. Choisissez l’accès de chaque projet, puis **Enregistrer les accès**. Vous pouvez aussi le
+   faire plus tard. Si vous n’avez aucun projet partagé à lui ouvrir, la fenêtre ne s’ouvre pas.
 
 Pour un second ordinateur : menu de la personne, **Ajouter un ordinateur…**. Chacun peut le faire pour lui-même, sans administrateur, et
 compare alors les mots entre ses deux ordinateurs.
@@ -55,6 +56,9 @@ choisissez :
 
 Au moment de partager, **Toute l’équipe** règle toutes les lignes d’un coup. Chacune reste modifiable. Ensuite, dans **Accès…**, chaque choix est
 enregistré tout de suite.
+
+**Pour une personne et plusieurs projets** : onglet **Membres**, menu de la personne, **Ses projets…**. Choisissez l’accès de chaque projet, ou le
+même pour tous ceux qu’elle n’a pas. **Enregistrer les accès** ne pose qu’une question. Si un accès est refusé, aucun ne change.
 
 Un **administrateur** règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. Le bouton **Accès…** est sur la
 ligne du projet. Il n’en reçoit rien pour autant. S’il se nomme responsable, les autres le voient. Le projet arrive chez lui dès qu’une personne
@@ -138,9 +142,14 @@ dossier ou le serveur, vous continuez à travailler ; vos modifications partent 
 Si un projet n’a plus de responsable, vos modifications peuvent y attendre. La même ligne le dit, avec le nom du projet. Elles partent quand un
 administrateur a échangé ou nommé un responsable.
 
-Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, si une de vos saisies est
-à vérifier, ou si un échange a besoin de vous. Un dossier
+Hors de cette page, un bandeau ne paraît que si quelque chose vous attend ou vous concerne. C’est une demande d’entrée, deux ordinateurs à
+départager ou une de vos saisies à vérifier. C’est aussi un changement fait par un collègue, ou un échange qui a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
+
+Deux causes se disent aussitôt, avec le nom de l’ordinateur et de la personne :
+
+- **une heure fausse** : au-delà de cinq minutes d’écart, les envois attendent. Réglez l’heure dans Windows ;
+- **une version plus récente de Project OS** chez un collègue : mettez Project OS à jour sur cet ordinateur. Rien n’est perdu en attendant.
 
 ## Si l’application s’arrête ou si l’endroit d’échange coupe
 
@@ -181,6 +190,15 @@ personne n’est sur la fiche : la personne a pu masquer sa présence, ou travai
 - **Être prévenu** : si vous êtes dans une autre fenêtre, une notification de l’ordinateur dit combien de nouveautés vous attendent, sans dire
   lesquelles.
 
+## Être prévenu d’un changement pour vous
+
+Un avis paraît en haut de l’écran quand un collègue vous ouvre un projet, change votre accès ou le retire. Un partage arrêté,
+un projet partagé supprimé, restauré ou effacé en donne un aussi. De même si votre profil ou votre rôle change, ou si l’on vous retire de
+l’équipe.
+
+Les avis se lisent un par un. Chacun reste jusqu’à **C’est vu**, sur chacun de vos ordinateurs. Vos propres gestes n’en donnent pas. Aucun
+message n’est envoyé et aucun son n’est joué.
+
 ## Quand deux personnes changent la même chose
 
 L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule. Rien n’y est perdu, et rien ne s’y règle sans vous.
@@ -208,6 +226,19 @@ cours. L’autre porte la mention **à part**, et la page du document propose :
 - **Consulter**, pour les autres fichiers ;
 - **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe.
 
+## Les sondages
+
+Dans un projet partagé, un sondage **nominatif** se remplit depuis chaque ordinateur. Il faut pouvoir modifier au moins une partie du projet.
+Une personne en Lecture, ou sans accès au projet, répond par un
+[fichier de réponse](09-reunions-enregistrements.md#réponse-par-fichier-sondage-nominatif).
+
+Toute personne qui a accès au projet lit les réponses, avec les noms. Pour remplacer ou retirer une réponse, il faut pouvoir supprimer dans
+**Projet et étapes**.
+
+Un sondage **anonyme** se vote sur un seul ordinateur : celui qui l’a ouvert. Les bulletins ne sont jamais envoyés à l’équipe, même chiffrés.
+C’est ce qui garde le vote secret. Vos collègues voient le sondage, mais votent sur cet ordinateur-là. Lui seul peut le clore. La synthèse
+arrive ensuite chez tout le monde. Si cet ordinateur est perdu avant la clôture, les bulletins le sont aussi.
+
 ## Supprimer un projet partagé
 
 Supprimer un projet partagé le retire **chez tout le monde**, comme toute autre modification. Seul un responsable du projet peut le faire. La
@@ -220,6 +251,45 @@ fenêtre nomme les personnes concernées avant votre accord :
 ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
 
 Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
+
+## Ce qui est commun, ce qui reste sur chaque ordinateur
+
+**Commun à toute l’équipe :**
+
+- les méthodes publiées et les modèles de documents publiés ;
+- le modèle de document choisi pour chaque livrable d’une méthode ;
+- les critères du portefeuille ;
+- les jours de travail : ceux de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
+- la fiche de chaque membre : son nom et sa capacité.
+
+**Commun aux personnes qui ont accès au projet**, c’est-à-dire tout son contenu :
+
+- les éléments, les étapes, les commentaires et les pièces jointes ;
+- les tableaux et leurs réglages, dont les règles, les boutons et les modèles de carte ;
+- les réunions et les comptes rendus ;
+- les documents et leurs visas ;
+- les risques, les décisions, le budget et les points d’avancement ;
+- les sondages, les automatismes, les imports et l’historique ;
+- les temps et les affectations.
+
+**Reste sur chaque ordinateur :**
+
+- les **modèles de tableau**, les **éléments réutilisables** et les **extensions** ;
+- les brouillons de méthodes et de modèles de documents ;
+- les taux des personnes et la note écrite sur un temps ;
+- dans le portefeuille : demandes, priorités, arbitrages, programmes, objectifs et rapports ;
+- les connexions, la messagerie et l’assistant IA ;
+- les enregistrements et leurs transcriptions ;
+- vos notes privées, votre journée, vos rappels et vos réglages d’affichage ;
+- le dossier du projet et ses copies ;
+- les bulletins d’un sondage anonyme ;
+- les durées de conservation.
+
+Un ensemble d’**éléments réutilisables** se donne à un collègue par un fichier
+([chapitre 3](03-methodes-studio.md#partager-une-méthode-ou-des-éléments)). Une **extension** s’installe sur chaque ordinateur, avec le même
+fichier ([chapitre 11](11-extensions.md)). Un **modèle de tableau** ne se donne pas. Partagez plutôt un projet « Tableau libre » qui a ce
+tableau. Votre collègue le [garde comme modèle](04-projets-vues.md#copier-un-tableau-et-garder-des-modèles-de-tableau) chez lui, même s’il ne
+peut que lire le projet.
 
 ## Quitter ou retirer
 

@@ -93,6 +93,9 @@ export class TeamRightsService {
     const project = this.s.projects.get(p.projectId);
     if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', 'Ce projet est dans la corbeille : il ne se partage pas.');
     if (!projectWritable({ ...project, ...(this.s.handedBack(project.id) ? { handedBack: { to: null, at: '' } } : {}) })) throw new PosError('FORBIDDEN', 'Seul un projet en cours, modifiable ici, se partage.');
+    if (this.s.db.get("SELECT 1 AS x FROM project_relays WHERE project_id = ? AND state = 'open' AND (role = 'gave' OR kind = 'lend')", project.id)) {
+      throw new PosError('CONFLICT', 'Ce projet est prêté ou donné par un fichier : terminez d’abord ce prêt, dans « Partage de projets », puis partagez-le.');
+    }
     if (sharedScope(here, p.projectId)) throw new PosError('CONFLICT', 'Ce projet est déjà partagé.');
     const scope: TeamProjectScope = { kind: 'project', id: p.projectId, by: here.deviceId };
     const share: TeamAct = { kind: 'project-share', project: scope };
@@ -119,28 +122,36 @@ export class TeamRightsService {
   }
 
   setAccess(p: { projectId: string; memberId: string; access: TeamAccess }): TeamProjectView {
-    const { here, scope } = this.managed(p.projectId);
-    this.checkMember(here, p.memberId);
-    this.checkProfile(here, p.access);
-    const before = here.state.accessOf(scope, p.memberId);
-    if (sameAccess(before, p.access)) return this.project(p.projectId);
-    if (p.memberId === here.memberId && !isTeamAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
-    if (this.isLowered(here.state, scope, p.memberId, before, p.access)) this.needsAll(here, scope);
-    const act = this.accessAct(here, scope, p.memberId, p.access);
-    const after = here.preview([act]);
-    if (!sameAccess(after.accessOf(scope, p.memberId), p.access)) {
-      throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet nomment ou retirent un responsable.');
-    }
-    const hasOwner = (state: TeamState): boolean => {
+    this.changeAccess(p.memberId, [p]);
+    return this.project(p.projectId);
+  }
+
+  /** Accès d'une personne à des projets : un seul lot, tous ou aucun. */
+  changeAccess(memberId: string, list: readonly { projectId: string; access: TeamAccess }[]): void {
+    const wanted = [...new Map(list.map((a) => [a.projectId, a.access]))].map(([projectId, access]) => ({ projectId, access, scope: this.managed(projectId).scope }));
+    const here = this.team();
+    this.checkMember(here, memberId);
+    for (const { access } of wanted) this.checkProfile(here, access);
+    const changes = wanted.map((w) => ({ ...w, before: here.state.accessOf(w.scope, memberId) })).filter(({ before, access }) => !sameAccess(before, access));
+    if (changes.length === 0) return;
+    if (memberId === here.memberId && !isTeamAdmin(here)) throw new PosError('FORBIDDEN', 'Personne ne change son propre accès : demandez à un administrateur de l’équipe.');
+    for (const { scope, before, access } of changes) if (this.isLowered(here.state, scope, memberId, before, access)) this.needsAll(here, scope);
+    const acts = changes.map(({ scope, access }) => this.accessAct(here, scope, memberId, access));
+    const after = here.preview(acts);
+    const hasOwner = (state: TeamState, scope: TeamProjectScope): boolean => {
       const active = presentMembers(state);
       return state.listMembers().some((m) => active.has(m.id) && state.accessOf(scope, m.id).kind === 'owner');
     };
-    // Déjà sans responsable, le projet ne perd rien : un accès s'y ferme ou s'y ouvre comme ailleurs.
-    if (!hasOwner(after) && hasOwner(here.state)) {
-      throw new PosError('CONFLICT', 'Il ne resterait aucun responsable pour ce projet. Nommez d’abord une autre personne.');
+    for (const { projectId, scope, access } of changes) {
+      if (!sameAccess(after.accessOf(scope, memberId), access)) {
+        throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet nomment ou retirent un responsable.');
+      }
+      // Déjà sans responsable, le projet ne perd rien : un accès s'y ferme ou s'y ouvre comme ailleurs.
+      if (!hasOwner(after, scope) && hasOwner(here.state, scope)) {
+        throw new PosError('CONFLICT', `Il ne resterait aucun responsable pour ${this.nameOf(projectId)}. Nommez d’abord une autre personne.`);
+      }
     }
-    this.commit(here, [act]);
-    return this.project(p.projectId);
+    this.commit(here, acts);
   }
 
   /* ---- Commun */
@@ -167,6 +178,12 @@ export class TeamRightsService {
     if (!scope) throw new PosError('CONFLICT', 'Ce projet n’est pas partagé.');
     if (!this.manages(here, scope)) throw new PosError('FORBIDDEN', MANAGER_ONLY);
     return { here, scope };
+  }
+
+  /** Un projet pas encore reçu ici n'a pas de nom sur cet ordinateur. */
+  private nameOf(projectId: string): string {
+    const row = this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', projectId);
+    return row ? `« ${row.name} »` : 'un projet pas encore reçu ici';
   }
 
   private checkMember(here: TeamHere, memberId: string): void {

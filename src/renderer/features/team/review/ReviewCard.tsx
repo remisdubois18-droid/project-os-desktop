@@ -6,7 +6,7 @@ import { askConfirm } from '../../../components/confirm-dialog';
 import { Button } from '../../../components/ui';
 import type { Runner } from '../../../components/use-runner';
 import { NavigationContext } from '../../../shell/navigation';
-import { agoText } from '../team-texts';
+import { agoText, ofPerson } from '../team-texts';
 import { saidBy, valueText } from './review-texts';
 
 function Value({ value, tag, action }: { value: TeamReviewValue; tag: string | null; action: React.ReactNode }) {
@@ -85,7 +85,7 @@ export function ReviewCard({ entry: e, runner, inItem = false, locked = false }:
               tag={null}
               action={
                 can('other') && (
-                  <Button size="sm" disabled={off} aria-label={`Prendre ${o.mine ? 'votre valeur' : `la valeur de ${o.memberName ?? 'l’autre personne'}`} : ${about}`} onClick={() => void settle({ kind: 'other', key: o.key }, 'Valeur changée')}>
+                  <Button size="sm" disabled={off} aria-label={`Prendre ${o.mine ? 'votre valeur' : `la valeur ${o.memberName ? ofPerson(o.memberName) : 'de l’autre personne'}`} : ${about}`} onClick={() => void settle({ kind: 'other', key: o.key }, 'Valeur changée')}>
                     Prendre celle-ci
                   </Button>
                 )

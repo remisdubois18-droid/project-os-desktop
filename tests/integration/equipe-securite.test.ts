@@ -724,7 +724,7 @@ it('un envoi qui attend trop longtemps se dit à l’écran', async () => {
   expect(await passage(cy)).toMatchObject({ waiting: 0, problem: null });
 }, 60_000);
 
-it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordinateur à jour', async () => {
+it('un envoi d’un Project OS plus récent : l’écran dit aussitôt lequel, et de mettre celui-ci à jour', async () => {
   const { bo, cy } = await trois();
   force(bo, []);
   const { seq, envelope } = dernier(bo, 'team');
@@ -733,10 +733,10 @@ it('un envoi d’un Project OS plus récent : l’écran dit de mettre cet ordin
   const op = openOp(lu, cle.key)!;
   const recent = sealOp(moi(bo).identity(), lu.header, { ...op, schema: '0'.repeat(64), rows: [{ table: 'table_de_demain', key: [randomUUID()], kind: 'insert', cells: [] }] }, cle.key);
   await depot(bo, soi(bo).device_id).append('team', seq, [recent.bytes], signal);
-  expect(await passage(cy)).toMatchObject({ waiting: 1, problem: null });
-  EXCHANGE_TIMES.stalledMs = 0;
-  for (let i = 0; i < 2; i++) await passage(cy);
-  expect((await passage(cy)).problem?.message).toMatch(/Mettez Project OS à jour sur cet ordinateur/);
+  // Dès le premier passage : la raison est certaine.
+  const vue = await passage(cy);
+  expect(vue).toMatchObject({ waiting: 1, problem: { kind: 'needsUpdate' } });
+  expect(vue.problem?.message).toBe('Des envois de l’ordinateur « Poste Bo » (Bo) viennent d’une version plus récente de Project OS. Mettez Project OS à jour sur cet ordinateur : ils arriveront ensuite.');
 }, 60_000);
 
 describe('accès, clés et retraits qui se croisent', () => {

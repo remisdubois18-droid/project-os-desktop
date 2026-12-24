@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import type { TeamPresenceView } from '../../src/core/contracts/api/team-life';
 import { launch, sandbox, shot } from './app';
-import { dernierAppel, echange, equipe, ID, installerEquipe, projetVu, repondre } from './helpers/equipe';
+import { dernierAppel, echange, equipe, ID, installerEquipe, partage, repondre } from './helpers/equipe';
 import { rubrique } from './helpers/espaces';
 import { fermerFiche } from './helpers/fiche';
 import { appelPont } from './helpers/pont';
@@ -41,7 +41,7 @@ test('un collègue confie, modifie la même fiche, est mentionné ; la présence
     });
     const acces = { projectId: projet, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: { kind: 'owner' } }, { memberId: ID.nadia, access: { kind: 'owner' } }, { memberId: ID.hugo, access: { kind: 'none' } }] };
     await installerEquipe(app, {
-      'team.overview': { data: equipe({ projects: [projetVu({ id: projet })] }) },
+      'team.overview': { data: equipe({ projects: [partage(projet, 'Refonte du portail', { kind: 'owner' })] }) },
       'team.exchange': { data: echange() },
       'team.project': { data: acces },
       'team.here': { data: presence() },
@@ -52,8 +52,8 @@ test('un collègue confie, modifie la même fiche, est mentionné ; la présence
     // La page « Équipe » : qui est là, et où.
     await rubrique(page, 'Mon travail');
     await rubrique(page, 'Équipe');
-    await expect(page.locator('[data-member="Nadia Leroy"]')).toContainText('Là maintenant, dans « Refonte du portail »');
-    await expect(page.locator('[data-member="Hugo Bernard"]')).not.toContainText('Là maintenant');
+    await expect(page.locator('[data-member="Nadia Leroy"]')).toContainText('là maintenant, dans « Refonte du portail »');
+    await expect(page.locator('[data-member="Hugo Bernard"]')).not.toContainText('là maintenant');
     expect(await phrasesARevoir(page)).toEqual([]);
     await shot(page, 'd540-equipe-presence');
 
@@ -89,10 +89,10 @@ test('un collègue confie, modifie la même fiche, est mentionné ; la présence
     // Masquer sa présence.
     await repondre(app, { 'team.setPresence': { data: presence({ shown: false, present: [] }) } });
     await rubrique(page, 'Équipe');
-    await expect(page.locator('[data-member="Nadia Leroy"]')).toContainText('Là maintenant');
+    await expect(page.locator('[data-member="Nadia Leroy"]')).toContainText('là maintenant');
     await page.getByLabel(/Montrer à l’équipe quand je suis là/).click();
     await expect.poll(() => dernierAppel(app, 'team.setPresence')).toEqual({ shown: false });
-    await expect(page.locator('[data-member="Nadia Leroy"]')).not.toContainText('Là maintenant');
+    await expect(page.locator('[data-member="Nadia Leroy"]')).not.toContainText('là maintenant');
   } finally {
     await app.close();
   }

@@ -22,7 +22,8 @@ export const RULES_HELP = [
   'Ce que fait une règle ne réveille pas une autre règle.',
   'Une règle d’échéance agit une seule fois par carte et par échéance : si l’échéance de la carte change, elle peut agir de nouveau. Elle ne touche jamais l’échéance elle-même.',
   'Une règle « dans N jours de travail ou moins » agit aussi après l’échéance, une seule fois, si elle existait déjà avant l’échéance : une règle créée ensuite n’agit pas sur les cartes déjà en retard.',
-  'Rien ne tourne quand l’application est fermée, et rien ne part de cet ordinateur.',
+  'Rien ne tourne quand l’application est fermée.',
+  'Dans un projet partagé, une règle agit aussi quand un collègue fait le geste, sur son ordinateur.',
   'Copier, coller, restaurer, trier, choisir plusieurs cartes à la fois, ou appuyer sur un bouton ne réveille aucune règle.',
 ] as const;
 export const capHelp = (cap: number): string => `Au plus ${cap} actions de règles par heure et par projet.`;

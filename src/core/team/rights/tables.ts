@@ -205,6 +205,8 @@ export type TeamTableWho =
   | 'admin'
   /** Ajouter : aussi qui modifie quelque chose dans un projet partagé (sa méthode, ses modèles). Changer ou retirer : administrateur. */
   | 'add'
+  /** Réglage d'une méthode de l'équipe, sans contenu : qui peut ajouter le pose, le change et le retire. */
+  | 'choice'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
   | 'people'
   /** Fiche d'un membre : lui-même (`ownPerson`), sauf son nom, ou un administrateur. Elle ne se retire pas. */
@@ -229,6 +231,7 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   packs_versions: { key: ['pack_key', 'version'], who: 'add', published: ['content', 'checksum'] },
   document_templates: { key: byId, who: 'add', shared: ['name', 'description', 'updated_at', 'updated_by'] },
   document_template_versions: { key: byId, who: 'add', published: ['template_id', 'version', 'relative_path', 'size', 'sha256', 'slots', 'bindings'] },
+  document_template_links: { key: ['method_key', 'deliverable_id'], who: 'choice' },
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
@@ -306,7 +309,6 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   document_working_copies: 'copies de travail de cet ordinateur',
   document_origin_marks: 'marque de provenance d’un fichier reçu ici',
   template_origin_marks: 'marque de provenance d’un fichier reçu ici',
-  document_template_links: 'choix de modèle de cet ordinateur',
   resources_rates: 'taux des personnes : jamais échangés sans l’accord du propriétaire',
   resources_known_people: 'noms déjà vus sur cet ordinateur',
   people_aliases: 'autres écritures et fusions de la liste de cet ordinateur',

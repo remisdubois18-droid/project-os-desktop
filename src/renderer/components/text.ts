@@ -5,6 +5,9 @@
  */
 export { plural } from '../../core/domain/text';
 
+/** « de Camille », « d’Inès », « d’Yves », « de Yann » (le h, muet ou non, garde « de »). */
+export const ofPerson = (name: string): string => (/^(?:[aeiouœæ]|y(?![aeiou]))/iu.test(name.normalize('NFD').replace(/\p{M}/gu, '')) ? `d’${name}` : `de ${name}`);
+
 /**
  * Nom d'une suite de statuts sans le préfixe « Statuts : » que l'assistant de méthode y met déjà (W3-2, W4-5) : l'écran qui
  * écrit « Statuts » devant ne le répète pas. Partagé par le Studio et la bibliothèque d'éléments (aucun module d'interface

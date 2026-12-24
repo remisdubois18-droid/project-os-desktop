@@ -137,11 +137,12 @@ export class Arranger {
     return db;
   }
 
+  /** Un modèle choisi pour un livrable ne retient pas ce modèle : ce choix s'échange aussi, et se règle après lui. */
   private isCited(table: ExchangedTable, row: Row): boolean {
     let refs = this.citing.get(table.name);
     if (!refs) {
       refs = this.db.all<{ table: string; from: string; to: string | null }>(
-        `SELECT m.name AS "table", f."from", f."to" FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table' AND f."table" = ?`,
+        `SELECT m.name AS "table", f."from", f."to" FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table' AND f."table" = ? AND m.name <> 'document_template_links'`,
         table.name,
       ).map((r) => ({ table: r.table, from: r.from, to: r.to ?? table.key[0]! }));
       this.citing.set(table.name, refs);

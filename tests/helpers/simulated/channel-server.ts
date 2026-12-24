@@ -11,6 +11,8 @@ export interface SimulatedChannels {
   /** Adresse d'un webhook de l'outil, avec un jeton reconnaissable (`SECRET`) que rien ne doit recopier. */
   address(tool: ChannelTool): string;
   received: { url: string; type: string; raw: string; body: Record<string, unknown> }[];
+  /** Port de départ de chaque demande : deux demandes sur la même liaison ont le même. */
+  from: number[];
   /** Réponse imposée à la prochaine demande ; `cut` coupe la liaison une fois le corps reçu. */
   next: { status: number; body?: string; headers?: Record<string, string> } | 'cut' | null;
   close(): Promise<void>;
@@ -27,12 +29,13 @@ const PATHS: Record<ChannelTool, string> = {
 };
 
 export async function startSimulatedChannels(): Promise<SimulatedChannels> {
-  const sim: SimulatedChannels = { port: 0, address: (tool) => `http://127.0.0.1:${sim.port}${PATHS[tool]}`, received: [], next: null, close: () => Promise.resolve() };
+  const sim: SimulatedChannels = { port: 0, address: (tool) => `http://127.0.0.1:${sim.port}${PATHS[tool]}`, received: [], from: [], next: null, close: () => Promise.resolve() };
   const server = createServer((req, res) => {
     const parts: Buffer[] = [];
     req.on('data', (d: Buffer) => parts.push(d));
     req.on('end', () => {
       const raw = Buffer.concat(parts).toString('utf8');
+      sim.from.push(req.socket.remotePort ?? 0);
       sim.received.push({ url: req.url ?? '', type: String(req.headers['content-type'] ?? ''), raw, body: JSON.parse(raw) as Record<string, unknown> });
       const forced = sim.next;
       sim.next = null;

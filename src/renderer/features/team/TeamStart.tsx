@@ -62,11 +62,11 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <FormField label="Votre nom dans l’équipe" htmlFor={`${id}-member`} required>
           <input id={`${id}-member`} value={member} maxLength={200} onChange={(e) => setMember(e.target.value)} />
         </FormField>
-        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
+        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître. Exemple : Ordinateur de Camille.">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
         </FormField>
         <PlaceField purpose="create" place={place} onChange={setPlace} runner={runner} />
-        <p className="muted small">Vos projets restent à vous seul tant que vous ne les partagez pas.</p>
+        <p className="muted small">Personne ne voit vos projets tant que vous ne les partagez pas.</p>
       </form>
     </Modal>
   );
@@ -111,7 +111,7 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
         <FormField label="Code reçu" htmlFor={`${id}-code`} required hint="Il vient d’un administrateur, ou de votre autre ordinateur. Il ne sert qu’une fois.">
           <input id={`${id}-code`} data-typing-ignored value={code} maxLength={200} autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} data-autofocus />
         </FormField>
-        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître.">
+        <FormField label="Nom de cet ordinateur" htmlFor={`${id}-device`} required hint="Il aide l’équipe à le reconnaître. Exemple : Ordinateur de Camille.">
           <input id={`${id}-device`} value={device} maxLength={200} onChange={(e) => setDevice(e.target.value)} />
         </FormField>
         <PlaceField purpose="join" place={place} onChange={setPlace} runner={runner} />
