@@ -56,6 +56,8 @@ test('plan de l’équipe : une tâche change de personne et de jour, à la sour
     await expect(ligne('Nadia Benali').locator('.team-bar')).toHaveCount(2);
     expect(await lire()).toMatchObject({ responsable: 'Nadia Benali', debut: j(8), echeance: j(10) });
     await page.getByTestId('calendar-move').getByRole('button', { name: 'Annuler' }).click();
+    // Un geste commencé avant l'annonce du précédent est refusé : l'essai attend chaque annonce.
+    await expect(page.getByTestId('calendar-move')).toContainText('Changement annulé.');
     await expect(ligne('Camille Martin').locator('.team-bar')).toHaveCount(1);
     expect(await lire()).toMatchObject({ responsable: 'Camille Martin', debut: j(7), echeance: j(9) });
   });
@@ -63,6 +65,7 @@ test('plan de l’équipe : une tâche change de personne et de jour, à la sour
     await barre.focus();
     await page.keyboard.press('Alt+ArrowRight');
     await expect.poll(async () => (await lire()).echeance).toBe(j(10));
+    await expect(page.getByTestId('calendar-move')).toContainText(`${maquettes.ref} déplacé au`);
     await expect(barre).toBeFocused();
     await page.keyboard.press('Alt+ArrowDown');
     await expect(ligne('Nadia Benali').locator('.team-bar')).toHaveCount(2);
@@ -84,7 +87,9 @@ test('plan de l’équipe : une tâche change de personne et de jour, à la sour
     await page.keyboard.press('Alt+ArrowDown');
     await expect.poll(async () => (await appelPont<Item>(page, 'items.get', { id: releves.id })).fields.responsable).toBe('Nadia Benali');
     expect((await appelPont<Item>(page, 'items.get', { id: releves.id })).fields.echeance ?? null).toBeNull();
-    await expect(debut).toBeFocused();
+    // Le geste est fini quand il est annoncé et que la barre, dans sa nouvelle ligne, a repris le focus : un geste plus tôt serait refusé.
+    await expect(page.getByTestId('calendar-move')).toContainText(`${releves.ref} est maintenant à Nadia Benali.`);
+    await expect(ligne('Nadia Benali').locator(`.team-bar[data-item-ref="${releves.ref}"]`)).toBeFocused();
     await page.keyboard.press('Alt+ArrowRight');
     await expect(page.getByTestId('calendar-move')).toContainText('n’a pas de date');
   });
