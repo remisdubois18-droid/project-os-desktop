@@ -12,6 +12,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé. Vous choisissez les projets
   partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.
+- Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
+  Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
