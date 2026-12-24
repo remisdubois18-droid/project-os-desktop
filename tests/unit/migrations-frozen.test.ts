@@ -535,6 +535,8 @@ const INTEGRATED_READS: Record<string, string> = {
   'checklists.0002_lists': '2e4b26fd0f4df462e0c3cbdf5ffe1631ee6a84da766ce6fd633f0ab0b893dc9d',
   // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
   'projectcopy.0005_renewal': 'b0314abbe0bc991ca2eab2cd4d15ddcc4a8aab32c0ae1ace1d0aa9b8ecb3f971',
+  // Points déjà gardés : lit les clichés, les éléments et le Journal avant de retirer une prochaine action ou réunion effacée.
+  'reports.0005_purged_next': '3b96b0b05081fba7477acd81141075951f6ef7c20e947ab7ab834807c19d89b9',
 };
 
 /**
@@ -565,6 +567,8 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'checklists.0002_lists': '90e0d9cf748f3cbbf335f15fef718679bf1330c28ab6581c612ff07e2b96f621',
   // D-506 : colonnes du renouvellement de la clé des projets ; lit les dossiers laissés par une sauvegarde avant de poser la marque.
   'projectcopy.0005_renewal': '4a88b4952abafa5062420b8daa8594e5d05f571b3da21214b044ed093a20a1f9',
+  // Points déjà gardés : boucle sur les clichés lus.
+  'reports.0005_purged_next': '9e6c680e81fb78be5ced423ca15c563cccc5a1d3eac9397fc93c0cb472298680',
 };
 
 /**

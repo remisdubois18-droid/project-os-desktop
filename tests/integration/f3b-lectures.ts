@@ -26,6 +26,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'backup.copiesBefore',
   'backup.inspect',
   'backup.listAutomatic',
+  'backup.openEncryptedExport',
   'backup.progress',
   'backup.verifyProjectDossier',
   'baselines.compare',

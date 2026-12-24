@@ -308,7 +308,7 @@ export function RetentionPage() {
                     <td>
                       <div className="input-row">
                         {!p.trashed && (
-                          <Button size="sm" onClick={() => nav?.navigate({ kind: 'project', projectId: p.id })} title="La fiche du projet permet d’exporter son dossier complet">
+                          <Button size="sm" onClick={() => nav?.navigate({ kind: 'project', projectId: p.id })} title="La fiche du projet permet d’en exporter une archive">
                             Ouvrir pour exporter<span className="sr-only"> : {p.name}</span>
                           </Button>
                         )}

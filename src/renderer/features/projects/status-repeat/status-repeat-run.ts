@@ -13,10 +13,11 @@ import type { AutomationState, RunRecord } from '../../../../core/contracts/api/
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import type { RepeatRule } from '../../../../core/domain/automation-dates';
+import { advanceScheduling, type RepeatRule } from '../../../../core/domain/automation-dates';
 import { serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
 import { isDoneStatus, isStatusType, nextActionFields, NOT_AT_DONE_STATE, planNextAction } from '../../../../core/domain/status-repeat';
+import { schedulingOf } from '../../../../core/domain/task-constraint';
 import type { ButtonContext } from '../views/automation-run';
 import { planCopyPlacements, runCardCopy, type CopyCall } from '../views/card-copy-run';
 import { STATUS_UNDO_CHANGED, STATUS_UNDO_GONE, STATUS_UNDO_NEWER, STATUS_UNDO_KEPT } from './status-repeat-messages';
@@ -90,7 +91,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
   result.started = true;
   result.run = run;
 
-  // (c) L'action suivante : la recette de la copie, avec l'échéance (et le début) suivants, rangée juste sous l'action terminée. Le statut n'est pas dans la
+  // (c) L'action suivante : la recette de la copie, avec l'échéance (et le début, la contrainte de date, la date limite) suivants, rangée juste sous l'action terminée. Le statut n'est pas dans la
   // recette : `items.create` pose le statut de départ de la méthode.
   let placement = null as Parameters<typeof runCardCopy>[3];
   try {
@@ -116,7 +117,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
   // L'élément parent de l'action terminée est repris (BAO-18-D4) ; s'il est refusé, l'action suivante est créée à la racine et le résultat le dit.
-  const copy = await runCardCopy(call, { ...item, fields: nextActionFields(item.fields, plan) }, type, placement, { keepParent: true });
+  const copy = await runCardCopy(call, { ...item, fields: nextActionFields(item.fields, plan) }, type, placement, { keepParent: true, scheduling: advanceScheduling(schedulingOf(item), oldDue, plan.due) });
   result.parentDropped = copy.parentDropped === true;
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
   result.next = copy.item;
