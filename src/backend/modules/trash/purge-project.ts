@@ -160,7 +160,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
         .all<{ id: string }>(`SELECT DISTINCT json_extract(data, '$.purgeId') AS id FROM events WHERE project_id = ? AND data IS NOT NULL AND json_valid(data) AND json_type(data, '$.purgeId') = 'text'`, projectId)
         .map((r) => r.id);
       let n = db.run(`UPDATE events SET changes = '[]', data = ? WHERE project_id = ? AND (data IS NULL OR data <> ?)`, token, projectId, token).changes;
-      const ids = options.movedAside ? [] : [...entityIds];
+      const ids = options.copyOnly ? [] : [...entityIds];
       for (let i = 0; i < ids.length; i += CHUNK) {
         const part = ids.slice(i, i + CHUNK);
         n += db.run(
@@ -170,7 +170,7 @@ export function eraseProjectRows(s: WorkspaceSession, modules: readonly BackendM
           token,
         ).changes;
       }
-      for (const id of options.movedAside ? [] : [projectId, ...known]) {
+      for (const id of options.copyOnly ? [] : [projectId, ...known]) {
         n += db.run(
           `UPDATE events SET changes = '[]', data = ? WHERE (project_id IS NULL OR project_id <> ?) AND (instr(data, ?) > 0 OR instr(changes, ?) > 0) AND (data IS NULL OR data <> ?)`,
           token,

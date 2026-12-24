@@ -44,6 +44,27 @@ describe('partage arrêté puis repris', () => {
     expect(await ana.fiches(projet)).toContain('De nouveau');
   }, 90_000);
 
+  it('un geste refusé ne laisse aucune ligne au Journal des autres', async () => {
+    const { bo, projet } = await projetPartage();
+    const lui = (await membre(bo)).id;
+    await ana.call('team.setAccess', { projectId: projet, memberId: lui, access: { kind: 'profile', profileId: (await profil('Suppression')).id } });
+    const risque = await cree(ana, projet, 'risque', 'Clé perdue');
+    await ana.call('team.saveProfile', { profileId: null, name: 'Suppression des risques', cells: { risques: 'delete' } });
+    await tour(ana, bo);
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo);
+    await bo.call('projects.update', { id: projet, rev: bo.s.projects.get(projet).rev, name: 'Renommé par Bo' });
+    await bo.call('items.delete', { id: risque.id, rev: (await bo.call('items.get', { id: risque.id })).rev });
+    await bo.call('trash.purge', { projectId: projet, targets: [{ kind: 'item', id: risque.id }] });
+    await partage(projet, lui, 'Suppression des risques');
+    await tour(ana, bo, ana, bo);
+    for (const o of [ana, bo]) {
+      expect(o.s.projects.get(projet).name, o.nom).toBe('Site public');
+      expect(await o.fiches(projet), o.nom).toEqual(['Clé perdue', 'Écrire le cahier des charges']);
+      expect(JSON.stringify(o.s.db.all('SELECT data, changes FROM events WHERE project_id = ?', projet)), o.nom).not.toMatch(/Renommé par Bo|Suppression définitive/);
+    }
+  }, 90_000);
+
   it('avec une partie des droits : ce qu’ils permettent part, le reste va dans « À vérifier »', async () => {
     await ana.call('team.saveProfile', { profileId: null, name: 'Suivi des risques', cells: { risques: 'edit' } });
     const { bo, projet } = await reprise('Suivi des risques');

@@ -2,6 +2,7 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { FILE_TIMES } from '../../src/backend/modules/team/files/files';
 import { teamHere } from '../../src/backend/modules/team/rights/port';
 import { teamRightNote } from '../../src/core/domain/project-writable';
 import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, parFichier, passage, profil, projetPartage, renomme, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
@@ -37,6 +38,27 @@ function numerosUniques(...postes: Ordinateur[]): void {
     }
   for (const o of postes) expect(JSON.stringify(o.s.db.all('SELECT acts FROM team_acts')), o.nom).not.toContain('device-forked');
 }
+
+it('avant de partir, l’échange dit que des fichiers sont encore en route', async () => {
+  const { bo, fiche } = await projetPartage();
+  const { afterMs, smallBytes } = FILE_TIMES;
+  try {
+    // Un seul fichier par passage.
+    Object.assign(FILE_TIMES, { afterMs: -1, smallBytes: 0 });
+    for (const n of [1, 2, 3]) {
+      const chemin = join(env.root, `plan-${n}.pdf`);
+      writeFileSync(chemin, `Plan ${n}`.repeat(500));
+      await bo.call('cardfile.add', { itemId: fiche, sourcePath: chemin });
+    }
+    expect(await passage(bo)).toMatchObject({ toSend: 0, problem: null, filesLeft: true });
+  } finally {
+    Object.assign(FILE_TIMES, { afterMs, smallBytes });
+  }
+  expect((await passage(bo)).filesLeft).toBeUndefined();
+  await depart(bo);
+  await tour(ana);
+  for (const f of (await ana.call('cardfile.list', { itemId: fiche })).files) expect(readFileSync(f.absolutePath!, 'utf8')).toContain('Plan');
+}, 90_000);
 
 describe('accès retiré, toujours dans l’équipe', () => {
   it('le projet dit depuis quand, reste en lecture, et se retire de cet ordinateur seulement', async () => {
@@ -256,6 +278,24 @@ describe('retour dans l’équipe', () => {
     await cree(bo, sien, 'De retour');
     await tour(bo, ana);
     expect(await ana.fiches(sien)).toEqual(['De retour', 'Juste avant', 'Écrite avant']);
+  }, 120_000);
+
+  it('la copie d’un autre projet retirée entre-temps : celui qui la citait se relie', async () => {
+    const { bo, projet, sien, fiche } = await deuxProjets();
+    const lui = (await membre(bo)).id;
+    const [vers] = await bo.call('items.list', { projectId: projet });
+    await bo.call('links.create', { projectId: sien, fromId: fiche, toId: vers!.id, kind: 'depends_on' });
+    await tour(bo, ana, bo);
+    await depart(bo);
+    await passage(bo);
+    await retire(bo, projet);
+    await tour(ana);
+    await admet(ana, bo, false, lui);
+    await tour(ana, bo, ana, bo);
+    expect((await bo.equipe()).projects.map((p) => p.notice)).toEqual([undefined, undefined]);
+    await cree(bo, sien, 'De retour');
+    await tour(bo, ana);
+    expect(await ana.fiches(sien)).toEqual(['De retour', 'Écrite avant']);
   }, 120_000);
 
   it('avec une saisie faite pendant l’absence : la copie reste à part, passage après passage', async () => {

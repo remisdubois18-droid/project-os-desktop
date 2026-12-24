@@ -1111,12 +1111,19 @@ const filesOf = (rows: readonly TeamRow[], files: TeamOp['files']): TeamOp['file
   return files.filter((f) => cited.has(f.sha256));
 };
 
-/** Les lignes qui se citent restent ensemble, une fiche et ce qui en dépend ; dans leur ordre. Le projet, que tout cite, ne lie rien. */
+/**
+ * Les lignes qui se citent restent ensemble, une fiche et ce qui en dépend ; dans leur ordre. Le projet, que tout cite, ne lie que ses propres
+ * événements ; avec lui, les effacements et leur trace, et l'événement dont la fiche n'est pas là. Un événement accepté seul dirait un geste refusé.
+ */
 function tied(rows: readonly TeamRow[], projectId: string): TeamRow[][] {
   const groups: { ids: Set<string>; rows: { at: number; row: TeamRow }[] }[] = [];
   const own = new Set(rows.flatMap((r) => r.key.filter((k) => typeof k === 'string' && k !== projectId)).map(String));
+  // Une fiche peut aussi être citée dans un texte structuré.
+  const cited = (v: unknown): string[] => (typeof v !== 'string' ? [] : own.has(v) ? [v] : /^[[{]/.test(v) ? v.split(/[^\w-]+/).filter((x) => own.has(x)) : []);
+  const known = new Set(rows.flatMap((r) => (r.table === 'events' ? [] : r.key.map(String))));
   rows.forEach((row, at) => {
-    const ids = new Set([...row.key, ...row.cells.map((c) => ('large' in c ? null : c.value))].filter((v) => typeof v === 'string' && own.has(v)).map(String));
+    const ids = new Set([...row.key, ...row.cells.map((c) => ('large' in c ? null : c.value))].flatMap(cited));
+    if (row.table === 'projects' || row.table === 'trash_purges' || row.kind === 'purge' || (row.table === 'events' && ![...ids].some((id) => known.has(id)))) ids.add(projectId);
     const mine = { ids, rows: [{ at, row }] };
     for (const g of groups.filter((x) => [...ids].some((id) => x.ids.has(id)))) {
       for (const id of g.ids) ids.add(id);

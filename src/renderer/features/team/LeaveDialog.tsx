@@ -26,8 +26,8 @@ export function LeaveDialog({ team, member, onClose }: { team: TeamActiveView; m
   /** Ce qui manquerait à l'équipe si la personne partait maintenant ; `null` : rien. */
   const missing = async (): Promise<string[] | null> => {
     if (member.me) {
-      const { toSend, problem } = await call('team.exchangeNow');
-      return toSend > 0 || problem !== null ? [unsentLine(toSend, problem?.message ?? null), 'Si vous partez maintenant, l’équipe risque de ne pas tout recevoir.'] : null;
+      const { toSend, problem, running, filesLeft = false } = await call('team.exchangeNow');
+      return toSend > 0 || problem !== null || running || filesLeft ? [unsentLine(toSend, filesLeft, problem?.message ?? null), 'Si vous partez maintenant, l’équipe risque de ne pas tout recevoir.'] : null;
     }
     const now = await call('team.overview');
     const waiting = now.kind === 'active' ? notYetReceived(now.projects, member.id) : [];

@@ -411,7 +411,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     return verdict;
   }
 
-  counts(): { toSend: number; waiting: number; outdated: boolean } {
+  /** Des fichiers n'ont pas eu le temps de passer. */
+  private filesLeft = false;
+  counts(): { toSend: number; waiting: number; outdated: boolean; filesLeft?: boolean } {
     const toSend = this.isIn() ? this.unsent() : this.hasQuit() ? this.closedUnsent() : 0;
     // Ordinateur retiré : ce qui restait fermé le restera.
     if (this.membership.standing() === 'out') return { toSend, waiting: 0, outdated: false };
@@ -421,7 +423,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND ${LIVE} GROUP BY device_id`), ...this.chain.countClosed()];
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
     const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND ${LIVE}`).some(({ d }) => present === null || present.has(d));
-    return { toSend, waiting, outdated };
+    return { toSend, waiting, outdated, filesLeft: this.filesLeft };
   }
   private closedUnsent(): number {
     return this.s.db.get<{ n: number }>('SELECT count(*) AS n FROM team_ops o LEFT JOIN team_sent d ON d.scope = o.scope WHERE o.device_id = ? AND o.sha256 IS NOT NULL AND o.seq > coalesce(d.seq, 0)', this.deviceId())!.n;
@@ -775,7 +777,12 @@ export class TeamBook implements TeamLedger, TeamLog {
     await local(() => membership.settle());
     await entrance.pass(transport, signal);
     if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
-    if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
+    if (await local(() => this.mayPlaceFiles())) {
+      this.filesLeft = true;
+      const left = await this.files.after(transport, signal, local);
+      this.filesLeft = left.more;
+      this.hooks.filesLeft(left);
+    }
     await this.keepTexts(transport, signal, local);
   }
 

@@ -229,6 +229,16 @@ describe('prendre celle de l’équipe', () => {
     expect(await prend(bo, projet)).toMatchObject({ name: 'Site public (ma copie)' });
   }, 90_000);
 
+  it('au passage suivant, le Journal ne déclare sans effet aucun acte de l’équipe', async () => {
+    const { bo, projet, lui } = await copieSimple();
+    await ana.call('team.setAccess', { projectId: projet, memberId: lui, access: { kind: 'profile', profileId: (await profil('Modification')).id } });
+    await tour(ana, bo);
+    await prend(bo, projet);
+    await ana.call('team.saveProfile', { profileId: null, name: 'Encore un', cells: {} });
+    await tour(bo, ana, bo);
+    expect(bo.s.db.all("SELECT data FROM events WHERE entity_kind = 'team' AND action = 'act_void'")).toEqual([]);
+  }, 90_000);
+
   it('partage repris par une autre personne : l’ancienne copie part de côté à chaque fois, sous un nom et un code libres', async () => {
     const { bo, projet, fiche } = await projetPartage();
     const ids = { [ana.nom]: (await membre(ana)).id, [bo.nom]: (await membre(bo)).id };

@@ -79,7 +79,7 @@ function rewrites(db: Db, info: TableInfo, from: string, params: readonly string
   });
 }
 
-/** Événements du projet repris à la suite du Journal ; rend le nouveau numéro de chacun. */
+/** Événements du projet repris à la suite du Journal ; rend le nouveau numéro de chacun. Une ligne d'équipe garde le repère de son acte : il ne se dit qu'une fois. */
 function copyEvents(db: Db, info: TableInfo, projectId: string, rename: Rename): Map<number, number> {
   const last = lastEventSeq(db);
   const columns = info.columns.map((c) => c.name).filter((c) => c !== 'seq');
@@ -88,7 +88,7 @@ function copyEvents(db: Db, info: TableInfo, projectId: string, rename: Rename):
   for (let after = 0; ; ) {
     const rows = db.all<Cells & { seq: number }>(`SELECT * FROM events WHERE project_id = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ${BATCH}`, projectId, after, last);
     for (const row of rows) {
-      seqs.set(Number(row.seq), Number(db.run(insert, ...columns.map((c) => (typeof row[c] === 'string' ? rename(row[c]) : row[c]))).lastInsertRowid));
+      seqs.set(Number(row.seq), Number(db.run(insert, ...columns.map((c) => (typeof row[c] === 'string' && !(c === 'correlation_id' && row.entity_kind === 'team') ? rename(row[c]) : row[c]))).lastInsertRowid));
       after = Number(row.seq);
     }
     if (rows.length < BATCH) break;
