@@ -9,9 +9,13 @@ import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import type { Item } from '../../src/core/contracts/entities';
 import { CalendarDayDialog } from '../../src/renderer/features/projects/views/CalendarDayDialog';
 import { CALENDAR_DEFAULT, readDisplay, resetDisplayMemory, writeDisplay } from '../../src/renderer/features/projects/views/view-display-memory';
-import calendarSource from '../../src/renderer/features/projects/views/CalendarView.tsx?raw';
+import viewSource from '../../src/renderer/features/projects/views/CalendarView.tsx?raw';
+import gridSource from '../../src/renderer/features/projects/views/CalendarGrid.tsx?raw';
 import memorySource from '../../src/renderer/features/projects/views/view-display-memory.ts?raw';
 import dialogSource from '../../src/renderer/features/projects/views/CalendarDayDialog.tsx?raw';
+
+// La grille est partagée avec le calendrier de tous les projets (D-615).
+const calendarSource = viewSource + gridSource;
 
 const def = BUILTIN_METHODS.find((m) => m.key === 'builtin.simple')!;
 const typeKey = def.objectTypes[0]!.key;
@@ -21,7 +25,7 @@ afterEach(() => resetDisplayMemory());
 
 describe('fenêtre « +N autres »', () => {
   const render = (items: Item[], late: string[] = []) =>
-    renderToStaticMarkup(createElement(CalendarDayDialog, { iso: '2026-11-05', items, def, blocked: new Map<string, string>(), late: new Set(late), onClose: () => undefined, onOpenItem: () => undefined }));
+    renderToStaticMarkup(createElement(CalendarDayDialog, { iso: '2026-11-05', items, defOf: () => def, blocked: new Map<string, string>(), late: new Set(late), onClose: () => undefined, onOpenItem: () => undefined }));
   it('un titre « Jeudi 5 novembre : 3 éléments » et tous les éléments, chacun un bouton', () => {
     const html = render([item(1, 'Un'), item(2, 'Deux'), item(3, 'Trois')]);
     expect(html).toContain('Jeudi 5 novembre : 3 éléments');
@@ -57,8 +61,8 @@ describe('câblage du Calendrier (sources)', () => {
     expect(calendarSource).toMatch(/\{moreText\(unseen\)\}/);
   });
   it('mode Mois / Semaine : boutons à aria-pressed ; la portée d’export ne dépend ni du mode ni de la fenêtre', () => {
-    expect(calendarSource).toContain("aria-pressed={mode === 'month'}");
-    expect(calendarSource).toContain("aria-pressed={mode === 'week'}");
+    expect(calendarSource).toContain('aria-pressed={mode === key}');
+    for (const m of ['month', 'week', 'list']) expect(calendarSource).toContain(`{button('${m}', `);
     const scope = /const exportScope = useMemo<ViewExportScope>\(([\s\S]*?)\n  \);/.exec(calendarSource)![1]!;
     expect(scope).not.toMatch(/mode|anchor|openDay|week/);
     expect(scope).toContain('shownIds: filter.kept.map');
