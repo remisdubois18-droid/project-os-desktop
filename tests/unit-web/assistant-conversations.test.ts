@@ -1,0 +1,346 @@
+/**
+ * Conversations avec l'assistant IA, écrans réels joués sans navigateur (`ecran-vivant`) contre un service d'essai :
+ * - quitter l'écran pendant ou après une réponse, y revenir : échanges, « Arrêter », aperçu accepté et réponses gardées sont là ;
+ * - l'aperçu revient quand les données jointes changent ; rien ne reste d'un autre Espace de travail ni d'une réponse effacée ;
+ * - une question trop longue n'est jamais coupée ; une question sans réponse revient dans le champ.
+ */
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AskInput, AskPreview, AskResult, ProviderAnswer, ProviderConfig } from '../../src/core/contracts/api/providers';
+import type { Item, MethodVersionRecord, Project, Proposal } from '../../src/core/contracts/entities';
+import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
+import { ToastProvider } from '../../src/renderer/components/toast';
+import { AssistantConversation, STARTERS } from '../../src/renderer/features/providers/AssistantConversation';
+import { PortfolioConversation } from '../../src/renderer/features/providers/PortfolioConversation';
+import { requestAssistantQuestion, takeAssistantQuestion } from '../../src/renderer/shell/menu/assistant-request';
+import { Ecran, ecran, plusTard, PontEssai } from './ecran-vivant';
+
+const CHAMP = 'Votre question';
+const connexion = (id: string, label: string, sendsOutside = false) => ({ id, label, model: 'modele-a', destination: sendsOutside ? 'service.exemple' : 'ce poste', sendsOutside, enabled: true }) as unknown as ProviderConfig;
+const LOCALE = connexion('c-local', 'IA du poste');
+const EN_LIGNE = connexion('c-ligne', 'Service en ligne', true);
+
+const proposition = (id: string, title: string): Proposal =>
+  ({ id, projectId: 'p1', sourceKind: 'ai', sourceId: null, sourceExcerpt: null, targetTypeKey: 'action', payload: { title, fields: {} }, status: 'pending', createdAt: '2026-12-24T09:00:00.000Z', createdBy: 'Camille', kind: 'create', targetItemId: null, stale: false }) as unknown as Proposal;
+
+type Demande = AskInput & { fingerprint: string; question: string; history?: { question: string; answer: string }[] };
+const apercu = (p: Demande, classes: string[]): AskPreview =>
+  ({
+    config: { id: p.configId, label: p.configId === EN_LIGNE.id ? EN_LIGNE.label : LOCALE.label, providerLabel: 'Essai', model: 'modele-a', destination: 'ce poste', sendsOutside: false },
+    assistant: { kind: p.assistant, label: 'Projet' },
+    task: { key: p.task, label: 'Question' },
+    projectId: null,
+    dataKinds: [{ key: 'project.items', label: 'Éléments du projet' }],
+    classes,
+    sent: [],
+    notSent: [],
+    notices: [],
+    request: { method: 'POST', url: 'http://127.0.0.1', headers: {}, body: JSON.stringify({ messages: [{ role: 'user', content: `${JSON.stringify(p.history ?? [])} ${p.question}` }] }) },
+    size: 10,
+    costs: 'inconnu',
+    fingerprint: `empreinte ${p.question}`,
+  }) as unknown as AskPreview;
+const reponse = (runId: string, texte: string, over: Partial<AskResult> = {}): AskResult =>
+  ({ run: { id: runId, errorKind: null }, answer: { text: texte, sources: [{ ref: 'A-1', verified: true, itemId: 'i1' }], notices: [] }, error: null, warnings: [], proposals: [], ...over }) as unknown as AskResult;
+const echec = (errorKind: string): AskResult => ({ run: { id: 'r-echec', errorKind }, answer: null, error: 'x', warnings: [], proposals: [] }) as unknown as AskResult;
+const gardee = (id: string, over: Partial<ProviderAnswer> = {}): ProviderAnswer =>
+  ({ id, runId: `run-${id}`, projectId: 'p1', assistant: 'project', task: 'project.question', at: '2026-12-24T09:00:00.000Z', masked: false, maskedReason: null, question: `Question ${id}`, answer: { text: `Réponse gardée ${id}`, sources: [{ ref: 'A-1', verified: true, itemId: 'i1' }], notices: [] }, warnings: [], proposalIds: [], ...over }) as ProviderAnswer;
+
+/** Service d'essai : réglage des données, réponses gardées et réponse à la demande, changés par chaque essai. */
+const service = {
+  classes: [] as string[],
+  gardees: [] as ProviderAnswer[],
+  propositions: [] as Proposal[],
+  repond: (_p: Demande): AskResult | Promise<AskResult> => reponse('r1', 'Une action reste ouverte.'),
+};
+const pont = new PontEssai((method, params) => {
+  const p = params as Demande & { id: string };
+  if (method === 'providers.askPreview') return apercu(p, service.classes);
+  if (method === 'providers.ask') return service.repond(p);
+  if (method === 'providers.answers') return service.gardees;
+  if (method === 'providers.deleteAnswer') {
+    service.gardees = service.gardees.filter((a) => a.id !== p.id);
+    return { id: p.id };
+  }
+  if (method === 'providers.cancelAsk') return { cancelled: true };
+  if (method === 'assistantSettings.dataClasses') return { classes: [], setAt: null, setBy: null, accords: [] };
+  if (method === 'proposals.list') return service.propositions;
+  if (method === 'workspace.current') return { id: 'e1', directory: '/e1', name: 'E1' };
+  throw new Error(`Méthode non servie par l’essai : ${method}`);
+});
+
+const item = { id: 'i1', ref: 'A-1', title: 'Relancer le prestataire', typeKey: 'action' } as unknown as Item;
+const projet = (projectId = 'p1', connections = [LOCALE]) =>
+  createElement(
+    ToastProvider,
+    null,
+    createElement(AssistantConversation, {
+      projectId,
+      typeKeys: ['action'],
+      items: [item],
+      project: { id: projectId, status: 'active' } as unknown as Project,
+      method: { definition: simpleMethod_1_6_0 } as unknown as MethodVersionRecord,
+      onOpenItem: () => undefined,
+      connections,
+    }),
+  );
+const tous = (connections = [LOCALE]) => createElement(ToastProvider, null, createElement(PortfolioConversation, { connections, onOpenSource: () => undefined }));
+
+const ouverts: Ecran[] = [];
+const ouvrir = async (element: Parameters<typeof ecran>[0]) => {
+  const e = await ecran(element);
+  ouverts.push(e);
+  return e;
+};
+const tours = (e: Ecran) => e.avec('data-turn').length;
+const apercuMontre = (e: Ecran) => e.avec('data-pending-preview').length === 1;
+/** Pose une question ; l'aperçu, s'il est montré, est accepté. */
+async function poser(e: Ecran, question: string): Promise<void> {
+  await e.ecrire(CHAMP, question);
+  await e.clic('Envoyer');
+  if (apercuMontre(e)) await e.clic(e.balises((b) => b.type === 'button' && e.texte(b).startsWith('Envoyer à'))[0]!);
+}
+
+beforeEach(() => {
+  service.classes = [];
+  service.gardees = [];
+  service.propositions = [];
+  service.repond = () => reponse('r1', 'Une action reste ouverte.');
+  pont.appels.length = 0;
+  takeAssistantQuestion();
+});
+afterEach(() => {
+  for (const e of ouverts.splice(0)) e.quitter();
+  pont.emettre('workspace.changed', null);
+});
+
+describe.each([
+  { nom: 'un projet', assistant: 'project' as const, montrer: (c?: ProviderConfig[]) => projet('p1', c) },
+  { nom: '« Tous mes projets »', assistant: 'portfolio' as const, montrer: (c?: ProviderConfig[]) => tous(c) },
+])('conversation sur $nom', ({ assistant, montrer }) => {
+  it('question suivante : elle part directement ; des données jointes en plus : l’aperçu revient d’abord', async () => {
+    const e = await ouvrir(montrer());
+    await poser(e, 'Où en est-on ?');
+    await e.ecrire(CHAMP, 'Et ensuite ?');
+    await e.clic('Envoyer');
+    expect(apercuMontre(e)).toBe(false);
+    expect(pont.de('providers.ask')).toHaveLength(2);
+
+    service.classes = ['project.amounts'];
+    await e.ecrire(CHAMP, 'Et le budget ?');
+    await e.clic('Envoyer');
+    expect(apercuMontre(e)).toBe(true);
+    expect(pont.de('providers.ask')).toHaveLength(2);
+    // Le texte dit pourquoi l'aperçu revient ; ce n'est plus « la première question ».
+    expect(e.texte(e.avec('data-pending-preview')[0]!)).toContain('a changé');
+    expect(e.texte(e.avec('data-pending-preview')[0]!)).not.toContain('Avant la première question');
+  });
+
+  it('écran quitté pendant une réponse lente : au retour, l’échange et « Arrêter » sont là, puis la réponse et la réponse gardée', async () => {
+    const lente = plusTard<AskResult>();
+    service.repond = () => lente.promesse;
+    const e = await ouvrir(montrer());
+    await poser(e, 'Où en est-on ?');
+    expect(e.boutons('Arrêter')).toHaveLength(1);
+    e.quitter();
+
+    const retour = await ouvrir(montrer());
+    expect(tours(retour)).toBe(1);
+    expect(retour.texte()).toContain('L’assistant réfléchit…');
+    await retour.clic('Arrêter');
+    expect(pont.de('providers.cancelAsk')).toEqual([{ configId: LOCALE.id }]);
+    // Une seconde question attend la fin de la première.
+    await retour.ecrire(CHAMP, 'Et ensuite ?');
+    expect(retour.boutons('Envoi en cours…')[0]!.props.disabled).toBe(true);
+
+    service.gardees = [gardee('g1', { assistant })];
+    const lectures = pont.de('providers.answers').length;
+    lente.rendre(reponse('run-g1', 'Une action reste ouverte.'));
+    await retour.calme();
+    expect(retour.texte(retour.avec('data-turn')[0]!)).toContain('Une action reste ouverte.');
+    expect(retour.boutons('Arrêter')).toHaveLength(0);
+    expect(pont.de('providers.answers').length).toBeGreaterThan(lectures);
+    expect(retour.avec('data-kept-answer')).toHaveLength(1);
+    // Ce qui était tapé pendant l'attente est resté dans le champ.
+    expect(retour.champ(CHAMP).props.value).toBe('Et ensuite ?');
+  });
+
+  it('réponse arrivée pendant l’absence : elle est affichée au retour, sans prendre le focus ; la suite part avec l’échange, sans nouvel aperçu', async () => {
+    const lente = plusTard<AskResult>();
+    service.repond = () => lente.promesse;
+    const e = await ouvrir(montrer());
+    await poser(e, 'Où en est-on ?');
+    e.quitter();
+    lente.rendre(reponse('r1', 'Une action reste ouverte.'));
+    await new Promise((r) => setTimeout(r, 5));
+    const retour = await ouvrir(montrer());
+    expect(retour.texte(retour.avec('data-turn')[0]!)).toContain('Une action reste ouverte.');
+    expect(retour.focus).toHaveLength(0);
+
+    service.repond = () => reponse('r2', 'Ensuite, la relance.');
+    await retour.ecrire(CHAMP, 'Et ensuite ?');
+    await retour.clic('Envoyer');
+    expect(apercuMontre(retour)).toBe(false);
+    expect(tours(retour)).toBe(2);
+    expect((pont.de('providers.ask')[1] as Demande).history).toEqual([{ question: 'Où en est-on ?', answer: 'Une action reste ouverte.' }]);
+    expect(retour.focus).toHaveLength(1);
+  });
+
+  it('aperçu montré, écran quitté : l’aperçu attend toujours l’accord au retour, et rien n’est parti', async () => {
+    const e = await ouvrir(montrer());
+    await e.ecrire(CHAMP, 'Où en est-on ?');
+    await e.clic('Envoyer');
+    e.quitter();
+    const retour = await ouvrir(montrer());
+    expect(apercuMontre(retour)).toBe(true);
+    expect(pont.de('providers.ask')).toHaveLength(0);
+  });
+
+  it('une conversation par connexion : chacune se retrouve, avec son propre accord', async () => {
+    const deux = [LOCALE, EN_LIGNE];
+    const e = await ouvrir(montrer(deux));
+    await poser(e, 'Où en est-on ?');
+    await e.ecrire('Connexion de l’assistant', EN_LIGNE.id);
+    expect(tours(e)).toBe(0);
+    await e.ecrire(CHAMP, 'Et ici ?');
+    await e.clic('Envoyer');
+    expect(apercuMontre(e)).toBe(true);
+    await e.clic(e.balises((b) => b.type === 'button' && e.texte(b).startsWith('Envoyer à'))[0]!);
+    e.quitter();
+    // Au retour, la connexion choisie et sa conversation ; l'autre est restée intacte.
+    const retour = await ouvrir(montrer(deux));
+    expect(retour.champ('Connexion de l’assistant').props.value).toBe(EN_LIGNE.id);
+    expect(retour.texte(retour.avec('data-turn')[0]!)).toContain('Et ici ?');
+    await retour.ecrire('Connexion de l’assistant', LOCALE.id);
+    expect(retour.texte(retour.avec('data-turn')[0]!)).toContain('Où en est-on ?');
+  });
+
+  it('Espace de travail changé ou verrouillé : tout est oublié, et une réponse en retard n’apparaît nulle part', async () => {
+    const lente = plusTard<AskResult>();
+    service.repond = () => lente.promesse;
+    const e = await ouvrir(montrer());
+    await poser(e, 'Question de l’espace A');
+    await e.ecrire(CHAMP, 'Brouillon de l’espace A');
+    e.quitter();
+    pont.emettre('workspace.changed', null);
+    pont.emettre('workspace.changed', { id: 'e2', directory: '/e2', name: 'E2' });
+    const autre = await ouvrir(montrer());
+    expect(tours(autre)).toBe(0);
+    expect(autre.champ(CHAMP).props.value).toBe('');
+    lente.rendre(echec('cancelled'));
+    await autre.calme();
+    expect(tours(autre)).toBe(0);
+    expect(autre.champ(CHAMP).props.value).toBe('');
+    expect(autre.boutons('Envoyer')).toHaveLength(1);
+  });
+
+  it('réponse effacée : la conversation qui la montre est fermée, aussi après un retour à l’écran', async () => {
+    const e = await ouvrir(montrer());
+    service.gardees = [gardee('g1', { runId: 'r1', assistant }), gardee('g2', { assistant })];
+    await poser(e, 'Question secrète');
+    expect(tours(e)).toBe(1);
+    // Une autre réponse, absente de la conversation : la conversation reste.
+    await e.clic('Effacer cette réponse', e.avec('data-kept-answer', 'g2')[0]!);
+    await e.clic('Confirmer l’effacement');
+    expect(tours(e)).toBe(1);
+    await e.clic('Effacer cette réponse', e.avec('data-kept-answer', 'g1')[0]!);
+    expect(e.texte(e.avec('data-kept-answer', 'g1')[0]!)).toContain('conversation affichée');
+    await e.clic('Confirmer l’effacement');
+    expect(tours(e)).toBe(0);
+    e.quitter();
+    const retour = await ouvrir(montrer());
+    expect(retour.texte()).not.toContain('Question secrète');
+  });
+
+  it('question de plus de 4 000 signes : rien n’est coupé, le compte est dit, rien ne part (Ctrl + Entrée compris)', async () => {
+    const e = await ouvrir(montrer());
+    const longue = `${'a'.repeat(4_950)} QUESTION : que répondre ?`;
+    expect(e.champ(CHAMP).props.maxLength).toBeUndefined();
+    await e.ecrire(CHAMP, longue);
+    expect(e.champ(CHAMP).props.value).toBe(longue);
+    const dit = e.texte().replace(/\s/g, ' ');
+    expect(dit).toContain(`${longue.length.toLocaleString('fr-FR').replace(/\s/g, ' ')} signes sur 4 000`);
+    expect(e.bouton('Envoyer').props.disabled).toBe(true);
+    await e.touche(CHAMP, 'Enter', { ctrlKey: true });
+    expect(pont.de('providers.askPreview')).toHaveLength(0);
+    await e.ecrire(CHAMP, 'a'.repeat(4_000));
+    expect(e.texte()).not.toContain('signes sur');
+    await e.touche(CHAMP, 'Enter', { ctrlKey: true });
+    expect(pont.de('providers.askPreview')).toHaveLength(1);
+  });
+
+  it('échec ou arrêt : la question revient dans le champ, sans écraser ce qui a été tapé entre-temps', async () => {
+    const e = await ouvrir(montrer());
+    service.repond = () => echec('server');
+    await poser(e, 'Une longue question');
+    expect(e.avec('data-answer-failed')).toHaveLength(1);
+    expect(e.champ(CHAMP).props.value).toBe('Une longue question');
+
+    const lente = plusTard<AskResult>();
+    service.repond = () => lente.promesse;
+    await e.clic('Envoyer');
+    expect(e.champ(CHAMP).props.value).toBe('');
+    await e.ecrire(CHAMP, 'Autre chose');
+    lente.rendre(echec('cancelled'));
+    await e.calme();
+    expect(e.champ(CHAMP).props.value).toBe('Autre chose');
+
+    // Refus avant l'envoi : l'échange disparaît, donc rien de ce qui était écrit ne doit se perdre.
+    const refusee = plusTard<AskResult>();
+    service.repond = () => refusee.promesse;
+    await e.clic('Envoyer');
+    await e.ecrire(CHAMP, 'Tapé pendant l’attente');
+    refusee.refuser(Object.assign(new Error('Le réglage a changé.'), { code: 'CONFLICT' }));
+    await e.calme();
+    expect(e.champ(CHAMP).props.value).toContain('Autre chose');
+    expect(e.champ(CHAMP).props.value).toContain('Tapé pendant l’attente');
+    expect(e.texte()).toContain('Le réglage a changé.');
+  });
+});
+
+describe('propre à la conversation d’un projet', () => {
+  it('réponse gardée reprise : ses changements proposés sont relus et restent à valider', async () => {
+    service.propositions = [proposition('pr1', 'Action proposée alpha'), proposition('pr2', 'Autre proposition')];
+    service.gardees = [gardee('g1', { proposalIds: ['pr1', 'pr-disparue'] })];
+    const e = await ouvrir(projet());
+    await e.clic('Reprendre la conversation');
+    const bloc = e.avec('data-turn-proposals');
+    expect(bloc).toHaveLength(1);
+    expect(e.texte(bloc[0]!)).toContain('Action proposée alpha');
+    expect(e.texte(bloc[0]!)).not.toContain('Autre proposition');
+    // Rien de la proposition disparue ; l'aperçu revient à la question suivante.
+    await e.ecrire(CHAMP, 'Et après ?');
+    await e.clic('Envoyer');
+    expect(apercuMontre(e)).toBe(true);
+  });
+
+  it('chaque projet a sa conversation', async () => {
+    const e = await ouvrir(projet('p1'));
+    await poser(e, 'Question du projet 1');
+    e.quitter();
+    const autre = await ouvrir(projet('p2'));
+    expect(tours(autre)).toBe(0);
+    autre.quitter();
+    expect(tours(await ouvrir(projet('p1')))).toBe(1);
+  });
+
+  it('textes de l’écran : « statut », comme sur la fiche', async () => {
+    const e = await ouvrir(projet());
+    expect(e.texte()).toContain('changer un statut ou une échéance');
+    expect(`${e.texte()} ${STARTERS.map((s) => s.question).join(' ')}`).not.toMatch(/\bétats?\b/);
+  });
+});
+
+describe('propre à « Tous mes projets »', () => {
+  it('question venue de la recherche : reprise en entier, même au-delà de 4 000 signes, et rien ne part seul', async () => {
+    const longue = 'b'.repeat(4_500);
+    requestAssistantQuestion(longue);
+    const e = await ouvrir(tous());
+    expect(e.champ(CHAMP).props.value).toBe(longue);
+    expect(e.bouton('Envoyer').props.disabled).toBe(true);
+    requestAssistantQuestion(`${longue}c`);
+    await e.calme();
+    expect(e.champ(CHAMP).props.value).toBe(`${longue}c`);
+    expect(pont.de('providers.askPreview')).toHaveLength(0);
+  });
+});
