@@ -177,3 +177,15 @@ describe('champ de formulaire et libellés', () => {
     expect(moduleCardLabel('module-inconnu')).toBe('Encart d’un module');
   });
 });
+
+describe('parcours-6 — une suite de gestes rapides ne s’entasse pas dans une notification', () => {
+  const avis = (id: number, title: string, at: number): Toast => ({ id, tone: 'success', title, at });
+  it('la même phrase n’est jamais répétée', () => {
+    const shown = [avis(1, 'Enregistré', 0), avis(2, 'Caché', 100), avis(3, 'Créé', 200), avis(4, 'Caché', 300)].reduce(addToast, [] as Toast[]);
+    expect(shown).toMatchObject([{ title: 'Enregistré', lines: ['Caché', 'Créé'] }]);
+  });
+  it('la seconde part de la première annonce', () => {
+    const shown = [avis(1, 'Enregistré', 0), avis(2, 'Caché', 900), avis(3, 'Créé', 1500)].reduce(addToast, [] as Toast[]);
+    expect(shown.map((t) => t.title)).toEqual(['Créé']);
+  });
+});

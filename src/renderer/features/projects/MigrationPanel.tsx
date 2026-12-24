@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react';
 import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, MigrationStop, Project } from '../../../core/contracts/entities';
 import { diffMethods } from '../../../core/domain/method-diff';
 import { CHANGES, changeLines, limitNote, summaryLine } from '../../../core/studio/diff';
-import { stopWords } from '../../../core/studio/method-projects';
+import { brokenTemplates, stopWords } from '../../../core/studio/method-projects';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { displayValue } from '../../../core/domain/fields';
@@ -194,7 +194,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible. Après un
   // changement de méthode, les modèles de l'ancienne méthode ne servent plus à ce projet (limite, demande STU-5 b à SD).
   const documents = useQuery(
-    () => (switching ? Promise.resolve([]) : call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion })),
+    () => (switching ? Promise.resolve([]) : call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion }).then(brokenTemplates)),
     [project.methodKey, toVersion, switching],
     exceptProjectContent,
   );

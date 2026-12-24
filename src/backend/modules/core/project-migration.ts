@@ -8,12 +8,12 @@ import { handedBackRefusalText } from '../../../core/domain/relay-text';
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindKind, LeftBehindRecord, MigrationRecord, MigrationStop, Project } from '../../../core/contracts/entities';
 import { diffRecords } from '../../../core/domain/diff';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { STOPPED_FLOWS_SERVICE, type StoppedFlows } from '../../../core/domain/flows';
 import { findType } from '../../../core/domain/method-model';
 import { BOARD_TYPES_GONE, boardsStoppedBy } from '../../../core/domain/project-boards';
-import { absentPersons, keptPersons, settleMigratedPersons } from './person-names';
-import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
+import { absentPersons, arrivingPersons, keptPersons, settleMigratedPersons } from './person-names';
+import { migrateFieldValues, migrateState, movedRoles, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
 import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
 import type { MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
@@ -216,6 +216,21 @@ export class ProjectMigrationService {
     return [...flows.map((f) => ({ kind: 'flow' as const, ...f })), ...boards.map((b) => ({ kind: 'board' as const, name: b.name, why: BOARD_TYPES_GONE }))];
   }
 
+  /** Personnes que le passage inscrira : un texte qui devient « Personne » ou « Plusieurs personnes » (D-613). */
+  private newPeople(project: Project, items: readonly Item[], from: MethodDefinition, to: MethodDefinition): string[] {
+    const moved = (a: readonly FieldDef[], b: readonly FieldDef[], values: FieldValues, title: string) => ({ from: a, to: b, values: migrateFieldValues([...a], [...b], values, title).values });
+    const names = arrivingPersons(this.s, [
+      ...items.flatMap((i) => {
+        const [a, b] = [findType(from, i.typeKey), findType(to, i.typeKey)];
+        return a && b ? [moved(a.fields, b.fields, i.fields, i.title)] : [];
+      }),
+      moved(from.projectFields, to.projectFields, project.fields, project.name),
+    ]);
+    if (names.length === 0) return [];
+    const shown = names.slice(0, 5).map((n) => `« ${n} »`).join(', ');
+    return [`${plural(names.length, 'personne entrera', 'personnes entreront')} dans la liste des personnes : ${shown}${names.length > 5 ? '…' : '.'}`];
+  }
+
   plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string, resolutions?: Record<string, LeftBehindDecision>): CheckedMigrationPlan {
     const project = this.s.projects.get(projectId);
     const key = this.targetKey(project, toKey, toVersion);
@@ -227,19 +242,24 @@ export class ProjectMigrationService {
       throw new PosError('VALIDATION', `${what} est archivée : elle ne peut pas être la cible d’un changement de version.`);
     }
     const from = this.s.projects.methodOf(project);
+    const items = this.allItems(projectId);
     const plan = planMethodMigration({
       projectId,
       from,
       to: target.definition,
       projectName: project.name,
       projectFields: project.fields,
-      items: this.allItems(projectId),
+      items,
       mappings,
       currentPhase: project.currentPhase,
       phaseStates: this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ? ORDER BY position', projectId).map((r) => ({ key: r.phase_key, status: r.status })),
       leftBehind: this.leftBehindItems(project, key, toVersion, resolutions),
     });
-    plan.impacts = this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion));
+    plan.impacts = [
+      ...this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion)),
+      ...movedRoles(from, target.definition, items),
+      ...this.newPeople(project, items, from, target.definition),
+    ];
     plan.stops = this.stopsOf(projectId, from, target.definition);
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
@@ -425,11 +445,17 @@ export class ProjectMigrationService {
 
   /**
    * Annulable tant que rien n'a été fait dans le projet depuis la migration. Un ancien refus d'accès inscrit à l'historique
-   * (`access_denial`) n'est pas un geste : il ne compte pas. Un ancien changement de droits ou de propriétaire compte (CH-207).
+   * (`access_denial`) n'est pas un geste : il ne compte pas. Un ancien changement de droits ou de propriétaire compte (CH-207). Un passage
+   * suivant déjà annulé ne compte pas non plus : le projet est revenu où il était.
    */
   private revertible(row: MigrationRow): boolean {
     if (row.reverted_at) return false;
-    const later = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial' AND ${liveEvent(this.s.db, 'events')}`, row.project_id, row.event_seq);
+    const later = this.s.db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ? AND entity_kind <> 'access_denial' AND ${liveEvent(this.s.db, 'events')}
+        AND NOT EXISTS (SELECT 1 FROM project_migrations m WHERE m.id = events.correlation_id AND m.project_id = events.project_id AND m.reverted_at IS NOT NULL)`,
+      row.project_id,
+      row.event_seq,
+    );
     return Number(later?.n ?? 0) === 0;
   }
 

@@ -18,7 +18,7 @@ import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
 import { isPersonField, NAME_SEPARATOR, namesIn } from '../domain/fields';
 import { normalizeName, sameName } from '../domain/workcal-resolve';
-import { closeNames, type PeopleDirectory } from './index';
+import { closeNames, isDistinctPair, type PeopleDirectory } from './index';
 
 const uniqueNames = (names: readonly string[]): string[] => names.filter((n, i) => names.findIndex((x) => sameName(x, n)) === i);
 
@@ -32,13 +32,14 @@ export type PersonValuesPlan = { ok: true; values: FieldValues; register: string
 /**
  * Règle les champs « personne » de `after` (valeurs normalisées à écrire) par rapport à `before` (valeurs enregistrées ; `{}` à la
  * création). `lenient` : lecture d'un fichier de projet — un nom voisin n'est pas refusé, il devient une fiche.
+ * `near: 'take'` (changement de version, D-613) : il prend le nom de la fiche voisine, s'il n'y en a qu'une et qu'elle n'est pas dite distincte.
  */
 export function settlePersonValues(
   defs: readonly FieldDef[],
   before: FieldValues,
   after: FieldValues,
   dir: PeopleDirectory,
-  opts: { lenient?: boolean } = {},
+  opts: { lenient?: boolean; near?: 'take' } = {},
 ): PersonValuesPlan {
   const values: FieldValues = { ...after };
   const register: string[] = [];
@@ -48,8 +49,9 @@ export function settlePersonValues(
     const named = dir.people.find((p) => sameName(p.name, raw)) ?? dir.people.find((p) => p.aliases.some((a) => sameName(a, raw)));
     if (named) return normalizeName(named.name);
     const name = normalizeName(raw);
+    const near = opts.lenient && !opts.near ? [] : [...dir.people, ...register.map((n) => ({ name: n }))].filter((p) => !sameName(p.name, name) && closeNames(p.name, name) === 'writing');
+    if (opts.near && near.length === 1 && !isDistinctPair(dir, near[0]!.name, name)) return normalizeName(near[0]!.name);
     if (!opts.lenient) {
-      const near = [...dir.people, ...register.map((n) => ({ name: n }))].filter((p) => !sameName(p.name, name) && closeNames(p.name, name) === 'writing');
       if (near.length > 0) {
         issues.push({
           path: `fields.${def.key}`,
@@ -87,7 +89,7 @@ export function settlePersonValues(
 
 /** Pourquoi un nom n'entre pas dans une liste de personnes (D-613) : un fichier la relirait comme plusieurs personnes. */
 export function separatorRefusal(name: string): string {
-  return `le nom « ${name} » contient une virgule, un point-virgule ou une barre. Dans une liste de personnes, ces signes séparent deux noms.`;
+  return `le nom « ${name} » contient une virgule, un point-virgule ou une barre ( | ou / entre deux espaces ). Dans une liste de personnes, ces signes séparent deux noms.`;
 }
 
 /** Vrai si une liste de personnes de `values` cite ce nom. */

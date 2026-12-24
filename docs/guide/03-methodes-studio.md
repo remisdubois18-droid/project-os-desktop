@@ -454,8 +454,8 @@ est compté).
 L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
 libres** : **il ne montre
 pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (l’écran dit « n’est pas essayée ici »), les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
-simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages, alors que dans un vrai
-projet les colonnes sont libres et ne changent jamais le statut). Les raisons de refus d’un passage
+simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages ; dans un vrai
+projet, déplacer une carte change son statut, sauf si le projet choisit des colonnes libres). Les raisons de refus d’un passage
 sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 

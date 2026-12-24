@@ -138,6 +138,22 @@ export function strandedPhases(to: MethodDefinition, states: PhaseStateInput[] |
   return before.filter((p) => statusOf(p.key) !== 'passed').map((p) => ({ key: p.key, label: p.label }));
 }
 
+/** Rôles « personne suivie » et « échéance » qui changent de champ : ce que les listes, les rappels et la recherche liront après le passage. */
+export function movedRoles(from: MethodDefinition, to: MethodDefinition, items: readonly Item[]): string[] {
+  return to.objectTypes.flatMap((b) => {
+    const a = findType(from, b.key);
+    const live = items.filter((i) => i.typeKey === b.key && !i.deletedAt);
+    if (!a || live.length === 0) return [];
+    return ([['assignee', 'la personne suivie'], ['due', 'l’échéance suivie']] as const).flatMap(([role, words]) => {
+      const [old, next] = [a.roles?.[role], b.roles?.[role]];
+      const field = b.fields.find((f) => f.key === next);
+      if (!old || !next || old === next || !field) return [];
+      const empty = live.filter((i) => !isEmpty(i.fields[old]) && isEmpty(i.fields[next])).length;
+      return [`« ${b.label} » : ${words} devient « ${field.label} »${empty > 0 ? `, à remplir dans ${plural(empty, 'élément', 'éléments')}` : ''}.`];
+    });
+  });
+}
+
 export function planMethodMigration(input: {
   projectId: string;
   from: MethodDefinition;

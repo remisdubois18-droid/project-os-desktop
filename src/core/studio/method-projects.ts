@@ -28,6 +28,9 @@ export function methodUses<P extends ProjectRef>(projects: readonly P[], key: st
     .sort((a, b) => Number(b.newer !== null) - Number(a.newer !== null) || a.project.name.localeCompare(b.project.name, 'fr'));
 }
 
+/** Modèles à revoir : le service rend aussi ceux dont tout tient, que la publication compte. */
+export const brokenTemplates = <T extends { issues: readonly unknown[] }>(impact: readonly T[]): T[] => impact.filter((t) => t.issues.length > 0);
+
 /** Ce qu'il faut examiner dans le projet avant de changer de version ; vide : le projet peut passer avec les autres. */
 export function moveObstacles(plan: MigrationPlan): string[] {
   const left = plan.leftBehind?.length ?? 0;
