@@ -19,7 +19,6 @@ import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { useQuery } from '../../api/hooks';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { sameName } from '../../../core/domain/workcal-resolve';
 import { SaveSearch, SearchShelf, type SearchToRun } from './SavedSearches';
 import { SearchCriteriaBar } from './SearchCriteria';
 import { useSavedSearches } from './saved-searches';
@@ -51,7 +50,7 @@ import {
   gesturesCountText,
   resultCountText,
 } from './search-messages';
-import { groupedHits, hasChoices, hasUnsavedDraft, requestOpening, useSearch } from './use-search';
+import { groupedHits, hasChoices, hasUnsavedDraft, requestOpening, searchedNames, useSearch } from './use-search';
 import type { SavedSearch } from '../../../core/domain/saved-searches';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { SEARCH_SORTS, type SearchSort } from '../../../core/domain/search-rank';
@@ -82,10 +81,7 @@ async function readTypes(): Promise<string[]> {
 
 export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** Rubriques de l'application présentes (S8). */ entries?: readonly { key: string; label: string }[] }) {
   const people = usePeople() ?? [];
-  const { state, controller } = useSearch(undefined, (who) => {
-    const person = who === 'me' ? people.find((p) => p.self) : (people.find((p) => sameName(p.name, who.name)) ?? { name: who.name });
-    return person ? [person.name, ...(person.aliases ?? [])] : null;
-  });
+  const { state, controller } = useSearch(undefined, (who) => searchedNames(people, who));
   const saved = useSavedSearches();
   const toast = useToast();
   const projects = useQuery(() => call('projects.list', {}), [], projectsChanged);

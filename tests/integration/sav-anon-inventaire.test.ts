@@ -436,7 +436,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     project_id: ID,
     view_key: technique('clé de la vue de la méthode'),
     name: libre('nom de l’affichage, saisi par une personne'),
-    config: libre('JSON de l’affichage : le filtre gardé peut citer des responsables et un texte cherché'),
     is_default: ETAT,
     created_at: DATE,
     updated_at: DATE,
@@ -622,7 +621,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     decided_on: DATE,
     decision: libre('texte de la décision, saisi'),
     rationale: libre('motifs, saisis'),
-    inputs: libre('données d’entrée figées (JSON : noms de projets, de programmes, de directions, de critères, personnes de la simulation de charge) : noms connus et adresses remplacés ; un nom inconnu de l’espace reste'),
     created_at: DATE,
   },
   portfolio_arbitration_projects: { arbitration_id: ID, project_id: ID, position: technique('rang du projet dans l’arbitrage'), note: libre('effet sur le projet, saisi') },
@@ -968,6 +966,20 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
       flows: { spec: ['only[].name', 'then[].name'] },
+      automation_buttons: { steps: ['steps[].name'] },
+      board_views: { config: ['filter.people[]'] },
+      portfolio_arbitrations: {
+        inputs: [
+          'workload.result.resource',
+          'workload.result.persons[].resource',
+          'workload.result.options[].projects[].moves[].resourceBefore',
+          'workload.result.options[].projects[].moves[].resourceAfter',
+          'workload.result.options[].writes[].fields.*',
+          'workload.result.options[].writes[].before.*',
+          'workload.result.options[].writes[].parts.before[].resource',
+          'workload.result.options[].writes[].parts.after[].resource',
+        ],
+      },
       ui_preferences: { data: ['searches[].person.name'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);

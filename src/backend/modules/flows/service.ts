@@ -20,7 +20,7 @@ import { newId } from '../../../core/domain/ids';
 import { findType, roleField } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, writesSomething } from '../../../core/domain/project-writable';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
 import { localDay } from '../../../core/reminders/personal';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -514,10 +514,10 @@ export class FlowPersonNames implements PersonNameHolder {
     return this.citing(name).filter(({ row }) => row.removed_at === null).length;
   }
 
-  replace(from: string, to: string, correlationId: string): number {
+  replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     for (const { row, spec } of this.citing(from)) {
-      if (this.s.handedBack(row.project_id)) continue; // copie rendue : elle garde le nom de l'époque
+      if (this.s.handedBack(row.project_id) || within?.(row.project_id) === false) continue; // copie rendue : elle garde le nom de l'époque
       const next = JSON.stringify(withNames(spec, (name) => (sameName(name, from) ? to : name)));
       if (next === row.spec) continue;
       this.s.projects.assertLentConfirmed({ id: row.project_id });

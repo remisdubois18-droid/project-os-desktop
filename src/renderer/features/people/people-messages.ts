@@ -32,6 +32,8 @@ export const proposalText = (p: MergeProposal): string => `« ${p.names[0]} » e
 export interface MergeContext {
   keepListed: boolean;
   absorbListed: boolean;
+  /** Autres écritures de la personne absorbée (anciens noms, fusions) : elles la suivent. */
+  follow?: readonly string[];
 }
 
 /**
@@ -42,11 +44,11 @@ const mergeTimesText = (keep: string, absorb: string): string =>
   `Les temps passés saisis pour « ${absorb} » suivront « ${keep} », sauf dans les projets clôturés ou archivés : ils y resteront comptés sans nom, comme ceux d’une personne retirée de la liste. Défaire la fusion ne les rend pas.`;
 
 /**
- * Phrase de la fenêtre de confirmation : **tout** ce que la fusion fait (une seule écriture déplacée ; la personne gardée inscrite si
+ * Phrase de la fenêtre de confirmation : **tout** ce que la fusion fait (l'écriture déplacée, et celles qui la suivent ; la personne gardée inscrite si
  * elle ne l'était pas ; la personne absorbée qui quitte la liste), ce qu'elle ne fait pas, et ce que la défaire rend.
  */
 export const mergeConfirmText = (keep: string, absorb: string, ctx: MergeContext = { keepListed: true, absorbListed: false }): string =>
-  `Seule l’écriture « ${absorb} » est déplacée : elle deviendra une autre écriture de « ${keep} ».${ctx.keepListed ? '' : ` « ${keep} » sera inscrite dans la liste des personnes.`}${ctx.absorbListed ? ` « ${absorb} » quittera la liste des personnes.` : ''} ${ctx.absorbListed ? `Les champs « personne » des projets qui citent « ${absorb} » prendront le nom « ${keep} ». ` : ''}Ce qui est encore noté sous « ${absorb} » sera compté avec « ${keep} » dans la charge du projet et la charge partagée, et les jours de travail notés sous « ${absorb} » vaudront pour « ${keep} » si cette personne n’en a pas sous son nom. Vous pourrez défaire cette fusion dans la liste des personnes : « ${absorb} » redeviendra un nom à part${ctx.absorbListed ? ', hors liste : défaire la fusion ne la réinscrit pas' : ''}.${ctx.absorbListed ? ` ${mergeTimesText(keep, absorb)}` : ''}`;
+  `${ctx.follow?.length ? `« ${absorb} » deviendra une autre écriture de « ${keep} ». Ses autres écritures la suivront : ${ctx.follow.map((n) => `« ${n} »`).join(', ')}.` : `Seule l’écriture « ${absorb} » est déplacée : elle deviendra une autre écriture de « ${keep} ».`}${ctx.keepListed ? '' : ` « ${keep} » sera inscrite dans la liste des personnes.`}${ctx.absorbListed ? ` « ${absorb} » quittera la liste des personnes.` : ''} ${ctx.absorbListed ? `Les champs « personne » des projets qui citent « ${absorb} » prendront le nom « ${keep} ». ` : ''}Ce qui est encore noté sous « ${absorb} » sera compté avec « ${keep} » dans la charge du projet et la charge partagée, et les jours de travail notés sous « ${absorb} » vaudront pour « ${keep} » si cette personne n’en a pas sous son nom. Vous pourrez défaire cette fusion dans la liste des personnes : « ${absorb} » redeviendra un nom à part${ctx.absorbListed ? ', hors liste : défaire la fusion ne la réinscrit pas' : ''}.${ctx.absorbListed ? ` ${mergeTimesText(keep, absorb)}` : ''}`;
 
 export const mergedToast = (keep: string, absorb: string): string => `« ${absorb} » est maintenant comptée avec « ${keep} »`;
 export const unmergedToast = (name: string, alias: string): string => `« ${alias} » n’est plus comptée avec « ${name} »`;

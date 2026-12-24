@@ -94,6 +94,11 @@ export function separatorRefusal(name: string): string {
   return `le nom « ${name} » contient une virgule, un point-virgule ou une barre (| ou /). Dans une liste de personnes, ces signes séparent deux noms.`;
 }
 
+/** Refus d'un renommage : la personne figure dans une liste de personnes, et le nouveau nom s'y lirait comme deux noms. */
+export function listedRenameRefusal(from: string, to: string): string {
+  return `« ${from} » figure dans une liste de personnes : ${separatorRefusal(to)} Choisissez un nom sans ces signes.`;
+}
+
 /** Vrai si une liste de personnes de `values` cite ce nom. */
 export function listsPerson(defs: readonly FieldDef[], values: FieldValues, name: string): boolean {
   return defs.some((d) => d.type === 'people' && namesIn(values[d.key]).some((n) => sameName(n, name)));
