@@ -21,6 +21,7 @@ import { addDays, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { plural } from '../../../core/domain/text';
 import { PEOPLE_FICHES_PORT, type PeopleFichesPort } from '../../../core/people/port';
+import { NO_TEAM_PLACES, TEAM_PLACES_SERVICE, type TeamPlacesOf } from '../../../core/team/places';
 import { TRASH_PORT, type TrashPort } from '../../../core/trash/port';
 import { checksumOf } from '../../util/hash';
 import { liveEvent } from '../../workspace/aside-events';
@@ -58,7 +59,7 @@ interface ProjectRow {
   files: number;
 }
 
-type Reviewed = RetentionProject & { notice: RetentionNotice | null; lent: boolean };
+type Reviewed = RetentionProject & { notice: RetentionNotice | null; lent: boolean; shared: 'shared' | 'no_access' | null };
 
 // `lent` : prêté, donné, ou tenu pour quelqu'un d'autre ; un projet reçu définitivement est à la personne et compte comme les siens.
 const projectsSql = (db: Db): string => `
@@ -104,11 +105,17 @@ export class RetentionService {
     return this.s.db.get<RuleRow>('SELECT * FROM retention_rule WHERE id = 1') ?? null;
   }
 
+  /** Partagé, et ouvert ou non à la personne de cet ordinateur ; `null` : à elle seule. */
+  private sharing(projectId: string): 'shared' | 'no_access' | null {
+    const places = this.s.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, () => NO_TEAM_PLACES)(projectId);
+    return places && (places.open.some((d) => d.deviceId === places.here) ? 'shared' : 'no_access');
+  }
+
   /** Les projets clôturés ou archivés (et un projet rouvert encore gelé, que rien ne rend « à échéance ») sous une règle de `n` années (`null` : aucune), avec leur annonce telle qu'elle est notée. */
   private projects(n: number | null): Reviewed[] {
     const today = this.s.today();
     return this.s.db.all<ProjectRow>(projectsSql(this.s.db)).map((r) => {
-      const c = { closedOn: r.closed_at === null ? null : toIsoDate(new Date(r.closed_at)), lent: r.lent === 1 || this.s.handedBack(r.id) !== null, held: r.hold_reason !== null };
+      const c = { closedOn: r.closed_at === null ? null : toIsoDate(new Date(r.closed_at)), lent: r.lent === 1 || this.s.handedBack(r.id) !== null, shared: this.sharing(r.id), held: r.hold_reason !== null };
       const notice = r.announced_on === null ? null : { closedOn: r.notice_closed_on!, announcedOn: r.announced_on, eraseOn: r.erase_on!, remindedOn: r.reminded_on };
       return {
         id: r.id,
@@ -117,6 +124,7 @@ export class RetentionService {
         trashed: r.deleted_at !== null,
         closedOn: c.closedOn,
         lent: c.lent,
+        shared: c.shared,
         dueOn: n === null || c.closedOn === null ? null : dueOn(c.closedOn, n),
         due: n !== null && isDue(c, n, today),
         block: blockOf(c),
@@ -131,7 +139,7 @@ export class RetentionService {
     });
   }
 
-  private view({ notice: _n, lent: _l, ...p }: Reviewed): RetentionProject {
+  private view({ notice: _n, lent: _l, shared: _s, ...p }: Reviewed): RetentionProject {
     return p;
   }
 
@@ -342,7 +350,7 @@ export class RetentionService {
     const today = s.today();
     const projects = this.projects(rule.years);
     const changed = projects.flatMap((p) => {
-      const next = nextNotice({ closedOn: p.closedOn, lent: p.lent, held: p.hold !== null }, rule.years, p.notice, today);
+      const next = nextNotice({ closedOn: p.closedOn, lent: p.lent, shared: p.shared, held: p.hold !== null }, rule.years, p.notice, today);
       return next === p.notice ? [] : [{ p, next }];
     });
     // Annonces de projets qui ne sont plus clôturés (rouverts) : le compte s'arrête.
@@ -430,6 +438,8 @@ export class RetentionService {
       const rule = this.rule();
       if (rule === null) throw new PosError('VALIDATION', 'Aucune durée de conservation n’est réglée : rien n’a été effacé.');
       const p = this.projects(rule.years).find((x) => x.id === projectId);
+      if (p?.shared === 'no_access') throw new PosError('VALIDATION', 'Vous n’avez plus accès à ce projet partagé : votre copie ne peut pas être effacée ici. Rien n’a été effacé.');
+      if (p?.shared) throw new PosError('VALIDATION', 'Ce projet est partagé avec votre équipe : l’effacer ici l’effacerait chez tout le monde. Arrêtez d’abord le partage. Rien n’a été effacé.');
       if (!p?.due) throw new PosError('VALIDATION', 'Ce projet n’est pas arrivé à échéance, ou il est gelé, prêté ou rouvert : rien n’a été effacé.');
       if (p.name.trim() !== confirmName.trim()) throw new PosError('VALIDATION', 'Le nom saisi n’est pas celui du projet : rien n’a été effacé.');
       return [p];

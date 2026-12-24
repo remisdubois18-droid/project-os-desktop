@@ -41,6 +41,8 @@ describe('textes du Planning', () => {
     expect(m.announceScale('week')).toBe('Échelle du temps : par semaine.');
     expect(m.announceGroup('label')).toBe('Regroupé par étiquette.');
     expect(m.announceGroup('none')).toBe('Aucun regroupement.');
+    const fields = [{ key: 'field:equipe' as const, label: 'Participants' }];
+    expect([m.announceGroup('field:equipe', fields), m.groupTitle('field:equipe', 'Zoé', 2, fields), m.groupTitle('field:equipe', null, 1, fields)]).toEqual(['Regroupé par participants.', 'Participants : Zoé · 2 éléments', 'Sans participants · 1 élément']);
   });
   it('aucun « (s) », aucun mot interdit, le mot « couloir » n’est jamais écrit à l’écran', () => {
     const screen = [messagesSource, controlsSource, viewSource].join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
