@@ -99,7 +99,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 
 /* ---------- Kanban : cartes aérées, informations en pastilles, gestes au survol ---------- */
 /* --kanban-col-min : largeur plancher d'une colonne ouverte, lue aussi par les pistes posées en ligne quand une colonne est repliée (KanbanView). */
-.kanban { --kanban-col-min: 204px; gap: 14px; grid-auto-columns: minmax(min(var(--kanban-col-min), 100%), 1fr); }
+.kanban { --kanban-col-min: 224px; gap: 14px; grid-auto-columns: minmax(min(var(--kanban-col-min), 100%), 1fr); }
 .kanban-col { background: var(--column-bg); border-radius: var(--radius-lg); padding: 12px; }
 .kanban-col.drop-target { background: var(--primary-soft); }
 .kanban-col-header { align-items: center; font-size: var(--size-body); }
@@ -133,7 +133,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban-card-step, .kanban-card-meta > .prio-normale, .kanban-card-meta > .prio-basse { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* « Étiquettes » et « Archiver » : deux icônes en haut à droite, au survol ou quand le clavier est sur la carte ; toujours là sans souris. */
 .kanban-card-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--card-border); }
-.kanban-card-actions .btn { min-width: 28px; min-height: 28px; padding: 4px; border-color: transparent; box-shadow: none; background: transparent; color: var(--text-2); }
+.kanban-card-actions .btn { min-width: 24px; min-height: 28px; padding: 4px 3px; border-color: transparent; box-shadow: none; background: transparent; color: var(--text-2); }
 .kanban-card-actions .btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 @media (hover: hover) { .kanban-card:not(:hover, :focus-within) > .kanban-card-actions { opacity: 0; } }
 .kanban-card.choosing > .kanban-card-actions { display: none; }
