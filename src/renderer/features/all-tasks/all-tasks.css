@@ -16,4 +16,40 @@
 .all-tasks-group .kanban-col { min-height: 96px; }
 .all-tasks-waiting { min-height: 140px; }
 .all-tasks-choices { display: grid; justify-items: start; gap: 8px; }
+/* Planning commun (D-616) : la frise prend la hauteur qui reste et défile seule ; les dates et le titre du projet ouvert restent en vue.
+   Fenêtre basse ou grand zoom : c'est la page qui défile, comme pour le Planning d'un projet. */
+.all-tasks-timeline { overflow: auto; }
+@media (min-height: 640px) {
+  .all-tasks:has(.all-tasks-timeline) { display: flex; flex-direction: column; height: 100%; }
+  .all-tasks:has(.all-tasks-timeline) > * { flex: none; }
+  .all-tasks > .view:has(.all-tasks-timeline) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 380px; }
+  .all-tasks-timeline { min-height: 0; scroll-padding-top: 100px; }
+}
+.all-tasks-timeline > .timeline-grid { min-width: 100%; }
+.all-tasks-timeline .timeline-header { z-index: 3; }
+/* Le mois en cours reste écrit à gauche quand son début est passé. */
+.all-tasks-timeline .timeline-month { overflow: clip; }
+.all-tasks-timeline .timeline-month > span { position: sticky; left: 324px; }
+.all-tasks-timeline .timeline-bar { scroll-margin-left: 332px; }
+.all-tasks-project.is-open { position: sticky; top: 45px; z-index: 2; }
+.all-tasks-project.is-open, .all-tasks-project.is-open > .timeline-label-col { background: var(--surface-2); }
+.all-tasks-project > h2 { margin: 0; padding: 0; font-size: var(--size-body); }
+.all-tasks-project-track { position: relative; flex: none; align-self: stretch; }
+.all-tasks-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 5px 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+button.all-tasks-fold { cursor: pointer; }
+button.all-tasks-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.all-tasks-fold > span { display: grid; gap: 1px; min-width: 0; }
+.all-tasks-fold > span:first-child { padding-left: 22px; }
+.all-tasks-project-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.all-tasks-project-name > .project-code { flex: none; max-width: 45%; }
+.all-tasks-project-name > :last-child { overflow: hidden; text-overflow: ellipsis; }
+.all-tasks-project-count { color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.all-tasks-period { position: absolute; top: 50%; height: 4px; margin-top: -2px; min-width: 6px; border-radius: 2px; background: var(--border-strong); }
+.all-tasks-rows { margin: 0; padding: 0; list-style: none; }
+.all-tasks-more > span { position: sticky; left: 10px; z-index: 1; }
+.all-tasks-note { margin: 10px 0 0; }
+.all-tasks-display { position: relative; }
+.all-tasks-display-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: grid; justify-items: start; gap: 8px; width: max-content; max-width: calc(100vw - 48px); padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop); }
+.all-tasks-display-panel > p { margin: 0; }
+@media (forced-colors: active) { .all-tasks-period { background: CanvasText; } }
 }

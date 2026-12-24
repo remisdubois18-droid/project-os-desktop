@@ -25,6 +25,8 @@ export const MANY_LABELS_NOTE = 'Un élément qui porte plusieurs étiquettes ap
 
 const COLUMNS_REASONS: Record<ColumnsUnavailable, string> = {
   none: 'Possible avec un tableau Kanban ; ce projet n’en a pas.',
+  added: 'Les tableaux ajoutés à ce projet ne servent pas à regrouper.',
+  partial: 'Le tableau Kanban de ce projet ne montre pas tous les types d’éléments de cette vue.',
   several: 'Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.',
   mixed: 'Les éléments de cette vue n’ont pas un tableau commun.',
 };
