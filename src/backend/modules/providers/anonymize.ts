@@ -10,6 +10,7 @@ import { directoryOf, personResolver, type PeopleDirectory } from '../../../core
 import { maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, type KnownData, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
+import { isPersonField, namesIn } from '../../../core/domain/fields';
 
 /** Appel imbriqué par le dispatcher. */
 export type AnonymizeCall = (method: string, params: unknown) => Promise<unknown>;
@@ -70,7 +71,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     const detail = await optional(() => call('projects.get', { id: pid }) as Promise<ProjectDetail>);
     if (detail) {
       const method = detail.method.definition;
-      for (const f of method.projectFields) if (f.type === 'person') add(detail.project.fields[f.key]);
+      for (const f of method.projectFields) if (isPersonField(f)) for (const n of namesIn(detail.project.fields[f.key])) add(n);
       for (const type of method.objectTypes) {
         // Tous les éléments du projet, pas seulement ceux qui partent : un nom écrit ailleurs doit aussi être reconnu.
         const items: Item[] = session.items.list({ projectId: pid, typeKeys: [type.key] });

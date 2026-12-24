@@ -20,6 +20,7 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   enum: 'Liste (un choix)',
   multienum: 'Liste (plusieurs choix)',
   person: 'Personne',
+  people: 'Plusieurs personnes',
   reference: 'Référence à un élément',
   url: 'Lien (URL)',
 };

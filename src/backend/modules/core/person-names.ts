@@ -19,6 +19,8 @@ import { sameName } from '../../../core/domain/workcal-resolve';
 import { closeNames } from '../../../core/people';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
+import { listsPerson, separatorRefusal } from '../../../core/people/fields';
 
 function registryOf(s: WorkspaceSession): PeopleRegistry {
   return s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY);
@@ -26,10 +28,26 @@ function registryOf(s: WorkspaceSession): PeopleRegistry {
 
 /** Valeurs à écrire, champs « personne » réglés ; nouvelles fiches inscrites. Doit être appelée dans la transaction de l'écriture. */
 export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[], before: FieldValues, after: FieldValues): FieldValues {
-  if (!defs.some((d) => d.type === 'person')) return after;
+  if (!defs.some(isPersonField)) return after;
   const registry = registryOf(s);
   const plan = settlePersonValues(defs, before, after, registry.directory());
   if (!plan.ok) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', plan.issues);
+  if (plan.register.length) registry.register(plan.register);
+  return plan.values;
+}
+
+/**
+ * Changement de version (D-613) : les noms d'un champ de texte devenu « personne » ou « plusieurs personnes » entrent dans la liste des
+ * personnes. Un autre genre de champ ne porte pas de nom : une date ne devient jamais une personne.
+ * Un nom voisin devient une fiche au lieu d'arrêter le changement ; la fusion la propose ensuite.
+ */
+export function settleMigratedPersons(s: WorkspaceSession, from: readonly FieldDef[], to: readonly FieldDef[], values: FieldValues): FieldValues {
+  const texts = new Set(from.filter((d) => d.type === 'text' || d.type === 'longtext').map((d) => d.key));
+  const defs = to.filter((d) => isPersonField(d) && texts.has(d.key));
+  if (!defs.length) return values;
+  const registry = registryOf(s);
+  const plan = settlePersonValues(defs, {}, values, registry.directory(), { lenient: true });
+  if (!plan.ok) return values;
   if (plan.register.length) registry.register(plan.register);
   return plan.values;
 }
@@ -107,6 +125,11 @@ export class PersonNames implements PersonNamesPort {
       const touched = items.filter(({ row, defs }) => replacePersonValues(defs, parseJson<FieldValues>(row.fields, {}), from, to) !== null);
       // Projet donné à un autre poste (F3B) : la réécriture demande la même confirmation que toute écriture.
       if (next || touched.length) this.s.projects.assertLentConfirmed({ id: project.id });
+      // D-613 : une liste de personnes ne reçoit jamais un nom qu'un fichier relirait comme deux personnes.
+      if (NAME_SEPARATOR.test(to) && (listsPerson(projectDefs, current, from) || items.some(({ row, defs }) => listsPerson(defs, parseJson<FieldValues>(row.fields, {}), from)))) {
+        const message = `« ${from} » figure dans une liste de personnes : ${separatorRefusal(to)} Choisissez un nom sans ces signes.`;
+        throw new PosError('VALIDATION', message, [{ path: 'name', message }]);
+      }
       if (next) {
         this.s.db.run('UPDATE projects SET fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', JSON.stringify(next), now, who, project.id);
         this.s.record({ projectId: project.id, entityKind: 'project', entityId: project.id, action: 'updated', changes: diffRecords(current, next, 'fields.'), correlationId });
