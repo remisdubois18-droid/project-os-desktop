@@ -65,7 +65,7 @@ export async function startSimulatedGoogle(): Promise<SimulatedGoogle> {
   const etag = () => `"rev-${++revision}"`;
 
   const send = (res: ServerResponse, status: number, body: Json | Buffer | null, headers: Record<string, string> = {}) => {
-    res.writeHead(status, { ...(body && !Buffer.isBuffer(body) ? { 'content-type': 'application/json' } : {}), ...headers });
+    res.writeHead(status, { 'content-type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json', 'x-content-type-options': 'nosniff', ...headers });
     res.end(body === null ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
   const apiError = (res: ServerResponse, status: number, reason: string, message = reason) => send(res, status, { error: { code: status, message, errors: [{ domain: 'global', reason, message }] } });
@@ -154,7 +154,7 @@ export async function startSimulatedGoogle(): Promise<SimulatedGoogle> {
   const shown = (f: SimulatedDriveFile): Json => ({ id: f.id, name: f.name, mimeType: f.mimeType, parents: f.parents, trashed: !!f.trashed, modifiedTime: '2026-12-20T10:00:00.000Z', webViewLink: `https://drive.google.com/file/d/${f.id}/view`, ...(f.driveId ? { driveId: f.driveId } : {}), ...(f.content && !f.mimeType.startsWith('application/vnd.google-apps') ? { size: String(f.content.length) } : {}), capabilities: { canAddChildren: !f.readOnly } });
 
   const drive = (res: ServerResponse, parts: string[], q: URLSearchParams, scope: string) => {
-    const all = scope.split(' ').includes('https://www.googleapis.com/auth/drive');
+    const all = scope.split(' ').some((x) => x === 'https://www.googleapis.com/auth/drive');
     if (parts[0] === 'about') return send(res, 200, { user: { displayName: 'Camille Essai' } });
     if (parts[0] === 'drives') {
       if (!all) return apiError(res, 403, 'insufficientPermissions');
