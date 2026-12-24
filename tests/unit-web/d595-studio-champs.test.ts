@@ -3,8 +3,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { FieldDef } from '../../src/core/contracts/method';
-import { conditionList, conditionOf, DependentListEditor, fieldRuleParts, FieldWhenEditors, PresentationEditor } from '../../src/renderer/features/studio/FieldRulesEditor';
-import { describeEffect, effectOf, effectsFor, TransitionFieldsEditor } from '../../src/renderer/features/studio/TransitionFieldsEditor';
+import { conditionList, conditionOf, DependentListEditor, FieldWhenEditors, PresentationEditor } from '../../src/renderer/features/studio/FieldRulesEditor';
+import { describeEffect, fieldRuleParts } from '../../src/core/studio/method-words';
+import { effectOf, effectsFor, TransitionFieldsEditor } from '../../src/renderer/features/studio/TransitionFieldsEditor';
 import { CHAMPS_INCIDENT as F, FLUX_INCIDENT } from '../fixtures/champs-sous-condition';
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));

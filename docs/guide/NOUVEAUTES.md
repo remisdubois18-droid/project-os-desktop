@@ -655,6 +655,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,
   comme la date du jour ou la personne qui le fait.
+- Méthodes : une recherche au-dessus des cartes. « Partir d’un projet » fait une méthode d’un projet qui a bien marché, avec ses
+  éléments. Sur la page d’une méthode, « Projets » dit qui la suit et fait passer plusieurs projets à la nouvelle version.
+  « Fiche à imprimer… » écrit toute la méthode en PDF ou en Excel.
 
 ## 0.9.0
 

@@ -11,4 +11,12 @@
 .studio-effect { flex-wrap: wrap; }
 .studio-effect .field-input, .studio-effect input[type='text'], .studio-effect input[type='number'] { max-width: 240px; }
 .studio-option-retired input:not([type='checkbox']) { text-decoration: line-through; }
+
+/* Catalogue des méthodes (D-598) : recherche, passage groupé, méthode tirée d'un projet. */
+.studio-gallery-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.studio-gallery-search input { width: min(320px, 100%); }
+.studio-move-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.studio-move-list > li { border-top: 1px solid var(--border); padding-top: 10px; }
+.studio-move-list > li > div { margin-left: 24px; overflow-wrap: anywhere; }
+.studio-from-types { display: grid; gap: 4px; }
 }
