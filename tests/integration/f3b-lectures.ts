@@ -63,6 +63,10 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.m365Folder',
   'connectors.m365Plans',
   // D-587 : lectures Google et dossiers WebDAV, rien n'est écrit.
+  'connectors.agendaConnections',
+  'connectors.agendaCalendars',
+  'connectors.agendaAnalyse',
+  'connectors.agendaRuns',
   'connectors.googleAccounts',
   'connectors.googleCalendars',
   'connectors.storageAccounts',

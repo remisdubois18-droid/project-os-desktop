@@ -3,7 +3,7 @@
  * boucle locale. Aucun compte réel. Vérifie : découverte, analyse sans écriture, échange dans les deux sens, conflit,
  * suppression signalée, événement privé, coupures, modification concurrente, secret au coffre seulement, une trace.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -188,6 +188,22 @@ describe('CalDAV', () => {
     expect(run.lines).toMatchObject([{ outcome: 'changed' }]);
     expect(dav.eventOf(nameOf(x.id))).toContain('SUMMARY:Autre personne');
     expect((await analyse(c)).rows[0]!.changes[0]!.direction).toBe('conflict');
+  });
+
+  it('projet prêté : l’analyse se lit, l’application demande l’accord, puis passe', async () => {
+    await meeting();
+    const c = await connect();
+    const shared = join(env.root, 'partage');
+    mkdirSync(shared);
+    await app.call('documents.setFolder', { folderPath: shared });
+    await app.call('projectfile.give', { projectId, plain: true, to: 'Marie', until: '2026-11-14' } as never);
+    const a = await analyse(c);
+    expect(a.problem).toBeNull();
+    const refusal = await apply(a).then(() => null, (e: { code: string; details: { reason: string; token: string } }) => e);
+    expect(refusal).toMatchObject({ code: 'FORBIDDEN', details: { reason: 'lent_confirmation_required' } });
+    expect(writes()).toEqual([]);
+    await app.call('projectfile.confirmLentWrite', { projectId, token: refusal!.details.token });
+    expect((await apply(a)).counts).toMatchObject({ done: 1, failed: 0 });
   });
 
   it('relié sous un autre profil : ni lu ni écrit, et le mot de passe ne se remplace pas ; se détache', async () => {
