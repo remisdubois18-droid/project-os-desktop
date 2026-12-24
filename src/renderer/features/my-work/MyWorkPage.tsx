@@ -184,8 +184,11 @@ export function todayHasContent(encarts: readonly string[], w: MyWork, loaded: M
 /** `handed` : quelque chose a été confié par un collègue ; hors d'une équipe, l'encart n'est pas proposé (D-540). */
 function Customizer({ home, handed, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; handed: boolean; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
   // Même ordre que l'écran (`orderedEncarts`), chaque encart une fois.
-  const ordered = orderedEncarts(home).filter((e, i, all) => all.findIndex((x) => x.key === e.key) === i && (handed || e.key !== MY_WORK_HANDED));
-  const [list, setList] = useState(ordered);
+  const all = orderedEncarts(home).filter((e, i, every) => every.findIndex((x) => x.key === e.key) === i);
+  const [list, setList] = useState(all.filter((e) => handed || e.key !== MY_WORK_HANDED));
+  // L'encart pas proposé garde sa place et son masquage.
+  const unseen = all.findIndex((e) => !list.some((x) => x.key === e.key));
+  const saved = unseen < 0 ? list : list.toSpliced(unseen, 0, all[unseen]!);
   const move = (i: number, d: number) => {
     const next = [...list];
     const [x] = next.splice(i, 1);
@@ -213,7 +216,7 @@ function Customizer({ home, handed, onSave, onReset, onClose, canSave, reason }:
         ))}
       </ul>
       <div className="my-work-customize-actions">
-        <Button data-shortcut="save" variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: encartsToSave(home, list) })}>
+        <Button data-shortcut="save" variant="primary" disabled={!canSave} onClick={() => onSave({ ...home, encarts: encartsToSave(home, saved) })}>
           Enregistrer la disposition
         </Button>
         <Button disabled={!canSave} onClick={onReset}>

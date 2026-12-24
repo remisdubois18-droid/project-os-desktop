@@ -1,25 +1,46 @@
 /** Qui est là (D-540) : dans la fiche d'un élément, dans la fiche d'un projet, et le réglage de la page « Équipe ». */
+import { useEffect, useRef, useState } from 'react';
 import type { ItemFieldMarksContext } from '../types';
 import { call } from '../../api/client';
 import { Avatar } from '../../components/Avatar';
 import { ErrorBanner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { byPerson, keepPresence, useOpenSheet, usePresence } from './presence-store';
-import { HIDDEN_NOTE, PRESENCE_LABEL, sheetLines, withPresent } from './team-texts';
+import { HIDDEN_NOTE, PRESENCE_LABEL, sheetLines, withPresent, type SheetLine } from './team-texts';
 
 /** « Bo modifie cette fiche en ce moment. » Rien quand personne d'autre ne l'a ouverte. */
 export function ItemPresence({ ctx: { projectId, item, dirty = false } }: { ctx: ItemFieldMarksContext }) {
   useOpenSheet(projectId, item.id, dirty);
   const lines = sheetLines(byPerson(usePresence().present), item.id);
   return (
-    <div role="status" data-testid="item-presence" className={lines.length > 0 ? 'item-presence' : undefined}>
-      {lines.map((l) => (
-        <p key={l.key} className={l.editing ? 'is-editing' : undefined}>
-          <Avatar name={l.name} />
-          {l.text}
-        </p>
-      ))}
-    </div>
+    <>
+      <Announced key={item.id} lines={lines} />
+      <div data-testid="item-presence" className={lines.length > 0 ? 'item-presence' : undefined}>
+        {lines.map((l) => (
+          <p key={l.key} className={l.editing ? 'is-editing' : undefined}>
+            <Avatar name={l.name} />
+            {l.text}
+          </p>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Dit à voix haute une seule fois que quelqu'un a ouvert la fiche, puis qu'il la modifie : les allers-retours ne sont pas relus. */
+function Announced({ lines }: { lines: readonly SheetLine[] }) {
+  const said = useRef(new Set<string>());
+  const [text, setText] = useState('');
+  useEffect(() => {
+    const fresh = lines.filter((l) => !said.current.has(l.text));
+    if (fresh.length === 0) return;
+    for (const l of fresh) said.current.add(l.text);
+    setText(fresh.map((l) => l.text).join(' '));
+  }, [lines]);
+  return (
+    <p className="sr-only" role="status">
+      {text}
+    </p>
   );
 }
 

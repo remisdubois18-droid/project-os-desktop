@@ -246,6 +246,19 @@ describe('signes passagers (D-540)', () => {
     expect(await lus(b)).toEqual({ [b.deviceId]: 'b' });
   });
 
+  it('un signe tenu à cet instant n’est pas un retrait : le dernier lu vaut encore', async () => {
+    const [a, b] = [e.poste(), e.poste()];
+    await a.transport.pulse(Buffer.from('un'), jamais);
+    expect(await lus(b)).toEqual({ [a.deviceId]: 'un' });
+    // Illisible à cet instant : un dossier à la place du fichier rend la même réponse qu'un fichier tenu.
+    const fiche = join(e.partage, TEAM_DIR, a.deviceId, PULSE_FILE);
+    rmSync(fiche);
+    mkdirSync(fiche);
+    expect(await lus(b)).toEqual({ [a.deviceId]: 'un' });
+    rmSync(fiche, { recursive: true });
+    expect(await lus(b)).toEqual({});
+  });
+
   it('trop gros : refusé à l’écriture, ignoré à la lecture ; abîmé ou d’un autre ordinateur : ignoré, sans cacher les autres', async () => {
     const [a, b, c] = [e.poste(), e.poste(), e.poste()];
     await expect(a.transport.pulse(Buffer.alloc(TEAM_LIMITS.pulseBytes + 1), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });

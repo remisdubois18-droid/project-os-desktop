@@ -11,7 +11,7 @@ const EVERY_MS = 10_000;
 const ALONE_EVERY_MS = 60_000;
 /** Sans un geste pendant ce temps, la personne n'est plus tenue pour présente. */
 export const AWAY_MS = 10 * 60_000;
-/** Une fiche s'enregistre d'elle-même : on la dit encore « en modification » un moment après la dernière frappe. */
+/** Une fiche s'enregistre d'elle-même : on la dit encore « en modification » un moment après. */
 export const EDITING_MS = 60_000;
 
 export const NOBODY: TeamPresenceView = { team: false, shown: true, present: [], ownMarks: [] };
@@ -19,6 +19,9 @@ export const NOBODY: TeamPresenceView = { team: false, shown: true, present: [],
 interface OpenSheet {
   projectId: string;
   itemId: string;
+  /** Des changements ne sont pas encore enregistrés. */
+  dirty: boolean;
+  /** Fin des derniers changements. */
   editedAt: number;
 }
 
@@ -40,7 +43,7 @@ export function keepPresence(next: TeamPresenceView): void {
 
 const openedNow = (now: number) => {
   const top = [...sheets.values()].at(-1);
-  return top ? { projectId: top.projectId, itemId: top.itemId, editing: now - top.editedAt < EDITING_MS } : null;
+  return top ? { projectId: top.projectId, itemId: top.itemId, editing: top.dirty || now - top.editedAt < EDITING_MS } : null;
 };
 
 function beat(): void {
@@ -97,7 +100,7 @@ export function useOpenSheet(projectId: string, itemId: string, dirty: boolean):
   const key = useRef(Symbol('fiche'));
   useEffect(() => {
     const at = key.current;
-    sheets.set(at, { projectId, itemId, editedAt: 0 });
+    sheets.set(at, { projectId, itemId, dirty: false, editedAt: 0 });
     soon();
     return () => {
       sheets.delete(at);
@@ -108,8 +111,12 @@ export function useOpenSheet(projectId: string, itemId: string, dirty: boolean):
     const sheet = sheets.get(key.current);
     if (!sheet || !dirty) return;
     const first = Date.now() - sheet.editedAt >= EDITING_MS;
-    sheet.editedAt = Date.now();
+    sheet.dirty = true;
     if (first) soon();
+    return () => {
+      sheet.dirty = false;
+      sheet.editedAt = Date.now();
+    };
   }, [dirty, projectId, itemId]);
 }
 

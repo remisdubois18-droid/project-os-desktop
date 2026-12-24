@@ -35,6 +35,8 @@ export const PRESENCE_TIMES = {
   driftMs: 10 * 60_000,
   /** Avant la fermeture de l'Espace de travail, le temps de retirer son signe. */
   leaveMs: 2_000,
+  /** Ensuite, l'écran qui se ferme n'est plus écouté pendant ce temps : son dernier battement ne redépose rien. */
+  leftMs: 15_000,
 };
 const MOST_OPENED = 20;
 const SCREEN = 'screen';
@@ -71,11 +73,12 @@ export class TeamPresence {
   /** Identité d'ici quand ces signes ont été lus : une autre équipe repart de rien. */
   private heardIn = '';
   /** Dernier signe déposé et pas retiré. */
-  private said: { text: string; at: number } | null = null;
+  private said: { text: string; at: number; sentAt: number } | null = null;
   private lastAt = 0;
   private timer: { at: number; handle: NodeJS.Timeout } | null = null;
   private turn: Promise<void> | null = null;
   private restUntil = 0;
+  private leftUntil = 0;
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -98,6 +101,7 @@ export class TeamPresence {
 
   /** L'écran, à intervalle régulier et à chaque fiche ouverte ou fermée. */
   screen(active: boolean, opened: { projectId: string; itemId: string; editing: boolean } | null): void {
+    if (Date.now() < this.leftUntil) return;
     this.screenAt = active ? Date.now() : 0;
     const before = this.sources.get(SCREEN)?.find((o) => o.projectId === opened?.projectId && o.itemId === opened.itemId);
     this.setOpened(SCREEN, active && opened ? [{ ...opened, kind: 'item', since: before?.since ?? new Date().toISOString() }] : []);
@@ -106,6 +110,7 @@ export class TeamPresence {
 
   /** Remplace ce que `source` a ouvert. Ne lève pas et n'attend rien ; sans effet hors d'une équipe ou pour un projet non partagé. */
   setOpened(source: string, opened: readonly Opened[]): void {
+    if (Date.now() < this.leftUntil) return;
     const list = opened.slice(0, MOST_OPENED).map((o) => ({ ...o }));
     if (JSON.stringify(list) === JSON.stringify(this.sources.get(source) ?? [])) return;
     if (list.length === 0) this.sources.delete(source);
@@ -121,6 +126,7 @@ export class TeamPresence {
 
   /** Avant la fermeture ou le verrouillage : les autres n'ont pas à attendre deux minutes. */
   async leave(): Promise<void> {
+    this.leftUntil = Date.now() + PRESENCE_TIMES.leftMs;
     this.sources.clear();
     this.screenAt = 0;
     if (this.said === null && this.turn === null) return;
@@ -187,8 +193,7 @@ export class TeamPresence {
       try {
         if (!this.wanted) await this.withdraw();
         else {
-          await this.say();
-          await this.look();
+          await Promise.all([this.say(), this.look()]);
         }
       } catch (e) {
         if (!this.s.isClosed) console.error('[team] présence', e);
@@ -197,7 +202,7 @@ export class TeamPresence {
       this.restUntil = Date.now() + Math.min(3 * (Date.now() - start), PRESENCE_TIMES.beatMs);
       // Une fiche ouverte pendant ce tour n'attend pas le suivant.
       if (this.wanted) this.plan(text === this.openedText() ? PRESENCE_TIMES.lookMs : PRESENCE_TIMES.soonMs);
-      else if (this.said !== null) this.plan(PRESENCE_TIMES.soonMs);
+      else if (this.said !== null) this.plan(PRESENCE_TIMES.lookMs);
     });
     return this.turn;
   }
@@ -229,13 +234,13 @@ export class TeamPresence {
     const { teamId, deviceId } = self.identity;
     const bytes = closePulse({ teamId, deviceId, at }, self.identity.signing, boxes);
     // Retenu avant l'envoi : une réponse perdue n'empêche pas de le retirer.
-    this.said = { text, at: Date.now() };
+    this.said = { text, at: Date.now(), sentAt: Date.now() };
     const sent = await this.exchange.beside(async (transport, signal, who) => {
       if (who.deviceId !== deviceId || who.teamId !== teamId) return false;
       await transport.pulse(bytes, signal);
       return true;
     });
-    if (sent !== true && this.said !== null) this.said = { text: '', at: 0 };
+    if (sent !== true && this.said !== null) this.said = { ...this.said, text: '', at: 0 };
   }
 
   /** Une case pour l'équipe, puis une par projet où quelque chose est ouvert. Aucune clé d'équipe employable : rien à dire. */
@@ -259,9 +264,15 @@ export class TeamPresence {
   }
 
   private async withdraw(): Promise<void> {
-    if (this.said === null) return;
+    const { said } = this;
+    if (said === null) return;
     this.said = null;
-    await this.exchange.beside((transport, signal) => transport.pulse(null, signal));
+    const gone = await this.exchange.beside(async (transport, signal) => {
+      await transport.pulse(null, signal);
+      return true;
+    });
+    // Pas retiré : à refaire au tour suivant, tant que les autres peuvent encore le montrer.
+    if (gone !== true && Date.now() - said.sentAt < PRESENCE_TIMES.freshMs) this.said ??= { ...said, text: '', at: 0 };
   }
 
   private async look(): Promise<void> {

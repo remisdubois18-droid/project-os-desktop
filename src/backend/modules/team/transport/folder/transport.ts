@@ -121,9 +121,14 @@ export class FolderTransport implements TeamTransport {
     return this.call(signal, async () => {
       if (bytes !== null && bytes.length > TEAM_LIMITS.pulseBytes) throw new PosError('VALIDATION', 'Ce signe est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
       this.beats += 1;
-      await this.alone(() => this.writeSheet(pulseText(this.o.teamId, this.o.deviceId, bytes, this.beats), 'pulse', signal));
+      const write = () => this.writeSheet(pulseText(this.o.teamId, this.o.deviceId, bytes, this.beats), 'pulse', signal);
+      // Une file à part : un gros dépôt n'arrête pas les signes, et un signe lent n'arrête pas les dépôts. Aucun autre geste n'écrit ce fichier.
+      const run = this.lastPulse.then(write, write);
+      this.lastPulse = run.catch(() => undefined);
+      await run;
     });
   }
+  private lastPulse: Promise<unknown> = Promise.resolve();
   private beats = Math.floor(Math.random() * 61);
 
   pulses(signal: AbortSignal): Promise<TeamPulse[]> {
@@ -133,8 +138,10 @@ export class FolderTransport implements TeamTransport {
       const before = new Map(this.pulses_);
       this.pulses_.clear();
       for (const { deviceId, stamp, at, text } of sheets) {
-        const bytes = text === null ? (before.get(deviceId)?.bytes ?? null) : parsePulse(text, this.o.teamId, deviceId);
-        if (stamp !== null) this.pulses_.set(deviceId, { stamp, at, bytes });
+        const last = before.get(deviceId);
+        if (stamp !== null) this.pulses_.set(deviceId, { stamp, at, bytes: text === null ? (last?.bytes ?? null) : parsePulse(text, this.o.teamId, deviceId) });
+        // Tenu à cet instant : pas un retrait. Le dernier signe lu vaut encore, et vieillit.
+        else if (last !== undefined) this.pulses_.set(deviceId, last);
       }
       return [...this.pulses_].flatMap(([deviceId, { at, bytes }]) => (bytes === null ? [] : [{ deviceId, at: new Date(at).toISOString(), bytes }]));
     });
