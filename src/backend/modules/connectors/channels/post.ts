@@ -41,7 +41,9 @@ export async function postToChannel(tool: ChannelTool, url: string, body: string
   const name = CHANNEL_TOOL_LABELS[tool];
   let res;
   try {
-    res = await boundedFetch(fetch, { method: 'POST', url, headers: { 'content-type': 'application/json; charset=utf-8', accept: 'application/json, text/plain' }, body }, LIMITS);
+    // Une liaison par message : gardée ouverte, elle peut être fermée par le service juste avant l'envoi suivant, qui aurait alors une issue inconnue.
+    const headers = { 'content-type': 'application/json; charset=utf-8', accept: 'application/json, text/plain', connection: 'close' };
+    res = await boundedFetch(fetch, { method: 'POST', url, headers, body }, LIMITS);
   } catch (e) {
     const code = e instanceof TransportError ? e.code : null;
     if (code !== null && NEVER_LEFT.test(code)) return { outcome: 'failed', error: `${name} n’a pas pu être joint (${code}). Rien n’a été envoyé.` };
