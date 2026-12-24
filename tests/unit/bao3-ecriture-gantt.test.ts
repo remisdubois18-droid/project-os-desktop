@@ -54,6 +54,13 @@ describe('écrire les dates puis annuler', () => {
     const f = fake({ fields: {}, rev: 1, fail: 'Élément modifié entre-temps.' });
     expect(await writeDates(f.call, { id: 'a', rev: 1 }, { debut: '2031-10-14' }, { debut: null })).toEqual({ ok: false, why: 'Élément modifié entre-temps.' });
   });
+
+  it('valeur refusée : la raison nomme le champ, pas « Certaines valeurs sont invalides »', async () => {
+    const call = (async () => {
+      throw Object.assign(new Error('Certaines valeurs sont invalides.'), { issues: [{ path: 'fields.zone', message: 'Le champ « Zone » est obligatoire.' }] });
+    }) as unknown as GanttCall;
+    expect(await writeDates(call, { id: 'a', rev: 1 }, { debut: '2031-10-14' }, { debut: null })).toEqual({ ok: false, why: 'Le champ « Zone » est obligatoire.' });
+  });
 });
 
 describe('liens fin → début', () => {

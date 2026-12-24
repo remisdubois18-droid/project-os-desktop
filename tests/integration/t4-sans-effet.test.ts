@@ -161,6 +161,9 @@ const READERS = [
   // T11a : un bouton archive et restaure des cartes (`board.archiveCards`, `board.restoreCards`) par les méthodes existantes, après aperçu ; jamais un calcul du projet.
   'src/renderer/features/projects/views/automation-run.ts',
   'src/renderer/features/projects/views/automation-undo.ts',
+  // D-605 : annuler un déplacement laisse de côté les cartes et les colonnes archivées depuis ; jamais un calcul du projet.
+  'src/renderer/features/projects/views/group-undo.ts',
+  'src/renderer/features/projects/views/move-undo.ts',
   // T11b/T11c : l'avance range l'occurrence (`board.archiveCards`) et l'ouverture lit l'archive pour l'annulation ; jamais un calcul du projet.
   'src/renderer/features/projects/views/automation-due.ts',
   'src/renderer/features/projects/views/use-due-repeat.ts',

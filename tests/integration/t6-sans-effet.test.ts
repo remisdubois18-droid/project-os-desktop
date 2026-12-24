@@ -86,7 +86,7 @@ async function arrange(app: BackendApp, projectId: string, action: ArrangeAction
   // Même règle que l'écran (`KanbanView`, `unplacedIds`) : en mode « Oui » (D-321 : sans réponse), seules les cartes sans colonne-statut
   // visible ni rangement valable vont à la colonne des cartes nouvelles.
   const raw = new Map(s.placements.map((p) => [p.itemId, p.columnId]));
-  const layout = s.statusColumns && followsStatusOf(s.statusChoice) ? { follows: true, statusColumns: s.statusColumns, visibleIds: known, knownIds: known } : null;
+  const layout = s.statusColumns && followsStatusOf(s.statusChoice) ? { follows: true, statusColumns: s.statusColumns, archivedStatusColumns: [], visibleIds: known, knownIds: known } : null;
   const unplaced = (await app.call('items.list', { projectId }))
     .filter((i) => (layout ? needsIntake({ ...layout, raw: raw.get(i.id), state: i.state }) : !known.has(raw.get(i.id) ?? '')))
     .map((i) => i.id)

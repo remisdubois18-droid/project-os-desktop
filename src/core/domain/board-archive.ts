@@ -63,7 +63,7 @@ export const cardRestoredSummary = (ref: string): string => `${ref} restaurée s
 
 /* ------------------------------------------------------------------------------------------------ Colonnes (T4b) */
 
-/** Une colonne archivée : sa ligne dans `board_archived_columns` et les cartes qui y sont rangées (calculées à la lecture, jamais stockées). */
+/** Une colonne archivée : sa ligne dans `board_archived_columns` et les cartes masquées avec elle (calculées à la lecture, jamais stockées). */
 export interface ArchivedColumn {
   columnId: string;
   archivedAt: string;
@@ -71,12 +71,16 @@ export interface ArchivedColumn {
   cardIds: readonly string[];
 }
 
-/** Identifiants des cartes masquées : archivées une à une, ou rangées dans une colonne archivée. Une seule définition pour toutes les vues. */
+/** Identifiants des cartes masquées : archivées une à une, ou masquées avec leur colonne archivée. Une seule définition pour toutes les vues. */
 export function hiddenIds(cards: readonly Pick<ArchivedCard, 'itemId'>[], columns: readonly Pick<ArchivedColumn, 'cardIds'>[]): Set<string> {
   const out = hiddenCardIds(cards);
   for (const c of columns) for (const id of c.cardIds) out.add(id);
   return out;
 }
+
+/** Cartes masquées d'un projet, par la règle des tableaux : inscrit par le module `boards`, lu par la recherche. */
+export const HIDDEN_CARDS_SERVICE = 'boards.hiddenCards';
+export type HiddenCards = (projectId: string) => ReadonlySet<string>;
 
 /** Colonnes non archivées (ordre conservé). */
 export function visibleColumns<T extends { id: string }>(columns: readonly T[], archived: ReadonlySet<string>): T[] {

@@ -6,6 +6,7 @@ import { cardHasDoneBox, doneAnnouncement } from '../../../core/domain/board-don
 import { addDays } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { call, toApiError } from '../../api/client';
+import { refusalText } from '../../api/refusal';
 import { formatDayOf } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
@@ -52,7 +53,7 @@ export function ItemCheck({ projectId, def, itemId, checkable, name, checked, on
         if (!box.isConnected && document.activeElement === document.body) near?.focus();
       }, 900);
     } catch (e) {
-      toast.error('Rien n’a changé', [toApiError(e).message]);
+      toast.error('Rien n’a changé', [refusalText(toApiError(e))]);
     }
   };
   return (
@@ -86,7 +87,7 @@ function DefinedRowMenu({ row, def, today }: { row: MyWorkRow; def: MethodDefini
   const gestures = useTaskGestures(row.p.project.id, def);
   const toast = useToast();
   const [asking, setAsking] = useState(false);
-  const run = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]));
+  const run = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [refusalText(toApiError(e))]));
   const to = (day: string) => run(() => postpone(gestures, [row], day));
   return (
     <span className="my-work-row-menu">
@@ -130,7 +131,7 @@ function PostponeButton({ rows, def, today }: { rows: readonly MyWorkRow[]; def:
           subject={`La nouvelle échéance vaut pour les ${rows.length} éléments en retard. Vous pourrez annuler.`}
           from={today}
           confirm="Reporter"
-          onPick={(day) => void postpone(gestures, rows, day).catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]))}
+          onPick={(day) => void postpone(gestures, rows, day).catch((e: unknown) => toast.error('Rien n’a changé', [refusalText(toApiError(e))]))}
           onClose={() => setAsking(false)}
         />
       )}

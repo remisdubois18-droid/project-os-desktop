@@ -73,7 +73,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   fiche. Les cases à cocher se cochent sur la carte. Une carte peut porter une couleur ou une de ses images.
 - Kanban, colonnes : une couleur, une consigne écrite sous le nom et un nombre minimum de cartes.
 - Kanban, annuler un déplacement : « Annuler » s’affiche après chaque carte déplacée, et Ctrl + Z fait pareil. La carte
-  retrouve sa colonne, sa place, son statut et son responsable.
+  retrouve sa colonne, sa place, son statut et son responsable. Plusieurs cartes déplacées ou un tri s’annulent aussi.
+- Kanban, règles automatiques : quand les cartes du tableau ont des statuts, la fenêtre dit que ces règles n’agissent pas et
+  ouvre les automatismes du projet.
 - Kanban, plusieurs tableaux : « Tableaux du projet… », dans le menu du tableau, en ajoute un avec ses colonnes et ses
   cartes. Une carte peut être dans deux tableaux et reste la même.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.

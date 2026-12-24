@@ -53,7 +53,7 @@ describe('fenêtre « Archiver toutes les cartes »', () => {
 
 describe('fenêtre « Déplacer toutes les cartes »', () => {
   const dests = [{ id: 'b', label: 'En cours', counted: 2, limit: 4 }, { id: 'c', label: 'Fait', counted: 0 }];
-  const dialog = (over: Record<string, unknown> = {}) => html(createElement(MoveAllDialog, { label: 'À faire', count: 3, counted: 3, destinations: dests, busy: false, onConfirm: () => undefined, onClose: () => undefined, ...over } as never));
+  const dialog = (over: Record<string, unknown> = {}) => html(createElement(MoveAllDialog, { label: 'À faire', count: 3, addedTo: () => 3, keptBy: () => 0, destinations: dests, busy: false, onConfirm: () => undefined, onClose: () => undefined, ...over } as never));
   it('le focus initial est le choix de la colonne d’arrivée ; la colonne de départ n’est jamais proposée ; l’ordre et l’étape sont dits', () => {
     const out = dialog();
     expect(out).toMatch(/<select[^>]*data-autofocus=""/);
@@ -65,9 +65,9 @@ describe('fenêtre « Déplacer toutes les cartes »', () => {
     expect(out).toContain('Déplacer les cartes de « À faire »');
   });
   it('la limite de la colonne d’arrivée est dite dans la fenêtre même, avant toute écriture : atteinte, dépassée, sans limite rien', () => {
-    expect(text(dialog({ counted: 2 }))).toContain('« En cours » atteindra sa limite de 4 cartes.');
+    expect(text(dialog({ addedTo: () => 2 }))).toContain('« En cours » atteindra sa limite de 4 cartes.');
     expect(text(dialog())).toContain('« En cours » dépassera sa limite : 5 cartes sur 4. Les cartes seront déplacées quand même.');
-    expect(dialog({ counted: 1 })).not.toContain('move-all-limit');
+    expect(dialog({ addedTo: () => 1 })).not.toContain('move-all-limit');
     expect(dialog({ destinations: [dests[1]] })).not.toContain('move-all-limit');
   });
   it('sans autre colonne visible, ou plus de 500 cartes : le bouton est inactif et dit sa raison au lecteur d’écran', () => {

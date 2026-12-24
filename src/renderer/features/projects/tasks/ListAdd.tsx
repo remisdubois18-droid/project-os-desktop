@@ -6,6 +6,7 @@ import { initialFieldValues, missingRequired } from '../../../../core/domain/fie
 import { presetFields, type GroupPreset } from '../../../../core/domain/list-display';
 import { undoNotSavedSentence } from '../../../api/atomic';
 import { toApiError, withBatch } from '../../../api/client';
+import { refusalText } from '../../../api/refusal';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button } from '../../../components/ui';
@@ -13,7 +14,7 @@ import type { ProjectContext } from '../../types';
 import { addedOutsideList } from '../views/kanban-filter-messages';
 import { staysInView, viewStartFields } from '../views/use-view-condition';
 import { publishCardCreated } from '../views/rules-events';
-import { NOTHING_ADDED, refusalReasons, titlesPaste, undoAdded } from './add-titles';
+import { NOTHING_ADDED, titlesPaste, undoAdded } from './add-titles';
 import { skippedLine } from './use-task-gestures';
 
 export interface ListAddProps {
@@ -72,7 +73,7 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
       setTitle('');
       input.current?.focus();
     } catch (e) {
-      toast.error(NOTHING_ADDED, [...refusalReasons(toApiError(e))]);
+      toast.error(NOTHING_ADDED, [refusalText(toApiError(e))]);
     } finally {
       running.current = false;
       setBusy(false);

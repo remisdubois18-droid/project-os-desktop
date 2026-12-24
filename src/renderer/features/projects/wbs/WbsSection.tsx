@@ -13,13 +13,14 @@ import { judgeParentMove } from '../../../../core/domain/wbs-tree';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { undoNotSavedSentence } from '../../../api/atomic';
 import { useQuery } from '../../../api/hooks';
+import { refusalText } from '../../../api/refusal';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
 import { createDeletedItemsLoader } from '../deleted-items';
 import { ADD_CHILD, ADD_CHILD_LABEL, ADD_CHILD_TITLE, addedText, CHILDREN_LABEL, CHILDREN_NONE, deleteChildrenText, movedText, PARENT_LABEL, PARENT_NONE, removedText, SECTION_TITLE, UNDO } from './wbs-messages';
 import { ancestorsIn, subtreeHeightIn, wbsIndex } from './wbs-model';
 import { undoParentMove, type ParentMove } from './wbs-undo';
-import { addChildren, NOTHING_ADDED, refusalReasons, titlesPaste, undoAdded } from '../tasks/add-titles';
+import { addChildren, NOTHING_ADDED, titlesPaste, undoAdded } from '../tasks/add-titles';
 import { TaskLine } from '../tasks/TaskLine';
 import { isChecked } from '../tasks/task-gestures';
 import { skippedLine, useTaskGestures } from '../tasks/use-task-gestures';
@@ -232,7 +233,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
       setLive({ text: addedText(added.map((i) => i.ref), item.ref), undo: { added } });
       return true;
     } catch (e) {
-      onRefuse(refusalReasons(toApiError(e)).join(' '));
+      onRefuse(refusalText(toApiError(e)));
       return false;
     } finally {
       setBusy(false);
