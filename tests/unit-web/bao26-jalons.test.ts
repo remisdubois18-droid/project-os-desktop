@@ -65,7 +65,7 @@ const render = (kind: 'timeline' | 'calendar') => {
 const bar = (html: string, ref: string) => new RegExp(`data-item-ref="${ref}"[\\s\\S]*?<button type="button" class="(timeline-bar[^"]*)"[^>]*aria-label="([^"]*)"`).exec(html);
 /** Pastille du calendrier de référence `ref` : son texte. */
 const chip = (html: string, ref: string) => {
-  const found = new RegExp(`<li data-item-ref="${ref}"><button[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1];
+  const found = new RegExp(`<li data-item-ref="${ref}" data-item-id="[^"]*"><button[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1];
   return found === undefined ? undefined : withoutTags(found);
 };
 
@@ -98,7 +98,7 @@ describe('BAO-26 — jalons ponctuels', () => {
     expect(chip(html, 'R-3')).toBe('Jalon R-3 Mise en service');
     expect(chip(html, 'RE-1')).toBe('RE-1 Comité');
     // L'action dure plusieurs jours : une barre, dont le segment porte le nom (D-557).
-    const action = /<li data-item-ref="A-1" class="is-lane-end"><button[^>]*>([\s\S]*?)<\/button>/.exec(html);
+    const action = /<li data-item-ref="A-1" data-item-id="a" class="is-lane-end"><button[^>]*>([\s\S]*?)<\/button>/.exec(html);
     expect(withoutTags(action?.[1] ?? '')).toBe('A-1 Recette depuis le 08/03/2027');
     expect((html.match(/data-milestone="true"/g) ?? []).length).toBe(1);
   });
