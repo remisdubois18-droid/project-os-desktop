@@ -217,7 +217,7 @@ describe('projet : tableau de bord et calendrier', () => {
 
   it('calendrier : l’heure aussi dans la liste du mois et dans la fenêtre du jour', () => {
     const map = new Map(Object.entries(hours));
-    const common = { def: simpleMethod, late: new Set<string>(), blocked: new Map<string, string>(), hours: map };
+    const common = { defOf: () => simpleMethod, late: new Set<string>(), blocked: new Map<string, string>(), hours: map };
     const list = draw(
       createElement(CalendarList, { ...common, days: [{ iso: DEMAIN, mark: undefined, entries: [{ item: items[1]!, start: DEMAIN, end: DEMAIN, person: null }] }], today: TODAY, onOpen: noop }),
     );

@@ -1,17 +1,15 @@
 /** Parties du Calendrier (D-557, UC-16) : suite d'une barre sur plusieurs jours, absences d'un jour, ajout dans une case, liste du mois. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dayLongName } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { DayMark } from '../../../../core/domain/day-marks';
-import { compareMeetings } from '../../../../core/meetings/order';
-import type { MeetingHoursById } from '../../../api/meeting-hours';
-import { MeetingTime } from '../../../components/MeetingTime';
 import { findState, findType, findWorkflow, stateCategory } from '../../../../core/domain/method-model';
+import type { MeetingHoursById } from '../../../api/meeting-hours';
 import { Avatar } from '../../../components/Avatar';
+import { MeetingTime } from '../../../components/MeetingTime';
 import { BlockedTag, OverdueTag } from '../../../components/overdue';
-import { typeColor } from './common';
 import { ADD_FIELD, ADD_TYPE, LIST_EMPTY, absentText } from './calendar-messages';
 
 export interface CalendarEntry {
@@ -21,20 +19,14 @@ export interface CalendarEntry {
   person: string | null;
 }
 
-/** Éléments d'un jour : ceux qui durent la journée d'abord, dans leur ordre, puis les réunions à heures, dans l'ordre commun. */
-export function inDayOrder(date: string, items: readonly Item[], hours: MeetingHoursById): Item[] {
-  const at = (i: Item) => ({ date, hours: hours.get(i.id), ref: i.ref });
-  return [...items].sort((a, b) => (hours.has(a.id) || hours.has(b.id) ? compareMeetings(at(a), at(b)) : 0));
-}
-
 /** Suite d'une barre, les jours d'avant l'échéance : le titre au premier jour et au début de chaque semaine. Le lecteur d'écran lit la période sur la pastille. */
-export function SpanTail({ entry, def, first, titled, onOpen }: { entry: CalendarEntry; def: MethodDefinition; first: boolean; /** Jours que le titre peut couvrir ; 0 : pas de titre dans cette case. */ titled: number; onOpen: () => void }) {
+export function SpanTail({ entry, def, color, before, first, titled, onOpen }: { entry: CalendarEntry; def: MethodDefinition; color?: string | undefined; /** Marque devant le titre (le projet). */ before?: ReactNode; first: boolean; /** Jours que le titre peut couvrir ; 0 : pas de titre dans cette case. */ titled: number; onOpen: () => void }) {
   const { item } = entry;
   const cat = stateCategory(def, item.typeKey, item.state);
   return (
     <li aria-hidden="true" className="calendar-tail-line">
-      <span className={`calendar-tail${first ? ' is-first' : ''}${cat === 'done' || cat === 'cancelled' ? ' is-closed' : ''}`} style={{ borderLeftColor: first ? typeColor(def, item.typeKey) : undefined }} title={`${item.ref} — ${item.title}`} onClick={onOpen}>
-        {titled > 0 ? <span style={{ width: `${titled * 100}%` }}>{item.title}</span> : ' '}
+      <span className={`calendar-tail${first ? ' is-first' : ''}${cat === 'done' || cat === 'cancelled' ? ' is-closed' : ''}`} style={{ borderLeftColor: first ? color : undefined }} title={`${item.ref} — ${item.title}`} onClick={onOpen}>
+        {titled > 0 ? <span style={{ width: `${titled * 100}%` }}>{before}{item.title}</span> : ' '}
       </span>
     </li>
   );
@@ -103,7 +95,7 @@ export function DayAdd({ iso, def, typeKeys, onAdd, onClose }: { iso: string; de
 }
 
 /** Mode « Liste » : les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
-export function CalendarList({ days, def, late, blocked, hours, today, onOpen }: { days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[]; def: MethodDefinition; late: ReadonlySet<string>; blocked: ReadonlyMap<string, string>; hours?: MeetingHoursById; today: string; onOpen: (id: string) => void }) {
+export function CalendarList({ days, defOf, colorOf, before, late, blocked, hours, today, onOpen }: { days: { iso: string; mark: DayMark | undefined; entries: CalendarEntry[] }[]; defOf: (item: Item) => MethodDefinition; colorOf?: (item: Item) => string; before?: (item: Item) => ReactNode; late: ReadonlySet<string>; blocked: ReadonlyMap<string, string>; hours?: MeetingHoursById | undefined; today: string; onOpen: (item: Item) => void }) {
   if (days.length === 0) return <p className="muted">{LIST_EMPTY}</p>;
   return (
     <ol className="calendar-list" data-testid="calendar-list">
@@ -117,15 +109,16 @@ export function CalendarList({ days, def, late, blocked, hours, today, onOpen }:
           </h3>
           <ul>
             {d.entries.map(({ item: i, start, person }) => {
-              const state = findState(findWorkflow(def, i.typeKey), i.state);
+              const state = findState(findWorkflow(defOf(i), i.typeKey), i.state);
               const closed = state?.category === 'done' || state?.category === 'cancelled';
               return (
-                <li key={i.id} data-item-ref={i.ref}>
-                  <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: typeColor(def, i.typeKey) }} onClick={() => onOpen(i.id)}>
+                <li key={i.id} data-item-ref={i.ref} data-item-id={i.id}>
+                  <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: colorOf?.(i) }} onClick={() => onOpen(i)}>
                     <Avatar name={person} />
                     <span className="calendar-list-title">
+                      {before?.(i)}
                       <MeetingTime hours={hours?.get(i.id)} />
-                      {i.title} <span className="ref">{i.ref}</span>
+                      {i.title} <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span>
                     </span>
                     {start < d.iso && <span className="muted">depuis le {formatDateFr(start)}</span>}
                     {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={d.iso} /> : <span className="muted">{state?.label}</span>}

@@ -81,9 +81,11 @@ export interface KanbanCardProps {
   compact?: boolean;
   cover?: CardCover | undefined;
   since?: number | undefined;
+  /** Tableau qui réunit plusieurs projets (D-614) : code du projet, et son nom entier. */
+  project?: { code: string; name: string } | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since }: KanbanCardProps) {
+export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since, project }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
@@ -154,6 +156,11 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
         </p>
       )}
       {show('labels') && <KanbanLabelChips labels={labels} />}
+      {project && (
+        <span className="project-code" title={project.name} aria-hidden="true">
+          {project.code}
+        </span>
+      )}
       <button type="button" className="kanban-card-open" onClick={activate} {...(step ? { 'aria-describedby': stepId } : {})}>
         <span className={show('ref') ? 'ref' : 'ref sr-only'}>{i.ref}</span>{' '}
         <span className="kanban-card-title">{i.title}</span>

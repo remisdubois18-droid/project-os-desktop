@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Membership } from '../../src/backend/modules/team/members/membership';
 import { EXCHANGE_TIMES, lastExchangeAt, teamExchangeOf } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { canonicalJson } from '../../src/core/domain/canonical';
@@ -11,7 +12,7 @@ import { SharedFolders } from '../../src/backend/shared/folders';
 import { openTeamFolder, placeTeamFile, readTeamSheets, writeTeamSheet } from '../../src/backend/shared/team-files';
 import { NO_TICK } from '../../src/backend/shared/tick';
 import { DossierEquipe, jamais, lots } from '../helpers/equipe-dossier';
-import { ana, dossier, equipeAssemblee, type Ordinateur, ordinateur, passage, projetPartage, renomme, soi } from '../helpers/equipe-assemblee';
+import { ana, dossier, env, equipeAssemblee, type Ordinateur, ordinateur, passage, projetPartage, renomme, soi } from '../helpers/equipe-assemblee';
 
 describe('dossier seul', () => {
   let equipe: DossierEquipe;
@@ -296,6 +297,26 @@ describe('équipe assemblée', () => {
       expect(demande?.controlWord).toBeTruthy();
       expect(vue).toMatchObject({ kind: 'joining', controlWord: demande!.controlWord });
     }, { timeout: 15_000, interval: 100 });
+  }, 60_000);
+
+  it('création d’équipe arrêtée en route : le même dossier, montré de nouveau, est libre pour la reprendre', async () => {
+    const bo = await ordinateur('Bo');
+    const neuf = join(env.root, 'autre-partage');
+    mkdirSync(neuf);
+    const montre = (o: Ordinateur, folderPath: string) => o.call('team.checkPlace', { folderPath });
+    const cree = () => bo.call('team.create', { name: 'Autre équipe', memberName: 'Bo', personId: null, deviceLabel: 'Portable', folderPath: neuf });
+    vi.spyOn(Membership.prototype, 'open').mockImplementationOnce(() => {
+      throw new Error('coupure');
+    });
+    await expect(cree()).rejects.toThrow();
+    expect(await montre(bo, neuf)).toEqual({ state: 'empty', message: null });
+    await redemarre(bo);
+    expect(await montre(bo, neuf)).toEqual({ state: 'empty', message: null });
+    // Le dossier d'une équipe qui vit, ou marqué depuis un autre ordinateur, reste pris.
+    expect(await montre(bo, dossier)).toEqual({ state: 'team', message: null });
+    expect(await montre(ana, neuf)).toEqual({ state: 'team', message: null });
+    await cree();
+    expect(await montre(bo, neuf)).toEqual({ state: 'team', message: null });
   }, 60_000);
 
   it('des lots fermés d’un projet qui n’est plus partagé ne comptent pas comme attendus', async () => {

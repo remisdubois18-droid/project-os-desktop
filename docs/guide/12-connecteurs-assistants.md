@@ -1081,3 +1081,18 @@ vous voulez créer. Si l’outil a déjà un enregistrement de même titre, vous
 - Jira, Redmine, GitHub et Trello n’ont pas de numéro de révision : Project OS relit juste avant d’envoyer. Un changement fait
   dans la même seconde peut lui échapper.
 - Une préparation relit 100 éléments au plus. Les réglages et la trace des envois restent sur ce poste, sans les valeurs.
+
+## Réseau d’une organisation : certificats et proxy
+
+**Certificats.** Un serveur interne prouve qui il est par un certificat, souvent signé par votre organisation. Sous Windows,
+Project OS reconnaît les certificats que le service informatique a installés dans Windows, comme Edge ou Chrome. Il les lit à
+son démarrage : après une installation, quittez Project OS puis relancez-le.
+
+**« Certificat du serveur non reconnu ».** Rien n’a été envoyé. Le certificat n’est pas installé dans Windows, il est périmé, il
+porte le nom d’un autre serveur, ou il n’a pas été fait pour cet usage. Donnez le message complet au service informatique.
+Project OS ne propose pas de passer outre.
+
+**Proxy.** Certaines organisations font passer Internet par un serveur intermédiaire, le proxy. Project OS **ne lit pas** le proxy
+réglé dans Windows. Si votre réseau l’impose, Google, Microsoft 365, les canaux de discussion et les services d’IA en ligne
+restent injoignables, alors qu’ils s’ouvrent dans le navigateur. Demandez au service informatique un accès direct à ces adresses.
+Les serveurs internes joints sans proxy ne sont pas concernés.

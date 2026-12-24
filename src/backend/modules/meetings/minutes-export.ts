@@ -4,7 +4,7 @@
  * `meetings.addAttachment`) ; avec `targetPath`, fichier écrit au chemin choisi, jamais dans l'espace (R-41,
  * `prepareExportTarget` / `writeExportFile`). Source : version publiée seulement.
  */
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -20,6 +20,7 @@ import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { safeFileName } from './service-support';
+import { removeWorkDirectory } from '../../util/files';
 import { temporaryFolder } from '../../util/private-dir';
 
 /**
@@ -152,7 +153,8 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
       const attachment = await ctx.app.call('meetings.addAttachment', { meetingId: p.meetingId, sourcePath: source });
       return { fileName, attachment, written: null };
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      // Encore tenu (antivirus, Windows) : la pièce est rangée, le lancement suivant retire le dossier.
+      await removeWorkDirectory(dir);
     }
   });
 }

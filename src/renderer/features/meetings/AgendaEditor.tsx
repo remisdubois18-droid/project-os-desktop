@@ -243,6 +243,7 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
   const copy = () =>
     void run(
       () =>
+        // L'écran n'a pas accès au presse-papiers (D-582) : la copie passe par le programme principal.
         call('shell.copyText', {
           text: agendaText({
             title: detail.meeting.title,

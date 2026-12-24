@@ -22,6 +22,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   'Mon travail': 'Ma journée',
   'Assistant IA': 'Ma journée',
   Projets: 'Portefeuille',
+  'Toutes les tâches': 'Portefeuille',
   Demandes: 'Portefeuille',
   Rapports: 'Portefeuille',
   Portefeuille: 'Portefeuille',
