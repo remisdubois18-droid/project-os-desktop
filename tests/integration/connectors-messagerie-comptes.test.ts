@@ -14,6 +14,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { unfoldIcs } from '../../src/core/connectors/ics';
 import { rawGet, startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { octetsDe } from '../helpers/lire-fichier';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 
 let sim: SimulatedMail;
@@ -258,7 +259,7 @@ describe('pièces reçues', () => {
     const made = await app.call('connectors.mailFileImport', p);
     const versions = app.requireSession().db.all<{ sha256: string }>('SELECT sha256 FROM document_versions WHERE document_id = ?', made.documentId);
     expect(versions).toHaveLength(1);
-    expect(filesUnder(join(env.workspacesDir, 'ws')).some((f) => statSync(f).size === content.length && readFileSync(f).equals(content))).toBe(true);
+    expect(filesUnder(join(env.workspacesDir, 'ws')).some((f) => octetsDe(f).equals(content))).toBe(true);
     expect(app.requireSession().db.all('SELECT * FROM document_origin_marks')).toHaveLength(1);
     expect((await app.call('connectors.mailFiles', { id: a.id, key }))[0]!.documentId).toBe(made.documentId);
     await expect(app.call('connectors.mailFileImport', p)).rejects.toThrow(/déjà dans les documents/);
