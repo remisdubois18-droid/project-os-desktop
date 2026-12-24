@@ -1,7 +1,7 @@
 /**
  * Documents — versions : lecture, écriture des fichiers de version, originaux gardés, copie de travail à ouvrir (US-053).
  */
-import { inView, lstatSync, readdirSync } from '../../util/fs';
+import { inView, lstatSync } from '../../util/fs';
 import { basename, dirname, extname } from 'node:path';
 import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
@@ -29,7 +29,6 @@ import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type Prepare
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
-import { editorLocksOf, nameKey } from '../../workspace/editor-locks';
 import { keptDocument, originalContents, originalRel } from '../../workspace/document-contents';
 import { awaitedField, awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
@@ -993,12 +992,6 @@ export abstract class DocumentVersions extends DocumentRendering {
     } catch {
       // Le dossier ne répond plus : la version est enregistrée quand même, et le relevé suivant dira si le document est refermé.
     }
-  }
-
-  /** Un éditeur a posé son fichier de verrou à côté de ce document. */
-  protected isOpenElsewhere(path: string): boolean {
-    const names = new Set(readdirSync(dirname(path)).map(nameKey));
-    return editorLocksOf(basename(path)).some((lock) => names.has(lock));
   }
 
   /**

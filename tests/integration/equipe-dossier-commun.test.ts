@@ -1,6 +1,6 @@
 /** Un collègue a réglé un « Dossier des documents » commun sur son poste, et le projet est partagé avec l'équipe (D-538). */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { ana, env, equipeAssemblee, membre, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
@@ -77,6 +77,35 @@ it('deux collègues sur le même dossier : la copie remplacée par l’autre n�
   await tour(bo, ana);
   expect(await textes(ana, id)).toEqual(['Départ', 'Texte d’Ana', 'Suite de Bo']);
   expect((await ana.call('documents.get', { documentId: id })).apart ?? []).toEqual([]);
+});
+
+it('copie posée par un collègue dans le même dossier : une version venue d’ailleurs ne la dit pas modifiée', async () => {
+  const { bo, projet } = await projetPartage();
+  await dossierCommun(ana, 'ensemble');
+  await dossierCommun(bo, 'ensemble');
+  const id = await note(projet);
+  await tour(ana, bo);
+  await dossierCommun(ana, 'ailleurs');
+  await ecrit(ana, id, 'Texte d’Ana');
+  await tour(ana, bo);
+  expect(await bo.call('documents.syncExternal', { projectId: projet, automatic: true })).toEqual([]);
+  expect(readFileSync(await ouvre(bo, id), 'utf8')).toBe('Texte d’Ana');
+});
+
+it('copie remplacée pendant qu’un logiciel la tient ouverte : ce qui s’y écrit part de la version ouverte', async () => {
+  const { bo, projet } = await projetPartage();
+  const id = await note(projet);
+  await tour(ana, bo);
+  await dossierCommun(ana, 'ensemble');
+  await dossierCommun(bo, 'ensemble');
+  const copie = await ouvre(bo, id);
+  writeFileSync(join(dirname(copie), `~$${basename(copie)}`), 'Bo');
+  await ecrit(ana, id, 'Texte d’Ana');
+  await tour(ana, bo);
+  expect(await bo.call('documents.syncExternal', { projectId: projet, automatic: true })).toEqual([]);
+  writeFileSync(copie, 'Départ, suite de Bo');
+  await bo.call('documents.syncExternal', { documentId: id });
+  expect((await bo.call('documents.get', { documentId: id })).apart?.map((a) => a.version)).toEqual([2]);
 });
 
 it('revenir exprès à un ancien contenu fait une version, comme sans dossier commun', async () => {

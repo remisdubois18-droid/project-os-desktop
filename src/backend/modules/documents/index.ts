@@ -21,7 +21,7 @@ import type { DocumentsFoldersApi } from '../../../core/contracts/api/documents-
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
 import { openedDocumentsOf } from './opened';
-import { documentsOnShares, examineChosen, followCopies, markFile, markForOpening, type Documents } from './on-shares';
+import { documentsOnShares, examineChosen, followCopies, rebindCopies, markFile, markForOpening, type Documents } from './on-shares';
 import { onShares, withShareScopes } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
 import { validateLinkedDeliverables } from './deliverable-validation';
@@ -618,7 +618,7 @@ export const documentsModule: BackendModule = {
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
   onSessionOpen: (session) => {
     void checkFolderAtOpen(session.db);
-    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId), followCopies: (projectId, refresh) => followCopies(session, projectId, refresh) });
+    attachFolderSources(session.db, { documentZone: (documentId) => openingZone(session.db, documentId), followCopies: (projectId, refresh) => followCopies(session, projectId, refresh), rebindCopies: (projectId) => rebindCopies(session, projectId) });
     // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
     session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s));
   },

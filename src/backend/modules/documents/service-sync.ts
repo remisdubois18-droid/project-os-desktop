@@ -18,9 +18,13 @@ import { projectFoldersOf } from '../../workspace/project-folders';
 export const FOLDER_REST_MS = 15 * 60_000;
 /** Dossier tenu à plusieurs : attente de la version qu'un collègue avait enregistrée dans le fichier que la personne a ouvert. */
 const SEEN_WAIT_MS = 10 * 60_000;
+/** Dossier tenu à plusieurs : après l'ouverture de Project OS, attente de ce que les collègues ont écrit pendant qu'il était fermé. */
+export const DOCUMENT_TIMES = { backMs: 2 * 60_000 };
 
 /** Couche du relevé des copies du service des documents (voir `service.ts`). */
 export abstract class DocumentSync extends DocumentVersions {
+  private readonly startedAt = Date.parse(this.s.now());
+
   /**
    * *Préparer* le relevé de la copie de travail modifiée hors application (premier des trois temps, C3) : décision prise
    * sur les octets relus, copie en flux à côté des versions, empreinte et texte calculés ; **aucune écriture** dans la base
@@ -68,7 +72,7 @@ export abstract class DocumentSync extends DocumentVersions {
     this.followCommonCopy(details, mode === 'automatic');
     let check = vouched ? 'different' : this.checkCopy(details, latest, mode === 'automatic');
     if (check === 'different' && this.isSettledTogether(details, mode)) check = 'same';
-    if (check === 'different' && mode === 'explicit') this.refuseOngoing(details);
+    if (check === 'different' && mode !== 'automatic') this.refuseOngoing(details);
     if (check === 'unreadable' && mode === 'refuse') {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
@@ -193,13 +197,15 @@ export abstract class DocumentSync extends DocumentVersions {
     // Le texte était déjà là quand la personne a ouvert le document : il n'est pas d'elle.
     const now = this.digestNow(path);
     if (opening === null || now === opening.seen) return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS;
+    // Son logiciel, vu ouvert avant la fermeture de Project OS, ne l'est plus : un collègue a pu écrire depuis, et sa version est peut-être en chemin.
+    if (opening.locked && opening.at < this.startedAt && Date.parse(this.s.now()) - this.startedAt < DOCUMENT_TIMES.backMs) return true;
     // La version que la personne avait sous les yeux est d'un collègue et n'est pas encore arrivée : enregistrée tout de suite, la sienne paraîtrait faite à part.
     const waits = !this.versionRows(id).some((v) => v.sha256 === opening.seen) && Date.parse(this.s.now()) - opening.at < SEEN_WAIT_MS;
     if (waits && opening.written !== now) this.noteOpened('UPDATE document_openings SET written = ? WHERE document_id = ?', now, id);
     return waits;
   }
 
-  /** Dossier tenu à plusieurs : un relevé demandé laisse le texte en cours dans le logiciel d'un collègue, et le dit. */
+  /** Dossier tenu à plusieurs : un relevé demandé, un archivage ou un remplacement laisse le texte en cours dans le logiciel d'un collègue, et le dit. */
   private refuseOngoing(details: DetailsRow): void {
     const path = this.abs(details.working_path);
     if (projectFoldersOf(this.s.db)?.together(details.project_id) == null || this.openingOf(details.document_id) !== null || !this.isOpenElsewhere(path)) return;
@@ -217,6 +223,20 @@ export abstract class DocumentSync extends DocumentVersions {
       )
       .filter((d) => this.projectPlace(d.path) !== null)
       .map((d) => d.id);
+  }
+
+  /** Documents du projet dont la copie est dans son dossier. */
+  folderCopies(projectId: string): string[] {
+    return this.s.db.all<{ id: string; path: string }>('SELECT document_id AS id, working_path AS path FROM document_details WHERE project_id = ?', projectId).filter((d) => this.projectPlace(d.path) !== null).map((d) => d.id);
+  }
+
+  /** Dossier choisi de nouveau, resté tel quel entre-temps : sa copie part de la version dont elle a le contenu, et l'ouvrir la remettra à jour. */
+  rebindCopy(documentId: string): void {
+    const details = this.details(documentId);
+    if (!details || this.copyLink(details.working_path) !== null) return;
+    const path = this.abs(details.working_path);
+    const found = this.versionRows(documentId).findLast((v) => this.checkFile(path, v, false) === 'same');
+    if (found !== undefined && this.baseOf(documentId)?.versionId !== found.id) this.s.tx(() => this.setBase(documentId, found));
   }
 
   /**

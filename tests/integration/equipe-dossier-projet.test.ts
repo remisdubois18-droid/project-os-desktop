@@ -561,6 +561,46 @@ describe('Dossier partagé : gestes croisés', () => {
     expect([dedans().length, dans('Comptes rendus').length]).toEqual([1, 1]);
   });
 
+  it('dossier choisi de nouveau après une version faite chez soi : l’ancien fichier ne reprend pas la main', async () => {
+    const id = await partage();
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo);
+    await ana.call('projectfolder.bringBack', { projectId: projet });
+    await enregistre(ana, id, 'deux');
+    await reprend(ana);
+    expect((await detail(ana, id)).workingCopy).toBe('unchanged');
+    await releve(ana);
+    expect((await detail(ana, id)).versions).toHaveLength(2);
+    const place = await chemin(ana, id);
+    expect([place.startsWith(commun), readFileSync(place, 'utf8'), dedans().length]).toEqual([true, 'deux', 1]);
+  });
+
+  it('archiver attend que le collègue ait fini d’écrire', async () => {
+    const id = await partage();
+    const place = await chemin(bo, id);
+    verrou(place, 'Bo');
+    writeFileSync(place, 'phrase en cours de Bo');
+    await expect(ana.call('documents.setArchived', { documentId: id, archived: true } as never)).rejects.toThrow(/ouvert dans un autre logiciel/);
+    expect((await detail(ana, id)).versions).toHaveLength(1);
+  });
+
+  it('document lu, puis ordinateur éteint : la version du collègue, en chemin, n’est pas reprise au nom du lecteur', async () => {
+    const id = await partage();
+    const place = await chemin(ana, id);
+    const lock = verrou(place, 'Ana');
+    await releve(ana);
+    await ana.call('workspace.close');
+    rmSync(lock);
+    await enregistre(bo, id, 'écrit par Bo');
+    await tour(bo);
+    await ana.demarre(false);
+    await releve(ana);
+    expect((await detail(ana, id)).versions).toHaveLength(1);
+    await tour(ana);
+    await releve(ana);
+    expect((await detail(ana, id)).versions.map((v) => v.createdBy)).toEqual(['Ana', 'Bo']);
+  }, 30_000);
+
   it('projet jamais partagé : ramené, son dossier est vidé, et l’écran le dit avant', async () => {
     const seul = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
     await ana.call('documents.importFile', { projectId: seul, typeKey: 'document', title: 'Note', sourcePath: fichier('note.txt', 'note') });
