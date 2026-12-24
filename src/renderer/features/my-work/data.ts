@@ -269,10 +269,11 @@ export function personKeyOf(w: MyWork): string | null {
 /**
  * Mode par défaut selon les données : tout si rien de ce qui est affiché ne concerne la personne, sinon ce qui la concerne ; le
  * décideur d'une décision ou d'une fin d'étape affichée arrive aussi sur ce qui le concerne (X-F1, EXT-F-2b), comme le responsable d'un
- * jalon à surveiller (X-F2). Avec un projet partagé, ce qui reste est le travail d'autres personnes : l'écran ne l'ouvre pas de lui-même.
+ * jalon à surveiller (X-F2). Quand tous les projets sont partagés, ce qui reste est le travail
+ * d'autres personnes : l'écran ne l'ouvre pas de lui-même, sauf pour une personne qu'il ne connaît pas.
  */
 export function defaultScope(w: MyWork, encarts: readonly string[]): MyWorkScope {
-  return w.activeCount > 0 && !w.projects.some((p) => p.project.teamRights) && !hasMine(w, encarts) && !hasDeciding(w, encarts) && !hasWatching(w, encarts) ? 'all' : 'mine';
+  return w.activeCount > 0 && (w.me === null || w.projects.some((p) => !p.project.teamRights)) && !hasMine(w, encarts) && !hasDeciding(w, encarts) && !hasWatching(w, encarts) ? 'all' : 'mine';
 }
 
 /**

@@ -6,9 +6,9 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeople, type PersonChoice } from '../../components/people-context';
 
-/** `null` : pas d'équipe, ou chaque personne mentionnée recevra un avis. */
 const listed = (names: readonly string[]) => (names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} et ${names.at(-1)}`);
 
+/** `null` : pas d'équipe, ou chaque personne mentionnée recevra un avis. */
 export function reachNote(mentioned: readonly PersonChoice[], team: TeamOverview, project: TeamProjectView): string | null {
   const others = mentioned.filter((p) => !p.self);
   if (team.kind !== 'active' || others.length === 0) return null;

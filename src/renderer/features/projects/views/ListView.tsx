@@ -203,9 +203,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     return { ...g, shown };
   });
   const shownIds = shownGroups.flatMap((g) => g.shown.map((i) => i.id));
+  const choosable = rows.filter((i) => itemWritable(ctx.project, def, i.typeKey));
   const width = columns.length + (showLabels ? 1 : 0);
-  const canAdd = writable && types.length > 0;
-  const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={types} preset={preset} view={view} onClose={() => setAdding(null)} />;
+  const addable = types.filter((t) => typesWritable(ctx.project, def, [t.key]));
+  const canAdd = addable.length > 0;
+  const addForm = (key: string, preset: NonNullable<ListGroup['preset']>) => adding === key && <ListAdd key={key} id="list-add-title" ctx={ctx} types={addable} preset={preset} view={view} onClose={() => setAdding(null)} />;
   const fold = (key: string) => {
     const next = new Set(folded);
     if (!next.delete(key)) next.add(key);
@@ -258,7 +260,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
             <EmptyState title={FILTER_EMPTY_LIST}>Le bouton « Effacer » les rend tous.</EmptyState>
           ) : (
           <EmptyState title="Aucun élément à afficher">
-            {canAdd || !ctx.project.teamRights ? `Utilisez le bouton « + ${types[0]?.label ?? 'Élément'} » pour commencer.` : 'Rien ici pour l’instant.'}
+            {canAdd || !ctx.project.teamRights ? `Utilisez le bouton « + ${(addable[0] ?? types[0])?.label ?? 'Élément'} » pour commencer.` : 'Rien ici pour l’instant.'}
           </EmptyState>
           )
         )
@@ -274,11 +276,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                         type="checkbox"
                         className="list-choose"
                         aria-label="Choisir toutes les lignes"
-                        checked={chosenRows.length === rows.length}
+                        checked={chosenRows.length === choosable.length}
                         ref={(box) => {
-                          if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < rows.length;
+                          if (box) box.indeterminate = chosenRows.length > 0 && chosenRows.length < choosable.length;
                         }}
-                        onChange={(e) => setPicked(new Set(e.target.checked ? rows.map((i) => i.id) : []))}
+                        onChange={(e) => setPicked(new Set(e.target.checked ? choosable.map((i) => i.id) : []))}
                       />
                     )}
                     <button type="button" className="th-sort" onClick={() => toggleSort(c)} title={viewColumn(def, view, c).description}>

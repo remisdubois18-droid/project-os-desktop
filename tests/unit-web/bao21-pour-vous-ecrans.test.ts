@@ -65,6 +65,9 @@ describe('section « Pour vous »', () => {
     const rows = activityRows([line({}), ...given(5), ...given(4, { projectId: 'p2' })]);
     expect(rows.map((r) => r.count)).toEqual([1, 5, 4]);
     expect(rows[1]!.line.seq).toBe(24);
+    // Ce qui est vu, ou confié un autre jour, reste à part.
+    expect(activityRows(given(5), 23).map((r) => r.count)).toEqual([4, 1]);
+    expect(activityRows([...given(4), line({ key: 'x', kind: 'assigned', at: '2026-11-20T09:00:00.000Z', seq: 40 })]).map((r) => r.count)).toEqual([4, 1]);
     const html = render(load({ mark: 7, result: { lines: [line({}), ...given(5)], mentionsUnread: false } }));
     expect(html).toContain('Paul vous a confié 5 éléments');
     expect(html).toContain('>Pour vous (2, dont 2 nouveaux)</h3>');

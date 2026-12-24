@@ -45,10 +45,13 @@ function PersonRow({
   run,
   capacities,
   member,
+  knownMe,
 }: {
   p: PersonRecord;
   /** Fiche d'un membre de l'équipe : elle reste dans la liste, et « moi » ne se choisit pas. `rename` : un administrateur la renomme. */
   member: { rename: boolean } | null;
+  /** L'équipe sait déjà qui vous êtes : « C'est moi » serait refusé. */
+  knownMe: boolean;
   /** D-328 : capacités de la personne ; `null` : illisibles. */
   capacities: readonly PersonCapacity[] | null;
   busy: boolean;
@@ -154,7 +157,7 @@ function PersonRow({
               Renommer
             </Button>
           )}
-          {!p.me && !member && (
+          {!p.me && !knownMe && (
             <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)}>
               C’est moi<span className="sr-only"> : {p.name}</span>
             </Button>
@@ -293,6 +296,7 @@ export function PeopleList() {
                         key={p.id}
                         p={p}
                         member={memberOf(p.id)}
+                        knownMe={team?.kind === 'active' && team.members.some((m) => m.me && m.personId !== null)}
                         busy={busy}
                         run={run}
                         capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}
