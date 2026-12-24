@@ -21,6 +21,7 @@ import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
 import { cardIdOf, cite, isTeamCard, peopleAt, peopleIn, settleCard, type Citation } from './people-cards';
+import { TRASHED } from './purged';
 import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
 import { tidyScope, type ScopeReports } from './tidy';
 import { timesOf } from './time-rows';
@@ -53,7 +54,7 @@ export interface Reopened {
 export interface TeamLaw {
   /**
    * `null` : accepté ; sinon la raison du refus, en une phrase que la personne lit telle quelle. Ne dépend que des lots que l'auteur avait reçus et des actes connus ici. D'une valeur, seuls comptent les
-   * identifiants (`birthFacts`) : le reste d'une ligne effacée pour de bon arrive vide quand on la juge de nouveau.
+   * identifiants (`birthFacts`) et ce que garde `erasedCell` : le reste d'une ligne effacée pour de bon arrive vide quand on la juge de nouveau.
    */
   judge(lot: JudgedLot): string | null;
   /** Colonne que ces règles réservent : confirmer une ligne n'en écrit aucune. */
@@ -105,7 +106,6 @@ const TEAM = 'team';
 /** Lignes rangées par transaction à la réception : l'écran reste disponible entre deux. */
 const CHUNK_ROWS = 2_000;
 const NOBODY: Head = { seq: 0, sha256: null, stamp: '', seen: {}, teamSeen: {} };
-const TRASHED = new Set(['items', 'progress_reports', 'survey_defs', 'projects']);
 
 /** Empreinte des migrations appliquées ici (`TeamOp.schema`). */
 export const schemaOf = (db: WorkspaceSession['db']): string => sha256(JSON.stringify(db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
@@ -981,7 +981,9 @@ export class TeamChanges {
       const places: Place[] = [];
       for (const r of this.s.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push({ scope, table: r.tbl, key: r.key });
       for (const r of this.s.db.all<{ seq: number }>('SELECT DISTINCT seq FROM team_purged WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq)) places.push(...this.forgetPurges(scope, [{ deviceId, seq: r.seq }]));
+      const born = this.s.db.all<{ tbl: string; key: string }>("SELECT tbl, key FROM team_rows WHERE scope = ? AND device_id = ? AND seq > ? AND kind = 'insert'", scope, deviceId, seq).map((r) => ({ table: r.tbl, key: keyValues(r.key), kind: 'insert' as const }));
       this.s.db.run('DELETE FROM team_ops WHERE scope = ? AND device_id = ? AND seq > ?', scope, deviceId, seq);
+      places.push(...this.claimed(scope, born));
       const last = seq > 0 ? this.register.op(scope, { deviceId, seq }) : null;
       if (last) this.register.setHead(scope, deviceId, { seq, sha256: last.sha256, stamp: this.s.db.get<{ stamp: string }>('SELECT max(stamp) AS stamp FROM team_ops WHERE scope = ? AND device_id = ? AND seq <= ?', scope, deviceId, seq)!.stamp, ...this.register.seensOf(scope, last)! });
       else this.s.db.run('DELETE FROM team_heads WHERE scope = ? AND device_id = ?', scope, deviceId);
@@ -1022,7 +1024,7 @@ export class TeamChanges {
   /** Retire du registre ce qui a été effacé pour de bon et que plus personne ne peut encore toucher. Vrai : des contenus sont partis. */
   tidy(scope: string, reports: ScopeReports): boolean {
     this.requireIdle();
-    return this.s.tx(() => tidyScope(this.s.db, this.catalog, this.register, this.capture, scope, reports));
+    return this.s.tx(() => tidyScope(this.s.db, this.catalog, this.register, scope, reports));
   }
 
   /**
@@ -1065,7 +1067,7 @@ export class TeamChanges {
       if (rows.some((r) => r.table !== 'events')) changed.push({ scope, ref: refs[0]! });
       places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
       if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
-      else places.push(...this.forgetPurges(scope, refs));
+      else places.push(...this.forgetPurges(scope, refs), ...this.claimed(scope, rows));
     }
     return places;
   }
@@ -1080,12 +1082,21 @@ export class TeamChanges {
   /** Inscrit ce qu'un geste efface pour de bon ; rend les événements et les copies d'état qui le citaient. */
   private notePurges(scope: string, refs: readonly OpRef[], gestureId: string, stamp: string, rows: readonly TeamRow[]): Place[] {
     const purges = rows.filter((r) => r.kind === 'purge' && isOwnId(this.catalog.byName.get(r.table)?.key));
-    if (purges.length === 0) return [];
+    const claimed = this.claimed(scope, rows);
+    if (purges.length === 0) return claimed;
     const trace = rows.find((r) => r.table === 'trash_purges' && r.kind === 'insert');
     const purgeId = trace ? String(trace.key[0]) : gestureId;
     const { deviceId, seq } = refs[0]!;
-    for (const r of purges) this.s.db.run('INSERT OR IGNORE INTO team_purged (id, scope, device_id, seq, purge_id, stamp, target) VALUES (?, ?, ?, ?, ?, ?, ?)', String(r.key[0]), scope, deviceId, seq, purgeId, stamp, TRASHED.has(r.table) ? 1 : 0);
-    return this.citing(scope, purges.map((r) => ({ id: String(r.key[0]), target: TRASHED.has(r.table) })));
+    for (const r of purges) this.s.db.run('INSERT OR IGNORE INTO team_purged (tbl, id, scope, device_id, seq, purge_id, stamp, target) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', r.table, String(r.key[0]), scope, deviceId, seq, purgeId, stamp, TRASHED.includes(r.table) ? 1 : 0);
+    return [...claimed, ...this.citing(scope, purges.map((r) => ({ id: String(r.key[0]), target: TRASHED.includes(r.table) })))];
+  }
+  /** Créations dont l'identifiant est aussi celui d'une ligne effacée d'une autre table (`Purged`) : ce qui les cite se relit. */
+  private claimed(scope: string, rows: readonly Pick<TeamRow, 'table' | 'key' | 'kind'>[]): Place[] {
+    const taken = rows.flatMap((r) => {
+      const id = String(r.key[0]);
+      return r.kind === 'insert' && TRASHED.includes(r.table) && this.s.db.get('SELECT 1 AS x FROM team_purged WHERE id = ? AND scope = ? AND tbl <> ?', id, scope, r.table) ? [id] : [];
+    });
+    return taken.length === 0 ? [] : this.citing(scope, taken.map((id) => ({ id, target: true })));
   }
   private forgetPurges(scope: string, refs: readonly OpRef[]): Place[] {
     const { deviceId, seq } = refs[0]!;

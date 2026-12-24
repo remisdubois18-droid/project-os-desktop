@@ -31,6 +31,7 @@ import type {
   Proposal,
   RecentWorkspace,
   TransitionOption,
+  UnreadableItem,
   WorkspaceInfo,
   WorkspaceOpening,
 } from '../entities';
@@ -637,6 +638,8 @@ export const coreParams = {
     fields: fieldValuesSchema.optional(),
     phase: methodLocalKey.nullable().optional(),
   }),
+  /** Fiches enregistrées que l'application ne sait plus lire : dites à l'écran, jamais tues. */
+  'items.unreadable': z.strictObject({ projectId: idSchema }),
   'items.availableTransitions': z.strictObject({ id: idSchema }),
   'items.transition': z.strictObject({
     id: idSchema,
@@ -850,6 +853,7 @@ export interface CoreResults {
   'items.get': Item;
   'items.create': Item;
   'items.update': Item;
+  'items.unreadable': UnreadableItem[];
   'items.availableTransitions': TransitionOption[];
   'items.transition': Item;
   'items.undoTransition': Item;

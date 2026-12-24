@@ -73,6 +73,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Fichiers à plusieurs : les documents et les pièces jointes d’un projet partagé arrivent aussi chez vos collègues. Un gros
   fichier arrive après le reste, et l’écran dit « fichier en chemin ». Si deux personnes modifient le même document en même
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
+- Fiche qui ne peut pas être lue : le projet le dit en haut de l’écran, avec sa référence, la raison et quoi faire. Les autres fiches
+  restent utilisables. Les exports des vues, du budget et des registres attendent, et la création d’un point d’avancement aussi,
+  pour ne rien oublier. Le compte rendu d’une réunion qui la cite attend aussi. Le portefeuille et ses fichiers disent
+  combien de fiches ils ne comptent pas, et le tableau de bord imprimé porte l’avertissement.
 - Supprimer un projet partagé : la fenêtre dit chez qui il disparaîtra aussi, et ce que chacun perdrait à l’effacement. Un bouton
   arrête d’abord le partage, pour que chacun garde sa copie. Les durées de conservation n’effacent plus un projet partagé.
 - Un projet partagé avec l’équipe ne se donne plus aussi par un fichier : l’écran le dit et mène à la page « Équipe ». Un projet prêté ou
