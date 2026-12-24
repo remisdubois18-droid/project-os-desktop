@@ -2,7 +2,7 @@
  * Réunions — constantes, lignes de la base et aides sans état partagées par les couches du service (`service.ts`, US-053).
  */
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaPoint, type Attendance, type MeetingHours, type MeetingModality, type MeetingsConfigState, type MinutesDraft, type MinutesRegeneration, type MinutesSection, type MinutesVersion, type Participant, type PresentedSource, MINUTES_SECTION_BODY_MAX, MINUTES_MAX_SECTIONS, MEETING_ACCESS_LINK_REFUSAL, MEETING_HOURS_ORDER_REFUSAL, MEETING_TIME_PATTERN, meetingAccessLink } from '../../../core/contracts/api/meetings';
+import { type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type RepeatUnit, type Attendance, type MeetingHours, type MeetingModality, type MeetingsConfigState, type MinutesDraft, type MinutesRegeneration, type MinutesSection, type MinutesVersion, type Participant, type PresentedSource, MINUTES_SECTION_BODY_MAX, MINUTES_MAX_SECTIONS, MEETING_ACCESS_LINK_REFUSAL, MEETING_HOURS_ORDER_REFUSAL, MEETING_TIME_PATTERN, meetingAccessLink } from '../../../core/contracts/api/meetings';
 import { isKnownTimeZone } from '../../../core/connectors/ics';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -37,6 +37,12 @@ export interface DetailsRow {
   start_time?: string | null;
   end_time?: string | null;
   time_zone?: string | null;
+  /** D-566 (`meetings.0014`) : série de la réunion, posée ensemble ; NULL : réunion seule. */
+  series_id?: string | null;
+  series_unit?: RepeatUnit | null;
+  series_interval?: number | null;
+  /** Première date de la série : porte la règle d'un rythme mensuel (le 31, le dernier vendredi). */
+  series_origin?: string | null;
 }
 export interface AgendaRow {
   id: string;
@@ -46,6 +52,12 @@ export interface AgendaRow {
   item_id: string | null;
   notes: string;
   uncertain: number;
+  /** D-565 et D-566 (`meetings.0014`) : NULL sans plan, sans devenir, ou point né ici. */
+  duration_min?: number | null;
+  presenter?: string | null;
+  purpose?: AgendaPurpose | null;
+  outcome?: AgendaOutcome | null;
+  carried_from?: string | null;
   updated_at: string;
   updated_by: string;
 }
@@ -112,6 +124,11 @@ export const toAgenda = (r: AgendaRow): AgendaPoint => ({
   itemId: r.item_id,
   notes: r.notes,
   uncertain: Number(r.uncertain) === 1,
+  durationMin: r.duration_min == null ? null : Number(r.duration_min),
+  presenter: r.presenter ?? null,
+  purpose: r.purpose ?? null,
+  outcome: r.outcome ?? null,
+  carriedFrom: r.carried_from ?? null,
   updatedAt: r.updated_at,
   updatedBy: r.updated_by,
 });

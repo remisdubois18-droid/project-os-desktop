@@ -16,8 +16,7 @@
  * version par `attachDocumentVersion`) et remet le point choisi au dossier de séance (`requestSeanceReport`).
  */
 import { plural } from '../../components/text';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useDirtyGuard } from '../../components/leave-guard';
+import { useEffect, useRef, useState } from 'react';
 import type { Attachment, MeetingDetail, Participant, PreparationEntry } from '../../../core/contracts/api/meetings';
 import type { DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
 import type { ProgressReport } from '../../../core/contracts/api/reports';
@@ -30,7 +29,9 @@ import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import type { ProjectContext } from '../types';
 import { concernsProject } from './common';
+import { AgendaEditor } from './AgendaEditor';
 import { Participants } from './Participants';
+import { SeriesPanel } from './SeriesPanel';
 import { BeforeSession } from './BeforeSession';
 import { effectWords, isProjectableAttachment, projectDocuments, rehearseAttachment, type Rehearsal } from './SlidesPane';
 import { useRunner } from '../../components/use-runner';
@@ -574,62 +575,11 @@ function Rehearse({ detail }: { detail: MeetingDetail }) {
   );
 }
 
-function AgendaTitle({ id, title, editable }: { id: string; title: string; editable: boolean }) {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(title);
-  const { run, error } = useRunner();
-  // RCI-05 (audit du 21/12/2026) : intitulé en cours de modification : quitter la rubrique demande confirmation.
-  useDirtyGuard(editing && value !== title);
-  if (!editing) {
-    return (
-      <span className="meetings-agenda-title">
-        {title}
-        {editable && (
-          <Button size="sm" variant="ghost" onClick={() => setEditing(true)} aria-label={`Renommer le point « ${title} »`}>
-            Renommer
-          </Button>
-        )}
-      </span>
-    );
-  }
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await run(() => call('meetings.updateAgendaPoint', { id, title: value }))) setEditing(false);
-  };
-  return (
-    <form className="input-row" onSubmit={save}>
-      <label className="sr-only" htmlFor={`meetings-rename-${id}`}>
-        Intitulé du point
-      </label>
-      <input id={`meetings-rename-${id}`} value={value} onChange={(e) => setValue(e.target.value)} maxLength={500} />
-      <Button data-shortcut="save" size="sm" variant="primary" type="submit" disabled={!value.trim()}>
-        Enregistrer
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-        Annuler
-      </Button>
-      <ErrorBanner error={error} />
-    </form>
-  );
-}
-
-export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
+export function PreparationPanel({ detail, ctx, onOpenMeeting }: { detail: MeetingDetail; ctx: ProjectContext; onOpenMeeting?: ((meetingId: string) => void) | undefined }) {
   const meetingId = detail.meeting.id;
   const prep = useQuery(() => call('meetings.preparation', { meetingId }), [meetingId], concernsProject(ctx.project.id));
-  const [title, setTitle] = useState('');
   const { run, error, busy } = useRunner();
-  // RCI-05 : intitulé d'un nouveau point tapé et pas encore ajouté : quitter la rubrique demande confirmation.
-  useDirtyGuard(title.trim() !== '');
   const editable = detail.editable.agenda;
-  const byId = new Map(ctx.items.map((i) => [i.id, i]));
-
-  const addFree = async (e: FormEvent) => {
-    e.preventDefault();
-    const sent = title;
-    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
-    // (recette Windows du 2026-12-16).
-    if (await run(() => call('meetings.addAgendaPoint', { meetingId, title: sent }), 'Point ajouté à l’ordre du jour')) setTitle((t) => (t === sent ? '' : t));
-  };
   const addEntry = (entry: PreparationEntry) =>
     run(
       () =>
@@ -644,57 +594,8 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
       {/* Inviter avant la réunion (CH-53) : même section « Participants » qu'en tenue — la copie du membre
           invité est remise par le point à la prochaine synchronisation. */}
       <Participants detail={detail} />
-      <section className="meetings-block" aria-labelledby="meetings-agenda-h">
-        <h3 id="meetings-agenda-h">Ordre du jour</h3>
-        <ErrorBanner error={error} />
-        {detail.agenda.length === 0 ? (
-          <p className="muted">Aucun point pour l’instant. Ajoutez des points libres ou reprenez des éléments du projet (bloc « Éléments du projet à proposer », plus bas).</p>
-        ) : (
-          <ol className="meetings-agenda">
-            {detail.agenda.map((p, i) => {
-              const linked = p.itemId ? byId.get(p.itemId) : undefined;
-              return (
-                <li key={p.id} data-agenda-title={p.title}>
-                  <AgendaTitle id={p.id} title={p.title} editable={editable} />
-                  {linked && (
-                    <Button size="sm" variant="ghost" onClick={() => ctx.openItem(linked.id)} aria-label={`Ouvrir ${linked.ref}`}>
-                      Ouvrir {linked.ref}
-                    </Button>
-                  )}
-                  {p.uncertain && <Badge tone="warning">Point incertain</Badge>}
-                  {editable && (
-                    <span className="meetings-agenda-tools">
-                      <Button size="sm" disabled={busy || i === 0} onClick={() => void run(() => call('meetings.moveAgendaPoint', { id: p.id, direction: 'up' }))} aria-label={`Monter le point « ${p.title} »`}>
-                        ↑
-                      </Button>
-                      <Button
-                        size="sm"
-                        disabled={busy || i === detail.agenda.length - 1}
-                        onClick={() => void run(() => call('meetings.moveAgendaPoint', { id: p.id, direction: 'down' }))}
-                        aria-label={`Descendre le point « ${p.title} »`}
-                      >
-                        ↓
-                      </Button>
-                      <Button size="sm" variant="danger" disabled={busy} onClick={() => void run(() => call('meetings.removeAgendaPoint', { id: p.id }), 'Point retiré')} aria-label={`Retirer le point « ${p.title} »`}>
-                        Retirer
-                      </Button>
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {editable && (
-          <form className="input-row meetings-add-point" onSubmit={addFree}>
-            <label htmlFor="meetings-new-point">Nouveau point</label>
-            <input id="meetings-new-point" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} placeholder="Intitulé du point" />
-            <Button type="submit" disabled={busy || !title.trim()}>
-              Ajouter le point
-            </Button>
-          </form>
-        )}
-      </section>
+      <AgendaEditor detail={detail} ctx={ctx} carry={prep.data?.carry ?? null} />
+      <SeriesPanel detail={detail} onOpen={onOpenMeeting} />
 
       {/* Mandat D-288, r3-avant (RD-1b) : préparer la séance à un seul endroit. */}
       <BeforeSession detail={detail} ctx={ctx} />
@@ -706,6 +607,7 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
           <h3 id="meetings-dossier-h">Éléments du projet à proposer</h3>{' '}
           {prep.data && <span className="muted small">({plural(prep.data.sections.reduce((n, s) => n + s.entries.filter((e) => !e.inAgenda).length, 0), 'élément', 'éléments', 'aucun élément')} hors ordre du jour)</span>}
         </summary>
+        <ErrorBanner error={error} />
         {prep.error && <ErrorBanner error={prep.error} />}
         {!prep.data ? (
           <Spinner />
