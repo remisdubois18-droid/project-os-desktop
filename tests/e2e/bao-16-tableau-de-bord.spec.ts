@@ -219,7 +219,8 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   const customize = page.getByTestId('dashboard-customize');
   await customize.getByRole('checkbox', { name: 'Prochaine action' }).uncheck();
-  // Disposition par défaut (D-513) : Blocages, En retard, Décisions attendues… : deux montées.
+  // Disposition par défaut (D-513) : Blocages, En retard, À venir, Décisions attendues… : trois montées.
+  await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
