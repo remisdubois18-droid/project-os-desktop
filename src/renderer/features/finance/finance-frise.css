@@ -31,4 +31,8 @@
 .finance .finance-alert-cell { min-width: 17rem; }
 .finance .finance-alert-cell .finance-flag { margin: 0 4px 2px 0; }
 .finance .finance-alert-cell .btn-sm { margin-top: 4px; }
+/* D-571 : réserve, virements, prévu d'avant les virements. */
+.finance-reserve { margin: 0; }
+.finance-initial { display: block; }
+.finance .transition-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 }

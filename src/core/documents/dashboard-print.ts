@@ -3,6 +3,7 @@
  * Mêmes encarts, même ordre et mêmes règles de calcul que l’écran ; listes entières, sauf les dernières modifications (8).
  * Un encart sans lecture prévue est nommé dans « Encarts non repris ».
  */
+import { riskLevelText } from '../risks/register';
 import type { DocumentSummary } from '../contracts/api/documents';
 import type { DashboardExportSection } from '../contracts/api/documents-exports';
 import type { BudgetSummary } from '../contracts/api/finance';
@@ -201,10 +202,12 @@ const RISKS_HEADING = 'Risques principaux';
 
 function risksTable(r: RiskRegister): PrintTable {
   if (!r.configured) return note(RISKS_HEADING, r.explanations[0] ?? 'Les risques ne sont pas configurés pour ce projet.');
+  // D-570 : comme l'encart de l'écran, sans les opportunités.
+  const threats = r.rows.filter((row) => !row.opportunity);
   return {
-    heading: counted(RISKS_HEADING, r.rows.length),
+    heading: counted(RISKS_HEADING, threats.length),
     columns: ['Réf.', 'Titre', 'Niveau', r.scoreLabel, r.ownerLabel ?? 'Responsable', 'État'],
-    rows: r.rows.map((row) => [row.ref, row.title, row.level?.label ?? 'Non coté', row.score === null ? NO_VALUE : String(row.score), or(row.owner), or(row.stateLabel)]),
+    rows: threats.map((row) => [row.ref, row.title, riskLevelText(row), row.score === null ? NO_VALUE : String(row.score), or(row.owner), or(row.stateLabel)]),
   };
 }
 

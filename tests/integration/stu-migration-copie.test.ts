@@ -64,13 +64,13 @@ describe('stu-T4 : changement de méthode vers une copie', () => {
       stateMappings: { action: { bloquee: 'en_cours' } },
     });
     expect([migrated.project.methodKey, migrated.project.methodVersion]).toEqual(['user.maison', maison.version]);
-    expect(migrated.migration).toMatchObject({ fromKey: 'builtin.simple', toKey: 'user.maison', fromVersion: '1.15.0', toVersion: maison.version, revertible: true });
+    expect(migrated.migration).toMatchObject({ fromKey: 'builtin.simple', toKey: 'user.maison', fromVersion: '1.16.0', toVersion: maison.version, revertible: true });
     expect((await app.call('items.get', { id: blocked.id })).state).toBe('en_cours');
     const event = (await app.call('history.list', { entityId: project.id })).find((e) => e.action === 'migrated');
     expect(event?.changes).toEqual(expect.arrayContaining([{ field: 'methodKey', before: 'builtin.simple', after: 'user.maison' }]));
 
     const reverted = await app.call('projects.revertMigration', { id: project.id, rev: migrated.project.rev, migrationId: migrated.migration.id });
-    expect([reverted.methodKey, reverted.methodVersion]).toEqual(['builtin.simple', '1.15.0']);
+    expect([reverted.methodKey, reverted.methodVersion]).toEqual(['builtin.simple', '1.16.0']);
     expect((await app.call('items.get', { id: blocked.id })).state).toBe('bloquee');
     const [record] = await app.call('projects.migrations', { id: project.id });
     expect(record).toMatchObject({ fromKey: 'builtin.simple', toKey: 'user.maison' });

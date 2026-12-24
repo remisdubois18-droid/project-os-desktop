@@ -9,6 +9,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
+  opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
+- Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
+  imprévus est comparée aux risques. Une courbe montre les dépenses mois par mois, passées et à venir.
+- Décisions d’un projet : une date limite, une date de relecture, les options étudiées et les conséquences. Le retard se
+  voit en jours. Une décision peut être remplacée par une nouvelle, et une action se crée depuis la décision.
+- Changements d’un projet : les demandes les plus urgentes et les réponses en retard viennent en premier. L’enveloppe du
+  projet est montrée avant et après, si toutes les hausses étaient acceptées.
+- Livrables d’un projet : un nouvel onglet « Suivi des livrables » pour remettre, valider, valider avec réserves ou
+  refuser. Chaque remise et chaque refus restent visibles, et chaque réserve est suivie jusqu’à sa levée.
+- « Exporter… » écrit les risques, les décisions, les changements ou les livrables d’un projet en PDF ou en Excel.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
