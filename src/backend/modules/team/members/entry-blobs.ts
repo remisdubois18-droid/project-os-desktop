@@ -44,10 +44,10 @@ export const answerSchema = z.strictObject({ v: z.literal(1), request: digest, a
 const schemas = { offer: offerSchema, request: requestSchema, reveal: revealSchema, answer: answerSchema };
 
 export type EntryStep = keyof typeof schemas;
-type Contents = { [K in EntryStep]: z.infer<(typeof schemas)[K]> };
-export type EntryOffer = Contents['offer'];
-export type EntryRequest = Contents['request'];
-export type EntryAnswer = Contents['answer'];
+export type EntryContents = { [K in EntryStep]: z.infer<(typeof schemas)[K]> };
+export type EntryOffer = EntryContents['offer'];
+export type EntryRequest = EntryContents['request'];
+export type EntryAnswer = EntryContents['answer'];
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 export const digestOf = (value: unknown): string => sha256(canonicalJson(value));
@@ -61,7 +61,7 @@ const aad = (step: EntryStep): Buffer => Buffer.from(`project-os/equipe/entree/1
 /** Un contenu plus gros n'est pas même déchiffré. */
 const MAX_BYTES = 8 * 1024 * 1024;
 
-export function sealEntry<K extends EntryStep>(code: string, step: K, value: Contents[K]): Buffer {
+export function sealEntry<K extends EntryStep>(code: string, step: K, value: EntryContents[K]): Buffer {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', keyOf(code, step), iv);
   cipher.setAAD(aad(step));
@@ -70,14 +70,14 @@ export function sealEntry<K extends EntryStep>(code: string, step: K, value: Con
 }
 
 /** `null` : abîmé, ou écrit par quelqu'un qui n'a pas le code. */
-export function openEntry<K extends EntryStep>(code: string, step: K, bytes: Uint8Array): Contents[K] | null {
+export function openEntry<K extends EntryStep>(code: string, step: K, bytes: Uint8Array): EntryContents[K] | null {
   if (bytes.byteLength < 29 || bytes.byteLength > MAX_BYTES) return null;
   try {
     const decipher = createDecipheriv('aes-256-gcm', keyOf(code, step), bytes.subarray(0, 12), { authTagLength: 16 });
     decipher.setAAD(aad(step));
     decipher.setAuthTag(bytes.subarray(12, 28));
     const text = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString('utf8');
-    return schemas[step].parse(JSON.parse(text)) as Contents[K];
+    return schemas[step].parse(JSON.parse(text)) as EntryContents[K];
   } catch {
     return null;
   }

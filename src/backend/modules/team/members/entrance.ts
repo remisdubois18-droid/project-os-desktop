@@ -16,12 +16,13 @@ import { deviceCard, isDeviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity, readIdentity } from '../keys/identity';
 import {
   commitmentOf, digestOf, drawNonce, entryRef, isAnswerOf, offerSchema, openEntry, requestSchema, sealEntry, signAnswer, wordsOf,
-  type EntryAnswer, type EntryOffer, type EntryRequest, type EntryStep,
+  type EntryAnswer, type EntryContents, type EntryOffer, type EntryRequest, type EntryStep,
 } from './entry-blobs';
 import { drawInvitationCode, readInvitationCode } from './invitation-code';
+import { isOneDevice } from '../transport/folder/causes';
 import type { Membership } from './membership';
 import { teamPort } from './ports';
-import { quietTx } from './quiet';
+import { forgetOnceKept, quietTx } from './quiet';
 
 const DAYS = 7;
 const DAY_MS = 24 * 60 * 60_000;
@@ -66,6 +67,18 @@ function readRevealed(text: string | null): z.infer<typeof revealedSchema> | nul
 const EXPIRED = 'Ce code d’invitation n’est plus valable. Demandez-en un autre à un administrateur de l’équipe.';
 const REFUSED = 'Un administrateur a refusé cette demande. Demandez-lui un nouveau code si c’est une erreur.';
 const TAKEN = 'Un autre ordinateur a déjà utilisé ce code. Prévenez l’administrateur, et demandez-lui un nouveau code.';
+
+/** Le contenu de cette étape qui convient, parmi ceux déposés sous le même nom : un faux ne doit pas masquer le vrai. */
+async function readEntry<K extends EntryStep>(transport: TeamTransport, code: string, step: K, fits: (content: EntryContents[K]) => boolean, signal: AbortSignal): Promise<EntryContents[K] | null> {
+  let found: EntryContents[K] | null = null;
+  await transport.getBlob(entryRef(code, step), signal, (bytes) => {
+    const content = openEntry(code, step, bytes);
+    if (content === null || !fits(content)) return false;
+    found = content;
+    return true;
+  });
+  return found;
+}
 
 export class Entrance {
   constructor(
@@ -177,10 +190,18 @@ export class Entrance {
     const code = readInvitationCode(typed);
     this.requireFree();
     const places = teamPort(this.s, 'places');
-    const bytes = await awayFromQueue(async () => (await places.open(folderPath, 'team', { teamId: null, deviceId: null })).getBlob(entryRef(code, 'offer'), signal));
-    if (!bytes) throw new PosError('NOT_FOUND', 'Aucune invitation ne correspond à ce code dans ce dossier. Vérifiez le dossier, ou attendez une minute : l’invitation vient peut-être d’être faite.', { reason: 'teamNoOffer' });
-    const offer = openEntry(code, 'offer', bytes);
-    if (!offer || !isDeviceCard(offer.teamId, offer.by)) throw new PosError('VALIDATION', 'Cette invitation est abîmée. Demandez un nouveau code.', { reason: 'teamBadOffer' });
+    // Une offre écrite avec un autre code, ou mal signée, ne cache pas la bonne ; si rien d'autre n'est là, on dit qu'elle est abîmée.
+    const seen = { broken: false };
+    const isOffer = (bytes: Uint8Array): boolean => {
+      const found = openEntry(code, 'offer', bytes);
+      const good = found !== null && isDeviceCard(found.teamId, found.by);
+      seen.broken ||= !good;
+      return good;
+    };
+    const bytes = await awayFromQueue(async () => (await places.open(folderPath, 'team', { teamId: null, deviceId: null })).getBlob(entryRef(code, 'offer'), signal, isOffer));
+    const offer = bytes && openEntry(code, 'offer', bytes);
+    if (!offer && seen.broken) throw new PosError('VALIDATION', 'Cette invitation est abîmée. Demandez un nouveau code.', { reason: 'teamBadOffer' });
+    if (!offer) throw new PosError('NOT_FOUND', 'Aucune invitation ne correspond à ce code dans ce dossier. Vérifiez le dossier, ou attendez une minute : l’invitation vient peut-être d’être faite.', { reason: 'teamNoOffer' });
     const now = this.s.clockNow();
     if (offer.expiresAt <= now) throw new PosError('VALIDATION', EXPIRED, { reason: 'teamCodeExpired' });
     const identity = drawIdentity(this.secrets, offer.teamId);
@@ -203,7 +224,7 @@ export class Entrance {
       forgetIdentity(this.secrets, identity.deviceId);
       throw e;
     }
-    if (gone !== null) forgetIdentity(this.secrets, gone);
+    if (gone !== null) forgetOnceKept(this.s, this.secrets, gone);
     places.soon();
   }
 
@@ -250,7 +271,7 @@ export class Entrance {
       teamPort(this.s, 'places').forget();
       this.tell('join_cancel', { name: self.name });
     });
-    forgetIdentity(this.secrets, self.device_id);
+    forgetOnceKept(this.s, this.secrets, self.device_id);
   }
 
   /* ---------------------------------------------------------------- Passage */
@@ -262,7 +283,17 @@ export class Entrance {
     if (standing === 'out') this.s.tx(() => this.dropAll());
     // Une base copiée sur un autre ordinateur n'a pas à répondre à la place du premier ; coffre verrouillé : au passage suivant.
     else if (standing !== 'in' || this.team.identityState().state !== 'ready') return;
-    for (const row of this.s.db.all<InvitationRow>('SELECT * FROM team_invitations ORDER BY created_at, id')) await this.passInvitation(row, transport, signal);
+    let held: { error: unknown } | null = null;
+    for (const row of this.s.db.all<InvitationRow>('SELECT * FROM team_invitations ORDER BY created_at, id')) {
+      try {
+        await this.passInvitation(row, transport, signal);
+      } catch (e) {
+        // Un fichier tenu ou illisible ne gêne que cette invitation ; une panne du dossier entier arrête tout.
+        if (!isOneDevice(e)) throw e;
+        held ??= { error: e };
+      }
+    }
+    if (held) throw held.error;
   }
 
   private async passInvitation(row: InvitationRow, transport: TeamTransport, signal: AbortSignal): Promise<void> {
@@ -280,10 +311,10 @@ export class Entrance {
     }
     if (row.status === 'open') {
       if (row.placed === null) await this.place(row, 'offer', sealEntry(row.code, 'offer', JSON.parse(row.offer) as EntryOffer), transport, signal);
-      const bytes = await transport.getBlob(entryRef(row.code, 'request'), signal);
-      const asked = bytes && openEntry(row.code, 'request', bytes);
       const offer = JSON.parse(row.offer) as EntryOffer;
-      if (!asked || !isDeviceCard(offer.teamId, asked.device) || asked.device.memberId !== row.member_id) return;
+      const isRequest = ({ device }: EntryRequest) => isDeviceCard(offer.teamId, device) && device.memberId === row.member_id;
+      const asked = await readEntry(transport, row.code, 'request', isRequest, signal);
+      if (!asked) return;
       // Seule la première demande compte : une seconde, avec le même code, ne remplace jamais celle dont on a dévoilé le tirage.
       const kept = await quietTx(this.s, () => {
         const { changes } = this.s.db.run(`UPDATE team_invitations SET status = 'asked', request = ?, asked_at = ? WHERE id = ? AND status = 'open'`, JSON.stringify(asked), now, row.id);
@@ -333,23 +364,22 @@ export class Entrance {
         if (action) this.tell(action, { name: offer.teamName });
       });
     };
-    const read = async <K extends 'reveal' | 'answer'>(step: K) => {
-      const bytes = await transport.getBlob(entryRef(code, step), signal);
-      return bytes && openEntry(code, step, bytes);
-    };
     if (!entry.placed) {
       await transport.putBlob(entryRef(code, 'request'), sealEntry(code, 'request', request), signal);
       await keep({ placed: true });
     }
     if (entry.words === null) {
-      const reveal = await read('reveal');
+      const isDrawn = ({ nonce }: { nonce: string }): boolean => commitmentOf(nonce) === offer.commitment;
+      // D'abord celui qui répond à notre demande : quelqu'un qui a le code pourrait recopier le tirage pour une autre.
+      const ours = await readEntry(transport, code, 'reveal', (found) => isDrawn(found) && found.request === digestOf(request), signal);
+      const reveal = ours ?? (await readEntry(transport, code, 'reveal', isDrawn, signal));
       if (reveal) {
-        if (reveal.request !== digestOf(request) || commitmentOf(reveal.nonce) !== offer.commitment) return keep({ refused: TAKEN }, 'join_refused');
+        if (!ours) return keep({ refused: TAKEN }, 'join_refused');
         await keep({ words: wordsOf(offer, request, reveal.nonce) }, 'join_words');
       }
     }
-    const answer = await read('answer');
-    if (!answer || !isAnswerOf(offer, request, answer)) {
+    const answer = await readEntry(transport, code, 'answer', (found) => isAnswerOf(offer, request, found), signal);
+    if (!answer) {
       if (entry.refused === null && offer.expiresAt <= this.s.clockNow()) await keep({ refused: EXPIRED }, 'join_refused');
       return;
     }
