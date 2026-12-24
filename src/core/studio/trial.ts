@@ -620,6 +620,8 @@ export interface ScenarioIndicators {
 const CARD_INDICATOR: Record<string, ScenarioIndicatorKey> = {
   'builtin:avancement': 'progress',
   'builtin:retards': 'overdue',
+  // Même règle que « En retard » (`openDue`) : au moins un type avec une échéance.
+  'builtin:a-venir': 'overdue',
   'builtin:blocages': 'blocked',
   'builtin:decisions': 'pendingDecisions',
   'builtin:prochain-jalon': 'nextMilestone',
