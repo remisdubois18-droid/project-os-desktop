@@ -293,7 +293,7 @@ describe('Libérer (D-290) : baisse de l’enveloppe ; le prévu de la ligne seu
     // Un second effet est refusé tant que la trace existe.
     const offer = await offerOf(app, def, projectId, economie.id);
     expect(offer.kind).toBe('done');
-    expect(offer.text).toBe('Effet déjà posé (économie libérée : B-1) : un second effet est refusé tant que cette trace existe. Limite : deux postes peuvent poser le même effet avant synchronisation.');
+    expect(offer.text).toBe('Effet déjà posé (économie libérée : B-1) : un seul effet par demande.');
 
     const u = await undo(out);
     expect(u).toEqual({
