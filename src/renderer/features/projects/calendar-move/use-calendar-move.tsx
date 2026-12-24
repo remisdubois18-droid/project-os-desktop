@@ -16,7 +16,7 @@ import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { hasItemRight, itemRightNote, projectWritable, typesWritable } from '../../../../core/domain/project-writable';
-import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
+import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { call, withBatch } from '../../../api/client';
@@ -29,7 +29,7 @@ import { buildGanttModel } from '../gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
 import { dueDaysRefresh, successorWrites, workspaceChanged, type ShiftContext } from '../gantt/gantt-shift';
 import { createItem, undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
-import { constraintText } from '../scheduling-text';
+import { limitWarnings } from '../scheduling-text';
 import { loadDueDays } from '../views/use-automations';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from './calendar-move-plan';
@@ -137,11 +137,10 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
   /** Successeurs qui ne respectent plus leur lien si `id` prend la période donnée. */
   const lateSuccessors = (id: string, span: { start: string; end: string }) => (links.data ? successorWrites(shiftCtx(), { id, ...span }) : null);
 
-  /** Contrainte de date que la nouvelle période ne tient plus. Un parent suit ses sous-éléments : la sienne n'agit plus. */
-  const brokenConstraint = (item: Item, span: { start: string; end: string }, calendar: RowDays['calendar']): string[] => {
-    const { constraint } = schedulingOf(item);
-    if (!constraint || constraintBreach(constraint, span, calendar) === null || ctx.items.some((i) => i.parentId === item.id && !i.deletedAt)) return [];
-    return [G.brokenBy(item.ref, constraintText(constraint))];
+  /** Contrainte de date et date limite que la nouvelle période ne tient plus. Un parent suit ses sous-éléments : sa contrainte n'agit plus. */
+  const brokenLimits = (item: Item, span: { start: string; end: string }, calendar: RowDays['calendar']): string[] => {
+    const s = schedulingOf(item);
+    return limitWarnings(item.ref, ctx.items.some((i) => i.parentId === item.id && !i.deletedAt) ? { ...s, constraint: null } : s, span, calendar);
   };
 
   const run = async (work: () => Promise<Message | string>) => {
@@ -199,7 +198,7 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
         if (days.mention) parts.push(`${days.mention}.`);
       }
       if (plan.offDay) parts.push(M.offDay(target, days.origin));
-      parts.push(...brokenConstraint(item, span, days.calendar));
+      parts.push(...brokenLimits(item, span, days.calendar));
       const report = successorsReport(late);
       parts.push(...report.parts);
       return { text: parts.join(' '), undo: r.value, push: report.push ? { itemId: id, step: r.value } : null };

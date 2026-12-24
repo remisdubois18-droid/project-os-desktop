@@ -8,7 +8,7 @@ import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { inclusiveEndOf, isoOf, localDate, shiftDays, shiftWorkdays, stepper, svarEnd } from '../../src/renderer/features/projects/gantt/gantt-dates';
-import { buildGanttModel, isMilestoneType, planMove, planResizeEnd, planResizeStart } from '../../src/renderer/features/projects/gantt/gantt-model';
+import { buildGanttModel, isMilestoneType, planResizeEnd, planResizeStart, planSpan } from '../../src/renderer/features/projects/gantt/gantt-model';
 import { NO_START_ROLE, NO_START_VALUE, END_BEFORE_START, NO_DATE_ROLE } from '../../src/renderer/features/projects/gantt/gantt-messages';
 
 const def = {
@@ -135,19 +135,19 @@ describe('plans d’écriture : clés réelles des rôles, jamais la période co
   const plus = (n: number) => (iso: string) => shiftDays(iso, n);
 
   it('déplacer : les deux dates écrites, avec les valeurs d’avant', () => {
-    const p = planMove(def, item('a', 'carte', { debut: '2031-10-13', echeance: '2031-10-17' }), plus(2));
+    const p = planSpan(def, item('a', 'carte', { debut: '2031-10-13', echeance: '2031-10-17' }), { start: '2031-10-15', end: '2031-10-19' });
     expect(p).toEqual({ ok: true, fields: { debut: '2031-10-15', echeance: '2031-10-19' }, before: { debut: '2031-10-13', echeance: '2031-10-17' }, start: '2031-10-15', end: '2031-10-19' });
   });
 
   it('piège planningSpan : une seule date écrite → une seule date réécrite (le début absent reste absent)', () => {
-    const p = planMove(def, item('a', 'carte', { echeance: '2031-10-17' }), plus(1));
+    const p = planSpan(def, item('a', 'carte', { echeance: '2031-10-17' }), { start: '2031-10-18', end: '2031-10-18' });
     expect(p).toEqual({ ok: true, fields: { echeance: '2031-10-18' }, before: { echeance: '2031-10-17' }, start: '2031-10-18', end: '2031-10-18' });
   });
 
   it('jalon (rôle échéance) et type à date seule : la date du rôle (dueKeyOf : échéance, sinon date)', () => {
-    expect(planMove(def, item('j', 'jalon', { le: '2031-10-24' }), plus(-1))).toMatchObject({ ok: true, fields: { le: '2031-10-23' } });
-    expect(planMove(def, item('e', 'evt', { jour: '2031-10-24' }), plus(3))).toMatchObject({ ok: true, fields: { jour: '2031-10-27' } });
-    expect(planMove(def, item('z', 'inconnu', {}), plus(1))).toEqual({ ok: false, why: NO_DATE_ROLE });
+    expect(planSpan(def, item('j', 'jalon', { le: '2031-10-24' }), { start: '2031-10-23', end: '2031-10-23' })).toMatchObject({ ok: true, fields: { le: '2031-10-23' } });
+    expect(planSpan(def, item('e', 'evt', { jour: '2031-10-24' }), { start: '2031-10-27', end: '2031-10-27' })).toMatchObject({ ok: true, fields: { jour: '2031-10-27' } });
+    expect(planSpan(def, item('z', 'inconnu', {}), null)).toEqual({ ok: false, why: NO_DATE_ROLE });
   });
 
   it('allonger : seulement avec un rôle début écrit ; la fin ne passe jamais avant le début', () => {

@@ -154,8 +154,9 @@ export const announceLinkChanged = (succ: string, pred: string, type: Dependency
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
   steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
-export type KeptWhy = 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
+export type KeptWhy = 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
+  started: 'est déjà commencé',
   done: 'est terminé',
   cancelled: 'est annulé',
   no_dates: 'n’a pas de dates',

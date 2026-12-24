@@ -4,7 +4,7 @@
  * - le plan est `planChangeReport` (`core/changes/report-plan.ts`), qui appelle le plan de GANTT-LIENS (`planSuccessorShift`) en boucle ;
  * - l'entrée vient du modèle du Gantt (`buildGanttModel` : périodes, jalons, catégories, dépendances), les jours de chaque élément de `rowDaysOf`
  *   (personne en charge, sinon l'équipe avec la mention) ;
- * - les clés réelles des dates sont lues par `planMove` du Gantt, décalées par `shiftWorkdays` du calendrier de l'élément : aide commune
+ * - les clés réelles des dates sont lues par `planSpan` du Gantt, déplacées par `shiftPlan` sur le calendrier de l'élément : aide commune
  *   `shiftWritesOf` (`gantt-shift.ts`), la même que `successorWrites` (CH-12, BAO-15 demande 5) ;
  * - l'écriture est `writeShift` et l'annulation `undoChange` (`gantt-write.ts`) : un élément à la fois, avec son `rev` (un élément changé entre
  *   l'aperçu et la confirmation est refusé par le serveur : le report s'arrête et le dit) ; un seul « Annuler », à rebours, chaque élément relu.
@@ -23,6 +23,7 @@ import { schedulingOf } from '../../../core/domain/task-constraint';
 import { RACI_KINDS, computeRaciMatrix, resolveStakeholdersConfig } from '../../../core/stakeholders';
 import { call } from '../../api/client';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { shiftTree } from '../../../core/domain/parent-links';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
 import type { ShiftTask } from '../../../core/domain/successor-shift';
 import type { WorkCalendar } from '../../../core/domain/workdays';
@@ -54,7 +55,9 @@ export function reportRowDays(d: ReportData): Map<string, RowDays> {
 function planInputOf(d: ReportData, rowDays: ReadonlyMap<string, RowDays>): Omit<ReportInput, 'approved' | 'delay' | 'affected'> {
   const model = buildGanttModel({ def: d.def, viewItems: d.items, kept: [], projectItems: d.items, links: d.dependencies, phases: null });
   const tasks: ShiftTask[] = model.planTasks.map((t) => ({ ...t, calendar: rowDays.get(t.id)?.calendar ?? null, mention: rowDays.get(t.id)?.mention ?? null }));
-  return { tasks, links: model.cpmLinks, calendar: d.team?.calendar ?? null, projectItemIds: new Set(d.items.map((i) => i.id)) };
+  // Un lien posé sur un parent vaut pour ses sous-éléments, comme dans le Gantt.
+  const { links } = shiftTree(new Map(d.items.map((i) => [i.id, i.parentId ?? null])), model.cpmLinks, new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
+  return { tasks, links, calendar: d.team?.calendar ?? null, projectItemIds: new Set(d.items.map((i) => i.id)) };
 }
 
 /** Plan du report d'une demande : entrée tirée du modèle du Gantt (tous les éléments du projet). */

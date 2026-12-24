@@ -31,6 +31,7 @@ import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { planningSpan } from '../../../../core/domain/workday-spans';
+import { shownSpans } from '../../../../core/domain/wbs-rollup';
 import { findType } from '../../../../core/domain/method-model';
 import { hasItemRight, hasTeamRight, itemRightNote, typesWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
@@ -51,17 +52,17 @@ import { FilterHidesAll, ViewHidesAll, filterEmptiesPlanning } from '../views/Fi
 import { viewStartFields } from '../views/use-view-condition';
 import { FILTER_EMPTY_PLANNING, VIEW_EMPTY_DATED } from '../views/kanban-filter-messages';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
-import { dropShift, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
+import { dropDay, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
 import * as M from './gantt-messages';
 import { columnHoldsToday, ganttScaleAvailable, ganttScalePlan, registerMondayWeek, spanDays } from './gantt-scale';
 import { GANTT_DEFAULT, useDisplay, type GanttDisplay } from '../views/view-display-memory';
 import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { SCALE_LABELS, SCALE_TOO_FINE } from '../views/timeline-messages';
 import { GanttFold } from './GanttFold';
-import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
+import { buildGanttModel, isPhaseRow, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { createItem, createLink, deleteLink, undoChange, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
 import { proposeReschedule, sameProposal, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
-import { dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
+import { dropPlan, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftPlan, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import { endGap, referenceFinish } from './gantt-reference';
 import { completeDraft, draftOf, endForGap, progressByItem, readDraft } from './gantt-progress';
@@ -70,7 +71,7 @@ import { progressOf } from '../../../../core/domain/actual-progress';
 import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
 import { exportPlanToMsProject } from '../views/plan-ms-project';
 import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
-import { constraintText } from '../scheduling-text';
+import { constraintText, limitWarnings } from '../scheduling-text';
 import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, type PlanTableRow } from '../views/PlanTable';
 import { firstDates, planDuration, planEndAt, planStartAt } from '../views/plan-table-edit';
 import './gantt.css';
@@ -257,9 +258,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     if (blocked || !item) return say(blocked ?? M.ITEM_GONE);
     const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });
     if (!w.ok) return say(w.why);
-    const { constraint } = schedulingOf(item);
-    const broken = constraint && constraintBreach(constraint, { start: plan.start, end: plan.end }, calOf(row.id)) !== null ? ` ${M.brokenBy(row.ref, constraintText(constraint))}` : '';
-    const base = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end)) + broken;
+    const moved = (row.milestone ? M.announceMilestone(row.ref, plan.end) : kind === 'move' ? M.announceMoved(row.ref, plan.start, plan.end) : M.announceResized(row.ref, plan.start, plan.end));
+    const base = [moved, ...limitWarnings(row.ref, schedulingOf(item), { start: plan.start, end: plan.end }, calOf(row.id))].join(' ');
     void run(
       async () => {
         const r = await writeComposite({ item, fields: plan.fields, before: plan.before }, w);
@@ -286,11 +286,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     const item = currentItem(row.id);
     if (!item) return say(M.ITEM_GONE);
     // Un jour de travail de la personne en charge (sinon de l'équipe) ; la fin montrée est relue sur l'élément le plus récent.
-    const step = stepper(calOf(row.id));
-    const shift = (iso: string) => step(iso, n);
+    const cal = calOf(row.id);
     const end = planningSpan(def, item)?.end ?? row.end;
-    if (resize && !row.milestone) applyPlan(row, planResizeEnd(def, item, end, shift), 'resize');
-    else applyPlan(row, planMove(def, item, shift), 'move');
+    if (resize && !row.milestone) applyPlan(row, planResizeEnd(def, item, end, (d) => stepper(cal)(d, n)), 'resize');
+    else applyPlan(row, shiftPlan(def, item, cal, n), 'move');
   };
   const onRowKey = (row: GanttRow) => (e: KeyboardEvent<HTMLElement>) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
@@ -301,7 +300,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   /** Période d'un élément relue sur l'élément le plus récent (relance 1 : jamais la ligne du modèle, peut-être périmée). */
   const freshSpan = (id: string): { start: string; end: string } | null => {
     const it = currentItem(id);
-    return it ? planningSpan(def, it) : null;
+    // Un parent va du premier au dernier jour de ses sous-éléments, comme sa barre.
+    return it ? shownSpans(def, ctx.items.map((i) => currentItem(i.id) ?? i), view.typeKeys).of(it) : null;
   };
   /** Successeurs à repousser après un lien ajouté ou changé : seul ce lien est suivi depuis le prédécesseur, à ses dates actuelles. */
   const linkShift = (pred: string, succ: string, timing: Timing): ReturnType<typeof successorWrites> => {
@@ -500,9 +500,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       const span = mouseSpan(def, item, row.milestone) ?? { start: row.start, end: row.end };
       const hasStart = ev.task.start !== undefined;
       const hasEnd = ev.task.end !== undefined;
-      if ((hasStart && hasEnd) || row.milestone) L.applyPlan(row, planMove(def, item, dropShift(cal, span.start, diff)), 'move');
-      else if (hasEnd) L.applyPlan(row, planResizeEnd(def, item, span.end, dropShift(cal, span.end, diff)), 'resize');
-      else if (hasStart) L.applyPlan(row, planResizeStart(def, item, span.start, span.end, dropShift(cal, span.start, diff)), 'resize');
+      if ((hasStart && hasEnd) || row.milestone) L.applyPlan(row, dropPlan(def, item, cal, diff), 'move');
+      else if (hasEnd) L.applyPlan(row, planResizeEnd(def, item, span.end, (d) => dropDay(cal, d, diff)), 'resize');
+      else if (hasStart) L.applyPlan(row, planResizeStart(def, item, span.start, span.end, (d) => dropDay(cal, d, diff)), 'resize');
       return false;
     });
     api.intercept('add-link', (ev: { link: { source?: string | number; target?: string | number; type?: string } }) => {
