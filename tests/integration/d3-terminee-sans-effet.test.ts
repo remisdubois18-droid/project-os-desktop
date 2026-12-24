@@ -143,6 +143,13 @@ const READERS = [
   // retire par `board.setDone`, comme dans le Kanban du projet ; jamais un calcul du projet.
   'src/renderer/features/all-tasks/data.ts',
   'src/renderer/features/all-tasks/ProjectMover.tsx',
+  // Échéance d'une carte d'un tableau libre (`core/domain/work-due.ts`) : une carte cochée n'est plus un travail à faire pour la personne
+  // (« Mon travail », plan du jour, recherche filtrée, rappel personnel, automatismes). Lecture seule ; jamais un nombre du projet.
+  'src/backend/workspace/board-marks.ts',
+  'src/backend/modules/search/sources.ts',
+  'src/renderer/features/my-work/data.ts',
+  // Encart d'une vue (« Cartes ») : il liste ce que la vue montre, comme son export ; `computeCockpit` ne reçoit rien de ces repères.
+  'src/renderer/features/projects/CockpitView.tsx',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

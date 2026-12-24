@@ -15,6 +15,7 @@ import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/lo
 import type { Skipped } from './reminders-model';
 import { boardCardItems, type BoardCardProject, type CaseCard, type CaseCardProject } from '../../../core/reminders/board-cards';
 import { lateCount } from '../../../core/domain/checklist-cases';
+import { isClosedItem } from '../../../core/domain/work-due';
 import { hiddenIds } from '../../../core/domain/board-archive';
 
 export interface RemindersLoad {
@@ -105,13 +106,13 @@ export async function loadReminders(): Promise<RemindersLoad> {
       // Lecture en échec : la marque est « non lue » (jamais « aucune cochée »).
       let cards = boardCardItems(detail.method.definition, items);
       // Cases en retard (T7, étape 11 bis) : `checklist.counts` ne rend jamais de texte.
-      // Les échéances sont comptées ici avec la date du jour du chargeur.
+      // Les échéances sont comptées ici avec la date du jour du chargeur. Une case d'un élément terminé ou annulé n'attend plus rien.
       let lateCards: CaseCard[] = [];
       ensureLatest(isLatest);
       try {
         const { counts } = await call('checklist.counts', { projectId: summary.id });
         lateCards = items
-          .filter((i) => !i.deletedAt && !i.copy && lateCount(counts[i.id]?.dues ?? [], today) > 0)
+          .filter((i) => !i.deletedAt && !i.copy && !isClosedItem(detail.method.definition, i, false) && lateCount(counts[i.id]?.dues ?? [], today) > 0)
           .map((i) => ({ id: i.id, ref: i.ref, title: i.title, dues: counts[i.id]!.dues }));
       } catch {
         // Cases non lues : seules les lignes des cases manquent, les autres rappels restent.

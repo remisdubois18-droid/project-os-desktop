@@ -125,6 +125,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
 - Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
+- Rappels : la case d’une liste à cocher n’est plus « en retard » quand sa tâche est terminée ou annulée.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
@@ -186,10 +187,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Listes d’un projet : cochez une tâche pour la terminer, cliquez dans une case pour changer une date ou un responsable.
   Choisissez plusieurs lignes pour les changer d’un coup, avec « Annuler ». Le bouton « Affichage… » regroupe les lignes,
   choisit les colonnes et garde vos vues sous un nom.
+- Listes et exports : une colonne comme « Sprint » ou « Fournisseur » montre la référence et le titre de l’élément lié. Les grands
+  nombres se lisent par milliers, et un montant porte sa devise.
 - « Mon travail » a un plan du jour. Écrivez une phrase comme « appeler Paul demain 30 min #projet » : l’application en tire la
   date, la durée et le projet, et vous montre ce qu’elle a compris. Sans projet, la tâche reste personnelle.
 - « Mon travail » : terminez une tâche d’une case, reportez-la ou mettez-la dans votre plan sans ouvrir sa fiche. Tous les
   retards se reportent en une fois.
+- Tableau libre : une carte datée se retrouve dans « Mon travail », dans votre plan du jour et dans la recherche par échéance.
+  Cochée « Terminé » ou archivée, elle n’est plus à faire, et son rappel de la veille s’arrête. Un automatisme peut la dater.
+  Une tâche reprise de Microsoft Planner y garde son échéance.
+- Tableau libre : l’encart « Cartes » du tableau de bord laisse de côté les cartes terminées ou archivées. La page « Projets » dit
+  combien le tableau a d’éléments, et un rapport n’écrit plus « 0 en retard » quand rien n’est suivi.
 - Temps passé : un minuteur se lance depuis la fiche d’une tâche ou le plan du jour, et se voit sur tous les écrans. Le temps
   s’ajoute aussi à la main dans la fiche, quand la méthode du projet suit la charge. Si un temps change pendant que vous remplissez
   la feuille de la semaine, vous choisissez lequel garder. Des temps tapés dans « Mon travail » ne se perdent plus sans question.

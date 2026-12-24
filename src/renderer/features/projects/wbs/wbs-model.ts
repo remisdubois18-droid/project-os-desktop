@@ -55,7 +55,7 @@ export function wbsModel(input: {
   const rollups = computeWbsRollups(def, tree.roots);
   // Ordre des frères choisi par un tri de l'arbre : rang dans `viewRows` (même règle que la Liste), frères seulement.
   const orderOf = input.sort
-    ? new Map(viewRows(def, view, inView, { query: '', hideClosed: false, sort: input.sort }, input.cells).map((i, k) => [i.id, k]))
+    ? new Map(viewRows(def, view, items, { query: '', hideClosed: false, sort: input.sort }, input.cells).map((i, k) => [i.id, k]))
     : null;
   const keep = (n: WbsNode<Item>): boolean => input.kept.has(n.item.id) || n.children.some(keep);
   const rows: WbsRow[] = [];
