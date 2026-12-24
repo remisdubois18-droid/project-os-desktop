@@ -158,7 +158,7 @@ it('chaque relecteur inscrit son visa, la personne responsable celui de tous, et
   const { a, b, c, liste, projet } = await equipe({ documents: 'edit' });
   const doc = await a.app.call('items.create', { projectId: projet, typeKey: 'document', title: 'Note' });
   const versionId = idDe(a);
-  a.s.tx(() => a.s.db.run("INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, created_at, created_by, project_id) VALUES (?, ?, 1, 'imported', 'n.docx', 'm/n.docx', 1, ?, ?, 'Ana', ?)", versionId, doc.id, sha256('x'), QUAND, projet));
+  a.s.tx(() => a.s.db.run("INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, created_at, created_by, project_id) VALUES (?, ?, 1, 'imported', 'v1-n.docx', 'files/documents/' || ? || '/versions/v1-n.docx', 1, ?, ?, 'Ana', ?)", versionId, doc.id, doc.id, sha256('x'), QUAND, projet));
   echanger(liste);
   const circuit = await b.app.call('docReview.open', { documentId: doc.id, versionId, version: 1, reviewers: ['cleo', 'Dan', 'Ana', 'Bao'].map((name) => ({ accountId: null, name })) });
   const de = (nom: string) => circuit.circuits[0]!.reviewers.find((r) => r.name === nom)!.id;
