@@ -173,6 +173,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (!same(a.roles, b.roles)) d.push('rôles des champs modifiés');
       if (!same(a.rules, b.rules)) d.push('contrôles modifiés');
       if (!same(a.form, b.form)) d.push('mise en page modifiée');
+      if (!same(a.rollups, b.rollups)) d.push('totaux modifiés');
       return d;
     },
   );

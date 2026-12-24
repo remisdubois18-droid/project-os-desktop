@@ -69,6 +69,9 @@ long texte aussi pendant une pause de frappe. En bas de la fiche, une phrase dit
 
 Les champs calculés (par exemple une durée) s’affichent en lecture seule.
 
+La partie **Totaux** paraît quand la méthode en a prévu : elle additionne ou compte les éléments reliés à la fiche. Passez la souris
+sur une valeur pour savoir ce qui est compté.
+
 Sous le titre, une ligne donne le **statut** et les changements possibles. Si l’élément est bloqué, **Ce qui bloque** reprend le
 motif écrit à ce moment-là et dit depuis quand. Viennent ensuite les informations courtes, chacune dans une case : responsable,
 échéance (avec les jours de retard), priorité, début, étape, étiquettes. Changez une valeur directement dans sa case. La barre de mise en forme de la description apparaît quand vous

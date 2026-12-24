@@ -11,6 +11,7 @@ import { normalizeFieldValue } from './fields';
 import { isEmpty } from './empty';
 import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
 import { conditionReads } from './obligations';
+import { rollupIssues } from './rollups';
 import { isModuleColumn, moduleColumns } from './view-columns';
 import { startGroups, startSorts } from './view-start';
 import { checkDashboard } from './dashboard';
@@ -559,7 +560,10 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       if (!projectKnown.has(field)) issues.push({ path: `projectRules[${j}]`, message: `Le contrôle « ${r.key} » utilise un champ inconnu de la fiche projet : ${field}.` });
     }
   });
-  def.objectTypes.forEach((t, i) => checkType(t, i, def, typeKeys, issues));
+  def.objectTypes.forEach((t, i) => {
+    checkType(t, i, def, typeKeys, issues);
+    issues.push(...rollupIssues(def, t, `objectTypes[${i}]`));
+  });
 
   def.workflows.forEach((w, i) => {
     const p = `workflows[${i}]`;

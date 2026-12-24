@@ -3,9 +3,10 @@
  * seule source pour le Studio, la page d'une version et la fiche imprimée (D-598).
  */
 import type { FieldValue } from '../contracts/entities';
-import type { FieldDef, FieldType, MethodDefinition, RoleKey, StateCategory, TransitionEffect, ViewDef, ViewKind } from '../contracts/method';
+import type { FieldDef, FieldType, MethodDefinition, RoleKey, RollupDef, StateCategory, TransitionEffect, ViewDef, ViewKind } from '../contracts/method';
 import { displayValue } from '../domain/fields';
 import { FORMAT_LABELS } from '../domain/number-format';
+import { rollupWords } from '../domain/rollups';
 import { startGroups, viewFields, viewStates } from '../domain/view-start';
 import { viewColumn } from '../domain/view-table';
 import { describeCondition, describeExpression } from './condition-builder';
@@ -89,6 +90,13 @@ export function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: Field
   if (f.defaultValue !== undefined && f.defaultValue !== null) parts.push(`par défaut : ${displayValue(f, f.defaultValue as never)}`);
   if (f.description) parts.push(f.description);
   return parts.join(' ; ');
+}
+
+/** Un total (D-611), en mots, condition comprise. */
+export function rollupDetails(def: MethodDefinition, r: RollupDef): string {
+  const type = def.objectTypes.find((t) => t.key === r.typeKey);
+  const stateLabels = Object.fromEntries((def.workflows.find((w) => w.key === type?.workflow)?.states ?? []).map((s) => [s.key, s.label]));
+  return `${rollupWords(def, r)}${r.where ? ` Condition : ${describeCondition(r.where, { fields: type?.fields ?? [], stateLabels })}.` : ''}`;
 }
 
 /** Départ d'une vue (D-597), en mots ; vide : la méthode ne règle rien. */
