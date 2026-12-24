@@ -100,7 +100,7 @@ test('plan du jour : ajouts à la suite, tâche rendue à sa place, carte qui se
     const archived = new Set((await api<{ cards: { itemId: string }[] }>(page, 'board.getArchive', { projectId })).cards.map((c) => c.itemId));
     return (await api<ItemLite[]>(page, 'items.list', { projectId })).filter((i) => !i.deletedAt && !archived.has(i.id));
   };
-  const box = plan.getByRole('checkbox', { name: `Terminer ${card.ref}` });
+  const box = plan.getByRole('checkbox', { name: new RegExp(`^Terminer .*${card.ref}$`) });
   for (let turn = 0; turn < 2; turn += 1) {
     await box.click();
     await expect.poll(async () => (await onBoard()).map((i) => [i.id === card.id, i.fields.echeance === today])).toEqual([[false, false]]);

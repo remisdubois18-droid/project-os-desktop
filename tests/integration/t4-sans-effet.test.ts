@@ -186,6 +186,9 @@ const READERS = [
   // BAO-22 (analyses, Pareto) : lecture seule `board.getArchive` par `call` (`loadArchivedIds`), pour écarter les cartes
   // archivées du comptage montré dans l'analyse ; aucune écriture de l'archive, aucun calcul du projet (cockpit, rappels, portefeuille).
   'src/renderer/features/analyses/data.ts',
+  // D-614 (« Toutes les tâches ») : lecture seule `board.getArchive` par `call`, pour ne pas montrer les cartes archivées, comme le Kanban du
+  // projet ; aucune écriture de l'archive, aucun calcul du projet.
+  'src/renderer/features/all-tasks/data.ts',
 ];
 const PATTERN = /board\.getArchive|board\.archiveCards|board\.restoreCards|board\.archiveColumn|board\.restoreColumn|board\.archiveColumnCards|board\.moveAllCards|board\.setIntakeColumn|board_archived_cards|board_archived_columns|board_intake/;
 
