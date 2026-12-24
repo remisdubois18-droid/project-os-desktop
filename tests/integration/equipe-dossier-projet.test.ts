@@ -427,6 +427,16 @@ describe('Dossier partagé : gestes croisés', () => {
     expect(existsSync(join(commun, PROJECT_FOLDER_MARKER))).toBe(false);
   });
 
+  it('ni ne donne le premier son dossier au projet', async () => {
+    await tour(ana, bo);
+    const { profiles, members } = await ana.equipe();
+    const lecture = profiles.find((p) => p.name === 'Lecture')!;
+    await ana.call('team.setAccess', { projectId: projet, memberId: members.find((m) => m.name === 'Bo')!.id, access: { kind: 'profile', profileId: lecture.id } });
+    await tour(ana, bo, ana);
+    await expect(bo.call('projectfolder.move', { projectId: projet, folderPath: commun })).rejects.toMatchObject({ code: expect.stringMatching(/CONFLICT|FORBIDDEN/) });
+    expect(readdirSync(commun)).toEqual([]);
+  });
+
   it('document seulement lu : le texte d’un collègue reste enregistré par lui', async () => {
     const id = await partage();
     const place = await chemin(ana, id);
@@ -453,12 +463,28 @@ describe('Dossier partagé : gestes croisés', () => {
     expect((await detail(ana, id)).versions).toHaveLength(1);
   });
 
+  it('texte rouvert avant d’être enregistré : il reste à son auteur', async () => {
+    const id = await partage();
+    await enregistre(ana, id, 'deux, par Ana');
+    writeFileSync(await chemin(bo, id), 'trois, par Bo');
+    await releve(bo);
+    await chemin(bo, id);
+    await tour(ana, bo);
+    await releve(bo);
+    const { versions, apart } = await detail(bo, id);
+    expect([versions.length, apart ?? null]).toEqual([3, null]);
+  });
+
   it('relevé demandé : la phrase en cours d’un collègue attend', async () => {
     const id = await partage();
     const place = await chemin(ana, id);
     writeFileSync(join(commun, 'Documents', `.~lock.${basename(place)}#`), 'Ana,ana,poste,24.12.2026 10:00,file:///profil;');
     writeFileSync(place, 'phrase pas finie');
-    await bo.call('documents.syncExternal', { projectId: projet });
+    // Un autre document, fermé, est relevé quand même.
+    const autre = await importe(bo, 'Annexe', 'annexe');
+    writeFileSync(await chemin(bo, autre), 'annexe corrigée');
+    for (const demande of [{ projectId: projet }, { documentId: id }]) await expect(bo.call('documents.syncExternal', demande)).rejects.toThrow(/ouvert dans un autre logiciel/);
+    expect((await detail(bo, autre)).versions).toHaveLength(2);
     expect((await detail(bo, id)).versions).toHaveLength(1);
     await ana.call('documents.syncExternal', { projectId: projet });
     expect((await detail(ana, id)).versions).toHaveLength(2);

@@ -467,6 +467,7 @@ export class ProjectFolderService {
   move(projectId: string, folderPath: string): Promise<ProjectFolderState> {
     return this.exclusive(projectId, async () => {
       this.refuseReadOnly(projectId);
+      this.refuseReader(projectId);
       this.refuseStartedMove(projectId);
       this.refuseSecondFolder(projectId);
       await this.refuseWaiting(projectId);

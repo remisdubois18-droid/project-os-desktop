@@ -67,6 +67,7 @@ export abstract class DocumentSync extends DocumentVersions {
     }
     let check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
     if (check === 'different' && this.isSettledTogether(details, mode)) check = 'same';
+    if (check === 'different' && mode === 'explicit') this.refuseOngoing(details);
     if (check === 'unreadable' && mode === 'refuse') {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
@@ -183,8 +184,8 @@ export abstract class DocumentSync extends DocumentVersions {
       if (!open) this.closeIfDone(id);
       return true;
     }
-    // Un remplacement ou un gel garde d'abord ce qui est là. Demandé, le relevé laisse seulement le texte en cours d'un collègue.
-    if (mode !== 'automatic') return mode === 'explicit' && open && this.openingOf(id) === null;
+    // Demandé, ou avant un remplacement : ce qui est là est gardé (`refuseOngoing` pour le texte en cours d'un collègue).
+    if (mode !== 'automatic') return false;
     // Tenu par un logiciel, ici ou ailleurs : ce texte n'est peut-être pas fini, ni de la personne d'ici.
     if (open) return true;
     const opening = this.openingOf(id);
@@ -192,6 +193,13 @@ export abstract class DocumentSync extends DocumentVersions {
     if (opening === null || this.digestNow(path) === opening.seen) return !together.keeper || Date.now() - statSync(path).mtimeMs < FOLDER_REST_MS;
     // La version que la personne avait sous les yeux est d'un collègue et n'est pas encore arrivée : enregistrée tout de suite, la sienne paraîtrait faite à part.
     return !this.versionRows(id).some((v) => v.sha256 === opening.seen) && Date.parse(this.s.now()) - opening.at < SEEN_WAIT_MS;
+  }
+
+  /** Dossier tenu à plusieurs : un relevé demandé laisse le texte en cours dans le logiciel d'un collègue, et le dit. */
+  private refuseOngoing(details: DetailsRow): void {
+    const path = this.abs(details.working_path);
+    if (projectFoldersOf(this.s.db)?.together(details.project_id) == null || this.openingOf(details.document_id) !== null || !this.isOpenElsewhere(path)) return;
+    throw new PosError('CONFLICT', `« ${basename(path)} » est ouvert dans un autre logiciel, ici ou chez un collègue. Attendez qu’il soit fermé, puis réessayez. Rien n’a été enregistré.`, { projectFolder: true, documentOpen: true, documentId: details.document_id });
   }
 
   /** Documents du dossier dont la copie ne part pas, ici, de la dernière version. */

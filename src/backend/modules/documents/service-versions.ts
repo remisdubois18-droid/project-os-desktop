@@ -941,6 +941,9 @@ export abstract class DocumentVersions extends DocumentRendering {
   private noteOpening(documentId: string, path: string): void {
     if (this.isOpenElsewhere(path)) return;
     const seen = this.digestNow(path);
+    // Rouvert avant d'être enregistré : ce texte est celui de la personne, et part toujours de ce qu'elle avait d'abord sous les yeux.
+    const before = this.openingOf(documentId);
+    if (before !== null && before.seen !== seen && !this.versionRows(documentId).some((v) => v.sha256 === seen)) return;
     if (seen !== null) this.s.db.run('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen) VALUES (?, ?, ?)', documentId, this.s.now(), seen);
   }
   /** Ce que la personne a écrit est enregistré : son logiciel montre maintenant ce contenu. */
