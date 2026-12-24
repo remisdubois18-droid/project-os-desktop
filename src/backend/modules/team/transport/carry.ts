@@ -13,7 +13,8 @@ import type { InBase, TeamLedger } from './ledger';
 import type { TeamDoor } from './server/door';
 import { ServerTransport } from './server/transport';
 
-export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTransport, door: TeamDoor, signal: AbortSignal): Promise<TeamCarried> {
+/** `stays` : contenus qui ne valent qu'à l'ancienne place (`TeamLedger.localNames`). */
+export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTransport, door: TeamDoor, signal: AbortSignal, stays: ReadonlySet<string> = new Set()): Promise<TeamCarried> {
   let heads: TeamHead[];
   try {
     heads = await from.heads(signal);
@@ -41,7 +42,7 @@ export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTra
       const names = await unlessOneDevice(() => from.listBlobs(scope, kind, signal));
       if (names === null) isWhole = false;
       for (const { name } of names ?? []) {
-        if (already.has(name)) continue;
+        if (already.has(name) || stays.has(name)) continue;
         const bytes = await unlessOneDevice(() => from.getBlob({ scope, kind, name }, signal));
         if (bytes === null) isWhole = false;
         else await to.putBlob({ scope, kind, name }, bytes, signal);

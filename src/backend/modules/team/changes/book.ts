@@ -1060,6 +1060,11 @@ export class TeamBook implements TeamLedger, TeamLog {
     const place = notePlace(identity.teamId, ELSEWHERE, identity.deviceId);
     await transport.putBlob({ scope: TEAM, kind: 'file', name: contentName(place, key.key) }, closeContent(place, key.key, Buffer.from(ELSEWHERE)), signal);
   }
+  localNames(): ReadonlySet<string> {
+    const [identity, state] = [this.identity(), this.membership.state()];
+    if (!identity || !state) return new Set();
+    return new Set(this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => state.listDevices().map(({ device }) => contentName(notePlace(identity.teamId, ELSEWHERE, device.id), key))));
+  }
   gone(): string | null {
     const state = this.membership.state();
     const owner = this.goneDevice === null ? undefined : state?.listComputers().find((d) => !d.removed && d.device.id === this.goneDevice);

@@ -252,8 +252,8 @@ export class TeamExchange {
     const { door } = who;
     let carried: TeamCarried = 'whole';
     if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
-      const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
-      carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal)));
+      const [before, to, stays] = [this.make(s, old, who), this.make(s, place, who), who.ledger.localNames?.()];
+      carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal, stays)));
       // Le même serveur, à une nouvelle adresse : l'ancienne ne répond plus, et il a déjà tout.
       if (carried === 'nothing' && isSameServer(old, place)) carried = 'whole';
     }
