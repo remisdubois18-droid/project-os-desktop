@@ -221,6 +221,8 @@ export interface ProjectTeamRights {
   /** Responsable du projet : tous les gestes, ceux du projet entier compris. */
   owner: boolean;
   rights: Readonly<Record<TeamRubric, TeamRight>>;
+  /** Le projet lui est ouvert, ne serait-ce qu'en Lecture : elle peut commenter. Absent : son accès est retiré, ou elle n'est plus dans l'équipe. */
+  comments?: true;
 }
 
 export interface ProjectSummary extends Project {

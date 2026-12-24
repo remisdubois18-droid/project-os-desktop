@@ -11,6 +11,7 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import type { ProjectTeamNames } from '../../types';
 import { teamChangesOf } from '../changes/service';
 import { teamHere, type TeamHere } from './port';
+import { readersWrite } from '../../../../core/team/rights/tables';
 
 /** La personne de cet ordinateur, dans l'état de son équipe. */
 type Me = Pick<TeamHere, 'state' | 'memberId'>;
@@ -68,7 +69,7 @@ export function myRights(session: WorkspaceSession, projectId: string): ProjectT
   if (!here || !scope) return null;
   const verdict = lotAuthor(here.state, here.nextRef(scope));
   const right = (verdict.ok ? verdict.author.projects.get(projectKey(scope)) : undefined) ?? projectRight({});
-  return shown(right);
+  return { ...shown(right), ...(verdict.ok && readersWrite('card_comments') ? { comments: true as const } : {}) };
 }
 
 /** Les noms avec lesquels le prochain lot de cette personne sera jugé ; `null` : projet non partagé, ou lot refusé d'avance. */

@@ -144,6 +144,14 @@ export class ProjectService {
     this.assertLentConfirmed(project);
   }
 
+  /** Refuse un commentaire : comme toute écriture, sauf que la Lecture d'un projet partagé suffit (D-535). */
+  assertCommentable(project: Project): void {
+    if (!this.s.teamRightsOf?.(this.s, project.id)?.comments) return this.assertWritable(project);
+    const refusal = projectWriteRefusal(project);
+    if (refusal) throw new PosError('FORBIDDEN', refusal);
+    this.assertLentConfirmed(project);
+  }
+
   /**
    * Garde d'un projet donné (F3B) : une écriture dans un projet que ce poste a donné demande la confirmation de la personne.
    * Fonction de rappel facultative fournie par un module ; sans elle (ou sans projet donné), ne fait rien.
