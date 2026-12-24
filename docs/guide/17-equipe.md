@@ -58,6 +58,22 @@ retirer un accès.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
 
+## Temps, affectations et capacités
+
+Dans un projet partagé, ces saisies arrivent chez tous ses membres : les temps passés, le reste à faire, les affectations, les visas, et le
+nom et la capacité des personnes citées. Chaque membre a une seule fiche, la même sur chaque ordinateur. Il change sa capacité ; un
+administrateur change son nom. Pour les autres personnes, votre liste reste la vôtre : renommer ou fusionner ne change pas celle de vos collègues.
+
+**Ce qui ne part jamais :** le **taux** d’une personne et la **note** écrite sur un temps. Un coût calculé avec les taux peut donc être
+différent, ou absent, chez un collègue.
+
+- Chacun saisit ses propres temps. Répartir le travail et viser demandent la modification de la rubrique **Temps**.
+- Si deux personnes répartissent le même élément en même temps, les deux saisies sont gardées. L’écran dit alors « % de trop ».
+
+**Quand une personne n’a plus accès au projet**, les heures déjà reçues restent à son nom. Celles qui arrivent ensuite ne
+comptent pas : **À vérifier** les montre à qui gère les temps, avec **Ajouter au projet** et **Écarter**. Son travail encore ouvert l’attend, et le
+projet le signale dans la rubrique **Ressources** et sous **Partage avec l’équipe**. **Choisir qui reprend…** le donne à quelqu’un en une fois.
+
 ## Les profils
 
 Un profil dit, pour chaque partie d’un projet (tâches, risques, budget…), si la personne peut seulement **lire**, aussi **modifier**, ou
@@ -110,7 +126,8 @@ L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule
   **Prendre celle-ci** la remplace. Votre choix vaut pour toute l’équipe et s’inscrit dans le Journal du projet.
 - **Supprimé par l’un, modifié par l’autre** : l’élément reste. **C’est vu** range l’avis ; **Supprimer quand même…** le met à la corbeille.
 - **Une saisie que l’équipe n’a pas retenue**, par exemple parce que votre accès venait de changer : l’écran dit pourquoi et montre ce que
-  vous aviez écrit. **Proposer à nouveau** la refait, depuis l’ordinateur où vous l’aviez faite. Vous seul voyez vos saisies refusées.
+  vous aviez écrit. **Proposer à nouveau** la refait, depuis l’ordinateur où vous l’aviez faite. Vous seul voyez vos saisies refusées,
+  sauf vos temps arrivés après la fin de votre accès : qui gère les temps du projet peut les ajouter.
 - **Un numéro ou un nom changé** : deux fiches créées en même temps avaient le même. L’avis dit l’ancien et le nouveau.
 - **Deux décisions sur le même jalon** : la dernière compte. Pour en changer, prenez une nouvelle décision dans le projet.
 

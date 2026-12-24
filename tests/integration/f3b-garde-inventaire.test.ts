@@ -420,6 +420,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'timesheets.refuse',
   'resources.setRate',
   'resources.assign',
+  'resources.takeOver',
   'activity.markSeen',
   // Ma journée (D-562, D-563) : propre au poste, ne modifie aucun élément.
   'myday.addTask',

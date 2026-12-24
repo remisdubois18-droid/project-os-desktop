@@ -4,6 +4,7 @@ import type { TeamActiveView, TeamMemberView, TeamProjectView } from '../../../c
 import type { TeamAccess } from '../../../core/contracts/team';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { TakeOverNotice } from '../../components/TakeOver';
 import { Avatar } from '../../components/Avatar';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
@@ -162,6 +163,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
           </div>
         ))}
       </div>
+      <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />
       {view.canNameOwners && (
         <Button variant="ghost" disabled={runner.busy} onClick={() => void stop()}>
           Arrêter le partage…

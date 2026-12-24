@@ -52,6 +52,8 @@ export interface ProjectTableRule {
   goesWith?: { table: string; column: string };
   /** Colonne du nom affiché de l'auteur : à la création, elle ne porte jamais le nom d'un autre membre. */
   signer?: string;
+  /** De même, mais chaque nouvelle décision change ce nom : celui de son auteur, à la création comme ensuite. */
+  signs?: string;
   /**
    * Identifiant calculé, le même sur deux ordinateurs qui créent la même chose ; sans cela, la ligne porte la marque de l'ordinateur qui la crée.
    * Une fonction : ce qu'il doit valoir d'après les colonnes citées.
@@ -163,8 +165,9 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
   timesheets_remaining: { scope: 'time', key: ['item_id'], place: at.some, remove: 'edit' },
-  timesheets_visas: { scope: 'time', key: ['project_id', 'person_id', 'period_start', 'period_end'], place: at.temps, remove: 'edit' },
+  timesheets_visas: { scope: 'time', key: ['project_id', 'person_id', 'period_start', 'period_end'], place: at.temps, remove: 'edit', signs: 'created_by' },
   timesheets_review_settings: { scope: 'time', key: ['project_id'], place: at.temps, remove: 'edit' },
+  people_cited: { scope: 'time', key: ['project_id', 'person_id'], place: at.temps, remove: 'edit' },
   resources_assignments: { scope: 'time', key: ['item_id', 'person_id'], place: at.temps, remove: 'edit' },
 
   /* Imports : ils peuvent toucher n'importe quel élément (réponse 17 de D-274). */
@@ -203,13 +206,17 @@ export type TeamTableWho =
   /** Ajouter : aussi qui modifie quelque chose dans un projet partagé (sa méthode, ses modèles). Changer ou retirer : administrateur. */
   | 'add'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
-  | 'people';
+  | 'people'
+  /** Fiche d'un membre : lui-même (`ownPerson`), sauf son nom, ou un administrateur. Elle ne se retire pas. */
+  | 'card';
 
 export interface TeamTableRule {
   key: readonly string[];
   who: TeamTableWho;
   /** Colonne du nom de la personne : chacun change aussi ses propres lignes. */
   ownName?: string;
+  /** Colonne de clé qui désigne la fiche de la personne : chacun change aussi les siennes. */
+  ownPerson?: string;
   /** Version publiée : elle ne se recrée jamais, et ces colonnes n'y changent plus, administrateur compris. */
   published?: readonly string[];
   /** Colonnes que change aussi qui peut ajouter. */
@@ -223,9 +230,8 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   document_templates: { key: byId, who: 'add', shared: ['name', 'description', 'updated_at', 'updated_by'] },
   document_template_versions: { key: byId, who: 'add', published: ['template_id', 'version', 'relative_path', 'size', 'sha256', 'slots', 'bindings'] },
   portfolio_criteria: { key: byId, who: 'admin' },
-  people: { key: byId, who: 'people' },
-  people_aliases: { key: ['alias'], who: 'people' },
-  people_distinct: { key: ['name_a', 'name_b'], who: 'people' },
+  people: { key: byId, who: 'card', ownPerson: 'id' },
+  resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },
@@ -258,6 +264,7 @@ const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   doc_review_circuits: ['state'],
   doc_review_reviewers: ['inscribed'],
   automation_due_occurrences: ['undone'],
+  timesheets_visas: ['state'],
   flows: ['spec', 'enabled'],
   automation_rules: ['spec', 'enabled'],
   automation_buttons: ['steps', 'paused'],
@@ -268,9 +275,9 @@ const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 /** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
 export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([
   ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
-    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(READ_COLUMNS[table] ?? [])])] as const;
+    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...(READ_COLUMNS[table] ?? [])])] as const;
   }),
-  ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : [])])] as const),
+  ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(table === 'people' ? ['name'] : [])])] as const),
 ]);
 
 /** Colonnes qui ne se réécrivent pas, ou pas avec la seule Modification : confirmer une ligne en choisit une autre. */
@@ -302,7 +309,8 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   document_template_links: 'choix de modèle de cet ordinateur',
   resources_rates: 'taux des personnes : jamais échangés sans l’accord du propriétaire',
   resources_known_people: 'noms déjà vus sur cet ordinateur',
-  resources_capacities: 'capacités : lot 9 (D-539)',
+  people_aliases: 'autres écritures et fusions de la liste de cet ordinateur',
+  people_distinct: 'rapprochements de noms écartés dans la liste de cet ordinateur',
   portfolio_scores: 'priorités du portefeuille : la Lecture d’un projet ne doit pas les ouvrir',
   portfolio_programs: 'pilotage du portefeuille, non échangé',
   portfolio_project_class: 'pilotage du portefeuille, non échangé',
