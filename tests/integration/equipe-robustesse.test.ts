@@ -188,6 +188,25 @@ describe('un verdict qui change', () => {
     memeEtat([a!, b!], scope);
   });
 
+  it('rend aussi ce qu’un collègue y avait ajouté sans savoir la fiche effacée', async () => {
+    const { postes: [a, b, c], scope, projet, fiche } = await partage('Ana', 'Bao', 'Cleo');
+    const cle = teamScopeKey(scope);
+    await supprimer(b!, fiche);
+    await effacer(b!, projet, fiche);
+    await c!.app.call('checklist.add', { itemId: fiche, text: 'Point de Cleo' });
+    const commentaire = newId();
+    c!.s.tx(() => { c!.s.db.run("INSERT INTO card_comments (id, project_id, item_id, text, author_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, 'Mot de Cleo', ?, ?, 'Cleo', ?, 'Cleo')", commentaire, projet, fiche, newId(), c!.s.now(), c!.s.now()); });
+    echanger([a!, b!, c!]);
+    const vus = (p: Poste): unknown[] => ['items', 'checklist_items', 'card_comments'].map((t) => p.s.db.get<{ n: number }>(`SELECT count(*) AS n FROM ${t}`)!.n);
+    for (const p of [a!, b!, c!]) expect(vus(p), p.nom).toEqual([0, 0, 0]);
+    for (const p of [a!, b!, c!]) {
+      p.changes.useLaw(loi(cle, b!.deviceId, () => true));
+      p.changes.act([{ kind: 'project-share', project: scope } as never]);
+    }
+    for (const p of [a!, b!, c!]) expect(vus(p), p.nom).toEqual([1, 1, 1]);
+    memeEtat([a!, b!, c!], scope);
+  });
+
   it('un lot refusé sur une fiche effacée ne garde pas son contenu', async () => {
     const { postes: [a, b], scope, projet, fiche } = await partage('Ana', 'Bao');
     const cle = teamScopeKey(scope);

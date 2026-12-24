@@ -878,7 +878,16 @@ export class TeamChanges {
     const { deviceId, seq } = refs[0]!;
     const gone = this.s.db.all<{ id: string; target: number }>('SELECT id, target FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
     this.s.db.run('DELETE FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
-    return this.citing(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 })));
+    return [...this.citing(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 }))), ...this.orphans(scope, gone.map((r) => r.id))];
+  }
+  /** Lignes que cet effacement avait emportées sans les connaître : rien ne les a mises de côté, leur parent ne devait pas revenir. */
+  private orphans(scope: string, parents: readonly string[]): Place[] {
+    const tables = this.catalog.tables.filter((t) => t.references.some((r) => r.required)).map((t) => t.name);
+    return parents.flatMap((id) =>
+      this.s.db
+        .all<{ tbl: string; key: string }>(`SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND kind = 'insert' AND instr(cells, ?) > 0 AND tbl IN (${tables.map(() => '?').join(', ')})`, scope, id, ...tables)
+        .map((r) => ({ scope, table: r.tbl, key: r.key })),
+    );
   }
 
   private citing(scope: string, ids: readonly { id: string; target: boolean }[]): Place[] {
