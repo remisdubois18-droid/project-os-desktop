@@ -95,11 +95,11 @@ describe('corps d’un lot', () => {
 
 describe('actes', () => {
   it('un accès retiré porte sa coupure ; sans elle, l’acte est refusé', () => {
-    const act = { kind: 'access-set', project: { kind: 'project', id: id(2), by: id(3) }, memberId: id(8), access: { kind: 'none' }, cut: { [`project.${id(2)}.${id(3)}`]: { [id(3)]: 41 } } };
+    const act = { kind: 'access-set', project: { kind: 'project', id: id(2), by: id(3) }, memberId: id(8), access: { kind: 'none' }, cut: { [`project.${id(2)}.${id(3)}`]: { [id(3)]: head(41) } } };
     expect(teamActSchema.safeParse(act).success).toBe(true);
     const { cut: _cut, ...without } = act;
     expect(teamActSchema.safeParse(without).success).toBe(false);
-    expect(teamActSchema.safeParse({ ...act, cut: { team: { [id(3)]: 1 } } }).success).toBe(false);
+    expect(teamActSchema.safeParse({ ...act, cut: { team: { [id(3)]: head(1) } } }).success).toBe(false);
   });
   it('un profil ne porte que des rubriques et des droits connus', () => {
     const act = (cells: object) => ({ kind: 'profile-set', profile: { id: id(1), name: 'Contributeur', cells }, cut: {} });
