@@ -327,7 +327,7 @@ export class ProposalService {
         // Une transition dont le workflow exige un commentaire est confirmée par une personne : la justification n'est
         // jamais écrite par le module (choix réversible de la coordination, revue de levée LP36-2).
         if (p.targetItemId && this.s.items.availableTransitions(p.targetItemId).find((t) => t.to === p.toState)?.commentRequired) {
-          throw new PosError('CONFLICT', 'Confirmation d’une personne requise : ce changement d’état exige un commentaire.', { proposalId: p.id, reason: 'comment_required' });
+          throw new PosError('CONFLICT', 'Confirmation d’une personne requise : ce changement de statut exige un commentaire.', { proposalId: p.id, reason: 'comment_required' });
         }
       }
       return this.decide(p, {
