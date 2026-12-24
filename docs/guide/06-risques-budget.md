@@ -675,6 +675,12 @@ pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
 
 ## Temps passés
 
+**Depuis une fiche.** Quand la méthode du projet suit la charge, la fiche d’une tâche a une partie **Temps passé** : prévu, passé et
+reste. **Ajouter un temps** note une durée pour un jour, en plus de ce qui est déjà saisi. **Démarrer le minuteur** compte le temps
+pendant que vous travaillez. Il se voit en haut de tous les écrans et continue si vous fermez l’application. **Arrêter** montre la durée,
+que vous pouvez corriger avant de l’enregistrer. Un seul minuteur tourne à la fois. Si le projet compte en jours, une journée vaut
+sept heures ; changez ce nombre dans la fenêtre si besoin.
+
 La rubrique **Temps** d’un projet est affichée quand la méthode du projet configure la charge. Elle sert à suivre l’**avancement** et le **reste à faire** des
 éléments, pas à évaluer les personnes : il n’y a ni classement, ni alerte de feuille non remplie, ni total comparé entre personnes.
 

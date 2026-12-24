@@ -5,6 +5,7 @@
  */
 export const READ_METHODS: ReadonlySet<string> = new Set([
   'activity.seen',
+  'myday.get',
   'analysis.exportPdf',
   'analysis.get',
   'analysis.list',
@@ -266,6 +267,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'risks.validateConfig',
   'rule.list',
   'rule.listFired',
+  'flow.list',
+  'reminder.list',
   'search.run',
   'shell.chooseDirectory',
   'shell.chooseFile',
@@ -276,6 +279,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'shell.getShortcutSettings',
   'shell.notifyBoardCards',
   'shell.notifyDesktop',
+  'shell.notifyPersonal',
+  'shell.expectPersonal',
   'shell.openExternal',
   'shell.openPath',
   'shell.showItemInFolder',

@@ -1,0 +1,119 @@
+/** Fenêtre « Affichage » d'une liste (D-561) : regrouper, choisir et ranger les colonnes, garder une vue sous un nom. Chaque choix s'applique aussitôt. */
+import { useState, type FormEvent } from 'react';
+import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
+import { availableColumns, groupChoices } from '../../../../core/domain/list-display';
+import { viewColumn } from '../../../../core/domain/view-table';
+import type { ListDisplay } from '../../../../core/ui/layout';
+import { Sign } from '../../../components/icons';
+import { Button, FormField, Modal } from '../../../components/ui';
+import type { ListDisplayState } from './use-list-display';
+
+export interface ListDisplayDialogProps {
+  def: MethodDefinition;
+  view: ViewDef;
+  /** Colonnes affichées en ce moment, dans l'ordre. */
+  columns: readonly string[];
+  display: ListDisplay;
+  state: ListDisplayState;
+  withLabels: boolean;
+  onChange: (display: ListDisplay) => void;
+  onReset: () => void;
+  onClose: () => void;
+}
+
+export function ListDisplayDialog({ def, view, columns, display, state, withLabels, onChange, onReset, onClose }: ListDisplayDialogProps) {
+  const [name, setName] = useState('');
+  const [full, setFull] = useState(false);
+  const rest = availableColumns(def, view).filter((c) => !columns.includes(c));
+  const setColumns = (next: string[]) => onChange({ ...display, columns: next });
+  const swap = (at: number, by: 1 | -1) => {
+    const next = [...columns];
+    [next[at], next[at + by]] = [next[at + by]!, next[at]!];
+    setColumns(next);
+  };
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    const ok = state.saveAs(name, { ...display, columns: [...columns] });
+    setFull(!ok);
+    if (ok) setName('');
+  };
+  return (
+    <Modal
+      title="Affichage de la liste"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onReset}>Revenir à l’affichage de départ</Button>
+          <Button variant="primary" onClick={onClose}>
+            Fermer
+          </Button>
+        </>
+      }
+    >
+      <FormField label="Regrouper par" htmlFor="list-group-by">
+        <select id="list-group-by" value={display.groupBy} onChange={(e) => onChange({ ...display, groupBy: e.target.value })}>
+          {groupChoices(def, view, withLabels).map((g) => (
+            <option key={g.key} value={g.key}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <fieldset className="list-columns">
+        <legend>Colonnes</legend>
+        <ul>
+          {columns.map((c, at) => {
+            const label = viewColumn(def, view, c).label;
+            return (
+              <li key={c}>
+                <label className="checkbox">
+                  <input type="checkbox" checked disabled={c === 'title'} onChange={() => setColumns(columns.filter((x) => x !== c))} />
+                  {label}
+                </label>
+                <span className="list-columns-move">
+                  <Button size="sm" variant="ghost" aria-label={`Avancer ${label}`} disabled={at === 0} onClick={() => swap(at, -1)}>
+                    <Sign kind="up" />
+                  </Button>
+                  <Button size="sm" variant="ghost" aria-label={`Reculer ${label}`} disabled={at === columns.length - 1} onClick={() => swap(at, 1)}>
+                    <Sign kind="down" />
+                  </Button>
+                </span>
+              </li>
+            );
+          })}
+          {rest.map((c) => (
+            <li key={c}>
+              <label className="checkbox">
+                <input type="checkbox" checked={false} onChange={() => setColumns([...columns, c])} />
+                {viewColumn(def, view, c).label}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <form className="list-saved" onSubmit={save}>
+        <FormField label="Garder cet affichage sous un nom" htmlFor="list-save-name" hint="Colonnes, regroupement, tri et éléments masqués." error={full ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
+          <input id="list-save-name" type="text" maxLength={60} value={name} disabled={!state.keeps} onChange={(e) => setName(e.target.value)} />
+        </FormField>
+        <Button type="submit" disabled={!name.trim() || !state.keeps}>
+          Enregistrer la vue
+        </Button>
+      </form>
+      {state.saved.length > 0 && (
+        <ul className="list-saved-names" aria-label="Vues enregistrées">
+          {state.saved.map((s) => (
+            <li key={s.name}>
+              <button type="button" className="link-button" onClick={() => onChange(s.display)}>
+                {s.name}
+              </button>
+              <Button size="sm" variant="ghost" aria-label={`Supprimer la vue ${s.name}`} onClick={() => state.forget(s.name)}>
+                Supprimer
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}

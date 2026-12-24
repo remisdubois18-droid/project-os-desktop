@@ -6,7 +6,17 @@ import { dirname, join } from 'node:path';
 import { BackendApp, type BackendAppOptions } from '../../src/backend/app/backend-app';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { SqliteDb } from '../../src/backend/db/sqlite';
+import { COPY_TIMES } from '../../src/backend/modules/projectcopy/deposit';
 import { STATION_KEYS_FILE, StationKeyStore, openKeyFile, readKeyFile, type WorkspaceKeyFile } from '../../src/backend/workspace/keys';
+import { SEAL_PACE } from '../../src/backend/workspace/seal-existing';
+
+/**
+ * Travail de fond de l'application, quelques secondes après l'ouverture : jamais de lui-même dans un essai. Il ne tombait au milieu d'un essai
+ * que sur une machine lente (passage Windows du 24/12). Un essai qui le veut règle son rythme ; `app.call` ne passe pas par la porte des
+ * appels de l'écran (`app.invoke`), qui le retient dans l'application.
+ */
+SEAL_PACE.startMs = 24 * 3600_000;
+COPY_TIMES.tickMs = 24 * 3600_000;
 
 export interface TestEnv {
   root: string;

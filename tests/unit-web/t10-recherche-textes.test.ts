@@ -24,11 +24,11 @@ describe('t10 — phrases', () => {
     expect(messages.SEARCH_TITLE).toBe('Rechercher ou demander');
     expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les éléments archivés');
     expect(messages.SEARCH_TRASH_LABEL).toBe('Chercher aussi dans la corbeille');
-    expect(messages.SEARCH_NOT_KEPT).toBe('Rien de ce que vous cherchez n’est gardé.');
+    expect(messages.SEARCH_NOT_KEPT).toBe('Seules les recherches que vous enregistrez sont gardées.');
     expect(messages.STATE_LABEL).toEqual({ archived: 'Archivée', trash: 'Dans la corbeille' });
     expect(messages.SEARCH_CAPPED).toBe('Affinez votre recherche pour voir la suite.');
     expect(messages.SEARCH_DRAFT_REFUSAL).toBe('Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.');
-    expect(messages.SORT_LABEL).toEqual({ relevance: 'Les plus utiles d’abord', recent: 'Les plus récents', project: 'Par projet', title: 'Par titre' });
+    expect(messages.SORT_LABEL).toEqual({ relevance: 'Les plus utiles d’abord', recent: 'Les plus récents', project: 'Par projet', title: 'Par titre', due: 'Par échéance' });
     expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher' });
   });
   it('pluriel : 1 résultat, 12 résultats, jamais « (s) »', () => {

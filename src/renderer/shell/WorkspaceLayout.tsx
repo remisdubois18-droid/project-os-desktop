@@ -46,15 +46,18 @@ import { PreferencesContext, usePreferences } from './menu/usePreferences';
 import { ProjectMenuSlotContext } from './project-menu-slot';
 import { ProjectChoicePage } from './ProjectChoicePage';
 import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold';
-import { appShortcut, newButton, saveButton } from './shortcuts';
+import { appShortcut, newButton, projectSpaceButton, saveButton } from './shortcuts';
 import './espaces.css';
 import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
+import { DueFlows } from '../features/flows/DueFlows';
 import { ReminderCenter } from '../features/reminders/ReminderCenter';
 import { startBoardCardsReminder } from './board-reminder';
 import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
 import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
-import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
+import { SearchButton } from '../features/search/SearchDialog';
+import { ShortcutsWindow } from '../features/help/shortcuts-help';
+import { SearchWindow } from './SearchWindow';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 import { ErrorBoundary } from '../components/error-boundary';
@@ -222,7 +225,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  // ERG-18 : Ctrl + N, Ctrl + S et Ctrl + 1 à 5. Une fenêtre ouverte garde la main, sauf pour Ctrl + S, qui enregistre la sienne.
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // ERG-18 et D-601 : raccourcis généraux (`shortcuts.ts`). Une fenêtre ouverte garde la main, sauf pour Ctrl + S, qui enregistre la sienne.
   const openSpaceRef = useRef(openSpace);
   openSpaceRef.current = openSpace;
   useEffect(() => {
@@ -241,6 +245,13 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       }
       if (searchOpenRef.current || otherDialogOpen()) return;
       if (s.kind === 'space') return openSpaceRef.current(SPACES[s.index]!.key);
+      if (s.kind === 'help') return setShortcutsOpen(true);
+      if (s.kind === 'project-space') {
+        const space = projectSpaceButton(s.index);
+        if (space) space.click();
+        else sayRef.current(currentProjectNav() ? 'Le menu de ce projet n’a pas autant de rubriques.' : 'Ouvrez d’abord un projet.');
+        return;
+      }
       const button = newButton();
       if (button) button.click();
       else sayRef.current('Rien à créer sur cet écran.');
@@ -431,6 +442,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         </nav>
         {/* DSA-16 : posé à droite de la barre du haut, donc juste après elle dans l'ordre du clavier (avant le menu de gauche). */}
         <ReminderCenter />
+        <DueFlows />
         <nav
           className="sidebar"
           id="workspace-menu"
@@ -555,7 +567,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <RecoveryGate workspaceId={workspace.id} offerHere={route.kind === 'my-work' && projects.data?.length === 0} />
           <OpenFolderGate onOpenProject={(projectId) => go({ kind: 'project', projectId })} />
           <RelayEndNotices />
-          {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
+          {searchOpen && (
+            <SearchWindow people={people} entries={available} onClose={() => setSearchOpen(false)} />
+          )}
+          {shortcutsOpen && <ShortcutsWindow onClose={() => setShortcutsOpen(false)} />}
           <LentConfirmGate />
           {/* RCI-02 : une erreur d'affichage d'un écran ne remplace que lui ; le menu reste. Autre écran : incident effacé. */}
           <ErrorBoundary level="screen" resetKey={JSON.stringify(route)}>
