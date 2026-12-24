@@ -519,7 +519,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
               {mayAnswer && (
                 <details className="survey-recopy">
                   <summary>Recopier un bulletin</summary>
-                  <EntryForm survey={survey} replaceNote={removeNote} onRecorded={() => detail.reload()} />
+                  <EntryForm survey={survey} onRecorded={() => detail.reload()} replaceNote={removeNote} />
                 </details>
               )}
             </>
@@ -542,7 +542,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
           {mayAnswer && (
             <details className="survey-recopy" open>
               <summary>Saisir une réponse</summary>
-              <EntryForm survey={survey} replaceNote={removeNote} onRecorded={() => detail.reload()} />
+              <EntryForm survey={survey} onRecorded={() => detail.reload()} replaceNote={removeNote} />
             </details>
           )}
           {mayAnswer && <FilePanel survey={survey} replaceNote={removeNote} />}
