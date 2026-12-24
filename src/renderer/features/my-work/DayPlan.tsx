@@ -7,7 +7,7 @@ import { dayView, reordered, type DayLine } from '../../../core/domain/day-plan'
 import { addDays } from '../../../core/domain/dates';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
-import { minutesText, readMinutes } from '../../../core/domain/quick-add';
+import { minutesText, readDuration, readMinutes, TOO_LONG } from '../../../core/domain/quick-add';
 import { tracksTime } from '../../../core/timesheets/convert';
 import { toApiError } from '../../api/client';
 import { shortDay } from '../../components/dates';
@@ -178,7 +178,7 @@ function MinutesField({ line }: { line: DayLine }) {
     const minutes = text.trim() === '' ? null : readMinutes(text);
     if (text.trim() !== '' && minutes === null) {
       setText(line.minutes === null ? '' : minutesText(line.minutes));
-      return toast.error('Durée illisible', ['Écrivez par exemple 45 min ou 1 h 30.']);
+      return readDuration(text) === null ? toast.error('Durée illisible', ['Écrivez par exemple 45 min ou 1 h 30.']) : toast.error('La durée n’a pas changé', [TOO_LONG]);
     }
     if (minutes === line.minutes) return setText(minutes === null ? '' : minutesText(minutes));
     writeMyDay('myday.setMinutes', { ...refOf(line), minutes }).catch((e: unknown) => toast.error('La durée n’a pas changé', [toApiError(e).message]));
