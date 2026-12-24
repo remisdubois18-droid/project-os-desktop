@@ -180,7 +180,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
               </option>
             ))}
           </select>
-          <div className="item-links-search">
+          <div className="item-links-search" data-typing-ignored>
             <input
               ref={input}
               type="text"

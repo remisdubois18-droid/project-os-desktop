@@ -59,6 +59,8 @@ interface Entry {
   kept: 'copy' | 'write' | null;
   /** Une écriture a réussi après la dernière frappe : un choix enregistré tout seul (son texte n'est pas celui envoyé). */
   followed: boolean;
+  /** Dernière frappe partie dans un envoi réussi, même sans rien écrire dans l'espace (export, message envoyé). */
+  sent: boolean;
 }
 
 /** Saisie relevée à un instant : garde sa valeur même si le champ disparaît ensuite (sortie de champ qui referme l'éditeur). */
@@ -96,6 +98,15 @@ function contained(value: string, texts: readonly string[], within: boolean): bo
   return lines.join('').length >= 8 && texts.some((t) => lines.every((l) => t.includes(l) || t.includes(JSON.stringify(l).slice(1, -1))));
 }
 
+/** Même nombre, écrit autrement : « 1 234,50 » tapé, 1234.5 envoyé. */
+function sameNumber(value: string, texts: readonly string[]): boolean {
+  const n = value.replace(/\s/g, '').replace(',', '.');
+  return /^[+-]?\d+(\.\d+)?$/.test(n) && texts.some((t) => t !== '' && Number(t) === Number(n));
+}
+
+/** Texte parti tel quel dans l'envoi, ou nombre écrit autrement. */
+const given = (value: string, texts: readonly string[], within: boolean): boolean => contained(value, texts, within) || sameNumber(value, texts);
+
 export class TypingLedger {
   private readonly entries = new Map<object, Entry>();
 
@@ -105,7 +116,7 @@ export class TypingLedger {
     if (known) return this.settleCleared(known);
     const field = make();
     const value = field.read();
-    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false });
+    this.entries.set(key, { field, label: field.label(), initial: value, last: value, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, sent: false });
   }
 
   /** Après une frappe ou un choix. */
@@ -113,7 +124,7 @@ export class TypingLedger {
     let e = this.entries.get(key);
     if (!e) {
       const field = make();
-      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false };
+      e = { field, label: field.label(), initial: undefined, last: null, pieces: [], seen: nextRank(), touched: 0, kept: null, followed: false, sent: false };
       this.entries.set(key, e);
     }
     e.last = e.field.read();
@@ -121,6 +132,7 @@ export class TypingLedger {
     e.touched = nextRank();
     e.kept = null;
     e.followed = false;
+    e.sent = false;
   }
 
   /** Contenu d'une zone de texte riche redessiné : une frappe, sauf si l'écran ne fait que réafficher ce qui est déjà gardé. */
@@ -157,6 +169,34 @@ export class TypingLedger {
       e.pieces = e.pieces.filter((p) => !contained(p, texts, within));
       if (e.last !== '' && e.pieces.length === 0 && contained(e.last, texts, within)) e.kept = how;
     }
+  }
+
+  /** Envoi réussi, quel qu'il soit : pour la question posée à la fermeture d'une fenêtre (`typedIn`), pas pour la mise à l'abri. */
+  passed(params: unknown, sentAt: number): void {
+    const texts = textsOf(params, []).map(squash);
+    for (const e of this.entries.values()) {
+      if (e.touched === 0 || e.touched > sentAt || e.last === null || e.field.kind === 'secret') continue;
+      e.pieces = e.pieces.filter((p) => !given(p, texts, e.field.kind === 'rich'));
+      if (e.last !== '' && given(e.last, texts, e.field.kind === 'rich')) e.sent = true;
+    }
+  }
+
+  /**
+   * Un texte tapé dans ces champs, encore à l'écran, serait-il perdu avec leur fenêtre ? Ni enregistré ni envoyé, ni en route (`flying` :
+   * envois en cours). Une case, une liste ou un mot de passe se refont d'un geste ; un champ que l'écran enregistre seul répond pour lui-même.
+   */
+  typedIn(here: (key: object) => boolean, flying: readonly unknown[]): boolean {
+    const texts = flying.flatMap((p) => textsOf(p, [])).map(squash);
+    for (const [key, e] of this.entries) {
+      const { kind } = e.field;
+      if (e.touched === 0 || (kind !== 'text' && kind !== 'rich') || !e.field.connected() || !here(key) || e.field.saving() !== null) continue;
+      this.settleCleared(e);
+      const lost = (text: string): boolean => text.trim() !== '' && !given(text, texts, kind === 'rich');
+      // Champ vidé par l'écran sans envoi ensuite : le texte est dans le formulaire, qui attend encore.
+      if (!e.followed && !e.sent && e.pieces.some(lost)) return true;
+      if (e.last !== null && e.last !== e.initial && !e.kept && !e.sent && lost(e.last)) return true;
+    }
+    return false;
   }
 
   /** Saisies parties dans une copie qui reste (`ui.keepUnsaved`) alors que l'espace ne s'est finalement pas verrouillé. */

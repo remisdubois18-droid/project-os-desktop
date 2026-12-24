@@ -209,7 +209,7 @@ function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSumm
           <p key={line}>{line}</p>
         ))}
         <label htmlFor={inputId}>{PURGE_PROJECT_CONFIRM_LABEL}</label>
-        <input id={inputId} type="text" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={busy} />
+        <input id={inputId} data-typing-ignored type="text" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={busy} />
         <ErrorBanner error={error} />
       </div>
     </Modal>

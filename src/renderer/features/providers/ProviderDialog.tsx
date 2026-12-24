@@ -145,6 +145,7 @@ export function ProviderDialog({
     <Modal
       title={current ? `Réglage : ${current.label}` : `Nouvelle connexion : ${descriptor.label}`}
       onClose={close}
+      ownQuestion
       wide
       footer={
         <>

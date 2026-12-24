@@ -43,6 +43,7 @@ export function ProgramFormDialog({ program, onClose, onSaved }: { program?: Por
     <Modal
       title={program ? 'Modifier le programme' : 'Nouveau programme'}
       onClose={close}
+      ownQuestion
       wide
       footer={
         <>

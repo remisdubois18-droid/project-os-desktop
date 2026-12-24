@@ -83,6 +83,7 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
     <Modal
       title={goal ? 'Modifier l’objectif' : 'Nouvel objectif'}
       onClose={close}
+      ownQuestion
       wide
       footer={
         <>
@@ -217,6 +218,7 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
     <Modal
       title={g.title}
       onClose={() => leave(onClose)}
+      ownQuestion
       wide
       footer={
         <>

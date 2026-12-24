@@ -189,7 +189,7 @@ function EraseDialog({ project, onClose, onDone }: { project: RetentionProject; 
       </p>
       <div className="form-field">
         <label htmlFor={id}>Tapez le nom du projet pour confirmer</label>
-        <input id={id} type="text" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={busy} />
+        <input id={id} data-typing-ignored type="text" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={busy} />
       </div>
       <ErrorBanner error={error} />
     </Modal>

@@ -310,7 +310,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
         {/* NOV-16 (audit du 21/12/2026) : les critères passent après les résultats, repliés sous « Plus de critères ». */}
         <details className="search-more-criteria" data-search-criteria>
           <summary>{SEARCH_MORE_CRITERIA}</summary>
-          <div className="search-options">
+          <div className="search-options" data-typing-ignored>
             <label className="search-sort">
               Projet{' '}
               <select aria-label="Projet" value={choices.projectId ?? ''} onChange={(e) => controller.setChoices({ projectId: e.target.value || undefined })}>

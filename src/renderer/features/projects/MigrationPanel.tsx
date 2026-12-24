@@ -173,7 +173,8 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   );
   const [mappings, setMappings] = useState<Record<string, Record<string, string>>>({});
   // Verrouillage de l'espace (FDP-04) : un choix par statut et par élément, listes redessinées à chaque choix.
-  useLockGuard(Object.keys(mappings).length > 0 || Object.keys(choices).length > 0, 'refuse');
+  const chosen = Object.keys(mappings).length > 0 || Object.keys(choices).length > 0;
+  useLockGuard(chosen, 'refuse');
   const [acceptLoss, setAcceptLoss] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -215,6 +216,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     <Modal
       title={switching ? `Changement de méthode vers « ${target.name} » v${toVersion}` : `Passage à la version ${toVersion}`}
       onClose={onClose}
+      unsaved={chosen && !busy}
       wide
       footer={
         <>
