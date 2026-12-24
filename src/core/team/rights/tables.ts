@@ -46,6 +46,8 @@ export interface ProjectTableRule {
   own?: true;
   /** Colonne de la personne : ses propres lignes ne demandent qu'une Modification quelque part dans le projet. */
   person?: string;
+  /** Créer ou changer la ligne ne demande que la Lecture du projet. Retirer cette marque de `card_comments` rend la règle d'avant. */
+  readers?: true;
   /** Créer la ligne ne demande qu'une Modification quelque part : une étiquette pour ses tâches, une réponse à un sondage. */
   addAnywhere?: true;
   /** Retirée avec la ligne citée, la ligne ne demande rien de plus. */
@@ -105,7 +107,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
-  card_comments: { key: byId, place: at.item, remove: 'delete', own: true, once: true, parents: ofItem, signer: 'created_by' },
+  card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: ofItem, signer: 'created_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
   checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
@@ -264,6 +266,7 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
 
 /** Colonnes qui changent, et que `judge.ts` lit pourtant. */
 const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  events: ['entity_kind', 'entity_id'],
   doc_review_circuits: ['state'],
   doc_review_reviewers: ['inscribed'],
   automation_due_occurrences: ['undone'],
@@ -274,6 +277,9 @@ const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   automation_card_repeats: ['template_id', 'paused'],
   automation_due_repeats: ['target_card', 'paused'],
 };
+
+/** Une personne en Lecture peut-elle créer et changer les siennes dans cette table ? */
+export const readersWrite = (table: string): boolean => Object.hasOwn(PROJECT_TABLE_RULES, table) && PROJECT_TABLE_RULES[table]!.readers === true;
 
 /** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
 export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([

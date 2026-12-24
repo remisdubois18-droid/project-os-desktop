@@ -511,7 +511,7 @@ describe('F3B — inventaire fermé des écritures', () => {
     for (const [mod] of Object.entries(BY_SERVICE)) {
       const dir = MODULE_DIR[mod];
       expect(dir, mod).toBeTruthy();
-      expect(sources(dir!), mod).toMatch(/assertWritable\(|assertLentConfirmed\(/);
+      expect(sources(dir!), mod).toMatch(/assertWritable\(|assertCommentable\(|assertLentConfirmed\(/);
     }
     const phases = readFileSync('src/backend/modules/core/phases.ts', 'utf8');
     expect(phases.match(/assertLentConfirmed\(/g)?.length).toBeGreaterThanOrEqual(2); // close, setStatus

@@ -223,6 +223,8 @@ export interface ProjectTeamRights {
   rights: Readonly<Record<TeamRubric, TeamRight>>;
   /** Le projet ne s'échange plus avec cet ordinateur : ce qui a été reçu y reste, en lecture (D-548). */
   closed?: ClosedProject;
+  /** Le projet lui est ouvert, ne serait-ce qu'en Lecture : elle peut commenter. Absent : son accès est retiré, ou elle n'est plus dans l'équipe. */
+  comments?: true;
 }
 
 export interface ClosedProject {
