@@ -23,24 +23,20 @@ export interface Captured {
 }
 
 export class Capture {
-  private generation = -1;
-
   constructor(
     private readonly db: Db,
     private readonly catalog: Catalog,
     private readonly register: Register,
   ) {}
 
-  /** Pose les déclencheurs s'ils n'y sont pas : ils disparaissent quand la connexion est rouverte (clé renouvelée). */
+  /** Pose les déclencheurs s'ils n'y sont pas : ils disparaissent quand la connexion est rouverte (clé renouvelée), ou avec la transaction qui les posait. */
   install(): void {
-    if (this.generation === this.db.generation && this.generation !== -1) return;
     if (!this.db.get("SELECT 1 AS x FROM sqlite_temp_master WHERE name = 'team_touched'")) {
       this.db.temporary(() => {
         this.db.exec('CREATE TEMP TABLE team_touched (tbl TEXT NOT NULL, key TEXT NOT NULL, old TEXT, PRIMARY KEY (tbl, key)) WITHOUT ROWID');
         for (const t of this.catalog.tables) this.db.exec(triggersOf(t));
       });
     }
-    this.generation = this.db.generation;
   }
   uninstall(): void {
     if (!this.db.get("SELECT 1 AS x FROM sqlite_temp_master WHERE name = 'team_touched'")) return;
@@ -48,7 +44,6 @@ export class Capture {
       for (const t of this.catalog.tables) for (const on of ['i', 'u', 'd']) this.db.exec(`DROP TRIGGER IF EXISTS temp.team_${on}_${t.name}`);
       this.db.exec(`DROP TABLE ${TOUCHED};`);
     });
-    this.generation = -1;
   }
 
   /** Lignes écrites depuis le dernier relevé, sans leur contenu ; les notes sont effacées. */

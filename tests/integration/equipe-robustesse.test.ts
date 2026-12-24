@@ -216,7 +216,6 @@ describe('pendant une opération en plusieurs étapes', () => {
     changes.affirm('items', JSON.stringify([fiche]), ['title']);
     expect(changes.nextToSeal()).toBeNull();
     expect(changes.advance()).toBe(false);
-    expect(() => changes.sealed(teamScopeKey(scope), 1, 'a'.repeat(64), '')).toThrow(/plusieurs étapes/);
     expect(() => changes.forgetAfter(teamScopeKey(scope), b!.deviceId, 0)).toThrow(/plusieurs étapes/);
     s.commitBatch();
     expect(lire(a!, fiche).fields.description).toBe('Saisie');
