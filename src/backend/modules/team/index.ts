@@ -5,6 +5,8 @@
 import type { BackendModule } from '../types';
 import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations';
 import { connectTeam, openTeam } from './here';
+import { createLifeHandlers } from './life/handlers';
+import { leavePresence, startPresence } from './life/presence';
 import { createMembersHandlers } from './members/handlers';
 import { membersMigrations } from './members/migrations';
 import { myRights } from './rights/gate';
@@ -16,9 +18,12 @@ export const teamModule: BackendModule = {
   id: 'team',
   migrations: [...changesMigrations, ...membersMigrations],
   onSessionStart: openTeam,
-  onWorkspaceReady: connectTeam,
+  onWorkspaceReady: (session, ctx) => {
+    connectTeam(session, ctx);
+    startPresence(session, ctx);
+  },
   teamRightsOf: myRights,
-  beforeClose: settleTeamExchange,
-  createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx) }),
+  beforeClose: async (session, hurry) => void (await Promise.all([leavePresence(session), settleTeamExchange(session, hurry)])),
+  createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx) }),
   replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations'], stationEventKinds: ['team'] },
 };

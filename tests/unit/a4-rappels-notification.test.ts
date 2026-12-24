@@ -257,3 +257,15 @@ describe('rappel posé par la personne (D-602)', () => {
     expect([...f.shown, ...off.f.shown]).toEqual([]);
   });
 });
+
+describe('nouveautés pour vous, dans une équipe (D-540)', () => {
+  it('dit un nombre seulement, et rien si les rappels sont arrêtés', () => {
+    const on = service();
+    expect(on.r.notifyForYou(1).shown).toBe(true);
+    expect(on.r.notifyForYou(3).shown).toBe(true);
+    expect(on.f.shown.map((n) => n.body)).toEqual([expect.stringMatching(/^1 nouveauté pour vous/), expect.stringMatching(/^3 nouveautés pour vous/)]);
+    const off = service({ enabled: false });
+    expect(off.r.notifyForYou(1).shown).toBe(false);
+    expect(off.f.shown).toHaveLength(0);
+  });
+});
