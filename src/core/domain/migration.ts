@@ -6,6 +6,7 @@ import type { FieldValue, FieldValues, Item, LeftBehindItem, MigrationPlan } fro
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { jsonEqual } from './canonical';
 import { applyFormulas } from './expressions';
+import { isRequiredNow, type FieldContext } from './field-rules';
 import { isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
 import { evaluateRules } from './rules';
@@ -75,7 +76,7 @@ export function migrateState(from: MethodDefinition, to: MethodDefinition, item:
   return { state: null, missing: true };
 }
 
-function fieldChanges(fromDefs: FieldDef[], toDefs: FieldDef[], typeKey: string | null, subjects: { values: FieldValues }[]): MigrationPlan['fields'] {
+function fieldChanges(fromDefs: FieldDef[], toDefs: FieldDef[], typeKey: string | null, subjects: ({ values: FieldValues } & FieldContext)[]): MigrationPlan['fields'] {
   const changes: MigrationPlan['fields'] = [];
   const count = (pred: (v: FieldValues) => boolean) => subjects.filter((s) => pred(s.values)).length;
   for (const f of fromDefs) {
@@ -93,10 +94,14 @@ function fieldChanges(fromDefs: FieldDef[], toDefs: FieldDef[], typeKey: string 
     } else if ((f.type === 'enum' || f.type === 'multienum') && (f.options ?? []).some((o) => !(t.options ?? []).some((x) => x.key === o.key))) {
       changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'options_removed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, v[f.key]).issue) });
     }
-    if (t.required && !f.required) changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'became_required', affectedItems: count((v) => isEmpty(v[f.key])) });
+    // Obligation, sous condition ou non (D-595) : les éléments à compléter sont ceux où le champ est vide et exigé dès maintenant.
+    if ((t.required || t.requiredWhen) && (!f.required || f.visibleWhen) && !(jsonEqual([f.required, f.requiredWhen, f.visibleWhen], [t.required, t.requiredWhen, t.visibleWhen]))) {
+      const affected = subjects.filter((x) => isEmpty(x.values[f.key]) && isRequiredNow(t, toDefs, x.values, x) && !isRequiredNow(f, fromDefs, x.values, x)).length;
+      if (t.required || affected > 0) changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'became_required', affectedItems: affected });
+    }
   }
   for (const t of toDefs.filter((d) => !fromDefs.some((f) => f.key === d.key))) {
-    changes.push({ typeKey, fieldKey: t.key, label: t.label, change: 'added', affectedItems: t.required ? subjects.length : 0 });
+    changes.push({ typeKey, fieldKey: t.key, label: t.label, change: 'added', affectedItems: subjects.filter((x) => isRequiredNow(t, toDefs, x.values, x)).length });
   }
   return changes;
 }
@@ -191,7 +196,7 @@ export function planMethodMigration(input: {
     if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase });
   }
 
-  const fields: MigrationPlan['fields'] = fieldChanges(from.projectFields, to.projectFields, null, [{ values: input.projectFields }]);
+  const fields: MigrationPlan['fields'] = fieldChanges(from.projectFields, to.projectFields, null, [{ values: input.projectFields, title: input.projectName }]);
   const projectMigrated = migrateFieldValues(from.projectFields, to.projectFields, input.projectFields, input.projectName);
   for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value });
 
@@ -201,7 +206,7 @@ export function planMethodMigration(input: {
     const target: ObjectTypeDef | undefined = findType(to, t.key);
     if (!target) continue;
     const ofType = items.filter((i) => i.typeKey === t.key);
-    fields.push(...fieldChanges(t.fields, target.fields, t.key, ofType.map((i) => ({ values: i.fields }))));
+    fields.push(...fieldChanges(t.fields, target.fields, t.key, ofType.map((i) => ({ values: i.fields, title: i.title, state: i.state }))));
     const newWf = findWorkflow(to, t.key);
     const oldWf = findWorkflow(from, t.key);
     if (newWf) {

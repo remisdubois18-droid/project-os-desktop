@@ -112,6 +112,9 @@ describe('retraits', () => {
     s.write('d-bo2', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
     expect(s.state().listDevices().filter((d) => d.removed).map((d) => d.device.id)).toEqual(['d-bo', 'd-bo2']);
     expect(names(s.state())).toEqual(['ana*', 'bo']);
+    expect(s.state().listConflicts()).toEqual([{ memberId: 'bo', deviceIds: ['d-bo', 'd-bo2'] }]);
+    s.write('d-ana', [{ kind: 'device-remove', deviceId: 'd-bo', cut: {} }]);
+    expect(s.state().listConflicts()).toEqual([]);
   });
   it('une nomination retirée puis tentée à nouveau par un rang inférieur ne passe pas', () => {
     const s = new Story().join('d-ana', 'bo', true).join('d-ana', 'cy', true);

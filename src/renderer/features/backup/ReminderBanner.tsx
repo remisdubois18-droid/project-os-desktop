@@ -46,7 +46,7 @@ export function BackupReminder() {
     if (!f) return;
     const before = missedSlot.current;
     missedSlot.current = f.missed?.slotAt ?? null;
-    if (before !== null && !f.missed && f.lastSuccessAt !== null && f.lastSuccessAt >= before) {
+    if (before !== null && f.configured && !f.missed && f.lastSuccessAt !== null && f.lastSuccessAt >= before) {
       toast.success('Sauvegarde en retard rattrapée : la copie a été écrite et vérifiée.');
     }
     // Relancé sans nouvelle lecture (`toast` changé) : `missedSlot` est déjà à jour, aucun message en double.

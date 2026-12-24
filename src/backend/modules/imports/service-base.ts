@@ -1,6 +1,7 @@
 /**
  * Imports — socle du service : contexte de la cible, écriture d'une ligne, lots, retours en arrière permis et lecture des lots (US-053).
  */
+import { jsonEqual } from '../../../core/domain/canonical';
 import type { ImportBatch, ImportBatchDetail, ImportDelimiter, ImportEncoding, ImportOutcome, ImportRowResult, ImportSettings, ImportTarget } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -104,6 +105,7 @@ export abstract class ImportServiceBase {
     const { def, type } = context;
     let item: Item;
     let before: BeforeSnapshot | null = null;
+    let untouched: FieldValues | null = null;
     const patch = w.fields as FieldValues;
     const phase = w.phase;
     if (w.decision === 'create') {
@@ -129,6 +131,7 @@ export abstract class ImportServiceBase {
       if (expectedRev !== null && item.rev !== expectedRev) {
         throw new PosError('CONFLICT', `${item.ref} a été modifié depuis l’aperçu confirmé (révision ${item.rev} au lieu de ${expectedRev}).`);
       }
+      untouched = item.fields;
       const fieldKeys = Object.keys(patch);
       before = {
         title: item.title,
@@ -156,6 +159,12 @@ export abstract class ImportServiceBase {
     if (w.progress) item = this.s.items.setProgress({ id: item.id, ...w.progress, correlationId: batchId });
     // D-559 : contrainte et date limite, par la seule écriture du noyau.
     if (w.scheduling) item = this.s.items.setScheduling({ id: item.id, ...w.scheduling, correlationId: batchId });
+    if (before) {
+      // Champs changés par la même écriture sans être dans la ligne (liste dépendante vidée, champ rempli par le statut) : gardés
+      // aussi, sinon annuler l'import ne les rendrait pas.
+      const start = before.fields;
+      for (const f of type.fields) if (!f.formula && !(f.key in start) && !jsonEqual(untouched?.[f.key] ?? null, item.fields[f.key] ?? null)) start[f.key] = untouched?.[f.key] ?? null;
+    }
     const workflow = findWorkflow(def, type.key);
     const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
     const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((x) => `Alerte de la méthode : ${x.message}`);

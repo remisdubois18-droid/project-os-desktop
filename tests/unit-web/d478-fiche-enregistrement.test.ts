@@ -54,7 +54,7 @@ function setup(over: Partial<Item> = {}, deps: Partial<AutosaveDeps> = {}) {
       if (rev !== stored.rev) throw new ApiError('CONFLICT', 'Modifié ailleurs.');
       const values = new Map<string, FieldValue>(Object.entries(patch.fields ?? {}).map(([k, v]) => [`fields.${k}`, v]));
       if (patch.title !== undefined) values.set('title', patch.title);
-      const issues = checkPatch(type, stored, values);
+      const issues = checkPatch(deps.typeOf?.(stored) ?? type, stored, values);
       if (issues.length) throw new ApiError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       return write(patch);
     },
@@ -543,5 +543,35 @@ describe('relecture du 22/12 : cas trouvés après coup', () => {
     expect(unsaved()).toEqual(['fields.echeance']);
     s.engine.setUnreadable('fields.debut', true);
     expect(s.engine.snapshot().unsaved.get('fields.debut')).toBe('unreadable');
+  });
+});
+
+describe('listes dépendantes (D-595)', () => {
+  const lists = {
+    ...type,
+    fields: [
+      { key: 'domaine', label: 'Domaine', type: 'enum', options: [{ key: 'materiel', label: 'Matériel' }, { key: 'logiciel', label: 'Logiciel' }] },
+      { key: 'cause', label: 'Cause', type: 'enum', optionsFrom: 'domaine', options: [{ key: 'panne', label: 'Panne', parents: ['materiel'] }, { key: 'bogue', label: 'Bogue', parents: ['logiciel'] }] },
+    ],
+  } as unknown as ObjectTypeDef;
+  const start = { fields: { domaine: 'materiel', cause: 'panne' } } as Partial<Item>;
+
+  it('le choix vidé part avec la liste changée, en un seul envoi, et un seul « Annuler » rend les deux', async () => {
+    const s = setup(start, { typeOf: () => lists });
+    s.engine.edit('fields.domaine', 'logiciel', 'now', [['fields.cause', null]]);
+    await tick();
+    expect(s.sent).toEqual([{ fields: { domaine: 'logiciel', cause: null } }]);
+    await s.engine.undo();
+    expect(s.stored().fields).toEqual({ domaine: 'materiel', cause: 'panne' });
+    expect(s.engine.snapshot().canUndo).toBe(false);
+  });
+
+  it('au clavier : le choix vidé attend la pause de la liste, jamais envoyé seul', async () => {
+    const s = setup(start, { typeOf: () => lists });
+    s.engine.edit('fields.domaine', 'logiciel', { pauseMs: KEYBOARD_CHOICE_PAUSE_MS }, [['fields.cause', null]]);
+    await tick();
+    expect(s.sent).toEqual([]);
+    await vi.advanceTimersByTimeAsync(KEYBOARD_CHOICE_PAUSE_MS);
+    expect(s.sent).toEqual([{ fields: { domaine: 'logiciel', cause: null } }]);
   });
 });
