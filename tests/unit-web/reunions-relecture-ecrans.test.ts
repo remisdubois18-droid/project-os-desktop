@@ -252,7 +252,7 @@ describe('Rappels du jour', () => {
       }),
     );
     expect(order(html, ['Soir', 'Matin', 'Loin'])).toEqual(['Matin', 'Soir', 'Loin']);
-    expect(text(html)).toMatch(/07 h 00 Projet · R-2\s*Matin/);
-    expect(text(html)).toContain(`19 h 00 (fuseau ${zone}) Projet · R-3`);
+    expect(text(html)).toMatch(/07 h 00 R-2\s*Matin/);
+    expect(text(html)).toContain(`19 h 00 (fuseau ${zone}) R-3`);
   });
 });
