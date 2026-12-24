@@ -7,6 +7,7 @@
 import { PosError } from '../../../../core/contracts/errors';
 import { isLoopbackHost } from '../../../../core/providers/endpoint';
 import { TransportError, boundedFetch, scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
+import { certificateCause, isCertificateRefusal } from '../certificate';
 
 export const GRAPH_TIMEOUT_MS = 30_000;
 export const GRAPH_MAX_BYTES = 4 * 1024 * 1024;
@@ -62,6 +63,7 @@ export async function graphSend(base: string, accessToken: string, req: GraphReq
     );
   } catch (e) {
     if (e instanceof TransportError) {
+      if (isCertificateRefusal(e.code)) throw new GraphTransportFailure(`Microsoft Graph : ${certificateCause(e.code)}.`, 'no');
       const sent = e.kind === 'network' && e.code !== null && NOT_SENT.has(e.code) ? 'no' : 'maybe';
       throw new GraphTransportFailure(`Microsoft Graph n’a pas répondu : ${e.message}`, sent);
     }
@@ -117,7 +119,7 @@ export async function downloadPreauthorized(url: string, maxBytes: number): Prom
   try {
     res = await boundedFetch(fetch, { method: 'GET', url: u.toString(), headers: { accept: '*/*' } }, { timeoutMs: GRAPH_FILE_TIMEOUT_MS, maxBytes });
   } catch (e) {
-    const why = e instanceof TransportError ? scrubSecrets(e.message, [url]) : 'pas de réponse';
+    const why = !(e instanceof TransportError) ? 'pas de réponse' : isCertificateRefusal(e.code) ? certificateCause(e.code) : scrubSecrets(e.message, [url]);
     throw new PosError('CONFLICT', `Le fichier n’a pas pu être lu depuis ${u.host} : ${why}. Rien n’a été écrit.`);
   }
   if (res.status !== 200) throw new PosError('CONFLICT', `Le fichier n’a pas pu être lu depuis ${u.host} (réponse ${res.status}). Rien n’a été écrit.`);

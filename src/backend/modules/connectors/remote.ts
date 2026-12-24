@@ -23,6 +23,7 @@ import { keyTokenAuthorization } from '../../../core/connectors/key-token';
 import { checkEndpoint, hostOf } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, type BoundedResponse } from '../../../core/providers/transport';
 import { sha256 } from '../../util/hash';
+import { certificateCause, isCertificateRefusal } from './certificate';
 import { caldavGet, caldavProbe, caldavProblems, caldavPut, caldavRestore, type CaldavSnapshot, type DavSend } from './caldav';
 
 export const REMOTE_TIMEOUT_MS = 30_000;
@@ -148,11 +149,11 @@ function mayReuseConnection(origin: string | null, now: number): boolean {
 /**
  * Échec d'un échange, **sans texte** (tranche CF1a, fiche `connecteurs-familles` §2.6) : genre de l'échec et ce qu'on sait
  * de l'envoi. `sent: 'no'` seulement si la requête n'a certainement pas quitté le poste (adresse refusée avant l'envoi ;
- * échec de connexion : `ECONNREFUSED`, `ENOTFOUND`, `EHOSTUNREACH`) ; `'maybe'` pour un délai, une coupure ou une réponse
+ * échec de connexion : `ECONNREFUSED`, `ENOTFOUND`, `EHOSTUNREACH` ; certificat du serveur refusé, D-617) ; `'maybe'` pour un délai, une coupure ou une réponse
  * trop grosse : pour une écriture, l'issue est alors **inconnue**. Le statut HTTP reste dans la réponse.
  */
 export interface ExchangeFailure {
-  kind: 'refused-url' | 'unreachable' | 'timeout' | 'reset' | 'too-large';
+  kind: 'refused-url' | 'unreachable' | 'certificate' | 'timeout' | 'reset' | 'too-large';
   sent: 'no' | 'maybe';
   code: string | null;
 }
@@ -200,6 +201,7 @@ export async function exchangeTyped(
       const now = Date.now();
       if (attempt === 1 && e.code !== null && RESET_CODES.has(e.code) && RETRYABLE_METHODS.has(method.toUpperCase()) && mayReuseConnection(origin, now) && deadline - now > 0) continue;
       if (e.code !== null && NOT_SENT_CODES.has(e.code)) return { ok: false, failure: { kind: 'unreachable', sent: 'no', code: e.code } };
+      if (isCertificateRefusal(e.code)) return { ok: false, failure: { kind: 'certificate', sent: 'no', code: e.code } };
       return { ok: false, failure: { kind: 'reset', sent: 'maybe', code: e.code } };
     }
   }
@@ -225,6 +227,7 @@ export async function exchange(
   if (f.kind === 'refused-url') throw new PosError('CONFLICT', `Le serveur désigne une adresse refusée (${allowedUrl(remote, url) ?? 'adresse refusée'}) : aucune requête n’y est envoyée, le secret non plus. Rien n’a été modifié.`);
   if (f.kind === 'timeout') throw new PosError('CONFLICT', `Le serveur « ${hostOf(url)} » n’a pas répondu entièrement dans le délai de ${Math.round(timeoutOf(remote) / 1000)} s : rien n’a été modifié. Relancez l’analyse.`);
   if (f.kind === 'too-large') throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
+  if (f.kind === 'certificate') throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » : ${certificateCause(f.code)}. Voyez avec votre service informatique. Rien n’a été envoyé ni modifié.`);
   throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » injoignable${f.code ? ` (${f.code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
 }
 
