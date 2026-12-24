@@ -34,3 +34,18 @@ export function registerBeforeClose(flusher: Flusher): () => void {
     flushers.delete(flusher);
   };
 }
+
+/** Questions à poser avant de changer d'Espace de travail (enregistrement au micro en cours) ; `false` : la personne reste. */
+const spaceExits = new Set<() => boolean | Promise<boolean>>();
+
+/** Inscrit une question posée avant de changer d'Espace de travail ; rend sa fonction de retrait. */
+export function registerSpaceExit(ask: () => boolean | Promise<boolean>): () => void {
+  spaceExits.add(ask);
+  return () => void spaceExits.delete(ask);
+}
+
+/** `true` : aucune question, ou toutes acceptées. */
+export async function maySpaceExit(): Promise<boolean> {
+  for (const ask of [...spaceExits]) if (!(await ask())) return false;
+  return true;
+}
