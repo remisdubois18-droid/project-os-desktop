@@ -142,6 +142,7 @@ class TestLog implements TeamLog {
   closers = (scope: string): readonly string[] =>
     scope === 'team' ? [...new Set(this.db.all<{ bytes: string }>("SELECT bytes FROM essai_lots WHERE scope = 'team'").map((r) => readEnvelope(Buffer.from(r.bytes, 'base64'))!.envelope.header.keyId))] : [];
 
+  readonly refusedFrom = (): [] => [];
   waiting = (): boolean => this.db.get('SELECT 1 FROM essai_lots WHERE sent = 0 AND device_id = ?', this.me().device_id) !== undefined;
   /** Les lots des projets, que ce registre réduit ne porte pas, sont posés par l'essai. */
   readonly elsewhere = new Map<string, TeamHeads>();

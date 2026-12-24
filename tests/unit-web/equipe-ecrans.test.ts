@@ -10,7 +10,7 @@ import { ToastProvider } from '../../src/renderer/components/toast';
 import { MemberProjects } from '../../src/renderer/features/team/MemberProjects';
 import { moveLabel } from '../../src/renderer/features/team/ExchangeLine';
 import { sameProfileName, withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, ofPerson, ownersText, placeRefusal, problemTitle, problemToAnnounce, profileLines, rightsLines, sharedWithText, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, lateRestoreText, ofPerson, ownersText, placeRefusal, problemTitle, problemToAnnounce, profileLines, restoreText, rightsLines, sharedWithText, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -76,6 +76,14 @@ describe('personnes et ordinateurs', () => {
     expect(sortMembers([member('Zoé'), member('Élodie'), member('Hugo', true), member('Eric')]).map((m) => m.name)).toEqual(['Hugo', 'Élodie', 'Eric', 'Zoé']);
     expect(lastSeenOf(member('A', false, [ago(50), null, ago(10)]))).toBe(ago(10));
     expect(lastSeenOf(member('A', false, [null]))).toBeNull();
+  });
+
+  it('rendre le travail d’un ordinateur nomme les projets, et rappelle le vol', () => {
+    expect(restoreText('Bo', ['Site'])).toMatch(/^Le projet « Site » retrouve .*vive voix à Bo .*volé/);
+    expect(restoreText('Bo', ['Site', 'Accueil'])).toMatch(/^Les projets « Site », « Accueil » retrouvent /);
+    const question = lateRestoreText('Bo', ['Site']);
+    expect(question.lost.effect).toMatch(/^Rien ne change/);
+    expect(question.safe.effect).toMatch(/^Le projet « Site » retrouve tout ce qui a déjà été reçu ici .*hors de l’équipe/);
   });
 
   it('nom proposé pour l’ordinateur', () => {
@@ -194,7 +202,7 @@ describe('plusieurs projets pour une personne', () => {
     const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }] };
     const shared = (name: string, access: TeamAccess, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ['Ana'], ownerIds: ['ana'], memberCount: 1, canManage: true, canNameOwners: true, access: [{ memberId: 'nadia', access }], ...plus });
     const shown = (projects: TeamSharedProjectView[], plus: Partial<TeamActiveView> = {}, member = nadia): string => {
-      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], ...plus };
+      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], restorable: [], ...plus };
       return renderToStaticMarkup(createElement(ToastProvider, null, createElement(MemberProjects, { team, member, onClose: () => undefined })));
     };
     const rows = (html: string) => [...html.matchAll(/data-access="([^"]*)"/g)].map((m) => m[1]);

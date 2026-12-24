@@ -273,3 +273,7 @@ administrateur doit d’abord en nommer un autre. Quitter l’équipe fait sorti
 Un ordinateur **perdu ou volé** se retire seul : dépliez « ordinateurs » sur la ligne de la personne, puis **Retirer…**. Si deux ordinateurs
 d’une même personne se sont retirés l’un l’autre, aucun n’échange plus. Un administrateur voit alors la question en tête de la page et dit
 lequel est perdu ; le travail de l’autre revient.
+
+Une personne a retiré trop tôt son autre ordinateur, et son travail a disparu chez les autres ? Un administrateur ouvre le menu de cette personne, puis
+**Rendre le travail de…**. La question nomme les projets concernés. L’ordinateur retiré, lui, ne revient pas.
+Si votre ordinateur a appris ce retrait en retard, il demande d’abord si l’autre a été perdu ou volé. Dans le doute, laissez un autre administrateur le faire.

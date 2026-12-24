@@ -1,6 +1,6 @@
 /** Onglet « Membres » : qui est dans l'équipe, avec quels ordinateurs, et les invitations encore ouvertes. */
 import { useEffect, useState } from 'react';
-import type { TeamActiveView, TeamDeviceView, TeamExchangeView, TeamMemberView } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamDeviceView, TeamExchangeView, TeamMemberView, TeamRestorableView } from '../../../core/contracts/api/team';
 import { call } from '../../api/client';
 import { Avatar } from '../../components/Avatar';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -12,8 +12,9 @@ import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { MemberProjects } from './MemberProjects';
 import { PresenceSetting } from './Presence';
+import { RestoreDialog } from './RestoreDialog';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
-import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, ofPerson, presentText, sortMembers } from './team-texts';
+import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, ofPerson, presentText, restoreText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
 function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
@@ -50,7 +51,13 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
   );
 }
 
-function MemberRow({ team, member, present, runner, onAddDevice, onProjects }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onProjects: () => void }) {
+/** Un ordinateur retiré trop tôt par un autre de la même personne : un administrateur rend ce qui y avait été fait. */
+async function restore(runner: Runner, member: TeamMemberView, { deviceId, label, projects }: TeamRestorableView): Promise<void> {
+  const ok = await askConfirm({ title: `Rendre le travail de « ${label} » ?`, message: restoreText(member.name, projects.map((p) => p.name)), confirmLabel: 'Rendre ce travail', cancelLabel: 'Annuler' });
+  if (ok) await runner.run(() => call('team.removeDevice', { deviceId }), `Le travail de « ${label} » revient`);
+}
+
+function MemberRow({ team, member, present, runner, onAddDevice, onProjects, onLateRestore }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onProjects: () => void; onLateRestore: (work: TeamRestorableView) => void }) {
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
   const conflict = team.conflicts.some((c) => c.memberId === member.id);
   /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
@@ -91,6 +98,7 @@ function MemberRow({ team, member, present, runner, onAddDevice, onProjects }: {
           ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
         ]
       : []),
+    ...team.restorable.filter((r) => r.memberId === member.id).map((r) => ({ key: `restore-${r.deviceId}`, label: `Rendre le travail de « ${r.label} »…`, onSelect: () => (r.late ? onLateRestore(r) : void restore(runner, member, r)) })),
     ...(team.admin || member.me
       ? [{ key: 'remove', label: member.me ? 'Quitter l’équipe…' : 'Retirer de l’équipe…', onSelect: () => void remove(), separatorBefore: true, ...(lastAdmin ? { disabled: why } : {}) }]
       : []),
@@ -123,6 +131,7 @@ function MemberRow({ team, member, present, runner, onAddDevice, onProjects }: {
 export function MembersPart({ team, place }: { team: TeamActiveView; place: TeamExchangeView['place'] }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
+  const [restoring, setRestoring] = useState<{ person: string; work: TeamRestorableView } | null>(null);
   const [showing, setShowing] = useState<string | null>(null);
   const shown = team.members.find((m) => m.id === showing);
   // Personne retirée entre-temps : la fenêtre ne doit pas revenir seule.
@@ -151,10 +160,11 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onProjects={() => setShowing(m.id)} />
+          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onProjects={() => setShowing(m.id)} onLateRestore={(work) => setRestoring({ person: m.name, work })} />
         ))}
       </ul>
       <PresenceSetting />
+      {restoring && <RestoreDialog {...restoring} onClose={() => setRestoring(null)} />}
       {team.invitations.length > 0 && (
         <section aria-label="Invitations en attente">
           <h3>Invitations en attente</h3>

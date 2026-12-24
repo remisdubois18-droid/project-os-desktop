@@ -12,6 +12,20 @@ export const TEAM_SECTION_LABEL = 'Équipe';
 /** À dire à chaque retrait : les droits n'effacent pas ce qui est déjà arrivé. */
 export const KEEPS_RECEIVED = 'Ce qui a déjà été reçu reste sur ses ordinateurs.';
 
+const backText = (projects: readonly string[]): string => {
+  const names = projects.map((name) => `« ${name} »`).join(', ');
+  return projects.length === 1 ? `Le projet ${names} retrouve` : `Les projets ${names} retrouvent`;
+};
+/** Avant de rendre le travail d'un ordinateur retiré trop tôt. */
+export const restoreText = (person: string, projects: readonly string[]): string =>
+  `${backText(projects)} ce qui y a été fait sur cet ordinateur avant son retrait. L’ordinateur, lui, reste hors de l’équipe. Demandez d’abord de vive voix à ${person} : si l’ordinateur a été volé, ce travail peut venir du voleur.`;
+/** La question d'un poste qui ne sait pas ce qui a été écrit après le retrait, et ce qu'entraîne chaque réponse. */
+export const lateRestoreText = (person: string, projects: readonly string[]) => ({
+  intro: `Votre ordinateur a appris ce retrait en retard : il ne distingue pas ce qui a été fait avant et après. Demandez de vive voix à ${person} avant de répondre.`,
+  lost: { label: 'Oui, ou je ne sais pas', effect: 'Rien ne change. Un autre administrateur, à jour au moment du retrait, peut rendre le travail sans risque.' },
+  safe: { label: 'Non, ni perdu ni volé', effect: `${backText(projects)} tout ce qui a déjà été reçu ici de cet ordinateur. Lui reste hors de l’équipe.` },
+});
+
 const MINUTE = 60_000;
 
 /** « à l'instant », « il y a 5 minutes », « il y a 3 heures », puis la date. */

@@ -15,7 +15,7 @@ export interface SharedProject {
 const byName = (a: string, b: string): number => a.localeCompare(b, 'fr');
 
 /** Un projet jamais reçu n'a pas de nom ici, le partage n'en dit rien : qui l'a partagé, et quand, le distingue des autres. */
-function unnamed(s: WorkspaceSession, state: TeamState, scope: TeamProjectScope): string {
+export function unnamed(s: WorkspaceSession, state: TeamState, scope: TeamProjectScope): string {
   const sharer = state.listDevices().find((d) => d.device.id === scope.by)?.device.memberId;
   const who = state.listMembers().find((m) => m.id === sharer)?.name;
   const key = teamScopeKey(scope);

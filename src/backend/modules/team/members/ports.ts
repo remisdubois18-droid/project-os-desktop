@@ -10,7 +10,7 @@
  * 4. `membership.settle()`, puis `entrance.pass(transport, signal)`, puis un envoi s'il reste des lots.
  */
 import { PosError } from '../../../../core/contracts/errors';
-import type { TeamAct, TeamCut, TeamHead, TeamHeads, TeamTransport } from '../../../../core/contracts/team';
+import type { TeamAct, TeamCut, TeamHead, TeamHeads, TeamScope, TeamTransport } from '../../../../core/contracts/team';
 import type { TeamActOp } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { DeviceIdentity } from '../keys/identity';
@@ -35,6 +35,8 @@ export interface TeamLog {
   send(transport: TeamTransport, signal: AbortSignal): Promise<void>;
   /** Reste-t-il un lot numéroté sous l'identité d'ici, pas encore déposé ? */
   waiting(): boolean;
+  /** Portées où des lots de cet ordinateur ont été refusés ici, sans dépasser le numéro `until`. */
+  refusedFrom(deviceId: string, until: (scope: string) => number): TeamScope[];
   /**
    * Dernier lot reçu ici de chaque ordinateur dans cette portée, signature et suite contrôlées, refusés compris ; `null` : portée non suivie ici. Jamais
    * ce que le transport annonce : un retrait cite ces lots, et une annonce fausse laisserait la personne retirée continuer à écrire.
