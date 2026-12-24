@@ -4,6 +4,7 @@
  * Syntaxe des modèles (hypothèse réversible, DOCX d'abord) :
  * - `{{nom}}` : emplacement simple, remplacé par une valeur ;
  * - `{{liste.colonne}}` dans une ligne de tableau : la ligne est répétée pour chaque objet de la liste.
+ * - `{{si nom}}` … `{{sinon}}` … `{{fin si}}`, seuls sur leur ligne : partie montrée sous condition (`sections.ts`, D-599).
  * Word découpe souvent un texte en plusieurs « runs » (correcteur, révisions) : les emplacements sont
  * reconstitués sur l'ensemble du paragraphe.
  *
@@ -49,6 +50,7 @@ export {
   type ParsedTag,
   parseTag,
   type RenderReport,
+  reportSections,
   Renderer,
   type ReadControl,
   readControls,

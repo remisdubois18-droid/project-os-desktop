@@ -29,6 +29,17 @@ function decal(rank: number, color: string): Record<string, unknown> {
 }
 
 const CATEGORY_LABEL_WIDTH = 160;
+const LEGEND_LINE = 24;
+
+/** Barres mises bout à bout (D-577) : aucun nombre sur les morceaux, le total au bout du dernier morceau dessiné. */
+function asStacked(bar: Record<string, unknown>, model: ChartModel, rank: number, fmt: (v: number) => string): Record<string, unknown> {
+  const data = (bar.data as unknown[]).map((v, i) => {
+    const last = model.series.reduce((k, s, n) => (s.values[i] ? n : k), -1);
+    const total = model.series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0);
+    return rank === last ? { value: v, label: { show: true, formatter: () => fmt(total) } } : v;
+  });
+  return { ...bar, stack: 'total', data, label: { ...(bar.label as object), position: model.horizontal ? 'right' : 'top', show: false } };
+}
 
 /**
  * Série en courbe (BAO-19, `shape: 'line'`) tirée de la série en barres : mêmes nom, libellés et données (`'-'` = trou, jamais 0 ;
@@ -62,6 +73,8 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
     // Relance 1 : 0 au moins, mais un montant négatif (avoir) reste dans le dessin comme dans le tableau ; pour cent : 0.
     min: model.unit.kind === 'percent' ? 0 : (extent: { min: number }) => Math.min(0, extent.min),
     // L'axe englobe toujours le repère (une enveloppe au-dessus des barres resterait sinon hors du dessin).
+    // Un nombre d'éléments n'a pas de demi.
+    ...(model.unit.kind === 'count' && model.unit.label === '' ? { minInterval: 1 } : {}),
     max: model.unit.kind === 'percent' ? 100 : model.marker ? (extent: { max: number }) => Math.max(extent.max, model.marker!.value) : undefined,
     ...(model.whole ? { minInterval: 1 } : {}),
     axisLabel: { color: colors.text, formatter: model.whole ? (v: number) => String(v) : fmt, show: !compact },
@@ -97,7 +110,7 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
     aria: { enabled: true, label: { enabled: false }, decal: { show: true } },
     textStyle,
     color: model.series.map((s) => tone(s.tone)),
-    grid: { left: 8, right: model.horizontal ? 56 : 16, top: legend ? 36 : compact ? 20 : 16, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+    grid: { left: 8, right: model.horizontal ? 56 : 16, top: legend ? 36 + ((model.legendLines ?? 1) - 1) * LEGEND_LINE : compact ? 20 : 16, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
     legend: legend ? { show: true, top: 0, textStyle, itemGap: 16 } : { show: false },
     tooltip: {
       trigger: 'axis',
@@ -110,6 +123,6 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
     },
     xAxis: model.horizontal ? valueAxis : categoryAxis,
     yAxis: model.horizontal ? { ...categoryAxis, inverse: true } : valueAxis,
-    series: series.map((o, k) => (model.series[k]!.shape === 'line' ? asLine(o, model.series[k]!, tone(model.series[k]!.tone)) : o)),
+    series: series.map((o, k) => (model.series[k]!.shape === 'line' ? asLine(o, model.series[k]!, tone(model.series[k]!.tone)) : model.stacked ? asStacked(o, model, k, fmt) : o)),
   };
 }
