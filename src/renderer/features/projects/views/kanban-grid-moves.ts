@@ -6,9 +6,10 @@ import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
 import type { CardDrag, cardMoves } from './kanban-card-moves';
 import { ARROWS } from './kanban-card-moves';
 import { planFilteredDrop } from './kanban-filter';
-import { cellLabel, changesBetween, publishChanges, writeChanges, type BoardGrid, type GridCell } from './kanban-grid';
+import { cellLabel, changesBetween, publishChanges, type BoardGrid, type GridCell } from './kanban-grid';
 import { announceEdge } from './kanban-messages';
 import type { BoardScope } from './kanban-scope';
+import { groupWrite } from './move-undo';
 
 export const FIRST_LANE = (ref: string): string => `${ref} est déjà dans la première ligne ouverte.`;
 export const LAST_LANE = (ref: string): string => `${ref} est déjà dans la dernière ligne ouverte.`;
@@ -45,7 +46,7 @@ export function gridMoves(scope: BoardScope, { grid, ctx, moves, drag, source, c
       const plan = planFilteredDrop(to.full, to.shown, item, index);
       if (plan.noop && changes.length === 0) return false;
       const column = grid.columns.find((c) => c.key === to.column)?.board ?? null;
-      return await moves.commit({ item, column, plan, label: cellLabel(grid, to), fields: Object.assign({}, ...changes.map((c) => c.fields ?? {})), also: changes.length > 0 ? { write: async (call, card) => void (await writeChanges(call, card, changes)), written: () => publishChanges(scope.projectId, item.id, changes), changes } : undefined });
+      return await moves.commit({ item, column, plan, label: cellLabel(grid, to), fields: Object.assign({}, ...changes.map((c) => c.fields ?? {})), also: changes.length > 0 ? groupWrite(changes, (card) => changesBetween(grid, card, from, to, ctx), (done) => publishChanges(scope.projectId, item.id, done)) : undefined });
     } catch (err) {
       moves.failure(err);
       return false;

@@ -38,10 +38,11 @@ export function Fold({
 
 /**
  * Rangs ouverts après un changement de la liste : l'élément ouvert est suivi où qu'il aille (monté, descendu, retrait d'un autre, geste
- * annulé). Modifié sur place, il est un nouvel objet au même rang : il reste ouvert. Introuvable : replié, jamais un voisin à sa place.
+ * annulé). Ouvert au moment où il est ajouté, il a un rang que la liste d'avant n'avait pas : il reste ouvert. Modifié sur place, il est un nouvel objet au même rang : il reste ouvert. Introuvable : replié, jamais un voisin à sa place.
  */
 export function followOpen<T>(before: readonly T[], after: readonly T[], ranks: readonly number[]): number[] {
   return ranks.flatMap((r) => {
+    if (r >= before.length) return r < after.length ? [r] : [];
     const at = after.indexOf(before[r]!);
     if (at >= 0) return [at];
     return before.length === after.length && !before.includes(after[r]!) ? [r] : [];

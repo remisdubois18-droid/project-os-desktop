@@ -5,6 +5,7 @@
  * elle s'ouvre sur « Champs », le réglage le plus demandé.
  */
 import { useState, type FormEvent } from 'react';
+import type { Issue } from '../../../core/contracts/errors';
 import {
   TRAITS,
   type Condition,
@@ -132,6 +133,7 @@ function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: 
 
 function TypeEditor({
   def,
+  issues,
   ti,
   onChange,
   section,
@@ -139,6 +141,7 @@ function TypeEditor({
   reveal,
 }: {
   def: MethodDefinition;
+  issues?: readonly Issue[] | undefined;
   ti: number;
   onChange: (def: MethodDefinition) => void;
   section: TypeSection;
@@ -299,7 +302,7 @@ function TypeEditor({
       {section === 'form' && (
         <>
           <h3>Formulaire</h3>
-          <FormLayoutEditor type={type} ti={ti} onChange={setType} />
+          <FormLayoutEditor type={type} ti={ti} issues={issues} onChange={setType} />
         </>
       )}
       {section === 'rules' && (
@@ -320,6 +323,7 @@ function TypeEditor({
 
 export function TypesEditor({
   def,
+  issues,
   onChange,
   selected,
   onSelect,
@@ -328,6 +332,8 @@ export function TypesEditor({
   reveal,
 }: {
   def: MethodDefinition;
+  /** Problèmes de la méthode, comptés sur les lignes repliées du volet « Formulaire ». */
+  issues?: readonly Issue[] | undefined;
   onChange: (def: MethodDefinition) => void;
   selected: number;
   onSelect: (i: number) => void;
@@ -397,7 +403,7 @@ export function TypesEditor({
         )}
       </nav>
       {index >= 0 ? (
-        <TypeEditor key={def.objectTypes[index]!.key} def={def} ti={index} onChange={onChange} section={onSection ? (section ?? 'fields') : ownSection} onSection={onSection ?? setOwnSection} reveal={reveal} />
+        <TypeEditor key={def.objectTypes[index]!.key} def={def} issues={issues} ti={index} onChange={onChange} section={onSection ? (section ?? 'fields') : ownSection} onSection={onSection ?? setOwnSection} reveal={reveal} />
       ) : (
         <p className="muted">Aucun type d’élément : ajoutez-en un.</p>
       )}

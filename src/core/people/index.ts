@@ -35,6 +35,8 @@ export interface PersonEntry {
   readonly aliases: readonly string[];
   /** La fiche marquée « moi » (D-319) ; absent : elle ne l'est pas. */
   readonly me?: true;
+  /** Fiches fusionnées dans celle-ci (D-539) : ce qui les cite encore est à elle. Absent : aucune. */
+  readonly absorbed?: readonly string[];
 }
 
 export interface PeopleDirectory {
@@ -238,6 +240,12 @@ export function validatePersonName(raw: string, dir: PeopleDirectory, selfId?: s
     if (p.aliases.some((a) => sameName(a, name))) return { ok: false, message: `« ${name} » est déjà une autre écriture de « ${p.name} ».` };
   }
   return { ok: true, name };
+}
+
+/** Identifiant écrit → personne de la liste : celle qui a absorbé cette fiche, sinon la fiche elle-même, listée ou non. */
+export function keeperOf(dir: PeopleDirectory): (id: string) => string {
+  const kept = new Map(dir.people.flatMap((p) => (p.absorbed ?? []).map((id) => [id, p.id] as const)));
+  return (id) => kept.get(id) ?? id;
 }
 
 /** Ce qu'une fusion confirmée écrit : la personne gardée (créée si elle n'est pas dans la liste), **une** écriture de plus, la personne absorbée. */
