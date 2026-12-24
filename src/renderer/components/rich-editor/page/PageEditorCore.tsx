@@ -29,6 +29,8 @@ import './page-editor.css';
 export interface PageEditorApi {
   /** Change des blocs reliés aux données (`null` : inchangé) ; le texte écrit au fil de la page n'est jamais touché. */
   mapLinked(change: (block: NativeBlock) => NativeBlock | null): void;
+  /** Attend que les images en préparation soient dans la page ; vrai s'il y en avait. */
+  settled(): Promise<boolean>;
 }
 
 /** Bloc qui ne s'écrit pas au fil du texte, tel que l'écran le dessine. */
@@ -51,6 +53,8 @@ export interface PageEditorProps {
   /** Images que la page peut montrer, par repère ; celle qu'on y ajoute est rendue à l'écran. */
   pictures: NativePictures;
   onPicture(id: string, picture: NativePicture): void;
+  /** Une image choisie se prépare (`true`), puis est dans la page ou refusée (`false`). */
+  onPreparing(busy: boolean): void;
   onChange(draft: DraftBlock[]): void;
   label: string;
   api?: MutableRefObject<PageEditorApi | null>;
@@ -160,7 +164,7 @@ const wordsIn = (blocks: readonly NativeBlock[]): number =>
     .split(/\s+/)
     .filter((w) => /[\p{L}\d]/u.test(w)).length;
 
-export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPicture, onChange, label, api, autoFocus }: PageEditorProps) {
+export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPicture, onPreparing, onChange, label, api, autoFocus }: PageEditorProps) {
   const [editor] = useState(() =>
     createEditor({
       namespace: 'project-os-page',
@@ -221,10 +225,20 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
     act(() => $chooseSlash(choice));
     if (choice.image) file.current?.click();
   };
-  /** Pose des images à la sélection, l'une sous l'autre ; celle qui ne peut pas entrer est dite. */
-  const addPictures = async (files: readonly PictureFile[]): Promise<void> => {
+  /** Images en préparation : l'enregistrement et le verrouillage de l'espace les attendent. */
+  const preparing = useRef(new Set<Promise<void>>());
+  const addPictures = (files: readonly PictureFile[], replace: boolean): void => {
+    const work = placePictures(files, replace).finally(() => {
+      preparing.current.delete(work);
+      if (preparing.current.size === 0) live.current.onPreparing(false);
+    });
+    preparing.current.add(work);
+    onPreparing(true);
+  };
+  /** Pose des images à la sélection, l'une sous l'autre ; celle qui ne peut pas entrer est dite. `replace` : à la place du texte choisi. */
+  const placePictures = async (files: readonly PictureFile[], replace: boolean): Promise<void> => {
     setNotice(null);
-    const at = editor.getEditorState().read(() => $selectedBlocks().at(-1)?.getKey() ?? null);
+    const [at, asked] = editor.getEditorState().read(() => [$selectedBlocks().at(-1)?.getKey() ?? null, $getSelection()?.clone() ?? null] as const);
     const placed: NativeBlock[] = [];
     let problem: string | null = null;
     for (const f of files) {
@@ -246,8 +260,17 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       const here = $selectedBlocks().at(-1);
       // Le curseur est allé ailleurs entre-temps : l'image va là où elle a été demandée.
       if ($isPageNode(node) && node.isAttached() && !here?.is(node)) $focusBlock(node);
+      const now = $getSelection();
+      // « Insérer » ajoute ; seul un collage remplace le texte choisi, et seulement celui qui l'était au moment du collage.
+      if ($isRangeSelection(now) && !now.isCollapsed() && !(replace && asked && now.is(asked))) {
+        const { key, offset, type } = now.isBackward() ? now.anchor : now.focus;
+        now.anchor.set(key, offset, type);
+        now.focus.set(key, offset, type);
+      }
       $insertPlaced(placed.map((block) => ({ block, from: null, like: null })), false);
     });
+    // La page rend son contenu tout de suite : un enregistrement qui attendait cette image doit la voir.
+    editor.update(() => undefined, { discrete: true });
   };
   const paint = (change: Paint): void => {
     let done = false;
@@ -256,8 +279,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
   const align = (to: NativeAlign | 'left'): void => act(() => { setNotice($setAlign(to === 'left' ? undefined : to) ? null : 'Un titre, un paragraphe ou une image s’aligne ; ce bloc garde sa place.'); });
 
   // Ce que les gestionnaires posés une seule fois doivent lire à jour.
-  const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture });
-  live.current = { open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture };
+  const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture, onPreparing });
+  live.current = { open, choices, slashAt, choose, openLink, addPictures, pictures, onPicture, onPreparing };
 
   useEffect(() => {
     const root = input.current;
@@ -286,7 +309,8 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
           add: (id, picture) => live.current.onPicture(id, picture),
           onRefused: () => setNotice('Une image de l’autre document n’a pas été collée. Ajoutez-la ici par « Insérer », puis « Image ».'),
         },
-        onPictures: (files) => void live.current.addPictures(files),
+        // Après la mise à jour en cours : un dépôt vient de placer le curseur.
+        onPictures: (files) => void window.setTimeout(() => live.current.addPictures(files, true), 0),
         onLink: () => live.current.openLink(),
         onTied: () => setNotice(TIED_NOTICE),
         onLockedKept: () => setNotice('Un passage verrouillé ne se supprime pas ici : il a été gardé. Pour le retirer, ouvrez le document dans l’éditeur du poste.'),
@@ -355,6 +379,11 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
             if (next) n.setWidget({ ...data, block: next });
           }
         }, { discrete: true }),
+      settled: async () => {
+        const waited = preparing.current.size > 0;
+        while (preparing.current.size > 0) await Promise.all(preparing.current);
+        return waited;
+      },
     };
     return () => {
       api.current = null;
@@ -487,7 +516,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
           ]}
         />
         <MenuButton size="sm" ariaLabel={`Alignement : ${ALIGNS.find(([k]) => k === bar.align)![1].toLowerCase()}`} label={ALIGNS.find(([k]) => k === bar.align)![1]} testId="page-align" entries={ALIGNS.map(([key, name]) => ({ key, label: name, onSelect: () => align(key) }))} />
-        <input ref={file} type="file" accept="image/png,image/jpeg" multiple hidden aria-label="Image à ajouter à la page" data-testid="page-picture-file" onChange={(e) => { const chosen = [...(e.target.files ?? [])]; e.target.value = ''; if (chosen.length) void addPictures(chosen); }} />
+        <input ref={file} type="file" accept="image/png,image/jpeg" multiple hidden aria-label="Image à ajouter à la page" data-testid="page-picture-file" onChange={(e) => { const chosen = [...(e.target.files ?? [])]; e.target.value = ''; if (chosen.length) addPictures(chosen, false); }} />
         <MenuButton size="sm" label="Insérer" testId="page-insert" entries={BLOCK_CHOICES.filter((c) => c.key !== 'text').map((c) => ({ key: c.key, label: c.label, onSelect: () => c.image ? file.current?.click() : act(() => { const at = $selectedBlocks().at(-1) ?? $pageNodes().at(-1); if (at) $addChoice(at, c); }) }))} />
         <span className="page-editor-steps">
           <button type="button" className="btn btn-sm btn-ghost" aria-label="Annuler la dernière modification" title="Annuler (Ctrl+Z)" onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}><Sign kind="undo" /></button>

@@ -3,7 +3,7 @@
  * flottante, rognée, tournée ou liée à un fichier extérieur reste un passage verrouillé, gardé à l'octet. Logique pure : les octets
  * restent chez l'appelant, le corps ne porte que le repère de sa relation.
  */
-import type { NativeAlign } from '../contracts/api/documents-native';
+import { NATIVE_LIMITS, type NativeAlign } from '../contracts/api/documents-native';
 import { alignedProps, alignment, jcOfAlign, type RunProp } from './wordml-look';
 import type { NativeParts } from './wordml-parts';
 import { attr, cloneNode, decodeXml, elements, escapeXml, serializeNode, walk, type XmlElement, type XmlNode } from './xml';
@@ -75,6 +75,9 @@ export function readImageParagraph(p: XmlElement, parts: NativeParts): NativeIma
   if (alt.length > 1000) return null;
   const found = parts.picture(relation);
   if (!found) return null;
+  walk(d.blip, (e) => {
+    for (const a of e === d.blip ? [] : e.attrs) if (a.name.endsWith(':embed')) parts.twin(a.raw);
+  });
   const pPr = elements(p).find((c) => c.name === 'w:pPr');
   const { now } = alignment(props(pPr), parts);
   const line = child(d.frame, 'ln');
@@ -109,11 +112,18 @@ export function changedImageParagraph(p: XmlElement, before: NativeImage, want: 
   return out;
 }
 
-/** Plus grand numéro de dessin du corps : deux images de même numéro font dire à Word que le fichier est endommagé. */
-export function lastDrawingId(nodes: readonly XmlNode[]): number {
-  let last = 0;
-  for (const n of nodes) if (n.type === 'element') walk({ type: 'element', name: '', attrs: [], children: [n] }, (e) => void (local(e) === 'docPr' && (last = Math.max(last, Number(attr(e, 'id')) || 0))));
-  return last;
+/** Plus grand numéro de dessin accepté par Word. */
+const DRAWING_ID_MAX = 2_147_483_647;
+/** Numéros de dessin libres, l'un après l'autre : deux images de même numéro font dire à Word que le fichier est endommagé. */
+export function drawingIds(nodes: readonly XmlNode[]): () => number {
+  const used = new Set<number>();
+  for (const n of nodes) if (n.type === 'element') walk({ type: 'element', name: '', attrs: [], children: [n] }, (e) => void (local(e) === 'docPr' && used.add(Number(attr(e, 'id')) || 0)));
+  let next = [...used].reduce((a, b) => Math.max(a, b), 0) + 1;
+  if (next + NATIVE_LIMITS.blocks > DRAWING_ID_MAX) next = 1;
+  return () => {
+    while (used.has(next)) next++;
+    return next++;
+  };
 }
 
 /** Paragraphe d'une image nouvelle. `relation` : relation de ses octets ; `id` : numéro libre. */

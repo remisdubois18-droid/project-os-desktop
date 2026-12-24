@@ -117,6 +117,27 @@ describe('page web d’un autre outil', () => {
     expect(lost('<input type=text>')).toContain('formulaire');
     expect(JSON.stringify(web('<a href="javascript:alert(1)">y</a><img src=x onerror=alert(1)>').blocks)).not.toMatch(/javascript|onerror/);
   });
+  it('relecture : une lettre qui s’allonge en minuscule ne décale rien', () => {
+    expect(web('<p>İİİİİİ</p><h2>Suite</h2><style>.x{}</style><p title="A">fin</p>').blocks).toMatchObject([{ text: 'İİİİİİ' }, { kind: 'heading', text: 'Suite' }, { text: 'fin' }]);
+  });
+  it('relecture : un en-tête jamais fermé ne cache pas la page', () => {
+    for (const html of ['<html><head><title>T</title><meta charset=utf-8><body><p>un</p>', '<head><title>T</title><p>un</p>', '<head><title>T</title><style>p{}</style>un']) {
+      const page = web(html);
+      expect([page.title, texts(page.blocks)]).toEqual(['T', ['un']]);
+    }
+  });
+  it('relecture : règles d’impression ignorées, « avoid-page » n’est pas un saut, commentaires d’une feuille passés', () => {
+    const style = '<style>/* .c { font-weight:bold } */ @import "a.css"; .c{font-style:italic} @media print { .c{display:none} .d{font-weight:bold} } .e{font-weight:bold}</style>';
+    expect(web(`${style}<p class=c>x</p><p class=d>y</p><p class=e>z</p>`).blocks).toMatchObject([{ spans: [{ kind: 'em' }] }, { spans: [{ kind: 'text' }] }, { spans: [{ kind: 'strong' }] }]);
+    expect(texts(web('<p style="break-after:avoid-page">a</p><p style="break-after:page">b</p><p>c</p>').blocks)).toEqual(['a', 'b', 'divider', 'c']);
+  });
+  it('relecture : zone de saisie, texte brut, contenu sans script et balises au nom piégé', () => {
+    expect(web('<p>x</p><textarea>saisi</textarea>').losses.join()).toContain('formulaire');
+    expect(web('<xmp><b>brut</b></xmp>').blocks).toMatchObject([{ role: 'code', text: '<b>brut</b>' }]);
+    expect(web('<p>x</p><noscript><p>Activez les scripts</p></noscript>').losses.join()).toContain('masqués');
+    expect(web('<p>x</p><noscript><img src=m.gif></noscript>').losses).toEqual([]);
+    expect(texts(web('<constructor>a</constructor><p>b</p><toString>c</toString>').blocks)).toEqual(['a', 'b', 'c']);
+  });
   it('signes écrits par leur nom ou leur numéro', () => {
     expect(decodeEntities('&eacute;&Eacute;&euro;&#146;&#x2019;&#0;&amp;lt; &inconnu; &copy &')).toBe('éÉ€’’&lt; &inconnu; &copy &');
   });
@@ -146,6 +167,22 @@ describe('OpenDocument d’un autre outil', () => {
     const page = odtBody(`<table:table><table:table-row>${cell('A', 'table:number-columns-spanned="2"')}<table:covered-table-cell/></table:table-row><table:table-row>${cell('x', 'table:number-columns-repeated="2"')}</table:table-row></table:table>`);
     expect(page.blocks).toEqual([{ kind: 'table', columns: ['A', ''], rows: [{ cells: ['x', 'x'] }] }]);
   });
+});
+
+it('relecture : des milliers de paragraphes dans un seul élément de liste se lisent vite', () => {
+  const started = Date.now();
+  const [item] = web(`<ul><li>${'<p>a <b>b</b></p>'.repeat(20_000)}</ul>`).blocks;
+  expect((item as { text: string }).text.length).toBe(20_000 * 4 - 1);
+  expect(Date.now() - started).toBeLessThan(5_000);
+});
+
+it('relecture : tableaux et espaces répétés les uns dans les autres, refusés au lieu de grandir sans fin', () => {
+  let nested = '<text:p>x<text:s text:c="1000"/></text:p>';
+  for (let k = 0; k < 8; k++) nested = `<table:table><table:table-row table:number-rows-repeated="100"><table:table-cell table:number-columns-repeated="100">${nested}</table:table-cell></table:table-row></table:table>`;
+  const started = Date.now();
+  expect(() => odtBody(nested)).toThrow(/trop de texte/);
+  expect(() => odtBody(`<table:table>${`<table:table-row>${'<table:table-cell table:number-columns-repeated="100"/>'.repeat(100)}</table:table-row>`.repeat(100)}</table:table>`)).toThrow(/trop de texte/);
+  expect(Date.now() - started).toBeLessThan(5_000);
 });
 
 it('fichier piégé : lu vite', () => {

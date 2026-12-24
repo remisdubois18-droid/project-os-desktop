@@ -28,7 +28,7 @@ import {
 import { call, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { NativeBlockView } from './NativeCompare';
-import { PagePictures } from '../../components/rich-editor/page/PagePicture';
+import { PagePictures } from '../../components/page-picture';
 import { newPictures } from '../../components/rich-editor/page/picture';
 import { useRunner } from '../../components/use-runner';
 

@@ -106,7 +106,10 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
       if (!text.trim()) return;
       if (item?.block && place.role === item.role) {
         item.block.text += `\n${text}`;
-        item.block.spans = joinSpans([...(item.block.spans ?? []), { kind: 'text', text: '\n' }, ...clean]);
+        // Sur place : recopier tout l'élément à chaque paragraphe prendrait un temps qui croît comme le carré de leur nombre.
+        const all = (item.block.spans ??= []);
+        const last = all.pop();
+        for (const s of joinSpans([...(last ? [last] : []), { kind: 'text', text: '\n' }, ...clean])) all.push(s);
         return;
       }
       const box = item && place.role !== 'code' ? /^([☐☑☒])[\t ]*/.exec(text) : /^([☐☒])\t/.exec(text);
@@ -137,13 +140,13 @@ export function pageFromTree(root: PageElement, ownTitle: string | null, lost: L
           lost.add('hidden');
           continue;
         }
-        if (name in SKIPPED) {
+        if (Object.hasOwn(SKIPPED, name)) {
           const why = SKIPPED[name];
           if (why) lost.add(why);
           continue;
         }
         if (look.colored) lost.add('color');
-        const own = FORMATS[name];
+        const own = Object.hasOwn(FORMATS, name) ? FORMATS[name] : undefined;
         const formats = NATIVE_FORMATS.filter((f) => look[f] ?? (f === own || at.formats.includes(f)));
         const align = look.align ?? (name === 'center' ? 'center' : at.align);
         const next: Place = { ...at, formats, ...(align ? { align } : {}), ...(look.color === undefined ? {} : { color: look.color }), ...(look.fill === undefined ? {} : { fill: look.fill }) };

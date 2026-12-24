@@ -17,7 +17,7 @@ import { blockMark, listNumbers, spanFormats } from '../../../core/documents/nat
 import { plural } from '../../components/text';
 import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import { Button } from '../../components/ui';
-import { PagePicture, PagePictures } from '../../components/rich-editor/page/PagePicture';
+import { PagePicture, PagePictures } from '../../components/page-picture';
 import { PagePlan } from '../../components/rich-editor/page/PagePlan';
 import '../../components/rich-editor/page/page-editor.css';
 

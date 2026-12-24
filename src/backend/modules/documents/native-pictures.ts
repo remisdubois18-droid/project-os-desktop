@@ -11,6 +11,8 @@ import { IMAGE_MAX_PIXELS, imageDimensions, sniffImage } from './view';
 
 /** Au-delà, une image reste un passage verrouillé : la page garderait trop d'octets en mémoire. */
 const SHOWN_MAX_BYTES = 8 * 1024 * 1024;
+/** Points de toutes les images d'une page : au-delà, les afficher ensemble épuiserait la mémoire du poste. */
+const SHOWN_MAX_PIXELS = 4 * IMAGE_MAX_PIXELS;
 const EXTENSION = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/webp': 'webp' } as const;
 const partName = (id: string, mime: keyof typeof EXTENSION) => `word/media/image-${id.slice(0, 16)}.${EXTENSION[mime]}`;
 
@@ -23,21 +25,27 @@ function pictureIn(entry: Entry | undefined): Found | null {
   return mime && size && size.width * size.height <= IMAGE_MAX_PIXELS ? { id: sha256(entry.data), mime, data: entry.data } : null;
 }
 
-/** Lecteur des images d'un paquet, chaque partie lue une fois. */
+/** Lecteur des images d'un paquet, chaque partie lue une fois. Au-delà de `SHOWN_MAX_PIXELS`, les suivantes restent des passages verrouillés. */
 export function pictureReader(entries: Entry[]): PictureReader {
   const read = new Map<string, Found | null>();
+  let pixels = 0;
   return (name) => {
-    if (!read.has(name)) read.set(name, pictureIn(entryByPartName(entries, name)));
+    if (!read.has(name)) {
+      const found = pictureIn(entryByPartName(entries, name));
+      const size = found && imageDimensions(found.data);
+      if (size) pixels += size.width * size.height;
+      read.set(name, pixels > SHOWN_MAX_PIXELS ? null : found);
+    }
     const found = read.get(name);
     return found ? { id: found.id, mime: found.mime } : null;
   };
 }
 
-/** Images rangées dans le dossier des médias d'un paquet, par empreinte. */
+/** Images d'un paquet, par empreinte. Leur dossier n'est pas imposé : tous les logiciels ne les rangent pas dans `word/media`. */
 function mediaOf(entries: Entry[], wanted: ReadonlySet<string>): Map<string, Found> {
   const out = new Map<string, Found>();
   for (const e of entries) {
-    const found = wanted.size > out.size && /\/media\/[^/]+$/i.test(e.name) ? pictureIn(e) : null;
+    const found = wanted.size > out.size ? pictureIn(e) : null;
     if (found && wanted.has(found.id)) out.set(found.id, found);
   }
   return out;
