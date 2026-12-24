@@ -163,7 +163,7 @@ export class TeamChanges {
   shareTeamData(): void {
     this.s.tx(() => {
       this.commit();
-      this.writeAll(this.capture.whole(TEAM, null));
+      this.writeAll(this.capture.whole(TEAM, null, this.arranger.shown(TEAM)));
     });
   }
 
@@ -485,7 +485,10 @@ export class TeamChanges {
   advance(): boolean {
     if (this.s.inBatch || this.s.isClosed || !this.law || !this.s.db.get("SELECT 1 AS x FROM team_ops WHERE state = 'waiting' LIMIT 1")) return false;
     try {
-      return this.judgeSome(CHUNK_ROWS);
+      const moved = this.judgeSome(CHUNK_ROWS);
+      // Un autre ordinateur a avancé : la cause est peut-être levée.
+      if (moved) this.faulty.clear();
+      return moved;
     } catch (e) {
       if (!comesFromContent(e)) throw e;
     }
@@ -502,6 +505,7 @@ export class TeamChanges {
         }
       }
     }
+    if (moved) this.faulty.clear();
     return moved;
   }
 

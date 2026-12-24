@@ -23,6 +23,8 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
   if (row.key.length !== table.key.length) return 'wrong';
   if (table.name === 'projects' && scope.kind === 'project' && row.key[0] !== scope.id) return 'wrong';
   const direct = table.paths[0] && !table.paths[0].via && table.name !== 'projects' ? table.paths[0].column : null;
+  // Un projet partagé ne quitte l'équipe qu'effacé pour de bon ; le Journal ne perd pas de ligne.
+  if (row.kind === 'delete' && (table.name === 'projects' || table.name === 'events')) return 'wrong';
   // La clé porte parfois le projet : une ligne d'un autre projet n'a rien à faire ici.
   if (direct !== null && scope.kind === 'project' && table.key.includes(direct) && row.key[table.key.indexOf(direct)] !== scope.id) return 'wrong';
   const whole = new Map<string, TeamCell>();

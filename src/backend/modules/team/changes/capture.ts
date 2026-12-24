@@ -110,12 +110,23 @@ export class Capture {
     return this.finish(out);
   }
 
-  /** Lignes d'une portée que l'équipe ne connaît pas, comme si elles venaient d'être créées. `shown` : ce qu'elle connaît ; seul l'écart part. */
+  /** Contenu d'une portée, comme s'il venait d'être créé. `shown` : ce que l'équipe en montre déjà ; seul l'écart part. */
   whole(scope: string, project: string | null, shown: readonly { table: ExchangedTable; key: string; row: Row }[] = []): Captured[] {
     const out = new Collected(this.catalog);
+    const there = new Set(shown.map(({ table, key }) => `${table.name} ${key}`));
+    /** Ce qui a une corbeille ne disparaît que par une suppression définitive, avec tout ce qui en dépend. */
+    const erased = new Set<string>();
     for (const { table, key, row } of shown) {
       const now = this.read(table, key);
-      if (!now && table.name !== 'events') out.add(scope, { table: table.name, key: keyValues(key), kind: 'delete', cells: [] });
+      if (table.name === 'events') {
+        if (now && isErased(now) && !isErased(row)) out.add(scope, { table: 'events', key: keyValues(key), kind: 'purge', cells: [] });
+        continue;
+      }
+      if (!now) {
+        const purged = table.trash !== null || table.references.some((r) => r.required && r.from.some((c) => erased.has(String(row[c]))));
+        if (purged && table.key.length === 1) erased.add(String(keyValues(key)[0]));
+        out.add(scope, { table: table.name, key: keyValues(key), kind: purged ? 'purge' : 'delete', cells: [] });
+      }
       const cells = now ? changedCells(table, this.translate(table, row), this.translate(table, now)) : [];
       if (cells.length > 0) out.add(scope, { table: table.name, key: keyValues(key), kind: 'update', cells });
     }
@@ -126,7 +137,7 @@ export class Capture {
       const rows = direct ? this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE ${q(direct)} = ? ORDER BY rowid`, project) : this.db.all<Row>(`SELECT * FROM ${q(table.name)}`);
       for (const row of rows) {
         if (!table.travels(row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
-        if (this.scopeOf(table, row, only, project === null) === scope && !this.register.knows(scope, table.name, keyOf(table, row))) out.add(scope, this.insert(table, row));
+        if (this.scopeOf(table, row, only, project === null) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
       }
     }
     return this.finish(out);
