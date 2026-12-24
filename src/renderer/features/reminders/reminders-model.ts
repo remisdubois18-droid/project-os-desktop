@@ -69,20 +69,23 @@ const BREAKDOWN_WORDS: Record<ReminderGroupKey, [string, string]> = {
   modules: ['échéance des modules', 'échéances des modules'],
 };
 
+export interface ButtonCount {
+  total: number;
+  /** « Le nombre 24 du bouton additionne : 3 en retard, 8 jalons, 12 échéances proches, 1 rappel demandé. » ; `null` quand il est nul. */
+  text: string | null;
+}
+
 /**
- * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 23 du bouton additionne : 3 en retard, 8 jalons, 12
- * échéances proches, dans tous vos projets actifs. » ; `null` quand il est nul. Le nombre de « Mon travail » peut différer : il ne garde
- * que ce qui concerne la personne et sépare la semaine ; la phrase le dit.
+ * Nombre du bouton « Rappels » et phrase qui l'explique (UX-N11, D-422), d'un seul calcul : ils ne peuvent pas se contredire. `asked` : rappels
+ * posés par la personne et arrivés à l'heure (D-602). « Cartes » et « Pour vous » ont leur propre nombre, sur le bouton comme dans le panneau.
+ * Le nombre de « Mon travail » peut différer : il ne garde que ce qui concerne la personne ; la phrase le dit.
  */
-export function totalBreakdown(reminders: Reminders): string | null {
-  if (reminders.total === 0) return null;
-  const parts = reminders.groups
-    .filter((g) => g.lines.length > 0)
-    .map((g) => {
-      const [one, many] = BREAKDOWN_WORDS[g.key];
-      return g.key === 'overdue' ? `${g.lines.length} ${one}` : plural(g.lines.length, one, many);
-    });
-  return `Le nombre ${reminders.total} du bouton additionne : ${parts.join(', ')}, dans tous vos projets actifs (pas seulement ce qui vous concerne).`;
+export function buttonCount(reminders: Reminders, asked = 0): ButtonCount {
+  const groups = reminders.groups.filter((g) => g.lines.length > 0);
+  const total = groups.reduce((n, g) => n + g.lines.length, asked);
+  if (total === 0) return { total, text: null };
+  const parts = [...groups.map((g) => plural(g.lines.length, ...BREAKDOWN_WORDS[g.key])), ...(asked > 0 ? [plural(asked, 'rappel demandé', 'rappels demandés')] : [])];
+  return { total, text: `Le nombre ${total} du bouton additionne : ${parts.join(', ')}.${groups.length > 0 ? ' Il compte tous vos projets actifs, pas seulement ce qui vous concerne.' : ''}` };
 }
 
 /** Itinéraire d'une ligne : la fiche de l'élément, ou l'onglet « Phases et jalons » pour la sortie d'une phase. */

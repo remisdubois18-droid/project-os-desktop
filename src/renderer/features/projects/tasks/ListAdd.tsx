@@ -4,6 +4,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef, ViewDef } from '../../../../core/contracts/method';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
 import { presetFields, type GroupPreset } from '../../../../core/domain/list-display';
+import { undoNotSavedSentence } from '../../../api/atomic';
 import { toApiError, withBatch } from '../../../api/client';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
@@ -12,7 +13,8 @@ import type { ProjectContext } from '../../types';
 import { addedOutsideList } from '../views/kanban-filter-messages';
 import { staysInView, viewStartFields } from '../views/use-view-condition';
 import { publishCardCreated } from '../views/rules-events';
-import { pastedTitles } from '../wbs/WbsSection';
+import { NOTHING_ADDED, refusalReasons, titlesPaste, undoAdded } from './add-titles';
+import { skippedLine } from './use-task-gestures';
 
 export interface ListAddProps {
   ctx: ProjectContext;
@@ -37,10 +39,19 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
   const start = viewStartFields(ctx, view, type.key);
   const fields = { ...start, ...presetFields(type, preset, types, start) };
 
+  const undo = async (made: readonly Item[]) => {
+    try {
+      const { removed, skipped } = await undoAdded(withBatch, made);
+      if (removed > 0) toast.success([`C’est annulé : ${plural(removed, 'élément mis', 'éléments mis')} à la corbeille.`, skippedLine(skipped)].filter(Boolean).join(' '));
+      else toast.error('Rien n’a été annulé', [skippedLine(skipped)]);
+    } catch (e) {
+      toast.error('Rien n’a été annulé', [undoNotSavedSentence(toApiError(e).message)]);
+    }
+  };
   const add = async (titles: readonly string[]) => {
     if (titles.length === 0 || running.current) return;
     if (missingRequired(type.fields, { ...initialFieldValues(type.fields, {}).values, ...fields }).length > 0) {
-      if (titles.length > 1) return toast.error('Rien n’a été ajouté', [`« ${type.label} » demande d’autres informations : ajoutez une ligne à la fois.`]);
+      if (titles.length > 1) return toast.error(NOTHING_ADDED, [`« ${type.label} » demande d’autres informations : ajoutez une ligne à la fois.`]);
       ctx.createItem(type.key, { title: titles[0]!, fields, ...(preset.phase ? { phase: preset.phase } : {}) });
       if (preset.labelId) toast.info('Posez l’étiquette de ce groupe après avoir créé l’élément.');
       return onClose();
@@ -55,14 +66,13 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
         return items;
       });
       for (const i of made) publishCardCreated(ctx.project.id, i.id);
-      if (made.length > 1) toast.success(`${plural(made.length, 'élément ajouté', 'éléments ajoutés')}.`);
+      if (made.length > 1) toast.success(`${plural(made.length, 'élément ajouté', 'éléments ajoutés')}.`, { actions: [{ label: 'Annuler', run: () => void undo(made) }] });
       const hidden = made.filter((i) => !staysInView(ctx, view, i)).length;
       if (hidden > 0) toast.info(addedOutsideList(hidden));
       setTitle('');
       input.current?.focus();
     } catch (e) {
-      const err = toApiError(e);
-      toast.error('Rien n’a été ajouté', err.reasons.length > 0 ? err.reasons : [err.message]);
+      toast.error(NOTHING_ADDED, [...refusalReasons(toApiError(e))]);
     } finally {
       running.current = false;
       setBusy(false);
@@ -106,10 +116,11 @@ export function ListAdd({ ctx, types, preset, view, id, onClose }: ListAddProps)
         readOnly={busy}
         onChange={(e) => setTitle(e.target.value)}
         onPaste={(e) => {
-          const lines = pastedTitles(e.clipboardData.getData('text'));
-          if (lines.length < 2 || title.trim()) return;
+          const read = titlesPaste(e);
+          if (!read) return;
           e.preventDefault();
-          void add(lines);
+          if ('why' in read) toast.error(NOTHING_ADDED, [read.why]);
+          else void add(read.lines);
         }}
       />
       <Button type="submit" size="sm" disabled={busy || !title.trim()}>

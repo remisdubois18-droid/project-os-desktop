@@ -118,7 +118,8 @@ Kanban : c'est **le même ordre** (monter une carte dans le Kanban la monte auss
 **Dans la fiche**, la section **Découpage** donne le parent (à choisir parmi les éléments du projet, ou « aucun »), la
 liste des sous-éléments et leur avancement. Chaque sous-élément montre son statut, son échéance et sa personne ; la case ronde
 le termine, son titre ouvre sa fiche. **Ajouter un sous-élément** : saisissez un titre puis Entrée, et continuez avec le
-suivant. Une liste collée crée un sous-élément par ligne (50 au plus).
+suivant. Une liste collée crée un sous-élément par ligne (200 au plus) ; au-delà, rien n’est créé et la raison est dite.
+« Annuler » les retire. Coller des lignes marche aussi dans une vue Liste (« Ajouter une ligne ») et dans une liste à cocher.
 
 La section **Dépendances** dit ce que l'élément **attend** et ce qu'il **bloque**. Choisissez « Attend », « Bloque » ou
 « Reliée à », cherchez l'autre élément par son titre ou sa référence, puis Entrée. La croix retire le lien ; « Annuler » le
@@ -612,14 +613,14 @@ Sous chaque case de la fiche, deux champs facultatifs : **Responsable** (un nom,
 - **Journal.** « Responsable de case changé sur A-4 », « Échéance de case changée sur A-4 » : le résumé **ne cite ni le nom ni la date** ; l'ancienne et la nouvelle valeur sont dans le détail de l'événement.
 - **Mise à jour.** Ces champs s'ajoutent par une **migration à sens unique** (comme les listes) : les fichiers de projet déjà déposés sont à refaire.
 
-### Créer une carte depuis une case
+### Créer un élément depuis une case
 
-Sur une case, le bouton **Créer une carte** ouvre une fenêtre qui dit : **le titre** de la carte (le texte de la case, tel quel), **la colonne** où elle sera rangée (juste sous la carte d'origine, dans son tableau), l'**échéance** et le **responsable** repris quand le type de carte a ces champs (sinon la fenêtre le dit), et que **les trois gestes se suivent l'un après l'autre : s'il en échoue un, les précédents restent faits** et la phrase le dit. Il n'y a pas d'« Annuler » après coup.
+Sur une case, le bouton **Créer un élément** ouvre une fenêtre qui dit : **son titre** (le texte de la case, tel quel), **la colonne** où sa carte sera rangée (juste sous celle de l'élément d'origine, dans son tableau), l'**échéance** et le **responsable** repris quand le type a ces champs (sinon la fenêtre le dit). L'élément et sa référence sur la case **vont ensemble : si l'un échoue, rien n'est créé**. Il n'y a pas d'« Annuler » après coup.
 
 - **Ce qui est repris.** Le texte de la case (titre), son responsable et son échéance. **Rien d'autre** : ni étiquette, ni commentaire, ni autre case.
-- **La case** n'est ni retirée ni cochée : elle affiche **« Carte créée : A-12 »** et un bouton **Ouvrir**. Elle ne peut
-  pas être convertie deux fois. Si la carte créée est supprimée, la case dit seulement « Carte créée », sans référence ni bouton ; restaurée, la référence revient.
-- **Les nombres du projet.** La carte créée compte **comme toute carte neuve** : +1 carte. Si l'échéance reprise est passée et que le type a une échéance de tâche, c'est **+1 retard au cockpit** (la fenêtre le dit avant de créer) ; pour une carte de tableau sans échéance de tâche, elle entre dans « Cartes du tableau » des rappels. Aucun autre nombre ne bouge.
+- **La case** n'est ni retirée ni cochée : elle affiche **« Élément créé : A-12 »** et un bouton **Ouvrir**. Elle ne peut
+  pas être convertie deux fois. Si l'élément créé est supprimé, la case dit seulement « Élément créé », sans référence ni bouton ; restauré, la référence revient.
+- **Les nombres du projet.** L'élément créé compte **comme tout élément neuf**. Si l'échéance reprise est passée et que le type a une échéance de tâche, c'est **+1 retard dans le tableau de bord** (la fenêtre le dit avant de créer) ; sans échéance de tâche, sa carte entre dans « Cartes du tableau » des rappels. Aucun autre nombre ne bouge.
 - **Limites.** Pas de case retirée à la conversion (refusée ici pour ne rien perdre), pas de glisser de la case sur le tableau.
 
 ### Description d'une carte
@@ -1664,7 +1665,7 @@ Vous choisissez vous-même quand un élément doit revenir devant vous.
 À savoir :
 
 - Un rappel posé par rapport à l’échéance la suit : si la date change, le rappel change aussi. Il attend si
-  l’échéance est retirée, si l’élément est terminé ou si le projet n’est plus en cours.
+  l’échéance est retirée, si l’élément est terminé ou annulé, ou si le projet n’est plus en cours. L’élément rouvert, il revient.
 - La notification donne un nombre, jamais un titre ni votre note. Elle dépend de la case **Notification de bureau**.
 - Si l’Espace de travail est verrouillé à l’heure choisie, une notification vous invite à l’ouvrir. Si Project OS est fermé, le
   rappel vous attend à l’ouverture suivante.
@@ -1752,7 +1753,7 @@ par **Personnaliser** comme les autres ; une disposition enregistrée avant son 
 Sous la liste, **À venir (30 jours)**, replié à l’ouverture, montre les échéances qui suivent la semaine, jusqu’à trente jours ;
 **Tous mes éléments ouverts** (« Tous les éléments ouverts » en « Tous mes projets ») ouvre la liste de tous les éléments à
 échéance non terminés : en retard, à venir, plus lointains ou sans date. Le panneau **Rappels** dit de quoi est fait son nombre
-(« 3 en retard, 1 jalon… ») : il compte tous vos projets actifs, pas seulement ce qui vous concerne.
+(« 3 en retard, 1 jalon, 1 rappel demandé… ») : il compte tous vos projets actifs, pas seulement ce qui vous concerne.
 
 Dans **Décisions à prendre**, chaque décision dit son **décideur** et sa **date attendue** ; un projet à étapes y ajoute une ligne
 **fin d’étape à décider** (jalon de l’étape en cours, décideur attendu, date prévue), qui ouvre « Étapes et jalons ». « Ce qui me

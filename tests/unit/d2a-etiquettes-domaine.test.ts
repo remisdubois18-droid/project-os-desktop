@@ -88,7 +88,7 @@ describe('bornes', () => {
   it('10 étiquettes par carte : la dixième se pose, la onzième est refusée', () => {
     expect(LABELS_PER_CARD_MAX).toBe(10);
     expect(validateAttachCount(9)).toBeNull();
-    expect(validateAttachCount(10)).toBe('Une carte porte au plus 10 étiquettes : enlevez-en une avant d’en poser une autre.');
+    expect(validateAttachCount(10)).toBe('Un élément porte au plus 10 étiquettes : enlevez-en une avant d’en poser une autre.');
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Textes des listes à cocher d'une carte (T7a) : français clair, sans jargon interne ; fonctions pures, essayées sans écran
+ * Textes des listes à cocher d'un élément (T7a) : français clair, sans jargon interne ; fonctions pures, essayées sans écran
  * (`tests/unit-web/t7-textes.test.ts`). Les pluriels passent par `plural` de l'interface. Les bornes viennent du noyau.
  */
 import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS, DEFAULT_LIST_TITLE, progressBadge } from '../../../core/domain/checklist-lists';
@@ -17,11 +17,11 @@ export const cardCasesBadge = (c: { done: number; total: number }): string | nul
 
 /** Liste vide : une phrase visible, l'explication repliée derrière « Pourquoi ? » (reste de UX-N08). */
 export const CHECKLIST_EMPTY_LEAD = 'Aucune case.';
-export const CHECKLIST_EMPTY_WHY = 'Une liste libre aide à suivre les étapes de l’action ; elle ne bloque aucun changement d’état et ne termine pas l’élément.';
+export const CHECKLIST_EMPTY_WHY = 'Une liste libre aide à suivre ce qu’il reste à faire ; elle ne bloque aucun changement d’état et ne termine pas l’élément.';
 export const CHECKLIST_EMPTY_TOGGLE = 'Pourquoi ?';
 export const CHECKLIST_EMPTY = `${CHECKLIST_EMPTY_LEAD} ${CHECKLIST_EMPTY_WHY}`;
 export const CHECKLIST_LIST_EMPTY = 'Aucune case dans cette liste.';
-export const CHECKLIST_DELETED = 'Action supprimée : ses listes sont en lecture seule.';
+export const CHECKLIST_DELETED = 'Élément supprimé : ses listes sont en lecture seule.';
 
 export const NEW_CASE_PLACEHOLDER = 'Nouvelle case…';
 /** Nom accessible du champ d'une nouvelle case : cite la liste quand il y en a plusieurs. */
@@ -34,7 +34,7 @@ export const ADD_CASE = 'Ajouter';
 export const NEW_LIST_LABEL = 'Nom de la nouvelle liste';
 export const NEW_LIST_PLACEHOLDER = 'Ajouter une liste : son nom…';
 export const ADD_LIST = 'Créer la liste';
-export const LISTS_LIMIT = `Une carte porte au plus ${CHECKLIST_MAX_LISTS} listes.`;
+export const LISTS_LIMIT = `Un élément porte au plus ${CHECKLIST_MAX_LISTS} listes.`;
 
 export const listRenameButton = (title: string): string => `Renommer la liste « ${title} »`;
 export const listRenameField = (title: string): string => `Nouveau nom de la liste « ${title} »`;
@@ -70,41 +70,40 @@ export const CASE_DETAILS_SAVED = 'Case enregistrée.';
 /** Repère de la carte du tableau : « 1 case en retard », « 2 cases en retard » ; rien à zéro. */
 export const cardLateBadge = (n: number): string | null => (n <= 0 ? null : `${plural(n, 'case', 'cases')} en retard`);
 
-export const CONVERT_BUTTON = 'Créer une carte';
-export const convertButtonName = (text: string): string => `Créer une carte depuis la case « ${text} »`;
-export const CONVERT_TITLE = 'Créer une carte';
-export const CONVERT_CONFIRM = 'Créer la carte';
+export const CONVERT_BUTTON = 'Créer un élément';
+export const convertButtonName = (text: string): string => `Créer un élément depuis la case « ${text} »`;
+export const CONVERT_TITLE = 'Créer un élément';
+export const CONVERT_CONFIRM = 'Créer l’élément';
 export const CONVERT_CANCEL = 'Annuler';
 export const CONVERT_BUSY = 'Création en cours…';
-/** Carte créée depuis la case : la référence quand elle se lit, sinon le texte neutre. */
-export const convertedWith = (ref: string): string => `Carte créée : ${ref}`;
-export const CONVERTED_NEUTRAL = 'Carte créée';
-export const convertedOpen = (ref: string): string => `Ouvrir la carte ${ref}`;
+/** Élément créé depuis la case : la référence quand elle se lit, sinon le texte neutre. */
+export const convertedWith = (ref: string): string => `Élément créé : ${ref}`;
+export const CONVERTED_NEUTRAL = 'Élément créé';
+export const convertedOpen = (ref: string): string => `Ouvrir l’élément ${ref}`;
 export const CONVERT_OPEN = 'Ouvrir';
 
-export const convertTitleLine = (title: string): string => `Titre de la carte : « ${title} »`;
-export const convertColumnLine = (column: string | null): string => (column === null ? 'La carte arrivera dans le tableau, sous la carte d’origine.' : `La carte sera rangée sous la carte d’origine, dans la colonne « ${column} ».`);
-export const CONVERT_NO_PLACE = 'La carte ne sera pas rangée dans un tableau : elle arrivera là où arrive une carte nouvelle.';
+export const convertTitleLine = (title: string): string => `Titre de l’élément : « ${title} »`;
+export const convertColumnLine = (column: string | null): string => (column === null ? 'Sur le tableau, sa carte arrivera sous celle de l’élément d’origine.' : `Sur le tableau, sa carte sera rangée sous celle de l’élément d’origine, dans la colonne « ${column} ».`);
+export const CONVERT_NO_PLACE = 'L’élément ne sera pas rangé dans un tableau : il arrivera là où arrive tout nouvel élément.';
 export const convertDueLine = (date: string): string => `L’échéance de la case est reprise : ${date}.`;
-export const CONVERT_DUE_NONE = 'Le type de cette carte n’a pas de date : l’échéance de la case n’est pas reprise.';
-export const CONVERT_ASSIGNEE_NONE = 'Le type de cette carte n’a pas de responsable : le responsable de la case n’est pas repris.';
-export const CONVERT_LATE_COUNT = 'Cette carte comptera comme en retard au cockpit.';
-export const CONVERT_LATE_REMINDER = 'Cette carte entrera dans le groupe « Cartes du tableau » des rappels, en retard.';
-export const CONVERT_KEEPS = 'La case reste telle quelle, non cochée : elle affichera la référence de la carte créée. Rien d’autre n’est copié.';
-export const CONVERT_NOT_ATOMIC = 'Trois gestes se suivent, l’un après l’autre : si l’un échoue, les précédents restent faits et la phrase le dit. Il n’y a pas d’« Annuler ».';
+export const CONVERT_DUE_NONE = 'Le type de cet élément n’a pas de date : l’échéance de la case n’est pas reprise.';
+export const CONVERT_ASSIGNEE_NONE = 'Le type de cet élément n’a pas de responsable : le responsable de la case n’est pas repris.';
+export const CONVERT_LATE_COUNT = 'Cet élément comptera comme en retard dans le tableau de bord.';
+export const CONVERT_LATE_REMINDER = 'Cet élément entrera dans le groupe « Cartes du tableau » des rappels, en retard.';
+export const CONVERT_KEEPS = 'La case reste telle quelle, non cochée : elle affichera la référence de l’élément créé. Rien d’autre n’est copié.';
+export const CONVERT_NOT_ATOMIC = 'L’élément et sa référence sur la case vont ensemble : si l’un échoue, rien n’est créé. Il n’y a pas d’« Annuler ».';
 export const convertLimit = (column: string, count: number, limit: number): string => `La colonne « ${column} » aura ${plural(count, 'carte', 'cartes')} pour une limite de ${limit} : la carte y sera rangée quand même.`;
 
-export const CONVERT_DONE_PLACED = 'Carte créée sous la carte d’origine, et notée sur la case.';
-export const convertDoneAt = (ref: string): string => `Carte créée : ${ref}, notée sur la case.`;
+export const convertDoneAt = (ref: string): string => `Élément créé : ${ref}, noté sur la case.`;
 export function convertOutcome(r: { itemRef: string | null; placed: boolean; marked: boolean; failures: { stage: string; message: string }[] }): string {
   // Création refusée, ou lot annulé (D-314 : la case n'a pas pu être notée) : rien n'est écrit, la cause qui compte est dite.
-  if (r.itemRef === null) return `La carte n’a pas été créée : ${(r.failures.find((f) => f.stage !== 'place') ?? r.failures[0])?.message ?? 'échec inattendu'}`;
+  if (r.itemRef === null) return `L’élément n’a pas été créé : ${(r.failures.find((f) => f.stage !== 'place') ?? r.failures[0])?.message ?? 'échec inattendu'}`;
   const parts: string[] = [];
   const mark = r.failures.find((f) => f.stage === 'mark');
   const place = r.failures.find((f) => f.stage === 'place');
   if (!mark && !place) return convertDoneAt(r.itemRef);
-  parts.push(`La carte ${r.itemRef} a été créée.`);
-  if (place) parts.push(`Elle n’a pas été rangée sous la carte d’origine (${place.message}) : elle est là où arrive une carte nouvelle.`);
-  if (mark) parts.push(`La case ne porte pas sa référence (${mark.message}) : la carte existe, rien n’est perdu, mais la case peut encore être convertie.`);
+  parts.push(`L’élément ${r.itemRef} a été créé.`);
+  if (place) parts.push(`Sa carte n’a pas été rangée sous celle de l’élément d’origine (${place.message}) : elle est là où arrive une carte nouvelle.`);
+  if (mark) parts.push(`La case ne porte pas sa référence (${mark.message}) : l’élément existe, rien n’est perdu, mais la case peut encore être convertie.`);
   return parts.join(' ');
 }

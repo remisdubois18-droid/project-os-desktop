@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localInstant } from '../../src/core/reminders/personal';
+import { isDue, momentOf } from '../../src/renderer/features/reminders/personal-model';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -95,6 +96,58 @@ describe('D-602 — rappels posés', () => {
     expect(await waiting()).toEqual([null, 'done']);
     db.run("UPDATE projects SET status = 'closed' WHERE id = ?", p.id);
     expect(await waiting()).toEqual([null, 'project']);
+  });
+
+  it('élément annulé : le rappel d’échéance attend et dit pourquoi ; rouvert, il revient, sans second signal', async () => {
+    const { app, item } = await monde();
+    const eve = { kind: 'due', daysBefore: 1, time: '09:00' } as const;
+    let cur = await app.call('items.update', { id: item.id, rev: item.rev, fields: { echeance: '2020-05-10' } });
+    const r = await app.call('reminder.create', { itemId: item.id, when: eve });
+    const read = async () => (await app.call('reminder.list'))[0]!;
+    const to = async (state: string) => {
+      cur = await app.call('items.transition', { id: item.id, rev: cur.rev, to: state });
+      return read();
+    };
+    const cancelled = await to('annulee');
+    expect(cancelled).toMatchObject({ at: null, waiting: 'cancelled', notified: false });
+    expect(momentOf(cancelled)).toBe('En attente : l’élément est annulé');
+    expect(isDue(cancelled, new Date().toISOString())).toBe(false);
+    expect(await app.call('reminder.markNotified', { ids: [r.id] })).toEqual({ marked: 0 });
+    await expect(app.call('reminder.create', { itemId: item.id, when: eve })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Cet élément est annulé : choisissez une date.' });
+    // Un moment choisi par la personne sonne toujours.
+    expect((await app.call('reminder.create', { itemId: item.id, when: past })).at).toBe(past.at);
+    const back = (await to('a_faire'), await app.call('reminder.list')).find((x) => x.id === r.id)!;
+    expect(back).toMatchObject({ at: localInstant('2020-05-09', '09:00'), notified: false });
+    await app.call('reminder.markNotified', { ids: [r.id] });
+    await to('annulee');
+    await to('a_faire');
+    expect((await app.call('reminder.list')).find((x) => x.id === r.id)).toMatchObject({ at: back.at, notified: true });
+  });
+
+  it('carte sans statuts marquée « Terminé » dans son Kanban : le rappel d’échéance attend ; décochée, il revient', async () => {
+    const { app } = await monde();
+    const board = await app.call('projects.create', { name: 'Tableau', methodKey: 'builtin.board' });
+    const card = await app.call('items.create', { projectId: board.id, typeKey: 'carte', title: 'Rendre les clés', fields: { echeance: '2099-05-10' } });
+    await app.call('reminder.create', { itemId: card.id, when: { kind: 'due', daysBefore: 0, time: '09:00' } });
+    const read = async () => (await app.call('reminder.list'))[0]!;
+    await app.call('board.setDone', { itemId: card.id, done: true });
+    expect(await read()).toMatchObject({ at: null, waiting: 'done' });
+    await app.call('board.setDone', { itemId: card.id, done: false });
+    expect((await read()).at).toBe(localInstant('2099-05-10', '09:00'));
+  });
+
+  it('projet clôturé, rouvert, archivé : le rappel d’échéance attend, puis revient', async () => {
+    const { app, p, item } = await monde();
+    await app.call('reminder.create', { itemId: item.id, when: { kind: 'due', daysBefore: 1, time: '09:00' } });
+    const read = async () => (await app.call('reminder.list'))[0]!.waiting ?? null;
+    const rev = async () => (await app.call('projects.get', { id: p.id })).project.rev;
+    await app.call('projects.close', { id: p.id, rev: await rev(), kind: 'approved', comment: 'Fini' });
+    expect(await read()).toBe('project');
+    await app.call('projects.archive', { id: p.id, rev: await rev() });
+    expect(await read()).toBe('project');
+    await app.call('projects.unarchive', { id: p.id, rev: await rev() });
+    await app.call('projects.reopen', { id: p.id, rev: await rev(), reason: 'Reste à faire' });
+    expect(await read()).toBeNull();
   });
 
   it('signalé une seule fois, même si le poste change de fuseau', async () => {
