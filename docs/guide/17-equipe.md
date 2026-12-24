@@ -72,6 +72,16 @@ retirer un accès.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
 
+## Savoir qui a changé un accès
+
+Ouvrez le **Journal**, type **Équipe**. Il dit qui a fait le geste, et quand : projet partagé, accès donné ou retiré, responsable nommé, partage arrêté,
+profil créé, changé ou supprimé, personne entrée ou retirée. Le geste d’un collègue s’y inscrit au premier échange qui suit, avec son nom et sa date.
+
+- Sur un projet, vous lisez ce qui s’est passé pendant qu’il vous était ouvert. Un administrateur lit tout, mais un projet qu’il n’a pas reçu
+  reste sans nom.
+- Un ordinateur qui vient d’entrer dans l’équipe ne lit que la suite.
+- **Geste resté sans effet** : l’équipe l’a refusé après coup, par exemple parce que la personne n’était déjà plus administratrice.
+
 ## Temps, affectations et capacités
 
 Dans un projet partagé, ces saisies arrivent chez tous ses membres : les temps passés, le reste à faire, les affectations, les visas, et le

@@ -16,6 +16,7 @@ import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
 import { teamMembersOf } from './members/service';
+import { TeamJournal } from './rights/journal';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
 import { startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
@@ -149,8 +150,12 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let filesWait = 0;
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
+  const journal = new TeamJournal(session);
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => cards.pass(),
+    settled: () => {
+      cards.pass();
+      journal.pass();
+    },
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',

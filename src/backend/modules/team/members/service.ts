@@ -99,19 +99,19 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     if (change.kind === 'admin') {
       if (change.admin === member.admin) return;
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
-      membership.commit('team.setAdmin', [{ kind: 'member-admin', memberId: member.id, admin: change.admin, cut: {} }]);
-      entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name });
+      const { op } = membership.commit('team.setAdmin', [{ kind: 'member-admin', memberId: member.id, admin: change.admin, cut: {} }]);
+      entrance.tell(change.admin ? 'admin_add' : 'admin_remove', { name: member.name }, op);
     } else if (change.kind === 'remove') {
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
       // Partir, c'est retirer ses propres ordinateurs : un ordinateur volé ne doit pas pouvoir exclure la personne.
-      membership.commit('team.removeMember', leaving ? theirs.map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
-      entrance.tell('member_remove', { name: member.name });
+      const { op } = membership.commit('team.removeMember', leaving ? theirs.map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
+      entrance.tell('member_remove', { name: member.name }, op);
     } else {
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
-      membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} }]);
-      entrance.tell('device_remove', { name: member.name, device: device!.label });
+      const { op } = membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} }]);
+      entrance.tell('device_remove', { name: member.name, device: device!.label }, op);
     }
   });
   // Ce qu'un retrait doit citer (dernier lot de chaque ordinateur écarté) se complète au passage, d'après le transport.

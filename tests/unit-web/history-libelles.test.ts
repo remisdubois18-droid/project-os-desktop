@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ACTION_LABELS as JOURNAL_LABELS, journalActionText } from '../../src/renderer/features/projects/action-labels';
-import { actionLabel } from '../../src/renderer/features/projects/history-text';
+import { actionLabel, describeProjectEvent } from '../../src/renderer/features/projects/history-text';
 import type { HistoryEvent } from '../../src/core/contracts/entities';
 
 const sources = import.meta.glob('../../src/backend/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -80,6 +80,12 @@ describe('libellés d’historique (MC18-R-3)', () => {
     for (const a of ['role_assigned', 'sent', 'send_failed', 'proposed', 'tested', 'key_set']) expect(actions.has(a), a).toBe(true);
     const missing = [...actions].filter(([a]) => !JOURNAL_LABELS[a] || actionLabel(event(a)) === a).map(([a, f]) => `${a} (${f})`);
     expect(missing).toEqual([]);
+  });
+  it('gestes d’équipe (D-548) : l’historique du projet montre la phrase entière et un libellé propre', () => {
+    const ev = { entityKind: 'team', entityId: 't', action: 'access_remove', changes: [], data: { summary: 'Ana a retiré l’accès de Cléo à « Site public »', lot: 'x 1' } } as unknown as HistoryEvent;
+    expect(describeProjectEvent(ev, { definition: {} } as never, new Map())).toEqual({ subject: 'Équipe', detail: 'Ana a retiré l’accès de Cléo à « Site public »' });
+    expect(actionLabel(ev)).toBe('accès retiré');
+    for (const a of ['project_share', 'project_unshare', 'access_give', 'access_owner', 'profile_create', 'profile_change', 'profile_remove', 'act_void']) expect(journalActionText(a, 'team'), a).not.toBe(a);
   });
   it('modèles d’équipe de l’interface (U3) : libellés propres, jamais le code interne (REP-20261005-1415-U, U-13 (2))', () => {
     expect(journalActionText('ui.template.published', 'ui_template')).toBe('Modèle d’équipe publié');

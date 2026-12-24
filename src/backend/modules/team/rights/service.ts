@@ -10,6 +10,7 @@ import { teamProfileRight, teamRightAtLeast, TEAM_RUBRICS, type TeamProfileCells
 import { boundedHeads } from '../../../../core/team/devices';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { isTeamAdmin, managedScope, myRights, namesOwners, presentMembers, sharedScope } from './gate';
+import { tellTeamActs } from './journal';
 import { teamHere, type TeamHere } from './port';
 import { isErased } from './shared-projects';
 
@@ -230,10 +231,11 @@ export class TeamRightsService {
     this.write(() => here.act(acts));
   }
 
-  /** Ces gestes n'écrivent aucun événement : sans cet avis, ni l'échange ni les écrans ne les verraient avant le passage suivant. */
+  /** Le geste, et sa ligne au Journal. Ces gestes n'écrivent aucun événement : sans cet avis, ni l'échange ni les écrans ne les verraient avant le passage suivant. */
   private write(work: () => void): void {
     this.s.tx(() => {
       work();
+      tellTeamActs(this.s);
       this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
     });
   }
