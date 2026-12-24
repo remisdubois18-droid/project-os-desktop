@@ -8,6 +8,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ModuleContext } from '../../src/backend/modules/types';
 import { openOp, readEnvelope, sealOp } from '../../src/backend/modules/team/keys/envelope';
 import { attachTeamPorts, type TeamLog, type TeamPlaces } from '../../src/backend/modules/team/members/ports';
+import { TeamFolderAway } from '../../src/backend/modules/team/transport/folder/causes';
 import { teamMembersOf } from '../../src/backend/modules/team/members/service';
 import { instantOf } from '../../src/backend/modules/team/members/membership';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
@@ -26,6 +27,8 @@ export class SharedPlace {
   readonly blobs = new Map<string, Uint8Array>();
   /** Autres exemplaires déposés sous le même nom, lus avant le vrai. */
   readonly decoys = new Map<string, Uint8Array[]>();
+  /** Contenus tenus par un autre logiciel. */
+  readonly busy = new Set<string>();
   readonly signed = new Set<string>();
   teamId: string | null = null;
   failAt: number | null = null;
@@ -61,6 +64,7 @@ export class SharedPlace {
       putBlob: async (ref, bytes) => (this.step(), void this.blobs.set(nameOf(ref), bytes)),
       getBlob: async (ref, _signal, fits = () => true) => {
         this.step();
+        if (this.busy.has(nameOf(ref))) throw new TeamFolderAway('busy');
         const real = this.blobs.get(nameOf(ref));
         return [...(this.decoys.get(nameOf(ref)) ?? []), ...(real ? [real] : [])].find((bytes) => fits(bytes)) ?? null;
       },
