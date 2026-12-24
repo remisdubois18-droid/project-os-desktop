@@ -78,7 +78,7 @@ motif écrit à ce moment-là et dit depuis quand. Viennent ensuite les informat
 écrivez dedans. Dans la colonne de droite, les gestes plus rares (copier l’élément, le garder comme modèle, ajouter un
 sous-élément, automatismes) sont sous **Plus d’options**. À la création, rien n’est enregistré avant **Créer** ;
 sous un **Créer** grisé, la raison est écrite (« Donnez un titre »). Après **Supprimer**, la notification propose
-**Annuler** (pendant au moins 10 secondes) et **Voir les éléments supprimés** ; le lien **Corbeille du projet**, sous le
+**Annuler** (pendant au moins 10 secondes) et **Voir les éléments supprimés** ; le lien **Éléments supprimés**, sous le
 menu du projet, y mène aussi.
 
 Dans la fiche, un bouton de **Statut** enregistre d’abord le champ en cours, vérifie les conditions, puis change le statut,

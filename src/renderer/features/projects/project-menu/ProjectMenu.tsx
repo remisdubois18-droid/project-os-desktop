@@ -25,7 +25,7 @@ export interface ProjectMenuGroup<K extends string> {
   tabs: { key: K; label: string }[];
 }
 
-/** Rubrique « Éléments supprimés » (module trash) : lien « Corbeille du projet » sous le menu (NOV-19). */
+/** Rubrique « Éléments supprimés » (module trash) : lien du même nom sous le menu (NOV-19). */
 export const TRASH_TAB = 'tab:trash';
 
 /** Nom lu du menu du projet. */
@@ -102,7 +102,7 @@ export function ProjectMenu<K extends string>({
           aria-current={trash.key === active ? 'page' : undefined}
           onClick={() => onChange(trash.key)}
         >
-          Corbeille du projet
+          Éléments supprimés
         </button>
       )}
     </nav>

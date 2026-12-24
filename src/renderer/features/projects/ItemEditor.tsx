@@ -768,7 +768,7 @@ export function ItemEditor({
               {/* NOV-10 point 4 (audit du 21/12) : la raison d'un « Créer » grisé est écrite. */}
               {!busy && !currentTitle.trim() && (
                 <span className="small muted" id="item-submit-why" data-testid="item-submit-why">
-                  Donnez un titre
+                  Remplissez « {type.titleLabel ?? 'Titre'} »
                 </span>
               )}
               <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim()} aria-describedby={!busy && !currentTitle.trim() ? 'item-submit-why' : undefined}>

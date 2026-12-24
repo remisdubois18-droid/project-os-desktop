@@ -170,6 +170,28 @@ function veil(): () => void {
 }
 
 /**
+ * Appel terminé : ce qu'il a gardé des saisies. Un lot ne garde rien avant `batch.commit`, seul annoncé à l'écran ; `myday.*` écrit sans
+ * l'annoncer (coupures-12). `sentAt` : rang de son départ ; `wrote` : une écriture a été annoncée entre-temps.
+ */
+export function followCalls(ledger: TypingLedger): (method: string, params: unknown, ok: boolean, batch: string | undefined, sentAt: number, wrote: boolean) => void {
+  const batches = new Map<string, { params: unknown; at: number }[]>();
+  return (method, params, ok, batch, sentAt, wrote) => {
+    if (method === 'batch.commit' || method === 'batch.abort') {
+      const { id } = params as { id: string };
+      if (ok && method === 'batch.commit') for (const c of batches.get(id) ?? []) ledger.saved(c.params, 'write', c.at);
+      batches.delete(id);
+      return;
+    }
+    if (!ok) return;
+    if (sends(method)) ledger.passed(params, sentAt);
+    if (method === 'meetings.saveRecovery') ledger.saved(params, 'copy', sentAt);
+    else if (READS.test(method)) return;
+    else if (batch !== undefined) batches.set(batch, [...(batches.get(batch) ?? []), { params, at: sentAt }]);
+    else if (wrote || method.startsWith('myday.')) ledger.saved(params, 'write', sentAt);
+  };
+}
+
+/**
  * Suit les champs de la page et répond aux demandes de mise à l'abri, tant que l'espace est ouvert ; rend l'arrêt, qui oublie tout.
  */
 export function installTypingShelter(place: () => TypingPlace): () => void {
@@ -223,20 +245,18 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
   off.push(onAppEvent('data.changed', () => void writes++));
   // Une fenêtre du système laissée ouverte (`shell.*`) n'est pas un appel à attendre.
   const pending = new Map<string, { writes: number; at: number; params: unknown }[]>();
+  const follow = followCalls(ledger);
   watchCalls({
     started(method, params) {
       if (!method.startsWith('shell.')) running++;
       pending.set(method, [...(pending.get(method) ?? []), { writes, at: nextRank(), params }]);
     },
-    ended(method, params, ok) {
+    ended(method, params, ok, batch) {
       if (!method.startsWith('shell.')) running--;
       if (running === 0) for (const r of idle.splice(0)) r();
       const from = pending.get(method)?.shift() ?? { writes, at: 0, params };
       if (!pending.get(method)?.length) pending.delete(method);
-      if (!ok) return;
-      if (sends(method)) ledger.passed(params, from.at);
-      if (method === 'meetings.saveRecovery') ledger.saved(params, 'copy', from.at);
-      else if (writes > from.writes && !READS.test(method)) ledger.saved(params, 'write', from.at);
+      follow(method, params, ok, batch, from.at, writes > from.writes);
     },
   });
   off.push(() => watchCalls(null));

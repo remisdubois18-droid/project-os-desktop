@@ -60,9 +60,9 @@ function sectionColumns(section: RaidSection, ctx: ProjectContext, p: { extra?: 
   return [
     ...columnsOf('lead', p.lead),
     ...risk.level,
-    { key: 'state', label: 'État', cell: (r) => <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} /> },
+    { key: 'state', label: 'Statut', cell: (r) => <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} /> },
     ...(mixed ? [{ key: 'type', label: 'Type', cell: (r: RaidRow) => r.typeLabel }] : []),
-    { key: 'assignee', label: 'Personne en charge', cell: (r) => r.assignee ?? NONE },
+    { key: 'assignee', label: 'Responsable', cell: (r) => r.assignee ?? NONE },
     { key: 'date', label: 'Date', cell: (r) => (r.date ? formatDateFr(r.date) : NONE) },
     ...columnsOf('extra', p.extra),
     ...risk.rest,
@@ -293,7 +293,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
         <FormField label="Sélection" htmlFor="raid-scope">
           <select id="raid-scope" value={scope} onChange={(e) => setScope(e.target.value as RaidScope)}>
             <option value="open">Ouverts (à faire et en cours)</option>
-            <option value="all">Tous les états (y compris terminés et annulés)</option>
+            <option value="all">Tous les statuts (y compris terminés et annulés)</option>
           </select>
         </FormField>
         <FormField label="Tri" htmlFor="raid-sort">

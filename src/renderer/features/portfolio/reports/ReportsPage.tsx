@@ -172,7 +172,7 @@ function Starters({ busy, onPick }: { busy: boolean; onPick: (name: string, defi
       ))}
       <button type="button" disabled={busy} onClick={() => void onPick('Mon rapport', emptyReport('€'), true)}>
         <strong>Rapport vide</strong>
-        <span>Choisissez vous-même chaque cadre.</span>
+        <span>Choisissez vous-même chaque encart.</span>
       </button>
     </div>
   );
@@ -236,7 +236,7 @@ function ReportView({
   const keepable = reading.filter((f) => isShared(f.dim) && f.dim !== 'person');
   const closedOnly = !def.includeClosed && def.filters.some((f) => run.data?.filterNames.some((n) => n.dim === f.dim && n.why === 'closed' && f.keys.includes(n.key)));
   const remove = async (w: ReportWidget, title: string) => {
-    const ok = await askConfirm({ title: 'Retirer ce cadre ?', message: `Le cadre « ${title} » et ses réglages quittent ce rapport. Vos projets ne changent pas.`, confirmLabel: 'Retirer', cancelLabel: 'Garder le cadre' });
+    const ok = await askConfirm({ title: 'Retirer cet encart ?', message: `L’encart « ${title} » et ses réglages quittent ce rapport. Vos projets ne changent pas.`, confirmLabel: 'Retirer', cancelLabel: 'Garder le cadre' });
     if (ok) setDef({ widgets: def.widgets.filter((x) => x.id !== w.id) });
   };
   const usesAmounts = def.widgets.some((w) => w.measures.some((m) => ['planned', 'committed', 'actual', 'cost'].includes(m)));
@@ -253,7 +253,7 @@ function ReportView({
           if (options.length < 2 && value === undefined) return null;
           return (
             <select key={d} aria-label={REPORT_DIM_LABELS[d]} value={value === undefined ? 'tous' : `=${value}`} onChange={(e) => setFilter(d, e.target.value === 'tous' ? null : e.target.value.slice(1))}>
-              <option value="tous">{`${REPORT_DIM_LABELS[d]} : tout`}</option>
+              <option value="tous">{`${REPORT_DIM_LABELS[d]} : sans filtre`}</option>
               {options.map((o) => (
                 <option key={o.key} value={`=${o.key}`}>
                   {o.label}
@@ -282,7 +282,7 @@ function ReportView({
               </Button>
               {def.widgets.length < REPORT_WIDGETS_MAX && (
                 <Button variant="primary" onClick={() => setSetting({ widget: newWidget(def), isNew: true })}>
-                  Ajouter un cadre
+                  Ajouter un encart
                 </Button>
               )}
             </>
@@ -354,7 +354,7 @@ function ReportView({
       )}
       <ErrorBanner error={run.error} />
       {def.widgets.length === 0 ? (
-        <EmptyState title="Ce rapport est vide">{editing ? 'Ajoutez un premier cadre : un nombre, des barres, une courbe ou un tableau.' : 'Choisissez « Modifier » pour y ajouter des cadres.'}</EmptyState>
+        <EmptyState title="Ce rapport est vide">{editing ? 'Ajoutez un premier encart : un nombre, des barres, une courbe ou un tableau.' : 'Choisissez « Modifier » pour y ajouter des cadres.'}</EmptyState>
       ) : !run.data ? (
         !run.error && <Spinner />
       ) : (

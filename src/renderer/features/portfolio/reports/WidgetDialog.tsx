@@ -64,7 +64,7 @@ export function WidgetDialog({ widget, definition, today, isNew, onClose, onSave
 
   return (
     <Modal
-      title={isNew ? 'Ajouter un cadre' : 'Régler le cadre'}
+      title={isNew ? 'Ajouter un encart' : 'Régler l’encart'}
       onClose={close}
       wide
       footer={

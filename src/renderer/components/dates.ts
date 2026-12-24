@@ -36,6 +36,9 @@ export function weekdayOf(iso: string): string {
 }
 
 /** « 7 déc. » : repère d'une semaine en tête d'une frise (date civile) ; l'échéance de chaque ligne reste écrite en entier. */
+/** « 28 déc. » cette année, « 2 janv. 2027 » une autre année : sans elle, une échéance de janvier tromperait en décembre. */
+export const nearDay = (iso: string, today = toIsoDate(new Date())): string => (iso.slice(0, 4) === today.slice(0, 4) ? shortDay(iso) : `${shortDay(iso)} ${iso.slice(0, 4)}`);
+
 export function shortDay(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }

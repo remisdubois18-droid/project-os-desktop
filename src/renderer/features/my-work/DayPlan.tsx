@@ -10,7 +10,7 @@ import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { minutesText, readDuration, readMinutes, TOO_LONG } from '../../../core/domain/quick-add';
 import { tracksTime } from '../../../core/timesheets/convert';
 import { call, toApiError } from '../../api/client';
-import { shortDay } from '../../components/dates';
+import { nearDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { plural } from '../../components/text';
@@ -88,9 +88,9 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
     const late = !l.done && l.dueOn !== null && l.dueOn < today;
     const notes = [
       l.item?.projectName,
-      l.day !== null && l.day < today ? (l.day === addDays(today, -1) ? 'prévu hier' : `prévu le ${shortDay(l.day)}`) : null,
-      !inPlan && l.day !== null && l.day > today ? (l.day === addDays(today, 1) ? 'prévu demain' : `prévu le ${shortDay(l.day)}`) : null,
-      l.dueOn ? (l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${shortDay(l.dueOn)}`) : null,
+      l.day !== null && l.day < today ? (l.day === addDays(today, -1) ? 'prévu hier' : `prévu le ${nearDay(l.day, today)}`) : null,
+      !inPlan && l.day !== null && l.day > today ? (l.day === addDays(today, 1) ? 'prévu demain' : `prévu le ${nearDay(l.day, today)}`) : null,
+      l.dueOn ? (l.dueOn === today ? 'à rendre aujourd’hui' : `échéance ${nearDay(l.dueOn, today)}`) : null,
     ].filter(Boolean);
     const dragProps = inPlan && !l.done
       ? {

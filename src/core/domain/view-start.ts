@@ -3,18 +3,20 @@
  * terminés cachés. Fonctions pures, partagées par l'écran, le tableau de bord et le Studio. Rien n'est écrit dans un projet : la personne
  * peut toujours tout montrer, trier et regrouper autrement, et son choix passe devant.
  */
-import type { FieldValue, Item } from '../contracts/entities';
+import type { FieldValue } from '../contracts/entities';
 import type { Condition, FieldDef, MethodDefinition, ViewDef, ViewPeriod, WorkflowStateDef } from '../contracts/method';
 import { axisChoices, knownAxis } from './board-axes';
 import { DEFAULT_DISPLAY, type BoardDisplay } from './board-display';
-import { conditionFields, evaluateCondition } from './conditions';
-import { addDays, isIsoDate } from './dates';
+import { conditionFields } from './conditions';
 import { normalizeFieldValue, isListField } from './fields';
 import { dependentIssues } from './field-rules';
 import { availableColumns, groupChoices, type GroupChoice } from './list-display';
-import { findState, findType, findWorkflow } from './method-model';
+import { findType, findWorkflow } from './method-model';
 import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from './view-table';
+import type { ViewScope } from './view-scope';
 import { describeCondition } from '../studio/condition-builder';
+
+export { inPeriod, viewShows, type ViewScope } from './view-scope';
 
 /** Champs des types de la vue, une fois par clé. */
 export function viewFields(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'>): FieldDef[] {
@@ -31,29 +33,6 @@ export function viewStates(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'
   const out = new Map<string, WorkflowStateDef>();
   for (const k of view.typeKeys) for (const s of findWorkflow(def, k)?.states ?? []) if (!out.has(s.key)) out.set(s.key, s);
   return [...out.values()];
-}
-
-/** Ce que la méthode choisit de montrer dans une vue : une condition, une période, ou les deux. */
-export interface ViewScope {
-  showWhen?: Condition | undefined;
-  showPeriod?: ViewPeriod | undefined;
-}
-
-/** Une date (« AAAA-MM-JJ ») est-elle dans la période, vue ce jour-là ? Sans date : non. */
-export function inPeriod(period: ViewPeriod, value: unknown, today: string): boolean {
-  if (!isIsoDate(value)) return false;
-  switch (period.when) {
-    case 'past':
-      return value < today;
-    case 'today':
-      return value === today;
-    case 'next':
-      return value >= today && value <= addDays(today, period.days);
-    case 'until':
-      return value <= addDays(today, period.days);
-    case 'last':
-      return value <= today && value >= addDays(today, -period.days);
-  }
 }
 
 const inDays = (n: number): string => (n === 1 ? 'd’ici demain' : `dans les ${n} prochains jours`);
@@ -83,14 +62,6 @@ export function scopeWords(def: MethodDefinition, view: ViewScope & Pick<ViewDef
     ...(showWhen ? [describeCondition(showWhen, { fields, stateLabels })] : []),
     ...(showPeriod ? [periodWords(showPeriod, fields.find((f) => f.key === showPeriod.field)?.label ?? showPeriod.field)] : []),
   ].join(', et ');
-}
-
-/** L'élément est-il de ceux que la vue montre, ce jour-là ? Une vue sans condition ni période montre tout. */
-export function viewShows(def: MethodDefinition, view: ViewScope, item: Pick<Item, 'typeKey' | 'title' | 'state' | 'fields'>, today: string): boolean {
-  if (view.showPeriod && !inPeriod(view.showPeriod, item.fields[view.showPeriod.field], today)) return false;
-  if (!view.showWhen) return true;
-  const category = findState(findWorkflow(def, item.typeKey), item.state)?.category ?? null;
-  return evaluateCondition(view.showWhen, { title: item.title, state: item.state, fields: item.fields, category }).ok;
 }
 
 /** La condition lit-elle le statut ? */

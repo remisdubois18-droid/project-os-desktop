@@ -33,7 +33,7 @@ export const PORTFOLIO_STARTERS: readonly { label: string; question: string }[] 
   { label: 'Faire le point sur tous les projets', question: 'Fais le point sur mes projets en cours : avancement, retards, risques et décisions à prendre.' },
   { label: 'Ce qui est en retard', question: 'Qu’est-ce qui est en retard dans mes projets, et depuis quand ?' },
   { label: 'Les risques à surveiller', question: 'Quels risques faut-il surveiller en priorité dans mes projets ?' },
-  { label: 'Les décisions en attente', question: 'Quelles décisions restent à prendre dans mes projets ?' },
+  { label: 'Les décisions à prendre', question: 'Quelles décisions restent à prendre dans mes projets ?' },
   { label: 'Préparer mon point hebdomadaire', question: 'Prépare mon point hebdomadaire : par projet, ce qui a avancé, ce qui bloque et ce que je dois décider.' },
 ];
 

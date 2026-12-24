@@ -182,7 +182,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
   return (
     <section className="item-links" data-testid="item-links" aria-labelledby={`${base}-title`}>
       <h3 id={`${base}-title`}>
-        Dépendances {pending > 0 && <span className="task-lines-note">{plural(pending, 'tâche à finir avant', 'tâches à finir avant')}</span>}
+        Dépendances {pending > 0 && <span className="task-lines-note">{plural(pending, 'élément à finir avant', 'éléments à finir avant')}</span>}
       </h3>
       {links.error && <ReadFailed what="les dépendances" error={links.error} onRetry={links.reload} stale={!!links.data} testId="dependances-non-lues" />}
       {list('Attend', waits, 'item-links-waits')}
@@ -210,7 +210,7 @@ export function ItemLinksSection({ item, def, projectId, items, writable, onOpen
               aria-expanded={found.length > 0}
               aria-controls={listId}
               aria-activedescendant={found.length > 0 ? `${listId}-${Math.min(active, found.length - 1)}` : undefined}
-              placeholder="Chercher une tâche à relier"
+              placeholder="Chercher un élément à relier"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);

@@ -184,7 +184,8 @@ const defaultBatchInvoke = (method: string, params?: unknown, batch?: string): P
  */
 export interface CallWitness {
   started(method: string, params: unknown): void;
-  ended(method: string, params: unknown, ok: boolean): void;
+  /** `batch` : lot où l'appel a écrit ; ses données ne sont gardées qu'à `batch.commit`. */
+  ended(method: string, params: unknown, ok: boolean, batch?: string): void;
 }
 let witness: CallWitness | null = null;
 export function watchCalls(next: CallWitness | null): void {
@@ -200,7 +201,7 @@ async function watched(method: string, params: unknown, batch: string | undefine
     ok = r.ok;
     return r;
   } finally {
-    seen?.ended(method, params, ok);
+    seen?.ended(method, params, ok, batch);
   }
 }
 

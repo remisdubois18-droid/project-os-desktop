@@ -111,7 +111,7 @@ export function SlipOutcomeView({ outcome }: { outcome: SlipOutcome }) {
             <thead>
               <tr>
                 <th scope="col">Amont</th>
-                <th scope="col">Aval (dépend de l’amont)</th>
+                <th scope="col">Élément qui attend</th>
                 <th scope="col">Source du lien</th>
                 <th scope="col">Effet</th>
               </tr>

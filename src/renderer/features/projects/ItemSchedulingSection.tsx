@@ -31,7 +31,7 @@ export const SCHEDULING_TITLE = 'Dates imposées';
 export const SCHEDULING_NONE = 'Aucune contrainte, aucune date limite.';
 export const SCHEDULING_EDIT = 'Imposer une date…';
 export const SCHEDULING_WHY = 'Pourquoi cette date ?';
-const SCHEDULING_HINT = 'Enregistrer ne déplace pas la tâche. « Recalculer le planning… » applique ensuite la contrainte, après votre accord.';
+const SCHEDULING_HINT = 'Enregistrer ne déplace pas l’élément. « Recalculer le planning… » applique ensuite la contrainte, après votre accord.';
 const SCHEDULING_IDLE = 'Cette contrainte n’agit plus : les dates suivent les sous-éléments.';
 const SCHEDULING_PARENT = 'Ses dates suivent ses sous-éléments : seule une date limite se pose ici.';
 

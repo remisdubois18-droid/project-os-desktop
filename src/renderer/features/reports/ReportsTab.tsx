@@ -940,7 +940,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </div>
       <p className="small muted" role="note">
-        La météo est choisie par la personne qui fait le point ; le produit ne la calcule pas. Les retards et l’avancement restent au tableau de bord.
+        La météo est choisie par la personne qui fait le point ; Project OS ne la calcule pas. Les retards et l’avancement restent au tableau de bord.
       </p>
       {creating && (
         <ReportForm

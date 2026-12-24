@@ -35,7 +35,7 @@ import { failureText } from './ProjectAssistantPanel';
 export const STARTERS: readonly { label: string; question: string; task: ProjectAskTask }[] = [
   { label: 'Faire le point sur le projet', question: 'Fais le point sur le projet : avancement, retards, risques et décisions à prendre.', task: 'project.status' },
   { label: 'Actions en retard', question: 'Quelles actions sont en retard ou proches de leur échéance ?', task: 'project.question' },
-  { label: 'Décisions en attente', question: 'Quelles décisions restent à prendre ?', task: 'project.question' },
+  { label: 'Décisions à prendre', question: 'Quelles décisions restent à prendre ?', task: 'project.question' },
   {
     label: 'Proposer les prochaines actions',
     question: 'Propose les actions à créer, et les statuts ou échéances à mettre à jour, pour faire avancer le projet.',

@@ -513,7 +513,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   visibles sans faire défiler le tableau vers la droite.
 - Fiche projet : seules les versions plus récentes de la méthode sont proposées ; sinon « Votre méthode est à jour ».
   Revenir à une version antérieure reste possible sous « Détails techniques ».
-- Un lien « Corbeille du projet » sous le menu du projet ouvre les éléments supprimés.
+- Un lien « Éléments supprimés » est sous le menu du projet.
 - Partie « Portefeuille » : elle s’ouvre sur la synthèse, renommée « Vue d’ensemble » ; « Projets » vient juste après.
 - Réunion : le bloc « Enregistrement, transcription, sondages et envois » est replié, sauf dans l’onglet « Tenue ». Si vous
   le dépliez ou le repliez, ce choix est gardé sur le poste.
@@ -772,6 +772,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Un texte non enregistré reste à la personne qui l’a écrit. Quand l’espace se verrouille, il n’est proposé qu’à elle, sur son
   poste. Une autre personne qui ouvre l’espace voit qu’un texte attend, et de qui. Elle peut le lire ou le supprimer après une
   confirmation.
+- Fiche projet : si le projet change ailleurs pendant que vous écrivez, votre texte reste. L’écran nomme les champs modifiés des deux côtés.
+- Un long texte tapé sans pause s’enregistre au moins toutes les vingt secondes.
+- Après un verrouillage, l’application ne propose plus de recopier une date ou une durée déjà enregistrée.
+- « Donner ce projet » : « Voir ce qui voyage » dit aussi ce qui reste sur ce poste, comme vos notes privées ou le programme du projet.
 - « Saisie retrouvée » dit où vous écriviez. L’encadré donne la référence et le titre de l’élément, de la réunion, du document ou
   du brouillon de méthode. « Ouvrir la page » mène à sa fiche. S’il a été supprimé depuis, l’encadré le dit et le texte reste à copier.
 - Une mise à jour de l’espace ratée ne fait plus disparaître vos anciennes copies de sécurité. Plusieurs copies faites avant la

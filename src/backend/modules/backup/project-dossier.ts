@@ -412,9 +412,6 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const accessLinks = withholdColumns(collected.tables, { meeting_details: ['access_link'] }).withheld;
   if (accessLinks > 0) notCarried[WITHHELD_NOT_CARRIED_KEY] = accessLinks;
   if (templateIds.size > 0) notCarried.document_templates = templateIds.size;
-  // Notes privées de l'animateur (table du poste sans colonne de projet : la collecte ne les compte pas).
-  const privateNotes = s.db.get<{ n: number }>('SELECT count(*) AS n FROM meeting_private_notes n JOIN items i ON i.id = n.meeting_id WHERE i.project_id = ?', projectId)!.n;
-  if (privateNotes > 0) notCarried['station:meeting_private_notes'] = privateNotes;
 
   // 3. Archive en flux : pièces, journal, données, index, LISEZMOI.
   const now = new Date(s.now());

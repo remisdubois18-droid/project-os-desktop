@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { DirtyGuard } from '../../src/renderer/components/leave-guard';
 import { labelText } from '../../src/renderer/components/typing-fields';
 import { INCOMPLETE_INPUT, nextRank, TypingLedger, type FieldKind, type FieldSaving, type KeptField, type TrackedField } from '../../src/renderer/components/typing-ledger';
-import { shelterTyping, type ShelterSteps } from '../../src/renderer/components/typing-shelter';
+import { followCalls, shelterTyping, type ShelterSteps } from '../../src/renderer/components/typing-shelter';
 
 class FakeField implements TrackedField {
   shown = true;
@@ -55,6 +55,28 @@ describe('registre des champs touchés', () => {
     expect(kept(l)).toEqual([]);
     type(l, f, 'Rappeler la banque demain');
     expect(kept(l)).toEqual([{ label: 'Note', value: 'Rappeler la banque demain' }]);
+  });
+
+  it('coupures-12 : saisie enregistrée dans un lot, ou dans « Ma journée » : rien à recopier ; lot annulé : elle est gardée', () => {
+    const l = new TypingLedger();
+    const call = followCalls(l);
+    type(l, new FakeField('Fin de A-1'), '2027-02-09');
+    call('planning.moveDates', { itemId: 'x', end: '2027-02-09' }, true, 'lot1', Infinity, false);
+    expect(kept(l)).toHaveLength(1);
+    call('batch.commit', { id: 'lot1' }, true, undefined, Infinity, true);
+    expect(kept(l)).toEqual([]);
+
+    type(l, new FakeField('Durée'), '35 min');
+    call('myday.setMinutes', { itemId: 'x', minutes: 35 }, true, undefined, Infinity, false);
+    expect(kept(l)).toEqual([]);
+
+    type(l, new FakeField('Fin de A-2'), '2027-02-10');
+    call('planning.moveDates', { itemId: 'y', end: '2027-02-10' }, true, 'lot2', Infinity, false);
+    call('batch.abort', { id: 'lot2' }, true, undefined, Infinity, false);
+    // Un nombre court ailleurs dans l'envoi ne prouve rien.
+    type(l, new FakeField('Quantité'), ' 3');
+    call('items.update', { rev: 3 }, true, undefined, Infinity, true);
+    expect(kept(l).map((f) => f.label)).toEqual(['Fin de A-2', 'Quantité']);
   });
 
   it('l’envoi d’un autre texte ne fait pas passer la saisie pour enregistrée', () => {
