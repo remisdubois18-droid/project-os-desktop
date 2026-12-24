@@ -19,6 +19,7 @@ import type { PortfolioCriterion, PortfolioCriterionDirection, PortfolioPrioriti
 import { PosError } from '../../../core/contracts/errors';
 import { weightedScores, type WeightedScoreOptions } from '../../../core/domain/weighted-score';
 import { foldText } from '../../../core/domain/text';
+import { NO_TEAM_CRITERIA, TEAM_CRITERIA_SERVICE, uncountedCriteria, type TeamCriteria, type TeamCriteriaOf } from '../../../core/portfolio/sharing';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { PortfolioService } from './service';
 
@@ -41,6 +42,9 @@ export const PRIORITY_RULES: readonly string[] = [
   'Une note manque sur un critère actif : « Score incomplet », sans score ni rang (jamais 0).',
   'Rang proposé : du plus haut score au plus bas ; deux scores égaux partagent le rang (« ex aequo »).',
 ];
+
+const TEAM_RULE = 'Un critère de l’équipe compte dans un projet gardé pour vous une fois noté. Un critère à vous compte de même dans un projet partagé.';
+export const teamCriteriaOf = (s: WorkspaceSession): TeamCriteria | null => s.service<TeamCriteriaOf>(TEAM_CRITERIA_SERVICE, () => NO_TEAM_CRITERIA)();
 
 interface CriterionRow {
   id: string;
@@ -114,10 +118,11 @@ export function portfolioPriorities(s: WorkspaceSession, svc: PortfolioService, 
         notes.get(r.project_id)![r.criterion_id] = Number(r.score);
     }
   }
+  const team = teamCriteriaOf(s);
   const computed = weightedScores(
     {
       criteria: active.map((c) => ({ key: c.id, weight: c.weight, direction: c.direction })),
-      rows: readable.map((id) => ({ key: id, scores: notes.get(id)! })),
+      rows: readable.map((id) => ({ key: id, scores: notes.get(id)!, without: uncountedCriteria(active, team, team?.isShared('project', id) ?? false, notes.get(id)!) })),
     },
     SCORE_OPTIONS,
   );
@@ -145,7 +150,7 @@ export function portfolioPriorities(s: WorkspaceSession, svc: PortfolioService, 
     bounds: { score: { ...PRIORITY_BOUNDS.score }, weight: { ...PRIORITY_BOUNDS.weight } },
     maxActiveCriteria: MAX_ACTIVE_CRITERIA,
     excluded: { count: seenAll.length - seen.length },
-    rules: [...PRIORITY_RULES],
+    rules: [...PRIORITY_RULES, ...(team ? [TEAM_RULE] : [])],
   };
 }
 

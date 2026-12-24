@@ -30,6 +30,8 @@ export interface Captured {
 export interface OpenScopes {
   team: boolean;
   admins: boolean;
+  /** Cette personne administre l'équipe, que le portefeuille se partage déjà ou non. */
+  isAdmin: boolean;
 }
 
 /** Portée ouverte d'un projet, pour son contenu ou pour ses temps. */
@@ -111,6 +113,8 @@ export class Capture {
       const known = homeOf(this.db, this.register, table, key, now ?? old);
       const scope = known ?? (now ? this.scopeOf(table, now, projects, open) : null);
       if (scope === null || erased.has(scope) || staysPersonal(this.register, table, (now ?? old)!)) continue;
+      // Un critère que l'équipe n'a pas reste à soi, pour ses propres projets ; celui d'un administrateur est celui de l'équipe.
+      if (table.name === 'portfolio_criteria' && known === null && !open.isAdmin) continue;
       const before = old && table.travels(old) ? old : null;
       const after = now && table.travels(now) ? now : null;
       if (table.name === 'events') {
@@ -181,7 +185,7 @@ export class Capture {
         // Une case prise sur la fiche d'un autre projet n'est pas une saisie d'ici.
         if (table.scope === 'time' && typeof row.item_id === 'string' && this.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id <> ?', row.item_id, project)) continue;
         if (!table.travels(row) || staysPersonal(this.register, table, row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
-        if (this.scopeOf(table, row, only, { team: of.kind === 'team', admins: of.kind === 'admins' }) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
+        if (this.scopeOf(table, row, only, { team: of.kind === 'team', admins: of.kind === 'admins', isAdmin: true }) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
       }
     }
     return this.finish(out);

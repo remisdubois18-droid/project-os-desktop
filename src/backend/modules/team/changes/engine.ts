@@ -481,7 +481,7 @@ export class TeamChanges {
     if (scopes.length === 0) return;
     const shared = new Set(scopes.flatMap((x) => x.project ?? []));
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
-    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin() });
+    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin() });
     if (captured.length > 0) this.writeAll(captured);
     // Une copie effacée ici : les arbitrages, eux, gardent le projet.
     const kept = this.capture.stillCited.splice(0);
