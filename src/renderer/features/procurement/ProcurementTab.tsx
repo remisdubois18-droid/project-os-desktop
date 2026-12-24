@@ -217,9 +217,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
           {s.issues.length > 0 && (
             <ul>
               {s.issues.map((i, k) => (
-                <li key={k}>
-                  {i.path ? <code>{i.path}</code> : null} {i.message}
-                </li>
+                <li key={k}>{i.message}</li>
               ))}
             </ul>
           )}

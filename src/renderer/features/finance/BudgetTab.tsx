@@ -64,9 +64,7 @@ export function NotConfigured({ what, text, issues, testId }: { what: string; te
         {issues.length > 0 && (
           <ul>
             {issues.map((i, k) => (
-              <li key={k}>
-                {i.path ? <code>{i.path}</code> : null} {i.message}
-              </li>
+              <li key={k}>{i.message}</li>
             ))}
           </ul>
         )}
