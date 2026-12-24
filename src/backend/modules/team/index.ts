@@ -45,5 +45,5 @@ export const teamModule: BackendModule = {
   purgeProjectData: (session, projectId) => ['sealed_keys', 'sealed_notes', 'sealed_rates', 'team_drawn_keys', 'team_shown_notes'].reduce((n, table) => n + Number(session.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes), 0),
   beforeClose: async (session, hurry) => void (await Promise.all([leavePresence(session), settleTeamExchange(session, hurry)])),
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx), ...createLifeHandlers(ctx), ...createReviewHandlers(ctx) }),
-  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', ...REVIEW_STATION_TABLES, ...FILES_STATION_TABLES, ...LIFE_STATION_TABLES, ...SEALED_STATION_TABLES], stationEventKinds: ['team'] },
+  replication: { stationTables: [...CHANGES_STATION_TABLES, 'team_self', 'team_acts', 'team_invitations', 'team_sheets', ...REVIEW_STATION_TABLES, ...FILES_STATION_TABLES, ...LIFE_STATION_TABLES, ...SEALED_STATION_TABLES], stationEventKinds: ['team'] },
 };

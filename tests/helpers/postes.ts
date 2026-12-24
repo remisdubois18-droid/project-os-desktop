@@ -72,7 +72,7 @@ export async function ouvrirPoste(nom: string, law: TeamLaw = regles(), avant?: 
       for (let next = changes.nextToSeal(); next; next = changes.nextToSeal()) {
         const header = teamHeaderSchema.parse({ format: TEAM_ENVELOPE_FORMAT, version: TEAM_ENVELOPE_VERSION, teamId: TEAM_ID, keyId: TEAM_ID, ...next.header });
         const op = teamOpSchema.parse(next.op);
-        const text = canonicalJson({ header, op });
+        const text = canonicalJson({ header, data: op });
         const envoi = JSON.parse(JSON.stringify({ header, op, sha256: sha256(text) })) as Envoi;
         changes.sealed(teamScopeKey(next.scope), header.seq, envoi.sha256, text);
         for (const f of op.files) if (changes.register.hasText(f.sha256)) textes.set(f.sha256, changes.register.text(f.sha256));
@@ -144,3 +144,12 @@ export const modifier = (p: Poste, id: string, change: Record<string, unknown>):
 export const creer = async (p: Poste, projectId: string, title: string): Promise<Item> => (await p.app.call('items.create', { projectId, typeKey: 'action', title })) as Item;
 export const supprimer = (p: Poste, id: string): Promise<unknown> => p.app.call('items.delete', { id, rev: lire(p, id).rev });
 export const effacer = (p: Poste, projectId: string, id: string): Promise<unknown> => p.app.call('trash.purge', { projectId, targets: [{ kind: 'item', id }] } as never);
+
+/** Tous les lots qu'un poste a écrits dans cette portée, tels qu'il les a déposés. */
+export const envoisDe = (p: Poste, scope: string): Envoi[] =>
+  p.s.db
+    .all<{ sha256: string; envelope: string }>('SELECT o.sha256, o.envelope FROM team_ops o JOIN team_writer w ON w.device_id = o.device_id WHERE o.scope = ? AND o.envelope IS NOT NULL ORDER BY o.seq', scope)
+    .map((e) => {
+      const { header, data } = JSON.parse(e.envelope) as { header: Envoi['header']; data: Envoi['op'] };
+      return { header, op: data, sha256: e.sha256 };
+    });

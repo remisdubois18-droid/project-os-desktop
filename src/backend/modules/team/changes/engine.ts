@@ -139,6 +139,9 @@ export interface Sealer {
   leave(): void;
 }
 
+/** Empreinte des migrations appliquées ici (`TeamOp.schema`). */
+export const schemaOf = (db: WorkspaceSession['db']): string => sha256(JSON.stringify(db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
+
 export class TeamChanges {
   readonly register: Register;
   private readonly capture: Capture;
@@ -167,7 +170,7 @@ export class TeamChanges {
       doubtReceived(s.db, table, row);
       catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
     });
-    this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
+    this.schema = schemaOf(s.db);
     this.afterErasing = () => trash().removeNotedFiles();
     if (this.register.writer()) this.start();
   }
@@ -265,11 +268,10 @@ export class TeamChanges {
   leave(): void {
     this.s.tx(() => {
       this.commit();
+      if (this.unsettled.length > 0) this.arranger.settle(this.unsettled.splice(0));
       this.sealer?.leave();
       for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer', 'resources_project_rates', 'team_shown_notes', 'team_drawn_keys', ...SEALED_TABLES]) this.s.db.run(`DELETE FROM ${t}`);
-      this.unsettled = [];
     });
-    this.s.setTransactionHooks(null);
     setIdMaker(null);
     this.capture.uninstall();
   }
@@ -760,6 +762,9 @@ export class TeamChanges {
       if (!as.refused) throw new PosError('FORBIDDEN', refusal);
       for (const r of refs) this.register.setVerdict(scope, r, 'refused', `rights:${refusal}`);
       as.refused.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
+      // Ce que l'effacement d'ici avait emporté ou vidé n'est pas nommé dans le geste : cela revient aussi.
+      const gone = rows.filter((r) => (r.kind === 'purge' || r.kind === 'delete') && isOwnId(this.catalog.byName.get(r.table)?.key));
+      if (gone.length > 0) as.refused.push(...this.returning(scope, gone.map((r) => ({ id: String(r.key[0]), target: TRASHED.includes(r.table) }))));
       return [];
     }
     const places = this.notePurges(scope, refs, gestureId, first, rows);
@@ -847,7 +852,7 @@ export class TeamChanges {
     };
   }
 
-  /** L'enveloppe est faite ; elle se garde jusqu'à ce que le ménage la retire. */
+  /** L'enveloppe est faite ; elle se garde entière jusqu'à ce que le ménage n'en laisse que le scellé. */
   sealed(scope: string, seq: number, sha: string, envelope: string): void {
     const { deviceId } = this.requireWriter();
     this.s.tx(() => {
@@ -863,10 +868,10 @@ export class TeamChanges {
     return { seq: (this.register.received(TEAM)[writer.deviceId] ?? own?.seq ?? 0) + 1, stamp: formatHlc(tick(parseHlc(writer.stamp), this.wallClock())), seen };
   }
 
-  /** Enveloppes d'ici à partir de ce numéro, dans l'ordre. */
-  envelopes(scope: string, from: number, limit = 100): { seq: number; sha256: string; envelope: string }[] {
-    const deviceId = this.register.writer()?.deviceId ?? '';
-    return this.s.db.all('SELECT seq, sha256, envelope FROM team_ops WHERE scope = ? AND device_id = ? AND seq >= ? AND envelope IS NOT NULL ORDER BY seq LIMIT ?', scope, deviceId, from, limit);
+  /** Contenu d'un lot tel que le registre le garde ; `null` : pas au registre. */
+  contentOf(scope: string, ref: OpRef): TeamOp | null {
+    const op = this.register.op(scope, ref);
+    return op && this.bodyOf(op);
   }
 
   /** Une opération en plusieurs étapes, si elle s'annule, emporterait ce qui vient d'être envoyé ou reçu : l'échange attend sa fin. */
@@ -952,12 +957,11 @@ export class TeamChanges {
     return [...out.values()];
   }
 
-  /** Textes longs présents ici, cités par des lots déjà jugés : ceux des autres, et ceux d'ici une fois fermés. */
-  citedTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
+  /** Textes longs présents ici, cités par des lots déjà jugés, ceux d'ici compris une fois fermés. */
+  heldTexts(): { scope: string; deviceId: string; seq: number; sha256: string }[] {
     const out: { scope: string; deviceId: string; seq: number; sha256: string }[] = [];
     for (const r of this.s.db.all<{ scope: string; deviceId: string; seq: number; cells: string }>(
-      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND (r.device_id <> ? OR o.sha256 IS NOT NULL) AND r.cells LIKE '%\"large\"%'",
-      this.register.writer()?.deviceId ?? '',
+      "SELECT r.scope, r.device_id AS deviceId, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE o.state <> 'waiting' AND o.sha256 IS NOT NULL AND r.cells LIKE '%\"large\"%'",
     )) {
       for (const c of JSON.parse(r.cells) as TeamCell[]) if ('large' in c && this.register.hasText(c.large)) out.push({ scope: r.scope, deviceId: r.deviceId, seq: r.seq, sha256: c.large });
     }
@@ -1135,7 +1139,11 @@ export class TeamChanges {
     const refs = parts.map(({ seq }) => ({ deviceId, seq }));
     const lot: JudgedLot = { scope, refs, deviceId, memberId: first.memberId, ...lists[0]!, stamp: first.stamp, rows, acts: parts.flatMap((p) => p.acts) };
     const refusal = law.judge(lot);
-    if (refusal !== null) return this.refuse(key, parts, `rights:${refusal}`, lists);
+    if (refusal !== null) {
+      // Ses lignes sont refusées, mais ses actes, et ce qu'il dit avoir reçu, comptent quand même dans le calcul de l'équipe.
+      const none = this.refuse(key, parts, `rights:${refusal}`, lists);
+      return key === TEAM ? this.afterTeam(lot) : none;
+    }
     this.close(key, parts, lists, 'accepted', null);
     const places: Place[] = rows.map((r) => ({ scope: key, table: r.table, key: keyText(r.key) }));
     places.push(...this.notePurges(key, refs, first.gestureId, first.stamp, rows));
@@ -1328,18 +1336,26 @@ export class TeamChanges {
     const { deviceId, seq } = refs[0]!;
     const gone = this.s.db.all<{ id: string; target: number }>('SELECT id, target FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
     this.s.db.run('DELETE FROM team_purged WHERE scope = ? AND device_id = ? AND seq = ?', scope, deviceId, seq);
-    return [...this.citing(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 }))), ...this.orphans(scope, gone.map((r) => r.id))];
+    return this.returning(scope, gone.map((r) => ({ id: r.id, target: r.target === 1 })));
+  }
+  /** Un effacement refusé : ce qui citait ces objets, et ce qui était parti avec eux. */
+  private returning(scope: string, ids: readonly { id: string; target: boolean }[]): Place[] {
+    return [...this.citing(scope, ids), ...this.orphans(scope, ids.map((r) => r.id))];
   }
   /** Lignes que cet effacement avait emportées sans les connaître : rien ne les a mises de côté, leur parent ne devait pas revenir. */
   private orphans(scope: string, parents: readonly string[]): Place[] {
     const project = this.register.scopes().find((x) => x.key === scope)?.project;
     if (project && parents.includes(project)) return this.s.db.all<{ tbl: string; key: string }>('SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ?', scope).map((r) => ({ scope, table: r.tbl, key: r.key }));
     const tables = this.catalog.tables.filter((t) => t.references.some((r) => r.required)).map((t) => t.name);
-    return parents.flatMap((id) =>
-      this.s.db
-        .all<{ tbl: string; key: string }>(`SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND kind = 'insert' AND instr(cells, ?) > 0 AND tbl IN (${tables.map(() => '?').join(', ')})`, scope, id, ...tables)
-        .map((r) => ({ scope, table: r.tbl, key: r.key })),
-    );
+    // Une ligne partie avec son parent avait pu emporter les siennes.
+    const ids = new Set(parents);
+    const out: Place[] = [];
+    for (const id of ids)
+      for (const r of this.s.db.all<{ tbl: string; key: string }>(`SELECT DISTINCT tbl, key FROM team_rows WHERE scope = ? AND kind = 'insert' AND instr(cells, ?) > 0 AND tbl IN (${tables.map(() => '?').join(', ')})`, scope, id, ...tables)) {
+        out.push({ scope, table: r.tbl, key: r.key });
+        if (isOwnId(this.catalog.byName.get(r.tbl)?.key)) ids.add(String(keyValues(r.key)[0]));
+      }
+    return out;
   }
 
   private citing(scope: string, ids: readonly { id: string; target: boolean }[]): Place[] {
@@ -1387,7 +1403,7 @@ export class TeamChanges {
   }
 
   /** Identifiants de naissance d'une ligne que l'auteur d'un geste connaissait, et l'ordinateur qui l'a créée ; ils restent après un effacement définitif. */
-  birth(scope: string, table: string, key: readonly (string | number)[], lot: Viewed): { row: Row; deviceId: string } | null {
+  birth(scope: string, table: string, key: readonly (string | number)[], lot: Viewed): { row: Row; deviceId: string; seq: number } | null {
     const of: TeamScope = scope === teamScopeKey(lot.scope) ? lot.scope : { kind: 'team' };
     return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot), (ref) => this.requireLaw().mayBear(of, ref), 'by' in lot.scope && scope === teamScopeKey(lot.scope) ? lot.scope.by : null);
   }

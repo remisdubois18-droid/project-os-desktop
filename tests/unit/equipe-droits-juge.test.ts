@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
 import { defaultListId } from '../../src/core/domain/checklist-lists';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
-import { judgeLot, memberNameKey, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
+import { memberNameKey } from '../../src/core/team/names';
+import { judgeLot, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
 import { writtenWith } from '../../src/core/team/rights/tables';
 
 const P = 'projet-1';
@@ -41,6 +42,7 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'board_card_templates/c1': { project_id: P, type_key: 'cost' },
   'doc_review_reviewers/alex': { project_id: P, circuit_id: 'v1' },
   'doc_review_reviewers/moi': { project_id: P, circuit_id: 'v1' },
+  'doc_review_reviewers/avant': { project_id: P, circuit_id: 'v1' },
   'doc_review_reviewers/dehors': { project_id: P, circuit_id: 'v1' },
   'import_rows/b1,1': {},
   'method_versions/m,1': {},
@@ -55,6 +57,7 @@ const VUES: Record<string, Record<string, TeamValue>> = {
   'flows/f1': { spec: automatisme({ kind: 'create', typeKey: 'risk' }), enabled: 0, since: '2026-02-02', removed_at: '2026-02-03' },
   'doc_review_reviewers/alex': { reviewer_name: 'Alex Petit' },
   'doc_review_reviewers/moi': { reviewer_name: 'Camille Martin' },
+  'doc_review_reviewers/avant': { reviewer_name: 'Camille  DURAND' },
   'doc_review_reviewers/dehors': { reviewer_name: 'Une personne du support' },
 };
 const facts: RightsFacts = {
@@ -68,6 +71,7 @@ const facts: RightsFacts = {
     return ROWS[`${table}/${key.join(',')}`]?.[column] ?? null;
   },
   seen: (table, key) => VUES[`${table}/${key.join(',')}`] ?? (facts.known(table, key) ? {} : null),
+  namesAt: () => author({}),
   itemType: (id) => ITEMS[id]?.[0] ?? null,
   projectMethod: (id) => (id === P ? { traits: TYPES, boards: new Map([['cartes', ['task']], ['tout', ['task', 'risk']]]) } : null),
 };
@@ -77,6 +81,7 @@ const author = (cells: TeamProfileCells, more: Partial<Pick<ProjectRight, 'owner
   otherNames: new Set([memberNameKey('Alex  Petit')]),
   personId: more.personId === undefined ? 'fiche-1' : more.personId,
   name: 'Camille Martin',
+  names: new Set(['Camille Martin', 'Camille Durand'].map(memberNameKey)),
   admin: more.admin ?? false,
   projects: new Map([[HERE, { owner: more.owner ?? false, cells }]]),
 });
@@ -545,6 +550,8 @@ describe('au nom d’un autre', () => {
     expect(avis(relit, 'alex', { reason: 'x' })).toEqual({ code: 'notReviewer' });
     expect(avis(owner, 'alex', recu)).toBeNull();
     expect(avis(relit, 'moi', { verdict: 'favorable', inscribed: 0 })).toBeNull();
+    // Demandé sous un nom qu'il ne porte plus (D-549) : le visa reste le sien.
+    expect(avis(relit, 'avant', { verdict: 'favorable', inscribed: 0 })).toBeNull();
     expect(avis(relit, 'dehors', recu)).toBeNull();
     expect(avis(relit, 'dehors', { verdict: 'favorable', inscribed: 0 })).toEqual({ code: 'notReviewer' });
     expect(avis(relit, 'alex', { reviewer_name: 'Camille Martin' })).toEqual({ code: 'unexpected', table: 'doc_review_reviewers' });

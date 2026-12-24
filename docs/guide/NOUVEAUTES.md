@@ -38,7 +38,19 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
-  projets partagés et ce que chaque personne peut y faire.
+  projets partagés et ce que chaque personne peut y faire. Une longue réception dit où elle en est et reprend après un arrêt. La page
+  « Équipe » dit la taille du dossier partagé.
+- Équipe : si le dossier partagé est perdu ou vidé, un administrateur fait repartir l’équipe dans un dossier vide, avec « Changer d’endroit… ».
+  Chaque ordinateur y remet ce qu’il avait envoyé et reçu.
+- Équipe : si le dossier ou le serveur ne répond plus, la page dit depuis quand et propose un autre endroit. Quand l’équipe a changé d’endroit, les
+  autres ordinateurs l’apprennent à l’ancien. Une demande abandonnée ou une invitation annulée se sait des deux côtés.
+- Équipe, changer d’ordinateur : une sauvegarde remise sur un autre ordinateur le dit en tête de la page, et un code le relie à l’équipe.
+  Vos projets et vos modifications restent. Sans code possible, vous gardez vos copies hors de l’équipe.
+- Équipe, feuille de secours : imprimez-la et gardez-la sous clé. Si votre ordinateur est perdu, elle fait entrer un ordinateur neuf à sa
+  place, sans code. Elle sert une seule fois et s’annule d’un clic. Vos projets reviennent par vos collègues.
+- Équipe, fermer : quand il n’y a plus que vous, « Fermer cette équipe… » vous rend vos projets. Vous pouvez en créer ou en rejoindre une autre.
+- Équipe, pour les administrateurs : la page prévient si l’équipe ne tient qu’à votre ordinateur. Un ordinateur sorti par un autre de la
+  même personne se retire pour de bon. Pendant une entrée, l’écran nomme l’ordinateur attendu.
 - Équipe : un administrateur règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. La liste signale un
   projet qui n’a plus de responsable, un projet à la corbeille, ou une autre copie déjà présente sur l’ordinateur.
 - Équipe : avant de quitter l’équipe ou d’en retirer quelqu’un, l’écran demande qui reprend les projets qui n’auraient plus de responsable.
@@ -48,6 +60,11 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe : un partage arrêté puis repris avec moins de droits relie de nouveau les copies. Ce qui dépasse vos droits va dans « À vérifier ».
 - Équipe : un projet qui ne vous est plus ouvert le dit et se retire de votre ordinateur. En quittant l’équipe, vous gardez la main sur vos projets.
 - Équipe : « Ses projets… », dans le menu d’une personne, montre à quoi elle a accès et lui ouvre plusieurs projets en une fois.
+- Équipe : vous pouvez changer le nom de l’équipe, d’une personne ou de votre ordinateur. Une personne renommée garde ce qui lui était
+  demandé sous son ancien nom.
+- Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
+- Équipe, retrait d’un administrateur : un administrateur peut en retirer un autre, même la personne qui a créé l’équipe. Elle voit qui l’a
+  retirée, et quand. Si deux administrateurs se retirent l’un l’autre, un troisième choisit. Nommez-en donc trois.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
   désaccords d’une même fiche sont réunis, et ce qui est seulement à lire est rangé à part, sous « Pour information ».
@@ -61,7 +78,6 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Projets partagés : une pastille « Partagé » les signale. Un geste que vous n’avez pas le droit de faire ne se propose plus, et l’écran
   dit à qui demander. Quand tous vos projets sont partagés, « Mon travail » s’ouvre sur ce qui vous concerne. Un membre
   de l’équipe porte la pastille « Équipe » dans la liste des personnes, et sa fiche ne s’y retire plus par erreur. Beaucoup d’éléments confiés d’un coup font une seule ligne dans « Pour vous ».
-- Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
 - Équipe : quitter l’équipe se dit aux autres, même après une coupure. Si vous revenez, votre projet et vos saisies restent à l’écran.
 - Équipe : un administrateur peut rendre le travail d’un ordinateur que la personne avait retiré trop tôt.

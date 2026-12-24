@@ -196,6 +196,7 @@ powershell -ExecutionPolicy Bypass -File .\installer.ps1 -Donnees E:\Equipe -Rep
 | Le serveur n'a plus assez de place | Le serveur garde 256 Mo libres et refuse les envois. Faites de la place : ils repartent tout seuls. |
 | Un seul ordinateur dit que le serveur n'a plus assez de place | Hors administrateurs, une personne ne prend pas plus de la moitié du disque. Il y a aussi un nombre d'envois à ne pas dépasser. Donnez au serveur un disque plus grand, ou allégez les pièces jointes. |
 | Un serveur tourne déjà sur ces données | Arrêtez l'autre d'abord. Sous Windows : `Stop-ScheduledTask -TaskName 'Project OS Serveur'`. |
+| Le serveur est perdu, sans sauvegarde | Un administrateur fait repartir l'équipe dans un dossier vide ([chapitre 17](17-equipe.md)). |
 
 Sur un réseau que Windows classe comme public, le port reste fermé, et l'installation le dit. `Get-NetConnectionProfile` montre le classement et
 le numéro de chaque réseau (`InterfaceIndex`). Si c'est bien celui de l'équipe, et un réseau sûr, lancez dans une fenêtre d'administrateur :

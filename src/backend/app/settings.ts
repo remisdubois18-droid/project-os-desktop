@@ -33,6 +33,12 @@ export const MountPermitSchema = z.object({
 });
 export type MountPermit = z.infer<typeof MountPermitSchema>;
 
+/** `failing` : panne en cours, pour en dire l'âge après une fermeture. `seen` : dernier signe connu de chaque ordinateur de l'équipe. */
+const teamPlaceState = {
+  lastOkAt: z.string().nullable(),
+  failing: z.object({ kind: z.string(), since: z.string() }).optional().catch(undefined),
+  seen: z.record(z.string(), z.string()).optional().catch(undefined),
+};
 const SettingsSchema = z.object({
   version: z.literal(1),
   profile: z.object({ id: z.string(), name: z.string() }).nullable(),
@@ -104,8 +110,8 @@ const SettingsSchema = z.object({
    * autre personne ne fait ainsi contacter aucun serveur. Illisible = aucun, et l'équipe attend qu'on montre le dossier.
    */
   teamPlaces: z.record(z.string(), z.union([
-    z.object({ teamId: z.string(), folder: z.string(), real: z.string(), lastOkAt: z.string().nullable() }),
-    z.object({ teamId: z.string(), server: z.string(), lastOkAt: z.string().nullable() }),
+    z.object({ teamId: z.string(), folder: z.string(), real: z.string(), ...teamPlaceState }),
+    z.object({ teamId: z.string(), server: z.string(), ...teamPlaceState }),
   ])).catch({}),
   /** Les collègues d'une équipe voient quand la personne est là et ce qu'elle a ouvert (D-540). Faux : elle ne voit plus non plus qui est là. */
   teamPresence: z.boolean().catch(true),

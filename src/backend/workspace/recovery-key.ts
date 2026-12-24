@@ -50,21 +50,31 @@ export interface RecoveryRecipient {
   proof: string;
 }
 
+/** Mots d'une feuille neuve, contrôle compris ; `drawn` : le rang des douze premiers, dont viennent ses clés (`fromWords`). */
+export function drawSheetWords(): { words: string[]; drawn: readonly number[] } {
+  const drawn = Array.from({ length: RECOVERY_WORD_COUNT - 1 }, () => randomInt(RECOVERY_WORDS.length));
+  return { drawn, words: [...drawn, checkIndex(drawn)].map((i) => RECOVERY_WORDS[i]!) };
+}
+
 /** Tire une clé de secours : ses mots, à montrer une seule fois, et de quoi fermer des enveloppes pour elle. */
 export function drawRecoveryKey(): RecoveryRecipient & { words: string[] } {
-  const drawn = Array.from({ length: RECOVERY_WORD_COUNT - 1 }, () => randomInt(RECOVERY_WORDS.length));
-  const words = [...drawn, checkIndex(drawn)].map((i) => RECOVERY_WORDS[i]!);
+  const { words, drawn } = drawSheetWords();
   return { words, publicKey: publicKeyOf(privateKeyOf(drawn)), proof: proofOf(drawn).toString('base64') };
 }
 
 /** Saisie refusée avant tout essai : numéros des mots en cause (à partir de 1), jamais les mots. */
 const wordsRefused = (message: string, details: { unknownWords?: number[]; count?: number; check?: true }) => new PosError('VALIDATION', message, { recoveryWords: true, ...details });
 
+/** Partie secrète donnée par les mots recopiés. */
+export function readRecoveryKey(text: string): RecoverySecret {
+  const drawn = readSheetWords(text);
+  return new RecoverySecret(privateKeyOf(drawn), proofOf(drawn));
+}
 /**
- * Partie secrète donnée par les mots recopiés. Accents, majuscules et espaces en trop ne comptent pas. Nombre de mots inexact, mot hors
+ * Rang des douze premiers mots recopiés d'une feuille. Accents, majuscules et espaces en trop ne comptent pas. Nombre de mots inexact, mot hors
  * de la liste ou contrôle faux : `VALIDATION`, qui dit où regarder.
  */
-export function readRecoveryKey(text: string): RecoverySecret {
+export function readSheetWords(text: string): readonly number[] {
   const words = splitRecoveryWords(text);
   const indexes = words.map((w) => indexOf.get(foldRecoveryWord(w)));
   const unknown = indexes.flatMap((v, i) => (v === undefined ? [i + 1] : []));
@@ -77,13 +87,13 @@ export function readRecoveryKey(text: string): RecoverySecret {
   if (checkIndex(drawn) !== all.at(-1)) {
     throw wordsRefused('Un mot a été mal recopié, ou deux mots sont inversés : relisez la feuille mot par mot.', { check: true });
   }
-  return new RecoverySecret(privateKeyOf(drawn), proofOf(drawn));
+  return drawn;
 }
 
 /* ------------------------------------------------------------------ paire */
 
 /** 32 octets tirés des douze mots, propres à l'usage `info`. */
-function fromWords(drawn: readonly number[], info: string): Buffer {
+export function fromWords(drawn: readonly number[], info: string): Buffer {
   const packed = Buffer.alloc(drawn.length * 2);
   drawn.forEach((v, i) => packed.writeUInt16BE(v, i * 2));
   try {

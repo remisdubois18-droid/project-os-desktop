@@ -337,9 +337,10 @@ describe('un ordinateur dont deux versions circulent', () => {
 describe('un envoi redonné', () => {
   it('abîmé une fois dans le dossier, il est refait', async () => {
     const { bo, cy } = await trois();
+    copie(bo);
     await force(bo, [[], []]);
     await tour(ana);
-    efface(bo);
+    remet(bo);
     await nouveauProfil();
     await tours(1, ana, cy, ana, ana);
     const donnes = await exemplaires(ana);
