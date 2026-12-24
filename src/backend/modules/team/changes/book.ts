@@ -329,10 +329,11 @@ export class TeamBook implements TeamLedger, TeamLog {
     return verdict;
   }
 
-  counts(): { toSend: number; waiting: number } {
+  counts(): ReturnType<TeamLedger['counts']> {
     // Ordinateur retiré : ce qui restait fermé le restera.
     const waiting = this.membership.standing() === 'out' ? 0 : this.s.db.get<{ n: number }>("SELECT count(*) AS n FROM team_ops WHERE state = 'waiting'")!.n + this.chain.countClosed();
-    return { toSend: this.isIn() ? this.unsent() : 0, waiting };
+    const files = this.isIn() ? this.files.remaining() : null;
+    return { toSend: this.isIn() ? this.unsent() : 0, waiting, ...(files ? { files } : {}) };
   }
   private unsent(): number {
     const state = this.membership.state();

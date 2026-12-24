@@ -57,13 +57,26 @@ describe('bloc « Pièces jointes »', () => {
     expect(html).toContain('Ouvrir plan.pdf');
     expect(html).toContain('Retirer plan.pdf');
   });
-  it('états : modifié sur ce poste, pas encore arrivé, introuvable ; phrases de l’état, jamais du détail technique', () => {
+  it('états : modifié sur ce poste, sans son contenu, introuvable ; phrases de l’état, jamais du détail technique', () => {
     const p = plain(render(model()));
     expect(p).toContain('Le fichier a été modifié sur ce poste depuis son ajout.');
-    expect(p).toContain('Le fichier n’est pas encore arrivé sur ce poste : il sera récupéré à la prochaine synchronisation.');
+    expect(p).toContain('Son contenu n’est pas sur ce poste. Demandez-le à la personne qui l’a joint.');
+    expect(p).toContain('Il n’est plus à sa place sur ce poste.');
     expect(p).toContain('Fichier introuvable');
     expect(p).toContain('Fichier inaccessible');
     expect(p).not.toMatch(INTERNAL);
+  });
+  it('reçue de l’équipe : en chemin, jamais arrivée ou refusée ici ; jamais « introuvable », et rien n’est promis à tort', () => {
+    const of = (o: Partial<CardFile>) => plain(render(model({ list: { itemId: 'i1', files: [file({ id: 'f7', fileName: 'devis.pdf', state: 'missing', contentHere: false, absolutePath: '/x', ...o })] } })));
+    const [enChemin, posee, arrete, refusee] = [of({ awaited: 'coming' }), of({ awaited: 'coming', contentHere: true }), of({ awaited: 'stopped' }), of({ refused: 'type', program: true })];
+    for (const p of [enChemin, posee]) expect(p).toMatch(/Fichier en chemin.*Il viendra de l’équipe lors d’un prochain échange\./);
+    expect(arrete).toMatch(/Fichier jamais arrivé.*le partage du projet s’est arrêté avant\. Demandez-le à un collègue\./);
+    expect(arrete).not.toMatch(/prochain/);
+    expect(refusee).toMatch(/Fichier non posé ici.*peut lancer un programme/);
+    for (const p of [enChemin, posee, arrete, refusee]) {
+      expect(p).not.toMatch(/introuvable|synchronisation/);
+      expect(p).not.toMatch(INTERNAL);
+    }
   });
   it('un programme : ni « Ouvrir » ni lien, la phrase de la liste unique ; un fichier indisponible n’a pas de « Ouvrir » actif', () => {
     const html = render(model({ list: { itemId: 'i1', files: list().files.filter((f) => f.id === 'f5') } }));

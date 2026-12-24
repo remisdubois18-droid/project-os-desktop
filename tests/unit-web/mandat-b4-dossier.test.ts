@@ -106,6 +106,9 @@ describe('L2bis-D2, D10 : répétition d’une pièce avant la séance', () => {
     const missing = await rehearseAttachment(attachment('support.pptx', 'missing'), never, fakeSession(1, []));
     expect(missing.ok).toBe(false);
     expect(missing.message).toContain('n’est pas disponible sur ce poste');
+    // D-538 : en chemin, il n'y a rien à rétablir.
+    const enChemin = await rehearseAttachment({ ...attachment('support.pptx', 'missing'), file: { state: 'missing', restorable: false, detail: null, awaited: 'coming' } }, never, fakeSession(1, []));
+    expect(enChemin.message).toBe('le fichier de la pièce n’est pas encore arrivé sur cet ordinateur. Il viendra de l’équipe lors d’un prochain échange.');
     expect(called).toBe(0);
     const absent = (async () => {
       throw new ApiError('UNSUPPORTED', 'Pour voir ce fichier dans l’application, installez LibreOffice (gratuit).', { converter: 'absent', family: 'presentation' });

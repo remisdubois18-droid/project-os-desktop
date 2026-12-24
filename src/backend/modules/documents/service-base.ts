@@ -197,6 +197,11 @@ export abstract class DocumentServiceBase {
     return r ? { versionId: r.base_version_id, size: Number(r.base_size), sha256: r.base_sha256 } : null;
   }
 
+  /** Une copie de travail a déjà été faite sur ce poste, même effacée depuis : toute version écrite ici et toute copie recréée le notent. */
+  protected hadCopy(documentId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM document_working_copies WHERE document_id = ?', documentId) !== undefined;
+  }
+
   protected setBase(documentId: string, v: { id: string; size: number; sha256: string }): void {
     this.s.db.run(
       `INSERT INTO document_working_copies (document_id, base_version_id, base_sha256, base_size) VALUES (?, ?, ?, ?)

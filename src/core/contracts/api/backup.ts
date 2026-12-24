@@ -478,6 +478,8 @@ export interface ProjectDossierResult {
     versions: number;
     pieces: number;
     missing: number;
+    /** D-538 : fichiers pas arrivés de l'équipe ; absent : aucun. */
+    awaited?: number;
     altered: number;
     unverified: number;
     circuits: number;
