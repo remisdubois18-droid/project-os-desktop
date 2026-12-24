@@ -26,7 +26,8 @@ import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
-import { fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { dirtyGuards, fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { nextRank } from '../../components/typing-ledger';
 import { ReadFailed } from '../../components/query-state';
 import { CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, KEEP_MINE, TAKE_THEIRS, conflictLine, type ItemKey } from './item-merge';
 import { itemControlId, useFieldGestures, useItemAutosave } from './use-item-autosave';
@@ -399,6 +400,17 @@ export function ItemEditor({
   // Fiche existante : seule une saisie que quelque chose empêche d'enregistrer est « à perdre » ; le reste part tout seul. Au verrouillage
   // de l'espace (D-481) : le champ quitté s'enregistre, et ce qui ne peut pas l'être va dans la copie proposée à la réouverture.
   useDirtyGuard(engine ? () => engine.blocked() : dirty, canSave ? saveAndClose : undefined);
+  // Saisies qu'une section garde jusqu'à son propre bouton (« Dates imposées », commentaire ; planning-11). Ouvertes après la fiche : celles de
+  // l'écran du dessous n'en font pas partie.
+  const openedAt = useRef(0);
+  openedAt.current ||= nextRank();
+  const sectionDrafts = () => dirtyGuards().filter((g) => (g.since ?? 0) > openedAt.current);
+  /** « Enregistrer et fermer » : la fiche, puis chaque section ; la première qui refuse garde la fiche ouverte et dit pourquoi. */
+  const saveAll = async () => {
+    if (!(await saveAndClose())) return false;
+    for (const g of sectionDrafts()) if (!(await g.save?.())) return false;
+    return true;
+  };
   /** Champ à corriger ou à trancher en premier. */
   const focusBlocked = () => {
     const s = engine?.snapshot();
@@ -416,16 +428,17 @@ export function ItemEditor({
     // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest(ITEM_FIELDS)) active.blur();
+    const leave = () => (sectionDrafts().length > 0 ? setConfirmExit(true) : onClose());
     const now = engine.snapshot();
     if (!now.dirty && !now.failure) {
-      onClose();
+      leave();
       return;
     }
     if (closing.current) return;
     closing.current = true;
     void engine.flush().then((ok) => {
       closing.current = false;
-      if (ok) onClose();
+      if (ok) leave();
       else setConfirmExit(true);
     });
   };
@@ -708,6 +721,10 @@ export function ItemEditor({
 
   // Champs et gestes d'écriture inactifs : projet en lecture, ou élément supprimé (rien ne s'y enregistre).
   const writable = !readOnly && !item?.deletedAt;
+
+  /** Sections à demander avant de sortir ; « Enregistrer et fermer » seulement si tout ce qui attend sait s'enregistrer. */
+  const waiting = confirmExit ? sectionDrafts() : [];
+  const canSaveAll = (canSave || (waiting.length > 0 && !engine?.blocked())) && waiting.every((g) => g.save);
 
   // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
   return (
@@ -1027,7 +1044,8 @@ export function ItemEditor({
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {confirmExit && (
       <ConfirmClose
-        message={engine ? `${saveState(auto, type).text} Que souhaitez-vous faire ?` : undefined}
+        // L'état de la fiche ne parle que de ses champs (« Le reste est enregistré ») : avec une section en attente, la phrase générale.
+        message={engine && waiting.length === 0 ? `${saveState(auto, type).text} Que souhaitez-vous faire ?` : undefined}
         onContinue={() => {
           setConfirmExit(false);
           // Une fois la fenêtre de sortie retirée : elle rend d'abord le curseur au bouton.
@@ -1039,9 +1057,9 @@ export function ItemEditor({
           onClose();
         }}
         onSave={
-          canSave
+          canSaveAll
             ? () =>
-                void saveAndClose().then((ok) => {
+                void saveAll().then((ok) => {
                   // Échec : la fenêtre de sortie se ferme, la fiche montre l'erreur.
                   if (ok) onClose();
                   else setConfirmExit(false);
