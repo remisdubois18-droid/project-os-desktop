@@ -340,12 +340,24 @@ it.each(process.env.EQUIPE_GRAINE ? [Number(process.env.EQUIPE_GRAINE)] : [1, 2]
   const droits = new Map([[bo, 'Tâches'], [dan, 'Temps']]);
   for (let i = 0; i < Number(process.env.EQUIPE_GESTES ?? 40); i += 1) {
     const o = h.parmi(tous)!;
-    const quoi = h.nombre(10);
+    const quoi = h.nombre(11);
     // Un droit perdu sans le savoir : la saisie est refusée ensuite, chez tous. Le dernier état commun fait foi.
     if (quoi < 5) await o.echange();
     else if (quoi < 8) await saisir(o, projet, h.parmi([lui, marie])!, item, h.parmi([LUN, MAR])!, 1 + h.nombre(4), h.parmi([null, `mot-${i}-secret`, undefined])).catch(() => undefined);
     else if (quoi === 8) await fixe(o, projet, marie, h.parmi([null, 200 + i])!).catch(() => undefined);
-    else {
+    else if (quoi === 10) {
+      // Partage arrêté, puis repris ; Ana saisit entre les deux. Ce que les autres n'avaient pas envoyé part avant : leur copie changée ne se suivrait plus.
+      await tour(...tous, ana);
+      await ana.call('team.unshareProject', { projectId: projet });
+      const sue = h.nombre(2) === 0;
+      if (sue) await tour(...tous);
+      for (const j of [LUN, MAR]) if (h.nombre(2) === 0) await saisir(ana, projet, h.parmi([lui, marie])!, item, j, 1 + h.nombre(4), h.parmi([null, `pause-${i}-secret`, undefined]));
+      if (h.nombre(2) === 0) await fixe(ana, projet, marie, h.parmi([null, 600 + i])!);
+      const access = await Promise.all([...droits, [cleo, 'Lecture'] as const].map(async ([o2, nom]) => ({ memberId: (await membre(o2)).id, access: await droit(nom) })));
+      await ana.call('team.shareProject', { projectId: projet, access });
+      // Une copie détachée, changée, resterait à son ordinateur (P7) : chacun la suit de nouveau d'abord.
+      if (sue) await tour(...tous);
+    } else {
       const qui = h.parmi([bo, dan])!;
       const nom = h.parmi(['Tâches', 'Temps', 'Lecture', 'Responsable'])!;
       await acces(projet, qui, nom).then(() => droits.set(qui, nom), () => undefined);
@@ -359,6 +371,6 @@ it.each(process.env.EQUIPE_GRAINE ? [Number(process.env.EQUIPE_GRAINE)] : [1, 2]
     expect(o.s.db.all('SELECT person_id, amount FROM resources_project_rates'), `${o.nom}, ${nom}`).toEqual(nom === 'Responsable' ? ana.s.db.all('SELECT person_id, amount FROM resources_project_rates') : []);
   }
   // Ce qui a été fermé s'ouvre chez Ana, et rien n'attend plus nulle part.
-  for (const o of tous) expect(o.s.db.all('SELECT * FROM team_shown_notes WHERE sealed IS NULL'), o.nom).toEqual([]);
+  for (const o of tous) expect(o.s.db.all('SELECT * FROM team_shown_notes WHERE due = 1'), o.nom).toEqual([]);
   expect(garde(cleo)).not.toContain('-secret');
-});
+}, 60_000 + 1_000 * Number(process.env.EQUIPE_GESTES ?? 40));

@@ -24,9 +24,8 @@ export const sealedMigrations: Migration[] = [
           day TEXT NOT NULL,
           project_id TEXT NOT NULL,
           sealed TEXT NOT NULL,
-          PRIMARY KEY (item_id, person_id, day)
+          PRIMARY KEY (project_id, item_id, person_id, day)
         );
-        CREATE INDEX sealed_notes_project ON sealed_notes (project_id);
         CREATE TABLE sealed_rates (
           project_id TEXT NOT NULL,
           person_id TEXT NOT NULL,
@@ -34,16 +33,20 @@ export const sealedMigrations: Migration[] = [
           PRIMARY KEY (project_id, person_id)
         );
 
-        -- Propres au poste. Valeur fermée d'où vient la note montrée ; NULL : note à comparer à la sienne, dès que le coffre est ouvert.
+        -- Propres au poste. Note montrée ici (shown), et la valeur fermée dont elle vient (sealed ; NULL : aucune). due : à refermer si elle a changé, dès que
+        -- le coffre est ouvert.
         CREATE TABLE team_shown_notes (
           item_id TEXT NOT NULL,
           person_id TEXT NOT NULL,
           day TEXT NOT NULL,
+          project_id TEXT NOT NULL,
           sealed TEXT,
+          shown TEXT,
+          due INTEGER NOT NULL,
           PRIMARY KEY (item_id, person_id, day)
         );
-        INSERT INTO team_shown_notes (item_id, person_id, day)
-          SELECT item_id, person_id, day FROM timesheets_entries WHERE note IS NOT NULL AND project_id IN (SELECT of_project FROM team_scopes WHERE closed_at IS NULL);
+        INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due)
+          SELECT item_id, person_id, day, project_id, 1 FROM timesheets_entries WHERE note IS NOT NULL AND project_id IN (SELECT of_project FROM team_scopes WHERE closed_at IS NULL);
         -- Clés tirées par cet ordinateur : les seules avec lesquelles il ferme. Rien de secret ici.
         CREATE TABLE team_drawn_keys (
           key_id TEXT PRIMARY KEY,
