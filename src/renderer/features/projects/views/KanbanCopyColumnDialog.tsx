@@ -29,6 +29,8 @@ export interface KanbanCopyColumnDialogProps {
   label: string;
   /** Cartes de la colonne, archivées exclues, filtre ignoré. */
   cardCount: number;
+  /** Pourquoi les cartes ne peuvent pas être copiées dans un projet partagé (D-535) ; `null` : elles le peuvent. */
+  cardsNote?: string | null;
   filtering: boolean;
   busy: boolean;
   error?: string | null;
@@ -36,11 +38,11 @@ export interface KanbanCopyColumnDialogProps {
   onClose: () => void;
 }
 
-export function KanbanCopyColumnDialog({ label, cardCount, filtering, busy, error, onConfirm, onClose }: KanbanCopyColumnDialogProps) {
+export function KanbanCopyColumnDialog({ label, cardCount, cardsNote = null, filtering, busy, error, onConfirm, onClose }: KanbanCopyColumnDialogProps) {
   const [name, setName] = useState(() => copyColumnName(label));
   const [withCards, setWithCards] = useState(false);
   const [problem, setProblem] = useState('');
-  const why = copyWithCardsProblem(cardCount, COPY_MAX_CARDS)?.reason ?? null;
+  const why = cardsNote ?? copyWithCardsProblem(cardCount, COPY_MAX_CARDS)?.reason ?? null;
   const submit = () => {
     const check = validateColumnLabel(name);
     if (!check.ok) {

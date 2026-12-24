@@ -1,5 +1,7 @@
 /** Fenêtres ouvertes sur une colonne du tableau Kanban (RCI-10) : « Colonnes », limite, tout archiver ou déplacer, trier, copier, insérer. */
 import { findType, roleDate } from '../../../../core/domain/method-model';
+import { itemRightNote, projectWritable } from '../../../../core/domain/project-writable';
+import type { ProjectContext } from '../../types';
 import type { ArrangeAction } from '../../../../core/domain/board-arrange';
 import type { columnGestures } from './kanban-column-gestures';
 import type { BoardScope, DoneColumn } from './kanban-scope';
@@ -15,6 +17,7 @@ import type { SortState } from './use-sort-state';
 import { shownPlacements } from './use-status-follow';
 
 export interface KanbanColumnDialogsProps {
+  project: ProjectContext['project'];
   scope: BoardScope;
   open: BoardWindows;
   show: ShowWindow;
@@ -30,7 +33,7 @@ export interface KanbanColumnDialogsProps {
   doneIn: (col: DoneColumn) => number;
 }
 
-export function KanbanColumnDialogs({ scope, open, show, work, sort, gestures, arrangeColumns, moveByKey, arrangeable, filtering, countedIn, doneIn }: KanbanColumnDialogsProps) {
+export function KanbanColumnDialogs({ project, scope, open, show, work, sort, gestures, arrangeColumns, moveByKey, arrangeable, filtering, countedIn, doneIn }: KanbanColumnDialogsProps) {
   const { projectId, view, def, board, visibleBoard, items, statusLayout, intakeKey, archive, columns } = scope;
   // Une colonne retirée par ailleurs referme la fenêtre ouverte sur elle.
   const at = (key: string | null | undefined): DoneColumn | undefined => (key === null || key === undefined ? undefined : columns.find((c) => c.key === key));
@@ -52,7 +55,7 @@ export function KanbanColumnDialogs({ scope, open, show, work, sort, gestures, a
           onMove={(id, delta) => moveByKey(id, delta, { focus: false })}
           items={items}
           intakeId={intakeKey}
-          {...(archive.canWrite ? { onArchive: archive.archiveColumn } : {})}
+          {...(archive.ready && !archive.failed && projectWritable(project, 'pilotage', 'delete') ? { onArchive: archive.archiveColumn } : {})}
           onClose={() => show({ panel: false })}
         />
       )}
@@ -98,6 +101,7 @@ export function KanbanColumnDialogs({ scope, open, show, work, sort, gestures, a
         <KanbanCopyColumnDialog
           label={copied.label}
           cardCount={copied.cards.length}
+          cardsNote={copied.cards.map((i) => itemRightNote(project, def, i.typeKey)).find((n) => n !== null) ?? null}
           filtering={filtering}
           busy={work.copying}
           error={work.copyError}
