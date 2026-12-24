@@ -164,6 +164,19 @@ cours. L’autre porte la mention **à part**, et la page du document propose :
 - **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe. Ce choix attend que les
   fichiers des deux versions soient arrivés sur votre ordinateur.
 
+## Supprimer un projet partagé
+
+Supprimer un projet partagé le retire **chez tout le monde**, comme toute autre modification. Seul un responsable du projet peut le faire. La
+fenêtre nomme les personnes concernées avant votre accord :
+
+- **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
+- **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
+
+**Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
+ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
+
+Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
+
 ## Quitter ou retirer
 
 Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
