@@ -312,13 +312,17 @@ export class TeamFiles {
     return this.sayUnreadable(transport, signal, local, scope, file, (scope.current ?? places[0]!).key);
   }
 
-  /** Deux lignes du même contenu, en clair à la place d'une seule : le magasin le donne aux deux. */
+  /**
+   * Deux lignes du même contenu, en clair à la place d'une seule : le magasin le donne aux deux. De même un fichier du « Dossier des documents »
+   * commun : le nom qu'il y porte suit le numéro de sa version, qui peut changer dès que l'équipe en écrit d'autres.
+   */
   private async share(signal: AbortSignal, local: InBase, scope: Followed, file: Wanted): Promise<void> {
-    if (file.clear.length < 2 || this.contents().holds(file.sha256)) return;
+    const seen = this.clear.get(sizedKey(file));
+    const common = documentsFolderOf(this.s.db);
+    if (seen === undefined || this.contents().holds(file.sha256) || (file.clear.length < 2 && !(common !== null && relationOf(seen, common) === 'inside'))) return;
     const target = join(this.contents().privateDir(), `equipe-${file.sha256}`);
     try {
-      const path = this.clear.get(sizedKey(file));
-      if (!path || (await this.bring(path, target, file.size, signal)) !== 'copied' || (await digestOf(target, signal)) !== file.sha256) return;
+      if ((await this.bring(seen, target, file.size, signal)) !== 'copied' || (await digestOf(target, signal)) !== file.sha256) return;
       const taken = await this.contents().take(target, { stopped: () => this.s.isClosed });
       await local(() => citeTaken(this.s, taken, () => this.s.tx(() => this.arrived(scope, file))));
     } finally {

@@ -15,7 +15,7 @@ import type { Db } from '../db/sqlite';
 import { isUnproven, type Citer } from './awaited-contents';
 import { keptContentsOf } from './kept-contents';
 import { projectFoldersOf } from './project-folders';
-import { hasTeam, teamOfProject } from './shared-projects';
+import { hasTeam, wasShared } from './shared-projects';
 import { STORED_CONTENTS_TABLE } from './stored-contents';
 
 /** Usages de la table des contenus tenus par les documents. */
@@ -47,8 +47,8 @@ export const originalRel = (documentId: string, versionId: string, fileName: str
 export const storesDocuments = (db: Db, projectId: string | null, commonFolder: string | null): boolean =>
   keptContentsOf(db) !== null && (commonFolder === null || skipsCommonFolder(db, projectId));
 
-/** Projet qui a son dossier (D-485) ou partagé avec l'équipe (D-538), modèle d'une équipe : jamais en clair dans le dossier commun. */
-const skipsCommonFolder = (db: Db, projectId: string | null): boolean => (projectId === null ? hasTeam(db) : projectFoldersOf(db)?.hasFolder(projectId) === true || teamOfProject(db, projectId) !== null);
+/** Projet qui a son dossier (D-485), ou partagé un jour avec l'équipe (D-538), modèle d'une équipe : jamais écrit en clair dans le dossier commun. */
+const skipsCommonFolder = (db: Db, projectId: string | null): boolean => (projectId === null ? hasTeam(db) : projectFoldersOf(db)?.hasFolder(projectId) === true || wasShared(db, projectId));
 
 /** `rel` (`files/documents/<document>/…` ou `files/documents/modeles/<modèle>/…`) reste dans le magasin, même avec un dossier commun. */
 export function staysInStore(db: Db, rel: string): boolean {

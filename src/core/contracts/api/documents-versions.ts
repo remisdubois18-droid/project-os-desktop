@@ -134,6 +134,8 @@ export interface DocumentSummary {
   templateId: string | null;
   templateName: string | null;
   currentVersion: number | null;
+  /** Son identifiant : dans une équipe, son numéro peut changer (D-538). */
+  currentVersionId?: string;
   archived: boolean;
   workingCopy: WorkingCopyStatus;
   /**

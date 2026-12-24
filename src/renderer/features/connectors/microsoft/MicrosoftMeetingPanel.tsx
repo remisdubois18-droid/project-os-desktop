@@ -162,6 +162,7 @@ function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
   const version = picked === null ? latest : picked === 0 ? null : picked;
+  const chosen = versions.find((v) => v.version === version);
   // Phrase type de BAO-9 (relance D-264/D-265, R-1 ; Q6 : la même que la messagerie du projet), modifiable ; sans pièce
   // jointe (« Ne rien joindre »), la variante qui n'en parle pas. Le texte la suit tant que la personne n'y a pas touché.
   // R-2 (Q6) : la même phrase réglée (projet, sinon espace) que la messagerie du projet, lue sans trace.
@@ -178,7 +179,7 @@ function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account
     to: recipientsOf(to),
     subject: subject.trim(),
     body,
-    ...(version !== null ? { minutes: { version, format } } : {}),
+    ...(version !== null ? { minutes: { version, ...(chosen ? { minutesId: chosen.id } : {}), format } } : {}),
   };
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
