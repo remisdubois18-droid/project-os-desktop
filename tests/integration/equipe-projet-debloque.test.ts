@@ -1,8 +1,10 @@
 /** D-548 : un administrateur règle les accès d'un projet de l'équipe que son ordinateur n'a jamais reçu. Vraie équipe, vrai dossier partagé. */
 import { readdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { sharedReach } from '../../src/core/team/reach';
 import { teamHere } from '../../src/backend/modules/team/rights/port';
+import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { admet, ana, dossier, equipeAssemblee, membre, ordinateur, parFichier, passage, profil, projetPartage, renomme, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
@@ -144,12 +146,17 @@ describe('un administrateur sans accès au projet', () => {
         // Donner un droit, ou fermer l'accès, n'écarte rien de ce qui est déjà fait.
         await cleo.call('team.setAccess', { projectId: projet, memberId: (await membre(ana)).id, access: lecture });
         await cleo.call('team.setAccess', { ...enLecture, access: { kind: 'none' } });
+        // Fermer puis rendre moins serait une baisse déguisée.
+        await expect(cleo.call('team.setAccess', enLecture)).rejects.toMatchObject(PAS_LU);
+        // Un responsable ne se retire pas non plus sans avoir tout lu.
+        await expect(cleo.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'none' } })).rejects.toMatchObject(PAS_LU);
         arrivent();
         await tour(cleo, bo, dan, ana, cleo, bo, ana, dan);
         for (const o of [bo, dan, ana]) expect(await o.fiches(projet), o.nom).toEqual(['De Dan', 'Écrite avant']);
         expect(acces(await bo.call('team.project', { projectId: projet }), enLecture.memberId)).toBe('none');
         // Ce que l'accès fermé ne disait pas encore est complété : aucun trou ne reste.
         for (const o of [ana, bo, cleo]) expect(teamHere(o.s)!.state.openCuts(), o.nom).toEqual([]);
+        await cleo.call('team.setAccess', enLecture);
       }, 90_000);
     }
   });
@@ -170,6 +177,18 @@ describe('un administrateur sans accès au projet', () => {
     expect(etats(ana).length).toBeGreaterThan(0);
     for (const o of [bo, cleo]) expect(etats(o), o.nom).toEqual(etats(ana));
     for (const o of [ana, bo, cleo]) expect(await o.fiches(projet), o.nom).toEqual(['De Bo', 'Écrire le cahier des charges']);
+  }, 90_000);
+
+  it('ce que les autres ont reçu ne se lit pas : ce qui attend ici part quand même', async () => {
+    const { bo, projet } = await projetDeBo();
+    const elle = (await membre(ana)).id;
+    await ana.call('team.setAccess', { projectId: projet, memberId: elle, access: { kind: 'owner' } });
+    const panne = vi.spyOn(FolderTransport.prototype, 'signs').mockRejectedValue(new Error('panne'));
+    await passage(ana);
+    expect(panne).toHaveBeenCalled();
+    panne.mockRestore();
+    await passage(bo);
+    expect(acces(await bo.call('team.project', { projectId: projet }), elle)).toBe('owner');
   }, 90_000);
 
   it('le profil d’un projet effacé pour de bon se supprime', async () => {
@@ -225,6 +244,8 @@ describe('un administrateur sans accès au projet', () => {
     const { bo, projet, fiche } = await projetDeBo();
     await parFichier(bo, ana, projet);
     expect((await ana.equipe()).projects).toMatchObject([{ id: projet, name: 'Projet de Bo', here: true, notice: 'copy', ownerNames: ['Bo'] }]);
+    // La supprimer ne touche que cet ordinateur : la fenêtre n'annonce personne d'autre.
+    expect(sharedReach(await ana.call('team.project', { projectId: projet }), await ana.call('team.overview'))).toBeNull();
     await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(ana)).id, access: { kind: 'owner' } });
     await bo.call('items.create', { projectId: projet, typeKey: 'action', title: 'De Bo, ensuite' });
     await renomme(ana, fiche, 'Changée à part');

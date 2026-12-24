@@ -680,7 +680,14 @@ export class TeamBook implements TeamLedger, TeamLog {
       return state ? scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) !== null && !this.chain.isLooked(scope)) : [];
     });
     if (fresh.length === 0) return [];
-    const signs = await transport.signs(signal);
+    let signs;
+    try {
+      signs = await transport.signs(signal);
+    } catch {
+      signal.throwIfAborted();
+      // Ce que les autres ont reçu ne se lit pas : ces portées attendent, et le reste du passage continue.
+      return local(() => fresh.map((scope) => `${scope} ${this.deviceId()}`));
+    }
     return local(() => {
       const present = new Set(this.membership.state()?.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
       const said = signs.filter((sign) => present.has(sign.deviceId));
