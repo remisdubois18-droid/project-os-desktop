@@ -91,6 +91,7 @@ const WAITING: Problem = {
   kind: 'other',
   message: 'Des changements reçus attendent depuis un moment un envoi qui n’arrive pas. Si cela dure, prévenez un administrateur de l’équipe.',
 };
+const OUTDATED: Problem = { kind: 'other', message: 'Des envois de l’équipe viennent d’une version plus récente de Project OS. Mettez Project OS à jour sur cet ordinateur. Si cela continue, prévenez un administrateur de l’équipe.' };
 const LOST: Problem = {
   kind: 'damaged',
   message: 'Ce que cet ordinateur envoie disparaît de l’endroit où l’équipe échange. Demandez à la personne qui le gère de vérifier qui peut y écrire.',
@@ -194,11 +195,13 @@ export class TeamExchange {
   /** Dernier passage connu : rien n'est demandé au réseau. */
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
+    const { toSend, waiting } = this.who.ledger.counts();
     return {
       place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
       lastOkAt: this.lastOkAt,
-      ...this.who.ledger.counts(),
+      toSend,
+      waiting,
       problem: this.problem,
     };
   }
@@ -370,10 +373,11 @@ export class TeamExchange {
   /** Tout s'est échangé, et pourtant rien n'avance : le dire, sans arrêter les échanges. */
   private stalled({ ledger }: ExchangeIdentity, { lost, missing }: PassEnd): Problem | null {
     const now = Date.now();
+    const { waiting, outdated } = ledger.counts();
     this.losses = [...this.losses, ...(lost ? [now] : [])].filter((at) => now - at < EXCHANGE_TIMES.lostMs).slice(-LOST_LIMIT);
-    this.waited = ledger.counts().waiting === 0 && !missing ? { passes: 0, since: 0 } : { passes: this.waited.passes + 1, since: this.waited.since || now };
+    this.waited = waiting === 0 && !missing ? { passes: 0, since: 0 } : { passes: this.waited.passes + 1, since: this.waited.since || now };
     if (this.losses.length >= LOST_LIMIT && (lost || now - this.losses.at(-1)! < EXCHANGE_TIMES.lostSaidMs)) return LOST;
-    return this.waited.passes >= STALLED_PASSES && now - this.waited.since >= EXCHANGE_TIMES.stalledMs ? WAITING : null;
+    return this.waited.passes >= STALLED_PASSES && now - this.waited.since >= EXCHANGE_TIMES.stalledMs ? (outdated ? OUTDATED : WAITING) : null;
   }
 
   /** Panne : de plus en plus tard. Lecture ou portée restée en suspens : de même, mais plus tôt. Sinon, un passage de temps en temps, quoi qu'il arrive. */
