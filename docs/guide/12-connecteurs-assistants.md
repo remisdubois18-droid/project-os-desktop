@@ -9,10 +9,13 @@ Project Server, Notion, ClickUp et monday n’ont pas de connexion directe : pas
 
 **Aucune IA n’est nécessaire** : les assistants sont facultatifs et désactivés par défaut.
 
+**Projet supprimé** : ses connexions, agendas, canaux et messageries ne sont plus listés et n’envoient plus rien. Ils reviennent si
+vous restaurez le projet.
+
 ## Synchroniser un projet avec un tableur
 
-1. Section **Connecteurs**, **Nouvelle connexion** : la page demande d’abord ce que vous reliez (un fichier ou un outil,
-   un compte de messagerie, un compte Microsoft 365) ; gardez « Un fichier ou un outil ». Choisissez le **Projet** et donnez
+1. Section **Connecteurs**, **Nouvelle connexion** : la page demande d’abord ce que vous reliez (un fichier, un outil,
+   un compte, un dossier, un canal) ; gardez « Un fichier (tableur ou agenda) ». Choisissez le **Projet** et donnez
    un **Nom de la connexion**.
 2. **Nouveau fichier…** (ou **Fichier existant…**) : fichier d’échange CSV ou Excel `.xlsx`. Pour un classeur, choisissez
    la **Feuille synchronisée**.
@@ -32,6 +35,9 @@ Lors des synchronisations suivantes, l’analyse présente :
   celle du projet) ;
 - les valeurs inconnues (par exemple un statut que la méthode ne connaît pas), avec une correspondance à choisir ;
 - les lignes nouvelles ou disparues.
+
+Le fichier ou l’outil a changé pendant que vous choisissiez ? Cliquez de nouveau sur **Synchroniser** ou sur **Relancer
+l’analyse**. Vos choix restent pour les lignes inchangées ; l’écran compte ceux qui sont à refaire.
 
 ![Analyse avec conflit](images/j02-analyse-conflit.webp)
 
@@ -84,12 +90,12 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 ## Redmine (auto-hébergé)
 
-**Redmine** est le premier outil lu par connexion directe (« Depuis un outil ») : les demandes de votre
+**Redmine** est le premier outil lu par connexion directe (« Un outil ») : les demandes de votre
 instance (`/issues.json`) deviennent des objets du projet ; la lecture n’écrit rien dans Redmine (pour renvoyer vos changements : dernière section de ce chapitre). Comme pour tous les outils de ce chapitre, vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté Redmine** : l’administrateur de l’instance active « Activer l’API REST » (Administration, Configuration,
    API) ; vous relevez votre **clé d’API** (Mon compte, Clé d’accès API).
-2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
+2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l’**adresse de votre
    Redmine** (par exemple `https://redmine.mon-organisation.fr`, sans `/issues.json`), authentification **Jeton**. Filtres
    facultatifs : projet Redmine (identifiant) et statuts (`*` tous — valeur de départ, `o` ouverts, `c` fermés).
 3. Après la création, saisissez la **clé d’API** dans « Jeton » puis « Enregistrer dans le coffre » : elle reste dans le coffre
@@ -100,7 +106,7 @@ instance (`/issues.json`) deviennent des objets du projet ; la lecture n’écri
 
 Un refus
 (clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
-de l’API sur l’instance. Si l’analyse d’une connexion « Depuis un outil » est refusée parce que sa **clé de comparaison** manque
+de l’API sur l’instance. Si l’analyse d’une connexion à un outil est refusée parce que sa **clé de comparaison** manque
 ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), vous pouvez choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
 modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
 
@@ -114,7 +120,7 @@ jamais renvoyé à GLPI. Vérifiez la compatibilité avec votre GLPI par **Teste
    d’application** pour ce client, demandez-le.
 2. **Votre clé** : dans GLPI, Mes préférences, onglet « Clés d’accès distant », « Jeton d’API » (Régénérer, puis copier). Elle
    donne **les droits de votre compte GLPI** : gardez-la comme un mot de passe.
-3. **Connecteurs, Nouvelle connexion**, « Depuis un outil », connecteur **GLPI : tickets d’un projet** : numéro du projet GLPI
+3. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **GLPI : tickets d’un projet** : numéro du projet GLPI
    (l’« ID » de sa fiche), adresse de GLPI telle qu’elle s’ouvre dans le navigateur (par exemple
    `https://glpi.mon-organisation.fr`), authentification **Clé d’accès personnelle**.
 4. Après la création, saisissez la clé et, s’il en faut un, le jeton d’application, puis « Enregistrer dans le coffre » : ils
@@ -139,9 +145,9 @@ Vous vous connectez sur la page de GLPI, avec votre compte habituel. Vous n’av
 1. **À demander à l’administrateur de GLPI** : un client OAuth (Configuration, Clients OAuth) avec le droit « api » et l’adresse
    de retour `http://127.0.0.1/project-os`. Il vous donne l’identifiant et le secret du client. L’API de GLPI doit être en
    version 2.3 ou plus.
-2. **Connecteurs, Nouvelle connexion**, « Depuis un outil », connecteur **GLPI 11 : tickets d’un projet, par sa page de
+2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **GLPI 11 : tickets d’un projet, par sa page de
    connexion** : numéro du projet, adresse de GLPI en **https**, identifiant du client.
-3. Dans « Accès et politique », enregistrez le secret du client, puis **Se connecter à l’outil**. Votre navigateur s’ouvre sur
+3. Dans « Accès à l’outil », enregistrez le secret du client, puis **Se connecter à l’outil**. Votre navigateur s’ouvre sur
    GLPI. Revenez ensuite dans Project OS, puis **Tester la connexion**.
 
 La connexion se renouvelle seule. Si GLPI y met fin, Project OS vous demande de vous reconnecter. « Se déconnecter » efface les
@@ -152,12 +158,12 @@ avec un vrai GLPI 11 reste à faire.
 
 ## GitLab (auto-hébergé)
 
-**GitLab** (installé chez vous, ou en ligne avec l’adresse `https://gitlab.com`) se lit par connexion directe (« Depuis un outil ») : les
+**GitLab** (installé chez vous, ou en ligne avec l’adresse `https://gitlab.com`) se lit par connexion directe (« Un outil ») : les
 tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; la lecture n’écrit rien dans
 GitLab (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
 
 1. **Prérequis côté GitLab** : créez un jeton d’accès (personnel, de projet ou de groupe) avec la portée **`read_api`**.
-2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
+2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l’**adresse de votre
    GitLab** (par exemple `https://gitlab.mon-organisation.fr`, sans `/api/v4`), authentification **Jeton**, puis le **projet** : son
    numéro ou son chemin complet (`groupe/projet`). Filtre facultatif : états (`all` tous — valeur de départ, `opened`, `closed`).
 3. Après la création, saisissez le **jeton** dans « Jeton » puis « Enregistrer dans le coffre » : il reste dans le coffre du poste (il
@@ -170,13 +176,13 @@ Un refus (jeton inconnu ou accès au projet interdit) est rendu comme « accès 
 
 ## OpenProject (auto-hébergé)
 
-**OpenProject** se lit comme Redmine par connexion directe (« Depuis un outil ») : les **lots de travaux**
+**OpenProject** se lit comme Redmine par connexion directe (« Un outil ») : les **lots de travaux**
 de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; la lecture n’écrit rien dans OpenProject (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté OpenProject** : l’administrateur autorise l’authentification **Basic** de l’API ; vous créez votre **clé
    d’API** (Mon compte, Jetons d’accès).
-2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
+2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l’**adresse de votre
    OpenProject** (par exemple `https://openproject.mon-organisation.fr`, sans `/api/v3`), authentification **Identifiant et
    mot de passe d’application**, identifiant : le mot **`apikey`**, tel quel.
 3. Après la création, saisissez votre **clé d’API** dans « Jeton d’accès ou clé d’API » (fiche « Accès à l’outil ») puis « Enregistrer dans le coffre » : elle reste
@@ -193,7 +199,7 @@ Basic de l’API et vos droits de voir les lots de travaux. Le secret se saisit 
 
 ## Azure DevOps Server (sur site)
 
-**Azure DevOps Server** se lit comme Redmine par connexion directe (« Depuis un outil ») : les **éléments de
+**Azure DevOps Server** se lit comme Redmine par connexion directe (« Un outil ») : les **éléments de
 travail** d'un projet de votre collection deviennent des objets du projet ; la lecture n’écrit rien dans Azure DevOps (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre serveur par **Tester la connexion** : ce que le serveur ne documente pas peut varier
 d'une version à l'autre.
@@ -201,7 +207,7 @@ d'une version à l'autre.
 1. **Prérequis côté Azure DevOps** : vous créez un **jeton d'accès personnel** (Paramètres utilisateur, Jetons d'accès personnels)
    qui permet de lire les éléments de travail ; le droit de lire le flux de rapport des éléments de travail est propre au
    serveur : si la lecture est refusée, demandez ce droit à l'administrateur.
-2. **Connecteurs, Nouvelle connexion**, genre « Tableur d'échange », emplacement **Depuis un outil** : saisissez l'**adresse de
+2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) » : saisissez l'**adresse de
    votre collection** (par exemple `https://devops.mon-organisation.fr/tfs/MaCollection`, sans le projet ni `/_apis`),
    authentification **Identifiant et mot de passe d'application**, identifiant : **un mot quelconque non vide** (par exemple
    `pat` ; le moteur l'exige, le jeton seul compte), puis le **nom exact du projet**.
@@ -225,7 +231,7 @@ est celle de l’organisation, sans le projet. Le jeton d’accès personnel et 
 
 ## Asana et Todoist
 
-« Depuis un outil » lit les tâches d’**un projet**. Rien n’est écrit dans l’outil.
+« Nouvelle connexion », « Un outil (GLPI, Jira…) » lit les tâches d’**un projet**. Rien n’est écrit dans l’outil.
 
 | Outil | Projet à saisir | Jeton | À savoir |
 |---|---|---|---|
@@ -244,12 +250,12 @@ Rien n’est renvoyé à Jira Data Center. **État** : testé sur serveur simul�
 
 ### Jira Cloud
 
-**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil ») : les tickets d’**un
+**Jira Cloud** se lit comme Redmine par connexion directe (« Un outil ») : les tickets d’**un
 projet** de votre site deviennent des objets du projet ; la lecture n’écrit rien dans Jira (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre site par **Tester la connexion**.
 
 1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
    votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
-2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil**, connecteur **Jira Cloud :
+2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **Jira Cloud :
    tickets d’un projet** : adresse de votre site (par exemple `https://mon-organisation.atlassian.net`, sans `/rest/api/3`),
    authentification **Identifiant et mot de passe d’application** (la seule offerte ; toute autre est refusée), identifiant :
    **l’adresse électronique de votre compte Atlassian**.
@@ -292,7 +298,7 @@ Un ticket est retrouvé par son numéro interne : il reste le même ticket s’i
 
 ### Trello
 
-**Trello** se lit par connexion directe (« Depuis un outil »). La lecture n’écrit rien dans Trello (pour renvoyer vos changements : dernière section de ce chapitre).
+**Trello** se lit par connexion directe (« Un outil »). La lecture n’écrit rien dans Trello (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre compte par **Tester la connexion**.
 
 Trois connecteurs, un par ressource :
@@ -306,7 +312,7 @@ Trois connecteurs, un par ressource :
 1. **Prérequis côté Trello** : Trello attend **deux secrets** : une **clé d’API** (celle d’un « Power-Up » de votre espace de
    travail Trello, page d’administration des Power-Ups) et un **jeton** créé depuis cette même page pour votre compte. Le
    jeton voit ce que votre compte voit ; un jeton en lecture suffit.
-2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil**, connecteur **Trello : cartes
+2. **Connecteurs, Nouvelle connexion**, « Un outil (GLPI, Jira…) », connecteur **Trello : cartes
    d’un tableau** : adresse `https://api.trello.com` (sans `/1`), authentification **Clé d’API et jeton** (la seule offerte ;
    aucun identifiant n’est demandé).
 3. **Tableau Trello** : l’identifiant qui figure dans l’adresse du tableau (`https://trello.com/b/IDENTIFIANT/nom-du-tableau`),
@@ -326,7 +332,7 @@ Limites connues :
 
 - **Liste d’une carte** : une carte ne porte que l’**identifiant** de sa liste, pas son nom. Pour suivre l’état, reliez la colonne
   « Liste (identifiant) » au statut et associez chaque identifiant à un état du projet dans l’analyse. Le connecteur « Trello :
-  listes d’un tableau » lit le nom et l’identifiant de chaque liste. Les noms de liste ne sont donc pas lisibles directement sur une carte.
+  listes d’un tableau » lit le nom et l’identifiant de chaque liste : l’analyse les montre côte à côte, avec **Copier**. Les noms de liste ne sont donc pas lisibles directement sur une carte.
 - **Tableau très fourni** : la lecture tient en **une seule réponse** de Trello, sans pagination. Le plafond de Trello
   est de **1 000** cartes, listes ou tableaux par réponse. Une réponse qui atteint
   ce plafond (cartes archivées comprises, si Trello les rend) est **refusée** : « La source a rendu le plafond de 1 000
@@ -475,8 +481,9 @@ l’historique ni un message d’erreur. Sans coffre utilisable, la connexion es
 **Reconnexion nécessaire** (jeton refusé ou expiré, coffre en échec), plus rien n’est lu ni envoyé tant que vous ne vous
 êtes pas reconnecté. **Déconnecter** efface les jetons de ce poste ; pour retirer aussi l’autorisation donnée à
 l’application du côté de Microsoft, adressez-vous au service informatique ou à la page de votre compte Microsoft
-(Microsoft ne propose pas de retrait jeton par jeton). **Retirer le compte** l’enlève de la liste et efface ses jetons ;
-les traces d’envoi sont conservées.
+(Microsoft ne propose pas de retrait jeton par jeton). **Retirer le compte…** nomme d’abord les agendas
+qui s’en servent et vont s’arrêter. Après votre accord, il l’enlève de la liste et efface ses jetons ; les traces d’envoi sont
+conservées.
 
 ### Proposer des réunions de son agenda à un projet
 
@@ -915,7 +922,7 @@ service :
 « Chercher les agendas » montre ceux qui vous sont ouverts. Choisissez-en un, ce qui est échangé (réunions, échéances,
 jalons) et la période lue. Sans autre choix, elle va de 7 jours avant à 90 jours après aujourd’hui.
 
-**Comparer.** La ligne du haut dit ce qui est prêt et ce qui attend votre choix.
+**Comparer.** Cliquez de nouveau sur « Comparer » pour refaire la comparaison : les choix des lignes inchangées restent. La ligne du haut dit ce qui est prêt et ce qui attend votre choix.
 
 | Ce qui s’est passé | Ce que Project OS propose |
 |---|---|
@@ -930,6 +937,10 @@ jalons) et la période lue. Sans autre choix, elle va de 7 jours avant à 90 jou
 Cochez « J’ai lu ces changements et je les accepte », puis « Appliquer ». Le résultat est dit événement par événement. Si
 l’un échoue, les autres sont quand même faits. Si l’agenda n’a pas répondu, comparez de nouveau : Project OS retrouve
 l’événement, sans créer de doublon.
+
+**Changer de compte.** Dans les réglages d’un agenda Outlook ou Google, choisissez un autre de vos comptes du même service. Project
+OS vérifie que ce compte voit le même agenda ; sinon, rien ne change. Les liens déjà faits sont gardés. Un agenda dont le compte
+a été retiré affiche « Compte retiré » : choisissez-lui un autre compte.
 
 **À savoir.**
 
@@ -976,8 +987,9 @@ L’historique du projet garde le nom du fichier et du dossier.
 **Reprendre un fichier.** Cliquez sur **Reprendre sur ce poste** et choisissez où l’enregistrer. Un document Google se reprend en
 Word, Excel, PowerPoint ou PDF. Windows traite ce fichier comme venu d’Internet : Word l’ouvre en mode protégé.
 
-**Se déconnecter.** **Déconnecter** efface l’accès de ce poste et demande à Google de l’annuler. **Retirer** enlève aussi la
-connexion. Rien n’est supprimé dans Drive ni sur le serveur.
+**Se déconnecter.** **Déconnecter** efface l’accès de ce poste et demande à Google de l’annuler. **Retirer le compte…** enlève aussi
+la connexion, après avoir nommé ce qui s’en sert. Google annule l’accès de l’application pour toute l’adresse : une messagerie ou
+un autre compte de cette adresse peut être à reconnecter. Rien n’est supprimé dans Drive ni sur le serveur.
 
 **Limites.**
 

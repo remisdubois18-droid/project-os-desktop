@@ -707,6 +707,8 @@ export interface ConnectorSyncRow {
   itemId: string | null;
   ref: string | null;
   title: string;
+  /** Identifiant de l'élément dans l'outil, pour une source lue afin de le retrouver (`LOOKUP_DESCRIPTORS`) ; absent sinon. */
+  remoteId?: string;
   status: ConnectorRowStatus;
   changes: ConnectorFieldChange[];
   /** Statut visé dans Project OS et étapes du workflow parcourues. */

@@ -298,7 +298,7 @@ describe('Microsoft 365 : jetons renouvelés', () => {
     expect(notices).toEqual([]);
     const journal = () => app.requireSession().db.all('SELECT * FROM events');
     const before = journal();
-    const notice = { entityKind: 'm365_account', entityId: a.id, projectId: null, action: 'reconnect' };
+    const notice = { entityKind: 'm365_account', entityId: a.id, projectId: null, action: 'updated' };
     // Coffre en échec après la rotation : le compte ne tient plus qu'en mémoire, l'écran doit le dire.
     vault.failSet = true;
     sim.validAccess.clear();

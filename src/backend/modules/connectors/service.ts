@@ -38,6 +38,7 @@ import { buildIcs, buildSheetFile, policyVerdict, serverNotice, sheetText, count
 import { toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { SOURCE_CELL_MAX } from '../../../core/connectors/descriptor';
+import { LOOKUP_DESCRIPTORS } from '../../../core/connectors/descriptors/index';
 import { findType } from '../../../core/domain/method-model';
 import { formatCount } from '../../../core/imports/csv';
 import { checksumOf } from '../../util/hash';
@@ -243,6 +244,7 @@ export class ConnectorService extends ConnectorSettings {
         }
       }
       const remoteSource = isSrc ? this.remoteOf(conn)?.source : undefined;
+      const lookup = !!remoteSource && LOOKUP_DESCRIPTORS.has(remoteSource.descriptor);
       result = {
         conn,
         project,
@@ -293,7 +295,10 @@ export class ConnectorService extends ConnectorSettings {
             dataRows: agenda?.table.rows.length ?? file?.table.rows.length ?? 0,
             changedOutside: !!(lastApplied?.file_after && (agenda || file) && lastApplied.file_after !== (agenda?.sha256 ?? file?.sha256)),
           },
-          rows: rows.map(publicRow),
+          rows: rows.map((r) => {
+            const remoteId = lookup && r.fileIndex !== null ? reading?.table.rows[r.fileIndex]?.cells[0] : undefined;
+            return { ...publicRow(r), ...(remoteId ? { remoteId } : {}) };
+          }),
           valueChoices: plan.valueChoices,
           counts: allProblems.length ? EMPTY_COUNTS : counts,
           decisionsTaken: allProblems.length ? 0 : decisionsTaken,

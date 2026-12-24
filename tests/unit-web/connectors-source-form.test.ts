@@ -1,5 +1,5 @@
 /**
- * Choix « Depuis un outil », requête de création d'une source et sous-formulaire REST (fiche `connecteurs-familles` §3.2,
+ * Choix d'un outil, requête de création d'une source et sous-formulaire REST (fiche `connecteurs-familles` §3.2,
  * CF1a, point 11), essai R-11 : fonctions pures (`source-choice.ts`) et vue rendue en statique (`renderToStaticMarkup`),
  * sans document simulé. La liste des descripteurs fournis de la version (vide en CF1a) est remplacée par un descripteur
  * d'essai (`vi.mock` de `descriptors/index.ts`) : sans lui, `RestSourceForm` ne pourrait rien rendre et le défaut
@@ -166,9 +166,9 @@ describe('CONN-S2d : valeur initiale, transport coché, aide de l’adresse', ()
     expect(again).toEqual([]);
   });
 
-  it('(b) un seul bouton de transport coché à la fois : « Depuis un outil » décoche WebDAV', () => {
-    const webdav = connectionFormSource.split('\n').find((l: string) => l.includes('Sur un serveur WebDAV (dont Nextcloud)'))!;
-    expect(webdav).toMatch(/checked=\{transport === 'webdav' && !isSource && /);
+  it('(b) le choix d’un outil et l’emplacement d’un fichier ne sont jamais ensemble à l’écran (essai rendu : `connectors-outil-ecrans.test.ts`)', () => {
+    const place = connectionFormSource.slice(0, connectionFormSource.indexOf('<legend>Emplacement du fichier</legend>'));
+    expect(place.slice(place.lastIndexOf('{!existing'))).toMatch(/^\{!existing && !tool && \(/);
   });
 
   it('(c) l’aide de l’adresse d’une source vient du descripteur, rien s’il n’en a pas', () => {
