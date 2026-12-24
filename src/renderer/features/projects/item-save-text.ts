@@ -4,6 +4,7 @@
  */
 import type { FieldValue, Item } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
+import type { ItemNames } from '../../../core/domain/fields';
 import type { ApiError } from '../../api/client';
 import type { AutosaveSnapshot } from './item-autosave';
 import { issuePlace } from './item-issues';
@@ -92,10 +93,11 @@ export function lostNotice(
   lost: readonly { key: ItemKey; label: string; value: FieldValue }[],
   error: ApiError | null,
   phaseLabel: (key: string | null) => string,
+  names?: ItemNames,
 ): { title: string; lines: string[] } {
   if (error?.code === 'WORKSPACE_NOT_OPEN') return { title: 'Une saisie n’a pas été enregistrée : l’Espace de travail s’est fermé avant.', lines: [] };
   return {
     title: `« ${item.title} » : une saisie n’a pas été enregistrée (${item.ref})`,
-    lines: [...lost.map((l) => `${l.label} : ${shownValue(type, l.key, l.value, phaseLabel)}`), ...(error ? [error.message] : [])],
+    lines: [...lost.map((l) => `${l.label} : ${shownValue(type, l.key, l.value, phaseLabel, names)}`), ...(error ? [error.message] : [])],
   };
 }

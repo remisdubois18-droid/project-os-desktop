@@ -9,7 +9,7 @@ import { AGENDA_OUTCOME_LABELS, AGENDA_PURPOSE_LABELS } from '../../../core/meet
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, type ItemNames } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
@@ -111,7 +111,10 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
   return 'Autre information';
 }
 
-export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null): string {
+/** L'événement change un « lien vers un élément » : il faut les éléments du projet pour dire lesquels. */
+export const changesLink = (ev: AuditEvent, method: JournalMethod | null): boolean => ev.changes.some((c) => c.field.startsWith('fields.') && fieldDef(ev, c.field.slice(7), method)?.type === 'reference');
+
+export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null, names?: ItemNames): string {
   if (v === null || v === undefined || v === '') return '(vide)';
   if (field === 'status') return PROJECT_STATUS_LABELS[String(v)] ?? String(v);
   if (field === 'retention.mode') return RETENTION_MODES[String(v)] ?? String(v);
@@ -126,7 +129,7 @@ export function changeValue(ev: AuditEvent, field: string, v: unknown, method: J
   if (planned) return (planned[1] === 'purpose' ? AGENDA_PURPOSE_LABELS[v as AgendaPurpose] : AGENDA_OUTCOME_LABELS[v as AgendaOutcome]) ?? String(v);
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (field.startsWith('fields.')) {
-    const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue);
+    const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue, names);
     if (text) return text;
   }
   if (Array.isArray(v)) return v.join(', ');
