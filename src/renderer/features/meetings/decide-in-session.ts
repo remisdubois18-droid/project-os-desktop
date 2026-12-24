@@ -3,30 +3,33 @@
  * transition de la méthode que le dialogue demande, refus qui resteraient, et les appels faits dans un seul lot (`withBatch`).
  */
 import type { FieldValues, Item } from '../../../core/contracts/entities';
-import type { Condition, FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import type { Condition, FieldDef, MethodDefinition, TransitionDef } from '../../../core/contracts/method';
 import { evaluateAll } from '../../../core/domain/conditions';
 import { isEmpty } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { transitionAsks } from '../../../core/domain/workflow';
 import { DECIDED_IN } from '../../../core/raid/decisions';
 import type { CallFn } from '../../api/client';
 
 const hasLinked = (c: Condition): boolean => c.op === 'linked' || ((c.op === 'all' || c.op === 'any') && c.conditions.some(hasLinked)) || (c.op === 'not' && hasLinked(c.condition));
 const filledKeys = (c: Condition): string[] => (c.op === 'filled' ? [c.field] : c.op === 'all' ? c.conditions.flatMap(filledKeys) : []);
 
-/** Conditions déclarées de la transition de la méthode qui mène la décision de son état actuel à `to`. */
-function transitionConditions(def: MethodDefinition, item: Item, to: string): Condition[] {
+/** Transition de la méthode qui mène la décision de son état actuel à `to`. */
+function transitionOf(def: MethodDefinition, item: Item, to: string): TransitionDef | null {
   const wf = findWorkflow(def, item.typeKey);
   const t = (wf?.transitions ?? []).find((x) => x.to === to && (x.from === '*' || (item.state !== null && x.from.includes(item.state))) && (!x.typeKeys || x.typeKeys.includes(item.typeKey)));
-  return t?.conditions ?? [];
+  return t ?? null;
 }
+const transitionConditions = (def: MethodDefinition, item: Item, to: string): Condition[] => transitionOf(def, item, to)?.conditions ?? [];
 
 /**
- * Champs que la transition exige remplis (`filled`), vides sur la décision, et que le dialogue peut demander (champs du type,
+ * Champs que la transition exige remplis (`filled`, ou demandés par elle ou par le statut d'arrivée, D-596), vides sur la décision, et que le dialogue peut demander (champs du type,
  * hors champ « date » déjà présent) : « Décideur » de la méthode simple, par exemple.
  */
 export function fieldsToAsk(def: MethodDefinition, item: Item, to: string, dateKey: string | undefined): FieldDef[] {
   const type = findType(def, item.typeKey);
-  const keys = new Set(transitionConditions(def, item, to).flatMap(filledKeys));
+  const asked = transitionAsks(transitionOf(def, item, to), item, to, type?.fields ?? []);
+  const keys = new Set([...transitionConditions(def, item, to).flatMap(filledKeys), ...asked.filter((a) => a.required).map((a) => a.field)]);
   return (type?.fields ?? []).filter((f) => keys.has(f.key) && f.key !== dateKey && isEmpty(item.fields[f.key]));
 }
 
@@ -37,7 +40,9 @@ export function fieldsToAsk(def: MethodDefinition, item: Item, to: string, dateK
 export function remainingReasons(def: MethodDefinition, item: Item, to: string, values: FieldValues): string[] {
   const conditions = transitionConditions(def, item, to).filter((c) => !hasLinked(c));
   const fields = findType(def, item.typeKey)?.fields ?? [];
-  return evaluateAll(conditions, { title: item.title, state: item.state, fields: { ...item.fields, ...values } }, { fields }).reasons;
+  const after = { title: item.title, state: item.state, fields: { ...item.fields, ...values } };
+  const empty = transitionAsks(transitionOf(def, item, to), item, to, fields).filter((a) => a.required && isEmpty(after.fields[a.field]));
+  return [...evaluateAll(conditions, after, { fields }).reasons, ...empty.map((a) => `Le champ « ${fields.find((f) => f.key === a.field)?.label ?? a.field} » est demandé.`)];
 }
 
 /**

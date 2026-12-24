@@ -7,13 +7,14 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
-import { FIELD_TYPES, type FieldDef, type FieldType, type ObjectTypeDef } from '../../../core/contracts/method';
+import { FIELD_TYPES, type FieldDef, type FieldType, type ObjectTypeDef, type WorkflowStateDef } from '../../../core/contracts/method';
 import { COMPUTABLE_TYPES } from '../../../core/domain/expressions';
 import { initialFormula } from '../../../core/studio/expression-editing';
-import { changeFieldType, move, newField, uniqueKey } from '../../../core/studio/editing';
+import { changeFieldType, move, newField, uniqueKey, withoutField } from '../../../core/studio/editing';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
 import { CriticalityEditor } from './CriticalityEditor';
+import { DependentListEditor, FieldWhenEditors, PresentationEditor } from './FieldRulesEditor';
 import { FormulaEditor } from './ExpressionEditor';
 import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
@@ -39,7 +40,7 @@ function OptionsEditor({ field, onChange, idBase }: { field: FieldDef; onChange:
       <div className="studio-subtitle">Options (dans l’ordre d’affichage)</div>
       <ol className="studio-list">
         {options.map((o, i) => (
-          <li key={o.key} className="studio-row">
+          <li key={o.key} className={o.retired ? 'studio-row studio-option-retired' : 'studio-row'}>
             <input
               aria-label={`Libellé de l’option ${i + 1}`}
               value={o.label}
@@ -53,6 +54,24 @@ function OptionsEditor({ field, onChange, idBase }: { field: FieldDef; onChange:
             <Button size="sm" variant="ghost" aria-label={`Descendre l’option ${o.label}`} disabled={i === options.length - 1} onClick={() => onChange({ ...field, options: move(options, i, 1) })}>
               ↓
             </Button>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={o.retired === true}
+                aria-label={`Ne plus proposer l’option ${o.label}`}
+                onChange={(e) =>
+                  onChange({
+                    ...field,
+                    options: options.map((x, j) => {
+                      if (j !== i) return x;
+                      const { retired: _r, ...rest } = x;
+                      return e.target.checked ? { ...rest, retired: true } : rest;
+                    }),
+                  })
+                }
+              />
+              Ne plus proposer
+            </label>
             <Button size="sm" variant="danger" aria-label={`Retirer l’option ${o.label}`} onClick={() => onChange({ ...field, options: options.filter((_, j) => j !== i) })}>
               Retirer
             </Button>
@@ -76,6 +95,7 @@ function FieldCard({
   idBase,
   types,
   siblings,
+  states,
   criticality,
   onChange,
   onMove,
@@ -92,6 +112,7 @@ function FieldCard({
   /** SM-15 : seulement pour les champs du projet ; la case n'est offerte que sur une liste à choix unique. */
   criticality?: { active: boolean; onChange: (on: boolean) => void } | undefined;
   siblings: FieldDef[];
+  states: WorkflowStateDef[];
   field: FieldDef;
   index: number;
   count: number;
@@ -123,7 +144,8 @@ function FieldCard({
       <div className="studio-card-actions">
         <span className="studio-field-summary muted small" data-field-summary>
           {FIELD_TYPE_LABELS[field.type]}
-          {field.formula ? ' · calculé' : field.required ? ' · obligatoire' : ' · facultatif'}
+          {field.formula ? ' · calculé' : field.required ? ' · obligatoire' : field.requiredWhen ? ' · obligatoire sous condition' : ' · facultatif'}
+          {field.visibleWhen ? ' · affiché sous condition' : ''}
           {criticality?.active ? ' · criticité du projet' : ''}
         </span>
         <Button size="sm" aria-expanded={open} aria-controls={open ? detailsId : undefined} aria-label={`${open ? 'Replier' : 'Modifier'} le champ ${field.label}`} onClick={onToggle}>
@@ -175,23 +197,27 @@ function FieldCard({
         </div>
         {!field.formula && (
           <label className="checkbox studio-check">
-            <input type="checkbox" id={id('required')} checked={field.required === true} onChange={(e) => set('required', e.target.checked || undefined)} />
+            <input type="checkbox" id={id('required')} checked={field.required === true} onChange={(e) => {
+              const { required: _r, requiredWhen: _w, ...rest } = field;
+              onChange(e.target.checked ? { ...rest, required: true } : rest);
+            }} />
             Obligatoire
           </label>
         )}
+        <PresentationEditor field={field} idBase={base} onChange={onChange} />
         {field.type === 'number' && !field.formula && (
           <>
-            <div className="studio-label">
+            {field.format !== 'rating' && <div className="studio-label">
               <label htmlFor={id('min')}>
                 Minimum
               </label>
               <input id={id('min')} type="number" step="any" value={field.min ?? ''} onChange={(e) => set('min', numberOrUndefined(e.target.value))} />
-            </div>
+            </div>}
             <div className="studio-label">
               <label htmlFor={id('max')}>
-                Maximum
+                {field.format === 'rating' ? 'Nombre d’étoiles' : 'Maximum'}
               </label>
-              <input id={id('max')} type="number" step="any" value={field.max ?? ''} onChange={(e) => set('max', numberOrUndefined(e.target.value))} />
+              <input id={id('max')} type="number" step="any" value={field.max ?? ''} placeholder={field.format === 'rating' ? '5' : undefined} onChange={(e) => set('max', numberOrUndefined(e.target.value))} />
             </div>
           </>
         )}
@@ -210,7 +236,7 @@ function FieldCard({
             </select>
           </div>
         )}
-        {field.type !== 'reference' && field.type !== 'multienum' && !field.formula && (
+        {field.type !== 'reference' && field.type !== 'multienum' && !field.formula && !field.visibleWhen && !field.optionsFrom && (
           <div className="studio-label">
             <label htmlFor={id('defaultValue')}>Valeur par défaut</label>
             <FieldInput
@@ -230,7 +256,7 @@ function FieldCard({
             checked={!!field.formula}
             onChange={(e) => {
               // Un champ calculé n'est ni saisi ni borné : obligatoire, défaut et bornes sont retirés.
-              const { formula: _f, required: _r, defaultValue: _d, min: _min, max: _max, ...rest } = field;
+              const { formula: _f, required: _r, requiredWhen: _w, defaultValue: _d, min: _min, max: _max, ...rest } = field;
               if (e.target.checked) onChange({ ...rest, formula: initialFormula({ self: field, fields: siblings }) });
               else onChange({ ...rest, ...(field.min !== undefined ? { min: field.min } : {}), ...(field.max !== undefined ? { max: field.max } : {}) });
             }}
@@ -246,6 +272,8 @@ function FieldCard({
         <input id={id('description')} value={field.description ?? ''} maxLength={2000} onChange={(e) => set('description', e.target.value || undefined)} />
       </div>
       {(field.type === 'enum' || field.type === 'multienum') && <OptionsEditor field={field} onChange={onChange} idBase={base} />}
+      {(field.type === 'enum' || field.type === 'multienum') && <DependentListEditor field={field} siblings={siblings} idBase={base} onChange={onChange} />}
+      <FieldWhenEditors field={field} siblings={siblings} states={states} idBase={base} onChange={onChange} />
       {criticality && field.type === 'enum' && (
         <label className="checkbox">
           <input type="checkbox" id={id('criticality')} checked={criticality.active} onChange={(e) => criticality.onChange(e.target.checked)} />
@@ -271,6 +299,7 @@ export function FieldsEditor({
   fields,
   idBase,
   types,
+  states = [],
   onChange,
   onRemove,
   scopeLabel,
@@ -287,6 +316,8 @@ export function FieldsEditor({
   /** Chemin de la liste dans la définition (ex. ['objectTypes', 0, 'fields']). */
   idBase: (string | number)[];
   types: ObjectTypeDef[];
+  /** Statuts du type (D-595) : une condition peut porter sur eux ; aucun pour la fiche du projet. */
+  states?: WorkflowStateDef[];
   onChange: (fields: FieldDef[]) => void;
   /** Retrait d'un champ (par défaut : simple filtrage). */
   onRemove?: (key: string) => void;
@@ -324,13 +355,14 @@ export function FieldsEditor({
           idBase={idBase}
           types={types}
           siblings={fields}
+          states={states}
           open={openKey === f.key}
           onToggle={() => setOpenKey(openKey === f.key ? null : f.key)}
           refusal={refusal && refusal.key === f.key ? refusal : undefined}
           criticality={criticality ? { active: criticality.fieldKey === f.key, onChange: (on) => criticality.onChange(on ? f.key : null) } : undefined}
           onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))}
           onMove={(delta) => onChange(move(fields, i, delta))}
-          onRemove={() => (onRemove ? onRemove(f.key) : onChange(fields.filter((_, j) => j !== i)))}
+          onRemove={() => (onRemove ? onRemove(f.key) : onChange(withoutField(fields, f.key)))}
         />
       ))}
       <form className="studio-add" onSubmit={add} aria-label={`Ajouter un champ — ${scopeLabel}`}>
