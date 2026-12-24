@@ -249,6 +249,10 @@ export class TeamState {
     if (this.memberRemovals.has(memberId) || !latest(this.shares.get(key), false)) return { kind: 'none' };
     return this.settle(key, memberId, () => true);
   }
+  /** Accès donné en dernier, que le partage soit arrêté ou non. */
+  lastAccessOf(project: TeamProjectScope, memberId: string): TeamAccess {
+    return this.settle(teamScopeKey(project), memberId, () => true);
+  }
   /** Membres que connaissait l'auteur d'un lot, partis depuis ou non. */
   membersKnownBy({ teamSeen }: TeamOpRef): { id: string; name: string }[] {
     return [...this.members.values()].filter(({ id }) => {

@@ -96,7 +96,7 @@ export interface Sealer {
   /** Avant de noter qui le projet cite. */
   sealRates(): void;
   /** Juste avant le relevé. */
-  sealNotes(touched: readonly { table: ExchangedTable; key: string }[]): void;
+  sealNotes(touched: readonly { table: ExchangedTable; key: string; isNew: boolean }[]): void;
   /**
    * Le projet se partage ou se suit de nouveau. `fresh` : rien n'en a encore été échangé sous cette portée. `stoppedAt` : partagé de nouveau d'ici, le
    * partage s'étant arrêté à cette date.

@@ -1,135 +1,13 @@
 /** Notes et taux fermés (D-544) : pertes de données, partage arrêté et repris, programme modifié. */
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PosError } from '../../src/core/contracts/errors';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { SealedValues } from '../../src/backend/modules/team/sealed/vault';
-import { open, unwrap, type SealedPlace } from '../../src/backend/modules/team/sealed/seals';
-import { readIdentity } from '../../src/backend/modules/team/keys/identity';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
-import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
-import { regles } from '../helpers/postes';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { admet, ana, equipeAssemblee, membre, ordinateur, Ordinateur, profil, soi, tour } from '../helpers/equipe-assemblee';
+import { admet, ana, equipeAssemblee, membre, Ordinateur, soi, tour } from '../helpers/equipe-assemblee';
+import { LUN, MAR, NOTE, TAUX, idDe, ajoute, saisir, notes, taux, fixe, acces, droit, quatre, ligne, triche, force, remisesDe, coupe, verrou, noteDe, partage, garde, restaure } from '../helpers/valeurs-fermees';
 
 equipeAssemblee();
-
-const LUN = '2026-11-16';
-const MAR = '2026-11-17';
-const NOTE = 'Panne chez Zéphyrin';
-const TAUX = 453.77;
-
-const personnes = async (o: Ordinateur) => (await o.call('people.list', undefined)).people;
-const idDe = async (o: Ordinateur, name: string) => (await personnes(o)).find((p) => p.name === name)!.id;
-const ajoute = async (o: Ordinateur, name: string) => (await o.call('people.add', { name })).people.find((p) => p.name === name)!.id;
-const saisir = (o: Ordinateur, projectId: string, personId: string, itemId: string, day: string, quantity: number, note?: string | null) =>
-  o.call('timesheets.setFor', { projectId, personId, entries: [{ itemId, day, quantity, ...(note === undefined ? {} : { note }) }] });
-const notes = (o: Ordinateur) => o.s.db.all<{ note: string | null }>('SELECT note FROM timesheets_entries ORDER BY day, person_id').map((r) => r.note);
-const taux = async (o: Ordinateur, projectId: string) => (await o.call('resources.project', { projectId })).rates.flatMap((r) => r.entries.map((e) => e.amount));
-const fixe = async (o: Ordinateur, projectId: string, personId: string, amount: number | null) => {
-  const { unit, currency } = await o.call('resources.project', { projectId });
-  return o.call('resources.setRate', { projectId, personId, amount, unit, currency });
-};
-const acces = async (projectId: string, qui: Ordinateur, nom: string) =>
-  ana.call('team.setAccess', { projectId, memberId: (await membre(qui)).id, access: await droit(nom) });
-const droit = async (nom: string) =>
-  nom === 'Responsable' ? ({ kind: 'owner' } as const) : nom === 'Aucun' ? ({ kind: 'none' } as const) : ({ kind: 'profile', profileId: (await profil(nom)).id } as const);
-
-/**
- * Un projet d'Ana. Bo change les tâches et note ses heures, Cléo ne fait que lire, Dan gère les temps.
- * `avant` : ce qu'Ana y a déjà mis quand elle le partage.
- */
-async function quatre(avant?: (projet: string, item: string) => Promise<unknown>) {
-  const bo = await ordinateur('Bo');
-  const cleo = await ordinateur('Cléo');
-  const dan = await ordinateur('Dan');
-  for (const o of [bo, cleo, dan]) await admet(ana, o);
-  await ana.call('team.saveProfile', { profileId: null, name: 'Tâches', cells: { taches: 'edit' } });
-  await ana.call('team.saveProfile', { profileId: null, name: 'Temps', cells: { temps: 'edit' } });
-  await ana.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
-  const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'exemple.simple_pilotage' })).id;
-  const item = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Migration', fields: { charge: 10 } })).id;
-  await avant?.(projet, item);
-  await ana.call('team.shareProject', {
-    projectId: projet,
-    access: [
-      { memberId: (await membre(bo)).id, access: await droit('Tâches') },
-      { memberId: (await membre(cleo)).id, access: await droit('Lecture') },
-      { memberId: (await membre(dan)).id, access: await droit('Temps') },
-    ],
-  });
-  await tour(ana, bo, cleo, dan);
-  return { bo, cleo, dan, projet, item };
-}
-
-
-const ligne = (kind: TeamRow['kind'], table: string, key: TeamRow['key'], cells: Record<string, TeamValue> = {}): TeamRow => ({ table, key, kind, cells: Object.entries(cells).map(([column, value]) => ({ column, value })) });
-/** Programme modifié : écrit ces lignes sans aucun contrôle de son côté. */
-function triche(o: Ordinateur, projet: string, ...rows: TeamRow[]): void {
-  o.marque();
-  const changes = teamChangesOf(o.s) as unknown as { law: unknown; register: { scopes(): { key: string; scope: { kind: string; id?: string } }[] }; writeAll(x: unknown): void };
-  const { law } = changes;
-  changes.law = regles();
-  try {
-    o.s.tx(() => changes.writeAll([{ scope: changes.register.scopes().find((x) => x.scope.kind === 'time' && x.scope.id === projet)!.key, rows, files: [] }]));
-  } finally {
-    changes.law = law;
-  }
-}
-/** Ce que lit l'ordinateur `o` d'un texte fermé avec toutes les clés qui lui ont été remises un jour, sans regarder ses droits. */
-function force(o: Ordinateur, remises: { key_id: string; person_id: string; wrap: string }[], place: SealedPlace, sealed: string): string | null {
-  const { device_id, team_id } = soi(o);
-  const found = readIdentity(o.coffre, team_id, device_id);
-  if (found.state !== 'ready') throw new Error(found.state);
-  for (const r of remises.filter((x) => x.key_id === sealed.slice(0, 36))) {
-    const key = unwrap(found.identity, place, r.key_id, r.wrap);
-    const text = key && open(team_id, place, key, sealed);
-    if (text !== null) return text;
-  }
-  return null;
-}
-const remisesDe = (o: Ordinateur) => o.s.db.all<{ key_id: string; person_id: string; wrap: string }>('SELECT key_id, person_id, wrap FROM sealed_keys WHERE device_id = ?', soi(o).device_id);
-/** Échange interrompu après la réception, avant l'ouverture des valeurs : dossier perdu, application fermée. */
-async function coupe(o: Ordinateur): Promise<void> {
-  const passe = SealedValues.prototype.pass;
-  SealedValues.prototype.pass = () => undefined;
-  try {
-    await o.echange();
-  } finally {
-    SealedValues.prototype.pass = passe;
-  }
-}
-const verrou = (o: Ordinateur): (() => void) => {
-  const lire = o.coffre.get.bind(o.coffre);
-  o.coffre.get = () => {
-    throw new PosError('SECRET_LOCKED' as never, 'verrouillé');
-  };
-  return () => void (o.coffre.get = lire);
-};
-const noteDe = (o: Ordinateur, day: string) => o.s.db.get<{ note: string | null }>('SELECT note FROM timesheets_entries WHERE day = ?', day)?.note;
-const partage = async (projet: string, ...a: [Ordinateur, string][]) => {
-  const access = [];
-  for (const [o, n] of a) access.push({ memberId: (await membre(o)).id, access: await droit(n) });
-  return { projectId: projet, access };
-};
-
-/** Ce que la base de cet ordinateur garde, toutes tables et tous textes réunis. */
-function garde(o: Ordinateur): string {
-  const { db } = o.s;
-  return db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").flatMap((t) => db.all(`SELECT * FROM "${t.name}"`).map((r) => `${t.name}: ${JSON.stringify(r)}`)).join('\n');
-}
-/** Base restaurée d'une copie faite avant `avant` : l'ordinateur y prend une identité neuve. */
-const restaure = async (o: Ordinateur, avant: () => Promise<unknown>) => {
-  const vieille = `${o.espace}-vieille`;
-  await o.app.call('workspace.close');
-  cpSync(o.espace, vieille, { recursive: true });
-  await o.demarre(false);
-  await avant();
-  await o.app.call('workspace.close');
-  rmSync(o.espace, { recursive: true });
-  cpSync(vieille, o.espace, { recursive: true });
-  await o.demarre(false);
-};
 
 describe('perte de données', () => {
   it('P1 note d’une personne qui était dans la liste avant l’équipe : gardée au partage', async () => {

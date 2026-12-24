@@ -85,6 +85,9 @@ export const PROJECT_RATES_SERVICE = 'resources.project-rates';
 export interface ListedRate extends StoredRate {
   readonly updatedAt: string;
   readonly updatedBy: string;
+  /** Fiches de cette personne que le projet cite ; `isCard` : cette fiche est-elle la sienne, fusions d'ici comprises. */
+  readonly cards: readonly string[];
+  readonly isCard: (personId: string) => boolean;
 }
 export interface ProjectRatesPort {
   /** Taux de la liste d'ici des personnes qui ont un rôle dans ce projet, sauf celles de `known`. Deux taux pour une personne : aucun. */

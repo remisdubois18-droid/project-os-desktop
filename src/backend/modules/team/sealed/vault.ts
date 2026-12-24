@@ -16,7 +16,7 @@
  */
 import { teamScopeKey, type TeamDevice, type TeamProjectScope, type TeamRow } from '../../../../core/contracts/team';
 import { type ListedRate, NO_PROJECT_RATES, PROJECT_RATES_SERVICE, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX, type ProjectRatesPort } from '../../../../core/resources';
-import { SEALED_TABLES, withAsOf } from '../../../../core/team/sealed';
+import { BY_ITSELF, dateOf, SEALED_TABLES, withAsOf } from '../../../../core/team/sealed';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamProfileCells } from '../../../../core/team/profiles';
 import { cleanNote, isOneLine, TIME_NOTE_MAX } from '../../../../core/timesheets';
 import { readJson } from '../../../util/json';
@@ -96,7 +96,7 @@ export class SealedValues implements Sealer {
         if (!row) continue;
         const known = db.get('SELECT 1 AS x FROM sealed_rates WHERE project_id = ? AND person_id = ?', id, person) !== undefined;
         // Un autre responsable en a fixé un depuis : le sien vaut, et se montre à l'ouverture suivante.
-        const isLate = known && row.due_at !== null && (this.sealedAt(id, 'sealed_rates', [id, person]) ?? '') > row.due_at;
+        const isLate = known && row.due_at !== null && (this.sealedAt(id, 'sealed_rates', [id, person]) ?? '') > dateOf(row.due_at);
         const rate: Rate = { amount: row.amount, currency: row.currency, unit: row.unit, at: row.updated_at, by: row.updated_by.slice(0, 200) };
         const sealed = isLate ? '' : withAsOf(this.close(at.identity, project, rateAt(id, person), JSON.stringify(rate)), row.due_at);
         if (!isLate) db.run('INSERT INTO sealed_rates (project_id, person_id, sealed) VALUES (?, ?, ?) ON CONFLICT (project_id, person_id) DO UPDATE SET sealed = excluded.sealed', id, person, sealed);
@@ -106,11 +106,14 @@ export class SealedValues implements Sealer {
   }
 
   /** Juste avant le relevé du geste : ferme les notes qu'il a changées, et celles qui attendaient le coffre. */
-  sealNotes(touched: readonly { table: ExchangedTable; key: string }[]): void {
+  sealNotes(touched: readonly { table: ExchangedTable; key: string; isNew: boolean }[]): void {
     const { db } = this.s;
-    for (const { table, key } of touched) {
+    /** Heures neuves ici, sur une case dont cet ordinateur n'a jamais montré la note : la leur la remplace, même vide. */
+    const born = new Set<string>();
+    for (const { table, key, isNew } of touched) {
       if (table.name !== HOURS) continue;
       const cell = keyValues(key) as unknown as Cell;
+      if (isNew && db.get('SELECT 1 AS x FROM sealed_notes x WHERE item_id = ?1 AND person_id = ?2 AND day = ?3 AND NOT EXISTS (SELECT 1 FROM team_shown_notes d WHERE d.item_id = ?1 AND d.person_id = ?2 AND d.day = ?3)', ...cell)) born.add(cell.join(' '));
       db.run(
         `INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due)
          SELECT ?1, ?2, ?3, p, 1 FROM (SELECT coalesce((SELECT project_id FROM timesheets_entries WHERE item_id = ?1 AND person_id = ?2 AND day = ?3), (SELECT project_id FROM items WHERE id = ?1)) AS p) WHERE p IS NOT NULL
@@ -132,7 +135,7 @@ export class SealedValues implements Sealer {
     for (const r of rows) {
       const cell: Cell = [r.item_id, r.person_id, r.day];
       // Heures retirées : la note reste fermée comme elle est. Un autre les a peut-être changées au même moment, et elles restent alors avec elle.
-      const isSame = !r.there || (r.note ?? '') === (r.shown ?? '');
+      const isSame = !r.there || ((r.note ?? '') === (r.shown ?? '') && !born.has(cell.join(' ')));
       const waited = r.due_at !== null && r.due_note === r.note;
       // Pas partagé : la note reste ici, et le partage la reprendra (`share`). Coffre verrouillé : elle attend, à sa date.
       if (!isSame && !at && this.scopeOf(r.project_id)) {
@@ -144,7 +147,7 @@ export class SealedValues implements Sealer {
       // Seule une note changée ici se ferme : celle d'un autre, reçue et pas encore ouverte, reste comme elle est.
       if (!at || !project || !gives(project.me, r.person_id)) continue;
       const known = db.get<{ sealed: string }>('SELECT sealed FROM sealed_notes WHERE project_id = ? AND item_id = ? AND person_id = ? AND day = ?', r.project_id, ...cell)?.sealed;
-      if (known !== undefined && waited && (this.sealedAt(r.project_id, 'sealed_notes', [r.project_id, ...cell]) ?? '') > r.due_at!) {
+      if (known !== undefined && waited && (this.sealedAt(r.project_id, 'sealed_notes', [r.project_id, ...cell]) ?? '') > dateOf(r.due_at!)) {
         // Un autre l'a changée depuis : la sienne vaut, et se montre à l'ouverture suivante.
         db.run("UPDATE team_shown_notes SET sealed = '', shown = ? WHERE item_id = ? AND person_id = ? AND day = ?", r.note, ...cell);
         continue;
@@ -187,8 +190,11 @@ export class SealedValues implements Sealer {
     if (fresh) return this.addRates(project);
     // Pendant l'arrêt, la liste d'ici valait : ce que la personne qui partage y a changé entre dans le projet. La liste d'un autre responsable, non.
     if (stoppedAt === null || db.get('SELECT 1 AS x FROM resources_project_rates WHERE project_id = ? LIMIT 1', projectId)) return;
-    const known = new Set(db.all<{ p: string }>('SELECT person_id AS p FROM sealed_rates WHERE project_id = ?', projectId).map((r) => r.p));
-    for (const r of this.rates().missing(projectId, new Set())) if (known.has(r.personId) && r.updatedAt > stoppedAt) this.addRate(projectId, r, null);
+    const known = db.all<{ p: string }>('SELECT person_id AS p FROM sealed_rates WHERE project_id = ?', projectId).map((r) => r.p);
+    for (const r of this.rates().missing(projectId, new Set())) {
+      const cards = known.filter(r.isCard);
+      if (cards.length > 0 && r.updatedAt > stoppedAt) this.addRate(projectId, r, [...r.cards, ...cards], null);
+    }
   }
 
   /** Suivi sous une autre portée : les valeurs fermées en viendront. Les notes montrées restent, à qui en est lecteur, jusqu'à ce qu'elles arrivent. */
@@ -255,7 +261,7 @@ export class SealedValues implements Sealer {
 
   /**
    * Taux d'un projet dont la personne n'est plus responsable, notes des autres dans un projet qui ne lui est plus ouvert : ils quittent cet ordinateur.
-   * Partage arrêté : la copie est la sienne, avec ses notes, et les taux rejoignent la liste d'ici là où elle n'en dit rien. N'a besoin ni du coffre, ni
+   * Partage arrêté : la copie est la sienne, avec les notes qu'elle lisait alors, et les taux d'un responsable rejoignent sa liste là où elle n'en dit rien. N'a besoin ni du coffre, ni
    * d'être encore dans l'équipe.
    */
   sweep(): void {
@@ -267,7 +273,7 @@ export class SealedValues implements Sealer {
     const me = state.listMembers().find((m) => m.id === memberId)?.personId ?? '';
     for (const { id } of db.all<{ id: string }>('SELECT DISTINCT project_id AS id FROM team_shown_notes WHERE person_id <> ?', me)) {
       const scope = this.scopeOf(id);
-      if (!scope || (isIn && state.readersOf(scope).some((d) => d.id === deviceId))) continue;
+      if (scope ? isIn && state.readersOf(scope).some((d) => d.id === deviceId) : this.lastRight(here, id)?.manages !== false) continue;
       this.changes.locally(() => {
         db.run(
           `UPDATE timesheets_entries AS e SET note = NULL WHERE project_id = ? AND person_id <> ?
@@ -282,7 +288,7 @@ export class SealedValues implements Sealer {
       const scope = this.scopeOf(id);
       if (scope && this.shared(here, id)?.me.owner) continue;
       this.changes.locally(() => {
-        if (!scope) this.rates().keep(id);
+        if (!scope && this.lastRight(here, id)?.owner !== false) this.rates().keep(id);
         db.run('DELETE FROM resources_project_rates WHERE project_id = ?', id);
         this.tell(id);
       });
@@ -314,12 +320,12 @@ export class SealedValues implements Sealer {
             void db.run(
               `INSERT INTO team_shown_notes (item_id, person_id, day, project_id, due, due_note, due_at) VALUES (?, ?, ?, ?, 1, ?, ?)
                ON CONFLICT (item_id, person_id, day) DO UPDATE SET project_id = excluded.project_id, sealed = NULL, shown = NULL, due = 1, due_note = excluded.due_note, due_at = excluded.due_at`,
-              r.item_id, r.person_id, r.day, project.id, r.note, this.sealedAt(project.id, 'sealed_notes', [project.id, r.item_id, r.person_id, r.day]) ?? '',
+              r.item_id, r.person_id, r.day, project.id, r.note, BY_ITSELF + (this.sealedAt(project.id, 'sealed_notes', [project.id, r.item_id, r.person_id, r.day]) ?? ''),
             ),
         ),
       ...rates
         .filter((r) => isLost(RATES, r.sealed))
-        .map((r) => () => void db.run('UPDATE resources_project_rates SET sealed = NULL, due_at = ? WHERE project_id = ? AND person_id = ?', this.sealedAt(project.id, 'sealed_rates', [project.id, r.person_id]) ?? '', project.id, r.person_id)),
+        .map((r) => () => void db.run('UPDATE resources_project_rates SET sealed = NULL, due_at = ? WHERE project_id = ? AND person_id = ?', BY_ITSELF + (this.sealedAt(project.id, 'sealed_rates', [project.id, r.person_id]) ?? ''), project.id, r.person_id)),
     ];
   }
 
@@ -389,11 +395,11 @@ export class SealedValues implements Sealer {
     return this.rates().missing(project.id, known);
   }
   private addRates(project: Shared): void {
-    for (const r of this.ratesToAdd(project)) this.addRate(project.id, r, '');
+    for (const r of this.ratesToAdd(project)) this.addRate(project.id, r, r.cards, BY_ITSELF);
   }
-  /** Sans valeur fermée : à fermer. `dueAt` vide : venu de lui-même de la liste, il ne remplace aucun taux saisi pour ce projet. */
-  private addRate(projectId: string, r: ListedRate, dueAt: '' | null): void {
-    this.s.db.run('INSERT OR REPLACE INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed, due_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)', projectId, r.personId, r.amount, r.currency, r.unit, r.updatedAt, r.updatedBy, dueAt);
+  /** Sans valeur fermée : à fermer. `dueAt` sans date : venu de lui-même de la liste, il ne remplace aucun taux saisi pour ce projet. */
+  private addRate(projectId: string, r: ListedRate, cards: Iterable<string>, dueAt: typeof BY_ITSELF | null): void {
+    for (const id of new Set(cards)) this.s.db.run('INSERT OR REPLACE INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed, due_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)', projectId, id, r.amount, r.currency, r.unit, r.updatedAt, r.updatedBy, dueAt);
   }
   private rates(): ProjectRatesPort {
     return this.s.service<ProjectRatesPort>(PROJECT_RATES_SERVICE, () => NO_PROJECT_RATES);
@@ -540,6 +546,15 @@ export class SealedValues implements Sealer {
     return found?.kind === 'time' ? { ...found, kind: 'project' } : null;
   }
 
+  /** Partage arrêté : ce que la personne y lisait alors, même si cet ordinateur ne l'apprend qu'après. `null` : jamais partagé. */
+  private lastRight({ state, memberId }: TeamHere, id: string): { owner: boolean; manages: boolean } | null {
+    const scope = this.changes.register.lastScopeOf(id);
+    if (scope?.kind !== 'project') return null;
+    const access = state.lastAccessOf(scope, memberId);
+    const cells = access.kind === 'profile' ? (state.listProfiles().find((p) => p.id === access.profileId)?.cells ?? {}) : {};
+    const owner = access.kind === 'owner';
+    return { owner, manages: owner || teamRightAtLeast(teamProfileRight(cells, 'temps'), 'edit') };
+  }
   /** `null` : pas suivi ici, ou cet ordinateur n'y a plus d'accès. */
   private shared(here: TeamHere, id: string): Shared | null {
     const scope = this.scopeOf(id);

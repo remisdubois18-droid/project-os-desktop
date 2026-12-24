@@ -15,7 +15,7 @@ import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/p
 import { sawOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../../../../core/team/profiles';
-import { isSealedTable } from '../../../../core/team/sealed';
+import { isByItself, isSealedTable } from '../../../../core/team/sealed';
 import { rowWord } from './words';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
 import { PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
@@ -379,7 +379,8 @@ export class TeamReview {
 
   /** Un geste d'ici que l'équipe n'a pas retenu. */
   private refusal({ place, why, at, here, rows: read }: Lost, projectId: string | null): Found[] {
-    const rows = read();
+    // Une valeur fermée partie d'elle-même : la personne n'a rien saisi.
+    const rows = read().filter((r) => !r.cells.some((c) => c.column === 'sealed' && 'value' in c && isByItself(c.value)));
     const useful = rows.filter(isTold).filter((r) => this.changes.catalog.byName.has(r.table));
     if (useful.length === 0) return this.sealedRefusal(place, why, at, rows, projectId);
     const project = this.project(projectId);
