@@ -41,6 +41,7 @@ import { keptDocument, originalContents } from '../../workspace/document-content
 import { documentPath, placeNow } from '../../workspace/integrity';
 import { realFileToOpen } from '../../workspace/kept-contents';
 import { viewVersion } from './view';
+import { receivedDocuments } from './received';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { exportBoard } from './export-board';
 import { exportTimeline } from './timeline-pdf';
@@ -584,6 +585,7 @@ export const documentsModule: BackendModule = {
         locate: documentPlace('document_template_versions'),
       },
     ],
+    received: receivedDocuments,
   },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;
   // documents et versions : leur projet.

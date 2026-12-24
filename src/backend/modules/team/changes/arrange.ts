@@ -24,6 +24,8 @@ export interface Place {
   table: string;
   key: string;
 }
+/** `isMadeHere` : aucun autre ordinateur n'a créé cette ligne. */
+type Received = (table: string, row: Row, isMadeHere: () => boolean) => void;
 type Reason = 'taken' | 'parent' | 'reference' | 'number' | 'text' | 'twin' | 'cycle' | 'invalid';
 
 interface Entry {
@@ -55,7 +57,7 @@ export class Arranger {
     private readonly trash: () => TrashPort,
     private readonly notify: (notice: ChangeNotice) => void,
     /** Une ligne de l'équipe vient d'être écrite, ou change de projet ou de contenu. */
-    private readonly received: (table: string, row: Row) => void = () => undefined,
+    private readonly received: Received = () => undefined,
   ) {}
 
   dispose(): void {
@@ -167,7 +169,7 @@ class Pass {
     private readonly everything: boolean,
     private readonly isValid: (table: ExchangedTable, row: Row) => boolean,
     private readonly isCited: (table: ExchangedTable, row: Row) => boolean,
-    private readonly received: (table: string, row: Row) => void,
+    private readonly received: Received,
   ) {
     this.projects = new Map(register.scopes().map((s) => [s.key, s.project]));
   }
@@ -570,6 +572,7 @@ class Pass {
     const out = { ...row };
     if (!fresh) return out;
     if (table.hasRev) out.rev = 1;
+    for (const [column, valueOf] of Object.entries(table.received?.own ?? {})) out[column] = valueOf(row);
     if (table.revisionOf) {
       const { column, item } = table.revisionOf;
       out[column] = row[item] == null ? null : (this.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', row[item])?.rev ?? null);
@@ -620,16 +623,21 @@ class Pass {
       if (columns.some((c) => table.frozen.has(c))) this.lift();
       this.db.run(`UPDATE ${q(table.name)} SET ${columns.map((c) => `${q(c)} = ?`).join(', ')}${table.hasRev ? ', rev = rev + 1' : ''} WHERE ${where}`, ...columns.map((c) => changed[c]), ...keyValues(e.key));
       if (table.name === 'events') forgetChainCheck(this.db);
-      if (columns.some((c) => ['id', 'project_id', 'sha256', 'action', 'data'].includes(c))) this.received(table.name, e.show!);
+      if (columns.some((c) => ['id', 'project_id', 'sha256', 'action', 'data'].includes(c))) this.received(table.name, e.show!, () => this.isMadeHere(e));
       this.wroteRow(e, e.show!);
     }
     // Le Journal reçoit ses lignes dans l'ordre où elles ont été écrites.
     inserts.sort((a, b) => (a.view.born < b.view.born ? -1 : a.view.born > b.view.born ? 1 : String(a.show!.at ?? '').localeCompare(String(b.show!.at ?? '')) || (a.key < b.key ? -1 : 1)));
     for (const e of inserts) {
       insertRow(this.db, table.name, this.complete(table, e.show!, true));
-      this.received(table.name, e.show!);
+      this.received(table.name, e.show!, () => this.isMadeHere(e));
       this.wroteRow(e, e.show!);
     }
+  }
+
+  private isMadeHere({ scope, table, key }: Entry): boolean {
+    const own = this.register.writer()?.deviceId;
+    return this.register.writes(scope, table.name, key).every((w) => w.kind !== 'insert' || w.deviceId === own);
   }
 
   /** Un collègue a publié la version dont ce poste tenait un brouillon : le brouillon rejoint les brouillons archivés, d'où il se restaure. */

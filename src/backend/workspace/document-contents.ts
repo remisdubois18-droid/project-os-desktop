@@ -58,7 +58,7 @@ const has = (db: Db, table: string): boolean => db.get("SELECT 1 AS x FROM sqlit
 export function originalContents(db: Db, versionId?: string): DocumentContent[] {
   if (!has(db, STORED_CONTENTS_TABLE) || !has(db, 'document_versions')) return [];
   return db
-    .all<{ sha256: string; versionId: string; documentId: string; fileName: string }>(
+    .all<{ sha256: string; versionId: string; documentId: string; fileName: unknown }>(
       `SELECT c.sha256, v.id AS versionId, v.document_id AS documentId, json_extract(e.data, '$.original.fileName') AS fileName
          FROM ${STORED_CONTENTS_TABLE} c JOIN document_versions v ON v.id = c.owner_id
          JOIN events e ON e.entity_id = v.document_id AND e.action IN ('documents.imported', 'documents.version_imported') AND json_extract(e.data, '$.original.versionId') = v.id
@@ -67,7 +67,7 @@ export function originalContents(db: Db, versionId?: string): DocumentContent[] 
       versionId ?? null,
       versionId ?? null,
     )
-    .map((o) => ({ rel: originalRel(o.documentId, o.versionId, o.fileName), sha256: o.sha256, by: { source: 'original', owner: o.versionId } }));
+    .map((o) => ({ rel: originalRel(o.documentId, o.versionId, typeof o.fileName === 'string' ? o.fileName : ''), sha256: o.sha256, by: { source: 'original', owner: o.versionId } }));
 }
 
 /** Tous les fichiers de documents que la base cite : versions, modèles, fichiers d'origine. Une base d'avant n'a pas la table des derniers. */
