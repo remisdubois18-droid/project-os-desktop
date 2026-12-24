@@ -633,8 +633,9 @@ L’archive est **nominative** : elle nomme les personnes du projet et contient 
 dans l’historique du projet.
 
 **Lecture par un tiers.** Sous Windows, clic droit sur l’archive en clair, « Extraire tout », puis ouvrez
-`index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte, état de
-chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
+`index.html` dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…) avec leurs
+champs, réunions avec leur ordre du jour, leurs notes et leur compte rendu publié, documents avec leur dossier, versions avec leur
+auteur et leur empreinte, état de chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
 vérifier une pièce, comparez son empreinte avec celle de l’index. Une archive
 chiffrée se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier une archive de projet » ci-dessous ; à une
 personne qui n’a pas Project OS, remettez la forme en clair. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
@@ -643,7 +644,9 @@ fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
 **Ce qui n’est pas dans l’archive** (l’index le compte, section « Ce qui n’est pas dans cette archive ») : le son des
 réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
 modèles de documents (seul leur nom est cité), les liens vers d’autres projets, le **lien d’accès d’une réunion** (il
-peut porter un code) et toutes les données propres à ce PC. La liste des intervenants du texte parlé, gardée avec le
+peut porter un code) et toutes les données propres à ce PC (par exemple vos rappels, les canaux de discussion ou vos notes privées),
+chacune nommée avec son nombre. Un schéma est copié, mais il s’ouvre seulement avec Project OS. Les commentaires, les cases à cocher et
+les liens entre éléments sont dans `dossier.json`, pas dans l’index. La liste des intervenants du texte parlé, gardée avec le
 compte rendu pour l’export anonymisé et jamais affichée, n’y est pas non plus (elle n’est pas comptée). Les pièces jointes des cartes et des réunions sont
 copiées, rangées dans `cartes/` et `reunions/`, avec leur empreinte et leur état, comme les versions.
 

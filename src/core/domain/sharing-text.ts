@@ -158,13 +158,52 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   'station:timesheets_entries': (n) => `${plural(n, 'temps passé n’est', 'temps passés ne sont')} pas repris.`,
   'station:timesheets_remaining': (n) => `${plural(n, 'reste à faire en heures n’est', 'restes à faire en heures ne sont')} pas repris.`,
   'station:resources_assignments': (n) => `${plural(n, 'affectation de personne n’est', 'affectations de personnes ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:timesheets_visas': (n) => `${plural(n, 'visa de temps n’est', 'visas de temps ne sont')} pas repris.`,
+  'station:timesheets_review_settings': (n) => `${plural(n, 'réglage du visa des temps n’est', 'réglages du visa des temps ne sont')} pas repris.`,
   'station:connector_connections': (n) => `${plural(n, 'connexion à un autre outil n’est', 'connexions à d’autres outils ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:connector_syncs': (n) => `${plural(n, 'échange fait avec un autre outil n’est', 'échanges faits avec un autre outil ne sont')} pas repris.`,
+  'station:connector_writeback': (n) => `${plural(n, 'réglage d’envoi vers un autre outil n’est', 'réglages d’envoi vers un autre outil ne sont')} pas repris.`,
+  'station:connector_writeback_sends': (n) => `${plural(n, 'envoi fait vers un autre outil n’est', 'envois faits vers un autre outil ne sont')} pas repris.`,
+  'station:connector_agenda_connections': (n) => `${plural(n, 'agenda relié n’est', 'agendas reliés ne sont')} pas repris.`,
+  'station:connector_agenda_runs': (n) => `${plural(n, 'échange fait avec un agenda n’est', 'échanges faits avec un agenda ne sont')} pas repris.`,
+  'station:connector_channels': (n) => `${plural(n, 'canal de discussion n’est', 'canaux de discussion ne sont')} pas repris.`,
+  'station:connector_channel_sends': (n) => `${plural(n, 'message envoyé dans un canal n’est', 'messages envoyés dans un canal ne sont')} pas repris.`,
+  'station:connector_m365_sends': (n) => `${plural(n, 'message envoyé avec Microsoft 365 n’est', 'messages envoyés avec Microsoft 365 ne sont')} pas repris.`,
+  'station:personal_reminders': (n) => `${plural(n, 'rappel posé pour soi n’est', 'rappels posés pour soi ne sont')} pas repris.`,
+  'station:meeting_private_notes': (n) => `${plural(n, 'note privée de réunion n’est', 'notes privées de réunion ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:recording_captures': (n) => `${plural(n, 'enregistrement sonore en cours n’est', 'enregistrements sonores en cours ne sont')} pas repris.`,
+  'station:recording_consents': (n) => `${plural(n, 'accord d’enregistrement ou de transcription n’est', 'accords d’enregistrement ou de transcription ne sont')} pas repris.`,
+  'station:provider_answers': (n) => `${plural(n, 'réponse d’une IA n’est', 'réponses d’une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:provider_fills': (n) => `${plural(n, 'trace d’un champ rempli par une IA n’est', 'traces de champs remplis par une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:provider_runs': (n) => `${plural(n, 'demande faite à une IA n’est', 'demandes faites à une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:retention_holds': (n) => `${plural(n, 'gel de l’effacement automatique n’est', 'gels de l’effacement automatique ne sont')} pas repris.`,
+  'station:retention_announcements': (n) => `${plural(n, 'annonce d’effacement n’est', 'annonces d’effacement ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:people_cited': (n) => `${plural(n, 'nom relevé pour le projet partagé n’est', 'noms relevés pour le projet partagé ne sont')} pas repris.`,
+  'station:ui_unsaved_copies': (n) => `${plural(n, 'saisie non enregistrée n’est', 'saisies non enregistrées ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  portfolio_scores: (n) => `${plural(n, 'note de priorité donnée au projet n’est', 'notes de priorité données au projet ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   ui_preferences: (n) => `${plural(n, 'préférence d’affichage n’est', 'préférences d’affichage ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
 };
+
+/** Rangement du projet propre à ce poste (dossier, copies, prêts) : plusieurs tables, une seule phrase, sans nombre. */
+const PROJECT_PLACE = /^station:project_(folder|cop(y|ies)|relays)/;
+const PROJECT_PLACE_TEXT = 'Le dossier du projet et ses copies, propres à ce poste, ne sont pas repris.';
 
 /** Phrase d'un décompte de « ce qui n'est pas repris ». Une clé inconnue, du poste ou non classée donne la phrase générique, sans montrer la clé. */
 export function notCarriedText(key: string, count: number): string {
   const known = Object.hasOwn(NOT_CARRIED, key) ? NOT_CARRIED[key] : undefined;
   if (known) return known(count);
+  if (PROJECT_PLACE.test(key)) return PROJECT_PLACE_TEXT;
   return `${plural(count, 'élément appartient aux autres données propres à ce poste et n’est', 'éléments appartiennent aux autres données propres à ce poste et ne sont')} pas repris.`;
+}
+
+/** Phrases de tous les décomptes, dans leur ordre, chacune une fois ; ce qui n'a pas de nom est compté ensemble, à la fin. */
+export function notCarriedLines(counts: Readonly<Record<string, number>>): string[] {
+  const lines = new Set<string>();
+  let others = 0;
+  for (const [key, n] of Object.entries(counts)) {
+    if (n <= 0) continue;
+    if (Object.hasOwn(NOT_CARRIED, key) || PROJECT_PLACE.test(key)) lines.add(notCarriedText(key, n));
+    else others += n;
+  }
+  return others > 0 ? [...lines, notCarriedText('', others)] : [...lines];
 }

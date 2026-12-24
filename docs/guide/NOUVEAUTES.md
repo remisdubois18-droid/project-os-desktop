@@ -751,6 +751,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Archive d’un projet : l’index se lit sans Project OS avec les actions, les risques et les autres éléments, les réunions et leurs
+  comptes rendus. Il nomme l’auteur de chaque version et le dossier de chaque document. Ce qui manque est nommé, une ligne par sujet.
 - Documents : « Écrire une page » ouvre une page neuve dans l’application, vide ou avec un point de départ. Titres, listes, cases à
   cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
 - Documents : rangez-les dans des dossiers, en les glissant ou depuis leur page. La liste se trie et se filtre par statut.
