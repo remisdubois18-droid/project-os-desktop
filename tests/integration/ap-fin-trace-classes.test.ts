@@ -106,6 +106,23 @@ function cellsWith(fragment: string): string[] {
   return out.sort();
 }
 
+describe('aperçu : classes du réglage jointes à la demande', () => {
+  const portfolioInput = (configId: string): AskInput => ({ configId, assistant: 'portfolio', task: 'portfolio.question', question: 'Où en sont les projets ?' });
+  it('l’aperçu nomme les classes de cet assistant, et suit le réglage d’une question à la suivante', async () => {
+    const c = await connect(['project', 'portfolio', 'administration']);
+    await seed();
+    const classesOf = async (input: AskInput) => (await app.call('providers.askPreview', input)).classes;
+    expect(await classesOf(projectInput(c.id))).toEqual([]);
+    const all = ['project.long-text', 'project.people', 'project.amounts'] as const;
+    await app.call('assistantSettings.setDataClasses', { classes: [...all] });
+    await app.call('assistantSettings.acceptDataClasses', { configId: c.id, classes: [...all], consent: true });
+    expect(await classesOf(projectInput(c.id))).toEqual(all);
+    // Aucun champ « personne » ne part de « Tous les projets » ; l'Administration ne suit pas ce réglage.
+    expect(await classesOf(portfolioInput(c.id))).toEqual(['project.long-text', 'project.amounts']);
+    expect(await classesOf(adminInput(c.id))).toEqual([]);
+  });
+});
+
 describe('AP-FIN-B2 : classes nommées dans la trace d’un envoi réussi', () => {
   it('« Montants » cochée : la trace rend ["project.amounts"] (réponse de l’appel, providers.askRuns, colonne gardée)', async () => {
     const c = await connect(['project']);

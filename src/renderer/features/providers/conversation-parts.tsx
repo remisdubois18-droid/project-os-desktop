@@ -1,14 +1,85 @@
 /**
- * Petites commandes communes aux conversations avec l'assistant (D-582) : arrêter la demande en cours, copier un texte,
- * montrer la consommation du mois.
+ * Pièces communes aux conversations avec l'assistant (D-582) : aperçu à confirmer, champ de la question, arrêt de la demande en
+ * cours, copie d'un texte, consommation du mois.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { AskPreview } from '../../../core/contracts/api/providers';
 import { plural } from '../../../core/domain/text';
+import { ASK_QUESTION_MAX } from '../../../core/providers/ask';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Button } from '../../components/ui';
+import { Button, FormField } from '../../components/ui';
+import { questionTooLong, useAskEnded } from './conversation-store';
 import { PreviewView } from './ProjectAssistantPanel';
+
+const count = (n: number) => n.toLocaleString('fr-FR');
+
+/** Aperçu exact de ce qui part, avant « Envoyer à … » : à la première question, puis quand ce qui part a changé. */
+export function PendingPreview({ preview, changed, busy, onSend, onCancel }: { preview: AskPreview; changed: boolean; busy: boolean; onSend: () => void; onCancel: () => void }) {
+  return (
+    <div className="assistant-pending" data-pending-preview>
+      <p className="small">
+        {changed ? (
+          <>
+            <strong>Ce qui part a changé</strong> depuis l’aperçu que vous avez accepté. Voici exactement ce qui part maintenant.
+          </>
+        ) : (
+          <>
+            <strong>Avant la première question de cette conversation</strong>, voici exactement ce qui part.
+          </>
+        )}{' '}
+        Les questions suivantes de la même conversation partiront directement.
+      </p>
+      <PreviewView preview={preview} />
+      <div className="providers-actions">
+        <Button variant="primary" disabled={busy} onClick={onSend}>
+          {busy ? 'Envoi en cours…' : `Envoyer à ${preview.config.label}`}
+        </Button>
+        <Button disabled={busy} onClick={onCancel}>
+          Annuler
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Champ de la question. Un texte trop long n'est jamais coupé : son compte est dit et rien ne part, Ctrl + Entrée compris. */
+export function QuestionForm({ id, value, onChange, busy, ready, onSend }: { id: string; value: string; onChange: (question: string) => void; busy: boolean; ready: boolean; onSend: () => void }) {
+  const tooLong = questionTooLong(value);
+  return (
+    <>
+      <FormField
+        label="Votre question"
+        htmlFor={id}
+        hint="Ctrl + Entrée pour envoyer. La question et la réponse sont gardées sur ce poste."
+        error={tooLong ? 'Question trop longue : raccourcissez-la pour l’envoyer. Rien n’a été coupé.' : undefined}
+      >
+        <textarea
+          id={id}
+          rows={3}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              onSend();
+            }
+          }}
+        />
+      </FormField>
+      {tooLong && (
+        <p className="small" data-question-count>
+          {count(value.trim().length)} signes sur {count(ASK_QUESTION_MAX)}.
+        </p>
+      )}
+      <div className="providers-actions">
+        <Button variant="primary" disabled={busy || !ready || !value.trim() || tooLong} onClick={onSend}>
+          {busy ? 'Envoi en cours…' : 'Envoyer'}
+        </Button>
+      </div>
+    </>
+  );
+}
 
 /** Arrêt de la demande en cours ; la fin de la demande, elle, revient par `providers.ask`. */
 export function StopButton({ configId }: { configId: string }) {
@@ -65,23 +136,12 @@ export function SentDetails({ preview }: { preview: AskPreview | null }) {
   );
 }
 
-/** Une question n'écrit rien au Journal : la conversation prévient elle-même la ligne de consommation quand elle finit. */
-const usageListeners = new Set<() => void>();
-export const usageChanged = (): void => usageListeners.forEach((l) => l());
-/** Prévient à la fin de chaque demande ; rend de quoi arrêter. */
-export const onUsageChanged = (l: () => void): (() => void) => {
-  usageListeners.add(l);
-  return () => void usageListeners.delete(l);
-};
-
 /** Consommation du mois, telle que dite par le service ; rien tant qu'aucune demande n'est partie. */
 export function UsageLine({ configId }: { configId: string }) {
   const usage = useQuery(() => call('providers.usage', undefined), [], (n) => n.some((x) => x.entityKind === 'provider' || x.entityKind === 'provider_run'));
-  const { reload } = usage;
-  useEffect(() => onUsageChanged(reload), [reload]);
+  useAskEnded(usage.reload);
   const u = usage.data?.find((x) => x.configId === configId);
   if (!u) return null;
-  const count = (n: number) => n.toLocaleString('fr-FR');
   return (
     <p className="small muted" data-usage>
       Questions et comptes rendus de ce mois-ci : {plural(u.requests, 'demande', 'demandes')}, {count(u.inputTokens)} jetons envoyés et {count(u.outputTokens)} reçus (un jeton vaut environ trois quarts d’un mot).
