@@ -1,7 +1,7 @@
 /**
  * EFC-01 (audit du 21/12/2026) et P2 (décision du propriétaire du 21/12/2026) : flux « Fabrication de l'installateur ».
  * Remise : lancé par l'étiquette v<version> (posée depuis le poste par `npm run remise:github`), après contrôle de
- * l'étiquette ; essai : à la demande, sur main. Le flux ne pose ni ne publie rien ; attestation de provenance sur les .exe
+ * l'étiquette ; essai : à la demande, sur main ou version-2. Le flux ne pose ni ne publie rien ; attestation de provenance sur les .exe
  * dans un travail à part ; droits réduits au strict nécessaire ; actions épinglées par empreinte. Contrôle de l'étiquette :
  * `scripts/ci/controle-etiquette.mjs`.
  */
@@ -23,9 +23,9 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
     expect(wf).toMatch(/^on:\n {2}push:\n {4}tags: \['v\*'\]\n {2}workflow_dispatch:\n\n/m);
     expect(wf).not.toMatch(/^\s+(pull_request|schedule|release|merge_group|branches):/m);
   });
-  it('contrôle d’abord l’étiquette (ou main pour un essai), puis fabrique ; ne remet ni ne publie rien', () => {
+  it('contrôle d’abord l’étiquette (ou main et version-2 pour un essai), puis fabrique ; ne remet ni ne publie rien', () => {
     const controle = bloc('controle');
-    expect(controle).toContain("if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')");
+    expect(controle).toContain("if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/version-2' || startsWith(github.ref, 'refs/tags/v')");
     expect(controle).toMatch(/ETIQUETTE: \$\{\{ github\.ref_name \}\}\n {8}run: node scripts\/ci\/controle-etiquette\.mjs "\$ETIQUETTE"/);
     expect(bloc('composant-one')).toContain('needs: controle');
     expect(bloc('installateur')).toContain('needs: composant-one');
@@ -47,6 +47,26 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
     expect(scripts.length).toBeGreaterThan(10);
     expect(scripts.filter((l) => l.includes('${{'))).toEqual([]);
   });
+  it('le petit serveur d’équipe part avec l’installateur : fabriqué, son empreinte écrite, les deux déposés, et dit dans la remise', () => {
+    const installateur = bloc('installateur');
+    const [construit, depose] = [installateur.indexOf('node scripts/build-team-server.mjs --windows'), installateur.indexOf('uses: actions/upload-artifact@')];
+    expect(construit).toBeGreaterThan(installateur.indexOf('node scripts/dist-win-complet.mjs'));
+    expect(depose).toBeGreaterThan(construit);
+    expect(installateur.slice(construit, depose)).toMatch(/node scripts\/build-team-server\.mjs --windows\n\s+if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/);
+    // Le même nom que celui que donne la construction.
+    expect(installateur).toContain('Get-Item "release/Project-OS-Serveur-equipe-$version-windows.zip"');
+    expect(readFileSync('scripts/build-team-server.mjs', 'utf8')).toContain('`Project-OS-Serveur-equipe-${version}-windows.zip`');
+    expect(installateur.slice(construit, depose)).toContain('Out-File -FilePath "release/$($zip.Name).sha256" -Encoding ascii');
+    for (const fichier of ['*.zip', '*.zip.sha256']) expect(installateur.slice(depose)).toContain(`            release/Project-OS-Serveur-equipe-${fichier}\n`);
+    for (const page of ['docs/exploitation/REMISE_INSTALLATEUR.md', 'docs/guide/17-equipe.md', 'docs/guide/SERVEUR-EQUIPE.md']) expect(readFileSync(page, 'utf8'), page).toContain('Project-OS-Serveur-equipe-');
+  });
+  it('essai sur un vrai poste : la consigne protège l’Espace de travail avant l’installation', () => {
+    const page = readFileSync('docs/exploitation/REMISE_INSTALLATEUR.md', 'utf8');
+    const consigne = page.slice(page.indexOf("\n## Avant d'installer un essai sur son poste\n"));
+    const etapes = ['1. **Sauvegardez** votre vrai', "2. **Créez un Espace de travail d'essai et ouvrez-le.**", '3. **Quittez complètement**', 'Installez ensuite'].map((e) => consigne.indexOf(e));
+    expect(Math.min(...etapes)).toBeGreaterThan(0);
+    expect(etapes).toEqual([...etapes].sort((a, b) => a - b));
+  });
   it('attestation dans un travail à part, seul à tenir le jeton, qui ne lance aucun code du dépôt', () => {
     const droits = (nom: string) => (/\n {4}permissions:\n((?: {6}.*\n)+)/.exec(bloc(nom))?.[1] ?? '').split('\n').filter((l) => /^ {6}[a-z-]+:/.test(l)).map((l) => l.trim());
     expect(wf).toMatch(/^permissions:\n {2}contents: read\n/m);
@@ -56,8 +76,8 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
     const attester = bloc('attester');
     expect(attester).toContain('needs: installateur');
     expect(attester).not.toMatch(/actions\/checkout|setup-node|npm|node /);
-    expect(attester).toMatch(/uses: actions\/attest@[0-9a-f]{40} # v4\.2\.2\n {8}with:\n {10}subject-path: installateur\/Project-OS-Setup-\*\.exe\n/);
-    expect(attester).toContain('sha256sum --check --strict');
+    expect(attester).toMatch(/uses: actions\/attest@[0-9a-f]{40} # v4\.2\.2\n {8}with:\n {10}subject-path: \|\n {12}installateur\/Project-OS-Setup-\*\.exe\n {12}installateur\/Project-OS-Serveur-equipe-\*\.zip\n/);
+    expect(attester).toContain('sha256sum --check --strict Project-OS-Setup-*.exe.sha256 Project-OS-Serveur-equipe-*.zip.sha256');
     expect(bloc('installateur')).not.toContain('actions/attest');
   });
   it('actions épinglées par empreinte, machines figées, aucun secret', () => {
