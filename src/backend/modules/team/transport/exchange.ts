@@ -17,6 +17,7 @@ import { teamHere } from '../rights/port';
 import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
 import { FolderTransport } from './folder/transport';
 import { carryTeam } from './carry';
+import { deviceNamed, heldProblem } from './held';
 import type { InBase, TeamLedger } from './ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
 import { addressOf, isServerPlace, lookAtServer, readable, serverSetting, transportTo, type PlaceAt } from './places';
@@ -93,7 +94,6 @@ const WAITING: Problem = {
   kind: 'other',
   message: 'Des changements reçus attendent depuis un moment un envoi qui n’arrive pas. Si cela dure, prévenez un administrateur de l’équipe.',
 };
-const OUTDATED: Problem = { kind: 'other', message: 'Des envois de l’équipe viennent d’une version plus récente de Project OS. Mettez Project OS à jour sur cet ordinateur. Si cela continue, prévenez un administrateur de l’équipe.' };
 const LOST: Problem = {
   kind: 'damaged',
   message: 'Ce que cet ordinateur envoie disparaît de l’endroit où l’équipe échange. Demandez à la personne qui le gère de vérifier qui peut y écrire.',
@@ -375,11 +375,14 @@ export class TeamExchange {
   /** Tout s'est échangé, et pourtant rien n'avance : le dire, sans arrêter les échanges. */
   private stalled({ ledger }: ExchangeIdentity, { lost, missing }: PassEnd): Problem | null {
     const now = Date.now();
-    const { waiting, outdated } = ledger.counts();
+    const { waiting } = ledger.counts();
     this.losses = [...this.losses, ...(lost ? [now] : [])].filter((at) => now - at < EXCHANGE_TIMES.lostMs).slice(-LOST_LIMIT);
     this.waited = waiting === 0 && !missing ? { passes: 0, since: 0 } : { passes: this.waited.passes + 1, since: this.waited.since || now };
     if (this.losses.length >= LOST_LIMIT && (lost || now - this.losses.at(-1)! < EXCHANGE_TIMES.lostSaidMs)) return LOST;
-    return this.waited.passes >= STALLED_PASSES && now - this.waited.since >= EXCHANGE_TIMES.stalledMs ? (outdated ? OUTDATED : WAITING) : null;
+    const held = ledger.held?.() ?? null;
+    const sure = held && heldProblem(held, teamHere(this.s)?.state);
+    if (sure) return sure;
+    return this.waited.passes >= STALLED_PASSES && now - this.waited.since >= EXCHANGE_TIMES.stalledMs ? WAITING : null;
   }
 
   /** Panne : de plus en plus tard. Lecture ou portée restée en suspens : de même, mais plus tôt. Sinon, un passage de temps en temps, quoi qu'il arrive. */
@@ -516,7 +519,7 @@ class Pass {
     const device = state?.listDevices().find((d) => d.device.id === deviceId)?.device;
     const member = state?.listMembers().find((m) => m.id === device?.memberId);
     if (!device || !member) return { kind: 'damaged', message: 'Un envoi d’un autre ordinateur est abîmé. Les suivants attendent ; le reste arrive. Prévenez un administrateur de l’équipe.' };
-    const said = `Un envoi de l’ordinateur « ${device.label} » (${member.name}) est abîmé. Ses envois suivants attendent.`;
+    const said = `Un envoi de ${deviceNamed(state, deviceId)!} est abîmé. Ses envois suivants attendent.`;
     return { kind: 'damaged', message: `${said} ${device.memberId === this.meIn(state!) ? 'Ouvrez-y' : `Demandez à ${member.name} d’y ouvrir`} Project OS : il le remettra tout seul.` };
   }
   private meIn(state: TeamState): string | undefined {
