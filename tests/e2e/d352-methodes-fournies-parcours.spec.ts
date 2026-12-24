@@ -188,7 +188,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });
 
     // Élément principal : un livrable du cadrage, validé ; le jalon de cadrage est validé et le projet passe en réalisation.
-    await ongletProjet(page, 'Livrables');
+    await ongletProjet(page, 'Livrables', { exact: true });
     await page.getByRole('button', { name: '+ Livrable' }).click();
     await dialog.getByLabel('Titre').fill('Note d’objectifs');
     await dialog.getByRole('button', { name: 'Créer' }).click();

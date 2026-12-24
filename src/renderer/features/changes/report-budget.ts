@@ -409,7 +409,7 @@ export const SAVING_NO_LINE = 'Aucune ligne du budget ne peut porter la trace de
 export const SAVING_NOT_PLANNED = 'Le budget de la méthode ne suit pas le prévu : l’économie reste à constater plus tard.';
 export const SAVING_LATER_NOTHING = 'Rien n’est écrit : l’économie reste à constater plus tard.';
 export const SAVING_ALREADY = (what: string) =>
-  `Effet déjà posé (${what}) : annulez-le pour en choisir un autre.`;
+  `Effet déjà posé (${what}) : un seul effet par demande.`;
 export const RELEASE_NO_FIELD = 'Libérer n’est pas offert : pas d’enveloppe dans la méthode.';
 export const RELEASE_EMPTY = 'Libérer n’est pas offert : enveloppe non saisie (elle n’est jamais comptée comme 0).';
 export const RELEASE_INSUFFICIENT = (before: number, amount: number, currency: string) =>

@@ -74,12 +74,12 @@ export const BUDGET_READONLY = 'Ce projet n’est pas modifiable : le report au 
 export const BUDGET_LINKS_UNREAD = 'Les traces des reports n’ont pas pu être lues : le report au budget n’est pas offert.';
 export const BUDGET_NONE = 'Aucune demande approuvée.';
 export const BUDGET_ALREADY = (refs: readonly string[]) =>
-  `Déjà reportée au budget (${refs.join(', ')}) : pour recommencer, annulez ce report ou supprimez cette ligne.`;
+  `Déjà reportée au budget (${refs.join(', ')}) : pour recommencer, supprimez cette ligne.`;
 /** Toutes les lignes du report sont à la corbeille : ce que la personne peut faire. */
 export const BUDGET_TRASHED = (refs: readonly string[]) =>
   `Déjà reportée au budget (${refs.join(', ')}) : restaurez cette ligne depuis la corbeille, ou supprimez-la définitivement pour reporter à nouveau.`;
 export const BUDGET_SAVING_ALREADY = (what: string) =>
-  `Un effet d’économie est déjà posé pour cette demande (${what}) : annulez-le pour reporter la demande au budget.`;
+  `Un effet d’économie est déjà posé pour cette demande (${what}) : elle ne se reporte plus au budget.`;
 export const BUDGET_REFUSAL: Record<BudgetRefusal, string> = {
   not_approved: 'Demande non approuvée : rien à reporter.',
   unset: 'Impact sur le coût non réglé pour ce type : rien à reporter.',

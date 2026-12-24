@@ -109,7 +109,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await expect(c2).toContainText('Approuvée');
 
     // Le livrable est reporté.
-    await ongletProjet(page, 'Livrables');
+    await ongletProjet(page, 'Livrables', { exact: true });
     await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: 'Paiement en ligne' }).click();
     await dialog.getByLabel('Échéance').fill('2027-04-29');
     await enregistrerEtFermer(dialog);

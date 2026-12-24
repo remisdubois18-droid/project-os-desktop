@@ -39,7 +39,7 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
     <section className="raid-studio" aria-labelledby="raid-studio-title" data-raid="studio">
       <h3 id="raid-studio-title">Module RAID : risques, hypothèses, problèmes, dépendances, décisions, actions</h3>
       <p className="small muted">
-        Réglages du bloc « modules.raid ». Sans bloc, la rubrique « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
+        Sans réglage, la rubrique « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
         sections « Hypothèses » ni « Problèmes ».
       </p>
       <fieldset className="raid-studio-problems">
@@ -150,7 +150,7 @@ function RiskReviewSettings({ draft, apply }: { draft: MethodDefinition; apply: 
     <fieldset className="raid-studio-reviews">
       <legend>Revue des risques</legend>
       {types.length === 0 ? (
-        <p className="small muted">Réglez d’abord le module Risques (bloc « modules.risks » valide) : la revue porte sur ses types de risque.</p>
+        <p className="small muted">Réglez d’abord le module Risques : la revue porte sur ses types de risque.</p>
       ) : (
         types.map((t) => {
           const cfg = reviews.find((r) => r.typeKey === t.key);

@@ -30,6 +30,7 @@ import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { formatMoney } from '../../../core/finance/format';
 import { residualPlaces } from '../../../core/raid/review';
@@ -212,7 +213,7 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
             ))}
           </ul>
         )}
-        <p>Un bloc « modules.risks » de la méthode désigne les types de risque, les champs de probabilité, d’impact et de criticité, et les seuils de niveau (Méthodes, onglet « Modules »).</p>
+        <p>Dans Méthodes, onglet « Modules », réglez les types de risque, leur probabilité, leur impact et les seuils de niveau.</p>
       </div>
     );
   }
@@ -286,6 +287,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="raid" data-raid="vue">
+      <MethodUpdateNote ctx={ctx} screen="raid" />
       <SmallWindowGroup label="Sélection et tri" testId="raid-tools">
       <div className="raid-toolbar">
         <FormField label="Sélection" htmlFor="raid-scope">
@@ -306,7 +308,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
       </SmallWindowGroup>
       {view.issues.length > 0 && (
         <div className="banner banner-warning" role="status" data-raid="anomalies">
-          <strong>Le bloc « modules.raid » de la méthode est invalide.</strong>
+          <strong>Le réglage RAID de la méthode est à corriger.</strong>
           <ul>
             {view.issues.map((i, k) => (
               <li key={k}>

@@ -84,7 +84,7 @@ avec le titre, la description et les mesures du risque ; le risque garde son ét
 
 **Revue des risques.** Dans le même cadre du Studio, **Revue des risques** se règle pour un type de risque déjà
 configuré dans le module Risques : champ de la **prochaine revue** (date), de la **dernière revue** (date, facultatif),
-**probabilité et impact résiduels** (listes avec les mêmes options, dans le même ordre, que la probabilité et l’impact ;
+**probabilité et impact après traitement** (listes avec les mêmes options, dans le même ordre, que la probabilité et l’impact ;
 sinon un message le dit) et un **écart proposé** en jours pour la prochaine revue, que la personne peut toujours changer.
 
 Dans l’onglet RAID, sous les risques, **Revues des risques** donne le nombre de revues en retard, à faire et à
@@ -96,7 +96,7 @@ planifier :
   lit, l’écart est compté en jours du calendrier et une phrase le dit ;
 - **À planifier** : aucune date de prochaine revue.
 
-La colonne **Résiduel** donne la criticité et le niveau résiduels, calculés par la même règle que le registre ; « non
+La colonne **Après traitement** donne la criticité et le niveau qui restent une fois le risque traité, calculés par la même règle que le registre ; « non
 coté » si une valeur manque, « non coté (criticité saisie, sans formule) » si la criticité de la méthode est saisie à
 la main. **Marquer revu** demande la date de la prochaine revue (proposée d’après l’écart réglé) et enregistre, en une
 seule modification de l’élément visible dans son historique, la date du jour comme dernière revue.
@@ -126,7 +126,9 @@ Dans **Risques et décisions**, **Registre des décisions** réunit toutes les d
 prendre, celles en retard et celles à relire.
 
 - **À décider avant le** et **À relire le** se remplissent sur la fiche de la décision. Une date limite passée se voit en
-  jaune, en jours. Une décision à relire paraît aussi dans les rappels.
+  jaune, en jours, dans le registre, le tableau de bord, RAID, les rappels et le portefeuille. Une décision à relire paraît aussi
+  dans les rappels.
+- Les décisions d’un projet clôturé ou archivé restent dans le registre commun. Elles ne comptent plus « à prendre » ni « en retard ».
 - **Détail** montre les options étudiées, les conséquences et les actions reliées.
 - **Créer une action**, dans le détail d’une décision prise, crée une action reliée qui reprend les conséquences.
 - **Remplacer cette décision** crée une nouvelle décision à prendre. L’ancienne reste valable tant que la nouvelle n’est
@@ -254,12 +256,12 @@ montrée** (« cause d’un ancien champ, à confirmer dans l’outil »), mais 
 la confirmiez dans la boîte (elle y est préremplie) ou cliquiez « Marquer vu ». Un ancien champ de coût est lu de même
 tant que le coût de l’outil est vide. Une ancienne clé dont le champ a disparu est ignorée (le Studio dit « (ignoré) »).
 
-### Dépassements
+### Payé au-delà du commandé
 
-Sous les alertes de la rubrique « Budget », la section **« Dépassements »** liste les dépassements du payé au-delà du commandé des lignes du budget, par référence de ligne puis par date.
+Sous les alertes de la rubrique « Budget », la section **« Payé au-delà du commandé »** liste les dépassements du payé au-delà du commandé des lignes du budget, par référence de ligne puis par date.
 
 - **Repliée** (à chaque ouverture de l’onglet) : l’état présent seulement — les lignes en dépassement aujourd’hui, avec
-  « présent : à expliquer », « de 300 € », « expliqué », « vu » ou « revenue ».
+  « présent : à expliquer », « de 300 € », « expliqué », « vu » ou « revenu ».
 - **« Afficher les dépassements passés »** relit l’historique de chaque ligne et montre chaque dépassement, passé ou
   présent : sa date d’apparition, le payé et le commandé à ce moment, chaque cause écrite, chaque « vu » et chaque coût saisi
   avec sa date et **qui l’a fait**, puis sa disparition et sa raison (« commande relevée », « payé baissé ») ou « présent ».
@@ -280,7 +282,7 @@ Sous les alertes de la rubrique « Budget », la section **« Dépassements »**
 
 La section lit l’historique du projet : les dépassements passés de toutes les lignes.
 
-Le **même contenu** est dans l’export du budget (tableau « Dépassements », après les lignes : une ligne par geste, montants
+Le **même contenu** est dans l’export du budget (tableau « Payé au-delà du commandé », après les lignes : une ligne par geste, montants
 en nombres, dates en dates). Un fichier demandé sans l’historique dit
 « L’historique des dépassements n’est pas dans ce fichier. ».
 
@@ -403,7 +405,7 @@ du projet ; « non calculé (aucune charge saisie) » ; « la méthode de ce pro
 partie seulement de la charge a un taux, le coût porte sur cette partie, et la charge sans taux est dite. Si la lecture
 du coût échoue, l’écran lit « **Coût des ressources non lu : sa lecture a échoué.** » : ce n’est pas un coût de 0, et le reste du budget est lu ; rouvrez le budget pour relire ce coût.
 
-Le **réalisé valorisé** (temps passés × taux) n’est pas relié dans cette version : aucun montant. L’export du budget
+Les temps passés ne sont pas comptés ici : leur coût se lit dans **Valeur acquise**. L’export du budget
 reprend ce bloc : le fichier contient donc le total du coût des ressources ; transmettez-le en connaissance de cause.
 
 Le coût des ressources n’a pas d’année (aucune ventilation par année).
@@ -1072,8 +1074,8 @@ projet, archivées comprises.
 **Tableau ou dessin.** Une Ishikawa et une matrice de décision portent, en haut de leur contenu, deux boutons **« Tableau »** et
 **« Dessin »** (le bouton choisi est enfoncé ; utilisables au clavier, Tab puis Entrée ou Espace). Le tableau reste la vue par défaut.
 
-- **Ishikawa en dessin** : l'effet à droite, les familles au-dessus et au-dessous, leurs causes en colonne ; une image, avec son plan textuel
-  dessous. Chaque famille est reliée directement à l'effet (pas d'arête centrale au trait près). Un texte de plus de 300 signes est raccourci dans
+- **Ishikawa en dessin** : l'effet à droite, les familles au-dessus et au-dessous, leurs causes en colonne ; une image à la largeur de
+  l’écran, juste sous les boutons, avec son plan textuel dessous. **Taille réelle** l’agrandit. Chaque famille est reliée directement à l'effet (pas d'arête centrale au trait près). Un texte de plus de 300 signes est raccourci dans
   le dessin (« … ») : l'écran le dit, et le texte complet reste dans le tableau.
 - **Matrice en dessin** : un second choix, **« Barres des scores »** (par défaut) ou **« Grille colorée »**. Les barres montrent le score pondéré
   de chaque option (même calcul que le tableau ; une option incomplète montre « — », jamais 0 ; « Ce score aide à comparer ; il ne décide pas. »

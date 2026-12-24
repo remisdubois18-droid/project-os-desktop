@@ -73,8 +73,8 @@ function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefine
         label: 'Configuration',
         value: null,
         text: state.issues.length
-          ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans Méthodes.'
-          : 'La méthode de ce projet ne configure pas de budget (partie « budget » du bloc « modules.finance » absente).',
+          ? 'La configuration du module Finance de la méthode est invalide : corrigez « Budget et charge » dans Méthodes, onglet « Modules ».'
+          : 'La méthode de ce projet ne suit pas de budget. Il se règle dans Méthodes, onglet « Modules ».',
       },
     ],
     types: [],

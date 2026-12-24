@@ -489,7 +489,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
 }
 
 export function RecetteView(p: {
-  ctx: Pick<ProjectContext, 'openItem' | 'items' | 'project'>;
+  ctx: Pick<ProjectContext, 'openItem' | 'items' | 'project'> & Partial<Pick<ProjectContext, 'createItem'>>;
   def: MethodDefinition;
   config: QualityConfig;
   overview: QualityOverview;
@@ -523,12 +523,22 @@ export function RecetteView(p: {
   const showCampaigns = overview.campaigns.length > 0 || !!p.refusal || !!p.pvError;
   const showAnomalies = overview.anomalies.open > 0;
   const nothingYet = !showCampaigns && !showAnomalies && !hasReserves;
+  const emptyTypes = [config.tests?.typeKey, config.campaigns?.typeKey].flatMap((k) => def.objectTypes.filter((t) => t.key === k));
   return (
     <div className="quality" data-quality="onglet">
       {nothingYet && (
         <p className="muted" data-quality="vide">
           Aucune campagne, anomalie ni réserve pour l’instant.
         </p>
+      )}
+      {nothingYet && writable && emptyTypes.length > 0 && (
+        <div className="quality-inline">
+          {emptyTypes.map((t, i) => (
+            <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem?.(t.key)}>
+              + {t.label}
+            </Button>
+          ))}
+        </div>
       )}
       {isCopy(ctx.project) && <p className="banner banner-info">{PARTIAL_TEXT}</p>}
       {!writable && <p className="banner banner-info">{note ?? READ_ONLY_TEXT}</p>}

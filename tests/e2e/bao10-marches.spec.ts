@@ -95,7 +95,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   const card = page.locator(`[data-procurement="marche"][data-item-ref="${mc.ref}"]`);
   await expect(card).toContainText('Marché de maintenance');
   await expect(card).toContainText('N° M-2026-01');
-  await expect(card).toContainText('Titulaire : Fournisseur Exemple');
+  await expect(card).toContainText('Fournisseur : Fournisseur Exemple');
 
   // Avenant créé depuis le marché : la fiche existante s'ouvre, référence au marché préremplie.
   await card.getByRole('button', { name: 'Ajouter : Avenant' }).click();
@@ -204,7 +204,7 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
 
   const insert = page.getByTestId('procurement-studio');
-  await insert.getByText('Marchés et achats (bloc « modules.procurement »)').click();
+  await insert.locator('summary', { hasText: /^Marchés et achats$/ }).click();
   await expect(insert).toContainText('aucun seuil ni procédure d’une organisation n’est fourni');
   await insert.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
   await expect(insert.getByLabel('Montant initial')).toHaveValue('montant_initial');

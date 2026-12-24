@@ -21,6 +21,7 @@ import { useQuery } from '../../api/hooks';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { ActualEndsSection } from './ActualEndsSection';
 import { ChangeAction, ChangeFigures, ChangeSigns } from './ChangeFollow';
@@ -192,6 +193,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const hasBudgetLines = ctx.items.some((i) => lineTypes.has(i.typeKey));
   return (
     <div className="changes-tab">
+      <MethodUpdateNote ctx={ctx} screen="changes" />
       <section className="card" aria-labelledby="changes-title">
         <h2 id="changes-title">Demandes de changement</h2>
         <MoreHelp lead={none ? undefined : 'Une demande s’approuve sur sa fiche.'}>
