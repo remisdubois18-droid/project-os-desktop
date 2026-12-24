@@ -189,7 +189,7 @@ export class TeamExchange {
     let carried: TeamCarried = 'whole';
     if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
       const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
-      carried = await awayFromQueue(() => readable(() => carryTeam(before, to, door, signal)));
+      carried = await awayFromQueue(() => readable(() => carryTeam(who.teamId, before, to, door, signal)));
     }
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
     storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt });

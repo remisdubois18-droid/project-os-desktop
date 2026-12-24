@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { deviceIdOf } from '../backend/modules/team/keys/envelope';
 import { teamSeenSchema, type TeamSeen } from '../core/contracts/team';
-import { accessDeviceSchema, accessText, type AccessDevice, type AccessList, type DeviceKey, type ServerRole } from '../core/contracts/team-server';
+import { accessDeviceSchema, accessText, type AccessDevice, type AccessList, type DeviceKey, type ServerHeads, type ServerRole } from '../core/contracts/team-server';
 import { covers } from '../core/team/merge';
 import { placeBytes, Turns } from './disk';
 import { Refusal } from './refusal';
@@ -75,10 +75,11 @@ export class Access {
   untilOf(deviceId: string): TeamSeen {
     return this.kept?.gone.find((d) => d.id === deviceId)?.until ?? {};
   }
-  viewFor(deviceId: string): { sha256: string; mine: string[] } | null {
+  viewFor(deviceId: string): ServerHeads['access'] {
     const me = this.kept?.active.find((d) => d.id === deviceId);
     if (!this.kept || !me) return null;
-    return { sha256: accessDigest(this.kept.active), mine: [...this.kept.active, ...this.kept.gone].filter((d) => d.memberId === me.memberId).map((d) => d.id) };
+    const mineIn = (devices: readonly AccessDevice[]): string[] => devices.filter((d) => d.memberId === me.memberId).map((d) => d.id);
+    return { sha256: accessDigest(this.kept.active), mine: mineIn(this.kept.active), out: mineIn(this.kept.gone) };
   }
 
   /** Liste donnée par `by`. `deposited` : lots de la portée « équipe » que le serveur a. Rend vrai si quelqu'un entre, sort ou change. */
@@ -89,6 +90,8 @@ export class Access {
       if (!kept.active.some((d) => d.id === by && d.admin)) throw new Refusal('denied');
       const ids = new Set(devices.map((d) => d.id));
       if (ids.size !== devices.length || devices.some((d) => deviceIdOf(d.signKey) !== d.id) || !devices.some((d) => d.admin)) throw new Refusal('bad');
+      // Pas encore déposé ici, son dernier lot peut ne jamais l'être : sa liste suivra le dépôt.
+      if ((seen[by] ?? 0) > (deposited[by] ?? 0)) throw new Refusal('stale');
       // Les lots d'un ordinateur qui sort ne retiennent pas sa sortie : il a pu en déposer que personne n'accepte.
       const leaving = new Set(kept.active.filter((d) => !ids.has(d.id)).map((d) => d.id));
       const weighed = (of: TeamSeen): TeamSeen => Object.fromEntries(Object.entries(within(of, deposited)).filter(([id]) => !leaving.has(id)));
@@ -117,9 +120,10 @@ export class Access {
       const fresh = devices.filter((d) => ![...kept.active, ...kept.gone].some((k) => k.id === d.id));
       if (fresh.length === 0) return;
       if (kept.active.filter((d) => d.memberId === me.memberId).length + fresh.length > 32) throw new Refusal('denied');
-      const at = Math.min(seq, deposited[by] ?? 0);
+      // Inscrit avant que le lot qui l'annonce soit là, il serait écarté par la première liste venue.
+      if (seq > (deposited[by] ?? 0)) throw new Refusal('stale');
       const active = [...kept.active, ...fresh.map((d) => ({ ...d, memberId: me.memberId, admin: me.admin }))];
-      await this.write({ ...kept, active, added: [...kept.added, ...fresh.map(({ id }) => ({ id, by, seq: at }))] });
+      await this.write({ ...kept, active, added: [...kept.added, ...fresh.map(({ id }) => ({ id, by, seq }))] });
     });
   }
 

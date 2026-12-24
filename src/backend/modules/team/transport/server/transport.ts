@@ -276,19 +276,19 @@ export class ServerTransport implements TeamTransport {
         this.o.requireOwned();
         try {
           await this.ask('PUT', 'acces', { signal, body: JSON.stringify({ seen, devices }) });
-          this.admitted = { sha256, mine: devices.filter((d) => d.memberId === memberId).map((d) => d.id) };
+          this.admitted = { sha256, mine: devices.filter((d) => d.memberId === memberId).map((d) => d.id), out: [] };
           return;
         } catch (e) {
           // En retard sur un autre administrateur : ses propres ordinateurs, au moins, s'inscrivent tout de suite.
           if (!(e instanceof ServerRefused) || e.reason !== 'stale') throw e;
         }
       }
-      const mine = this.admitted?.mine ?? [];
-      const fresh = devices.filter((d) => d.memberId === memberId && !mine.includes(d.id)).map(({ id, signKey }) => ({ id, signKey }));
+      const { mine, out } = this.admitted ?? { mine: [], out: [] };
+      const fresh = devices.filter((d) => d.memberId === memberId && ![...mine, ...out].includes(d.id)).map(({ id, signKey }) => ({ id, signKey }));
       if (fresh.length === 0) return;
       this.o.requireOwned();
       await this.ask('POST', 'acces', { signal, body: JSON.stringify({ seq: seen[this.o.who!.deviceId] ?? 1, devices: fresh.slice(0, 16) }) });
-      this.admitted = { sha256: '', mine: [...mine, ...fresh.map((d) => d.id)] };
+      this.admitted = { sha256: '', mine: [...mine, ...fresh.map((d) => d.id)], out };
     } catch (e) {
       if (!(e instanceof ServerRefused) || !['stale', 'denied', 'bad'].includes(e.reason)) throw e;
     }

@@ -12,7 +12,8 @@
   Dossier des données de l'équipe, sur un disque de cette machine.
 .PARAMETER Sauvegarde
   Dossier d'un disque de cette machine où copier les données chaque nuit à 2 h, dans un sous-dossier « Project OS Serveur » que seuls les
-  administrateurs lisent. Sans ce réglage, aucune copie n'est faite.
+  administrateurs lisent. Un disque entier convient (D:\). Un autre dossier doit être réservé aux administrateurs, sinon quelqu'un pourrait le
+  remplacer par le sien. Sans ce réglage, aucune copie n'est faite.
 .PARAMETER Reprendre
   À donner quand ces dossiers existent déjà alors que le serveur n'est pas installé : réinstallation, ou données remises depuis une copie. Ne le
   donnez pas pour un dossier que vous ne connaissez pas : quelqu'un d'autre a pu le préparer.
@@ -39,13 +40,14 @@ if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) 
 foreach ($valeur in @($Adresse, $Donnees, $Sauvegarde)) {
   if ($valeur -match '["\r\n]') { throw 'Un réglage contient un guillemet ou un retour à la ligne.' }
 }
-function Chemin([string]$texte) {
+function Chemin([string]$texte, [switch]$disqueAussi) {
   $plein = [IO.Path]::GetFullPath($texte).TrimEnd('\')
+  if ($disqueAussi -and $plein -match '^[A-Za-z]:$') { return "$plein\" }
   if ($plein -notmatch '^[A-Za-z]:\\') { throw "Choisissez un dossier d'un disque de cette machine, ni un disque entier ni un partage : $texte" }
   return $plein
 }
 $Donnees = Chemin $Donnees
-$copies = if ($Sauvegarde -ne '') { Join-Path (Chemin $Sauvegarde) $nom } else { '' }
+$copies = if ($Sauvegarde -ne '') { Join-Path (Chemin $Sauvegarde -disqueAussi) $nom } else { '' }
 
 function Regler([string]$quoi) {
   & icacls.exe @args /C /L /Q | Out-Null
@@ -75,6 +77,10 @@ if ($Port -eq 0) {
   if (Test-Path -LiteralPath $gardes) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }
 }
 
+# Tout ce qui peut être refusé l'est avant d'arrêter le serveur en place.
+Proteger $Donnees $nom
+if ($copies -ne '') { Proteger $copies "$nom - sauvegarde" }
+
 # Arrêt de la version en place, le temps de remplacer ses fichiers.
 $ancienne = Get-ScheduledTask -TaskName $nom -ErrorAction SilentlyContinue
 if ($ancienne) {
@@ -91,8 +97,6 @@ foreach ($fichier in @('node.exe', 'serveur.js', 'LICENCES.txt', 'LICENCE-NODE.t
   Unblock-File -LiteralPath (Join-Path $programme $fichier)
 }
 
-Proteger $Donnees $nom
-
 $node = Join-Path $programme 'node.exe'
 $serveur = Join-Path $programme 'serveur.js'
 $reglages = "--donnees `"$Donnees`" --port $Port"
@@ -107,7 +111,6 @@ Register-ScheduledTask -Force -TaskName $nom -Description 'Petit serveur d''équ
   -Settings $options | Out-Null
 
 if ($Sauvegarde -ne '') {
-  Proteger $copies "$nom - sauvegarde"
   Register-ScheduledTask -Force -TaskName "$nom - sauvegarde" -Description 'Copie des données du petit serveur d''équipe' `
     -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" sauvegarder `"$copies`" --donnees `"$Donnees`"" -WorkingDirectory $programme) `
     -Trigger (New-ScheduledTaskTrigger -Daily -At '02:00') `
