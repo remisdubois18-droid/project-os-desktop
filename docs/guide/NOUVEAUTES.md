@@ -756,7 +756,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Visas : les relecteurs peuvent être consultés l’un après l’autre, dans l’ordre que vous choisissez.
 - Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
 - Équipe : le petit serveur s’installe sur une machine de votre choix et ne peut rien lire de vos projets. On passe du dossier au
-  serveur, ou l’inverse, par « Changer d’endroit… ».
+  serveur, ou l’inverse, par « Changer d’endroit… ». Le fichier à installer est remis avec l’installateur de Project OS.
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, vues : une vue peut ne montrer que certains éléments, par exemple les risques forts. Elle peut aussi s’ouvrir
