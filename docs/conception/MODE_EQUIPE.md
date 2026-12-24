@@ -120,15 +120,18 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
   signés, contrôlée par chaque poste (`src/core/team/acts.ts`). L'invitation porte l'empreinte du lot d'ouverture.
 - **Rang des administrateurs** : on ne retire, ne nomme ou n'équipe que quelqu'un nommé après soi. Deux retraits croisés n'ont donc qu'une issue, même
   si l'un antidate. Conséquence : personne d'autre ne retire le créateur. **[ouvert]**
-- Entre deux ordinateurs d'une même personne qui se retirent l'un l'autre, les deux sortent. Un membre retiré qui revient reçoit un nouveau membre, relié
+- Un ordinateur retiré n'exclut plus personne. Entre deux ordinateurs d'une même personne qui se retirent l'un l'autre sans s'être vus, les deux
+  sortent, sans toucher au travail passé. Un membre retiré qui revient reçoit un nouveau membre, relié
   à la même fiche de personne.
 - **Deux lots sous le même numéro** (poste copié, fraude) : chaque lot cite l'empreinte de ceux qu'il a reçus, donc cela se voit. La preuve, déposée par
-  n'importe quel membre, écarte l'ordinateur à partir de là.
+  n'importe quel membre, écarte l'ordinateur à partir de là dans cette portée ; il ne reçoit plus de clé, et un administrateur le
+  retire.
 - **Deux qualités hors profils** : administrateur de l'équipe, et responsable d'un projet (tous les droits sur lui, dont le partage).
 - **Contrôle, deux fois** : avant l'écriture, sur le poste de l'auteur (le geste est refusé avec sa raison) ; à la réception, sur chaque
   poste, ligne par ligne : table et type d'élément donnent la rubrique, le genre d'écriture donne le droit.
 - **Retrait ou baisse de droit** : l'acte porte le dernier lot reçu de chaque ordinateur concerné (la coupure). Ce qui vient après est jugé
-  selon la **nouvelle** règle, partout de la même façon : refusé après un retrait, limité aux nouveaux droits après une baisse.
+  selon la **nouvelle** règle, partout de la même façon : refusé après un retrait, limité aux nouveaux droits après une baisse. Un retrait doit citer chaque portée :
+  celles qu'il oublie se complètent d'elles-mêmes au passage d'un administrateur (`openCuts`).
 - **Tâche répétée** (D-279) : l'archivage de la fiche avancée est accepté avec le seul droit de Modification quand le même lot crée la suivante de la
   même série. Le poste qui reçoit le lit dans les lignes, jamais dans le nom du geste.
 - Un lot refusé reste sur le poste de son auteur, lisible, à proposer à nouveau. Rien ne se perd en silence.
@@ -140,7 +143,8 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
 
 - Par ordinateur : une clé de signature (Ed25519) et une clé d'échange (X25519), dans le coffre du poste, jamais dans la base ni dans une
   sauvegarde.
-- Par portée : une clé d'échange de 32 octets, enfermée pour chaque ordinateur qui y a droit. Elle change à chaque retrait ; les
+- Par portée : une clé d'échange de 32 octets, enfermée pour chaque ordinateur qui y a droit. Elle change à chaque retrait, et si une clé
+  a été remise à quelqu'un d'écarté depuis (`usableKeyId`) ; les
   anciennes restent lisibles pour relire l'historique.
 - Un lot est chiffré (AES-256-GCM), puis signé, en-tête compris.
 - **Invitation** : l'administrateur donne un code à usage unique, valable sept jours, par un autre canal. L'invité demande à entrer, prouve qu'il
