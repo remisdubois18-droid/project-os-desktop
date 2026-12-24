@@ -41,7 +41,7 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
     // Un outil se choisit dès la première question : ni genre de fichier, ni emplacement à trouver ensuite.
-    await page.getByRole('radio', { name: 'Un outil (GLPI, Jira…)', exact: true }).check();
+    await page.getByRole('radio', { name: /^Un outil/ }).check();
     await expect(page.getByRole('heading', { name: 'Nouvelle connexion à un outil' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Emplacement du fichier' })).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Genre de connecteur' })).toHaveCount(0);
