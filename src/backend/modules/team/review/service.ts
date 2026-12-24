@@ -74,12 +74,13 @@ interface Found {
   /** Ce qui, en changeant, la montre de nouveau à qui l'avait lue. `entry.mark` dit plus : tout ce que la personne avait sous les yeux. */
   lasting: string;
   project: Project | null;
-  /** Temps à ajouter, pour `late`. */
-  hours?: LateEntry[];
+  /** Pour `late` : temps à ajouter, et ce qui était déjà décidé. */
+  late?: { free: LateHour[]; settled: Settled };
 }
-type LateEntry = { itemId: string; day: string; quantity: number };
-type LateHour = LateEntry & { unit: string };
-type LateLot = OpRef & { memberId: string; at: string };
+type LateLot = OpRef & { memberId: string; at: string; stamp: string };
+type LateHour = { itemId: string; day: string; quantity: number; unit: string; key: string; lot: LateLot };
+type Settled = Record<string, string>;
+const settledWith = (before: Settled, hours: readonly LateHour[]): string => JSON.stringify({ ...before, ...Object.fromEntries(hours.map((h) => [h.key, h.lot.stamp])) });
 const HOURS = 'timesheets_entries';
 type IsRead = (id: string, lasting: string) => boolean;
 const CHANGED = 'Cette saisie a changé depuis : relisez la liste avant de choisir.';
@@ -388,6 +389,8 @@ export class TeamReview {
       lines.push(...this.lines(r, this.rowFor(r), project, r !== main));
     }
     if (lines.length === 0) return [];
+    // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
+    if (useful.every((r) => r.table === HOURS && !['delete', 'purge'].includes(r.kind) && this.rowFor(r).quantity === this.rowOf(HOURS, keyText(r.key))?.quantity)) return [];
     if (lines.length > MAX_LINES) {
       more = true;
       lines.length = MAX_LINES;
@@ -406,8 +409,8 @@ export class TeamReview {
   }
 
   /**
-   * D-278, D-539 : les temps qu'un membre a notés pour lui-même, refusés parce que son accès était retiré ou réduit. Rien ne dit s'il le savait : qui gère
-   * les temps du projet décide. Une carte par personne et par projet ; ce qui est déjà dans le projet n'y est pas.
+   * D-278, D-539 : les temps qu'un membre a notés pour lui-même, refusés faute d'un accès suffisant. Rien ne dit s'il le savait : qui gère les temps du
+   * projet décide. Une carte par personne et par projet, sans ce qui est déjà dans le projet ni ce qu'une personne a changé après l'avoir reçu.
    */
   private late(): Found[] {
     const here = teamHere(this.s);
@@ -418,7 +421,8 @@ export class TeamReview {
     const gone = new Set(here.state.listDevices().flatMap((d) => (d.removed ? [d.device.id] : [])));
     return register.scopes().flatMap(({ key: scope, scope: at, project: projectId }) => {
       if (at.kind !== 'time') return [];
-      const lots = this.s.db.all<LateLot>("SELECT device_id AS deviceId, seq, member_id AS memberId, at FROM team_ops WHERE scope = ? AND state = 'refused' AND member_id <> ? AND part_n = 1 ORDER BY at, device_id, seq", scope, me);
+      // Dans l'ordre de l'équipe : l'heure d'un ordinateur peut reculer.
+      const lots = this.s.db.all<LateLot>("SELECT device_id AS deviceId, seq, member_id AS memberId, at, stamp FROM team_ops WHERE scope = ? AND state = 'refused' AND member_id <> ? AND part_n = 1 ORDER BY stamp", scope, me);
       const project = lots.length === 0 ? null : this.project(projectId);
       const mine = project && myRights(this.s, project.id);
       if (!project || !mine || projectWriteRefusal(project) !== null || !(mine.owner || teamRightAtLeast(mine.rights.temps, 'edit'))) return [];
@@ -427,54 +431,65 @@ export class TeamReview {
         const member = members.get(memberId);
         if (!member || member.removed || member.personId === null || unit === null) return [];
         const place: Place = ['late', scope, '', memberId, ''];
-        const done = this.s.db.get<{ mark: string }>('SELECT mark FROM team_review_read WHERE scope = ? AND id = ?', scope, idOf(place));
-        const settled = (done ? JSON.parse(done.mark) : {}) as Record<string, number>;
-        const heads = { ...settled };
+        const settled = this.settledLate(scope, idOf(place));
         const wanted = new Map<string, LateHour>();
-        let last = '';
         for (const l of lots) {
           // Un ordinateur retiré n'est plus celui de la personne : rien n'en est proposé, même si son accès l'avait été avant.
-          if (l.memberId !== memberId || gone.has(l.deviceId) || l.seq <= (settled[l.deviceId] ?? 0)) continue;
+          if (l.memberId !== memberId || gone.has(l.deviceId)) continue;
           const seens = register.seensOf(scope, l);
           const verdict = seens && here.state.judge({ deviceId: l.deviceId, seq: l.seq, scope: at, teamSeen: seens.teamSeen });
           if (!verdict || (!verdict.ok && verdict.reason !== 'access')) continue;
           // Refusés pour une autre raison, avec un accès qui suffisait : ce n'est pas ce que dit cette carte.
           if (verdict.ok && verdict.access !== null && canEdit(projectRight(verdict.access))) continue;
-          heads[l.deviceId] = Math.max(heads[l.deviceId] ?? 0, l.seq);
           for (const r of this.lotRows(register.op(scope, l)!)) {
             const [itemId, personId, day] = r.key.map(String) as [string, string, string];
             if (r.table !== HOURS || personId !== member.personId) continue;
+            const key = keyText(r.key);
+            if (r.kind === 'delete' || r.kind === 'purge') wanted.delete(key);
             const cells = Object.fromEntries(r.cells.filter((c) => c.key === undefined).map((c) => [c.column, this.valueOf(c)]));
             if ((r.kind !== 'insert' && r.kind !== 'update') || typeof cells.quantity !== 'number' || !hasSoundValues(r, ['item_id', 'person_id', 'day'])) continue;
-            wanted.set(keyText(r.key), { itemId, day, quantity: cells.quantity, unit: typeof cells.unit === 'string' ? cells.unit : unit });
-            if (l.at > last) last = l.at;
+            wanted.set(key, { itemId, day, quantity: cells.quantity, unit: typeof cells.unit === 'string' ? cells.unit : unit, key, lot: l });
           }
         }
-        const hours = [...wanted].flatMap(([key, h]) => {
-          const item = this.s.db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ? AND project_id = ? AND deleted_at IS NULL', h.itemId, project.id);
-          const now = this.rowOf(HOURS, key);
-          // Dans une autre unité que celle du projet, elles ne se comptent plus : elles se ressaisissent à la main.
-          return item && h.unit === unit && !(now && now.quantity === h.quantity && now.unit === h.unit) ? [{ ...h, item, now }] : [];
+        const left = [...wanted.values()].filter((h) => h.unit === unit && !((settled[h.key] ?? '') >= h.lot.stamp));
+        const cells = this.hours().look(project.id, member.personId, left);
+        const hours = left.flatMap((h, i) => {
+          const cell = cells[i];
+          const item = cell && this.s.db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', h.itemId);
+          if (!cell || !item || (cell.now?.quantity === h.quantity && cell.now.unit === unit)) return [];
+          const decided = cell.people.some((p) => register.writes(scope, HOURS, keyText([h.itemId, p, h.day])).some((w) => sawOp(w, h.lot)));
+          return decided ? [] : [{ ...h, item, now: cell.now, locked: cell.locked }];
         });
         if (hours.length === 0) return [];
         hours.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.item.ref < b.item.ref ? -1 : 1));
-        const said = (quantity: Value, of: Value): string => `${formatAmount(Number(quantity))} ${String(of)}`;
+        const free = hours.filter((h) => !h.locked);
+        const said = (quantity: number, of: string): string => `${formatAmount(quantity)} ${of}`;
+        const locked = free.length === hours.length ? '' : ' Une période validée ne change pas : pour ajouter ses temps, retirez d’abord son visa.';
         return [
           {
-            ...this.make(place, markOf(heads, hours), project, { text: `Temps de ${member.name}`, itemId: null }, {
+            ...this.make(place, markOf(hours.map(({ key, quantity, lot, now, locked: l }) => [key, quantity, lot.stamp, now, l])), project, { text: `Temps de ${member.name}`, itemId: null }, {
               kind: 'late',
-              message: `Ces temps de ${member.name} sont arrivés après le retrait ou la baisse de son accès. Ils ne comptent pas dans le projet. Si ce travail a bien été fait, ajoutez-les.`,
-              lines: hours.slice(0, MAX_LINES).map((h) => ({ label: `${formatDateFr(h.day)}, ${h.item.ref} « ${shorten(h.item.title, SUMMARY_MAX)} »`, text: said(h.quantity, h.unit), now: h.now ? said(h.now.quantity ?? null, h.now.unit ?? null) : null })),
+              message: `L’accès de ${member.name} au projet ne permettait pas de noter ces temps. Ils ne comptent pas dans le projet. Si ce travail a bien été fait, ajoutez-les.${locked}`,
+              lines: hours.slice(0, MAX_LINES).map((h) => ({
+                label: `${formatDateFr(h.day)}, ${h.item.ref} « ${shorten(h.item.title, SUMMARY_MAX)} »${h.locked ? ' (période validée)' : ''}`,
+                text: said(h.quantity, h.unit),
+                now: h.now ? said(h.now.quantity, h.now.unit) : null,
+              })),
               more: hours.length > MAX_LINES,
-              at: last,
+              at: hours.map((h) => h.lot.at).reduce((a, b) => (a > b ? a : b)),
               mine: false,
-              actions: ['again', 'seen'],
-            }, JSON.stringify(heads)),
-            hours: hours.map(({ itemId, day, quantity }) => ({ itemId, day, quantity })),
+              actions: free.length > 0 ? ['again', 'seen'] : ['seen'],
+            }, settledWith(settled, hours)),
+            late: { free, settled },
           },
         ];
       });
     });
+  }
+  /** Par case, le dernier lot dont une personne d'ici a déjà décidé. */
+  private settledLate(scope: string, id: string): Settled {
+    const read = this.s.db.get<{ mark: string }>('SELECT mark FROM team_review_read WHERE scope = ? AND id = ?', scope, id);
+    return read ? (JSON.parse(read.mark) as Settled) : {};
   }
   private hours(): TimesheetsNotePort {
     return this.s.service<TimesheetsNotePort>(TIMESHEETS_NOTE_SERVICE, () => NO_TIMESHEETS_NOTE);
@@ -756,12 +771,13 @@ export class TeamReview {
 
   again(id: string, mark: string): void {
     this.s.tx(() => {
-      const { place, entry, hours, lasting } = this.wanted(id, mark, 'again');
+      const { place, entry, late } = this.wanted(id, mark, 'again');
       const [kind, scope, , key] = place;
       if (kind === 'late') {
         const personId = teamHere(this.s)!.state.listMembers().find((m) => m.id === key)!.personId!;
-        for (let i = 0; i < hours!.length; i += TIME_ENTRIES_MAX) this.hours().note(entry.projectId!, personId, hours!.slice(i, i + TIME_ENTRIES_MAX));
-        this.markRead(scope, id, lasting);
+        const { free, settled } = late!;
+        for (let i = 0; i < free.length; i += TIME_ENTRIES_MAX) this.hours().note(entry.projectId!, personId, free.slice(i, i + TIME_ENTRIES_MAX).map(({ itemId, day, quantity }) => ({ itemId, day, quantity })));
+        this.markRead(scope, id, settledWith(settled, free));
         return;
       }
       if (entry.projectId !== null) this.s.projects.assertWritable(this.s.projects.get(entry.projectId));

@@ -255,7 +255,9 @@ class ProjectJudge {
     if (!rule || row.key.length !== rule.key.length) return unexpected;
     if (row.table !== 'events' && (this.scope.kind === 'time') !== (rule.scope === 'time')) return unexpected;
     // Sans sa trace, une suppression définitive est celle du projet entier, ou d'un lien vers un élément effacé dans un autre projet.
-    if (row.kind === 'purge' && !this.purging && this.scope.kind !== 'time' && row.table !== 'projects' && row.table !== 'links') return unexpected;
+    if (row.kind === 'purge' && !this.purging && row.table !== 'projects' && row.table !== 'links') return unexpected;
+    // Les temps se retirent, puis suivent leur élément : effacée pour de bon, une case de temps ne pourrait plus jamais se remplir.
+    if (row.kind === 'purge' && this.scope.kind === 'time') return unexpected;
     if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
     const fixed = FIXED_COLUMNS[row.table]!;
     if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.key.includes(c.column))) return unexpected;
@@ -359,8 +361,8 @@ class ProjectJudge {
         if (this.author.personId === null) return { code: 'noPerson' };
       }
       // Chacun lève un refus en corrigeant ses temps, jamais un visa.
-      if (row.table === 'timesheets_visas' && mine && row.kind === 'delete' && this.facts.shown(row.table, row.key, 'state') !== 'refused') return { code: 'keptVisa' };
-      if (mine && row.kind !== 'purge') return [[]];
+      if (row.table === 'timesheets_visas' && mine && gone && this.facts.shown(row.table, row.key, 'state') !== 'refused') return { code: 'keptVisa' };
+      if (mine) return [[]];
     }
     if (rule.addAnywhere && row.kind === 'insert') return [[]];
     // Sans la carte suivante créée ici, l'annuler mettrait plus tard à la corbeille une carte quelconque.
@@ -376,8 +378,6 @@ class ProjectJudge {
       const due = row.table === 'board_archived_cards' && (row.kind === 'insert' ? this.dueArchived.has(id) || this.dueWithdrawn.has(id) : isGone(row) && this.dueReturned.has(id));
       return due ? 'edit' : 'delete';
     }
-    // Les temps d'un élément supprimé définitivement partent dans un lot à part, sans la trace de cette suppression.
-    if (row.kind === 'purge' && this.scope.kind === 'time') return 'delete';
     if (isGone(row)) return rule.remove;
     if (row.table === 'card_comments') return 'edit';
     if (row.table === 'doc_review_circuits' && valueOf(row, 'state') === 'withdrawn') return 'delete';

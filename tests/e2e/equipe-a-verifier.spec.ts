@@ -137,7 +137,7 @@ test('des temps arrivés après un retrait : les ajouter au projet, ou les écar
     itemId: null,
     mine: false,
     subject: 'Temps de Nadia Leroy',
-    message: 'Ces temps de Nadia Leroy sont arrivés après le retrait ou la baisse de son accès. Ils ne comptent pas dans le projet. Si ce travail a bien été fait, ajoutez-les.',
+    message: 'L’accès de Nadia Leroy au projet ne permettait pas de noter ces temps. Ils ne comptent pas dans le projet. Si ce travail a bien été fait, ajoutez-les.',
     lines: [
       { label: '16/11/2026, A-1 « Écrire le cahier des charges »', text: '6 j', now: '5 j' },
       { label: '17/11/2026, A-1 « Écrire le cahier des charges »', text: '2 j', now: null },

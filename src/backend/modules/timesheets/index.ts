@@ -59,6 +59,7 @@ export const timesheetsModule: BackendModule = {
     }));
     session.service<TimesheetsNotePort>(TIMESHEETS_NOTE_SERVICE, (s) => ({
       unitOf: (projectId) => resolveFinanceConfig(s.projects.methodOf(s.projects.get(projectId))).config?.workload?.unit ?? null,
+      look: (projectId, personId, cells) => s.service(SERVICE, (x) => new TimesheetsService(x)).look(projectId, personId, cells),
       note: (projectId, personId, entries) => void s.service(SERVICE, (x) => new TimesheetsService(x)).set(projectId, personId, entries),
     }));
     // Étape 2 — lecteur des restes à faire pour la charge du projet (`finance.workload`, recalcul en lecture partielle) : même clé, sans import.

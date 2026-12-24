@@ -107,7 +107,7 @@ export const peopleMigrations: Migration[] = [
       db.exec(`
         -- Vide : l'écriture ne vient pas d'une fiche inscrite. L'identifiant seul : ce qui cite encore la fiche fusionnée se lit sous la fiche gardée.
         ALTER TABLE people_aliases ADD COLUMN absorbed_id TEXT;
-        -- Dernier nom d'une fiche de membre que les projets de ce poste ont suivi ; ne part pas.
+        -- Dernier nom que les projets de ce poste ont suivi ; vide : fiche de cette seule liste, que rien de reçu ne change. Ne part pas.
         ALTER TABLE people ADD COLUMN followed TEXT;
         -- Nom et capacité des personnes citées par les temps d'un projet partagé : ils voyagent avec ce projet seul.
         CREATE TABLE people_cited (

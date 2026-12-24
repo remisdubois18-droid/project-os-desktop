@@ -139,6 +139,8 @@ export function cite(db: Db, register: Register, cited: readonly Citation[], may
   for (const { person, project, changed } of cited) {
     const card = isTeamCard(register, person) ? undefined : db.get<{ name: string }>('SELECT name FROM people WHERE id = ?', person);
     if (!card || !mayWrite(project)) continue;
+    // Citée par quelqu'un d'ici, elle suit désormais ce que l'équipe en dit.
+    db.run('UPDATE people SET followed = name WHERE id = ? AND followed IS NULL', person);
     db.run(
       `INSERT INTO people_cited (project_id, person_id, name, capacities) VALUES (?, ?, ?, ?)
        ON CONFLICT (project_id, person_id) DO ${changed ? 'UPDATE SET name = excluded.name, capacities = excluded.capacities WHERE name <> excluded.name OR capacities <> excluded.capacities' : 'NOTHING'}`,
@@ -187,10 +189,13 @@ function welcome(db: Db, register: Register, wants: readonly Row[]): () => void 
       if (!now || isTeamCard(register, person)) continue;
       if (mine) continue;
       if (was?.name !== now.name) nameHere(db, register, person, String(now.name));
-      if (was?.capacities !== now.capacities && db.get('SELECT 1 AS x FROM people WHERE id = ?', person)) takeCapacities(db, person, listOf(was?.capacities), listOf(now.capacities));
+      if (was?.capacities !== now.capacities && isFollowed(db, person)) takeCapacities(db, person, listOf(was?.capacities), listOf(now.capacities));
     }
   };
 }
+
+/** Fiche venue d'un projet partagé, ou citée d'ici dans l'un d'eux. Les autres sont privées : rien de reçu ne les change. */
+const isFollowed = (db: Db, person: string): boolean => db.get('SELECT 1 AS x FROM people WHERE id = ? AND followed IS NOT NULL', person) !== undefined;
 
 function nameHere(db: Db, register: Register, person: string, raw: string): void {
   const name = normalizeName(raw);
@@ -204,7 +209,7 @@ function nameHere(db: Db, register: Register, person: string, raw: string): void
   const now = new Date().toISOString();
   if (people.some((p) => p.id === person)) {
     // Renommée par un autre : le nouveau nom se lit comme une autre écriture, et la liste d'ici garde le sien.
-    if (!taken(name)) db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by) SELECT ?, ?, coalesce(max(position), 0) + 1, ?, ? FROM people_aliases WHERE person_id = ?', name, person, now, 'Équipe', person);
+    if (!taken(name) && isFollowed(db, person)) db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by) SELECT ?, ?, coalesce(max(position), 0) + 1, ?, ? FROM people_aliases WHERE person_id = ?', name, person, now, 'Équipe', person);
     return;
   }
   const alias = aliases.find((a) => sameName(a.alias, name));
@@ -217,7 +222,7 @@ function nameHere(db: Db, register: Register, person: string, raw: string): void
   }
   let free = name;
   for (let n = 2; taken(free); n++) free = `${name} (${n})`;
-  db.run('INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)', person, free, now);
+  db.run('INSERT INTO people (id, name, created_at, followed) VALUES (?, ?, ?, ?)', person, free, now, free);
 }
 
 function listOf(text: unknown): Capacity[] {
@@ -225,11 +230,13 @@ function listOf(text: unknown): Capacity[] {
   const list = readJson(text);
   return Array.isArray(list) ? (list as Partial<Capacity>[]).filter((c): c is Capacity => typeof c?.unit === 'string' && (c.period === 'week' || c.period === 'month') && Number.isFinite(c.capacity) && c.capacity! >= 0) : [];
 }
-/** Une capacité changée ailleurs l'est ici ; retirée ailleurs, elle part si c'est celle qui en venait. */
+/** Une capacité changée ou retirée ailleurs l'est ici, si c'est celle qui en venait : une autre a été dite ici ou dans un autre projet. */
 function takeCapacities(db: Db, person: string, was: readonly Capacity[], now: readonly Capacity[]): void {
   for (const w of was) if (!now.some((n) => n.unit === w.unit && n.period === w.period)) db.run('DELETE FROM resources_capacities WHERE person_id = ? AND unit = ? AND period = ? AND capacity = ?', person, w.unit, w.period, w.capacity);
   for (const n of now) {
-    if (was.some((w) => w.unit === n.unit && w.period === n.period && w.capacity === n.capacity)) continue;
+    const before = was.find((w) => w.unit === n.unit && w.period === n.period)?.capacity;
+    const here = db.get<{ capacity: number }>('SELECT capacity FROM resources_capacities WHERE person_id = ? AND unit = ? AND period = ?', person, n.unit, n.period)?.capacity;
+    if (before === n.capacity || (here !== undefined && here !== before)) continue;
     db.run(
       `INSERT INTO resources_capacities (person_id, unit, period, capacity, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 'Équipe')
        ON CONFLICT (person_id, unit, period) DO UPDATE SET capacity = excluded.capacity, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,

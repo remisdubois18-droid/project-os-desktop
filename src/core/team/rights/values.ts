@@ -4,6 +4,7 @@
  */
 import type { TeamRow, TeamValue } from '../../contracts/team';
 import { isIsoDate } from '../../domain/dates';
+import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
 import { PERSON_NAME_MAX } from '../../people';
 import { TIME_DAY_MAX, TIME_DAY_MIN, TIME_QUANTITY_MAX } from '../../timesheets';
@@ -17,7 +18,8 @@ const isDay: Check = (v) => isIsoDate(v) && v >= TIME_DAY_MIN && v <= TIME_DAY_M
 export const isPersonName: Check = (v) => typeof v === 'string' && v.length <= PERSON_NAME_MAX && !/\p{Cc}/u.test(v) && normalizeName(v.replace(/\p{Cf}/gu, '')) !== '';
 
 const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
-  timesheets_entries: { day: isDay, quantity: from(0, TIME_QUANTITY_MAX, true) },
+  // Arrondie comme à l'écran : un temps qui se lirait « 0 » n'en est pas un.
+  timesheets_entries: { day: isDay, quantity: (v) => typeof v === 'number' && from(0, TIME_QUANTITY_MAX, true)(v) && roundAmount(v) > 0 },
   timesheets_remaining: { remaining: from(0, TIME_QUANTITY_MAX) },
   timesheets_visas: { period_start: isDay, period_end: isDay, state: among('approved', 'refused') },
   resources_assignments: { percent: from(0, 100, true) },
