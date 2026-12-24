@@ -2,7 +2,7 @@
  * Rubrique « Toutes les tâches » du Portefeuille (D-614 à D-616) : le travail de tous les projets actifs en Kanban, en calendrier et en planning.
  * La fiche s'ouvre dans son projet et se referme ici. L'affichage et les filtres restent en place tant que l'application est ouverte.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dueMatches, type CommonView, type DueFilter } from '../../../core/domain/all-tasks';
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectPrefix } from '../../../core/domain/qualified-ref';
@@ -33,6 +33,8 @@ const VIEWS: readonly { key: CommonView; label: string; lead: string }[] = [
 ];
 let remembered: Filters = NO_FILTER;
 let rememberedView: CommonView = 'kanban';
+/** Élément dont la fiche vient d'être ouverte : au retour, il reprend le focus à sa place. */
+let opened: string | null = null;
 
 /** Ce que reçoit chaque affichage. */
 export interface CommonViewProps {
@@ -73,6 +75,13 @@ export function AllTasksPage() {
   const read = q.data?.projects;
   const today = toIsoDate(new Date());
   const all = useMemo(() => read && forView(read, view), [read, view]);
+  useEffect(() => {
+    if (!all || opened === null) return;
+    const trigger = document.querySelector<HTMLElement>(`.all-tasks [data-item-id="${CSS.escape(opened)}"] :is(.kanban-card-open, .calendar-chip, .link-button)`);
+    opened = null;
+    trigger?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    trigger?.focus({ preventScroll: true });
+  }, [all]);
   const shown = useMemo(() => filtered(all ?? [], filters, today), [all, filters, today]);
   const people = useMemo(() => [...new Set((all ?? []).flatMap((p) => p.tasks.flatMap((t) => (t.person ? [t.person] : []))))].sort((a, b) => a.localeCompare(b, 'fr')), [all]);
   const total = (all ?? []).reduce((n, p) => n + p.tasks.length, 0);
@@ -123,7 +132,11 @@ export function AllTasksPage() {
       {own && <div className="all-tasks-own">{own}</div>}
     </div>
   );
-  const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen: (projectId, itemId) => navigate({ kind: 'project', projectId, itemId, returnTo: 'all-tasks' }) };
+  const onOpen = (projectId: string, itemId: string) => {
+    opened = itemId;
+    navigate({ kind: 'project', projectId, itemId, returnTo: 'all-tasks' });
+  };
+  const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen };
 
   return (
     <div className="page all-tasks">

@@ -105,6 +105,9 @@ test('le planning réunit les périodes de tous les projets, projet par projet',
   const jours = (iso: string) => Math.round((Date.parse(iso) - Date.parse(debutFrise)) / 86_400_000);
   expect(jours(jour(-7))).toBe(11);
   await expect.poll(defilement).toBe(11 * 26);
+  // Jours non travaillés de l'équipe grisés à cette échelle, comme dans le Planning d'un projet.
+  await expect(frise.locator('.timeline-day.off').first()).toBeAttached();
+  await expect(frise.locator('.timeline-off-band').first()).toBeAttached();
   await photo('planning-clair');
 
   // Terminés cachés au départ, comptés sous la frise ; le réglage les montre.
@@ -131,6 +134,7 @@ test('le planning réunit les périodes de tous les projets, projet par projet',
   expect(await barre(pages).evaluate((el) => (el as unknown as { offsetWidth: number }).offsetWidth)).toBe(13 * 10);
   await echelle.getByRole('radio', { name: 'Par mois' }).check();
   expect(await barre(pages).evaluate((el) => (el as unknown as { offsetWidth: number }).offsetWidth)).toBe(13 * 4);
+  await expect(frise.locator('.timeline-off-band')).toHaveCount(0);
   await photo('par-mois-clair');
   await echelle.getByRole('radio', { name: 'Par jour' }).check();
   await expect.poll(gauche).toBe(avant);
@@ -148,6 +152,9 @@ test('le planning réunit les périodes de tous les projets, projet par projet',
   await expect(replier).toHaveAttribute('aria-expanded', 'false');
   await expect(ligne(contrats)).toHaveCount(0);
   await expect(partieDe(paie).locator('.all-tasks-period')).toHaveAttribute('title', `Paie 2027, du ${formatDateFr(jour(-10))} au ${formatDateFr(jour(40))}`);
+  // Replié, il dit encore ce qui bloque ; ouvert, chaque ligne le dit elle-même.
+  await expect(titre(paie).locator('.blocked-tag')).toContainText('1 bloqué');
+  await expect(titre(site).locator('.badge-late')).toHaveCount(0);
   await photo('replie-clair');
   await lisibleClairEtSombre(page, 'Planning commun');
 
@@ -162,12 +169,16 @@ test('le planning réunit les périodes de tous les projets, projet par projet',
   await main.getByRole('button', { name: 'Tout montrer' }).click();
 
   // La fiche s'ouvre d'une barre, dans son projet, et se referme ici ; réglages et projet replié sont gardés.
+  await frise.evaluate((el) => (el.scrollLeft += 78));
+  const place = await defilement();
   await barre(pages).click();
   const fiche = page.getByRole('dialog');
   await expect(fiche.getByRole('heading', { name: /Rédiger les pages/ }).first()).toBeVisible();
   await fiche.getByRole('button', { name: 'Fermer', exact: true }).last().click();
   await expect(main.getByRole('heading', { name: 'Toutes les tâches', level: 1 })).toBeVisible();
-  await expect(barre(pages)).toBeVisible();
+  // La frise revient au même endroit, et le focus sur la barre d'où la fiche s'est ouverte.
+  await expect(ligne(pages).locator(':focus')).toHaveCount(1);
+  expect(await defilement()).toBe(place);
   await expect(ligne(terminee)).toHaveCount(1);
   await expect(titre(paie).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
   // Au clavier, par le nom.

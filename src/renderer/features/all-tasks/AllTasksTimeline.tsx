@@ -1,23 +1,25 @@
 /**
  * Planning de tous les projets (D-616) : une frise unique, une partie par projet qui se replie. Même dessin que le Planning d'un projet
- * (classes de `TimelineView`) ; les calculs sont dans `all-tasks-timeline.ts`. Les week-ends ne sont pas grisés : aucun calendrier n'est commun.
+ * (classes de `TimelineView`) ; les calculs sont dans `all-tasks-timeline.ts`. Les jours non travaillés grisés sont ceux de l'équipe.
  */
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { foldedAtStart, placeOf, planFrame, planProject, type PlanFrame, type PlanRow, type ProjectPlan } from '../../../core/domain/all-tasks-timeline';
-import { dayNumber, formatDateFr } from '../../../core/domain/dates';
+import { dayNumber, formatDateFr, fromDayNumber } from '../../../core/domain/dates';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
-import { graduations, monthSegments, scaleAvailable, TIMELINE_SCALES, type TimelineScale } from '../../../core/domain/timeline-scale';
-import { planningSpan } from '../../../core/domain/workday-spans';
+import { graduations, monthSegments, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../core/domain/timeline-scale';
+import { nonWorkingSpans, planningSpan } from '../../../core/domain/workday-spans';
+import type { WorkCalendar } from '../../../core/domain/workdays';
 import { Sign } from '../../components/icons';
 import { BlockedTag, OverdueTag } from '../../components/overdue';
 import { MoreButton } from '../../components/slices';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { isPointMilestone, milestoneTimelineName, milestoneTimelineTitle } from '../projects/milestones/milestone-marks';
-import { SCALE_GROUP, SCALE_LABELS } from '../projects/views/timeline-messages';
+import { DAYS_UNREAD, SCALE_GROUP, SCALE_LABELS } from '../projects/views/timeline-messages';
 import '../projects/views/timeline-scale.css';
 import type { CommonViewProps } from './AllTasksPage';
 import type { ProjectTasks, Task } from './data';
+import { useTeamDays } from './team-days';
 
 /** Colonne des noms, en pixels : la même que dans le Planning d'un projet. */
 const NAMES_WIDTH = 320;
@@ -32,6 +34,8 @@ interface Settings {
 }
 /** Gardé tant que l'application est ouverte. */
 let remembered: Settings = { scale: 'auto', done: false, folds: {} };
+/** Jour au bord gauche quand une fiche s'ouvre : la frise y revient. Ouverte autrement, elle commence une semaine avant aujourd'hui. */
+let leftWhenOpened: number | null = null;
 
 interface Part {
   owner: ProjectTasks;
@@ -55,13 +59,18 @@ export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen 
   const fold = useCallback((projectId: string, folded: boolean) => change({ folds: { ...remembered.folds, [projectId]: folded } }), [change]);
   const latest = useRef(onOpen);
   latest.current = onOpen;
-  const open = useCallback<Open>((projectId, itemId) => latest.current(projectId, itemId), []);
+  const leftDay = useRef(dayNumber(today) - 7);
+  const open = useCallback<Open>((projectId, itemId) => {
+    leftWhenOpened = leftDay.current;
+    latest.current(projectId, itemId);
+  }, []);
+  const { days, failed } = useTeamDays();
 
   return (
     <div className="view">
       {tools(<DisplayMenu scale={frame.scale} days={frame.days} done={settings.done} onScale={(scale) => change({ scale })} onDone={(done) => change({ done })} />)}
       {rows > 0 ? (
-        <Chart frame={frame} today={today} which={shown.map((p) => p.owner.project.id).join()} onRoom={setRoom}>
+        <Chart frame={frame} today={today} leftDay={leftDay} team={days?.team.calendar ?? null} which={shown.map((p) => p.owner.project.id).join()} onRoom={setRoom}>
           {(drawn) =>
             shown.map(({ owner, plan }) => (
               <ProjectPart key={owner.project.id} owner={owner} plan={plan} frame={drawn} folded={settings.folds[owner.project.id] ?? startFolded} onFold={fold} onOpen={open} />
@@ -77,6 +86,7 @@ export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen 
       ) : (
         <EmptyState title="Aucun élément n’a de date">Donnez une date de début ou une échéance à une tâche : elle paraîtra ici.</EmptyState>
       )}
+      {failed && <p className="muted small all-tasks-note">{DAYS_UNREAD}</p>}
       {far > 0 && (
         <p className="muted small all-tasks-note" role="status">
           {plural(far, 'élément daté', 'éléments datés')} à plus de dix ans d’aujourd’hui : {far > 1 ? 'ils ne sont pas dessinés' : 'il n’est pas dessiné'}.
@@ -92,13 +102,16 @@ export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen 
 }
 
 /** Zone qui défile : en-tête des dates, repère d'aujourd'hui, puis les projets. S'ouvre une semaine avant aujourd'hui. */
-function Chart({ frame, today, which, onRoom, children }: { frame: PlanFrame; today: string; which: string; onRoom: (width: number) => void; children: (frame: Frame) => ReactNode }) {
+function Chart({ frame, today, leftDay, team, which, onRoom, children }: { frame: PlanFrame; today: string; /** Date voulue au bord gauche : celle où la personne a défilé. Une autre échelle ou un filtre la garde. */ leftDay: RefObject<number>; team: WorkCalendar | null; which: string; onRoom: (width: number) => void; children: (frame: Frame) => ReactNode }) {
   const { from, plan } = frame;
   const { dayWidth, width } = plan;
   const todayLeft = (dayNumber(today) - from) * dayWidth + dayWidth / 2;
   const drawn = useMemo<Frame>(() => ({ from, plan, todayLeft }), [from, plan, todayLeft]);
   const months = useMemo(() => monthSegments(from, plan.drawnDays, dayWidth), [from, plan, dayWidth]);
-  const ticks = useMemo(() => graduations(from, plan), [from, plan]);
+  // Jours non travaillés de l'équipe, à l'échelle « Par jour » seulement, comme dans le Planning d'un projet.
+  const calendar = plan.ticks === 'day' ? team : null;
+  const ticks = useMemo(() => graduations(from, plan, calendar), [from, plan, calendar]);
+  const bands = useMemo(() => (calendar ? spansToPixels(nonWorkingSpans(calendar, fromDayNumber(from), fromDayNumber(from + plan.drawnDays - 1)), from, dayWidth, plan.drawnDays) : []), [from, plan, dayWidth, calendar]);
 
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -110,14 +123,14 @@ function Chart({ frame, today, which, onRoom, children }: { frame: PlanFrame; to
     return () => watch.disconnect();
   }, [onRoom]);
 
-  // Date voulue au bord gauche : aujourd'hui moins une semaine, puis celle où la personne a défilé. Une autre échelle ou un filtre la garde.
-  const leftDay = useRef(dayNumber(today) - 7);
   const placed = useRef(0);
   useLayoutEffect(() => {
+    if (leftWhenOpened !== null) leftDay.current = leftWhenOpened;
+    leftWhenOpened = null;
     const el = scroller.current!;
     el.scrollLeft = Math.round((leftDay.current - from) * dayWidth);
     placed.current = el.scrollLeft;
-  }, [from, dayWidth, width]);
+  }, [from, dayWidth, width, leftDay]);
   // D'autres projets montrés : la lecture reprend en haut.
   useLayoutEffect(() => {
     scroller.current!.scrollTop = 0;
@@ -141,13 +154,20 @@ function Chart({ frame, today, which, onRoom, children }: { frame: PlanFrame; to
               </div>
             ))}
             {ticks.map((t) => (
-              <div key={t.key} className="timeline-day" data-day={t.key} style={{ left: t.left, width: t.width }}>
+              <div key={t.key} className={`timeline-day${t.off ? ` off off-${t.off}` : ''}`} data-day={t.key} style={{ left: t.left, width: t.width }}>
                 {t.label}
               </div>
             ))}
           </div>
         </div>
         <div className="timeline-body">
+          {bands.length > 0 && (
+            <div className="timeline-off-layer" aria-hidden="true">
+              {bands.map((b) => (
+                <div key={`${b.from}-${b.part}`} className="timeline-off-band" style={{ left: NAMES_WIDTH + b.left, width: b.width }} />
+              ))}
+            </div>
+          )}
           <div className="timeline-today" style={{ left: NAMES_WIDTH + todayLeft }} aria-hidden="true" />
           {children(drawn)}
         </div>
@@ -162,6 +182,9 @@ const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, onFo
   const { rows, undated, period } = plan;
   const [limit, setLimit] = useState(SLICE);
   const open = rows.length > 0 && !folded;
+  // Replié, le projet dit quand même ce qui bloque, puis ce qui est en retard.
+  const blocked = rows.filter((r) => r.task.blocked !== null).length;
+  const late = rows.filter((r) => r.task.late && r.task.blocked === null).length;
   const dates = period && (period.start === period.end ? `le ${formatDateFr(period.start)}` : `du ${formatDateFr(period.start)} au ${formatDateFr(period.end)}`);
   const title = (
     <>
@@ -172,6 +195,8 @@ const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, onFo
       <span className="all-tasks-project-count">
         {plural(rows.length + undated + plan.far, 'élément', 'éléments')}
         {undated > 0 && ` · ${undated} sans date`}
+        {!open && blocked > 0 && <BlockedTag label={plural(blocked, 'bloqué', 'bloqués')} />}
+        {!open && late > 0 && <span className="badge badge-late">{late} en retard</span>}
         {dates && <span className="sr-only">, {dates}</span>}
       </span>
     </>

@@ -16,6 +16,11 @@
 .all-tasks-group .kanban-col { min-height: 96px; }
 .all-tasks-waiting { min-height: 140px; }
 .all-tasks-choices { display: grid; justify-items: start; gap: 8px; }
+/* Calendrier commun (D-615) : le projet devant le titre, sur sa ligne ; au bout d'une barre, il est déjà écrit au début. */
+.all-tasks :is(.calendar-chip, .calendar-tail, .calendar-list, .calendar-day-list) .project-code { display: inline-block; max-width: 96px; margin-right: 5px; padding: 0 5px; vertical-align: bottom; background: var(--surface); }
+.all-tasks .is-lane-end > .calendar-chip :is(.project-code, .milestone-word) { display: none; }
+.all-tasks .view.calendar > .view-toolbar { margin-bottom: 8px; }
+.all-tasks .view.calendar > .view-toolbar > .calendar-mode { margin: 0 0 0 auto; }
 /* Planning commun (D-616) : la frise prend la hauteur qui reste et défile seule ; les dates et le titre du projet ouvert restent en vue.
    Fenêtre basse ou grand zoom : c'est la page qui défile, comme pour le Planning d'un projet. */
 .all-tasks-timeline { overflow: auto; }
@@ -43,7 +48,7 @@ button.all-tasks-fold:focus-visible { outline: 2px solid var(--focus); outline-o
 .all-tasks-project-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .all-tasks-project-name > .project-code { flex: none; max-width: 45%; }
 .all-tasks-project-name > :last-child { overflow: hidden; text-overflow: ellipsis; }
-.all-tasks-project-count { color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.all-tasks-project-count { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
 .all-tasks-period { position: absolute; top: 50%; height: 4px; margin-top: -2px; min-width: 6px; border-radius: 2px; background: var(--border-strong); }
 .all-tasks-rows { margin: 0; padding: 0; list-style: none; }
 .all-tasks-more > span { position: sticky; left: 10px; z-index: 1; }
