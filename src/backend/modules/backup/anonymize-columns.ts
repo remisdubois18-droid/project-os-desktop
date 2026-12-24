@@ -96,6 +96,8 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   meeting_minutes: { speakers: ['[].speaker'] },
   projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
   doc_review_reviewers: { given_as: ['delegations[].holder'] },
+  // D-603 : personnes citées par un automatisme.
+  flows: { spec: ['only[].name', 'then[].name'] },
   // D-600 : responsable d'une recherche enregistrée.
   ui_preferences: { data: ['searches[].person.name'] },
 };

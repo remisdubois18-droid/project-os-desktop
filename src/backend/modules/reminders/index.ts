@@ -26,5 +26,7 @@ export const remindersModule: BackendModule = {
   createHandlers: createRemindersHandlers,
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'personal_reminders', 'item_id', itemIds)),
   purgeProjectData: (session, projectId) => session.db.run('DELETE FROM personal_reminders WHERE project_id = ?', projectId).changes,
+  /** Geste « me prévenir » des automatismes (D-603) : un rappel dont l'heure est venue. */
+  itemGestures: { remind: (session, e) => void new RemindersService(session).create({ itemId: e.itemId, note: e.text, when: { kind: 'at', at: session.now() } }) },
   replication: { stationTables: ['personal_reminders'] },
 };

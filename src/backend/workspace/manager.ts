@@ -281,6 +281,11 @@ export class WorkspaceManager {
         return provider ? provider.handedBackOf!.bind(provider) : null;
       })(),
       itemTransitionHooks: new Map(this.opts.modules.flatMap((m) => (m.afterItemTransition ? [[m.id, m.afterItemTransition.bind(m)] as const] : []))),
+      itemHooks: {
+        created: this.opts.modules.flatMap((m) => (m.afterItemCreate ? [m.afterItemCreate.bind(m)] : [])),
+        updated: this.opts.modules.flatMap((m) => (m.afterItemUpdate ? [m.afterItemUpdate.bind(m)] : [])),
+        gestures: new Map(this.opts.modules.flatMap((m) => Object.entries(m.itemGestures ?? {}))),
+      },
       projectCreateHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectCreate ? [[m.id, m.afterProjectCreate.bind(m)] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
