@@ -71,14 +71,14 @@ describe('addTrialCard : mêmes contrôles qu’une création, même ordre', () 
 });
 
 describe('moveTrialCard : mêmes décisions qu’un passage', () => {
-  it('flux libre : permis, puis « déjà à l’état » refusé', () => {
+  it('flux libre : permis, puis « déjà au statut » refusé', () => {
     const a = added(simple(), 'action', 'Carte');
     const go = moveTrialCard(a.project, a.id, 'en_cours');
     expect(go).toMatchObject({ ok: true, linkedNotTried: false });
     if (!go.ok) return;
     expect(go.project.cards[0]!.state).toBe('en_cours');
     expect(a.project.cards[0]!.state).toBe('a_faire');
-    expect(moveTrialCard(go.project, a.id, 'en_cours')).toMatchObject({ ok: false, message: 'L’élément est déjà à l’état « En cours ».', derogable: false });
+    expect(moveTrialCard(go.project, a.id, 'en_cours')).toMatchObject({ ok: false, message: 'L’élément est déjà au statut « En cours ».', derogable: false });
   });
   it('passage déclaré avec conditions : refus avec la raison du moteur, puis permis quand elles sont remplies', () => {
     const d = added(simple(), 'decision', 'Choisir le prestataire');

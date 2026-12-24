@@ -64,6 +64,7 @@ const ECARTEES: Record<string, string> = {
   'meeting_minutes_drafts.generated_sections': 'texte produit, comparé au brouillon',
   'meeting_minutes_drafts.day_items': FIGE,
   'meeting_minutes_drafts.speakers': LIBRE,
+  'ui_drafts.content': 'texte ou méthode en cours d’écriture, repris tel que la personne l’a tapé après un arrêt',
   'recording_transcripts.segments': LIBRE,
   'recordings.authorized_by': LIBRE,
   'survey_responses.respondent_name': LIBRE,

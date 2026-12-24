@@ -38,7 +38,7 @@ it('le total suit une création, une modification, un changement de statut, un l
   const detail = await app.call('projects.get', { id: projectId });
   const items = await app.call('items.list', { projectId });
   const table = viewTable(detail.method.definition, detail.method.definition.views[0]!, items, DEFAULT_VIEW_TABLE_OPTIONS, v);
-  expect(JSON.stringify(table)).toContain('"150.5"');
+  expect(JSON.stringify(table)).toContain('"150,5"');
 
   await app.call('items.update', { id: a.id, rev: a.rev, fields: { cout: 10 } });
   await app.call('items.transition', { id: b.id, rev: b.rev, to: 'annule' });

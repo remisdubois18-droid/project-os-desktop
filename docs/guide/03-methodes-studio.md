@@ -126,7 +126,7 @@ utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itéra
 **Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Agile à échéance fixe**, **Équipes d’équipes agiles**, **Management de projet (inspirée du
 PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
 budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
-d’office : cliquez sur **Ajouter à l’Espace de travail** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée). Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
+d’office : cliquez sur **Ajouter à l’Espace de travail** ; la fenêtre montre la version la plus récente de chaque méthode, les autres sont repliées dessous ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée). Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
 
 **Versions nouvelles « Registre des documents »**. Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. D’autres (2.3.0 pour les six premières, 1.3.0 pour les quatre autres) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Les plus récentes (2.4.0 et 1.4.0) ajoutent à la fiche d’un document les rubriques du procès-verbal de mise en production et du dossier d’exploitation, facultatives et repliées (voir le [chapitre 8](08-documents-modeles.md)). Elles ne sont pas installées d’office non plus : ajoutez-les par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
 
@@ -249,7 +249,7 @@ se place sur son titre. **Échap** vous ramène à l’étape de la frise. Sous 
 d’un clic aux champs du projet, aux types d’éléments et à leurs champs, aux statuts, aux vues, aux règles et au nom de la méthode.
 
 En haut de l’éditeur, une barre reste à l’écran quand vous faites défiler la page : **Retour aux méthodes**, **Annuler**,
-**Rétablir**, **Enregistrer le brouillon**, **Essayer ma méthode**, **Publier…** et **Archiver ce brouillon…**. **Annuler**
+**Rétablir**, **Enregistrer le brouillon**, **Essayer ma méthode**, **Publier…** et un menu **…** avec **Archiver ce brouillon…**. **Annuler**
 (Ctrl+Z) revient sur la dernière modification du brouillon, quelle qu’elle soit (une saisie, ou le retrait d’un champ, d’un statut,
 d’un type, d’une vue, d’une règle, d’une étape) ; **Rétablir** (Ctrl+Y) la remet. Dans un champ de saisie, Ctrl+Z annule la frappe
 de ce champ. Deux étapes qui portent le même nom sont signalées sous le nom de l’étape et dans les points à vérifier.
@@ -260,7 +260,8 @@ de ce champ. Deux étapes qui portent le même nom sont signalées sous le nom d
   glisser-déposer. Le logiciel annonce « Étape déplacée en position 3 sur 4 ».
 - **Dupliquer l’étape** : la copie suit l’étape d’origine, avec son contenu et sa propre clé interne.
 - **Retirer l’étape…** : une confirmation liste ce qui cite l’étape (point de validation, éléments attendus, éléments de départ) et
-  rappelle que les projets qui suivent une version publiée ne changent pas. Juste après, **Annuler le retrait** remet l’étape à sa
+  rappelle que les projets qui suivent une version publiée ne changent pas. Ses documents et réunions attendus passent à l’étape
+  suivante, ou à la précédente si c’était la dernière. Juste après, **Annuler le retrait** remet l’étape à sa
   place.
 
 Une étape neuve ou dupliquée (ajoutée par la frise ou par l’onglet « Étapes ») ne reprend **jamais** la clé interne d’une étape d’une
@@ -313,7 +314,7 @@ de statut. Exemple : pas de clôture d’une réunion tant qu’il reste une ré
 sur les éléments liés** puis :
 
 - **Type d’élément lié** (réserve, action…, selon les types de votre méthode) ;
-- **Relié par** : un lien (genre de lien à indiquer) ou un champ « référence » de l’élément lié ;
+- **Relié par** : un lien (à choisir dans une liste, par exemple « Issu de la réunion ») ou un champ « référence » de l’élément lié ;
 - **Règle** : « aucun élément ne doit être dans ces statuts », « au moins un nombre d’éléments » (**Nombre minimum**) ou « chaque
   élément a un champ renseigné » (**Champ à renseigner**) ;
 - **Statuts des éléments liés** (aucun coché : tous) ;
@@ -384,7 +385,8 @@ Les règles de la méthode « Si… alors… » sont décrites au chapitre 5 («
   la valeur se saisit à la française (« 40 000 », « 12,5 ») et s’enregistre comme un nombre ; la ligne **En clair** l’écrit « 40 000 » ;
 - une question **date** : « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le », avec un champ
   date ; la ligne **En clair** écrit la date JJ/MM/AAAA ;
-- une question **à liste** : « est » et « au moins » ; toute autre question : « est ».
+- une question **à liste** d’au moins trois choix : « est » et « au moins » ; toute autre question : « est » ;
+- toutes les questions : « est renseigné » et « n’est pas renseigné », sans valeur à donner. Une case à cocher se compare à Oui ou Non.
 
 **Sans réponse** à la question, une comparaison (« inférieur », « supérieur », « avant », « après »…) est **fausse** : la règle ne
 s’applique pas tant que la réponse manque. L’écran le redit sous la règle. Si le type de la question change après coup (un nombre
@@ -460,7 +462,7 @@ pas** : les étapes et jalons, les modules, les liens entre éléments et les co
 simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages ; dans un vrai
 projet, déplacer une carte change son statut, sauf si le projet choisit des colonnes libres). Les raisons de refus d’un passage
 sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
-**Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
+**Simulation**, dans les réglages avancés, reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
 
 Dans l’onglet **Scénarios**, chaque point de validation dit aussi le **rôle qui décide** (« non précisé par la méthode » s’il
 n’y en a pas), et la section **Indicateurs de ce projet** dit, pour chaque indicateur du portefeuille, s’il sera calculable ou
@@ -505,7 +507,7 @@ s’enregistre pas : corrigez-le d’abord.
 **Retour aux méthodes** (anciennement « Retour au catalogue ») quitte l’éditeur ; avec des modifications non enregistrées,
 une confirmation demande si l’on quitte sans enregistrer. **Fermer la fenêtre** de l’application avec un brouillon modifié
 ouvre un dialogue à trois choix : **Enregistrer** (la fenêtre se ferme seulement si l’enregistrement réussit ; sinon le dialogue se ferme, la fenêtre reste ouverte et l’erreur s’affiche dans l’éditeur), **Quitter sans enregistrer** (le brouillon
-enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, les trois boutons sont grisés et Échap, la croix ou un clic à côté ne ferment pas le dialogue. Après **Annuler** ou Échap, le focus revient au champ que vous aviez quitté. Rien n’est jamais enregistré automatiquement. Sans modification,
+enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, les trois boutons sont grisés et Échap, la croix ou un clic à côté ne ferment pas le dialogue. Après **Annuler** ou Échap, le focus revient au champ que vous aviez quitté. Rien n’est jamais enregistré automatiquement. Après un arrêt brutal, le brouillon en cours est proposé à la réouverture : **Reprendre ce brouillon** remet vos modifications à l’écran, à enregistrer. Sans modification,
 la fenêtre se ferme directement. Les autres formulaires gardés (les fiches, l’assistant « Nouveau projet »…) posent la même question à la fermeture de la fenêtre, dans un autre dialogue, « Quitter sans enregistrer ? », avec
 d’autres boutons : **Continuer la saisie**, **Abandonner les modifications** et, si chaque saisie sait s’enregistrer, **Enregistrer et fermer**. Les libellés
 diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annuler).
