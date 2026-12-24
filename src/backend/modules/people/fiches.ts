@@ -9,11 +9,13 @@ import { readPeople } from './read';
 import { cellTexts, scanPages, scanTables } from './scan';
 
 /** Tables qui décrivent la fiche elle-même : y figurer n'est pas être cité. Effacées avec elle. */
-const OWN_BY_ID = ['people_aliases', 'resources_capacities', 'resources_rates', 'resources_known_people'] as const;
+const OWN_BY_ID = ['people_aliases', 'resources_capacities', 'resources_rates', 'resources_project_rates', 'resources_known_people'] as const;
+/** Taux et notes fermés d'un projet partagé (D-544) : les temps eux-mêmes citent la personne. Effacés avec elle là où l'on est responsable. */
+const SEALED_BY_ID = ['sealed_rates', 'sealed_notes', 'sealed_keys'] as const;
 /** Lignes du Journal qui règlent la fiche (capacité, taux) : elles la décrivent, et perdent leur contenu avec elle. */
 const OWN_EVENT_KINDS: ReadonlySet<unknown> = new Set(['resource_capacity', 'resource_rate']);
 /** `ui_preferences` : une recherche enregistrée au nom d'une personne (D-600) est un raccourci, pas une citation ; elle part avec la fiche. */
-const OWN: ReadonlySet<string> = new Set(['people', 'people_distinct', 'actors', 'ui_preferences', ...OWN_BY_ID]);
+const OWN: ReadonlySet<string> = new Set(['people', 'people_distinct', 'actors', 'ui_preferences', ...OWN_BY_ID, ...SEALED_BY_ID]);
 
 /** Retire les recherches enregistrées qui portent un de ces noms (nom, mots, responsable) ; un document illisible reste comme il est. */
 function forgetSearches(s: WorkspaceSession, names: readonly string[]): void {
@@ -72,6 +74,11 @@ export function peopleFiches(s: WorkspaceSession): PeopleFichesPort {
         for (const e of own) {
           // Par le nom aussi : une fiche fusionnée avait un autre identifiant.
           if (e.entity_id === p.id || cellTexts(e.data).some((x) => matcher.test(x.text))) s.db.run("UPDATE events SET changes = '[]', data = ? WHERE seq = ?", token, e.seq);
+        }
+        for (const table of SEALED_BY_ID) {
+          for (const { id } of s.db.all<{ id: string }>(`SELECT DISTINCT project_id AS id FROM ${table} WHERE person_id = ?`, p.id)) {
+            if (s.teamRightsOf?.(s, id)?.owner !== false) s.db.run(`DELETE FROM ${table} WHERE project_id = ? AND person_id = ?`, id, p.id);
+          }
         }
         for (const table of OWN_BY_ID) s.db.run(`DELETE FROM ${quoteIdent(table)} WHERE person_id = ?`, p.id);
         for (const name of [p.name, ...p.aliases.map((a) => a.name)]) s.db.run('DELETE FROM people_distinct WHERE name_a = ? OR name_b = ?', name, name);

@@ -64,8 +64,14 @@ Dans un projet partagé, ces saisies arrivent chez tous ses membres : les temps 
 nom et la capacité des personnes citées. Chaque membre a une seule fiche, la même sur chaque ordinateur. Il change sa capacité ; un
 administrateur change son nom. Pour les autres personnes, votre liste reste la vôtre : renommer ou fusionner ne change pas celle de vos collègues.
 
-**Ce qui ne part jamais :** le **taux** d’une personne et la **note** écrite sur un temps. Un coût calculé avec les taux peut donc être
-différent, ou absent, chez un collègue.
+**Ce que tous ne lisent pas :** le **taux** d’une personne et la **note** écrite sur un temps partent fermés. Seuls leurs lecteurs ont de quoi
+les ouvrir ; l’ordinateur des autres membres ne peut pas les lire.
+
+- **Taux** : les responsables du projet. Au partage, les taux de votre liste passent au projet, pour les seules personnes de ce projet.
+  Ils ne valent ensuite que pour lui, et chaque responsable peut les changer. Le reste de votre liste ne part pas.
+- **Note d’un temps** : la personne à qui sont les heures, et qui gère les temps.
+- Les autres membres voient à la place des coûts une phrase, jamais un faux total.
+- Un accès réduit retire ces taux et ces notes de l’ordinateur. Ce que la personne a lu ou noté avant ne se reprend pas.
 
 - Chacun saisit ses propres temps. Répartir le travail et viser demandent la modification de la rubrique **Temps**.
 - Si deux personnes répartissent le même élément en même temps, les deux saisies sont gardées. L’écran dit alors « % de trop ».

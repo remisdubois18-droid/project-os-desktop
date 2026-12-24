@@ -104,7 +104,7 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
       if (kept.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(kept.removalSetAside)] });
     }
   }
-  return { presence: 'present', values, conflicts, born: births.reduce((a, b) => (a < b ? a : b)), since };
+  return { presence: 'present', values, conflicts: table.silent ? [] : conflicts, born: births.reduce((a, b) => (a < b ? a : b)), since };
 }
 
 const isLoud = (table: ExchangedTable, w: Write): boolean => !w.cleaning && w.cells.some((c) => c.column !== table.trash && !table.quiet.has(c.column));

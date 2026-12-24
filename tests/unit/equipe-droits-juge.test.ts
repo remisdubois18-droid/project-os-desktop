@@ -59,6 +59,7 @@ const VUES: Record<string, Record<string, TeamValue>> = {
 };
 const facts: RightsFacts = {
   made: (id) => !id.startsWith('ailleurs'),
+  ownDevice: (id) => id === 'poste-1',
   known: (table, key) => (table === 'items' ? Object.hasOwn(ITEMS, String(key[0])) : Object.hasOwn(ROWS, `${table}/${key.join(',')}`)),
   writer: (table, key) => (`${table}/${key.join(',')}` === 'card_comments/mine' ? ME : 'membre-2'),
   value: (table, key, column) => {

@@ -59,6 +59,8 @@ export interface RightsFacts {
   known(table: string, key: RowKey): boolean;
   /** Identifiant fait par l'ordinateur de l'auteur, ou lot de celui qui a partagé le projet avec ce qu'il contenait déjà. */
   made(id: string): boolean;
+  /** Ordinateur de l'auteur, ou un autre ordinateur de la même personne que l'auteur connaissait. */
+  ownDevice(id: string): boolean;
   /** Membre dont un lot a créé la ligne. */
   writer(table: string, key: RowKey): string | null;
   /** Valeur de naissance d'une colonne de `FACT_COLUMNS`. */
@@ -305,6 +307,8 @@ class ProjectJudge {
     // La clé d'un tableau ajouté est tirée de son identifiant, et un relecteur ne se désigne que par son nom.
     if (row.table === 'board_extra' && row.kind === 'insert' && (valueOf(row, 'view_key') ?? null) !== null && addedBoardId(String(valueOf(row, 'view_key'))) !== row.key[0]) return unexpected;
     if (row.table === 'doc_review_reviewers' && row.kind === 'insert' && !this.right.owner && (valueOf(row, 'reviewer_account_id') ?? null) !== null) return unexpected;
+    // Une clé se remet en son nom, et ne se change pas : les autres savent ainsi de qui elle vient.
+    if (row.table === 'sealed_keys' && !isGone(row) && !this.facts.ownDevice(String(row.key[4]))) return unexpected;
     // Le Journal ne perd jamais une ligne : `purge` y efface un contenu.
     if (row.table === 'events' && row.kind === 'delete') return unexpected;
     // Un circuit terminé ou retiré ne se rouvre pas.
@@ -387,6 +391,8 @@ class ProjectJudge {
     if (rule.ownerColumns && (row.kind !== 'update' || row.cells.some((c) => rule.ownerColumns!.includes(c.column)))) return { code: 'owner' };
     // Suppression définitive : elle demande déjà la Suppression sur tous les éléments, et emporte tout ce qui s'y rattache.
     if (this.purging && gone) return [[]];
+    // Sans personne, c'est la clé des taux du projet.
+    if (row.table === 'sealed_keys' && row.key[1] === '') return { code: 'owner' };
     if (rule.goesWith && gone) {
       const parent = this.lot.birth(row.table, rule.key, row.key, rule.goesWith.column);
       const parentRow = typeof parent === 'string' ? this.lot.find(rule.goesWith.table, [parent]) : undefined;

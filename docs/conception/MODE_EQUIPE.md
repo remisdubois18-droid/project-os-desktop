@@ -184,7 +184,7 @@ Même contrat (`TeamTransport`) : dernier numéro de chaque ordinateur, lire une
 | Éléments, liens, tableau, planning, risques, budget, réunions, comptes rendus, commentaires, Journal du projet | projet | tables `project` et `link` d'aujourd'hui |
 | Méthodes, modèles de documents, fiches de personnes, jours de travail, critères du portefeuille | équipe | ajout ou modification réservés (« Sur toute l'équipe ») |
 | Temps, affectations, capacités | `time`, à part du projet | US-054 ; jamais dans le dossier du projet ; chacun modifie les siens, la rubrique Temps couvre ceux des autres |
-| Taux des personnes | jamais, sauf accord | **[ouvert]** : un coût par personne ne devrait pas arriver sur tous les postes |
+| Taux des personnes du projet, notes des temps | `time`, fermés pour leurs seuls lecteurs | D-544 : taux aux responsables ; note à la personne et à qui gère les temps |
 | Fichiers des documents et des pièces | projet | chiffrés par contenu ; rangés lisibles dans le dossier du projet quand le poste y a accès |
 | Demandes et arbitrages du portefeuille | `admins` | **[ouvert]** : la Lecture d'un projet ne doit pas les ouvrir |
 | Son, transcriptions, notes privées, préférences, connexions et secrets | jamais | |
@@ -224,5 +224,5 @@ Un seul lot modifie le contrat : le 1. Un autre lot qui a besoin d'un changement
 ## Points ouverts
 
 - Créateur parti ou ordinateur volé, sans autre administrateur au-dessus : seule issue, une nouvelle équipe ou la clé de secours imprimée.
-- Taux des personnes et arbitrages du portefeuille : au plus prudent, ils ne partent pas tant que le propriétaire n'a rien dit.
+- Arbitrages du portefeuille : au plus prudent, ils ne partent pas tant que le propriétaire n'a rien dit.
 - Mise à jour de Project OS dans une équipe : tous les postes doivent suivre ; jusque-là, les plus anciens attendent.

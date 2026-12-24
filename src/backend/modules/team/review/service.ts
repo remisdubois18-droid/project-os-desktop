@@ -15,6 +15,8 @@ import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/p
 import { sawOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../../../../core/team/profiles';
+import { isSealedTable } from '../../../../core/team/sealed';
+import { rowWord } from './words';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
 import { PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { hasSoundValues } from '../../../../core/team/rights/values';
@@ -377,7 +379,17 @@ export class TeamReview {
 
   /** Un geste d'ici que l'équipe n'a pas retenu. */
   private refusal({ place, why, at, here, rows: read }: Lost, projectId: string | null): Found[] {
-    const useful = read().filter((r) => r.table !== 'events' && r.table !== 'trash_purges' && this.changes.catalog.byName.has(r.table));
+    const rows = read();
+    const useful = rows.filter(isTold).filter((r) => this.changes.catalog.byName.has(r.table));
+    // Une note ou un taux changés seuls (D-544) : le contenu est fermé, la carte dit seulement ce qui est à refaire.
+    const sealed = useful.length > 0 ? undefined : rows.find((r) => r.table === 'sealed_notes' || r.table === 'sealed_rates');
+    if (sealed) {
+      const project = this.project(projectId);
+      const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet : si vous y avez de nouveau accès, refaites-la.`;
+      return [
+        this.make(place, markOf(why), project, { text: rowWord(sealed.table), itemId: null }, { kind: 'refused', message, lines: [{ label: rowWord(sealed.table), text: 'Changement non retenu', now: null }], more: false, at, mine: true, actions: ['seen'] }, markOf(why)),
+      ];
+    }
     // Une trace seule du Journal, ou un contenu effacé pour de bon depuis : rien à reprendre.
     if (useful.length === 0) return [];
     const project = this.project(projectId);
@@ -794,7 +806,7 @@ export class TeamReview {
       if (entry.projectId !== null) this.s.projects.assertWritable(this.s.projects.get(entry.projectId));
       const op = kind === 'unsent' ? (JSON.parse(this.s.db.get<{ op: string }>('SELECT op FROM team_unsent WHERE n = ?', Number(key))!.op) as AsideOp) : this.changes.register.op(scope, refOf(key))!;
       const names = new Map<string, string>();
-      const rows = reborn(this.moved(scope, 'rows' in op ? op.rows : this.lotRows(op)), names);
+      const rows = reborn(this.moved(scope, 'rows' in op ? op.rows : this.lotRows(op)).filter((r) => !isSealedTable(r.table)), names);
       // Datée d'aujourd'hui : ce qui a changé depuis était sous les yeux de la personne.
       this.changes.giveAgain({ scope, gestureId: newId(), method: op.method, at: this.s.clockNow(), seen: this.changes.register.received(scope), rows, files: [] });
       for (const [before, now] of names) this.s.db.run('INSERT INTO team_review_redone (scope, before, now) VALUES (?, ?, ?) ON CONFLICT (scope, before) DO UPDATE SET now = excluded.now', scope, before, now);
@@ -804,6 +816,8 @@ export class TeamReview {
   }
 }
 
+/** Ce qu'une carte raconte : ni le Journal, ni les effacements, ni les valeurs fermées. */
+const isTold = (r: TeamRow): boolean => r.table !== 'events' && r.table !== 'trash_purges' && !isSealedTable(r.table);
 const canEdit = (right: ProjectRight): boolean => right.owner || TEAM_RUBRICS.some((r) => teamProfileRight(right.cells, r) !== 'read');
 const MAX_LINES = 12;
 const REDONE = 'refaite';
