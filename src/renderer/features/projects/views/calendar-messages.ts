@@ -4,6 +4,15 @@ import { plural } from '../../../components/text';
 export const MODE_GROUP = 'Affichage du calendrier';
 export const MODE_MONTH = 'Mois';
 export const MODE_WEEK = 'Semaine';
+export const MODE_LIST = 'Liste';
+export const LIST_EMPTY = 'Rien à cette date ce mois-ci.';
+export const ADD_FIELD = 'Titre du nouvel élément';
+export const ADD_TYPE = 'Type du nouvel élément';
+export const addName = (dayName: string): string => `Ajouter le ${dayName}`;
+export const OFF_DAY = 'jour non travaillé';
+/** « Nadia Benali ne travaille pas ; Julien Morel ne travaille pas une partie du jour ». */
+export const absentText = (absent: readonly { name: string; part: boolean }[]): string => absent.map((a) => `${a.name} ne travaille pas${a.part ? ' une partie du jour' : ''}`).join(' ; ');
+export const announceAdded = (ref: string, dayName: string): string => `${ref} ajouté le ${dayName}.`;
 export const PREVIOUS_MONTH = 'Mois précédent';
 export const NEXT_MONTH = 'Mois suivant';
 export const PREVIOUS_WEEK = 'Semaine précédente';

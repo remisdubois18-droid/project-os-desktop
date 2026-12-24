@@ -1,0 +1,245 @@
+/**
+ * Plan de l'équipe (D-558, UC-16, UC-21) : une ligne par personne, ses tâches, ses absences, ses jours pris. Troisième affichage du Planning, pour
+ * toutes les méthodes, sans charge à régler. Glisser une tâche change sa personne et sa date en une écriture ; plan, écriture et « Annuler » sont ceux
+ * du calendrier (`use-calendar-move.tsx`), avec les jours de travail de la nouvelle personne.
+ */
+import { useMemo, useRef, type DragEvent, type KeyboardEvent } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
+import type { ViewDef } from '../../../../core/contracts/method';
+import { dayLongName, shiftWeeks, weekOf } from '../../../../core/domain/calendar-weeks';
+import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { findType, stateCategory } from '../../../../core/domain/method-model';
+import { teamPlan, type TeamRow, type TeamTask } from '../../../../core/domain/team-plan';
+import { planningSpan } from '../../../../core/domain/workday-spans';
+import { assigneeOf } from '../../../../core/reminders/compute';
+import { useQuery } from '../../../api/hooks';
+import { Avatar } from '../../../components/Avatar';
+import { Sign } from '../../../components/icons';
+import { blockedWords, overdueIds } from '../../../components/overdue';
+import { usePeople } from '../../../components/people-context';
+import { Button } from '../../../components/ui';
+import type { ProjectContext, ViewExportScope } from '../../types';
+import { shownDateKey } from '../calendar-move/calendar-move-plan';
+import { useCalendarMove } from '../calendar-move/use-calendar-move';
+import { shiftDays } from '../gantt/gantt-dates';
+import { ExportScopePublisher } from './export-scope-publisher';
+import { ArchiveMention } from './KanbanArchivePanel';
+import { KanbanFilterBar } from './KanbanFilterBar';
+import * as T from './team-messages';
+import { readOtherTasks, type OtherTask } from './team-others';
+import { DAYS_UNREAD, useProjectCalendars } from './use-project-calendars';
+import { useViewFilter } from './use-shared-filter';
+import { TEAM_DEFAULT, useDisplay, type TeamDisplay } from './view-display-memory';
+import './team-view.css';
+
+interface PlanTask extends TeamTask {
+  item: Item | null;
+  other: OtherTask | null;
+}
+const WEEKS = [2, 4, 8] as const;
+const DRAG = 'application/x-project-os-item';
+
+export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
+  const def = ctx.method.definition;
+  const today = toIsoDate(new Date());
+  const [display, setDisplay] = useDisplay<TeamDisplay>('team', ctx.project.id, view.key, TEAM_DEFAULT);
+  const set = (change: Partial<TeamDisplay>) => setDisplay({ ...display, ...change });
+  const monday = weekOf(display.anchor ?? today).monday;
+  const isos = useMemo(() => Array.from({ length: display.weeks * 7 }, (_, k) => shiftDays(monday, k)), [monday, display.weeks]);
+  const move = useCalendarMove(ctx, T.TEAM_HINT);
+  const { calendars, failed } = useProjectCalendars(ctx.project.id);
+  const directory = usePeople();
+  const others = useQuery(() => (display.others ? readOtherTasks(ctx.project.id) : Promise.resolve([])), [display.others, ctx.project.id]);
+  const late = useMemo(() => overdueIds(def, ctx.items, today), [def, ctx.items, today]);
+  const blocked = useMemo(() => blockedWords(def, ctx.items, today), [def, ctx.items, today]);
+
+  const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
+  const filter = useViewFilter(ctx, view.typeKeys, viewItems);
+  const { tasks, undated } = useMemo(() => {
+    const parents = new Set(ctx.items.map((i) => i.parentId).filter(Boolean));
+    const out: PlanTask[] = [];
+    let none = 0;
+    for (const item of filter.kept) {
+      // Un parent résume ses sous-éléments ; un type sans responsable n'est à personne.
+      if (parents.has(item.id) || !findType(def, item.typeKey)?.roles?.assignee) continue;
+      const span = planningSpan(def, item);
+      const category = stateCategory(def, item.typeKey, item.state);
+      if (span) out.push({ id: item.id, person: assigneeOf(def, item), ...span, closed: category === 'done' || category === 'cancelled', item, other: null });
+      else none++;
+    }
+    return { tasks: out, undated: none };
+  }, [filter.kept, ctx.items, def]);
+  const rows = useMemo(() => {
+    const mine = new Set(viewItems.map((i) => assigneeOf(def, i)).filter((n): n is string => !!n));
+    const names = display.everyone ? new Set([...mine, ...(directory ?? []).map((p) => p.name)]) : mine;
+    const shared = (others.data ?? []).filter((o) => names.has(o.person)).map((o): PlanTask => ({ id: o.id, person: o.person, start: o.start, end: o.end, closed: false, item: null, other: o }));
+    return teamPlan(isos, [...tasks, ...shared], [...names], calendars);
+  }, [viewItems, def, display.everyone, directory, others.data, isos, tasks, calendars]);
+  /** Bloqués et retards d'une personne, hors de la période affichée aussi : une tâche en retard finit souvent avant. */
+  const alerts = (person: string | null) => {
+    const own = tasks.filter((t) => t.person === person);
+    return { blocked: own.filter((t) => blocked.has(t.id)).length, late: own.filter((t) => late.has(t.id) && !blocked.has(t.id)).length };
+  };
+  const exportScope = useMemo<ViewExportScope>(
+    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived, undated }),
+    [viewItems, filter.kept, filter.active, filter.archived, undated],
+  );
+
+  /** Tâche tenue et jour où elle a été prise : la date montrée suit l'écart, pas le bord de la barre. */
+  const held = useRef<{ item: Item; day: string } | null>(null);
+  const dayAt = (track: HTMLElement, x: number): string => {
+    const box = track.getBoundingClientRect();
+    return isos[Math.min(isos.length - 1, Math.max(0, Math.floor(((x - box.left) / box.width) * isos.length)))]!;
+  };
+  const drop = (e: DragEvent<HTMLElement>, person: string | null) => {
+    e.currentTarget.removeAttribute('data-drop-target');
+    const h = held.current;
+    held.current = null;
+    const shown = h && (h.item.fields[shownDateKey(def, h.item) ?? ''] as string | undefined);
+    if (!h || !shown) return;
+    e.preventDefault();
+    move.place(h.item.id, shiftDays(shown, dayNumber(dayAt(e.currentTarget, e.clientX)) - dayNumber(h.day)), false, person);
+  };
+  const onKey = (e: KeyboardEvent, item: Item, rowIndex: number) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
+    e.preventDefault();
+    const shown = item.fields[shownDateKey(def, item) ?? ''] as string | undefined;
+    if (!shown) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return move.place(item.id, shiftDays(shown, e.key === 'ArrowLeft' ? -1 : 1), true);
+    const next = rows[rowIndex + (e.key === 'ArrowUp' ? -1 : 1)];
+    if (next) move.place(item.id, shown, true, next.person);
+  };
+
+  const bar = ({ task, lane }: TeamRow<PlanTask>['bars'][number], rowIndex: number) => {
+    const from = task.start < isos[0]! ? 0 : dayNumber(task.start) - dayNumber(isos[0]!);
+    const to = Math.min(isos.length - 1, dayNumber(task.end) - dayNumber(isos[0]!));
+    const cut = `${task.start < isos[0]! ? ' is-cut-left' : ''}${task.end > isos[isos.length - 1]! ? ' is-cut-right' : ''}`;
+    const style = { gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2 };
+    if (task.other)
+      return (
+        <span key={task.id} className={`team-bar is-other${cut}`} style={style} title={`${task.other.title} — ${task.other.project}. ${T.OTHER_FIXED}`}>
+          <span className="team-bar-title">{task.other.project} : {task.other.title}</span>
+        </span>
+      );
+    const item = task.item!;
+    const word = blocked.get(item.id) ?? (late.has(item.id) ? 'en retard' : task.closed ? 'terminé' : '');
+    return (
+      <button
+        key={task.id}
+        type="button"
+        className={`team-bar${cut}${blocked.has(item.id) ? ' is-blocked' : late.has(item.id) ? ' is-late' : task.closed ? ' is-closed' : ''}`}
+        style={style}
+        data-item-ref={item.ref}
+        aria-label={T.barName(item.ref, item.title, task.person, formatDateFr(task.start), formatDateFr(task.end), word)}
+        title={`${item.ref} — ${item.title}\n${formatDateFr(task.start)} → ${formatDateFr(task.end)}`}
+        draggable={move.can}
+        onClick={() => ctx.openItem(item.id)}
+        onKeyDown={(e) => onKey(e, item, rowIndex)}
+        onDragStart={(e) => {
+          const track = e.currentTarget.closest<HTMLElement>('.team-track');
+          if (!move.can || !track) return e.preventDefault();
+          held.current = { item, day: dayAt(track, e.clientX) };
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData(DRAG, item.id);
+        }}
+        onDragEnd={() => {
+          held.current = null;
+        }}
+      >
+        {blocked.has(item.id) && <Sign kind="blocked" />}
+        <span className="team-bar-title">{item.title}</span>
+      </button>
+    );
+  };
+
+  const columns = { gridTemplateColumns: `repeat(${isos.length}, minmax(0, 1fr))` };
+  return (
+    <div className="view team-view" data-view={view.key} data-filter-frame="" data-testid="team-view" {...filter.frameProps}>
+      <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
+      <KanbanFilterBar {...filter.barProps} />
+      <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
+      <div className="view-toolbar">
+        <Button size="sm" onClick={() => set({ anchor: shiftWeeks(monday, -1) })} aria-label={T.PREVIOUS}>
+          ‹
+        </Button>
+        <Button size="sm" onClick={() => set({ anchor: null })}>
+          {T.TODAY}
+        </Button>
+        <Button size="sm" onClick={() => set({ anchor: shiftWeeks(monday, 1) })} aria-label={T.NEXT}>
+          ›
+        </Button>
+        <select value={display.weeks} aria-label={T.WEEKS_LABEL} onChange={(e) => set({ weeks: Number(e.target.value) as TeamDisplay['weeks'] })}>
+          {WEEKS.map((w) => (
+            <option key={w} value={w}>
+              {T.weeksText(w)}
+            </option>
+          ))}
+        </select>
+        <label className="check">
+          <input type="checkbox" checked={display.others} onChange={(e) => set({ others: e.target.checked })} /> {T.OTHERS}
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={display.everyone} onChange={(e) => set({ everyone: e.target.checked })} /> {T.EVERYONE}
+        </label>
+        {undated > 0 && <span className="muted small">{T.undatedText(undated)}</span>}
+      </div>
+      {others.failed && <p role="alert">{T.OTHERS_UNREAD}</p>}
+      {rows.length === 0 ? (
+        <p className="muted">{T.EMPTY}</p>
+      ) : (
+        <div className="team-plan" role="region" aria-label={T.TEAM_REGION} data-weeks={display.weeks}>
+          <div className="team-row team-head" aria-hidden="true">
+            <span className="team-person" />
+            <div className="team-track" style={columns}>
+              {isos.map((iso, k) => (
+                <span key={iso} className={`team-date${iso === today ? ' is-today' : ''}`}>
+                  {k % 7 === 0 && <b style={{ width: 'calc(700% - 12px)' }}>{dayLongName(iso).split(' ').slice(1).join(' ')}</b>}
+                  {display.weeks < 8 && <i>{Number(iso.slice(8))}</i>}
+                </span>
+              ))}
+            </div>
+          </div>
+          {rows.map((r, rowIndex) => (
+            <section key={r.person ?? ''} className="team-row" data-person={r.person ?? ''} aria-label={r.person ?? T.NO_ONE}>
+              <h3 className="team-person">
+                <Avatar name={r.person} />
+                <span>
+                  {r.person ?? T.NO_ONE}
+                  {r.person && <small>{T.busyText(r.busy, r.worked)}</small>}
+                  {alerts(r.person).blocked > 0 && <small className="team-blocked">{T.blockedText(alerts(r.person).blocked)}</small>}
+                  {alerts(r.person).late > 0 && <small className="team-late">{T.lateText(alerts(r.person).late)}</small>}
+                  {r.person && r.several > 0 && <small className="team-several">{T.severalText(r.several)}</small>}
+                </span>
+              </h3>
+              <div
+                className="team-track"
+                style={{ ...columns, gridTemplateRows: `20px repeat(${Math.max(1, r.lanes)}, 28px) 1fr` }}
+                onDragOver={(e) => {
+                  if (!held.current) return;
+                  e.preventDefault();
+                  e.currentTarget.setAttribute('data-drop-target', 'true');
+                }}
+                onDragLeave={(e) => e.currentTarget.removeAttribute('data-drop-target')}
+                onDrop={(e) => drop(e, r.person)}
+              >
+                {r.days.map((d, k) => (
+                  <span
+                    key={d.iso}
+                    className={`team-day${d.absent ? ' is-absent' : d.off === 'full' ? ' is-off' : ''}${d.iso === today ? ' is-today' : ''}`}
+                    style={{ gridColumn: k + 1 }}
+                    title={d.absent ? `${r.person ?? ''} ne travaille pas` : d.count > 1 ? T.dayText(d.count) : undefined}
+                  >
+                    {r.person && d.count > 1 && <b>{d.count}</b>}
+                  </span>
+                ))}
+                {r.bars.map((b) => bar(b, rowIndex))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+      {failed && <p className="muted small">{DAYS_UNREAD}</p>}
+      {move.bar}
+    </div>
+  );
+}
