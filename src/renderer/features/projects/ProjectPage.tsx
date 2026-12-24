@@ -258,8 +258,7 @@ export function ProjectPage({
   useEffect(() => {
     if (!backToMyWork || editor !== null) return;
     setBackToMyWork(false);
-    // D-614 : la fiche ouverte depuis « Toutes les tâches » y ramène de la même façon.
-    navigate(route.kind === 'project' && route.returnTo === 'all-tasks' ? { kind: 'section', key: 'all-tasks' } : { kind: 'my-work' });
+    navigate(screenBehind(route));
   }, [backToMyWork, editor]);
   const closeEditor = () => {
     const back = closesToMyWork(editor, returnOf.current.itemId);
@@ -574,6 +573,11 @@ export function CreateItemGroup({
  */
 export function myWorkReturnOf(route: Route, projectId: string): string | null {
   return route.kind === 'project' && route.projectId === projectId && route.returnTo !== undefined ? (route.itemId ?? null) : null;
+}
+
+/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614), sinon « Mon travail ». */
+export function screenBehind(route: Route): Route {
+  return route.kind === 'project' && route.returnTo === 'all-tasks' ? { kind: 'section', key: 'all-tasks' } : { kind: 'my-work' };
 }
 
 export function closesToMyWork(editor: EditorTarget | null, returnItemId: string | null): boolean {
