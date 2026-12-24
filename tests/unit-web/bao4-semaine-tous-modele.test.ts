@@ -147,7 +147,7 @@ describe('BAO-4 étape 3 : lignes dépliées par défaut', () => {
 
 describe('BAO-4 étape 3 : phrases', () => {
   it('phrase fixe (R3-6), bouton, projets sans suivi des temps, projets non lus', () => {
-    expect(WEEK_ALL_NOTE).toBe('Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.');
+    expect(WEEK_ALL_NOTE).toBe('Seuls vos temps des projets actifs sont montrés.');
     expect(WEEK_ALL_OPEN).toBe('Saisir mes temps de la semaine');
     expect(notTrackedText(0)).toBeNull();
     expect(notTrackedText(1)).toBe('1 projet ne suit pas les temps (sa méthode ne configure pas la charge).');

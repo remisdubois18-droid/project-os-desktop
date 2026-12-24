@@ -11,6 +11,7 @@ import { teamScopeKey } from '../../contracts/team';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { isErased } from './marks';
+import { hasSoundValues } from './values';
 import { ACTING_TABLES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, writtenWith } from './tables';
 
 /** Origine d'une proposition tirée d'une réunion (`proposals.source_kind`) : la rubrique Réunions suffit pour la créer ou y répondre. */
@@ -94,6 +95,12 @@ export type Refusal =
   | { code: 'admin' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
+  /** Fiche ou capacité d'un autre membre. */
+  | { code: 'card' }
+  /** Nom d'une fiche de membre : un administrateur le change. */
+  | { code: 'cardName' }
+  /** Valeur qu'aucun écran n'écrit. */
+  | { code: 'value'; table: string }
   /** Commentaire d'une autre personne. */
   | { code: 'notYours' }
   /** Avis d'un relecteur qui est un autre membre. */
@@ -102,6 +109,8 @@ export type Refusal =
   | { code: 'otherName' }
   /** Valider ses propres temps. */
   | { code: 'ownVisa' }
+  /** Retirer un visa posé sur ses propres temps. */
+  | { code: 'keptVisa' }
   /** Valider des temps sans être relié à une personne de la liste : rien ne dirait que ce ne sont pas les siens. */
   | { code: 'noPerson' }
   /** Écriture qu'aucun écran ne produit dans un projet partagé : autre projet, colonne qui ne change jamais, table non échangée. */
@@ -255,7 +264,10 @@ class ProjectJudge {
     if (!rule || row.key.length !== rule.key.length) return unexpected;
     if (row.table !== 'events' && (this.scope.kind === 'time') !== (rule.scope === 'time')) return unexpected;
     // Sans sa trace, une suppression définitive est celle du projet entier, ou d'un lien vers un élément effacé dans un autre projet.
-    if (row.kind === 'purge' && !this.purging && this.scope.kind !== 'time' && row.table !== 'projects' && row.table !== 'links') return unexpected;
+    if (row.kind === 'purge' && !this.purging && row.table !== 'projects' && row.table !== 'links') return unexpected;
+    // Les temps se retirent, puis suivent leur élément : effacée pour de bon, une case de temps ne pourrait plus jamais se remplir.
+    if (row.kind === 'purge' && this.scope.kind === 'time') return unexpected;
+    if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
     const fixed = FIXED_COLUMNS[row.table]!;
     if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.settled?.includes(c.column) || rule.key.includes(c.column))) return unexpected;
     if (row.cells.some((c) => ('large' in c || c.key !== undefined) && PLAIN_COLUMNS[row.table]!.has(c.column))) return unexpected;
@@ -346,8 +358,11 @@ class ProjectJudge {
 
   /** Le nom affiché ne peut pas être celui d'un autre membre. */
   private takesName(row: TeamRow): boolean {
-    const column = PROJECT_TABLE_RULES[row.table]!.signer;
-    const name = row.kind === 'insert' && column ? valueOf(row, column) : null;
+    const { signer, signs } = PROJECT_TABLE_RULES[row.table]!;
+    const column = row.kind === 'insert' ? (signer ?? signs) : row.kind === 'update' ? signs : undefined;
+    const name = column ? valueOf(row, column) : null;
+    // Une décision posée ou changée sans dire par qui resterait signée de son auteur d'avant.
+    if (signs && !isGone(row) && typeof name !== 'string') return true;
     return typeof name === 'string' && !isErased(name) && this.author.otherNames.has(memberNameKey(name));
   }
 
@@ -386,7 +401,9 @@ class ProjectJudge {
         if (mine) return { code: 'ownVisa' };
         if (this.author.personId === null) return { code: 'noPerson' };
       }
-      if (mine && row.kind !== 'purge') return [[]];
+      // Chacun lève un refus en corrigeant ses temps, jamais un visa.
+      if (row.table === 'timesheets_visas' && mine && gone && this.shownTo(row)?.state !== 'refused') return { code: 'keptVisa' };
+      if (mine) return [[]];
     }
     if (rule.addAnywhere && row.kind === 'insert') return [[]];
     // Sans la carte suivante créée ici, l'annuler mettrait plus tard à la corbeille une carte quelconque.
@@ -405,8 +422,6 @@ class ProjectJudge {
       const due = row.table === 'board_archived_cards' && (row.kind === 'insert' ? this.dueArchived.has(id) || this.dueWithdrawn.has(id) : isGone(row) && this.dueReturned.has(id));
       return due ? 'edit' : 'delete';
     }
-    // Les temps d'un élément supprimé définitivement partent dans un lot à part, sans la trace de cette suppression.
-    if (row.kind === 'purge' && this.scope.kind === 'time') return 'delete';
     if (isGone(row)) return rule.remove;
     if (row.table === 'card_comments') return 'edit';
     if (row.table === 'doc_review_circuits' && valueOf(row, 'state') === 'withdrawn') return 'delete';
@@ -616,8 +631,16 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     // Recréer une ligne connue la réécrirait : une version publiée jamais, un modèle seulement par un administrateur.
     if ((rule.published || (rule.who === 'add' && !author.admin)) && lot.known(row)) return unexpected;
   }
+  if (row.table === 'people' && isGone(row)) return unexpected;
+  if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
   if (author.admin) return null;
   switch (rule.who) {
+    case 'card': {
+      if (author.personId === null || row.key[rule.key.indexOf(rule.ownPerson!)] !== author.personId) return { code: 'card' };
+      // Ce nom désigne la personne dans tous les projets : pris à un autre membre, même antidaté, il lui prendrait son travail.
+      const name = row.table === 'people' ? valueOf(row, 'name') : undefined;
+      return name === undefined || (typeof name === 'string' && memberNameKey(name) === memberNameKey(author.name)) ? null : { code: 'cardName' };
+    }
     case 'admin':
       return { code: 'admin' };
     case 'add':
@@ -678,6 +701,12 @@ export function refusalMessage(refusal: Refusal): string {
       return 'Ce geste est réservé aux administrateurs de l’équipe.';
     case 'people':
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
+    case 'card':
+      return 'La fiche d’un membre de l’équipe se change par cette personne, ou par un administrateur.';
+    case 'cardName':
+      return 'Votre nom dans l’équipe se change par un administrateur : demandez-lui.';
+    case 'value':
+      return 'Une valeur de cette saisie ne convient pas : un nom, une date ou une quantité. Rien n’a été enregistré.';
     case 'notYours':
       return 'Seule la personne qui a écrit ce texte peut le changer.';
     case 'notReviewer':
@@ -688,6 +717,8 @@ export function refusalMessage(refusal: Refusal): string {
       return 'Pour valider des temps, demandez d’abord à un administrateur de vous relier à votre fiche de personne.';
     case 'ownVisa':
       return 'Une autre personne doit valider vos temps.';
+    case 'keptVisa':
+      return 'Une autre personne doit retirer le visa posé sur vos temps.';
     case 'unexpected':
     case 'unknown':
       return 'Ce geste n’est pas possible dans un projet partagé : rien n’a été enregistré.';

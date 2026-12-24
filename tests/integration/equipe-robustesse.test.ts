@@ -21,7 +21,7 @@ const cases = (p: Poste, table: string, id: string, change: Record<string, strin
   const row = { ...p.s.db.get<Record<string, string | number | null>>(`SELECT * FROM ${table} WHERE id = ?`, id)!, ...change };
   return t.columns.map((column) => ({ column, value: row[column] ?? null }));
 };
-/** Une donnée qui ne quitte pas ce poste, avec son événement au Journal. */
+/** Une donnée posée hors du lot de la fiche (reste à faire), avec son événement au Journal, qui reste sur ce poste. */
 const resteAFaire = (p: Poste, projectId: string, itemId: string): void =>
   p.s.tx(() => {
     p.s.db.run("INSERT INTO timesheets_remaining (item_id, project_id, remaining, unit, updated_at, updated_by) VALUES (?, ?, 3, 'jours', ?, 'Ana')", itemId, projectId, p.s.now());
@@ -168,7 +168,7 @@ describe('un verdict qui change', () => {
     expect(lire(a!, autre.id).title).toBe('Titre avant');
   });
 
-  it('rend une fiche avec les données propres à ce poste, et le Journal reste juste', async () => {
+  it('rend une fiche avec ce que ce poste y avait ajouté, et le Journal reste juste', async () => {
     const { postes: [a, b], scope, projet } = await partage('Ana', 'Bao');
     const deBao = await creer(b!, projet, 'De Bao');
     echanger([a!, b!]);

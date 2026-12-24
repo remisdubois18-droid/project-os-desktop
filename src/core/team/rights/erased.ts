@@ -7,10 +7,11 @@ import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
 import { LABELS, memberNameKey, withoutPeople, workOf } from './judge';
 import { ERASED, isErased, markNumber } from './marks';
 import { ACTING_TABLES, PLAIN_COLUMNS, PROJECT_TABLE_RULES } from './tables';
+import { isSoundCell } from './values';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const VERSION = /^\d{1,6}(\.\d{1,6}){0,3}$/;
-const STATES: ReadonlySet<TeamValue> = new Set(['open', 'closed', 'withdrawn']);
+const STATES: ReadonlySet<TeamValue> = new Set(['open', 'closed', 'withdrawn', 'approved', 'refused']);
 
 type Kept = (value: TeamValue) => TeamValue;
 const keptIf =
@@ -73,6 +74,8 @@ function erasedCell(table: string, cell: TeamCell, keyPart: string | number | un
   const { column } = cell;
   const blank = (value: TeamValue): TeamCell => ({ column, ...(cell.key === undefined ? {} : { key: cell.key }), value });
   const empty = 'value' in cell && cell.value === null;
+  // Une valeur qui a fait refuser le lot : la marque le refuse encore.
+  if (!isSoundCell(table, cell)) return { column, value: ERASED };
   // Un avis donné se juge à sa seule présence.
   if (table === 'doc_review_reviewers' && column === 'verdict') return empty ? cell : { column, value: ERASED };
   const derived = PROJECT_TABLE_RULES[table]?.derived;
@@ -86,7 +89,7 @@ function erasedCell(table: string, cell: TeamCell, keyPart: string | number | un
   if (value === null || isErased(value)) return cell;
   if (keyPart !== undefined) return blank(value === keyPart ? null : ERASED);
   if (Object.hasOwn(CODES, column)) return blank(CODES[column]!(value));
-  const isName = PROJECT_TABLE_RULES[table]?.signer === column || (table === 'doc_review_reviewers' && column === 'reviewer_name');
+  const isName = PROJECT_TABLE_RULES[table]?.signer === column || PROJECT_TABLE_RULES[table]?.signs === column || (table === 'doc_review_reviewers' && column === 'reviewer_name');
   return blank(isName && typeof value === 'string' && members.has(memberNameKey(value)) ? value : ERASED);
 }
 

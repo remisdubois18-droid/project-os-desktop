@@ -58,8 +58,17 @@ export interface TeamPlaces {
   lastSeenAt(deviceId: string): string | null;
 }
 
+/** Fiches de personnes des membres (D-539). Dans la transaction de l'appelant. */
+export interface TeamCards {
+  /** Fiche de cette personne dans la liste d'ici, ajoutée au besoin ; `null` : pas de liste. */
+  cardOf(name: string, personId: string | null): string | null;
+  /** La donne à toute l'équipe. */
+  share(personId: string): void;
+}
+
 export interface TeamPorts {
   log: TeamLog;
+  cards: TeamCards;
   places: TeamPlaces;
 }
 
@@ -74,4 +83,5 @@ export function teamPort<K extends keyof TeamPorts>(session: WorkspaceSession, p
   if (!found) throw new PosError('UNSUPPORTED', 'Le travail en équipe n’est pas disponible dans cette version. Rien n’a changé.');
   return found as TeamPorts[K];
 }
+export const teamCards = (session: WorkspaceSession): TeamCards | null => attached.get(session)?.cards ?? null;
 export const lastSeenAt = (session: WorkspaceSession, deviceId: string): string | null => attached.get(session)?.places?.lastSeenAt(deviceId) ?? null;

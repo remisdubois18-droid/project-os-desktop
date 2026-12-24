@@ -2,8 +2,11 @@
 import { afterEach, expect, it } from 'vitest';
 import { teamScopeKey, type TeamCell, type TeamRow, type TeamScope } from '../../src/core/contracts/team';
 import { newId } from '../../src/core/domain/ids';
+import { timeScopeOf } from '../../src/backend/modules/team/changes/time-scope';
 import { teamLawOf } from '../../src/backend/modules/team/rights/law';
-import { equipe, fabriquer, idDe, partout } from '../helpers/equipe-droits';
+import { sha256 } from '../../src/backend/util/hash';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { equipe, fabriquer, idDe, membre, partout } from '../helpers/equipe-droits';
 import { creer, echanger, effacer, fermerPostes, supprimer, regles, type Poste } from '../helpers/postes';
 afterEach(fermerPostes);
 const QUAND = '2027-01-10T08:00:00.000Z';
@@ -206,3 +209,71 @@ it('commentaire vivant, lot refusé qui le recrée sur la fiche effacée', async
   expect(ranger(a, [b, c], cle)).toBe(true);
   expect(JSON.stringify(a.s.db.all("SELECT cells FROM team_rows WHERE tbl = 'card_comments'"))).toMatch(/^(?!.*Confidentiel).*Texte vivant/);
 }, 90_000);
+
+it('les temps d’un projet effacé : même avis après le ménage, sans quantité ni nom gardés', async () => {
+  const m = await equipe(partout('delete'), async (p) => (await p.app.call('methods.importDefinition', { definition: pilotageSimpleMethod() })).record.key, { avecFiches: true });
+  const { a, b, c, scope, projet, fiche } = m;
+  const temps = timeScopeOf(scope);
+  const cle = teamScopeKey(temps);
+  const ligne = ligneDe(b);
+  const [bao, cleo] = [membre(b), membre(c)];
+  const saisie = (quantity: number | string, day = '2026-11-10'): TeamRow =>
+    ligne('timesheets_entries', [fiche, bao, day], { item_id: fiche, person_id: bao, day, project_id: projet, quantity, unit: 'days' });
+  const visa = (debut: string, valeurs: V, kind: 'insert' | 'update' = 'insert', qui = cleo): TeamRow =>
+    ligne(
+      'timesheets_visas',
+      [projet, qui, debut, plus6(debut)],
+      { ...(kind === 'insert' ? { project_id: projet, person_id: qui, period_start: debut, period_end: plus6(debut), state: 'approved', created_at: QUAND } : {}), ...valeurs },
+      kind,
+    );
+  const retrait = (debut: string): TeamRow => ({ ...visa(debut, {}, 'update', bao), kind: 'delete', cells: [] });
+  const lots: TeamRow[][] = [
+    [saisie(1.25)],
+    [saisie(-3, '2026-11-11')],
+    [saisie('Texte-Confidentiel', '2026-11-12')],
+    [visa('2026-11-02', { created_by: 'Bao' })],
+    [visa('2026-11-09', { created_by: 'Cleo' })],
+    [visa('2026-11-16', { created_by: 'Zoé-Confidentielle' })],
+    [visa('2026-11-23', { created_by: 'Bao', state: 'Texte-Confidentiel' })],
+    [visa('2026-11-02', { reason: 'Texte-Confidentiel' }, 'update')],
+    [visa('2026-11-02', { state: 'refused', reason: 'Texte-Confidentiel', created_by: 'Bao' }, 'update')],
+    [visa('2026-11-30', { created_by: 'Bao' }, 'insert', bao)],
+    [retrait('2026-12-07')],
+    [retrait('2026-12-14')],
+  ];
+  // Cleo valide, puis refuse, une période de Bao : Bao ne retire que le refus.
+  const deCleo = [visa('2026-12-07', { created_by: 'Cleo' }, 'insert', bao), visa('2026-12-14', { created_by: 'Cleo', state: 'refused' }, 'insert', bao)];
+  const envoyer = (p: Poste, rows: TeamRow[], jour: string): void => {
+    p.s.tx(() =>
+      p.s.db.run(
+        "INSERT INTO timesheets_entries (item_id, person_id, day, project_id, quantity, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, 1, 'days', ?, ?)",
+        fiche,
+        membre(p),
+        jour,
+        projet,
+        QUAND,
+        p.nom,
+      ),
+    );
+    const lot = p.envoyer().find((e) => e.header.scope.kind === 'time')!;
+    const forge = { ...lot, op: { ...lot.op, rows, files: [] }, sha256: sha256(newId()) };
+    for (const q of [a, b, c]) if (q !== p) q.recevoir([forge]);
+  };
+  envoyer(c, deCleo, '2026-10-01');
+  for (const [i, rows] of lots.entries()) envoyer(b, rows, `2026-10-${String(i + 2).padStart(2, '0')}`);
+  const avant = avisDe(a, b, temps, cle);
+  console.log(avant);
+  expect(avant.filter((x) => x.endsWith('ACCEPTE')).length).toBeGreaterThan(3);
+  expect(avant.filter((x) => !x.endsWith('ACCEPTE')).length).toBeGreaterThan(5);
+  await a.app.call('projects.delete', { id: projet, rev: a.s.projects.get(projet).rev });
+  await a.app.call('trash.purgeProject', { projectId: projet, confirmName: 'Site public' });
+  for (const p of [b, c]) p.recevoir(a.envoyer());
+  expect(ranger(a, [b, c], teamScopeKey(scope))).toBe(true);
+  expect(ranger(a, [b, c], cle)).toBe(true);
+  expect(avisDe(a, b, temps, cle)).toEqual(avant);
+  const restes = JSON.stringify(a.s.db.all('SELECT cells FROM team_rows WHERE scope = ?', cle));
+  expect(restes).not.toContain('Confidentiel');
+  expect(restes).not.toContain('1.25');
+  expect(ranger(a, [b, c], cle)).toBe(false);
+}, 90_000);
+const plus6 = (jour: string): string => new Date(Date.parse(`${jour}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);

@@ -2,8 +2,8 @@
  * Module backend « people » — responsable : chantier RES-PERS (liste des personnes de l'espace ; UC-18, UC-16, UC-20, UC-36).
  * Migrations : identifiants `people.NNNN_nom`. Méthodes d'API : `people.*` (contrat : src/core/contracts/api/people.ts).
  *
- * **Propre au poste** (fiche RES-PERS) : les tables (dont `people_distinct`, refus mémorisés de RES-PERS2) ne sont pas dans le fichier
- * d'un projet ; aucun événement. L'historique du lien personne-compte est retiré avec le mode équipe (`people.0004_drop_account_links`, D-313).
+ * **Hors du fichier d'un projet** (fiche RES-PERS), sans événement ; `people_distinct` (refus de RES-PERS2) reste sur le poste. Dans une
+ * équipe (D-539), les fiches des membres s'échangent, et `people_cited` porte avec chaque projet partagé les personnes qu'il cite. L'historique du lien personne-compte est retiré avec le mode équipe (`people.0004_drop_account_links`, D-313).
  */
 import type { PeopleApi } from '../../../core/contracts/api';
 import { BACKUP_PORT, type BackupPort } from '../../../core/backup/port';
@@ -13,6 +13,7 @@ import { plural } from '../../../core/domain/text';
 import { PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
 import { isPersonTracesHtml, personTracesHtml, type PersonTraces } from '../../../core/people/everything';
+import { PEOPLE_FOLLOW_SERVICE, type PeopleFollow } from '../../../core/people/team';
 import { PEOPLE_FICHES_PORT, type PeopleFichesPort } from '../../../core/people/port';
 import { SEARCH_FILES_PORT, type SearchFiles } from '../../../core/search/port';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -90,8 +91,12 @@ export const peopleModule: BackendModule = {
       directory: () => readPeopleDirectory(s.db),
       register: (names) => s.service('people', (x) => new PeopleService(x)).register(names),
     }));
+    // D-539 : ce que l'équipe a changé dans la liste se suit dans les projets d'ici.
+    session.service<PeopleFollow>(PEOPLE_FOLLOW_SERVICE, (s) => s.service('people', (x) => new PeopleService(x)));
     // D-469 : fiches qui ne sont plus citées après l'effacement d'un projet à l'échéance.
     session.service<PeopleFichesPort>(PEOPLE_FICHES_PORT, peopleFiches);
   },
-  replication: { stationTables: ['people', 'people_aliases', 'people_distinct'] },
+  /** Effacement d'un projet : les noms notés pour lui (D-539). */
+  purgeProjectData: (session, projectId) => Number(session.db.run('DELETE FROM people_cited WHERE project_id = ?', projectId).changes),
+  replication: { stationTables: ['people', 'people_aliases', 'people_cited', 'people_distinct'] },
 };

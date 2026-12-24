@@ -1,7 +1,7 @@
 /** Axes et affichage du tableau Kanban (D-550, D-551) : règles pures. */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { NO_VALUE, axisChoices, axisGroups, groupKeysOf, knownAxis, mergeChanges, planAxisChange, type AxisCard, type AxisContext } from '../../src/core/domain/board-axes';
+import { NO_VALUE, axisChoices, axisGroups, groupKeysOf, knownAxis, manyGroups, mergeChanges, planAxisChange, type AxisCard, type AxisContext } from '../../src/core/domain/board-axes';
 import { DEFAULT_DISPLAY, extraFieldChoices, normalizeDisplay, sameDisplay, sumChoices, sumOf } from '../../src/core/domain/board-display';
 
 const def = {
@@ -81,6 +81,42 @@ describe('groupes', () => {
   it('en fin de semaine, « Cette semaine » ne paraît plus', () => {
     expect(labelsOf('due', ctxOf([], { today: '2026-12-26' }))).not.toContain('Cette semaine');
     expect(labelsOf('due', ctxOf([], { today: '2026-12-27' }))).not.toContain('Cette semaine');
+  });
+});
+
+describe('champ à plusieurs personnes (D-613)', () => {
+  const people = (required = false): MethodDefinition => ({ ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: [...t.fields, { key: 'equipe', label: 'Participants', type: 'people', required }] } : t)) }) as MethodDefinition;
+  const at = (names: string[] | undefined, required = false) => { const c = card('a', names ? { equipe: names } : {}); return { c, ctx: ctxOf([c, card('b', { equipe: ['Zoé'] })], { def: people(required) }) }; };
+  const plan = (names: string[] | undefined, from: string, to: string, required = false) => { const { c, ctx } = at(names, required); return planAxisChange('field:equipe', c, from, to, ctx); };
+  const gives = (names: string[] | null) => ({ ok: true, change: { fields: { equipe: names } } });
+  it('proposé ; une carte paraît sous chaque personne citée', () => {
+    const { c, ctx } = at(['Élise', 'Sam']);
+    expect(axisChoices(ctx).some((x) => x.key === 'field:equipe')).toBe(true);
+    expect(groupKeysOf('field:equipe', c, ctx)).toEqual(['=Élise', '=Sam']);
+    expect(labelsOf('field:equipe', ctx)).toEqual(['Élise', 'Sam', 'Zoé', 'Non renseigné']);
+    expect([manyGroups('field:equipe', ctx), manyGroups('label', ctx), manyGroups('person', ctx), manyGroups(null, ctx)]).toEqual([true, true, false, false]);
+  });
+  it('la personne du groupe quitté est échangée, les autres restent à leur place', () => {
+    expect(plan(['Élise', 'Sam'], '=Élise', '=Zoé')).toEqual(gives(['Zoé', 'Sam']));
+    expect(plan(['Élise', 'Sam'], '=Élise', '=Sam')).toEqual(gives(['Sam']));
+    expect(plan(undefined, NO_VALUE, '=Zoé')).toEqual(gives(['Zoé']));
+    // Carte neuve dont la vue exige déjà une personne : elle est gardée.
+    expect(plan(['Élise'], '', '=Zoé')).toEqual(gives(['Élise', 'Zoé']));
+  });
+  it('vers « Non renseigné » : seulement si une seule personne est citée, et si le champ est facultatif', () => {
+    expect(plan(['Élise'], '=Élise', NO_VALUE)).toEqual(gives(null));
+    expect(plan(['Élise', 'Sam'], '=Élise', NO_VALUE).ok).toBe(false);
+    expect(plan(['Élise'], '=Élise', NO_VALUE, true).ok).toBe(false);
+    // Ajout dans « Non renseigné » d'une vue qui exige déjà quelqu'un : la carte paraîtrait ailleurs.
+    expect(plan(['Élise'], '', NO_VALUE).ok).toBe(false);
+  });
+  it('même clé, liste de choix dans un autre type : un choix n’est jamais écrit comme une personne', () => {
+    const base = people();
+    const other = { ...base.objectTypes.find((t) => t.key === 'action')!, key: 'autre', fields: [{ key: 'equipe', label: 'Équipe', type: 'enum' as const, options: [{ key: 'haute', label: 'Haute' }] }] };
+    const c = card('a', { equipe: ['Élise'] });
+    const ctx = ctxOf([c], { def: { ...base, objectTypes: [...base.objectTypes, other] } as MethodDefinition, typeKeys: ['action', 'autre'] });
+    expect(planAxisChange('field:equipe', c, '=Élise', '=haute', ctx)).toMatchObject({ ok: false, reason: expect.stringContaining('« Haute » n’en est pas une') });
+    expect(planAxisChange('field:equipe', c, '=Élise', '=Sam', ctx)).toEqual(gives(['Sam']));
   });
 });
 
