@@ -15,9 +15,18 @@ import type { StudioDraftContext } from '../types';
 export const STUDIO_TITLE = 'Impacts des demandes de changement';
 export const STUDIO_HELP = 'Champs nombre qui portent l’impact sur le délai (compté en jours de travail) et l’impact sur le coût de chaque type de demande de changement.';
 
+const CHANGE_FIELDS = [
+  { key: 'delayField', id: 'delay', label: 'Impact sur le délai (jours de travail)', type: 'number' },
+  { key: 'costField', id: 'cost', label: 'Impact sur le coût', type: 'number' },
+  { key: 'urgencyField', id: 'urgency', label: 'Urgence (de la plus faible à la plus forte)', type: 'enum' },
+  { key: 'dueField', id: 'due', label: 'Réponse attendue avant le', type: 'date' },
+  { key: 'deciderField', id: 'decider', label: 'Qui décide', type: 'person' },
+] as const;
+type ChangeFieldKey = (typeof CHANGE_FIELDS)[number]['key'];
+
 /** Bloc proposé à partir des choix de l'écran : seuls les types ayant au moins un champ choisi ; `null` si aucun. */
 export function changesBlockOf(choices: readonly ChangeTypeConfig[]): ChangesConfig | null {
-  const types = choices.filter((c) => c.delayField || c.costField).map((c) => ({ typeKey: c.typeKey, ...(c.delayField ? { delayField: c.delayField } : {}), ...(c.costField ? { costField: c.costField } : {}) }));
+  const types = choices.filter((c) => CHANGE_FIELDS.some((f) => c[f.key])).map((c) => ({ typeKey: c.typeKey, ...Object.fromEntries(CHANGE_FIELDS.filter((f) => c[f.key]).map((f) => [f.key, c[f.key]])) }));
   if (types.length === 0) return null;
   return { types };
 }
@@ -28,7 +37,7 @@ function initialChoices(draft: MethodDefinition): ChangeTypeConfig[] {
     .filter((t) => t.traits.includes('change'))
     .map((t) => {
       const c = Array.isArray(current) ? current.find((x) => x && x.typeKey === t.key) : undefined;
-      return { typeKey: t.key, delayField: c?.delayField, costField: c?.costField };
+      return { typeKey: t.key, ...Object.fromEntries(CHANGE_FIELDS.map((f) => [f.key, c?.[f.key]])) };
     });
 }
 
@@ -41,7 +50,7 @@ export function ChangesStudioInsert({ draft, apply }: StudioDraftContext) {
   const hasBlock = draft.modules?.[CHANGES_MODULE_ID] !== undefined;
   const block = changesBlockOf(choices);
   const issues = block ? validateChangesConfig(block, draft).issues : [];
-  const set = (typeKey: string, key: 'delayField' | 'costField', value: string) =>
+  const set = (typeKey: string, key: ChangeFieldKey, value: string) =>
     setChoices((all) => all.map((c) => (c.typeKey === typeKey ? { ...c, [key]: value || undefined } : c)));
   if (!open) {
     return (
@@ -69,28 +78,19 @@ export function ChangesStudioInsert({ draft, apply }: StudioDraftContext) {
         return (
           <div key={t.key} className="changes-studio-type" data-type={t.key}>
             <strong>{t.label}</strong>
-            <div className="studio-label">
-              <label htmlFor={`changes-delay-${t.key}`}>Impact sur le délai (jours de travail)</label>
-              <select id={`changes-delay-${t.key}`} value={c?.delayField ?? ''} onChange={(e) => set(t.key, 'delayField', e.target.value)}>
-                <option value="">— aucun —</option>
-                {numbers.map((f) => (
-                  <option key={f.key} value={f.key}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="studio-label">
-              <label htmlFor={`changes-cost-${t.key}`}>Impact sur le coût</label>
-              <select id={`changes-cost-${t.key}`} value={c?.costField ?? ''} onChange={(e) => set(t.key, 'costField', e.target.value)}>
-                <option value="">— aucun —</option>
-                {numbers.map((f) => (
-                  <option key={f.key} value={f.key}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {CHANGE_FIELDS.map((f) => (
+              <div key={f.key} className="studio-label">
+                <label htmlFor={`changes-${f.id}-${t.key}`}>{f.label}</label>
+                <select id={`changes-${f.id}-${t.key}`} value={c?.[f.key] ?? ''} onChange={(e) => set(t.key, f.key, e.target.value)}>
+                  <option value="">— aucun —</option>
+                  {fieldsOfType(draft, t.key, [f.type]).map((x) => (
+                    <option key={x.key} value={x.key}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
             {numbers.length === 0 && <p className="small muted">Ce type n’a aucun champ nombre : ajoutez-en un pour y porter un impact.</p>}
           </div>
         );

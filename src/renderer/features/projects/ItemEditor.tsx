@@ -3,6 +3,8 @@
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
 import { revealCreated } from '../../components/reveal-created';
+import { SUPERSEDES_LINK_KIND } from '../../../core/decisions/follow-up';
+import { RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
@@ -148,11 +150,14 @@ function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
   );
 }
 
+/** Liens montrés sur la fiche : simple, livrable et document, décision remplacée (D-572), réserve d'un livrable (D-574). */
+const RELATED_KINDS: ReadonlySet<string> = new Set([CHAIN_LINK_KIND, DELIVERABLE_LINK_KIND, SUPERSEDES_LINK_KIND, RESERVE_LINK_KIND]);
+
 /** Éléments reliés et décisions d'origine des réserves concernées, par référence ; fonction pure. */
 export function relatedOf(item: Item, links: readonly Link[], items: readonly Item[], def: MethodDefinition, decisions: readonly MilestoneDecision[]): { entries: RelatedEntry[]; decisions: RelatedDecision[] } {
   const ids = new Set<string>();
   for (const l of links) {
-    if (l.kind !== CHAIN_LINK_KIND && l.kind !== DELIVERABLE_LINK_KIND) continue;
+    if (!RELATED_KINDS.has(l.kind)) continue;
     if (l.fromId === item.id) ids.add(l.toId);
     else if (l.toId === item.id) ids.add(l.fromId);
   }

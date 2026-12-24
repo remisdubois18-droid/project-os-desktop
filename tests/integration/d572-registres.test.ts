@@ -1,0 +1,104 @@
+/**
+ * Registres complétés (D-572 à D-574 ; UC-17, UC-19, UC-09) sur l'API réelle et la méthode fournie : remplacement d'une décision lu par le
+ * registre, réserves d'un livrable validé en un seul lot, export des quatre registres.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { FieldValues, Item } from '../../src/core/contracts/entities';
+import { answerDeliverable, type AnswerCall } from '../../src/core/deliverables/answer';
+import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
+import { deliverableRows, deliverableSteps } from '../../src/core/deliverables/follow-up';
+import { testEnv, type TestEnv } from '../helpers/backend';
+import { fakePrinter, type FakePrinter } from '../helpers/print';
+
+const TODAY = '2031-02-01';
+let env: TestEnv;
+let app: BackendApp;
+let printer: FakePrinter;
+let projectId: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  printer = fakePrinter();
+  app = env.makeApp({ printer });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Nouveau site', code: 'SITE', methodKey: 'builtin.phases', fields: { enveloppe_budgetaire: 10_000 } })).id;
+});
+afterEach(() => env.cleanup());
+
+const creer = (typeKey: string, title: string, fields: FieldValues = {}): Promise<Item> => app.call('items.create', { projectId, typeKey, title, fields });
+const passer = (i: Item, to: string, comment?: string): Promise<Item> => app.call('items.transition', { id: i.id, rev: i.rev, to, ...(comment ? { comment } : {}) });
+const exporter = (register: 'risks' | 'decisions' | 'changes' | 'deliverables', format: 'pdf' | 'xlsx' = 'pdf') =>
+  app.call('documents.exportRegister', { projectId, register, today: TODAY, format, targetPath: join(env.root, `${register}.${format}`) });
+const html = () => printer.calls.at(-1)!.html;
+
+describe('décision remplacée', () => {
+  it('l’ancienne reste valable tant que la nouvelle est à prendre, puis elle est dite remplacée sans être modifiée', async () => {
+    const old = await passer(await creer('decision', 'Hébergement interne', { motif: 'Coût', decideur: 'Camille', date_decision: '2031-01-10' }), 'prise', 'Comité');
+    const next = await creer('decision', 'Hébergement externe', { motif: 'Panne', decideur: 'Camille', date_decision: '2031-01-20' });
+    await app.call('links.create', { projectId, fromId: next.id, toId: old.id, kind: 'supersedes' });
+    const lire = async () => (await app.call('decisions.register', { projectId })).entries.find((e) => e.ref === old.ref)!;
+    expect((await lire()).followUp).toMatchObject({ replacing: [{ ref: next.ref }], replacedBy: [] });
+    await passer(next, 'prise', 'Comité');
+    const after = await lire();
+    expect(after.followUp).toMatchObject({ replacing: [], replacedBy: [{ ref: next.ref }] });
+    expect(after.outcome).toBe('taken');
+    expect((await app.call('items.get', { id: old.id })).rev).toBe(old.rev);
+  });
+});
+
+describe('livrable remis, refusé, puis validé avec réserves', () => {
+  it('garde chaque remise et crée une réserve par ligne, reliée au livrable', async () => {
+    const def = (await app.call('projects.get', { id: projectId })).method.definition;
+    const cfg = resolveDeliverablesConfig(def).config!.types[0]!;
+    const call: AnswerCall = (m, params) => app.call(m, params as never) as never;
+    let l = await passer(await creer('livrable', 'Maquette', { echeance: '2031-01-25' }), 'a_valider');
+    await answerDeliverable(call, def, l, cfg, 'refuse', 'Couleurs à revoir');
+    l = await app.call('items.get', { id: l.id });
+    expect(l.state).toBe('en_redaction');
+    l = await passer(l, 'a_valider');
+    expect(await answerDeliverable(call, def, l, cfg, 'reserves', 'Logo flou\n\n Texte à relire ')).toEqual({ reserves: 2 });
+
+    const [items, links, events] = await Promise.all([app.call('items.list', { projectId }), app.call('links.list', { projectId, kind: 'reserve_on' }), app.call('history.list', { entityId: l.id, kinds: ['item'] })]);
+    const [row] = deliverableRows(def, resolveDeliverablesConfig(def).config, items, links, TODAY);
+    expect(row).toMatchObject({ status: 'accepted', late: 0 });
+    expect(row!.reserves.map((r) => [r.title, r.done])).toEqual([['Logo flou', false], ['Texte à relire', false]]);
+    expect(deliverableSteps(cfg, events).map((s) => [s.kind, s.comment])).toEqual([
+      ['accepted', 'Validé avec réserves : Logo flou\n\n Texte à relire'],
+      ['submitted', null],
+      ['refused', 'Couleurs à revoir'],
+      ['submitted', null],
+    ]);
+    await exporter('deliverables');
+    expect(html()).toContain('Logo flou (à lever)');
+    expect(html()).toContain('1 validé sur 1');
+  });
+});
+
+describe('export d’un registre', () => {
+  it('registre vide : refusé, aucun fichier', async () => {
+    for (const r of ['risks', 'decisions', 'changes', 'deliverables'] as const) {
+      await expect(exporter(r)).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(existsSync(join(env.root, `${r}.pdf`))).toBe(false);
+    }
+  });
+
+  it('écrit les risques, les décisions et les changements avec les mots de l’écran', async () => {
+    await creer('risque', 'Retard du prestataire', { probabilite: 'probable', impact: 'fort', cout_si_arrive: 5000 });
+    await creer('decision', 'Choix de l’hébergeur', { motif: 'Prix', date_limite: '2031-01-29', options_etudiees: 'Interne ou externe' });
+    await creer('changement', 'Paiement en ligne', { justification: 'Demande des usagers', impact_cout: 2500, impact_delai: 14, reponse_avant: '2031-01-31' });
+    expect(await exporter('risks')).toMatchObject({ format: 'pdf', rows: 1, tables: 1 });
+    expect(html()).toContain('Registre des risques : SITE — Nouveau site');
+    expect(html()).toMatch(/5\s000,00 €/);
+    await exporter('decisions');
+    expect(html()).toContain('en retard de 3 jours');
+    expect(html()).toContain('Interne ou externe');
+    await exporter('changes');
+    expect(html()).toMatch(/12\s500,00 €/);
+    expect(html()).toContain('en retard de 1 jour');
+    const x = await exporter('changes', 'xlsx');
+    expect(readFileSync(x.path).subarray(0, 2).toString('latin1')).toBe('PK');
+  });
+});

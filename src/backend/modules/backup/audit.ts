@@ -39,6 +39,8 @@ const LINK_KIND_LABELS: Record<string, string> = {
   depends_on: 'dépendance',
   produced_by: 'issu de la réunion',
   decided_in: 'décision prise en réunion',
+  supersedes: 'décision remplacée par une autre',
+  reserve_on: 'réserve sur un livrable',
   delivered_by: 'livrable porté par le document',
 };
 

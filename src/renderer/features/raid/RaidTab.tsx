@@ -10,8 +10,9 @@
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort as CoreSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
@@ -294,6 +295,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <option value="ref">Par référence</option>
           </select>
         </FormField>
+        {ctx.items.some((i) => !i.deletedAt && !!findType(ctx.method.definition, i.typeKey)?.traits.includes('risk')) && <RegisterExportButton register="risks" project={ctx.project} />}
       </div>
       </SmallWindowGroup>
       {view.issues.length > 0 && (

@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { checkedDraft, newRiskReview, raidBlockOf, setAssumptionType, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withAssumptionExample, withProblemExample, type ProblemExampleResult, type RaidRiskReviewConfig } from '../../../core/raid';
+import { checkedDraft, newRiskReview, raidBlockOf, setAssumptionType, setDecisionField, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withAssumptionExample, withProblemExample, type ProblemExampleResult, type RaidRiskReviewConfig } from '../../../core/raid';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import { Button } from '../../components/ui';
@@ -190,25 +190,35 @@ function RiskReviewSettings({ draft, apply }: { draft: MethodDefinition; apply: 
   );
 }
 
-/** Décisions : champ texte du « pourquoi », par type de trait `decision`. */
+const DECISION_FIELDS = [
+  { key: 'dueField', label: 'À décider avant le', date: true },
+  { key: 'reviewField', label: 'À relire le', date: true },
+  { key: 'optionsField', label: 'Options étudiées', date: false },
+  { key: 'consequencesField', label: 'Conséquences', date: false },
+] as const;
+
+/** Décisions : champ texte du « pourquoi », puis champs du suivi (D-572), par type de trait `decision`. */
 function DecisionSettings({ draft, apply }: { draft: MethodDefinition; apply: (next: MethodDefinition) => void }) {
   const types = draft.objectTypes.filter((t) => t.traits.includes('decision'));
   const decisions = raidBlockOf(draft).decisions ?? [];
   if (types.length === 0) return null;
   return (
     <fieldset className="raid-studio-decisions">
-      <legend>Décisions : champ du « pourquoi »</legend>
-      {types.map((t) => (
-        <FieldSelect
-          key={t.key}
-          id={`raid-reason-${t.key}`}
-          label={`« Pourquoi » des « ${t.pluralLabel} »`}
-          value={decisions.find((d) => d.typeKey === t.key)?.reasonField}
-          fields={t.fields.filter((f) => f.type === 'text' || f.type === 'longtext')}
-          optional
-          onChange={(v) => apply(setDecisionReason(draft, t.key, v))}
-        />
-      ))}
+      <legend>Décisions : raison et suivi</legend>
+      {types.map((t) => {
+        const cfg = decisions.find((d) => d.typeKey === t.key);
+        const texts = t.fields.filter((f) => f.type === 'text' || f.type === 'longtext');
+        const dates = t.fields.filter((f) => f.type === 'date');
+        return (
+          <div key={t.key} className="raid-review-fields">
+            <FieldSelect id={`raid-reason-${t.key}`} label={`« Pourquoi » des « ${t.pluralLabel} »`} value={cfg?.reasonField} fields={texts} optional onChange={(v) => apply(setDecisionReason(draft, t.key, v))} />
+            {cfg &&
+              DECISION_FIELDS.map((f) => (
+                <FieldSelect key={f.key} id={`raid-${f.key}-${t.key}`} label={f.label} value={cfg[f.key]} fields={f.date ? dates : texts} optional onChange={(v) => apply(setDecisionField(draft, t.key, f.key, v))} />
+              ))}
+          </div>
+        );
+      })}
     </fieldset>
   );
 }

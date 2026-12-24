@@ -107,8 +107,8 @@ autre groupe (par exemple « Échéances proches » pour son échéance de trait
 planifier (sans date) reste seulement dans l’onglet RAID. La notification de bureau compte aussi ce groupe, par un
 nombre seulement (par exemple « 2 échéances de modules »), jamais par le titre d’un risque.
 
-**Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
-le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
+**Décisions.** Dans le même cadre du Studio, **Décisions : raison et suivi** désigne, pour un type de décision,
+le champ texte qui en donne la raison, puis les champs du suivi : date limite, date de relecture, options, conséquences. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
 (« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas signalée. Le
 nombre annoncé en tête de section ne compte que les décisions affichées (choisissez « Tous les états » pour voir les
 autres). La colonne **Réunion** montre la réunion où la décision a été prise : le lien est posé d’office quand une
@@ -116,8 +116,25 @@ décision naît d’une réunion ; **Lier à une réunion** propose les réunion
 lien posé ou retiré figure au Journal (« décision prise en réunion »).
 
 Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, l’onglet
-RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
-attente de validation).
+RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies règlent déjà la revue des risques et les
+décisions.
+
+### Registre des décisions
+
+Dans **Risques et décisions**, **Registre des décisions** réunit toutes les décisions du projet. En tête : celles à
+prendre, celles en retard et celles à relire.
+
+- **À décider avant le** et **À relire le** se remplissent sur la fiche de la décision. Une date limite passée se voit en
+  jaune, en jours. Une décision à relire paraît aussi dans les rappels.
+- **Détail** montre les options étudiées, les conséquences et les actions reliées.
+- **Créer une action**, dans le détail d’une décision prise, crée une action reliée qui reprend les conséquences.
+- **Remplacer cette décision** crée une nouvelle décision à prendre. L’ancienne reste valable tant que la nouvelle n’est
+  pas prise. Elle est ensuite marquée « Remplacée par », sans être modifiée.
+
+### Exporter un registre
+
+**Exporter…** écrit un fichier PDF ou Excel dans **RAID** (les risques), **Registre des décisions**, **Impacts et fins
+réelles** (les changements) et **Suivi des livrables**. Le fichier contient tout le registre, même si l’écran est filtré.
 
 ## Budget
 
