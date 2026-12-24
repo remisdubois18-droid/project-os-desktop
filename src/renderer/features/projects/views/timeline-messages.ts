@@ -1,7 +1,8 @@
 /** Textes du Planning (T8, UC-16) : échelle du temps et regroupement. Mots simples ; le mot « couloir » n'est jamais écrit à l'écran. */
 import { plural } from '../../../components/text';
 import { DEPARTURE_DAYS } from '../../../../core/domain/workday-words';
-import type { CardGroupBy } from '../../../../core/domain/card-groups';
+import type { CardGroupBy, CardGroupKind, TimelineGroupBy } from '../../../../core/domain/card-groups';
+import { isPeopleGroup, labelInSentence, withoutField, type PeopleGroupField } from '../../../../core/domain/people-groups';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { OffSpan } from '../../../../core/domain/workday-spans';
 import type { TimelineScale } from '../../../../core/domain/timeline-scale';
@@ -24,6 +25,7 @@ export const NO_ASSIGNEE = 'Les éléments de cette vue n’ont pas de responsab
 /** Audit du 21/12/2026 (ERG-06) : Planning sans élément daté — ce qu'il faut faire pour y voir un élément. */
 export const NOTHING_DATED = 'Ajoutez une action avec une date de début ou une échéance pour la voir ici.';
 export const MANY_LABELS_NOTE = 'Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes.';
+export const MANY_PEOPLE_NOTE = 'Un élément qui cite plusieurs personnes apparaît dans le groupe de chacune.';
 
 const COLUMNS_REASONS: Record<ColumnsUnavailable, string> = {
   none: 'Possible avec un tableau Kanban ; ce projet n’en a pas.',
@@ -37,17 +39,21 @@ export function notDrawn(count: number): string {
   return `${plural(count, 'élément daté trop loin n’est pas dessiné', 'éléments datés trop loin ne sont pas dessinés')}. ${count > 1 ? 'Ils restent comptés' : 'Il reste compté'} et exporté${count > 1 ? 's' : ''}.`;
 }
 
-const GROUP_PREFIX: Record<Exclude<CardGroupBy, 'none'>, string> = { assignee: 'Responsable', label: 'Étiquette', column: 'Colonne' };
-const GROUP_NONE: Record<Exclude<CardGroupBy, 'none'>, string> = { assignee: 'Sans responsable', label: 'Sans étiquette', column: 'Dans aucune colonne' };
+const GROUP_PREFIX: Record<CardGroupKind, string> = { assignee: 'Responsable', label: 'Étiquette', column: 'Colonne' };
+const GROUP_NONE: Record<CardGroupKind, string> = { assignee: 'Sans responsable', label: 'Sans étiquette', column: 'Dans aucune colonne' };
+
+/** Nom d'un regroupement ; celui d'un champ « Plusieurs personnes » est son libellé (D-613). */
+export const groupLabel = (by: TimelineGroupBy, fields: readonly PeopleGroupField[] = []): string => (isPeopleGroup(by) ? (fields.find((f) => f.key === by)?.label ?? 'Personnes') : GROUP_LABELS[by]);
 
 /** Titre d'un groupe : « Responsable : Marie · 4 éléments », « Sans responsable · 2 éléments ». */
-export function groupTitle(by: Exclude<CardGroupBy, 'none'>, name: string | null, count: number): string {
-  const head = name === null ? GROUP_NONE[by] : `${GROUP_PREFIX[by]} : ${name}`;
+export function groupTitle(by: Exclude<TimelineGroupBy, 'none'>, name: string | null, count: number, fields: readonly PeopleGroupField[] = []): string {
+  const [prefix, none] = isPeopleGroup(by) ? [groupLabel(by, fields), withoutField(groupLabel(by, fields))] : [GROUP_PREFIX[by], GROUP_NONE[by]];
+  const head = name === null ? none : `${prefix} : ${name}`;
   return `${head} · ${plural(count, 'élément', 'éléments')}`;
 }
 
 export const announceScale = (scale: TimelineScale): string => `Échelle du temps : ${SCALE_LABELS[scale].toLowerCase()}.`;
-export const announceGroup = (by: CardGroupBy): string => (by === 'none' ? 'Aucun regroupement.' : `Regroupé par ${GROUP_LABELS[by].toLowerCase()}.`);
+export const announceGroup = (by: TimelineGroupBy, fields: readonly PeopleGroupField[] = []): string => (by === 'none' ? 'Aucun regroupement.' : `Regroupé par ${labelInSentence(groupLabel(by, fields))}.`);
 
 /* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-h, D-175) */
 
