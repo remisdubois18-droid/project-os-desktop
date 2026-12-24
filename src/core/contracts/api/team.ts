@@ -98,7 +98,7 @@ export interface TeamInvitationView {
   expiresAt: string;
 }
 
-/** Demande d'entrée reçue avec un code valable, à confirmer par un administrateur. */
+/** Demande d'entrée reçue avec un code valable, à confirmer par un administrateur sur l'ordinateur qui a créé l'invitation. */
 export interface TeamRequestView {
   id: string;
   name: string;
@@ -134,8 +134,11 @@ export interface TeamActiveView {
 
 export type TeamOverview =
   | { kind: 'none' }
-  /** `refused` : un administrateur a dit non, ou le code n'est plus valable. */
-  | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string; askedAt: string; refused: string | null }
+  /**
+   * `controlWord` nul : l'ordinateur qui a créé l'invitation n'a pas encore répondu ; le mot n'existe qu'après, sinon un code intercepté
+   * suffirait à le fabriquer. `refused` : un administrateur a dit non, ou le code n'est plus valable.
+   */
+  | { kind: 'joining'; teamName: string | null; deviceLabel: string; controlWord: string | null; askedAt: string; refused: string | null }
   /** Retiré de l'équipe : ce qui a été reçu reste ici, plus rien ne s'échange. */
   | { kind: 'removed'; teamName: string; removedAt: string }
   | TeamActiveView;
