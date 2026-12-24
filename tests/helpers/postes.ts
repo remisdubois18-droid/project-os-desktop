@@ -6,9 +6,10 @@ import { expect } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import { TEAM_ENVELOPE_FORMAT, TEAM_ENVELOPE_VERSION, teamHeaderSchema, teamOpSchema, teamScopeKey, type TeamHeader, type TeamOp, type TeamScope } from '../../src/core/contracts/team';
 import { canonicalJson } from '../../src/core/domain/canonical';
-import { newId } from '../../src/core/domain/ids';
+import { newId, setIdMaker } from '../../src/core/domain/ids';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { JudgedLot, TeamChanges, TeamLaw } from '../../src/backend/modules/team/changes/engine';
+import { idMark } from '../../src/backend/modules/team/changes/register';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { sha256 } from '../../src/backend/util/hash';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
@@ -41,11 +42,17 @@ export const regles = (refuse: (lot: JudgedLot) => string | null = () => null): 
 
 export async function ouvrirPoste(nom: string, law: TeamLaw = regles()): Promise<Poste> {
   const env = testEnv();
+  const deviceId = newId();
   const app = env.makeApp({ defaultUserName: nom });
   await app.call('workspace.create', { directory: `${env.workspacesDir}/espace`, name: nom, password: 'essai-chiffrement', rememberOnStation: true });
   const s = app.requireSession();
   const changes = teamChangesOf(s);
-  const deviceId = newId();
+  // Un ordinateur, un processus : ici, plusieurs partagent le même, et chaque demande reprend la marque du sien.
+  const call = app.call.bind(app);
+  app.call = ((...args: Parameters<typeof call>) => {
+    setIdMaker(idMark(deviceId));
+    return call(...args);
+  }) as typeof app.call;
   changes.useLaw(law);
   changes.begin(deviceId, newId());
   return {

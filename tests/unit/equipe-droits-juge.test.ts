@@ -1,6 +1,7 @@
 /** D-535 : accepter ou refuser un lot de changements d'après le droit de son auteur. */
 import { describe, expect, it } from 'vitest';
 import type { TeamRow, TeamValue } from '../../src/core/contracts/team';
+import { defaultListId } from '../../src/core/domain/checklist-lists';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
 import { judgeLot, memberNameKey, projectKey, refusalMessage, type LotAuthor, type ProjectRight, type RightsFacts } from '../../src/core/team/rights/judge';
 
@@ -38,6 +39,7 @@ const ROWS: Record<string, Record<string, TeamValue>> = {
   'document_templates/dt': {},
 };
 const facts: RightsFacts = {
+  made: (id) => !id.startsWith('ailleurs'),
   known: (table, key) => (table === 'items' ? Object.hasOwn(ITEMS, String(key[0])) : Object.hasOwn(ROWS, `${table}/${key.join(',')}`)),
   writer: (table, key) => (`${table}/${key.join(',')}` === 'card_comments/mine' ? ME : 'membre-2'),
   value: (table, key, column) => {
@@ -86,6 +88,34 @@ describe('rubrique et droit d’une ligne', () => {
   it('ne laisse pas sortir un élément de la corbeille en le recréant', () => {
     expect(judge(edits, newItem('t1', 'task'))).toEqual({ code: 'unexpected', table: 'items' });
     expect(judge(owner, newItem('t1', 'task'))).toBeNull();
+  });
+  it('refuse une ligne dite nouvelle dont l’identifiant vient d’un autre ordinateur, sauf au responsable ou s’il est calculé', () => {
+    expect(judge(edits, newItem('ailleurs-1', 'task'))).toEqual({ code: 'unexpected', table: 'items' });
+    expect(judge(owner, newItem('ailleurs-1', 'task'))).toBeNull();
+    const list = (id: string, item: string) => row('insert', 'checklist_lists', [id], { id, project_id: P, item_id: item });
+    const made: RightsFacts = { ...facts, made: () => false };
+    const alone = (r: TeamRow) => judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [r] }, edits, made);
+    expect(alone(list(defaultListId('t1'), 't1'))).toBeNull();
+    expect(alone(list(defaultListId('t1'), 't2'))).toEqual({ code: 'unexpected', table: 'checklist_lists' });
+  });
+  it('refuse une colonne de règle mise à part comme un texte long, ou écrite par morceaux', () => {
+    const big = row('insert', 'card_comments', ['n'], { id: 'n', project_id: P, item_id: 't1' });
+    for (const cell of [{ column: 'created_by', large: 'a'.repeat(64) }, { column: 'created_by', key: 'x', value: '"Alex Petit"' }]) {
+      expect(judge(edits, { ...big, cells: [...big.cells, cell] })).toEqual({ code: 'unexpected', table: 'card_comments' });
+    }
+  });
+  it('ne change jamais le nom affiché d’une ligne, et ne recrée pas un commentaire', () => {
+    expect(judge(edits, row('update', 'card_comments', ['mine'], { created_by: 'Alex Petit' }))).toEqual({ code: 'unexpected', table: 'card_comments' });
+    expect(judge(edits, row('insert', 'card_comments', ['theirs'], { id: 'theirs', project_id: P, item_id: 't1', author_id: 'membre-2', text: 'autre' }))).toEqual({ code: 'unexpected', table: 'card_comments' });
+  });
+  it('demande la Suppression pour remettre une ligne retirée', () => {
+    const back = row('insert', 'automation_runs', ['x1'], { id: 'x1', project_id: P });
+    expect(judge(edits, back)).toBeNull();
+    const seen: RightsFacts = { ...facts, known: () => true, value: (t, k, c) => (c === 'project_id' ? P : facts.value(t, k, c)) };
+    const column = row('insert', 'board_columns', ['k'], { id: 'k', project_id: P });
+    const judged = (cells: TeamProfileCells) => judgeLot({ scope: { kind: 'project', id: P, by: BY }, rows: [column] }, author(cells), seen);
+    expect(judged({ pilotage: 'edit' })).toMatchObject({ code: 'right', missing: [{ rubric: 'pilotage', right: 'delete' }] });
+    expect(judged({ pilotage: 'delete' })).toBeNull();
   });
   it('juge un lien sur ses deux bouts, et le retire comme un détail', () => {
     const link = row('insert', 'links', ['k'], { id: 'k', project_id: P, from_id: 't1', to_id: 'r1' });
@@ -176,10 +206,10 @@ describe('responsable', () => {
     }
     expect(judge(owner, row('insert', 'checklist_items', ['n'], { project_id: P, item_id: 'n1' }), newItem('n1', 'task'))).toBeNull();
   });
-  it('traite un texte long comme une valeur inconnue', () => {
+  it('laisse passer un texte long, sauf dans une colonne qu’une règle lit', () => {
     const large = (column: string): TeamRow => ({ kind: 'update', table: 'items', key: ['t1'], cells: [{ column, large: 'a'.repeat(64) }] });
     expect(judge(author({ taches: 'edit' }), large('fields'))).toBeNull();
-    expect(judge(author({ taches: 'edit' }), large('deleted_at'))).toMatchObject({ code: 'right' });
+    expect(judge(author({ taches: 'edit' }), large('deleted_at'))).toEqual({ code: 'unexpected', table: 'items' });
     expect(judge(owner, { kind: 'update', table: 'events', key: ['e1'], cells: [{ column: 'data', large: 'a'.repeat(64) }] })).toEqual({ code: 'unexpected', table: 'events' });
   });
   it('refuse un projet qui n’est pas ouvert à la personne', () => {

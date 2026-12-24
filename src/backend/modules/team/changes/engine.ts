@@ -4,7 +4,7 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { teamOpProblem, teamScopeKey, type TeamAct, type TeamCell, type TeamHeader, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
-import { newId } from '../../../../core/domain/ids';
+import { newId, setIdMaker } from '../../../../core/domain/ids';
 import type { TeamActOp } from '../../../../core/team/acts';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
 import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } from '../../../../core/team/merge';
@@ -17,7 +17,7 @@ import type { Catalog, Row } from './catalog';
 import { isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
-import { keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
+import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
 import { tidyScope, type ScopeReports } from './tidy';
 
 /** Un geste à juger, tous ses morceaux ensemble. `refs` : ses lots ; rien de ce qu'ils disent ne doit servir à les juger. */
@@ -96,6 +96,7 @@ export class TeamChanges {
   private readonly afterErasing: () => void;
 
   dispose(): void {
+    if (this.register.writer()) setIdMaker(null);
     this.arranger.dispose();
   }
 
@@ -119,8 +120,10 @@ export class TeamChanges {
   }
 
   private start(): void {
+    this.markIds();
     this.s.setTransactionHooks({
       afterBegin: () => {
+        this.markIds();
         this.unsettled = [];
         this.capture.install();
       },
@@ -132,6 +135,11 @@ export class TeamChanges {
     });
   }
 
+  /** Les identifiants faits ici portent la marque de ce poste. */
+  private markIds(): void {
+    setIdMaker(idMark(this.requireWriter().deviceId));
+  }
+
   /** Quitter l'équipe : ce poste garde ses données, oublie le registre et n'échange plus rien. Revenir demande un nouvel identifiant d'ordinateur. */
   leave(): void {
     this.s.tx(() => {
@@ -140,6 +148,7 @@ export class TeamChanges {
       this.unsettled = [];
     });
     this.s.setTransactionHooks(null);
+    setIdMaker(null);
     this.capture.uninstall();
   }
 
@@ -668,29 +677,40 @@ export class TeamChanges {
     return this.s.tx(() => tidyScope(this.s.db, this.catalog, this.register, this.capture, scope, reports));
   }
 
-  /** Lots déjà jugés dont un acte change le verdict. */
+  /**
+   * Lots déjà jugés dont un acte change le verdict, puis ceux qui s'appuyaient sur eux (créations, méthode du projet) : dans l'ordre des dates,
+   * chacun se juge donc sur des verdicts déjà à jour, les mêmes partout.
+   */
   private rejudge(list: readonly { scope: string; deviceId: string; from: number }[]): Place[] {
     const places: Place[] = [];
     const law = this.requireLaw();
     const scopes = new Map(this.register.scopes().map((x) => [x.key, x.scope]));
-    for (const { scope, deviceId, from } of list) {
+    const from = new Map(list.map((x) => [`${x.scope} ${x.deviceId}`, x.from]));
+    // Un geste se juge entier : on repart de son premier morceau.
+    const oldest = list.flatMap((x) => {
+      const op = this.register.op(x.scope, { deviceId: x.deviceId, seq: x.from });
+      return op ? (this.register.op(x.scope, { deviceId: x.deviceId, seq: x.from - op.part.n + 1 })?.stamp ?? op.stamp) : [];
+    });
+    if (oldest.length === 0) return places;
+    const changed: { scope: string; ref: OpRef }[] = [];
+    for (const { scope, deviceId, seq } of this.register.settledSince(oldest.reduce((a, b) => (a < b ? a : b)))) {
       const descriptor = scopes.get(scope);
       if (!descriptor) continue;
-      // Un geste se juge entier : on repart de son premier morceau.
-      const seqs = this.s.db.all<{ seq: number }>("SELECT seq FROM team_ops WHERE scope = ? AND device_id = ? AND seq + part_of - part_n >= ? AND part_n = 1 AND state <> 'waiting' ORDER BY seq", scope, deviceId, from);
-      for (const { seq } of seqs) {
-        const first = this.register.op(scope, { deviceId, seq })!;
-        if (first.reason !== null && !first.reason.startsWith('rights:')) continue;
-        const refs = Array.from({ length: first.part.of }, (_, i) => ({ deviceId, seq: seq + i }));
-        const rows = refs.flatMap((r) => this.register.rowsOf(scope, r));
-        const refusal = law.judge({ scope: descriptor, refs, deviceId, memberId: first.memberId, ...this.register.seensOf(scope, first)!, rows, acts: refs.flatMap((r) => this.register.op(scope, r)!.acts) });
-        const state = refusal === null ? 'accepted' : 'refused';
-        for (const r of refs) this.register.setVerdict(scope, r, state, refusal === null ? null : `rights:${refusal}`);
-        if (state === first.state) continue;
-        places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
-        if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
-        else places.push(...this.forgetPurges(scope, refs));
-      }
+      const first = this.register.op(scope, { deviceId, seq })!;
+      if (first.reason !== null && !first.reason.startsWith('rights:')) continue;
+      const seens = this.register.seensOf(scope, first)!;
+      const leans = (c: { scope: string; ref: OpRef }): boolean => (c.scope === scope ? sawOp({ deviceId, seq, seen: seens.seen }, c.ref) : c.scope === TEAM && sawOp({ deviceId: '', seq: 0, seen: seens.teamSeen }, c.ref));
+      if (seq + first.part.of - 1 < (from.get(`${scope} ${deviceId}`) ?? Infinity) && !changed.some(leans)) continue;
+      const refs = Array.from({ length: first.part.of }, (_, i) => ({ deviceId, seq: seq + i }));
+      const rows = refs.flatMap((r) => this.register.rowsOf(scope, r));
+      const refusal = law.judge({ scope: descriptor, refs, deviceId, memberId: first.memberId, ...seens, rows, acts: refs.flatMap((r) => this.register.op(scope, r)!.acts) });
+      const state = refusal === null ? 'accepted' : 'refused';
+      for (const r of refs) this.register.setVerdict(scope, r, state, refusal === null ? null : `rights:${refusal}`);
+      if (state === first.state) continue;
+      if (rows.some((r) => r.table !== 'events')) changed.push({ scope, ref: refs.at(-1)! });
+      places.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
+      if (state === 'accepted') places.push(...this.notePurges(scope, refs, first.gestureId, first.stamp, rows));
+      else places.push(...this.forgetPurges(scope, refs));
     }
     return places;
   }
@@ -753,7 +773,7 @@ export class TeamChanges {
 
   /** Identifiants de naissance d'une ligne que l'auteur d'un geste connaissait, et l'ordinateur qui l'a créée ; ils restent après un effacement définitif. */
   birth(scope: string, table: string, key: readonly (string | number)[], lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): { row: Row; deviceId: string } | null {
-    return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot));
+    return this.register.birth(scope, table, keyText(key), viewpoint(scope, lot), 'by' in lot.scope && scope === teamScopeKey(lot.scope) ? lot.scope.by : null);
   }
   /** La ligne telle que l'auteur d'un geste la voyait juste avant ; `null` : il ne l'avait pas. `scope` : celle du geste, ou l'équipe. */
   seenBy(scope: string, table: string, key: readonly (string | number)[], lot: Pick<JudgedLot, 'scope' | 'refs' | 'seen' | 'teamSeen'>): Row | null {

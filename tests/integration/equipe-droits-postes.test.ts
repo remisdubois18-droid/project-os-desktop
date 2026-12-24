@@ -5,6 +5,8 @@ import { newId } from '../../src/core/domain/ids';
 import { TeamState, type TeamActOp } from '../../src/core/team/acts';
 import type { TeamProfileCells } from '../../src/core/team/profiles';
 import { TEAM_RUBRICS } from '../../src/core/team/profiles';
+import { FIXED_COLUMNS } from '../../src/core/team/rights/tables';
+import { birthFacts, idMark } from '../../src/backend/modules/team/changes/register';
 import { teamLawOf } from '../../src/backend/modules/team/rights/law';
 import { provideTeam } from '../../src/backend/modules/team/rights/port';
 import { sha256 } from '../../src/backend/util/hash';
@@ -20,6 +22,8 @@ const CLE = `${'A'.repeat(43)}=`;
 const membre = (p: Poste): string => p.changes.register.writer()!.memberId;
 const ordinateur = (p: Poste): TeamDevice => ({ id: p.deviceId, memberId: membre(p), label: p.nom, signKey: CLE, exchangeKey: CLE, proof: `${'A'.repeat(86)}==` });
 const fiche = (p: Poste, admin: boolean) => ({ id: membre(p), name: p.nom, personId: null, admin });
+/** Un identifiant que cet ordinateur aurait pu faire. */
+const idDe = (p: Poste): string => `${newId().slice(0, 24)}${idMark(p.deviceId)}`;
 const partout = (right: 'edit' | 'delete'): TeamProfileCells => Object.fromEntries(TEAM_RUBRICS.map((r) => [r, right]));
 
 /** Ana ouvre l'équipe et partage un projet ; Bao a ces droits, Cleo tous en Modification. */
@@ -90,12 +94,93 @@ describe('droits entre plusieurs ordinateurs', () => {
     const ligne = (table: string, key: string, cells: Record<string, string | null>): TeamRow => ({ table, key: [key], kind: 'insert', cells: Object.entries(cells).map(([column, value]) => ({ column, value })) });
     a.recevoir([await fabriquer(b, id, [ligne('board_archived_cards', secrete.id, { item_id: secrete.id, project_id: projet, archived_at: '2026-01-01T00:00:00.000Z', archived_by: 'Bao' })])]);
     expect(refus(a)).toHaveLength(1);
-    const com = newId();
+    const com = idDe(b);
     const quand = '2026-01-01T00:00:00.000Z';
     a.recevoir([await fabriquer(b, id, [ligne('card_comments', com, { id: com, item_id: id, project_id: projet, author_id: newId(), text: 'Faux', edited_at: null, deleted_at: null, deleted_by: null, created_at: quand, created_by: 'Ana', updated_at: quand, updated_by: 'Ana' })])]);
     expect(refus(a).at(-1)).toContain('celui d’un autre membre');
     expect(a.s.db.all('SELECT * FROM card_comments')).toEqual([]);
   }, 60_000);
+
+  it('recréer la ligne d’un autre, en taisant qu’on l’a vue, est refusé et ne bloque personne', async () => {
+    const { a, b, c, projet, scope, fiche: id } = await equipe({ risques: 'edit' });
+    const naissance = a.changes.register.rowsOf(teamScopeKey(scope), { deviceId: a.deviceId, seq: a.s.db.get<{ seq: number }>("SELECT seq FROM team_rows WHERE tbl = 'items' AND key = ?", JSON.stringify([id]))!.seq }).find((r) => r.table === 'items' && r.key[0] === id)!;
+    const risque = (await b.app.call('items.create', { projectId: projet, typeKey: 'risque', title: 'Vrai risque' })).id;
+    const debut = b.envoyer();
+    for (const p of [a, c]) p.recevoir(debut);
+    const imite = (type: string, project: string): TeamRow => ({ ...naissance, cells: naissance.cells.map((x) => (x.column === 'type_key' ? { column: x.column, value: type } : x.column === 'project_id' ? { column: x.column, value: project } : x.column === 'title' ? { column: x.column, value: 'Détourné' } : x)) });
+    for (const ligne of [imite('risque', projet), imite('action', newId())]) {
+      const faux = await fabriquer(b, risque, [ligne]);
+      const envois = [{ ...faux, header: { ...faux.header, seen: {}, teamSeen: {} } }];
+      for (const p of [a, c]) p.recevoir(envois);
+    }
+    expect(a.s.db.all("SELECT reason FROM team_ops WHERE state = 'waiting'")).toEqual([]);
+    expect(refus(a)).toHaveLength(2);
+    expect(lire(a, id).title).toBe('Écrire le cahier des charges');
+    await modifier(a, id, { title: 'Changé par Ana' });
+    await modifier(c, id, { title: 'Changé par Cleo' });
+    c.recevoir(a.envoyer());
+    a.recevoir(c.envoyer());
+    memeEtat([a, c], scope);
+  }, 60_000);
+
+  it('le retrait d’un responsable rejuge aussi ce qui s’appuyait sur sa nouvelle méthode, partout pareil', async () => {
+    const { a, b, c, liste, scope, fiche: id, donner } = await equipe({});
+    const cle = teamScopeKey(scope);
+    donner(c, { documents: 'edit' });
+    a.changes.act([{ kind: 'access-set', project: scope, memberId: membre(b), access: { kind: 'owner' }, cut: {} }]);
+    echanger(liste);
+    const { version } = b.s.db.get<{ version: string }>("SELECT version FROM method_versions WHERE method_key = 'builtin.phases' ORDER BY rowid DESC")!;
+    b.s.tx(() => b.s.db.run("UPDATE projects SET method_key = 'builtin.phases', method_version = ? WHERE id = ?", version, scope.id));
+    const deBao = b.envoyer();
+    c.recevoir(deBao);
+    await c.app.call('items.create', { projectId: scope.id, typeKey: 'livrable', title: 'Selon la nouvelle méthode' });
+    const deCleo = c.envoyer();
+    // Ana retire Bao sans avoir reçu son changement de méthode.
+    a.changes.act([{ kind: 'access-set', project: scope, memberId: membre(b), access: { kind: 'none' }, cut: { [cle]: {} } }]);
+    const deAna = a.envoyer();
+    a.recevoir([...deCleo, ...deBao]);
+    expect(refus(c)).toEqual([]);
+    c.recevoir(deAna);
+    b.recevoir([...deAna, ...deCleo]);
+    // La méthode publiée par Bao, son changement de méthode, et l'élément que Cleo a créé avec un type que l'ancienne n'a pas.
+    expect(refus(a)).toHaveLength(3);
+    expect(verdicts(c)).toEqual(verdicts(a));
+    expect(verdicts(b)).toEqual(verdicts(a));
+    memeEtat(liste, scope);
+    expect(a.s.projects.get(scope.id).methodKey).toBe('builtin.simple');
+    expect(lire(a, id).title).toBe('Écrire le cahier des charges');
+    expect(a.changes.received()[cle]).toEqual(c.changes.received()[cle]);
+  }, 60_000);
+
+  it('une proposition se refuse avec la Modification de sa rubrique', async () => {
+    const { a, b, liste, projet, scope } = await equipe(partout('delete'));
+    const p = await a.app.call('proposals.create', { projectId: projet, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'À voir' } } as never) as { id: string };
+    echanger(liste);
+    await b.app.call('proposals.reject', { id: p.id, note: 'Non' });
+    echanger(liste);
+    memeEtat(liste, scope);
+    expect(refus(a)).toEqual([]);
+  }, 60_000);
+
+  it('supprimer définitivement une fiche n’efface pas l’histoire d’une autre', async () => {
+    const { a, b, projet, fiche: id } = await equipe(partout('delete'));
+    const autre = a.s.db.get<{ id: string; data: string }>("SELECT id, data FROM events WHERE entity_id = ? AND action = 'created'", id)!;
+    const sienne = await creer(b, projet, 'À retirer');
+    await supprimer(b, sienne.id);
+    a.recevoir(b.envoyer());
+    await effacer(b, projet, sienne.id);
+    const [lot] = b.envoyer() as [Envoi];
+    a.recevoir([{ ...lot, op: { ...lot.op, rows: [...lot.op.rows, { table: 'events', key: [autre.id], kind: 'purge', cells: [] }] } }]);
+    expect(a.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', sienne.id)).toBeUndefined();
+    expect(a.s.db.get<{ data: string }>('SELECT data FROM events WHERE id = ?', autre.id)!.data).toBe(autre.data);
+  }, 60_000);
+
+  it('le relevé garde toute colonne qu’une règle relit', () => {
+    for (const [table, columns] of Object.entries(FIXED_COLUMNS)) {
+      const row = birthFacts(columns.map((column) => ({ column, value: newId() })));
+      expect(Object.keys(row).sort(), table).toEqual([...columns].sort());
+    }
+  });
 
   it('chacun change ses commentaires, pas ceux des autres ; le responsable peut les retirer', async () => {
     const { a, b, c, liste, scope, fiche: id } = await equipe({ taches: 'edit' });
