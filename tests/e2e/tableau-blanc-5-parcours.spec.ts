@@ -92,7 +92,6 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   await expect(canvas.getByRole('button', { name: 'Agrandir' })).toBeVisible();
   await expect(canvas.getByRole('button', { name: 'Tout afficher' })).toBeVisible();
   await expect(canvas.locator('.react-flow__attribution a')).toHaveAttribute('aria-label', 'Tableau blanc dessiné avec la bibliothèque React Flow');
-  await expect(page.getByTestId('whiteboard-pen-note')).toContainText('Le crayon n’a pas d’équivalent au clavier');
   await expect(page.getByTestId('diagram-export-vsdx')).toHaveCount(0);
   await expect(page.getByTestId('diagram-export-svg')).toBeVisible();
   const announce = page.getByTestId('diagram-announce');
@@ -125,6 +124,7 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   // --- Tracé à la souris avec le crayon.
   await page.getByTestId('whiteboard-tool-pen').click();
   await expect(page.getByTestId('whiteboard-tool-pen')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('whiteboard-pen-note')).toContainText('Le crayon n’a pas d’équivalent au clavier');
   const capture = page.getByTestId('whiteboard-ink-capture');
   await capture.scrollIntoViewIfNeeded(); // la zone de dessin peut commencer sous le bas de la fenêtre
   const box = (await capture.boundingBox())!;

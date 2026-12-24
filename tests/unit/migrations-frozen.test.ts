@@ -427,6 +427,9 @@ const INTEGRATED: Record<string, string> = {
   'portfolio.0004_drop_capacities': '6b7f1e785d58e1dbaade26b934ee0ceba99b1c94b0d333a6b24093429796a8c1',
   // D-575 : demandes chiffrées et suivies (branche `version-2`).
   'portfolio.0005_demandes_chiffrees': '7659bc23aeda39547ddd7d408df9c53344908e23bd94e97e2ec3fd9ab7b291d1',
+  'portfolio.0006_choix_budget': 'b03227ecb927d952c73bf8d6628f092e881273588f56dcbb0b5f50689c0e0ad3',
+  'portfolio.0007_rapports': 'e344b3f6f2e54295bad370f5474fee08a7153d7e4fd47c330175e5989f7e9c35',
+  'portfolio.0008_programmes_objectifs': '6356cedc474a3aff39dd38ede4c1a3f4f8ed4f6235391fd5f2b77ba412da5a17',
   // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
   // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.
@@ -458,8 +461,12 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0014_agenda_plan': '3387c345396e4d1310d9e09b535aa37786f18f93afcdc54a2a2838b5840f4eb0',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
+  // D-591 : dossiers de documents et place de chaque document, tables neuves.
+  'documents.0009_dossiers': '92294d7dc85f03429bc3d354ce69802bc2fb753307482dd9bc300282cb5296d1',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
+  // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.
+  'core.0025_item_scheduling': '0edd7efd189a305a466ce9fb6e65a5a003299f337ed617c7769744ab6200ec36',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
   'projectcopy.0003_take_over': 'c17143492d6ed14e263c5fc6934c7baa4fbb1cf145282de18f58a1a0b67dc715',
   // D-500 : déclencheurs des fichiers d'une suite mise de côté, qui citent encore leur contenu.
@@ -473,6 +480,23 @@ const INTEGRATED: Record<string, string> = {
   'imports.0005_contents': 'a0c176868c9b091d4b22c21ab079737aa817383a7afe4d71b4a8bac628d8063c',
   // Chantier `accord-envoi` : empreinte du contenu d'un envoi, sans l'heure de son aperçu ; colonnes ajoutées, aucune lecture.
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
+  'connectors.0015_agenda_deux_sens': '87f333c1f0c3bf23f55830ebc37c87b8287c29274a7200878082505da6b08569',
+  // D-587 : comptes Google et dossiers Nextcloud ou WebDAV de ce poste.
+  'connectors.0016_google': 'e4a4b6d4c80af03c1179a2de3fda7524dbc6a41c5811ecda1b6550a77e1e86f9',
+  // D-588 : canaux de discussion et trace de leurs envois ; tables neuves, aucune lecture.
+  'connectors.0017_canaux': '842196335328e5d90bc527b5779209d92af10ea224552c9b45812074a2f91c12',
+  // D-588 : compte de messagerie par compte, événement d'une invitation, pièces reçues ; ajout seul, aucune lecture.
+  'connectors.0018_messagerie_comptes': '502028971f0ac7df156569f9ac770614b8421f177506e3b888cf09bc4af8954e',
+  // D-589 : réglages et trace du renvoi vers un outil ; tables créées vides, aucune lecture.
+  'connectors.0019_renvoi_outils': '5cd257fcb6667dcb9338f85ff2b6eaa6c02b27b5bd4478b271f38e6bdb4d76ad',
+  // Équipe : registre des changements échangés (D-532).
+  'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
+  // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
+  'flows.0001_init': '1a54969d1abf043f46aa50e03220314407f782001969709ab2be21c56294c4c4',
+  // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
+  'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
+  // Équipe : membres, actes et invitations de ce poste (D-533).
+  'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
 };
 
 /**

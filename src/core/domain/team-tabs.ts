@@ -1,0 +1,41 @@
+/**
+ * Projet partagé avec une équipe (D-535) : la phrase dite une fois en haut d'une rubrique du projet que la personne ne peut que lire. Ses gestes y sont
+ * grisés ou retirés par l'écran lui-même (`projectWritable`).
+ */
+import type { Project } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import type { TeamRubric } from '../team/profiles';
+import { ELEMENT_RUBRICS } from '../team/rights/rubrics';
+import { hasTeamRight, itemRightNote, teamRightNote, typesWritable, writesSomething } from './project-writable';
+
+/** Rubrique que demandent les gestes de chaque rubrique du menu. Absente : elle mêle plusieurs types d'éléments, ou ne fait que montrer. */
+export const TAB_RUBRIC: Readonly<Record<string, TeamRubric>> = {
+  sheet: 'pilotage',
+  phases: 'pilotage',
+  baselines: 'pilotage',
+  'tab:reports': 'pilotage',
+  'tab:communications': 'pilotage',
+  'tab:analyses': 'pilotage',
+  'tab:surveys': 'pilotage',
+  'tab:meetings': 'reunions',
+  'tab:documents': 'documents',
+  'tab:decisions': 'decisions',
+  'tab:changes': 'decisions',
+  'tab:finance': 'budget',
+  'tab:resources': 'temps',
+};
+
+/** `null` : la personne peut modifier quelque chose ici, ou le projet n'est pas partagé. */
+export function teamTabNote(project: Pick<Project, 'status' | 'teamRights'>, def: Pick<MethodDefinition, 'objectTypes' | 'views'>, tab: string | null): string | null {
+  const team = project.teamRights;
+  if (!team || project.status !== 'active') return null;
+  if (!writesSomething(team)) return teamRightNote(project);
+  if (tab === 'tab:imports') {
+    const missing = ELEMENT_RUBRICS.find((r) => !hasTeamRight(project, r));
+    return missing ? teamRightNote(project, missing) : null;
+  }
+  const view = tab?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === tab) : undefined;
+  if (view) return view.typeKeys.length === 0 || typesWritable(project, def, view.typeKeys) ? null : itemRightNote(project, def, view.typeKeys[0]!);
+  const rubric = tab ? TAB_RUBRIC[tab] : undefined;
+  return rubric ? teamRightNote(project, rubric) : null;
+}

@@ -28,6 +28,10 @@ import type { RestSourceDescriptor } from '../descriptor';
 /** Options de recherche des tickets demandées à GLPI, dans l'ordre des colonnes (2 = numéro du ticket, la clé). */
 const DISPLAYED = ['2', '1', '12', '3', '10', '14', '7', '15', '18', '17', '16', '19', '80'];
 
+const STATUS = { '1': 'Nouveau', '2': 'En cours (Attribué)', '3': 'En cours (Planifié)', '4': 'En attente', '5': 'Résolu', '6': 'Clos', '10': 'Validation' };
+const LEVELS = { '1': 'Très basse', '2': 'Basse', '3': 'Moyenne', '4': 'Haute', '5': 'Très haute' };
+const TYPES = { '1': 'Incident', '2': 'Demande' };
+
 export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
   format: 'project-os/connector-descriptor',
   formatVersion: 1,
@@ -62,11 +66,11 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
         label: 'Statut',
         pointer: '/12',
         as: 'text',
-        labels: { '1': 'Nouveau', '2': 'En cours (Attribué)', '3': 'En cours (Planifié)', '4': 'En attente', '5': 'Résolu', '6': 'Clos', '10': 'Validation' },
+        labels: STATUS,
       },
-      { label: 'Priorité', pointer: '/3', as: 'text', labels: { '1': 'Très basse', '2': 'Basse', '3': 'Moyenne', '4': 'Haute', '5': 'Très haute', '6': 'Majeure' } },
-      { label: 'Urgence', pointer: '/10', as: 'text', labels: { '1': 'Très basse', '2': 'Basse', '3': 'Moyenne', '4': 'Haute', '5': 'Très haute' } },
-      { label: 'Type', pointer: '/14', as: 'text', labels: { '1': 'Incident', '2': 'Demande' } },
+      { label: 'Priorité', pointer: '/3', as: 'text', labels: { ...LEVELS, '6': 'Majeure' } },
+      { label: 'Urgence', pointer: '/10', as: 'text', labels: LEVELS },
+      { label: 'Type', pointer: '/14', as: 'text', labels: TYPES },
       { label: 'Catégorie', pointer: '/7', as: 'text' },
       { label: 'Ouverture', pointer: '/15', as: 'datetime' },
       { label: 'Échéance', pointer: '/18', as: 'date' },
@@ -100,4 +104,60 @@ export const GLPI_DESCRIPTOR: RestSourceDescriptor = {
   },
   docsUrl: 'https://github.com/glpi-project/glpi/blob/11.0/bugfixes/apirest.md',
   checkedAgainst: 'code de GLPI 10.0, 11.0 et 12.0 (branches bugfixes), lu le 2026-12-15 ; aucun GLPI réel essayé',
+};
+
+/**
+ * **GLPI 11 et suivants, par sa page de connexion** (D-585, E7-2) : la personne se connecte sur la page de GLPI, sans clé à
+ * recopier. Même liste de tickets, mêmes colonnes que `GLPI_DESCRIPTOR`, par l'API récente de GLPI (`api.php/v2.3`).
+ * Établi d'après le code de GLPI `11.0/bugfixes` lu le 2026-12-24 (`src/Glpi/Api/HL` : `Router.php`, `ProjectController.php`,
+ * `ITILController.php`, `ResourceAccessor.php`, `RSQL/Parser.php` ; `src/Glpi/OAuth` ; league/oauth2-server 9). Aucun GLPI
+ * réel essayé.
+ *
+ * - Connexion : `api.php/authorize` puis `api.php/token` ; client confidentiel créé par l'administrateur, secret dans le corps.
+ *   En boucle locale, le port de l'adresse de retour n'est pas comparé (RFC 8252, § 7.3).
+ * - `Project/{id}/Ticket` existe depuis la version 2.3 de l'API et ne rend que les numéros des tickets liés : d'où la lecture
+ *   en deux temps. Une version plus ancienne répond 404.
+ * - `Assistance/Ticket` : filtre RSQL `id=in=(…)` ; `Content-Range`, 206 si d'autres pages suivent.
+ * - Mêmes règles de données que ci-dessus : aucune personne, aucun texte libre n'est gardé.
+ */
+export const GLPI_LOGIN_DESCRIPTOR: RestSourceDescriptor = {
+  format: 'project-os/connector-descriptor',
+  formatVersion: 1,
+  id: 'glpi-tickets-connexion',
+  version: 1,
+  label: 'GLPI 11 : tickets d’un projet, par sa page de connexion',
+  family: 'Gestion de projet',
+  baseUrl: { suggested: null, hint: 'Adresse de votre GLPI telle qu’elle s’ouvre dans le navigateur, en https (par exemple https://glpi.mon-organisation.fr), sans « /api.php ».' },
+  auth: ['oauth2'],
+  tokenHint:
+    'L’administrateur de GLPI crée un client OAuth (Configuration, Clients OAuth) avec le droit « api » et l’adresse de retour http://127.0.0.1/project-os. Il vous donne l’identifiant et le secret du client. Vous vous connectez ensuite sur la page de GLPI, avec votre compte habituel.',
+  resource: {
+    path: 'api.php/v2.3/Assistance/Ticket',
+    params: [{ key: 'projet', label: 'Numéro du projet GLPI (ID affiché sur la fiche du projet)', pattern: '[1-9][0-9]{0,9}' }],
+    query: {},
+    linkedIds: { path: 'api.php/v2.3/Project/{projet}/Ticket', at: '', id: '/items_id', param: 'filter', template: 'id=in=({ids})' },
+  },
+  pagination: { kind: 'start-limit', pageSize: 50 },
+  records: {
+    at: '',
+    id: '/id',
+    skipIf: ['/is_deleted'],
+    columns: [
+      { label: 'Titre', pointer: '/name', as: 'text' },
+      { label: 'Statut', pointer: '/status/id', as: 'text', labels: STATUS },
+      { label: 'Priorité', pointer: '/priority', as: 'text', labels: { ...LEVELS, '6': 'Majeure' } },
+      { label: 'Urgence', pointer: '/urgency', as: 'text', labels: LEVELS },
+      { label: 'Type', pointer: '/type', as: 'text', labels: TYPES },
+      { label: 'Catégorie', pointer: '/category/name', as: 'text' },
+      { label: 'Ouverture', pointer: '/date', as: 'datetime' },
+      { label: 'Échéance', pointer: '/resolution_date', as: 'date' },
+      { label: 'Résolution', pointer: '/date_solve', as: 'datetime' },
+      { label: 'Clôture', pointer: '/date_close', as: 'datetime' },
+      { label: 'Mis à jour', pointer: '/date_mod', as: 'datetime' },
+      { label: 'Entité', pointer: '/entity/completename', as: 'text' },
+    ],
+  },
+  oauth: { grant: 'authorization-code', authorizePath: 'api.php/authorize', tokenPath: 'api.php/token', scopes: ['api'], redirectPath: '/project-os', clientAuth: 'secret-in-body' },
+  docsUrl: 'https://help.glpi-project.org/documentation/modules/configuration/oauth-clients',
+  checkedAgainst: 'code de GLPI 11.0 (branche bugfixes, API 2.3), lu le 2026-12-24 ; aucun GLPI réel essayé',
 };

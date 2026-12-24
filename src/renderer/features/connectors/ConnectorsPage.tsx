@@ -18,14 +18,18 @@ import { SYNC_FAILURE_LABELS, connectionFacts } from './labels';
 import { MailPanel } from './MailPanel';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu de l'espace (messagerie du projet et Outlook).
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
+import { AgendaPanel } from './agenda/AgendaPanel';
+import { GooglePanel } from './google/GooglePanel';
+import { ChannelsPanel } from './channels/ChannelsPanel';
 import { MicrosoftPanel } from './microsoft';
 import { PagesPanel } from './panels/PagesPanel';
 import { remoteKindSlot } from './sources/registry';
+import { StoragePanel } from './storage/StoragePanel';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 import { plural } from '../../components/text';
 
-type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'new-agenda' } | { kind: 'new-google' } | { kind: 'new-storage' } | { kind: 'new-channel' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
 
 /**
  * Audit de simplicité (S4, D-450) : un seul bouton « Nouvelle connexion », qui demande d'abord ce que l'on relie. Le
@@ -34,11 +38,17 @@ type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 
  */
 export const NEW_CONNECTION_GENRES = [
   { mode: 'new', label: 'Un fichier ou un outil (tableur, agenda, GitHub, Jira…)' },
+  { mode: 'new-agenda', label: 'Un agenda, dans les deux sens (Nextcloud, Outlook…)' },
   { mode: 'new-mail', label: 'Un compte de messagerie' },
   { mode: 'new-m365', label: 'Un compte Microsoft 365' },
+  { mode: 'new-google', label: 'Un compte Google (Agenda, Drive)' },
+  { mode: 'new-storage', label: 'Un dossier Nextcloud ou WebDAV' },
+  { mode: 'new-channel', label: 'Un canal de discussion (Teams, Slack…)' },
 ] as const;
+type NewConnectionMode = (typeof NEW_CONNECTION_GENRES)[number]['mode'];
+const isNewMode = (kind: Mode['kind']): kind is NewConnectionMode => NEW_CONNECTION_GENRES.some((g) => g.mode === kind);
 
-function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: 'new' | 'new-mail' | 'new-m365') => void }) {
+function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: NewConnectionMode) => void }) {
   const uid = useId();
   return (
     <fieldset className="connectors-fieldset connectors-new-genre" data-connection-genre>
@@ -109,15 +119,15 @@ export function ConnectorsPage() {
         </Button>
       </header>
 
-      {(mode.kind === 'new' || mode.kind === 'new-mail' || mode.kind === 'new-m365') && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
+      {isNewMode(mode.kind) && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
       {mode.kind === 'new' && <ConnectionForm onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
 
       {list.loading && !list.data && <Spinner />}
       <ErrorBanner error={list.error} />
       {list.data && list.data.length === 0 && mode.kind === 'none' && (
         // Audit de simplicité : « Nouvelle connexion », en tête, est le seul bouton de création (plus de doublon ici).
-        <EmptyState title="Aucune connexion">
-          Une connexion relie un projet à un fichier : tableur d’échange (CSV ou classeur Excel .xlsx) ou agenda (ICS).
+        <EmptyState title="Aucune connexion à un fichier ou à un outil">
+          Une connexion relie un projet à un tableur, à un agenda exporté ou à un outil de gestion. Les comptes et agendas reliés sont plus bas.
         </EmptyState>
       )}
       {list.data && list.data.length > 0 && (
@@ -250,8 +260,12 @@ export function ConnectorsPage() {
         </section>
       )}
 
+      <AgendaPanel creating={mode.kind === 'new-agenda'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-agenda' } : { kind: 'none' })} />
       <MailPanel creating={mode.kind === 'new-mail'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-mail' } : { kind: 'none' })} />
       <MicrosoftPanel creating={mode.kind === 'new-m365'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-m365' } : { kind: 'none' })} />
+      <GooglePanel creating={mode.kind === 'new-google'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-google' } : { kind: 'none' })} />
+      <StoragePanel creating={mode.kind === 'new-storage'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-storage' } : { kind: 'none' })} />
+      <ChannelsPanel creating={mode.kind === 'new-channel'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-channel' } : { kind: 'none' })} />
       {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}
       <OtherActions label="Texte d’envoi des comptes rendus">
         <MinutesPhraseSettings level="workspace" />

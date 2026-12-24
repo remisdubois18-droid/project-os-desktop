@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { ProjectRelayView } from '../../src/core/contracts/api/projectfile';
-import { projectWritable } from '../../src/core/domain/project-writable';
+import { projectWritable, typesWritable } from '../../src/core/domain/project-writable';
 import { ACTION_LABEL, relayActions, relayBannerText, relayRedoNote, relayRowView } from '../../src/renderer/features/sharing/relay-messages';
 
 const closed = (o: Partial<ProjectRelayView> = {}): ProjectRelayView => ({
@@ -79,9 +79,10 @@ describe('F3D — signal unique', () => {
     expect(projectWritable({ status: 'active', handedBack: { to: 'Paul', at: '2026-11-04T10:00:00.000Z' } })).toBe(false);
     expect(projectWritable({ status: 'active', copy: true })).toBe(false);
     expect(projectWritable({ status: 'archived' })).toBe(false);
+    expect(typesWritable({ status: 'active', handedBack: { to: 'Paul', at: '2026-11-04T10:00:00.000Z' } }, { objectTypes: [] }, ['action'])).toBe(false);
   });
   it('le tableau, la fiche, les rappels et « Mon travail » lisent ce signal (lecture du source)', () => {
-    expect(read('src/renderer/features/projects/views/KanbanView.tsx')).toMatch(/readOnly = !projectWritable\(ctx\.project\)/);
+    expect(read('src/renderer/features/projects/views/KanbanView.tsx')).toMatch(/readOnly = !typesWritable\(ctx\.project, /);
     expect(read('src/renderer/features/projects/ProjectPage.tsx')).toMatch(/projectWritable\(project\)/);
     expect(read('src/renderer/features/reminders/data.ts')).toMatch(/summary\.handedBack/);
     expect(read('src/renderer/features/my-work/data.ts')).toMatch(/p\.handedBack === undefined/);

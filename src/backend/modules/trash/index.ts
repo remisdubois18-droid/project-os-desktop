@@ -11,14 +11,21 @@ import { TRASH_PORT, type TrashPort } from '../../../core/trash/port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { trashMigrations } from './migrations';
-import { listTrash, purgeTrash, restoreFromTrash } from './purge';
+import { liftProtections, listTrash, purgeTrash, restoreFromTrash } from './purge';
 import { removePendingFiles } from './pending-files';
-import { eraseClosedProject, purgeProject } from './purge-project';
+import { dropReceived, eraseClosedProject, eraseProjectRows, purgeProject, RECEIVED_PROJECT_PURGE_SUMMARY } from './purge-project';
 
 function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & string> {
   // Port interne (D-469) : l'effacement d'un projet, pour la règle de conservation.
   ctx.app.onWorkspaceChanged(() => {
-    ctx.app.currentSession?.service<TrashPort>(TRASH_PORT, (s) => ({ eraseClosedProject: (projectId, options) => eraseClosedProject(s, ctx.app.modules, projectId, options) }));
+    const { modules } = ctx.app;
+    ctx.app.currentSession?.service<TrashPort>(TRASH_PORT, (s) => ({
+      eraseClosedProject: (projectId, options) => eraseClosedProject(s, modules, projectId, options),
+      lift: () => liftProtections(s.db),
+      eraseReceivedProject: (projectId, purgeId) => void eraseProjectRows(s, modules, projectId, purgeId, { summary: RECEIVED_PROJECT_PURGE_SUMMARY }),
+      dropReceived: (kind, projectId, purgeId, ids) => dropReceived(s, modules, kind, projectId, purgeId, ids),
+      removeNotedFiles: () => void removePendingFiles(s),
+    }));
   });
   return {
     'trash.list': (p) => listTrash(ctx.requireSession(), ctx.app.modules, p.projectId),

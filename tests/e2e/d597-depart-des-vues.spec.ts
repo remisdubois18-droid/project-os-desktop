@@ -43,16 +43,18 @@ test('D-597 : départ des vues', async () => {
     workflows: [{ key: 'suivi', label: 'Suivi', initial: 'ouverte', states: [{ key: 'ouverte', label: 'Ouverte', category: 'todo' }, { key: 'close', label: 'Close', category: 'done' }] }],
     objectTypes: [
       {
-        key: 'demande', label: 'Demande', pluralLabel: 'Demandes', refPrefix: 'D', traits: ['action'], workflow: 'suivi',
+        key: 'demande', label: 'Demande', pluralLabel: 'Demandes', refPrefix: 'D', traits: ['action'], workflow: 'suivi', roles: { due: 'fin' },
         fields: [
           { key: 'urgence', label: 'Urgence', type: 'enum', options: [{ key: 'forte', label: 'Forte' }, { key: 'faible', label: 'Faible' }] },
           { key: 'equipe', label: 'Équipe', type: 'enum', options: [{ key: 'nord', label: 'Nord' }, { key: 'sud', label: 'Sud' }] },
+          { key: 'fin', label: 'Échéance', type: 'date' },
         ],
       },
     ],
     views: [
       { key: 'liste', label: 'Demandes urgentes', kind: 'list', typeKeys: ['demande'], columns: ['ref', 'title', 'urgence', 'equipe', 'state'] },
       { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['demande'], showWhen: { op: 'neq', field: 'equipe', value: 'sud' } },
+      { key: 'calendrier', label: 'Calendrier urgent', kind: 'calendar', typeKeys: ['demande'], showWhen: { op: 'eq', field: 'urgence', value: 'forte' } },
       { key: 'rares', label: 'Demandes rares', kind: 'list', typeKeys: ['demande'], showWhen: { op: 'all', conditions: [{ op: 'eq', field: 'urgence', value: 'faible' }, { op: 'eq', field: 'equipe', value: 'sud' }] } },
     ],
   };
@@ -134,5 +136,14 @@ test('D-597 : départ des vues', async () => {
   await shot(page, 'd597-04-vide');
   await vide.getByRole('button', { name: 'Tout montrer' }).click();
   await expect(titres.filter({ hasText: 'Badge' })).toBeVisible();
+
+  // Calendrier : l'élément ajouté dans une case remplit la condition, donc il s'y voit.
+  await ongletProjet(page, 'Calendrier urgent');
+  await page.locator('td.today').getByRole('button', { name: /^Ajouter le/ }).click();
+  await page.locator('.calendar-add-form').getByRole('textbox').fill('Portail');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('td.today .calendar-chip').filter({ hasText: 'Portail' })).toBeVisible();
+  const items = await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: project.id });
+  expect(items.find((i) => i.title === 'Portail')?.fields.urgence).toBe('forte');
   await app.close();
 });

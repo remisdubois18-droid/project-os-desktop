@@ -7,6 +7,8 @@
  *   est refusée (CONFLICT) ;
  * - toute écriture produit au moins un événement d'historique, dans la même transaction.
  */
+import type { ConstraintType } from '../domain/task-constraint';
+import type { TeamRight, TeamRubric } from '../team/profiles';
 import type { MethodDefinition, MethodOrigin, MethodStatus, StateCategory, Trait } from './method';
 
 /** Identifiant stable (UUID v7, triable chronologiquement). */
@@ -208,6 +210,17 @@ export interface Project {
    * jamais écrit, ne voyage pas. `to` : à qui (nettoyé), `at` : quand.
    */
   handedBack?: { to: string | null; at: Timestamp };
+  /**
+   * Droits de la personne de cet ordinateur dans un projet partagé avec son équipe (D-535). Rempli par le service dans `projects.list` et
+   * `projects.get` seulement ; **absent quand le projet n'est pas partagé** : rien n'est alors limité. Jamais écrit, ne voyage pas.
+   */
+  teamRights?: ProjectTeamRights;
+}
+
+export interface ProjectTeamRights {
+  /** Responsable du projet : tous les gestes, ceux du projet entier compris. */
+  owner: boolean;
+  rights: Readonly<Record<TeamRubric, TeamRight>>;
 }
 
 export interface ProjectSummary extends Project {
@@ -475,6 +488,13 @@ export interface Item {
   percentComplete?: number;
   actualStart?: string;
   actualEnd?: string;
+  /**
+   * Contrainte de date et date limite de l'élément (D-555, comme Microsoft Project). Absents : aucune. Règles (`src/core/domain/task-constraint.ts`) :
+   * une contrainte porte une date, sauf « le plus tard possible ». Écrits par `items.setScheduling` seulement.
+   */
+  constraintType?: ConstraintType;
+  constraintDate?: string;
+  deadline?: string;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

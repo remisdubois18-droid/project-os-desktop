@@ -322,7 +322,14 @@ class Pass {
       await transport.acknowledge(received, signal);
       say({ text, at: Date.now() });
     }
-    await ledger.tend?.(transport, signal, local);
+    try {
+      await ledger.tend?.(transport, signal, local);
+    } catch (e) {
+      // Le fichier d'un seul ordinateur : les lots, eux, sont passés.
+      if (!isOneDevice(e)) throw e;
+      this.unfinished = true;
+      this.problem ??= problemOf(e);
+    }
     return { problem: this.problem, unfinished: this.unfinished || stuck.size > 0 };
   }
 

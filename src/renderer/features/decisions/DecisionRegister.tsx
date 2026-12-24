@@ -4,8 +4,11 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
-import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionSources, filterDecisions, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
-import { formatDateFr } from '../../../core/domain/dates';
+import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionCounts, decisionSources, filterDecisions, type DecisionCounts, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
+import { DecisionDetails, DecisionSigns } from './DecisionFollow';
 import { plural } from '../../components/text';
 import { Badge, FormField } from '../../components/ui';
 
@@ -28,9 +31,24 @@ export interface DecisionRegisterProps {
   onOpenProject?(projectId: string): void;
   /** Boutons au-dessus de la table (création d'une décision). */
   actions?: ReactNode;
+  /** D-572 : ouvre la fiche d'une décision ou d'une action citée ; `project` : projet modifiable, pour les gestes. */
+  onOpenItem(id: string, entry: DecisionEntry): void;
+  project?: { id: string; method: MethodDefinition } | null;
 }
 
-export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions }: DecisionRegisterProps) {
+/** Chiffres de tête : seulement ce qui demande un geste. */
+function decisionFigures(c: DecisionCounts): KeyFigure[] {
+  return [
+    ...(c.pending > 0 ? [{ key: 'pending', label: 'À prendre', value: c.pending }] : []),
+    ...(c.late > 0 ? [{ key: 'late', label: 'En retard', value: c.late, tone: 'warning' as const }] : []),
+    ...(c.review > 0 ? [{ key: 'review', label: 'À relire', value: c.review, tone: 'warning' as const }] : []),
+  ];
+}
+
+export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions, onOpenItem, project = null }: DecisionRegisterProps) {
+  const today = toIsoDate(new Date());
+  const counts = useMemo(() => decisionCounts(register.entries, today), [register.entries, today]);
+  const [alert, setAlert] = useState<'' | 'late' | 'review'>('');
   const [text, setText] = useState('');
   const [source, setSource] = useState('');
   const [outcome, setOutcome] = useState<DecisionOutcome | ''>('');
@@ -58,8 +76,10 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
         from: from || null,
         to: to || null,
         inMeeting,
+        alert: alert || null,
+        today,
       }),
-    [register.entries, text, source, outcome, projectId, from, to, inMeeting],
+    [register.entries, text, source, outcome, projectId, from, to, inMeeting, alert, today],
   );
   const filtered = shown.length !== register.entries.length;
   const reset = () => {
@@ -70,10 +90,12 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
     setFrom('');
     setTo('');
     setInMeeting(false);
+    setAlert('');
   };
 
   return (
     <div className="decision-register">
+      <KeyFigures figures={decisionFigures(counts)} label="Décisions en bref" testId="decisions" />
       {/* Audit de simplicité (S4, D-450) : sans décision, ni recherche ni filtres ; ensuite, la recherche seule, les filtres repliés sous « Filtrer ». */}
       {register.entries.length === 0 ? (
         actions && <div className="decision-register-actions">{actions}</div>
@@ -105,6 +127,15 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
             ))}
           </select>
         </FormField>
+        {(counts.late > 0 || counts.review > 0 || alert) && (
+          <FormField label="À suivre" htmlFor="decisions-alert">
+            <select id="decisions-alert" value={alert} onChange={(e) => setAlert(e.target.value as typeof alert)}>
+              <option value="">Toutes</option>
+              <option value="late">En retard</option>
+              <option value="review">À relire</option>
+            </select>
+          </FormField>
+        )}
         {workspace && (
           <FormField label="Projet" htmlFor="decisions-project">
             <select id="decisions-project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -198,6 +229,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                         {e.title}
                       </>
                     )}
+                    <DecisionSigns entry={e} today={today} onOpenItem={(id) => onOpenItem(id, e)} />
                   </td>
                   <td>
                     <Badge tone={TONES[e.outcome]} title={DECISION_OUTCOME_LABELS[e.outcome]}>
@@ -212,6 +244,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                         <strong>Réserves :</strong> {e.reserves}
                       </div>
                     )}
+                    <DecisionDetails entry={e} project={project} onOpenItem={(id) => onOpenItem(id, e)} />
                   </td>
                   <td>{e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${refIn(e, m.ref)} ${m.title}`).join(', ')}</td>
                 </tr>

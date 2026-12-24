@@ -71,3 +71,45 @@ export function invitationIcs(p: InvitationIcsInput): string {
 export function invitationSequence(minuteIso: string): number {
   return Math.max(0, Math.floor((Date.parse(minuteIso) - Date.UTC(2026, 0, 1)) / 60_000));
 }
+
+export interface CancellationIcsInput {
+  /** Identifiant de l'événement de l'invitation. */
+  uid: string;
+  /** Plus grand que celui de la dernière invitation. */
+  sequence: number;
+  stamp: string;
+  organizer: string;
+  /** Personnes dont l'invitation est annulée. */
+  attendees: string[];
+  subject: string;
+  /** Vrai : toute la réunion est annulée ; faux : seules ces personnes sont retirées (`STATUS` interdit alors, RFC 5546). */
+  whole: boolean;
+  /** Heures de la dernière invitation ; `null` : non gardées (invitation d'avant la version 0.9.1), facultatives ici. */
+  when: { start: string; end: string; timeZone: string } | null;
+}
+
+/** Annulation (D-588 ; RFC 5546, § 3.2.5) : `METHOD:CANCEL`, même `UID`, `SEQUENCE` plus grande. */
+export function cancellationIcs(p: CancellationIcsInput): string {
+  const w = p.when;
+  const zoned = (name: 'DTSTART' | 'DTEND', v: string) => icsZonedProperty(name, v.slice(0, 10), v.slice(11, 16), w!.timeZone);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Project OS//Invitation//FR',
+    'CALSCALE:GREGORIAN',
+    'METHOD:CANCEL',
+    ...(!w || isUtc(w.timeZone) ? [] : vtimezoneLines(w.timeZone, [...new Set([Number(w.start.slice(0, 4)), Number(w.end.slice(0, 4))])])),
+    'BEGIN:VEVENT',
+    `UID:${p.uid}`,
+    `DTSTAMP:${icsTimestamp(p.stamp)}`,
+    `SEQUENCE:${p.sequence}`,
+    ...(w ? [zoned('DTSTART', w.start), zoned('DTEND', w.end)] : []),
+    `SUMMARY:${escapeText(p.subject.trim())}`,
+    `ORGANIZER:mailto:${p.organizer}`,
+    ...p.attendees.map((a) => `ATTENDEE:mailto:${a}`),
+    ...(p.whole ? ['STATUS:CANCELLED'] : []),
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return lines.map(foldLine).join('\r\n') + '\r\n';
+}

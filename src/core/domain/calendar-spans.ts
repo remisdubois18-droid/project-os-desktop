@@ -1,0 +1,49 @@
+/**
+ * Éléments sur plusieurs jours dans une grille de semaine (D-557 ; UC-16), sans React : chaque élément garde la même ligne du début à la fin de la
+ * semaine, comme un agenda. Le jour de fin porte la pastille de l'élément ; les jours d'avant portent la suite de sa barre.
+ */
+export interface SpanItem {
+  id: string;
+  start: string;
+  end: string;
+}
+export interface WeekLanes {
+  /** Ligne de chaque élément placé (0 en haut). */
+  laneOf: ReadonlyMap<string, number>;
+  /** Éléments sans place dans cette semaine : comptés dans « autres ». */
+  hidden: ReadonlySet<string>;
+}
+
+/** Range les éléments de plusieurs jours qui touchent la semaine `days` (7 dates rangées) sur `max` lignes au plus ; le plus ancien d'abord. */
+export function weekLanes(days: readonly string[], items: readonly SpanItem[], max: number): WeekLanes {
+  const from = days[0]!;
+  const to = days[days.length - 1]!;
+  const laneOf = new Map<string, number>();
+  const hidden = new Set<string>();
+  const busyUntil: string[] = [];
+  const inWeek = items.filter((i) => i.start < i.end && i.start <= to && i.end >= from).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.end > b.end ? -1 : a.end < b.end ? 1 : a.id < b.id ? -1 : 1));
+  for (const i of inWeek) {
+    const start = i.start < from ? from : i.start;
+    let lane = busyUntil.findIndex((d) => d < start);
+    if (lane < 0) lane = busyUntil.length;
+    if (lane >= max) {
+      hidden.add(i.id);
+      continue;
+    }
+    busyUntil[lane] = i.end;
+    laneOf.set(i.id, lane);
+  }
+  return { laneOf, hidden };
+}
+
+/** Lignes d'un jour : l'élément de chaque ligne, `null` pour une ligne à laisser vide (un autre élément la garde plus loin dans la semaine). */
+export function dayLanes<T extends SpanItem>(iso: string, items: readonly T[], lanes: WeekLanes): (T | null)[] {
+  const out: (T | null)[] = [];
+  for (const i of items) {
+    const lane = lanes.laneOf.get(i.id);
+    if (lane === undefined || iso < i.start || iso > i.end) continue;
+    while (out.length < lane) out.push(null);
+    out[lane] = i;
+  }
+  return Array.from(out, (x) => x ?? null);
+}

@@ -3,6 +3,7 @@
  * (`commonStateTables`), fichiers forgés refusés comme « hostile », nombre de tables reprises. Deux postes individuels (kit F3), dates en dur ;
  * postes d'avant la mise à jour simulés par le module `workcal` sans `workcal.0004` (poste en retard, prêt en cours pendant la mise à jour).
  */
+import { PROJECT_FILE_LIMITS } from '../../src/core/contracts/project-file';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -75,7 +76,7 @@ describe('CAL-i : fichiers selon leur genre', () => {
     expect(chez(kit.marie)).toHaveLength(2);
   });
 
-  it('la table de copie est la seule différence de tables reprises : 64 au lieu de 63, sur 128 au plus', async () => {
+  it('la table de copie est la seule différence de tables reprises : 70 au lieu de 69, sur 128 au plus', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await setDays();
     const lend = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
@@ -88,10 +89,12 @@ describe('CAL-i : fichiers selon leur genre', () => {
     // + 1 : `trash_purges` (D-326 : trace minimale des suppressions définitives, citée par les événements effacés du journal).
     expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['survey_defs', 'survey_responses', 'progress_reports', 'analyses', 'mailsend_phrases', 'doc_review_circuits', 'doc_review_reviewers', 'board_status_choice', 'trash_purges']));
     // − 1 : `finance_capacities` (D-328 : la capacité est sur la fiche de la personne, propre au poste ; elle ne part plus avec le fichier).
+    // + 2 : `document_folders` et `document_shelves` (D-591 : les dossiers et le classement partent avec le fichier).
     // + 3 : `board_column_looks`, `board_card_covers`, `board_views` (D-551, D-552 : la présentation du tableau part avec le fichier).
     // + 1 : `board_extra` (D-606 : les tableaux ajoutés au projet partent avec le fichier).
-    expect(tables).toHaveLength(65);
-    expect(tables.length).toBeLessThanOrEqual(128);
+    // + 3 : `flows`, `flow_runs` et `flow_due` (D-603 : les automatismes d'un projet partent avec son fichier).
+    expect(tables).toHaveLength(70);
+    expect(tables.length).toBeLessThanOrEqual(PROJECT_FILE_LIMITS.tables);
   });
 });
 

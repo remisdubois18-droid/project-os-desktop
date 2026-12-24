@@ -16,6 +16,7 @@
  */
 import { z } from 'zod';
 import type { Id, Timestamp } from '../entities';
+import type { SelectionOutcome } from '../../portfolio/selection';
 import { idSchema, noParams, type ModuleApi } from './common';
 import { workloadScenarioSchema, type PortfolioCriterion, type WorkloadScenarioResult } from './portfolio';
 
@@ -106,7 +107,17 @@ export interface PortfolioRequests {
 export interface PortfolioProgram {
   id: Id;
   name: string;
+  /** But du programme. */
   description: string;
+  /** Commanditaire et personne qui pilote (D-578). */
+  sponsor: string;
+  owner: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  /** Enveloppe accordée ; null : non saisie. */
+  envelope: number | null;
+  currency: string;
+  rev: number;
   archivedAt: Timestamp | null;
   /** Projets rattachés (tous statuts). */
   projectIds: Id[];
@@ -151,6 +162,18 @@ export interface ArbitrationInputs {
   priorities: ArbitrationPriorityRow[];
   /** Simulation de charge jointe, telle que calculée à l'enregistrement. */
   workload: { period: 'week' | 'month'; result: WorkloadScenarioResult } | null;
+  /** Essai de choix selon le budget retenu par la décision (D-576) ; absent des arbitrages d'avant. */
+  selection?: ArbitrationSelection | null;
+}
+
+/** Essai figé avec l'arbitrage : ses limites, et chaque projet ou demande avec ses chiffres et sa raison. */
+export interface ArbitrationSelection {
+  name: string;
+  budget: number | null;
+  currency: string;
+  loadDays: number | null;
+  note: string;
+  outcome: SelectionOutcome;
 }
 
 export interface PortfolioArbitration {
@@ -265,11 +288,19 @@ export const portfolioDemandParams = {
 
   /** Programmes, classement des projets et directions employées. */
   'portfolio.programs': noParams,
-  /** Crée (sans `id`) ou renomme un programme. Nom unique parmi les programmes actifs. */
+  /** Crée (sans `id`) ou modifie un programme ; un champ absent ne change pas. Nom unique parmi les programmes actifs. */
   'portfolio.saveProgram': z.strictObject({
     id: idSchema.optional(),
     name: line('Nom du programme', 120).pipe(z.string().min(1, 'Nom du programme obligatoire.')),
-    description: text('Description', 4_000).optional(),
+    description: text('But du programme', 4_000).optional(),
+    sponsor: line('Commanditaire', 200).optional(),
+    owner: line('Responsable', 200).optional(),
+    startsOn: isoDate.nullable().optional(),
+    endsOn: isoDate.nullable().optional(),
+    envelope: z.number().min(0, 'Enveloppe : montant positif attendu.').max(1e12, 'Enveloppe : montant trop grand.').nullable().optional(),
+    currency: line('Devise', 16).pipe(z.string().min(1, 'La devise de l’enveloppe est obligatoire.')).optional(),
+    /** Version lue ; refus si le programme a changé depuis. */
+    rev: z.number().int().min(1).optional(),
   }),
   /** Met de côté (`archived: true`) ou remet un programme ; ses projets gardent leur rattachement. */
   'portfolio.archiveProgram': z.strictObject({ id: idSchema, archived: z.boolean() }),
@@ -292,6 +323,8 @@ export const portfolioDemandParams = {
       .max(200, 'Au plus 200 projets.')
       .refine((ps) => new Set(ps.map((p) => p.projectId)).size === ps.length, 'Un projet est cité deux fois.'),
     workload: z.strictObject({ period: z.enum(['week', 'month']), includeClosed: z.boolean().optional(), scenario: workloadScenarioSchema }).optional(),
+    /** Essai à figer avec l'arbitrage, recalculé à l'enregistrement. */
+    selection: z.strictObject({ id: idSchema, today: isoDate }).optional(),
   }),
 } as const;
 

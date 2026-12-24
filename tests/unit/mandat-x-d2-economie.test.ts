@@ -85,9 +85,9 @@ describe('lignes qui peuvent porter ou recevoir l’économie', () => {
 
   it('types qui suivent le prévu, prévu numérique saisi, ligne non annulée ; source : prévu ≥ montant (500 compris)', () => {
     expect(savingLineCandidates(DEF, SETUP, ITEMS, 500)).toEqual([
-      { id: 'b1', ref: 'B-1', title: 'Ligne B-1', typeKey: 'ligne_budgetaire', plannedField: 'montant_prevu', planned: 2000, rev: 3, canGive: true },
-      { id: 'b2', ref: 'B-2', title: 'Ligne B-2', typeKey: 'ligne_budgetaire', plannedField: 'montant_prevu', planned: 300, rev: 3, canGive: false },
-      { id: 'b7', ref: 'B-7', title: 'Ligne B-7', typeKey: 'ligne_budgetaire', plannedField: 'montant_prevu', planned: 500, rev: 3, canGive: true },
+      { id: 'b1', ref: 'B-1', title: 'Ligne B-1', typeKey: 'ligne_budgetaire', plannedField: 'montant_prevu', planned: 2000, rev: 3, available: 2000, canGive: true },
+      { id: 'b2', ref: 'B-2', title: 'Ligne B-2', typeKey: 'ligne_budgetaire', plannedField: 'montant_prevu', planned: 300, rev: 3, available: 300, canGive: false },
+      { id: 'b7', ref: 'B-7', title: 'Ligne B-7', typeKey: 'ligne_budgetaire', plannedField: 'montant_prevu', planned: 500, rev: 3, available: 500, canGive: true },
     ]);
   });
 

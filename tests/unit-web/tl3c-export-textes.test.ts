@@ -98,7 +98,7 @@ describe('la note du filtre et la mention d’archive : les quatre vues disent l
     for (const f of ['CalendarView.tsx', 'TimelineView.tsx', 'ListView.tsx']) {
       expect(src(f)).toContain('<ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />');
     }
-    expect(text(renderToStaticMarkup(createElement(ArchiveMention, { count: 2, withExport: true, exportRule: 'choice' })))).toContain(archivedMentionChoice(2).replace(/’/g, '’'));
+    expect(text(renderToStaticMarkup(createElement(ArchiveMention, { count: 2, withExport: true, exportRule: 'choice' })))).toContain(archivedMentionChoice(2));
   });
   it('le Kanban reste sans mention d’archive (choix P7, dit aux limites)', () => {
     expect(src('KanbanView.tsx')).not.toContain('<ArchiveMention');

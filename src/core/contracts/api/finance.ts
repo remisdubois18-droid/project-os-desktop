@@ -50,6 +50,24 @@ export interface BudgetTypeConfig {
    * dans « Non réparti » ; une liste illisible n'est pas devinée.
    */
   plannedSplitField?: string | undefined;
+  /** D-571 : champs `number` quantité et prix unitaire ; leur produit est le prévu d'une ligne dont le montant prévu est vide. */
+  quantityField?: string | undefined;
+  unitPriceField?: string | undefined;
+  /** D-571 : champ `date` du paiement prévu, qui place le prévu sur la courbe des dépenses ; vide : date de la ligne. */
+  plannedDateField?: string | undefined;
+}
+
+/**
+ * D-571 : virement entre deux lignes du budget, un élément de la méthode. Il ne compte qu'une fois validé (état de catégorie
+ * `done`) : le prévu de la ligne d'origine baisse, celui de la ligne d'arrivée monte, le total ne change pas.
+ */
+export interface BudgetTransferConfig {
+  typeKey: string;
+  /** Champs `reference` vers une ligne budgétaire. */
+  fromField: string;
+  toField: string;
+  /** Champ `number` du montant viré. */
+  amountField: string;
 }
 
 /**
@@ -75,6 +93,10 @@ export interface BudgetConfig {
   warningRatio?: number | undefined;
   /** Champ `number` de la fiche projet donnant l'enveloppe budgétaire (facultatif). */
   envelopeField?: string | undefined;
+  /** D-571 : virements entre lignes ; absent : non suivis. */
+  transfers?: BudgetTransferConfig | undefined;
+  /** D-571 : options du champ de catégorie qui sont une réserve pour imprévus. */
+  reserveCategories?: string[] | undefined;
 }
 
 export const WORKLOAD_PERIODS = ['week', 'month'] as const;
@@ -133,6 +155,15 @@ export interface BudgetLine {
   planned: number | null;
   committed: number | null;
   actual: number | null;
+  /** D-571 : prévu de départ, avant les virements validés, et somme des virements (négative : partie de la ligne) ; absents sans virement. */
+  initialPlanned?: number | null;
+  transferred?: number;
+  /** D-571 : le prévu vient de la quantité × prix unitaire (montant prévu vide). */
+  plannedFromQuantity?: boolean;
+  /** D-571 : date de paiement prévue (`plannedDateField`), `null` sans valeur. */
+  plannedDate?: string | null;
+  /** D-571 : ligne de la réserve pour imprévus. */
+  reserve?: boolean;
   /** Ligne annulée (catégorie d'état `cancelled`) : exclue des totaux. */
   excluded: boolean;
   /** Montants qui dépassent le prévu de la ligne. */
@@ -408,6 +439,38 @@ export interface BudgetSummary {
   types: { typeKey: string; label: string }[];
   /** BAO-8 : prévision ; présente dès que le budget est configuré. */
   outlook?: BudgetOutlook;
+  /** D-571 : virements entre lignes ; absent si la méthode ne les suit pas. */
+  transfers?: BudgetTransfers;
+  /** D-571 : réserve pour imprévus ; absente si la méthode ne la suit pas ou sans ligne de réserve. */
+  reserve?: BudgetReserve;
+}
+
+/** `counted` : validé et compté ; `pending` : pas encore validé ; `refused` : annulé ; `invalid` : validé mais impossible à compter (`issue`). */
+export type BudgetTransferStatus = 'counted' | 'pending' | 'refused' | 'invalid';
+
+export interface BudgetTransfer {
+  id: string;
+  ref: string;
+  title: string;
+  state: string | null;
+  status: BudgetTransferStatus;
+  amount: number | null;
+  /** `null` : ligne absente ou supprimée. */
+  from: { id: string; ref: string; title: string } | null;
+  to: { id: string; ref: string; title: string } | null;
+  issue: string | null;
+}
+
+export interface BudgetTransfers {
+  typeKey: string;
+  label: string;
+  rows: BudgetTransfer[];
+}
+
+export interface BudgetReserve {
+  /** Prévu des lignes de réserve, virements compris, et ce qui en reste après le commandé ou le payé. */
+  planned: number;
+  remaining: number;
 }
 
 /* ------------------------------------------------------------------ Charge */

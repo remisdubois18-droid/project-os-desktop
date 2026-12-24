@@ -8,6 +8,7 @@
 import type { FeatureModule } from '../types';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const ConnectorsPage = lazyScreen(() => import('./ConnectorsPage'), 'ConnectorsPage');
+import { channelItemMarks, channelMeetingPanels } from './channels';
 import { microsoftMeetingPanels } from './microsoft';
 const ProjectConnectorsTab = lazyScreen(() => import('./ProjectConnectorsTab'), 'ProjectConnectorsTab');
 import './connectors.css';
@@ -26,5 +27,6 @@ export const connectorsFeature: FeatureModule = {
       render: (ctx) => <ProjectConnectorsTab ctx={ctx} />,
     },
   ],
-  meetingPanels: microsoftMeetingPanels,
+  meetingPanels: [...microsoftMeetingPanels, ...channelMeetingPanels],
+  itemFieldMarks: channelItemMarks,
 };

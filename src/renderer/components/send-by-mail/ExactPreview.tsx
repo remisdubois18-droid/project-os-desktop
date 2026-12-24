@@ -32,7 +32,7 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
       {calendar !== null && (
         <div className="send-mail-readable" data-send-mail-calendar>
           <p className="small">
-            <strong>Invitation lue dans le message exact</strong> — ce que l’agenda des invités recevra
+            <strong>{/^METHOD:CANCEL$/m.test(calendar) ? 'Annulation lue' : 'Invitation lue'} dans le message exact</strong> — ce que l’agenda des invités recevra
           </p>
           <pre className="small">{calendar}</pre>
         </div>

@@ -23,6 +23,8 @@ import { budgetLineYearsText, plannedSplitSignal } from '../../../core/finance/b
 import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
 import { BudgetOverrunSection } from './BudgetOverrunSection';
 import { BudgetPiecesAlign } from './BudgetPiecesAlign';
+import { BudgetCurveChart, BudgetReserveLine, BudgetTransferButton, BudgetTransfersSection } from './BudgetTransfers';
+import { toIsoDate } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -130,7 +132,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   if (!s.configured) return <NotConfigured what="Budget" text={s.explanations[0]?.text ?? ''} issues={s.issues} testId="budget-non-configure" />;
 
   const def = ctx.method.definition;
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'budget');
   const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [] };
   // NOV-12 : où se saisit l'enveloppe — la section de la fiche projet qui porte son champ (« Fiche projet › Cadrage »).
   const envelopeField = resolveFinanceConfig(def).config?.budget?.envelopeField;
@@ -187,12 +189,14 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
               + {t.label}
             </Button>
           ))}
+        {writable && <BudgetTransferButton ctx={ctx} summary={s} />}
         <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>
 
       {/* Audit du 21/12/2026 (NOV-12) : une phrase en tête (enveloppe, montants, reste disponible), puis les alertes et les lignes ;
           les indicateurs, la prévision, les graphiques et les ventilations sont rangés sous « Détail des calculs », replié. */}
       <BudgetHeadlineLine summary={s} onEnterEnvelope={writable ? () => ctx.showTab('sheet') : undefined} where={envelopeWhere} />
+      <BudgetReserveLine ctx={ctx} summary={s} />
 
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
@@ -292,6 +296,12 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                     {lineAmounts.map((m) => (
                       <td key={m.key} className="finance-num" data-finance-col={m.key}>
                         <OutlookAmount value={l[m.key]} currency={s.currency} reason={m.available ? undefined : BUDGET_NOT_TRACKED} />
+                        {/* D-571 : le prévu d'avant les virements, seulement quand un virement l'a changé. */}
+                        {m.key === 'planned' && l.transferred ? (
+                          <span className="small muted finance-initial">
+                            au départ {formatMoney(l.initialPlanned ?? 0)} {s.currency}
+                          </span>
+                        ) : null}
                       </td>
                     ))}
                     {lineCols.map((c) => (
@@ -327,6 +337,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
 
+      <BudgetTransfersSection ctx={ctx} summary={s} writable={writable} />
+
       <details className="finance-block finance-details" data-finance="detail-calculs">
         <summary>
           Détail des calculs : indicateurs, prévision, graphiques et ventilations
@@ -358,6 +370,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         <BudgetOutlookResources summary={s} />
         <EarnedValueSection projectId={ctx.project.id} />
 
+        <BudgetCurveChart summary={s} today={toIsoDate(new Date())} />
         <BudgetChart summary={s} />
 
         <BudgetOutlookYears summary={s} />

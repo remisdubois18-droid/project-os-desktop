@@ -20,11 +20,13 @@ export interface M365Uses {
   mail: boolean;
   files: boolean;
   planner: boolean;
+  /** Agenda dans les deux sens (D-586). */
+  agenda: boolean;
 }
 
 /** Usages lus d'une valeur enregistrée ou reçue : tout usage absent vaut « non ». */
 export function m365UsesOf(raw: Partial<Record<keyof M365Uses, unknown>> | null | undefined): M365Uses {
-  return { invitation: raw?.invitation === true, mail: raw?.mail === true, files: raw?.files === true, planner: raw?.planner === true };
+  return { invitation: raw?.invitation === true, mail: raw?.mail === true, files: raw?.files === true, planner: raw?.planner === true, agenda: raw?.agenda === true };
 }
 
 export const M365_DEFAULT_AUTHORITY = 'https://login.microsoftonline.com';
@@ -52,7 +54,9 @@ export function m365Permissions(given: Partial<M365Uses>): M365Permission[] {
   return [
     { scope: 'offline_access', purpose: 'rester connecté sans redemander le mot de passe (jeton renouvelé, gardé dans le coffre du poste)' },
     { scope: 'User.Read', purpose: 'lire le nom et l’adresse du compte connecté' },
-    uses.invitation
+    uses.agenda
+      ? { scope: 'Calendars.ReadWrite', purpose: `lire l’agenda choisi, y créer, modifier ou retirer un événement après analyse montrée et accord${uses.invitation ? ', et créer l’événement d’une invitation' : ''}` }
+      : uses.invitation
       ? { scope: 'Calendars.ReadWrite', purpose: 'lire l’agenda d’une période et créer l’événement d’une invitation (jamais de modification ni de suppression par le produit)' }
       : { scope: 'Calendars.Read', purpose: 'lire l’agenda d’une période' },
     ...(uses.mail ? [{ scope: 'Mail.Send', purpose: 'envoyer un courriel depuis le compte, après aperçu et accord' }] : []),

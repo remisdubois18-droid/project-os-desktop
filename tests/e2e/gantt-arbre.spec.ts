@@ -67,7 +67,7 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   await expect(view.getByTestId('gantt-tree-sentence')).toBeVisible();
   await view.getByTestId('gantt-help-toggle').click();
   await expect(chart.locator('.wx-bar[data-task-id]')).toHaveCount(4);
-  const order = await view.locator('tbody tr').evaluateAll((trs) => trs.map((t) => [t.getAttribute('data-row-id'), t.getAttribute('data-level'), t.getAttribute('data-parent-row')]));
+  const order = await view.locator('tbody tr[data-row-id]').evaluateAll((trs) => trs.map((t) => [t.getAttribute('data-row-id'), t.getAttribute('data-level'), t.getAttribute('data-parent-row')]));
   expect(order).toEqual([
     [X.id, '1', 'false'],
     [L.id, '1', 'true'],

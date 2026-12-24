@@ -4,6 +4,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/co
 import { displayValue } from '../../../core/domain/fields';
 import { timingChangeText } from '../../../core/domain/link-timing';
 import { formatDateFr } from '../../../core/domain/dates';
+import { CONSTRAINT_LABELS, type ConstraintType } from '../../../core/domain/task-constraint';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
@@ -63,6 +64,7 @@ export { PROPOSAL_SOURCE_LABELS } from '../../../core/journal/proposal-sources';
 
 /** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1, K-8, M-5). */
 const MODULE_KIND_LABELS: Record<string, string> = {
+  document_folder: 'Dossier de documents',
   access_account: 'Compte',
   access_role: 'Rôle',
   access_assignment: 'Attribution',
@@ -84,12 +86,14 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   project_file_out: 'Fichier du projet déposé',
   project_relay_out: 'Don ou prêt de projet',
   project_signer_out: 'Personne reconnue',
+  team: 'Équipe',
   project_relay: 'Reprise de projet',
   profile: 'Nom de session',
   element_pack: 'Ensemble d’éléments réutilisables',
   board: 'Tableau',
   label: 'Étiquette',
   comment: 'Commentaire',
+  flow: 'Automatisme',
   card_file: 'Pièce jointe',
 };
 export function actionLabel(ev: HistoryEvent): string {
@@ -173,7 +177,7 @@ export function linkEventDetail(
 const toolFieldOf = (field: string) => (field.startsWith('fields.') ? budgetToolFieldDef(field.slice('fields.'.length)) : undefined);
 
 /** Avancement réel d'un élément (D-333) : changements inscrits par `items.setProgress`. */
-const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle' };
+const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle', constraintType: 'Contrainte de date', constraintDate: 'Date de la contrainte', deadline: 'Date limite' };
 
 type ItemNames = ReadonlyMap<string, Pick<Item, 'ref' | 'title'>>;
 
@@ -198,7 +202,8 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
     if (v === null || v === undefined || v === '') return field === 'percentComplete' ? '0 %' : '(vide)';
     // D-333 : avancement réel (`items.setProgress`), hors des champs de la méthode.
     if (field === 'percentComplete') return `${String(v)} %`;
-    if (field === 'actualStart' || field === 'actualEnd') return formatDateFr(String(v)) || String(v);
+    if (field === 'constraintType') return CONSTRAINT_LABELS[v as ConstraintType] ?? String(v);
+    if (field === 'actualStart' || field === 'actualEnd' || field === 'constraintDate' || field === 'deadline') return formatDateFr(String(v)) || String(v);
     if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
     if (field === 'phase') return phaseLabel(method.definition, v);
     const def = fieldOf(field);

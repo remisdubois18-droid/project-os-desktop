@@ -320,4 +320,214 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0015_agenda_deux_sens',
+    description: 'Connecteurs (D-586) : agendas reliés à un projet dans les deux sens, dernier état échangé de chaque événement, trace de chaque application',
+    up(db) {
+      db.exec(`
+        -- Un projet relié à un agenda. 'server' : JSON {url, auth, username, allowInsecure}, jamais de secret (coffre du poste,
+        -- clé connectors/agenda-<id>) ; NULL si l'agenda passe par un compte du poste ('account_id').
+        CREATE TABLE connector_agenda_connections (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          provider TEXT NOT NULL,
+          label TEXT NOT NULL,
+          server TEXT,
+          account_id TEXT,
+          owner_id TEXT NOT NULL,
+          calendar_id TEXT NOT NULL,
+          calendar_label TEXT NOT NULL,
+          include TEXT NOT NULL,
+          propose_new INTEGER NOT NULL CHECK (propose_new IN (0, 1)),
+          back_days INTEGER NOT NULL,
+          ahead_days INTEGER NOT NULL,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        CREATE INDEX connector_agenda_connections_project ON connector_agenda_connections(project_id);
+        -- Dernier état échangé (base de la comparaison à trois points). 'own_key' : <objet>@project-os. 'base' NULL : à comparer
+        -- sans dernier état. 'state' unfollowed : objet que la personne ne veut pas suivre. 'origin' agenda : né dans l'agenda.
+        CREATE TABLE connector_agenda_links (
+          connection_id TEXT NOT NULL REFERENCES connector_agenda_connections(id),
+          own_key TEXT NOT NULL,
+          item_id TEXT,
+          event_id TEXT,
+          event_uid TEXT,
+          origin TEXT NOT NULL CHECK (origin IN ('project', 'agenda')),
+          state TEXT NOT NULL CHECK (state IN ('followed', 'unfollowed')),
+          base TEXT,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (connection_id, own_key)
+        );
+        CREATE INDEX connector_agenda_links_item ON connector_agenda_links(item_id);
+        -- Trace d'une application : 'counts' et 'lines' en JSON, sans titre, lieu ni texte d'un événement.
+        CREATE TABLE connector_agenda_runs (
+          id TEXT PRIMARY KEY,
+          connection_id TEXT NOT NULL REFERENCES connector_agenda_connections(id),
+          project_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          counts TEXT NOT NULL,
+          lines TEXT NOT NULL
+        );
+        CREATE INDEX connector_agenda_runs_connection ON connector_agenda_runs(connection_id, at);
+        CREATE TRIGGER connector_agenda_runs_no_update BEFORE UPDATE ON connector_agenda_runs BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’une application ne se modifie pas');
+        END;
+        CREATE TRIGGER connector_agenda_runs_no_delete BEFORE DELETE ON connector_agenda_runs BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’une application ne se supprime pas');
+        END;
+      `);
+    },
+  },
+  {
+    id: 'connectors.0016_google',
+    description: 'Connecteurs (D-587) : comptes Google et dossiers Nextcloud ou WebDAV de ce poste, sans aucun jeton ni mot de passe',
+    up(db) {
+      db.exec(`
+        -- Compte Google de ce poste : identifiant d'application saisi par l'organisation, usages. Jetons et code secret de
+        -- l'application au coffre du poste seulement. auth_state = 'reconnect' : plus aucun jeton conservé n'est envoyé.
+        CREATE TABLE connector_google_accounts (
+          id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          uses TEXT NOT NULL,
+          username TEXT,
+          auth_state TEXT CHECK (auth_state IS NULL OR auth_state = 'reconnect'),
+          owner_id TEXT NOT NULL,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        -- Dossier Nextcloud ou WebDAV de ce poste ; mot de passe d'application au coffre du poste, lié à l'adresse.
+        CREATE TABLE connector_storage_accounts (
+          id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          url TEXT NOT NULL,
+          username TEXT NOT NULL,
+          owner_id TEXT NOT NULL,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+      `);
+    },
+  },
+  {
+    id: 'connectors.0017_canaux',
+    description: 'Connecteurs (D-588) : canaux de discussion d’un projet (sans leur adresse, gardée au coffre du poste) et trace de leurs envois, sans le texte',
+    up(db) {
+      db.exec(`
+        -- Ni l'adresse, ni le nom du serveur : l'adresse d'un webhook est un secret, au coffre du poste seulement.
+        CREATE TABLE connector_channels (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          label TEXT NOT NULL,
+          tool TEXT NOT NULL CHECK (tool IN ('teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord')),
+          rev INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        CREATE INDEX connector_channels_project ON connector_channels(project_id);
+        -- Trace d'un envoi : nature, élément, taille, empreinte et issue ; jamais le texte.
+        CREATE TABLE connector_channel_sends (
+          id TEXT PRIMARY KEY,
+          channel_id TEXT NOT NULL REFERENCES connector_channels(id),
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('progress', 'minutes', 'item', 'text')),
+          item_id TEXT,
+          size INTEGER NOT NULL,
+          content_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('sent', 'failed', 'unknown')),
+          error TEXT
+        );
+        CREATE INDEX connector_channel_sends_channel ON connector_channel_sends(channel_id, at);
+        CREATE INDEX connector_channel_sends_item ON connector_channel_sends(item_id);
+        CREATE TRIGGER connector_channel_sends_no_update BEFORE UPDATE ON connector_channel_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se modifie pas');
+        END;
+        CREATE TRIGGER connector_channel_sends_no_delete BEFORE DELETE ON connector_channel_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se supprime pas');
+        END;
+      `);
+    },
+  },
+  {
+    id: 'connectors.0018_messagerie_comptes',
+    description: 'Connecteurs (D-588) : messagerie par compte Google ou Microsoft (sans jeton), événement d’une invitation envoyée, pièces reçues reprises comme documents',
+    up(db) {
+      db.exec(`
+        -- Fournisseur, identifiant d'application et annuaire (JSON) ; jamais un jeton. NULL : mot de passe.
+        ALTER TABLE connector_mail_accounts ADD COLUMN login TEXT;
+        -- Invitation ou annulation envoyée (JSON) : méthode, révision, heures. NULL : message, et toute ligne d'avant.
+        ALTER TABLE connector_mail_sends ADD COLUMN event TEXT;
+        -- Pièce jointe d'un message reçu, reprise comme document : jamais son contenu ni son nom.
+        CREATE TABLE connector_mail_files (
+          account_id TEXT NOT NULL REFERENCES connector_mail_accounts(id),
+          message_key TEXT NOT NULL,
+          part TEXT NOT NULL,
+          document_id TEXT NOT NULL,
+          sha256 TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          PRIMARY KEY (account_id, message_key, part, document_id)
+        );
+        CREATE INDEX connector_mail_files_document ON connector_mail_files(document_id);
+      `);
+    },
+  },
+  {
+    id: 'connectors.0019_renvoi_outils',
+    description: 'Connecteurs (D-589) : réglages du renvoi vers l’outil et trace de chaque envoi, propres au poste, sans aucune valeur envoyée',
+    up(db) {
+      db.exec(`
+        -- Réglages du renvoi : désactivé tant qu'aucune ligne n'existe. scope : empreinte de la connexion accordée.
+        CREATE TABLE connector_writeback (
+          connection_id TEXT PRIMARY KEY REFERENCES connector_connections(id),
+          project_id TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+          fields TEXT NOT NULL,
+          statuses TEXT NOT NULL,
+          create_choices TEXT NOT NULL,
+          scope TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        -- Trace d'un envoi, écrite AVANT la requête (pending) : un arrêt en cours d'envoi reste une issue inconnue. settled : issue
+        -- inconnue relue depuis. Ni valeur envoyée, ni valeur reçue, ni secret.
+        CREATE TABLE connector_writeback_sends (
+          id TEXT PRIMARY KEY,
+          connection_id TEXT NOT NULL REFERENCES connector_connections(id),
+          project_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('update', 'create')),
+          item_id TEXT NOT NULL,
+          row_key TEXT,
+          outcome TEXT NOT NULL CHECK (outcome IN ('pending', 'sent', 'partial', 'refused', 'unknown', 'not_sent')),
+          targets TEXT NOT NULL,
+          cause TEXT,
+          settled INTEGER NOT NULL DEFAULT 0 CHECK (settled IN (0, 1))
+        );
+        CREATE INDEX connector_writeback_sends_connection ON connector_writeback_sends(connection_id, at);
+        CREATE INDEX connector_writeback_sends_item ON connector_writeback_sends(item_id);
+      `);
+    },
+  },
 ];

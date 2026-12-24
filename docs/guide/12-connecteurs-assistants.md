@@ -2,10 +2,10 @@
 
 [Retour au sommaire](README.md)
 
-Ce chapitre décrit comment relier un projet à des fichiers d’échange (tableur CSV ou Excel, agenda ICS), à des outils lus en
-lecture seule (Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps Server, Jira Cloud, Trello), à un serveur WebDAV ou
-CalDAV, à une messagerie, à Outlook et Microsoft 365, puis comment brancher des assistants d’IA. Jira Data Center et
-Microsoft Project Server n’ont pas de connexion directe : passez par l’import d’un fichier (voir le [chapitre 10](10-import.md)).
+Ce chapitre décrit comment relier un projet à des fichiers d’échange (tableur CSV ou Excel, agenda ICS), à des outils
+(Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps, Jira, Trello, Asana, Todoist), à un serveur WebDAV ou
+CalDAV, à une messagerie, à Outlook et Microsoft 365, puis comment brancher des assistants d’IA. Microsoft
+Project Server, Notion, ClickUp et monday n’ont pas de connexion directe : passez par l’import d’un fichier (voir le [chapitre 10](10-import.md)).
 
 **Aucune IA n’est nécessaire** : les assistants sont facultatifs et désactivés par défaut.
 
@@ -84,8 +84,8 @@ l’application sans confirmation de certains changements ; les créations d’o
 
 ## Redmine (auto-hébergé)
 
-**Redmine** est le premier outil lu par connexion directe (« Depuis un outil »), en **lecture seule** : les demandes de votre
-instance (`/issues.json`) deviennent des objets du projet ; **rien n’est jamais renvoyé à Redmine**. Comme pour tous les outils de ce chapitre, vérifiez la compatibilité avec votre instance par **Tester la connexion**.
+**Redmine** est le premier outil lu par connexion directe (« Depuis un outil ») : les demandes de votre
+instance (`/issues.json`) deviennent des objets du projet ; la lecture n’écrit rien dans Redmine (pour renvoyer vos changements : dernière section de ce chapitre). Comme pour tous les outils de ce chapitre, vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté Redmine** : l’administrateur de l’instance active « Activer l’API REST » (Administration, Configuration,
    API) ; vous relevez votre **clé d’API** (Mon compte, Clé d’accès API).
@@ -130,16 +130,31 @@ l’ouverture, jamais dans une adresse ; le jeton de session n’est jamais gard
 Project OS (connexion par jeton désactivée, clé non reconnue, jeton d’application exigé, droit manquant…). Limites : GLPI 9.5
 ne permet pas de chercher les tickets par projet (refus qui le dit) ; un numéro de projet inconnu donne 0 ticket ; 2 500 tickets
 au plus par projet (50 pages de 50) ; si l’administrateur a baissé le nombre de lignes par page sous 50, la lecture s’arrête
-avec un message qui le dit. La connexion par la page de GLPI dans le navigateur (GLPI 11 et suivants) n’est pas encore
-réalisée.
+avec un message qui le dit. 
+
+### GLPI 11 et suivants : se connecter par la page de GLPI
+
+Vous vous connectez sur la page de GLPI, avec votre compte habituel. Vous n’avez aucune clé à recopier.
+
+1. **À demander à l’administrateur de GLPI** : un client OAuth (Configuration, Clients OAuth) avec le droit « api » et l’adresse
+   de retour `http://127.0.0.1/project-os`. Il vous donne l’identifiant et le secret du client. L’API de GLPI doit être en
+   version 2.3 ou plus.
+2. **Connecteurs, Nouvelle connexion**, « Depuis un outil », connecteur **GLPI 11 : tickets d’un projet, par sa page de
+   connexion** : numéro du projet, adresse de GLPI en **https**, identifiant du client.
+3. Dans « Accès et politique », enregistrez le secret du client, puis **Se connecter à l’outil**. Votre navigateur s’ouvre sur
+   GLPI. Revenez ensuite dans Project OS, puis **Tester la connexion**.
+
+La connexion se renouvelle seule. Si GLPI y met fin, Project OS vous demande de vous reconnecter. « Se déconnecter » efface les
+jetons de ce poste. Les mêmes colonnes sont lues, et rien n’est renvoyé à GLPI. **État** : testé sur serveur simulé ; un essai
+avec un vrai GLPI 11 reste à faire.
 
 **Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange.
 
 ## GitLab (auto-hébergé)
 
-**GitLab** (Community ou Enterprise, installé chez vous) se lit par connexion directe (« Depuis un outil »), en **lecture seule** : les
-tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; **rien n’est jamais renvoyé à
-GitLab**. Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
+**GitLab** (installé chez vous, ou en ligne avec l’adresse `https://gitlab.com`) se lit par connexion directe (« Depuis un outil ») : les
+tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; la lecture n’écrit rien dans
+GitLab (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
 
 1. **Prérequis côté GitLab** : créez un jeton d’accès (personnel, de projet ou de groupe) avec la portée **`read_api`**.
 2. **Connecteurs, Nouvelle connexion**, genre « Tableur d’échange », emplacement **Depuis un outil** : saisissez l’**adresse de votre
@@ -155,8 +170,8 @@ Un refus (jeton inconnu ou accès au projet interdit) est rendu comme « accès 
 
 ## OpenProject (auto-hébergé)
 
-**OpenProject** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **lots de travaux**
-de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; **rien n’est jamais renvoyé à OpenProject**.
+**OpenProject** se lit comme Redmine par connexion directe (« Depuis un outil ») : les **lots de travaux**
+de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; la lecture n’écrit rien dans OpenProject (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre instance par **Tester la connexion**.
 
 1. **Prérequis côté OpenProject** : l’administrateur autorise l’authentification **Basic** de l’API ; vous créez votre **clé
@@ -178,8 +193,8 @@ Basic de l’API et vos droits de voir les lots de travaux. Le secret se saisit 
 
 ## Azure DevOps Server (sur site)
 
-**Azure DevOps Server** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les **éléments de
-travail** d'un projet de votre collection deviennent des objets du projet ; **rien n'est jamais renvoyé à Azure DevOps**.
+**Azure DevOps Server** se lit comme Redmine par connexion directe (« Depuis un outil ») : les **éléments de
+travail** d'un projet de votre collection deviennent des objets du projet ; la lecture n’écrit rien dans Azure DevOps (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre serveur par **Tester la connexion** : ce que le serveur ne documente pas peut varier
 d'une version à l'autre.
 
@@ -203,12 +218,34 @@ sa durée de validité, ses droits et le nom du projet. Le choix d'authentificat
 messages du coffre le nomment « jeton d'accès ou clé d'API » (par exemple « Aucun jeton d'accès ni clé d'API enregistré dans
 le coffre du poste »).
 
+### Azure DevOps en ligne
+
+Même lecture pour une organisation sur `dev.azure.com` : choisissez **Azure DevOps en ligne : éléments de travail**. L’adresse
+est celle de l’organisation, sans le projet. Le jeton d’accès personnel et l’identifiant se saisissent comme ci-dessus.
+
+## Asana et Todoist
+
+« Depuis un outil » lit les tâches d’**un projet**. Rien n’est écrit dans l’outil.
+
+| Outil | Projet à saisir | Jeton | À savoir |
+|---|---|---|---|
+| Asana | numéro dans l’adresse de la page du projet | jeton d’accès personnel (console des développeurs) | l’organisation peut interdire ces jetons ; les sous-tâches ne sont pas demandées |
+| Todoist | identifiant à la fin de l’adresse du projet | jeton d’API (Paramètres, Intégrations, Développeur) | seules les tâches en cours sont lues : une tâche terminée est signalée comme absente |
+
+**État** : testé sur serveur simulé ; un essai avec un vrai compte reste à faire.
+
 ## Jira et Trello
+
+### Jira Data Center (sur site)
+
+Choisissez **Jira Data Center : tickets d’un projet**. Saisissez la clé du projet et l’adresse de votre Jira. Le jeton est un
+**jeton d’accès personnel**, créé dans votre profil Jira (Jira 8.14 ou plus récent). Les colonnes sont celles de Jira Cloud.
+Rien n’est renvoyé à Jira Data Center. **État** : testé sur serveur simulé.
 
 ### Jira Cloud
 
-**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil »), en **lecture seule** : les tickets d’**un
-projet** de votre site deviennent des objets du projet ; **rien n’est jamais renvoyé à Jira**. Vérifiez la compatibilité avec votre site par **Tester la connexion**.
+**Jira Cloud** se lit comme Redmine par connexion directe (« Depuis un outil ») : les tickets d’**un
+projet** de votre site deviennent des objets du projet ; la lecture n’écrit rien dans Jira (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre site par **Tester la connexion**.
 
 1. **Prérequis côté Atlassian** : créez un **jeton d’API** dans les réglages de sécurité de votre compte Atlassian (ce n’est pas
    votre mot de passe). Le jeton voit ce que votre compte voit dans Jira.
@@ -255,7 +292,7 @@ Un ticket est retrouvé par son numéro interne : il reste le même ticket s’i
 
 ### Trello
 
-**Trello** se lit par connexion directe (« Depuis un outil »), en **lecture seule** : **rien n’est jamais renvoyé à Trello**.
+**Trello** se lit par connexion directe (« Depuis un outil »). La lecture n’écrit rien dans Trello (pour renvoyer vos changements : dernière section de ce chapitre).
 Vérifiez la compatibilité avec votre compte par **Tester la connexion**.
 
 Trois connecteurs, un par ressource :
@@ -305,8 +342,8 @@ Limites connues :
 
 ## Messagerie
 
-> Le chiffrement TLS est exigé par l’application ; pas d’OAuth ; une seule pièce jointe possible,
-> le compte rendu publié d’une réunion (voir la fin de cette section). Un mot de passe renvoyé par le serveur est masqué
+> Le chiffrement TLS est exigé par l’application. Connexion par compte, pièces reçues et réponses des invités : voir
+> « Messagerie : compte Google ou Microsoft ». À l’envoi, une seule pièce jointe possible, le compte rendu publié d’une réunion (voir la fin de cette section). Un mot de passe renvoyé par le serveur est masqué
 > dans les messages d’erreur ; un mot de passe de moins de 4 caractères est refusé au réglage.
 
 Section **Connecteurs**, **Nouvelle connexion**, « Un compte de messagerie » (nom du compte, serveur et port IMAP,
@@ -850,3 +887,195 @@ Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez 
   « Administration » ni « Réunion — résumé ». Il ne couvre pas la transcription audio, qui a son propre accord.
 - **Sans assistant, rien ne change.** Aucune IA n’est nécessaire ; tout le reste de l’application fonctionne sans
   connexion.
+
+## Relier un agenda dans les deux sens
+
+Un projet et un agenda peuvent s’échanger leurs dates. Project OS compare les deux côtés, vous montre chaque
+changement, puis attend votre accord. Rien ne part tout seul.
+
+**Relier.** « Connecteurs », « Nouvelle connexion », puis « Un agenda, dans les deux sens ». Choisissez le projet et le
+service :
+
+- **un serveur CalDAV** (Nextcloud et autres) : l’adresse, l’identifiant et un mot de passe d’application, donnés par votre
+  service informatique. Le mot de passe reste dans le coffre de ce poste ;
+- **Outlook** : un compte Microsoft 365 créé avec l’usage « Agenda dans les deux sens ». Votre service informatique doit
+  d’abord donner son accord ([ce qu’il doit fournir](../exploitation/microsoft-365-dsi.md)).
+- **Google Agenda** : un compte Google créé avec l’usage « lire et écrire » de l’agenda (section suivante).
+
+« Chercher les agendas » montre ceux qui vous sont ouverts. Choisissez-en un, ce qui est échangé (réunions, échéances,
+jalons) et la période lue. Sans autre choix, elle va de 7 jours avant à 90 jours après aujourd’hui.
+
+**Comparer.** La ligne du haut dit ce qui est prêt et ce qui attend votre choix.
+
+| Ce qui s’est passé | Ce que Project OS propose |
+|---|---|
+| Changé dans le projet seulement | Mettre à jour l’agenda |
+| Changé dans l’agenda seulement | Mettre à jour le projet (titre, date, heures, lieu) |
+| Le même point changé des deux côtés | Rien : vous choisissez Project OS, l’agenda, ou de ne rien changer |
+| Nouvel élément daté dans le projet | L’envoyer dans l’agenda |
+| Nouvel événement dans l’agenda | Créer une réunion, si vous cochez la case |
+| Événement supprimé de l’agenda | L’envoyer de nouveau ou ne plus suivre ; l’élément du projet reste |
+| Élément supprimé du projet | Retirer l’événement ou ne plus suivre |
+
+Cochez « J’ai lu ces changements et je les accepte », puis « Appliquer ». Le résultat est dit événement par événement. Si
+l’un échoue, les autres sont quand même faits. Si l’agenda n’a pas répondu, comparez de nouveau : Project OS retrouve
+l’événement, sans créer de doublon.
+
+**À savoir.**
+
+- Un événement **privé** n’apparaît que comme « Occupé ». Project OS ne garde ni son titre ni son lieu.
+- Un événement **en série** est lu, jamais modifié. Vous pouvez créer une réunion pour une seule de ses dates.
+- Un agenda peut **prévenir les invités** d’un changement. Project OS ne modifie jamais d’office un événement qu’il n’a pas
+  écrit.
+- Une échéance ou un jalon n’a qu’un jour. L’heure ajoutée dans l’agenda y reste, sans changer le projet.
+- Le titre d’un jalon vient de la méthode : seule sa date se change depuis l’agenda.
+- Le lieu d’une réunion est échangé si sa fiche a un champ « Lieu ». Le lien d’accès n’est jamais envoyé.
+- Un événement déplacé dans un autre agenda est vu comme supprimé de celui-ci.
+- La liaison ne vaut que pour ce poste. Un même agenda ne peut pas servir aussi à « Publier un agenda ».
+
+**État.** Testé sur serveur simulé, pour CalDAV, Outlook et Google. Un essai avec un vrai compte reste à faire.
+
+## Google Agenda, Google Drive et dossiers Nextcloud
+
+Ces connexions ont été essayées sur des serveurs simulés, jamais avec un vrai compte. Elles restent sur ce poste et ne servent
+qu’à vous.
+
+**Relier un compte Google.** Demandez d’abord un identifiant d’application à l’administrateur Google de votre organisation :
+Project OS n’en fournit aucun. Dans **Connecteurs**, cliquez sur **Nouvelle connexion**, puis choisissez **Un compte Google**.
+Saisissez l’identifiant et le code secret reçus. Choisissez ce que Project OS pourra faire :
+
+- **Google Agenda** : lire votre agenda, ou le lire et y écrire. L’écriture sert seulement à l’agenda dans les deux sens.
+- **Google Drive** : seulement les fichiers que Project OS y dépose, ou tout votre Drive et vos Drive partagés. Le second choix
+  demande souvent l’accord de votre administrateur.
+
+La page **À demander à l’administrateur Google** liste ce qu’il doit régler. Créez le compte, puis cliquez sur **Se connecter** :
+votre navigateur s’ouvre chez Google. Laissez cochées les cases demandées. Votre mot de passe Google n’est jamais saisi dans
+Project OS.
+
+**Proposer des réunions.** Cliquez sur **Voir mes agendas**, choisissez un agenda et une période, puis le fichier du relevé.
+Les événements privés sont écartés. Cochez les réunions à garder, puis acceptez : rien n’entre dans le projet avant.
+
+**Relier un dossier Nextcloud ou WebDAV.** Choisissez **Un dossier Nextcloud ou WebDAV**. Dans Nextcloud, l’adresse se trouve dans
+**Fichiers**, puis **Paramètres**. Créez un mot de passe d’application dans la page **Sécurité** : c’est celui-là qu’il faut
+saisir. Il reste dans le coffre de ce poste.
+
+**Déposer un document.** Cliquez sur **Voir mes documents** et ouvrez le dossier voulu. Choisissez le projet et le document, puis
+**Voir ce qui sera déposé**. Cochez votre accord et cliquez sur **Déposer**. Un fichier du même nom n’est jamais remplacé.
+L’historique du projet garde le nom du fichier et du dossier.
+
+**Reprendre un fichier.** Cliquez sur **Reprendre sur ce poste** et choisissez où l’enregistrer. Un document Google se reprend en
+Word, Excel, PowerPoint ou PDF. Windows traite ce fichier comme venu d’Internet : Word l’ouvre en mode protégé.
+
+**Se déconnecter.** **Déconnecter** efface l’accès de ce poste et demande à Google de l’annuler. **Retirer** enlève aussi la
+connexion. Rien n’est supprimé dans Drive ni sur le serveur.
+
+**Limites.**
+
+- 50 Mo au plus par fichier. Google limite à 10 Mo la reprise d’un de ses documents.
+- La liste « Partagés avec moi » de Drive n’est pas montrée.
+- Avec « Seulement les fichiers que Project OS y dépose », vos dossiers Drive restent invisibles. Le dépôt va dans « Mon Drive »,
+  et Project OS ne voit pas si un de vos propres fichiers porte déjà ce nom.
+- Si votre organisation garde l’application Google en mode « Test », la connexion est à refaire tous les 7 jours.
+
+## Envoyer un message dans un canal de discussion
+
+Project OS peut écrire dans un canal de Microsoft Teams, Slack, Mattermost, Rocket.Chat, Google Chat ou Discord. Il ne lit
+jamais le canal. Ces envois sont **testés sur serveur simulé** : faites un premier essai dans un canal de test.
+
+1. Dans l’outil, créez l’adresse d’un **webhook entrant** pour le canal. Dans Teams, c’est un flux « Workflows » : les
+   anciens connecteurs Office 365 sont arrêtés depuis mai 2026. Votre service informatique peut devoir l’autoriser.
+2. Section **Connecteurs**, **Nouvelle connexion**, « Un canal de discussion ». Choisissez le projet et l’outil, nommez le
+   canal, collez l’adresse, puis **Relier le canal**.
+3. Dans le projet, **Envoyer dans un canal…** paraît à trois endroits : **Communications** (point d’avancement ou texte
+   libre), une réunion dont le compte rendu est publié, la fiche d’un élément.
+4. **Voir le message** montre ce qui sera publié. Cochez votre accord, puis **Envoyer**.
+
+**L’adresse est un mot de passe** : qui la connaît peut écrire dans le canal. Elle reste dans le coffre de ce poste et n’est
+plus jamais montrée. Le canal n’existe que sur ce poste : chaque personne relie le sien. Si l’adresse a fuité, supprimez le
+webhook dans l’outil, puis **Remplacer l’adresse**.
+
+**Ce qui part.** Le point d’avancement donne ce qui est bloqué, en retard, et les cinq prochains jalons. Le compte rendu
+donne le résumé, les décisions et les actions ; jamais les présences ni les notes de séance. Un message trop long est
+raccourci, et l’aperçu le dit ; votre texte libre, lui, n’est jamais coupé.
+
+**Limites.** Un titre qui contient « @channel » ou « @everyone » ne prévient personne : la mention est neutralisée. Aucun
+envoi n’est automatique. Après une coupure, Project OS dit « issue inconnue » : regardez le canal avant de recommencer. La
+trace garde la date, l’auteur et le résultat, pas le texte.
+
+## Messagerie : compte Google ou Microsoft, pièces reçues, réponses des invités
+
+Ces gestes complètent la section « Messagerie ». Ils sont **testés sur serveur simulé** : faites un premier essai avec une
+boîte de test.
+
+**Se connecter par un compte.** À la création du compte, choisissez **Se connecter avec** : un compte Microsoft ou Google. Vous
+saisissez l’adresse de la boîte et l’**identifiant d’application** donné par votre service informatique ; les serveurs sont
+connus. Cliquez ensuite sur **Se connecter** : la page de Microsoft ou de Google s’ouvre dans votre navigateur. Votre mot de
+passe n’est jamais saisi dans Project OS. La connexion reste dans le coffre de ce poste.
+
+Ce que le service informatique doit prévoir :
+
+- **Microsoft** : une application avec retour sur `http://localhost`, et les droits `IMAP.AccessAsUser.All` et `SMTP.Send`
+  d’Exchange Online. IMAP et l’envoi SMTP identifié doivent être permis pour la boîte.
+- **Google** : une application « de bureau » avec le droit `https://mail.google.com/`. Google peut demander de la faire
+  vérifier. S’il a donné un secret d’application, saisissez-le au moment de la connexion.
+
+**Choisir le dossier lu.** **Changer de dossier…** montre les dossiers de la boîte. Le dossier est toujours lu sans rien y
+modifier.
+
+**Reprendre une pièce jointe.** Après **Lire les derniers messages**, **Pièces jointes** montre les fichiers d’un message.
+**Ajouter aux documents…** crée un document du projet, marqué comme venu d’Internet. Un programme est refusé, comme un fichier
+de plus de 15 Mo. Le message reste dans la boîte.
+
+**Suivre une invitation.** Sur la réunion, **Inviter par la messagerie du projet** montre les invités actuels :
+
+- **Lire les réponses** cherche dans le dossier lu qui a accepté, refusé ou répondu « peut-être ». Rien n’est enregistré. Les
+  réponses arrivent à l’adresse d’expéditeur : la boîte lue doit être la même.
+- **Annuler l’invitation…** prévient tous les invités, ou une seule personne, après l’aperçu exact et votre accord. La réunion
+  reste dans Project OS.
+- Une personne retirée d’un nouvel envoi garde la réunion dans son agenda. L’écran le dit et propose de la prévenir.
+- Une heure de fin plus tôt que le début est celle du lendemain. L’écran l’écrit sous le champ.
+
+**Limites.** Une invitation envoyée par Outlook s’annule dans Outlook. Une pièce reçue devient un document, elle ne se joint pas
+à une proposition.
+
+## Renvoyer vos changements vers l’outil
+
+Sans réglage, rien ne part de Project OS. Vous pouvez activer le **renvoi** pour une connexion à Jira Cloud, GitLab,
+OpenProject, Redmine, GitHub, Trello (cartes) ou Azure DevOps Server. GLPI se lit seulement. Ce renvoi est **testé sur serveur
+simulé** : essayez-le d’abord sur un projet d’essai de votre outil.
+
+1. Appliquez une première lecture. Le renvoi compare avec le dernier état échangé.
+2. Ouvrez **Synchroniser**, puis **Activer le renvoi vers…**. Cochez les champs permis.
+3. Vérifiez les **statuts** proposés. Un statut qui se relirait autrement n’est pas offert, et un statut sans correspondance ne
+   part jamais.
+4. Cliquez **Renvoyer vers…**. Project OS relit l’outil et montre chaque ligne : ancienne valeur, nouvelle valeur. Rien n’est
+   encore envoyé.
+5. **Conflit** : si la valeur a changé des deux côtés, choisissez « Envoyer ma valeur » ou « Garder celle de l’outil ».
+6. Cliquez **Envoyer**. Le résultat est dit ligne par ligne, après une relecture dans l’outil.
+
+**Renvoyez avant de lire.** L’outil reste maître à la lecture : appliquer une lecture remplace vos changements non renvoyés.
+
+**Issue inconnue.** Si la liaison coupe pendant un envoi, Project OS ne le refait jamais tout seul. La préparation suivante relit
+l’enregistrement et dit s’il est arrivé.
+
+**Créer dans l’outil.** Sous l’aperçu, « éléments absents » liste ce qui n’existe que dans Project OS. Ajoutez à l’envoi ceux que
+vous voulez créer. Si l’outil a déjà un enregistrement de même titre, vous choisissez de le relier ou de créer quand même.
+
+| Outil | Champs renvoyés | Droits à demander |
+| --- | --- | --- |
+| Jira Cloud | titre, statut, échéance, étiquettes | voir le projet, modifier et faire passer les tickets ; en créer |
+| GitLab | titre, ouvert ou fermé, début, échéance, étiquettes | jeton avec la portée `api` |
+| OpenProject | titre, statut, début, échéance | modifier les lots et leur statut ; en ajouter |
+| Redmine | titre, statut, début, échéance | modifier les demandes ; en ajouter |
+| GitHub | titre, ouvert ou fermé, étiquettes, responsable (identifiant GitHub) | « Issues » en écriture |
+| Trello | titre, description, liste, début, échéance | jeton « read » et « write » |
+| Azure DevOps Server | titre, statut, étiquettes | éléments de travail, lecture et écriture |
+
+**À savoir.**
+
+- Un jeton plus large se demande souvent au service informatique ou à l’administrateur de l’outil.
+- Ailleurs que dans GitHub, le responsable n’est pas renvoyé : l’outil demande un compte, et Project OS ne devine pas la personne.
+- Jira ne laisse passer que les changements de statut offerts par le ticket. Un autre est refusé dès l’aperçu.
+- Jira, Redmine, GitHub et Trello n’ont pas de numéro de révision : Project OS relit juste avant d’envoyer. Un changement fait
+  dans la même seconde peut lui échapper.
+- Une préparation relit 100 éléments au plus. Les réglages et la trace des envois restent sur ce poste, sans les valeurs.

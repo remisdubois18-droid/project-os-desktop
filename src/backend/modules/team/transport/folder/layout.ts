@@ -32,7 +32,7 @@ export const FOLDER_LIMITS = {
   /** Suite de lots : close à cette taille ou à ce nombre ; un lot plus gros a la sienne. */
   runBytes: 8 * 1024 * 1024,
   runLots: 500,
-  blobBytes: 512 * 1024 * 1024,
+  blobBytes: { file: 512 * 1024 * 1024, snapshot: 512 * 1024 * 1024, join: 8 * 1024 * 1024 },
   /** Rendu au plus par une lecture de lots. */
   readBytes: 64 * 1024 * 1024,
   containerHeaderBytes: 128 * 1024,

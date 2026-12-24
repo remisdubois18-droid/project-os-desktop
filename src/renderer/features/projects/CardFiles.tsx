@@ -11,7 +11,7 @@ import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../..
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { useProjectActive } from './CardComments';
+import { useProjectWrite } from './CardComments';
 import {
   CARD_FILES_ADD,
   CARD_FILES_ADD_TITLE,
@@ -61,19 +61,19 @@ export interface CardFilesModel {
 }
 
 /** Chargement et gestes. */
-export function useCardFiles(itemId: string, projectId: string, cardDeleted: boolean): CardFilesModel {
+export function useCardFiles(itemId: string, projectId: string, cardDeleted: boolean, typeKey?: string): CardFilesModel {
   const list = useQuery(
     () => call('cardfile.list', { itemId }),
     [itemId, projectId],
     (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'card_file' && x.projectId === projectId)),
   );
-  const projectActive = useProjectActive(projectId);
+  const write = useProjectWrite(projectId, typeKey);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [status, setStatus] = useState('');
   const inFlight = useRef(false);
-  const readOnlyNote = cardDeleted ? CARD_FILES_CARD_DELETED : !projectActive ? CARD_FILES_PROJECT_CLOSED : null;
+  const readOnlyNote = cardDeleted ? CARD_FILES_CARD_DELETED : !write.active ? CARD_FILES_PROJECT_CLOSED : write.note;
   const canWrite = readOnlyNote === null;
 
   const run = async (fn: () => Promise<unknown>, announce: string): Promise<boolean> => {
@@ -147,8 +147,8 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
 }
 
 /** Bloc « Pièces jointes » de la fiche d'une carte (chargé). */
-export function CardFiles({ itemId, projectId, deleted }: { itemId: string; projectId: string; deleted: boolean }) {
-  const model = useCardFiles(itemId, projectId, deleted);
+export function CardFiles({ itemId, projectId, typeKey, deleted }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean }) {
+  const model = useCardFiles(itemId, projectId, deleted, typeKey);
   return <CardFilesPanel model={model} />;
 }
 

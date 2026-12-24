@@ -110,6 +110,7 @@ type Act<K extends TeamAct['kind']> = Extract<TeamAct, { kind: K }>;
 export class TeamState {
   readonly name: string;
   private readonly members = new Map<string, { id: string; name: string; personId: string | null }>();
+  private readonly memberAdds = new Map<string, OpRef>();
   private readonly devices = new Map<string, { device: TeamDevice; added: OpRef; act: TeamAct }>();
   private readonly founderId: string;
   private readonly adminChanges = new Map<string, Change<boolean>[]>();
@@ -202,6 +203,19 @@ export class TeamState {
     return { ok: true, memberId, admin, access: ruleFor(this.profileChanges.get(access.profileId), ref, null)?.cells ?? {} };
   }
 
+  /** Projets partagés ouverts à l'auteur d'un lot de la portée « équipe », au moment de ce lot, par clé de portée : qui tient un projet ajoute sa méthode. */
+  projectsAt(ref: TeamOpRef): Map<string, 'owner' | TeamProfileCells> {
+    const author = this.authorOf(ref);
+    const open = new Map<string, 'owner' | TeamProfileCells>();
+    if (!author.ok) return open;
+    for (const project of this.projects.keys()) {
+      const access = ruleFor(this.shares.get(project), ref, false) ? this.accessFor(project, author.memberId, ref) : null;
+      if (access?.kind === 'owner') open.set(project, 'owner');
+      else if (access?.kind === 'profile') open.set(project, ruleFor(this.profileChanges.get(access.profileId), ref, null)?.cells ?? {});
+    }
+    return open;
+  }
+
   /** L'équipe telle qu'elle est après tous les actes reçus. */
   listMembers(): TeamMemberState[] {
     return [...this.members.values()].map(({ id, name, personId }) => ({ id, name, personId, admin: this.isAdmin(id), removed: this.memberRemovals.has(id) }));
@@ -234,6 +248,19 @@ export class TeamState {
     const key = teamScopeKey(project);
     if (this.memberRemovals.has(memberId) || !latest(this.shares.get(key), false)) return { kind: 'none' };
     return this.settle(key, memberId, () => true);
+  }
+  /** Membres que connaissait l'auteur d'un lot, partis depuis ou non. */
+  membersKnownBy({ teamSeen }: TeamOpRef): { id: string; name: string }[] {
+    return [...this.members.values()].filter(({ id }) => {
+      const added = this.memberAdds.get(id);
+      return !added || covers(teamSeen, { [added.deviceId]: added.seq });
+    });
+  }
+  /** Cette personne a pris part à ce projet : son ordinateur l'a partagé, ou un accès lui a été donné un jour, même retiré depuis. */
+  tookPart(project: TeamProjectScope, memberId: string): boolean {
+    if (this.devices.get(project.by)?.device.memberId === memberId) return true;
+    const at = pair(teamScopeKey(project), memberId);
+    return [...(this.accessChanges.get(at) ?? []), ...(this.lesserAccessChanges.get(at) ?? [])].some((c) => c.value.kind !== 'none');
   }
   /** Ordinateurs à qui remettre la clé d'une portée. */
   readersOf(scope: TeamScope): TeamDevice[] {
@@ -478,6 +505,7 @@ export class TeamState {
       case 'member-add':
         if (!admin || this.members.has(act.member.id)) return false;
         this.members.set(act.member.id, act.member);
+        this.memberAdds.set(act.member.id, { deviceId: op.deviceId, seq: op.seq });
         if (act.member.admin) {
           push(this.adminChanges, act.member.id, changeOf(op, act, true));
           named(act.member.id, op.stamp);

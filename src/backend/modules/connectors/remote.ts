@@ -45,6 +45,7 @@ export function remoteProblems(remote: RemoteConfig): string[] {
   }
   if (remote.kind === 'caldav') problems.push(...caldavProblems(remote));
   if (remote.auth === 'basic' && !remote.username?.trim()) problems.push('Saisissez l’identifiant du compte (mot de passe d’application gardé dans le coffre du poste).');
+  if (remote.auth === 'oauth2' && !remote.username?.trim()) problems.push('Saisissez l’identifiant du client donné par l’administrateur de l’outil.');
   return problems;
 }
 
@@ -66,6 +67,11 @@ function headers(remote: RemoteConfig, secret: string | null, tokenHeader?: stri
   }
   // « Clé et jeton » (CONN-JT2) : les deux parties de la valeur du coffre, dans l'en-tête seulement ; refus lisible, sans
   // secret, si l'une manque ou ne peut pas être envoyée (`key-token.ts`).
+  // Connexion par la page de l'outil (D-585) : le jeton d'accès en vigueur, rendu par `tool-login.ts`.
+  if (remote.auth === 'oauth2') {
+    if (!secret) throw new PosError('VALIDATION', 'Cette connexion n’est pas reliée à l’outil : connectez-vous d’abord. Rien n’est lu ni écrit.');
+    return { authorization: `Bearer ${secret}` };
+  }
   if (remote.auth === 'key-token') return { authorization: keyTokenAuthorization(secret) };
   return {};
 }
@@ -119,7 +125,8 @@ export function allowedUrl(remote: RemoteConfig, url: string): string | null {
  *   parce que l'ancienne a été fermée entre-temps — sans effet de bord, puisqu'il s'agit d'une lecture.
  * Ni refus d'adresse, ni délai, ni serveur injoignable dès la connexion (`ECONNREFUSED`, nom inconnu…) ne sont repris.
  */
-const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PROPFIND']);
+// `REPORT` (RFC 3253 § 3.6, sûre et idempotente) : lecture d'un agenda par période (D-586).
+const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PROPFIND', 'REPORT']);
 const RESET_CODES = new Set(['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']);
 const KEEP_ALIVE_MAX_MS = 600_000;
 /** Dernier échange abouti par origine (horloge du poste, ms) : seule trace de ce qui peut rester gardé ouvert. */

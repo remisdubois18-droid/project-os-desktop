@@ -34,7 +34,13 @@ export const BudgetTypeConfigSchema = z.strictObject({
   // BAO-8, sous-étape 4c-1 (D-269, D-270) : fin de la ligne (champ `date`) et répartition prévue (champ `text`), facultatives.
   endDateField: keySchema.optional(),
   plannedSplitField: keySchema.optional(),
+  // D-571 : quantité × prix unitaire, prévu d'une ligne sans montant prévu saisi.
+  quantityField: keySchema.optional(),
+  unitPriceField: keySchema.optional(),
+  plannedDateField: keySchema.optional(),
 });
+
+export const BudgetTransferConfigSchema = z.strictObject({ typeKey: keySchema, fromField: keySchema, toField: keySchema, amountField: keySchema });
 
 export const BudgetConfigSchema = z.strictObject({
   types: z.array(BudgetTypeConfigSchema).min(1, 'Au moins un type de ligne budgétaire.').max(20),
@@ -46,6 +52,8 @@ export const BudgetConfigSchema = z.strictObject({
     .max(1, 'Le seuil d’alerte est une part du prévu, comprise entre 0 et 1 (ex. 0,9 pour 90 %).')
     .optional(),
   envelopeField: keySchema.optional(),
+  transfers: BudgetTransferConfigSchema.optional(),
+  reserveCategories: z.array(keySchema).max(20).optional(),
 });
 
 export const WorkloadTypeConfigSchema = z.strictObject({
@@ -99,6 +107,12 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
     // BAO-8, sous-étape 4c-1 : fin de la ligne et répartition prévue.
     check(type, cfg.endDateField, ['date'], `${p}.endDateField`, 'Fin de la ligne', issues);
     check(type, cfg.plannedSplitField, ['text'], `${p}.plannedSplitField`, 'Répartition prévue', issues);
+    check(type, cfg.quantityField, ['number'], `${p}.quantityField`, 'Quantité', issues);
+    check(type, cfg.unitPriceField, ['number'], `${p}.unitPriceField`, 'Prix unitaire', issues);
+    check(type, cfg.plannedDateField, ['date'], `${p}.plannedDateField`, 'Date de paiement prévue', issues);
+    if (!!cfg.quantityField !== !!cfg.unitPriceField) {
+      issues.push({ path: `${p}.${cfg.quantityField ? 'unitPriceField' : 'quantityField'}`, message: 'La quantité et le prix unitaire se règlent ensemble.' });
+    }
     // Relance 1 de 4a (D-271) : `overrunCostField` et `overrunCauseField` (anciennes) ne sont plus contrôlées, une clé orpheline
     // est tolérée et ignorée ; un champ de la méthode ne peut pas porter une clé réservée aux données de l'outil.
     const reserved = new Set<string>(Object.values(BUDGET_LINE_TOOL_FIELDS));
@@ -107,6 +121,27 @@ export function crossCheckFinanceConfig(config: FinanceConfig, def: MethodDefini
         issues.push({ path: `${p}.typeKey`, message: `Le champ « ${f.label} » du type « ${type.label} » porte la clé « ${f.key} », réservée aux données de l’outil (dépassement du budget) : renommez ce champ.` });
       }
     });
+  });
+  const transfers = config.budget?.transfers;
+  if (config.budget && transfers) {
+    const p = `${PREFIX}.budget.transfers`;
+    const type = def.objectTypes.find((t) => t.key === transfers.typeKey);
+    const lineTypes = new Set(config.budget.types.filter((t) => t.plannedField).map((t) => t.typeKey));
+    if (!type) issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${transfers.typeKey}.` });
+    else {
+      if (lineTypes.has(type.key)) issues.push({ path: `${p}.typeKey`, message: `Virements : « ${type.label} » est déjà un type de ligne du budget.` });
+      check(type, transfers.amountField, ['number'], `${p}.amountField`, 'Montant viré', issues);
+      for (const [key, name, role] of [[transfers.fromField, 'fromField', 'Ligne d’origine'], [transfers.toField, 'toField', 'Ligne d’arrivée']] as const) {
+        check(type, key, ['reference'], `${p}.${name}`, role, issues);
+        const f = fieldIn(type, key);
+        if (f?.type === 'reference' && !lineTypes.has(f.refType ?? '')) issues.push({ path: `${p}.${name}`, message: `${role} : le champ « ${f.label} » doit désigner une ligne du budget qui a un montant prévu.` });
+      }
+      if (transfers.fromField === transfers.toField) issues.push({ path: `${p}.toField`, message: 'La ligne d’origine et la ligne d’arrivée doivent être deux champs distincts.' });
+    }
+  }
+  config.budget?.reserveCategories?.forEach((key, i) => {
+    const known = config.budget!.types.some((c) => def.objectTypes.find((t) => t.key === c.typeKey)?.fields.find((f) => f.key === c.categoryField)?.options?.some((o) => o.key === key));
+    if (!known) issues.push({ path: `${PREFIX}.budget.reserveCategories.${i}`, message: `Réserve pour imprévus : catégorie « ${key} » inconnue.` });
   });
   const envelope = config.budget?.envelopeField;
   if (envelope) {

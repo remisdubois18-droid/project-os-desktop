@@ -275,7 +275,7 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
 
   const setup = budgetReportSetup(def);
   const approved = rows.filter((r) => r.status === 'approved');
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'budget');
   const refOf = itemRefOf(ctx.items);
   const blocked =
     setup.types.length === 0

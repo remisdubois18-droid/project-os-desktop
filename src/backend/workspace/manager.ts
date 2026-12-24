@@ -280,7 +280,16 @@ export class WorkspaceManager {
         const provider = this.opts.modules.find((m) => m.handedBackOf);
         return provider ? provider.handedBackOf!.bind(provider) : null;
       })(),
+      teamRightsOf: (() => {
+        const provider = this.opts.modules.find((m) => m.teamRightsOf);
+        return provider ? provider.teamRightsOf!.bind(provider) : null;
+      })(),
       itemTransitionHooks: new Map(this.opts.modules.flatMap((m) => (m.afterItemTransition ? [[m.id, m.afterItemTransition.bind(m)] as const] : []))),
+      itemHooks: {
+        created: this.opts.modules.flatMap((m) => (m.afterItemCreate ? [m.afterItemCreate.bind(m)] : [])),
+        updated: this.opts.modules.flatMap((m) => (m.afterItemUpdate ? [m.afterItemUpdate.bind(m)] : [])),
+        gestures: new Map(this.opts.modules.flatMap((m) => Object.entries(m.itemGestures ?? {}))),
+      },
       projectCreateHooks: new Map(this.opts.modules.flatMap((m) => (m.afterProjectCreate ? [[m.id, m.afterProjectCreate.bind(m)] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
@@ -290,6 +299,7 @@ export class WorkspaceManager {
     if (accepted) attachAcceptedFolders(db, accepted);
     this.attachContents(db, directory);
     const writes = pendingWritesOf(session);
+    for (const m of this.opts.modules) m.onSessionStart?.(session, this.opts.modules);
     for (const m of this.opts.modules) m.onSessionOpen?.(session);
     writes.start();
     return session;

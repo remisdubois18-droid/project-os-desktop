@@ -22,6 +22,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
 import { dependencyGap, timingShort, type DependencyType, type TimedTask } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
+import { schedulingOf } from '../domain/task-constraint';
 import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
 import type { WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance';
@@ -156,6 +157,7 @@ const KEPT_WORDS: Record<KeptReason | 'deleted' | 'no_days' | 'unread', string> 
   outside_view: SLIP_UNREAD,
   other_project: SLIP_UNREAD,
   out_of_range: 'le repoussement sortirait des années 2000 à 2999 : non déplacé, à vérifier',
+  constraint: 'tenu par sa contrainte de date : non déplacé, à vérifier',
   deleted: 'supprimé : le lien vise un élément qui n’existe plus, à vérifier',
   no_days: 'jours de travail de l’équipe de son projet non lus : non déplacé (aucun repli sur un autre calendrier), à vérifier',
   unread: SLIP_UNREAD,
@@ -207,6 +209,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
       category: stateCategory(r.input.def, r.item.typeKey, r.item.state),
       calendar: d.calendar,
       mention: d.mention,
+      constraint: schedulingOf(r.item).constraint,
     });
   }
   const inPlan = new Set(tasks.map((t) => t.id));

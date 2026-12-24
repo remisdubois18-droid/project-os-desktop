@@ -72,6 +72,12 @@ export const ACTION_LABELS: Record<string, string> = {
   'projectfolder.brought_back': 'Projet ramené dans l’Espace de travail',
   'projectfolder.file_found': 'Fichier retrouvé dans le dossier du projet',
   'documents.copy_recreated': 'Fichier recréé dans le dossier du projet',
+  // D-591 : classement des documents.
+  'documents.shelf_created': 'Dossier de documents créé',
+  'documents.shelf_renamed': 'Dossier de documents renommé',
+  'documents.shelf_moved': 'Dossier de documents déplacé',
+  'documents.shelf_removed': 'Dossier de documents supprimé',
+  'documents.shelved': 'Document rangé',
   'projectfolder.relocated': 'Dossier du projet retrouvé',
   'projectfolder.recovered': 'Projet repris sans son dossier',
   'projectfolder.marker_restored': 'Fiche du dossier du projet remise',
@@ -241,6 +247,14 @@ export const ACTION_LABELS: Record<string, string> = {
   'rules.applied': 'Règle automatique appliquée',
   'rules.cap': 'Plafond de règles atteint',
   'rules.cap_set': 'Plafond des règles réglé',
+  // Automatismes d'un projet (D-603) : le nom est dans le détail de l'événement.
+  'flows.saved': 'Automatisme réglé',
+  'flows.enabled': 'Automatisme activé',
+  'flows.disabled': 'Automatisme désactivé',
+  'flows.removed': 'Automatisme supprimé',
+  'flows.restored': 'Automatisme remis',
+  'flows.fired': 'Un automatisme a agi',
+  'flows.failed': 'Un automatisme n’a pas pu agir',
   'automation.button_added': 'Bouton ajouté',
   'automation.button_saved': 'Bouton modifié',
   'automation.button_archived': 'Bouton mis de côté',
@@ -290,6 +304,7 @@ export const ACTION_LABELS: Record<string, string> = {
   received: 'Fichier du projet reçu',
   // Dépôt du fichier du projet dans le dossier partagé (F2) : genre `project_file_out` ; le libellé du genre (`KIND_ACTION_LABELS`) a priorité.
   deposited: 'Projet enregistré dans le dossier partagé',
+  deposit_unknown: 'Dépôt sans réponse du service',
   // Relais d'un projet (F3) : noms qui ne collisionnent avec aucun libellé plat (`updated`, `created`…).
   relay_given: 'Projet donné',
   relay_handed_back: 'Projet rendu',
@@ -318,10 +333,32 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
   },
   recording_share_gap: { gap: 'Écart avec le point', updated: 'Écart avec le point' },
   // Partage de projet par le dossier partagé (F2) : libellés distincts de « Fichier du projet reçu » (genre `project_file`, F1A).
+  storage_file: { deposited: 'Document déposé' },
+  m365_file: { deposited: 'Document déposé' },
   project_file_out: { deposited: 'Projet enregistré dans le dossier partagé' },
   // Relais d'un projet (F3) : `project_relay_out` est propre au poste ; `project_relay` voyage avec le projet.
   // Personnes reconnues (F1B) : propre au poste, sans projet.
   project_signer_out: { signer_recognized: 'Personne reconnue', signer_retired: 'Personne qui n’est plus reconnue' },
+  // Équipe (D-533) : propre au poste ; ce que font les autres se lit sur la page Équipe.
+  team: {
+    create: 'Équipe créée',
+    invite: 'Invitation dans l’équipe',
+    invitation_cancel: 'Invitation annulée',
+    invitation_end: 'Invitation terminée',
+    join_receive: 'Demande d’entrée reçue',
+    member_accept: 'Demande d’entrée acceptée',
+    member_refuse: 'Demande d’entrée refusée',
+    join_ask: 'Demande d’entrée dans une équipe',
+    join_words: 'Mots de contrôle reçus',
+    join_refused: 'Entrée dans l’équipe refusée',
+    join_cancel: 'Demande d’entrée abandonnée',
+    join: 'Entrée dans l’équipe',
+    device_renew: 'Ordinateur inscrit de nouveau dans l’équipe',
+    admin_add: 'Administrateur de l’équipe nommé',
+    admin_remove: 'Administrateur de l’équipe démis',
+    member_remove: 'Personne retirée de l’équipe',
+    device_remove: 'Ordinateur retiré de l’équipe',
+  },
   project_relay_out: { relay_given: 'Projet donné', relay_handed_back: 'Projet rendu', relay_reclaimed: 'Projet repris en main', relay_extended: 'Date de fin du prêt changée', relay_write_confirmed: 'Modification confirmée sur un projet donné' },
   project_relay: { relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait' },
   profile: { 'profile.name_confirmed': 'Nom de session confirmé', 'profile.name_changed': 'Nom de session changé' },

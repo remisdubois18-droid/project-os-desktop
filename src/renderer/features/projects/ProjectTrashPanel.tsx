@@ -17,17 +17,20 @@ import {
   projectDeletedMessage,
 } from './project-trash-model';
 import './project-trash.css';
+import { ownerNote } from '../../../core/domain/project-writable';
 
 /** Section (présentation seule, rendu statique testé). */
-export function ProjectTrashSectionView({ project, onAsk }: { project: Pick<Project, 'name'> & Partial<Pick<Project, 'status'>>; onAsk: () => void }) {
+export function ProjectTrashSectionView({ project, onAsk }: { project: Pick<Project, 'name'> & Partial<Pick<Project, 'status' | 'teamRights'>>; onAsk: () => void }) {
+  const notMine = ownerNote(project);
   return (
     <section className="card ptrash-section" aria-labelledby="ptrash-title">
       <h2 id="ptrash-title">{DELETE_SECTION_TITLE}</h2>
       <p className="small muted">{DELETE_SECTION_INTRO}</p>
       <p>
-        <Button variant="danger" aria-label={`Supprimer le projet « ${project.name} »`} onClick={onAsk}>
+        <Button variant="danger" aria-label={`Supprimer le projet « ${project.name} »`} disabled={notMine !== null} onClick={onAsk}>
           Supprimer le projet…
         </Button>
+        {notMine && <span className="small muted"> {notMine}</span>}
       </p>
     </section>
   );

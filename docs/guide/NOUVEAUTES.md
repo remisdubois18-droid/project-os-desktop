@@ -9,6 +9,36 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
+  opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
+- Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour
+  imprévus est comparée aux risques. Une courbe montre les dépenses mois par mois, passées et à venir.
+- Décisions d’un projet : une date limite, une date de relecture, les options étudiées et les conséquences. Le retard se
+  voit en jours. Une décision peut être remplacée par une nouvelle, et une action se crée depuis la décision.
+- Changements d’un projet : les demandes les plus urgentes et les réponses en retard viennent en premier. L’enveloppe du
+  projet est montrée avant et après, si toutes les hausses étaient acceptées.
+- Livrables d’un projet : un nouvel onglet « Suivi des livrables » pour remettre, valider, valider avec réserves ou
+  refuser. Chaque remise et chaque refus restent visibles, et chaque réserve est suivie jusqu’à sa levée.
+- « Exporter… » écrit les risques, les décisions, les changements ou les livrables d’un projet en PDF ou en Excel.
+- Gantt : un tableau à gauche des barres, à changer d’un clic. Titre, personne, début, fin, durée et avancement sont à la
+  hauteur de chaque barre, et une ligne en bas ajoute une tâche. Ce qui est bloqué est en rouge, ce qui est en retard en jaune.
+- Dates imposées : dans la fiche d’une tâche, dites qu’elle ne peut pas commencer avant une date, ou qu’elle doit finir au
+  plus tard à une autre. Une date limite prévient sans rien bloquer. « Pourquoi cette date ? » dit ce qui retient la tâche.
+- Plan de l’équipe : dans le Planning, le bouton « Équipe » montre une ligne par personne, avec ses tâches, ses absences et
+  ses jours pris. Glissez une tâche d’une personne à l’autre pour la lui donner.
+- Calendrier : une tâche de plusieurs jours est une barre, du début à la fin. Les jours fériés portent leur nom, les absences
+  se voient, un « + » dans une case ajoute une tâche, et « Liste » donne le mois ligne par ligne.
+- Échange avec Microsoft Project : les contraintes de date et les dates limites partent et reviennent avec le planning.
+- Agenda dans les deux sens : un projet et un agenda (Nextcloud, Outlook, Google…) s’échangent leurs dates. Vous voyez chaque
+  changement avant de l’accepter, et vous tranchez quand les deux côtés ont changé. Outlook demande l’accord du service informatique.
+- Nouveaux outils à relier : Jira Data Center, Azure DevOps en ligne, Asana et Todoist. GLPI 11 se relie aussi par sa page de
+  connexion, sans clé à recopier. Ces liaisons sont essayées seulement sur des serveurs simulés.
+- Canaux de discussion : envoyez un point d’avancement, un compte rendu ou une tâche dans Teams, Slack, Mattermost,
+  Rocket.Chat, Google Chat ou Discord. Le message est montré, puis part avec votre accord.
+- Messagerie du projet : connexion par un compte Google ou Microsoft, choix du dossier lu, pièces jointes reçues à ajouter
+  aux documents, réponses des invités et annulation d’une invitation.
+- Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
+  l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
 - Kanban en lignes : le bouton « Affichage » range les cartes par responsable, priorité, échéance ou étiquette. Glisser une
   carte dans une autre ligne change sa valeur. Vous choisissez aussi ce que les cartes montrent.
 - Kanban, affichages gardés : donnez un nom à un affichage et à son filtre. Vous le retrouvez d’un clic, ou à l’ouverture.
@@ -20,6 +50,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Kanban, plusieurs tableaux : « Tableaux du projet… », dans le menu du tableau, en ajoute un avec ses colonnes et ses
   cartes. Une carte peut être dans deux tableaux et reste la même.
 - Kanban, « Mesures du tableau » : les cartes terminées, le temps qu’elles ont pris et celles qui n’avancent plus.
+- « Rechercher ou demander » : vous pouvez filtrer par état, personne, échéance ou type, et écarter un mot. Une recherche
+  utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées.
+- Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
+  ouvre une rubrique de son menu.
+- Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
+  l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
+- Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
+  une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Assistant IA plus simple à brancher : avec une clé, choisissez Claude, OpenAI, Gemini ou Mistral, collez la clé, et un modèle
   récent est proposé et essayé tout seul. Avec votre compte ChatGPT, le modèle est choisi aussi, et un bouton montre votre
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
@@ -688,6 +726,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Documents : « Écrire une page » ouvre une page neuve dans l’application, vide ou avec un point de départ. Titres, listes, cases à
+  cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
+- Documents : rangez-les dans des dossiers, en les glissant ou depuis leur page. La liste se trie et se filtre par statut.
+  Un document montre aussi ceux auxquels il est lié.
+- Tableau blanc : des sections qui emportent leur contenu, le choix de plusieurs éléments à aligner, grouper ou dupliquer, une
+  note par ligne de texte, des votes et un minuteur. Les notes choisies deviennent des tâches en un geste.
+- Une page s’enregistre aussi en OpenDocument, page web, Markdown ou texte, et peut partir d’un fichier Markdown ou texte.
+- Visas : une nouvelle version se fait viser par les mêmes relecteurs en un geste. La liste des documents dit les visas attendus.
+- Documents Word : ils se modifient maintenant dans une seule page, comme dans un traitement de texte, avec un plan à gauche.
+- Équipe (en construction) : une nouvelle rubrique du Portefeuille montre les personnes, les projets partagés et l’état des échanges. Les
+  échanges entre ordinateurs ne fonctionnent pas encore.
 - Studio, champs : un champ peut n’apparaître, ou n’être obligatoire, que dans certains cas. Les choix d’une liste peuvent dépendre
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, vues : une vue peut ne montrer que certains éléments, par exemple les risques forts. Elle peut aussi s’ouvrir
@@ -701,6 +750,14 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
+- Google Agenda, Google Drive et dossiers Nextcloud se relient depuis « Connecteurs ». Proposez des réunions à un projet, déposez un document
+  après un aperçu, reprenez un fichier. Votre organisation doit d’abord déclarer l’application chez Google. Essayé seulement sur des serveurs simulés.
+- Portefeuille, « Choix selon le budget » : donnez un budget, l’application montre quels projets et quelles demandes retenir.
+  Vous pouvez en imposer ou en écarter, comparer plusieurs essais, puis garder la décision avec ses chiffres.
+- Portefeuille, nouvelle rubrique « Rapports » : tous vos projets en une page. Cliquez une barre pour filtrer, un nombre pour voir
+  les tâches concernées. Partez d’un modèle, puis ajoutez vos propres graphiques et tableaux.
+- Portefeuille, « Programmes et objectifs » : chaque programme a sa fiche, avec son enveloppe, ses dates et ses projets. Donnez-lui
+  des objectifs à atteindre, notez les mesures : l’application dit si vous êtes dans les temps.
 
 ## 0.9.0
 

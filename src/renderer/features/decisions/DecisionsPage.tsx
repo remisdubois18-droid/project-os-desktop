@@ -33,7 +33,7 @@ export function DecisionsPage() {
       </header>
       <ErrorBanner error={reg.error} title="Registre des décisions non lu." />
       {!reg.data && !reg.error && <Spinner />}
-      {reg.data && <DecisionRegisterTable register={reg.data} workspace onOpen={open} onOpenProject={(projectId) => nav.navigate({ kind: 'project', projectId, tab: 'tab:decisions' })} />}
+      {reg.data && <DecisionRegisterTable register={reg.data} workspace onOpen={open} onOpenItem={(itemId, e) => nav.navigate({ kind: 'project', projectId: e.projectIds[0]!, tab: 'tab:decisions', itemId })} onOpenProject={(projectId) => nav.navigate({ kind: 'project', projectId, tab: 'tab:decisions' })} />}
     </div>
   );
 }

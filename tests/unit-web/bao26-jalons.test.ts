@@ -11,6 +11,7 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { addMilestoneType, milestoneViewChoices } from '../../src/core/studio-extras/milestone-type';
+import { withoutTags } from '../helpers/texte-html';
 import { isPointMilestone, milestoneTimelineName } from '../../src/renderer/features/projects/milestones/milestone-marks';
 
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
@@ -18,6 +19,7 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   useQuery: () => ({ data: undefined, error: null, loading: false, reload: () => undefined }),
 }));
 vi.mock('../../src/renderer/features/projects/views/use-plan-days', async (orig) => ({ ...(await orig<object>()), usePlanDays: () => null }));
+vi.mock('../../src/renderer/features/projects/views/use-project-calendars', () => ({ DAYS_UNREAD: '', useProjectCalendars: () => ({ calendars: null, failed: false }) }));
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
   useViewFilter: (_ctx: unknown, _types: unknown, items: Item[]) => ({ kept: items, hidden: 0, archived: 0, active: false, allowed: [], viewEmpties: () => false, frameProps: {}, labels: { limited: true, ready: true, state: null, labelsOf: () => [] }, barProps: {} }),
 }));
@@ -62,7 +64,10 @@ const render = (kind: 'timeline' | 'calendar') => {
 /** Bouton de la frise (barre ou point) de la ligne de référence `ref`. */
 const bar = (html: string, ref: string) => new RegExp(`data-item-ref="${ref}"[\\s\\S]*?<button type="button" class="(timeline-bar[^"]*)"[^>]*aria-label="([^"]*)"`).exec(html);
 /** Pastille du calendrier de référence `ref` : son texte. */
-const chip = (html: string, ref: string) => new RegExp(`<li data-item-ref="${ref}"><button[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1]?.replace(/<[^>]+>/g, '');
+const chip = (html: string, ref: string) => {
+  const found = new RegExp(`<li data-item-ref="${ref}"><button[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1];
+  return found === undefined ? undefined : withoutTags(found);
+};
 
 describe('BAO-26 — jalons ponctuels', () => {
   it('trait seulement : le jalon oui, la réunion (seul rôle date) et l’action non', () => {
@@ -92,7 +97,9 @@ describe('BAO-26 — jalons ponctuels', () => {
     const html = render('calendar');
     expect(chip(html, 'R-3')).toBe('Jalon R-3 Mise en service');
     expect(chip(html, 'RE-1')).toBe('RE-1 Comité');
-    expect(chip(html, 'A-1')).toBe('A-1 Recette');
+    // L'action dure plusieurs jours : une barre, dont le segment porte le nom (D-557).
+    const action = /<li data-item-ref="A-1" class="is-lane-end"><button[^>]*>([\s\S]*?)<\/button>/.exec(html);
+    expect(withoutTags(action?.[1] ?? '')).toBe('A-1 Recette depuis le 08/03/2027');
     expect((html.match(/data-milestone="true"/g) ?? []).length).toBe(1);
   });
 });

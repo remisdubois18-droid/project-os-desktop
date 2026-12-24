@@ -23,6 +23,8 @@ import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
  * (`Active` 0, une tâche annulée de Project OS) facultative.
  */
 export type MspdiWriteTask = MspdiTask & { constraintStart?: string | null; inactive?: boolean; baselineDurationHours?: number | null };
+import type { TaskScheduling } from '../domain/task-constraint';
+import { constraintCode } from '../imports/scheduling';
 import { escapeXml } from '../documents/xml';
 
 const NS = 'http://schemas.microsoft.com/project';
@@ -50,6 +52,14 @@ function numericUids(uids: readonly string[]): { byIndex: string[]; first: Map<s
     return id;
   });
   return { byIndex, first };
+}
+
+/** Contrainte choisie (D-559), sinon celle qui garde la tâche à sa date ; une contrainte sur la fin vaut jusqu'à 17:00. */
+function constraintXml(s: TaskScheduling | undefined, keep: string | null | undefined): string {
+  const c = s?.constraint ?? (keep ? { type: 'snet' as const, date: keep } : null);
+  if (!c) return '';
+  const time = c.type === 'fnet' || c.type === 'fnlt' || c.type === 'mfo' ? '17:00:00' : '08:00:00';
+  return `<ConstraintType>${constraintCode(c.type)}</ConstraintType>${c.date ? `<ConstraintDate>${c.date}T${time}</ConstraintDate>` : ''}`;
 }
 
 /** Numéro du type de lien ; type inconnu : fin → début (FS), comme la lecture de R. */
@@ -99,7 +109,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       el('Duration', t.durationHours === null ? null : hours(t.durationHours)) + (inDays(t.durationHours) ? '<DurationFormat>7</DurationFormat>' : '') +
       el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) +
       el('ActualStart', at(t.actualStart, '08:00:00')) + el('ActualFinish', at(t.actualFinish, '17:00:00')) +
-      (t.constraintStart ? `<ConstraintType>4</ConstraintType>${el('ConstraintDate', at(t.constraintStart, '08:00:00'))}` : '') +
+      constraintXml(t.scheduling, t.constraintStart) + el('Deadline', at(t.scheduling?.deadline, '17:00:00')) +
       el('Notes', t.notes) +
       links + baseline + '</Task>'
     );
@@ -156,7 +166,10 @@ export function planningFromMpx(p: MpxProject): Pick<MspdiProject, 'name' | 'tit
     return { get, id, uid: get(98) || id };
   });
   const uidById = new Map(rows.map((r) => [r.id, r.uid]));
-  const num = (v: string) => (v === '' || Number.isNaN(Number(v.replace('%', '').replace(',', '.'))) ? null : Number(v.replace('%', '').replace(',', '.')));
+  const num = (v: string) => {
+    const n = Number(v.replaceAll('%', '').replace(',', '.'));
+    return v === '' || Number.isNaN(n) ? null : n;
+  };
   const tasks: MspdiTask[] = rows.map(({ get, id, uid }) => ({
     uid,
     id,

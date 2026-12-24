@@ -43,6 +43,7 @@ const PROBES: Record<string, Probe> = {
   'label.create': (k) => call(k.paul.app, 'label.create', { projectId: P(k), name: 'Sonde', color: 'bleu' }),
   'board.createColumn': (k) => call(k.paul.app, 'board.createColumn', { projectId: P(k), viewKey: 'kanban', label: 'Sonde', rank: 'zz' }),
   'rule.create': (k) => call(k.paul.app, 'rule.create', { projectId: P(k), viewKey: 'kanban', spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } }),
+  'flow.save': (k) => call(k.paul.app, 'flow.save', { projectId: P(k), name: 'Sonde', spec: { typeKey: 'action', when: { kind: 'created' }, only: [], then: [{ kind: 'comment', text: 'Sonde' }] } }),
   'automation.saveButton': (k) => call(k.paul.app, 'automation.saveButton', { projectId: P(k), viewKey: 'kanban', scope: 'card', title: 'Sonde', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } }),
   'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
   'meetings.addAgendaPoint': (k) => call(k.paul.app, 'meetings.addAgendaPoint', { meetingId: k.seed.items.meeting, title: 'Sonde' }),
@@ -61,7 +62,7 @@ const MODULE_DIR: Record<string, string> = {
   core: 'src/backend/modules/core', meetings: 'src/backend/modules/meetings', documents: 'src/backend/modules/documents', finance: 'src/backend/modules/finance',
   imports: 'src/backend/modules/imports', connectors: 'src/backend/modules/connectors', providers: 'src/backend/modules/providers', recordings: 'src/backend/modules/recordings',
   communications: 'src/backend/modules/communications', checklist: 'src/backend/modules/checklists', board: 'src/backend/modules/boards', label: 'src/backend/modules/labels',
-  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules',
+  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules', flow: 'src/backend/modules/flows',
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
@@ -78,6 +79,7 @@ const BY_SERVICE: Record<string, string[]> = {
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
   rule: ['rule.update', 'rule.archive', 'rule.restore', 'rule.begin', 'rule.finish', 'rule.skip', 'rule.setCap', 'rule.claimFired'],
+  flow: ['flow.setEnabled', 'flow.remove', 'flow.restore'],
   automation: ['automation.archiveButton', 'automation.restoreButton', 'automation.setPaused', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'automation.setDueRepeat', 'automation.saveRepeat', 'automation.archiveRepeat', 'automation.restoreRepeat'],
 };
 
@@ -88,6 +90,19 @@ BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSen
 // Planner comme actions — `microsoft/service-suite.ts` passe par `assertWritable` avant tout envoi ou toute création (essais réels :
 // `conn-m365-suite.test.ts`).
 BY_SERVICE.connectors!.push('connectors.m365DepositSend', 'connectors.m365PlannerImport');
+// D-588 (ajout seul) : relier un canal et reprendre une pièce reçue comme document passent par `assertWritable` (`channels/service.ts`,
+// `mail/inbox.ts`).
+BY_SERVICE.connectors!.push('connectors.channelCreate', 'connectors.mailFileImport');
+
+// D-587 (ajout seul) : dépôt dans Google Drive ou un dossier WebDAV — `storage/service.ts` passe par `assertWritable` avant
+// tout échange (essai : `conn-storage-webdav.test.ts`, « projet clos »).
+BY_SERVICE.connectors!.push('connectors.storageDepositSend');
+
+// D-586 (ajout seul) : agenda dans les deux sens — `agenda/service.ts` passe par `assertWritable` avant tout changement.
+BY_SERVICE.connectors!.push('connectors.agendaCreate', 'connectors.agendaUpdate', 'connectors.agendaApply');
+
+// D-589 (ajout seul) : renvoi vers l'outil — `writeback/settings.ts` (`save`, `ready`) passe par `assertWritable` avant tout envoi.
+BY_SERVICE.connectors!.push('connectors.writebackSet', 'connectors.writebackPrepare', 'connectors.writebackApply');
 
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
@@ -96,7 +111,10 @@ BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.op
 
 // SCHEMAS (ajout seul) : créer un schéma et en enregistrer une version — le service (`documents/service.ts`, `createDiagram` et
 // `saveDiagramVersion`) passe par `assertWritable` / `assertDocWritable` avant toute écriture, comme `importFile` et `importVersion`.
-BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion');
+BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion', 'documents.createPage');
+
+// D-591 (ajout seul) : classement en dossiers — chaque geste (`documents/shelves.ts`) passe par `assertWritable`.
+BY_SERVICE.documents!.push('documents.createShelf', 'documents.updateShelf', 'documents.removeShelf', 'documents.shelve');
 
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
@@ -125,6 +143,8 @@ BY_SERVICE.core!.push('items.undoTransition');
 
 // D-333 (ajout seul) : `items.setProgress` passe par `assertWritable` dans le service (`ItemService.setProgress`).
 BY_SERVICE.core!.push('items.setProgress');
+// D-555 (ajout seul) : `items.setScheduling` passe par `assertWritable` dans le service (`ItemService.setScheduling`).
+BY_SERVICE.core!.push('items.setScheduling');
 
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
@@ -153,7 +173,8 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['extensions.install', 'extensions.disable', 'extensions.enable', 'extensions.uninstall', 'extensions.create', 'extensions.setPolicy'].map((m) => [m, 'gestion des extensions du poste, aucun projet'])),
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
-  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend', 'connectors.mailConnect', 'connectors.mailDisconnect', 'connectors.mailSetFolder'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
 };
@@ -168,6 +189,9 @@ BY_SERVICE.portfolio = ['portfolio.setScore'];
 BY_SERVICE.portfolio.push('portfolio.convertRequest', 'portfolio.classifyProject', 'portfolio.recordArbitration');
 for (const m of ['portfolio.createRequest', 'portfolio.updateRequest', 'portfolio.setRequestScore', 'portfolio.decideRequest', 'portfolio.reopenRequest', 'portfolio.startQualification'])
   EXCEPTIONS[m] = 'demande reçue avant tout projet (ressource de l’espace), pas une ligne de projet';
+for (const m of ['portfolio.saveSelection', 'portfolio.archiveSelection']) EXCEPTIONS[m] = 'essai de choix selon le budget (ressource de l’Espace de travail), aucun projet écrit';
+for (const m of ['portfolio.saveReport', 'portfolio.archiveReport']) EXCEPTIONS[m] = 'rapport sur tous les projets (ressource de l’Espace de travail), aucun projet écrit';
+for (const m of ['portfolio.saveGoal', 'portfolio.measureGoal', 'portfolio.archiveGoal']) EXCEPTIONS[m] = 'objectif du portefeuille (ressource de l’Espace de travail), aucun projet écrit';
 for (const m of ['portfolio.saveProgram', 'portfolio.archiveProgram']) EXCEPTIONS[m] = 'programme du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
@@ -188,7 +212,7 @@ for (const m of ['providers.localModelDownload', 'providers.localModelImport', '
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).
 MODULE_DIR.docReview = 'src/backend/modules/docreviews';
-BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw'];
+BY_SERVICE.docReview = ['docReview.open', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw', 'docReview.renew'];
 
 /**
  * Méthodes d'écriture sans effet sur une ligne de projet transmise : jusqu'à D-313 (retrait du travail en équipe), elles étaient
@@ -227,6 +251,25 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'connectors.m365DepositPreview',
   'connectors.m365PlannerPreview',
   'connectors.m365Fetch',
+  // D-587 : vie des comptes de ce poste, relevé et aperçu sans écriture dans un projet, reprise hors de l'espace.
+  // D-586 et D-585 : mot de passe au coffre, liaison du poste détachée, connexion par la page de l'outil ; aucune ligne de projet.
+  'connectors.agendaSetSecret',
+  'connectors.agendaArchive',
+  'connectors.toolConnect',
+  'connectors.toolDisconnect',
+  'connectors.googleCreate',
+  'connectors.googleSetSecret',
+  'connectors.googleArchive',
+  'connectors.googleConnect',
+  'connectors.googleDisconnect',
+  'connectors.googleTest',
+  'connectors.googleAgenda',
+  'connectors.storageCreate',
+  'connectors.storageSetSecret',
+  'connectors.storageArchive',
+  'connectors.storageTest',
+  'connectors.storageDepositPreview',
+  'connectors.storageFetch',
   'providers.create',
   'providers.update',
   'providers.archive',
@@ -384,6 +427,14 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'myday.setMinutes',
   'myday.startTimer',
   'myday.clearTimer',
+  // D-603 : automatismes d'échéance ; un projet prêté non confirmé est laissé tel quel (`canWrite`).
+  'flow.runDue',
+  // Rappels posés par la personne (D-602) : personnels, rien n'est écrit dans le projet.
+  'reminder.create',
+  'reminder.restore',
+  'reminder.update',
+  'reminder.remove',
+  'reminder.markNotified',
   // D-536 : équipe, ordinateurs, profils, accès et passage d'échange : des lignes de l'équipe, jamais celles d'un projet. Ce qu'un échange
   // écrit dans un projet n'arrive pas par ces méthodes ; sa garde, et le sort d'un projet prêté, reviennent aux lots D-532 et D-535.
   'team.create',
