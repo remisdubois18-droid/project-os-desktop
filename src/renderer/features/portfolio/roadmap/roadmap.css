@@ -1,25 +1,33 @@
-@layer ecrans {
-/* Feuille de route du portefeuille (BAO-17) — classes préfixées « roadmap- » ; jetons de jetons.css seulement (thèmes clair et sombre). */
-.roadmap-scale, .roadmap-row { display: grid; grid-template-columns: minmax(160px, 15rem) minmax(0, 1fr); gap: 10px; align-items: center; }
-.roadmap-months { position: relative; height: 1.4rem; border-bottom: 1px solid var(--border); font-size: var(--size-small); color: var(--text-2); }
-.roadmap-months span { position: absolute; top: 0; white-space: nowrap; overflow: hidden; border-left: 1px solid var(--border); padding-left: 4px; }
-.roadmap-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.roadmap-row { padding: 6px 0; border-bottom: 1px solid var(--border); }
+@layer apparence {
+/* Feuille de route du portefeuille (BAO-17), dessinée comme la frise du tableau de bord (dashboard-frise.css) : le projet à gauche,
+   sa barre pleine à droite, un trait foncé pour aujourd'hui, son mot dans une pastille en tête. Classes préfixées « roadmap- ». */
+.roadmap-scale, .roadmap-row { display: grid; grid-template-columns: minmax(200px, 17rem) minmax(0, 1fr); column-gap: 16px; align-items: center; }
+/* Les mois sur une ligne, « Aujourd'hui » dessous, au-dessus de son trait : les deux ne se touchent jamais. */
+.roadmap-months { position: relative; height: calc(48rem / 14); font-size: var(--size-small); color: var(--muted); }
+.roadmap-month { position: absolute; top: 0; white-space: nowrap; overflow: hidden; border-left: 1px solid var(--border); padding-left: 6px; }
+.roadmap-now { position: absolute; bottom: 0; left: clamp(3.2rem, var(--roadmap-now), calc(100% - 3.2rem)); transform: translateX(-50%); padding: 1px 9px; border-radius: 999px; background: var(--action); color: var(--on-action); font-weight: var(--weight-medium); white-space: nowrap; }
+.roadmap-rows { gap: 0; }
+.roadmap-row { min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); }
+.roadmap-row:last-child { border-bottom: 1px solid var(--line); }
 .roadmap-head { min-width: 0; }
-.roadmap-dates { margin-top: 2px; }
-.roadmap-conflicts { display: inline-block; margin-top: 2px; }
-span.roadmap-conflicts { color: var(--danger-text); font-size: var(--size-small); font-weight: var(--weight-strong); }
-.roadmap-track { position: relative; height: 2rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; overflow: visible; }
-.roadmap-bar { position: absolute; top: 0.55rem; height: 0.9rem; min-width: 3px; background: var(--primary-soft); border: 1px solid var(--primary); border-radius: 4px; }
-.roadmap-none { position: absolute; left: 8px; top: 0.35rem; font-size: var(--size-small); font-style: italic; color: var(--muted); }
-.roadmap-mark { position: absolute; top: 0.2rem; transform: translateX(-50%); font-size: var(--size-body); line-height: 1; font-weight: var(--weight-strong); }
-.roadmap-milestone { color: var(--text); }
-.roadmap-step { color: var(--text-2); top: auto; bottom: 0.1rem; }
-.roadmap-late { color: var(--warning-text); }
-.roadmap-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--danger); }
+.roadmap-name { color: var(--text); font-weight: var(--weight-strong); }
+.roadmap-name:hover { color: var(--primary); }
+.roadmap-dates { margin-top: 1px; }
+.roadmap-conflicts { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--text-2); font-size: var(--size-small); }
+.roadmap-conflicts > .icon { margin: 0; color: var(--warning); }
+button.roadmap-conflicts:hover { color: var(--primary); }
+.roadmap-track { position: relative; align-self: stretch; min-height: 40px; cursor: pointer; }
+.roadmap-bar { position: absolute; top: 50%; height: 14px; min-width: 14px; margin-top: -7px; border-radius: 7px; background: var(--bar-planned); }
+.roadmap-none { position: absolute; left: 0; top: 50%; transform: translateY(-50%); font-size: var(--size-small); color: var(--muted); }
+/* Un jalon sur la barre, une fin d'étape dessous : deux formes, jamais la seule couleur. */
+.roadmap-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: var(--size-lead); line-height: 1; font-weight: var(--weight-strong); }
+.roadmap-milestone { color: var(--primary); }
+.roadmap-step { top: calc(50% + 14px); color: var(--text-2); font-size: var(--size-small); }
+.roadmap-late { color: var(--warning); }
+.roadmap-today { position: absolute; top: -6px; bottom: -7px; width: 0; border-left: 1.5px solid var(--text); }
 .roadmap-legend { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 0; }
 .roadmap-legend .roadmap-step, .roadmap-legend .roadmap-milestone { position: static; transform: none; }
-.roadmap-legend-bar { display: inline-block; width: 22px; height: 10px; background: var(--primary-soft); border: 1px solid var(--primary); border-radius: 3px; }
-.roadmap-legend-today { display: inline-block; width: 0; height: 12px; border-left: 2px dashed var(--danger); margin: 0 2px; }
+.roadmap-legend-bar { display: inline-block; width: 22px; height: 10px; border-radius: 5px; background: var(--bar-planned); }
 @media (max-width: 700px) { .roadmap-scale, .roadmap-row { grid-template-columns: minmax(0, 1fr); } .roadmap-scale .roadmap-head { display: none; } }
+@media (forced-colors: active) { .roadmap-bar, .roadmap-legend-bar { border: 1px solid CanvasText; } }
 }

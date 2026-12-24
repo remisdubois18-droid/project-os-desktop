@@ -21,6 +21,8 @@ export const TEAM_SERVER_CAUSES = {
   denied: 'Le serveur de l’équipe a refusé cet envoi.',
   locked: 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.',
   full: 'Le serveur de l’équipe n’a plus assez de place. Prévenez la personne qui le gère.',
+  relay: 'Le relais placé devant le serveur de l’équipe refuse les gros envois. Prévenez la personne qui le gère : il doit accepter 512 Mo.',
+  renamed: 'Le serveur de l’équipe ne se reconnaît pas à cette adresse : elle a sans doute changé. Demandez la nouvelle à la personne qui le gère.',
   broken: 'Le serveur de l’équipe a rencontré une erreur. Project OS réessaiera.',
 } as const;
 export type TeamServerCause = keyof typeof TEAM_SERVER_CAUSES;

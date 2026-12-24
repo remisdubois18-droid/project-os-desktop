@@ -10,6 +10,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { gesteVersion } from './helpers/documents';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
     const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
@@ -45,7 +46,7 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
     const destination = join(s.root, 'copie.dot');
     await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, destination);
-    await page.getByRole('button', { name: 'Exporter la version 1 dans un autre format', exact: true }).click();
+    await gesteVersion(page, 1, 'Exporter dans un autre format…');
     const dialog = page.getByRole('dialog', { name: 'Exporter la version 1' });
     await expect(dialog).toContainText('La conversion peut modifier la mise en page');
     await dialog.getByLabel('Format de destination').selectOption('dot');

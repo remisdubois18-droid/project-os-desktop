@@ -22,6 +22,7 @@ import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { gesteDocument, gesteVersion, menuVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -57,7 +58,7 @@ async function addDocument(page: Page, projectId: string, path: string, title: s
 }
 
 async function importVersion(page: Page, docView: ReturnType<Page['locator']>, path: string): Promise<void> {
-  await docView.getByRole('button', { name: 'Importer une version…' }).click();
+  await gesteDocument(docView, 'Importer une version…');
   const dialog = page.getByRole('dialog', { name: 'Importer une nouvelle version' });
   await dialog.getByLabel('Fichier').fill(path);
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
@@ -134,11 +135,12 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await expect(row1.getByTestId('version-original')).toHaveText(/^Fichier d’origine gardé : « cadrage\.doc » \(/);
   await expect(row1).toContainText('Converti depuis « cadrage.doc »');
   // Première version : pas de relevé (rien à comparer).
-  await expect(row1.getByTestId('version-changes-open')).toHaveCount(0);
+  await expect((await menuVersion(docView, 1)).getByTestId('document-export-original')).toBeVisible();
+  await expect(page.getByTestId('version-changes-open')).toHaveCount(0);
   const exported = join(s.root, 'sortie', 'cadrage original.doc');
   mkdirSync(join(s.root, 'sortie'), { recursive: true });
   await stubSaveDialog(app, exported);
-  await row1.getByTestId('document-export-original').click();
+  await (await menuVersion(docView, 1)).getByTestId('document-export-original').click();
   await expect(page.getByText(/Fichier d’origine « cadrage\.doc » de la version 1 exporté à l’identique/)).toBeVisible({ timeout: 30_000 });
   expect(sha(exported)).toBe(sha(doc1));
   await row1.scrollIntoViewIfNeeded();
@@ -148,7 +150,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await importVersion(page, docView, doc2);
   const row2 = docView.locator('tr[data-version="2"]');
   await expect(row2.getByTestId('version-original')).toContainText('cadrage.doc');
-  await row2.getByTestId('version-changes-open').click();
+  await gesteVersion(docView, 2, 'Ce qui a changé depuis la version 1');
   const modal = page.getByRole('dialog', { name: 'Version 2 : ce qui a changé depuis la version 1' });
   const table = modal.getByTestId('version-changes-table');
   await expect(table.locator('tr[data-category="headersFooters"]')).toHaveAttribute('data-status', 'modified');
@@ -168,7 +170,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   const pView = page.locator(`.documents-document[data-document-ref="${p.item.ref}"]`);
   await importVersion(page, pView, bomb);
   const before = await api<Detail>(page, 'documents.get', { documentId: p.item.id });
-  await pView.locator('tr[data-version="2"]').getByTestId('version-changes-open').click();
+  await gesteVersion(pView, 2, 'Ce qui a changé depuis la version 1');
   const bad = page.getByRole('dialog', { name: 'Version 2 : ce qui a changé depuis la version 1' });
   await expect(bad.getByTestId('version-changes-reason')).toContainText('Relevé impossible : version 2 : son contenu décompressé dépasse 64 Mio', { timeout: 5_000 });
   await expect(bad.getByTestId('version-changes-table')).toHaveCount(0);

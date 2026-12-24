@@ -19,6 +19,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { versionLue } from './helpers/magasin';
+import { exporterVersionLue, gesteVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -185,7 +186,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   expect(circuits.circuits[0]).toMatchObject({ version: 1, reviewers: [{ verdict: 'favorable' }] });
 
   // 6. Retrouver V1 : lecture en blocs, décision encore à compléter, aucune modification proposée sur une version ancienne.
-  await docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
+  await gesteVersion(docView, 1, 'Lire la version 1 dans Project OS');
   const read1 = page.getByTestId('native-editor');
   await expect(read1).toHaveAttribute('data-native-version', '1');
   await expect(read1.getByTestId('native-read')).toContainText('Décision : (à compléter)');
@@ -198,12 +199,12 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await expect(last).toHaveAttribute('data-native-version', '3');
   const docxPath = join(s.root, 'PV recette paie v3.docx');
   await stubSaveDialog(app, docxPath);
-  await last.locator('[data-native-export="docx"]').click();
+  await exporterVersionLue(last, 'docx');
   await expect(page.getByText(/Version 3 exportée en DOCX par Project OS, sans programme tiers/)).toBeVisible();
   expect(sha(docxPath)).toBe(detail.versions[2]!.sha256);
   const pdfPath = join(s.root, 'PV recette paie v3.pdf');
   await stubSaveDialog(app, pdfPath);
-  await last.locator('[data-native-export="pdf"]').click();
+  await exporterVersionLue(last, 'pdf');
   await expect(page.getByText(/Version 3 exportée en PDF par Project OS, sans programme tiers/)).toBeVisible({ timeout: 60_000 });
   expect(existsSync(pdfPath)).toBe(true);
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');

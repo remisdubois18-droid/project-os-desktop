@@ -35,7 +35,7 @@ function summary(over: Partial<ProjectSummary> & { id: string; name: string }): 
 const alpha = summary({ id: 'p1', name: 'Alpha — déménagement', code: 'ALP' });
 const beta = summary({ id: 'p2', name: 'Bêta', status: 'closed' });
 const blocks = (over: Partial<Parameters<typeof ProjectMarksBlocks>[0]> = {}) =>
-  html(createElement(ProjectMarksBlocks, { favorites: [], recent: [], lateOf: () => 0, canSave: true, onOpen: noop, onRemoveFavorite: noop, onClearRecent: noop, ...over }));
+  html(createElement(ProjectMarksBlocks, { favorites: [], recent: [], blockedOf: () => 0, lateOf: () => 0, canSave: true, onOpen: noop, onRemoveFavorite: noop, onClearRecent: noop, ...over }));
 
 describe('étoile', () => {
   it('nom accessible entier avec le nom du projet, aria-pressed, texte en toutes lettres', () => {
@@ -96,6 +96,15 @@ describe('blocs « Favoris » et « Récents »', () => {
     expect(without).not.toContain('en retard');
     const withLate = blocks({ favorites: [alpha], lateOf: () => 2 });
     expect(withLate).toContain('2 éléments en retard');
+    expect(withLate).not.toContain('bloqué');
+  });
+
+  it('un blocage se lit avant un retard, avec son signe et ses mots', () => {
+    const out = blocks({ favorites: [alpha], blockedOf: () => 1, lateOf: () => 2 });
+    expect(out).toContain('data-blocked="true"');
+    expect(out).toContain('1 élément bloqué');
+    expect(out.indexOf('1 élément bloqué')).toBeLessThan(out.indexOf('2 éléments en retard'));
+    expect(out.indexOf('2 éléments en retard')).toBeLessThan(out.indexOf('2 en cours ou à faire'));
   });
 
   it('étoiles inactives (compte sans clé) : désactivées, « Vider » aussi', () => {

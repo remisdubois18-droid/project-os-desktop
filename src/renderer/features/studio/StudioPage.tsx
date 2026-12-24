@@ -502,7 +502,7 @@ export function StudioPage() {
                 versions.map((m, i) => {
                   const label = `« ${m.name} » v${m.version}`;
                   return (
-                    <tr key={`${m.key}@${m.version}`} data-method={`${m.key}@${m.version}`} className={i > 0 ? 'studio-older' : ''}>
+                    <tr key={`${m.key}@${m.version}`} data-method={`${m.key}@${m.version}`}>
                       <td>
                         {i === 0 ? (
                           <strong title={`Nom court : ${m.key}`}>{m.name}</strong>

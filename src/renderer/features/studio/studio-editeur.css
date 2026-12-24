@@ -62,4 +62,51 @@
 @layer apparence {
 .studio-editor > .page-header { margin: -28px -36px 14px; }
 .studio-field.open { border-color: var(--primary); padding-bottom: 12px; }
+
+/* La barre et les onglets tiennent chacun sur une ligne dès 1280 px ; plus étroit, ils passent à la ligne, jamais hors de la fenêtre. */
+.studio-editor > .page-header .create-group { align-items: center; }
+.studio-editor > .page-header .create-group > .btn:first-child { margin-left: -14px; }
+@media (max-width: 1400px) {
+  .studio-editor > .page-header .create-group > .btn { padding-inline: 9px; }
+  .studio-editor > .page-header .create-group > .btn:first-child { margin-left: -9px; }
+  .studio-editor > .page-header .create-group:has([data-bar-review]) .studio-bar-word { display: none; }
+}
+.studio-editor .tab-groups { gap: 0; }
+@media (max-width: 1400px) {
+  .studio-editor .tab-groups .tab { padding: 8px 5px; }
+}
+
+/* Une fiche ne dépasse jamais sa colonne ; un bouton a la largeur de son texte. */
+.studio-editor .studio-panel { grid-template-columns: minmax(0, 1fr); }
+.studio-editor :is(.studio-side, .studio-side-add) > .btn { justify-self: start; }
+.studio-editor .studio-side > .btn-danger { margin-top: -4px; }
+
+/* Statuts : cinq colonnes dans la largeur de la fiche. */
+.studio-table :is(th, td) { padding: 6px; vertical-align: middle; }
+.studio-table :is(th, td):first-child { padding-left: 0; }
+.studio-table :is(input:not([type='checkbox']), select) { width: 100%; min-width: 110px; }
+.studio-table-gestures { width: 1%; }
+@media (min-width: 821px) {
+  .studio-table-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* Monter, descendre, retirer : discrets sur chaque ligne ; la couleur vient au survol et au clavier. */
+.studio-editor :is(.tab-panel, .studio-frise-actions) :is(.btn-ghost, .btn-danger):not(:disabled) { color: var(--text-2); font-weight: var(--weight-normal); }
+.studio-editor :is(.tab-panel, .studio-frise-actions) .btn-ghost:is(:hover, :focus-visible):not(:disabled) { background: var(--surface-2); color: var(--text); }
+.studio-editor :is(.tab-panel, .studio-frise-actions) .btn-danger:is(:hover, :focus-visible):not(:disabled) { color: var(--danger); }
+
+/* Le titre d'une fiche et ses gestes sur la même ligne. */
+.studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > legend:not(.sr-only):has(+ .studio-card-actions) { float: left; max-width: 60%; line-height: 34px; }
+.studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > .studio-card-actions { min-height: 34px; }
+.studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > .studio-card-actions + * { clear: both; }
+.studio-editor :is(.studio-split, .studio-detail) > .studio-card { padding: 0; }
+.studio-editor .studio-card > * + .studio-subtitle, .studio-editor .studio-card > .studio-label[role='group'] { margin-top: 18px; }
+.studio-editor .checkbox > input { flex: none; }
+
+/* Des champs côte à côte commencent à la même hauteur, qu'un texte d'aide les suive ou non. */
+.studio-editor .studio-grid { align-items: start; }
+.studio-editor .studio-grid > .studio-check { align-self: end; }
+
+/* Ajouts prêts à l'emploi : une ligne à déplier, pas un cadre en tirets. */
+.packs-insert { padding: 10px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
 }

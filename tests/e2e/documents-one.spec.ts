@@ -10,6 +10,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
+import { gesteVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(async ([method, params]) => {
@@ -60,7 +61,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
     const document = page.locator('.documents-document[data-document-ref="N-1"]');
     await expect(document).toContainText('Original entier conservé');
-    await document.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
+    await gesteVersion(document, 1, 'Aperçu du texte');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Page 1', exact: true })).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Page 2', exact: true })).toBeVisible();

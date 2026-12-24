@@ -286,6 +286,8 @@ export class PeopleService implements PeopleFollow {
         this.times().personMerged(before.id, card.id);
       }
       this.storeMe(card.id);
+      // L'écran relit la liste des personnes : sans cet avis, « Moi » y resterait l'ancien nom jusqu'au redémarrage.
+      this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
     });
     if (absorbs) this.s.tx(() => this.replaceEverywhere(before.name, card.name, (id) => team.names(id) && this.isFree(id)));
   }
