@@ -11,7 +11,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { BoardArchiveState, BoardArchivedCardRecord, BoardArchivedColumnRecord } from '../../../core/contracts/api/boards';
-import type { Project } from '../../../core/contracts/entities';
+import type { Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { boardMode, cutColumnName, type FreeColumn } from '../../../core/domain/board';
 import {
@@ -20,6 +20,7 @@ import {
   cardRestoredSummary,
   columnArchivedSummary,
   columnRestoredSummary,
+  hiddenIds,
   COLUMN_ARCHIVED_MESSAGE,
   COLUMN_UNKNOWN_MESSAGE,
   INTAKE_TOO_MANY_MESSAGE,
@@ -34,8 +35,10 @@ import {
 } from '../../../core/domain/board-archive';
 import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
-import { effectivePlacement, needsIntake } from '../../../core/domain/board-status';
-import { statusLayout } from './status-choice';
+import { effectivePlacement, followsStatusOf, needsIntake, stateOfColumn } from '../../../core/domain/board-status';
+import { ownBoardOf } from '../../../core/domain/project-boards';
+import { startColumnId } from './migrations';
+import { readStatusChoice, statusLayout } from './status-choice';
 
 interface CardRow {
   id: string;
@@ -113,9 +116,9 @@ export class BoardArchiveService {
   }
 
   /**
-   * Colonnes archivées (jointes à `board_columns` : une ligne forgée n'est jamais rendue) avec les cartes qui y sont rangées. Une carte
-   * supprimée ou archivée une à une n'est pas comptée ; une carte sans rangement n'est jamais dans une colonne archivée (la colonne des
-   * cartes nouvelles ne s'archive pas). Avec `view` : ce tableau ; sans : tous les tableaux Kanban du projet.
+   * Colonnes archivées (jointes à `board_columns` : une ligne forgée n'est jamais rendue) avec les cartes masquées avec elles, par la règle
+   * du tableau (`columnByCard`). Une carte supprimée ou archivée une à une n'est pas comptée. Avec `view` : ce tableau ; sans : les
+   * tableaux de la méthode. Une colonne archivée d'un tableau ajouté au projet ne masque ses cartes que dans ce tableau (D-606).
    */
   private archivedColumns(project: Project, view: ViewDef | null, def: MethodDefinition): BoardArchivedColumnRecord[] {
     const rows = this.s.db.all<{ column_id: string; view_key: string; archived_at: string; archived_by: string }>(
@@ -124,23 +127,22 @@ export class BoardArchiveService {
        WHERE a.project_id = ?${view ? ' AND a.view_key = ?' : ''} ORDER BY a.archived_at, a.column_id`,
       ...(view ? [project.id, view.key] : [project.id]),
     );
-    const out: BoardArchivedColumnRecord[] = [];
-    for (const r of rows) {
-      const v = def.views.find((x) => x.kind === 'kanban' && x.key === r.view_key);
-      if (!v) continue;
-      const holds = this.s.projects.boardHolds(project.id, v);
-      const cardIds = this.s.db
-        .all<{ item_id: string; type_key: string }>(
-          `SELECT p.item_id, i.type_key FROM board_placements p JOIN items i ON i.id = p.item_id
-           WHERE p.project_id = ? AND p.view_key = ? AND p.column_id = ? AND i.project_id = ? AND i.deleted_at IS NULL
-             AND NOT EXISTS (SELECT 1 FROM board_archived_cards a WHERE a.item_id = p.item_id) ORDER BY p.item_id`,
-          project.id, r.view_key, r.column_id, project.id,
-        )
-        .filter((c) => holds({ id: c.item_id, typeKey: c.type_key }))
-        .map((c) => c.item_id);
-      out.push({ columnId: r.column_id, archivedAt: r.archived_at, archivedBy: r.archived_by, cardIds });
+    const views = view ? [view] : def.views.filter((v) => v.kind === 'kanban' && ownBoardOf(v) === null);
+    const cardsOf = new Map<string, string[]>();
+    for (const v of views) {
+      if (!rows.some((r) => r.view_key === v.key)) continue;
+      for (const [itemId, columnId] of this.columnByCard({ project, def, view: v })) if (columnId !== null) (cardsOf.get(columnId) ?? cardsOf.set(columnId, []).get(columnId)!).push(itemId);
     }
-    return out;
+    return rows
+      .filter((r) => views.some((v) => v.key === r.view_key))
+      .map((r) => ({ columnId: r.column_id, archivedAt: r.archived_at, archivedBy: r.archived_by, cardIds: cardsOf.get(r.column_id) ?? [] }));
+  }
+
+  /** Cartes que les vues du projet, la recherche et les rappels masquent : archivées une à une, ou masquées avec leur colonne. */
+  hiddenCards(projectId: string): ReadonlySet<string> {
+    const project = this.s.projects.get(projectId);
+    const state = this.state(project, null, this.s.projects.boardMethodOf(project));
+    return hiddenIds(state.cards, state.columns);
   }
 
   getArchive(projectId: string, viewKey?: string): BoardArchiveState {
@@ -232,33 +234,37 @@ export class BoardArchiveService {
   }
 
   /**
-   * Cartes que le tableau affiche dans la colonne `columnId` : types de la vue, non supprimées, non archivées une à une, rangées dans
-   * cette colonne ou — sans rangement, ou rangées dans une colonne disparue — dans la colonne des cartes nouvelles.
+   * Colonne de chaque carte du tableau, archivée ou non (`null` : aucune colonne) : types de la vue, non supprimées, non archivées une à
+   * une ; sans rangement, ou rangées dans une colonne disparue, dans la colonne des cartes nouvelles. Triées par identifiant.
    */
-  private shownCards(b: Board, columnId: string): string[] {
+  private columnByCard(b: Board): Map<string, string | null> {
     const columns = this.columnRows(b);
     const ids = new Set(columns.map((c) => c.id));
     const archived = this.archivedColumnIds(b);
     const intake = intakeColumnId(columns, archived, this.chosenIntake(b.project.id, b.view.key));
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
-    // l3-6 (D-293) : en mode « Oui », la colonne affichée suit la règle unique du noyau (la même que l'écran) ; sinon le rangement brut.
+    // l3-6 (D-293) : en mode « Oui », la colonne suit la règle unique du noyau (la même que l'écran) ; sinon le rangement brut.
     const layout = statusLayout(this.s, b.project, b.view, b.def);
     const holds = this.s.projects.boardHolds(b.project.id, b.view);
-    const out: string[] = [];
-    for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
+    const out = new Map<string, string | null>();
+    for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id', b.project.id)) {
       if (!holds({ id: i.id, typeKey: i.type_key }) || gone.has(i.id)) continue;
       const at = effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state });
-      if ((at !== undefined && ids.has(at) ? at : intake) === columnId) out.push(i.id);
+      out.set(i.id, at !== undefined && ids.has(at) ? at : intake);
     }
-    return out.sort();
+    return out;
+  }
+
+  private shownCards(b: Board, columnId: string): string[] {
+    return [...this.columnByCard(b)].flatMap(([itemId, at]) => (at === columnId ? [itemId] : []));
   }
 
   /** Cartes du tableau sans rangement, ou rangées dans une colonne disparue : celles que la colonne des cartes nouvelles reçoit sans écriture. */
   private unplacedCards(b: Board): string[] {
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
-    // l3-6 (D-293) : en mode « Oui », une carte qui a une colonne-statut visible n'est pas « sans colonne » (`needsIntake`, règle du noyau).
+    // l3-6 (D-293) : en mode « Oui », une carte qui a une colonne visible pour son statut n'est pas « sans colonne » (`needsIntake`, règle du noyau).
     const layout = statusLayout(this.s, b.project, b.view, b.def);
     const holds = this.s.projects.boardHolds(b.project.id, b.view);
     const out: string[] = [];
@@ -333,10 +339,37 @@ export class BoardArchiveService {
       if (archived.has(p.id)) return this.state(b.project, b.view, b.def);
       const problem = validateArchiveColumn(columns, archived, this.chosenIntake(b.project.id, b.view.key), p.id);
       if (problem) throw new PosError('VALIDATION', problem);
+      // Colonne d'un statut : les cartes qu'elle montre y sont rangées pour partir avec elle ; une carte qui y était rangée mais paraît ailleurs
+      // en sort. Celles qui prendront ce statut resteront visibles.
+      const layout = statusLayout(this.s, b.project, b.view, b.def);
+      if (layout.follows && stateOfColumn(layout, p.id) !== null) {
+        const now = this.s.now();
+        for (const [itemId, at] of this.columnByCard(b)) {
+          if (at === p.id) this.upsertPlacement(b.project.id, b.view.key, itemId, p.id, now, this.s.actor.name);
+          else this.s.db.run('DELETE FROM board_placements WHERE item_id = ? AND view_key = ? AND column_id = ?', itemId, b.view.key, p.id);
+        }
+      }
       this.s.db.run('INSERT INTO board_archived_columns (column_id, project_id, view_key, archived_at, archived_by) VALUES (?, ?, ?, ?, ?)', p.id, b.project.id, b.view.key, this.s.now(), this.s.actor.name);
       this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.columnArchived', data: { summary: columnArchivedSummary(cutColumnName(column.label)) } });
       return this.state(b.project, b.view, b.def);
     });
+  }
+
+  /**
+   * Une carte qui change de statut quitte la colonne archivée d'un statut où elle était rangée : si elle retrouve ce statut plus tard, elle
+   * reste visible (une carte bloquée ne disparaît jamais). Dans la transaction du changement ; le choix « Non » garde le rangement.
+   */
+  leaveArchivedStatus(item: Pick<Item, 'id' | 'projectId'>, states: readonly (string | null)[]): void {
+    const filed = this.s.db
+      .all<{ view_key: string; column_id: string }>(
+        'SELECT p.view_key, p.column_id FROM board_placements p JOIN board_archived_columns a ON a.column_id = p.column_id WHERE p.item_id = ? ORDER BY p.view_key',
+        item.id,
+      )
+      // Colonne d'un statut, y compris sur un tableau retiré du projet : il peut y être remis.
+      .filter((f) => states.some((state) => state !== null && startColumnId(item.projectId, f.view_key, state) === f.column_id));
+    if (filed.length === 0 || !followsStatusOf(readStatusChoice(this.s, item.projectId))) return;
+    for (const f of filed) this.s.db.run('DELETE FROM board_placements WHERE item_id = ? AND view_key = ?', item.id, f.view_key);
+    this.s.notify({ entityKind: 'board', entityId: item.projectId, projectId: item.projectId, action: 'board.cardPlaced' });
   }
 
   restoreColumn(p: { projectId: string; viewKey: string; id: string }): BoardArchiveState {

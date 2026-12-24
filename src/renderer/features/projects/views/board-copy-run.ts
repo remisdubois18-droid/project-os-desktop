@@ -19,6 +19,7 @@ import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { FieldValues, Item, Project } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import type { BoardCopyPlan, SourceInput } from '../../../../core/domain/board-copy';
+import { effectivePlacements, layoutFromBoard } from '../../../../core/domain/board-status';
 import type { CopyList } from '../../../../core/domain/card-copy';
 
 export type BoardCopyCall = (method: string, params: unknown) => Promise<unknown>;
@@ -227,6 +228,8 @@ export async function readBoardSource(call: BoardCopyCall, input: { projectId: s
   const { projectId, viewKey } = input;
   const board = (await call('board.get', { projectId, viewKey })) as BoardState;
   const archive = (await call('board.getArchive', { projectId, viewKey })) as BoardArchiveState;
+  const archivedColumnIds = new Set(archive.columns.map((c) => c.columnId));
+  const layout = layoutFromBoard(board, archivedColumnIds);
   const labels = (await call('label.get', { projectId })) as LabelState;
   const templates = (await call('board.getTemplates', { projectId })) as BoardTemplatesState;
   const items = input.withCards ? ((await call('items.list', { projectId })) as Item[]) : [];
@@ -245,9 +248,10 @@ export async function readBoardSource(call: BoardCopyCall, input: { projectId: s
     items: items.map((i) => ({ id: i.id, typeKey: i.typeKey, title: i.title, fields: i.fields, rank: i.rank, ref: i.ref, deletedAt: i.deletedAt })),
     types: input.types,
     columns: board.columns,
-    placements: board.placements,
+    // Là où la personne voit chaque carte : le rangement brut d'une carte à statut peut dater.
+    placements: layout?.follows ? effectivePlacements(items, board.placements, layout) : board.placements,
     limits: (board.limits ?? []).map((l) => ({ columnKey: l.columnKey, limit: l.limit })),
-    archivedColumnIds: new Set(archive.columns.map((c) => c.columnId)),
+    archivedColumnIds,
     archivedCardIds: new Set(archive.cards.map((c) => c.itemId)),
     intakeId: archive.intakeColumnId,
     labels: labels.labels,

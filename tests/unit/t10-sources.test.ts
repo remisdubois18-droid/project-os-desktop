@@ -26,8 +26,6 @@ describe('t10 — sources lues', () => {
     expect(db.all(SQL.projects)).toEqual([]);
     expect(db.all(SQL.itemsPage, 'x', '', 10)).toEqual([]);
     expect(db.all(SQL.meetingTypes, 'x')).toEqual([]);
-    expect(db.all(SQL.archivedCards, 'x')).toEqual([]);
-    expect(db.all(SQL.archivedColumnCards, 'x')).toEqual([]);
   });
   it('aucune source n’est une table du module `search` (il n’en a pas) et chaque propriétaire est nommé', () => {
     for (const s of SEARCH_SOURCES) {

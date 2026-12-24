@@ -5,6 +5,7 @@ import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
 import { dropIntent } from '../../../../core/domain/board-status';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import { call, toApiError, withBatch } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { FOLD_SKIPPED } from './kanban-fold-messages';
 import { announceEdge, announcePosition } from './kanban-messages';
@@ -29,6 +30,8 @@ export interface CardMove {
   plan: { rank: string | null; position: number; total: number };
   /** Nom de l'endroit d'arrivée, pour l'annonce et le message. */
   label: string;
+  /** Nom de l'endroit de départ, quand ce n'est pas celui de la colonne (tableau regroupé). */
+  fromLabel?: string;
   /** Phrase ajoutée à l'annonce. */
   note?: string | null;
   also?: SideWrite | undefined;
@@ -71,13 +74,14 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
   const rawPlacement = (itemId: string): string | null => board.board?.placements.find((p) => p.itemId === itemId)?.columnId ?? null;
 
   /** Retient le geste validé ; rend de quoi porter « Annuler » sur son annonce. */
-  const keep = ({ item, column, plan, also }: CardMove, state: string | null = null) => {
+  const keep = ({ item, column, plan, also, fromLabel }: CardMove, state: string | null = null) => {
     const from = columns.find((c) => c.cards.some((x) => x.id === item.id));
     const run = undo.remember({
       viewKey: view.key,
       item,
       rawColumn: rawPlacement(item.id),
       fromColumn: from && !from.provisional ? { key: from.key, label: from.label } : null,
+      fromLabel,
       toColumn: column && column.key !== from?.key ? column.key : null,
       rank: plan.rank,
       state,
@@ -109,8 +113,8 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       setLive(announce);
       return true;
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
       return false;
     }
   };
@@ -141,8 +145,8 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       if (byKeyboard.current) claimFocus(item.id);
       return true;
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
       return false;
     }
   };
