@@ -70,6 +70,11 @@ describe('regroupements', () => {
       expect(groups.map((g) => [g.label, g.items.map((i) => i.ref).join(' ')])).toEqual([['Alix', 'A-2'], ['Zoé', 'A-1 A-2']]);
       for (const g of groups) expect([presetFields(one as ObjectTypeDef, g.preset!), presetFields(several as ObjectTypeDef, g.preset!)]).toEqual([{ equipe: g.label }, { equipe: [g.label] }]);
     }
+    // Un choix se lit par son libellé ; un texte qui porte la même clé ne fait jamais un groupe.
+    const note = type('note', { type: 'longtext' });
+    const every = { ...def, objectTypes: [several, choice, note] } as MethodDefinition;
+    const mixedItems = [items[1]!, item(3, { typeKey: 'choix', fields: { equipe: 'haute' } }), item(4, { typeKey: 'note', fields: { equipe: 'Un texte' } })];
+    expect(groupList({ def: every, view: { ...view, typeKeys: ['autre', 'choix', 'note'] }, items: mixedItems, by: 'field:equipe', today: TODAY, weekEnd: TODAY })!.map((g) => [g.label, g.items.map((i) => i.ref).join(' ')])).toEqual([['Alix', 'A-2'], ['Haute', 'A-3'], ['Zoé', 'A-2'], ['Sans équipe', 'A-4']]);
     const all = [one, several, choice] as ObjectTypeDef[];
     const given = (t: object, value: string) => presetFields(t as ObjectTypeDef, { fields: { equipe: value } }, all, { equipe: ['Marie'] });
     expect([given(several, 'Alix'), given(several, 'haute'), given(one, 'haute'), given(choice, 'Alix'), given(choice, 'haute')]).toEqual([{ equipe: ['Marie', 'Alix'] }, {}, {}, {}, { equipe: 'haute' }]);
