@@ -63,7 +63,7 @@ export interface ContextInput {
    */
   calendarOf?: ((assignee: string | null) => WorkCalendar) | null;
   author?: string | null;
-  cockpit: Pick<Cockpit, 'progress' | 'overdue' | 'blocked' | 'nextAction' | 'pendingDecisions' | 'nextMeeting'>;
+  cockpit: Pick<Cockpit, 'progress' | 'overdue' | 'blocked' | 'nextAction' | 'pendingDecisions' | 'nextMeeting'> & Partial<Pick<Cockpit, 'nextActionOnTime'>>;
   /** Responsable choisi pour une relance. */
   assignee?: string | null;
   /** Risques ouverts ; `null` ou absent : module non configuré (variable absente). */
@@ -175,7 +175,7 @@ export function buildCommunicationContext(input: ContextInput): CommunicationCon
     blocages: { kind: 'list', items: list(cockpit.blocked, 'dated'), empty: 'Aucun élément bloqué.' },
     decisions_attendues: { kind: 'list', items: list(cockpit.pendingDecisions, 'dated'), empty: 'Aucune décision en attente.' },
     prochaine_reunion: { kind: 'text', value: singleLine(cockpit.nextMeeting) },
-    prochaine_action: { kind: 'text', value: singleLine(cockpit.nextAction) },
+    prochaine_action: { kind: 'text', value: singleLine(cockpit.nextActionOnTime ?? cockpit.nextAction) },
     responsable: { kind: 'text', value: assignee },
     retards_responsable: {
       kind: 'list',

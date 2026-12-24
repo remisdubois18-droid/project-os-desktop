@@ -365,7 +365,7 @@ function MilestoneReserves({
           <li key={d.id}>
             <blockquote className="quality-quote">{d.reserves}</blockquote>
             <span className="small muted">
-              {d.decidedBy}, {d.decidedAt.slice(0, 10)}
+              {d.decidedBy}, {formatDateFr(d.decidedAt.slice(0, 10))}
             </span>
             {follow?.(d)}
           </li>

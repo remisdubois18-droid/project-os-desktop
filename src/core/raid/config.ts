@@ -169,10 +169,10 @@ export function crossCheckRaidConfig(config: RaidConfig, def: MethodDefinition):
     if (cfg.lastReviewField && cfg.lastReviewField === cfg.nextReviewField) {
       issues.push({ path: `${p}.lastReviewField`, message: 'La dernière revue et la prochaine revue doivent être deux champs distincts.' });
     }
-    const rp = checkField(type, cfg.residualProbabilityField, ['enum'], `${p}.residualProbabilityField`, 'Probabilité résiduelle', issues);
-    const ri = checkField(type, cfg.residualImpactField, ['enum'], `${p}.residualImpactField`, 'Impact résiduel', issues);
+    const rp = checkField(type, cfg.residualProbabilityField, ['enum'], `${p}.residualProbabilityField`, 'Probabilité après traitement', issues);
+    const ri = checkField(type, cfg.residualImpactField, ['enum'], `${p}.residualImpactField`, 'Impact après traitement', issues);
     if (!!cfg.residualProbabilityField !== !!cfg.residualImpactField) {
-      issues.push({ path: `${p}.${cfg.residualProbabilityField ? 'residualImpactField' : 'residualProbabilityField'}`, message: 'La probabilité et l’impact résiduels se règlent ensemble.' });
+      issues.push({ path: `${p}.${cfg.residualProbabilityField ? 'residualImpactField' : 'residualProbabilityField'}`, message: 'La probabilité et l’impact après traitement se règlent ensemble.' });
     }
     if (riskCfg) {
       for (const [res, raw, path, role] of [

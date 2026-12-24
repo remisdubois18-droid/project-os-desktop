@@ -7,6 +7,7 @@ import type { BudgetConfig, BudgetLine, BudgetMeasure, BudgetTransfer, BudgetTra
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { findType, stateCategory } from '../domain/method-model';
+import { resolveFinanceConfig } from './config';
 import { roundAmount } from './format';
 
 const numberIn = (fields: FieldValues, key: string | undefined): number | null => {
@@ -90,3 +91,6 @@ export function computeTransfers(def: MethodDefinition, config: BudgetConfig, it
 export const invalidTransferText = (t: BudgetTransfer): string => `${t.ref} « ${t.title} » : virement validé mais non compté, ${t.issue}.`;
 export const negativePlannedText = (l: { ref: string; title: string }, initial: number | null, money: (n: number) => string): string =>
   `${l.ref} « ${l.title} » : les virements retirent plus que le montant prévu (${money(initial ?? 0)}).`;
+
+/** Type d'élément qui porte les virements du budget, ou `null` : une écriture, ni du périmètre ni un travail qui finit. */
+export const transferTypeKey = (def: MethodDefinition): string | null => resolveFinanceConfig(def).config?.budget?.transfers?.typeKey ?? null;

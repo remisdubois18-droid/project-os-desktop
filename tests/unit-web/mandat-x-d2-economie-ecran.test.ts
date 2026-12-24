@@ -128,7 +128,7 @@ describe('rangée d’une économie approuvée', () => {
     savingLinks = [link('l1', 'c1', 'b1', 'changes.released')];
     const html = render();
     expect(entry(html, 'C1')).not.toContain('Aperçu du report au budget de C1');
-    expect(entry(html, 'C1')).toContain('Un effet d’économie est déjà posé pour cette demande (économie libérée : B1) : le report au budget est refusé tant que cette trace existe.');
+    expect(entry(html, 'C1')).toContain('Un effet d’économie est déjà posé pour cette demande (économie libérée : B1) : annulez-le pour reporter la demande au budget.');
     // Sans trace d'économie : le report reste offert.
     savingLinks = [];
     expect(entry(render(), 'C1')).toContain('Aperçu du report au budget de C1');
@@ -150,11 +150,11 @@ describe('rangée d’une économie approuvée', () => {
     savingLinks = [link('l1', 'c3', 'b1', 'changes.released')];
     let html = render();
     expect(entry(html, 'C3')).not.toContain(BUTTON);
-    expect(entry(html, 'C3')).toContain('Effet déjà posé (économie libérée : B1) : un second effet est refusé tant que cette trace existe.');
+    expect(entry(html, 'C3')).toContain('Effet déjà posé (économie libérée : B1) : annulez-le pour en choisir un autre.');
     savingLinks = [link('l1', 'c3', 'b1', 'changes.reallocated'), link('l2', 'c3', 'b2', 'changes.reallocated_to')];
     html = render();
     expect(entry(html, 'C3')).not.toContain(BUTTON);
-    expect(entry(html, 'C3')).toContain('Effet déjà posé (économie réaffectée : de B1 vers B2) : un second effet est refusé tant que cette trace existe.');
+    expect(entry(html, 'C3')).toContain('Effet déjà posé (économie réaffectée : de B1 vers B2) : annulez-le pour en choisir un autre.');
     // Une trace vers un élément non lu compte (prudence).
     savingLinks = [link('l1', 'c3', 'zz', 'changes.released')];
     expect(entry(render(), 'C3')).toContain('Effet déjà posé (économie libérée : ligne introuvable)');

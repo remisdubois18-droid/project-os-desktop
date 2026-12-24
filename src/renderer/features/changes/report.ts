@@ -16,6 +16,7 @@
  * la même demande avant synchronisation).
  */
 import { compareOptions, planChangeReport, type OptionApprover, type OptionsComparison, type ReportInput, type ReportPlan, type ReportStep } from '../../../core/changes/report-plan';
+import { resolveChangesConfig } from '../../../core/changes/config';
 import type { ChangeRow, ImpactValue } from '../../../core/changes/impacts';
 import type { FieldValue, Item, Link } from '../../../core/contracts/entities';
 import { findWorkflow } from '../../../core/domain/method-model';
@@ -71,11 +72,14 @@ export function loadApproverLinks(projectId: string): Promise<Link[]> {
 }
 
 /**
- * Rôle qui approuve une demande : la lettre « A » de la matrice RACI (`computeRaciMatrix`, règle existante, jamais recopiée) — les parties
+ * Qui approuve une demande : la personne de « Qui décide », comme le suivi ; sinon la lettre « A » de la matrice RACI (`computeRaciMatrix`, règle existante, jamais recopiée) — les parties
  * prenantes qui portent « A » sur la demande ; `not_covered` si la méthode n'a pas de matrice ou si elle ne couvre pas ce type de demande ;
  * `none` sans « A ».
  */
-export function approverOf(def: MethodDefinition, items: readonly Item[], links: readonly Link[], change: Pick<Item, 'id' | 'typeKey'>): OptionApprover {
+export function approverOf(def: MethodDefinition, items: readonly Item[], links: readonly Link[], change: Pick<Item, 'id' | 'typeKey'> & Partial<Pick<Item, 'fields'>>): OptionApprover {
+  const field = resolveChangesConfig(def).config?.types.find((t) => t.typeKey === change.typeKey)?.deciderField;
+  const decider = field ? change.fields?.[field] : undefined;
+  if (typeof decider === 'string' && decider.trim()) return { kind: 'decider', name: decider.trim() };
   const config = resolveStakeholdersConfig(def).config;
   if (!config?.raci || !config.raci.activityTypes.includes(change.typeKey)) return { kind: 'not_covered' };
   const matrix = computeRaciMatrix(def, config, items, links, { scope: 'all' });
