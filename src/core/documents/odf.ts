@@ -412,16 +412,46 @@ const RANGE_IDS = ['text:name', 'text:change-id', 'text:id', 'office:name'];
 const ROW_HOLDERS = new Set(['table:table', 'table:table-rows', 'table:table-header-rows', 'table:table-row-group']);
 const ODF_LAST_PARAGRAPH = new Set(['table:table-cell', 'draw:text-box', 'text:note-body', 'office:text']);
 
+/** Styles de paragraphe de la partie qui changent de page maîtresse, et ceux qui portent un saut de page. */
+function pageStyles(doc: XmlDocument): { masters: ReadonlySet<string>; breaks: ReadonlySet<string> } {
+  const masters = new Set<string>();
+  const breaks = new Set<string>();
+  const root = rootElement(doc);
+  for (const group of [...elements(root, 'office:automatic-styles'), ...elements(root, 'office:styles')]) {
+    for (const s of elements(group, 'style:style')) {
+      const name = attr(s, 'style:name');
+      if (!name || attr(s, 'style:family') !== 'paragraph') continue;
+      if (attr(s, 'style:master-page-name')) masters.add(name);
+      else if (elements(s, 'style:paragraph-properties').some((x) => ['fo:break-before', 'fo:break-after'].some((a) => !['', 'auto'].includes(attr(x, a) ?? '')))) breaks.add(name);
+    }
+  }
+  return { masters, breaks };
+}
+
 /** Parties sous condition d'un texte ODF (D-599) ; classeurs et présentations n'en ont pas. */
+function odfSections(doc: XmlDocument): SectionEngine {
+  const { masters, breaks } = pageStyles(doc);
+  const styled = (p: XmlElement, names: ReadonlySet<string>) => names.has(attr(p, 'text:style-name') ?? '');
+  return {
+    ...ODF_SECTIONS,
+    hasObjects: (p) => ODF_SECTIONS.hasObjects(p) || styled(p, breaks),
+    // La mise en page des pages suivantes tient au style d'un paragraphe retiré : un paragraphe vide la garde.
+    remains: (removed) => removed.flatMap((n) => (n.type === 'element' && PARAGRAPHS.has(n.name) && styled(n, masters) ? [el('text:p', { 'text:style-name': decodeXml(n.attrs.find((a) => a.name === 'text:style-name')!.raw) })] : [])),
+  };
+}
+
 const ODF_SECTIONS: SectionEngine = {
   isParagraph: (e) => PARAGRAPHS.has(e.name),
   isRow: (e) => e.name === ROW,
   holdsRows: (e) => ROW_HOLDERS.has(e.name),
   isTable: (e) => e.name === 'table:table',
+  wraps: () => false,
+  // Une note ODF est écrite dans son paragraphe : elle part avec lui.
+  notes: () => [],
   skipped: (e) => SKIPPED.has(e.name),
   text: (p) => paragraphText(p),
   hasObjects: (p) => {
-    const seen = (e: XmlElement): boolean => elements(e).some((c) => c.name.startsWith('draw:') || seen(c));
+    const seen = (e: XmlElement): boolean => elements(e).some((c) => c.name.startsWith('draw:') || c.name === 'text:note' || seen(c));
     return seen(p);
   },
   needsParagraph: (e) => ODF_LAST_PARAGRAPH.has(e.name),
@@ -450,9 +480,9 @@ export function inspectOdfPart(doc: XmlDocument, into?: PartInspection, text = f
   const acc: PartInspection = into ?? { slots: new Map(), malformed: [] };
   const markers = new Set<XmlNode>();
   for (const r of text ? textRoots(doc) : []) {
-    const found = inspectSections(r, ODF_SECTIONS);
-    (acc.tests ??= []).push(...found.tests);
-    (acc.sections ??= []).push(...found.problems);
+    const found = inspectSections(r, odfSections(doc));
+    acc.tests = [...(acc.tests ?? []), ...found.tests];
+    acc.sections = [...(acc.sections ?? []), ...found.problems];
     for (const m of found.markers) markers.add(m);
   }
   const entry = (slot: string) => {
@@ -642,7 +672,10 @@ export class OdfRenderer {
   /** Remplit une partie de texte ODF (modifiée en place). */
   renderPart(doc: XmlDocument): void {
     this.missingInPart = false;
-    if (this.text) for (const r of textRoots(doc)) this.sections.apply(r);
+    if (this.text) {
+      this.sections.engine = odfSections(doc);
+      for (const r of textRoots(doc)) this.sections.apply(r);
+    }
     const plan: RenderPlanEngine = { ...ODF_PLAN, names: (p) => this.sections.note(ODF_PLAN.names(p)) };
     for (const r of textRoots(doc)) planRender(r, this.model, plan, this.plan);
     if (this.text) reportSections(this.report, this.sections);

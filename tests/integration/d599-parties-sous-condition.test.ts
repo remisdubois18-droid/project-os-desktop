@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
-import { p, readPart, writeDocx } from '../fixtures/documents/docx-builder';
+import { editDocx, p, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { contentXml, stylesXml, tp, writeOdt } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -64,10 +65,30 @@ describe('modèle à parties sous condition', () => {
     await app.call('projects.update', { id: project.id, rev: project.rev, fields: { ...project.fields, responsable: 'Dana' } });
     expect(await gaps()).toEqual([['responsable', 'data_changed']]);
 
+    // Une valeur montrée, effacée par une personne, reste signalée.
+    editDocx(full.g.document.workingPath!, (xml) => xml.replace(/<w:sdt>(?:(?!<\/w:sdt>)[\s\S])*pos:objectif"[\s\S]*?<\/w:sdt>/, ''));
+    await app.call('documents.syncExternal', { projectId: project.id });
+    expect(await gaps()).toEqual([['objectif', 'removed_from_document'], ['responsable', 'data_changed']]);
+
     const empty = await generate('Vide', {});
     expect(empty.xml).toContain('à définir');
     expect(empty.xml).not.toContain('Objectif :');
     expect(empty.g.report.missing.map((m) => m.slot)).toEqual(['responsable']);
+  });
+  it('texte LibreOffice (.odt) : mêmes parties, relues sans écart', async () => {
+    const source = writeOdt(join(env.root, 'conditions.odt'), { styles: stylesXml('En-tête'), content: contentXml(tp('Projet {{projet}}') + tp('{{si objectif}}') + tp('Objectif : {{objectif}}') + tp('{{sinon}}') + tp('À définir') + tp('{{fin si}}')) });
+    const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    expect(t.versions[0]!.problems).toEqual([]);
+    expect(t.versions[0]!.slots.map((x) => x.slot)).toEqual(['objectif', 'projet']);
+    await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: BINDINGS.slice(0, 2) });
+    await app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+    const project = await app.call('projects.create', { name: 'Vide', methodKey: NOTE_METHOD_KEY });
+    const g = await app.call('documents.generate', { projectId: project.id, templateId: t.id, title: 'Note', fields: {} });
+    const xml = readPart(g.version.absolutePath, 'content.xml');
+    expect(xml).toContain('À définir');
+    expect(xml).not.toMatch(/Objectif :|\{\{/);
+    expect(g.report.hidden).toEqual(['objectif']);
+    expect((await app.call('documents.divergences', { documentId: g.document.item.id })).divergences).toEqual([]);
   });
   it('un repère mal posé empêche la publication', async () => {
     const t = await template(p('{{si objectif}}') + p('{{objectif}}'));

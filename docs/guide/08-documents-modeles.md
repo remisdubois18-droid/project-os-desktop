@@ -96,8 +96,10 @@ Le budget reste à chiffrer.
 - `{{si budget}}` : la donnée a une valeur (et n’est pas « Non »), ou la liste a au moins une ligne.
 - `{{si pas budget}}` : l’inverse. `{{si statut = Validée}}` et `{{si statut ≠ Validée}}` : comparaison avec un texte, sans tenir
   compte des accents ni des majuscules.
+- Si une liste ne sert que dans une condition, donnez une de ses colonnes : `{{si risques.titre}}`.
 - `{{sinon}}` est facultatif. Une partie peut en contenir une autre.
 - Pour des lignes de tableau, mettez chaque condition seule dans sa propre ligne du tableau.
+- Une ligne de condition ne porte ni image, ni saut de page, ni note. Dans LibreOffice, elle ne se place pas dans une liste à puces.
 
 La donnée de la condition se relie comme un autre champ. Après la création du document, le compte rendu dit quelles parties ne sont pas
 montrées. Une condition mal écrite est signalée à l’import et empêche la publication. Les classeurs, les présentations et les fichiers
