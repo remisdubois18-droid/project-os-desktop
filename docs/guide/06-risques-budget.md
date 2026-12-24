@@ -569,7 +569,7 @@ suivent la personne gardée. Dans un projet clos, archivé ou à la corbeille, l
 restent enregistrées sous l’ancien identifiant), alors que ses temps y restent comptés sans nom et sans taux ; à la réouverture du projet, la prochaine
 modification d’un taux ou d’une affectation (sur n’importe quel projet) réécrit les parts sous la personne gardée, pas les temps. Si les deux avaient un taux, **aucun n’est appliqué** tant que vous n’en avez pas choisi un seul dans la fiche ressource
 (« Garder… », ou un nouveau taux) : ils ne sont jamais additionnés, et aucun n’est choisi à votre place. Quand une personne est retirée de la liste, sa part
-reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux n’est plus affiché ni appliqué.
+reste comptée dans la charge, « sans ressource » et sans coût, et l’onglet la dit « personne retirée de la liste » ; son taux et sa capacité sont effacés.
 La réinscrire sous le même nom n’en fait pas la même personne : affectez-la de nouveau.
 
 **Différence avec un champ calculé.** Le Studio sait déjà calculer un champ « Charge × Taux journalier » sur un élément, avec un taux saisi sur l’élément.
@@ -586,13 +586,7 @@ Limites :
   éléments terminés dans le coût total, pas dans le coût restant.
 - Un élément chargé qui a des sous-éléments chargés est compté deux fois dans la charge, donc dans le coût.
 - Dupliquer un élément ou un projet ne copie pas ses affectations.
-- Si une personne est renommée puis fusionnée avant toute nouvelle saisie dans cet onglet, ses affectations peuvent être dites « personne retirée de la
-  liste » au lieu de suivre la personne gardée : affectez-la de nouveau.
 - Dans la rubrique « Charge », un élément sans date affecté à deux personnes paraît deux fois dans « Charge non planifiée », une fois par part.
-- Le taux d’une personne retirée de la liste n’est plus affiché ni appliqué, mais il reste enregistré sur ce poste : aucun écran ne permet encore de
-  l’effacer.
-- Si une personne est retirée de la liste puis que son nom devient l’autre écriture d’une autre personne (par une fusion) avant toute nouvelle saisie dans
-  cet onglet, ses affectations et son taux suivent cette autre personne : vérifiez-les après une telle fusion.
 - La charge de chaque part est arrondie au centième. La somme des parts d’un élément peut donc différer de sa charge d’un centième : 1 jour réparti en trois
   parts de 33,33 % donne trois fois 0,33 jour.
 
@@ -632,18 +626,17 @@ peut revenir. Ce choix n’empêche pas de fusionner plus tard ces deux noms, vo
 Il vaut pour ces deux noms **écrits ainsi** : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître. Le signalement
 « Homonymie possible » du portefeuille (un même nom dans plusieurs projets) n’en dépend pas.
 
-Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; les « personnes distinctes » sont **gardées sur ce poste** ; dans une équipe, les fiches citées dans un projet partagé arrivent chez ses membres.
+Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; la désignation d’une action lit encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; les « personnes distinctes » sont **gardées sur ce poste** ; dans une équipe, les fiches citées dans un projet partagé arrivent chez ses membres.
 
 La liste est **commune à l’Espace de travail**, pas à un projet. **Retirer** une personne efface aussi ses autres écritures, avec le
 nom de qui avait confirmé chaque fusion et la date : **rien n’en garde la trace** (aucune ligne au Journal, aucun
-historique), et cela ne se défait pas — il faut réinscrire la personne et refaire chaque fusion. Les éléments des projets,
-les capacités, les jours de travail et les « personnes distinctes » ne sont pas modifiés. Confirmer une fusion et retirer une personne passent
+historique), et cela ne se défait pas — il faut réinscrire la personne et refaire chaque fusion. **Son taux et sa
+capacité sont effacés aussi.** Les éléments des projets, les jours de travail et les « personnes distinctes » ne sont pas modifiés. Confirmer une fusion et retirer une personne passent
 toujours par une fenêtre de confirmation.
 
-Une fusion ne déplace **qu’une écriture à la fois**, celle que la fenêtre de confirmation cite : la fenêtre dit aussi si la personne gardée sera inscrite
-dans la liste et si l’écriture absorbée, quand c’était une personne inscrite, quitte la liste. Une « autre écriture » ne peut être ni gardée ni absorbée
-(gardez le nom de la personne, ou défaites d’abord la fusion) ; une personne qui a elle-même d’autres écritures n’est pas absorbée d’un
-bloc : chaque écriture se fusionne et se confirme une à une.
+Une fusion ne déplace **que ce que la fenêtre de confirmation cite** : l’écriture choisie et, si c’était une personne inscrite, ses autres écritures
+(son ancien nom après un renommage, par exemple). La fenêtre dit aussi si la personne gardée sera inscrite dans la liste, et si la personne absorbée
+la quitte. Une « autre écriture » ne peut être ni gardée ni absorbée seule : gardez le nom de la personne, ou défaites d’abord la fusion.
 
 Après une fusion confirmée :
 
@@ -667,8 +660,14 @@ Si cette écriture était une personne inscrite avant la fusion, défaire ne la 
 **Renommer** une personne remplace son nom dans tous les champs « personne » des projets, et son ancien nom reste une
 autre écriture de la personne (jours de travail notés sous l’ancien nom restent comptés ; la capacité, rangée sur la
 fiche, ne bouge pas). Le renommage réécrit aussi les rôles de projet et de jalon (et les absences et
-délégations), les responsables des cases de listes de contrôle et les personnes des étapes « Affecter » des boutons ;
-**retirer** une personne encore citée dans l’un d’eux est refusé, et le message dit où elle est citée.
+délégations), les responsables des cases de listes de contrôle et les personnes des étapes « Affecter » des boutons.
+Il suit aussi dans les automatismes, les modèles de carte, les filtres et les recherches enregistrés, les réunions
+(participants et intervenants), les visas attendus et le portefeuille (demandes, programmes, objectifs). La fusion suit
+les mêmes endroits. Ne changent jamais : un compte rendu validé, un visa donné, un arbitrage enregistré et le Journal.
+
+**Retirer** une personne encore choisie quelque part est refusé, et le message dit où elle est citée. N’empêchent pas le
+retrait : une réunion déjà tenue ou annulée, un visa donné, un modèle archivé, une recherche enregistrée, ses jours de travail,
+et le demandeur ou le commanditaire d’une demande, qui s’écrivent librement.
 
 L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
 pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.
