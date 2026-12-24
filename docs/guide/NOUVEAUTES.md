@@ -9,6 +9,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 
 ## 0.9.1 — en préparation
 
+- Vie d’équipe : la page « Équipe » dit qui est là, et une fiche dit qui l’a ouverte ou la modifie. « Mon travail » montre ce que
+  vos collègues vous ont confié. Une notification signale une mention. Vous pouvez masquer votre présence.
 - Travail à plusieurs : « Équipe », dans le Portefeuille, crée une équipe et invite des collègues avec un code. Chacun garde
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé. Vous choisissez les projets
   partagés et ce que chaque personne peut y faire. Les fichiers joints ne sont pas encore envoyés aux collègues.

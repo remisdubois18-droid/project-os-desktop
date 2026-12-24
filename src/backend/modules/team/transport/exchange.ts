@@ -242,6 +242,20 @@ export class TeamExchange {
     return this.signs.get(deviceId) ?? null;
   }
 
+  /**
+   * Un échange à côté des passages (D-540) : ne les retarde pas, ne change rien à ce que l'écran en dit. `null` : rien à joindre, place en panne, ou
+   * échec. Ne lève jamais.
+   */
+  async beside<T>(work: (transport: TeamTransport, signal: AbortSignal, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>) => Promise<T>): Promise<T | null> {
+    const { transport, who, failures } = this;
+    if (transport === null || who === null || failures > 0) return null;
+    try {
+      return await inBackground(() => work(transport, this.stopped.signal, who));
+    } catch {
+      return null;
+    }
+  }
+
   /* ------------------------------------------------------------------ Quand */
 
   /** Prévoit un passage : `any`, quoi qu'il arrive ; `send`, seulement s'il y a alors du neuf à envoyer. L'un ne cache jamais l'autre. */

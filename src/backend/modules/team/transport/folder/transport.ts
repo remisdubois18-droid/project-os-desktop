@@ -9,7 +9,7 @@
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PosError } from '../../../../../core/contracts/errors';
-import { TEAM_BLOB_KINDS, TeamTransportError, type TeamBlobRef, type TeamHead, type TeamSign, type TeamTransport } from '../../../../../core/contracts/team';
+import { TEAM_BLOB_KINDS, TEAM_LIMITS, TeamTransportError, type TeamBlobRef, type TeamHead, type TeamPulse, type TeamSign, type TeamTransport } from '../../../../../core/contracts/team';
 import { awayFromQueue, inBackground } from '../../../../shared/call-place';
 import { sharedFolders, type SharedFolders } from '../../../../shared/folders';
 import type { GestureArgs, GestureName, GestureResult } from '../../../../shared/gestures';
@@ -18,8 +18,8 @@ import { SHARED_FOLDER_RULES } from '../../../../shared/rules';
 import { withPassage } from '../../../../workspace/passage';
 import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
-  BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, openContainer, packContainer, parseHead, parseReceived,
-  payloadSize, receivedText, runName, runsOf, sealDigest, stretchFrom, stretchOf, TEAM_DIR, type Head, type HeadScope, type Received, type Run,
+  BLOB_DIRS, blobFile, blobNameOf, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, openContainer, packContainer, parseHead, parsePulse, parseReceived,
+  payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchFrom, stretchOf, TEAM_DIR, type Head, type HeadScope, type Received, type Run, type SheetKind,
 } from './layout';
 
 /** Rythme de l'écoute ; les essais le raccourcissent. */
@@ -101,7 +101,7 @@ export class FolderTransport implements TeamTransport {
         this.receipts += 1;
         const text = receivedText(this.o.teamId, this.o.deviceId, received, this.receipts);
         if (Buffer.byteLength(text) > FOLDER_LIMITS.receivedBytes || parseReceived(text, this.o.teamId, this.o.deviceId) === null) throw new PosError('VALIDATION', 'Liste des envois reçus invalide ou trop longue.');
-        await this.writeSheet(text, true, signal);
+        await this.writeSheet(text, 'received', signal);
       }));
   }
   private receipts = Math.floor(Math.random() * 61);
@@ -109,13 +109,45 @@ export class FolderTransport implements TeamTransport {
   /** `at` : horloge du serveur, la même pour tous. Une fiche là, mais illisible ou tenue, dit « rien reçu » : l'ordinateur retient alors tous les lots. */
   signs(signal: AbortSignal): Promise<TeamSign[]> {
     return this.call(signal, async () => {
-      const sheets = await this.ask('readTeamSheets', { ...this.place, known: {}, received: true }, signal);
+      const sheets = await this.ask('readTeamSheets', { ...this.place, known: {}, sheet: 'received' }, signal);
       const latest = Math.max(0, ...sheets.map((s) => s.at));
       return sheets.map(({ deviceId, stamp, at, text }) => ({
         deviceId, at: new Date(stamp === null ? latest : at).toISOString(), received: parseReceived(text ?? '', this.o.teamId, deviceId) ?? {},
       }));
     });
   }
+
+  pulse(bytes: Uint8Array | null, signal: AbortSignal): Promise<void> {
+    return this.call(signal, async () => {
+      if (bytes !== null && bytes.length > TEAM_LIMITS.pulseBytes) throw new PosError('VALIDATION', 'Ce signe est trop gros pour être échangé avec l’équipe.', { reason: 'tooBig' });
+      this.beats += 1;
+      const write = () => this.writeSheet(pulseText(this.o.teamId, this.o.deviceId, bytes, this.beats), 'pulse', signal);
+      // Une file à part : un gros dépôt n'arrête pas les signes, et un signe lent n'arrête pas les dépôts. Aucun autre geste n'écrit ce fichier.
+      const run = this.lastPulse.then(write, write);
+      this.lastPulse = run.catch(() => undefined);
+      await run;
+    });
+  }
+  private lastPulse: Promise<unknown> = Promise.resolve();
+  private beats = Math.floor(Math.random() * 61);
+
+  pulses(signal: AbortSignal): Promise<TeamPulse[]> {
+    return this.call(signal, async () => {
+      const known = Object.fromEntries([...this.pulses_].map(([id, { stamp }]) => [id, stamp]));
+      const sheets = await this.ask('readTeamSheets', { ...this.place, known, sheet: 'pulse' }, signal);
+      const before = new Map(this.pulses_);
+      this.pulses_.clear();
+      for (const { deviceId, stamp, at, text } of sheets) {
+        const last = before.get(deviceId);
+        if (stamp !== null) this.pulses_.set(deviceId, { stamp, at, bytes: text === null ? (last?.bytes ?? null) : parsePulse(text, this.o.teamId, deviceId) });
+        // Tenu à cet instant : pas un retrait. Le dernier signe lu vaut encore, et vieillit.
+        else if (last !== undefined) this.pulses_.set(deviceId, last);
+      }
+      return [...this.pulses_].flatMap(([deviceId, { at, bytes }]) => (bytes === null ? [] : [{ deviceId, at: new Date(at).toISOString(), bytes }]));
+    });
+  }
+  /** Dernier signe lu de chaque ordinateur : relu seulement s'il a changé. */
+  private readonly pulses_ = new Map<string, { stamp: string; at: number; bytes: Uint8Array | null }>();
 
   retire(scope: string, upTo: number, signal: AbortSignal): Promise<void> {
     return this.call(signal, () => {
@@ -322,13 +354,13 @@ export class FolderTransport implements TeamTransport {
     if (Buffer.byteLength(text) > FOLDER_LIMITS.headBytes) throw new PosError('VALIDATION', 'Trop de projets partagés pour ce dossier d’équipe.', { reason: 'tooBig' });
     // Sans réponse, on ne sait pas ce qui est écrit : la fiche se refait d'après les fichiers.
     this.mine = null;
-    await this.writeSheet(text, false, signal);
+    await this.writeSheet(text, 'head', signal);
     this.mine = { format: 'project-os/team-head', version: 1, ...head };
   }
 
-  private async writeSheet(text: string, received: boolean, signal: AbortSignal): Promise<void> {
+  private async writeSheet(text: string, sheet: SheetKind, signal: AbortSignal): Promise<void> {
     this.o.requireOwned();
-    await this.ask('writeTeamSheet', { ...this.place, deviceId: this.o.deviceId, text, received }, signal);
+    await this.ask('writeTeamSheet', { ...this.place, deviceId: this.o.deviceId, text, sheet }, signal);
   }
 
   private async drop(sub: string[], names: string[], signal: AbortSignal): Promise<number> {
@@ -341,7 +373,7 @@ export class FolderTransport implements TeamTransport {
 
   private async refresh(signal: AbortSignal | undefined): Promise<void> {
     const known = Object.fromEntries([...this.heads_].map(([id, { stamp }]) => [id, stamp]));
-    const sheets = await this.ask('readTeamSheets', { ...this.place, known, received: false }, signal);
+    const sheets = await this.ask('readTeamSheets', { ...this.place, known, sheet: 'head' }, signal);
     const present = new Set(sheets.map((s) => s.deviceId));
     for (const deviceId of [...this.heads_.keys()]) if (!present.has(deviceId)) this.heads_.delete(deviceId);
     for (const { deviceId, stamp, at, text } of sheets) {

@@ -86,7 +86,9 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   // D-536 : l'équipe, un partage, l'essai d'un dossier et l'état des échanges, lus sans rien écrire dans un projet.
   'team.checkPlace',
   'team.exchange',
+  'team.handedOver',
   'team.overview',
+  'team.presence',
   'team.project',
   'trash.list',
   'docReview.list',
@@ -279,6 +281,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'shell.notifyBoardCards',
   'shell.notifyDesktop',
   'shell.notifyPersonal',
+  'shell.notifyForYou',
   'shell.expectPersonal',
   'shell.openExternal',
   'shell.openPath',
