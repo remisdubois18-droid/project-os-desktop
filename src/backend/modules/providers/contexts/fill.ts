@@ -30,7 +30,7 @@ export const FILL_SYSTEM =
   'Réponds par la seule valeur du champ, sans titre, sans guillemets, sans commentaire.';
 
 /** Types de champ que l'assistant peut remplir : tous (IA-REF : la référence à un autre élément aussi) ; jamais un champ calculé. */
-export const FILLABLE_TYPES = ['text', 'longtext', 'number', 'boolean', 'date', 'enum', 'multienum', 'person', 'url', 'reference'] as const satisfies readonly FieldType[];
+export const FILLABLE_TYPES = ['text', 'longtext', 'number', 'boolean', 'date', 'enum', 'multienum', 'person', 'people', 'url', 'reference'] as const satisfies readonly FieldType[];
 
 /** Consigne de forme par type de champ (jointe à la demande, structure non masquée). */
 export const FILL_TYPE_HINTS: Readonly<Record<(typeof FILLABLE_TYPES)[number], string>> = {
@@ -42,6 +42,7 @@ export const FILL_TYPE_HINTS: Readonly<Record<(typeof FILLABLE_TYPES)[number], s
   enum: 'exactement un des libellés de la liste des options, recopié tel quel',
   multienum: 'un ou plusieurs libellés de la liste des options, un par ligne, recopiés tels quels',
   person: 'le nom d’une seule personne, tel qu’il figure dans les données (ou son étiquette « Personne N » recopiée telle quelle), sans rien d’autre',
+  people: 'le nom d’une ou de plusieurs personnes, une par ligne, tel qu’il figure dans les données (ou son étiquette « Personne N » recopiée telle quelle), sans rien d’autre',
   url: 'une adresse web seule, commençant par https:// ou http://',
   reference: 'la référence d’un seul élément de la liste, recopiée telle quelle, par exemple A-12 ; rien d’autre',
 };
