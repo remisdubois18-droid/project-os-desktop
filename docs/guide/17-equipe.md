@@ -72,6 +72,15 @@ Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend,
 à vérifier, ou si un échange a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
 
+## Si l’application s’arrête ou si l’endroit d’échange coupe
+
+Vous n’avez rien à refaire. Si Project OS s’arrête d’un coup pendant un échange, rouvrez-le : l’échange reprend où il en était, sans perdre ni
+doubler une modification. Si le dossier ou le serveur coupe, continuez à travailler, puis laissez l’ordinateur ouvert quand il revient. La
+première ligne de la page dit quand tout est parti.
+
+**À savoir :** tant qu’une modification est « à envoyer », elle n’existe que sur votre ordinateur. Vos sauvegardes restent utiles
+([chapitre 2](02-espace-sauvegarde.md)).
+
 ## Changer d’endroit
 
 En bas de la page : **Dossier partagé de l’équipe** ou **Serveur de l’équipe**, puis **Changer d’endroit…**. Ce geste sert quand le dossier a été
