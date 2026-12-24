@@ -12,6 +12,7 @@ import { PlaceField, type PlaceChoice } from './PlaceField';
 import { PlaceLine } from './PlaceLine';
 import { ProfilesPart } from './ProfilesPart';
 import { ProjectsPart } from './ProjectsPart';
+import { RenameDialog } from './RenameDialog';
 import { RequestsPart } from './RequestsPart';
 import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
 import { ReviewPart } from './review/ReviewPart';
@@ -133,10 +134,16 @@ export function TeamPage() {
   const q = useTeam();
   const team = q.data;
   const { error } = q;
+  const [renaming, setRenaming] = useState(false);
   return (
     <div className="page team-page">
       <header className="page-header">
         <h1>{team?.kind === 'active' ? `${TEAM_SECTION_LABEL} « ${team.name} »` : TEAM_SECTION_LABEL}</h1>
+        {team?.kind === 'active' && team.admin && (
+          <Button size="sm" variant="ghost" onClick={() => setRenaming(true)}>
+            Renommer l’équipe…
+          </Button>
+        )}
       </header>
       <ErrorBanner error={error} />
       {!team && !error && <Spinner />}
@@ -144,6 +151,7 @@ export function TeamPage() {
       {team?.kind === 'removed' && <TeamStart removed={team} />}
       {team?.kind === 'joining' && <TeamJoining joining={team} />}
       {team?.kind === 'active' && <ActiveTeam key={team.id} team={team} />}
+      {renaming && team?.kind === 'active' && <RenameDialog team={team} target={{ kind: 'team' }} onClose={() => setRenaming(false)} />}
     </div>
   );
 }

@@ -75,6 +75,8 @@ export interface TeamCards {
   cardOf(name: string, personId: string | null): string | null;
   /** La donne à toute l'équipe. */
   share(personId: string): void;
+  /** Change le nom de cette fiche (D-549) ; pas dans la liste d'ici : sans effet. */
+  rename(personId: string, name: string): void;
 }
 
 export interface TeamPorts {

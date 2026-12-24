@@ -8,6 +8,7 @@
  */
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
+import { memberNameKey } from '../names';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
 import { hasSoundValues } from './values';
@@ -31,10 +32,13 @@ export const projectRight = (access: 'owner' | TeamProfileCells): ProjectRight =
 export interface LotAuthor {
   memberId: string;
   personId: string | null;
+  /** Son nom tel qu'il le connaissait. */
   name: string;
+  /** Tous ses noms, d'hier et d'aujourd'hui (`memberNameKey`) : ce qui lui a été demandé sous un ancien nom reste à lui. */
+  names: ReadonlySet<string>;
   /** Administrateur de l'équipe. Dans un projet, il n'a que l'accès qui lui est donné : il peut se nommer responsable, et cela se voit. */
   admin: boolean;
-  /** Noms des autres membres (`memberNameKey`) : une ligne ne se signe pas de l'un d'eux. */
+  /** Noms des autres membres, d'hier et d'aujourd'hui (`memberNameKey`) : une ligne ne se signe pas de l'un d'eux. */
   otherNames: ReadonlySet<string>;
   /** Droit dans chaque projet partagé qui lui est ouvert, par `projectKey`. */
   projects: ReadonlyMap<string, ProjectRight>;
@@ -375,7 +379,7 @@ class ProjectJudge {
     const name = row.kind === 'insert' ? valueOf(row, 'reviewer_name') : this.shownTo(row)?.reviewer_name;
     if (!given || typeof name !== 'string') return false;
     const key = memberNameKey(name);
-    return key !== memberNameKey(this.author.name) && (this.author.otherNames.has(key) || valueOf(row, 'inscribed') !== 1);
+    return !this.author.names.has(key) && (this.author.otherNames.has(key) || valueOf(row, 'inscribed') !== 1);
   }
 
   /* ---- Ce que demande une ligne */
@@ -602,12 +606,6 @@ const ADDED_BOARD = /^tableau_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4
 /** La clé d'un tableau ajouté est tirée de son identifiant (D-606). */
 const addedBoardId = (view: string): string | null => ADDED_BOARD.exec(view)?.slice(1).join('-') ?? null;
 
-/** Caractères sans dessin : commandes, mise en forme, à l'usage de chacun, et signes vides. */
-const BLANK = /\p{Cc}|\p{Cf}|\p{Co}|\p{Default_Ignorable_Code_Point}|\p{Noncharacter_Code_Point}|\u{13441}|\u{13442}|\u{16FE4}|\u{1D159}/gu;
-const visible = (text: string): string => text.replace(/[\s\u2800]+/gu, ' ').replace(BLANK, '');
-/** Nom d'un membre, sans ce qui ne se voit pas : casse, espaces, composition des accents, caractères sans dessin (avant et après la composition). */
-export const memberNameKey = (name: string): string => visible(visible(name).normalize('NFKC')).replace(/ +/g, ' ').trim().toLocaleLowerCase('fr');
-
 /* ------------------------------------------------------------------ Portée de l'équipe */
 
 /** Peut tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur tous les éléments d'un projet. */
@@ -643,7 +641,7 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     case 'add':
       return contributes(author) && !isGone(row) && !row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column)) ? null : { code: 'admin' };
     case 'people': {
-      const own = rule.ownName !== undefined && memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName))) === memberNameKey(author.name) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
+      const own = rule.ownName !== undefined && author.names.has(memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName)))) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
       if (own) return null;
       if (isGone(row)) return { code: 'admin' };
       return keepsPeople(author) ? null : { code: 'people' };

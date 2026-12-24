@@ -2,11 +2,11 @@
 import type { TeamApi, TeamOverview } from '../../../../core/contracts/api/team';
 import type { Handlers, ModuleContext } from '../../types';
 import { placeText, readable } from '../transport/places';
-import { changeMember, createTeam, overviewOf, teamMembersOf } from './service';
+import { changeMember, createTeam, overviewOf, rename, teamMembersOf } from './service';
 
 type MembersMethod =
   | 'team.overview' | 'team.create' | 'team.invite' | 'team.cancelInvitation' | 'team.join' | 'team.cancelJoin'
-  | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice';
+  | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice' | 'team.rename';
 
 /** Une demande d'entrée lit le dossier de l'équipe : au-delà, il ne répond pas. */
 const JOIN_MS = 60_000;
@@ -25,5 +25,6 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     'team.setAdmin': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'admin', ...p })),
     'team.removeMember': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'remove', ...p })),
     'team.removeDevice': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'removeDevice', ...p })),
+    'team.rename': (p) => after(rename(ctx.requireSession(), ctx, p.target, p.name)),
   };
 }

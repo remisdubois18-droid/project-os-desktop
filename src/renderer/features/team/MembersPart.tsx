@@ -11,11 +11,12 @@ import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui'
 import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
 import { PresenceSetting } from './Presence';
+import { RenameDialog, type Renamed } from './RenameDialog';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
 import { agoText, hasLeft, KEEPS_RECEIVED, lastSeenOf, presentText, sortMembers } from './team-texts';
 import { useTeamRunner } from './use-team';
 
-function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamMemberView; runner: Runner }) {
+function Devices({ team, member, runner, onRename }: { team: TeamActiveView; member: TeamMemberView; runner: Runner; onRename: (target: Renamed) => void }) {
   const remove = async (d: TeamDeviceView) => {
     const ok = await askConfirm({
       title: `Retirer « ${d.label} » ?`,
@@ -36,6 +37,11 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
               {d.here && <span className="muted"> (celui-ci)</span>}
             </span>
             <span className="muted small">{d.here ? '' : d.lastSeenAt === null ? 'Aucun signe pour le moment' : `Vu ${agoText(d.lastSeenAt)}`}</span>
+            {member.me && (
+              <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => onRename({ kind: 'device', id: d.id })} aria-label={`Renommer l’ordinateur ${d.label}`}>
+                Renommer…
+              </Button>
+            )}
             {/* Retirer son propre dernier ordinateur, c'est quitter l'équipe : ce geste est dans le menu. */}
             {(member.me ? member.devices.length > 1 : team.admin) && (
               <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void remove(d)} aria-label={`Retirer l’ordinateur ${d.label}`}>
@@ -49,7 +55,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
   );
 }
 
-function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void }) {
+function MemberRow({ team, member, present, runner, onAddDevice, onRename }: { team: TeamActiveView; member: TeamMemberView; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onRename: (target: Renamed) => void }) {
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
   const conflict = team.conflicts.some((c) => c.memberId === member.id);
   /** A quitté l'équipe : à retirer, ou à qui redonner un code. */
@@ -83,6 +89,7 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
     ...(team.admin || member.me ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
     ...(team.admin
       ? [
+          { key: 'rename', label: 'Renommer…', onSelect: () => onRename({ kind: 'member', id: member.id }) },
           ...(member.me || (gone && !member.admin) ? [] : [{ key: 'admin', label: member.admin ? 'Retirer le rôle d’administrateur…' : 'Nommer administrateur…', onSelect: () => void setAdmin() }]),
         ]
       : []),
@@ -109,7 +116,7 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
           {!member.me && !gone && !conflict && !present && ` · ${seen === null ? 'aucun signe pour le moment' : `vu ${agoText(seen)}`}`}
         </span>
       </div>
-      {member.devices.length > 0 && !conflict && <Devices team={team} member={member} runner={runner} />}
+      {member.devices.length > 0 && !conflict && <Devices team={team} member={member} runner={runner} onRename={onRename} />}
       {entries.length > 0 ? <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Gestes pour ${member.name}`} entries={entries} /> : <span className="team-row-end" />}
     </li>
   );
@@ -118,6 +125,7 @@ function MemberRow({ team, member, present, runner, onAddDevice }: { team: TeamA
 export function MembersPart({ team, place }: { team: TeamActiveView; place: TeamExchangeView['place'] }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
+  const [renaming, setRenaming] = useState<Renamed | null>(null);
   const present = byPerson(usePresence().present);
   useEffect(refreshPresence, []);
   const cancel = async (id: string, name: string) => {
@@ -142,7 +150,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} />
+          <MemberRow key={m.id} team={team} member={m} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onRename={setRenaming} />
         ))}
       </ul>
       <PresenceSetting />
@@ -168,6 +176,7 @@ export function MembersPart({ team, place }: { team: TeamActiveView; place: Team
         </section>
       )}
       {inviting && <InviteDialog team={team} place={place} member={inviting.member} onClose={() => setInviting(null)} />}
+      {renaming && <RenameDialog team={team} target={renaming} onClose={() => setRenaming(null)} />}
     </>
   );
 }

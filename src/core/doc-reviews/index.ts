@@ -7,7 +7,8 @@ import { formatDateFr, isIsoDate } from '../domain/dates';
 import { absencePeriodText, shortDay } from '../domain/role-absence';
 import { plural } from '../domain/text';
 import { sameName } from '../domain/workcal-resolve';
-import { memberNameKey, refusalMessage } from '../team/rights/judge';
+import { memberNameKey } from '../team/names';
+import { refusalMessage } from '../team/rights/judge';
 
 /** Mots du visa (réponse à la Q5), sur le modèle des décisions de jalon, **sans dérogation**. */
 export const VISA_VERDICTS = ['favorable', 'favorable_with_reserves', 'unfavorable'] as const;
@@ -119,12 +120,13 @@ export const isOpener = (circuit: CircuitFacts, actorId: string): boolean => cir
  * inscrit celui qu'elle a reçu. Mêmes noms que le jugement des lots.
  */
 export interface TeamStanding {
-  name: string;
+  /** Tous les noms de la personne, d'hier et d'aujourd'hui, par `memberNameKey`. */
+  own: ReadonlySet<string>;
   owner: boolean;
   /** Noms des autres membres, par `memberNameKey`. */
   others: ReadonlySet<string>;
 }
-export const isOwnVisa = (reviewer: Pick<ReviewerFacts, 'name'>, team: TeamStanding | null): boolean => team !== null && memberNameKey(team.name) === memberNameKey(reviewer.name);
+export const isOwnVisa = (reviewer: Pick<ReviewerFacts, 'name'>, team: TeamStanding | null): boolean => team !== null && team.own.has(memberNameKey(reviewer.name));
 
 const mayInscribe = (circuit: CircuitFacts, reviewer: ReviewerFacts, actorId: string, team: TeamStanding | null): ReviewRefusal | null => {
   if (team?.owner || isOwnVisa(reviewer, team)) return null;

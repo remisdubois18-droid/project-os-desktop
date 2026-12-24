@@ -327,6 +327,42 @@ test('verrouillage pendant la saisie du code : il n’est gardé nulle part', as
   }
 });
 
+test('renommer l’équipe, une personne et son propre ordinateur', async () => {
+  const { app, page } = await ouvrir({ 'team.overview': { data: equipe() }, 'team.exchange': { data: echange() }, 'team.rename': { data: equipe() } });
+  try {
+    await rubrique(page, 'Équipe');
+    const changer = async (titre: string, champ: string, avant: string, apres: string) => {
+      const boite = fenetre(page, titre);
+      await expect(boite.getByLabel(champ)).toHaveValue(avant);
+      await expect(boite.getByRole('button', { name: 'Changer le nom' })).toBeDisabled();
+      expect(await phrasesARevoir(page)).toEqual([]);
+      await boite.getByLabel(champ).fill(apres);
+      await shot(page, `equipe-renommer-${titre.split(' ').at(-1)}`);
+      await boite.getByRole('button', { name: 'Changer le nom' }).click();
+      await expect(boite).toHaveCount(0);
+      return dernierAppel(app, 'team.rename');
+    };
+    await page.getByRole('button', { name: 'Renommer l’équipe…' }).click();
+    expect(await changer('Renommer l’équipe', 'Nom de l’équipe', 'Projets communs', 'Voirie')).toEqual({ target: { kind: 'team' }, name: 'Voirie' });
+    await page.getByRole('button', { name: 'Gestes pour Nadia Leroy' }).click();
+    await page.getByRole('menuitem', { name: 'Renommer…' }).click();
+    expect(await changer('Renommer cette personne', 'Nom', 'Nadia Leroy', 'Nadia Morel')).toEqual({ target: { kind: 'member', id: ID.nadia }, name: 'Nadia Morel' });
+
+    // Un nom déjà pris : la fenêtre reste ouverte et dit pourquoi.
+    await repondre(app, { 'team.rename': { refus: 'Hugo Bernard porte déjà ce nom dans l’équipe. Choisissez-en un autre.' } });
+    const moi = page.locator('[data-member="Camille Martin"]');
+    await moi.locator('summary').click();
+    await expect(page.locator('[data-member="Nadia Leroy"]').getByRole('button', { name: /^Renommer l’ordinateur/ })).toHaveCount(0);
+    await moi.getByRole('button', { name: /^Renommer l’ordinateur/ }).first().click();
+    const boite = fenetre(page, 'Renommer cet ordinateur');
+    await boite.getByLabel('Nom de l’ordinateur').fill('Portable');
+    await boite.getByRole('button', { name: 'Changer le nom' }).click();
+    await expect(boite.getByRole('alert')).toContainText('porte déjà ce nom');
+  } finally {
+    await app.close();
+  }
+});
+
 test('deux ordinateurs qui se sont retirés l’un l’autre : un administrateur dit lequel est perdu', async () => {
   const conflicts = [{ memberId: ID.nadia, memberName: 'Nadia Leroy', devices: [{ id: ID.posteNadia, label: 'Ordinateur de Nadia' }, { id: ID.posteHugo, label: 'Portable de Nadia' }] }];
   const { app, page } = await ouvrir({ 'team.overview': { data: equipe({ conflicts }) }, 'team.exchange': { data: echange() }, 'team.removeDevice': { data: equipe(), next: { 'team.overview': equipe() } } });

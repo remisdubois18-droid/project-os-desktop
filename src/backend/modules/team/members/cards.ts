@@ -24,6 +24,9 @@ export function memberCards(s: WorkspaceSession, changes: TeamChanges): TeamCard
       return card ? changes.settleCard(card.id) : null;
     },
     share: (personId) => void changes.shareCards([personId]),
+    rename(personId, name) {
+      if (registry().directory().people.some((p) => p.id === personId)) registry().rename(personId, name);
+    },
   };
 }
 
