@@ -201,6 +201,7 @@ trackFocus();
 
 /** Élément qui a le focus, sinon (page, bouton désactivé) le dernier qui l'a eu : le vrai déclencheur d'une fenêtre qui s'ouvre. */
 export function focusOrigin(): HTMLElement | null {
+  if (typeof document === 'undefined') return null; // rendu sans écran (essais, impression)
   trackFocus();
   const active = document.activeElement;
   return ((active === null || active === document.body ? lastFocused : active) as HTMLElement | null) ?? null;
@@ -255,7 +256,7 @@ export function modalOpen(): boolean {
 
 /** Contrôles visibles et disponibles du dialogue : ni désactivés (fieldset compris), ni masqués, ni inertes. */
 function focusablesOf(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter((el) => {
+  return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, [tabindex]')].filter((el) => {
     if (el.tabIndex < 0 || el.matches(':disabled') || el.closest('[inert]')) return false;
     // `checkVisibility` exclut display:none, visibility:hidden et content-visibility (repli : boîte non nulle).
     const visible = (el as HTMLElement & { checkVisibility?: () => boolean }).checkVisibility;
@@ -317,6 +318,8 @@ export function Modal({
   );
   const dismiss = useCallback(() => leave(() => latest.current.onClose()), [leave]);
   const previous = useRef<Element | null>(null);
+  // Avant qu'un champ de la fenêtre ne prenne le focus tout seul (`autoFocus`).
+  const [before] = useState(focusOrigin);
   const [me] = useState(() => ++modalSeq);
   // Niveau d'empilement : une fenêtre ouverte alors que d'autres le sont passe au-dessus d'elles, même si elle est montée plus haut dans
   // le document (la fenêtre du mot de passe du coffre, montée à la racine, s'ouvrait derrière celle qui l'avait demandée).
@@ -334,9 +337,10 @@ export function Modal({
 
   useEffect(() => {
     // Focus sur la page : le déclencheur réel est le dernier élément actif (bouton désactivé pendant l'attente, par exemple).
-    previous.current = focusOrigin();
-    focusToReturn++;
     const el = ref.current!;
+    const origin = focusOrigin();
+    previous.current = el.contains(origin) ? before : origin;
+    focusToReturn++;
     const entry = modalStack.find((m) => m.id === me);
     if (entry) entry.placed = true;
     // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier champ à

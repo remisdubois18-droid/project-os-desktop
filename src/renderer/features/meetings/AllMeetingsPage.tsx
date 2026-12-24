@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { GuestMeetingSummary, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { searchFold } from '../../../core/domain/search-text';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { ensureLatest, loadGenerations } from '../../api/load-generations';
@@ -68,7 +69,7 @@ export function AllMeetingsPage() {
   const weekEnd = addDays(today, 6);
 
   const rows = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase('fr');
+    const q = searchFold(query).trim();
     return (data.data?.rows ?? [])
       .filter(({ meeting: m }) => {
         if (period === 'week') return !!m.date && m.date >= today && m.date <= weekEnd;
@@ -76,7 +77,7 @@ export function AllMeetingsPage() {
         if (period === 'past') return !!m.date && m.date < today;
         return true;
       })
-      .filter(({ project, meeting: m }) => !q || `${m.item.ref} ${m.item.title} ${project.name}`.toLocaleLowerCase('fr').includes(q))
+      .filter(({ project, meeting: m }) => !q || searchFold(`${m.item.ref} ${m.item.title} ${project.name}`).includes(q))
       .sort((a, b) => {
         const da = a.meeting.date ?? '9999-12-31';
         const db = b.meeting.date ?? '9999-12-31';

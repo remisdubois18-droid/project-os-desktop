@@ -40,11 +40,15 @@ describe('regroupements', () => {
   it('par statut, dans l’ordre de la méthode', () => {
     expect(group([item(1, { state: 'terminee' }), item(2), item(3, { state: 'en_cours' }), item(4)], 'state')).toEqual([['À faire', 'A-2 A-4'], ['En cours', 'A-3'], ['Terminée', 'A-1']]);
   });
+  it('par échéance, comme au Kanban : une tâche finie dont la date est passée n’est pas en retard (parcours-4)', () => {
+    const fields = { echeance: '2026-12-23' };
+    expect(group([item(1, { fields }), item(2, { fields, state: 'terminee' }), item(3, { fields: { echeance: '2027-01-04' } })], 'due')).toEqual([['En retard', 'A-1'], ['Date passée', 'A-2'], ['Plus tard', 'A-3']]);
+  });
   it('par échéance : la semaine finit le dimanche', () => {
     expect(['2026-12-21', '2026-12-24', '2026-12-27'].map(weekEndOf)).toEqual(['2026-12-27', '2026-12-27', '2026-12-27']);
     const at = (n: number, echeance?: string) => item(n, { fields: echeance ? { echeance } : {} });
     expect(group([at(1), at(2, '2026-12-28'), at(3, '2026-12-27'), at(4, '2026-12-25'), at(5, TODAY), at(6, '2026-12-23')], 'due')).toEqual([
-      ['Échéance passée', 'A-6'], ['Aujourd’hui', 'A-5'], ['Demain', 'A-4'], ['Cette semaine', 'A-3'], ['Plus tard', 'A-2'], ['Sans échéance', 'A-1'],
+      ['En retard', 'A-6'], ['Aujourd’hui', 'A-5'], ['Demain', 'A-4'], ['Cette semaine', 'A-3'], ['Semaine prochaine', 'A-2'], ['Sans échéance', 'A-1'],
     ]);
   });
   it('par personne : une ligne ajoutée reçoit la personne du groupe', () => {

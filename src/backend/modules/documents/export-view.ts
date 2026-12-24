@@ -10,7 +10,7 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, ModuleColumnValues } from '../../../core/contracts/entities';
 import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
-import { toCsv } from '../../../core/domain/csv';
+import { csvVerbatim, toCsv } from '../../../core/domain/csv';
 import { toIsoDate } from '../../../core/domain/dates';
 import { groupList, weekEndOf } from '../../../core/domain/list-display';
 import { isModuleColumn } from '../../../core/domain/view-columns';
@@ -61,6 +61,9 @@ export function checkExportCells(rows: number, columns: number, max = MAX_EXPORT
     );
   }
 }
+
+/** Nombre négatif, déjà en texte dans la table : sans l'apostrophe des formules, le tableur l'additionne avec les autres. */
+const NEGATIVE_NUMBER = /^-\d+(?:,\d+)?$/;
 
 export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exportView'>): Promise<ApiResult<'documents.exportView'>> {
   const session = ctx.requireSession();
@@ -134,7 +137,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   try {
     let content: string | Buffer;
     if (pdf) content = pdf;
-    else if (p.format === 'csv') content = toCsv(header, rows);
+    else if (p.format === 'csv') content = toCsv(header, rows.map((r) => r.map((c) => (NEGATIVE_NUMBER.test(c) ? csvVerbatim(c) : c))));
     else if (p.format === 'xlsx') {
       const parts = minimalWorkbook(sheetNameOf(view.label));
       const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...rows], cleared: [] }, { dates: new Set(), date1904: false });
