@@ -82,6 +82,8 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/core/baselines.ts', to: 'backend/modules/trash/purge.ts', names: ['withProtectionsLifted'] },
   // D-485 : les fichiers d'un élément supprimé pour de bon dans la suite reprise partent par la liste d'effacement de la corbeille.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
+  // Retour d'un prêt : ce que ce poste garde d'un élément supprimé pour de bon par l'autre personne part par les crochets de la corbeille.
+  { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge-project.ts', names: ['dropItemData'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectfile/take.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectcopy/versions.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },

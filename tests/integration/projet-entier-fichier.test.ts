@@ -9,7 +9,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { poste, seedDemenagement, testEnv, type TestEnv } from './f1a-montage';
 import { call, relayKit, type RelayKit } from './f3-montage';
-import { pathIn, setDay, takeAt } from './f3-retour-montage';
+import { pathIn, setDay, sql, takeAt } from './f3-retour-montage';
 import { emptyPlaces, fillProject } from './projet-entier-montage';
 
 let env: TestEnv | null = null;
@@ -63,5 +63,22 @@ describe('projet entier', () => {
     setDay(kit, '2026-11-03');
     expect((await takeAt(pathIn(kit, back), kit.paul)).mode).toBe('updated');
     expect(rowsOf(kit.paul.app, projectId)).toEqual(rowsOf(kit.marie.app, projectId));
+  });
+
+  it('prêté, vidé de ses éléments pour de bon, rendu : les mêmes lignes partent chez celui qui l’a prêté', async () => {
+    kit = await relayKit();
+    const { projectId } = kit.seed;
+    const { paul, marie } = kit;
+    fillProject(paul.app, projectId);
+    const gift = await call(paul.app, 'projectfile.give', { projectId, plain: true, to: 'Marie', until: '2026-11-14' });
+    setDay(kit, '2026-11-02');
+    await takeAt(pathIn(kit, gift), marie);
+    for (const { id } of sql<{ id: string }>(marie, 'SELECT id FROM items WHERE project_id = ? AND deleted_at IS NULL', projectId)) await call(marie.app, 'items.delete', { id, rev: (await call(marie.app, 'items.get', { id })).rev });
+    await call(marie.app, 'trash.empty', { projectId });
+    const back = await call(marie.app, 'projectfile.handBack', { projectId, plain: true });
+    setDay(kit, '2026-11-03');
+    expect((await takeAt(pathIn(kit, back), paul)).mode).toBe('updated');
+    expect(sql(paul, 'SELECT 1 FROM items WHERE project_id = ?', projectId)).toEqual([]);
+    expect(rowsOf(paul.app, projectId)).toEqual(rowsOf(marie.app, projectId));
   });
 });

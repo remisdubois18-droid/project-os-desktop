@@ -867,7 +867,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Reprise d’un projet, par un fichier ou depuis son dossier : elle n’est plus refusée à cause de réunions qui se répètent, d’une image de
   couverture retirée ou d’une étiquette supprimée. Les fichiers déjà faits se reprennent aussi.
 - Projet prêté : le retour n’est plus refusé quand l’autre personne a supprimé quelque chose pour de bon. L’écran nomme ce qui disparaîtra aussi
-  chez vous. « Refaire le retour » écrit un nouveau fichier, si le premier est perdu ou refusé.
+  chez vous, et compte ce que seul votre poste en garde : temps passés, notes privées, enregistrements. « Refaire le retour » écrit
+  un nouveau fichier, si le premier est perdu ou refusé.
 - Un projet supprimé pour de bon ici ne fait plus passer son fichier pour dangereux : l’écran dit de l’ouvrir depuis un autre Espace de travail.
 - Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
