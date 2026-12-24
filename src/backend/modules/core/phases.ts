@@ -261,13 +261,15 @@ export class PhaseService {
     return this.s.db.all<DecisionRow>('SELECT * FROM milestone_decisions WHERE project_id = ? ORDER BY decided_at DESC, rowid DESC', projectId).map(toDecision);
   }
 
-  private checkContext(project: Project, def: MethodDefinition, phaseKey: string | null): CheckContext {
-    return { def, items: this.s.items.list({ projectId: project.id }), projectName: project.name, projectFields: project.fields, phaseKey };
+  /** `decide` : une décision ne se prend pas s'il y a une fiche abîmée ; l'écran, lui, montre le reste. */
+  private checkContext(project: Project, def: MethodDefinition, phaseKey: string | null, decide = false): CheckContext {
+    const p = { projectId: project.id };
+    return { def, items: decide ? this.s.items.list(p) : this.s.items.listReadable(p), projectName: project.name, projectFields: project.fields, phaseKey };
   }
 
   /** `record` : texte gardé avec une décision (raison d'un document manquant sans rien des pièces, `documentEvidence`). */
   private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null, record = false): CheckResult[] {
-    const ctx = this.checkContext(project, def, phaseKey);
+    const ctx = this.checkContext(project, def, phaseKey, record);
     // Documents (SM-17) et réunions (SM-20) attendus : un prérequis de plus de chaque sorte à la sortie de l'étape, ou à la clôture quand `phaseKey` vaut null.
     const lines = [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey }, record)];
     // Bilan (D-145) : un « non applicable » validé compte comme fait ; la décision en est la preuve, avec la version sous laquelle le projet était géré.
@@ -1116,7 +1118,7 @@ export class PhaseService {
     // Approbation réservée (mandat D-288) : avant tout contrôle et toute écriture.
     const reserved = this.reservedTrace(project, def, point);
     // Texte gardé avec la décision du point : rien des pièces (relecture de j2).
-    const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey), phaseKey, true);
+    const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey, true), phaseKey, true);
     if (point.level === 'info' && params.kind === 'derogation') {
       throw new PosError('VALIDATION', 'Un point pour information n’arrête rien : il n’a pas d’exception justifiée.');
     }

@@ -71,6 +71,13 @@ const C1_AND_NONCHARACTERS = new RegExp(
   'gu',
 );
 
+/**
+ * ATQ-03 (audit du 21/12/2026) : caractères invisibles qui changent l'ordre d'affichage des lettres (forçages, isolements et marques de sens
+ * d'écriture). Même ensemble que les références de fichier (`UNSAFE_FILE_NAME` de `contracts/capture.ts`).
+ */
+export const DIRECTION_CONTROLS = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/u;
+const EVERY_DIRECTION_CONTROL = new RegExp(DIRECTION_CONTROLS.source, 'gu');
+
 /** Les `length` premières unités de `s`, sans couper une paire UTF-16 (revue MC50-CO-1). */
 function headOf(s: string, length: number): string {
   const end = Math.max(0, length);
@@ -80,7 +87,8 @@ function headOf(s: string, length: number): string {
 
 /**
  * Nom de fichier portable à partir d'un nom quelconque (nom d'origine d'un fichier, titre) : caractères interdits, contrôles
- * C0, DEL (U+007F, RESTES-D281) et C1, non-caractères et moitiés isolées de paires UTF-16 remplacés par `_`, blancs
+ * C0, DEL (U+007F, RESTES-D281) et C1, non-caractères et moitiés isolées de paires UTF-16 remplacés par `_`, marques de sens
+ * d'écriture retirées (invisibles, elles feraient passer un fichier pour un autre : ATQ-03), blancs
  * regroupés, points et espaces de bord retirés, longueur bornée sans jamais couper une paire (revue MC50-CO-1), nom réservé
  * évité ; `fallback` si rien ne reste. Règle unique des fichiers que le logiciel écrit dans l'espace.
  */
@@ -89,6 +97,7 @@ export function portableFileName(name: string, fallback: string, maxLength: numb
     .replace(LONE_SURROGATE, '_')
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '_')
     .replace(C1_AND_NONCHARACTERS, '_')
+    .replace(EVERY_DIRECTION_CONTROL, '')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^[.\s]+|[.\s]+$/g, '');

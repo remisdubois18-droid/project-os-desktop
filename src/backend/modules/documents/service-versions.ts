@@ -143,7 +143,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     const managed = new Set(this.s.db.all<{ document_id: string }>('SELECT document_id FROM document_details WHERE project_id = ?', projectId).map((r) => r.document_id));
     if (typeKeys.length === 0 && managed.size === 0) return [];
     return this.s.items
-      .list({ projectId })
+      .listReadable({ projectId })
       .filter((i) => typeKeys.includes(i.typeKey) || managed.has(i.id))
       .map((item) => this.summary(item, def, this.details(item.id), this.versionRows(item.id)))
       .filter((d) => includeArchived || !d.archived)

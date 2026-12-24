@@ -75,8 +75,13 @@ export const FROZEN = new Set([
   'method_versions',
 ]);
 const FROZEN_EXCEPT: Readonly<Record<string, readonly string[]>> = { method_versions: ['status', 'deprecated_at', 'deprecated_by', 'deprecation_reason'] };
-/** Copies d'état : figées aussi, mais chaque poste en retire les fiches effacées pour de bon (`scrubPurgedJson`). */
-const FROZEN_COLUMNS: Readonly<Record<string, readonly string[]>> = { project_migrations: ['snapshot'] };
+/** Copies d'état : figées aussi, mais chaque poste en retire les fiches effacées pour de bon (`scrubPurgedJson`). Un fichier rangé ne change ni de place ni de contenu : le remplacer, c'est en joindre un autre. */
+export const FROZEN_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  project_migrations: ['snapshot'],
+  document_details: ['working_path'],
+  card_files: ['relative_path', 'sha256', 'size'],
+  meeting_attachments: ['relative_path', 'sha256', 'size'],
+};
 const SCRUBBED: Readonly<Record<string, readonly string[]>> = { project_baselines: ['snapshot'], project_migrations: ['snapshot'], progress_reports: ['snapshot', 'annex', 'deck'] };
 
 /** Révision d'une fiche citée par une autre table : chaque poste y met la sienne (`rev` ne voyage pas). */
@@ -126,12 +131,9 @@ export type UniqueRule =
   | { kind: 'hide' | 'random'; columns: readonly string[]; when?: (row: Row) => boolean };
 
 const itemRef = (row: Row, n: number): Row => ({ ref: `${String(row.ref).replace(/-\d+$/, '')}-${n}` });
-/** `v3-Titre.docx` : le numéro est dans le nom du fichier et dans son chemin. */
-const versionFile = (row: Row, n: number): Row => {
-  const name = String(row.file_name).replace(/^v\d+-/, `v${n}-`);
-  const path = String(row.relative_path);
-  return { file_name: name, relative_path: `${path.slice(0, path.lastIndexOf('/') + 1)}${name}` };
-};
+/** `v3-Titre.docx` : le numéro est dans le chemin du fichier, et dans son nom pour un document. */
+const versionFile = (row: Row, n: number): Row => ({ file_name: String(row.file_name).replace(/^v\d+-/, `v${n}-`), relative_path: String(row.relative_path).replace(/\/v\d+-([^/]*)$/, `/v${n}-$1`) });
+const templateFile = (row: Row, n: number): Row => ({ relative_path: versionFile(row, n).relative_path! });
 
 export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   items: [{ kind: 'number', columns: ['project_id', 'ref'], number: 'seq', also: itemRef }],
@@ -143,7 +145,7 @@ export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
     { kind: 'random', columns: ['relative_path'] },
   ],
   document_template_versions: [
-    { kind: 'number', columns: ['template_id', 'version'], number: 'version', also: versionFile },
+    { kind: 'number', columns: ['template_id', 'version'], number: 'version', also: templateFile },
     { kind: 'random', columns: ['relative_path'] },
   ],
   import_mappings: [{ kind: 'text', columns: ['project_id', 'type_key', 'name'], text: 'name', join: (t, n) => `${t} (${n})` }],

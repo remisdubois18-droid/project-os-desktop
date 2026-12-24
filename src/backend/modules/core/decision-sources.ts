@@ -16,7 +16,7 @@ export function readCoreDecisions(s: WorkspaceSession, scope: { projectIds: read
     const def = s.projects.methodOf(project);
     // Seuls servent les décisions, les réunions où elles ont été prises et les actions qui les appliquent (D-572).
     const typeKeys = def.objectTypes.some((t) => t.traits.includes('decision')) ? def.objectTypes.filter((t) => (['decision', 'meeting', 'action'] as const).some((x) => t.traits.includes(x))).map((t) => t.key) : [];
-    const items = typeKeys.length ? s.items.list({ projectId, typeKeys }) : [];
+    const items = typeKeys.length ? s.items.listReadable({ projectId, typeKeys }) : [];
     const links = typeKeys.length ? [DECIDED_IN, SUPERSEDES_LINK_KIND, CHAIN_LINK_KIND].flatMap((kind) => s.links.list({ projectId, kind })) : [];
     out.push(...itemDecisionEntries(def, projectId, items, links));
     out.push(...milestoneDecisionEntries(def, projectId, s.phases.listDecisions(projectId)));

@@ -1,32 +1,24 @@
 /**
  * Fichiers que l'équipe n'a pas encore apportés sur cet ordinateur (D-538). La fiche ou la version arrive d'abord, son fichier ensuite : d'ici là
- * il n'est ni perdu ni abîmé. La liste est dans la base, tenue par `modules/team/files` : une sauvegarde faite entre-temps la porte, et se restaure
- * sans réclamer ce qui n'est jamais venu.
+ * il n'est ni perdu ni abîmé. Les lignes concernées sont notées dans la base par `modules/team/files/provenance.ts` : une sauvegarde faite
+ * entre-temps les porte, et se restaure sans réclamer ce qui n'est jamais venu.
  */
 import { PosError } from '../../core/contracts/errors';
 import type { AwaitedState } from '../../core/contracts/api/documents-versions';
 import type { Db } from '../db/sqlite';
 
-export const AWAITED_CONTENTS_TABLE = 'team_files_awaited';
+const DOUBTED = 'team_files_doubted';
 
-/** Empreintes attendues ; aucune hors d'une équipe, ou dans une base d'avant. */
-export function awaitedContents(db: Db): ReadonlySet<string> {
-  if (!hasTable(db)) return new Set();
-  return new Set(db.all<{ content: string }>(`SELECT content FROM ${AWAITED_CONTENTS_TABLE}`).map((r) => r.content));
-}
 /** Ce qui cite un fichier : une ligne d'une de ces tables, ou une version pour son fichier d'origine. */
 export interface Citer {
   source: 'document_versions' | 'document_template_versions' | 'card_files' | 'meeting_attachments' | 'original';
   owner: string;
 }
 /**
- * `coming` : il viendra lors d'un prochain échange ; `stopped` : le partage s'est arrêté avant ; `null` : ce contenu n'est pas attendu. `by` : la
- * ligne qui le cite.
+ * `coming` : il viendra lors d'un prochain échange ; `stopped` : le partage s'est arrêté avant ; `null` : cette ligne, `by`, n'attend rien. Jugé
+ * ligne par ligne : la même empreinte citée par un collègue ne dit rien du fichier d'une personne d'ici.
  */
 export function awaitedState(db: Db, sha256: string, by: Citer): AwaitedState | null {
-  if (!hasTable(db)) return null;
-  const row = db.get<{ coming: number }>(`SELECT coming FROM ${AWAITED_CONTENTS_TABLE} WHERE content = ?`, sha256);
-  if (row !== undefined) return row.coming === 1 ? 'coming' : 'stopped';
   if (!isUnproven(db, { sha256, by })) return null;
   const isShared = db.get(
     "SELECT 1 AS x FROM team_files_doubted d JOIN team_scopes s ON s.closed_at IS NULL AND (d.of_project = '' OR s.of_project = d.of_project) WHERE d.content = ? AND d.source = ? AND d.owner = ?",
@@ -53,7 +45,7 @@ export function unprovenIn(db: Db): (file: { sha256: string | null; by: Citer })
   return ({ sha256, by }) => sha256 !== null && doubted.has(sha256) && isUnproven(db, { sha256, by });
 }
 
-const hasTable = (db: Db): boolean => db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", AWAITED_CONTENTS_TABLE) !== undefined;
+const hasTable = (db: Db): boolean => db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", DOUBTED) !== undefined;
 
 /** Refus d'un geste qui a besoin d'un fichier attendu. `what` : « Le fichier de la version 3 ». */
 export const awaitedRefusal = (what: string, state: AwaitedState): PosError =>

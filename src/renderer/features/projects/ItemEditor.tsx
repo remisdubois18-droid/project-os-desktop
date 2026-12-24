@@ -54,6 +54,7 @@ import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePan
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
 import { ItemSchedulingSection } from './ItemSchedulingSection';
+import { ItemRollups } from './ItemRollups';
 import { ItemLinksSection } from './tasks/ItemLinksSection';
 import { ItemTimeSection } from './time/ItemTimeSection';
 import { Sign } from '../../components/icons';
@@ -924,6 +925,7 @@ export function ItemEditor({
         </form>
         {item && (
           <div className="item-content">
+            <ItemRollups item={item} type={type} projectId={projectId} />
             {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && (
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                 <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />

@@ -251,7 +251,7 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     }
     if (origin.size === 0) return [];
     return this.s.items
-      .list({ projectId, ids: [...origin.keys()] })
+      .listReadable({ projectId, ids: [...origin.keys()] })
       .filter((i) => i.projectId === projectId)
       .map((i) => {
         const type = findType(def, i.typeKey);

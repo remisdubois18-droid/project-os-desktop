@@ -304,8 +304,8 @@ describe('le relevé suit les transactions', () => {
     a!.s.tx(() => {
       const modele = a!.s.db.get<Record<string, unknown>>('SELECT * FROM items WHERE project_id = ?', projet)!;
       const colonnes = Object.keys(modele);
-      for (let i = 0; i < 60; i++) {
-        const r = { ...modele, id: newId(), ref: `ACT-${1000 + i}`, seq: 1000 + i, fields: JSON.stringify({ description: `${i} `.padEnd(200_000, 'x') }) };
+      for (let i = 0; i < 900; i++) {
+        const r = { ...modele, id: newId(), ref: `ACT-${1000 + i}`, seq: 1000 + i, fields: JSON.stringify({ description: `${i} `.padEnd(20_000, 'x') }) };
         a!.s.db.run(`INSERT INTO items (${colonnes.join(', ')}) VALUES (${colonnes.map(() => '?').join(', ')})`, ...colonnes.map((c) => (r as Record<string, unknown>)[c] as string));
       }
     });

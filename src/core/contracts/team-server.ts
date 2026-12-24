@@ -32,6 +32,19 @@ export const TEAM_SERVER_LIMITS = {
   guestMs: 30 * 24 * 3600_000,
   /** Ce que les ordinateurs disent avoir reçu, rendu d'un coup. */
   signsBytes: 24 * 1024 * 1024,
+  /** Pour une même personne, tous ses ordinateurs ensemble : suites de lots et contenus. `allScopes` : la liste des lots reste lisible d'un coup. */
+  scopes: 4_096,
+  allScopes: 100_000,
+  blobs: 50_000,
+  /** Grosses réponses en route, et envois en route, pour une même personne. */
+  personAnswers: 4,
+  /** Une connexion où plus rien ne passe pendant une demande est coupée. */
+  stallMs: 60_000,
+  /** Avant de s'être présenté : temps pour envoyer toute sa demande, et connexions en tout. */
+  strangerMs: 30_000,
+  strangers: 1_000,
+  /** Connexions d'une même personne, tous ses ordinateurs ensemble. */
+  personConnections: 100,
   /** Un signe passager plus vieux n'est plus rendu. */
   pulseMs: 5 * 60_000,
   /** Connexions ouvertes par une même machine. */
