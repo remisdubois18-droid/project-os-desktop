@@ -180,15 +180,18 @@ test('recette de l’équipe à trois, sur un partage réseau qui se coupe', asy
         await relais(commande);
         await creer(cleo, projet, `Hors réseau, coupure ${coupure}`);
         await creer(ana, projet, `Pendant la coupure ${coupure}`);
-        const passage = echanger(cleo);
         // Pendant que l'échange attend le partage, l'écran répond toujours.
-        for (let i = 0; i < 20; i++) {
+        let attend = true;
+        let plusLente = 0;
+        const passage = echanger(cleo).finally(() => (attend = false));
+        await expect.poll(async () => {
           const debut = Date.now();
           await fiches(cleo, projet);
-          expect(Date.now() - debut, 'une lecture pendant la coupure').toBeLessThan(3_000);
-          await cleo.page.waitForTimeout(250);
-        }
+          plusLente = Math.max(plusLente, Date.now() - debut);
+          return attend;
+        }, { timeout: 3 * MINUTE, intervals: [250] }).toBe(false);
         await passage;
+        expect(plusLente, 'la lecture la plus lente pendant la coupure (ms)').toBeLessThan(3_000);
         await rubrique(cleo.page, 'Équipe');
         await expect(cleo.page.getByTestId('team-exchange')).toContainText('Dossier de l’équipe injoignable', { timeout: 3 * MINUTE });
         await expect(cleo.page.getByTestId('team-exchange')).toContainText('à envoyer');
