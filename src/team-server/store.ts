@@ -32,9 +32,17 @@ interface Stream {
   sha256: string | null;
 }
 interface Blob {
-  deviceId: string;
   size: number;
+  /** Date du dépôt. */
+  at: number;
 }
+export interface AppendOptions {
+  /** Une suite neuve peut commencer plus loin que 1 : reprise d'une autre place, dont les premiers lots ont été retirés. */
+  anywhere?: boolean;
+  /** Appelé juste avant chaque écriture ; il lève pour l'empêcher. */
+  check?: () => void;
+}
+const free = (): void => undefined;
 export interface OpenedBlob {
   size: number;
   sha256: string;
@@ -113,8 +121,7 @@ export class TeamStore {
     });
   }
 
-  /** `anywhere` : une suite neuve peut commencer plus loin que 1 (reprise d'une autre place, dont les premiers lots ont été retirés). */
-  append(deviceId: string, scope: string, from: number, envelopes: readonly Uint8Array[], anywhere = false): Promise<void> {
+  append(deviceId: string, scope: string, from: number, envelopes: readonly Uint8Array[], { anywhere = false, check = free }: AppendOptions = {}): Promise<void> {
     return this.alone(deviceId, scope, async () => {
       const digests = envelopes.map(sealDigest);
       if (envelopes.length === 0 || digests.includes(null)) throw new Refusal('bad');
@@ -134,6 +141,7 @@ export class TeamStore {
       if (same === envelopes.length) return;
       await this.requireRoom();
       const runs = [...at.runs];
+      check();
       for (const run of cut(from + same, envelopes.slice(same))) runs.push(await this.placeRun(deviceId, scope, run.from, run.envelopes));
       const end = from + envelopes.length - 1;
       this.keep(deviceId, scope, { runs: sorted(runs), first: at.first, last: Math.max(at.last, end), sha256: end >= at.last ? digests.at(-1)! : at.sha256 });
@@ -223,8 +231,9 @@ export class TeamStore {
   signs(): TeamSign[] {
     return [...this.signs_.values()];
   }
-  acknowledge(deviceId: string, received: Received): Promise<void> {
+  acknowledge(deviceId: string, received: Received, check = free): Promise<void> {
     return this.alone(deviceId, '', async () => {
+      check();
       this.receipts += 1;
       const text = receivedText(this.team!, deviceId, received, this.receipts);
       if (Buffer.byteLength(text) > FOLDER_LIMITS.receivedBytes || parseReceived(text, this.team!, deviceId) === null) throw new Refusal('bad');
@@ -242,11 +251,9 @@ export class TeamStore {
   copiesOf(ref: TeamBlobRef): string[] {
     return [...(this.blobs.get(blobKey(ref))?.keys() ?? [])];
   }
-  /** Place prise par les demandes d'entrée d'un ordinateur. */
-  blobsBy(deviceId: string): number {
-    let n = 0;
-    for (const copies of this.blobs.values()) if (copies.has(deviceId)) n += 1;
-    return n;
+  /** Tous les exemplaires d'une sorte, avec leur date. */
+  copies(scope: string, kind: TeamBlobRef['kind']): { deviceId: string; name: string; at: number }[] {
+    return [...this.blobs].flatMap(([key, copies]) => (key.startsWith(`${scope} ${kind} `) ? [...copies].map(([deviceId, { at }]) => ({ deviceId, name: key.split(' ')[2]!, at })) : []));
   }
   listBlobs(scope: string, kind: TeamBlobRef['kind']): { name: string; size: number }[] {
     return [...this.blobs].flatMap(([key, copies]) => {
@@ -257,7 +264,7 @@ export class TeamStore {
   }
 
   /** `chunks` : contenu en route, `size` octets d'empreinte `sha256`. Rien n'est posé s'il en arrive d'autres. */
-  putBlob(deviceId: string, ref: TeamBlobRef, { size, sha256 }: { size: number; sha256: string }, chunks: AsyncIterable<Uint8Array>): Promise<void> {
+  putBlob(deviceId: string, ref: TeamBlobRef, { size, sha256 }: { size: number; sha256: string }, chunks: AsyncIterable<Uint8Array>, check = free): Promise<void> {
     const { dir, file } = this.blobAt(deviceId, ref);
     return this.alone(deviceId, blobKey(ref), async () => {
       await this.requireRoom(size);
@@ -275,9 +282,10 @@ export class TeamStore {
           await out.writeFile(chunk);
         }
         if (got !== size || hash.digest('hex') !== sha256) throw new Refusal('bad');
+        check();
       });
       const copies = this.blobs.get(blobKey(ref)) ?? new Map<string, Blob>();
-      copies.set(deviceId, { deviceId, size });
+      copies.set(deviceId, { size, at: Date.now() });
       this.blobs.set(blobKey(ref), copies);
       this.changed(deviceId);
     });
@@ -382,6 +390,8 @@ export class TeamStore {
       const names = await this.namesIn(own);
       const head = parseHead(await readFile(join(own, HEAD_FILE), 'utf8').catch(() => ''), marker.teamId, deviceId);
       for (const scope of names.filter(isScope)) await this.loadScope(deviceId, scope, head?.scopes[scope]?.first ?? 0);
+      // Fiche d'un dossier partagé ou d'une copie remise ici : vraie à l'arrivée seulement, le serveur ne la tient pas à jour.
+      if (head !== null && !this.readOnly) await rm(join(own, HEAD_FILE), { force: true });
       if (names.includes(RECEIVED_FILE)) {
         const received = parseReceived(await readFile(join(own, RECEIVED_FILE), 'utf8'), marker.teamId, deviceId) ?? {};
         this.signs_.set(deviceId, { deviceId, at: (await stat(join(own, RECEIVED_FILE))).mtime.toISOString(), received });
@@ -412,10 +422,11 @@ export class TeamStore {
     for (const kind of TEAM_BLOB_KINDS) {
       for (const file of await this.namesIn(join(dir, BLOB_DIRS[kind]))) {
         const name = blobNameOf(file);
-        const size = payloadSize({ teamId: this.team!, deviceId, scope, name: file }, (await stat(join(dir, BLOB_DIRS[kind], file))).size);
+        const there = await stat(join(dir, BLOB_DIRS[kind], file));
+        const size = payloadSize({ teamId: this.team!, deviceId, scope, name: file }, there.size);
         if (name === null || size === null) continue;
         const key = blobKey({ scope, kind, name });
-        this.blobs.set(key, (this.blobs.get(key) ?? new Map<string, Blob>()).set(deviceId, { deviceId, size }));
+        this.blobs.set(key, (this.blobs.get(key) ?? new Map<string, Blob>()).set(deviceId, { size, at: there.mtimeMs }));
       }
     }
   }

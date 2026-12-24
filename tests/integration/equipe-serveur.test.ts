@@ -1,5 +1,5 @@
 /** Petit serveur d'équipe (D-541) : dépôt, lecture, contenus, arrêts, et qui a le droit de quoi. Les vrais Espaces de travail sont dans `equipe-serveur-postes`. */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -9,12 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { SERVER_TIMES, ServerClient } from '../../src/backend/modules/team/transport/server/client';
 import { SERVER_WATCH } from '../../src/backend/modules/team/transport/server/transport';
-import { TEAM_SERVER_LIMITS } from '../../src/core/contracts/team-server';
+import { packFrames, TEAM_SERVER_LIMITS } from '../../src/core/contracts/team-server';
 import { makeCertificate, pinOf } from '../../src/team-server/certificate';
 import { STORE_RULES, TeamStore } from '../../src/team-server/store';
 import { empreinte, lot, lots, octets, textes } from '../helpers/equipe-dossier';
 import { jamais, PosteServeur, ServeurEssai } from '../helpers/equipe-serveur';
 
+const empreinteDe = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const TEMPS = { ...SERVER_TIMES };
 const ECOUTE = { ...SERVER_WATCH };
 const REGLES = { ...STORE_RULES };
@@ -332,6 +333,109 @@ describe('qui entre', () => {
   });
 });
 
+/** Demande dont le corps n'arrive qu'au moment voulu, avec l'accès de `p`. */
+async function lente(p: PosteServeur, methode: string, chemin: string, corps: Uint8Array | string, entetes: Record<string, string> = {}) {
+  await p.transport.heads(jamais);
+  const jeton = await (p.transport as unknown as { token: Promise<string> }).token;
+  const octets = Buffer.from(corps);
+  const req = request(`${serveur.origine}/v1/${chemin}`, { method: methode, rejectUnauthorized: false, headers: { authorization: `Bearer ${jeton}`, 'content-length': String(octets.length), ...entetes } });
+  const statut = new Promise<number>((fait, rate) => req.on('response', (res) => (res.resume(), fait(res.statusCode!))).on('error', rate));
+  req.write(octets.subarray(0, 1));
+  await new Promise((fait) => setTimeout(fait, 100));
+  return async () => {
+    req.end(octets.subarray(1));
+    return statut;
+  };
+}
+
+describe('ce qu’un ordinateur malveillant ne peut pas faire', () => {
+  it('finir, une fois écarté, un envoi commencé avant', async () => {
+    const [bo, chloe] = [poste(), poste()];
+    ana.equipe = { seen: { [ana.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(true), chloe.fiche()] };
+    await ana.transport.heads(jamais);
+    const { deviceId } = bo;
+    const contenu = Buffer.from('contenu');
+    const suites = [
+      await lente(bo, 'PUT', 'acces', JSON.stringify({ seen: { [ana.deviceId]: 9_000_000_000 }, devices: [bo.fiche(true)] })),
+      await lente(bo, 'POST', 'acces', JSON.stringify({ seq: 1, devices: [{ id: poste().deviceId, signKey: bo.identity.signing.publicKey }] })),
+      await lente(bo, 'POST', 'lots/team?de=1', packFrames(lots(1, 1, 'bo'))),
+      await lente(bo, 'PUT', 'recu', '{}'),
+      await lente(bo, 'PUT', 'contenus/team/file/x', contenu, { 'x-empreinte': empreinteDe(contenu) }),
+    ];
+    await admet(chloe);
+    for (const suite of suites) expect(await suite()).toBe(403);
+    expect([serveur.access.isActive(ana.deviceId), serveur.access.isActive(chloe.deviceId), serveur.access.isActive(deviceId)]).toEqual([true, true, false]);
+    expect(serveur.store.heads().some((h) => h.deviceId === deviceId)).toBe(false);
+    expect(await ana.transport.getBlob({ scope: 'team', kind: 'file', name: 'x' }, jamais)).toBeNull();
+  });
+
+  it('rester, ou bloquer les autres, par des lots d’équipe que personne n’accepte', async () => {
+    const bo = await membre();
+    const [bo2, chloe] = [poste(bo.memberId), poste()];
+    await bo.transport.append('team', 1, lots(1, 1, 'illisible'), jamais);
+    bo.equipe = { seen: { [bo.deviceId]: 999_999_999 }, devices: [bo.fiche(), bo2.fiche()] };
+    await bo.transport.heads(jamais);
+    expect(serveur.access.isActive(bo2.deviceId)).toBe(true);
+    // Ana n'a accepté aucun lot de Bo : une autre personne entre quand même, puis Bo sort avec ce qu'il a ajouté.
+    ana.equipe = { seen: { [ana.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(), chloe.fiche()] };
+    await ana.transport.heads(jamais);
+    expect([chloe, bo2].map((p) => serveur.access.isActive(p.deviceId))).toEqual([true, true]);
+    ana.equipe = { ...ana.equipe, devices: [ana.fiche(true), chloe.fiche()] };
+    await ana.transport.heads(jamais);
+    expect([chloe, bo, bo2].map((p) => serveur.access.isActive(p.deviceId))).toEqual([true, false, false]);
+  });
+
+  it('arrêter les échanges de tous par des signes démesurés', async () => {
+    const bo = await membre();
+    const recus = (n: number) => ({ team: Object.fromEntries(Array.from({ length: n }, () => [randomUUID(), 1])) });
+    await expect(bo.transport.acknowledge(recus(30_000), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
+    await bo.transport.acknowledge(recus(100), jamais);
+    expect(await ana.transport.signs(jamais)).toHaveLength(1);
+    await admet();
+    expect(await ana.transport.signs(jamais)).toEqual([]);
+  });
+
+  it('remplir le serveur sous des identités neuves', async () => {
+    const offre = { scope: 'team', kind: 'join', name: 'offre' } as const;
+    await ana.transport.putBlob(offre, lot(1), jamais);
+    const depots = Array.from({ length: 12 }, () => {
+      const p = poste();
+      p.offre = 'offre';
+      return p;
+    }).flatMap((p) => Array.from({ length: 4 }, () => p.transport.putBlob({ ...offre, name: randomUUID() }, lot(1), jamais)));
+    const passes = (await Promise.allSettled(depots)).filter((d) => d.status === 'fulfilled').length;
+    expect(passes).toBe(TEAM_SERVER_LIMITS.doorBlobs);
+    // Un membre ne lit pas la liste des invitations ; sans suite, les demandes partent d'elles-mêmes.
+    const bo = await membre();
+    expect(await bo.transport.listBlobs('team', 'join', jamais)).toEqual([]);
+    expect(await ana.transport.listBlobs('team', 'join', jamais)).toHaveLength(1 + passes);
+    serveur.avance = TEAM_SERVER_LIMITS.guestMs + 1_000;
+    await serveur.redemarre();
+    const tard = poste();
+    tard.offre = 'offre';
+    await tard.transport.putBlob({ ...offre, name: 'tard' }, lot(1), jamais);
+    expect(await ana.transport.listBlobs('team', 'join', jamais)).toHaveLength(2);
+  });
+});
+
+describe('administrateur en retard', () => {
+  it('sa liste attend, mais son identité neuve est inscrite', async () => {
+    const [bo, neuf] = [poste(), poste(ana.memberId)];
+    await admet();
+    ana.equipe = { seen: { [ana.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(true)] };
+    await ana.transport.heads(jamais);
+    await ana.transport.append('team', 2, lots(2, 2, 'ana'), jamais);
+    bo.equipe = { seen: { [ana.deviceId]: 2 }, devices: [ana.fiche(true), bo.fiche(true)] };
+    await serveur.access.replace(bo.deviceId, bo.equipe, { [ana.deviceId]: 2 });
+    ana.equipe = { seen: { [ana.deviceId]: 1 }, devices: [ana.fiche(true), neuf.fiche(true)] };
+    expect(await ana.transport.knows(neuf.deviceId, jamais)).toBe(false);
+    await ana.transport.heads(jamais);
+    expect(await ana.transport.knows(neuf.deviceId, jamais)).toBe(true);
+    expect(await neuf.transport.enter(jamais)).toBe('admin');
+    expect(serveur.access.isActive(bo.deviceId)).toBe(true);
+  });
+});
+
 describe('à qui l’on parle', () => {
   it('autre certificat : rien n’est envoyé', async () => {
     const recu: string[] = [];
@@ -398,6 +502,30 @@ describe('à qui l’on parle', () => {
 });
 
 describe('copie', () => {
+  it('remise en service, puis raccourcie et redémarrée : rien de confirmé ne disparaît', async () => {
+    STORE_RULES.smallRuns = 1_000;
+    for (let n = 1; n <= 20; n++) await ana.transport.append(projet, n, lots(n, n), jamais);
+    const copie = await new ServeurEssai().demarre();
+    try {
+      await copie.arrete();
+      await serveur.store.copyTo(copie.dossier);
+      const remis = await TeamStore.open(copie.dossier);
+      await remis.retire(ana.deviceId, projet, 10);
+      await remis.append(ana.deviceId, projet, 21, lots(21, 21));
+      const relu = await TeamStore.open(copie.dossier);
+      expect(relu.heads().find((h) => h.scope === projet)).toEqual(remis.heads().find((h) => h.scope === projet));
+      expect(relu.heads().find((h) => h.scope === projet)).toMatchObject({ first: 11, seq: 21 });
+    } finally {
+      await copie.retire();
+    }
+  });
+
+  it('liste des admis abîmée : dite, avec quoi faire', async () => {
+    await serveur.arrete();
+    writeFileSync(join(serveur.dossier, 'serveur', 'acces.json'), '{');
+    await expect(serveur.demarre()).rejects.toThrow('nouveau-code');
+  });
+
   it('l’équipe exportée se lit comme un dossier partagé, et se remet dans un serveur', async () => {
     const bo = await membre();
     await bo.transport.append('team', 1, lots(1, 3, 'bo'), jamais);

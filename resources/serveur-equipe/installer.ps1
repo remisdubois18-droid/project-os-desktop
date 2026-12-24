@@ -11,14 +11,19 @@
 .PARAMETER Donnees
   Dossier des données de l'équipe, sur un disque de cette machine.
 .PARAMETER Sauvegarde
-  Dossier où copier les données chaque nuit à 2 h. Sans ce réglage, aucune copie n'est faite.
+  Dossier d'un disque de cette machine où copier les données chaque nuit à 2 h, dans un sous-dossier « Project OS Serveur » que seuls les
+  administrateurs lisent. Sans ce réglage, aucune copie n'est faite.
+.PARAMETER Reprendre
+  À donner quand ces dossiers existent déjà alors que le serveur n'est pas installé : réinstallation, ou données remises depuis une copie. Ne le
+  donnez pas pour un dossier que vous ne connaissez pas : quelqu'un d'autre a pu le préparer.
 #>
 [CmdletBinding()]
 param(
   [string]$Adresse = '',
   [ValidateRange(0, 65535)][int]$Port = 0,
   [string]$Donnees = (Join-Path $env:ProgramData 'Project OS Serveur'),
-  [string]$Sauvegarde = ''
+  [string]$Sauvegarde = '',
+  [switch]$Reprendre
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -34,8 +39,36 @@ if (-not $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) 
 foreach ($valeur in @($Adresse, $Donnees, $Sauvegarde)) {
   if ($valeur -match '["\r\n]') { throw 'Un réglage contient un guillemet ou un retour à la ligne.' }
 }
-$Donnees = [IO.Path]::GetFullPath($Donnees).TrimEnd('\')
-if ($Donnees.StartsWith('\\')) { throw 'Le dossier des données doit être sur un disque de cette machine, pas sur un partage.' }
+function Chemin([string]$texte) {
+  $plein = [IO.Path]::GetFullPath($texte).TrimEnd('\')
+  if ($plein -notmatch '^[A-Za-z]:\\') { throw "Choisissez un dossier d'un disque de cette machine, ni un disque entier ni un partage : $texte" }
+  return $plein
+}
+$Donnees = Chemin $Donnees
+$copies = if ($Sauvegarde -ne '') { Join-Path (Chemin $Sauvegarde) $nom } else { '' }
+
+function Regler([string]$quoi) {
+  & icacls.exe @args /C /L /Q | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Les accès du dossier $quoi n'ont pas pu être réglés." }
+}
+# Seuls le système, les administrateurs et le compte de service LOCAL SERVICE y entrent (donnés par leur identifiant : leur nom change avec la langue).
+function Proteger([string]$dossier, [string]$tache) {
+  $deja = Get-ScheduledTask -TaskName $tache -ErrorAction SilentlyContinue
+  $connu = $deja -and $deja.Actions[0].Arguments.Contains("`"$dossier`"")
+  if (Test-Path -LiteralPath $dossier) {
+    if (-not $connu -and -not $Reprendre) { throw "Le dossier $dossier existe déjà. S'il vient de vous (réinstallation, copie remise), relancez avec -Reprendre. Sinon, choisissez-en un autre." }
+    $lien = @(Get-Item -Force -LiteralPath $dossier) + @(Get-ChildItem -Recurse -Force -LiteralPath $dossier) | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1
+    if ($lien) { throw "Le dossier $dossier contient un lien vers ailleurs : $($lien.FullName). Retirez-le d'abord." }
+  }
+  else { New-Item -ItemType Directory -Path $dossier | Out-Null }
+  if (-not $connu) {
+    # Ni le propriétaire d'avant, ni des accès donnés avant, ne restent.
+    Regler $dossier $dossier /setowner '*S-1-5-32-544' /T
+    Regler $dossier $dossier /reset
+  }
+  Regler $dossier $dossier /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)M'
+  if (-not $connu -and (Get-ChildItem -Force -LiteralPath $dossier | Select-Object -First 1)) { Regler $dossier (Join-Path $dossier '*') /reset /T }
+}
 if ($Port -eq 0) {
   $Port = 8743
   $gardes = Join-Path $Donnees 'serveur\reglages.json'
@@ -58,10 +91,7 @@ foreach ($fichier in @('node.exe', 'serveur.js', 'LICENCES.txt', 'LICENCE-NODE.t
   Unblock-File -LiteralPath (Join-Path $programme $fichier)
 }
 
-# Données : le système, les administrateurs et le compte de service LOCAL SERVICE seulement (noms donnés par leur identifiant : ils changent avec la langue).
-New-Item -ItemType Directory -Force -Path $Donnees | Out-Null
-& icacls.exe $Donnees /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)M' /Q | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Les accès du dossier $Donnees n'ont pas pu être réglés." }
+Proteger $Donnees $nom
 
 $node = Join-Path $programme 'node.exe'
 $serveur = Join-Path $programme 'serveur.js'
@@ -77,11 +107,11 @@ Register-ScheduledTask -Force -TaskName $nom -Description 'Petit serveur d''équ
   -Settings $options | Out-Null
 
 if ($Sauvegarde -ne '') {
-  $Sauvegarde = [IO.Path]::GetFullPath($Sauvegarde).TrimEnd('\')
+  Proteger $copies "$nom - sauvegarde"
   Register-ScheduledTask -Force -TaskName "$nom - sauvegarde" -Description 'Copie des données du petit serveur d''équipe' `
-    -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" sauvegarder `"$Sauvegarde`" --donnees `"$Donnees`"" -WorkingDirectory $programme) `
+    -Action (New-ScheduledTaskAction -Execute $node -Argument "`"$serveur`" sauvegarder `"$copies`" --donnees `"$Donnees`"" -WorkingDirectory $programme) `
     -Trigger (New-ScheduledTaskTrigger -Daily -At '02:00') `
-    -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount) `
+    -Principal (New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited) `
     -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable) | Out-Null
 }
 
@@ -89,12 +119,15 @@ Get-NetFirewallRule -DisplayName $nom -ErrorAction SilentlyContinue | Remove-Net
 New-NetFirewallRule -DisplayName $nom -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Program $node -Profile Domain, Private | Out-Null
 
 Start-ScheduledTask -TaskName $nom
+# Tant qu'il ne répond pas, la commande le dit sur la sortie des erreurs : ce n'est pas un échec du script.
+$ErrorActionPreference = 'Continue'
 $repond = $false
 for ($i = 0; $i -lt 30 -and -not $repond; $i++) {
   Start-Sleep -Seconds 1
   & $node $serveur verifier --donnees $Donnees --port $Port 2>&1 | Out-Null
   $repond = $LASTEXITCODE -eq 0
 }
+$ErrorActionPreference = 'Stop'
 if (-not $repond) {
   throw "Le serveur est installé mais ne répond pas. Pour lire pourquoi, lancez : & `"$node`" `"$serveur`" demarrer $reglages"
 }

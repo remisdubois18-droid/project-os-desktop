@@ -180,9 +180,9 @@ async function run(argv: string[]): Promise<void> {
       return void console.log(`Copie faite dans ${target} : ${files} fichier(s) nouveau(x).`);
     }
     case 'verifier': {
-      const { port, plain } = await setup();
+      const { port, plain, host } = await setup();
       const answer = await new Promise<string>((done, fail) => {
-        const options = { host: '127.0.0.1', port, path: `/v${TEAM_SERVER_VERSION}/etat`, timeout: 5_000 };
+        const options = { host: host === undefined || ['0.0.0.0', '::'].includes(host) ? '127.0.0.1' : host, port, path: `/v${TEAM_SERVER_VERSION}/etat`, timeout: 5_000 };
         const read = (res: IncomingMessage): void => {
           let text = '';
           res.setEncoding('utf8').on('data', (part: string) => (text += part)).on('end', () => done(text));

@@ -5,12 +5,12 @@
 import { randomUUID } from 'node:crypto';
 import { createServer as createHttp, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttps } from 'node:https';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { isBlobName, isDeviceId, isScope, sealDigest } from '../backend/modules/team/transport/folder/layout';
 import { deviceIdOf, isSignedBy, readEnvelope } from '../backend/modules/team/keys/envelope';
-import { teamScopeKey, teamSeenSchema, type TeamBlobRef, type TeamHead, type TeamSeen } from '../core/contracts/team';
+import { teamScopeKey, teamSeenSchema, type TeamBlobRef, type TeamHead, type TeamSeen, type TeamSign } from '../core/contracts/team';
 import {
   accessAddSchema, accessListSchema, blobKindSchema, helloSchema, openFrames, packFrames, pinnedAudience, scopeKeySchema, SERVER_REFUSALS, TEAM_SERVER_FORMAT, TEAM_SERVER_LIMITS, TEAM_SERVER_VERSION,
   type DeviceKey, type ServerHeads, type ServerRole, type ServerState, type ServerWelcome,
@@ -18,7 +18,7 @@ import {
 import { Access } from './access';
 import { Refusal } from './refusal';
 import { Sessions } from './sessions';
-import type { TeamStore } from './store';
+import type { AppendOptions, TeamStore } from './store';
 
 export interface TeamServerOptions {
   store: TeamStore;
@@ -52,14 +52,36 @@ export class TeamServer {
   private count = 0;
   private readonly lastBy = new Map<string, number>();
   private readonly waiting = new Set<() => void>();
+  /** Dépôts d'invités, en place ou en route ; `door` : leur invitation, inconnue après un redémarrage. */
+  private readonly guests = new Map<string, { deviceId: string; name: string; door: string | null; at: number }>();
+  private readonly now: () => number;
 
   constructor(private readonly o: TeamServerOptions) {
     if (o.tls === null && o.origin === null) throw new Error('Sans certificat, l’adresse publique du serveur est nécessaire.');
+    this.now = o.now ?? Date.now;
     this.sessions = new Sessions(o.now);
+    for (const { deviceId, name, at } of o.store.copies('team', 'join')) if (!o.access.isActive(deviceId)) this.guests.set(`${deviceId} ${name}`, { deviceId, name, door: null, at });
     const answer = (req: IncomingMessage, res: ServerResponse): void => void this.answer(req, res);
-    this.server = o.tls === null ? createHttp(answer) : (createHttps({ key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2' }, answer) as unknown as Server);
+    this.server = o.tls === null ? createHttp(answer) : (createHttps({ key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10_000 }, answer) as unknown as Server);
+    if (o.tls !== null) this.limitPeers();
     Object.assign(this.server, { headersTimeout: 15_000, requestTimeout: 15 * 60_000, keepAliveTimeout: 65_000, maxConnections: 2_000 });
     o.store.onChange((deviceId) => this.tell(deviceId));
+  }
+
+  /** Une seule machine ne prend pas toutes les places. Derrière un relais, tout vient de lui : c'est à lui de compter. */
+  private limitPeers(): void {
+    const open = new Map<string, number>();
+    this.server.on('connection', (socket: Socket) => {
+      const peer = socket.remoteAddress ?? '';
+      const n = (open.get(peer) ?? 0) + 1;
+      open.set(peer, n);
+      socket.once('close', () => {
+        const left = open.get(peer)! - 1;
+        if (left > 0) open.set(peer, left);
+        else open.delete(peer);
+      });
+      if (n > TEAM_SERVER_LIMITS.peerConnections) socket.destroy();
+    });
   }
 
   /** Réveille les ordinateurs à l'écoute, sauf celui qui vient de changer quelque chose. */
@@ -135,10 +157,11 @@ export class TeamServer {
     if (what === 'GET contenus' && parts[2] === 'join' && parts[3] !== undefined && caller.role === 'guest') return this.sendBlob(d);
     if ((what === 'PUT contenus' || what === 'DELETE contenus') && caller.role === 'guest') return this.guestBlob(d, caller);
     if (!known) throw new Refusal('denied');
+    const still = this.stillIn(caller.device);
 
     switch (what) {
       case 'POST lots':
-        await this.append(caller.device.id, this.scopeOf(parts[1]), this.numberOf(d, 'de'), await this.framesOf(d));
+        await this.append(caller.device.id, this.scopeOf(parts[1]), this.numberOf(d, 'de'), await this.framesOf(d), { check: still });
         break;
       case 'DELETE lots':
         await this.o.store.retire(caller.device.id, this.scopeOf(parts[1]), this.numberOf(d, 'jusque'));
@@ -147,27 +170,29 @@ export class TeamServer {
         await this.takeOver(d, caller);
         break;
       case 'GET signes':
-        return this.json(res, this.o.store.signs());
+        return this.json(res, this.signs());
       case 'PUT recu':
-        await this.o.store.acknowledge(caller.device.id, await this.bodyOf(req, receivedSchema));
+        await this.o.store.acknowledge(caller.device.id, await this.bodyOf(req, receivedSchema, TEAM_SERVER_LIMITS.receivedBytes), still);
         break;
       case 'GET contenus':
+        // Un nom de demande d'entrée ouvre un dépôt à un inconnu : seuls les administrateurs, qui portent tout d'une place à l'autre, en ont la liste.
+        if (parts[3] === undefined && parts[2] === 'join' && caller.role !== 'admin') throw new Refusal('denied');
         return parts[3] === undefined ? this.json(res, this.o.store.listBlobs(this.scopeOf(parts[1]), this.kindOf(parts[2]))) : this.sendBlob(d);
       case 'PUT contenus':
-        await this.takeBlob(d, caller.device.id, this.blobOf(parts), TEAM_SERVER_LIMITS.blobBytes);
+        await this.takeBlob(d, caller.device.id, this.blobOf(parts), TEAM_SERVER_LIMITS.blobBytes, still);
         break;
       case 'DELETE contenus':
         await this.o.store.removeBlob(caller.device.id, this.blobOf(parts));
         break;
       case 'PUT acces': {
         if (caller.role !== 'admin') throw new Refusal('denied');
-        await this.o.access.replace(await this.bodyOf(req, accessListSchema), this.teamSeqs());
+        const list = await this.bodyOf(req, accessListSchema);
         // La personne admise attend peut-être.
-        this.tell(caller.device.id);
+        if (await this.o.access.replace(caller.device.id, list, this.teamSeqs())) this.tell(caller.device.id);
         break;
       }
       case 'POST acces':
-        await this.o.access.add(caller.device.id, await this.bodyOf(req, accessAddSchema));
+        await this.o.access.add(caller.device.id, await this.bodyOf(req, accessAddSchema), this.teamSeqs());
         break;
       default:
         throw new Refusal('absent');
@@ -203,6 +228,12 @@ export class TeamServer {
     if (device === null) throw new Refusal('session');
     return { device, role: this.o.access.roleOf(device) };
   }
+
+  /** Relu au moment d'écrire : un envoi peut durer, et son auteur être écarté pendant ce temps. */
+  private stillIn = (device: DeviceKey, asAdmin = false) => (): void => {
+    const role = this.o.access.roleOf(device);
+    if (role !== 'admin' && (asAdmin || role !== 'member')) throw new Refusal('denied');
+  };
 
   /* ------------------------------------------------------------------ Lots */
 
@@ -240,8 +271,16 @@ export class TeamServer {
     d.res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length }).end(body);
   }
 
+  /** Signes de vie des ordinateurs admis, du plus court au plus long : une réponse démesurée arrêterait tout le monde. */
+  private signs(): TeamSign[] {
+    let size = 0;
+    return this.o.store.signs().filter((s) => this.o.access.isActive(s.deviceId))
+      .map((sign) => ({ sign, bytes: JSON.stringify(sign).length })).sort((a, b) => a.bytes - b.bytes)
+      .filter(({ bytes }) => (size += bytes) <= TEAM_SERVER_LIMITS.signsBytes).map(({ sign }) => sign);
+  }
+
   /** Reprise d'une autre place par un administrateur : lots d'un autre ordinateur, chacun signé de sa clé. */
-  private async takeOver(d: Demand, { role }: Caller): Promise<void> {
+  private async takeOver(d: Demand, { device, role }: Caller): Promise<void> {
     if (role !== 'admin') throw new Refusal('denied');
     const scope = this.scopeOf(d.parts[1]);
     const signKey = String(d.req.headers['x-cle'] ?? '');
@@ -253,13 +292,13 @@ export class TeamServer {
       const header = read?.envelope.header;
       if (!read || header?.deviceId !== deviceId || header.seq !== from + i || header.teamId !== this.o.store.teamId || teamScopeKey(header.scope) !== scope || !isSignedBy(read.seal, signKey)) throw new Refusal('bad');
     });
-    await this.append(deviceId, scope, from, envelopes, true);
+    await this.append(deviceId, scope, from, envelopes, { anywhere: true, check: this.stillIn(device, true) });
   }
 
   /** Le premier dépôt donne le serveur à l'équipe : le code d'installation ne sert plus. */
-  private async append(deviceId: string, scope: string, from: number, envelopes: Uint8Array[], anywhere = false): Promise<void> {
+  private async append(deviceId: string, scope: string, from: number, envelopes: Uint8Array[], how: AppendOptions): Promise<void> {
     const isFirst = this.o.store.isEmpty;
-    await this.o.store.append(deviceId, scope, from, envelopes, anywhere);
+    await this.o.store.append(deviceId, scope, from, envelopes, how);
     if (isFirst) await this.o.access.spend();
   }
 
@@ -287,27 +326,55 @@ export class TeamServer {
     }
   }
 
-  private async takeBlob({ req }: Demand, deviceId: string, ref: TeamBlobRef, most: number): Promise<void> {
+  private async takeBlob({ req }: Demand, deviceId: string, ref: TeamBlobRef, most: number, check: () => void): Promise<void> {
     const size = Number(req.headers['content-length']);
     const sha256 = String(req.headers['x-empreinte'] ?? '');
     if (!Number.isSafeInteger(size) || size < 0 || !/^[0-9a-f]{64}$/.test(sha256)) throw new Refusal('bad');
     if (size > most) throw new Refusal('tooBig');
-    await this.o.store.putBlob(deviceId, ref, { size, sha256 }, req);
+    await this.o.store.putBlob(deviceId, ref, { size, sha256 }, req, check);
   }
 
-  /** Un invité ne dépose que sa demande, et prouve qu'il a le code en citant l'invitation (`x-porte`) déposée par un ordinateur admis. */
+  /**
+   * Un invité ne dépose que sa demande, et prouve qu'il a le code en citant l'invitation (`x-porte`) déposée par un ordinateur admis. Ses dépôts se
+   * comptent par ordinateur, par invitation et en tout, avant d'arriver : ni changer d'identité, ni tout envoyer d'un coup ne donne plus de place.
+   */
   private async guestBlob(d: Demand, { device }: Caller): Promise<void> {
     const { store, access } = this.o;
     const ref = this.blobOf(d.parts);
     const door = String(d.req.headers['x-porte'] ?? '');
-    const isOpen = isBlobName(door) && store.copiesOf({ scope: 'team', kind: 'join', name: door }).some((id) => access.isActive(id));
-    if (ref.scope !== 'team' || ref.kind !== 'join' || !isOpen) throw new Refusal('denied');
-    if (d.req.method === 'DELETE') await store.removeBlob(device.id, ref);
-    else {
-      if (store.blobsBy(device.id) >= TEAM_SERVER_LIMITS.guestBlobs) throw new Refusal('denied');
-      await this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.guestBlobBytes);
+    const check = (): void => {
+      const isOpen = isBlobName(door) && store.copiesOf({ scope: 'team', kind: 'join', name: door }).some((id) => access.isActive(id));
+      if (ref.scope !== 'team' || ref.kind !== 'join' || !isOpen || access.roleOf(device) === 'gone') throw new Refusal('denied');
+    };
+    check();
+    const key = `${device.id} ${ref.name}`;
+    if (d.req.method === 'DELETE') {
+      await store.removeBlob(device.id, ref);
+      this.guests.delete(key);
+    } else {
+      await this.dropOldGuests();
+      const others = [...this.guests.values()].filter((g) => g.deviceId !== device.id || g.name !== ref.name);
+      const { guestBlobs, doorBlobs, allGuestBlobs } = TEAM_SERVER_LIMITS;
+      if (others.filter((g) => g.deviceId === device.id).length >= guestBlobs || others.filter((g) => g.door === door).length >= doorBlobs || others.length >= allGuestBlobs) throw new Refusal('denied');
+      const before = this.guests.get(key);
+      this.guests.set(key, { deviceId: device.id, name: ref.name, door, at: this.now() });
+      try {
+        await this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.guestBlobBytes, check);
+      } catch (e) {
+        if (before === undefined) this.guests.delete(key);
+        throw e;
+      }
     }
     this.json(d.res, {});
+  }
+  /** Demandes restées sans suite, et celles de personnes admises depuis, qui les retirent elles-mêmes. */
+  private async dropOldGuests(): Promise<void> {
+    for (const [key, { deviceId, name, at }] of this.guests) {
+      const isIn = this.o.access.isActive(deviceId);
+      if (!isIn && this.now() - at < TEAM_SERVER_LIMITS.guestMs) continue;
+      this.guests.delete(key);
+      if (!isIn) await this.o.store.removeBlob(deviceId, { scope: 'team', kind: 'join', name });
+    }
   }
 
   /* ------------------------------------------------------------------ Nouveautés */

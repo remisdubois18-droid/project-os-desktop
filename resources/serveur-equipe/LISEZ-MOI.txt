@@ -4,8 +4,10 @@ Installer ou mettre à jour
 1. Décompressez ce dossier sur la machine qui servira de serveur.
 2. Ouvrez PowerShell en tant qu'administrateur, dans ce dossier.
 3. Lancez, avec le nom par lequel les autres ordinateurs joignent cette machine :
-     powershell -ExecutionPolicy Bypass -File .\installer.ps1 -Adresse nom-de-la-machine -Sauvegarde D:\Sauvegardes\equipe
+     powershell -ExecutionPolicy Bypass -File .\installer.ps1 -Adresse nom-de-la-machine -Sauvegarde D:\Sauvegardes
 4. Copiez l'adresse affichée dans Project OS, au moment de créer l'équipe.
+
+Si le dossier des données existe déjà (réinstallation, copie remise), ajoutez -Reprendre.
 
 Autres commandes, dans la même fenêtre
      $s = "$env:ProgramFiles\Project OS Serveur"

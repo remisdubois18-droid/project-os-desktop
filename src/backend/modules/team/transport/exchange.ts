@@ -5,7 +5,7 @@
  * Rien n'est retenu ici d'un passage à l'autre, hors ce que l'écran montre : la base (`TeamLedger`) et le transport font foi, et un passage coupé
  * se rejoue. Le lot abîmé d'un ordinateur n'arrête pas les échanges des autres.
  */
-import type { TeamExchangeView, TeamProblemKind } from '../../../../core/contracts/api/team';
+import type { TeamCarried, TeamExchangeView, TeamMoveView, TeamProblemKind } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
 import type { AppSettingsStore } from '../../../app/settings';
@@ -180,20 +180,21 @@ export class TeamExchange {
    * Adopte la place donnée par la personne, si elle est bien celle de cette équipe. Un dossier déplacé porte tout avec lui ; entre un dossier et un
    * serveur, ce que l'ancienne place a de plus est porté d'abord, et l'ancienne n'est pas touchée.
    */
-  async move(chosen: string): Promise<TeamExchangeView> {
+  async move(chosen: string): Promise<TeamMoveView> {
     const { who, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
     const { signal } = this.stopped;
     const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who);
     const { door } = who;
+    let carried: TeamCarried = 'whole';
     if (old !== null && ('server' in place || 'server' in old) && door !== undefined && door.offer() === null) {
       const [before, to] = [this.make(s, old, who), this.make(s, place, who)];
-      await awayFromQueue(() => readable(() => carryTeam(before, to, door, signal)));
+      carried = await awayFromQueue(() => readable(() => carryTeam(before, to, door, signal)));
     }
     if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
     storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt });
     this.start(who);
-    return this.now();
+    return { ...(await this.now()), carried };
   }
   private async checkFolder(chosen: string, who: ExchangeIdentity): Promise<TeamPlaceSetting> {
     const seen = await lookAtTeamPlace(chosen, this.s.info.directory);
@@ -302,7 +303,13 @@ export class TeamExchange {
 
   private async readSigns(transport: TeamTransport, signal: AbortSignal): Promise<void> {
     if (this.signs.size > 0 && Date.now() - this.signsAt < EXCHANGE_TIMES.noteMs) return;
-    const signs = await transport.signs(signal);
+    let signs;
+    try {
+      signs = await transport.signs(signal);
+    } catch {
+      // Les changements sont passés ; ces dates peuvent attendre le prochain passage, qui dira la panne s'il y en a une.
+      return;
+    }
     this.signsAt = Date.now();
     this.signs = new Map(signs.map((s) => [s.deviceId, s.at]));
   }
