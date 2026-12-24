@@ -69,7 +69,8 @@ problèmes reliés ; pour une action, le risque qu’elle traite ; pour un probl
 action de traitement** crée une action reliée au risque, avec son titre et ses mesures repris dans la description (la
 personne en charge et l’échéance se choisissent dans la fiche). **Le risque s’est réalisé** crée un problème relié,
 avec le titre, la description et les mesures du risque ; le risque garde son état : passez-le vous-même à l’état voulu
-(la page le rappelle). **Annuler** met l’élément créé à la corbeille et retire le lien, sauf s’il a été modifié depuis
+(la page le rappelle). Une opportunité n’a pas ce bouton : quand elle se réalise, ce n’est pas un problème.
+**Annuler** met l’élément créé à la corbeille et retire le lien, sauf s’il a été modifié depuis
 ; si le lien n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Les deux boutons sont aussi dans la **fiche du risque**, sous « Traitement ». Ces boutons n’apparaissent pas sur un projet clôturé ou archivé.
 
 **Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
