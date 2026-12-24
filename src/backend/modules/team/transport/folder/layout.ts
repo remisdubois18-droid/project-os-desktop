@@ -8,7 +8,7 @@
  *         ou-j-en-suis.json          premier et dernier lots gardés de chaque portée
  *         recu.json                  ce qu'il a reçu des autres
  *         ici.json                   son signe passager : fermé, remplacé, jamais gardé (D-540)
- *         <portée>/lots-<de>-<à>.lots          suite de lots, jamais réécrite
+ *         <portée>/lots-<de>-<à>.lots          suite de lots, jamais réécrite ; les petites sont réunies dans une plus large
  *         <portée>/contenus/c-<nom>.bin        contenu chiffré ; de même dans « instantanes » et « entrees »
  *
  * Rien n'y est lisible : identifiants au hasard, numéros, tailles, empreintes de contenus chiffrés.
@@ -112,6 +112,38 @@ export function stretchOf(scope: string, runs: readonly Run[], first: number): {
   const there = lastStretch(runs);
   if (scope === 'team') return stretchFrom(runs, 1);
   return first >= 1 && (there === null || first <= there.last) ? stretchFrom(runs, first) : (there ?? { first: 1, last: 0 });
+}
+
+/** Suites réunies dès qu'elles font ensemble autant de lots. Un lot est donc réécrit deux fois au plus, et une suite réunie tient toujours dans `runLots`. */
+export const GROUP_LOTS: readonly number[] = [50, 250];
+const lengthOf = (run: { from: number; to: number }): number => run.to - run.from + 1;
+/** Suites qu'aucune autre ne contient, et chaque autre sous celle qui la contient. */
+export function coveredRuns(runs: readonly Run[]): { kept: Run[]; covered: { by: Run; run: Run }[] } {
+  const kept: Run[] = [];
+  const covered: { by: Run; run: Run }[] = [];
+  for (const run of [...runs].sort((a, b) => a.from - b.from || b.to - a.to)) {
+    const by = kept.at(-1);
+    if (by !== undefined && run.to <= by.to) covered.push({ by, run });
+    else kept.push(run);
+  }
+  return { kept, covered };
+}
+/** Première série de petites suites, l'une derrière l'autre, à réunir dans un même fichier ; `null` : rien à réunir. `isApart` : à laisser telle quelle. */
+export function toGroup(runs: readonly Run[], isApart: (run: Run) => boolean): Run[] | null {
+  const { kept } = coveredRuns(runs);
+  for (const enough of GROUP_LOTS) {
+    let series: Run[] = [];
+    for (const run of kept) {
+      if (lengthOf(run) >= enough || isApart(run)) {
+        series = [];
+        continue;
+      }
+      if (series.length > 0 && series.at(-1)!.to + 1 !== run.from) series = [];
+      series.push(run);
+      if (series.reduce((n, r) => n + lengthOf(r), 0) >= enough) return series;
+    }
+  }
+  return null;
 }
 
 /** Répartit des lots en suites. */
