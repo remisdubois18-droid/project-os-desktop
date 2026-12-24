@@ -11,6 +11,7 @@ import { googleAgendaPort } from '../../src/backend/modules/connectors/google/ag
 import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaDraft, type AgendaPort } from '../../src/core/connectors/agenda/port';
 import { GOOGLE_SCOPES, type GoogleUses } from '../../src/core/connectors/google/config';
 import type { GoogleAccount } from '../../src/core/contracts/api/connectors-google';
+import type { ChangeNotice } from '../../src/core/contracts/entities';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedGoogle, type SimulatedGoogle } from '../helpers/simulated/google-server';
 
@@ -164,6 +165,21 @@ describe('Compte Google', () => {
     expect(sim.log).toEqual([]);
     sim.refreshFails = null;
     expect((await settle(a.id)).state).toBe('connected');
+  });
+
+  it('accès retiré chez Google : l’écran en est averti, sans ligne au Journal ; un renouvellement réussi ne dit rien', async () => {
+    const a = await connected();
+    const notices: ChangeNotice[] = [];
+    app.onChange((n) => notices.push(...n));
+    sim.valid.clear();
+    await app.call('connectors.googleCalendars', { id: a.id });
+    expect(notices).toEqual([]);
+    const before = journal();
+    sim.valid.clear();
+    sim.refreshFails = 'invalid_grant';
+    await expect(app.call('connectors.googleCalendars', { id: a.id })).rejects.toThrow(/Reconnexion nécessaire/);
+    expect(notices).toEqual([{ entityKind: 'google_account', entityId: a.id, projectId: null, action: 'reconnect' }]);
+    expect(journal()).toEqual(before);
   });
 
   it('panne passagère du service de jetons : la connexion reste valable', async () => {
