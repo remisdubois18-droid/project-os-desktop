@@ -1,7 +1,7 @@
 /**
  * EFC-01 (audit du 21/12/2026) et P2 (décision du propriétaire du 21/12/2026) : flux « Fabrication de l'installateur ».
  * Remise : lancé par l'étiquette v<version> (posée depuis le poste par `npm run remise:github`), après contrôle de
- * l'étiquette ; essai : à la demande, sur main. Le flux ne pose ni ne publie rien ; attestation de provenance sur les .exe
+ * l'étiquette ; essai : à la demande, sur main ou version-2. Le flux ne pose ni ne publie rien ; attestation de provenance sur les .exe
  * dans un travail à part ; droits réduits au strict nécessaire ; actions épinglées par empreinte. Contrôle de l'étiquette :
  * `scripts/ci/controle-etiquette.mjs`.
  */
@@ -23,9 +23,9 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
     expect(wf).toMatch(/^on:\n {2}push:\n {4}tags: \['v\*'\]\n {2}workflow_dispatch:\n\n/m);
     expect(wf).not.toMatch(/^\s+(pull_request|schedule|release|merge_group|branches):/m);
   });
-  it('contrôle d’abord l’étiquette (ou main pour un essai), puis fabrique ; ne remet ni ne publie rien', () => {
+  it('contrôle d’abord l’étiquette (ou main et version-2 pour un essai), puis fabrique ; ne remet ni ne publie rien', () => {
     const controle = bloc('controle');
-    expect(controle).toContain("if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')");
+    expect(controle).toContain("if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/version-2' || startsWith(github.ref, 'refs/tags/v')");
     expect(controle).toMatch(/ETIQUETTE: \$\{\{ github\.ref_name \}\}\n {8}run: node scripts\/ci\/controle-etiquette\.mjs "\$ETIQUETTE"/);
     expect(bloc('composant-one')).toContain('needs: controle');
     expect(bloc('installateur')).toContain('needs: composant-one');
