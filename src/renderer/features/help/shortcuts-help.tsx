@@ -111,13 +111,13 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Alt + flèches', does: 'Déplacer l’élément. Avec Maj, il va plus loin.' },
       { keys: 'Suppr', does: 'Supprimer l’élément.' },
       { keys: 'Ctrl + Z', does: 'Annuler la dernière modification.' },
+      { keys: 'Ctrl + Y', does: 'Rétablir ce qui vient d’être annulé.' },
     ],
   },
   {
     title: 'Tableau blanc',
     rows: [
       { keys: 'Flèche gauche ou droite', does: 'Après Alt + N : passer d’un choix à l’autre. Entrée l’ajoute.' },
-      { keys: 'Ctrl + Y', does: 'Rétablir ce qui vient d’être annulé.' },
       { keys: 'Ctrl + D', does: 'Dupliquer les éléments choisis.' },
       { keys: 'Ctrl + A', does: 'Choisir tous les éléments.' },
       { keys: 'Maj + flèches', does: 'Dans le plan : choisir plusieurs éléments à la suite.' },

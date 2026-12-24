@@ -70,6 +70,7 @@ export function WhenDialog({ title, note: initial, noteRequired, onClose, onSave
     <Modal
       title={title}
       onClose={close}
+      ownQuestion
       footer={
         <>
           <Button onClick={close}>Annuler</Button>
