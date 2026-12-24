@@ -4,6 +4,7 @@
  * le schéma ne dit pas sont écrites ici. Un essai refuse une table, une valeur unique ou une protection sans règle.
  */
 import { writtenWith } from '../../../../core/team/rights/tables';
+import { isSealedTable } from '../../../../core/team/sealed';
 import type { Db } from '../../../db/sqlite';
 import type { BackendModule, ProjectPath, ReceivedRows } from '../../types';
 import { classifyTables, orderByDependencies } from '../../projectfile/select';
@@ -28,6 +29,7 @@ export const TEAM_TABLES = [
   'method_versions',
   'document_templates',
   'document_template_versions',
+  'document_template_links',
   'portfolio_criteria',
   'workcal_team',
   'workcal_team_days',
@@ -56,6 +58,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   meeting_details: [['start_time', 'end_time', 'time_zone']],
   doc_review_circuits: [['state', 'ended_at', 'ended_by_actor_id']],
   doc_review_reviewers: [['verdict', 'reason', 'change_cause', 'source', 'inscribed', 'given_by_actor_id', 'given_at', 'given_as', 'received_on']],
+  document_template_links: [['template_id', 'linked_at', 'linked_by']],
   method_versions: [['status', 'deprecated_at', 'deprecated_by', 'deprecation_reason']],
   workcal_person_days: [['from_day', 'to_day', 'part', 'kind']],
   workcal_team_days: [['from_day', 'to_day', 'part', 'kind', 'key']],
@@ -72,7 +75,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
 /** Colonnes propres au poste, en plus de `rev` et de celles que les modules déclarent. */
 const STATION: Readonly<Record<string, readonly string[]>> = {
   events: ['seq'],
-  // Une note accompagne un temps pour la personne et le chef de projet seuls (D-265) ; les temps, eux, se lisent dans tout le projet partagé.
+  // Une note accompagne un temps pour la personne et qui gère les temps (D-265) : elle part fermée pour eux seuls, à part (`sealed_notes`, D-544).
   timesheets_entries: ['note'],
   people: ['me', 'followed'],
 };
@@ -142,14 +145,15 @@ const FILES: Readonly<Record<string, { sha256: string; size: string }>> = {
 
 /**
  * Deux lignes reçues avec la même valeur unique. La plus ancienne garde la sienne ; pour les autres :
- * - `number` : prochain numéro libre ; `also` : colonnes qui le contiennent ;
+ * - `number` : prochain numéro libre ; `also` : colonnes qui le contiennent. `byAge` : des versions qui se suivent ; toutes se numérotent alors dans
+ *   l'ordre où elles ont été écrites, pour que la plus récente reste la dernière ;
  * - `text` : même texte suivi de « (2) » ou « -2 » ;
  * - `hide` : la ligne ne se montre pas tant que l'autre est là ;
  * - `random` : la valeur contient un identifiant tiré au hasard, le cas n'arrive pas ; s'il arrivait, comme `hide` ;
  * - `apart` : deux périodes qui se chevauchent, de `columns[0]` à `columns[1]`, pour les mêmes valeurs de `per` : la plus récente ne se montre pas.
  */
 export type UniqueRule =
-  | { kind: 'number'; columns: readonly string[]; number: string; also?: (row: Row, n: number) => Row }
+  | { kind: 'number'; columns: readonly string[]; number: string; byAge?: true; also?: (row: Row, n: number) => Row }
   | { kind: 'text'; columns: readonly string[]; text: string; join: (text: string, n: number) => string }
   | { kind: 'hide' | 'random'; columns: readonly string[]; when?: (row: Row) => boolean }
   | { kind: 'apart'; columns: readonly [string, string]; per: readonly string[] };
@@ -162,14 +166,14 @@ const templateFile = (row: Row, n: number): Row => ({ relative_path: versionFile
 export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   items: [{ kind: 'number', columns: ['project_id', 'ref'], number: 'seq', also: itemRef }],
   projects: [{ kind: 'text', columns: ['code'], text: 'code', join: (t, n) => `${t}-${n}` }],
-  project_baselines: [{ kind: 'number', columns: ['project_id', 'number'], number: 'number' }],
-  meeting_minutes: [{ kind: 'number', columns: ['meeting_id', 'version'], number: 'version' }],
+  project_baselines: [{ kind: 'number', columns: ['project_id', 'number'], number: 'number', byAge: true }],
+  meeting_minutes: [{ kind: 'number', columns: ['meeting_id', 'version'], number: 'version', byAge: true }],
   document_versions: [
-    { kind: 'number', columns: ['document_id', 'version'], number: 'version', also: versionFile },
+    { kind: 'number', columns: ['document_id', 'version'], number: 'version', byAge: true, also: versionFile },
     { kind: 'random', columns: ['relative_path'] },
   ],
   document_template_versions: [
-    { kind: 'number', columns: ['template_id', 'version'], number: 'version', also: templateFile },
+    { kind: 'number', columns: ['template_id', 'version'], number: 'version', byAge: true, also: templateFile },
     { kind: 'random', columns: ['relative_path'] },
   ],
   import_mappings: [{ kind: 'text', columns: ['project_id', 'type_key', 'name'], text: 'name', join: (t, n) => `${t} (${n})` }],
@@ -227,6 +231,8 @@ export interface ExchangedTable {
   together: ReadonlyMap<string, readonly string[]>;
   /** Colonnes qui ne font jamais un conflit : dates et auteurs d'une saisie, rang, numéro. */
   quiet: ReadonlySet<string>;
+  /** Valeurs fermées (D-544) : la dernière l'emporte, et personne n'a à choisir entre deux textes illisibles. */
+  silent: boolean;
   frozen: ReadonlySet<string>;
   scrubbed: readonly string[];
   /** Colonne de mise à la corbeille. */
@@ -326,6 +332,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
       split: new Set(SPLIT[name] ?? []),
       together,
       quiet,
+      silent: isSealedTable(name),
       frozen: new Set(FROZEN.has(name) ? columns.filter((c) => !free.includes(c)) : (FROZEN_COLUMNS[name] ?? [])),
       scrubbed: SCRUBBED[name] ?? [],
       trash,

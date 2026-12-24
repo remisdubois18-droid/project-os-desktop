@@ -3,7 +3,8 @@
  * les fichiers importés (D-500).
  *
  * Ils sont rangés dans le magasin chiffré (`kept-contents.ts`). Exception : quand un « Dossier des documents » commun est réglé sur ce
- * poste, ceux des projets sans dossier propre, et les modèles, restent en clair dans ce dossier, que d'autres postes lisent (D-33).
+ * poste, ceux des projets sans dossier propre, et les modèles, restent en clair dans ce dossier, que d'autres postes lisent (D-33). Sauf avec une
+ * équipe (D-538) : le magasin les garde, car le numéro d'une version, donc le nom de son fichier, peut y changer.
  *
  * La base garde le chemin d'avant (`relative_path`, `file_path`, `stored_path`) : c'est le nom du fichier dans une sauvegarde et dans le dossier commun. Un fichier se
  * lit par `keptDocument` : dans le magasin s'il y est, sinon en clair à sa place.
@@ -14,6 +15,7 @@ import type { Db } from '../db/sqlite';
 import { isUnproven, type Citer } from './awaited-contents';
 import { keptContentsOf } from './kept-contents';
 import { projectFoldersOf } from './project-folders';
+import { hasTeam, wasShared } from './shared-projects';
 import { STORED_CONTENTS_TABLE } from './stored-contents';
 
 /** Usages de la table des contenus tenus par les documents. */
@@ -31,19 +33,29 @@ export interface DocumentContent {
   by: Citer | null;
 }
 
+/**
+ * Lecture SQL du numéro que porte aujourd'hui la version nommée par cette colonne d'identifiant : la réunion de deux dossiers peut déplacer
+ * les numéros, jamais les identifiants (D-538). Pour les modules qui citent une version sans lire eux-mêmes les tables des documents.
+ */
+export const versionNumberNow = (idColumn: string): string => `(SELECT v.version FROM document_versions v WHERE v.id = ${idColumn})`;
+
 /** Place du fichier d'origine d'une version. Nom court et sûr : le nom d'origine n'est gardé que dans l'historique. */
 export const originalRel = (documentId: string, versionId: string, fileName: string): string =>
   `files/documents/${documentId}/originals/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(fileName)) ? extname(fileName).toLowerCase() : ''}`;
 
 /** Les fichiers neufs vont dans le magasin. `projectId` nul : un modèle. `commonFolder` : le dossier commun réglé sur ce poste. */
 export const storesDocuments = (db: Db, projectId: string | null, commonFolder: string | null): boolean =>
-  keptContentsOf(db) !== null && (commonFolder === null || (projectId !== null && projectFoldersOf(db)?.hasFolder(projectId) === true));
+  keptContentsOf(db) !== null && (commonFolder === null || skipsCommonFolder(db, projectId));
 
-/** Le document dont `rel` est un fichier (`files/documents/<document>/…`) est dans un projet qui a son dossier (D-485). */
-export function ownFolderOf(db: Db, rel: string): boolean {
-  const folders = projectFoldersOf(db);
-  const project = folders && db.get<{ id: string }>('SELECT project_id AS id FROM document_details WHERE document_id = ?', rel.split('/')[2] ?? '');
-  return project ? folders!.hasFolder(project.id) : false;
+/** Projet qui a son dossier (D-485), ou partagé un jour avec l'équipe (D-538), modèle d'une équipe : jamais écrit en clair dans le dossier commun. */
+const skipsCommonFolder = (db: Db, projectId: string | null): boolean => (projectId === null ? hasTeam(db) : projectFoldersOf(db)?.hasFolder(projectId) === true || wasShared(db, projectId));
+
+/** `rel` (`files/documents/<document>/…` ou `files/documents/modeles/<modèle>/…`) reste dans le magasin, même avec un dossier commun. */
+export function staysInStore(db: Db, rel: string): boolean {
+  const of = rel.split('/')[2] ?? '';
+  if (of === 'modeles') return skipsCommonFolder(db, null);
+  const project = db.get<{ id: string }>('SELECT project_id AS id FROM document_details WHERE document_id = ?', of);
+  return project !== undefined && skipsCommonFolder(db, project.id);
 }
 
 /** Chemin par lequel lire ce fichier dans le magasin ; `null` : il n'y est pas, ou le collègue qui le cite ne l'a pas encore fourni. Abîmé, il y est encore : le lire le dira. */

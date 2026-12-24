@@ -11,14 +11,16 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
 import { openTeamChanges, teamChangesOf } from './changes/service';
-import { timeScopeOf } from './changes/time-scope';
 import { readIdentity } from './keys/identity';
+import { settleNotices } from './life/notices';
 import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
 import { teamMembersOf } from './members/service';
+import { TeamJournal } from './rights/journal';
 import { teamLawOf } from './rights/law';
 import { provideTeam, type TeamHere } from './rights/port';
+import { SealedValues } from './sealed/vault';
 import { startTeamExchange, stopTeamExchange, teamExchangeOf } from './transport/exchange';
 import { storeTeamPlace } from './transport/place';
 import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/places';
@@ -28,7 +30,7 @@ const NO_VAULT: SecretStore = { available: () => false, set: () => undefined, ge
 const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.';
 const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
 /** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
-export const VAULT_LOOK = { everyMs: 15_000 };
+export const VAULT_LOOK = { everyMs: 3_000 };
 /** Fichier attendu que personne n'a encore déposé. */
 export const FILES_LOOK = { firstMs: 10_000, atMostMs: 5 * 60_000 };
 
@@ -46,6 +48,7 @@ const reasonOf = (work: () => unknown): string | null => {
 interface Wired {
   book: TeamBook;
   membership: Membership;
+  sealed: SealedValues;
 }
 const wired = new WeakMap<WorkspaceSession, Wired>();
 
@@ -62,6 +65,11 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
     return here !== null && here.state.listMembers().some((m) => m.id === here.memberId && m.admin && !m.removed);
   });
   provideTeam(session, reader);
+  changes.whenReturning((writer) => (early.self()?.device_id ?? writer) !== writer);
+  changes.forksFrom(() => {
+    const state = reader()?.state;
+    return (scope, deviceId) => state?.forkedFrom(scope, deviceId) ?? null;
+  });
   const people = teamPeople(session, changes);
   session.service<TeamPeople>(TEAM_PEOPLE_SERVICE, () => people);
   changes.forTeam(() => early.self()?.team_id ?? '', () => people.mine());
@@ -107,9 +115,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
         const scope = changes.register.scopes().find((x) => x.key === key)?.scope;
         // Ce qui a été écrit ici se cite par son empreinte : il faut le fermer d'abord.
         if (scope?.kind === 'project') book.sealScope(scope);
-        const heads = book.received(key);
-        if (!heads && state.listProjects().some((p) => teamScopeKey(p) === key || teamScopeKey(timeScopeOf(p)) === key)) throw new PosError('CONFLICT', 'Cet ordinateur n’a pas encore lu tout ce projet partagé. Laissez un échange se faire, puis recommencez.');
-        return heads ?? {};
+        return book.received(key);
       },
       preview: (acts) => stateOf([...read().ops, { deviceId: self.device_id, ...changes.draft(), sha256: 'à venir', acts }]),
       act: sign,
@@ -117,6 +123,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
       unshare: (scope, acts) => {
         sign(acts);
         changes.unfollow(teamScopeKey(scope));
+        connected().sealed.sweep();
       },
     };
   };
@@ -157,8 +164,23 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let filesWait = 0;
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
+  const journal = new TeamJournal(session);
+  const sealed = new SealedValues(session, teamChangesOf(session), () => {
+    const found = membership.identityState();
+    return found.state === 'ready' ? found.identity : null;
+  }, (teamId, deviceId) => {
+    const found = readIdentity(ctx.secrets, teamId, deviceId);
+    return found.state === 'ready' ? found.identity : null;
+  });
+  teamChangesOf(session).useSealer(sealed);
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => cards.pass(),
+    settled: () => {
+      cards.pass();
+      sealed.pass();
+      journal.pass();
+      settleNotices(session, ctx);
+    },
+    left: () => sealed.sweep(),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',
@@ -192,6 +214,6 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     lastSeenAt: (deviceId) => exchange().lastSeenAt(deviceId),
   };
   attachTeamPorts(session, { log: book, places, cards: memberCards(session, teamChangesOf(session)) });
-  wired.set(session, { book, membership });
+  wired.set(session, { book, membership, sealed });
   align();
 }

@@ -1,17 +1,21 @@
 /** En tête de tout écran : une demande d'entrée à répondre, deux ordinateurs à départager, une saisie de la personne à vérifier (D-537), ou une panne d'échange qui demande un geste. Rien le reste du temps. */
-import { useContext } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Button } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 import { bannerText, REVIEW_ANCHOR } from './review/review-texts';
 import { useReview } from './review/use-review';
-import { problemTitle, problemToAnnounce, TEAM_SECTION_KEY } from './team-texts';
-import { BANNER_EVERY_MS, useExchange, useTeam } from './use-team';
+import { ofPerson, problemTitle, problemToAnnounce, TEAM_SECTION_KEY } from './team-texts';
+import { BANNER_EVERY_MS, PAGE_EVERY_MS, useExchange, useTeam } from './use-team';
 
 export function TeamBanner() {
   const nav = useContext(NavigationContext);
   const q = useTeam(BANNER_EVERY_MS, nav ? JSON.stringify(nav.route) : '');
   const team = q.data?.kind === 'active' ? q.data : null;
-  const exchange = useExchange(team, BANNER_EVERY_MS);
+  const [everyMs, setEveryMs] = useState(BANNER_EVERY_MS);
+  const exchange = useExchange(team, everyMs);
+  // Un problème affiché disparaît dès qu'il est réglé.
+  const failing = (exchange.data?.problem ?? null) !== null;
+  useEffect(() => setEveryMs(failing ? PAGE_EVERY_MS : BANNER_EVERY_MS), [failing]);
   const review = useReview(BANNER_EVERY_MS);
   // La page Équipe dit déjà tout cela.
   if (!team || (nav?.route.kind === 'section' && nav.route.key === TEAM_SECTION_KEY)) return null;
@@ -23,7 +27,7 @@ export function TeamBanner() {
   return (
     <div className={`banner ${problem || conflict ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">
       <span>
-        {conflict && <strong>Deux ordinateurs de {conflict.memberName} sont à départager. </strong>}
+        {conflict && <strong>Deux ordinateurs {ofPerson(conflict.memberName)} sont à départager. </strong>}
         {first && <strong>{team.requests.length === 1 ? first.forMemberId === null ? `${first.name} demande à entrer dans l’équipe. ` : `${first.name} ajoute un ordinateur à l’équipe. ` : `${team.requests.length} demandes d’entrée dans l’équipe attendent. `}</strong>}
         {toCheck && <strong>{toCheck}</strong>}
         {problem && (

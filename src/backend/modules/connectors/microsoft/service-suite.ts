@@ -32,6 +32,7 @@ import { writeFileAtomic } from '../../../util/files';
 import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { isWithinDirectory } from '../../../util/paths';
+import { awaitedRefusal } from '../../../workspace/awaited-contents';
 import { documentsFolderOf } from '../../../workspace/integrity';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, type AccordWords } from '../accord';
 import { OUTCOME_UNKNOWN } from '../mail-wire';
@@ -198,6 +199,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
     const latest = Math.max(...doc.versions.map((v) => v.version));
     const version = p.versionId ? doc.versions.find((v) => v.id === p.versionId) : doc.versions.find((v) => v.version === latest);
     if (!version) throw new PosError('NOT_FOUND', 'Version du document introuvable. Rien n’a été envoyé.');
+    if (version.awaited) throw awaitedRefusal(`Le fichier de la version ${version.version}`, version.awaited);
     if (!version.intact || !existsSync(version.absolutePath)) throw new PosError('CONFLICT', `Le fichier de la version ${version.version} a disparu ou a été modifié sur le disque : il n’est pas déposé.`);
     const size = statSync(version.absolutePath).size;
     if (size > M365_FILE_MAX_BYTES) throw new PosError('VALIDATION', `Fichier trop gros pour un dépôt (${Math.ceil(size / 1024 / 1024)} Mo ; ${M365_FILE_MAX_BYTES / 1024 / 1024} Mo au plus). Rien n’a été envoyé.`);

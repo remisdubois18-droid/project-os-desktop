@@ -7,7 +7,7 @@
 import { PosError } from '../../../../core/contracts/errors';
 import { isLoopbackHost } from '../../../../core/providers/endpoint';
 import { TransportError, boundedFetch, scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
-import { certificateCause, isCertificateRefusal } from '../certificate';
+import { certificateCause, isCertificateRefusal } from '../../../util/certificate';
 
 export const GRAPH_TIMEOUT_MS = 30_000;
 export const GRAPH_MAX_BYTES = 4 * 1024 * 1024;

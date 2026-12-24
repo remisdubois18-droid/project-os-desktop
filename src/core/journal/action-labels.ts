@@ -29,6 +29,7 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_archived: 'Brouillon archivé',
   imported: 'Import',
   library_added: 'Méthode prête à l’emploi ajoutée',
+  kept_aside: 'Méthode gardée sous un autre nom : l’équipe en avait déjà une avec ce nom court',
   exported: 'Export',
   published: 'Publication',
   deprecated: 'Dépréciation',
@@ -39,6 +40,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // D-537 : « À vérifier » de l'équipe ; ces deux lignes voyagent avec le projet.
   'team.settled': 'Choix entre deux saisies',
   'team.renumbered': 'Référence changée',
+  // D-548 : un geste d'équipe accepté, puis refusé après coup ; propre au poste.
+  act_void: 'Geste resté sans effet',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',
@@ -342,7 +345,7 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
   // Relais d'un projet (F3) : `project_relay_out` est propre au poste ; `project_relay` voyage avec le projet.
   // Personnes reconnues (F1B) : propre au poste, sans projet.
   project_signer_out: { signer_recognized: 'Personne reconnue', signer_retired: 'Personne qui n’est plus reconnue' },
-  // Équipe (D-533) : propre au poste ; ce que font les autres se lit sur la page Équipe.
+  // Équipe (D-533) : propre au poste ; ce que font les autres s'y inscrit à la réception (D-548).
   team: {
     create: 'Équipe créée',
     invite: 'Invitation dans l’équipe',
@@ -361,6 +364,14 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
     admin_remove: 'Administrateur de l’équipe démis',
     member_remove: 'Personne retirée de l’équipe',
     device_remove: 'Ordinateur retiré de l’équipe',
+    project_share: 'Projet partagé',
+    project_unshare: 'Partage arrêté',
+    access_give: 'Accès donné',
+    access_owner: 'Responsable nommé',
+    access_remove: 'Accès retiré',
+    profile_create: 'Profil créé',
+    profile_change: 'Profil changé',
+    profile_remove: 'Profil supprimé',
   },
   project_relay_out: { relay_given: 'Projet donné', relay_handed_back: 'Projet rendu', relay_reclaimed: 'Projet repris en main', relay_extended: 'Date de fin du prêt changée', relay_write_confirmed: 'Modification confirmée sur un projet donné' },
   project_relay: { relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait' },

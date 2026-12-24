@@ -156,14 +156,15 @@ function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account
   const minutes = minutesReadState(detail);
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState(meeting ? `Compte rendu — ${meeting.title}` : '');
-  // `null` : la dernière version publiée (choix par défaut) ; 0 : ne rien joindre.
-  const [picked, setPicked] = useState<number | null>(null);
+  // Identifiant, car un numéro peut changer ; `null` : la dernière version publiée (choix par défaut) ; '' : ne rien joindre.
+  const [picked, setPicked] = useState<string | null>(null);
   const [format, setFormat] = useState<M365MinutesFormat>('docx');
   const [preview, setPreview] = useState<M365MailPreview | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
-  const version = picked === null ? latest : picked === 0 ? null : picked;
+  const chosen = picked === '' ? undefined : (versions.find((v) => v.id === picked) ?? versions[0]);
+  const version = chosen?.version ?? null;
   // Phrase type de BAO-9 (relance D-264/D-265, R-1 ; Q6 : la même que la messagerie du projet), modifiable ; sans pièce
   // jointe (« Ne rien joindre »), la variante qui n'en parle pas. Le texte la suit tant que la personne n'y a pas touché.
   // R-2 (Q6) : la même phrase réglée (projet, sinon espace) que la messagerie du projet, lue sans trace.
@@ -180,7 +181,7 @@ function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account
     to: recipientsOf(to),
     subject: subject.trim(),
     body,
-    ...(version !== null ? { minutes: { version, format } } : {}),
+    ...(version !== null ? { minutes: { version, ...(chosen ? { minutesId: chosen.id } : {}), format } } : {}),
   };
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -207,7 +208,7 @@ function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account
       {versions.length > 0 ? (
         <>
           <FormField label="Compte rendu à joindre" htmlFor={`${uid}-version`} hint="Seule une version publiée se joint, jamais le brouillon.">
-            <select id={`${uid}-version`} value={version ?? 0} onChange={(e) => edit(setPicked)(Number(e.target.value))}>
+            <select id={`${uid}-version`} value={version ?? 0} onChange={(e) => edit(setPicked)(versions.find((v) => v.version === Number(e.target.value))?.id ?? '')}>
               {versions.map((v) => (
                 <option key={v.version} value={v.version}>
                   Version {v.version}, publiée le {formatDateTime(v.publishedAt)}

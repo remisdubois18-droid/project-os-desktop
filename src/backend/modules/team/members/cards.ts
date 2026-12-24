@@ -7,7 +7,7 @@ import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from
 import { NO_PEOPLE_FOLLOW, PEOPLE_FOLLOW_SERVICE, type PeopleFollow, type TeamPeople } from '../../../../core/people/team';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { TeamChanges } from '../changes/engine';
-import { myRights, sharedScope } from '../rights/gate';
+import { linkedScope, myRights } from '../rights/gate';
 import { teamHere, type TeamHere } from '../rights/port';
 import type { TeamCards } from './ports';
 
@@ -44,7 +44,7 @@ export function teamPeople(s: WorkspaceSession, changes: TeamChanges): TeamPeopl
     },
     without(projectId) {
       const here = inTeam();
-      const scope = here && sharedScope(here, projectId);
+      const scope = here && linkedScope(s, here, projectId);
       if (!here || !scope) return null;
       const members = here.state.listMembers();
       const inside = new Set(members.filter((m) => !m.removed && here.state.accessOf(scope, m.id).kind !== 'none').map((m) => m.personId));
@@ -70,7 +70,7 @@ export class CardsFollower {
 
   /** Projet d'ici, ou partagé dont cette personne est responsable : un seul ordinateur y réécrit les noms, et le Journal ne le dit qu'une fois. */
   private isMine(here: TeamHere, projectId: string): boolean {
-    const scope = sharedScope(here, projectId);
+    const scope = linkedScope(this.s, here, projectId);
     const devices = here.state.listDevices();
     if (!scope) {
       // Copie d'un projet dont le partage s'est arrêté : la changer empêcherait de le suivre de nouveau.

@@ -42,7 +42,7 @@ import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { removeQuietly } from '../../util/files';
 import { rethrowSilence } from '../../util/temp-files';
-import { isUnproven } from '../../workspace/awaited-contents';
+import { absentAttachment, isUnproven } from '../../workspace/awaited-contents';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import type { FilesPort } from '../types';
@@ -129,6 +129,10 @@ export class CardFileService {
     const place = inside === null ? null : (folders?.placeOf(r.relative_path) ?? null);
     const path = place === null ? inside : folders!.unreachable(place.projectId) ? null : place.path;
     const program = !isAttachable(r.file_name);
+    // `detail` de l'état est technique : jamais transporté.
+    const state = path ? fileStateOf(Number(r.size), path).state : 'inaccessible';
+    const contentHere = this.contentHere(r);
+    const absent = state === 'missing' || inside === null ? absentAttachment(this.s.db, 'cards', { id: r.id, owner: r.item_id, project: r.project_id, name: r.file_name, rel: r.relative_path, sha256: r.sha256 }, contentHere) : {};
     return {
       id: r.id,
       itemId: r.item_id,
@@ -136,9 +140,9 @@ export class CardFileService {
       size: Number(r.size),
       addedAt: r.added_at,
       addedBy: r.added_by,
-      // `detail` de l'état est technique : jamais transporté.
-      state: path ? fileStateOf(Number(r.size), path).state : 'inaccessible',
-      contentHere: this.contentHere(r),
+      state,
+      ...absent,
+      contentHere,
       program,
       absolutePath: path && !program ? path : null,
     };

@@ -8,20 +8,21 @@
 import type * as Fs from 'node:fs';
 import type * as Promesses from 'node:fs/promises';
 
-export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; /** Fichiers, où qu'ils soient, qu'un autre programme empêche de retirer. */ retenu: ((path: string) => boolean) | null; /** Le serveur ne connaît pas les liens physiques. */ sansLien: boolean; appels: string[]; /** Appels du produit venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[]; /** Ces appels-là échouent. */ directsRefuses: boolean } = {
+export const partage: { racine: string; coupe: boolean; /** Coupe au n-ième appel qui touche le partage. */ coupeAu: number; /** Fichier ouvert ailleurs. */ tenu: string; /** Fichiers, où qu'ils soient, qu'un autre programme empêche de retirer. */ retenu: ((path: string) => boolean) | null; /** Le serveur ne connaît pas les liens physiques. */ sansLien: boolean; /** Les prochains renommages et retraits sur le partage sont refusés : un instant (antivirus), ou toujours (droit de créer seul). */ sansRetrait: { code: string; fois: number }; appels: string[]; /** Appels du produit venus d'ailleurs que du programme à part (`src/backend/shared`). */ directs: string[]; /** Ces appels-là échouent. */ directsRefuses: boolean } = {
   racine: '',
   coupe: false,
   coupeAu: 0,
   tenu: '',
   retenu: null,
   sansLien: false,
+  sansRetrait: { code: 'EPERM', fois: 0 },
   appels: [],
   directs: [],
   directsRefuses: false,
 };
 
 export function retablirPartage(): void {
-  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', retenu: null, sansLien: false, appels: [], directs: [], directsRefuses: false });
+  Object.assign(partage, { racine: '', coupe: false, coupeAu: 0, tenu: '', retenu: null, sansLien: false, sansRetrait: { code: 'EPERM', fois: 0 }, appels: [], directs: [], directsRefuses: false });
 }
 
 const erreur = (code: string, syscall: string, path: string) => Object.assign(new Error(`${code}: ${syscall} '${path}'`), { code, syscall, path });
@@ -48,6 +49,12 @@ const passe = (nom: string, sur: string): void => {
   if (partage.coupe) throw erreur('UNKNOWN', nom, sur);
 };
 
+const refuseRetrait = (nom: string, chemin: string): void => {
+  if (partage.sansRetrait.fois <= 0 || !/^(rename|unlink|rm|rmdir)(Sync)?$/.test(nom)) return;
+  partage.sansRetrait.fois -= 1;
+  throw erreur(partage.sansRetrait.code, nom, chemin);
+};
+
 const PROMESSES = ['access', 'chmod', 'copyFile', 'link', 'lstat', 'mkdir', 'open', 'opendir', 'readdir', 'readFile', 'realpath', 'rename', 'rm', 'rmdir', 'stat', 'unlink', 'utimes', 'writeFile'] as const;
 
 export function partagePromesses(real: typeof Promesses): typeof Promesses {
@@ -57,6 +64,7 @@ export function partagePromesses(real: typeof Promesses): typeof Promesses {
     faux[nom] = async (...a: unknown[]) => {
       const chemin = [a[0], a[1]].find(dessous);
       if (chemin !== undefined) passe(nom, chemin);
+      if (chemin !== undefined) refuseRetrait(nom, chemin);
       if (nom === 'rename' && partage.tenu !== '' && a[1] === partage.tenu) throw erreur('EPERM', nom, partage.tenu);
       if (nom === 'link' && partage.sansLien && chemin !== undefined) throw erreur('ENOTSUP', nom, chemin);
       const r = await vrai(...a);
@@ -88,6 +96,7 @@ export function partageFs(real: typeof Fs): typeof Fs {
       const chemin = [a[0], a[1]].find(dessous);
       if (chemin !== undefined) {
         passe(nom, chemin);
+        refuseRetrait(nom, chemin);
         if (partage.tenu !== '' && nom === 'renameSync' && a[1] === partage.tenu) throw erreur('EPERM', nom, partage.tenu);
       } else if (typeof a[0] === 'number' && ouverts.has(a[0])) {
         // Le descripteur se ferme quand même : seul le serveur ne répond plus.

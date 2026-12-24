@@ -99,7 +99,7 @@ export function buildReportFrozen(
     baselineGaps: p.baselineGaps ? { unit: p.baselineGaps.unit, lines: p.baselineGaps.lines.map((l) => ({ id: l.id, text: cut(l.text, GAP_TEXT_MAX) })) } : null,
     incompleteParts: [],
     ...(p.measures ? { measures: frozenMeasures(p.measures) } : {}),
-    ...(p.pieces ? { pieces: p.pieces.map((x) => ({ id: x.id, ref: cut(x.ref, REPORT_REF_MAX), title: cut(x.title, REPORT_TITLE_MAX), version: x.version })) } : {}),
+    ...(p.pieces ? { pieces: p.pieces.map((x) => ({ id: x.id, ref: cut(x.ref, REPORT_REF_MAX), title: cut(x.title, REPORT_TITLE_MAX), version: x.version, ...(x.versionId ? { versionId: x.versionId } : {}) })) } : {}),
     progressExcluded: excluded,
   };
 }

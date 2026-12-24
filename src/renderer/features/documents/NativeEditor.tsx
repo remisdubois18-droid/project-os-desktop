@@ -25,10 +25,11 @@ import { useQuery } from '../../api/hooks';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { concernsDocuments, whileBusy } from './common';
-import { NativeMergePanel } from './NativeMergePanel';
+import { arrivedVersion, NativeMergePanel, type VersionRead } from './NativeMergePanel';
 // D-288 (natif-vues, CH-389) : lecture, bloc verrouillé et comparaison partagés avec la page du document (une seule vue).
 import { NativeReadView, NativeVersionsCompare } from './NativeCompare';
-import { draftChanged, draftEdit, draftForMerge, initialDraft, mergeDraft, nativeEdits, type DraftBlock } from '../../../core/documents/native-draft';
+import { draftAgainst, draftChanged, draftEdit, draftForMerge, initialDraft, mergeDraft, nativeEdits, type DraftBlock } from '../../../core/documents/native-draft';
+import { alignSavedVersion } from '../../../core/documents/native-merge';
 import { PageWidget } from './PageWidget';
 import { PagePictures } from '../../components/page-picture';
 import { newPictures } from '../../components/rich-editor/page/picture';
@@ -75,6 +76,8 @@ export interface NativeEditorProps {
   onOpenExternal: () => void;
   /** Page qui vient d'être créée (D-590) : ouverte en écriture, curseur dans la page. */
   startInEdit?: boolean;
+  /** L'écriture commence ou s'arrête (D-538 : les collègues le voient). */
+  onWriting?: (writing: boolean) => void;
 }
 
 type ExportFormat = 'docx' | 'pdf' | OpenFormat;
@@ -82,7 +85,7 @@ const EXPORT_FORMATS: readonly ExportFormat[] = ['docx', 'pdf', ...OPEN_FORMATS]
 const exportLabel = (format: ExportFormat) => (format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format]);
 const EXTERNAL_HELP = 'Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version';
 
-export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit }: NativeEditorProps) {
+export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit, onWriting }: NativeEditorProps) {
   const [shown, setShown] = useState<string | undefined>(versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
   const d = doc.data;
@@ -92,12 +95,17 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
   }, [d, shown]);
   const first = useRef<string | null>(null);
   if (d) first.current ??= d.versionId;
-  if (doc.error) return <ErrorBanner error={doc.error} />;
-  if (!d) return <Spinner />;
-  return <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={!!startInEdit && d.version === 1 && d.latestVersion === 1} />;
+  if (!d) return doc.error ? <ErrorBanner error={doc.error} /> : <Spinner />;
+  return (
+    <>
+      {/* Une relecture en échec se dit au-dessus : l'éditeur ouvert garde ce qui y est écrit. */}
+      <ErrorBanner error={doc.error} />
+      <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={!!startInEdit && d.version === 1 && d.latestVersion === 1} onWriting={onWriting} />
+    </>
+  );
 }
 
-function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave }: { startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
+function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, onWriting }: { onWriting: ((writing: boolean) => void) | undefined; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
   const runner = useRunner();
   const { run, busy, error } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => initialDraft(doc));
@@ -110,6 +118,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const [preparing, setPreparing] = useState(false);
   const [note, setNote] = useState('');
   const [editing, setEditing] = useState(startInEdit && writable && doc.editable);
+  useEffect(() => onWriting?.(editing), [editing, onWriting]);
   const page = useRef<PageEditorApi | null>(null);
   /** L'écriture prend toute la place : à l'entrée comme à la sortie (version enregistrée comprise), l'écran revient en tête du texte. */
   const top = useRef<HTMLElement>(null);
@@ -119,20 +128,22 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     wasEditing.current = editing;
   }, [editing, cameFromSave]);
   /** Dernière version connue quand la modification a commencé : la base envoyée à l'enregistrement (refus si une autre est arrivée). */
-  const [base, setBase] = useState(doc.latestVersion);
+  const lastRead: VersionRead = { version: doc.latestVersion, versionId: doc.latestVersionId };
+  const [base, setBase] = useState(lastRead);
   /** Pendant l'enregistrement, la page ne reçoit plus de frappe : ce qui s'écrirait alors serait perdu avec l'ancien éditeur. */
   const [saving, setSaving] = useState(false);
   /** De même pendant l'enregistrement d'une fusion. */
   const [joining, setJoining] = useState(false);
-  const [conflict, setConflict] = useState<{ message: string; latest: number } | null>(null);
+  const [conflict, setConflict] = useState<{ message: string; latest: VersionRead } | null>(null);
   const [other, setOther] = useState<NativeDocument | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  /** Doc-H : version arrivée comparée au brouillon (fusion à l'écran), ou rien. */
-  const [merging, setMerging] = useState<NativeDocument | null>(null);
+  /** Doc-H : version arrivée comparée au brouillon (fusion à l'écran) et leur version commune (`null` : celle du brouillon), ou rien. */
+  const [merging, setMerging] = useState<{ theirs: NativeDocument; common: NativeDocument | null } | null>(null);
   /** Version précédente comparée en lecture seule à la version lue, ou rien. */
   const [previous, setPrevious] = useState<NativeDocument | null>(null);
   /** Un bloc déplacé se compare comme retiré d'un endroit et ajouté à l'autre ; la même liste sert à écrire les blocs retenus. */
-  const mergeBlocks = useMemo(() => mergeDraft(draft), [draft]);
+  const common = merging?.common;
+  const mergeBlocks = useMemo(() => (common ? draftAgainst(draft, alignSavedVersion(common.blocks, draft.map((x) => x.block))) : mergeDraft(draft)), [draft, common]);
   const mergeInput = useMemo(() => draftForMerge(mergeBlocks), [mergeBlocks]);
   /** Doc-G : présentation ou classeur reçus (sinon document Word, éditeur par blocs). */
   const office = doc.slides ? 'pptx' : doc.sheets ? 'xlsx' : null;
@@ -144,16 +155,16 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const orderChange = useMemo(() => (doc.slides ? slideOrderChange(doc.slides, slideOrder) : undefined), [doc.slides, slideOrder]);
   const dirty = useMemo(() => (office ? officeEdits.length > 0 || orderChange !== undefined : draftChanged(draft, doc.blocks)), [office, officeEdits, orderChange, draft, doc.blocks]);
   const unsaved = dirty || preparing;
-  const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
+  const canEdit = writable && doc.editable && doc.versionId === doc.latestVersionId;
   const canResume = writable && doc.editable;
 
   const startEditing = () => {
     setPrevious(null);
-    setBase(doc.latestVersion);
+    setBase(lastRead);
     setEditing(true);
   };
 
-  const save = async (baseVersion: number): Promise<boolean> => {
+  const save = async (after: VersionRead): Promise<boolean> => {
     const writing = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSaving(true);
     const waited = await page.current?.settled();
@@ -164,16 +175,15 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       return true;
     }
     setConflict(null);
-    const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
     const added = newPictures(written.map((x) => x.block), known);
     // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
     const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(written), ...(added.length ? { pictures: added } : {}) };
     const saved = await run(
-      () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
+      () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion: after.version, baseVersionId: after.versionId, sourceVersion: doc.version, sourceVersionId: doc.versionId, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
       (r) => `Version ${r.currentVersion} enregistrée (les versions précédentes sont conservées)`,
       (e: ApiError) => {
-        const latest = (e.details as { latestVersion?: unknown } | undefined)?.latestVersion;
-        if (e.code === 'CONFLICT' && typeof latest === 'number') setConflict({ message: e.message, latest });
+        const arrived = arrivedVersion(e);
+        if (arrived) setConflict({ message: e.message, latest: arrived });
       },
     );
     setSaving(false);
@@ -193,12 +203,19 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     onClose();
   };
 
-  /** Doc-H : relit la dernière version et ouvre la comparaison avec le brouillon (rien n'est écrit avant le choix de la personne). */
+  /**
+   * Doc-H : relit la dernière version et ouvre la comparaison avec le brouillon (rien n'est écrit avant le choix de la personne). Faites en
+   * même temps, les deux versions se comparent depuis leur version commune : ce que la mienne avait déjà changé n'est pas « retiré » par l'autre.
+   */
   const openMerge = async () => {
-    const latest = await run(() => call('documents.readNative', { documentId: doc.documentId }));
-    if (latest) {
+    const { documentId, versionId } = doc;
+    const read = await run(async () => {
+      const theirs = await call('documents.readNative', { documentId });
+      return { theirs, common: await call('documents.readNative', { documentId, versionId: theirs.versionId, commonWith: versionId }) };
+    });
+    if (read) {
       setOther(null);
-      setMerging(latest);
+      setMerging({ theirs: read.theirs, common: read.common.versionId === versionId || !read.common.editable ? null : read.common });
     }
   };
 
@@ -206,7 +223,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   const openCompare = async () => {
     const detail = await run(() => call('documents.get', { documentId: doc.documentId }));
     if (!detail) return;
-    const prev = detail.versions.find((v) => v.version === doc.version - 1);
+    const prev = detail.versions[detail.versions.findIndex((v) => v.id === doc.versionId) - 1];
     if (!prev) {
       setNotice(`La version ${doc.version - 1} n’est pas disponible : aucune comparaison possible.`);
       return;
@@ -215,9 +232,9 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     if (read) setPrevious(read);
   };
 
-  const showOther = async () => {
-    const latest = await run(() => call('documents.readNative', { documentId: doc.documentId }));
-    if (latest) setOther(latest);
+  const showOther = async (arrived: VersionRead) => {
+    const read = await run(() => call('documents.readNative', { documentId: doc.documentId, versionId: arrived.versionId }));
+    if (read) setOther(read);
   };
 
   /** L2.3-f : valeurs reliées dont la donnée a changé depuis la génération, reprises dans le brouillon (le texte saisi n'est pas touché). */
@@ -286,17 +303,17 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       {doc.editable && !office && <NativeReviewNotes doc={doc} />}
       {notice && <p className="banner banner-info small" role="status" data-native-notice="true">{notice}</p>}
       {conflict && (
-        <div className="banner banner-warning" role="alert" data-native-conflict={conflict.latest}>
+        <div className="banner banner-warning" role="alert" data-native-conflict={conflict.latest.version}>
           <p>{conflict.message}</p>
           <div className="documents-actions">
-            <Button size="sm" disabled={busy} onClick={() => void showOther()}>Voir la version {conflict.latest}</Button>
+            <Button size="sm" disabled={busy} onClick={() => void showOther(conflict.latest)}>Voir la version {conflict.latest.version}</Button>
             {!office && (
               <Button size="sm" disabled={busy || !canResume} onClick={() => void openMerge()} data-testid="native-merge-open">
                 Comparer et fusionner
               </Button>
             )}
             <Button size="sm" variant="primary" disabled={busy || !canResume} onClick={() => void save(conflict.latest)}>
-              Enregistrer mon brouillon comme version {conflict.latest + 1}
+              Enregistrer mon brouillon comme version {conflict.latest.version + 1}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); setSlideDraft({}); setSlideOrder(null); setCellDraft({}); }}>
               Abandonner mon brouillon
@@ -306,11 +323,12 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
       )}
       {merging && (
         <NativeMergePanel
-          key={merging.versionId}
-          base={doc}
+          key={merging.theirs.versionId}
+          base={merging.common ?? doc}
+          draftFrom={doc}
           mine={mergeInput}
           pictures={pictures}
-          theirs={merging}
+          theirs={merging.theirs}
           mineEdit={(i, at) => draftEdit(mergeBlocks[i]!, at)}
           note={note}
           writable={canResume}
@@ -408,7 +426,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
               <input id={`${headingId}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
             </FormField>
             <Button data-shortcut="save" variant="primary" disabled={busy || saving || !unsaved} onClick={() => void save(base)} data-testid="native-save">
-              Enregistrer comme version {base + 1}
+              Enregistrer comme version {doc.latestVersion + 1}
             </Button>
           </div>
         </div>

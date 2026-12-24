@@ -41,6 +41,14 @@ describe('migration de méthode (UC-14)', () => {
     expect(list[0]).toMatchObject({ revertible: false, revertedBy: 'Testeur' });
   });
 
+  it('une ligne d’équipe au Journal du projet n’empêche pas le retour arrière (D-548)', async () => {
+    const p = await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple', methodVersion: '1.1.0' });
+    await app.call('projects.migrate', { id: p.id, rev: p.rev, toVersion: '1.2.0' });
+    const s = app.requireSession();
+    s.tx(() => s.record({ projectId: p.id, entityKind: 'team', entityId: 'team', action: 'access_give', data: { summary: 'Ana a donné un accès' } }));
+    expect((await app.call('projects.migrations', { id: p.id }))[0]!.revertible).toBe(true);
+  });
+
   it('refuse le retour arrière après une modification du projet', async () => {
     const p = await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple', methodVersion: '1.1.0' });
     const { project, migration } = await app.call('projects.migrate', { id: p.id, rev: p.rev, toVersion: '1.2.0' });

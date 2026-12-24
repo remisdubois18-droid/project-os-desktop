@@ -13,11 +13,11 @@ export type PlaceChoice = { folderPath: string } | { serverAddress: string };
 
 const KINDS: readonly { kind: PlaceKind; label: string; detail: string }[] = [
   { kind: 'folder', label: 'Un dossier partagé', detail: 'rien à installer' },
-  { kind: 'server', label: 'Un petit serveur', detail: 'installé par la personne qui gère vos machines' },
+  { kind: 'server', label: 'Un petit serveur', detail: 'installé par la personne qui gère vos ordinateurs' },
 ];
 const HINTS = {
   folder: {
-    create: 'Choisissez un dossier vide, que toute l’équipe peut ouvrir et modifier. Les échanges y sont chiffrés.',
+    create: 'Choisissez un dossier vide, que toute l’équipe peut ouvrir et modifier. Personne d’autre ne peut lire ce qui y passe.',
     join: 'C’est le dossier indiqué par la personne qui vous a invité.',
     move: 'Si le dossier a changé d’emplacement, déplacez-le d’abord en entier. Choisissez-le ensuite ici.',
   },

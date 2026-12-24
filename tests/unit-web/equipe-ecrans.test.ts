@@ -1,10 +1,16 @@
 /** D-536 : textes et petites règles des écrans de l'équipe. Les écrans eux-mêmes sont joués par `tests/e2e/equipe-ecrans.spec.ts`. */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { TeamExchangeView, TeamMemberView } from '../../src/core/contracts/api/team';
+import type { TeamActiveView, TeamExchangeView, TeamMemberView, TeamSharedProjectView } from '../../src/core/contracts/api/team';
+import type { TeamAccess } from '../../src/core/contracts/team';
 import { TEAM_BASE_PROFILES, TEAM_EXAMPLE_PROFILES, TEAM_RUBRICS } from '../../src/core/team/profiles';
+import { bannedWordsIn, MAX_SENTENCE_WORDS, sentencesOf, wordCount } from '../../src/core/ui/lexique';
+import { ToastProvider } from '../../src/renderer/components/toast';
+import { MemberProjects } from '../../src/renderer/features/team/MemberProjects';
 import { moveLabel } from '../../src/renderer/features/team/ExchangeLine';
 import { sameProfileName, withRight } from '../../src/renderer/features/team/ProfilesPart';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, placeRefusal, problemTitle, problemToAnnounce, profileLines, rightsLines, sortMembers } from '../../src/renderer/features/team/team-texts';
+import { accessChangesQuestion, accessChoices, accessKey, accessLabel, accessOf, accessQuestion, agoText, canChangeAccess, carriedNote, defaultDeviceLabel, exchangeSummary, knownName, lastSeenOf, lateRestoreText, ofPerson, ownersText, placeRefusal, problemTitle, problemToAnnounce, profileLines, restoreText, rightsLines, sharedWithText, sortMembers } from '../../src/renderer/features/team/team-texts';
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -17,6 +23,18 @@ describe('état des échanges : une seule réponse', () => {
     expect(exchangeSummary(exchange({ toSend: 1 }), NOW).title).toBe('1 modification à envoyer');
     expect(exchangeSummary(exchange({ waiting: 3 }), NOW)).toMatchObject({ tone: 'busy', title: '3 modifications en attente' });
     expect(exchangeSummary(exchange({ lastOkAt: null }), NOW)).toMatchObject({ tone: 'busy', title: 'Premier échange à venir' });
+  });
+
+  it('des fichiers restent : jamais « à jour » ; leur nombre, dans les deux sens, et d’où viendra celui que personne n’a envoyé', () => {
+    const files = (toSend: number, toReceive: number, expected: number, plus: Partial<TeamExchangeView> = {}) => exchangeSummary(exchange({ files: { toSend, toReceive, expected }, ...plus }), NOW);
+    expect(files(1, 0, 0)).toEqual({ tone: 'busy', title: '1 fichier à envoyer', detail: 'Un gros fichier voyage en plusieurs fois, sans rien à faire. Dernier échange il y a 5 minutes.' });
+    expect(files(0, 2, 0).title).toBe('2 fichiers à recevoir');
+    expect(files(2, 1, 1)).toMatchObject({ title: '2 fichiers à envoyer, 1 à recevoir', detail: expect.stringContaining('Aussi 1 fichier attendu d’un autre ordinateur.') });
+    expect(files(0, 0, 1)).toMatchObject({ tone: 'busy', title: '1 fichier attendu d’un autre ordinateur', detail: expect.stringContaining('demandez à la personne qui l’a ajouté') });
+    expect(files(0, 0, 2)).toMatchObject({ title: '2 fichiers attendus d’un autre ordinateur', detail: expect.stringContaining('ne les a encore envoyés') });
+    // Une modification à envoyer passe devant ; les fichiers se disent à la suite.
+    expect(files(1, 0, 0, { toSend: 3 })).toMatchObject({ title: '3 modifications à envoyer', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
+    expect(files(1, 0, 0, { running: true })).toMatchObject({ title: 'Échange en cours…', detail: '1 fichier à envoyer. Dernier échange il y a 5 minutes.' });
   });
 
   it('une panne passe avant tout, et dit que rien n’est perdu', () => {
@@ -72,8 +90,17 @@ describe('personnes et ordinateurs', () => {
     expect(lastSeenOf(member('A', false, [null]))).toBeNull();
   });
 
+  it('rendre le travail d’un ordinateur nomme les projets, et rappelle le vol', () => {
+    expect(restoreText('Bo', ['Site'])).toMatch(/^Le projet « Site » retrouve .*vive voix à Bo .*volé/);
+    expect(restoreText('Bo', ['Site', 'Accueil'])).toMatch(/^Les projets « Site », « Accueil » retrouvent /);
+    const question = lateRestoreText('Bo', ['Site']);
+    expect(question.lost.effect).toMatch(/^Rien ne change/);
+    expect(question.safe.effect).toMatch(/^Le projet « Site » retrouve tout ce qui a déjà été reçu ici .*hors de l’équipe/);
+  });
+
   it('nom proposé pour l’ordinateur', () => {
-    expect(['Camille', 'Inès', 'Élodie', 'Hugo', ' '].map(defaultDeviceLabel)).toEqual(['Ordinateur de Camille', 'Ordinateur d’Inès', 'Ordinateur d’Élodie', 'Ordinateur de Hugo', 'Mon ordinateur']);
+    expect(['Camille', 'Inès', 'Élodie', 'Hugo', ' '].map(defaultDeviceLabel)).toEqual(['Ordinateur de Camille', 'Ordinateur d’Inès', 'Ordinateur d’Élodie', 'Ordinateur de Hugo', '']);
+    expect(['Inès', 'Camille', 'Hugo', 'Œdipe', 'Yves', 'Yann', 'Éric'].map(ofPerson)).toEqual(['d’Inès', 'de Camille', 'de Hugo', 'd’Œdipe', 'd’Yves', 'de Yann', 'd’Éric']);
     expect([knownName('Utilisateur'), knownName(undefined), knownName('Camille')]).toEqual(['', '', 'Camille']);
   });
 });
@@ -108,7 +135,7 @@ describe('droits et accès', () => {
     const [none, owner, p1, p2] = [{ kind: 'none' }, { kind: 'owner' }, { kind: 'profile', profileId: 'p1' }, { kind: 'profile', profileId: 'p2' }] as const;
     const nadia = { name: 'Nadia', me: false };
     expect(accessQuestion(nadia, p1, p2)).toBeNull();
-    expect(accessQuestion(nadia, owner, p1)).toBeNull();
+    expect([accessQuestion(nadia, owner, p1), accessQuestion({ name: 'Moi', me: true }, owner, p1)].map((q) => q?.title)).toEqual([`${nadia.name} ne sera plus responsable ?`, 'Ne plus être responsable ?']);
     expect([accessQuestion(nadia, none, p1), accessQuestion(nadia, p1, owner), accessQuestion(nadia, p1, none), accessQuestion({ name: 'Moi', me: true }, owner, none)].map((q) => q?.title)).toEqual([
       'Ouvrir ce projet à Nadia ?',
       'Nommer Nadia responsable ?',
@@ -123,5 +150,111 @@ describe('droits et accès', () => {
     expect(at('team')).toEqual([false, true, true]);
     expect(at('unusable')).toEqual([false, false, false]);
     expect(placeRefusal({ state: 'unusable', message: 'Lecture seule.' }, 'move')).toBe('Lecture seule.');
+  });
+});
+
+describe('plusieurs projets pour une personne', () => {
+  const [none, owner, p1, p2]: TeamAccess[] = [{ kind: 'none' }, { kind: 'owner' }, { kind: 'profile', profileId: 'p1' }, { kind: 'profile', profileId: 'p2' }];
+  const change = (name: string, before: TeamAccess, after: TeamAccess) => ({ name, before, after });
+  /** Phrases courtes, sans mot banni ni forme « (s) », tiret long ou flèche. */
+  const plain = (text: string) => {
+    for (const s of sentencesOf(text)) expect(wordCount(s), s).toBeLessThanOrEqual(MAX_SENTENCE_WORDS);
+    expect(bannedWordsIn(text)).toEqual([]);
+    expect(text).not.toMatch(/\(s\)|—|→|droits/u);
+  };
+
+  it('seulement d’autres profils : aucune question', () => {
+    expect(accessChangesQuestion('Nadia', [change('A', p1!, p2!), change('B', owner!, p1!)])).toBeNull();
+    expect(accessChangesQuestion('Nadia', [])).toBeNull();
+  });
+
+  it('des ouvertures seules : une question qui dit combien, et un bouton accordé', () => {
+    expect(accessChangesQuestion('Nadia', [change('A', none!, p1!)])).toMatchObject({ title: 'Ouvrir 1 projet à Nadia ?', confirmLabel: 'Ouvrir le projet', danger: false });
+    const many = accessChangesQuestion('Nadia', ['A', 'B', 'C', 'D', 'E'].map((n) => change(n, none!, p1!)))!;
+    expect(many).toMatchObject({ title: 'Ouvrir 5 projets à Nadia ?', confirmLabel: 'Ouvrir les projets', cancelLabel: 'Revenir' });
+    expect(many.message).toContain('À ouvrir : « A », « B », « C » et 2 autres.');
+    expect(accessChangesQuestion('Nadia', ['A', 'B', 'C', 'D'].map((n) => change(n, none!, p1!)))!.message).toContain('À ouvrir : « A », « B », « C », « D ».');
+    plain(many.message);
+  });
+
+  it('un retrait ou un responsable : tout est dit dans la même question', () => {
+    const mixed = accessChangesQuestion('Inès', [change('A', none!, p1!), change('D', p1!, owner!), change('E', p1!, none!), change('F', p1!, p2!)])!;
+    expect(mixed).toMatchObject({ title: 'Enregistrer les accès d’Inès ?', confirmLabel: 'Enregistrer les accès', danger: true });
+    expect(mixed.message.split('\n\n')).toEqual([
+      'À ouvrir : « A ».',
+      'Responsable de : « D ». Un responsable peut tout changer dans le projet, et l’ouvrir à d’autres personnes de l’équipe.',
+      'Accès retiré : « E ». Ce qui a déjà été reçu reste sur ses ordinateurs.',
+      'Cette personne recevra tout le contenu des projets ouverts. Elle gardera ce qu’elle a reçu, même si vous retirez son accès ensuite.',
+    ]);
+    plain(mixed.message);
+    // Déjà ouvert : nommer responsable ne lui envoie rien de neuf.
+    const named = accessChangesQuestion('Camille', [change('D', p1!, owner!)])!;
+    expect(named).toMatchObject({ title: 'Enregistrer les accès de Camille ?', danger: false });
+    expect(named.message).not.toContain('recevra');
+  });
+
+  it('qui se règle, qui en est responsable, à combien le projet s’ouvre', () => {
+    const at = (canManage: boolean, canNameOwners: boolean, access: TeamAccess) => ({ canManage, canNameOwners, access: [{ memberId: 'nadia', access }] });
+    const [nadia, me] = [{ id: 'nadia', me: false }, { id: 'nadia', me: true }];
+    // Sa propre ligne : un administrateur seulement.
+    expect([true, false].map((admin) => canChangeAccess(at(true, true, owner!), { admin }, me))).toEqual([true, false]);
+    // Responsable qui n'a pas partagé : les autres accès, pas celui d'un responsable.
+    expect([p1!, none!, owner!].map((a) => canChangeAccess(at(true, false, a), { admin: false }, nadia))).toEqual([true, true, false]);
+    expect(canChangeAccess(at(true, true, owner!), { admin: true }, nadia)).toBe(true);
+    expect(canChangeAccess(at(false, false, p1!), { admin: false }, nadia)).toBe(false);
+    expect([ownersText({ ownerNames: ['Ana'], here: true }), ownersText({ ownerNames: ['Ana', 'Bo'], here: false }), ownersText({ ownerNames: [], here: true })]).toEqual([
+      'Responsable : Ana',
+      'Responsables : Ana, Bo · pas encore reçu sur cet ordinateur',
+      'Responsable : aucun',
+    ]);
+    expect([0, 1, 2].map(sharedWithText)).toEqual(['Personne d’autre ne verra ce projet pour le moment. Vous pourrez l’ouvrir plus tard.', 'Ce projet sera ouvert à 1 personne.', 'Ce projet sera ouvert à 2 personnes.']);
+  });
+
+  describe('la fenêtre « Ses projets… »', () => {
+    const nadia: TeamMemberView = { id: 'nadia', name: 'Nadia Leroy', personId: null, admin: false, me: false, projectCount: 0, devices: [{ id: 'd', label: 'Poste', here: false, addedAt: ago(0), lastSeenAt: null }] };
+    const shared = (name: string, access: TeamAccess, plus: Partial<TeamSharedProjectView> = {}): TeamSharedProjectView => ({ id: name, name, here: true, ownerNames: ['Ana'], holderIds: [], ownerIds: ['ana'], memberCount: 1, canManage: true, canNameOwners: true, access: [{ memberId: 'nadia', access }], ...plus });
+    const shown = (projects: TeamSharedProjectView[], plus: Partial<TeamActiveView> = {}, member = nadia): string => {
+      const team: TeamActiveView = { kind: 'active', id: 't', name: 'Équipe', admin: true, members: [member], profiles: [{ id: 'p1', name: 'Lecture', cells: {}, usedBy: 0 }], projects, invitations: [], requests: [], conflicts: [], restorable: [], ...plus };
+      return renderToStaticMarkup(createElement(ToastProvider, null, createElement(MemberProjects, { team, member, onClose: () => undefined })));
+    };
+    const rows = (html: string) => [...html.matchAll(/data-access="([^"]*)"/g)].map((m) => m[1]);
+
+    it('ce qui lui est ouvert, puis le reste, avec un choix pour tout le reste', () => {
+      const html = shown([shared('A', none!), shared('B', p1!), shared('C', none!), shared('D', owner!)]);
+      expect(html).toContain('Projets de Nadia Leroy');
+      expect(html).toContain('<legend>A accès à 2 projets</legend>');
+      expect(html).toContain('<legend>N’a pas accès à 2 projets</legend>');
+      expect(rows(html)).toEqual(['B', 'D', 'A', 'C']);
+      expect(html).toContain('aria-label="Accès à « A »"');
+      // Nommer un responsable reste un choix projet par projet.
+      const all = /<select aria-label="Même accès pour ces 2 projets".*?<\/select>/.exec(html)![0];
+      expect(all).toContain('Lecture');
+      expect(all).not.toContain('Responsable');
+      expect(html).toContain('Enregistrer les accès');
+      expect(html).not.toContain('Seuls ceux qui vous sont ouverts');
+    });
+
+    it('un seul projet à ouvrir : pas de ligne « Même accès »', () => {
+      const html = shown([shared('A', none!), shared('B', p1!)]);
+      expect(html).toContain('N’a pas accès à 1 projet<');
+      expect(html).not.toContain('Même accès');
+    });
+
+    it('sans être administrateur : ce qui ne se règle pas se lit seulement, ou ne se montre pas', () => {
+      const closed = { canManage: false, canNameOwners: false };
+      const html = shown([shared('A', none!, closed), shared('B', p1!, closed), shared('C', none!, { canNameOwners: false })], { admin: false });
+      expect(rows(html)).toEqual(['B', 'C']);
+      expect(html).not.toContain('Accès à « B »');
+      expect(html).toContain('Seuls ceux qui vous sont ouverts sont dans cette liste.');
+      const read = shown([shared('B', p1!, closed)], { admin: false });
+      expect(read).toContain('>Fermer</button>');
+      expect(read).not.toContain('Enregistrer les accès');
+    });
+
+    it('une personne partie ne recevrait rien : seuls ses accès en place se montrent', () => {
+      const gone = { ...nadia, devices: [] };
+      expect(rows(shown([shared('A', none!), shared('B', p1!)], {}, gone))).toEqual(['B']);
+      expect(shown([shared('A', none!)], {}, gone)).toContain('Aucun projet ne lui est ouvert.');
+    });
   });
 });

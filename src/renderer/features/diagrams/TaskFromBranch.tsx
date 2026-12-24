@@ -21,15 +21,16 @@ export interface TaskFromBranchProps {
   dirty: boolean;
   documentId: string;
   baseVersion: number;
+  baseVersionId: string;
   /** `base` : modèle sur lequel l'opération a été calculée (il part dans la pile d'annulation) ; par défaut, celui de l'écran. */
   apply(op: OpResult, base?: DiagramModel): void;
   /** Modèle à jour, libellé en cours de saisie compris (`null` : libellé refusé, rien n'est fait). */
   current(): DiagramModel | null;
-  saved(model: DiagramModel, version: number): void;
+  saved(model: DiagramModel, version: number, versionId: string): void;
   announce(message: string): void;
 }
 
-export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, documentId, baseVersion, apply, current, saved, announce }: TaskFromBranchProps) {
+export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, documentId, baseVersion, baseVersionId, apply, current, saved, announce }: TaskFromBranchProps) {
   const projectId = ctx.project.id;
   const types = branchTaskTypes(ctx.method.definition).filter((t) => hasItemRight(ctx.project, ctx.method.definition, t.key));
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
@@ -48,15 +49,15 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
       const { result: got, rolledBack, why } = await runAtomically(
         withBatch as unknown as Atomic<BranchCall>,
         call as unknown as BranchCall,
-        (c) => runTaskFromBranch(c, { projectId, documentId, baseVersion, model: base, nodeId: selectedId, typeKey }),
+        (c) => runTaskFromBranch(c, { projectId, documentId, baseVersion, baseVersionId, model: base, nodeId: selectedId, typeKey }),
         (r) => !!r.item && r.linked,
       );
       if (rolledBack && got.failures.length === 0) {
         announce(notSavedSentence(why ?? 'échec inattendu'));
         return;
       }
-      const result = rolledBack ? { ...got, item: null, linked: false, version: null, model: null } : got;
-      if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version);
+      const result = rolledBack ? { ...got, item: null, linked: false, version: null, versionId: null, model: null } : got;
+      if (result.item && result.linked && result.model && result.version !== null && result.versionId !== null) saved(result.model, result.version, result.versionId);
       else {
         // Sans lot seulement (jamais à l'écran) : tâche créée mais schéma non enregistré, la branche est reliée à l'écran.
         const link = unsavedLink(result, base, selectedId);

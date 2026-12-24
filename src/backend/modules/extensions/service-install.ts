@@ -2,7 +2,7 @@
  * Extensions — inspection, installation, désactivation, désinstallation, politique et accords (US-053).
  */
 import { parseGrantScope } from './grant-scope';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { ExtensionContributionDecl, ExtensionDetail, ExtensionFinding, ExtensionInspection, ExtensionGrant, ExtensionGrantHost, ExtensionScope, ExtensionManifest, ExtensionPermissionRequest, ExtensionPolicy, ExtensionSignatureInfo, InstalledContribution } from '../../../core/contracts/api/extensions';
 import type { PackPreview } from '../../../core/contracts/api/studio';
@@ -16,7 +16,7 @@ import { itemLookup, withinCeiling } from './ceiling';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { plural } from '../../../core/domain/text';
 import { EXTENSION_FILE_SUFFIX, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, EXTENSION_MAX_ENTRIES, EXTENSION_MAX_ENTRY_BYTES, EXTENSION_MAX_TOTAL_BYTES, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, EXTENSION_SIGNATURE_FILE, EXTENSION_SIGNATURE_MAX_BYTES, formatFingerprint, grantHostsText, permissionDef, isUnscopedPermission, buildInstallPlan, type PackFacts, deprecationReason, checkArchive, checkCompatibility, parseManifest, type ArchiveEntryFact, type MethodFacts, type TemplateFacts, ONE_PROJECT_READ_DESCRIPTION, ONE_PROJECT_RULE, readsAndSends } from '../../../core/extensions';
-import { writeFileAtomic } from '../../util/files';
+import { removeWorkDirectory, writeFileAtomic } from '../../util/files';
 import { requireAbsolute } from '../../util/paths';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -293,7 +293,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       };
       return { inspection, identityShared: identicalPackage || sameKey, bytes: archive.bytes, tmp, files, previews, existingTemplates, elementPacks };
     } catch (e) {
-      rmSync(tmp, { recursive: true, force: true });
+      await removeWorkDirectory(tmp);
       throw e;
     }
   }
@@ -441,7 +441,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
 
   async inspect(path: string): Promise<ExtensionInspection> {
     const a = await this.analyze(path);
-    rmSync(a.tmp, { recursive: true, force: true });
+    await removeWorkDirectory(a.tmp);
     return a.inspection;
   }
 
@@ -691,7 +691,8 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       this.clearPanels(manifest.id);
       return { extension: await this.get(manifest.id), added, unchanged };
     } finally {
-      rmSync(a.tmp, { recursive: true, force: true });
+      // L'antivirus peut encore lire un fichier : un dossier qui résiste ne change pas la réponse, le lancement suivant le retire.
+      await removeWorkDirectory(a.tmp);
     }
   }
 

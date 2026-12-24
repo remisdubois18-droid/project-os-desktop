@@ -17,8 +17,8 @@
  * - **capacité** (D-328, audit US-012) : une seule par personne, par unité de charge et par période (« 4 j par semaine »), saisie ici
  *   et lue telle quelle par l'onglet « Charge » de chaque projet et par la charge du portefeuille ; jamais convertie ; une capacité
  *   saisie dans une autre unité ou pour une autre période ne s'applique pas ;
- * - **équipe** (D-539) : les affectations partent avec un projet partagé, la capacité avec la fiche de la personne ; **un taux ne quitte jamais
- *   cet ordinateur**. Rien de tout cela n'entre dans le fichier d'un projet.
+ * - **équipe** (D-539) : les affectations partent avec un projet partagé, la capacité avec la fiche de la personne ; les taux
+ *   d'un projet partagé partent fermés, pour ses seuls responsables (D-544), la liste d'ici jamais. Rien de tout cela n'entre dans le fichier d'un projet.
  */
 import { z } from 'zod';
 import { WORKLOAD_PERIODS } from './finance';
@@ -97,6 +97,8 @@ export interface ProjectResources {
   rates: PersonRate[];
   /** Coût prévu (par personne, par élément, total) ; `null` : la méthode ne configure pas la charge. */
   cost: ResourceCost | null;
+  /** D-544 : projet partagé dont la personne n'est pas responsable ; `rates` est vide et le coût ne compte rien, ce n'est pas un coût de 0. */
+  ratesHidden?: true;
 }
 
 /** Affectation d'une personne sur un élément d'un projet. */
@@ -120,7 +122,7 @@ export interface PersonProject {
   /** Charge prévue de la personne dans le projet (parts et restes). */
   load: number;
   /** Coût prévu de cette charge, charge sans taux appliqué, et taux non appliqué dit. */
-  cost: { cost: number; unratedLoad: number; rateNote: string | null };
+  cost: { cost: number; unratedLoad: number; rateNote: string | null; hidden?: true };
 }
 
 /** Capacité d'une personne de la liste (D-328) : la seule, lue par les projets et le portefeuille. */
@@ -140,6 +142,8 @@ export interface ResourceCard {
   person: { id: string; name: string; aliases: string[] };
   /** Taux de la personne (`entries` vide : aucun). */
   rate: PersonRate;
+  /** D-544 : ce taux est celui du projet partagé demandé, commun à ses responsables ; `hidden` : la personne n'en est pas responsable. Absent : la liste d'ici. */
+  rateScope?: 'project' | 'hidden';
   /** Capacités de la personne (une par unité et par période), triées par unité puis période. */
   capacities: PersonCapacity[];
   /** Projets où la personne a une charge prévue ou une affectation, triés par nom. */
@@ -167,7 +171,7 @@ export const resourcesParams = {
   /** Ressources d'un projet : éléments affectables, affectations, personnes, taux et coût prévu. */
   'resources.project': z.strictObject({ projectId: idSchema }),
   /** Fiche ressource d'une personne de la liste, avec son taux et ses coûts. */
-  'resources.person': z.strictObject({ personId: idSchema }),
+  'resources.person': z.strictObject({ personId: idSchema, projectId: idSchema.optional() }),
   /**
    * Enregistre le taux d'une personne de la liste (`amount: null` le retire). Il remplace tout taux de la personne : après une
    * fusion qui en laisse deux, c'est ainsi qu'un seul est choisi. Journal : qui, pour qui, jamais le montant.
@@ -177,6 +181,8 @@ export const resourcesParams = {
     amount: z.number().min(0, 'Un taux est positif ou nul.').max(RATE_AMOUNT_MAX, 'Ce montant dépasse la borne d’un taux.').nullable(),
     currency: z.string().trim().min(1, 'La devise du taux est obligatoire.').max(RATE_CURRENCY_MAX),
     unit: z.string().trim().min(1, 'L’unité de charge du taux est obligatoire.').max(RATE_UNIT_MAX),
+    /** Projet d'où le taux est saisi. Partagé avec l'équipe : c'est le taux de ce projet, réservé à ses responsables (D-544). */
+    projectId: idSchema.optional(),
   }),
   /**
    * Affectations d'un élément, en valeurs absolues : la liste remplace les parts de l'élément (vide : plus aucune affectation).

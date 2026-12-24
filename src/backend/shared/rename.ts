@@ -5,11 +5,11 @@ import { SHARED_FOLDER_RULES } from './rules';
 
 export const codeOf = (e: unknown): string => String((e as NodeJS.ErrnoException | undefined)?.code ?? '');
 
-/** Met `temp` à la place de `target`. Un antivirus ou l'indexation peut refuser un instant : quelques nouveaux essais suffisent. */
-export async function renameOver(temp: string, target: string): Promise<void> {
+/** Renommage ou retrait : un antivirus ou l'indexation peut refuser un instant, quelques nouveaux essais suffisent. */
+export async function withRetries(work: () => Promise<void>): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {
-      await rename(temp, target);
+      await work();
       return;
     } catch (e) {
       if (attempt >= SHARED_FOLDER_RULES.renameAttempts || !isTransientFsError(codeOf(e))) throw e;
@@ -17,6 +17,9 @@ export async function renameOver(temp: string, target: string): Promise<void> {
     }
   }
 }
+
+/** Met `temp` à la place de `target`. */
+export const renameOver = (temp: string, target: string): Promise<void> => withRetries(() => rename(temp, target));
 
 /**
  * Donne à `temp` le nom `target`, sans jamais prendre la place d'un fichier (`EEXIST`). Sans lien physique (FAT, certains serveurs), la place

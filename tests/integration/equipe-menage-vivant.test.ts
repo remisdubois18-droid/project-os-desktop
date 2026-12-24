@@ -37,7 +37,7 @@ const avisDe = (p: Poste, b: Poste, scope: TeamScope, cle: string) => {
     const ref = { deviceId: b.deviceId, seq };
     const op = register.op(cle, ref)!;
     const rows = register.rowsOf(cle, ref);
-    return `${seq} ${[...new Set(rows.map((r) => `${r.table}:${r.kind}`))].join()} [${op.reason}] => ${teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, ...register.seensOf(cle, ref)!, rows, acts: op.acts }) ?? 'ACCEPTE'}`;
+    return `${seq} ${[...new Set(rows.map((r) => `${r.table}:${r.kind}`))].join()} [${op.reason}] => ${teamLawOf(p.s).judge({ scope, refs: [ref], deviceId: b.deviceId, memberId: op.memberId, stamp: op.stamp, ...register.seensOf(cle, ref)!, rows, acts: op.acts }) ?? 'ACCEPTE'}`;
   });
 };
 const envoyerLots = async (m: Awaited<ReturnType<typeof equipe>>, lots: TeamRow[][]) => {

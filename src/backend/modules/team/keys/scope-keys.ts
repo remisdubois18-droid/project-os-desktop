@@ -25,23 +25,25 @@ export function drawScopeKey(): ScopeKey {
   return { keyId: teamIdOfKey(key), key };
 }
 
-/** Enferme une clé pour un ordinateur. `teamKeyText` porte l'équipe, la portée, la clé, le destinataire et la partie éphémère : rien ne se déplace. */
-export function closeScopeKey({ keyId, key }: ScopeKey, at: { teamId: string; scope: TeamScope }, to: Pick<TeamDevice, 'id' | 'exchangeKey'>): Wrap {
+/** Clé fermée pour un ordinateur, avec le nécessaire pour qu'il l'ouvre. */
+export type ClosedKey = Omit<Wrap, 'deviceId'>;
+
+/** Enferme une clé pour la clé d'échange d'un ordinateur. `textOf` : ce à quoi la remise est liée, partie éphémère comprise ; rien ne se déplace. */
+export function closeKeyFor(key: Uint8Array, exchangeKey: string, textOf: (ephemeral: string) => string): ClosedKey {
   const ephemeral = drawPair('x25519');
-  const text = Buffer.from(teamKeyText({ ...at, keyId, deviceId: to.id, ephemeral: ephemeral.publicKey }), 'utf8');
+  const text = Buffer.from(textOf(ephemeral.publicKey), 'utf8');
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', wrapKey(agree(ephemeral, to.exchangeKey), text), iv);
+  const cipher = createCipheriv('aes-256-gcm', wrapKey(agree(ephemeral, exchangeKey), text), iv);
   cipher.setAAD(text);
   const data = Buffer.concat([cipher.update(key), cipher.final()]);
-  return { deviceId: to.id, ephemeral: ephemeral.publicKey, iv: iv.toString('base64'), data: data.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
+  return { ephemeral: ephemeral.publicKey, iv: iv.toString('base64'), data: data.toString('base64'), tag: cipher.getAuthTag().toString('base64') };
 }
 
-/** `null` : pour un autre ordinateur, une autre portée, abîmée, ou pas la clé annoncée. */
-export function openScopeKey(identity: DeviceIdentity, scope: TeamScope, keyId: string, wrap: Wrap): Buffer | null {
-  if (wrap.deviceId !== identity.deviceId) return null;
+/** `null` : fermée pour un autre ordinateur ou sous un autre texte, abîmée, ou pas la clé annoncée. */
+export function openKeyFrom({ exchange }: DeviceIdentity, wrap: ClosedKey, keyId: string, textOf: (ephemeral: string) => string): Buffer | null {
   try {
-    const text = Buffer.from(teamKeyText({ teamId: identity.teamId, scope, keyId, deviceId: wrap.deviceId, ephemeral: wrap.ephemeral }), 'utf8');
-    const decipher = createDecipheriv('aes-256-gcm', wrapKey(agree(identity.exchange, wrap.ephemeral), text), Buffer.from(wrap.iv, 'base64'), { authTagLength: 16 });
+    const text = Buffer.from(textOf(wrap.ephemeral), 'utf8');
+    const decipher = createDecipheriv('aes-256-gcm', wrapKey(agree(exchange, wrap.ephemeral), text), Buffer.from(wrap.iv, 'base64'), { authTagLength: 16 });
     decipher.setAAD(text);
     decipher.setAuthTag(Buffer.from(wrap.tag, 'base64'));
     const key = Buffer.concat([decipher.update(Buffer.from(wrap.data, 'base64')), decipher.final()]);
@@ -50,6 +52,16 @@ export function openScopeKey(identity: DeviceIdentity, scope: TeamScope, keyId: 
     return null;
   }
 }
+
+/** Enferme une clé de portée. `teamKeyText` porte l'équipe, la portée, la clé, le destinataire et la partie éphémère. */
+export const closeScopeKey = ({ keyId, key }: ScopeKey, at: { teamId: string; scope: TeamScope }, to: Pick<TeamDevice, 'id' | 'exchangeKey'>): Wrap => ({
+  deviceId: to.id,
+  ...closeKeyFor(key, to.exchangeKey, (ephemeral) => teamKeyText({ ...at, keyId, deviceId: to.id, ephemeral })),
+});
+
+/** `null` : pour un autre ordinateur, une autre portée, abîmée, ou pas la clé annoncée. */
+export const openScopeKey = (identity: DeviceIdentity, scope: TeamScope, keyId: string, { deviceId, ...wrap }: Wrap): Buffer | null =>
+  deviceId === identity.deviceId ? openKeyFrom(identity, wrap, keyId, (ephemeral) => teamKeyText({ teamId: identity.teamId, scope, keyId, deviceId, ephemeral })) : null;
 
 /** Les clés de portée que cet ordinateur sait ouvrir. En mémoire seulement. */
 export class Keyring {

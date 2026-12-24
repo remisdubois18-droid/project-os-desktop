@@ -11,11 +11,14 @@ import { MILESTONE_DECISION_LABELS } from '../../../../core/decisions';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { newId, UUID_PATTERN } from '../../../../core/domain/ids';
 import { findType } from '../../../../core/domain/method-model';
+import { twinKey } from '../../../../core/domain/method-twin';
 import { isProjectTrashed, projectWriteRefusal } from '../../../../core/domain/project-trash';
-import { sawOp, type OpRef } from '../../../../core/team/merge';
+import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
 import { isErased } from '../../../../core/team/rights/marks';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../../../../core/team/profiles';
+import { isByItself, isSealedTable } from '../../../../core/team/sealed';
+import { rowWord } from './words';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
 import { PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { hasSoundValues } from '../../../../core/team/rights/values';
@@ -244,6 +247,9 @@ export class TeamReview {
       const others = [...refs.values()].map((ref) => this.said(scope, ref, text(from(ref), here))).sort((a, b) => (a.at < b.at ? 1 : -1));
       const label = [...new Set(cells.map((c) => this.texts.label(tbl, project, row, c)))].join(', ');
       const frozen = cells.some((c) => t.frozen.has(splitCell(c).column));
+      // Deux méthodes publiées sous le même nom court : une seule entrée, chez la personne dont la méthode a changé de nom.
+      const renamed = tbl === 'method_versions' && frozen ? this.renamedMethod(key, others.filter((o) => o.mine).map((o) => from(refs.get(o.key)!)('checksum'))) : null;
+      if (tbl === 'method_versions' && frozen && (renamed === null || !cells.includes('definition'))) return [];
       const computed = this.texts.isComputed(tbl, project, row, first.cell);
       // Une valeur calculée suit le choix fait sur ce dont elle dépend ; déjà juste, elle n'a rien à demander.
       if (computed && (settling.has(JSON.stringify([scope, tbl, key])) || !this.texts.isStale(tbl, project, row, first.cell))) return [];
@@ -254,7 +260,7 @@ export class TeamReview {
         this.make(['cell', scope, tbl, key, group[0]!], markOf(shownRef, [...refs.keys()].sort()), project, subject, {
           kind: 'value',
           field: label,
-          message: `${frozen
+          message: renamed ?? `${frozen
             ? 'Deux personnes l’ont écrit en même temps. Le premier texte reste : celui-ci ne se change plus.'
             : computed
               ? 'Cette valeur est calculée. Deux saisies faites en même temps l’ont calculée différemment.'
@@ -301,7 +307,7 @@ export class TeamReview {
       if (removals.length === 0) return [];
       // Le désaccord ne nomme que la dernière écriture, souvent la suppression elle-même : ce qui l'a retenue est ce qu'elle n'avait pas vu.
       const isWork = (w: Write): boolean => !w.cleaning && (w.kind === 'insert' || w.kind === 'update') && w.cells.some((c) => c.column !== t.trash && !t.quiet.has(c.column));
-      const work = writes.filter((w) => !removals.includes(w) && isWork(w) && removals.every((d) => !sawOp(d, w) && !sawOp(w, d)));
+      const work = writes.filter((w) => !removals.includes(w) && isWork(w) && removals.every((d) => !knewOp(d, w) && !knewOp(w, d)));
       const by = removals.map((w) => this.said(k.scope, w, ''));
       const keepers = work.map((w) => this.said(k.scope, w, ''));
       // Les personnes en cause suffisent : les autres n'ont rien perdu.
@@ -372,7 +378,7 @@ export class TeamReview {
         if (!removals.has(place)) removals.set(place, register.writes(r.scope, 'items', key).findLast((w) => w.cells.some((c) => c.column === 'deleted_at' && this.valueOf(c) !== null)));
         const removal = removals.get(place);
         const added = register.writes(r.scope, table, keyText([r.id])).find((w) => w.deviceId === r.device_id && w.seq === r.seq);
-        if (!removal || !added || sawOp(removal, added) || sawOp(added, removal)) continue;
+        if (!removal || !added || knewOp(removal, added) || knewOp(added, removal)) continue;
         const by = this.said(r.scope, removal, '');
         if (by.mine) continue;
         const at = lost.get(r.item) ?? { scope: r.scope, item: r.item, projectId: r.project_id, words: new Set<string>(), by };
@@ -390,6 +396,12 @@ export class TeamReview {
         actions: ['seen'],
       });
     });
+  }
+
+  private renamedMethod(key: string, checksums: readonly Value[]): string | null {
+    const [short, version] = keyValues(key);
+    const name = checksums.flatMap((sum) => this.s.db.get<{ name: string }>('SELECT name FROM method_versions WHERE method_key = ? AND version = ?', twinKey(String(short), String(sum)), version)?.name ?? [])[0];
+    return name === undefined ? null : `L’équipe avait déjà une méthode de même nom court et de même version. La vôtre s’appelle maintenant « ${name} », et vos projets la suivent toujours.`;
   }
 
   private asides(): Found[] {
@@ -450,7 +462,21 @@ export class TeamReview {
       const columns = Object.keys(wanted).map((c) => this.texts.label(a.tbl, null, row, c));
       return `${[...new Set(columns)].join(', ') || 'Un lien'} : l’élément choisi n’est plus là, la valeur est vide pour le moment.`;
     }
+    const hidden = a.hidden === 0 ? this.hiddenFields(a, row) : '';
+    if (hidden !== '') return `La méthode du projet n’a plus ces champs, ou n’accepte pas ces valeurs : ${hidden}. Elles ne sont plus montrées, mais l’équipe les garde.`;
     return 'Votre saisie n’est pas montrée : réunie avec celle d’une autre personne, elle n’est plus valable.';
+  }
+
+  /** Champs saisis que la fiche ne montre pas, avec leur valeur. */
+  private hiddenFields(a: AsideLine, row: Row): string {
+    if (a.tbl !== 'items') return '';
+    const read = (r: Row): Record<string, unknown> => JSON.parse(String(r.fields ?? '{}')) as Record<string, unknown>;
+    const now = read(row);
+    const project = this.project(String(row.project_id));
+    return Object.entries(read(this.foldedRow(a.scope, a.tbl, a.key)))
+      .filter(([name]) => !(name in now) && !this.texts.isComputed(a.tbl, project, row, `fields/${name}`))
+      .map(([name, value]) => `${this.texts.formerLabel(project, row, name)} (« ${this.texts.value(a.tbl, project, row, `fields/${name}`, JSON.stringify(value))} »)`)
+      .join(', ');
   }
 
   private refused(isRead: IsRead): Found[] {
@@ -478,10 +504,11 @@ export class TeamReview {
 
   /** Un geste d'ici que l'équipe n'a pas retenu. */
   private refusal({ place, why, at, here, rows: read }: Lost, projectId: string | null): Found[] {
+    // Une valeur fermée partie d'elle-même : la personne n'a rien saisi.
+    const rows = read().filter((r) => !r.cells.some((c) => c.column === 'sealed' && 'value' in c && isByItself(c.value)));
     // La méthode part avec un projet, sans que personne ne l'ait saisie : déjà là, elle n'est pas perdue.
-    const useful = read().filter((r) => r.table !== 'events' && r.table !== 'trash_purges' && this.changes.catalog.byName.has(r.table) && !(r.table === 'method_versions' && r.kind === 'insert' && this.rowOf(r.table, keyText(r.key)) !== null));
-    // Une trace seule du Journal, ou un contenu effacé pour de bon depuis : rien à reprendre.
-    if (useful.length === 0) return [];
+    const useful = rows.filter((r) => isTold(r) && this.changes.catalog.byName.has(r.table) && !(r.table === 'method_versions' && r.kind === 'insert' && this.rowOf(r.table, keyText(r.key)) !== null));
+    if (useful.length === 0) return this.sealedRefusal(place, why, at, rows, projectId);
     const project = this.project(projectId);
     const main = useful.find((r) => r.table === 'items') ?? useful[0]!;
     const lines: TeamReviewEntry['lines'] = [];
@@ -490,7 +517,12 @@ export class TeamReview {
       if (lines.length > MAX_LINES) break;
       lines.push(...this.lines(r, this.rowFor(r), project, r !== main));
     }
-    if (lines.length === 0) return [];
+    if (lines.length === 0) return this.sealedRefusal(place, why, at, rows, projectId);
+    // La note partie fermée avec ces heures : son auteur la relit (D-544).
+    for (const r of rows) {
+      const note = r.table === 'sealed_notes' ? this.changes.noteIn(r, rows) : null;
+      if (note !== null) lines.push({ label: rowWord(r.table), text: note, now: null });
+    }
     // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
     if (useful.every((r) => r.table === HOURS && this.isDecided(place, r))) return [];
     if (lines.length > MAX_LINES) {
@@ -516,6 +548,18 @@ export class TeamReview {
       this.make(place, markOf(why, now, barred), project, useful.every((r) => r.table === HOURS) ? { ...this.texts.subject(main.table, this.rowFor(main)), text: 'Vos temps' } : this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
     ];
   }
+  /** Une note ou un taux changés seuls (D-544) : la carte dit ce qui est à refaire. Une trace seule du Journal, un contenu effacé depuis : rien à reprendre. */
+  private sealedRefusal(place: Place, why: string, at: string, rows: readonly TeamRow[], projectId: string | null): Found[] {
+    const [kind, scope, , of] = place;
+    const sealed = rows.find((r) => isSealedTable(r.table) && r.table !== 'sealed_keys');
+    const lot = kind === 'lot' ? this.changes.register.op(scope, refOf(of)) : null;
+    if (!sealed || (lot && this.changes.register.writes(scope, sealed.table, keyText(sealed.key)).some((w) => knewOp(w, lot)))) return [];
+    const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet : si vous y avez de nouveau accès, refaites-la.`;
+    const word = rowWord(sealed.table);
+    return [
+      this.make(place, markOf(why), this.project(projectId), { text: word, itemId: null }, { kind: 'refused', message, lines: [{ label: word, text: this.changes.noteIn(sealed, rows) ?? 'Changement non retenu', now: null }], more: false, at, mine: true, actions: ['seen'] }, markOf(why)),
+    ];
+  }
   /** Ces heures refusées ne demandent plus rien : elles sont dans le projet telles quelles, ou une saisie retenue, faite en les connaissant, en a décidé. */
   private isDecided([kind, scope, , of]: Place, r: TeamRow): boolean {
     const key = keyText(r.key);
@@ -523,7 +567,8 @@ export class TeamReview {
     const removes = r.kind === 'delete' || r.kind === 'purge';
     // La note seule a changé : elle ne se reprend pas ici.
     if (!removes && !cells.has('quantity') && !cells.has('unit')) return true;
-    if (kind === 'lot' && this.changes.register.writes(scope, HOURS, key).some((w) => sawOp(w, refOf(of)))) return true;
+    const lot = kind === 'lot' ? this.changes.register.op(scope, refOf(of)) : null;
+    if (lot && this.changes.register.writes(scope, HOURS, key).some((w) => knewOp(w, lot))) return true;
     const now = this.rowOf(HOURS, key);
     if (removes || now === null) return removes && now === null;
     return ['quantity', 'unit'].every((c) => !cells.has(c) || cells.get(c) === now[c]);
@@ -585,7 +630,7 @@ export class TeamReview {
           const cell = cells[i];
           const item = cell && this.s.db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', h.itemId);
           if (!cell || !item || (cell.now?.quantity === h.quantity && cell.now.unit === unit)) return [];
-          const decided = cell.people.some((p) => register.writes(scope, HOURS, keyText([h.itemId, p, h.day])).some((w) => sawOp(w, h.lot)));
+          const decided = cell.people.some((p) => register.writes(scope, HOURS, keyText([h.itemId, p, h.day])).some((w) => knewOp(w, h.lot)));
           return decided ? [] : [{ ...h, item, now: cell.now, locked: cell.locked }];
         });
         if (hours.length === 0) return [];
@@ -780,7 +825,7 @@ export class TeamReview {
       const apart = before.flatMap((d) => {
         const w = birth(d);
         const same = w && w.deviceId === top.deviceId && w.seq === top.seq;
-        return w && !same && !sawOp(top, w) && !sawOp(w, top) ? [{ d, w }] : [];
+        return w && !same && !knewOp(top, w) && !knewOp(w, top) ? [{ d, w }] : [];
       });
       if (apart.length === 0) return [];
       const say = (d: Decision, ref: OpRef): TeamReviewValue => ({ ...this.said(scope, ref, `${MILESTONE_DECISION_LABELS[d.kind]}${d.comment ? ` : ${shorten(d.comment, 500)}` : ''}`), memberName: d.decided_by, at: d.decided_at });
@@ -993,7 +1038,7 @@ export class TeamReview {
       if (entry.projectId !== null) this.s.projects.assertWritable(this.s.projects.get(entry.projectId));
       const op = kind === 'unsent' ? (JSON.parse(this.s.db.get<{ op: string }>('SELECT op FROM team_unsent WHERE n = ?', Number(key))!.op) as AsideOp) : this.changes.register.op(scope, refOf(key))!;
       const names = new Map<string, string>();
-      const rows = reborn(this.moved(scope, 'rows' in op ? op.rows : this.lotRows(op)), names);
+      const rows = reborn(this.moved(scope, 'rows' in op ? op.rows : this.lotRows(op)).filter((r) => !isSealedTable(r.table)), names);
       // Datée d'aujourd'hui : ce qui a changé depuis était sous les yeux de la personne.
       this.changes.giveAgain({ scope, gestureId: newId(), method: op.method, at: this.s.clockNow(), seen: this.changes.register.received(scope), rows, files: [] });
       for (const [before, now] of names) this.s.db.run('INSERT INTO team_review_redone (scope, before, now) VALUES (?, ?, ?) ON CONFLICT (scope, before) DO UPDATE SET now = excluded.now', scope, before, now);
@@ -1003,6 +1048,8 @@ export class TeamReview {
   }
 }
 
+/** Ce qu'une carte raconte : ni le Journal, ni les effacements, ni les valeurs fermées. */
+const isTold = (r: TeamRow): boolean => r.table !== 'events' && r.table !== 'trash_purges' && !isSealedTable(r.table);
 const canEdit = (right: ProjectRight): boolean => right.owner || TEAM_RUBRICS.some((r) => teamProfileRight(right.cells, r) !== 'read');
 const MAX_LINES = 12;
 /** Ce qui s'ajoute à une fiche et part avec elle. */
