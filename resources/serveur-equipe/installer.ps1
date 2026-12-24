@@ -5,7 +5,7 @@
   À lancer dans une fenêtre PowerShell ouverte « en tant qu'administrateur ». Relancer ce script d'une version plus récente met le serveur à
   jour : les données, l'adresse et le certificat restent. Aucun réglage n'est alors à redonner.
 .PARAMETER Adresse
-  Nom ou adresse IP par lequel les ordinateurs de l'équipe joignent cette machine. Sans ce réglage : le nom de la machine.
+  Nom ou adresse IP par lequel les ordinateurs de l'équipe joignent cette machine. Sans ce réglage : celui déjà en place, sinon le nom de la machine.
 .PARAMETER Port
   Port d'écoute. Sans ce réglage : celui déjà en place, sinon 8743.
 .PARAMETER Donnees
@@ -15,8 +15,9 @@
   administrateurs lisent. Un disque entier convient (D:\). Un autre dossier doit être réservé aux administrateurs, sinon quelqu'un pourrait le
   remplacer par le sien. Jamais dans le dossier des données. Sans ce réglage, une copie déjà réglée continue ; sinon, aucune n'est faite.
 .PARAMETER Reprendre
-  À donner quand ces dossiers existent déjà alors que le serveur n'est pas installé : réinstallation, ou données remises depuis une copie. Ne le
-  donnez pas pour un dossier que vous ne connaissez pas : quelqu'un d'autre a pu le préparer.
+  À donner quand ces dossiers existent déjà alors que le serveur n'est pas installé : réinstallation, ou données remises depuis une copie. Donnez
+  aussi -Donnees, sauf pour le dossier par défaut : sans équipe à y reprendre, le script refuse. Ne le donnez pas pour un dossier que vous ne
+  connaissez pas : quelqu'un d'autre a pu le préparer.
 #>
 [CmdletBinding()]
 param(
@@ -59,19 +60,26 @@ function SeMelent([string]$un, [string]$autre) {
   $regle = [StringComparison]::OrdinalIgnoreCase
   return "$un\".StartsWith("$autre\", $regle) -or "$autre\".StartsWith("$un\", $regle)
 }
+# Réglage écrit dans une tâche par un lancement d'avant ; vide s'il n'y est pas.
+function Relu($tache, [string]$motif) {
+  if (-not $tache) { return '' }
+  return [regex]::Match([string]$tache.Actions[0].Arguments, $motif).Groups[1].Value
+}
 $Donnees = Chemin $Donnees
 $ancienne = Get-ScheduledTask -TaskName $nom -ErrorAction SilentlyContinue
+# Le retrait ôte aussi la copie de nuit : il faut la redonner.
+$suite = 'puis relancez avec -Donnees, -Reprendre et, pour garder une copie de nuit, -Sauvegarde.'
 if ($ancienne) {
   # Mise à jour : le serveur garde son dossier. En prendre un autre mettrait un serveur vide à la place de celui de l'équipe.
-  $lu = [regex]::Match([string]$ancienne.Actions[0].Arguments, '--donnees "([^"]+)"')
-  if (-not $lu.Success) { throw "La tâche « $nom » est en place, mais son dossier de données ne s'y lit pas. Lancez $retrait (les données restent), puis relancez avec -Donnees et -Reprendre." }
-  $enPlace = Chemin $lu.Groups[1].Value
+  $lu = Relu $ancienne '--donnees "([^"]+)"'
+  if ($lu -eq '') { throw "La tâche « $nom » est en place, mais son dossier de données ne s'y lit pas. Lancez $retrait (les données restent), $suite" }
+  $enPlace = Chemin $lu
   # Un installateur d'avant l'acceptait.
   if (SeMelent $enPlace $programme) {
-    throw "Le serveur en place garde ses données dans le dossier du programme : $enPlace. Lancez $retrait : il les laisse en place. Copiez-les dans un autre dossier, puis relancez avec -Donnees et -Reprendre."
+    throw "Le serveur en place garde ses données dans le dossier du programme : $enPlace. Lancez $retrait : il les laisse en place. Copiez-les dans un autre dossier, $suite"
   }
   if ($PSBoundParameters.ContainsKey('Donnees') -and $Donnees -ne $enPlace) {
-    throw "Le serveur en place garde ses données dans $enPlace. Pour le mettre à jour, relancez sans -Donnees. Pour changer de dossier, lancez d'abord $retrait : les données restent."
+    throw "Le serveur en place garde ses données dans $enPlace. Pour le mettre à jour, relancez sans -Donnees. Pour changer de dossier, lancez d'abord $retrait : les données restent. Copiez-les dans le nouveau dossier, $suite"
   }
   if (-not (Test-Path -LiteralPath $enPlace -PathType Container)) { throw "Le dossier des données du serveur en place est introuvable : $enPlace. Rebranchez son disque ou remettez une sauvegarde, puis relancez." }
   $Donnees = $enPlace
@@ -90,8 +98,13 @@ function Regler([string]$quoi) {
 }
 function EstConnu([string]$dossier, [string]$tache) {
   $deja = Get-ScheduledTask -TaskName $tache -ErrorAction SilentlyContinue
-  return [bool]($deja -and $deja.Actions[0].Arguments.Contains("`"$dossier`""))
+  return [bool]($deja -and $deja.Actions[0].Arguments.IndexOf("`"$dossier`"", [StringComparison]::OrdinalIgnoreCase) -ge 0)
 }
+# La clé du serveur est dans toute équipe installée ici et dans toute sauvegarde finie. Derrière un relais qui chiffre, il n'y a que les réglages.
+function AUneEquipe([string]$dossier) {
+  return (Test-Path -LiteralPath "$dossier\serveur\cle.pem") -or (Test-Path -LiteralPath "$dossier\serveur\reglages.json")
+}
+$aReprendre = AUneEquipe $Donnees
 # Dossiers absents au contrôle, puis dossiers créés par ce lancement et pas encore confiés à une tâche.
 $absents = New-Object System.Collections.Generic.List[string]
 $crees = New-Object System.Collections.Generic.List[string]
@@ -100,7 +113,11 @@ function Controler([string]$dossier, [string]$tache) {
   $disque = [IO.Path]::GetPathRoot($dossier)
   if (-not (New-Object IO.DriveInfo $disque).IsReady) { throw "Le disque $disque est absent ou vide. Donnez un dossier d'un disque en place." }
   if (-not (Test-Path -LiteralPath $dossier)) { $absents.Add($dossier); return }
-  if (-not (EstConnu $dossier $tache) -and -not $Reprendre) { throw "Le dossier $dossier existe déjà. S'il vient de vous (réinstallation, copie remise), relancez avec -Reprendre. Sinon, choisissez-en un autre." }
+  if (-not (EstConnu $dossier $tache) -and -not $Reprendre) {
+    # Un serveur neuf ne se sert pas des copies d'un autre : la commande « sauvegarder » refuserait chaque nuit d'y écrire.
+    if (-not $aReprendre) { throw "Le dossier $dossier existe déjà. Pour une équipe neuve, choisissez-en un autre. Pour reprendre une équipe sauvegardée, relancez avec -Reprendre." }
+    throw "Le dossier $dossier existe déjà. S'il vient de vous (réinstallation, copie remise), relancez avec -Reprendre. Sinon, choisissez-en un autre."
+  }
   $lien = @(Get-Item -Force -LiteralPath $dossier) + @(Get-ChildItem -Recurse -Force -LiteralPath $dossier) | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | Select-Object -First 1
   if ($lien) { throw "Le dossier $dossier contient un lien vers ailleurs : $($lien.FullName). Retirez-le d'abord." }
 }
@@ -117,15 +134,36 @@ function Proteger([string]$dossier, [string]$tache) {
   Regler $dossier $dossier /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)M'
   if (-not $connu -and (Get-ChildItem -Force -LiteralPath $dossier | Select-Object -First 1)) { Regler $dossier (Join-Path $dossier '*') /reset /T }
 }
-if ($Port -eq 0) {
-  $Port = 8743
-  $gardes = Join-Path $Donnees 'serveur\reglages.json'
-  if (Test-Path -LiteralPath $gardes) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }
-}
 
 # Ce qui se voit d'avance est refusé avant de créer un dossier et d'arrêter le serveur en place.
 Controler $Donnees $nom
+if ($Reprendre -and -not $aReprendre) {
+  $conseil = if ($ancienne) { 'Copiez-y la sauvegarde entière, puis relancez.' } else { 'Donnez avec -Donnees le dossier où sont les données de l''équipe, ou leur sauvegarde (celui qui contient le dossier serveur).' }
+  # Copiée avec son propre dossier, la sauvegarde est un dossier plus bas. Ou bien elle est restée dans celui des copies.
+  foreach ($autre in @(Get-ChildItem -Directory -Force -LiteralPath $Donnees -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) + $copies) {
+    if ($autre -ne '' -and (AUneEquipe $autre)) { $conseil = "Une équipe est dans $autre : copiez dans $Donnees tout ce que ce dossier contient, puis relancez." }
+  }
+  # Après un retrait, les données à jour sont souvent encore là : la copie de la nuit d'avant ne doit pas prendre leur place.
+  if (-not $ancienne -and $copies -ne '' -and (AUneEquipe $copies)) {
+    $conseil = "Si les données de l'équipe existent encore, donnez leur dossier avec -Donnees. Seulement si elles sont perdues, reprenez leur copie de nuit : copiez dans $Donnees tout ce que contient $copies, puis relancez."
+  }
+  throw "Rien à reprendre dans $Donnees. $conseil"
+}
 if ($copies -ne '') { Controler $copies "$nom - sauvegarde" }
+# La copie de nuit tient node.exe, que la mise à jour remplace. Coupée en route, elle resterait incomplète jusqu'à la suivante.
+$deNuit = Get-ScheduledTask -TaskName "$nom - sauvegarde" -ErrorAction SilentlyContinue
+if ($deNuit -and $deNuit.State -eq 'Running') {
+  throw "La copie de nuit est en cours. Relancez quand elle est finie : d'ici là, le serveur de l'équipe continue. Pour ne pas attendre, coupez-la : Stop-ScheduledTask -TaskName '$nom - sauvegarde'. La copie suivante la complétera."
+}
+
+# Réglages non donnés : ceux de la tâche, donc les derniers demandés, même si ce démarrage a raté. Sinon ceux du dernier démarrage réussi, qui
+# peuvent venir d'une autre machine avec une sauvegarde. Le serveur y relit seul son adresse.
+if ($Port -eq 0) { $Port = Relu $ancienne '" --port (\d+)' }
+if ($Adresse -eq '') { $Adresse = Relu $ancienne '" --port \d+ --adresse "([^"]+)"' }
+$gardes = "$Donnees\serveur\reglages.json"
+if ($Port -eq 0 -and (Test-Path -LiteralPath $gardes)) { $Port = (Get-Content -Raw -LiteralPath $gardes | ConvertFrom-Json).port }
+if ($Port -eq 0) { $Port = 8743 }
+
 $coupe = $false
 try {
   Proteger $Donnees $nom
@@ -196,7 +234,7 @@ for ($i = 0; $i -lt 30 -and -not $repond; $i++) {
 }
 $ErrorActionPreference = 'Stop'
 if (-not $repond) {
-  throw "Le serveur est installé mais ne répond pas. Pour lire pourquoi, lancez : & `"$node`" `"$serveur`" demarrer $reglages"
+  throw "Le serveur est installé mais ne répond pas. Relancer ce script garde le port et l'adresse demandés : pour en changer, redonnez -Port ou -Adresse. Pour lire pourquoi il ne répond pas, lancez : & `"$node`" `"$serveur`" demarrer $reglages"
 }
 
 # Le port n'est ouvert que sur les réseaux d'entreprise et privés. Un réseau n'est jamais reclassé d'office : cela ouvre aussi le reste de la machine.
@@ -209,6 +247,9 @@ foreach ($reseau in @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | W
 
 Write-Host ''
 Write-Host 'Le serveur est installé et répond. Il redémarrera avec cette machine.'
+if ($copies -eq '') { $copies = Relu $deNuit 'sauvegarder "([^"]+)"' }
+if ($copies -ne '') { Write-Host "Copie de nuit : vers $copies" }
+else { Write-Host 'Copie de nuit : aucune. Pour en avoir une, relancez avec -Sauvegarde.' }
 Write-Host 'Adresse à coller dans Project OS (Équipe). Avec un code, elle ouvre une équipe neuve : ne la donnez qu''à la personne qui la crée.'
 Write-Host ''
 & $node $serveur lien --donnees $Donnees
