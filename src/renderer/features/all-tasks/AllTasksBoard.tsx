@@ -4,7 +4,7 @@ import { COMMON_COLUMNS, COMMON_LABELS, columnsFor, compareTasks, type CommonCol
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { projectPrefix, qualifiedRef } from '../../../core/domain/qualified-ref';
-import { MoreButton } from '../../components/slices';
+import { MoreButton, sliceWith } from '../../components/slices';
 import { Button, EmptyState, Modal } from '../../components/ui';
 import { KanbanCard } from '../projects/views/KanbanCard';
 import type { CommonViewProps } from './AllTasksPage';
@@ -29,7 +29,7 @@ interface CardHandlers {
   ask: (card: Card) => void;
 }
 
-export function AllTasksBoard({ projects, everyProject, byProject, onByProject, today, tools, onOpen }: CommonViewProps & { byProject: boolean; onByProject: (on: boolean) => void }) {
+export function AllTasksBoard({ projects, everyProject, byProject, onByProject, today, tools, onOpen, back }: CommonViewProps & { byProject: boolean; onByProject: (on: boolean) => void }) {
   const movers = useRef(new Map<string, MoveTask>());
   const register = useCallback((id: string, move: MoveTask | null) => void (move ? movers.current.set(id, move) : movers.current.delete(id)), []);
   const [drag, setDrag] = useState<Card | null>(null);
@@ -107,6 +107,7 @@ export function AllTasksBoard({ projects, everyProject, byProject, onByProject, 
                 owner={g.owner}
                 cards={g.cards[c]}
                 slice={byProject ? SLICE_BY_PROJECT : SLICE}
+                back={back}
                 today={today}
                 dragging={drag?.task.item.id ?? null}
                 accepts={drag !== null && (g.owner === null || g.owner.project.id === drag.owner.project.id)}
@@ -126,7 +127,7 @@ export function AllTasksBoard({ projects, everyProject, byProject, onByProject, 
               {g.owner.project.code && <span className="project-code">{g.owner.project.code}</span>}
               {g.owner.project.name}
             </h2>
-            <NearScreen now={i < 4}>{content}</NearScreen>
+            <NearScreen now={i < 4 || g.owner.tasks.some((t) => t.item.id === back)}>{content}</NearScreen>
           </section>
         );
       })}
@@ -174,6 +175,7 @@ interface ColumnProps {
   owner: ProjectTasks | null;
   cards: readonly Card[];
   slice: number;
+  back: string | null;
   today: string;
   dragging: string | null;
   accepts: boolean;
@@ -181,9 +183,9 @@ interface ColumnProps {
   on: CardHandlers;
 }
 
-function Column({ column, owner, cards, slice, today, dragging, accepts, onDrop, on }: ColumnProps) {
+function Column({ column, owner, cards, slice, back, today, dragging, accepts, onDrop, on }: ColumnProps) {
   const [over, setOver] = useState(false);
-  const [limit, setLimit] = useState(slice);
+  const [limit, setLimit] = useState(() => sliceWith(cards.findIndex((c) => c.task.item.id === back), slice));
   const name = `Colonne ${COMMON_LABELS[column]}`;
   return (
     <section

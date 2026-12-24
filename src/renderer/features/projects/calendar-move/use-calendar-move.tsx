@@ -62,7 +62,7 @@ export interface CalendarMove {
   bar: ReactElement;
   /** Au moins un type de la vue se modifie ici. */
   can: boolean;
-  /** Jours et liens lus, ou lecture en échec : un geste peut partir. Avant, il compterait en jours du calendrier (D-615). */
+  /** Jours et liens lus, ou lecture en échec, et rien en cours d'écriture : un geste peut partir. Avant, il compterait en jours du calendrier (D-615). */
   ready: boolean;
   /** Cet élément se modifie ici : dans un projet partagé, cela dépend de son type (D-535). */
   canMove: (item: Item) => boolean;
@@ -70,6 +70,8 @@ export interface CalendarMove {
   tell: (text: string, undo: GanttUndo | null) => void;
   /** Décale un élément de `days` jours du calendrier, et le pose chez une personne si `person` est donné ; même écriture, même « Annuler ». */
   place: (id: string, days: number, byKeyboard: boolean, person?: string | null) => void;
+  /** Pose un élément à une date ; même écriture, même « Annuler ». */
+  moveTo: (id: string, iso: string, byKeyboard: boolean) => void;
   create: (payload: Parameters<typeof createItem>[1]) => ReturnType<typeof createItem>;
 }
 
@@ -329,6 +331,6 @@ export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly str
       )}
     </div>
   );
-  const ready = !can || [team, dueDays, links].every((q) => q.failed || (!q.loading && q.data !== undefined));
-  return { cellProps, chipProps, bar, can, ready, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, create: (payload) => createItem(gcall, payload) };
+  const ready = !busy && (!can || [team, dueDays, links].every((q) => q.failed || (!q.loading && q.data !== undefined)));
+  return { cellProps, chipProps, bar, can, ready, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, moveTo: move, create: (payload) => createItem(gcall, payload) };
 }

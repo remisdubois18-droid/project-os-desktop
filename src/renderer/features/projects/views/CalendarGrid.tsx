@@ -187,8 +187,9 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
             const before = markBefore?.(i);
             if (entry.end !== iso) return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} before={before} first={entry.start === iso} titled={entry.start === iso || iso === monday ? tailDays(iso, monday, entry.end) : 0} onOpen={() => onOpen(i)} />;
             const cat = stateCategory(def, i.typeKey, i.state);
+            // Bout d'une barre : le titre est déjà écrit au début. Sans ligne libre, il n'y a pas de barre et la pastille dit tout.
             return (
-              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} className={spans && iso !== monday ? 'is-lane-end' : undefined}>
+              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} className={lanes.laneOf.has(i.id) && iso !== monday ? 'is-lane-end' : undefined}>
                 <button
                   type="button"
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}

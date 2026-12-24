@@ -27,7 +27,7 @@ export interface ProjectPlan<T> {
   /** Éléments datés à montrer, rangés par début puis par fin. */
   rows: PlanRow<T>[];
   undated: number;
-  /** Datés à plus de dix ans d'aujourd'hui : comptés, pas dessinés. */
+  /** Début ou fin à plus de dix ans d'aujourd'hui : comptés, pas dessinés. */
   far: number;
   /** Terminés et datés, cachés par le réglage. */
   doneHidden: number;
@@ -45,7 +45,7 @@ export function planProject<T extends { item: Item; column: CommonColumn }>(def:
     const span = planningSpan(def, task.item);
     if (task.column === 'done' && !showDone) plan.doneHidden += span ? 1 : 0;
     else if (!span) plan.undated += 1;
-    else if (span.end < min || span.start > max) plan.far += 1;
+    else if (span.start < min || span.end > max) plan.far += 1;
     else {
       plan.rows.push({ task, ...span });
       plan.period = plan.period ? { start: span.start < plan.period.start ? span.start : plan.period.start, end: span.end > plan.period.end ? span.end : plan.period.end } : span;
