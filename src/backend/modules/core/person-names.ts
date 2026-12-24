@@ -16,6 +16,7 @@ import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
+import { closeNames } from '../../../core/people';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -31,6 +32,17 @@ export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[
   if (!plan.ok) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', plan.issues);
   if (plan.register.length) registry.register(plan.register);
   return plan.values;
+}
+
+/**
+ * Nom de la personne qui agit, tel que la liste des personnes l'écrit (D-596) : sa fiche, une autre écriture de sa fiche, ou une fiche
+ * qui n'en diffère que par la casse ou les accents. Une mise à jour automatique n'est ainsi jamais refusée pour un nom voisin.
+ */
+export function ownPersonName(s: WorkspaceSession): string {
+  const name = s.actor.name;
+  const { people } = registryOf(s).directory();
+  const own = people.find((p) => sameName(p.name, name) || p.aliases.some((a) => sameName(a, name))) ?? people.find((p) => closeNames(p.name, name) === 'writing');
+  return own?.name ?? name;
 }
 
 /** D-328 : personne d'un rôle de projet réglée comme un champ « personne » (fiche gardée, alias remplacé, voisin refusé, nouveau inscrit). */

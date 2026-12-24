@@ -1,0 +1,38 @@
+/**
+ * Changements de statut successifs d'une ligne importée : chaque étape passe par les mêmes décisions que `items.transition`, mises à
+ * jour automatiques comprises (D-596). La première étape refusée arrête le parcours.
+ */
+import type { FieldValues } from '../contracts/entities';
+import type { ObjectTypeDef, WorkflowDef } from '../contracts/method';
+import type { LinkedResolver } from '../domain/conditions';
+import { decideTransition } from '../domain/item-decisions';
+import { findState } from '../domain/method-model';
+import { checkTransition } from '../domain/workflow';
+
+export interface StateWalk {
+  workflow: WorkflowDef;
+  type: ObjectTypeDef;
+  title: string;
+  from: string | null;
+  path: readonly string[];
+  fields: FieldValues;
+  linked: LinkedResolver;
+  /** Jour local ; absent : un passage qui écrit la date du jour est refusé avec sa raison. */
+  today: string | undefined;
+}
+
+export function walkStates({ workflow, type, title, from, path, fields, linked, today }: StateWalk): { errors: string[]; fields: FieldValues } {
+  const label = (k: string | null) => findState(workflow, k)?.label ?? k ?? '';
+  let state = from;
+  let values = fields;
+  for (const step of path) {
+    const check = checkTransition(workflow, { title, state, fields: values, category: findState(workflow, state)?.category ?? null }, step, type.fields, type.key, linked);
+    if (!check.allowed) return { errors: [`Passage de « ${label(state)} » à « ${label(step)} » impossible : ${check.reasons.join(' ; ')}`], fields: values };
+    // Champs demandés, mises à jour automatiques et contrôles du type : la décision du service, avec le commentaire de l'import.
+    const decision = decideTransition({ workflow, type, item: { title, state, fields: values }, to: step, comment: 'Import', linked, today, me: 'Import' });
+    if (!decision.allowed) return { errors: [`Passage à « ${label(step)} » impossible : ${decision.reasons.join(' ; ')}`], fields: values };
+    values = decision.values ?? values;
+    state = step;
+  }
+  return { errors: [], fields: values };
+}

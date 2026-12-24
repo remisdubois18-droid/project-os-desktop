@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { reconcileCriticality } from '../../../core/studio/criticality';
+import { withoutField } from '../../../core/studio/editing';
 import { withProjectFields } from '../../../core/studio/form-layout';
 import { addRule, duplicateRule, fieldRemovalRefusal, possibleContradictions, removeRule, ruleReadingField, rulesOf } from '../../../core/studio/rule-editing';
 import { RULE_TEMPLATES, ruleFromTemplate } from '../../../core/studio/rule-templates';
@@ -136,7 +137,7 @@ export function ProjectFieldsRules({
       return setRefusal({ key, text: refused.refused, ...(onGoToRule && at >= 0 ? { onGo: () => onGoToRule(`conditionalRules[${at}]`) } : {}) });
     }
     setRefusal(null);
-    onChange(reconcileCriticality(withProjectFields(def, def.projectFields.filter((f) => f.key !== key))));
+    onChange(reconcileCriticality(withProjectFields(def, withoutField(def.projectFields, key))));
   };
   // Le refus ne vaut que tant que la question existe et reste refusée (une règle modifiée entre-temps le lève).
   const shown = refusal && def.projectFields.some((f) => f.key === refusal.key) && fieldRemovalRefusal(def, refusal.key) ? refusal : null;

@@ -182,6 +182,21 @@ la méthode la rubrique « Analyses » (SWOT, Ishikawa, Pareto, matrice de déci
 pour une méthode complète et peut alourdir une méthode simple. La **copie** d’une méthode prête à l’emploi garde l’onglet : la case y
 arrive cochée ; décochez-la si les projets de la copie n’en ont pas besoin. La copie d’une autre méthode reprend la case telle quelle.
 
+**Présentation** : un nombre peut s’écrire comme un **montant**, un **pourcentage**, une **note** en étoiles ou un **avancement**
+en barre, avec son **unité** et son nombre de **décimales montrées**. Un texte court peut être une **adresse électronique** ou un
+**téléphone** : une saisie qui n’en a pas la forme est refusée. La présentation ne change pas la valeur enregistrée.
+
+### Champs affichés ou obligatoires dans certains cas
+
+- **Afficher seulement dans certains cas** : le champ n’apparaît que si la condition est vraie (« Domaine est égal à Matériel »).
+  Un champ déjà rempli reste affiché : rien n’est jamais effacé.
+- **Obligatoire seulement dans certains cas** : le champ est exigé quand la condition est vraie et que le champ est affiché.
+- **Choix proposés selon** : les choix d’une liste dépendent d’une autre liste (« Domaine », puis « Cause »). Cochez, pour chaque
+  choix, les cas où il est proposé ; sans case cochée, il l’est toujours. Changer la première liste vide la seconde si le choix ne va plus.
+- **Ne plus proposer** une option : elle disparaît des nouvelles saisies. Les éléments qui la portent la gardent.
+
+Ces réglages valent aussi pour les **champs du projet**. L’onglet **Simulation** signale une condition qui ne peut jamais être vraie.
+
 ### Formulaires en sections
 
 **Organiser en sections** regroupe les champs d’un type en sections (repliables). Les champs non placés vont dans
@@ -251,6 +266,16 @@ De nouveaux statuts peuvent partir d’un **modèle de départ** (par exemple «
 dans la méthode puis librement modifiable. Ces modèles sont des propositions, pas des règles validées.
 
 ![Modèle de statuts copié](images/ec37-01-modele-copie.webp)
+
+### Champs demandés et mises à jour automatiques
+
+Dans une transition, **Champs demandés** choisit ce que la personne remplit au moment où elle change le statut (« Solution » pour
+terminer). Cochez **Réponse obligatoire** pour refuser le passage sans réponse ; une exception justifiée n’en dispense pas. Une
+condition de la transition peut porter sur un champ demandé : elle est jugée avec la réponse.
+
+**Mises à jour automatiques** remplit des champs sans rien demander : une valeur, la date du jour, la personne qui change le statut,
+ou rien (le champ est vidé). **Seulement s’il est vide** garde ce qui est déjà écrit. Le statut, les réponses et les mises à jour
+sont enregistrés ensemble, avec une seule ligne dans l’historique.
 
 ### Conditions sur les éléments liés
 

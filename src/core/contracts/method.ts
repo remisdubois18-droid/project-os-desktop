@@ -64,8 +64,21 @@ export const OptionSchema = z.strictObject({
   key: keySchema,
   label: labelSchema,
   color: z.string().max(32).optional(),
+  /** Option retirée du choix (D-595) : plus proposée à la saisie ; les éléments qui la portent la gardent et l'affichent. */
+  retired: z.boolean().optional(),
+  /** Liste dépendante (D-595) : options du champ `optionsFrom` pour lesquelles celle-ci est proposée ; absent : toujours proposée. */
+  parents: z.array(keySchema).min(1).optional(),
 });
 export type OptionDef = z.infer<typeof OptionSchema>;
+
+/**
+ * Présentation et contrôle d'une valeur (D-595), selon le type du champ. Nombre : montant, pourcentage, note (entier de 0 à `max`,
+ * 5 par défaut), avancement (0 à 100). Texte court : adresse électronique, téléphone. Absent : la valeur telle quelle.
+ */
+export const NUMBER_FORMATS = ['amount', 'percent', 'rating', 'progress'] as const;
+export const TEXT_FORMATS = ['email', 'phone'] as const;
+export const FIELD_FORMATS = [...NUMBER_FORMATS, ...TEXT_FORMATS] as const;
+export type FieldFormat = (typeof FIELD_FORMATS)[number];
 
 export const FieldDefSchema = z.strictObject({
   key: keySchema,
@@ -85,6 +98,20 @@ export const FieldDefSchema = z.strictObject({
    * de l'objet ; non saisissable. Types de champ calculables : number, text, date, boolean, enum.
    */
   formula: z.lazy(() => ExpressionSchema).optional(),
+  /** Présentation de la valeur (D-595). */
+  format: z.enum(FIELD_FORMATS).optional(),
+  /** Unité écrite après un nombre (« € », « jours »), et nombre de décimales montrées (D-595). La valeur enregistrée n'est pas arrondie. */
+  unit: z.string().trim().min(1).max(12).optional(),
+  decimals: z.number().int().min(0).max(6).optional(),
+  /**
+   * Champ demandé seulement si la condition est vraie (D-595) : sinon ni montré, ni exigé. Une valeur déjà saisie n'est jamais
+   * effacée : le champ reste montré tant qu'il est rempli. `title` et, pour un élément, `state` sont admis ; jamais `linked`.
+   */
+  visibleWhen: z.lazy(() => ConditionSchema).optional(),
+  /** Champ obligatoire seulement si la condition est vraie (D-595), mêmes règles que `visibleWhen`. S'ajoute à `required`. */
+  requiredWhen: z.lazy(() => ConditionSchema).optional(),
+  /** Liste dépendante (D-595) : champ `enum` du même formulaire dont dépendent les options (`OptionDef.parents`). */
+  optionsFrom: keySchema.optional(),
 });
 export type FieldDef = z.infer<typeof FieldDefSchema>;
 
@@ -241,6 +268,24 @@ export const WorkflowStateSchema = z.strictObject({
 });
 export type WorkflowStateDef = z.infer<typeof WorkflowStateSchema>;
 
+/** Information demandée au moment du changement de statut (D-596). `required` : le passage est refusé tant que le champ est vide. */
+export const TransitionAskSchema = z.strictObject({ field: keySchema, required: z.boolean().optional() });
+export type TransitionAsk = z.infer<typeof TransitionAskSchema>;
+
+/**
+ * Mise à jour faite par le changement de statut (D-596), dans la même écriture : une valeur choisie, la date du jour, la personne qui
+ * change le statut, ou rien (champ vidé). `onlyIfEmpty` : seulement si le champ est vide (une date de début n'est pas réécrite).
+ */
+export const TRANSITION_EFFECTS = ['value', 'today', 'me', 'clear'] as const;
+export const TransitionEffectSchema = z.strictObject({
+  field: keySchema,
+  to: z.enum(TRANSITION_EFFECTS),
+  /** Valeur écrite, quand `to` vaut `value` ; absente sinon. */
+  value: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]).optional(),
+  onlyIfEmpty: z.boolean().optional(),
+});
+export type TransitionEffect = z.infer<typeof TransitionEffectSchema>;
+
 export const TransitionSchema = z.strictObject({
   /** États de départ, ou `*` pour tout état. */
   from: z.union([z.literal('*'), z.array(keySchema).min(1)]),
@@ -261,6 +306,13 @@ export const TransitionSchema = z.strictObject({
    * porter que sur les champs de ces types.
    */
   typeKeys: z.array(keySchema).min(1).optional(),
+  /**
+   * Champs demandés au passage (D-596). Une condition qui lit un champ demandé est jugée avec la réponse. Dans des statuts communs à
+   * plusieurs types, un champ absent d'un type est ignoré pour lui.
+   */
+  ask: z.array(TransitionAskSchema).min(1).max(20).optional(),
+  /** Champs mis à jour par le passage (D-596), après les conditions et avant les contrôles du type. */
+  set: z.array(TransitionEffectSchema).min(1).max(20).optional(),
 });
 export type TransitionDef = z.infer<typeof TransitionSchema>;
 
