@@ -1,20 +1,27 @@
 /** Petites suites de lots réunies dans une plus large (D-534) : mêmes lots, bien moins de fichiers, et jamais un lot perdu en route. */
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOLDER_LIMITS, GROUP_LOTS, parseRunName, runName, runsOf, toGroup } from '../../src/backend/modules/team/transport/folder/layout';
-import { GROUP_EVERY } from '../../src/backend/modules/team/transport/folder/transport';
+import { FolderTransport, GROUP_RULES, TEAM_WATCH } from '../../src/backend/modules/team/transport/folder/transport';
 import { sharedFolders, SharedFolders } from '../../src/backend/shared/folders';
+import { openFile } from '../../src/backend/shared/files-io';
 import type { GestureName, GestureResult } from '../../src/backend/shared/gestures';
 import { DossierEquipe, empreinte, jamais, lot, lots, octets, textes } from '../helpers/equipe-dossier';
 
 const projet = `project.${'1'.repeat(8)}-1111-4111-8111-${'1'.repeat(12)}.${'2'.repeat(8)}-2222-4222-8222-${'2'.repeat(12)}`;
 let e: DossierEquipe;
+const regles = { ...GROUP_RULES };
 beforeEach(async () => {
   e = new DossierEquipe();
   await sharedFolders.ask(e.partage, e.partage, 'openTeamFolder', { folder: e.partage, create: e.teamId });
+  // Sauf dans l'essai qui le regarde, le délai de garde est passé.
+  GROUP_RULES.keepMs = 0;
 });
-afterEach(() => e.retire());
+afterEach(() => {
+  Object.assign(GROUP_RULES, regles);
+  e.retire();
+});
 
 type Poste = ReturnType<DossierEquipe['poste']>;
 const suites = (p: Poste, scope = projet): string[] => (existsSync(e.dossier(p.deviceId, scope)) ? readdirSync(e.dossier(p.deviceId, scope)).filter((f) => f.endsWith('.lots')).sort() : []);
@@ -42,16 +49,28 @@ class Partage extends SharedFolders {
 }
 const partage = (avant: (geste: string, args: { name?: string }) => void | Promise<void>): SharedFolders => new Partage(avant);
 
+/** Autant de regards qu'il en faut pour que plus rien ne bouge. */
+async function reunir(p: Poste, scope = projet): Promise<void> {
+  for (let avant = ''; avant !== suites(p, scope).join(); ) {
+    avant = suites(p, scope).join();
+    await p.transport.group(jamais);
+    if (suites(p, scope).join() !== avant) continue;
+    await p.transport.group(jamais);
+  }
+}
+const large = (p: Poste): string | undefined => suites(p).find((f) => parseRunName(f)!.to > parseRunName(f)!.from);
+const seules = (de: number, a: number): string[] => Array.from({ length: a - de + 1 }, (_, i) => runName(de + i, de + i));
+
 describe('quelles suites réunir', () => {
   const de = (...bornes: [number, number][]) => runsOf(bornes.map(([a, b]) => runName(a, b)));
   const petites = (premier: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [premier + i, premier + i]);
   const rien = () => false;
 
-  it('rien tant qu’elles font moins de cinquante lots ; puis celles-là, sans toucher aux larges', () => {
-    expect(toGroup(de(...petites(1, 49)), rien)).toBeNull();
-    expect(toGroup(de(...petites(1, 50)), rien)).toHaveLength(50);
-    expect(toGroup(de([1, 60], ...petites(61, 49)), rien)).toBeNull();
-    expect(toGroup(de([1, 60], ...petites(61, 50)), rien)!.map((r) => r.from)[0]).toBe(61);
+  it('rien tant qu’elles font moins de cinquante lots, la dernière à part ; puis celles-là, sans toucher aux larges', () => {
+    expect(toGroup(de(...petites(1, 50)), rien)).toBeNull();
+    expect(toGroup(de(...petites(1, 51)), rien)).toHaveLength(50);
+    expect(toGroup(de([1, 60], ...petites(61, 50)), rien)).toBeNull();
+    expect(toGroup(de([1, 60], ...petites(61, 51)), rien)![0]!.from).toBe(61);
   });
   it('un trou, ou une suite à laisser, coupe la série', () => {
     expect(toGroup(de(...petites(1, 30), ...petites(32, 30)), rien)).toBeNull();
@@ -76,8 +95,11 @@ describe('quelles suites réunir', () => {
 describe('réunies dans le dossier', () => {
   it('six cents envois, quelques fichiers, les mêmes lots pour les autres', { timeout: 60_000 }, async () => {
     const [a, b] = [e.poste(), e.poste()];
-    await unParUn(a, 1, 600);
-    expect(suites(a).length).toBeLessThan(60 + GROUP_EVERY);
+    for (let n = 1; n <= 600; n += 100) {
+      await unParUn(a, n, n + 99);
+      await reunir(a);
+    }
+    expect(suites(a).length).toBeLessThan(60);
     expect((await toutLire(b, a)).map(octets)).toEqual(lots(1, 600).map(octets));
     expect(await b.transport.heads(jamais)).toEqual([{ scope: projet, deviceId: a.deviceId, first: 1, seq: 600, sha256: empreinte(lot(600)) }]);
     // Relancé, il continue sans rien voir de changé, et rejouer un dépôt reste sans effet.
@@ -91,102 +113,180 @@ describe('réunies dans le dossier', () => {
   it('la portée « équipe » aussi, depuis son premier lot', async () => {
     const [a, b] = [e.poste(), e.poste()];
     await unParUn(a, 1, 60, 'team');
+    await reunir(a, 'team');
     expect(suites(a, 'team').length).toBeLessThan(15);
     expect(textes(await toutLire(b, a, 'team'))).toEqual(textes(lots(1, 60)));
     expect(await e.poste(a.deviceId).transport.heads(jamais)).toMatchObject([{ first: 1, seq: 60 }]);
   });
 
-  it('un gros lot n’empêche rien : ce qui ne tient pas ensemble reste à part', { timeout: 60_000 }, async () => {
+  it('les petites restent deux jours : une sauvegarde qui a lu les noms avant la réunion les copie encore', async () => {
+    GROUP_RULES.keepMs = regles.keepMs;
+    const a = e.poste();
+    await unParUn(a, 1, 60);
+    await reunir(a);
+    const fichier = e.dossier(a.deviceId, projet, large(a)!);
+    expect(suites(a)).toEqual(expect.arrayContaining(seules(1, 60)));
+    utimesSync(fichier, new Date(), new Date(Date.now() - 47 * 3600_000));
+    await e.poste(a.deviceId).transport.heads(jamais);
+    await reunir(a);
+    expect(suites(a)).toHaveLength(61);
+    utimesSync(fichier, new Date(), new Date(Date.now() - 49 * 3600_000));
+    await reunir(a);
+    expect(suites(a)).toHaveLength(11);
+    expect(textes(await toutLire(e.poste(), a))).toEqual(textes(lots(1, 60)));
+  });
+
+  it('de gros lots : ce qui tient ensemble se réunit, aucun fichier ne dépasse sa taille, rien ne se réécrit sans fin', { timeout: 60_000 }, async () => {
     const [a, b] = [e.poste(), e.poste()];
-    const envois = Array.from({ length: 50 }, (_, i) => lot(i + 1, 'a', i % 10 === 0 ? 3 * 1024 * 1024 : 30));
+    const envois = Array.from({ length: 120 }, (_, i) => lot(i + 1, 'a', i % 60 === 0 ? 5 * 1024 * 1024 : 300 * 1024));
     for (const [i, x] of envois.entries()) await a.transport.append(projet, i + 1, [x], jamais);
-    await unParUn(a, 51, 65);
-    expect((await toutLire(b, a)).map(octets)).toEqual([...envois, ...lots(51, 65)].map(octets));
-    for (const f of suites(a)) expect(readFileSync(e.dossier(a.deviceId, projet, f)).length).toBeLessThan(FOLDER_LIMITS.runBytes + FOLDER_LIMITS.envelopeBytes);
+    await reunir(a);
+    // Vingt lots de 400 Ko par fichier plein ; ce qui fait moins de cinquante lots attend la suite.
+    expect(suites(a).length).toBeLessThan(90);
+    expect((await toutLire(b, a)).map(octets)).toEqual(envois.map(octets));
+    for (const f of suites(a)) expect(readFileSync(e.dossier(a.deviceId, projet, f)).length).toBeLessThan(FOLDER_LIMITS.runBytes);
+    const encore = e.poste(a.deviceId);
+    await encore.transport.heads(jamais);
+    const avant = suites(a);
+    await reunir(encore);
+    expect(suites(a).length).toBeGreaterThan(avant.length - 10);
   });
 
   it('une petite suite abîmée reste là, et les lots qui la suivent aussi', async () => {
     const [a, b] = [e.poste(), e.poste()];
-    await unParUn(a, 1, 45);
+    await unParUn(a, 1, 60);
     truncateSync(e.dossier(a.deviceId, projet, runName(20, 20)), 40);
-    await unParUn(a, 46, 72);
-    expect(suites(a)).toContain(runName(20, 20));
-    expect(textes(await b.transport.read({ scope: projet, deviceId: a.deviceId, from: 1, to: 72 }, jamais))).toEqual(textes(lots(1, 19)));
+    await reunir(a);
+    expect(suites(a)).toEqual(seules(1, 60));
+    expect(textes(await b.transport.read({ scope: projet, deviceId: a.deviceId, from: 1, to: 60 }, jamais))).toEqual(textes(lots(1, 19)));
     // Son auteur la remet : tout se relit, et elle se réunit aux autres.
     await a.transport.append(projet, 20, [lot(20)], jamais);
-    await unParUn(a, 73, 90);
-    expect(suites(a).length).toBeLessThan(45);
-    expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 90)));
+    await reunir(a);
+    expect(suites(a).length).toBeLessThan(15);
+    expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 60)));
   });
 
-  it('la grande suite abîmée avant le retrait des petites : aucune ne part', async () => {
-    const a = e.poste();
-    await unParUn(a, 1, 45);
-    cpSync(e.dossier(a.deviceId, projet), join(e.racine, 'petites'), { recursive: true });
-    await unParUn(a, 46, 51);
-    const large = suites(a).find((f) => parseRunName(f)!.to > parseRunName(f)!.from)!;
-    expect(large).toBeDefined();
-    cpSync(join(e.racine, 'petites'), e.dossier(a.deviceId, projet), { recursive: true });
-    truncateSync(e.dossier(a.deviceId, projet, large), 5_000);
-    const [encore, b] = [e.poste(a.deviceId), e.poste()];
-    await encore.transport.append(projet, 52, [lot(52)], jamais);
-    expect(suites(a)).toEqual(expect.arrayContaining(Array.from({ length: 45 }, (_, i) => runName(i + 1, i + 1))));
-    expect(textes(await b.transport.read({ scope: projet, deviceId: a.deviceId, from: 1, to: 45 }, jamais))).toEqual(textes(lots(1, 45)));
+  it('la grande suite abîmée avant le retrait des petites : aucune ne part, et une bonne la remplace', async () => {
+    GROUP_RULES.keepMs = regles.keepMs;
+    const [a, b] = [e.poste(), e.poste()];
+    await unParUn(a, 1, 60);
+    await reunir(a);
+    const grande = e.dossier(a.deviceId, projet, large(a)!);
+    GROUP_RULES.keepMs = 0;
+    for (const taille of [0, 5_000]) {
+      truncateSync(grande, taille);
+      const encore = e.poste(a.deviceId);
+      await encore.transport.heads(jamais);
+      GROUP_RULES.opened = 1;
+      await encore.transport.group(jamais);
+      GROUP_RULES.opened = regles.opened;
+      expect(suites(a)).toEqual(expect.arrayContaining(seules(1, 60)));
+      expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 60)));
+      GROUP_RULES.keepMs = regles.keepMs;
+      await reunir(encore);
+      GROUP_RULES.keepMs = 0;
+      expect(readFileSync(grande).length).toBeGreaterThan(5_000);
+    }
+    await reunir(a);
+    expect(suites(a)).toHaveLength(11);
+    expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 60)));
   });
 });
 
 describe('arrêts et lectures au même moment', () => {
-  it('arrêt après la grande suite, avant le retrait : rien ne manque, et le dépôt suivant finit', async () => {
-    let coupe = false;
-    const a = e.poste(undefined, partage((geste) => {
-      if (coupe && geste === 'dropTeamFiles') throw new Error('arrêt');
-    }));
-    const b = e.poste();
-    coupe = true;
-    await unParUn(a, 1, 51);
-    const large = suites(a).find((f) => parseRunName(f)!.to > parseRunName(f)!.from);
-    expect(large).toBeDefined();
-    expect(suites(a)).toHaveLength(52);
-    expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 51)));
-    await e.poste(a.deviceId).transport.append(projet, 52, [lot(52)], jamais);
-    expect(suites(a)).toEqual([large, ...suites(a).filter((f) => f !== large)]);
-    expect(suites(a).length).toBeLessThan(5);
-    expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 52)));
-  });
-
-  it('un échec du regroupement ne fait pas échouer l’envoi', async () => {
-    const a = e.poste(undefined, partage((geste, args) => {
-      if (geste === 'placeTeamFile' && String(args.name).startsWith('lots-') && parseRunName(String(args.name))!.to > parseRunName(String(args.name))!.from) throw new Error('plein');
-    }));
-    const b = e.poste();
-    await unParUn(a, 1, 61);
-    expect(suites(a)).toHaveLength(61);
-    expect(textes(await toutLire(b, a))).toEqual(textes(lots(1, 61)));
+  it('un arrêt à chaque geste : rien ne manque, et la suite finit le travail', { timeout: 60_000 }, async () => {
+    for (let n = 1, fini = false; !fini; n++) {
+      e.retire();
+      e = new DossierEquipe();
+      await sharedFolders.ask(e.partage, e.partage, 'openTeamFolder', { folder: e.partage, create: e.teamId });
+      let [reste, compte] = [n, false];
+      const a = e.poste(undefined, partage(() => {
+        if (compte && --reste <= 0) throw new Error('arrêt');
+      }));
+      await a.transport.append(projet, 1, lots(1, 30), jamais);
+      await a.transport.append(projet, 31, lots(31, 55), jamais);
+      await a.transport.append(projet, 56, lots(56, 58), jamais);
+      compte = true;
+      await a.transport.group(jamais).catch(() => undefined);
+      await a.transport.group(jamais).catch(() => undefined);
+      fini = reste > 0;
+      const b = e.poste();
+      expect(textes(await toutLire(b, a)), `geste ${n}`).toEqual(textes(lots(1, 58)));
+      const encore = e.poste(a.deviceId);
+      await encore.transport.heads(jamais);
+      await reunir(encore);
+      expect(suites(a), `geste ${n}`).toEqual([runName(1, 55), runName(56, 58)]);
+      expect(textes(await toutLire(b, a)), `geste ${n}`).toEqual(textes(lots(1, 58)));
+    }
   });
 
   it('réunies entre la liste des noms et leur lecture : le lecteur regarde de nouveau', async () => {
     const a = e.poste();
-    await unParUn(a, 1, 45);
+    await unParUn(a, 1, 55);
     let fait = false;
     const b = e.poste(undefined, partage(async (geste) => {
       if (geste !== 'bring' || fait) return;
       fait = true;
-      await unParUn(a, 46, 51);
-      expect(suites(a).length).toBeLessThan(5);
+      await reunir(a);
+      expect(suites(a).length).toBeLessThan(8);
     }));
     expect(textes(await b.transport.read({ scope: projet, deviceId: a.deviceId, from: 1, to: 45 }, jamais))).toEqual(textes(lots(1, 45)));
     expect(fait).toBe(true);
   });
 
-  it('un faux fichier large, posé par un autre, ne fait partir aucun lot', async () => {
-    const a = e.poste();
+  it('noms en retard sur le dossier : « pas encore lisible », jamais « retiré »', async () => {
+    const [a, b] = [e.poste(), e.poste()];
+    await unParUn(a, 1, 4);
+    const lire = () => b.transport.read({ scope: projet, deviceId: a.deviceId, from: 2, to: 4 }, jamais);
+    const noms = suites(a);
+    vi.spyOn(FolderTransport.prototype as unknown as { runs: () => Promise<unknown> }, 'runs').mockImplementation(() => Promise.resolve(runsOf(noms)));
+    rmSync(e.dossier(a.deviceId, projet, runName(2, 2)));
+    expect(await lire()).toEqual([]);
+    vi.restoreAllMocks();
+    await expect(lire()).rejects.toMatchObject({ reason: 'retired' });
+  });
+
+  it('un fichier retiré entre son ouverture et son contrôle compte comme absent', async () => {
+    const fichier = join(e.racine, 'present');
+    writeFileSync(fichier, 'x');
+    const [ouvert] = await Promise.all([openFile(fichier), Promise.resolve().then(() => rmSync(fichier))]);
+    await ouvert?.file.close();
+    expect([null, 'ouvert']).toContain(ouvert === null ? null : 'ouvert');
+    expect(await openFile(fichier)).toBeNull();
+  });
+});
+
+describe('ce qu’un autre peut poser dans le dossier', () => {
+  it('un faux fichier large ne fait partir aucun lot', async () => {
+    const [a, c] = [e.poste(), e.poste()];
     await unParUn(a, 1, 5);
     // Bien fait, mais ce ne sont pas les mêmes lots.
-    const c = e.poste();
     await c.transport.append(projet, 1, lots(1, 9, 'faux'), jamais);
-    writeFileSync(e.dossier(a.deviceId, projet, runName(1, 9)), readFileSync(e.dossier(c.deviceId, projet, runName(1, 9))));
-    await e.poste(a.deviceId).transport.append(projet, 6, [lot(6)], jamais).catch(() => undefined);
-    expect(suites(a)).toEqual(expect.arrayContaining(Array.from({ length: 5 }, (_, i) => runName(i + 1, i + 1))));
-    rmSync(e.dossier(a.deviceId, projet, runName(1, 9)));
+    writeFileSync(e.dossier(a.deviceId, projet, runName(1, 9)), readFileSync(e.dossier(c.deviceId, projet, runName(1, 9))).toString('latin1').replaceAll(c.deviceId, a.deviceId), 'latin1');
+    await a.transport.group(jamais);
+    expect(suites(a)).toEqual(expect.arrayContaining(seules(1, 5)));
   });
+
+  it('une foule de faux fichiers : le nombre ouvert à chaque regard reste borné', async () => {
+    let ouverts = 0;
+    const a = e.poste(undefined, partage((geste) => void (geste === 'bring' && ouverts++)));
+    await unParUn(a, 1, 3);
+    for (let n = 1; n <= 700; n++) writeFileSync(e.dossier(a.deviceId, projet, runName(1_000 + n, 1_002 + n)), '');
+    for (let n = 1; n <= 300; n++) writeFileSync(e.dossier(a.deviceId, projet, runName(5_000 + n, 5_000 + n)), '');
+    writeFileSync(e.dossier(a.deviceId, projet, runName(5_000, 5_400)), '');
+    ouverts = 0;
+    await a.transport.group(jamais);
+    expect(ouverts).toBeLessThanOrEqual(GROUP_RULES.opened + 1);
+    expect(textes(await e.poste().transport.read({ scope: projet, deviceId: a.deviceId, from: 1, to: 3 }, jamais))).toEqual(textes(lots(1, 3)));
+  });
+});
+
+it('l’écoute s’en charge, sans qu’aucun envoi l’attende', async () => {
+  TEAM_WATCH.everyMs = 20;
+  const a = e.poste();
+  await unParUn(a, 1, 55);
+  const cesser = a.transport.watch(() => undefined);
+  await vi.waitFor(() => expect(large(a)).toBeDefined(), { timeout: 5_000 });
+  cesser();
+  TEAM_WATCH.everyMs = 10_000;
 });

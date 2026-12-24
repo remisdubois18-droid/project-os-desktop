@@ -18,7 +18,7 @@ import { SHARED_FOLDER_RULES } from '../../../../shared/rules';
 import { withPassage } from '../../../../workspace/passage';
 import { isOneDevice, teamFolderCause, TeamFolderAway } from './causes';
 import {
-  BLOB_DIRS, blobFile, blobNameOf, coveredRuns, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, openContainer, packContainer, parseHead, parsePulse, parseReceived,
+  BLOB_DIRS, blobFile, blobNameOf, coveredRuns, cut, digest, FOLDER_LIMITS, headText, isBlobName, isDeviceId, isScope, lengthOf, openContainer, packContainer, parseHead, parsePulse, parseReceived,
   payloadSize, pulseText, receivedText, runName, runsOf, sealDigest, stretchOf, TEAM_DIR, toGroup, type Head, type HeadScope, type Received, type Run, type SheetKind,
 } from './layout';
 
@@ -27,6 +27,18 @@ export const TEAM_WATCH = {
   everyMs: 10_000,
   /** Au plus tard après ce délai, cet ordinateur relit ses propres fichiers : quelqu'un a pu en retirer. */
   ownMs: 5 * 60_000,
+  /** Entre deux regards sur les petits fichiers à réunir. */
+  groupMs: 10 * 60_000,
+};
+
+export const GROUP_RULES = {
+  /**
+   * Une petite suite reste encore autant après la pose de la grande qui la contient. Une sauvegarde du serveur faite fichier par fichier a lu la liste des noms
+   * avant de copier : sans ce délai, elle pourrait n'avoir ni les petites ni la grande.
+   */
+  keepMs: 48 * 3600_000,
+  /** Fichiers ouverts au plus à chaque regard, toutes portées réunies : une foule de faux fichiers ne doit pas occuper le partage. */
+  opened: 120,
 };
 
 /** Juge, pour un ordinateur et une portée, si ces octets sont bien son lot de ce numéro. */
@@ -34,8 +46,6 @@ export type LotCheck = (deviceId: string, scope: string) => (bytes: Uint8Array, 
 
 /** Suites illisibles écartées avant de s'en tenir au dernier lot connu. */
 const SOUND_TRIES = 64;
-/** Dépôts d'une portée entre deux regards sur les fichiers à réunir ; le premier depuis l'ouverture regarde aussi. */
-export const GROUP_EVERY = 10;
 
 export interface TeamFolderOptions {
   /** Dossier choisi par la personne, et son chemin réel. */
@@ -107,10 +117,13 @@ export class FolderTransport implements TeamTransport {
       if (to < from) return [];
       let runs = await this.runs(deviceId, scope, signal);
       let { envelopes, damaged } = await this.collect(deviceId, scope, runs, from, to, signal);
-      if (envelopes.length === 0 && !damaged && runs.length > 0) {
-        // Son auteur a pu réunir ses fichiers depuis que leurs noms ont été lus.
+      const isNamed = (): boolean => runs.some((r) => r.from <= from && r.to >= from);
+      if (envelopes.length === 0 && !damaged && isNamed()) {
+        // Son auteur a réuni ses fichiers depuis que leurs noms ont été lus.
         runs = await this.runs(deviceId, scope, signal);
         ({ envelopes, damaged } = await this.collect(deviceId, scope, runs, from, to, signal));
+        // La liste des noms est en retard sur le dossier : ce lot n'est pas parti, il se lira au passage suivant.
+        if (envelopes.length === 0 && !damaged && isNamed()) return [];
       }
       if (envelopes.length > 0) return envelopes;
       if (damaged) throw new TeamTransportError('damaged', 'Un envoi d’un ordinateur de l’équipe est abîmé dans le dossier partagé. Les envois suivants de cet ordinateur attendent.', from - 1);
@@ -125,13 +138,7 @@ export class FolderTransport implements TeamTransport {
       if (envelopes.length === 0) return Promise.resolve();
       if (!Number.isSafeInteger(from) || from < 1 || from + envelopes.length > 9_999_999_999) throw new PosError('VALIDATION', 'Numéro d’envoi invalide.');
       if (envelopes.some((e) => e.length === 0 || e.length > FOLDER_LIMITS.envelopeBytes)) throw new PosError('VALIDATION', 'Un envoi à l’équipe est vide ou trop gros.', { reason: 'tooBig' });
-      return this.alone(async () => {
-        await this.appendOwn(scope, from, envelopes, signal);
-        // Le dépôt est fait et annoncé : un regroupement qui échoue se reprend au suivant, et ne se dit pas.
-        const deposits = (this.deposits.get(scope) ?? GROUP_EVERY - 1) + 1;
-        this.deposits.set(scope, deposits % GROUP_EVERY);
-        if (deposits >= GROUP_EVERY) await this.group(scope, signal).catch(() => undefined);
-      });
+      return this.alone(() => this.appendOwn(scope, from, envelopes, signal));
     });
   }
 
@@ -272,7 +279,9 @@ export class FolderTransport implements TeamTransport {
   /** Regarde les fiches toutes les dix secondes, et prévient quand celle d'un autre ordinateur change, quand une entrée en cours avance, ou que le dossier répond de nouveau. */
   watch(onNews: () => void): () => void {
     let stopped = false;
+    const stopping = new AbortController();
     let timer: NodeJS.Timeout | undefined;
+    let groupedAt = 0;
     let before: string | null = null;
     const look = async (): Promise<void> => {
       let now: string | null = null;
@@ -289,6 +298,10 @@ export class FolderTransport implements TeamTransport {
       before = now;
       plan();
       if (news) onNews();
+      if (now === null || Date.now() - groupedAt < TEAM_WATCH.groupMs) return;
+      groupedAt = Date.now();
+      // Rien n'attend ce travail, et rien n'en dépend : un échec se reprend au regard suivant.
+      await this.group(stopping.signal).catch(() => undefined);
     };
     const plan = (): void => {
       timer = setTimeout(() => void look(), TEAM_WATCH.everyMs);
@@ -297,6 +310,7 @@ export class FolderTransport implements TeamTransport {
     inBackground(plan);
     return () => {
       stopped = true;
+      stopping.abort();
       clearTimeout(timer);
     };
   }
@@ -340,45 +354,81 @@ export class FolderTransport implements TeamTransport {
 
   /**
    * Réunit les petites suites de cet ordinateur : un fichier par envoi ferait des dizaines de milliers de fichiers par an, et une entrée très longue sur un
-   * réseau. Les lots restent les mêmes, octet pour octet. Une petite suite ne part qu'une fois la grande relue dans le dossier, avec les mêmes lots ; un
-   * arrêt entre les deux laisse les deux, et le dépôt suivant finit le travail.
+   * réseau. Les lots restent les mêmes, octet pour octet. Lancé par l'écoute, jamais pendant un envoi. Une petite suite ne part que `keepMs` après la pose de
+   * la grande, celle-ci relue en entier avec les mêmes lots. Un arrêt à tout moment laisse au pire les deux.
    */
-  private async group(scope: string, signal: AbortSignal): Promise<void> {
+  group(signal: AbortSignal): Promise<void> {
+    return this.call(signal, async () => {
+      const { deviceId } = this.o;
+      const scopes = Object.keys(this.mine?.scopes ?? {});
+      if (scopes.length === 0) return;
+      const names = await this.ask('listTeamDirs', { ...this.place, dirs: scopes.map((scope) => ({ deviceId, sub: [scope] })) }, signal);
+      const left = { opened: GROUP_RULES.opened };
+      for (const [i, scope] of scopes.entries()) {
+        const runs = runsOf(names[i]!).filter((r) => !this.apart.has(`${scope}/${r.name}`));
+        await this.dropCovered(scope, runs, left, signal);
+        await this.groupOnce(scope, runs, left, signal);
+        if (left.opened <= 0) return;
+      }
+    });
+  }
+  /** Suites de cet ordinateur à laisser telles quelles cette fois : abîmées, ou assez grosses. */
+  private readonly apart = new Set<string>();
+
+  private async groupOnce(scope: string, runs: readonly Run[], left: { opened: number }, signal: AbortSignal): Promise<void> {
     const { deviceId } = this.o;
-    const at = (name: string): string => `${scope}/${name}`;
-    let runs = await this.runs(deviceId, scope, signal);
-    const series = toGroup(runs, (run) => this.apart.has(at(run.name)));
-    if (series !== null) {
-      const [from, to] = [series[0]!.from, series.at(-1)!.to];
-      const { envelopes } = await this.collect(deviceId, scope, series, from, to, signal);
+    for (let series = toGroup(runs, (r) => this.apart.has(`${scope}/${r.name}`)); series !== null; series = toGroup(runs, (r) => this.apart.has(`${scope}/${r.name}`))) {
+      if (series.length > left.opened) {
+        left.opened = 0;
+        return;
+      }
+      const sizes = await this.ask('sizeTeamFiles', { ...this.place, deviceId, sub: [scope], names: series.map((r) => r.name) }, signal);
+      const heavy = series.filter((_, i) => (sizes[i]?.size ?? Infinity) > FOLDER_LIMITS.runBytes / 2);
+      for (const { name } of heavy) this.apart.add(`${scope}/${name}`);
+      if (heavy.length > 0) continue;
+      let total = 0;
+      // Chacune fait moins de la moitié d'un fichier plein : il y en a toujours deux au moins.
+      const fitting = series.filter((_, i) => (total += sizes[i]!.size) <= FOLDER_LIMITS.runBytes);
+      const [from, to] = [fitting[0]!.from, fitting.at(-1)!.to];
+      left.opened -= fitting.length;
+      const { envelopes } = await this.collect(deviceId, scope, fitting, from, to, signal);
       const missing = from + envelopes.length;
-      const pieces = cut(from, envelopes);
-      // L'une est abîmée, ou elles sont trop grosses pour tenir ensemble : elles restent comme elles sont.
-      const left = missing <= to ? series.filter((r) => r.from <= missing && missing <= r.to) : pieces.length > 1 ? series : [];
-      for (const { name } of left) this.apart.add(at(name));
-      if (left.length === 0) {
-        await this.placeRun(scope, pieces[0]!, signal);
-        runs = await this.runs(deviceId, scope, signal);
+      if (missing <= to) {
+        this.apart.add(`${scope}/${fitting.find((r) => r.to >= missing)!.name}`);
+        return;
       }
-    }
-    const covered = coveredRuns(runs).covered.filter(({ run }) => !this.apart.has(at(run.name)));
-    for (const by of new Set(covered.map((c) => c.by))) {
-      const large = await this.collect(deviceId, scope, [by], by.from, by.to, signal);
-      if (large.envelopes.length < by.to - by.from + 1) continue;
-      const leaving: string[] = [];
-      for (const { run } of covered.filter((c) => c.by === by)) {
-        const { envelopes } = await this.collect(deviceId, scope, [run], run.from, run.to, signal);
-        const twins = large.envelopes.slice(run.from - by.from, run.to - by.from + 1);
-        const isSame = envelopes.length === run.to - run.from + 1 && twins.length === envelopes.length && envelopes.every((e, i) => Buffer.compare(e, twins[i]!) === 0);
-        if (isSame) leaving.push(run.name);
-        else this.apart.add(at(run.name));
-      }
-      await this.drop([scope], leaving, signal);
+      await this.alone(() => this.placeRun(scope, { from, to, envelopes }, signal));
+      return;
     }
   }
-  /** Suites de cet ordinateur à laisser telles quelles : abîmées, ou trop grosses pour tenir avec d'autres. */
-  private readonly apart = new Set<string>();
-  private readonly deposits = new Map<string, number>();
+
+  private async dropCovered(scope: string, runs: readonly Run[], left: { opened: number }, signal: AbortSignal): Promise<void> {
+    const { deviceId } = this.o;
+    const { covered } = coveredRuns(runs);
+    const larges = [...new Set(covered.map((c) => c.by))].slice(0, GROUP_RULES.opened);
+    if (larges.length === 0) return;
+    const dates = await this.ask('sizeTeamFiles', { ...this.place, deviceId, sub: [scope], names: larges.map((r) => r.name) }, signal);
+    for (const [i, large] of larges.entries()) {
+      const age = Date.now() - (dates[i]?.at ?? Infinity);
+      if (age < GROUP_RULES.keepMs || left.opened <= 0) continue;
+      left.opened -= 1;
+      const { envelopes } = await this.collect(deviceId, scope, [large], large.from, large.to, signal);
+      if (envelopes.length < lengthOf(large)) {
+        // Abîmée : les petites comptent de nouveau, et une autre la remplacera.
+        this.apart.add(`${scope}/${large.name}`);
+        continue;
+      }
+      const leaving: string[] = [];
+      for (const { run } of covered.filter((c) => c.by === large).slice(0, Math.max(0, left.opened))) {
+        left.opened -= 1;
+        const parts = await this.fetch(deviceId, [scope], run.name, scope, FOLDER_LIMITS.runBytes + FOLDER_LIMITS.envelopeBytes, signal);
+        const differs = parts !== null && parts !== 'absent' && parts.some((part, n) => part !== null && Buffer.compare(part, envelopes[run.from - large.from + n] ?? Buffer.alloc(0)) !== 0);
+        if (differs) this.apart.add(`${scope}/${run.name}`);
+        else leaving.push(run.name);
+      }
+      if (leaving.length > 0) await this.alone(() => this.drop([scope], leaving, signal));
+    }
+  }
 
   private async placeRun(scope: string, run: { from: number; to: number; envelopes: Uint8Array[] }, signal: AbortSignal): Promise<void> {
     const name = runName(run.from, run.to);
@@ -505,6 +555,8 @@ export class FolderTransport implements TeamTransport {
     const envelopes: Uint8Array[] = [];
     const isLot = this.o.isLot?.(deviceId, scope) ?? (() => true);
     const isOwn = deviceId === this.o.deviceId;
+    /** Fichiers abîmés déjà ouverts : un seul en couvre parfois des centaines de bons. */
+    const broken = new Map<string, (Uint8Array | null)[] | null>();
     let size = 0;
     for (;;) {
       const need = from + envelopes.length;
@@ -518,8 +570,10 @@ export class FolderTransport implements TeamTransport {
           damaged = true;
           continue;
         }
-        const parts = await this.fetch(deviceId, [scope], run.name, scope, FOLDER_LIMITS.runBytes + FOLDER_LIMITS.envelopeBytes, signal);
+        const known = broken.get(run.name);
+        const parts = known !== undefined ? known : await this.fetch(deviceId, [scope], run.name, scope, FOLDER_LIMITS.runBytes + FOLDER_LIMITS.envelopeBytes, signal);
         if (parts === 'absent') continue;
+        if (parts === null || parts.includes(null)) broken.set(run.name, parts);
         if (isOwn && !parts?.some((part) => part !== null)) this.duds.add(dud);
         for (const part of parts?.slice(need - run.from, to - run.from + 1) ?? []) {
           if (part === null || !isLot(part, from + envelopes.length) || (size > 0 && size + part.length > FOLDER_LIMITS.readBytes)) break;

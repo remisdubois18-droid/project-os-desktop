@@ -114,10 +114,10 @@ export function stretchOf(scope: string, runs: readonly Run[], first: number): {
   return first >= 1 && (there === null || first <= there.last) ? stretchFrom(runs, first) : (there ?? { first: 1, last: 0 });
 }
 
-/** Suites réunies dès qu'elles font ensemble autant de lots. Un lot est donc réécrit deux fois au plus, et une suite réunie tient toujours dans `runLots`. */
+/** Des suites se réunissent dès qu'elles font ensemble autant de lots. Un lot n'est ainsi réécrit que deux ou trois fois, et le résultat tient dans `runLots`. */
 export const GROUP_LOTS: readonly number[] = [50, 250];
-const lengthOf = (run: { from: number; to: number }): number => run.to - run.from + 1;
-/** Suites qu'aucune autre ne contient, et chaque autre sous celle qui la contient. */
+export const lengthOf = (run: { from: number; to: number }): number => run.to - run.from + 1;
+/** Suites qu'aucune autre ne contient, et chacune des autres avec celle qui la contient. */
 export function coveredRuns(runs: readonly Run[]): { kept: Run[]; covered: { by: Run; run: Run }[] } {
   const kept: Run[] = [];
   const covered: { by: Run; run: Run }[] = [];
@@ -128,19 +128,22 @@ export function coveredRuns(runs: readonly Run[]): { kept: Run[]; covered: { by:
   }
   return { kept, covered };
 }
-/** Première série de petites suites, l'une derrière l'autre, à réunir dans un même fichier ; `null` : rien à réunir. `isApart` : à laisser telle quelle. */
+/**
+ * Première série de petites suites, l'une derrière l'autre, à réunir dans un même fichier ; `null` : rien à réunir. La dernière suite reste à part : abîmée,
+ * elle ne doit pas cacher les précédentes. `isApart` : à laisser telle quelle.
+ */
 export function toGroup(runs: readonly Run[], isApart: (run: Run) => boolean): Run[] | null {
-  const { kept } = coveredRuns(runs);
+  const kept = coveredRuns(runs).kept.slice(0, -1);
   for (const enough of GROUP_LOTS) {
     let series: Run[] = [];
+    let lots = 0;
     for (const run of kept) {
-      if (lengthOf(run) >= enough || isApart(run)) {
-        series = [];
-        continue;
-      }
-      if (series.length > 0 && series.at(-1)!.to + 1 !== run.from) series = [];
+      const isSmall = lengthOf(run) < enough && !isApart(run);
+      if (!isSmall || (series.length > 0 && series.at(-1)!.to + 1 !== run.from)) [series, lots] = [[], 0];
+      if (!isSmall) continue;
       series.push(run);
-      if (series.reduce((n, r) => n + lengthOf(r), 0) >= enough) return series;
+      lots += lengthOf(run);
+      if (lots >= enough) return series;
     }
   }
   return null;
