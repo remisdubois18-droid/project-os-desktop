@@ -27,6 +27,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
   projets partagés et ce que chaque personne peut y faire.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
+- Équipe, retrait d’un administrateur : un administrateur peut en retirer un autre, même la personne qui a créé l’équipe. Elle voit qui l’a
+  retirée, et quand. Si deux administrateurs se retirent l’un l’autre, un troisième choisit. Nommez-en donc trois.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic. Les
   désaccords d’une même fiche sont réunis, et ce qui est seulement à lire est rangé à part, sous « Pour information ».

@@ -238,17 +238,14 @@ describe('administrer', () => {
     const me = (await ana.view()).members[0]!;
     await expect(ana.call('team.removeMember', { memberId: me.id })).rejects.toThrow(/dernier administrateur/);
     await expect(ana.call('team.setAdmin', { memberId: me.id, admin: false })).rejects.toThrow(/dernier administrateur/);
-    await expect(ana.call('team.removeDevice', { deviceId: me.devices[0]!.id })).rejects.toThrow(/a créé l’équipe/);
+    await expect(ana.call('team.removeDevice', { deviceId: me.devices[0]!.id })).rejects.toThrow(/dernier administrateur/);
   });
-  it('un second administrateur ne retire pas la créatrice ; un membre quitte l’équipe, puis peut en rejoindre une', async () => {
+  it('un membre quitte l’équipe, puis peut en rejoindre une', async () => {
     const [bo, cy] = [await post('bo'), await post('cy')];
     await admit(ana, bo, newcomer('Bo', true));
     await admit(bo, cy, newcomer('Cy'));
     await passAll([ana, bo, cy]);
     const members = (await bo.view()).members;
-    const anaId = members.find((m) => m.name === 'Ana')!.id;
-    await expect(bo.call('team.removeMember', { memberId: anaId })).rejects.toThrow(/nommé avant/);
-    await expect(ana.call('team.removeMember', { memberId: anaId })).rejects.toThrow(/a créé l’équipe/);
     const cyId = members.find((m) => m.name === 'Cy')!.id;
     expect(await cy.call('team.removeMember', { memberId: cyId })).toMatchObject({ kind: 'removed' });
     const old = keyOf(ana);

@@ -162,11 +162,12 @@ export function carriedNote(carried: TeamCarried): string | null {
   return 'À l’ancien endroit, des envois étaient abîmés ou mal signés. Ils n’ont pas été repris. Gardez l’ancien endroit tel quel. Chaque ordinateur renverra ce qu’il peut quand il aura changé à son tour.';
 }
 
-/** « Ordinateur de Camille », « Ordinateur d’Inès » (le h, muet ou non, garde « de »). */
+/** « de Camille », « d’Inès » (le h, muet ou non, garde « de »). */
+export const ofPerson = (name: string): string => (/^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `d’${name}` : `de ${name}`);
+/** « Ordinateur de Camille », « Ordinateur d’Inès ». */
 export function defaultDeviceLabel(person: string): string {
   const name = person.trim();
-  if (name === '') return 'Mon ordinateur';
-  return /^[aeiouyœæ]/iu.test(name.normalize('NFD')) ? `Ordinateur d’${name}` : `Ordinateur de ${name}`;
+  return name === '' ? 'Mon ordinateur' : `Ordinateur ${ofPerson(name)}`;
 }
 
 /** Nom posé par l'application tant que la personne n'a pas dit le sien : jamais proposé à une équipe. */

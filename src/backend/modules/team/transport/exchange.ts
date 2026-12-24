@@ -482,18 +482,21 @@ class Pass {
   /** Lots d'un ordinateur, tranche par tranche. */
   private async take(head: TeamHead): Promise<void> {
     const { scope, deviceId, seq } = head;
+    const isPast = (): Promise<boolean> => this.local(() => this.ledger.isPast?.(head) ?? false);
     try {
       for (let before = 0; ; ) {
         const from = await this.local(() => this.ledger.next(head));
         if (from === null || from > seq) return;
         if (from <= before) {
-          this.stall(deviceId);
+          if (!(await isPast())) this.stall(deviceId);
           return;
         }
+        if (from < head.first && (await isPast())) return;
         if (from < head.first) return await this.gap(head);
         const envelopes = await this.transport.read({ scope, deviceId, from, to: seq }, this.signal);
         // Annoncés mais pas encore visibles : au passage suivant.
         if (envelopes.length === 0) {
+          if (await isPast()) return;
           this.unfinished = true;
           this.stall(deviceId);
           return;
@@ -503,8 +506,10 @@ class Pass {
       }
     } catch (e) {
       const reason = e instanceof TeamTransportError ? e.reason : null;
+      const isOne = reason === 'retired' || reason === 'damaged' || isOneDevice(e);
+      if (isOne && (await isPast())) return;
       if (reason === 'retired') await this.gap(head);
-      else if (reason === 'damaged' || isOneDevice(e)) {
+      else if (isOne) {
         this.unfinished = true;
         this.problem ??= problemOf(e);
       } else throw e;

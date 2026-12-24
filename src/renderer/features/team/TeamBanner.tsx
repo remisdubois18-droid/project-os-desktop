@@ -1,7 +1,8 @@
-/** En tête de tout écran : une demande d'entrée à répondre, deux ordinateurs à départager, une saisie de la personne à vérifier (D-537), ou une panne d'échange qui demande un geste. Rien le reste du temps. */
+/** En tête de tout écran : une demande d'entrée à répondre, deux administrateurs (D-545) ou deux ordinateurs à départager, une saisie de la personne à vérifier (D-537), ou une panne d'échange qui demande un geste. Rien le reste du temps. */
 import { useContext } from 'react';
 import { Button } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
+import { disputeTitle, isParty } from './dispute-texts';
 import { bannerText, REVIEW_ANCHOR } from './review/review-texts';
 import { useReview } from './review/use-review';
 import { problemTitle, problemToAnnounce, TEAM_SECTION_KEY } from './team-texts';
@@ -18,11 +19,14 @@ export function TeamBanner() {
   const problem = exchange.data && problemToAnnounce(exchange.data) ? exchange.data.problem : null;
   const [first] = team.requests;
   const [conflict] = team.conflicts;
+  // Qui ne peut ni choisir ni être retiré le lit sur la page Équipe.
+  const dispute = team.disputes.find((d) => d.canSettle || isParty(team, d));
   const toCheck = bannerText(review.data?.mine ?? 0);
-  if (!first && !problem && !conflict && toCheck === null) return null;
+  if (!first && !problem && !conflict && !dispute && toCheck === null) return null;
   return (
-    <div className={`banner ${problem || conflict ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">
+    <div className={`banner ${problem || conflict || dispute ? 'banner-warning' : 'banner-info'} team-banner`} role="status" data-testid="team-banner">
       <span>
+        {dispute && <strong>{disputeTitle(team, dispute)}. </strong>}
         {conflict && <strong>Deux ordinateurs de {conflict.memberName} sont à départager. </strong>}
         {first && <strong>{team.requests.length === 1 ? first.forMemberId === null ? `${first.name} demande à entrer dans l’équipe. ` : `${first.name} ajoute un ordinateur à l’équipe. ` : `${team.requests.length} demandes d’entrée dans l’équipe attendent. `}</strong>}
         {toCheck && <strong>{toCheck}</strong>}
@@ -33,7 +37,7 @@ export function TeamBanner() {
         )}
       </span>
       {nav && (
-        <Button size="sm" onClick={() => nav.navigate({ kind: 'section', key: TEAM_SECTION_KEY, ...(toCheck !== null && !first && !conflict ? { anchor: REVIEW_ANCHOR } : {}) })}>
+        <Button size="sm" onClick={() => nav.navigate({ kind: 'section', key: TEAM_SECTION_KEY, ...(toCheck !== null && !first && !conflict && !dispute ? { anchor: REVIEW_ANCHOR } : {}) })}>
           Ouvrir « Équipe »
         </Button>
       )}

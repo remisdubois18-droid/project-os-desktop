@@ -900,7 +900,11 @@ export class TeamChanges {
     const refs = parts.map(({ seq }) => ({ deviceId, seq }));
     const lot: JudgedLot = { scope, refs, deviceId, memberId: first.memberId, ...lists[0]!, stamp: first.stamp, rows, acts: parts.flatMap((p) => p.acts) };
     const refusal = law.judge(lot);
-    if (refusal !== null) return this.refuse(key, parts, `rights:${refusal}`, lists);
+    if (refusal !== null) {
+      // Ses lignes sont refusées, mais ses actes, et ce qu'il dit avoir reçu, comptent quand même dans le calcul de l'équipe.
+      const none = this.refuse(key, parts, `rights:${refusal}`, lists);
+      return key === TEAM ? this.afterTeam(lot) : none;
+    }
     this.close(key, parts, lists, 'accepted', null);
     const places: Place[] = rows.map((r) => ({ scope: key, table: r.table, key: keyText(r.key) }));
     places.push(...this.notePurges(key, refs, first.gestureId, first.stamp, rows));

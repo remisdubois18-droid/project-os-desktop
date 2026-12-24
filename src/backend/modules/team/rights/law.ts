@@ -28,6 +28,22 @@ const TEAM_REFUSALS: Readonly<Record<TeamRefusal, string>> = {
 /** Actes qui n'écartent personne et ne changent aucun droit : aucun lot déjà jugé ne change de verdict. */
 const HARMLESS: ReadonlySet<TeamAct['kind']> = new Set(['open', 'member-add', 'device-add', 'key-turn']);
 const TEAM = 'team';
+const entryOf = (act: TeamAct): string | null => (act.kind === 'member-add' ? `member ${act.member.id}` : act.kind === 'device-add' ? `device ${act.device.id}` : null);
+/** Une personne ou un ordinateur déjà inscrit l'est de nouveau, et cette inscription compte : des verdicts peuvent changer. Refusée, elle ne change rien. */
+function isEntryAgain(state: TeamState, lot: JudgedLot, ops: readonly TeamActOp[], earlier: readonly TeamActOp[]): boolean {
+  const isLot = new Set(lot.refs.map((r) => `${r.deviceId} ${r.seq}`));
+  const entered = new Set<string>();
+  for (const op of ops) {
+    const at = `${op.deviceId} ${op.seq}`;
+    if (!isLot.has(at)) continue;
+    const refused = state.refusedActs.get(at) ?? [];
+    op.acts.forEach((act, i) => {
+      const id = entryOf(act);
+      if (id !== null && !refused.includes(i)) entered.add(id);
+    });
+  }
+  return entered.size > 0 && earlier.some((op) => op.acts.some((act) => entered.has(entryOf(act) ?? '')));
+}
 
 const BUILTIN = new Map(BUILTIN_METHODS.map((m) => [keyText([m.key, m.version]), readMethod(() => m)]));
 
@@ -38,6 +54,8 @@ export function teamLawOf(session: WorkspaceSession): TeamLaw {
 class RightsLaw implements TeamLaw {
   /** Méthodes déjà lues, par leur contenu. */
   private readonly methods = new Map<string, MethodFacts | null>();
+  /** Ce que donnaient les retraits, la dernière fois, et d'après quels lots. */
+  private settled: { ops: string; outcome: string } | null = null;
   constructor(private readonly s: WorkspaceSession) {}
 
   judge(lot: JudgedLot): string | null {
@@ -70,18 +88,26 @@ class RightsLaw implements TeamLaw {
   /** Les lots dont l'auteur n'a plus, ou a de nouveau, les mêmes droits depuis ce lot de l'équipe. */
   reopened(lot: JudgedLot): Reopened[] {
     // Rien n'a pu être jugé avant l'ouverture de l'équipe.
-    if (lot.acts.length === 0 || lot.acts[0]!.kind === 'open') return [];
-    // Un acte sans effet vient avant ce qui en dépend, sauf d'un ordinateur en double : ses lots ne s'attendent plus.
-    const isLate = lot.refs.at(-1)!.seq >= (this.here().state.forkedFrom(TEAM, lot.deviceId) ?? Infinity);
-    if (!isLate && lot.acts.every((act) => HARMLESS.has(act.kind))) return [];
+    if (lot.acts[0]?.kind === 'open') return [];
+    const ops = this.changes.teamOps();
     const isLot = new Set(lot.refs.map((r) => `${r.deviceId} ${r.seq}`));
-    return this.between(this.changes.teamOps().filter((op) => !isLot.has(`${op.deviceId} ${op.seq}`)));
-  }
-  between(ops: readonly TeamActOp[]): Reopened[] {
-    const { register } = this.changes;
+    const earlier = ops.filter((op) => !isLot.has(`${op.deviceId} ${op.seq}`));
+    const known = this.settled?.ops === textOf(earlier) ? this.settled.outcome : null;
     const here = this.here();
-    const after = here.stateOf(this.changes.teamOps());
-    const before = here.stateOf(ops);
+    const after = here.state;
+    // Un acte sans effet vient avant ce qui en dépend, sauf d'un ordinateur en double : ses lots ne s'attendent plus.
+    const isLate = lot.acts.length > 0 && lot.refs.at(-1)!.seq >= (after.forkedFrom(TEAM, lot.deviceId) ?? Infinity);
+    // Sans acte, un lot témoigne quand même de ce que son auteur avait reçu : il peut régler un litige entre administrateurs (D-545).
+    // Son premier lot peut taire sa propre inscription : l'ordinateur ne compte alors plus, et ce qu'il a déjà envoyé non plus.
+    const isFirst = after.settled !== '' && lot.refs[0]!.seq === 1;
+    const isHarmless = !isLate && !isFirst && lot.acts.every((act) => HARMLESS.has(act.kind)) && !isEntryAgain(after, lot, ops, earlier);
+    this.settled = { ops: textOf(ops), outcome: after.settled };
+    if (isHarmless && after.settled === (known ?? (after.settled && here.stateOf(earlier).settled))) return [];
+    return this.between(earlier, after);
+  }
+  between(ops: readonly TeamActOp[], after = this.here().stateOf(this.changes.teamOps())): Reopened[] {
+    const { register } = this.changes;
+    const before = this.here().stateOf(ops);
     const out: Reopened[] = [];
     for (const { key, scope } of register.scopes()) {
       for (const [deviceId, { seq: last }] of register.heads(key)) {
@@ -177,6 +203,8 @@ class RightsLaw implements TeamLaw {
     return facts;
   }
 }
+
+const textOf = (ops: readonly TeamActOp[]): string => ops.map((op) => op.sha256).join(' ');
 
 /** `null` : contenu illisible. Il ne doit jamais arrêter le jugement des lots suivants. */
 function readMethod(read: () => unknown): MethodFacts | null {
