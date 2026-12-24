@@ -12,7 +12,7 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
   const nav = useNavigation();
   const [sharing, setSharing] = useState(false);
   const [managing, setManaging] = useState<string | null>(null);
-  const share = (
+  const share = team.relink === null && (
     <Button variant="primary" onClick={() => setSharing(true)}>
       Partager un projet…
     </Button>
@@ -24,7 +24,7 @@ export function ProjectsPart({ team }: { team: TeamActiveView }) {
     <>
       {team.projects.length === 0 ? (
         <EmptyState title="Aucun projet partagé" action={share}>
-          Un projet partagé est le même pour toutes les personnes que vous choisissez.
+          Les projets que l’équipe vous ouvre s’affichent ici. Vous pouvez aussi partager les vôtres.
         </EmptyState>
       ) : (
         <>

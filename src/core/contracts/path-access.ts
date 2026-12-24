@@ -61,7 +61,7 @@ export const DIRECTORY_PURPOSES = {
   /** Dossier propre à un projet (D-485) : contrôle, puis reprise par « Retrouver le dossier… ». */
   projectFolder: { access: WD, uses: ['projectfolder.check.folderPath', 'projectfolder.move.folderPath', 'projectfolder.relocate.folderPath', 'projectcopy.look.folderPath', 'projectcopy.open.folderPath', 'projectcopy.take.folderPath'] },
   /** Dossier partagé d'une équipe (D-536) : contrôle, création, entrée, changement de place. */
-  teamFolder: { access: WD, uses: ['team.checkPlace.folderPath', 'team.create.folderPath', 'team.join.folderPath', 'team.movePlace.folderPath'] },
+  teamFolder: { access: WD, uses: ['team.checkPlace.folderPath', 'team.create.folderPath', 'team.join.folderPath', 'team.movePlace.folderPath', 'team.sheetUse.folderPath'] },
   /** Dossier des copies de l'espace (sauvegarde programmée, copie immédiate). */
   backupDestination: { access: WD, uses: ['backup.scheduleSet.destination', 'backup.create.destination'] },
   /** Dossier de documents existants à importer : lu seulement (relevé du dossier, puis ajout de chaque fichier). */
@@ -185,6 +185,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'team.create': { folderPath: WD },
   'team.join': { folderPath: WD },
   'team.movePlace': { folderPath: WD },
+  'team.sheetUse': { folderPath: WD },
   // Fichier d'échange d'une connexion : choisi par la personne (« Parcourir… » ou chemin tapé puis autorisé), puis lu et
   // écrit par la synchronisation, qui est son rôle ; le fichier déjà réglé d'une connexion est reconnu sans question.
   'connectors.inspect': { filePath: R },

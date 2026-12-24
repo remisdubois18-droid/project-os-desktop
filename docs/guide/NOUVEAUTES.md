@@ -40,6 +40,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ses données sur son ordinateur. Les changements passent, chiffrés, par un dossier partagé ou par un petit serveur. Vous choisissez les
   projets partagés et ce que chaque personne peut y faire. Une longue réception dit où elle en est et reprend après un arrêt. La page
   « Équipe » dit la taille du dossier partagé.
+- Équipe : si le dossier partagé est perdu ou vidé, un administrateur fait repartir l’équipe dans un dossier vide, avec « Changer d’endroit… ».
+  Chaque ordinateur y remet ce qu’il avait envoyé et reçu.
+- Équipe : si le dossier ou le serveur ne répond plus, la page dit depuis quand et propose un autre endroit. Quand l’équipe a changé d’endroit, les
+  autres ordinateurs l’apprennent à l’ancien. Une demande abandonnée ou une invitation annulée se sait des deux côtés.
+- Équipe, changer d’ordinateur : une sauvegarde remise sur un autre ordinateur le dit en tête de la page, et un code le relie à l’équipe.
+  Vos projets et vos modifications restent. Sans code possible, vous gardez vos copies hors de l’équipe.
+- Équipe, feuille de secours : imprimez-la et gardez-la sous clé. Si votre ordinateur est perdu, elle fait entrer un ordinateur neuf à sa
+  place, sans code. Elle sert une seule fois et s’annule d’un clic. Vos projets reviennent par vos collègues.
+- Équipe, fermer : quand il n’y a plus que vous, « Fermer cette équipe… » vous rend vos projets. Vous pouvez en créer ou en rejoindre une autre.
+- Équipe, pour les administrateurs : la page prévient si l’équipe ne tient qu’à votre ordinateur. Un ordinateur sorti par un autre de la
+  même personne se retire pour de bon. Pendant une entrée, l’écran nomme l’ordinateur attendu.
 - Équipe : un administrateur règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. La liste signale un
   projet qui n’a plus de responsable, un projet à la corbeille, ou une autre copie déjà présente sur l’ordinateur.
 - Équipe : avant de quitter l’équipe ou d’en retirer quelqu’un, l’écran demande qui reprend les projets qui n’auraient plus de responsable.

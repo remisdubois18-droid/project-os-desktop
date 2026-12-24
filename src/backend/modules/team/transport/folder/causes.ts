@@ -16,12 +16,13 @@ export const TEAM_FOLDER_CAUSES = {
   /** Même refus pendant un geste de la personne : rien ne le refera à sa place. */
   busyNow: 'Dans ce dossier, un fichier est tenu par un autre logiciel, ou protégé. Attendez un instant, puis recommencez avec le même dossier. Si cela dure, prévenez la personne qui gère ce dossier.',
   gone: 'Le dossier de l’équipe n’est plus à sa place. S’il a été déplacé ou renommé, montrez où il est.',
-  noTeam: `Ce dossier ne contient pas les échanges de l’équipe (« ${TEAM_DIR} »). Vérifiez que le bon lecteur est branché et que c’est le bon dossier.`,
+  noTeam: `Ce dossier ne contient pas les échanges de l’équipe (« ${TEAM_DIR} »). Vérifiez que le bon lecteur est branché et que c’est le bon dossier. S’il a été vidé, un administrateur peut y faire repartir l’équipe.`,
   otherTeam: 'Ce dossier sert déjà à une autre équipe. Choisissez-en un autre.',
   markerNewer: 'Ce dossier d’équipe vient d’une version plus récente de Project OS. Mettez Project OS à jour pour l’utiliser.',
   markerDamaged: 'La fiche du dossier d’équipe est illisible. Demandez à la personne qui gère le dossier de la remettre depuis une sauvegarde.',
   notAFolder: `Dans le dossier de l’équipe, un fichier, un dossier ou un lien n’est pas à sa place dans « ${TEAM_DIR} ». Demandez à la personne qui gère le dossier de le retirer.`,
   crowded: 'Le dossier de l’équipe contient trop de dossiers d’ordinateurs : certains ne sont plus lus. Demandez à la personne qui gère le dossier de retirer ceux qui sont de trop.',
+  inside: 'Vous êtes à l’intérieur du dossier de l’équipe. Choisissez le dossier juste au-dessus.',
   inWorkspace: 'Ce dossier est dans un Espace de travail. Choisissez un dossier que toute l’équipe peut ouvrir.',
 } as const;
 export type TeamFolderCause = keyof typeof TEAM_FOLDER_CAUSES;
@@ -77,6 +78,6 @@ export async function eachApart(works: Iterable<() => Promise<void>>): Promise<v
 
 const KINDS: Record<TeamFolderCause, TeamProblemKind> = {
   noWrite: 'readOnly', full: 'full', location: 'unreachable', noAnswer: 'unreachable', notChecked: 'unreachable', noAccess: 'unreachable', busy: 'other', busyNow: 'other',
-  gone: 'unreachable', noTeam: 'unreachable', otherTeam: 'otherTeam', markerNewer: 'needsUpdate', markerDamaged: 'damaged', notAFolder: 'damaged', crowded: 'damaged', inWorkspace: 'other',
+  gone: 'unreachable', noTeam: 'unreachable', otherTeam: 'otherTeam', markerNewer: 'needsUpdate', markerDamaged: 'damaged', notAFolder: 'damaged', crowded: 'damaged', inside: 'other', inWorkspace: 'other',
 };
 export const folderProblem = ({ why, message }: TeamFolderAway): { kind: TeamProblemKind; message: string } => ({ kind: KINDS[why], message });

@@ -137,7 +137,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 @media (prefers-reduced-motion: reduce) { .spinner-dot { animation: none; } }
 .empty { display: grid; justify-items: center; text-align: center; padding: 48px 16px; }
 .empty-title { margin: 20px 0 0; font-weight: var(--weight-strong); font-size: var(--size-lead); }
-.empty-text { max-width: 56ch; margin-top: 6px; color: var(--muted); }
+.empty-text { max-width: 56ch; margin-top: 6px; color: var(--muted); text-wrap: balance; }
 .empty-action { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 
 /* ---------- Accueil ---------- */

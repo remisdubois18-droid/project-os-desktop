@@ -1,14 +1,15 @@
 /**
  * Gestes sur un dossier d'équipe (D-534 ; disposition : `modules/team/transport/folder/layout.ts`). Un ordinateur n'écrit que dans son propre
- * sous-dossier. Chaque geste contrôle d'abord que le dossier est bien celui de l'équipe : un lecteur débranché, dont il ne reste que le point de
- * montage vide, n'est jamais pris pour un dossier où tout aurait disparu, ni rempli à la place du vrai. Aucun lien n'est suivi.
+ * sous-dossier, sauf pour remettre les lots qu'un autre y avait (D-546). Chaque geste contrôle d'abord que le dossier est bien celui de l'équipe :
+ * un lecteur débranché, dont il ne reste que le point de montage vide, n'est jamais pris pour un dossier où tout aurait disparu, ni rempli à la
+ * place du vrai. Aucun lien n'est suivi.
  */
 import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { teamFolderRefusal } from '../modules/team/transport/folder/causes';
 import { FOLDER_LIMITS, HEAD_FILE, isDeviceId, MAX_DEVICES, markerText, parseMarker, PULSE_FILE, RECEIVED_FILE, TEAM_DIR, TEAM_MARKER, type SheetKind } from '../modules/team/transport/folder/layout';
-import { removeTemporary, sweepLeftovers, temporaryFor } from '../util/temp-files';
+import { removeTemporary, sweepLeftovers, TEMP_SUFFIX, temporaryFor } from '../util/temp-files';
 import { contentOf, copyToNew, stampOf } from './files-io';
 import { folderPresence } from './folder-probe';
 import { codeOf, isAbsent, lstatOrNull, readSmall } from './marker';
@@ -77,6 +78,14 @@ async function requireSame(at: TeamSub): Promise<void> {
   if (!(await reach(at, false))) throw teamFolderRefusal('notAFolder', pathOf(at));
 }
 
+/** Ce que le système pose de lui-même, et ce que laisse une création arrêtée en route : le dossier reste vide pour la personne. */
+const SYSTEM_NAMES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini', 'lost+found', '$recycle.bin', 'system volume information']);
+async function isBare(folder: string): Promise<boolean> {
+  const others = (await readdir(folder)).filter((name) => !SYSTEM_NAMES.has(name.toLowerCase()) && !name.endsWith(TEMP_SUFFIX));
+  if (others.length !== 1 || others[0] !== TEAM_DIR) return others.length === 0;
+  return (await readdir(join(folder, TEAM_DIR))).every((name) => name === TEAM_MARKER || name.endsWith(TEMP_SUFFIX));
+}
+
 /**
  * Donne à `temp` son nom dans le dossier de l'équipe. Windows refuse avec le même code (`EPERM`) un fichier tenu par un autre programme, un fichier
  * en lecture seule et un manque de droit. Ici, le provisoire vient d'être écrit dans ce dossier : le droit d'écrire est là, c'est donc un fichier qui est
@@ -97,14 +106,15 @@ async function nameOwn(place: typeof renameOver, temp: string, target: string): 
 }
 
 /**
- * Regarde un dossier choisi : de quelle équipe est-il ? `create` : en fait celui de cette équipe s'il n'est à aucune.
+ * Regarde un dossier choisi : de quelle équipe est-il ? `create` : en fait celui de cette équipe s'il n'est à aucune. `isBare` : à aucune, et rien d'autre
+ * n'y est rangé.
  */
-export async function openTeamFolder({ folder, create }: { folder: string; create: string | null }, tick: Tick): Promise<{ teamId: string | null }> {
+export async function openTeamFolder({ folder, create }: { folder: string; create: string | null }, tick: Tick): Promise<{ teamId: string | null; isBare: boolean }> {
   if ((await folderPresence(folder)) !== null) throw teamFolderRefusal(await absence(folder));
   tick.alive();
   const found = await teamOf(folder);
   tick.alive();
-  if (create === null) return { teamId: found };
+  if (create === null) return { teamId: found, isBare: found === null && (await isBare(folder)) };
   if (found !== null && found !== create) throw teamFolderRefusal('otherTeam');
   if (found === null) {
     const dir = join(folder, TEAM_DIR);
@@ -126,7 +136,7 @@ export async function openTeamFolder({ folder, create }: { folder: string; creat
     tick.alive();
     await requireTeam({ folder, teamId: create });
   }
-  return { teamId: create };
+  return { teamId: create, isBare: false };
 }
 
 export interface Sheet {

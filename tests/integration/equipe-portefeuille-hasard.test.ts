@@ -8,7 +8,7 @@ import type { TeamScope } from '../../src/core/contracts/team';
 import { equipe, membre, partout, refus as refusDuJuge } from '../helpers/equipe-droits';
 import { faireGeste, faits, geste, GESTES_DU_PORTEFEUILLE, refus } from '../helpers/gestes-equipe';
 import { hasard } from '../helpers/hasard';
-import { echanger, etat, fermerPostes, postes, suivre, type Envoi, type Poste } from '../helpers/postes';
+import { echanger, envoisDe, etat, fermerPostes, postes, suivre, type Envoi, type Poste } from '../helpers/postes';
 
 const GESTES = Number(process.env.EQUIPE_GESTES ?? 240);
 const GRAINES = process.env.EQUIPE_GRAINE ? [Number(process.env.EQUIPE_GRAINE)] : [1, 2];
@@ -80,7 +80,7 @@ describe('trois administrateurs au hasard', () => {
     if (process.env.EQUIPE_GESTES) process.stderr.write(`${JSON.stringify([...faits])}\n${JSON.stringify(Object.entries(tel).map(([t, l]) => [t, l.length]))}\n${JSON.stringify(a.s.db.all('SELECT tbl, reason, count(*) AS n FROM team_aside GROUP BY tbl, reason'))}\n`);
 
     // Une personne nommée après coup lit tout d'un seul tenant.
-    const tout = liste.flatMap((p) => ['team', 'admins'].flatMap((x) => p.changes.envelopes(x, 1, 100_000).map((e): Envoi => ({ ...(JSON.parse(e.envelope) as Envoi), sha256: e.sha256 }))));
+    const tout = liste.flatMap((p) => ['team', 'admins'].flatMap((x) => envoisDe(p, x)));
     const [tard] = (await postes('Dao')) as [Poste];
     tard.changes.follow(ADMINS);
     tard.recevoir(h.melanger(tout));

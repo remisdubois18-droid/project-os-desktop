@@ -4,7 +4,7 @@
  *
  *     .project-os-equipe/
  *       equipe.json                  de quelle équipe est ce dossier ; écrit une fois, jamais remplacé
- *       <ordinateur>/                seul cet ordinateur y écrit
+ *       <ordinateur>/                seul cet ordinateur y écrit ; un autre n'y remet que des lots perdus (D-546)
  *         ou-j-en-suis.json          premier et dernier lots gardés de chaque portée
  *         recu.json                  ce qu'il a reçu des autres
  *         ici.json                   son signe passager : fermé, remplacé, jamais gardé (D-540)
