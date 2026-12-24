@@ -8,10 +8,11 @@ import { SYNC_FAILURE_LABELS, SYNC_STATUS_LABELS } from './labels';
 import { plural } from '../../components/text';
 import { failureCauseText } from '../../../core/connectors/failure-cause';
 
-export function CountsList({ counts }: { counts: ConnectorSyncCounts }) {
+/** `fromTool` : un outil est seulement lu ; aucun compte « vers le fichier ». */
+export function CountsList({ counts, fromTool }: { counts: ConnectorSyncCounts; fromTool: boolean }) {
   const items: [string, number][] = [
     ['Vers le projet', counts.toProject],
-    ['Vers le fichier', counts.toFile],
+    ...(fromTool ? [] : ([['Vers le fichier', counts.toFile]] as [string, number][])),
     ['Inchangées', counts.unchanged],
     ['Conflits', counts.conflicts],
     ['Conflits à trancher', counts.unresolved],
@@ -29,7 +30,7 @@ export function CountsList({ counts }: { counts: ConnectorSyncCounts }) {
   );
 }
 
-export function SyncHistory({ connectionId }: { connectionId: string }) {
+export function SyncHistory({ connectionId, fromTool }: { connectionId: string; fromTool: boolean }) {
   const syncs = useQuery(() => call('connectors.syncs', { connectionId }), [connectionId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
   const [open, setOpen] = useState<string | null>(null);
   const detail = useQuery(() => (open ? call('connectors.getSync', { id: open }) : Promise.resolve(null)), [open]);
@@ -66,14 +67,16 @@ export function SyncHistory({ connectionId }: { connectionId: string }) {
               </>
             ) : (
               <p className="muted">
-                {s.counts.toProject} vers le projet, {s.counts.toFile} vers le fichier, {plural(s.counts.conflicts, 'conflit', 'conflits')}, {s.counts.errors} en erreur
+                {s.counts.toProject} vers le projet, {!fromTool && `${s.counts.toFile} vers le fichier, `}
+                {plural(s.counts.conflicts, 'conflit', 'conflits')}, {s.counts.errors} en erreur
                 {s.decisionConfirmation ? ` — ${plural(s.decisionConfirmation.count, 'décision confirmée', 'décisions confirmées')} par ${s.decisionConfirmation.confirmedBy}` : ''}
               </p>
             )}
             {open === s.id && detail.data && (
               <div className="connectors-history-detail">
                 <p className="muted">
-                  Empreinte du fichier lu : {detail.data.fileBefore?.slice(0, 12) ?? 'absent'} ; écrit : {detail.data.fileAfter?.slice(0, 12) ?? '—'}
+                  {fromTool ? 'Empreinte de la lecture' : 'Empreinte du fichier lu'} : {detail.data.fileBefore?.slice(0, 12) ?? (fromTool ? 'absente' : 'absent')}
+                  {!fromTool && ` ; écrit : ${detail.data.fileAfter?.slice(0, 12) ?? '—'}`}
                   {detail.data.previousCopy ? ` ; version précédente : ${detail.data.previousCopy}` : ''}
                 </p>
                 <SyncDetailRows detail={detail.data} />

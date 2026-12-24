@@ -14,8 +14,9 @@ import { AGENDA_MAX_DAYS } from '../../../../core/contracts/api/connectors-agend
 import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project } from '../../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
-import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 import { isKnownTimeZone } from '../../../../core/connectors/ics';
+import { placeField } from '../../../../core/connectors/invitation-when';
 import { OWN_SUFFIX } from '../../../../core/connectors/agenda/ics-resource';
 import { hasHours, whenKey } from '../../../../core/connectors/agenda/moments';
 import {
@@ -43,7 +44,7 @@ import {
   type AgendaRow,
   type AgendaRowSource,
 } from '../../../../core/connectors/agenda/plan';
-import { AgendaConflictError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider } from '../../../../core/connectors/agenda/port';
 import { addDays, toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow, roleDate, typesWithTrait } from '../../../../core/domain/method-model';
@@ -58,6 +59,8 @@ import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
 import { remoteProblems } from '../remote';
 import { CONNECTOR_ENTITY, CONNECTOR_SYNC_ENTITY } from '../service-support';
+import { accountNamed } from '../account-uses';
+import { LIVE_PROJECT, ofTrashedProject } from '../trashed';
 import { outgoingAgendaAt } from './places';
 import { AGENDA_PORTS, stationZone } from './ports';
 
@@ -131,8 +134,8 @@ interface UnitResult {
 /** Issues sans réponse de suite avant d'arrêter : au-delà, l'agenda est injoignable, insister ne ferait qu'attendre. */
 const MAX_SILENT = 3;
 const NO_COUNTS: AgendaRunCounts = { done: 0, changed: 0, unknown: 0, failed: 0 };
-const UNKNOWN = 'L’agenda n’a pas répondu : ce changement a pu aboutir ou non. Relancez l’analyse, elle le dira sans créer de doublon.';
-const CLOSED = 'L’Espace de travail a été fermé pendant ce geste. Rouvrez-le, puis relancez l’analyse.';
+const UNKNOWN = 'L’agenda n’a pas répondu : ce changement a pu aboutir ou non. Cliquez sur « Comparer » : la comparaison le dira, sans créer de doublon.';
+const CLOSED = 'L’Espace de travail a été fermé pendant ce geste. Rouvrez-le, puis recommencez.';
 
 /** Raison du refus d'écrire dans un projet prêté (`projectfile/lent-guard.ts`, module que celui-ci n'importe pas). */
 const LENT_CONFIRMATION_REQUIRED = 'lent_confirmation_required';
@@ -151,10 +154,17 @@ const WHAT: Readonly<Record<Exclude<AgendaDecision, 'skip'>, string>> = {
   follow: 'Reprise du suivi',
 };
 
-/** Champ « Lieu » d'un type de réunion : une clé `lieu` ou `location`, sinon le libellé « Lieu ». Aucun : le lieu n'est pas échangé. */
-export function placeField(type: ObjectTypeDef | undefined): string | null {
-  const texts = (type?.fields ?? []).filter((f) => f.type === 'text');
-  return (texts.find((f) => f.key === 'lieu' || f.key === 'location') ?? texts.find((f) => f.label.trim().toLowerCase() === 'lieu'))?.key ?? null;
+/** Liens dont l'objet n'est plus lu dans le projet : effacé définitivement, étape retirée de la méthode, type qui n'est plus suivi. */
+function orphans(project: Project, links: readonly AgendaLink[], known: { objects: readonly AgendaObject[]; gone: readonly AgendaGone[] }): AgendaGone[] {
+  const keys = new Set([...known.objects, ...known.gone].map((x) => x.key));
+  return links
+    .filter((l) => !keys.has(l.key))
+    .map((l): AgendaGone => {
+      const base = { key: l.key, itemId: l.itemId, ref: null, title: l.base?.title ?? '' };
+      if (l.key.startsWith(`${project.id}-`)) return { ...base, kind: 'milestone', reason: 'Cette étape n’existe plus dans la méthode du projet.' };
+      // Le lien d'un élément effacé ne garde aucun contenu (`connectors/purge.ts`).
+      return { ...base, kind: 'action', erased: true, reason: l.itemId ? 'Cet élément n’est plus suivi dans le projet.' : 'Cet élément a été effacé définitivement du projet.' };
+    });
 }
 
 export class AgendaService {
@@ -232,6 +242,7 @@ export class AgendaService {
       label: r.label,
       provider: r.provider,
       accountId: r.account_id,
+      account: r.provider === 'caldav' || !r.account_id ? null : accountNamed(this.s.db, r.provider, r.account_id),
       server: this.serverOf(r),
       calendarLabel: r.calendar_label,
       include: parseJson<AgendaInclude>(r.include, { actions: false, meetings: false, milestones: false }),
@@ -253,7 +264,7 @@ export class AgendaService {
 
   list(p: { projectId?: string | undefined } = {}): AgendaConnection[] {
     return this.s.db
-      .all<ConnectionRow>('SELECT * FROM connector_agenda_connections WHERE archived_at IS NULL AND (? IS NULL OR project_id = ?) ORDER BY created_at, id', p.projectId ?? null, p.projectId ?? null)
+      .all<ConnectionRow>(`SELECT * FROM connector_agenda_connections WHERE archived_at IS NULL AND ${LIVE_PROJECT} AND (? IS NULL OR project_id = ?) ORDER BY created_at, id`, p.projectId ?? null, p.projectId ?? null)
       .map((r) => this.toConnection(r));
   }
 
@@ -307,7 +318,7 @@ export class AgendaService {
         .find((r) => (server ? originOf(this.serverOf(r)?.url ?? '') === originOf(server.url) : r.account_id === p.accountId));
       if (same) throw new PosError('CONFLICT', `Cet agenda est déjà relié à ce projet (« ${same.label} »).`);
       const outgoing = server ? outgoingAgendaAt(this.s.db, server.url, calendar.id) : null;
-      if (outgoing) throw new PosError('CONFLICT', `La connexion « ${outgoing} » envoie déjà un agenda à cet endroit, et y retire ce qu’elle ne connaît pas. Retirez-la d’abord, ou choisissez un autre agenda.`);
+      if (outgoing) throw new PosError('CONFLICT', `La connexion « ${outgoing.label} »${ofTrashedProject(this.s, outgoing.project_id)} envoie déjà un agenda à cet endroit, et y retire ce qu’elle ne connaît pas. Retirez-la d’abord, ou choisissez un autre agenda.`);
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
@@ -338,12 +349,35 @@ export class AgendaService {
     return this.toConnection(this.row(id));
   }
 
-  update(p: Settings & { id: string; rev: number; label: string }): AgendaConnection {
+  /**
+   * Autre compte du même service pour un agenda déjà relié : les liens portent les numéros de ses événements, ils ne valent que pour ce
+   * même agenda. Le service dit s'il est visible de ce compte ; sinon refus, sans rien changer.
+   */
+  private async assertSeenBy(r: ConnectionRow, accountId: string, rev: number): Promise<void> {
+    this.mine(r.id);
+    requireRev(Number(r.rev), rev);
+    this.s.projects.assertWritable(this.s.projects.get(r.project_id));
+    if (r.provider === 'caldav') throw new PosError('VALIDATION', 'Cet agenda est relié par l’adresse d’un serveur, pas par un compte. Rien n’a été changé.');
+    const seen = (await this.calendars({ provider: r.provider, accountId })).some((c) => c.id === r.calendar_id);
+    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', CLOSED);
+    if (!seen) throw new PosError('VALIDATION', `Ce compte ne voit pas l’agenda « ${r.calendar_label} ». Choisissez un compte avec qui il est partagé, ou reliez un autre agenda. Rien n’a été changé.`);
+  }
+
+  async update(p: Settings & { id: string; rev: number; label: string; accountId?: string | undefined }): Promise<AgendaConnection> {
     this.assertSettings(p);
+    const before = this.active(p.id);
+    const accountId = p.accountId && p.accountId !== before.account_id ? p.accountId : null;
+    if (accountId) await this.assertSeenBy(before, accountId, p.rev);
     this.s.tx(() => {
       const r = this.active(p.id);
       requireRev(Number(r.rev), p.rev);
       this.s.projects.assertWritable(this.s.projects.get(r.project_id));
+      if (accountId) {
+        if (this.running.has(r.id)) throw new PosError('CONFLICT', 'Cet agenda est en cours de mise à jour : attendez la fin. Rien n’a été changé.');
+        const same = this.s.db.get<{ label: string }>('SELECT label FROM connector_agenda_connections WHERE id <> ? AND project_id = ? AND provider = ? AND calendar_id = ? AND account_id = ? AND archived_at IS NULL', r.id, r.project_id, r.provider, r.calendar_id, accountId);
+        if (same) throw new PosError('CONFLICT', `Cet agenda est déjà relié à ce projet par ce compte (« ${same.label} »). Rien n’a été changé.`);
+        this.s.db.run('UPDATE connector_agenda_connections SET account_id = ? WHERE id = ?', accountId, r.id);
+      }
       this.s.db.run(
         'UPDATE connector_agenda_connections SET label = ?, include = ?, propose_new = ?, back_days = ?, ahead_days = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?',
         p.label.trim(),
@@ -355,7 +389,8 @@ export class AgendaService {
         this.s.actor.name,
         r.id,
       );
-      this.record(this.row(r.id), 'updated', `Réglages de l’agenda « ${p.label.trim()} » modifiés`);
+      const account = accountId && r.provider !== 'caldav' ? accountNamed(this.s.db, r.provider, accountId) : null;
+      this.record(this.row(r.id), 'updated', `Réglages de l’agenda « ${p.label.trim()} » modifiés${account ? ` : relié maintenant par le compte « ${account.label} », liens gardés` : ''}`);
     });
     return this.toConnection(this.row(p.id));
   }
@@ -462,7 +497,8 @@ export class AgendaService {
         const links = this.s.db.all<LinkRow>('SELECT * FROM connector_agenda_links WHERE connection_id = ?', row.id).map(
           (l): AgendaLink => ({ key: l.own_key, itemId: l.item_id, eventId: l.event_id, foreign: l.origin === 'agenda', state: l.state, base: parseJson<AgendaBase | null>(l.base ?? 'null', null) }),
         );
-        return { project, def, links, ...this.dated(project, def) };
+        const dated = this.dated(project, def);
+        return { project, def, links, ...dated, gone: [...dated.gone, ...orphans(project, links, dated)] };
       };
       const fetched = new Map<string, AgendaEvent | null>();
       for (const eventId of linksToCheck({ ...read(), events, from, to, include })) fetched.set(eventId, await port.get({ calendarId: row.calendar_id, id: eventId }));
@@ -522,9 +558,9 @@ export class AgendaService {
     try {
       const a = await this.prepare(p.id);
       if (a.refusal) throw a.refusal;
-      if (a.analysis.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le projet ou l’agenda a changé depuis l’analyse : relancez-la. Rien n’a été modifié.');
+      if (a.analysis.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le projet ou l’agenda a changé depuis la comparaison : cliquez sur « Comparer ». Rien n’a été modifié.');
       const wrong = choicesProblem(a.plan.rows, p.choices);
-      if (wrong) throw new PosError('VALIDATION', `${wrong} Relancez l’analyse. Rien n’a été modifié.`);
+      if (wrong) throw new PosError('VALIDATION', `${wrong} Cliquez sur « Comparer ». Rien n’a été modifié.`);
       const todo = a.plan.rows.filter((r) => {
         const f = fieldsToWrite(r, p.choices);
         const d = decisionOf(r, p.choices);
@@ -565,7 +601,11 @@ export class AgendaService {
     switch (decision) {
       case 'send':
       case 'recreate': {
-        const w = await a.port.create({ calendarId, draft: newDraft(o!, a.project.name) });
+        const w = await a.port.create({ calendarId, draft: newDraft(o!, a.project.name) }).catch((err: unknown) => {
+          // Sans dernier état : la comparaison suivante montre les deux valeurs, et la personne choisit.
+          if (err instanceof AgendaExistsError) this.keep(a.row.id, { key: o!.key, itemId: o!.itemId, eventId: err.event.id, uid: err.event.uid, foreign: false, state: 'followed', base: null });
+          throw err;
+        });
         this.keep(a.row.id, { key: o!.key, itemId: o!.itemId, eventId: w.id, uid: w.uid, foreign: false, state: 'followed', base: nextBase(null, o!, [], []) });
         return;
       }
@@ -642,7 +682,7 @@ export class AgendaService {
     if (moved) {
       const row = this.s.db.get<MeetingHoursColumns>('SELECT start_time, end_time, time_zone FROM meeting_details WHERE meeting_id = ?', seen.id);
       const current = meetingHoursOfRow(row);
-      if (whenKey(current && isKnownTimeZone(current.timeZone) ? { date: o.when.date, ...current } : { date: o.when.date }) !== whenKey(o.when)) throw new PosError('CONFLICT', 'Les heures de cette réunion ont changé entre-temps. Relancez l’analyse.');
+      if (whenKey(current && isKnownTimeZone(current.timeZone) ? { date: o.when.date, ...current } : { date: o.when.date }) !== whenKey(o.when)) throw new PosError('CONFLICT', 'Les heures de cette réunion ont changé entre-temps. Cliquez de nouveau sur « Comparer ».');
       await this.meetings.setHours(seen.id, hours(next.when));
     }
     try {

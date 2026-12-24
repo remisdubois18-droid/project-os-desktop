@@ -84,6 +84,16 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   aux documents, réponses des invités et annulation d’une invitation.
 - Connecteurs : vos changements peuvent repartir vers Jira, GitLab, OpenProject, Redmine, GitHub, Trello ou Azure DevOps. Vous
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
+- Connecteurs, corrections : effacer définitivement un projet fonctionne aussi quand un de ses jalons est suivi dans un agenda. Un
+  événement déjà dans l’agenda n’est plus envoyé en double. L’événement d’un élément effacé reste proposé au retrait, et un ticket
+  dont vous avez effacé l’élément n’est pas recréé sans votre choix.
+- Agenda relié : « Comparer » refait la comparaison et garde vos choix. Un même choix peut servir à tout un groupe. Vous pouvez
+  garder la valeur de Project OS quand l’agenda a changé, et changer de compte sans perdre les liens.
+- Envoi dans un canal : chaque date porte son vrai nom, avec les heures d’une réunion. Le point d’avancement cite les fins d’étape
+  prévues. La fenêtre reste ouverte jusqu’au résultat de l’envoi.
+- Invitations par la messagerie : les heures, le fuseau et le lieu de la réunion sont repris. Une annulation dont l’issue est inconnue
+  peut être renvoyée. Un compte de messagerie peut être retiré du poste.
+- Retirer un compte ou un dossier relié demande confirmation. Pour un compte, l’écran dit d’abord ce qui s’en sert.
 - Connecteurs sous Windows : un serveur interne est reconnu quand le certificat de votre organisation est installé dans Windows. Un
   certificat refusé est dit clairement, et rien n’est alors envoyé.
 - Fichiers en ligne : le nom proposé pour enregistrer un fichier sur ce poste est toujours accepté par Windows.

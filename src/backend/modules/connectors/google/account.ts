@@ -27,6 +27,7 @@ import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
+import { agendasOf, sameGoogleAccess } from '../account-uses';
 import { OAuthError, refreshTokens, revokeToken, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
 import { openAuthorization, type OAuthBrowser } from '../oauth-browser';
 import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } from '../oauth-store';
@@ -147,7 +148,8 @@ export class GoogleAccountService {
     } catch (e) {
       state = isVaultLockedError(e) ? 'locked' : 'reconnect';
     }
-    if (r.auth_state === 'reconnect' && !r.archived_at) state = 'reconnect';
+    // La marque posée le temps d'un renouvellement n'est pas un état à montrer : seul un échec l'annonce.
+    if (r.auth_state === 'reconnect' && !r.archived_at && !this.refreshing.has(r.id)) state = 'reconnect';
     if (this.pending.has(r.id)) state = 'pending';
     return {
       id: r.id,
@@ -159,6 +161,8 @@ export class GoogleAccountService {
       state,
       mine,
       username: r.username,
+      // Sans jeton ici, rien n'est annulé chez Google au retrait : seules les liaisons de ce compte s'arrêtent.
+      usedBy: [...agendasOf(this.s.db, 'google', r.id), ...(mine && state !== 'disconnected' ? sameGoogleAccess(this.s.db, r) : [])],
       missing: state === 'connected' && record ? googleMissing(uses, record.scopes).map((x) => x.purpose) : [],
       pending: p ? { authorizationUrl: p.flow.url, redirectUri: p.flow.redirectUri, expiresAt: p.flow.expiresAt, opened: p.opened } : null,
       lastError: this.lastError.get(r.id) ?? null,
@@ -360,6 +364,18 @@ export class GoogleAccountService {
     }
   }
 
+  /**
+   * Reconnexion devenue nécessaire : les listes ouvertes se relisent (avis sans ligne au Journal). `markReconnect` reste muet, car il
+   * marque aussi le compte le temps de chaque renouvellement.
+   */
+  private announceReconnect(id: string): void {
+    try {
+      this.s.tx(() => this.s.notify({ entityKind: GOOGLE_ENTITY, entityId: id, projectId: null, action: 'updated' }));
+    } catch {
+      /* espace fermé ou illisible : l'écran relira l'état à sa prochaine ouverture */
+    }
+  }
+
   private clearReconnect(id: string): void {
     this.s.tx(() => this.s.db.run('UPDATE connector_google_accounts SET auth_state = NULL, updated_at = ? WHERE id = ?', this.s.now(), id));
   }
@@ -393,6 +409,7 @@ export class GoogleAccountService {
     const provider = this.providerOf(r);
     if (!current.refreshToken) {
       this.markReconnect(r.id);
+      this.announceReconnect(r.id);
       throw new PosError('VALIDATION', RECONNECT);
     }
     const generation = this.generation.get(r.id) ?? 0;
@@ -405,6 +422,7 @@ export class GoogleAccountService {
       if (superseded()) throw new PosError('VALIDATION', NOT_CONNECTED);
       if (e instanceof OAuthError && e.kind === 'invalid_grant') {
         this.memory.delete(r.id);
+        this.announceReconnect(r.id);
         throw new PosError('VALIDATION', RECONNECT);
       }
       // Demande non aboutie : le jeton en place reste valable.
@@ -412,7 +430,7 @@ export class GoogleAccountService {
         try {
           this.clearReconnect(r.id);
         } catch {
-          /* la marque reste : reconnexion */
+          this.announceReconnect(r.id); // la marque reste : reconnexion
         }
       }
       throw new PosError('CONFLICT', `${scrubSecrets(errorMessages(e).join(' '), this.secretsOf(r.id, [current.accessToken, current.refreshToken]))} Rien n’a été lu ni envoyé.`);
@@ -426,6 +444,7 @@ export class GoogleAccountService {
       this.memory.delete(r.id);
     } catch {
       this.memory.set(r.id, next);
+      this.announceReconnect(r.id);
     }
     return next;
   }
@@ -467,6 +486,7 @@ export class GoogleAccountService {
       if (res.status === 401) {
         this.memory.delete(id);
         this.markReconnect(id);
+        this.announceReconnect(id);
         throw new PosError('VALIDATION', RECONNECT);
       }
     }
