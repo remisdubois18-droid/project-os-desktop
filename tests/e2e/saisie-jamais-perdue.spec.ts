@@ -10,6 +10,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { launch, reglerRappels, sandbox, type Sandbox } from './app';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -239,6 +240,184 @@ test('fiche d’un élément : avancement réel, date d’une case et titre', as
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(async () => (await appelPont<{ title: string }>(page, 'items.get', { id: item.id })).title).toBe('Commander les postes');
+  });
+  await app.close();
+});
+
+/** Tant que la liste n'est pas vidée, les appels de ces méthodes échouent dans le processus principal (panne simulée, essai seulement). */
+async function pannes(app: ElectronApplication, methodes: string[]): Promise<void> {
+  await app.evaluate(
+    ({ ipcMain }, { channel, methodes }) => {
+      const g = globalThis as unknown as { __pannes?: string[] };
+      if (!g.__pannes) {
+        const original = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers.get(channel)!;
+        ipcMain.removeHandler(channel);
+        ipcMain.handle(channel, (event, payload: { method?: string }) =>
+          g.__pannes!.includes(String(payload?.method)) ? { ok: false, error: { code: 'INTERNAL', message: 'disque occupé' } } : original(event, payload),
+        );
+      }
+      g.__pannes = methodes;
+    },
+    { channel: IPC_INVOKE_CHANNEL, methodes },
+  );
+}
+const commentaires = async (page: Page, itemId: string) => (await appelPont<{ comments: { text: string }[] }>(page, 'comment.list', { itemId })).comments.map((c) => c.text);
+
+test('fiche d’un élément : archiver ou supprimer ne jette pas un commentaire commencé sans le dire', async () => {
+  test.setTimeout(180_000);
+  const { app, page, item, fiche, ouvrir } = await avecFiche(sandbox());
+  const commentaire = fiche.getByLabel('Votre commentaire');
+  const supprimer = page.getByRole('dialog', { name: 'Supprimer cet élément ?' });
+  const perte = 'Un texte commencé dans cette fiche n’est pas enregistré : il sera perdu.';
+
+  await test.step('supprimer : la confirmation dit ce qui sera perdu, et seulement s’il y a quelque chose', async () => {
+    await ouvrir();
+    await fiche.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await expect(supprimer).toBeVisible();
+    await expect(supprimer).not.toContainText(perte);
+    await supprimer.getByRole('button', { name: 'Garder l’élément' }).click();
+    await commentaire.fill('Le fournisseur rappelle lundi');
+    await fiche.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await expect(supprimer).toContainText(perte);
+    await supprimer.getByRole('button', { name: 'Garder l’élément' }).click();
+    await expect(commentaire).toHaveValue('Le fournisseur rappelle lundi');
+  });
+
+  await test.step('archiver : la question d’abord ; rien n’est archivé si la personne reste', async () => {
+    await fiche.getByTestId('item-archive-button').click();
+    await expect(question(page)).toBeVisible();
+    await rester(page);
+    await expect(commentaire).toHaveValue('Le fournisseur rappelle lundi');
+    await expect(fiche.getByTestId('item-archive-button')).toBeVisible();
+    await fiche.getByTestId('item-archive-button').click();
+    await quitter(page);
+    await expect(fiche).toBeHidden();
+    await expect(question(page)).toBeHidden();
+    expect(await commentaires(page, item.id)).toEqual([]);
+  });
+  await app.close();
+});
+
+test('fiche d’un élément : la même valeur enregistrée ailleurs ne fait pas passer une saisie pour enregistrée', async () => {
+  test.setTimeout(180_000);
+  const { app, page, item, fiche, ouvrir } = await avecFiche(sandbox());
+  const lu = () => appelPont<{ projectId: string; rev: number; title: string; fields: Record<string, unknown> }>(page, 'items.get', { id: item.id });
+  const { projectId } = await lu();
+  const suite = await appelPont<{ id: string }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Recevoir le matériel', fields: {} });
+  await appelPont(page, 'links.create', { projectId, fromId: suite.id, toId: item.id, kind: 'depends_on' });
+
+  await test.step('date limite tapée, puis la même date en échéance', async () => {
+    await ouvrir();
+    await fiche.getByTestId('item-scheduling-open').click();
+    await fiche.getByLabel('Date limite').fill('2027-01-20');
+    await fiche.locator('#item-f-echeance').fill('2027-01-20');
+    // Tout de suite, l'échéance encore en route ; puis une fois enregistrée.
+    await page.keyboard.press('Escape');
+    await expect(question(page)).toBeVisible();
+    await rester(page);
+    await expect.poll(async () => (await lu()).fields.echeance).toBe('2027-01-20');
+    await page.keyboard.press('Escape');
+    await expect(question(page)).toBeVisible();
+    await rester(page);
+    // Un autre élément remplacerait la fiche : la question aussi.
+    await fiche.getByRole('button', { name: /Recevoir le matériel/ }).first().click();
+    await expect(question(page)).toBeVisible();
+    await rester(page);
+    await expect(fiche.getByLabel('Date limite')).toHaveValue('2027-01-20');
+    // Application qui se ferme : la question, sans « Enregistrer et fermer ».
+    await fermerApplication(app);
+    await expect(question(page)).toBeVisible();
+    await expect(question(page).getByRole('button', { name: 'Enregistrer et fermer' })).toHaveCount(0);
+    await rester(page);
+    // Enregistrée par son propre bouton : plus rien à demander.
+    await fiche.getByTestId('item-scheduling-save').click();
+    await expect(fiche.getByTestId('item-scheduling-save')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(fiche).toBeHidden();
+    await expect(question(page)).toBeHidden();
+  });
+
+  await test.step('nombre de la répétition égal au numéro de révision envoyé avec le titre', async () => {
+    const { rev } = await lu();
+    expect(rev).toBeGreaterThan(1);
+    await ouvrir();
+    await fiche.getByTestId('status-repeat-every').fill(String(rev));
+    await fiche.locator('#item-title').fill('Commander les postes');
+    await fiche.getByLabel('Votre commentaire').click();
+    await expect.poll(async () => (await lu()).title).toBe('Commander les postes');
+    await page.keyboard.press('Escape');
+    await expect(question(page)).toBeVisible();
+    await quitter(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+  await app.close();
+});
+
+test('étiquette refusée au milieu d’un geste en plusieurs appels : son nom n’est pas tenu pour enregistré', async () => {
+  test.setTimeout(180_000);
+  const { app, page, fiche, ouvrir } = await avecFiche(sandbox());
+  await ouvrir();
+  await fiche.getByRole('button', { name: /^Ajouter les étiquettes/ }).click();
+  const etiquettes = page.getByRole('dialog', { name: /Étiquettes/ }).last();
+  const nom = etiquettes.locator('#kanban-label-new-name');
+  await nom.fill('Fournisseur urgent');
+  await pannes(app, ['label.attach']);
+  await page.keyboard.press('Enter');
+  await expect(etiquettes.getByTestId('labels-error')).toContainText('L’étiquette n’a pas été créée.');
+  await page.keyboard.press('Escape');
+  await expect(question(page)).toBeVisible();
+  await rester(page);
+  await expect(nom).toHaveValue('Fournisseur urgent');
+  // Réussie : la fenêtre se ferme sans question, même si le nom est resté.
+  await pannes(app, []);
+  await etiquettes.getByTestId('label-create').click();
+  await expect(etiquettes.locator('[data-label-row="Fournisseur urgent"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(etiquettes.locator('#kanban-label-new-name')).toBeHidden();
+  await expect(question(page)).toBeHidden();
+  await app.close();
+});
+
+test('titre qui ne s’enregistre pas et commentaire commencé : l’un n’efface pas l’autre', async () => {
+  test.setTimeout(180_000);
+  const { app, page, item, ouvrir } = await avecFiche(sandbox());
+  // Le titre change en route : la fiche est reconnue à sa référence.
+  const fiche = page.getByRole('dialog', { name: new RegExp(`^${item.ref} — `) });
+  const commentaire = fiche.getByLabel('Votre commentaire');
+  const sortie = question(page);
+  const titre = async () => (await appelPont<{ title: string }>(page, 'items.get', { id: item.id })).title;
+  const enPanne = async (texte: string) => {
+    await pannes(app, ['items.update']);
+    await fiche.locator('#item-title').fill(texte);
+    await commentaire.click();
+    await expect(fiche.getByRole('button', { name: 'Réessayer' })).toBeVisible();
+  };
+  await ouvrir();
+  await commentaire.fill('Le fournisseur rappelle lundi');
+
+  await test.step('« Enregistrer et fermer » : le titre part, le commentaire est demandé', async () => {
+    await enPanne('Commander les postes');
+    await page.keyboard.press('Escape');
+    await expect(sortie).toContainText('disque occupé');
+    await expect(sortie).toContainText('Un autre texte commencé dans cette fiche');
+    await pannes(app, []);
+    await sortie.getByRole('button', { name: 'Enregistrer et fermer' }).click();
+    await expect(sortie.getByRole('button', { name: 'Quitter sans enregistrer' })).toBeVisible();
+    await rester(page);
+    await expect(commentaire).toHaveValue('Le fournisseur rappelle lundi');
+    expect(await titre()).toBe('Commander les postes');
+  });
+
+  await test.step('panne finie avant Échap : le titre part, le commentaire est demandé', async () => {
+    await enPanne('Commander les écrans');
+    await pannes(app, []);
+    await page.keyboard.press('Escape');
+    await expect(sortie.getByRole('button', { name: 'Quitter sans enregistrer' })).toBeVisible();
+    await quitter(page);
+    await expect(fiche).toBeHidden();
+    await expect(sortie).toBeHidden();
+    expect(await titre()).toBe('Commander les écrans');
+    expect(await commentaires(page, item.id)).toEqual([]);
   });
   await app.close();
 });
