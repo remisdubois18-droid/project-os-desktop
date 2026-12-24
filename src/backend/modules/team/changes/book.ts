@@ -195,8 +195,13 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
   private headsOf(scope: string): TeamHeads | null {
     const role = this.role(scope);
-    if (role === null || (role === 'check' && !this.chain.isLooked(scope))) return null;
+    if (role === null || (!this.chain.isLooked(scope) && (role === 'check' || !this.startedHere(scope)))) return null;
     return this.chain.heads(scope);
+  }
+  /** L'équipe se lit en premier, et un projet partagé d'ici n'avait rien avant. Tout le reste a pu commencer sans cet ordinateur. */
+  private startedHere(key: string): boolean {
+    const scope = this.changes.register.scopes().find((x) => x.key === key)?.scope;
+    return key === TEAM || (scope !== undefined && 'by' in scope && scope.by === this.membership.self()?.device_id);
   }
   private receipt(): Record<string, TeamSeen> | null {
     const state = this.membership.state();
@@ -564,7 +569,11 @@ export class TeamBook implements TeamLedger, TeamLog {
     }
     await local(() => {
       const state = this.membership.state();
-      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!troubled.has(scope)) this.chain.look(scope);
+      // Ce qui ne se suit plus ici sera à relire en entier si le droit de le suivre revient.
+      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) {
+        if (this.roleIn(state, scope) === null) this.chain.unlook(scope);
+        else if (!troubled.has(scope)) this.chain.look(scope);
+      }
     });
   }
 

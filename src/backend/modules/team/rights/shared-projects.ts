@@ -1,9 +1,10 @@
 /** Les projets partagés que voit la personne de cet ordinateur, et où en est la copie d'ici (D-548). */
 import type { TeamSharedProjectView } from '../../../../core/contracts/api/team';
-import { teamScopeKey, type TeamAccess } from '../../../../core/contracts/team';
+import { teamScopeKey, type TeamAccess, type TeamAct, type TeamProjectScope } from '../../../../core/contracts/team';
 import type { TeamState } from '../../../../core/team/acts';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { teamChangesOf } from '../changes/service';
+import { instantOf } from '../members/membership';
 import { isTeamAdmin, managedScope, namesOwners } from './gate';
 
 export interface SharedProject {
@@ -12,6 +13,20 @@ export interface SharedProject {
 }
 
 const byName = (a: string, b: string): number => a.localeCompare(b, 'fr');
+
+/** Un projet jamais reçu n'a pas de nom ici, le partage n'en dit rien : qui l'a partagé, et quand, le distingue des autres. */
+function unnamed(s: WorkspaceSession, state: TeamState, scope: TeamProjectScope): string {
+  const sharer = state.listDevices().find((d) => d.device.id === scope.by)?.device.memberId;
+  const who = state.listMembers().find((m) => m.id === sharer)?.name;
+  const key = teamScopeKey(scope);
+  const isShare = (act: TeamAct): boolean => act.kind === 'project-share' && teamScopeKey(act.project) === key;
+  const lot = s.db
+    .all<{ acts: string; stamp: string }>("SELECT acts, stamp FROM team_ops WHERE scope = 'team' AND state <> 'waiting' AND instr(acts, 'project-share') > 0 AND instr(acts, ?) > 0 ORDER BY stamp DESC", scope.id)
+    .find((op) => (JSON.parse(op.acts) as TeamAct[]).some(isShare));
+  const at = lot ? new Date(instantOf(lot.stamp)) : null;
+  const when = at ? ` le ${at.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} à ${at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : '';
+  return `Projet partagé${who ? ` par ${who}` : ''}${when}`;
+}
 
 export function sharedProjects(s: WorkspaceSession, state: TeamState, memberId: string): SharedProject[] {
   const me = { state, memberId };
@@ -39,7 +54,7 @@ export function sharedProjects(s: WorkspaceSession, state: TeamState, memberId: 
           access,
           view: {
             id,
-            name: row?.name ?? (open ? 'Projet pas encore reçu' : 'Projet qui ne vous est pas ouvert'),
+            name: row?.name ?? unnamed(s, state, scope),
             here: row !== undefined && !row.deleted_at,
             ...(notice && { notice }),
             ownerNames: owners.map((m) => m.name).sort(byName),
