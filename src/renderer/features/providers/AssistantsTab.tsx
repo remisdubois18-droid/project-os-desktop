@@ -169,25 +169,25 @@ export function ProposalCard({ p, ctx, onDone, pending = [], from = 'l’onglet 
           {itemReadOnlyReason(ctx.project, ctx.method.definition, p.targetTypeKey)}
         </p>
       ) : (
-      <>
-      <RequiredFields p={p} ctx={ctx} answers={answers} />
-      <ValidationControls
-        alerts={alerts.length}
-        toConfirm={toConfirm}
-        confirming={confirming}
-        busy={false}
-        incomplete={answers.incomplete}
-        onValidate={() => setConfirming(true)}
-        onConfirm={() =>
-          act(() => {
-            const note = [toConfirm ? `Confirmé après la séance (${toConfirm})` : null, alerts.length > 0 ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; ');
-            return call('proposals.accept', { id: p.id, ...(note ? { note } : {}), ...(answers.fields ? { overrides: { fields: answers.fields } } : {}) });
-          })
-        }
-        onCancel={() => setConfirming(false)}
-        onReject={() => act(() => call('proposals.reject', { id: p.id, note: `Rejetée depuis ${from}` }))}
-      />
-      </>
+        <>
+          <RequiredFields p={p} ctx={ctx} answers={answers} />
+          <ValidationControls
+            alerts={alerts.length}
+            toConfirm={toConfirm}
+            confirming={confirming}
+            busy={false}
+            incomplete={answers.incomplete}
+            onValidate={() => setConfirming(true)}
+            onConfirm={() =>
+              act(() => {
+                const note = [toConfirm ? `Confirmé après la séance (${toConfirm})` : null, alerts.length > 0 ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; ');
+                return call('proposals.accept', { id: p.id, ...(note ? { note } : {}), ...(answers.fields ? { overrides: { fields: answers.fields } } : {}) });
+              })
+            }
+            onCancel={() => setConfirming(false)}
+            onReject={() => act(() => call('proposals.reject', { id: p.id, note: `Rejetée depuis ${from}` }))}
+          />
+        </>
       )}
     </li>
   );
