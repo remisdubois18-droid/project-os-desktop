@@ -18,7 +18,7 @@ export function fid(...segments: (string | number)[]): string {
 }
 
 /** Volet de la fiche d'un type d'élément (ERG-01) : un seul affiché à la fois. */
-export type TypeSection = 'identity' | 'fields' | 'form' | 'rules';
+export type TypeSection = 'identity' | 'fields' | 'form' | 'rules' | 'rollups';
 /** Volet de la partie « Champs du projet ». */
 export type ProjectSection = 'fields' | 'layout';
 /** Fiche de la partie « Étapes » qui n'est pas une étape : clôture, rôles de projet, durées. Une étape se désigne par son rang. */
@@ -52,7 +52,7 @@ export interface PathTarget {
   ids: string[];
 }
 
-const TYPE_SECTIONS: Record<string, TypeSection> = { fields: 'fields', form: 'form', rules: 'rules' };
+const TYPE_SECTIONS: Record<string, TypeSection> = { fields: 'fields', form: 'form', rules: 'rules', rollups: 'rollups' };
 const asIndex = (segment: string | undefined): number | undefined => (segment !== undefined && /^\d+$/.test(segment) ? Number(segment) : undefined);
 
 export function targetOf(path: string | undefined): PathTarget {
