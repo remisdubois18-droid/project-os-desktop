@@ -93,6 +93,17 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   usage. Avec votre compte Claude, l’écran donne les deux lignes à copier.
 - Assistant IA : un bouton « Arrêter » pendant la réponse, « Copier la réponse », et « Reprendre la conversation » sur une
   réponse gardée. La consommation du mois est affichée sous la connexion.
+- Assistant IA : la conversation reste là quand vous changez d’écran, même pendant une réponse. Une question trop longue n’est
+  plus coupée. Après un échec ou un arrêt, votre question revient dans le champ.
+- Assistant IA : il connaît la date du jour, les retards et la date limite des décisions. Une question de suite sur « Tous mes
+  projets » tient compte des précédentes. Pour un compte rendu, « vendredi » se compte depuis la réunion, une fois l’accord renouvelé.
+- Données envoyées à l’IA : chaque case dit exactement ce qui part. Votre accord est à redonner pour « Montants ». Les
+  participants des réunions sont masqués par leur nom entier. L’aperçu est le même partout et revient si les données changent.
+- « Envois » montre toutes vos questions et tous vos résumés, avec l’auteur, le modèle et la destination.
+- Propositions : une proposition reste valable quand vous changez autre chose dans l’élément. Les champs obligatoires se
+  remplissent dans la proposition. Terminer ainsi une action répétée crée la suivante.
+- Extensions : un accord ne vaut que sur le poste où il est donné. Ailleurs, il est marqué « À redonner ». Les accords d’avant
+  cette version sont à redonner une fois. Les permissions ont des noms français, et un blocage dit qui peut agir.
 - Copier une saisie retrouvée, le repère d’une personne ou un ordre du jour fonctionne de nouveau.
 - Nouvelle apparence : tout le menu tient dans une seule barre à gauche, grise et calme, et la page est une feuille
   blanche. Dans une petite fenêtre, les parties de l’application restent en haut.

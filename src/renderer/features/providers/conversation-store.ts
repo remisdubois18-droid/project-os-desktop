@@ -53,6 +53,13 @@ const NOT_STARTED: Conversation = { id: 0, turns: [], pending: null, approved: n
 const EMPTY: ScopeState = { draft: '', configId: '', byConfig: {} };
 
 const scopes = new Map<string, ScopeState>();
+/** Ce que la rubrique « Assistant IA » interroge : au retour, c'est la conversation quittée qui se montre. */
+interface AskTarget {
+  scope: 'all' | 'one';
+  projectId: string;
+}
+const ALL: AskTarget = { scope: 'all', projectId: '' };
+let target = ALL;
 const listeners = new Set<() => void>();
 /** Dernier numéro donné (conversation, échange, arrivée) : jamais repris, même après un oubli. */
 let last = 0;
@@ -66,6 +73,7 @@ function subscribe(listener: () => void): () => void {
     watching = true;
     onAppEvent('workspace.changed', () => {
       scopes.clear();
+      target = ALL;
       tell();
     });
     onAppEvent('data.changed', (notices) => {
@@ -79,6 +87,18 @@ function subscribe(listener: () => void): () => void {
 function change(scope: string, patch: Partial<ScopeState>): void {
   scopes.set(scope, { ...scopeOf(scope), ...patch });
   tell();
+}
+
+/** Choix « Tous mes projets » ou « Un projet » de la rubrique, gardé comme les conversations. */
+export function useAskTarget(): [AskTarget, (patch: Partial<AskTarget>) => void] {
+  const read = () => target;
+  return [
+    useSyncExternalStore(subscribe, read, read),
+    (patch) => {
+      target = { ...target, ...patch };
+      tell();
+    },
+  ];
 }
 
 /** Texte du champ de la question d'une portée. */
