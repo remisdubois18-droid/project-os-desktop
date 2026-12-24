@@ -9,6 +9,7 @@ import type { FormSectionView } from '../../../core/domain/method-model';
 import type { GenerationFieldGroups } from '../../../core/documents/generation-fields';
 import { FieldInput, type ReferenceOption } from '../../components/FieldInput';
 import { FormField } from '../../components/ui';
+import { useShownFields } from '../../components/use-shown-fields';
 import { FormSections } from '../projects/FormSections';
 import { MOTS } from './mots-modeles';
 
@@ -55,9 +56,12 @@ export function GenerationFields({
   /** Note par clé de champ (B3 : « Repris du document N-1 », « Manque… »). Un champ annoté ouvre la section repliée qui le porte. */
   notes?: Record<string, string> | undefined;
 }) {
+  const shown = useShownFields([...groups.main, ...groups.others], values, {}, idPrefix);
+  const of = (group: readonly FieldDef[]) => shown.filter((f) => group.some((g) => g.key === f.key));
+  const others = of(groups.others);
   const sections: FormSectionView[] = [
-    { key: 'main', label: null, description: null, collapsed: false, fields: groups.main },
-    ...(groups.others.length ? [{ key: 'others', label: OTHER_FIELDS_LABEL, description: null, collapsed: true, fields: groups.others }] : []),
+    { key: 'main', label: null, description: null, collapsed: false, fields: of(groups.main) },
+    ...(others.length ? [{ key: 'others', label: OTHER_FIELDS_LABEL, description: null, collapsed: true, fields: others }] : []),
   ];
   return (
     <FormSections
@@ -83,7 +87,7 @@ export function GenerationFields({
                   ))}
                 </div>
               ) : (
-                <FieldInput def={f} id={id} value={values[f.key]} onChange={(v) => onChange(f.key, v)} referenceOptions={referenceOptions(f.refType)} />
+                <FieldInput def={f} id={id} value={values[f.key]} siblings={values} onChange={(v) => onChange(f.key, v)} referenceOptions={referenceOptions(f.refType)} />
               )}
             </FormField>
             {notes?.[f.key] && (

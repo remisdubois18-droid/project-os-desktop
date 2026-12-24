@@ -36,7 +36,7 @@ describe('fonctions pures de la console', () => {
 
 describe('SessionConsole', () => {
   const render = (pts: AgendaPoint[]) =>
-    renderToStaticMarkup(createElement(SessionConsole, { points: pts, children: (p: AgendaPoint, _i: number, current: boolean) => createElement('li', { key: p.id, hidden: !current, 'data-p': p.title }) }));
+    renderToStaticMarkup(createElement(ToastProvider, null, createElement(SessionConsole, { points: pts, children: (p: AgendaPoint, _i: number, current: boolean) => createElement('li', { key: p.id, hidden: !current, 'data-p': p.title }) })));
   it('affiche le premier point, le suivant et le minuteur à zéro ; Précédent désactivé', () => {
     const html = render(points);
     expect(html).toContain('Point 1 sur 3');
@@ -49,7 +49,7 @@ describe('SessionConsole', () => {
   it('tous les points restent montés, un seul est visible', () => {
     const html = render(points);
     expect((html.match(/data-p=/g) ?? []).length).toBe(3);
-    expect((html.match(/hidden/g) ?? []).length).toBe(2);
+    expect((html.match(/<li hidden/g) ?? []).length).toBe(2);
   });
   it('un seul point : dernier point, Suivant désactivé ; ordre du jour vide : message', () => {
     expect(render([points[0]!])).toMatch(/Dernier point de l’ordre du jour/);

@@ -14,7 +14,7 @@ import { OpenFolderDialog } from './OpenFolderDialog';
 import { ProjectCopyPart } from './ProjectCopyPart';
 import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKEN_ELSEWHERE } from './texts';
 
-const TONES: Record<ProjectFolderStatus, string> = { workspace: 'muted', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
+const TONES: Record<ProjectFolderStatus, string> = { workspace: 'neutral', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
 const PROGRESS_MS = 700;
 

@@ -119,6 +119,9 @@ export const HISTORY_KINDS = [
   'portfolio_request',
   'portfolio_program',
   'portfolio_arbitration',
+  'portfolio_selection',
+  'portfolio_report',
+  'portfolio_goal',
   'portfolio_priority',
   'profile',
   'project',
@@ -145,6 +148,7 @@ export const HISTORY_KINDS = [
   'resource_rate',
   'survey',
   'sync_point',
+  'team',
   'timesheet',
   'timesheet_remaining',
   'ui_template',
@@ -634,6 +638,8 @@ export const coreParams = {
     comment: shortText(2000).optional(),
     /** Dérogation justifiée à des conditions non remplies (transition déclarée `derogable`). */
     derogation: z.strictObject({ reason: shortText(2000).min(1) }).optional(),
+    /** Réponses aux champs demandés par ce passage (`TransitionOption.ask`, D-596), écrites avec le statut ; tout autre champ est refusé. */
+    fields: fieldValuesSchema.optional(),
     /** Place de la carte dans sa nouvelle colonne (D1A) ; absent : elle garde son rang. */
     rank: rankSchema.optional(),
   }),

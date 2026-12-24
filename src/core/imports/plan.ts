@@ -18,7 +18,7 @@ import { IMPORT_MAX_ROWS } from '../contracts/api/imports';
 import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { jsonEqual } from '../domain/canonical';
-import { displayValue } from '../domain/fields';
+import { applyFieldPatch, displayValue } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
 import { columnValueChoices, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
@@ -413,6 +413,12 @@ export function buildPlan(input: PlanInput): Plan {
         }
       }
     }
+    // Option retirée du choix (D-595) : le fichier peut encore la porter, la personne le voit avant d'importer.
+    for (const [k, v] of Object.entries(patch)) {
+      const f = type.fields.find((x) => x.key === k);
+      const chosen = Array.isArray(v) ? v : [v];
+      for (const o of f?.options ?? []) if (o.retired && chosen.includes(o.key) && !jsonEqual(current?.fields[k] ?? null, v)) warn('method_rule', `« ${f!.label} » : l’option « ${o.label} » n’est plus proposée.`);
+    }
     if (decision === 'update' && current) {
       // Rapprochement par titre : titres identiques après normalisation, le titre existant est conservé.
       if (match!.by === 'title') titleValue = null;
@@ -426,6 +432,9 @@ export function buildPlan(input: PlanInput): Plan {
         const show = (x: FieldValue | undefined) => (f?.type === 'reference' ? refLabel(x) : displayValue(f, x ?? null));
         changes.push({ label: f?.label ?? k, before: show(current.fields[k]), after: show(v) });
       }
+      // Choix qui ne va plus avec la liste dont il dépend (D-595) : l'écriture le videra, l'aperçu le dit.
+      const after = applyFieldPatch(type.fields, current.fields, patch).values;
+      for (const f of type.fields) if (f.optionsFrom && !(f.key in patch) && !jsonEqual(current.fields[f.key] ?? null, after[f.key] ?? null)) changes.push({ label: f.label, before: displayValue(f, current.fields[f.key] ?? null), after: displayValue(f, after[f.key] ?? null) });
       if (path.length) changes.push({ label: 'Statut', before: findState(workflow, current.state)?.label ?? '', after: state?.label ?? '' });
       if (phaseValue !== undefined && phaseValue !== current.phase) {
         changes.push({ label: 'Étape', before: def.phases.find((p) => p.key === current.phase)?.label ?? '', after: def.phases.find((p) => p.key === phaseValue)?.label ?? '' });

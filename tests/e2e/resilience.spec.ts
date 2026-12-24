@@ -76,6 +76,9 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(page.locator('.backup-result')).toContainText('1 projet, 1 élément');
   expect(existsSync(archive)).toBe(true);
   expect(readdirSync(sorties)).toEqual(['Espace DSI.posbackup']);
+  // Faite à la main, sans programmation : la page le dit en tête, et l'avancement a disparu.
+  await expect(page.getByTestId('backup-last')).toContainText('Dernière sauvegarde il y a moins d’un jour');
+  await expect(page.getByRole('group', { name: 'Opération en cours' })).toHaveCount(0);
   await shot(page, 'a-01-sauvegarde');
 
   // Vérification d'une archive valide : l'enveloppe chiffrée demande son mot de passe, puis s'ouvre.

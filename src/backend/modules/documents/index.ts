@@ -47,6 +47,7 @@ import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportRegister } from './export-register';
 import { exportPortfolio } from './bao16-portfolio';
+import { exportMethodSheet } from './method-sheet';
 import { exportSheet } from './portfolio-sheets';
 import { attachFolderSources, projectFoldersOf, whenFolderReady } from '../../workspace/project-folders';
 import type { Db } from '../../db/sqlite';
@@ -275,8 +276,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.exportDiagram': (p) => exportDiagram(ctx, p),
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, p),
     'documents.exportDashboard': (p) => exportDashboard(ctx, p),
-    'documents.exportPortfolio': (p) => exportPortfolio(ctx, p),
     'documents.exportRegister': (p) => exportRegister(ctx, p),
+    'documents.exportPortfolio': (p) => exportPortfolio(ctx, p),
+    'documents.exportMethod': (p) => exportMethodSheet(ctx, p),
     'documents.exportSheet': (p) => exportSheet(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
     'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),

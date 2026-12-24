@@ -1,0 +1,90 @@
+/**
+ * Mots français du contenu d'une méthode : libellés des notions du format et phrases qui décrivent un champ ou une mise à jour. Une
+ * seule source pour le Studio, la page d'une version et la fiche imprimée (D-598).
+ */
+import type { FieldValue } from '../contracts/entities';
+import type { FieldDef, FieldType, MethodDefinition, RoleKey, StateCategory, TransitionEffect, ViewKind } from '../contracts/method';
+import { displayValue } from '../domain/fields';
+import { FORMAT_LABELS } from '../domain/number-format';
+import { describeCondition, describeExpression } from './condition-builder';
+
+export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
+  text: 'Texte court',
+  longtext: 'Texte long',
+  number: 'Nombre',
+  boolean: 'Oui / non',
+  date: 'Date',
+  enum: 'Liste (un choix)',
+  multienum: 'Liste (plusieurs choix)',
+  person: 'Personne',
+  reference: 'Référence à un élément',
+  url: 'Lien (URL)',
+};
+
+export const CATEGORY_LABELS: Record<StateCategory, string> = {
+  todo: 'À faire',
+  active: 'En cours',
+  done: 'Terminé',
+  cancelled: 'Annulé',
+};
+
+export const ROLE_LABELS: Record<RoleKey, string> = {
+  start: 'Date de début (planning)',
+  due: 'Échéance (planning, calendrier)',
+  date: 'Date ponctuelle (calendrier)',
+  assignee: 'Responsable',
+  priority: 'Priorité',
+  description: 'Description principale',
+};
+
+export const VIEW_KIND_LABELS: Record<ViewKind, string> = {
+  list: 'Liste',
+  kanban: 'Kanban',
+  timeline: 'Planning',
+  calendar: 'Calendrier',
+};
+
+/** Colonnes fixes disponibles dans une vue liste. */
+export const BUILTIN_COLUMNS: Record<string, string> = { ref: 'Référence', title: 'Titre', state: 'Statut' };
+
+export const EFFECT_LABELS: Record<TransitionEffect['to'], string> = {
+  value: 'prend la valeur',
+  today: 'prend la date du jour',
+  me: 'prend la personne qui change le statut',
+  clear: 'est vidé',
+};
+
+export function describeEffect(e: TransitionEffect, fields: readonly FieldDef[]): string {
+  const f = fields.find((x) => x.key === e.field);
+  const value = e.to === 'value' ? ` « ${f ? displayValue(f, (e.value ?? null) as FieldValue) : String(e.value)} »` : '';
+  return `${f?.label ?? e.field} ${EFFECT_LABELS[e.to]}${value}${e.onlyIfEmpty ? ' s’il est vide' : ''}`;
+}
+
+/** Ce que D-595 ajoute à un champ, en quelques mots : ligne repliée de l'éditeur et lecture d'une méthode. */
+export function fieldRuleParts(f: FieldDef, siblings: FieldDef[], stateLabels: Record<string, string> = {}): string[] {
+  const ctx = { fields: siblings, stateLabels };
+  const parent = siblings.find((x) => x.key === f.optionsFrom);
+  return [
+    ...(f.format ? [`présentation : ${FORMAT_LABELS[f.format].toLocaleLowerCase('fr-FR')}`] : []),
+    ...(f.unit ? [`unité : ${f.unit}`] : []),
+    ...(f.decimals !== undefined ? [`décimales montrées : ${f.decimals}`] : []),
+    ...(f.visibleWhen ? [`affiché si ${describeCondition(f.visibleWhen, ctx)}`] : []),
+    ...(f.requiredWhen ? [`obligatoire si ${describeCondition(f.requiredWhen, ctx)}`] : []),
+    ...(f.optionsFrom ? [`choix selon « ${parent?.label ?? f.optionsFrom} »`] : []),
+  ];
+}
+
+/** Détails d’un champ sur une ligne : calcul, options, règles, bornes, valeur par défaut, aide. */
+export function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
+  const parts: string[] = [];
+  if (f.formula) parts.push(`calculé : ${describeExpression(f.formula, { fields: siblings })}`);
+  if (f.options) parts.push(`options : ${f.options.map((o) => (o.retired ? `${o.label} (plus proposée)` : o.label)).join(', ')}`);
+  const states = def.objectTypes.find((t) => t.fields === siblings)?.workflow;
+  parts.push(...fieldRuleParts(f, siblings, Object.fromEntries((def.workflows.find((w) => w.key === states)?.states ?? []).map((s) => [s.key, s.label]))));
+  if (f.min !== undefined) parts.push(`minimum ${f.min}`);
+  if (f.max !== undefined) parts.push(`maximum ${f.max}`);
+  if (f.refType) parts.push(`référence vers ${def.objectTypes.find((t) => t.key === f.refType)?.label ?? f.refType}`);
+  if (f.defaultValue !== undefined && f.defaultValue !== null) parts.push(`par défaut : ${displayValue(f, f.defaultValue as never)}`);
+  if (f.description) parts.push(f.description);
+  return parts.join(' ; ');
+}

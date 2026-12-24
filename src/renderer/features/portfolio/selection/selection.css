@@ -1,0 +1,36 @@
+@layer apparence {
+/* Choix selon le budget (D-576) : trois nombres à lire d'abord, puis la liste ; un dépassement en rouge, le reste sans couleur. */
+.selection-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.selection-trials { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.selection-end { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.selection-limits { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(9rem, 1fr) 6rem minmax(9rem, 1fr); gap: var(--space-3); margin-top: var(--space-4); }
+.selection-limits .form-field { margin: 0; }
+.selection-summary { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3) var(--space-6); margin: var(--space-4) 0; color: var(--text-2); }
+.selection-summary p { margin: 0; }
+.selection-summary > div { min-width: 13rem; }
+.selection-summary strong { color: var(--text); font-size: var(--size-title); font-weight: var(--weight-strong); }
+.selection-summary .progress-line { display: block; margin-top: 6px; }
+.selection-over { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--danger); font-weight: var(--weight-strong); }
+.selection-hint { margin: 0 0 var(--space-3); color: var(--text-2); }
+.selection-table td, .selection-table tbody th { padding-top: 10px; padding-bottom: 10px; vertical-align: middle; }
+.selection-table th .link-button { color: var(--text); font-size: var(--size-body); font-weight: var(--weight-strong); text-align: left; }
+.selection-table th .link-button:hover { color: var(--primary); }
+.selection-table select { width: auto; max-width: 13rem; }
+.selection-table [data-retenu='false'] th .link-button { font-weight: var(--weight-normal); }
+.selection-number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.selection-number input { width: 7rem; text-align: right; }
+.selection-number > .muted { display: block; }
+.selection-error { display: block; margin-top: 4px; color: var(--danger); font-size: var(--size-small); white-space: normal; }
+.selection-kept { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: var(--success-soft); color: var(--success); font-weight: var(--weight-medium); white-space: nowrap; }
+/* Un seul défilement, celui de la page : la liste se lit en entier. */
+.selection .table-wrap { max-height: none; }
+.selection-summary .is-over .progress-line > i { background: var(--danger); }
+.selection-compare tbody td, .selection-compare tbody th { vertical-align: middle; }
+.selection-compare tbody tr > th { font-size: var(--size-body); }
+.selection-curve { margin-top: var(--space-5); }
+.selection-curve h3 { margin: 0 0 var(--space-2); font-size: var(--size-lead); }
+.selection-compare tbody + tbody { border-top: 2px solid var(--border); }
+.selection-compare tbody th { font-weight: var(--weight-normal); color: var(--text); }
+.selection-compare .is-different th { font-weight: var(--weight-strong); }
+.selection-compare .demand-tag { margin-left: 8px; }
+}

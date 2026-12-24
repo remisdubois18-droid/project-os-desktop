@@ -24,6 +24,9 @@ documents et les réunions attendus n’y figurent pas encore. Si le contenu d�
 
 ![Catalogue des méthodes](images/studio-01-catalogue.webp)
 
+**Chercher une méthode** ne garde que les cartes qui portent vos mots : le nom, la description, une étape ou un type
+d’élément. Les accents et les majuscules ne comptent pas.
+
 Les boutons d’une carte agissent sur la version qu’elle décrit :
 
 - **Utiliser** ouvre la création d’un projet avec cette méthode et cette version déjà choisies (« Retour » permet d’en
@@ -34,12 +37,15 @@ Les boutons d’une carte agissent sur la version qu’elle décrit :
   **Archiver…** (motif obligatoire) ;
 - une méthode archivée montre **Ouvrir** et **Restaurer**.
 
-### Créer une méthode : quatre chemins
+### Créer une méthode : cinq chemins
 
 Le bouton **Nouvelle méthode**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
 
 - **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
   la méthode**, puis **Créer le brouillon** ;
+- **Partir d’un projet** : choisissez un projet et les éléments à reprendre. Le brouillon garde la méthode du projet, et ces
+  éléments sont proposés à chaque nouveau projet. Ceux que la méthode proposait déjà
+  sont gardés. Les personnes, adresses, téléphones, dates et liens ne sont pas repris. Le projet ne change pas ;
 - **Créer avec un assistant** : quelques questions (voir « Créer ma méthode par questions ») ;
 - **Importer un fichier** : une méthode exportée depuis Project OS (voir « Partager une méthode ou des éléments ») ;
 - **Créer une méthode vide** : un nom, puis **Créer le brouillon**.
@@ -182,6 +188,21 @@ la méthode la rubrique « Analyses » (SWOT, Ishikawa, Pareto, matrice de déci
 pour une méthode complète et peut alourdir une méthode simple. La **copie** d’une méthode prête à l’emploi garde l’onglet : la case y
 arrive cochée ; décochez-la si les projets de la copie n’en ont pas besoin. La copie d’une autre méthode reprend la case telle quelle.
 
+**Présentation** : un nombre peut s’écrire comme un **montant**, un **pourcentage**, une **note** en étoiles ou un **avancement**
+en barre, avec son **unité** et son nombre de **décimales montrées**. Un texte court peut être une **adresse électronique** ou un
+**téléphone** : une saisie qui n’en a pas la forme est refusée. La présentation ne change pas la valeur enregistrée.
+
+### Champs affichés ou obligatoires dans certains cas
+
+- **Afficher seulement dans certains cas** : le champ n’apparaît que si la condition est vraie (« Domaine est égal à Matériel »).
+  Un champ déjà rempli reste affiché : rien n’est jamais effacé.
+- **Obligatoire seulement dans certains cas** : le champ est exigé quand la condition est vraie et que le champ est affiché.
+- **Choix proposés selon** : les choix d’une liste dépendent d’une autre liste (« Domaine », puis « Cause »). Cochez, pour chaque
+  choix, les cas où il est proposé ; sans case cochée, il l’est toujours. Changer la première liste vide la seconde si le choix ne va plus.
+- **Ne plus proposer** une option : elle disparaît des nouvelles saisies. Les éléments qui la portent la gardent.
+
+Ces réglages valent aussi pour les **champs du projet**. L’onglet **Simulation** signale une condition qui ne peut jamais être vraie.
+
 ### Formulaires en sections
 
 **Organiser en sections** regroupe les champs d’un type en sections (repliables). Les champs non placés vont dans
@@ -235,8 +256,6 @@ haut de l’éditeur ouvre de lui-même la bonne partie, la bonne fiche et le bo
 les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Un seul mot par chose : une **étape**
 est une grande étape de la méthode (la frise, l’onglet « Étapes », le jalon) ; un **statut** est l’état d’une carte ou d’un élément
 (l’onglet « Statuts » en règle la liste). Déplacer une carte dans un tableau ne change jamais son statut ni l’étape du projet.
-Aucune capture nouvelle n’accompagne cette section ; les captures plus anciennes montrent encore l’ancien mot « Étapes »
-(`CAPTURES_A_RELIRE.md`).
 
 ## États et transitions (statuts)
 
@@ -251,6 +270,16 @@ De nouveaux statuts peuvent partir d’un **modèle de départ** (par exemple «
 dans la méthode puis librement modifiable. Ces modèles sont des propositions, pas des règles validées.
 
 ![Modèle de statuts copié](images/ec37-01-modele-copie.webp)
+
+### Champs demandés et mises à jour automatiques
+
+Dans une transition, **Champs demandés** choisit ce que la personne remplit au moment où elle change le statut (« Solution » pour
+terminer). Cochez **Réponse obligatoire** pour refuser le passage sans réponse ; une exception justifiée n’en dispense pas. Une
+condition de la transition peut porter sur un champ demandé : elle est jugée avec la réponse.
+
+**Mises à jour automatiques** remplit des champs sans rien demander : une valeur, la date du jour, la personne qui change le statut,
+ou rien (le champ est vidé). **Seulement s’il est vide** garde ce qui est déjà écrit. Le statut, les réponses et les mises à jour
+sont enregistrés ensemble, avec une seule ligne dans l’historique.
 
 ### Conditions sur les éléments liés
 
@@ -275,7 +304,7 @@ Un **contrôle** empêche une saisie incohérente (par exemple « L’échéance
 affiche une alerte au tableau de bord. Quand la méthode l’autorise, une transition bloquée peut être franchie par
 **Exception justifiée…**, avec un motif obligatoire, inscrit à l’historique.
 
-![Exception justifiée tracée (la capture montre l’ancien mot « dérogation »)](images/10-derogation.webp)
+![Exception justifiée, inscrite à l’historique](images/10-derogation.webp)
 
 ## Points de validation
 
@@ -491,6 +520,11 @@ nouveaux projets, ou ceux que vous faites changer de version.
 
 ![Version archivée](images/studio-04-depreciation.webp)
 
+## Imprimer la fiche d’une méthode
+
+**Fiche à imprimer…**, sur la page d’une version, écrit un PDF ou un classeur Excel. Il dit les étapes, les documents et réunions
+attendus, les règles, les statuts, les champs et les vues. Il se lit sans Project OS.
+
 ## Partager une méthode ou des éléments
 
 - **Méthode entière** : **Exporter la version…** (sous « Plus » d’une carte) ou **Exporter…** (page d’une version) produit un
@@ -531,6 +565,13 @@ faire correspondre, valeurs perdues à confirmer, usages retirés (les élément
 
 **Passer à la version …** applique le changement, avec un instantané. **Annuler le changement de version** revient en arrière
 tant que le projet n’a pas été modifié depuis.
+
+### Passer plusieurs projets ensemble
+
+Sur la page d’une version, le bloc **Projets** dit quels projets suivent la méthode, et dans quelle version. **Passer des
+projets à la version …** examine ceux qui sont en retard. Un projet **Prêt à passer** change de version avec les autres ;
+la fenêtre dit ce qui changera pour lui. Un projet qui demande un choix (un statut à remplacer, une valeur à perdre) s’ouvre
+avec **Ouvrir**, et vous choisissez dans sa fiche.
 
 ### Passer à une copie de sa méthode
 

@@ -4,7 +4,7 @@
 import { existsSync, statSync, unlinkSync } from '../../util/fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaPoint, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
+import { type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
@@ -12,6 +12,7 @@ import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, typesWithTrait } from '../../../core/domain/method-model';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
+import { AGENDA_OUTCOME_LABELS, unhandledPoints } from '../../../core/meetings/agenda-plan';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { acceptedAlertsSuffix, proposalAlerts } from '../../../core/meetings/similarity';
 import { proposalNatures } from '../../../core/meetings/proposable';
@@ -49,12 +50,13 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       modality: details?.modality ?? null,
       accessLink: details?.access_link ?? null,
       hours: meetingHoursOfRow(details),
+      series: details?.series_id ? { id: details.series_id, unit: details.series_unit ?? 'week', interval: Number(details.series_interval ?? 1), origin: details.series_origin ?? null, meetings: this.seriesRows(c, details) } : null,
     };
   }
 
   preparation(meetingId: string): Preparation {
     const c = this.context(meetingId);
-    return buildPreparation({
+    const prep = buildPreparation({
       method: c.def,
       meeting: c.meeting,
       items: this.s.items.list({ projectId: c.project.id }),
@@ -65,6 +67,18 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         .filter((x): x is string => !!x),
       today: toIsoDate(new Date(this.s.now())),
     });
+    return { ...prep, carry: this.pointsToCarry(c, prep) };
+  }
+
+  /** D-566 : points à reprendre, de la réunion précédente de la série si elle existe, sinon de la réunion précédente du projet. */
+  private pointsToCarry(c: MeetingContext, prep: Preparation): Preparation['carry'] {
+    const series = this.seriesRows(c, this.details(c.meeting.id));
+    const before = series.slice(0, Math.max(0, series.findIndex((m) => m.id === c.meeting.id))).filter((m) => m.category !== 'cancelled');
+    const from = before.at(-1) ?? prep.previousMeeting;
+    if (!from) return null;
+    const taken = new Set(this.agenda(c.meeting.id).map((p) => p.carriedFrom));
+    const points = unhandledPoints(this.agenda(from.id)).filter((p) => !taken.has(p.id));
+    return points.length ? { meeting: { id: from.id, ref: from.ref, date: from.date }, points: points.map((p) => ({ id: p.id, title: p.title, outcome: p.outcome ?? null })) } : null;
   }
 
   /* ------------------------------------------------------------ Planification et compléments */
@@ -85,6 +99,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     modality?: MeetingModality | undefined;
     accessLink?: string | undefined;
     hours?: MeetingHours | undefined;
+    /** Ordre du jour de départ ; absent : celui du type de réunion (D-566 : une réunion d'une série reçoit celui de la première). */
+    agenda?: readonly string[] | undefined;
   }): MeetingDetail {
     // Lien et heures jugés avant toute écriture (règle unique) : refusés, aucune réunion n'est créée.
     const accessLink = judgedAccessLink(params.accessLink ?? null);
@@ -125,7 +141,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         hours?.end ?? null,
         hours?.timeZone ?? null,
       );
-      (meetingType.agenda ?? []).forEach((title, i) => {
+      (params.agenda ?? meetingType.agenda ?? []).forEach((title, i) => {
         this.s.db.run(
           `INSERT INTO meeting_agenda (id, meeting_id, position, title, item_id, notes, uncertain, created_at, created_by, updated_at, updated_by)
            VALUES (?, ?, ?, ?, NULL, '', 0, ?, ?, ?, ?)`,
@@ -332,7 +348,14 @@ export abstract class MeetingContent extends MeetingMinutesInput {
 
   /* ------------------------------------------------------------ Ordre du jour */
 
-  addAgendaPoint(params: { meetingId: string; title?: string | undefined; itemId?: string | undefined }): AgendaPoint {
+  addAgendaPoint(params: {
+    meetingId: string;
+    title?: string | undefined;
+    itemId?: string | undefined;
+    durationMin?: number | null | undefined;
+    presenter?: string | null | undefined;
+    purpose?: AgendaPurpose | null | undefined;
+  }): AgendaPoint {
     return this.s.tx(() => {
       const c = this.context(params.meetingId);
       this.assertAgendaWritable(c);
@@ -354,13 +377,16 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       const id = this.s.newEntityId();
       const now = this.s.now();
       this.s.db.run(
-        `INSERT INTO meeting_agenda (id, meeting_id, position, title, item_id, notes, uncertain, created_at, created_by, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, '', 0, ?, ?, ?, ?)`,
+        `INSERT INTO meeting_agenda (id, meeting_id, position, title, item_id, notes, uncertain, duration_min, presenter, purpose, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, '', 0, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         c.meeting.id,
         position,
         title,
         params.itemId ?? null,
+        params.durationMin ?? null,
+        params.presenter?.trim() || null,
+        params.purpose ?? null,
         now,
         this.s.actor.name,
         now,
@@ -372,11 +398,30 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     });
   }
 
-  updateAgendaPoint(params: { id: string; title?: string | undefined; notes?: string | undefined; uncertain?: boolean | undefined }): AgendaPoint {
+  updateAgendaPoint(params: {
+    id: string;
+    title?: string | undefined;
+    notes?: string | undefined;
+    uncertain?: boolean | undefined;
+    durationMin?: number | null | undefined;
+    presenter?: string | null | undefined;
+    purpose?: AgendaPurpose | null | undefined;
+    outcome?: AgendaOutcome | null | undefined;
+  }): AgendaPoint {
     return this.s.tx(() => {
       const row = this.agendaRow(params.id);
       const c = this.context(row.meeting_id);
-      if (params.title !== undefined && params.title.trim() !== row.title) this.assertAgendaWritable(c);
+      // D-565 : le plan du point (durée, intervenant, but) suit l'ordre du jour ; son devenir se pose en séance, comme les notes.
+      const plan = {
+        durationMin: params.durationMin === undefined ? (row.duration_min ?? null) : params.durationMin,
+        presenter: params.presenter === undefined ? (row.presenter ?? null) : params.presenter?.trim() || null,
+        purpose: params.purpose === undefined ? (row.purpose ?? null) : params.purpose,
+      };
+      const planBefore = { durationMin: row.duration_min ?? null, presenter: row.presenter ?? null, purpose: row.purpose ?? null };
+      const planKeys = (['durationMin', 'presenter', 'purpose'] as const).filter((k) => plan[k] !== planBefore[k]);
+      const outcomeBefore = row.outcome ?? null;
+      const outcome = params.outcome === undefined ? outcomeBefore : params.outcome;
+      if ((params.title !== undefined && params.title.trim() !== row.title) || planKeys.length > 0) this.assertAgendaWritable(c);
       else this.assertContentWritable(c);
       const next = {
         title: params.title?.trim() || row.title,
@@ -398,12 +443,24 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         changes.push(next.uncertain ? 'marqué incertain' : 'incertitude levée');
         keyed.push({ field: `agenda.${row.id}.uncertain`, before: Number(row.uncertain) === 1, after: next.uncertain });
       }
+      for (const k of planKeys) {
+        changes.push({ durationMin: 'durée', presenter: 'intervenant', purpose: 'but' }[k]);
+        keyed.push({ field: `agenda.${row.id}.${k}`, before: planBefore[k], after: plan[k] });
+      }
+      if (outcome !== outcomeBefore) {
+        changes.push(outcome ? AGENDA_OUTCOME_LABELS[outcome].toLocaleLowerCase('fr') : 'à traiter de nouveau');
+        keyed.push({ field: `agenda.${row.id}.outcome`, before: outcomeBefore, after: outcome });
+      }
       if (changes.length === 0) return toAgenda(row);
       this.s.db.run(
-        'UPDATE meeting_agenda SET title = ?, notes = ?, uncertain = ?, updated_at = ?, updated_by = ? WHERE id = ?',
+        'UPDATE meeting_agenda SET title = ?, notes = ?, uncertain = ?, duration_min = ?, presenter = ?, purpose = ?, outcome = ?, updated_at = ?, updated_by = ? WHERE id = ?',
         next.title,
         next.notes,
         next.uncertain ? 1 : 0,
+        plan.durationMin,
+        plan.presenter,
+        plan.purpose,
+        outcome,
         this.s.now(),
         this.s.actor.name,
         row.id,

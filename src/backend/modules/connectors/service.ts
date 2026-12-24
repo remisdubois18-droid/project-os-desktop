@@ -35,6 +35,7 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages, type ErrorCode } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { buildIcs, buildSheetFile, policyVerdict, serverNotice, sheetText, countRows, itemValue, planCalendar, planSheetSync, writtenDuplicateKeys, settleReferences, settleCreations, explainCreationClashes, columnIndex, predictedItem, type CalendarLinkBase, type PlannedSheetRow, type SheetLink, type TargetValue } from '../../../core/connectors';
+import { toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { SOURCE_CELL_MAX } from '../../../core/connectors/descriptor';
 import { findType } from '../../../core/domain/method-model';
@@ -166,6 +167,7 @@ export class ConnectorService extends ConnectorSettings {
         // Outil connecté remplacé (D-310 Q9) : un objet encore suivi par une autre connexion active n'est pas rapproché par titre.
         ...(isSrc ? { followedElsewhere: this.followedElsewhere(conn) } : {}),
         projectLinks: this.s.links.list({ projectId: project.id }),
+        today: toIsoDate(new Date(this.s.now())),
         first,
         choices,
         projectWritable: writable,

@@ -7,10 +7,10 @@
  */
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { displayValue } from '../../../core/domain/fields';
-import { describeCondition, describeConditions, describeExpression } from '../../../core/studio/condition-builder';
+import { describeCondition, describeConditions } from '../../../core/studio/condition-builder';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { describeCheck } from '../../../core/studio/milestone-editing';
+import { describeEffect, fieldDetails } from '../../../core/studio/method-words';
 import { matchesLibrary } from '../../../core/studio/library';
 import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { interpretMethod } from '../../../core/domain/method-reader';
@@ -25,18 +25,6 @@ import { DEFAULT_VIEW_CARD_LIMIT, dashboardCardLabel, defaultDashboard } from '.
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
 import { MOTS, statutsSansPrefixe } from './mots-methodes';
 import { plural } from '../../components/text';
-
-function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
-  const parts: string[] = [];
-  if (f.formula) parts.push(`calculé : ${describeExpression(f.formula, { fields: siblings })}`);
-  if (f.options) parts.push(`options : ${f.options.map((o) => o.label).join(', ')}`);
-  if (f.min !== undefined) parts.push(`minimum ${f.min}`);
-  if (f.max !== undefined) parts.push(`maximum ${f.max}`);
-  if (f.refType) parts.push(`référence vers ${def.objectTypes.find((t) => t.key === f.refType)?.label ?? f.refType}`);
-  if (f.defaultValue !== undefined && f.defaultValue !== null) parts.push(`par défaut : ${displayValue(f, f.defaultValue as never)}`);
-  if (f.description) parts.push(f.description);
-  return parts.join(' ; ');
-}
 
 function FieldsTable({ fields, def, caption }: { fields: FieldDef[]; def: MethodDefinition; caption: string }) {
   if (fields.length === 0) return <p className="muted">Aucun champ.</p>;
@@ -166,6 +154,8 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                     <li key={i}>
                       {t.from === '*' ? 'Tout statut' : t.from.map((k) => stateLabels[k] ?? k).join(', ')} → {stateLabels[t.to] ?? t.to}
                       {t.label && <> « {t.label} »</>} : {describeConditions(t.conditions, { fields, stateLabels })}
+                      {t.ask && `, demande ${t.ask.map((a) => `${fields.find((f) => f.key === a.field)?.label ?? a.field}${a.required ? ' (obligatoire)' : ''}`).join(', ')}`}
+                      {t.set && `, met à jour : ${t.set.map((e) => describeEffect(e, fields)).join(', ')}`}
                       {t.commentRequired && ', commentaire obligatoire'}
                       {t.derogable && ', exception justifiée possible'}
                     </li>

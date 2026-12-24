@@ -1,0 +1,41 @@
+/** Rapport sur tous les projets → document imprimable (D-577) : les nombres, puis un tableau par cadre. Fonction pure. */
+import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, type ReportDefinition, type ReportMeasure, type ReportRun } from '../contracts/api/portfolio-reports';
+import { formatDateFr } from '../domain/dates';
+import { widgetNotes } from '../portfolio/reporting';
+import { formatAmount, formatMoney } from '../finance/format';
+import { NO_VALUE } from './dashboard-print';
+import type { PrintDocument } from './print-html';
+
+export function reportPrintDocument({ name, definition, run, filters, today, footer }: { name: string; definition: ReportDefinition; run: ReportRun; filters: string[]; today: string; footer: string }): PrintDocument {
+  const cell = (v: number | null | undefined, m: ReportMeasure): string => {
+    if (v === null || v === undefined) return NO_VALUE;
+    const unit = REPORT_MEASURE_DEFS[m].unit;
+    return unit === 'amount' ? `${formatMoney(v)} ${definition.currency}` : unit === 'percent' ? `${Math.round(v)} %` : unit === 'days' ? `${formatAmount(v)} j` : formatAmount(v);
+  };
+  const byId = new Map(run.widgets.map((r) => [r.id, r]));
+  const pairs = definition.widgets.flatMap((w) => (byId.has(w.id) ? [{ w, r: byId.get(w.id)! }] : []));
+  const numbers = pairs.filter(({ w }) => w.kind === 'number');
+  const said = [...filters, ...(definition.includeClosed ? ['Projets clôturés et archivés compris'] : [])];
+  return {
+    title: name,
+    subtitle: `Situation au ${formatDateFr(today)}${said.length ? ` — ${said.join(' ; ')}` : ''}`,
+    orientation: 'landscape',
+    footer,
+    tables: [
+      ...(numbers.length ? [{ heading: 'En bref', columns: ['Mesure', 'Valeur', 'Remarque'], rows: numbers.map(({ w, r }) => [r.title, cell(r.totals[0], w.measures[0]!), widgetNotes(r).join(' ') || NO_VALUE]) }] : []),
+      ...pairs
+        .filter(({ w }) => w.kind !== 'number')
+        .flatMap(({ w, r }) => [
+          {
+            heading: r.title,
+            columns: [REPORT_DIM_LABELS[w.group!], ...r.series.map((s) => s.label)],
+            rows: [
+              ...r.groups.map((g) => [g.label, ...r.series.map((s, i) => cell(g.values[i], s.measure))]),
+              ...(w.kind === 'table' && w.split === null && r.groups.length > 1 ? [['Ensemble', ...r.series.map((s, i) => cell(r.totals[i], s.measure))]] : []),
+            ],
+          },
+          ...(widgetNotes(r).length ? [{ heading: `Remarques : ${r.title}`, columns: ['Remarque'], rows: widgetNotes(r).map((n) => [n]) }] : []),
+        ]),
+    ],
+  };
+}
