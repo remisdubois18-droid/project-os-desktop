@@ -50,6 +50,7 @@ import { appShortcut, newButton, projectSpaceButton, saveButton } from './shortc
 import './espaces.css';
 import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
+import { DueFlows } from '../features/flows/DueFlows';
 import { ReminderCenter } from '../features/reminders/ReminderCenter';
 import { startBoardCardsReminder } from './board-reminder';
 import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
@@ -441,6 +442,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         </nav>
         {/* DSA-16 : posé à droite de la barre du haut, donc juste après elle dans l'ordre du clavier (avant le menu de gauche). */}
         <ReminderCenter />
+        <DueFlows />
         <nav
           className="sidebar"
           id="workspace-menu"

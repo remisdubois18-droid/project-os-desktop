@@ -62,7 +62,7 @@ const MODULE_DIR: Record<string, string> = {
   core: 'src/backend/modules/core', meetings: 'src/backend/modules/meetings', documents: 'src/backend/modules/documents', finance: 'src/backend/modules/finance',
   imports: 'src/backend/modules/imports', connectors: 'src/backend/modules/connectors', providers: 'src/backend/modules/providers', recordings: 'src/backend/modules/recordings',
   communications: 'src/backend/modules/communications', checklist: 'src/backend/modules/checklists', board: 'src/backend/modules/boards', label: 'src/backend/modules/labels',
-  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules',
+  comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules', flow: 'src/backend/modules/flows',
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],

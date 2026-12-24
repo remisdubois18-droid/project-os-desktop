@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FlowSpec } from '../../src/core/contracts/api/flows';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
 import { FLOW_CAP } from '../../src/core/domain/flows';
+import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -151,5 +152,38 @@ describe('D-603 — automatismes d’un projet', () => {
     await expect(app.call('flow.save', { projectId: p.id, id: f.id, rev: 1, name: 'x', spec: f.spec! })).rejects.toMatchObject({ code: 'CONFLICT' });
     await app.call('flow.remove', { projectId: p.id, id: f.id, rev: 2 });
     expect(await etat()).toMatchObject({ flows: [], runs: [{ flowName: 'Confier', status: 'done' }] });
+  });
+
+  it('ce qu’un import apporte ne réveille rien', async () => {
+    const { app, p, regle, etat } = await monde();
+    await regle({ when: { kind: 'created' }, then: [{ kind: 'comment', text: 'Bienvenue' }] });
+    const s = app.requireSession();
+    const appel = s.callInfo();
+    s.callInfo = () => ({ ...appel, method: 'imports.execute' });
+    s.items.create({ projectId: p.id, typeKey: 'action', title: 'Reprise', fields: {} });
+    expect((await etat()).runs).toEqual([]);
+    s.callInfo = () => ({ ...appel, method: 'items.create' });
+    s.items.create({ projectId: p.id, typeKey: 'action', title: 'Saisie', fields: {} });
+    expect((await etat()).runs.map((r) => r.itemTitle)).toEqual(['Saisie']);
+  });
+
+  it('projet clôturé : rien ne se règle, aucune échéance n’agit', async () => {
+    const { app, p, regle, action, etat } = await monde();
+    await regle({ when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: '{titre}' }] });
+    await action('Demain', { echeance: addDays(today, 1) });
+    const projet = (await app.call('projects.list', {})).find((x) => x.id === p.id)!;
+    await app.call('projects.close', { id: p.id, rev: projet.rev, kind: 'approved', comment: 'Terminé (essai).' });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 0, failed: 0 });
+    const f = (await etat()).flows[0]!;
+    await expect(app.call('flow.setEnabled', { projectId: p.id, id: f.id, rev: f.rev, enabled: false })).rejects.toThrow();
+  });
+
+  it('le fichier d’un projet emporte ses automatismes et leurs échéances déjà traitées', async () => {
+    const { app, p, regle, action } = await monde();
+    await regle({ when: { kind: 'due', days: -3 }, then: [{ kind: 'remind', text: '{titre}' }] });
+    await action('Demain', { echeance: addDays(today, 1) });
+    expect(await app.call('flow.runDue', {})).toEqual({ done: 1, failed: 0 });
+    const { tables } = collectProject(app.requireSession().db, app.modules, p.id);
+    for (const name of ['flows', 'flow_runs', 'flow_due']) expect(tables.find((t) => t.name === name)?.rows, name).toHaveLength(1);
   });
 });
