@@ -21,25 +21,41 @@ const SECRETS: Readonly<Record<string, (id: string) => string[]>> = {
   connector_mail_accounts: (id) => [`connectors/mail-${id}`, `connectors/mail-${id}-app`],
 };
 
-/** L'historique des synchronisations garde le titre et les valeurs de chaque ligne : celles d'un élément effacé partent. */
-function forgetSyncRows(db: WorkspaceSession['db'], itemIds: readonly string[]): void {
+type Kept = { itemId?: string | null };
+
+/**
+ * L'historique garde le titre et les valeurs de chaque ligne : celles d'un élément effacé partent. Une ligne qui ne dit pas quel élément
+ * elle concerne (création échouée, ligne ignorée puis reprise) peut être la sienne : elle part aussi, dans les connexions qui l'ont suivi.
+ * Appelé avant que les liens soient vidés.
+ */
+function forgetHistory(db: WorkspaceSession['db'], itemIds: readonly string[]): void {
   const erased = new Set(itemIds);
-  for (const { id } of db.all<{ id: string }>('SELECT id FROM connector_syncs')) {
-    const details = parseJson<{ rows?: { itemId?: string | null }[] }>(db.get<{ details: string | null }>('SELECT details FROM connector_syncs WHERE id = ?', id)?.details ?? null, {});
-    const kept = details.rows?.filter((r) => !r.itemId || !erased.has(r.itemId));
+  const isErased = (r: Kept) => !!r.itemId && erased.has(r.itemId);
+  const concerned = new Set(itemIds.flatMap((id) => db.all<{ c: string }>('SELECT DISTINCT connection_id AS c FROM connector_links WHERE item_id = ?', id).map((x) => x.c)));
+  const syncs = db.all<{ id: string; connection_id: string }>('SELECT id, connection_id FROM connector_syncs');
+  const read = (id: string) => parseJson<{ rows?: Kept[] }>(db.get<{ details: string | null }>('SELECT details FROM connector_syncs WHERE id = ?', id)?.details ?? null, {});
+  for (const { id, connection_id } of syncs) if (!concerned.has(connection_id) && read(id).rows?.some(isErased)) concerned.add(connection_id);
+  for (const { id } of syncs.filter((x) => concerned.has(x.connection_id))) {
+    const details = read(id);
+    const kept = details.rows?.filter((r) => r.itemId && !isErased(r));
     if (kept && kept.length < details.rows!.length) db.run('UPDATE connector_syncs SET details = ? WHERE id = ?', JSON.stringify({ ...details, rows: kept }), id);
+  }
+  for (const { id, lines } of db.all<{ id: string; lines: string }>('SELECT id, lines FROM connector_agenda_runs')) {
+    const all = parseJson<Kept[]>(lines, []);
+    const kept = all.filter((l) => !isErased(l));
+    if (kept.length < all.length) db.run('UPDATE connector_agenda_runs SET lines = ? WHERE id = ?', JSON.stringify(kept), id);
   }
 }
 
 export function purgeConnectorItems(s: WorkspaceSession, itemIds: readonly string[]): PurgeOwned {
   const { db } = s;
+  forgetHistory(db, itemIds);
   for (const id of itemIds) {
     // Événement écrit par Project OS : gardé pour pouvoir le retirer. Né dans l'agenda, il redevient un événement ordinaire.
     db.run("UPDATE connector_agenda_links SET item_id = NULL, base = NULL WHERE item_id = ? AND origin = 'project' AND event_id IS NOT NULL", id);
     // Enregistrement né dans l'outil : sa clé ne cite pas l'élément. Un fichier d'échange ou un agenda exporté, si : rien à garder.
     db.run("UPDATE connector_links SET item_id = NULL, base = '{}' WHERE item_id = ? AND instr(entry_key, item_id) = 0", id);
   }
-  forgetSyncRows(db, itemIds);
   return owned(
     deleteRowsWhere(db, 'connector_links', 'item_id', itemIds),
     deleteRowsWhere(db, 'connector_writeback_sends', 'item_id', itemIds),

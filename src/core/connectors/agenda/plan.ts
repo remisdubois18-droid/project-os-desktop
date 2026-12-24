@@ -231,7 +231,8 @@ function compare(o: AgendaObject, e: AgendaEvent, base: AgendaBase | null, p: Ag
   } else if (hasHours(o.when)) {
     // Reprendre le seul jour garderait des heures qui n'existent nulle part : l'écart est montré, rien n'est écrit.
     const day = formatDateFr(firstDay(e));
-    notes.push(readOnly ?? 'L’événement passe minuit ou n’a pas de durée : Project OS ne peut pas reprendre ces heures, et ne le modifie pas.');
+    const why = readOnly ?? 'L’événement passe minuit ou n’a pas de durée : Project OS ne peut pas reprendre ces heures, et ne le modifie pas.';
+    if (!notes.includes(why)) notes.push(why);
     changes.push({ field: 'when', label: AGENDA_FIELD_LABELS.when, base: base ? whenLabel(base.when, p.stationZone) : null, project: whenLabel(o.when, p.stationZone), agenda: `${day}, heures différentes`, direction: 'none', options: [] });
   } else {
     // Heures qu'une réunion ne peut pas porter : seul le premier jour se compare, et l'événement n'est pas réécrit.

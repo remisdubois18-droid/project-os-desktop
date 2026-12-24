@@ -120,5 +120,6 @@ export function runLine(c: AgendaRunCounts): string {
     ...(c.changed ? [plural(c.changed, 'événement changé entre-temps', 'événements changés entre-temps')] : []),
     ...(c.unknown ? [plural(c.unknown, 'réponse manquante', 'réponses manquantes')] : []),
     ...(c.failed ? [plural(c.failed, 'échec', 'échecs')] : []),
+    ...(c.left ? [`arrêté avant ${plural(c.left, 'autre changement', 'autres changements')}`] : []),
   ].join(', ');
 }

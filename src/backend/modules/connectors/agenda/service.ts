@@ -9,7 +9,7 @@
  *   suivante retrouve ;
  * - toute écriture dans le projet passe par les services du noyau et l'API des réunions ; rien n'est jamais supprimé ici.
  */
-import type { AgendaAnalysis, AgendaConnection, AgendaOutcome, AgendaRun, AgendaRunCounts, AgendaRunLine, AgendaServer } from '../../../../core/contracts/api/connectors-agenda';
+import type { AgendaAnalysis, AgendaConnection, AgendaOutcome, AgendaRun, AgendaProgress, AgendaRunCounts, AgendaRunLine, AgendaServer } from '../../../../core/contracts/api/connectors-agenda';
 import { AGENDA_MAX_DAYS } from '../../../../core/contracts/api/connectors-agenda';
 import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project } from '../../../../core/contracts/entities';
@@ -169,7 +169,7 @@ function orphans(project: Project, links: readonly AgendaLink[], known: { object
 
 export class AgendaService {
   /** Applications en cours : une à la fois par liaison. */
-  private readonly running = new Set<string>();
+  private readonly running = new Map<string, AgendaProgress>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -554,9 +554,12 @@ export class AgendaService {
 
   async apply(p: { id: string; fingerprint: string; choices: AgendaChoices }): Promise<AgendaRun> {
     if (this.running.has(p.id)) throw new PosError('CONFLICT', 'Cet agenda est déjà en cours de mise à jour : attendez la fin.');
-    this.running.add(p.id);
+    const going: AgendaProgress = { done: 0, total: 0, stopping: false };
+    this.running.set(p.id, going);
     try {
       const a = await this.prepare(p.id);
+      // Avant le refus d'un projet prêté : « Modifier quand même » rejouerait l'envoi que la personne vient d'arrêter.
+      if (going.stopping) throw new PosError('CONFLICT', 'Mise à jour arrêtée avant le premier changement : rien n’a été modifié.');
       if (a.refusal) throw a.refusal;
       if (a.analysis.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le projet ou l’agenda a changé depuis la comparaison : cliquez sur « Comparer ». Rien n’a été modifié.');
       const wrong = choicesProblem(a.plan.rows, p.choices);
@@ -568,19 +571,36 @@ export class AgendaService {
       });
       if (!todo.length) throw new PosError('VALIDATION', 'Rien n’est choisi : aucun changement à faire.');
       const lines: AgendaRunLine[] = [];
+      going.total = todo.length;
       let silent = 0;
       for (const row of todo) {
+        // Arrêt demandé : jamais au milieu d'un événement, dont l'issue ne serait pas connue.
+        if (going.stopping) break;
         const decision = decisionOf(row, p.choices) as Exclude<AgendaDecision, 'skip'>;
         const result = silent >= MAX_SILENT ? { outcome: 'failed' as const, message: 'Non tenté : l’agenda ne répond plus.' } : await this.unit(a, row, decision, p.choices);
         silent = result.outcome === 'unknown' ? silent + 1 : silent >= MAX_SILENT ? silent : 0;
         lines.push({ itemId: row.itemId, ref: row.ref, title: row.title, what: WHAT[decision], date: row.when, ...result });
+        going.done += 1;
         // Espace fermé pendant l'échange : rien ne s'écrit plus ; l'analyse suivante retrouve ce qui a abouti.
         if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', CLOSED);
       }
-      return this.trace(a.row, lines);
+      return this.trace(a.row, lines, todo.length - lines.length);
     } finally {
       this.running.delete(p.id);
     }
+  }
+
+  progress(id: string): AgendaProgress | null {
+    this.row(id);
+    const p = this.running.get(id);
+    return p ? { ...p } : null;
+  }
+
+  stop(id: string): { stopping: boolean } {
+    this.row(id);
+    const p = this.running.get(id);
+    if (p) p.stopping = true;
+    return { stopping: !!p };
   }
 
   private async unit(a: Prepared, row: AgendaRow, decision: Exclude<AgendaDecision, 'skip'>, choices: AgendaChoices): Promise<UnitResult> {
@@ -738,8 +758,8 @@ export class AgendaService {
 
   /* ------------------------------------------------------------------------------------------ Traces */
 
-  private trace(r: ConnectionRow, lines: AgendaRunLine[]): AgendaRun {
-    const counts = { ...NO_COUNTS };
+  private trace(r: ConnectionRow, lines: AgendaRunLine[], left: number): AgendaRun {
+    const counts: AgendaRunCounts = { ...NO_COUNTS, ...(left ? { left } : {}) };
     for (const l of lines) counts[l.outcome] += 1;
     const run: AgendaRun = { id: newId(), at: this.s.now(), by: this.s.actor.name, counts, lines };
     const parts = [
@@ -747,6 +767,7 @@ export class AgendaService {
       ...(counts.changed ? [plural(counts.changed, 'événement changé entre-temps', 'événements changés entre-temps')] : []),
       ...(counts.unknown ? [plural(counts.unknown, 'issue inconnue', 'issues inconnues')] : []),
       ...(counts.failed ? [plural(counts.failed, 'échec', 'échecs')] : []),
+      ...(left ? [`arrêté avant ${plural(left, 'autre changement', 'autres changements')}`] : []),
     ];
     this.s.tx(() => {
       this.s.db.run(
