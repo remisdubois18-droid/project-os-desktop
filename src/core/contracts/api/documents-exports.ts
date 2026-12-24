@@ -85,6 +85,8 @@ export const documentsExportsParams = {
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,
   }),
+  /** Fiche d'une version de méthode (UC-07, D-598), en PDF (A4 portrait) ou en `.xlsx` : le serveur relit la version. */
+  'documents.exportMethod': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
   /**
    * Une page du portefeuille en PDF ou en Excel (D-575). `sheet` dit laquelle et porte les choix de l'écran ; les valeurs sont relues
    * par le noyau, un identifiant inconnu est ignoré.
@@ -110,5 +112,6 @@ export interface DocumentsExportsResults {
    */
   'documents.exportDashboard': ScreenExportResult & { omitted: { label: string; reason: string }[] };
   'documents.exportPortfolio': ScreenExportResult & { projects: number };
+  'documents.exportMethod': ScreenExportResult;
   'documents.exportSheet': ScreenExportResult & { count: number };
 }

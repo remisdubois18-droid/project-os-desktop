@@ -368,6 +368,7 @@ function PreviewPanel({ version, associated, minutes = false }: { version: Templ
               {MOTS.valeursAbsentes(p.report.missing.length)} dans le document : {p.report.missing.map((m) => m.label).join(', ')}.
             </div>
           )}
+          {MOTS.partiesCachees(p.report.parts ?? []) && <p className="small" data-hidden-parts>{MOTS.partiesCachees(p.report.parts ?? [])}</p>}
           <div className="documents-preview" aria-label="Texte du document rendu">
             {p.paragraphs.map((t, i) => (
               <p key={i}>{t || ' '}</p>

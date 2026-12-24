@@ -78,6 +78,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.exportNative',
   'documents.exportOfficeFile',
   'documents.exportOriginal',
+  'documents.exportMethod',
   'documents.exportPdf',
   'documents.exportPlanningPdf',
   'documents.exportPortfolio',
