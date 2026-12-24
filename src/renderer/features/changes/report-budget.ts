@@ -38,6 +38,7 @@ import {
   envelopeRaiseOf,
   envelopeReleaseOf,
   plannedChangeOf,
+  plannedShown,
   savingAmount,
   savingLineCandidates,
   type BudgetDecision,
@@ -399,8 +400,11 @@ export const REALLOCATE_NEEDS_TWO = 'Réaffecter n’est pas offert : il faut au
 export const CHOOSE_SOURCE = 'Choisissez la ligne qui porte l’économie.';
 export const CHOOSE_TARGET = 'Choisissez la ligne qui reçoit l’économie.';
 export const SAME_LINE = 'La ligne qui reçoit l’économie doit différer de celle qui la porte.';
-export const SOURCE_SHORT = (ref: string) => `Le prévu de ${ref} est inférieur à l’économie : il deviendrait négatif.`;
-export const LOWER_PLANNED_SHORT = (ref: string, planned: number, currency: string) => `Le prévu de ${ref} (${money(planned, currency)}) est inférieur à l’économie : il ne peut pas baisser.`;
+/** Une ligne qui a reçu un virement ne rend que son montant saisi, dit « au départ » comme dans l'onglet Budget. */
+const plannedOfLine = (l: Pick<SavingLine, 'ref' | 'transferred'>) => `Le prévu ${(l.transferred ?? 0) > 0 ? 'au départ ' : ''}de ${l.ref}`;
+export const SOURCE_SHORT = (l: Pick<SavingLine, 'ref' | 'transferred'>) => `${plannedOfLine(l)} est inférieur à l’économie : il deviendrait négatif.`;
+export const LOWER_PLANNED_SHORT = (l: Pick<SavingLine, 'ref' | 'transferred' | 'available'>, currency: string) =>
+  `${plannedOfLine(l)} (${money(l.available, currency)}) est inférieur à l’économie : il ne peut pas baisser.`;
 export const LINE_STALE = (ref: string) => `La ligne ${ref} a changé depuis l’aperçu : rouvrez l’aperçu.`;
 
 /** Ce que disent les traces d'un effet déjà posé : « économie libérée : B-1 » ; « économie réaffectée : de B-1 vers B-2 ». `null` sans trace. */
@@ -425,7 +429,7 @@ export interface SavingPreviewData {
   /** `rev` du projet lu à l'ouverture de l'aperçu (la baisse de l'enveloppe le présente). */
   projectRev: number;
   /**
-   * Signal de répartition que l'onglet Budget montrera si le prévu de la ligne passe à `after` (« Répartition supérieure au prévu de … »),
+   * Signal de répartition que l'onglet Budget montrera si le prévu saisi de la ligne passe à `after` (« Répartition supérieure au prévu de … »),
    * même règle que le budget (`lineYearsOutlook`, `plannedSplitSignal`) ; `null` sinon. La répartition par année n'est jamais changée ici.
    */
   splitSignalOf: (lineId: string, after: number) => string | null;
@@ -441,21 +445,23 @@ export function savingPreviewOf(def: MethodDefinition, row: ChangeRow, items: re
   if (amount === null || s.types.length === 0) return null;
   const configs = resolveFinanceConfig(def).config?.budget?.types ?? [];
   const byId = new Map(items.map((i) => [i.id, i]));
+  const net = transferredOf(def, items);
   const splitSignalOf = (lineId: string, after: number): string | null => {
     const item = byId.get(lineId);
     const cfg = configs.find((c) => c.typeKey === item?.typeKey);
     if (!item || !cfg?.plannedField || !cfg.plannedSplitField) return null;
     const type = def.objectTypes.find((t) => t.key === item.typeKey);
     const fields = { ...item.fields, [cfg.plannedField]: after };
-    const y = lineYearsOutlook({ type, cfg, fields, planned: after, committed: null, actual: null });
+    const planned = plannedShown(after, { transferred: net.get(lineId) });
+    const y = lineYearsOutlook({ type, cfg, fields, planned, committed: null, actual: null });
     if (y.plannedSplitIssue !== 'over_planned') return null;
-    return plannedSplitSignal({ planned: after, plannedByYear: y.plannedByYear, plannedSplitIssue: y.plannedSplitIssue }, (n) => money(n, s.currency));
+    return plannedSplitSignal({ planned, plannedByYear: y.plannedByYear, plannedSplitIssue: y.plannedSplitIssue }, (n) => money(n, s.currency));
   };
   return {
     change: { id: row.id, ref: row.ref, title: row.title },
     amount,
     currency: s.currency,
-    lines: savingLineCandidates(def, s, items, amount, transferredOf(def, items)),
+    lines: savingLineCandidates(def, s, items, amount, net),
     envelope: envelopeReleaseOf(s.envelopeField, project.value, amount),
     projectRev: project.rev,
     splitSignalOf,
@@ -494,10 +500,10 @@ export const savingSourcesOf = (p: SavingPreviewData, choice: SavingChoice): Sav
 export function lowerPlannedWhy(p: SavingPreviewData, sourceId: string): string | null {
   const src = p.lines.find((l) => l.id === sourceId);
   if (!src) return CHOOSE_SOURCE;
-  return src.canGive && plannedChangeOf(src, -p.amount).ok ? null : LOWER_PLANNED_SHORT(src.ref, src.available, p.currency);
+  return src.canGive && plannedChangeOf(src, -p.amount).ok ? null : LOWER_PLANNED_SHORT(src, p.currency);
 }
 
-/** Prévu d'une ligne écrit par l'effet : avant, après, `rev` lu à l'aperçu, signal de répartition annoncé. */
+/** Prévu saisi d'une ligne écrit par l'effet : avant, après, `rev` lu à l'aperçu, virements (à ajouter pour montrer), signal de répartition annoncé. */
 export interface SavingLineWrite {
   id: string;
   ref: string;
@@ -506,6 +512,7 @@ export interface SavingLineWrite {
   rev: number;
   before: number;
   after: number;
+  transferred?: number;
   splitSignal: string | null;
 }
 
@@ -517,7 +524,7 @@ export type SavingWrite =
       projectRev: number;
       envelope: EnvelopeWrite;
       /** Ligne choisie : ancre de la trace (son prévu n'est changé que si `line` est donné). */
-      anchor: { id: string; ref: string; title: string; planned: number };
+      anchor: { id: string; ref: string; title: string; planned: number; transferred?: number };
       /** Prévu de la ligne baissé aussi (case cochée), sinon `null`. */
       line: SavingLineWrite | null;
     }
@@ -531,6 +538,7 @@ const lineWrite = (p: SavingPreviewData, l: SavingLine, c: { before: number; aft
   rev: l.rev,
   before: c.before,
   after: c.after,
+  ...(l.transferred === undefined ? {} : { transferred: l.transferred }),
   splitSignal: c.after < c.before ? p.splitSignalOf(l.id, c.after) : null,
 });
 
@@ -555,7 +563,7 @@ export function savingWriteOf(
   if (!src) return { ok: false, why: CHOOSE_SOURCE };
   const from = plannedChangeOf(src, -p.amount);
   const lowers = choice === 'reallocate' || lowerPlanned;
-  if (lowers && (!src.canGive || !from.ok)) return { ok: false, why: SOURCE_SHORT(src.ref) };
+  if (lowers && (!src.canGive || !from.ok)) return { ok: false, why: SOURCE_SHORT(src) };
   if (choice === 'release') {
     const e = p.envelope;
     if (e.kind !== 'release') return { ok: false, why: RELEASE_NO_FIELD };
@@ -568,7 +576,7 @@ export function savingWriteOf(
         changeId: p.change.id,
         projectRev: p.projectRev,
         envelope: { field: e.field, before: e.before, after: e.after },
-        anchor: { id: src.id, ref: src.ref, title: src.title, planned: src.planned },
+        anchor: { id: src.id, ref: src.ref, title: src.title, planned: src.planned, ...(src.transferred === undefined ? {} : { transferred: src.transferred }) },
         line,
       },
     };
@@ -577,12 +585,12 @@ export function savingWriteOf(
   if (!dst) return { ok: false, why: CHOOSE_TARGET };
   if (dst.id === src.id) return { ok: false, why: SAME_LINE };
   const to = plannedChangeOf(dst, p.amount);
-  if (!from.ok) return { ok: false, why: SOURCE_SHORT(src.ref) };
-  if (!to.ok) return { ok: false, why: SOURCE_SHORT(dst.ref) };
+  if (!from.ok) return { ok: false, why: SOURCE_SHORT(src) };
+  if (!to.ok) return { ok: false, why: SOURCE_SHORT(dst) };
   return { ok: true, write: { kind: 'reallocate', projectId, changeId: p.change.id, from: lineWrite(p, src, from), to: lineWrite(p, dst, to) } };
 }
 
-const lineChangeText = (l: SavingLineWrite, currency: string) => `${l.ref} ${l.title} : prévu ${money(l.before, currency)} → ${money(l.after, currency)}`;
+const lineChangeText = (l: SavingLineWrite, currency: string) => `${l.ref} ${l.title} : prévu ${money(plannedShown(l.before, l), currency)} → ${money(plannedShown(l.after, l), currency)}`;
 const splitText = (l: SavingLineWrite) => (l.splitSignal ? [`Signal attendu sur ${l.ref} : « ${l.splitSignal} » (la répartition par année n’est pas changée).`] : []);
 
 /**
@@ -592,7 +600,7 @@ const splitText = (l: SavingLineWrite) => (l.splitSignal ? [`Signal attendu sur 
 export function savingPreviewSentences(w: SavingWrite, currency: string): string[] {
   if (w.kind === 'release') {
     const env = envelopeChangeText(w.envelope.before, w.envelope.after, currency);
-    if (!w.line) return [env, `${w.anchor.ref} ${w.anchor.title} : prévu inchangé (${money(w.anchor.planned, currency)}) ; la ligne porte la trace de l’effet.`];
+    if (!w.line) return [env, `${w.anchor.ref} ${w.anchor.title} : prévu inchangé (${money(plannedShown(w.anchor.planned, w.anchor), currency)}) ; la ligne porte la trace de l’effet.`];
     return [env, lineChangeText(w.line, currency), ...splitText(w.line)];
   }
   return [lineChangeText(w.from, currency), lineChangeText(w.to, currency), 'Enveloppe et prévu total inchangés.', ...splitText(w.from)];
@@ -603,7 +611,7 @@ export interface SavingUndo {
   kind: 'release' | 'reallocate';
   projectId: string;
   envelope: EnvelopeWrite | null;
-  lines: { id: string; ref: string; field: string; before: number; after: number; rev: number }[];
+  lines: { id: string; ref: string; field: string; before: number; after: number; rev: number; transferred?: number }[];
   linkIds: string[];
 }
 
@@ -645,7 +653,7 @@ export async function applySavingEffect(call: BudgetCall, w: SavingWrite): Promi
   });
   const writeLine = async (l: SavingLineWrite) => {
     const item = (await call('items.update', { id: l.id, rev: l.rev, fields: { [l.field]: l.after } })) as Item;
-    undo.lines.push({ id: l.id, ref: l.ref, field: l.field, before: l.before, after: l.after, rev: item.rev });
+    undo.lines.push({ id: l.id, ref: l.ref, field: l.field, before: l.before, after: l.after, rev: item.rev, ...(l.transferred === undefined ? {} : { transferred: l.transferred }) });
     written.push({ ref: l.ref, after: l.after });
   };
   /** Trace de l'écriture qui précède ; la raison d'un refus, sinon `null`. */
@@ -696,8 +704,9 @@ export async function applySavingEffect(call: BudgetCall, w: SavingWrite): Promi
 export function savingDoneSentence(o: SavingOutcome, w: SavingWrite, currency: string): string {
   if (o.why !== null) return o.stale ? o.why : `Rien n’a été écrit (${o.why}).`;
   const env = (after: number) => `enveloppe baissée à ${money(after, currency)}`;
-  const lowered = (l: SavingLineWrite) => `prévu de ${l.ref} baissé à ${money(l.after, currency)}`;
-  const raised = (l: SavingLineWrite) => `prévu de ${l.ref} porté à ${money(l.after, currency)}`;
+  const now = (l: SavingLineWrite) => money(plannedShown(l.after, l), currency);
+  const lowered = (l: SavingLineWrite) => `prévu de ${l.ref} baissé à ${now(l)}`;
+  const raised = (l: SavingLineWrite) => `prévu de ${l.ref} porté à ${now(l)}`;
   const traced = o.traceWhy === null;
   const tail = traced ? 'La trace dit ce qui a été écrit ; « Annuler » le remet.' : `La trace n’a pas été posée (${o.traceWhy}) : rien d’autre n’est écrit ; « Annuler » remet ce qui a été écrit.`;
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -709,8 +718,8 @@ export function savingDoneSentence(o: SavingOutcome, w: SavingWrite, currency: s
     return traced ? body : `${body} Trace de l’effet non posée (${o.traceWhy}).`;
   }
   const toDone = o.linesWritten.length === 2;
-  if (o.partialWhy) return `${cap(lowered(w.from))}, mais celui de ${w.to.ref} n’a pas été porté à ${money(w.to.after, currency)} (${o.partialWhy}). ${tail}`;
-  if (!traced && !toDone) return `${cap(lowered(w.from))}, mais celui de ${w.to.ref} n’a pas été porté à ${money(w.to.after, currency)}. ${tail}`;
+  if (o.partialWhy) return `${cap(lowered(w.from))}, mais celui de ${w.to.ref} n’a pas été porté à ${now(w.to)} (${o.partialWhy}). ${tail}`;
+  if (!traced && !toDone) return `${cap(lowered(w.from))}, mais celui de ${w.to.ref} n’a pas été porté à ${now(w.to)}. ${tail}`;
   const body = `Économie réaffectée : ${lowered(w.from)} ; ${raised(w.to)}.`;
   return traced ? body : `${body} Trace de l’effet non posée (${o.traceWhy}).`;
 }
@@ -760,7 +769,7 @@ export async function undoSavingEffect(call: BudgetCall, undo: SavingUndo): Prom
     for (const [i, l] of order.entries()) {
       try {
         await call('items.update', { id: l.id, rev: l.rev, fields: { [l.field]: l.before } });
-        out.linesRestored.push({ ref: l.ref, value: l.before });
+        out.linesRestored.push({ ref: l.ref, value: plannedShown(l.before, l) });
       } catch (e) {
         if (isStale(e)) out.linesChanged = [l.ref];
         else out.linesWhy = why(e);

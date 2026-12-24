@@ -164,11 +164,16 @@ export interface SavingLine {
   plannedField: string;
   planned: number;
   rev: number;
+  /** D-571 : solde des virements validés de la ligne (absent : aucun). `planned` reste le montant saisi, le seul qui s'écrit. */
+  transferred?: number;
   /** D-571 : ce qui peut être retiré, virements validés compris : jamais plus que le prévu saisi, ni que le prévu actuel. */
   available: number;
   /** Peut porter l'économie : `available` ≥ montant (la baisse ne rend jamais le prévu négatif). */
   canGive: boolean;
 }
+
+/** Prévu à montrer pour un montant saisi : celui de l'onglet Budget, virements validés compris. */
+export const plannedShown = (entered: number, l: { transferred?: number | undefined }): number => roundCents(entered + (l.transferred ?? 0));
 
 /**
  * Lignes qui peuvent porter ou recevoir une économie, dans l'ordre reçu : lignes des types budgétaires qui suivent le prévu (`setup.types`,
@@ -192,8 +197,9 @@ export function savingLineCandidates(
     const planned = i.fields[t.plannedField];
     if (typeof planned !== 'number' || !Number.isFinite(planned)) continue;
     if (stateCategory(def, i.typeKey, i.state) === 'cancelled') continue;
-    const available = roundCents(Math.min(planned, planned + (transferred.get(i.id) ?? 0)));
-    out.push({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, plannedField: t.plannedField, planned, rev: i.rev, available, canGive: available >= amount });
+    const moved = transferred.get(i.id);
+    const available = roundCents(Math.min(planned, plannedShown(planned, { transferred: moved })));
+    out.push({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, plannedField: t.plannedField, planned, rev: i.rev, ...(moved === undefined ? {} : { transferred: moved }), available, canGive: available >= amount });
   }
   return out;
 }

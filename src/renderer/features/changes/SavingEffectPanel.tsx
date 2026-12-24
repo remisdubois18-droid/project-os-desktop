@@ -6,6 +6,7 @@
  * de son cas prudent. L'aperçu dit chaque montant avant toute écriture ; seul « Confirmer l’effet » écrit (par la section). Rien n'est lu ici :
  * l'aperçu reçu a été préparé à l'ouverture (`savingPreviewOf`, éléments et fiche du projet déjà chargés).
  */
+import { plannedShown } from '../../../core/changes/report-budget';
 import { Button } from '../../components/ui';
 import { lowerPlannedWhy, money, savingChoicesOf, savingPreviewSentences, savingSourcesOf, savingWriteOf, type SavingChoice, type SavingPreviewData } from './report-budget';
 
@@ -49,7 +50,7 @@ export function SavingEffectPanel({
   const offers = savingChoicesOf(preview);
   const blockedOf: Record<SavingChoice, string | null> = { later: null, release: offers.release, reallocate: offers.reallocate };
   const result = savingWriteOf('', preview, choice, sourceId, targetId, lowerPlanned);
-  const line = (l: SavingPreviewData['lines'][number]) => `${l.ref} ${l.title} (prévu ${money(l.planned, preview.currency)})`;
+  const line = (l: SavingPreviewData['lines'][number]) => `${l.ref} ${l.title} (prévu ${money(plannedShown(l.planned, l), preview.currency)})`;
   const sources = savingSourcesOf(preview, choice);
   const targets = preview.lines.filter((l) => l.id !== sourceId);
   const source = preview.lines.find((l) => l.id === sourceId);

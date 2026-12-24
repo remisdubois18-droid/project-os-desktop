@@ -19,7 +19,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatMoney } from '../../src/core/finance/format';
 // Base figée sans budget : la 1.10.0 en porte un, que l'exemple recommandé ne remplace pas (D-393).
-import { phasesMethod_1_9_0 as phasesMethod } from '../../src/core/methods/builtin';
+import { phasesMethod_1_9_0 as phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
 
 let reported: unknown = [];
 let savingLinks: unknown = [];
@@ -280,6 +280,63 @@ describe('panneau « Effet de l’économie »', () => {
     const html = panel(preview(), 'reallocate', 'b1', 'b2');
     expect(previewList(html)).toEqual([`B1 T b1 : prévu ${eur(2000)} → ${eur(1500)}`, `B2 T b2 : prévu ${eur(1000)} → ${eur(1500)}`, 'Enveloppe et prévu total inchangés.']);
     expect(box(html)).toBe('');
+  });
+});
+
+/* Relecture d'ensemble, registres-9 : le panneau montrait le prévu au départ (8 000 €), l'onglet Budget le prévu virements compris (12 000 €). */
+describe('panneau « Effet de l’économie » : ligne qui a un virement validé', () => {
+  const row = computeChangeImpacts(DEF, CONFIG, [item('c3', 'changement', 'approuvee', { impact_cout: -1500 })]).rows[0]!;
+  const ITEMS = [
+    item('b1', 'ligne_budgetaire', 'demande', { montant_prevu: 30000 }),
+    item('b2', 'ligne_budgetaire', 'demande', { montant_prevu: 8000, repartition_prevue: '2026 : 12000' }),
+    item('b4', 'ligne_budgetaire', 'demande', { montant_prevu: 5000 }),
+    item('v1', 'virement', 'valide', { ligne_origine: 'b4', ligne_arrivee: 'b2', montant: 4000 }),
+  ];
+  // Méthode livrée (virements), avec en plus une répartition du prévu par année.
+  const def: MethodDefinition = structuredClone(simpleMethod);
+  const cfg = (def.modules!.finance as { budget: { types: { typeKey: string; plannedSplitField?: string }[] } }).budget.types.find((t) => t.typeKey === 'ligne_budgetaire')!;
+  cfg.plannedSplitField = 'repartition_prevue';
+  def.objectTypes.find((t) => t.key === 'ligne_budgetaire')!.fields.push({ key: 'repartition_prevue', label: 'Répartition prévue', type: 'text' } as never);
+  const preview = (r = row) => B.savingPreviewOf(def, r, ITEMS, { value: 60000, rev: 4 })!;
+  const write = (choice: 'release' | 'reallocate', source: string, target = '', lower = false, p = preview()) => {
+    const w = B.savingWriteOf('p1', p, choice, source, target, lower);
+    if (!w.ok) throw new Error(w.why);
+    return w.write;
+  };
+
+  it('la liste et l’aperçu montrent les montants de l’onglet Budget ; l’écriture garde le montant saisi', () => {
+    const html = renderToStaticMarkup(
+      createElement(P.SavingEffectPanel, { preview: preview(), choice: 'reallocate', sourceId: 'b1', targetId: 'b2', lowerPlanned: false, busy: false, onChoice: () => undefined, onSource: () => undefined, onTarget: () => undefined, onLowerPlanned: () => undefined, onConfirm: () => undefined, onClose: () => undefined }),
+    );
+    expect(html).toContain(`B2 T b2 (prévu ${eur(12000)})`);
+    expect(html).toContain(`B4 T b4 (prévu ${eur(1000)})`);
+    const w = write('reallocate', 'b1', 'b2');
+    expect(B.savingPreviewSentences(w, '€')[1]).toBe(`B2 T b2 : prévu ${eur(12000)} → ${eur(13500)}`);
+    expect(w).toMatchObject({ to: { before: 8000, after: 9500 } });
+    expect(B.savingPreviewSentences(write('release', 'b2'), '€')[1]).toBe(`B2 T b2 : prévu inchangé (${eur(12000)}) ; la ligne porte la trace de l’effet.`);
+  });
+
+  it('le message après « Confirmer » et après « Annuler » dit les mêmes montants ; le signal de répartition est celui du Budget', async () => {
+    const w = write('release', 'b2', '', true);
+    // 12 000 € répartis pour un prévu de 10 500 € : 1 500 € de trop, et non 5 500 €.
+    expect(B.savingPreviewSentences(w, '€')[2]).toContain(`Répartition supérieure au prévu de ${eur(1500)}`);
+    const sent: unknown[] = [];
+    const fake = async (_m: string, params: unknown) => {
+      sent.push(params);
+      return { id: 'x', rev: 9 };
+    };
+    const out = await B.applySavingEffect(fake as never, w);
+    expect(sent).toContainEqual({ id: 'b2', rev: 1, fields: { montant_prevu: 6500 } });
+    expect(B.savingDoneSentence(out, w, '€')).toContain(`prévu de B2 baissé à ${eur(10500)}`);
+    const undone = await B.undoSavingEffect((async () => ({ fields: {}, rev: 9 })) as never, out.undo!);
+    expect(B.savingUndoSentence(undone, '€')).toContain(`prévu de B2 remis à ${eur(12000)}`);
+  });
+
+  it('une économie plus grande que le montant saisi : la phrase parle du prévu « au départ », jamais d’un prévu que Budget ne montre pas', () => {
+    const p = preview({ ...row, cost: { ...row.cost, value: -9000 } as typeof row.cost });
+    expect(B.lowerPlannedWhy(p, 'b2')).toBe(`Le prévu au départ de B2 (${eur(8000)}) est inférieur à l’économie : il ne peut pas baisser.`);
+    expect(B.savingWriteOf('p1', p, 'release', 'b2', '', true)).toEqual({ ok: false, why: 'Le prévu au départ de B2 est inférieur à l’économie : il deviendrait négatif.' });
+    expect(B.lowerPlannedWhy(p, 'b4')).toBe(`Le prévu de B4 (${eur(1000)}) est inférieur à l’économie : il ne peut pas baisser.`);
   });
 });
 
