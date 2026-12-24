@@ -91,6 +91,7 @@ describe('programme', () => {
       expect(await commande('sauvegarder', join(donnees.toUpperCase(), 'dedans'), '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('en dehors') });
       const libre = [...'QRSTUVWXYZ'].find((l) => !existsSync(`${l}:\\`))!;
       expect(await commande('exporter', `${libre}:\\Equipe`, '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('introuvable') });
+      expect(await commande('exporter', '\\\\localhost\\partage-absent\\Equipe', '--donnees', donnees)).toMatchObject({ code: 1, sortie: expect.stringContaining('introuvable') });
     }
     expect(existsSync(join(donnees, 'dedans'))).toBe(false);
     expect(existsSync(join(dossier, 'serveur'))).toBe(false);

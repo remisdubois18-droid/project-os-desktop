@@ -51,7 +51,11 @@ describe('fichier posé sur le disque du serveur', () => {
 });
 
 describe('où une copie peut aller', () => {
-  const [la, absente] = [() => false, () => true];
+  const la = (): unknown => ({});
+  /** `statSync` d'une racine que Windows refuse avec ce code. */
+  const rend = (code: string) => (racine: string): never => {
+    throw Object.assign(new Error(`${code}: unknown error, stat '${racine}'`), { code });
+  };
   it('sous Windows, jamais dans les données, quelles que soient les majuscules', () => {
     for (const dedans of ['D:\\Equipe', 'd:\\equipe', 'd:\\EQUIPE\\Project OS Serveur']) expect(targetRefusal('D:\\Equipe', dedans, true, la), dedans).toMatch(/en dehors des données/);
     for (const dehors of ['D:\\Equipe 2', 'D:\\', 'E:\\Equipe', '\\\\serveur\\partage\\Equipe']) expect(targetRefusal('D:\\Equipe', dehors, true, la), dehors).toBeNull();
@@ -61,11 +65,19 @@ describe('où une copie peut aller', () => {
     for (const dehors of ['/Donnees', '/donnees-2', '/copie', '/']) expect(targetRefusal('/donnees', dehors, false), dehors).toBeNull();
   });
   it('lecteur réseau que la fenêtre ne voit pas : dit avec l’adresse à donner à la place', () => {
-    const dit = targetRefusal('C:\\Equipe', 'Z:\\Equipe', true, (racine) => racine === 'Z:\\');
+    const dit = targetRefusal('C:\\Equipe', 'Z:\\Equipe', true, (racine) => (racine === 'Z:\\' ? rend('ENOENT')(racine) : {}));
     expect(dit).toContain('Le lecteur Z: est introuvable.');
     expect(dit).toContain('\\\\serveur\\partage\\Equipe');
-    expect(targetRefusal('C:\\Equipe', '\\\\serveur\\absent\\Equipe', true, absente)).toContain('\\\\serveur\\absent');
+    // Un lecteur sans disque, ou refusé, n'est pas un lecteur réseau.
+    for (const code of ['UNKNOWN', 'EPERM', 'EACCES']) expect(targetRefusal('C:\\Equipe', 'Z:\\Equipe', true, rend(code)), code).toBeNull();
     // La vraie racine de cette machine est là.
     expect(targetRefusal('C:\\Equipe', dossier, process.platform === 'win32')).toBeNull();
+  });
+  it('dossier partagé mal écrit, ou serveur qui n’existe pas : dit en français, même quand Windows rend une erreur sans nom', () => {
+    for (const code of ['UNKNOWN', 'ENOENT']) {
+      expect(targetRefusal('C:\\Equipe', '\\\\serveur\\absent\\Equipe', true, rend(code)), code).toMatch(/^Le dossier partagé \\\\serveur\\absent\\ est introuvable/);
+    }
+    // Un refus d'accès garde son erreur : la copie qui suit la dit.
+    for (const code of ['EPERM', 'EACCES']) expect(targetRefusal('C:\\Equipe', '\\\\serveur\\partage\\Equipe', true, rend(code)), code).toBeNull();
   });
 });
