@@ -452,6 +452,17 @@ export class PortfolioService {
     return value;
   }
 
+  /** Éditions diffusées des points, retirées de l'avancement d'un projet ; la même règle pour la synthèse et les rapports. */
+  progressExcluded(projectId: string, def: MethodDefinition, items: Item[]): ReadonlySet<string> | undefined {
+    const ids = reportEditionsOf(this.s)?.editionIdsOf(projectId) ?? [];
+    return ids.length > 0 ? editionsOutOfProgress(def, items, ids) : undefined;
+  }
+
+  /** Lecture dérivée d'un autre fichier du module (rapports, D-577), gardée comme les autres et jamais modifiée par ses lecteurs. */
+  remember<T>(key: string, compute: () => T): T {
+    return this.keep(key, compute, false);
+  }
+
   private selected(cache: ReadCache, includeClosed: boolean): ProjectSummary[] {
     return cache.projects.filter((p) => includeClosed || ACTIVE.includes(p.status)).sort((a, b) => NAME_ORDER.compare(a.name, b.name));
   }
@@ -623,7 +634,6 @@ export class PortfolioService {
     const classes = classificationMap(this.s);
     const rows = seen.map(({ project: p, items }) => {
       const def = cache.def(p);
-      const editionIds = editions ? editions.editionIdsOf(p.id) : [];
       const lastEvent = lastEvents.get(p.id) ?? null;
       return computeProjectRow(
         {
@@ -636,7 +646,7 @@ export class PortfolioService {
           lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
           classification: classes.get(p.id),
-          progressExcluded: editionIds.length > 0 ? editionsOutOfProgress(def, items, editionIds) : undefined,
+          progressExcluded: this.progressExcluded(p.id, def, items),
         },
         today,
       );

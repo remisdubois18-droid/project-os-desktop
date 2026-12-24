@@ -159,7 +159,7 @@ function odfAdapter(kind: OdfKind, flat = false): DocumentFormatAdapter {
   const renderEntries = (template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } => {
     const entries = readEntries(template);
     // Présentations : aucun signet (LibreOffice Impress refuse de les ouvrir), donc pas de relecture des valeurs.
-    const renderer = new OdfRenderer(model, undefined, kind !== 'presentation');
+    const renderer = new OdfRenderer(model, undefined, kind !== 'presentation', kind === 'text');
     const docs = new Map<string, XmlDocument>();
     const out = entries.map((e) => {
       if (isTextPart(e.name)) {
@@ -239,7 +239,7 @@ function odfAdapter(kind: OdfKind, flat = false): DocumentFormatAdapter {
     inspect(file) {
       const entries = readEntries(file);
       const acc: PartInspection = { slots: new Map(), malformed: [] };
-      for (const { doc } of textParts(entries)) inspectOdfPart(doc, acc);
+      for (const { doc } of textParts(entries)) inspectOdfPart(doc, acc, kind === 'text');
       const { slots, problems } = summarizeInspection(acc);
       const contentParts = textParts(entries).filter((p) => isContent(p.entry.name));
       // Classeur : mêmes bornes de lecture qu'à l'aperçu dès l'inspection (cellules, caractères : M2R2-L-8).

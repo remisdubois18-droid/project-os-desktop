@@ -322,6 +322,26 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
   // Relais d'un projet (F3) : `project_relay_out` est propre au poste ; `project_relay` voyage avec le projet.
   // Personnes reconnues (F1B) : propre au poste, sans projet.
   project_signer_out: { signer_recognized: 'Personne reconnue', signer_retired: 'Personne qui n’est plus reconnue' },
+  // Équipe (D-533) : propre au poste ; ce que font les autres se lit sur la page Équipe.
+  team: {
+    create: 'Équipe créée',
+    invite: 'Invitation dans l’équipe',
+    invitation_cancel: 'Invitation annulée',
+    invitation_end: 'Invitation terminée',
+    join_receive: 'Demande d’entrée reçue',
+    member_accept: 'Demande d’entrée acceptée',
+    member_refuse: 'Demande d’entrée refusée',
+    join_ask: 'Demande d’entrée dans une équipe',
+    join_words: 'Mots de contrôle reçus',
+    join_refused: 'Entrée dans l’équipe refusée',
+    join_cancel: 'Demande d’entrée abandonnée',
+    join: 'Entrée dans l’équipe',
+    device_renew: 'Ordinateur inscrit de nouveau dans l’équipe',
+    admin_add: 'Administrateur de l’équipe nommé',
+    admin_remove: 'Administrateur de l’équipe démis',
+    member_remove: 'Personne retirée de l’équipe',
+    device_remove: 'Ordinateur retiré de l’équipe',
+  },
   project_relay_out: { relay_given: 'Projet donné', relay_handed_back: 'Projet rendu', relay_reclaimed: 'Projet repris en main', relay_extended: 'Date de fin du prêt changée', relay_write_confirmed: 'Modification confirmée sur un projet donné' },
   project_relay: { relay_taken_over: 'Projet repris sans l’accord de la personne qui le tenait' },
   profile: { 'profile.name_confirmed': 'Nom de session confirmé', 'profile.name_changed': 'Nom de session changé' },

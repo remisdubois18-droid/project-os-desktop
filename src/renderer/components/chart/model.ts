@@ -45,6 +45,10 @@ export interface ChartModel {
   manyCategories?: boolean;
   /** Barres horizontales (catégories sur l'axe vertical). */
   horizontal?: boolean;
+  /** Séries mises bout à bout dans une seule barre, le total écrit au bout (D-577) : pour des parts qui s'additionnent. */
+  stacked?: boolean;
+  /** Lignes à réserver à la légende (1 par défaut) : plus de séries que n'en tient la largeur. */
+  legendLines?: number;
   /** Une couleur par catégorie (graphique à une seule série, ex. mesures du budget). */
   categoryTones?: ChartTone[];
   /** Repère horizontal (ex. enveloppe), dessiné comme une ligne ; absent si `null`. */

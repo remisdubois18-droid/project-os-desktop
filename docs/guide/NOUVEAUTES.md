@@ -678,9 +678,19 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   d’une autre. Un nombre peut s’écrire comme un montant, un pourcentage, une note en étoiles ou une barre d’avancement.
 - Studio, statuts : un changement de statut peut demander des champs (« Solution » pour terminer). Il peut aussi en remplir seul,
   comme la date du jour ou la personne qui le fait.
+- Méthodes : une recherche au-dessus des cartes. « Partir d’un projet » fait une méthode d’un projet qui a bien marché, avec ses
+  éléments. Sur la page d’une méthode, « Projets » dit qui la suit et fait passer plusieurs projets à la nouvelle version.
+  « Fiche à imprimer… » écrit toute la méthode en PDF ou en Excel.
+- Modèles de documents (Word et ODT) : une partie peut ne paraître que dans certains cas, avec {{si budget}} avant et {{fin si}} après.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
+- Portefeuille, « Choix selon le budget » : donnez un budget, l’application montre quels projets et quelles demandes retenir.
+  Vous pouvez en imposer ou en écarter, comparer plusieurs essais, puis garder la décision avec ses chiffres.
+- Portefeuille, nouvelle rubrique « Rapports » : tous vos projets en une page. Cliquez une barre pour filtrer, un nombre pour voir
+  les tâches concernées. Partez d’un modèle, puis ajoutez vos propres graphiques et tableaux.
+- Portefeuille, « Programmes et objectifs » : chaque programme a sa fiche, avec son enveloppe, ses dates et ses projets. Donnez-lui
+  des objectifs à atteindre, notez les mesures : l’application dit si vous êtes dans les temps.
 
 ## 0.9.0
 

@@ -4,17 +4,10 @@
  */
 import type { FieldDef, TransitionAsk, TransitionDef, TransitionEffect } from '../../../core/contracts/method';
 import type { FieldValue } from '../../../core/contracts/entities';
-import { displayValue } from '../../../core/domain/fields';
+import { EFFECT_LABELS } from '../../../core/studio/method-words';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
 import { fid } from './paths';
-
-export const EFFECT_LABELS: Record<TransitionEffect['to'], string> = {
-  value: 'prend la valeur',
-  today: 'prend la date du jour',
-  me: 'prend la personne qui change le statut',
-  clear: 'est vidé',
-};
 
 /** Mises à jour possibles pour un champ : une référence désigne un élément d'un projet, la méthode ne peut pas la choisir. */
 export function effectsFor(f: FieldDef): TransitionEffect['to'][] {
@@ -42,12 +35,6 @@ function startValue(f: FieldDef): NonNullable<TransitionEffect['value']> {
 /** Mise à jour neuve ou changée de nature : la valeur n'existe que pour « prend la valeur ». */
 export function effectOf(f: FieldDef, to: TransitionEffect['to'], onlyIfEmpty = false): TransitionEffect {
   return { field: f.key, to, ...(to === 'value' ? { value: startValue(f) } : {}), ...(onlyIfEmpty && to !== 'clear' ? { onlyIfEmpty: true } : {}) };
-}
-
-export function describeEffect(e: TransitionEffect, fields: readonly FieldDef[]): string {
-  const f = fields.find((x) => x.key === e.field);
-  const value = e.to === 'value' ? ` « ${f ? displayValue(f, (e.value ?? null) as FieldValue) : String(e.value)} »` : '';
-  return `${f?.label ?? e.field} ${EFFECT_LABELS[e.to]}${value}${e.onlyIfEmpty ? ' s’il est vide' : ''}`;
 }
 
 export function TransitionFieldsEditor({ t, fields, idBase, onChange }: { t: TransitionDef; fields: FieldDef[]; idBase: (string | number)[]; onChange: (t: TransitionDef) => void }) {
