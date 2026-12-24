@@ -381,6 +381,24 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'myday.setMinutes',
   'myday.startTimer',
   'myday.clearTimer',
+  // D-536 : équipe, ordinateurs, profils, accès et passage d'échange : des lignes de l'équipe, jamais celles d'un projet. Ce qu'un échange
+  // écrit dans un projet n'arrive pas par ces méthodes ; sa garde, et le sort d'un projet prêté, reviennent aux lots D-532 et D-535.
+  'team.create',
+  'team.invite',
+  'team.cancelInvitation',
+  'team.join',
+  'team.cancelJoin',
+  'team.answerRequest',
+  'team.setAdmin',
+  'team.removeMember',
+  'team.removeDevice',
+  'team.saveProfile',
+  'team.removeProfile',
+  'team.shareProject',
+  'team.unshareProject',
+  'team.setAccess',
+  'team.exchangeNow',
+  'team.movePlace',
 ]);
 
 /** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */
