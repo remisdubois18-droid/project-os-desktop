@@ -463,7 +463,8 @@ organisation sur un nuage national saisit en plus ses deux adresses (connexion e
 Les jetons de connexion sont gardés dans le **coffre des secrets de ce poste**, jamais dans l’Espace de travail, une sauvegarde,
 l’historique ni un message d’erreur. Sans coffre utilisable, la connexion est refusée. Si le compte passe à
 **Reconnexion nécessaire** (jeton refusé ou expiré, coffre en échec), plus rien n’est lu ni envoyé tant que vous ne vous
-êtes pas reconnecté. **Déconnecter** efface les jetons de ce poste ; pour retirer aussi l’autorisation donnée à
+êtes pas reconnecté. Le menu « … » au bout de la ligne du compte propose **Déconnecter** et **Retirer le compte**.
+**Déconnecter** efface les jetons de ce poste ; pour retirer aussi l’autorisation donnée à
 l’application du côté de Microsoft, adressez-vous au service informatique ou à la page de votre compte Microsoft
 (Microsoft ne propose pas de retrait jeton par jeton). **Retirer le compte** l’enlève de la liste et efface ses jetons ;
 les traces d’envoi sont conservées.
@@ -921,6 +922,9 @@ Cochez « J’ai lu ces changements et je les accepte », puis « Appliquer ». 
 l’un échoue, les autres sont quand même faits. Si l’agenda n’a pas répondu, comparez de nouveau : Project OS retrouve
 l’événement, sans créer de doublon.
 
+**Régler ou arrêter.** Le menu « … » au bout de la ligne de l’agenda ouvre ses **Réglages** et son **Historique**.
+**Détacher…** y arrête la liaison.
+
 **À savoir.**
 
 - Un événement **privé** n’apparaît que comme « Occupé ». Project OS ne garde ni son titre ni son lieu.
@@ -966,8 +970,9 @@ L’historique du projet garde le nom du fichier et du dossier.
 **Reprendre un fichier.** Cliquez sur **Reprendre sur ce poste** et choisissez où l’enregistrer. Un document Google se reprend en
 Word, Excel, PowerPoint ou PDF. Windows traite ce fichier comme venu d’Internet : Word l’ouvre en mode protégé.
 
-**Se déconnecter.** **Déconnecter** efface l’accès de ce poste et demande à Google de l’annuler. **Retirer** enlève aussi la
-connexion. Rien n’est supprimé dans Drive ni sur le serveur.
+**Se déconnecter.** Ces gestes sont dans le menu « … », au bout de la ligne du compte. **Déconnecter** efface l’accès de ce
+poste et demande à Google de l’annuler. **Retirer le compte** enlève aussi la connexion. Pour Nextcloud ou WebDAV, c’est
+**Retirer le dossier**. Rien n’est supprimé dans Drive ni sur le serveur.
 
 **Limites.**
 
@@ -1010,7 +1015,8 @@ boîte de test.
 **Se connecter par un compte.** À la création du compte, choisissez **Se connecter avec** : un compte Microsoft ou Google. Vous
 saisissez l’adresse de la boîte et l’**identifiant d’application** donné par votre service informatique ; les serveurs sont
 connus. Cliquez ensuite sur **Se connecter** : la page de Microsoft ou de Google s’ouvre dans votre navigateur. Votre mot de
-passe n’est jamais saisi dans Project OS. La connexion reste dans le coffre de ce poste.
+passe n’est jamais saisi dans Project OS. La connexion reste dans le coffre de ce poste. **Se déconnecter** est dans le menu
+« … », au bout de la ligne du compte.
 
 Ce que le service informatique doit prévoir :
 
@@ -1019,7 +1025,8 @@ Ce que le service informatique doit prévoir :
 - **Google** : une application « de bureau » avec le droit `https://mail.google.com/`. Google peut demander de la faire
   vérifier. S’il a donné un secret d’application, saisissez-le au moment de la connexion.
 
-**Choisir le dossier lu.** **Changer de dossier…** montre les dossiers de la boîte. Le dossier est toujours lu sans rien y
+**Choisir le dossier lu.** Ouvrez le menu « … » au bout de la ligne du compte, puis **Changer de dossier…** : les dossiers de
+la boîte s’affichent. Le dossier est toujours lu sans rien y
 modifier.
 
 **Reprendre une pièce jointe.** Après **Lire les derniers messages**, **Pièces jointes** montre les fichiers d’un message.
