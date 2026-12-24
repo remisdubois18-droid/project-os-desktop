@@ -153,7 +153,7 @@ describe.runIf(process.platform === 'win32' && process.env.GITHUB_ACTIONS === 't
       expect({ issue, copie: existsSync(copies) ? readdirSync(copies, { recursive: true }) : [] }).toEqual({ issue: 'Ready 0', copie: expect.arrayContaining([join('serveur', 'cle.pem')]) as unknown });
     }, { timeout: 40_000, interval: 1_000 });
     for (const dossier of [donnees, copies]) {
-      const acces = await lance(`(Get-Acl -LiteralPath '${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
+      const acces = await lance(`[IO.Directory]::GetAccessControl('${dossier}').Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }`);
       expect([...new Set(acces.trim().split(/\s+/))].sort()).toEqual(['S-1-5-18', 'S-1-5-19', 'S-1-5-32-544']);
     }
     await powershell(join(paquet, 'desinstaller.ps1'));
