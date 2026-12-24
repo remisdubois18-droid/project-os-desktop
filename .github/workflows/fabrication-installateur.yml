@@ -7,7 +7,9 @@ name: Fabrication de l'installateur
 #   scripts/version-remise.mjs), lance ce flux ; il refuse une étiquette qui ne correspond pas à package.json, sans entrée
 #   dans les nouveautés, d'une version déjà remise ou hors de main (scripts/ci/controle-etiquette.mjs). Installateur et
 #   empreinte gardés 90 jours comme artefact du passage.
-# - Essai : « Run workflow » sur main (onglet Actions) fabrique sans rien remettre (artefact gardé 7 jours).
+# - Essai : « Run workflow » sur main ou sur version-2 (onglet Actions) fabrique sans rien remettre (artefact gardé 7 jours).
+#   version-2 (D-530) : la version en préparation s'essaie sur un vrai poste avant d'entrer dans main ; une remise vient
+#   toujours d'une étiquette posée sur main.
 # - Secours : si cette fabrication échoue, `npm run dist:win` sur le poste reste la voie de remise (même étiquette).
 # - Ce flux ne pose ni ne publie aucune étiquette, ne crée aucune publication (Release) et ne signe pas l'installateur.
 # - Vérifier une attestation : `gh attestation verify Project-OS-Setup-<version>.exe -R <ce dépôt>`.
@@ -30,8 +32,8 @@ env:
 jobs:
   controle:
     name: Contrôle de l'étiquette ou de la branche
-    # Essai : main seulement. Remise : étiquette v<version> conforme (contrôlée ci-dessous).
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    # Essai : main ou version-2. Remise : étiquette v<version> conforme (contrôlée ci-dessous).
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/version-2' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
