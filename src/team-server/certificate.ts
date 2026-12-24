@@ -43,16 +43,27 @@ export function makeCertificate(year = new Date().getUTCFullYear()): { key: stri
 
 export const pinOf = (cert: string): string => createHash('sha256').update(new X509Certificate(cert).raw).digest('hex');
 
-/** Celui du dossier des données, ou un neuf. Une moitié perdue n'est jamais refaite en silence : l'adresse donnée à l'équipe ne marcherait plus. */
-export async function serverCertificate(dir: string): Promise<{ key: string; cert: string; pin: string }> {
+export interface Certificate {
+  key: string;
+  cert: string;
+  pin: string;
+}
+/** Celui du dossier des données ; `null` : pas encore fait. Une moitié perdue n'est jamais refaite en silence : l'adresse donnée à l'équipe ne marcherait plus. */
+export async function knownCertificate(dir: string): Promise<Certificate | null> {
   const read = (name: string) => readFile(join(dir, name), 'utf8').catch((e: unknown) => ((e as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(e as Error)));
   const [key, cert] = [await read('cle.pem'), await read('certificat.pem')];
   if (key !== null && cert !== null) {
     if (!new X509Certificate(cert).checkPrivateKey(createPrivateKey(key))) throw new Error('Le certificat du serveur et sa clé ne vont pas ensemble. Remettez les deux depuis la même sauvegarde.');
     return { key, cert, pin: pinOf(cert) };
   }
-  // Le certificat s'écrit en dernier : une clé seule est un premier démarrage coupé.
   if (cert !== null) throw new Error('La clé du serveur (cle.pem) manque. Remettez-la depuis une sauvegarde.');
+  // Le certificat s'écrit en dernier : une clé seule est un premier démarrage coupé.
+  return null;
+}
+/** Le même, ou un neuf : réservé au serveur qui démarre, seul sur ces données. */
+export async function serverCertificate(dir: string): Promise<Certificate> {
+  const known = await knownCertificate(dir);
+  if (known !== null) return known;
   const made = makeCertificate();
   await placeBytes(dir, 'cle.pem', [made.key]);
   await placeBytes(dir, 'certificat.pem', [made.cert]);
