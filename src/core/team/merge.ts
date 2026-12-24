@@ -2,10 +2,13 @@
  * Réunion des écritures de plusieurs ordinateurs (D-531). Chaque case garde les écritures qu'aucune autre n'avait vues ; la plus récente
  * se montre, les autres sont des valeurs écartées, à vérifier par une personne.
  *
- * Le résultat ne dépend pas de l'ordre d'arrivée, à une condition que tient l'appelant : un lot ne s'applique qu'après ceux que son
- * auteur avait vus (`isReady`), et `seen` d'un lot comprend tout ce que comprenait celui de chaque lot vu.
+ * Le résultat ne dépend que de l'**ensemble des lots acceptés**, à deux conditions que tient l'appelant : un lot n'est jugé qu'après ceux que
+ * son auteur avait reçus (`readiness`), et `seen` d'un lot comprend tout ce que comprenait celui de chaque lot reçu. Un lot refusé compte comme reçu.
+ *
+ * Une écriture dépassée ne revient pas d'elle-même. Quand un lot déjà appliqué devient refusé (retrait d'accès reçu plus tard), ses cases
+ * se recalculent avec `cellFrom` sur les lots gardés. On garde donc un lot, même dépassé ou effacé, tant qu'un ordinateur actif ne l'a pas reçu.
  */
-import type { TeamSeen } from '../contracts/team';
+import type { TeamHeads, TeamSeen } from '../contracts/team';
 
 /** Un lot : son ordinateur et son numéro. */
 export interface OpRef {
@@ -36,6 +39,10 @@ export function writeCell<V>(cell: Cell<V>, write: CellWrite<V>): Cell<V> {
   if (cell.some((w) => sameOp(w, write) || sawOp(w, write))) return cell;
   return [...cell.filter((w) => !sawOp(write, w)), write].sort(byStampDown);
 }
+
+/** Case recalculée depuis toutes les écritures acceptées, dans n'importe quel ordre. */
+export const cellFrom = <V>(writes: Iterable<CellWrite<V>>): Cell<V> => [...writes].reduce<Cell<V>>(writeCell, []);
+export const presenceFrom = (writes: Iterable<CellWrite<Presence>>): Cell<Presence> => [...writes].reduce<Cell<Presence>>(writePresence, []);
 
 export interface CellView<V> {
   shown: CellWrite<V>;
@@ -80,25 +87,49 @@ export function viewPresence(cell: Cell<Presence>): PresenceView | null {
 export type Readiness = 'ready' | 'already' | 'waiting';
 
 /**
- * Le lot peut-il s'appliquer ici ? `applied` et `teamApplied` : derniers numéros appliqués dans sa portée et dans celle de l'équipe.
- * `waiting` : il manque un lot du même ordinateur ou un lot que l'auteur avait vu.
+ * Le lot peut-il être jugé ici ? `received` et `teamReceived` : derniers numéros reçus et jugés, **acceptés ou non**, dans sa portée et dans celle de
+ * l'équipe. `waiting` : il manque un lot du même ordinateur ou un lot que l'auteur avait reçu.
  */
-export function readiness(op: OpRef & { seen: TeamSeen; teamSeen: TeamSeen }, applied: TeamSeen, teamApplied: TeamSeen): Readiness {
-  const mine = applied[op.deviceId] ?? 0;
+export function readiness(op: OpRef & { seen: TeamSeen; teamSeen: TeamSeen }, received: TeamSeen, teamReceived: TeamSeen): Readiness {
+  const mine = received[op.deviceId] ?? 0;
   if (op.seq <= mine) return 'already';
   if (op.seq !== mine + 1) return 'waiting';
-  return covers(applied, op.seen) && covers(teamApplied, op.teamSeen) ? 'ready' : 'waiting';
+  return covers(received, op.seen) && covers(teamReceived, op.teamSeen) ? 'ready' : 'waiting';
+}
+
+/**
+ * Liste entière de ce que l'auteur avait reçu : celle de son lot d'avant, avancée par l'en-tête du lot. `null` : un numéro n'avance pas, le lot
+ * est mal formé.
+ */
+export function extendSeen(before: TeamSeen, news: TeamHeads): TeamSeen | null {
+  const next = { ...before };
+  for (const [deviceId, { seq }] of Object.entries(news)) {
+    if (seq <= (next[deviceId] ?? 0)) return null;
+    next[deviceId] = seq;
+  }
+  return next;
+}
+
+/**
+ * La date d'un lot dépasse celle du lot d'avant du même ordinateur et de tous ceux que son en-tête cite. Sinon le lot est refusé : il a été antidaté.
+ * `cited` : dates des lots cités par `seen` et `teamSeen`.
+ */
+export const isWellDated = (stamp: string, previous: string | null, cited: Iterable<string>): boolean => [...cited, ...(previous === null ? [] : [previous])].every((s) => s < stamp);
+
+/**
+ * Ordinateurs dont l'auteur du lot a reçu un **autre** contenu que ce poste, sous le même numéro. Le lot attend, sauf si le double est déjà
+ * écarté (`isOut`) : acte `device-forked` ou coupure. `sha256Of` : empreinte gardée ici, `undefined` si le ménage l'a retirée.
+ */
+export function forkedDevices(news: TeamHeads, sha256Of: (op: OpRef) => string | undefined, isOut: (op: OpRef) => boolean): string[] {
+  return Object.entries(news)
+    .filter(([deviceId, { seq, sha256 }]) => {
+      const here = sha256Of({ deviceId, seq });
+      return here !== undefined && here !== sha256 && !isOut({ deviceId, seq });
+    })
+    .map(([deviceId]) => deviceId);
 }
 
 /** Vrai si `have` comprend tout `wanted`. */
 export function covers(have: TeamSeen, wanted: TeamSeen): boolean {
   return Object.entries(wanted).every(([deviceId, seq]) => (have[deviceId] ?? 0) >= seq);
-}
-
-/**
- * Un lot est-il au-delà de la coupure posée par un retrait d'accès ? `cut` : dernier numéro retenu de chaque ordinateur visé, dans la portée du
- * lot ; un ordinateur visé dont rien n'avait été reçu y vaut 0 et n'est pas cité, d'où `targets`.
- */
-export function beyondCut(op: OpRef, targets: ReadonlySet<string>, cut: TeamSeen): boolean {
-  return targets.has(op.deviceId) && op.seq > (cut[op.deviceId] ?? 0);
 }
