@@ -7,6 +7,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { resolveChangesConfig } from '../../../core/changes/config';
 import { changeEffect, changeFollowUps, envelopeOutlook, REPORTED_LINK_KIND, sortChanges } from '../../../core/changes/follow-up';
 import { computeChangeImpacts } from '../../../core/changes/impacts';
+import { DECISION_SOURCE_ARBITRATION, DECISION_SOURCE_REQUEST } from '../../../core/decisions';
 import { resolveDeliverablesConfig } from '../../../core/deliverables/config';
 import { deliverableRows, RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
@@ -24,14 +25,26 @@ interface Content {
   rows: number;
   summary: string;
   tables: PrintTable[];
+  /** Décisions du portefeuille laissées de côté. */
+  portfolio?: true;
 }
+
+/**
+ * D-543 : dans une équipe, les demandes et les arbitrages restent entre administrateurs ; ce fichier peut aller à tout membre du projet. Il
+ * n'en dit rien, et l'écran le dit à qui l'écrit.
+ */
+const FROM_PORTFOLIO: ReadonlySet<string> = new Set([DECISION_SOURCE_ARBITRATION, DECISION_SOURCE_REQUEST]);
+const PORTFOLIO_LEFT_OUT = 'Les décisions du portefeuille n’y sont pas, et le fichier n’en dit rien : elles restent entre administrateurs de l’équipe.';
+const ONLY_PORTFOLIO = 'Ce registre n’a que des décisions du portefeuille, qui restent entre administrateurs de l’équipe : rien à exporter.';
 
 async function read(ctx: ModuleContext, p: Params): Promise<Content> {
   const session = ctx.requireSession();
   const { projectId, today } = p;
   if (p.register === 'decisions') {
-    const { entries } = await ctx.app.call('decisions.register', { projectId });
-    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, tables: decisionsTables(entries, today) };
+    const { entries: all } = await ctx.app.call('decisions.register', { projectId });
+    const shared = (session.teamRightsOf?.(session, projectId) ?? null) !== null;
+    const entries = shared ? all.filter((e) => !FROM_PORTFOLIO.has(e.source)) : all;
+    return { rows: entries.length, summary: `${plural(entries.length, 'décision', 'décisions')}.`, tables: decisionsTables(entries, today), ...(entries.length < all.length ? { portfolio: true } : {}) };
   }
   const project = session.projects.get(projectId);
   const def = session.methods.get(project.methodKey, project.methodVersion).definition;
@@ -77,12 +90,12 @@ export async function exportRegister(ctx: ModuleContext, p: Params): Promise<Api
   const target = screenExportTarget(ctx, p, 'Le fichier du registre', 'registre');
   const project = ctx.requireSession().projects.get(p.projectId);
   const content = await read(ctx, p);
-  if (content.rows === 0) throw new PosError('VALIDATION', 'Ce registre est vide : rien à exporter.');
+  if (content.rows === 0) throw new PosError('VALIDATION', content.portfolio ? ONLY_PORTFOLIO : 'Ce registre est vide : rien à exporter.');
   const doc = registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) });
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: title,
     failure: 'Le fichier du registre n’a pas pu être écrit à cet emplacement.',
     notPdf: 'L’impression du registre n’a pas produit un PDF ; rien n’a été écrit.',
   });
-  return { ...written, rows: content.rows };
+  return { ...written, rows: content.rows, ...(content.portfolio ? { leftOut: PORTFOLIO_LEFT_OUT } : {}) };
 }

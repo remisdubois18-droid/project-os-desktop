@@ -6,6 +6,7 @@ import type { TeamCell, TeamSeen } from '../../../../core/contracts/team';
 import { isPurgedEventData, scrubPurgedJson, type PurgedEventData } from '../../../../core/trash';
 import type { OpRef } from '../../../../core/team/merge';
 import type { Db } from '../../../db/sqlite';
+import { cellsWithoutProjects } from './admin-scope';
 import type { Capture } from './capture';
 import type { Catalog, ExchangedTable } from './catalog';
 import { blankCells, keyValues, type Register } from './register';
@@ -91,6 +92,8 @@ function tidyTable(db: Db, register: Register, capture: Capture, scope: string, 
       for (const l of all) write(l, blankCells(cellsOf(l)));
       // Ce qui en dépendait part à son tour : les tables se suivent, parentes d'abord.
       if (id !== null && !gone.has(id)) gone.set(id, '');
+    } else if (table.scope === 'admins') {
+      for (const l of all) write(l, cellsWithoutProjects(register, table.name, keyValues(key), cellsOf(l), ids));
     } else if (table.scrubbed.length > 0) {
       for (const l of all) write(l, cellsOf(l).map(withoutIds));
     }

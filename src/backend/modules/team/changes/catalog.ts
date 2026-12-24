@@ -9,6 +9,8 @@ import type { BackendModule, ProjectPath } from '../../types';
 import { classifyTables, orderByDependencies } from '../../projectfile/select';
 import { primaryKeyOf, readSchema, type ForeignKeyInfo } from '../../projectfile/schema-info';
 import { isStationHistory, stationDataOf } from '../../projectfile/station-data';
+import { arbitrationRef, requestRef } from '../../../../core/portfolio/shared-rows';
+import { isAdminTable } from './admin-scope';
 import { PEOPLE_TABLES } from './people-cards';
 import { TIME_TABLES } from './time-scope';
 
@@ -62,6 +64,9 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   people_cited: [['name', 'capacities']],
   timesheets_visas: [['state', 'reason', 'covered', 'created_at', 'created_by'], ['period_start', 'period_end']],
   timesheets_review_settings: [['mode', 'period']],
+  portfolio_requests: [['status', 'project_id', 'converted_at'], ['ref', 'seq'], ['cost', 'currency']],
+  portfolio_programs: [['envelope', 'currency']],
+  portfolio_selections: [['budget', 'currency']],
 };
 
 /** Colonnes propres au poste, en plus de `rev` et de celles que les modules déclarent. */
@@ -87,6 +92,9 @@ export const FROZEN = new Set([
   'milestone_decisions',
   'trash_purges',
   'method_versions',
+  'portfolio_request_decisions',
+  'portfolio_arbitrations',
+  'portfolio_arbitration_projects',
 ]);
 const FROZEN_EXCEPT: Readonly<Record<string, readonly string[]>> = { method_versions: ['status', 'deprecated_at', 'deprecated_by', 'deprecation_reason'] };
 /** Copies d'état : figées aussi, mais chaque poste en retire les fiches effacées pour de bon (`scrubPurgedJson`). Un fichier rangé ne change pas de place. */
@@ -179,6 +187,16 @@ export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
     { kind: 'random', columns: ['me'] },
   ],
   timesheets_visas: [{ kind: 'apart', columns: ['period_start', 'period_end'], per: ['project_id', 'person_id'] }],
+  // Deux administrateurs créent chacun leur « DEM-004 » : la plus récente prend le numéro suivant.
+  portfolio_requests: [
+    { kind: 'number', columns: ['seq'], number: 'seq', also: (_, n) => ({ ref: requestRef(n) }) },
+    { kind: 'hide', columns: ['ref'] },
+    { kind: 'hide', columns: ['project_id'] },
+  ],
+  portfolio_arbitrations: [
+    { kind: 'number', columns: ['seq'], number: 'seq', also: (_, n) => ({ ref: arbitrationRef(n) }) },
+    { kind: 'hide', columns: ['ref'] },
+  ],
   workcal_people: [{ kind: 'random', columns: ['account'] }, { kind: 'random', columns: ['name'], when: (r) => r.account === null }],
 };
 
@@ -193,8 +211,8 @@ export interface Reference {
 
 export interface ExchangedTable {
   name: string;
-  scope: 'project' | 'time' | 'team';
-  /** Chemins vers le projet ; vide pour une table de l'équipe. Une ligne ne part que si tous mènent au même projet. */
+  scope: 'project' | 'time' | 'team' | 'admins';
+  /** Chemins vers le projet ; vide pour une table de l'équipe ou des administrateurs. Une ligne ne part que si tous mènent au même projet. */
   paths: ProjectPath[];
   /** Clé d'échange. */
   key: string[];
@@ -255,7 +273,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
   const { classes } = classifyTables(modules, schema);
   const eventKinds = new Set(stationDataOf(modules).eventKinds);
   const declaredStation = modules.flatMap((m) => m.replication?.stationColumns ?? []);
-  const names = [...schema.keys()].filter((n) => (classes.get(n)?.kind === 'carried' && !(n in KEPT_HERE)) || (TEAM_TABLES as readonly string[]).includes(n) || n in TIME_TABLES);
+  const names = [...schema.keys()].filter((n) => (classes.get(n)?.kind === 'carried' && !(n in KEPT_HERE)) || (TEAM_TABLES as readonly string[]).includes(n) || n in TIME_TABLES || isAdminTable(n));
   const exchanged = new Set(names);
 
   const travels = (name: string): ((row: Row) => boolean) => {
@@ -295,7 +313,7 @@ export function buildCatalog(db: Pick<Db, 'all'>, modules: readonly BackendModul
     const free = FROZEN_EXCEPT[name] ?? [];
     return {
       name,
-      scope: name in TIME_TABLES ? 'time' : scope ? 'project' : 'team',
+      scope: name in TIME_TABLES ? 'time' : isAdminTable(name) ? 'admins' : scope ? 'project' : 'team',
       paths: name in TIME_TABLES ? [...TIME_TABLES[name]!] : scope?.kind === 'project' ? [scope.project] : scope?.kind === 'link' ? [...scope.ends] : [],
       key: name === 'events' ? ['id'] : primaryKeyOf(info),
       columns,

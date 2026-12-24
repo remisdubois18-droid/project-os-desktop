@@ -6,6 +6,9 @@
  * attendu), `contraintes`, `parties_prenantes` (demandeur, direction, sponsor pressenti), `contexte` (référence de la demande, urgence),
  * `moyens` (première estimation, coût et charge prévus) et `date_fin` (date souhaitée). Une méthode sans ces champs ne reçoit rien ; rien n'est inventé, tout
  * reste modifiable dans l'assistant avant la création.
+ *
+ * `withOrigin: false` (D-543) : la personne est dans une équipe et le projet pourra être partagé. La fiche ne dit alors ni la référence de la
+ * demande ni qu'il en est issu : les demandes restent entre administrateurs. Ce que la demande a recueilli du besoin est gardé.
  */
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
@@ -19,7 +22,7 @@ const TEXT_TYPES: readonly FieldDef['type'][] = ['text', 'longtext'];
 const lines = (...parts: (string | false | null | undefined)[]): string => parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '').join('\n');
 
 /** Valeurs proposées pour la fiche, par clé de champ ; seulement les champs présents dans `projectFields` avec un type compatible. */
-export function requestProjectFields(request: RequestPart, projectFields: readonly FieldDef[]): Record<string, FieldValue> {
+export function requestProjectFields(request: RequestPart, projectFields: readonly FieldDef[], { withOrigin = true }: { withOrigin?: boolean } = {}): Record<string, FieldValue> {
   const t = (s: string) => s.trim();
   const proposals: Record<string, { value: string; types: readonly FieldDef['type'][] }> = {
     besoin: { value: lines(t(request.need), t(request.expectedResult) && `Résultat attendu : ${t(request.expectedResult)}`), types: TEXT_TYPES },
@@ -32,12 +35,12 @@ export function requestProjectFields(request: RequestPart, projectFields: readon
       ),
       types: TEXT_TYPES,
     },
-    contexte: { value: lines(`Projet issu de la demande ${request.ref}.`, `Urgence indiquée : ${REQUEST_URGENCY_LABELS[request.urgency].toLowerCase()}.`), types: TEXT_TYPES },
+    contexte: { value: lines(withOrigin && `Projet issu de la demande ${request.ref}.`, `Urgence indiquée : ${REQUEST_URGENCY_LABELS[request.urgency].toLowerCase()}.`), types: TEXT_TYPES },
     moyens: {
       value: lines(
-        t(request.estimate) && `Première estimation (demande ${request.ref}) : ${t(request.estimate)}`,
-        request.cost !== null && `Coût prévu à la demande : ${formatMoney(request.cost)} ${request.currency}`,
-        request.loadDays !== null && `Charge prévue à la demande : ${formatAmount(request.loadDays)} j`,
+        t(request.estimate) && `Première estimation${withOrigin ? ` (demande ${request.ref})` : ''} : ${t(request.estimate)}`,
+        request.cost !== null && `Coût prévu${withOrigin ? ' à la demande' : ''} : ${formatMoney(request.cost)} ${request.currency}`,
+        request.loadDays !== null && `Charge prévue${withOrigin ? ' à la demande' : ''} : ${formatAmount(request.loadDays)} j`,
       ),
       types: TEXT_TYPES,
     },

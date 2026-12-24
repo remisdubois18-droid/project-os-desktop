@@ -13,6 +13,7 @@ import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
+import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell } from './admin-scope';
 import { Arranger, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
 import type { Catalog, Row } from './catalog';
@@ -129,6 +130,11 @@ export class TeamChanges {
   whenAway(isAway: () => boolean): void {
     this.isAway = isAway;
   }
+  /** La personne de cet ordinateur administre-t-elle l'équipe ? */
+  forAdmin(isAdmin: () => boolean): void {
+    this.isAdmin = isAdmin;
+  }
+  private isAdmin: () => boolean = () => false;
   /** Équipe dont les fiches de personnes prennent l'identifiant ; `mine` : celle du membre de cet ordinateur. */
   forTeam(teamId: () => string, mine: () => string | null): void {
     this.teamId = teamId;
@@ -238,6 +244,44 @@ export class TeamChanges {
     this.s.tx(() => {
       this.commit();
       this.writeAll(this.capture.whole({ kind: 'team' }, this.arranger.shown(TEAM)));
+    });
+  }
+
+  /**
+   * Partage avec les administrateurs ce que cet ordinateur a de demandes et d'arbitrages, et qu'ils n'ont pas : par qui le devient, une fois lu ce
+   * qu'ils ont déjà. Une ligne qui ne peut pas partir (saisie abîmée, ou reçue autrefois d'un autre) reste ici sans retenir les autres.
+   */
+  shareAdminData(): void {
+    this.s.tx(() => {
+      this.commit();
+      const { db } = this.s;
+      for (const id of erasedProjects(db)) if (isErasureToTell(db, id)) this.writeAll([{ scope: ADMINS, rows: [erasedProjectRow(id)], files: [] }]);
+      const captured = this.capture.whole({ kind: 'admins' });
+      const own = captured.find((c) => c.scope === ADMINS);
+      const fresh = own?.rows.filter((r) => !this.register.knows(ADMINS, r.table, keyText(r.key))) ?? [];
+      if (!own || fresh.length === 0) return;
+      const share = (rows: TeamRow[]): boolean => {
+        try {
+          this.s.tx(() => this.writeAll([{ scope: ADMINS, rows, files: filesOf(rows, own.files) }]));
+          return true;
+        } catch (e) {
+          if (!PosError.is(e)) throw e;
+          return false;
+        }
+      };
+      // Les critères que ces notes citent, d'abord.
+      this.writeAll(captured.filter((c) => c !== own));
+      if (share(fresh)) return;
+      // Une demande part avec ses notes et ses décisions, un arbitrage avec ses projets.
+      const families = new Map<string, TeamRow[]>();
+      for (const table of ADMIN_TABLES) {
+        for (const r of fresh.filter((x) => x.table === table)) {
+          const parent = r.cells.find((c) => c.column === 'request_id' || c.column === 'arbitration_id');
+          const root = String(parent && 'value' in parent ? parent.value : r.key[0]);
+          families.set(root, [...(families.get(root) ?? []), r]);
+        }
+      }
+      for (const rows of families.values()) share(rows);
     });
   }
 
@@ -370,7 +414,7 @@ export class TeamChanges {
     if (scopes.length === 0) return;
     const shared = new Set(scopes.flatMap((x) => x.project ?? []));
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
-    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), scopes.some((x) => x.key === TEAM) && !this.isAway());
+    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin() });
     if (captured.length > 0) this.writeAll(captured);
   }
 
@@ -969,8 +1013,8 @@ export class TeamChanges {
     }
     // Un texte long est à part : la ligne ne dit pas ce qu'il cite.
     for (const t of this.catalog.tables) {
-      if (t.scrubbed.length === 0) continue;
-      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ? AND tbl = ? AND (instr(cells, ?) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
+      if (scope === ADMINS ? t.scope !== 'admins' : t.scrubbed.length === 0) continue;
+      const keys = new Set(ids.flatMap(({ id }) => db.all<{ key: string }>("SELECT DISTINCT key FROM team_rows WHERE scope = ?1 AND tbl = ?2 AND (instr(cells, ?3) > 0 OR instr(key, ?3) > 0 OR instr(cells, '\"large\"') > 0)", scope, t.name, id).map((r) => r.key)));
       for (const key of keys) out.push({ scope, table: t.name, key });
     }
     return out;

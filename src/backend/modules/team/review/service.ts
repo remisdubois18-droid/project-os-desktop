@@ -25,15 +25,17 @@ import { decisionPlace } from '../../../../core/quality/reserve-follow';
 import { dbStamp, quoteIdent as q } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { ADMINS } from '../changes/admin-scope';
 import type { ExchangedTable, Row, Value } from '../changes/catalog';
 import type { AsideOp, TeamChanges } from '../changes/engine';
 import { cellId, foldRow, type Write } from '../changes/fold';
 import { keyText, keyValues, type OpHeader } from '../changes/register';
 import { teamChangesOf } from '../changes/service';
 import { projectOf } from '../changes/time-scope';
+import { portfolioSharing } from '../portfolio-sharing';
 import { myRights } from '../rights/gate';
 import { teamHere } from '../rights/port';
-import { ReviewTexts, shorten, splitCell } from './texts';
+import { ReviewTexts, shorten, splitCell, together } from './texts';
 
 /** Où est une entrée. `of` : table échangée, ou la sorte de saisie refusée ; `cell` : première case du groupe. */
 type Place = readonly [kind: 'cell' | 'gone' | 'aside' | 'lot' | 'unsent' | 'milestone' | 'late', scope: string, of: string, key: string, cell: string];
@@ -136,14 +138,19 @@ export class TeamReview {
     return { ...this.keyRow(table, key), ...foldRow(this.table(table), register.writes(scope, table, key), register.text).values };
   }
 
+  /** Portées dont la personne peut régler quelque chose : ce que les administrateurs s'échangent attend les administrateurs. */
   private openScopes(): Map<string, string | null> {
-    return new Map(this.changes.register.scopes().map((x) => [x.key, x.project ?? ('id' in x.scope ? x.scope.id : null)]));
+    return new Map(this.changes.register.scopes().filter((x) => x.key !== ADMINS || this.isAdmin()).map((x) => [x.key, x.project ?? ('id' in x.scope ? x.scope.id : null)]));
+  }
+  private isAdmin(): boolean {
+    return portfolioSharing(this.s) === 'admins';
   }
   private project(id: string | null): Project | null {
     return id !== null && this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id) ? this.s.projects.get(id) : null;
   }
   /** Pourquoi la personne ne peut pas régler cette ligne ici, ou `null`. Le droit exact se juge de toute façon à l'écriture. */
   private refusalToSettle(project: Project | null, table: string, row: Row, cells: readonly string[] = [], right: TeamCellRight = 'edit'): string | null {
+    if (this.table(table).scope === 'admins') return this.isAdmin() ? null : 'Seuls les administrateurs de l’équipe peuvent la régler.';
     if (!project) return null;
     // Clôturer ou rouvrir un projet se règle aussi quand il est clôturé.
     const closed = table === 'projects' && cells.includes('status') ? null : projectWriteRefusal(project);
@@ -217,17 +224,17 @@ export class TeamReview {
       if (!row || this.isTrashed(tbl, row)) return [];
       const t = this.table(tbl);
       const project = this.project(scopes.get(scope)!);
-      const cells = lines.map((l) => l.cell);
       const group = this.groupOf(t, first.cell);
+      const cells = lines.map((l) => l.cell).sort((a, b) => group.indexOf(a) - group.indexOf(b));
       const shownRef = JSON.parse(first.shown) as OpRef;
       const refs = new Map(lines.flatMap((l) => (JSON.parse(l.others) as OpRef[]).map((r) => [`${r.deviceId}:${r.seq}`, r])));
       const text = (read: (cell: string) => Value, against: (cell: string) => Value): string =>
-        [...new Set(cells.map((c) => this.texts.value(tbl, project, row, c, read(c), against(c))))].filter((x) => x !== '').join(', ');
+        together(cells.map((c) => ({ cell: c, text: this.texts.value(tbl, project, row, c, read(c), against(c)) })));
       const here = (c: string): Value => this.shownValue(row, c);
       const from = (ref: OpRef) => (c: string): Value => this.written(scope, ref, tbl, key, c)?.value ?? null;
       const shown = this.said(scope, shownRef, text(here, from([...refs.values()][0]!)));
       const others = [...refs.values()].map((ref) => this.said(scope, ref, text(from(ref), here))).sort((a, b) => (a.at < b.at ? 1 : -1));
-      const label = [...new Set((cells.length > 1 ? group.filter((c) => cells.includes(c)) : cells).map((c) => this.texts.label(tbl, project, row, c)))].join(', ');
+      const label = [...new Set(cells.map((c) => this.texts.label(tbl, project, row, c)))].join(', ');
       const frozen = cells.some((c) => t.frozen.has(splitCell(c).column));
       const computed = this.texts.isComputed(tbl, project, row, first.cell);
       const subject = this.texts.subject(tbl, row);
@@ -395,8 +402,8 @@ export class TeamReview {
       more = true;
       lines.length = MAX_LINES;
     }
-    const barred = !this.changes.register.isOpen(place[1]) || (place[1] !== 'team' && project === null) ? '' : this.barredRedo(place[1], useful, main, project, here);
-    const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet ; elle est gardée ici.${barred ? ` ${barred}` : ''}${useful.some((r) => r.table === HOURS) && barred !== null && !this.mayGive(project) ? ' Donnez ces temps à la personne responsable du projet : elle peut les ajouter.' : ''}`;
+    const barred = !this.changes.register.isOpen(place[1]) || (place[1] !== 'team' && place[1] !== ADMINS && project === null) ? '' : this.barredRedo(place[1], useful, main, project, here);
+    const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le ${place[1] === ADMINS ? 'portefeuille' : 'projet'} ; elle est gardée ici.${barred ? ` ${barred}` : ''}${useful.some((r) => r.table === HOURS) && barred !== null && !this.mayGive(project) ? ' Donnez ces temps à la personne responsable du projet : elle peut les ajouter.' : ''}`;
     const now = useful.map((r) => this.rowOf(r.table, keyText(r.key)));
     return [
       this.make(place, markOf(why, now, barred), project, this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
@@ -521,7 +528,13 @@ export class TeamReview {
     if (r.kind === 'delete' || r.kind === 'purge' || (trashed && r.kind === 'update' && this.valueOf(trashed) !== null)) return [{ label: `${prefix}Suppression`, text: 'Supprimer', now: here ? 'Toujours là' : 'Déjà retiré' }];
     const lines = r.cells.flatMap((c) => {
       const value = this.valueOf(c);
-      if (t.quiet.has(c.column) || t.key.includes(c.column) || c.column === t.trash || (r.kind === 'insert' && (HIDDEN_AT_BIRTH.has(c.column) || value === null))) return [];
+      // Le portefeuille n'a pas de corbeille : ses lignes se mettent de côté.
+      if (c.column === 'archived_at' && t.scope === 'admins' && r.kind === 'update') {
+        const said = (at: Value): string => (at === null ? 'Non' : 'Oui');
+        return here && said(here.archived_at ?? null) === said(value) ? [] : [{ label: `${prefix}Mise de côté`, text: said(value), now: here ? said(here.archived_at ?? null) : null }];
+      }
+      if (t.quiet.has(c.column) || t.key.includes(c.column) || c.column === t.trash || (r.kind === 'insert' && (HIDDEN_AT_BIRTH.has(c.column) || value === null || value === ''))) return [];
+      if (r.kind === 'insert' && c.column === 'currency' && (row[t.together.get(c.column)?.[0] ?? ''] ?? null) === null) return [];
       const cell = cellId(c);
       const now = r.kind === 'insert' || !here ? undefined : this.shownValue(here, cell);
       // Les valeurs se comparent, jamais leurs textes : deux contenus détaillés peuvent se dire de la même façon.
@@ -539,10 +552,9 @@ export class TeamReview {
 
   /** Pourquoi cette saisie ne se propose pas à nouveau (vide : rien à en dire de plus), ou `null` si elle le peut. */
   private barredRedo(scope: string, useful: readonly TeamRow[], main: TeamRow, project: Project | null, here: boolean): string | null {
+    if (this.refusalToSettle(project, main.table, this.rowFor(main)) !== null) return '';
     // Deux ordinateurs de la même personne la referaient en double.
     if (!here) return 'Elle se propose à nouveau depuis l’ordinateur où vous l’avez saisie.';
-    const barred = this.refusalToSettle(project, main.table, this.rowFor(main));
-    if (barred !== null) return '';
     const rows = this.moved(scope, useful);
     const born = new Set(rows.flatMap((r) => (r.kind === 'insert' ? [placeOf(r)] : [])));
     const isHere = (table: string, key: string): boolean => {
@@ -745,7 +757,7 @@ export class TeamReview {
     const text = `Saisies faites en même temps. ${table === 'items' || table === 'projects' ? '' : `${entry.subject}. `}${summary}`;
     if (entry.itemId !== null) this.s.record({ projectId: entry.projectId, entityKind: 'item', entityId: entry.itemId, action: 'team.settled', data: { summary: text } });
     else if (entry.projectId !== null) this.s.record({ projectId: entry.projectId, entityKind: 'project', entityId: entry.projectId, action: 'team.settled', data: { summary: text } });
-    else this.s.record({ projectId: null, entityKind: 'team', entityId: 'team', action: 'team.settled', data: { summary: text } });
+    else this.s.record({ projectId: null, ...(portfolioEntity(place) ?? { entityKind: 'team', entityId: 'team' }), action: 'team.settled', data: { summary: text } });
   }
 
   read(entries: readonly { id: string; mark: string }[]): void {
@@ -764,20 +776,22 @@ export class TeamReview {
     this.s.db.run('INSERT INTO team_review_read (scope, id, mark) VALUES (?, ?, ?) ON CONFLICT (scope, id) DO UPDATE SET mark = excluded.mark', scope, id, mark);
   }
   /** Référence changée par un doublon : son auteur l'inscrit au Journal en la lisant, une fois, depuis l'ordinateur qui a créé la fiche. */
-  private noteNumber({ place: [kind, scope, table, key], entry }: Found): void {
-    if (kind !== 'aside' || table !== 'items' || entry.itemId === null || entry.projectId === null) return;
+  private noteNumber({ place, entry }: Found): void {
+    const [kind, scope, table, key] = place;
+    const entity = table === 'items' && entry.itemId !== null && entry.projectId !== null ? { entityKind: 'item' as const, entityId: entry.itemId } : portfolioEntity(place);
+    if (kind !== 'aside' || !entity) return;
     const { register } = this.changes;
     const born = register.writes(scope, table, key).find((w) => w.kind === 'insert');
     const reason = this.s.db.get<{ reason: string }>('SELECT reason FROM team_aside WHERE scope = ? AND tbl = ? AND key = ?', scope, table, key)?.reason;
     if (reason !== 'number' || born?.deviceId !== register.writer()?.deviceId) return;
     try {
-      this.s.projects.assertWritable(this.s.projects.get(entry.projectId));
+      if (entry.projectId !== null) this.s.projects.assertWritable(this.s.projects.get(entry.projectId));
     } catch (e) {
       // Projet clôturé, prêté ou en Lecture : lire l'avis reste permis, sans trace.
       if (PosError.is(e)) return;
       throw e;
     }
-    this.s.record({ projectId: entry.projectId, entityKind: 'item', entityId: entry.itemId, action: 'team.renumbered', data: { summary: `Référence en double. ${entry.message}` } });
+    this.s.record({ projectId: entry.projectId, ...entity, action: 'team.renumbered', data: { summary: `Référence en double. ${entry.message}` } });
   }
 
   again(id: string, mark: string): void {
@@ -808,7 +822,17 @@ const canEdit = (right: ProjectRight): boolean => right.owner || TEAM_RUBRICS.so
 const MAX_LINES = 12;
 const REDONE = 'refaite';
 /** À la création, ce qui ne dit rien à la personne. */
-const HIDDEN_AT_BIRTH = new Set(['project_id', 'item_id', 'list_id', 'type_key', 'origin', 'method_element', 'meeting_id', 'document_id']);
+const HIDDEN_AT_BIRTH = new Set(['project_id', 'item_id', 'list_id', 'type_key', 'origin', 'method_element', 'meeting_id', 'document_id', 'request_id', 'arbitration_id']);
+/** Ligne du portefeuille que le Journal nomme. */
+const PORTFOLIO_ENTITIES = {
+  portfolio_programs: 'portfolio_program',
+  portfolio_selections: 'portfolio_selection',
+  portfolio_requests: 'portfolio_request',
+  portfolio_request_scores: 'portfolio_request',
+  portfolio_arbitrations: 'portfolio_arbitration',
+} as const;
+const portfolioEntity = ([, , table, key]: Place): { entityKind: (typeof PORTFOLIO_ENTITIES)[keyof typeof PORTFOLIO_ENTITIES]; entityId: string } | null =>
+  Object.hasOwn(PORTFOLIO_ENTITIES, table) ? { entityKind: PORTFOLIO_ENTITIES[table as keyof typeof PORTFOLIO_ENTITIES], entityId: String(keyValues(key)[0]) } : null;
 const refOf = (key: string): OpRef => {
   const at = key.lastIndexOf(':');
   return { deviceId: key.slice(0, at), seq: Number(key.slice(at + 1)) };

@@ -25,6 +25,8 @@ const TEAM_REFUSALS: Readonly<Record<TeamRefusal, string>> = {
   access: refusalMessage({ code: 'noAccess' }),
 };
 
+const NOT_ADMIN = 'Vous n’êtes plus administrateur de l’équipe : cette ligne du portefeuille ne se change plus ici. Rien n’a été enregistré.';
+
 /** Actes qui n'écartent personne et ne changent aucun droit : aucun lot déjà jugé ne change de verdict. */
 const HARMLESS: ReadonlySet<TeamAct['kind']> = new Set(['open', 'member-add', 'device-add', 'key-turn']);
 const TEAM = 'team';
@@ -45,9 +47,9 @@ class RightsLaw implements TeamLaw {
     if (lot.rows.length === 0) return null;
     const { state } = this.here();
     const verdict = lotAuthor(state, refOf(lot.scope, lot.refs[0]!, lot));
-    if (!verdict.ok) return TEAM_REFUSALS[verdict.reason];
+    if (!verdict.ok) return lot.scope.kind === 'admins' && verdict.reason === 'access' ? NOT_ADMIN : TEAM_REFUSALS[verdict.reason];
     const refusal = judgeLot(lot, verdict.author, this.factsFor(lot, state));
-    return refusal && refusalMessage(refusal);
+    return refusal && refusalMessage(refusal, lot.scope.kind);
   }
 
   isOut(scope: TeamScope, ref: OpRef): boolean {
@@ -110,6 +112,7 @@ class RightsLaw implements TeamLaw {
     return {
       // Ou par un autre ordinateur de la même personne, que l'auteur connaissait : après une restauration, elle redonne ses saisies sous une identité neuve.
       made: (id) => isMadeBy(id, lot.deviceId) || [...memberOf].some(([deviceId, memberId]) => memberId === lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
+      madeByOther: (id) => [...memberOf].some(([deviceId, memberId]) => memberId !== lot.memberId && isMadeBy(id, deviceId) && isKnownTo(state, lot, deviceId)),
       known: (table, key) => birth(table, key) !== null,
       writer: (table, key) => memberOf.get(birth(table, key)?.deviceId ?? '') ?? null,
       // Le nom d'une personne n'est pas un identifiant : il se lit sur la ligne telle que l'auteur la voyait.

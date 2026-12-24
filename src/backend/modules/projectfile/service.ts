@@ -22,14 +22,14 @@ import {
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { parseProjectFileBody, projectFileName } from '../../../core/domain/project-file';
 import { RELAY_OFFER_VERSION, type RelayOffer } from '../../../core/contracts/project-relay';
-import { canonicalRows } from '../../../core/domain/project-relay';
 import { isProgramFile } from '../../../core/documents/program-files';
 import type { WorkspaceSession } from '../../workspace/session';
 import { relationOf } from '../../util/folder-relation';
 import { refuseInsideDirectory } from '../../util/paths';
 import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
-import { collectProject, commonStateTables, fileTables, tooBigText, type Collected } from './select';
+import { commonStateOf, type CommonState } from './common-state';
+import { collectProject, fileTables, tooBigText, type Collected } from './select';
 import { fileStatesOf } from './file-states';
 import { applySigning, signingFor, type Signing } from './signature';
 import type { SecretStore } from '../../app/secrets';
@@ -191,13 +191,6 @@ export interface Fabricated {
   common: CommonState | null;
 }
 
-/** Tête d'historique, nombre d'événements et empreinte des lignes retenues par `collectProject` : le dernier état commun (F3). */
-export interface CommonState {
-  headEventId: string;
-  events: number;
-  rowsSha256: string;
-}
-
 export interface FiledProject {
   id: string;
   name: string;
@@ -314,7 +307,7 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
     if (collected.head === null) throw refusal('VALIDATION', null, 'Ce projet n’a encore aucun historique : il ne peut pas être donné.');
     relay = { v: RELAY_OFFER_VERSION, ...input.relay, headEventId: collected.head.eventId };
     header.relay = relay;
-    common = { headEventId: collected.head.eventId, events: collected.eventIds.length, rowsSha256: sha256(Buffer.from(canonicalRows(commonStateTables(collected.tables)), 'utf8')) };
+    common = commonStateOf(collected);
   }
   // La signature couvre l'en-tête entier (relais compris) : elle est posée en dernier, après tous les autres contrôles.
   applySigning(header, input.signing);
