@@ -192,7 +192,6 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   verdict: 'Avis',
   reason: 'Motif',
   received_on: 'Reçu le',
-  working_path: 'Fichier de travail',
   entries: 'Colonnes reprises',
   value_mappings: 'Valeurs reprises',
   revert_reason: 'Motif d’annulation',

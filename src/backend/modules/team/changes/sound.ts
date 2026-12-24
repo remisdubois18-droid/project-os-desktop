@@ -52,6 +52,8 @@ function isMethod(row: Row): boolean {
 /** Vrai : l'application sait lire cette ligne. */
 export function isReadable(table: ExchangedTable, row: Row): boolean {
   if (table.columns.some((c) => PATH_COLUMNS.has(c)) && !hasManagedPath(table.name, row)) return false;
+  // Une taille qu'aucun fichier n'a ferait refuser l'écriture d'un fichier de projet.
+  if (table.file !== null && !(Number.isSafeInteger(row[table.file.size]) && Number(row[table.file.size]) >= 0)) return false;
   for (const [column, shape] of Object.entries(SHAPES[table.name] ?? {})) {
     const text = row[column] ?? null;
     if (text === null) continue;

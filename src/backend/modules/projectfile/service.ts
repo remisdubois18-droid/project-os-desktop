@@ -94,7 +94,7 @@ type ManagedFiles = NonNullable<NonNullable<BackendModule['replication']>['manag
 export function fileOfRow(session: WorkspaceSession, d: ManagedFiles, columns: readonly string[], row: readonly unknown[]): { entry: ProjectFileInventoryEntry; absolute: string | null; owner: string | null } {
   const at = (col: string): unknown => row[columns.indexOf(col)];
   const relative = String(at(d.pathColumn));
-  const absolute = d.locate ? d.locate(session, relative, String(at(d.sha256Column))) : join(session.info.directory, ...relative.split('/'));
+  const absolute = d.locate ? d.locate(session, relative, String(at(d.sha256Column)), String(at('id'))) : join(session.info.directory, ...relative.split('/'));
   const owner = OWNER_COLUMNS.find((col) => columns.includes(col));
   const sha256 = at(d.sha256Column);
   return {

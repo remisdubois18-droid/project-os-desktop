@@ -16,6 +16,7 @@ import { fieldIssues } from '../../core/items';
 import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell } from './admin-scope';
 import { Arranger, type Place } from './arrange';
 import { Capture, openAs, partsOf, type Captured } from './capture';
+import { doubtReceived } from '../files/provenance';
 import type { Catalog, Row } from './catalog';
 import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
@@ -122,6 +123,9 @@ export class TeamChanges {
         if (PosError.is(e)) return () => [];
         throw e;
       }
+    }, (table, row, isMadeHere) => {
+      doubtReceived(s.db, table, row);
+      catalog.byName.get(table)?.received?.written?.(s.db, row, isMadeHere);
     });
     this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
     this.afterErasing = () => trash().removeNotedFiles();

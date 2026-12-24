@@ -289,6 +289,7 @@ export class WorkspaceManager {
         return provider ? provider.teamNamesOf!.bind(provider) : null;
       })(),
       itemTransitionHooks: new Map(this.opts.modules.flatMap((m) => (m.afterItemTransition ? [[m.id, m.afterItemTransition.bind(m)] as const] : []))),
+      itemTransitionFacts: this.opts.modules.flatMap((m) => (m.itemTransitionFacts ? [m.itemTransitionFacts.bind(m)] : [])),
       itemHooks: {
         created: this.opts.modules.flatMap((m) => (m.afterItemCreate ? [m.afterItemCreate.bind(m)] : [])),
         updated: this.opts.modules.flatMap((m) => (m.afterItemUpdate ? [m.afterItemUpdate.bind(m)] : [])),
