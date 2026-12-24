@@ -3,10 +3,11 @@ import type { ProjectTeamRights } from '../../../../core/contracts/entities';
 import type { TeamProjectScope } from '../../../../core/contracts/team';
 import { teamScopeKey } from '../../../../core/contracts/team';
 import { UP_TO_DATE_MS, type TeamPlaces } from '../../../../core/team/places';
-import { TEAM_RUBRICS } from '../../../../core/team/profiles';
+import { TEAM_RUBRICS, teamRightAtLeast } from '../../../../core/team/profiles';
 import { lotAuthor } from '../../../../core/team/rights/author';
 import { projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
+import type { ProjectTeamNames } from '../../types';
 import { teamHere, type TeamHere } from './port';
 
 /**
@@ -26,6 +27,23 @@ export function myRights(session: WorkspaceSession, projectId: string): ProjectT
   const verdict = lotAuthor(here.state, here.nextRef(scope));
   const right = (verdict.ok ? verdict.author.projects.get(projectKey(scope)) : undefined) ?? projectRight({});
   return shown(right);
+}
+
+/** Les noms avec lesquels le prochain lot de cette personne sera jugé ; `null` : projet non partagé, ou lot refusé d'avance. */
+export function namesOf(session: WorkspaceSession, projectId: string): ProjectTeamNames | null {
+  const here = teamHere(session);
+  const scope = here && sharedScope(here, projectId);
+  if (!here || !scope) return null;
+  const verdict = lotAuthor(here.state, here.nextRef(scope));
+  if (!verdict.ok) return null;
+  const cells = new Map(here.state.listProfiles().map((p) => [p.id, p.cells]));
+  const reviews = (memberId: string): boolean => {
+    const access = here.state.accessOf(scope, memberId);
+    if (access.kind === 'owner') return true;
+    return access.kind === 'profile' && teamRightAtLeast(rightOn(projectRight(cells.get(access.profileId) ?? {}), 'documents'), 'edit');
+  };
+  const members = here.state.listMembers().filter((m) => reviews(m.id)).map((m) => m.name);
+  return { mine: verdict.author.name, others: verdict.author.otherNames, members: [...new Set(members)].sort((x, y) => x.localeCompare(y, 'fr')) };
 }
 
 const shown = (right: ProjectRight): ProjectTeamRights => ({ owner: right.owner, rights: Object.fromEntries(TEAM_RUBRICS.map((r) => [r, rightOn(right, r)])) as ProjectTeamRights['rights'] });
