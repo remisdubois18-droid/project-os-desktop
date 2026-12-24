@@ -4,6 +4,7 @@
  * mêmes classes que l'éditeur d'élément). Réordonnancement par boutons, utilisable au clavier.
  */
 import { Fragment, useState, type FormEvent } from 'react';
+import type { Issue } from '../../../core/contracts/errors';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { formSections } from '../../../core/domain/method-model';
 import {
@@ -70,11 +71,14 @@ function FormPreview({ type }: { type: ObjectTypeDef }) {
 export function FormLayoutEditor({
   type,
   ti,
+  issues = [],
   onChange,
   idBase,
 }: {
   type: ObjectTypeDef;
   ti: number;
+  /** Problèmes de la méthode : ceux d'une section repliée se comptent sur sa ligne. */
+  issues?: readonly Issue[] | undefined;
   onChange: (type: ObjectTypeDef) => void;
   /** Chemin des identifiants (erreurs cliquables) ; par défaut le formulaire du type `ti` (`projectForm` : fiche projet, EC-10). */
   idBase?: readonly (string | number)[];
@@ -144,49 +148,50 @@ export function FormLayoutEditor({
                   key={s.key}
                   title={`Section ${s.label || '(sans intitulé)'}`}
                   detail={`${plural(s.fields.length, 'champ', 'champs')}${s.collapsed ? ', repliée à l’ouverture' : ''}`}
+                  alerts={issues.filter((i) => `${(i.path ?? '').replace(/\[(\d+)\]/g, '.$1')}.`.startsWith(`${sb.join('.')}.`)).length}
                   open={opened.has(s.key)}
                   onToggle={(open) => toggle(s.key, open)}
                 >
-                <fieldset className="studio-card" id={fid(...sb)} data-section={s.key} aria-label={`Section ${s.label || '(sans intitulé)'}`}>
-                  <div className="studio-card-actions">
-                    <code className="studio-key" title={MOTS.shortNameStable}>
-                      {s.key}
-                    </code>
-                    <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.label}`} disabled={j === 0} onClick={() => onChange(moveSection(type, s.key, -1))}>
-                      ↑
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Descendre la section ${s.label}`}
-                      disabled={j === sections.length - 1}
-                      onClick={() => onChange(moveSection(type, s.key, 1))}
-                    >
-                      ↓
-                    </Button>
-                    <Button size="sm" variant="danger" aria-label={`Retirer la section ${s.label}`} onClick={() => onChange(removeSection(type, s.key))}>
-                      Retirer
-                    </Button>
-                  </div>
-                  <div className="studio-grid">
-                    <div className="studio-label">
-                      <label htmlFor={fid(...sb, 'label')}>Intitulé de la section</label>
-                      <input id={fid(...sb, 'label')} value={s.label} maxLength={120} onChange={(e) => onChange(updateSection(type, s.key, { label: e.target.value }))} />
+                  <fieldset className="studio-card" id={fid(...sb)} data-section={s.key} aria-label={`Section ${s.label || '(sans intitulé)'}`}>
+                    <div className="studio-card-actions">
+                      <code className="studio-key" title={MOTS.shortNameStable}>
+                        {s.key}
+                      </code>
+                      <Button size="sm" variant="ghost" aria-label={`Monter la section ${s.label}`} disabled={j === 0} onClick={() => onChange(moveSection(type, s.key, -1))}>
+                        ↑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Descendre la section ${s.label}`}
+                        disabled={j === sections.length - 1}
+                        onClick={() => onChange(moveSection(type, s.key, 1))}
+                      >
+                        ↓
+                      </Button>
+                      <Button size="sm" variant="danger" aria-label={`Retirer la section ${s.label}`} onClick={() => onChange(removeSection(type, s.key))}>
+                        Retirer
+                      </Button>
                     </div>
-                    <div className="studio-label">
-                      <label htmlFor={fid(...sb, 'description')}>Description (facultatif)</label>
-                      <input
-                        id={fid(...sb, 'description')}
-                        value={s.description ?? ''}
-                        maxLength={500}
-                        onChange={(e) => onChange(updateSection(type, s.key, { description: e.target.value || undefined }))}
-                      />
+                    <div className="studio-grid">
+                      <div className="studio-label">
+                        <label htmlFor={fid(...sb, 'label')}>Intitulé de la section</label>
+                        <input id={fid(...sb, 'label')} value={s.label} maxLength={120} onChange={(e) => onChange(updateSection(type, s.key, { label: e.target.value }))} />
+                      </div>
+                      <div className="studio-label">
+                        <label htmlFor={fid(...sb, 'description')}>Description (facultatif)</label>
+                        <input
+                          id={fid(...sb, 'description')}
+                          value={s.description ?? ''}
+                          maxLength={500}
+                          onChange={(e) => onChange(updateSection(type, s.key, { description: e.target.value || undefined }))}
+                        />
+                      </div>
+                      <label className="checkbox studio-check">
+                        <input type="checkbox" id={fid(...sb, 'collapsed')} checked={s.collapsed === true} onChange={(e) => onChange(updateSection(type, s.key, { collapsed: e.target.checked }))} />
+                        Repliée à l’ouverture
+                      </label>
                     </div>
-                    <label className="checkbox studio-check">
-                      <input type="checkbox" id={fid(...sb, 'collapsed')} checked={s.collapsed === true} onChange={(e) => onChange(updateSection(type, s.key, { collapsed: e.target.checked }))} />
-                      Repliée à l’ouverture
-                    </label>
-                  </div>
                     <ol className="studio-list" id={fid(...sb, 'fields')} aria-label={`Champs de la section ${s.label}`}>
                       {s.fields.map((k, n) => (
                         <li key={k} className="studio-row">
@@ -209,8 +214,8 @@ export function FormLayoutEditor({
                         </li>
                       ))}
                     </ol>
-                  {s.fields.length === 1 && <p className="hint small">Une section contient au moins un champ : déplacer ce champ retire la section.</p>}
-                </fieldset>
+                    {s.fields.length === 1 && <p className="hint small">Une section contient au moins un champ : déplacer ce champ retire la section.</p>}
+                  </fieldset>
                 </Fold>
               );
             })}

@@ -1,8 +1,8 @@
 /** D-561 — affichage d'une liste : colonnes choisies, regroupements, vues enregistrées ; ce qui s'écrit depuis une case ou une sélection. */
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
-import type { MethodDefinition } from '../../src/core/contracts/method';
-import { availableColumns, chosenColumns, groupChoices, groupList, weekEndOf } from '../../src/core/domain/list-display';
+import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
+import { availableColumns, chosenColumns, groupChoices, groupList, presetFields, weekEndOf } from '../../src/core/domain/list-display';
 import { viewColumnKeys } from '../../src/core/domain/view-table';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { documentFitsScope, ListsLayoutSchema, uiScopeSchema } from '../../src/core/ui/layout';
@@ -57,6 +57,22 @@ describe('regroupements', () => {
     expect(groupChoices(many, view, false)).toContainEqual({ key: 'field:equipe', label: 'Participants' });
     const groups = groupList({ def: many, view, items: [item(1, { fields: { equipe: ['Zoé', 'Alix'] } }), item(2, { fields: { equipe: ['Zoé'] } }), item(3)], by: 'field:equipe', today: TODAY, weekEnd: TODAY })!;
     expect(groups.map((g) => [g.label, g.items.map((i) => i.ref).join(' '), g.preset])).toEqual([['Alix', 'A-1', { fields: { equipe: ['Alix'] } }], ['Zoé', 'A-1 A-2', { fields: { equipe: ['Zoé'] } }], ['Sans participants', 'A-3', {}]]);
+  });
+  it('même clé, une personne dans un type et plusieurs dans l’autre : chacun est rangé et rempli selon son type', () => {
+    const type = (key: string, field: object) => ({ ...def.objectTypes.find((t) => t.key === 'action')!, key, fields: [{ key: 'equipe', label: 'Équipe', ...field }] });
+    const one = type('action', { type: 'person' });
+    const several = type('autre', { type: 'people' });
+    const choice = type('choix', { type: 'enum', options: [{ key: 'haute', label: 'Haute' }] });
+    const items = [item(1, { fields: { equipe: 'Zoé' } }), item(2, { typeKey: 'autre', fields: { equipe: ['Alix', 'Zoé'] } })];
+    for (const objectTypes of [[one, several], [several, one]]) {
+      const mixed = { ...def, objectTypes } as MethodDefinition;
+      const groups = groupList({ def: mixed, view: { ...view, typeKeys: objectTypes.map((t) => t.key) }, items, by: 'field:equipe', today: TODAY, weekEnd: TODAY })!;
+      expect(groups.map((g) => [g.label, g.items.map((i) => i.ref).join(' ')])).toEqual([['Alix', 'A-2'], ['Zoé', 'A-1 A-2']]);
+      for (const g of groups) expect([presetFields(one as ObjectTypeDef, g.preset!), presetFields(several as ObjectTypeDef, g.preset!)]).toEqual([{ equipe: g.label }, { equipe: [g.label] }]);
+    }
+    const all = [one, several, choice] as ObjectTypeDef[];
+    const given = (t: object, value: string) => presetFields(t as ObjectTypeDef, { fields: { equipe: value } }, all, { equipe: ['Marie'] });
+    expect([given(several, 'Alix'), given(several, 'haute'), given(one, 'haute'), given(choice, 'Alix'), given(choice, 'haute')]).toEqual([{ equipe: ['Marie', 'Alix'] }, {}, {}, {}, { equipe: 'haute' }]);
   });
   it('par étiquette : un élément est dans chacun de ses groupes', () => {
     const labels = [{ id: 'l1', name: 'Urgent', color: 'rouge' }, { id: 'l2', name: 'Achat', color: 'bleu' }];

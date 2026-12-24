@@ -1,11 +1,11 @@
 /** Annuler un déplacement (D-605), sur l'API réelle : statut, place et valeurs remis ensemble, ou rien si la carte a changé depuis. */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AxisChange } from '../../src/core/domain/board-axes';
+import { mergeChanges, planAxisChange, type AxisChange, type AxisContext } from '../../src/core/domain/board-axes';
 import type { Item } from '../../src/core/contracts/entities';
 import { PosError } from '../../src/core/contracts/errors';
 import type { CallFn } from '../../src/renderer/api/atomic';
-import { invertChanges, undoMove, untouchedSince, type DoneMove } from '../../src/renderer/features/projects/views/move-undo';
+import { groupWrite, invertChanges, undoMove, untouchedSince, type DoneMove } from '../../src/renderer/features/projects/views/move-undo';
 import { methodeIncident } from '../fixtures/champs-sous-condition';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
@@ -163,6 +163,34 @@ describe('annuler un geste du tableau', () => {
     expect(untouchedSince(done, now(['Karim', 'Sam']))).toBe(true);
     expect(untouchedSince(done, now(['Karim', 'Sam', 'Zoé']))).toBe(false);
     expect(invertChanges(before, done.changes)).toEqual([{ fields: { equipe: ['Nadia', 'Sam'] } }]);
+  });
+
+  it('ligne et statut dans le même geste : une personne ajoutée au passage, ou par un autre poste, reste citée ; tout s’annule (D-613)', async () => {
+    const { app } = await setup();
+    const def = methodeIncident();
+    def.objectTypes[0]!.fields.push({ key: 'equipe', label: 'Participants', type: 'people' });
+    def.workflows[0]!.transitions![0]!.ask!.push({ field: 'equipe' });
+    def.views.push({ key: VIEW, label: 'Tableau', kind: 'kanban', typeKeys: ['incident'] });
+    await app.call('methods.importDefinition', { definition: def });
+    const project = await app.call('projects.create', { name: 'Incidents', methodKey: 'essai.incidents' });
+    const made = (await app.call('items.create', { projectId: project.id, typeKey: 'incident', title: 'Écran noir', fields: { equipe: ['Zoé', 'Sam'] } }))!;
+    const ctx: AxisContext = { def, typeKeys: ['incident'], cards: [made], labels: [], labelIdsOf: () => [], late: new Set(), today: '2026-12-24' };
+    const plan = (card: Item) => {
+      const p = planAxisChange('field:equipe', card, '=Zoé', '=Karim', ctx);
+      return p.ok ? { ok: true as const, changes: mergeChanges(p.change, null) } : p;
+    };
+    const side = groupWrite([{ fields: { equipe: ['Karim', 'Sam'] } }], plan, () => undefined);
+    // Un autre poste a cité Léa pendant que la fenêtre du passage était ouverte ; la fenêtre ajoute Inès.
+    const before = await app.call('items.update', { id: made.id, rev: made.rev, fields: { equipe: ['Zoé', 'Sam', 'Léa'] } });
+    const batch = await lotOf<CallFn>(app);
+    await batch(async (call) => {
+      const done = await call('items.transition', { id: made.id, rev: before.rev, to: 'resolu', fields: { solution: 'Câble changé', equipe: ['Zoé', 'Sam', 'Léa', 'Inès'] } });
+      await side.write(call, done);
+    });
+    expect((await app.call('items.get', { id: made.id })).fields.equipe).toEqual(['Karim', 'Sam', 'Léa', 'Inès']);
+    expect(await undoMove({ viewKey: VIEW, item: before, rawColumn: null, fromColumn: null, toColumn: null, rank: null, state: 'resolu', changes: side.changes, base: side.base }, batch)).toBe(true);
+    const back = await app.call('items.get', { id: made.id });
+    expect([back.state, back.fields]).toEqual([before.state, before.fields]);
   });
 
   it('un rangement refusé avec un passage de statut laisse l’ancienne colonne : le geste s’annule quand même', async () => {

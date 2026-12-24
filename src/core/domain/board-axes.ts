@@ -7,7 +7,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { addDays, dayNumber } from './dates';
 import type { LabelRecord } from './labels';
 import { foldText } from './text';
-import { namesIn, PEOPLE_MAX } from './fields';
+import { isPersonField, namesIn, PEOPLE_MAX } from './fields';
 
 /** `field:<clé>` : un champ à liste, une personne ou un oui/non de la méthode. */
 export type BoardAxis = 'person' | 'priority' | 'label' | 'due' | 'type' | 'phase' | `field:${string}`;
@@ -251,11 +251,15 @@ export function planAxisChange(axis: BoardAxis, card: AxisCard, from: string, to
     const date = dueDateFor(value as DueKey, ctx.today);
     return date === null ? refuse('Ce groupe ne correspond pas à une date précise : changez l’échéance dans la carte.') : { ok: true, change: { fields: { [field.key]: date } } };
   }
+  // Un autre type de la vue peut porter la même clé avec une liste de choix : un choix n'est pas une personne.
+  const choice = value !== null && isPersonField(field) ? typesIn(ctx).flatMap((t) => fieldOf(t, axis)?.options ?? []).find((o) => o.key === value) : undefined;
+  if (choice) return refuse(`« ${field.label} » cite des personnes : « ${choice.label} » n’en est pas une.`);
   if (field.type === 'people') {
     // La personne du groupe quitté est échangée ; les autres restent, à leur place.
     const names = namesIn(card.fields[field.key]);
     if (value === null && names.length > 1) return refuse(`« ${field.label} » cite plusieurs personnes : retirez-les dans la fiche.`);
     const left = from === NO_VALUE ? null : from.slice(1);
+    if (value === null && names.some((n) => n.trim() !== left)) return refuse(`« ${field.label} » cite déjà ${names[0]!.trim()}.`);
     const next = [...new Set(names.flatMap((n) => (n.trim() === left ? (value === null ? [] : [value]) : [n])))];
     if (value !== null && !next.some((n) => n.trim() === value)) next.push(value);
     if (next.length > PEOPLE_MAX) return refuse(`« ${field.label} » cite déjà ${PEOPLE_MAX} personnes.`);
