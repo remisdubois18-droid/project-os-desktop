@@ -234,7 +234,7 @@ export function parseHtml(source: string): { root: PageElement; title: string | 
       else if (name === 'iframe' || name === 'textarea') add({ name, attrs, look: {}, children: [] });
       else if (name === 'xmp') add({ name: 'pre', attrs, look: {}, children: [inner] });
       // Ce que la page montre quand ses scripts sont coupés : un texte à dire, pas une image de mesure d'audience.
-      else if (name === 'noscript' && top().name !== 'head' && inner.replace(/<[^<>]*>/g, '').trim()) add({ name, attrs, look: { hidden: true }, children: [] });
+      else if (name === 'noscript' && top().name !== 'head' && /(?:^|>)[^<]*[^<\s]/.test(inner)) add({ name, attrs, look: { hidden: true }, children: [] });
       continue;
     }
     if (CLOSES_P.has(name)) closeTo(['p'], P_WITHIN);
