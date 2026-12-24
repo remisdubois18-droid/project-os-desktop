@@ -3,6 +3,7 @@
  * la base ne peut pas montrer tel quel se règle de la même façon sur chaque ordinateur :
  * - fiche ou parent absent : la ligne attend sans se montrer, ou perd la référence, et revient avec lui ;
  * - deux lignes pour la même valeur unique : la plus ancienne garde la sienne, l'autre en montre une dérivée, jamais envoyée comme une saisie ;
+ * - deux versions pour le même numéro : toutes celles du document se numérotent dans l'ordre où elles ont été écrites ;
  * - boucle de parents ou de dépendances : le lien le plus récent est mis de côté.
  * Tout ce qui est ainsi mis de côté est réexaminé à chaque passage. Une contrainte de la base ne refuse jamais un lot.
  */
@@ -246,7 +247,7 @@ class Pass {
     if (!this.foreign.has(id)) {
       const t = this.catalog.byName.get(table)!;
       const now = this.rowAt(t, key);
-      const foreign = now !== undefined && isForeign(this.db, t, now, this.projects.get(scope)!);
+      const foreign = now !== undefined && !this.isMisplaced(t, now) && isForeign(this.db, t, now, this.projects.get(scope)!);
       this.foreign.set(id, foreign);
       if (foreign) this.taken.push({ table: t, scope, key });
     }
@@ -259,6 +260,26 @@ class Pass {
     rows.set(key, scope);
     this.todo.set(table, rows);
     return true;
+  }
+
+  /** Temps ou part notés, dans un autre projet, sur une fiche d'ici : la case revient au projet de la fiche. */
+  private isMisplaced(table: ExchangedTable, row: Row): boolean {
+    if (table.scope !== 'time' || typeof row.item_id !== 'string') return false;
+    const item = this.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.item_id);
+    return item !== undefined && item.project_id !== row.project_id;
+  }
+  /** Des fiches viennent d'arriver : les cases prises par un autre projet avant elles se règlent au passage suivant. */
+  private freeCells(items: readonly Entry[]): void {
+    for (const table of this.catalog.tables) {
+      if (table.scope !== 'time' || !table.columns.includes('item_id')) continue;
+      for (const { key: item } of items) {
+        for (const row of this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE item_id = ?`, keyValues(item)[0])) {
+          if (!this.isMisplaced(table, row)) continue;
+          const key = keyOf(table, row);
+          for (const { key: scope } of this.register.scopesOf(table.name, key)) this.deferred.push({ scope, table: table.name, key });
+        }
+      }
+    }
   }
 
   /** Projet effacé pour de bon : tout part d'un coup, et rien de ce qui arrive encore ne se montre. */
@@ -285,8 +306,10 @@ class Pass {
     const entries = this.evaluate(table);
     if (table.name === 'items') this.dropOwned('item', table, entries);
     if (table.name === 'survey_defs') this.dropOwned('survey', table, entries);
-    const arrived = [...entries.values()].some((e) => e.want === null || (e.show !== null && !this.rowAt(table, e.key)));
+    const born = [...entries.values()].filter((e) => e.show !== null && !this.rowAt(table, e.key));
+    const arrived = born.length > 0 || [...entries.values()].some((e) => e.want === null);
     this.write(table, entries);
+    if (table.name === 'items') this.freeCells(born);
     settled?.();
     // Une personne citée fait entrer sa fiche dans la liste d'ici : ce qui l'attendait se relit.
     this.wakeChildren(table.name === CITED ? this.catalog.byName.get('people')! : table, arrived || table.name === CITED);
@@ -431,6 +454,7 @@ class Pass {
     if (!e.show) return;
     this.keepReadableKeys(e);
     if (!e.show) return;
+    if (this.isMisplaced(e.table, e.show)) return this.hide(e, 'taken', null);
     for (const r of e.table.references) {
       const wanted = r.from.map((c) => e.show![c] ?? null);
       if (wanted.some((v) => v === null)) continue;
@@ -481,6 +505,7 @@ class Pass {
       const there = (row: Row): string[] => this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE ${rule.per.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...rule.per.map((c) => row[c])).map((r) => keyOf(table, r));
       return keepApart(rule, entries, there, (key) => void this.enlist(table, key), (e, winner) => this.hide(e, 'twin', winner));
     }
+    if (rule.kind === 'number' && rule.byAge) return this.numberByAge(table, rule, entries);
     const claimOf = (row: Row): string | null => (rule.columns.some((c) => (row[c] ?? null) === null) || ('when' in rule && rule.when && !rule.when(row)) ? null : JSON.stringify(rule.columns.map((c) => row[c])));
     /** Ligne de la base, hors calcul, qui porte déjà cette valeur. */
     const holder = (row: Row): string | null => {
@@ -530,6 +555,48 @@ class Pass {
         e.show = row;
         e.aside = { reason: rule.kind, by: winner };
         break;
+      }
+    }
+  }
+
+  /**
+   * Versions qui se suivent. Sans numéro disputé, chacune garde le sien. Sinon toutes prennent leur rang dans l'ordre où elles ont été écrites, sans
+   * jamais reculer : une version vient toujours après celle dont elle part, déjà connue de son auteur, et la plus récente reste la dernière.
+   */
+  private numberByAge(table: ExchangedTable, rule: Extract<UniqueRule, { kind: 'number' }>, entries: ReadonlyMap<string, Entry>): void {
+    const per = rule.columns.filter((c) => c !== rule.number);
+    const groups = new Map<string, Entry[]>();
+    for (const e of entries.values()) {
+      if (!e.show) continue;
+      const of = JSON.stringify(per.map((c) => e.show![c]));
+      groups.set(of, [...(groups.get(of) ?? []), e]);
+    }
+    const listed = this.todo.get(table.name)!;
+    const moved = new Set(this.asidesOf(table.name).flatMap((a) => (a.reason === 'number' ? [a.key] : [])));
+    for (const group of groups.values()) {
+      const wanted = (e: Entry): number => Number(e.show![rule.number]);
+      const others = this.db
+        .all<Row>(`SELECT ${[...new Set([...table.key, rule.number])].map(q).join(', ')} FROM ${q(table.name)} WHERE ${per.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...per.map((c) => group[0]!.show![c]))
+        .map((r) => ({ key: keyOf(table, r), n: Number(r[rule.number]) }))
+        .filter((o) => !listed.has(o.key));
+      const numbers = [...group.map(wanted), ...others.map((o) => o.n)];
+      if (new Set(numbers).size === numbers.length && !others.some((o) => moved.has(o.key))) continue;
+      const own = others.filter((o) => !this.enlist(table, o.key));
+      // D'autres versions entrent dans le calcul : il reprend avec elles.
+      if (own.length < others.length) continue;
+      const taken = new Set(own.map((o) => o.n));
+      const born = (a: Entry, b: Entry): number => (a.view.born < b.view.born ? -1 : a.view.born > b.view.born ? 1 : wanted(a) - wanted(b) || (a.key < b.key ? -1 : 1));
+      const first = new Map<number, string>();
+      let last = 0;
+      for (const e of [...group].sort(born)) {
+        const asked = wanted(e);
+        let n = Math.max(asked, last + 1);
+        while (taken.has(n)) n++;
+        last = n;
+        if (!first.has(asked)) first.set(asked, e.key);
+        if (n === asked) continue;
+        e.show = derived(rule, e.show!, n);
+        e.aside = { reason: 'number', by: first.get(asked) === e.key ? null : first.get(asked)! };
       }
     }
   }

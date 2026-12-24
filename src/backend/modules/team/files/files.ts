@@ -9,10 +9,11 @@
  */
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import type { TeamFilesLeft } from '../../../../core/contracts/api/team';
 import { SHA256_HEX } from '../../../../core/contracts/capture';
 import { PosError } from '../../../../core/contracts/errors';
 import { TeamTransportError, type TeamScope, type TeamTransport } from '../../../../core/contracts/team';
-import { cardFileName, hasDirectionControl, isAttachable, isRefusedCardFileType } from '../../../../core/domain/card-notes';
+import { attachmentRefusal, isAttachmentPath } from '../../../../core/domain/team-files';
 import { sharedFolders, wentSilent } from '../../../shared/folders';
 import type { GestureResult } from '../../../shared/gestures';
 import { locationOf } from '../../../shared/location';
@@ -79,9 +80,6 @@ interface Followed extends FileScope {
   files: Wanted[];
 }
 
-/** Forme des chemins que l'application écrit : une ligne d'une autre forme n'est jamais suivie. */
-const ATTACHMENT_PATH = /^files\/(cards|meetings)\/([0-9a-f-]{36})\/([0-9a-f-]{36})-([^/\\:\0]+)$/i;
-
 class OutOfTime extends Error {}
 
 export class TeamFiles {
@@ -107,6 +105,7 @@ export class TeamFiles {
   private readonly badLists = new Map<string, Set<string>>();
   /** Dépôts refaits à la demande depuis l'ouverture : combien de morceaux, puis la liste, l'ont été. */
   private readonly redone = new Map<string, number>();
+  private left: TeamFilesLeft = { toSend: 0, toReceive: 0, expected: 0 };
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -117,6 +116,12 @@ export class TeamFiles {
   /** Le transport a changé ou perdu des choses : tout est à revoir. */
   recheck(): void {
     this.settled = this.sent = '';
+  }
+
+  /** Ce qui restait à la fin du dernier passage ; `null` : rien. */
+  remaining(): TeamFilesLeft | null {
+    const { toSend, toReceive, expected } = this.left;
+    return toSend + toReceive + expected === 0 ? null : this.left;
   }
 
   /* ---------------------------------------------------------------- Ce que la base cite */
@@ -149,11 +154,11 @@ export class TeamFiles {
     }
     for (const v of db.all<Version>('SELECT id, sha256, size, relative_path AS rel FROM document_versions WHERE project_id = ? ORDER BY id', project)) add(v.sha256, v.size, v.id)?.clear.push({ rel: v.rel });
     for (const o of db.all<Version>('SELECT v.id, c.sha256, c.size FROM stored_contents c JOIN document_versions v ON v.id = c.owner_id WHERE c.use = ? AND v.project_id = ? ORDER BY v.id', DOCUMENT_USES.original, project)) add(o.sha256, o.size, o.id)?.clear.push({ rel: '', versionId: o.id });
-    for (const [table, owner] of [['card_files', 'item_id'], ['meeting_attachments', 'meeting_id']] as const) {
+    for (const [table, owner, kind] of [['card_files', 'item_id', 'cards'], ['meeting_attachments', 'meeting_id', 'meetings']] as const) {
       for (const a of db.all<Version & { item: string; name: string }>(`SELECT id, sha256, size, relative_path AS rel, ${owner} AS item, file_name AS name FROM ${table} WHERE project_id = ? ORDER BY id`, project)) {
         const found = add(a.sha256, a.size, a.id);
-        const path = ATTACHMENT_PATH.exec(a.rel);
-        if (!found || path?.[2] !== a.item || path[3] !== a.id || path[1] !== (table === 'card_files' ? 'cards' : 'meetings') || !isAttachable(a.name) || cardFileName(a.name) !== a.name || hasDirectionControl(a.name) || !isAttachable(a.rel) || isRefusedCardFileType(a.rel)) continue;
+        // Jamais écrite : l'écran dit pourquoi, d'après la même règle (`absentAttachment`).
+        if (!found || attachmentRefusal(kind, { id: a.id, owner: a.item, name: a.name, rel: a.rel }) !== null) continue;
         found.clear.push({ rel: a.rel });
         found.attachments.push({ rel: a.rel, itemId: a.item, fileName: a.name });
       }
@@ -217,37 +222,61 @@ export class TeamFiles {
     });
     let later = false;
     let refused: unknown = null;
-    try {
-      for (const scope of seen.scopes) {
-        if (scope.files.length === 0) continue;
-        const there = new Set((await transport.listBlobs(scope.key, 'file', signal)).map((b) => b.name));
-        for (const file of [...scope.files].sort((a, b) => a.size - b.size)) {
-          if (how.small && file.size > FILE_TIMES.smallBytes) break;
-          // Un fichier au moins par passage, même sur un réseau très lent.
-          if (this.moved > 0 && Date.now() > how.until) throw new OutOfTime();
+    let isOver = false;
+    const left: TeamFilesLeft = { toSend: 0, toReceive: 0, expected: 0 };
+    for (const scope of seen.scopes) {
+      if (scope.files.length === 0) continue;
+      const there = new Set((await transport.listBlobs(scope.key, 'file', signal)).map((b) => b.name));
+      for (const file of [...scope.files].sort((a, b) => a.size - b.size)) {
+        if (how.small && file.size > FILE_TIMES.smallBytes) break;
+        // Un fichier au moins par passage, même sur un réseau très lent.
+        isOver ||= this.moved > 0 && Date.now() > how.until;
+        let isLost = false;
+        if (!isOver) {
           try {
-            if (!(await this.settle(transport, signal, local, scope, file, there, how))) later = true;
-          } catch (e) {
-            // Le dépôt d'un seul ordinateur, ou un seul fichier d'ici : les autres continuent.
-            if (!isOneDevice(e) && !isAltered(e) && !isUnreadable(e) && !(e instanceof TeamTransportError && e.reason === 'damaged')) throw e;
-            if (isOneDevice(e)) refused ??= e;
+            const isSettled = await this.settle(transport, signal, local, scope, file, there, how);
+            if (!how.small && !(await this.poseAttachments(scope, file, signal, local))) later = true;
+            if (isSettled) continue;
             later = true;
+          } catch (e) {
+            if (e instanceof OutOfTime) isOver = true;
+            else {
+              // Le dépôt d'un seul ordinateur, ou un seul fichier d'ici : les autres continuent.
+              isLost = isAltered(e) || isUnreadable(e) || (e instanceof TeamTransportError && e.reason === 'damaged');
+              if (!isOneDevice(e) && !isLost) throw e;
+              if (isOneDevice(e)) refused ??= e;
+              later = true;
+            }
           }
         }
+        if (how.small) {
+          if (isOver) return { more: true, later: false };
+          continue;
+        }
+        // Le temps passé, ce qui reste se compte quand même : l'écran ne dit pas « à jour » d'un fichier qu'il n'a pas regardé.
+        const rest = isLost ? 'expected' : await local(() => this.restOf(scope, file, there));
+        if (rest !== null) left[rest] += 1;
       }
-      if (how.small) {
-        this.sent = seen.token;
-        return DONE;
-      }
-      if (!(await this.poseAttachments(seen.scopes, signal, local, how.until))) later = true;
-      await this.clean(transport, signal, local, seen.scopes);
-    } catch (e) {
-      if (e instanceof OutOfTime) return { more: true, later: false };
-      throw e;
     }
+    if (how.small) {
+      this.sent = seen.token;
+      return DONE;
+    }
+    this.left = left;
+    if (isOver) return { more: true, later: false };
+    await this.removeGone(local);
+    await this.clean(transport, signal, local, seen.scopes);
     if (refused !== null) throw refused;
     if (!later) [this.settled, this.settledAt] = [seen.token, Date.now()];
     return { more: false, later };
+  }
+
+  /** Pour l'écran : ce qu'il reste à faire de ce fichier. `null` : rien, ou une ligne qui n'en désigne aucun. */
+  private restOf(scope: Followed, file: Wanted, there: ReadonlySet<string>): keyof TeamFilesLeft | null {
+    const isDeposited = whereIs(scope, file, there).length > 0;
+    const isOurs = isKnown(this.s.db, scope.project, file.sha256) && (this.isHere(file) || this.away.has(file.sha256));
+    if (isOurs) return isDeposited || (this.here.get(file.sha256) ?? file.size) !== file.size ? null : 'toSend';
+    return isDeposited && Date.now() >= (this.unreadable.get(inScope(scope, file)) ?? 0) ? 'toReceive' : 'expected';
   }
 
   /** Un fichier : le déposer, le prendre, ou rien. Faux : il manque quelque part, ou il n'est pas encore à cette place. */
@@ -283,13 +312,17 @@ export class TeamFiles {
     return this.sayUnreadable(transport, signal, local, scope, file, (scope.current ?? places[0]!).key);
   }
 
-  /** Deux lignes du même contenu, en clair à la place d'une seule : le magasin le donne aux deux. */
+  /**
+   * Deux lignes du même contenu, en clair à la place d'une seule : le magasin le donne aux deux. De même un fichier du « Dossier des documents »
+   * commun : le nom qu'il y porte suit le numéro de sa version, qui peut changer dès que l'équipe en écrit d'autres.
+   */
   private async share(signal: AbortSignal, local: InBase, scope: Followed, file: Wanted): Promise<void> {
-    if (file.clear.length < 2 || this.contents().holds(file.sha256)) return;
+    const seen = this.clear.get(sizedKey(file));
+    const common = documentsFolderOf(this.s.db);
+    if (seen === undefined || this.contents().holds(file.sha256) || (file.clear.length < 2 && !(common !== null && relationOf(seen, common) === 'inside'))) return;
     const target = join(this.contents().privateDir(), `equipe-${file.sha256}`);
     try {
-      const path = this.clear.get(sizedKey(file));
-      if (!path || (await this.bring(path, target, file.size, signal)) !== 'copied' || (await digestOf(target, signal)) !== file.sha256) return;
+      if ((await this.bring(seen, target, file.size, signal)) !== 'copied' || (await digestOf(target, signal)) !== file.sha256) return;
       const taken = await this.contents().take(target, { stopped: () => this.s.isClosed });
       await local(() => citeTaken(this.s, taken, () => this.s.tx(() => this.arrived(scope, file))));
     } finally {
@@ -571,46 +604,54 @@ export class TeamFiles {
 
   /* ---------------------------------------------------------------- Pièces jointes à leur place */
 
-  /** Faux : une pièce n'a pas pu être posée pour l'instant. */
-  private async poseAttachments(scopes: readonly Followed[], signal: AbortSignal, local: InBase, until: number): Promise<boolean> {
-    let all = true;
-    const wanted = new Map<string, { project: string; file: Wanted; at: Attachment }>();
+  /** Dès que leur fichier est là, sans attendre les plus gros. Faux : une pièce n'a pas pu être posée pour l'instant. */
+  private async poseAttachments({ project }: Followed, file: Wanted, signal: AbortSignal, local: InBase): Promise<boolean> {
+    const wanted = file.attachments.filter((at) => !this.posed.has(at.rel));
     // Le fichier d'un autre projet, cité ici par quelqu'un qui n'en connaît que l'empreinte, ne se pose pas dans un dossier partagé.
-    for (const { project, files } of scopes) for (const file of files) if (file.attachments.length > 0 && isKnown(this.s.db, project, file.sha256)) for (const at of file.attachments) wanted.set(at.rel, { project: project!, file, at });
-    for (const [rel, { project, file, at }] of wanted) {
-      if (this.posed.has(rel) || !this.contents().holds(file.sha256)) continue;
-      if (Date.now() > until) throw new OutOfTime();
+    if (wanted.length === 0 || !this.contents().holds(file.sha256) || !(await local(() => isKnown(this.s.db, project, file.sha256)))) return true;
+    let all = true;
+    for (const at of wanted) {
       signal.throwIfAborted();
       try {
-        await this.pose(project, file, at, local);
-        this.posed.add(rel);
+        await this.pose(project!, file, at, local);
+        this.posed.add(at.rel);
       } catch (e) {
         signal.throwIfAborted();
         if (this.s.isClosed) throw e;
         all = false;
       }
     }
-    // Retirées par quelqu'un d'autre : leur fichier part aussi, s'il n'a pas été modifié ici.
+    return all;
+  }
+
+  /** Retirées par quelqu'un d'autre : leur fichier part aussi, s'il n'a pas été modifié ici. */
+  private async removeGone(local: InBase): Promise<void> {
     const gone = await local(() => this.s.db.all<{ rel: string; sha256: string }>("SELECT rel, content AS sha256 FROM team_files_posed p WHERE NOT EXISTS (SELECT 1 FROM card_files WHERE relative_path = p.rel) AND NOT EXISTS (SELECT 1 FROM meeting_attachments WHERE relative_path = p.rel)"));
     for (const { rel, sha256 } of gone) {
       // Le fichier d'abord : arrêté entre les deux, le passage suivant le retrouve encore noté.
-      if (ATTACHMENT_PATH.test(rel)) await removeIfSame(insideWorkspace(this.s.info.directory, rel), sha256);
+      if (isAttachmentPath(rel)) await removeIfSame(insideWorkspace(this.s.info.directory, rel), sha256);
       await local(() => {
         this.s.tx(() => {
-          if (ATTACHMENT_PATH.test(rel)) projectFoldersOf(this.s.db)?.discard(rel, sha256);
+          if (isAttachmentPath(rel)) projectFoldersOf(this.s.db)?.discard(rel, sha256);
           this.s.db.run('DELETE FROM team_files_posed WHERE rel = ?', rel);
         });
         this.posed.delete(rel);
       });
     }
-    return all;
   }
 
   private async pose(project: string, file: Wanted, { rel, itemId, fileName }: Attachment, local: InBase): Promise<void> {
     const { db, info } = this.s;
     const folders = projectFoldersOf(db);
     const ref = { sha256: file.sha256, size: file.size, fileName: 'piece' };
-    const note = () => void db.run('INSERT INTO team_files_posed (rel, content) VALUES (?, ?) ON CONFLICT (rel) DO UPDATE SET content = excluded.content', rel, file.sha256);
+    let isNew = true;
+    const note = () => {
+      db.run('INSERT INTO team_files_posed (rel, content) VALUES (?, ?) ON CONFLICT (rel) DO UPDATE SET content = excluded.content', rel, file.sha256);
+      if (!isNew) return;
+      this.moved += 1;
+      // L'écran, prévenu à l'arrivée du fichier, a pu lire avant qu'il soit à sa place.
+      this.s.notify({ entityKind: 'item', entityId: itemId, projectId: project, action: 'updated' });
+    };
     if (folders?.hasFolder(project)) {
       await folders.ready(project);
       // Dossier tenu à plusieurs : il rattache lui-même ce qu'un autre y a rangé, et un seul ordinateur y range le reste.
@@ -628,9 +669,11 @@ export class TeamFiles {
         }
         return;
       }
+      isNew = false;
     } else {
       const path = insideWorkspace(info.directory, rel);
-      if (!isOnDisk(path)) {
+      isNew = !isOnDisk(path);
+      if (isNew) {
         await this.port.materialize(ref, rel);
         writeZoneMark(path, INTERNET_ZONE);
       }

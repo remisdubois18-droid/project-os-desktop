@@ -1,5 +1,5 @@
 /** Lecteur ONE facultatif : composant épinglé, octets stables et protocole commun fermé. */
-import { chmodSync, existsSync, lstatSync, opendirSync, rmSync, writeFileSync } from '../../util/fs';
+import { chmodSync, existsSync, lstatSync, opendirSync, writeFileSync } from '../../util/fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
@@ -17,6 +17,7 @@ import { buildOneIsolationPlan, inspectOneSandbox, isSandboxExecFailure, isSandb
 import type { PreparedPieceContent } from './service-support';
 import { ONE_WASM_FILE, oneWasmModuleProblem, runOneWasm } from '../../util/one-wasm-host';
 import { plural } from '../../../core/domain/text';
+import { removeWorkDirectory } from '../../util/files';
 import { temporaryFolder } from '../../util/private-dir';
 
 /** Injecté au build depuis les composants préparés ; absent seulement dans les essais TypeScript directs. */
@@ -209,7 +210,7 @@ async function withComponent<T>(component: Component, fn: (run: Runner) => Promi
     writeFileSync(executable, component.binary, { flag: 'wx', mode: 0o500 });
     if (sha256(readBoundedFile(executable, component.binary.length, 'Le lecteur OneNote privé', ordinary)) !== component.identity.binarySha256) return componentFailure('COMPONENT_INVALID', 'La copie privée du lecteur OneNote a changé. Relancez l’opération.');
     return await fn((mode, bytes) => command(sandbox, executable, directory, mode, bytes));
-  } finally { rmSync(directory, { recursive: true, force: true }); }
+  } finally { await removeWorkDirectory(directory); }
 }
 
 async function command(sandbox: OneSandboxRuntime, executable: string, directory: string, mode: OneSandboxMode, bytes?: Buffer) {

@@ -83,7 +83,7 @@ const outils = process.platform !== 'win32' && spawnSync('bash', ['--version']).
 
 describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », exécuté (bash et jq${outils ? '' : ' absents ou poste Windows : non exécuté'})`, () => {
   const lecture = script(etape('demande', 'Read the request'));
-  function lireDemande(demande: unknown, evenement = 'push', parts?: string, cibles = ''): { code: number | null; sorties: Record<string, string>; lignes: string[]; journal: string } {
+  function lireDemande(demande: unknown, evenement = 'push', parts?: string, cibles = '', parcours: { parts?: string; fichiers?: string; etendue?: string } = {}): { code: number | null; sorties: Record<string, string>; lignes: string[]; journal: string } {
     const dossier = dossierTemporaire('recette-demande-');
     mkdirSync(join(dossier, '.github'));
     writeFileSync(join(dossier, '.github/recette-windows.demande.json'), typeof demande === 'string' ? demande : JSON.stringify(demande));
@@ -92,7 +92,7 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
     writeFileSync(sortie, '');
     const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', join(dossier, 'lire.sh')], {
       cwd: dossier, encoding: 'utf8',
-      env: { PATH: process.env.PATH ?? '', EVENT: evenement, IN_AUTH: 'true', IN_SCOPE: 'tests', IN_SHA: 'a'.repeat(40), REF_SHA: 'a'.repeat(40), GITHUB_OUTPUT: sortie, IN_FILES: cibles, ...(parts !== undefined ? { IN_PARTS: parts } : {}) },
+      env: { PATH: process.env.PATH ?? '', EVENT: evenement, IN_AUTH: 'true', IN_SCOPE: parcours.etendue ?? 'tests', IN_SHA: 'a'.repeat(40), REF_SHA: 'a'.repeat(40), GITHUB_OUTPUT: sortie, IN_FILES: cibles, ...(parts !== undefined ? { IN_PARTS: parts } : {}), IN_E2E_FILES: parcours.fichiers ?? '', ...(parcours.parts !== undefined ? { IN_E2E_PARTS: parcours.parts } : {}) },
     });
     const lignes = readFileSync(sortie, 'utf8').split('\n').filter(Boolean);
     const sorties = Object.fromEntries(lignes.map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
@@ -157,10 +157,11 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
     expect(lireDemande({ cost_authorized: true, scope: 'tests' }).sorties.vitest_files).toBe('');
     expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: [...cibles, 'tests/unit/x.test.ts\n'] }).sorties).toMatchObject({ autorise: 'false', vitest_files: '' });
   });
-  it('vitest_files : les essais d’écran (tests/unit-web/) sont admis dans une recette ciblée ; un autre dossier reste refusé', () => {
+  it('vitest_files : les essais d’écran (tests/unit-web/) et d’équipe (tests/equipe/) sont admis dans une recette ciblée ; un autre dossier reste refusé', () => {
     const r = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/unit-web/bao-6-graphiques.test.ts'] });
     expect(r.sorties.autorise, r.journal).toBe('true');
     expect(r.sorties.vitest_files!.split(' ')[0]).toBe('tests/unit-web/bao-6-graphiques.test.ts');
+    expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/equipe/parcours.test.ts'] }).sorties).toMatchObject({ autorise: 'true' });
     expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/e2e/a.test.ts'] }).sorties.autorise).toBe('false');
   });
   it('vitest_files invalide : demande refusée, avec ou sans parts (règle de D-226 inchangée)', () => {
@@ -176,8 +177,8 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
       expect(r.sorties, JSON.stringify(liste)).toMatchObject({ autorise: 'false', vitest_files: '' });
       expect(r.journal).toContain('entrée(s) de vitest_files hors du motif');
       // Chaque ligne écrite dans GITHUB_OUTPUT est une clé connue suivie de « = » : rien de la demande n'y ouvre une ligne.
-      expect(r.lignes, JSON.stringify(liste)).toHaveLength(5);
-      for (const ligne of r.lignes) expect(ligne).toMatch(/^(autorise|etendue|vitest_files|nb_parts|parts)=/);
+      expect(r.lignes, JSON.stringify(liste)).toHaveLength(9);
+      for (const ligne of r.lignes) expect(ligne).toMatch(/^(autorise|etendue|vitest_files|nb_parts|parts|e2e_files|e2e_nb_parts|e2e_parts|installateur_parts)=/);
     }
     // Contrôle : les mêmes fichiers bien écrits restent acceptés (témoins des composants ajoutés après eux).
     expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/unit/a.test.ts', 'tests/unit/b.test.ts'] }).sorties).toMatchObject({ autorise: 'true', vitest_files: ['tests/unit/a.test.ts', 'tests/unit/b.test.ts', ...temoins].join(' ') });
@@ -233,11 +234,44 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
   });
   it('lancement manuel ciblé : une seule part, mêmes témoins et mêmes refus que par la demande versionnée', () => {
     const attendu = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: fichiers }).sorties;
-    expect(lireDemande({}, 'workflow_dispatch', '6', ` ${fichiers.join('  ')} `).sorties).toEqual(attendu);
+    expect(lireDemande({}, 'workflow_dispatch', '6', ` ${fichiers.join('  ')} `, { parts: '1' }).sorties).toEqual({ ...attendu, installateur_parts: '[1,"equipe","mise-a-jour"]' });
     for (const mauvais of ['tests/e2e/a.test.ts', `${fichiers[0]!}\nautorise=true`, `${fichiers[0]!} tests/unit/a.test.ts;rm`]) {
       const r = lireDemande({}, 'workflow_dispatch', '6', mauvais);
       expect(r.sorties).toMatchObject({ autorise: 'false', vitest_files: '' });
       expect(r.journal).toContain('hors du motif');
+    }
+  });
+  it('parcours d’écran : une part par la demande versionnée, 4 au lancement manuel, nombre choisi de 1 à 8, toute autre valeur refusée', () => {
+    expect(lireDemande({ cost_authorized: true, scope: 'tout' }).sorties).toMatchObject({ autorise: 'true', e2e_nb_parts: '1', e2e_parts: '[1]', e2e_files: '' });
+    expect(lireDemande({}, 'workflow_dispatch').sorties).toMatchObject({ autorise: 'true', e2e_nb_parts: '4', e2e_parts: '[1,2,3,4]', e2e_files: '' });
+    expect(lireDemande({}, 'workflow_dispatch', undefined, '', { parts: '8' }).sorties).toMatchObject({ autorise: 'true', e2e_nb_parts: '8' });
+    for (const mauvais of ['0', '9', '4.0', '1;x']) {
+      const r = lireDemande({}, 'workflow_dispatch', undefined, '', { parts: mauvais });
+      expect(r.sorties).toMatchObject({ autorise: 'false', e2e_nb_parts: '1' });
+      expect(r.journal).toContain('demande refusée : e2e_parts');
+    }
+  });
+  it('recettes de l’équipe et de la mise à jour : une machine de plus chacune au lancement manuel de l’installateur, ou l’une seule ; jamais avec des parcours nommés ni une autre portée', () => {
+    expect(lireDemande({ cost_authorized: true, scope: 'installateur' }).sorties.installateur_parts).toBe('[1]');
+    expect(lireDemande({}, 'workflow_dispatch', undefined, '', { etendue: 'installateur', parts: '3' }).sorties).toMatchObject({ autorise: 'true', e2e_parts: '[1,2,3]', installateur_parts: '[1,2,3,"equipe","mise-a-jour"]' });
+    expect(lireDemande({}, 'workflow_dispatch', undefined, '', { etendue: 'installateur', fichiers: 'tests/e2e/a.spec.ts' }).sorties).toMatchObject({ autorise: 'true', installateur_parts: '[1]' });
+    for (const parts of ['equipe', 'mise-a-jour']) {
+      expect(lireDemande({}, 'workflow_dispatch', undefined, '', { etendue: 'installateur', parts }).sorties).toMatchObject({ autorise: 'true', installateur_parts: `["${parts}"]` });
+      for (const refuse of [{ etendue: 'e2e-sources', parts }, { etendue: 'tout', parts }, { etendue: 'installateur', parts, fichiers: 'tests/e2e/a.spec.ts' }]) {
+        const r = lireDemande({}, 'workflow_dispatch', undefined, '', refuse);
+        expect(r.sorties.autorise, JSON.stringify(refuse)).toBe('false');
+        expect(r.journal).toContain('demande refusée : la recette de l\'équipe et celle de la mise à jour');
+      }
+    }
+  });
+  it('parcours d’écran nommés : une seule part ; un nom hors du motif refuse toute la demande sans être recopié', () => {
+    const r = lireDemande({}, 'workflow_dispatch', undefined, '', { parts: '6', fichiers: ' tests/e2e/a1-x.spec.ts  tests/e2e/b.spec.ts ' });
+    expect(r.sorties).toMatchObject({ autorise: 'true', e2e_nb_parts: '1', e2e_parts: '[1]', e2e_files: 'tests/e2e/a1-x.spec.ts tests/e2e/b.spec.ts' });
+    for (const mauvais of ['tests/unit/a.test.ts', 'tests/e2e/a.spec.ts\nautorise=true', 'tests/e2e/a.spec.ts --update-snapshots', 'tests/e2e/a.spec.ts&dir', 'tests/e2e/../a.spec.ts']) {
+      const refus = lireDemande({}, 'workflow_dispatch', undefined, '', { fichiers: mauvais });
+      expect(refus.sorties, mauvais).toMatchObject({ autorise: 'false', e2e_files: '' });
+      expect(refus.journal).toContain('hors du motif tests/e2e/<nom>.spec.ts');
+      expect(refus.lignes.filter((l) => l.startsWith('autorise='))).toEqual(['autorise=false']);
     }
   });
 });
@@ -551,7 +585,13 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
       expect(principale, id).toBeGreaterThanOrEqual(0);
       expect(principale < installation && installation < seconde, `${id} : ${noms.join(' | ')}`).toBe(true);
       expect(etape(id, passe)).toContain('id: parcours');
-      expect(etape(id, 'Optional LibreOffice converter')).toContain("if: ${{ !cancelled() && (steps.parcours.outcome == 'success' || steps.parcours.outcome == 'failure') }}");
+      expect(etape(id, 'Optional LibreOffice converter')).toContain("if: ${{ !cancelled() && matrix.part == 1 && needs.demande.outputs.e2e_files == '' && (steps.parcours.outcome == 'success' || steps.parcours.outcome == 'failure') }}");
+      // Parcours répartis : la part et les fichiers viennent de la tâche « demande », revérifiés avant de lancer quoi que ce soit.
+      expect(tache(id)).toContain(`\n        part: \${{ fromJSON(needs.demande.outputs.${id === 'installateur' ? 'installateur_parts' : 'e2e_parts'}) }}\n`);
+      const lancement = script(etape(id, passe));
+      expect(lancement.indexOf('throw "PART_INVALIDE')).toBeGreaterThan(0);
+      expect(lancement.indexOf('throw "PART_INVALIDE')).toBeLessThan(lancement.indexOf('cmd /c "node scripts/run-e2e.mjs $files $shard --global-timeout=8400000 2>&1"'));
+      expect(etape(id, 'Preserve bounded logs')).toContain('${{ github.run_id }}-part${{ matrix.part }}');
       const bloc = etape(id, 'End-to-end journeys with LibreOffice');
       expect(bloc).toContain("if: ${{ !cancelled() && steps.libreoffice.outcome == 'success' }}");
       expect(bloc).toMatch(/^ {8}timeout-minutes: 30$/m);
@@ -570,6 +610,31 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     expect(tache('e2e-sources')).toMatch(/^ {4}timeout-minutes: 225$/m);
     expect(tache('installateur')).toMatch(/^ {4}timeout-minutes: 270$/m);
     // Recette de décembre 2026 : parcours sur le paquet de recette (débogueur gardé), après le contrôle du paquet diffusé.
+    // Équipe à trois sur un partage réseau : après l'installation du paquet de recette, partages et relais dans la même étape, et un parcours ignoré vaut un échec.
+    const equipe = etape('installateur', 'Team of three installed applications');
+    expect(equipe).toContain("if: ${{ matrix.part == 'equipe' }}");
+    expect(etape('installateur', 'End-to-end journeys on the installed application')).toContain("if: ${{ matrix.part != 'equipe' && matrix.part != 'mise-a-jour' }}");
+    expect(tache('installateur')).toContain("\n    runs-on: ${{ matrix.part == 'equipe' && 'windows-2025' || 'windows-2022' }}\n");
+    expect(script(equipe).indexOf('./tests/reseau/preparer-windows.ps1')).toBeLessThan(script(equipe).indexOf('tests/e2e/equipe-partage-reseau.spec.ts'));
+    expect(script(equipe)).toContain("throw 'EQUIPE_NON_JOUEE'");
+    // Passage de la version principale à celle-ci : deux paquets de recette gardés sous deux noms, puis le parcours ; un parcours ignoré vaut un échec.
+    const [principale, paquet, passage] = ['Last commit of the main version', 'Recette package of the main version', 'This version installed over the main version'].map((nom) => etape('installateur', nom));
+    for (const e of [principale!, paquet!, passage!]) {
+      expect(e).toContain("if: ${{ matrix.part == 'mise-a-jour' }}");
+      expect(e).toMatch(/^ {8}timeout-minutes: \d+$/m);
+    }
+    expect(principale).toMatch(/uses: actions\/checkout@[0-9a-f]{40}\n/);
+    expect(principale).toContain('persist-credentials: false');
+    expect(principale).toContain('ref: main\n');
+    expect(lire('.gitignore').split('\n')).toContain('.tmp/');
+    const construire = script(paquet!);
+    expect(construire.indexOf("'version-2.exe'")).toBeLessThan(construire.indexOf('Set-Location $principale'));
+    expect(construire).toContain("$env:POS_DIST_RECETTE = '1'");
+    // Chaque script nommé existe : un nom faux passerait pour « composant différent » et referait tout à chaque fois.
+    for (const [, f] of construire.matchAll(/'(scripts\/[^']+)'/g)) expect(existsSync(join(RACINE, f!)), f).toBe(true);
+    for (const nom of ['version-principale.exe', 'version-2.exe']) for (const s of [construire, script(passage!)]) expect(s).toContain(`Join-Path $env:RUNNER_TEMP '${nom}'`);
+    expect(script(passage!)).toContain('tests/e2e/mise-a-jour-version.spec.ts');
+    expect(script(passage!)).toContain("throw 'MISE_A_JOUR_NON_JOUEE'");
     const recette = etape('installateur', 'Recette package for the journeys');
     expect(recette).toContain("$env:POS_DIST_RECETTE = '1'");
     expect(recette).toContain('node scripts/check-package.mjs release/win-unpacked');
@@ -726,9 +791,11 @@ describe('protections conservées (D-225, D-226)', () => {
     expect(usages.length).toBeGreaterThan(0);
     for (const usage of usages) expect(usage, usage).toMatch(/^actions\/(checkout|setup-node|upload-artifact|cache\/save|cache\/restore)@[0-9a-f]{40}$/);
     const checkouts = blocsApres('uses: actions/checkout@');
-    expect(checkouts).toHaveLength(5);
+    expect(checkouts).toHaveLength(6);
     for (const bloc of checkouts) expect(bloc).toContain('persist-credentials: false');
     expect(FLUX.match(/ref: \$\{\{ github\.sha \}\}/g)).toHaveLength(4);
+    // Seule autre révision : la version principale, posée puis mise à jour par la part `mise-a-jour`, dans un dossier à part.
+    expect(checkouts.filter((bloc) => /ref: main\n/.test(bloc) && /path: \.tmp\/version-principale\n/.test(bloc))).toHaveLength(1);
     expect(FLUX).toMatch(/^permissions:\n {2}contents: read$/m);
     expect(FLUX).not.toMatch(/secrets\.|id-token|contents:\s*write|persist-credentials: true/);
   });

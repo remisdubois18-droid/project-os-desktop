@@ -170,15 +170,16 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
   const copy = () =>
     void run(
       () =>
-        navigator.clipboard.writeText(
-          agendaText({
+        // L'écran n'a pas accès au presse-papiers (D-582) : la copie passe par le programme principal.
+        call('shell.copyText', {
+          text: agendaText({
             title: detail.meeting.title,
             when: detail.date ? `${dayInWords(detail.date)}${detail.hours ? `, ${hoursText(detail.hours)}` : ''}` : null,
             place: null,
             points,
             hours: detail.hours,
           }),
-        ),
+        }),
       'Ordre du jour copié : collez-le dans votre message',
     );
 

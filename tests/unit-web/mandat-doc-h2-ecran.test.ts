@@ -54,10 +54,10 @@ describe('doc-h2 (relance 1) — rendu d’un champ à compléter, refus dits sa
   });
 
   it('refus de l’enregistrement d’une fusion : version arrivée, copie relevée comme version, copie changée sans numéro ; jamais « brouillon »', () => {
-    const arrived = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4, latestVersion: 5 } });
-    expect(arrived).toEqual({ latest: 5, text: expect.stringContaining('La version 5 est arrivée pendant la fusion : rien n’a été enregistré.') });
-    const external = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4, latestVersion: 5, external: true } });
-    expect(external).toEqual({ latest: 5, text: expect.stringContaining('elle vient d’être enregistrée comme version 5') });
+    const arrived = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4, latestVersion: 5, latestVersionId: 'v5' } });
+    expect(arrived).toEqual({ latest: { version: 5, versionId: 'v5' }, text: expect.stringContaining('La version 5 est arrivée pendant la fusion : rien n’a été enregistré.') });
+    const external = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4, latestVersion: 5, latestVersionId: 'v5', external: true } });
+    expect(external).toEqual({ latest: { version: 5, versionId: 'v5' }, text: expect.stringContaining('elle vient d’être enregistrée comme version 5') });
     // Copie de travail changée hors de Project OS pendant l'enregistrement (service, sans `latestVersion`).
     const copy = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4 } });
     expect(copy).toEqual({ latest: null, text: expect.stringContaining('modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré') });

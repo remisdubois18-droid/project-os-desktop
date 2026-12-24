@@ -60,6 +60,7 @@ export function dossierResultText(r: ProjectDossierResult): string {
   const head = `Archive exportée (${r.encrypted ? 'chiffrée' : 'en clair'}) : ${plural(c.documents, 'document', 'documents')}, ${plural(c.versions, 'version', 'versions')}, ${plural(c.pieces, 'pièce', 'pièces')}, ${c.attachments ? `${plural(c.attachments, 'pièce jointe', 'pièces jointes')}, ` : ''}${plural(c.visas, 'visa', 'visas')}, ${plural(c.events, 'événement', 'événements')}.`;
   const issues = [
     c.missing > 0 ? plural(c.missing, 'pièce introuvable', 'pièces introuvables') : null,
+    c.awaited ? plural(c.awaited, 'pièce pas arrivée sur cet ordinateur', 'pièces pas arrivées sur cet ordinateur') : null,
     c.altered > 0 ? `${plural(c.altered, 'pièce', 'pièces')} d’un autre contenu` : null,
     c.unverified > 0 ? plural(c.unverified, 'pièce non vérifiée', 'pièces non vérifiées') : null,
   ].filter((x): x is string => x !== null);

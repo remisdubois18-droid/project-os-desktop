@@ -19,6 +19,7 @@ import type { StateCategory } from '../method';
 import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
 import type { CollectionGap } from './recordings';
+import type { AttachmentRefusal } from '../../domain/team-files';
 import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from '../../domain/rich-text-links';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
@@ -176,8 +177,9 @@ export interface AttachmentFile {
   state: AttachmentFileState;
   /** Contenu présent au magasin de ce poste (`files/.contents`) : le fichier peut être rétabli sans réseau. */
   restorable: boolean;
-  /** D-538 : pièce reçue de l'équipe avant son fichier. */
+  /** D-538 : pièce reçue de l'équipe avant son fichier, ou dont le fichier ne se pose pas ici. Jamais rétablissable alors. */
   awaited?: AwaitedState;
+  refused?: AttachmentRefusal;
   /** Motif lisible pour `inaccessible`, sinon `null`. */
   detail: string | null;
 }
@@ -935,6 +937,8 @@ export const meetingsParams = {
     .strictObject({
       meetingId: idSchema,
       version: z.number().int().min(1),
+      /** Le compte rendu que la personne a choisi : refus si ce numéro en désigne maintenant un autre (D-538). */
+      minutesId: idSchema.optional(),
       /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`) ; `odt`, `pdf` avec un modèle seulement. */
       format: z.enum(MINUTES_EXPORT_FORMATS).optional(),
       /** Modèle de compte rendu de l'organisation (contrat v3) ; absent : export simple, inchangé. */
