@@ -422,13 +422,13 @@ export class ChecklistService {
       const a = this.writable(row.item_id);
       const existing = row.converted_item_id ?? null;
       // Une seule carte par case, refus clair.
-      if (existing !== null) throw new PosError('CONFLICT', 'Un élément a déjà été créé depuis cette case.');
+      if (existing !== null) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
       const target = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
       if (!target || target.project_id !== row.project_id || target.deleted_at) {
-        throw new PosError('VALIDATION', 'Cet élément ne peut pas être lié à la case.');
+        throw new PosError('VALIDATION', 'Cette carte ne peut pas être liée à la case.');
       }
       this.s.db.run('UPDATE checklist_items SET converted_item_id = ?, updated_at = ?, updated_by = ? WHERE id = ?', itemId, this.s.now(), this.s.actor.name, id);
-      this.record(a, 'converted', `Élément créé depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
+      this.record(a, 'converted', `Carte créée depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
       return this.build(row.item_id);
     });
   }

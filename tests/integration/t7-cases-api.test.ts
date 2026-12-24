@@ -107,11 +107,11 @@ describe('T7b : noter la carte créée (markConverted)', () => {
     expect(r.entries[0]).toMatchObject({ converted: true, convertedItemId: made.id, done: false, text: 'Réserver la salle' });
     expect(r.total).toBe(2);
     const e = await rejected(app.call('checklist.markConverted', { id: cases[0]!.id, itemId: sibling.id }), 'CONFLICT');
-    expect(e.message).toBe('Un élément a déjà été créé depuis cette case.');
+    expect(e.message).toBe('Cette case a déjà une carte.');
     expect((await app.call('checklist.list', { itemId: card.id })).entries[0]!.convertedItemId).toBe(made.id);
     const events = (await app.call('history.list', { projectId: alpha.id, limit: 200 })).filter((x) => x.action === 'checklist.converted');
     expect(events).toHaveLength(1);
-    expect(String((events[0]!.data as { summary: string }).summary)).toBe(`Élément créé depuis une case de ${card.ref}`);
+    expect(String((events[0]!.data as { summary: string }).summary)).toBe(`Carte créée depuis une case de ${card.ref}`);
   });
 
   it('refus neutre identique : carte absente, d’un autre projet, supprimée', async () => {
@@ -123,7 +123,7 @@ describe('T7b : noter la carte créée (markConverted)', () => {
       const e = await rejected(app.call('checklist.markConverted', { id: cases[0]!.id, itemId }), 'VALIDATION');
       messages.add(e.message);
     }
-    expect([...messages]).toEqual(['Cet élément ne peut pas être lié à la case.']);
+    expect([...messages]).toEqual(['Cette carte ne peut pas être liée à la case.']);
     expect((await app.call('checklist.list', { itemId: cases[0]!.itemId })).entries[0]).toMatchObject({ converted: false });
   });
 
