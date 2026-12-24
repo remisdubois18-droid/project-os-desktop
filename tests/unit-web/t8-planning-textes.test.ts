@@ -20,6 +20,7 @@ describe('textes du Planning', () => {
     expect(m.COLUMNS_UNREAD).toBe('Les colonnes du tableau n’ont pas pu être lues.');
     expect(m.NO_ASSIGNEE).toBe('Les éléments de cette vue n’ont pas de responsable.');
     expect(m.columnsReason('none')).toBe('Possible avec un tableau Kanban ; ce projet n’en a pas.');
+    expect(m.columnsReason('added')).toBe('Les tableaux ajoutés à ce projet ne servent pas à regrouper.');
     // ERG-06 (audit du 21/12) : Planning sans élément daté.
     expect(m.NOTHING_DATED).toBe('Ajoutez une action avec une date de début ou une échéance pour la voir ici.');
     // mots-7 : dit ce qui bloque ; l'ancienne phrase renvoyait à un choix « dans le tableau » qui ne regroupe pas la frise.

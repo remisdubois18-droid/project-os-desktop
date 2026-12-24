@@ -16,6 +16,7 @@ const ROOT = join(__dirname, '../../src/renderer');
 
 /** Échec avalé par la fonction de lecture, mais dit par l'écran (ou qui n'est pas un échec). Clé : fichier#fonction de lecture, ou #variable. */
 const SWALLOWED: Readonly<Record<string, string>> = {
+  'features/all-tasks/data.ts#q': 'projets non lus nommés et comptés en haut de la page',
   'features/communications/data.ts#loadChosenPoint': 'point disparu ou illisible : « introuvable » est dit, jamais un autre point à sa place',
   'features/complements/LevelingTab.tsx#loadLevelDays': 'jours non lus : aucun lissage proposé, la raison est dite',
   'features/documents/TemplateView.tsx#useQuery': 'projets non lus comptés et dits sous la liste des réunions',

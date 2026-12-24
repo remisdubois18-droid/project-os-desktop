@@ -7,7 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PROVISIONAL_COLUMN_LABEL, boardMode } from '../../src/core/domain/board';
 import { intakeColumnId, withoutArchived } from '../../src/core/domain/board-archive';
-import type { Item } from '../../src/core/contracts/entities';
+import { withProjectBoards } from '../../src/core/domain/project-boards';
+import type { Item, ProjectBoard } from '../../src/core/contracts/entities';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { TimelineControls } from '../../src/renderer/features/projects/views/TimelineControls';
@@ -63,12 +64,16 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
     // coherence-7 : un Planning qui montre aussi des jalons absents du tableau se regroupe ; ils vont « Dans aucune colonne ».
     for (const key of ['builtin.simple', 'pret.cinq_temps', 'pret.etapes', 'pret.flux']) expect(verdicts[key]!.every((v) => v === 'ok'), key).toBe(true);
   });
-  it('mode mixte ou projet sans tableau : inactif', () => {
+  it('sans tableau, avec les seuls tableaux ajoutés au projet, ou sans élément commun avec le tableau : chaque cas a sa raison', () => {
     const m = structuredClone(methods.find((x) => x.key === 'pret.flux')!);
     const kanban = m.views.find((v) => v.kind === 'kanban')!;
     expect(columnsSource(m, { typeKeys: kanban.typeKeys })).toMatchObject({ ok: true });
-    expect(columnsSource({ ...m, views: m.views.filter((v) => v.kind !== 'kanban') }, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
-    // coherence-7 : le projet a un tableau ; dire qu'il n'en a pas était faux.
+    const bare = { ...m, views: m.views.filter((v) => v.kind !== 'kanban') };
+    expect(columnsSource(bare, { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'none' });
+    const added = { id: 'b1', viewKey: 'ajoute', name: 'Suivi', typeKeys: kanban.typeKeys, labelId: null, retiredAt: null } as unknown as ProjectBoard;
+    expect(columnsSource(withProjectBoards(bare, [added]), { typeKeys: kanban.typeKeys })).toEqual({ ok: false, reason: 'added' });
+    // coherence-7 : le projet a un tableau, mais aucun élément commun avec la vue.
+    expect(columnsSource(m, { typeKeys: [...kanban.typeKeys, 'inconnu'] })).toMatchObject({ ok: true });
     expect(columnsSource(m, { typeKeys: ['inconnu'] })).toEqual({ ok: false, reason: 'mixed' });
   });
 });
