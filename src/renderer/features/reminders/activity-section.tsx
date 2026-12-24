@@ -28,8 +28,6 @@ import {
   activitySkippedMessages,
 } from './activity-model';
 
-const MY_WORK: Route = { kind: 'my-work' };
-
 export function ActivitySection({
   load,
   onOpen,
@@ -43,7 +41,7 @@ export function ActivitySection({
   busy?: boolean;
   error?: ApiError | null;
 }) {
-  const rows = activityRows(load.result.lines);
+  const rows = activityRows(load.result.lines, load.mark);
   const title = useRef<HTMLHeadingElement>(null);
   const unseen = activityBadgeCount(load);
   const isNew = (l: ActivityLine) => load.mark === null || l.seq > load.mark;
@@ -80,7 +78,7 @@ export function ActivitySection({
             <ul className="reminders-list" data-testid="activity-list">
               {rows.map(({ line: l, count }) => (
                 <li key={l.key}>
-                  <button type="button" className="reminders-line" data-activity-kind={l.kind} data-activity-ref={l.ref ?? undefined} onClick={() => onOpen(count > 1 ? MY_WORK : activityRoute(l))}>
+                  <button type="button" className="reminders-line" data-activity-kind={l.kind} data-activity-ref={l.ref ?? undefined} onClick={() => onOpen(count > 1 ? { kind: 'project', projectId: l.projectId } : activityRoute(l))}>
                     {isNew(l) && <strong className="activity-new">{ACTIVITY_NEW} </strong>}
                     {count > 1 ? (
                       `${l.by ?? 'Une personne'} vous a confié ${count} éléments`

@@ -188,7 +188,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const moveLocked = readOnly || board.fallback;
   /** Régler le tableau, ses colonnes et ses affichages demande la rubrique Pilotage dans un projet partagé (D-535). */
   const canPilot = !board.fallback && projectWritable(ctx.project, 'pilotage');
-  const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy && canPilot });
+  const automations = useAutomations({ projectId: ctx.project.id, viewKey: view.key, def, skip: copy, writable: !moveLocked && !copy });
   // T12a : les règles automatiques agissent à l'occasion d'un geste de la personne, sur ce poste (rien n'est publié pour ce qu'un autre poste envoie).
   const rulesUi = useRulesState({ projectId: ctx.project.id, viewKey: view.key, skip: copy, writable: canPilot });
   useRulesEngine({ projectId: ctx.project.id, viewKey: view.key, def, active: !moveLocked && !copy, onSay: (text) => toast.info(text) });

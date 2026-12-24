@@ -27,10 +27,10 @@ export interface ActivityRow {
   count: number;
 }
 
-/** Au-delà, les éléments confiés par une même personne dans un même projet ne font qu'une ligne : un projet qui arrive ne noie pas une mention. */
+/** Au-delà, les éléments confiés le même jour par une même personne dans un même projet ne font qu'une ligne : un projet qui arrive ne noie pas une mention ; ce qui est nouveau ne se mêle pas à ce qui est vu. */
 const ASSIGNED_APART = 3;
-export function activityRows(lines: readonly ActivityLine[]): ActivityRow[] {
-  const groupOf = (l: ActivityLine) => (l.kind === 'assigned' ? JSON.stringify([l.projectId, l.by]) : null);
+export function activityRows(lines: readonly ActivityLine[], mark: number | null = null): ActivityRow[] {
+  const groupOf = (l: ActivityLine) => (l.kind === 'assigned' ? JSON.stringify([l.projectId, l.by, l.at.slice(0, 10), mark === null || l.seq > mark]) : null);
   const groups = new Map<string, ActivityLine[]>();
   for (const l of lines) {
     const key = groupOf(l);
@@ -50,7 +50,7 @@ export function activityRows(lines: readonly ActivityLine[]): ActivityRow[] {
 /** Compteur du bouton : nombre de lignes non vues ; `0` : ni compteur ni nom accessible ajouté. */
 export function activityBadgeCount(load: ActivityLoad | null): number {
   if (!load || !load.identified) return 0;
-  return activityRows(load.result.lines).filter((r) => load.mark === null || r.line.seq > load.mark).length;
+  return activityRows(load.result.lines, load.mark).filter((r) => load.mark === null || r.line.seq > load.mark).length;
 }
 
 /**
@@ -67,7 +67,7 @@ export function activityNoticesRelevant(notices: readonly ChangeNotice[]): boole
 export function arrivedForYou(before: ActivityLoad | null, now: ActivityLoad): number {
   if (!before || !before.identified || !now.identified || now.team !== true || now.seenFailed) return 0;
   const from = Math.max(before.lastSeq ?? 0, now.mark ?? 0);
-  return activityRows(now.result.lines).filter((r) => r.line.seq > from).length;
+  return activityRows(now.result.lines, from).filter((r) => r.line.seq > from).length;
 }
 
 /** Ajout au nom accessible du bouton (après la phrase actuelle, inchangée). */

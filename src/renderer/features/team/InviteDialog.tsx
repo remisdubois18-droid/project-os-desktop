@@ -134,9 +134,10 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
       const people = member ? [] : (await call('people.list', undefined)).people;
       const made = await call('team.invite', { who: member ? { kind: 'member', memberId: member.id } : { kind: 'new', name: wanted, personId: people.find((p) => p.name === wanted)?.id ?? null, admin } });
       // Après le nouveau code : un refus ne laisse jamais sans code valable.
-      try {
-        for (const i of waiting) await call('team.cancelInvitation', { invitationId: i.id });
-      } catch {
+      for (const i of waiting) await call('team.cancelInvitation', { invitationId: i.id }).catch(() => undefined);
+      // Relu : un code qui vient de servir n'est plus à annuler.
+      const now = await call('team.overview', undefined).catch(() => null);
+      if (now?.kind === 'active' && now.invitations.some((i) => waiting.some((w) => w.id === i.id))) {
         toast.error('L’ancien code sert encore', ['Annulez l’ancienne invitation dans la liste des membres.']);
       }
       return made;
