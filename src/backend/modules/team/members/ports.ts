@@ -63,8 +63,8 @@ export interface TeamPlaces {
   adopt(folderPath: string): void;
   /** Oublie la place, dans la transaction de l'appelant, sauf si c'est celle de l'équipe que cet ordinateur garde. */
   forget(): void;
-  /** Ordinateurs dont la place annonce maintenant un envoi à l'équipe, même pas encore lisible. `null` : elle ne répond pas. */
-  announced(): Promise<ReadonlySet<string> | null>;
+  /** Premier lot d'équipe de chacun de ces ordinateurs, si la place en annonce un : `null`, annoncé mais illisible pour le moment. Rien si la place ne répond pas. */
+  firstLots(of: readonly string[]): Promise<ReadonlyMap<string, Uint8Array | null> | null>;
   /** Demande un passage bientôt ; sans attente. */
   soon(): void;
   /** Un mot de plus à la place réglée, si elle répond : au plus quelques secondes, et sans jamais lever. */

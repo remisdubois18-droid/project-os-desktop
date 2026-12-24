@@ -229,13 +229,21 @@ export class TeamExchange {
     return this.view();
   }
 
-  /** Ordinateurs dont la place annonce maintenant un envoi à l'équipe, même pas encore lisible. `null` : elle ne répond pas. */
-  async announced(): Promise<ReadonlySet<string> | null> {
+  /** Premier lot d'équipe de chacun de ces ordinateurs, si la place en annonce un : `null`, annoncé mais illisible pour le moment. Rien si la place ne répond pas. */
+  async firstLots(of: readonly string[]): Promise<ReadonlyMap<string, Uint8Array | null> | null> {
     const { transport } = this;
     if (transport === null) return null;
     try {
-      const heads = await awayFromQueue(() => transport.heads(AbortSignal.any([this.stopped.signal, AbortSignal.timeout(EXCHANGE_TIMES.answerMs)])));
-      return new Set(heads.flatMap((head) => (head.scope === 'team' ? [head.deviceId] : [])));
+      return await awayFromQueue(async () => {
+        const signal = AbortSignal.any([this.stopped.signal, AbortSignal.timeout(EXCHANGE_TIMES.answerMs)]);
+        const said = (await transport.heads(signal)).flatMap((head) => (head.scope === 'team' && of.includes(head.deviceId) ? [head.deviceId] : []));
+        const lots = new Map<string, Uint8Array | null>();
+        for (const deviceId of said) {
+          const [lot] = await transport.read({ scope: 'team', deviceId, from: 1, to: 1 }, signal).catch((): Uint8Array[] => []);
+          lots.set(deviceId, lot ?? null);
+        }
+        return lots;
+      });
     } catch {
       return null;
     }

@@ -1,6 +1,6 @@
 /** Feuille de secours et pannes (D-546, D-547) : ce qu'une personne malveillante, ou un geste croisé, ne doit pas obtenir. Vrais postes, vrai dossier. */
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
@@ -302,8 +302,9 @@ it('le lot de la feuille est annoncé, mais pas encore lisible : elle ne s’ann
   const lots = join(dossier, '.project-os-equipe', id, 'team');
   const cache = join(env.root, 'cache');
   renameSync(lots, cache);
-  await expect(ana.call('team.sheetCancel', { sheetId: id })).rejects.toThrow(/vient de servir/);
+  await expect(ana.call('team.sheetCancel', { sheetId: id })).rejects.toThrow(/son envoi arrive encore/);
   renameSync(cache, lots);
+  await expect(ana.call('team.sheetCancel', { sheetId: id })).rejects.toThrow();
   for (let i = 0; i < 2; i++) for (const o of [ana, bo, neuf]) await passage(o);
   expect(await postes(bo)).toEqual(['Poste Neuf']);
 }, 60_000);
@@ -405,4 +406,29 @@ it('un retour reste annoncé jusqu’à la réponse, même après trente jours, 
   expect((await bo.equipe()).returns).toMatchObject([{ deviceId, waiting: false }]);
   await bo.call('team.knowReturn', { deviceId });
   expect((await bo.equipe()).returns).toEqual([]);
+}, 60_000);
+
+for (const avecLots of [false, true]) it(`une fausse annonce au nom d’une feuille ne retient pas un ordinateur volé (${avecLots ? 'avec des lots recopiés' : 'sans lot'})`, async () => {
+  const { bo } = await projetPartage();
+  const vole = await ordinateur('Grand');
+  await admet(ana, vole, false, (await membre(ana)).id);
+  await tour(ana, bo, vole, ana);
+  await imprime(vole);
+  await tour(ana, bo, vole, ana);
+  const { id } = (await feuilleDe(ana))!;
+  const racine = join(dossier, '.project-os-equipe');
+  const sien = join(racine, soi(vole).device_id);
+  mkdirSync(join(racine, id), { recursive: true });
+  if (avecLots) cpSync(join(sien, 'team'), join(racine, id, 'team'), { recursive: true });
+  writeFileSync(join(racine, id, 'ou-j-en-suis.json'), readFileSync(join(sien, 'ou-j-en-suis.json'), 'utf8').split(soi(vole).device_id).join(id));
+  for (const o of [bo, ana]) await o.call('team.exchangeNow');
+  await expect(ana.call('team.sheetCancel', { sheetId: id })).rejects.toThrow(/arrive encore/);
+  if (avecLots) {
+    // Une heure plus tard, une annonce sans lot ne compte plus.
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + SHEET_TIMES.heldMs);
+    await ana.call('team.sheetCancel', { sheetId: id });
+  }
+  await ana.call('team.removeDevice', { deviceId: soi(vole).device_id });
+  expect(await postes(ana)).toEqual(['Portable']);
+  expect(await feuilleDe(ana)).toBeNull();
 }, 60_000);

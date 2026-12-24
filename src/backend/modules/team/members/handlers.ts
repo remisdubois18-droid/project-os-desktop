@@ -49,7 +49,7 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     },
     'team.removeDevice': async (p) => {
       const { sheets } = members();
-      await sheets.requireUnused(sheets.cancelledBy({ deviceId: p.deviceId }));
+      await sheets.requireUnused(sheets.cancelledBy({ deviceId: p.deviceId }), true);
       return after(changeMember(ctx.requireSession(), ctx, { kind: 'removeDevice', ...p }));
     },
   };
