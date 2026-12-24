@@ -1,0 +1,376 @@
+/**
+ * Le petit serveur d'équipe (D-541) : il garde et rend, sans rien lire ni juger des lots. Chaque demande dit qui elle est (`Bearer`), et ce qu'elle a
+ * le droit de faire se relit à ce moment-là : un ordinateur écarté est coupé tout de suite, même si son accès de 24 heures court encore.
+ */
+import { randomUUID } from 'node:crypto';
+import { createServer as createHttp, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer as createHttps } from 'node:https';
+import type { AddressInfo } from 'node:net';
+import { pipeline } from 'node:stream/promises';
+import { z } from 'zod';
+import { isBlobName, isDeviceId, isScope, sealDigest } from '../backend/modules/team/transport/folder/layout';
+import { deviceIdOf, isSignedBy, readEnvelope } from '../backend/modules/team/keys/envelope';
+import { teamScopeKey, teamSeenSchema, type TeamBlobRef, type TeamHead, type TeamSeen } from '../core/contracts/team';
+import {
+  accessAddSchema, accessListSchema, blobKindSchema, helloSchema, openFrames, packFrames, pinnedAudience, scopeKeySchema, SERVER_REFUSALS, TEAM_SERVER_FORMAT, TEAM_SERVER_LIMITS, TEAM_SERVER_VERSION,
+  type DeviceKey, type ServerHeads, type ServerRole, type ServerState, type ServerWelcome,
+} from '../core/contracts/team-server';
+import { Access } from './access';
+import { Refusal } from './refusal';
+import { Sessions } from './sessions';
+import type { TeamStore } from './store';
+
+export interface TeamServerOptions {
+  store: TeamStore;
+  access: Access;
+  /** `null` : le chiffrement de la connexion est fait devant ce serveur (hébergeur, relais). */
+  tls: { key: string; cert: string; pin: string } | null;
+  /** Adresse publique (`https://nom[:port]`), exigée sans `tls` : c'est elle que signent les ordinateurs. */
+  origin: string | null;
+  /** Durée d'une écoute ; les essais la raccourcissent. */
+  listenMs?: number;
+  now?: () => number;
+}
+
+interface Caller {
+  device: DeviceKey;
+  role: ServerRole;
+}
+interface Demand {
+  req: IncomingMessage;
+  res: ServerResponse;
+  parts: string[];
+  query: URLSearchParams;
+}
+const receivedSchema = z.record(scopeKeySchema, teamSeenSchema);
+
+export class TeamServer {
+  private readonly server: Server;
+  private readonly sessions: Sessions;
+  /** Nouveautés : un numéro qui avance, et le dernier de chaque ordinateur. Un redémarrage change `epoch`. */
+  private readonly epoch = randomUUID();
+  private count = 0;
+  private readonly lastBy = new Map<string, number>();
+  private readonly waiting = new Set<() => void>();
+
+  constructor(private readonly o: TeamServerOptions) {
+    if (o.tls === null && o.origin === null) throw new Error('Sans certificat, l’adresse publique du serveur est nécessaire.');
+    this.sessions = new Sessions(o.now);
+    const answer = (req: IncomingMessage, res: ServerResponse): void => void this.answer(req, res);
+    this.server = o.tls === null ? createHttp(answer) : (createHttps({ key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2' }, answer) as unknown as Server);
+    Object.assign(this.server, { headersTimeout: 15_000, requestTimeout: 15 * 60_000, keepAliveTimeout: 65_000, maxConnections: 2_000 });
+    o.store.onChange((deviceId) => this.tell(deviceId));
+  }
+
+  /** Réveille les ordinateurs à l'écoute, sauf celui qui vient de changer quelque chose. */
+  private tell(by: string): void {
+    this.count += 1;
+    this.lastBy.set(by, this.count);
+    for (const wake of [...this.waiting]) wake();
+  }
+
+  listen(port: number, host?: string): Promise<number> {
+    return new Promise((done, fail) => {
+      this.server.once('error', fail);
+      this.server.listen(port, host, () => {
+        this.server.off('error', fail);
+        done((this.server.address() as AddressInfo).port);
+      });
+    });
+  }
+  async close(): Promise<void> {
+    const closed = new Promise<void>((done) => this.server.close(() => done()));
+    for (const wake of [...this.waiting]) wake();
+    this.server.closeIdleConnections();
+    // Le temps de finir un dépôt en cours.
+    const timer = setTimeout(() => this.server.closeAllConnections(), 5_000);
+    await closed;
+    clearTimeout(timer);
+  }
+
+  /* ------------------------------------------------------------------ Demandes */
+
+  private async answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    try {
+      const url = new URL(req.url ?? '/', 'http://serveur');
+      const [version, ...parts] = url.pathname.split('/').slice(1).map(decodeURIComponent);
+      if (version !== `v${TEAM_SERVER_VERSION}`) throw new Refusal('absent');
+      await this.route({ req, res, parts, query: url.searchParams });
+    } catch (e) {
+      this.refuse(req, res, e);
+    }
+  }
+
+  private refuse(req: IncomingMessage, res: ServerResponse, e: unknown): void {
+    const refusal = e instanceof Refusal ? e : e instanceof URIError || e instanceof TypeError ? new Refusal('bad') : ['ENOSPC', 'EDQUOT'].includes((e as NodeJS.ErrnoException).code ?? '') ? new Refusal('full') : null;
+    if (refusal === null && !req.destroyed) console.error(new Date().toISOString(), req.method, 'demande en échec :', e);
+    if (res.headersSent || res.destroyed) return void res.destroy();
+    const { reason, last } = refusal ?? new Refusal('broken');
+    const rest = !req.complete;
+    this.json(res, { reason, ...(last === undefined ? {} : { last }) }, SERVER_REFUSALS[reason], rest);
+    // Ce qui arrivait encore est jeté, le temps que la réponse soit lue.
+    if (rest) {
+      req.resume();
+      setTimeout(() => req.destroy(), 2_000).unref();
+    }
+  }
+  private json(res: ServerResponse, value: unknown, status = 200, last = false): void {
+    const body = Buffer.from(JSON.stringify(value));
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store', ...(last ? { connection: 'close' } : {}) }).end(body);
+  }
+
+  private async route(d: Demand): Promise<void> {
+    const { req, res, parts } = d;
+    const what = `${req.method} ${parts[0] ?? ''}`;
+    if (what === 'GET etat') return this.json(res, this.state());
+    if (what === 'POST defi') return this.json(res, { nonce: this.sessions.challenge() });
+    if (what === 'POST entree') return this.json(res, await this.welcome(d));
+    // Le nom d'une demande d'entrée est tiré du code d'invitation (128 bits) : le connaître, c'est avoir le code.
+    if (what === 'GET contenus' && parts[2] === 'join' && parts[3] !== undefined && req.headers.authorization === undefined) return this.sendBlob(d);
+    const caller = this.callerOf(req);
+    const known = caller.role === 'admin' || caller.role === 'member';
+    if (what === 'GET lots' && parts.length === 1) return this.json(res, await this.headsFor(caller));
+    if (what === 'GET lots' && (known || caller.role === 'gone')) return this.sendLots(d, caller);
+    if (what === 'GET nouvelles' && caller.role !== 'gone') return this.news(d, caller);
+    if (what === 'GET contenus' && parts[2] === 'join' && parts[3] !== undefined && caller.role === 'guest') return this.sendBlob(d);
+    if ((what === 'PUT contenus' || what === 'DELETE contenus') && caller.role === 'guest') return this.guestBlob(d, caller);
+    if (!known) throw new Refusal('denied');
+
+    switch (what) {
+      case 'POST lots':
+        await this.append(caller.device.id, this.scopeOf(parts[1]), this.numberOf(d, 'de'), await this.framesOf(d));
+        break;
+      case 'DELETE lots':
+        await this.o.store.retire(caller.device.id, this.scopeOf(parts[1]), this.numberOf(d, 'jusque'));
+        break;
+      case 'POST reprise':
+        await this.takeOver(d, caller);
+        break;
+      case 'GET signes':
+        return this.json(res, this.o.store.signs());
+      case 'PUT recu':
+        await this.o.store.acknowledge(caller.device.id, await this.bodyOf(req, receivedSchema));
+        break;
+      case 'GET contenus':
+        return parts[3] === undefined ? this.json(res, this.o.store.listBlobs(this.scopeOf(parts[1]), this.kindOf(parts[2]))) : this.sendBlob(d);
+      case 'PUT contenus':
+        await this.takeBlob(d, caller.device.id, this.blobOf(parts), TEAM_SERVER_LIMITS.blobBytes);
+        break;
+      case 'DELETE contenus':
+        await this.o.store.removeBlob(caller.device.id, this.blobOf(parts));
+        break;
+      case 'PUT acces': {
+        if (caller.role !== 'admin') throw new Refusal('denied');
+        await this.o.access.replace(await this.bodyOf(req, accessListSchema), this.teamSeqs());
+        // La personne admise attend peut-être.
+        this.tell(caller.device.id);
+        break;
+      }
+      case 'POST acces':
+        await this.o.access.add(caller.device.id, await this.bodyOf(req, accessAddSchema));
+        break;
+      default:
+        throw new Refusal('absent');
+    }
+    this.json(res, {});
+  }
+
+  /* ------------------------------------------------------------------ Entrée */
+
+  private state(): ServerState {
+    // Ouverte mais encore vide : un autre essai peut la remplacer.
+    return { format: TEAM_SERVER_FORMAT, version: TEAM_SERVER_VERSION, teamId: this.o.store.isEmpty ? null : this.o.store.teamId };
+  }
+
+  private async welcome({ req }: Demand): Promise<ServerWelcome> {
+    const { store, access, tls, origin } = this.o;
+    const hello = await this.bodyOf(req, helloSchema, TEAM_SERVER_LIMITS.helloBytes);
+    const audience = tls === null ? origin! : pinnedAudience(tls.pin);
+    if (!this.sessions.proves(hello, audience)) throw new Refusal('session');
+    if (hello.code !== undefined) {
+      if (!store.isEmpty && store.teamId !== hello.teamId) throw new Refusal('otherTeam');
+      // Tant que rien n'est déposé, le code reste bon : une création interrompue se refait.
+      await access.claim(hello.teamId, hello.device, hello.code, !store.isEmpty, () => store.setTeam(hello.teamId));
+    } else if (store.teamId === null) throw new Refusal('noTeam');
+    else if (store.teamId !== hello.teamId) throw new Refusal('otherTeam');
+    const role = access.roleOf(hello.device);
+    return { token: this.sessions.start(hello.device, role !== 'guest'), role };
+  }
+
+  private callerOf(req: IncomingMessage): Caller {
+    const [, token] = /^Bearer ([\w-]{20,200})$/.exec(req.headers.authorization ?? '') ?? [];
+    const device = token === undefined ? null : this.sessions.deviceOf(token);
+    if (device === null) throw new Refusal('session');
+    return { device, role: this.o.access.roleOf(device) };
+  }
+
+  /* ------------------------------------------------------------------ Lots */
+
+  private teamSeqs(): TeamSeen {
+    return Object.fromEntries(this.o.store.heads().filter((h) => h.scope === 'team').map((h) => [h.deviceId, h.seq]));
+  }
+
+  private async headsFor({ device, role }: Caller): Promise<ServerHeads> {
+    const { store, access } = this.o;
+    if (role === 'guest') return { role, heads: [], access: null };
+    if (role !== 'gone') return { role, heads: store.heads(), access: access.viewFor(device.id) };
+    // Un ordinateur écarté voit l'équipe telle qu'à son retrait. Ses propres lots restent annoncés : il ne croira pas à une sauvegarde remise.
+    const until = access.untilOf(device.id);
+    const heads: TeamHead[] = [];
+    for (const h of store.heads()) {
+      const seq = h.deviceId === device.id ? h.seq : h.scope === 'team' ? Math.min(h.seq, until[h.deviceId] ?? 0) : 0;
+      if (seq < 1) continue;
+      const [last] = seq === h.seq ? [] : await store.read(h.deviceId, h.scope, seq, seq);
+      heads.push(last === undefined ? h : { ...h, seq, sha256: sealDigest(last)! });
+    }
+    return { role, heads, access: null };
+  }
+
+  private async sendLots(d: Demand, { device, role }: Caller): Promise<void> {
+    const [, scope, deviceId] = d.parts;
+    if (deviceId === undefined || !isDeviceId(deviceId)) throw new Refusal('bad');
+    const at = this.scopeOf(scope);
+    const from = this.numberOf(d, 'de');
+    let to = this.numberOf(d, 'a');
+    if (role === 'gone' && deviceId !== device.id) {
+      if (at !== 'team') throw new Refusal('denied');
+      to = Math.min(to, this.o.access.untilOf(device.id)[deviceId] ?? 0);
+    }
+    const body = to < from ? new Uint8Array() : packFrames(await this.o.store.read(deviceId, at, from, to));
+    d.res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': body.length }).end(body);
+  }
+
+  /** Reprise d'une autre place par un administrateur : lots d'un autre ordinateur, chacun signé de sa clé. */
+  private async takeOver(d: Demand, { role }: Caller): Promise<void> {
+    if (role !== 'admin') throw new Refusal('denied');
+    const scope = this.scopeOf(d.parts[1]);
+    const signKey = String(d.req.headers['x-cle'] ?? '');
+    const deviceId = deviceIdOf(signKey);
+    const envelopes = await this.framesOf(d);
+    const from = this.numberOf(d, 'de');
+    envelopes.forEach((bytes, i) => {
+      const read = readEnvelope(bytes);
+      const header = read?.envelope.header;
+      if (!read || header?.deviceId !== deviceId || header.seq !== from + i || header.teamId !== this.o.store.teamId || teamScopeKey(header.scope) !== scope || !isSignedBy(read.seal, signKey)) throw new Refusal('bad');
+    });
+    await this.append(deviceId, scope, from, envelopes, true);
+  }
+
+  /** Le premier dépôt donne le serveur à l'équipe : le code d'installation ne sert plus. */
+  private async append(deviceId: string, scope: string, from: number, envelopes: Uint8Array[], anywhere = false): Promise<void> {
+    const isFirst = this.o.store.isEmpty;
+    await this.o.store.append(deviceId, scope, from, envelopes, anywhere);
+    if (isFirst) await this.o.access.spend();
+  }
+
+  private async framesOf({ req }: Demand): Promise<Uint8Array[]> {
+    const parts = openFrames(await this.bytesOf(req, TEAM_SERVER_LIMITS.framesBytes));
+    if (parts === null || parts.length === 0 || parts.length > TEAM_SERVER_LIMITS.lots || parts.some((p) => p.length > TEAM_SERVER_LIMITS.envelopeBytes || sealDigest(p) === null)) throw new Refusal('bad');
+    return parts;
+  }
+
+  /* ------------------------------------------------------------------ Contenus */
+
+  /** `rang` : le n-ième exemplaire, quand plusieurs ordinateurs ont déposé ce nom. */
+  private async sendBlob(d: Demand): Promise<void> {
+    const ref = this.blobOf(d.parts);
+    const deviceId = this.o.store.copiesOf(ref)[d.query.has('rang') ? this.numberOf(d, 'rang', 0) : 0];
+    if (deviceId === undefined) throw new Refusal('absent');
+    const blob = await this.o.store.openBlob(deviceId, ref);
+    if (blob === null) throw new Refusal('damaged');
+    try {
+      d.res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': blob.size, 'x-empreinte': blob.sha256 });
+      if (blob.size === 0) d.res.end();
+      else await pipeline(blob.file.createReadStream({ start: blob.at, end: blob.at + blob.size - 1, autoClose: false }), d.res);
+    } finally {
+      await blob.file.close();
+    }
+  }
+
+  private async takeBlob({ req }: Demand, deviceId: string, ref: TeamBlobRef, most: number): Promise<void> {
+    const size = Number(req.headers['content-length']);
+    const sha256 = String(req.headers['x-empreinte'] ?? '');
+    if (!Number.isSafeInteger(size) || size < 0 || !/^[0-9a-f]{64}$/.test(sha256)) throw new Refusal('bad');
+    if (size > most) throw new Refusal('tooBig');
+    await this.o.store.putBlob(deviceId, ref, { size, sha256 }, req);
+  }
+
+  /** Un invité ne dépose que sa demande, et prouve qu'il a le code en citant l'invitation (`x-porte`) déposée par un ordinateur admis. */
+  private async guestBlob(d: Demand, { device }: Caller): Promise<void> {
+    const { store, access } = this.o;
+    const ref = this.blobOf(d.parts);
+    const door = String(d.req.headers['x-porte'] ?? '');
+    const isOpen = isBlobName(door) && store.copiesOf({ scope: 'team', kind: 'join', name: door }).some((id) => access.isActive(id));
+    if (ref.scope !== 'team' || ref.kind !== 'join' || !isOpen) throw new Refusal('denied');
+    if (d.req.method === 'DELETE') await store.removeBlob(device.id, ref);
+    else {
+      if (store.blobsBy(device.id) >= TEAM_SERVER_LIMITS.guestBlobs) throw new Refusal('denied');
+      await this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.guestBlobBytes);
+    }
+    this.json(d.res, {});
+  }
+
+  /* ------------------------------------------------------------------ Nouveautés */
+
+  /** Répond dès qu'un autre ordinateur change quelque chose, sinon au bout de `listenMs`. */
+  private async news(d: Demand, { device }: Caller): Promise<void> {
+    const [epoch, n] = (d.query.get('depuis') ?? '').split('.');
+    const since = epoch === this.epoch ? Number(n) : -1;
+    const isNew = (): boolean => since < 0 || [...this.lastBy].some(([id, at]) => id !== device.id && at > since);
+    if (!isNew()) {
+      await new Promise<void>((done) => {
+        const end = (): void => {
+          clearTimeout(timer);
+          this.waiting.delete(wake);
+          d.res.off('close', end);
+          done();
+        };
+        const wake = (): void => void ((isNew() || !this.server.listening) && end());
+        const timer = setTimeout(end, this.o.listenMs ?? TEAM_SERVER_LIMITS.listenMs);
+        this.waiting.add(wake);
+        d.res.once('close', end);
+      });
+    }
+    if (!d.res.destroyed) this.json(d.res, { at: `${this.epoch}.${this.count}`, news: isNew() });
+  }
+
+  /* ------------------------------------------------------------------ Lecture des demandes */
+
+  private scopeOf(text: string | undefined): string {
+    if (text === undefined || !isScope(text)) throw new Refusal('bad');
+    return text;
+  }
+  private kindOf(text: string | undefined): TeamBlobRef['kind'] {
+    const { data } = blobKindSchema.safeParse(text);
+    if (data === undefined) throw new Refusal('bad');
+    return data;
+  }
+  private blobOf([, scope, kind, name]: string[]): TeamBlobRef {
+    if (name === undefined || !isBlobName(name)) throw new Refusal('bad');
+    return { scope: this.scopeOf(scope), kind: this.kindOf(kind), name };
+  }
+  private numberOf({ query }: Demand, name: string, least = 1): number {
+    const text = query.get(name) ?? '';
+    if (!/^\d{1,10}$/.test(text) || Number(text) < least || Number(text) >= 9_999_999_999) throw new Refusal('bad');
+    return Number(text);
+  }
+  private async bytesOf(req: IncomingMessage, most: number): Promise<Buffer> {
+    if (Number(req.headers['content-length'] ?? 0) > most) throw new Refusal('tooBig');
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (size > most) throw new Refusal('tooBig');
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+  }
+  private async bodyOf<T>(req: IncomingMessage, shape: z.ZodType<T>, most: number = TEAM_SERVER_LIMITS.jsonBytes): Promise<T> {
+    const bytes = await this.bytesOf(req, most);
+    try {
+      return shape.parse(JSON.parse(bytes.toString('utf8')));
+    } catch {
+      throw new Refusal('bad');
+    }
+  }
+}

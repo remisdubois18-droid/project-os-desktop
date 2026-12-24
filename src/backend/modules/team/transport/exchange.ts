@@ -13,9 +13,13 @@ import { awayFromQueue, inBackground } from '../../../shared/call-place';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ModuleContext } from '../../types';
 import { folderProblem, isOneDevice, TeamFolderAway, teamFolderRefusal } from './folder/causes';
-import { FolderTransport } from './folder/transport';
+import { carryTeam } from './carry';
 import type { InBase, TeamLedger } from './ledger';
 import { lookAtTeamPlace, storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from './place';
+import { addressOf, isServerPlace, lookAtServer, readable, serverSetting, transportTo, type PlaceAt } from './places';
+import { serverProblem, TeamServerAway, teamServerRefusal } from './server/causes';
+import { teamDoor, type TeamDoor } from './server/door';
+import { ServerTransport } from './server/transport';
 
 /** Durées ; les essais les raccourcissent. */
 export const EXCHANGE_TIMES = {
@@ -41,6 +45,8 @@ export interface ExchangeIdentity {
   teamId: string;
   deviceId: string;
   ledger: TeamLedger;
+  /** De quoi se présenter à un petit serveur ; mis par `startTeamExchange`. */
+  door?: TeamDoor;
 }
 interface Planned {
   at: number;
@@ -52,27 +58,20 @@ interface PassEnd {
   unfinished: boolean;
 }
 type Problem = { kind: TeamProblemKind; message: string };
-export type TransportMaker = (session: WorkspaceSession, place: Pick<TeamPlaceSetting, 'folder' | 'real'>, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>) => TeamTransport;
+export type TransportMaker = (session: WorkspaceSession, place: PlaceAt, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId' | 'door'>) => TeamTransport;
 
-const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne connaît pas le dossier de l’équipe. Montrez où il est.' };
+const NO_PLACE: Problem = { kind: 'other', message: 'Cet ordinateur ne sait pas où l’équipe échange. Montrez le dossier partagé, ou donnez l’adresse du serveur.' };
 const FOREIGN: Problem = {
   kind: 'damaged',
-  message: 'Dans le dossier de l’équipe, des envois de cet ordinateur ont été remplacés par d’autres. Demandez à la personne qui gère le dossier de le remettre depuis une sauvegarde.',
+  message: 'À l’endroit où l’équipe échange, des envois de cet ordinateur ont été remplacés par d’autres. Demandez à la personne qui le gère de remettre une sauvegarde.',
 };
 const STUCK: Problem = {
   kind: 'damaged',
-  message: 'Le dossier de l’équipe a perdu des envois que cet ordinateur ne peut plus remettre. Demandez à la personne qui gère le dossier de le remettre depuis une sauvegarde.',
+  message: 'L’endroit où l’équipe échange a perdu des envois que cet ordinateur ne peut plus remettre. Demandez à la personne qui le gère de remettre une sauvegarde.',
 };
 const BROKEN: Problem = { kind: 'other', message: 'Les échanges de l’équipe se sont arrêtés sur une erreur. Project OS réessaiera.' };
 
-const folderTransport: TransportMaker = (session, place, { teamId, deviceId }) =>
-  new FolderTransport({
-    folder: place.folder, real: place.real, teamId, deviceId, workspace: session.info.directory,
-    requireOwned: () => {
-      if (session.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail est fermé.');
-      session.requireLockOwned();
-    },
-  });
+const anyTransport: TransportMaker = (session, place, who) => transportTo(session, place, who, who.door);
 
 /** « équipe » d'abord : ses lots disent les droits et portent les clés des autres. */
 const rank = (scope: string): number => (scope === 'team' ? 0 : 1);
@@ -103,7 +102,7 @@ export class TeamExchange {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly settings: AppSettingsStore,
-    private readonly make: TransportMaker = folderTransport,
+    private readonly make: TransportMaker = anyTransport,
   ) {
     this.unlisten = s.onChange(() => {
       // Pendant une panne, un geste n'avance pas le prochain essai.
@@ -148,7 +147,7 @@ export class TeamExchange {
   view(): TeamExchangeView {
     if (this.who === null) return { place: null, running: false, lastOkAt: null, toSend: 0, waiting: 0, problem: null };
     return {
-      place: this.place === null ? null : { kind: 'folder', folderPath: this.place.folder },
+      place: this.place === null ? null : 'server' in this.place ? { kind: 'server', address: this.place.server } : { kind: 'folder', folderPath: this.place.folder },
       running: this.pass !== null,
       lastOkAt: this.lastOkAt,
       ...this.who.ledger.counts(),
@@ -177,16 +176,49 @@ export class TeamExchange {
     this.note(true);
   }
 
-  /** Adopte le dossier montré par la personne, s'il est bien celui de cette équipe. */
+  /**
+   * Adopte la place donnée par la personne, si elle est bien celle de cette équipe. Un dossier déplacé porte tout avec lui ; entre un dossier et un
+   * serveur, ce que l'ancienne place a de plus est porté d'abord, et l'ancienne n'est pas touchée.
+   */
   async move(chosen: string): Promise<TeamExchangeView> {
-    const { who, s } = this;
+    const { who, s, transport: before } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
-    const seen = await lookAtTeamPlace(chosen, s.info.directory);
-    if (seen.teamId !== who.teamId) throw teamFolderRefusal(seen.teamId === null ? 'noTeam' : 'otherTeam');
-    if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé pendant le contrôle du dossier. Recommencez.');
-    storeTeamPlace(this.settings, s.info.id, { teamId: who.teamId, folder: seen.folder, real: seen.real, lastOkAt: this.lastOkAt });
+    const { signal } = this.stopped;
+    const place = isServerPlace(chosen) ? await this.enterServer(chosen, who, signal) : await this.checkFolder(chosen, who);
+    const changesKind = this.place !== null && ('server' in place || 'server' in this.place);
+    if (changesKind && before !== null && who.door !== undefined && who.door.offer() === null) {
+      const { door } = who;
+      const to = this.make(s, place, who);
+      await awayFromQueue(() => readable(() => carryTeam(before, to, door, signal)));
+    }
+    if (s.isClosed || this.who !== who) throw new PosError('CONFLICT', 'L’équipe ou l’Espace de travail a changé entre-temps. Recommencez.');
+    storeTeamPlace(this.settings, s.info.id, { ...place, lastOkAt: this.lastOkAt });
     this.start(who);
     return this.now();
+  }
+  private async checkFolder(chosen: string, who: ExchangeIdentity): Promise<TeamPlaceSetting> {
+    const seen = await lookAtTeamPlace(chosen, this.s.info.directory);
+    if (seen.teamId !== who.teamId) throw teamFolderRefusal(seen.teamId === null ? 'noTeam' : 'otherTeam');
+    return { teamId: who.teamId, folder: seen.folder, real: seen.real, lastOkAt: null };
+  }
+  /** Un serveur neuf s'ouvre avec son code d'installation, par un administrateur ; sur un autre, cet ordinateur doit déjà être connu, ou avoir ce code. */
+  private async enterServer(chosen: string, who: ExchangeIdentity, signal: AbortSignal): Promise<TeamPlaceSetting> {
+    const address = addressOf(chosen);
+    const { code } = address;
+    const there = await lookAtServer(address, signal);
+    if (there.teamId !== null && there.teamId !== who.teamId) throw teamServerRefusal('otherTeam');
+    const place = serverSetting(address, who.teamId);
+    const door = who.door!;
+    if (there.teamId === null && !door.isAdmin()) throw teamServerRefusal('onlyAdmin');
+    if (there.teamId === null && code === null) throw teamServerRefusal('codeNeeded');
+    const transport = this.make(this.s, place, who);
+    if (transport instanceof ServerTransport) await readable(async () => {
+      const role = there.teamId === null ? await transport.enter(signal, code!) : await transport.enter(signal);
+      if (role === 'admin' || role === 'member' || door.offer() !== null) return;
+      if (code === null || !door.isAdmin()) throw new TeamServerAway(role === 'gone' ? 'gone' : 'notAdmitted');
+      await transport.enter(signal, code);
+    });
+    return place;
   }
 
   /** Un passage bientôt, même sans rien à envoyer. */
@@ -427,6 +459,7 @@ class Pass {
 
 function problemOf(e: unknown): Problem {
   if (e instanceof TeamFolderAway) return folderProblem(e.why);
+  if (e instanceof TeamServerAway) return serverProblem(e.why);
   if (e instanceof TeamTransportError) return { kind: e.reason === 'away' ? 'unreachable' : 'damaged', message: e.message };
   return PosError.is(e) ? { kind: 'other', message: e.message } : BROKEN;
 }
@@ -444,7 +477,7 @@ async function within(ms: number, work: () => Promise<void>): Promise<void> {
 }
 
 /** Transport vers une place contrôlée par `lookAtTeamPlace`, sans rien en retenir. */
-export const openTeamTransport = (session: WorkspaceSession, place: Pick<TeamPlaceSetting, 'folder' | 'real'>, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>): TeamTransport => folderTransport(session, place, who);
+export const openTeamTransport = (session: WorkspaceSession, place: PlaceAt, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId' | 'door'>): TeamTransport => anyTransport(session, place, who);
 
 const live = new WeakMap<WorkspaceSession, TeamExchange>();
 export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsStore): TeamExchange {
@@ -456,8 +489,8 @@ export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsS
 }
 
 /** À appeler quand l'Espace de travail a une équipe active : à l'ouverture, après une création et après une entrée. */
-export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity): void => teamExchangeOf(session, ctx.app.settings).start(who);
-/** Équipe quittée : plus rien ne s'échange, et le poste oublie le dossier. */
+export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity): void => teamExchangeOf(session, ctx.app.settings).start({ ...who, door: who.door ?? teamDoor(session, ctx, who) });
+/** Équipe quittée : plus rien ne s'échange, et le poste oublie la place. */
 export function stopTeamExchange(ctx: ModuleContext, session: WorkspaceSession): void {
   teamExchangeOf(session, ctx.app.settings).stop();
   storeTeamPlace(ctx.app.settings, session.info.id, null);
