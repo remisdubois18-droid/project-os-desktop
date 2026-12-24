@@ -63,6 +63,9 @@ export interface GenerationReport {
   restricted?: { typeKey: string; label: string; rows: number }[];
 }
 
+/** Fichier reçu de l'équipe après ce qui le cite (D-538) : il viendra, ou le partage s'est arrêté avant. */
+export type AwaitedState = 'coming' | 'stopped';
+
 export interface DocumentVersion {
   id: string;
   documentId: string;
@@ -83,6 +86,8 @@ export interface DocumentVersion {
   createdBy: string;
   /** Faux si le fichier de la version a disparu ou a été altéré sur le disque. */
   intact: boolean;
+  /** D-538 : version reçue de l'équipe avant son fichier. `intact` est faux en attendant. */
+  awaited?: AwaitedState;
   /**
    * D-288 (Doc-F, ajout) — fichier d'origine gardé d'une version importée par conversion (`.doc`, `.xls`, `.ppt`… converti par
    * LibreOffice, D-305) : nom et taille. Absent pour toute autre version (et pour une version importée avant Doc-F).
@@ -93,6 +98,16 @@ export interface DocumentVersion {
    * leur version commune. Absent pour toute autre version (une fusion depuis un brouillon refusé ne le porte pas : sa note le dit).
    */
   merged?: VersionMerge;
+}
+
+/** Version faite par quelqu'un qui n'avait pas encore reçu une autre version (D-538) : gardée, mais absente de la version en cours. */
+export interface ApartVersionView {
+  versionId: string;
+  version: number;
+  createdBy: string;
+  createdAt: Timestamp;
+  /** Numéro de la dernière version que les deux ont en commun ; `null` : aucune. */
+  common: number | null;
 }
 
 /** D-288 (doc-h2, ajout) — provenance d'une version fusionnée : les deux versions de départ et leur version commune. */
@@ -126,6 +141,8 @@ export interface DocumentSummary {
    */
   awaitingReview: boolean;
   updatedAt: Timestamp;
+  /** D-538 : versions faites en même temps que la version en cours, qui ne les reprend pas. Absent s'il n'y en a pas. */
+  apart?: ApartVersionView[];
 }
 
 export interface DocumentDetail extends DocumentSummary, WorkingCopyPlace {
