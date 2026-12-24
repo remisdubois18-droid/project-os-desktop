@@ -39,6 +39,13 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe, fermer : quand il n’y a plus que vous, « Fermer cette équipe… » vous rend vos projets. Vous pouvez en créer ou en rejoindre une autre.
 - Équipe, pour les administrateurs : la page prévient si l’équipe ne tient qu’à votre ordinateur. Un ordinateur sorti par un autre de la
   même personne se retire pour de bon. Pendant une entrée, l’écran nomme l’ordinateur attendu.
+- Équipe : un administrateur règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. La liste signale un
+  projet qui n’a plus de responsable, un projet à la corbeille, ou une autre copie déjà présente sur l’ordinateur.
+- Équipe : « Ses projets… », dans le menu d’une personne, montre à quoi elle a accès et lui ouvre plusieurs projets en une fois.
+- Équipe : un avis en haut de l’écran dit qu’un collègue vous a ouvert un projet, ou a changé ou retiré votre accès. Un partage
+  arrêté ou un retrait de l’équipe s’annonce aussi. L’avis reste jusqu’à « C’est vu ».
+- Équipe : une heure fausse ou une version différente de Project OS se dit aussitôt, avec le nom de l’ordinateur et quoi faire.
+- Équipe : le modèle de document choisi pour un livrable est désormais le même pour toutes les personnes de l’équipe.
 - Gantt : un planning qui commence dans le futur ne s’ouvre plus sans ses dates ni ses flèches. Cela arrivait parfois sur un ordinateur lent.
 - Équipe, dossier partagé : quand un antivirus ou une sauvegarde tient un fichier, l’écran le dit, et l’échange reprend tout seul.
 - Équipe : si la création s’arrête en route, choisissez de nouveau le même dossier pour la reprendre.
@@ -47,6 +54,10 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   temps, les deux versions sont gardées. L’écran le dit et propose de les comparer, de les fusionner ou de garder la dernière.
 - Supprimer un projet partagé : la fenêtre dit chez qui il disparaîtra aussi, et ce que chacun perdrait à l’effacement. Un bouton
   arrête d’abord le partage, pour que chacun garde sa copie. Les durées de conservation n’effacent plus un projet partagé.
+- Un projet partagé avec l’équipe ne se donne plus aussi par un fichier : l’écran le dit et mène à la page « Équipe ». Un projet prêté ou
+  donné par un fichier ne se partage pas tant que le prêt est ouvert.
+- Sondages d’un projet partagé : l’écran dit, dès la création, où l’on vote et qui lira les réponses. Un sondage anonyme se vote sur un
+  seul ordinateur, celui qui l’ouvre. Le guide liste ce qui est commun à l’équipe et ce qui reste chez vous.
 - Risques d’un projet : l’essentiel est en tête, dont le coût probable et la réserve conseillée. Un risque peut être une
   opportunité. La matrice montre les risques avant ou après traitement, et une courbe montre leur évolution.
 - Budget d’un projet : « Virer un montant » déplace un prévu d’une ligne à l’autre, une fois le virement validé. La réserve pour

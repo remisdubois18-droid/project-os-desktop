@@ -12,8 +12,8 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, ModuleContext } from '../types';
 import { TeamBook } from './changes/book';
 import { openTeamChanges, teamChangesOf } from './changes/service';
-import { timeScopeOf } from './changes/time-scope';
 import { readIdentity } from './keys/identity';
+import { settleNotices } from './life/notices';
 import { CardsFollower, memberCards, teamPeople } from './members/cards';
 import { Membership } from './members/membership';
 import { attachTeamPorts, type TeamPlaces } from './members/ports';
@@ -31,7 +31,7 @@ const ASIDE_MS = 4_000;
 const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.';
 const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
 /** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
-export const VAULT_LOOK = { everyMs: 15_000 };
+export const VAULT_LOOK = { everyMs: 3_000 };
 /** Fichier attendu que personne n'a encore déposé. */
 export const FILES_LOOK = { firstMs: 10_000, atMostMs: 5 * 60_000 };
 
@@ -105,9 +105,7 @@ function teamReader(session: WorkspaceSession, early: Membership): () => TeamHer
         const scope = changes.register.scopes().find((x) => x.key === key)?.scope;
         // Ce qui a été écrit ici se cite par son empreinte : il faut le fermer d'abord.
         if (scope?.kind === 'project') book.sealScope(scope);
-        const heads = book.received(key);
-        if (!heads && state.listProjects().some((p) => teamScopeKey(p) === key || teamScopeKey(timeScopeOf(p)) === key)) throw new PosError('CONFLICT', 'Cet ordinateur n’a pas encore lu tout ce projet partagé. Laissez un échange se faire, puis recommencez.');
-        return heads ?? {};
+        return book.received(key);
       },
       preview: (acts) => stateOf([...read().ops, { deviceId: self.device_id, ...changes.draft(), sha256: 'à venir', acts }]),
       act: sign,
@@ -164,7 +162,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   let forgetting = false;
   const cards = new CardsFollower(session, teamChangesOf(session));
   const book = new TeamBook(session, teamChangesOf(session), members, {
-    settled: () => (cards.pass(), nameProfile()),
+    settled: () => (cards.pass(), nameProfile(), settleNotices(session, ctx)),
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
     isMine: (deviceId) => deviceId === membership.self()?.device_id || readIdentity(ctx.secrets, membership.self()?.team_id ?? '', deviceId).state === 'ready',

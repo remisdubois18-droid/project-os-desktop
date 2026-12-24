@@ -11,6 +11,7 @@ import { formatDayOf } from '../../components/dates';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { Runner } from '../../components/use-runner';
 import { InviteDialog } from './InviteDialog';
+import { MemberProjects } from './MemberProjects';
 import { PresenceSetting } from './Presence';
 import { byPerson, refreshPresence, usePresence, type PresentPerson } from './presence-store';
 import { CancelSheetDialog, MySheet } from './SheetPart';
@@ -65,7 +66,7 @@ function Devices({ team, member, runner }: { team: TeamActiveView; member: TeamM
   );
 }
 
-function MemberRow({ team, member, place, present, runner, onAddDevice, onClose }: { team: TeamActiveView; member: TeamMemberView; place: TeamExchangeView['place']; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onClose: () => void }) {
+function MemberRow({ team, member, place, present, runner, onAddDevice, onProjects, onClose }: { team: TeamActiveView; member: TeamMemberView; place: TeamExchangeView['place']; present: PresentPerson | undefined; runner: Runner; onAddDevice: () => void; onProjects: () => void; onClose: () => void }) {
   /** Ses propres gestes, sauf si cet ordinateur reste à relier. */
   const mine = member.me && team.relink === null;
   /** Ses ordinateurs se sont retirés l'un l'autre : la question est en tête de page. */
@@ -101,6 +102,10 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onClose 
     if (ok) await runner.run(() => call('team.removeMember', { memberId: member.id }), member.me ? 'Vous avez quitté l’équipe' : `${member.name} ne fait plus partie de l’équipe`);
   };
   const entries: MenuEntry[] = [
+    // Les siens se lisent dans « Projets partagés ».
+    ...(!member.me && (team.admin || team.projects.some((p) => p.canManage))
+      ? [{ key: 'projects', label: 'Ses projets…', onSelect: onProjects, ...(team.projects.length === 0 ? { disabled: 'Partagez d’abord un projet.' } : {}) }]
+      : []),
     ...(team.admin || mine ? [{ key: 'device', label: 'Ajouter un ordinateur…', onSelect: onAddDevice }] : []),
     ...(team.admin
       ? [
@@ -146,6 +151,10 @@ function MemberRow({ team, member, place, present, runner, onAddDevice, onClose 
 export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; place: TeamExchangeView['place']; toCheck: number }) {
   const runner = useTeamRunner();
   const [inviting, setInviting] = useState<{ member: TeamMemberView | null } | null>(null);
+  const [showing, setShowing] = useState<string | null>(null);
+  const shown = team.members.find((m) => m.id === showing);
+  // Personne retirée entre-temps : la fenêtre ne doit pas revenir seule.
+  if (showing !== null && !shown) setShowing(null);
   const present = byPerson(usePresence().present);
   useEffect(refreshPresence, []);
   const cancel = async (id: string, name: string) => {
@@ -173,7 +182,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
       <ErrorBanner error={runner.error} />
       <ul className="team-list">
         {sortMembers(team.members).map((m) => (
-          <MemberRow key={m.id} team={team} member={m} place={place} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onClose={() => void close()} />
+          <MemberRow key={m.id} team={team} member={m} place={place} present={present.find((p) => p.memberId === m.id)} runner={runner} onAddDevice={() => setInviting({ member: m })} onProjects={() => setShowing(m.id)} onClose={() => void close()} />
         ))}
       </ul>
       {team.invitations.length > 0 && (
@@ -189,7 +198,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
                     {i.forMemberId === null ? '' : 'Ordinateur à ajouter · '}Code valable jusqu’au {formatDateTime(i.expiresAt)}
                   </span>
                 </div>
-                <Button size="sm" disabled={runner.busy} onClick={() => void cancel(i.id, i.name)} aria-label={`Annuler l’invitation de ${i.name}`}>
+                <Button size="sm" disabled={runner.busy} onClick={() => void cancel(i.id, i.name)} aria-label={`Annuler l’invitation ${ofPerson(i.name)}`}>
                   Annuler…
                 </Button>
               </li>
@@ -198,6 +207,7 @@ export function MembersPart({ team, place, toCheck }: { team: TeamActiveView; pl
         </section>
       )}
       {team.members.length > 1 ? <PresenceSetting /> : <p className="muted">Personne d’autre pour le moment. Invitez une personne, puis partagez un projet avec elle.</p>}
+      {shown && <MemberProjects key={shown.id} team={team} member={shown} onClose={() => setShowing(null)} />}
       {inviting && <InviteDialog team={team} place={place} member={inviting.member} onClose={() => setInviting(null)} />}
     </>
   );

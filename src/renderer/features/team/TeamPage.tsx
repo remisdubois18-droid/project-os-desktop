@@ -22,7 +22,7 @@ import { REVIEW_ANCHOR, reviewTabLabel } from './review/review-texts';
 import { ReviewPart } from './review/ReviewPart';
 import { useReview } from './review/use-review';
 import { TeamJoining, TeamStart } from './TeamStart';
-import { carriedNote, restartQuestion, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
+import { carriedNote, quoted, restartQuestion, TEAM_SECTION_KEY, TEAM_SECTION_LABEL } from './team-texts';
 import { useExchange, useTeam, stay, useTeamRunner } from './use-team';
 
 const PARTS = [
@@ -84,7 +84,7 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
       }
     >
       <ErrorBanner error={runner.error} />
-      <p>Chaque personne refait ce choix sur chacun de ses ordinateurs. D’ici là, les deux endroits ne se voient pas.</p>
+      <p>Chaque personne refait ce choix sur chacun de ses ordinateurs. D’ici là, les personnes restées à l’ancien endroit ne reçoivent rien des autres.</p>
       <form
         id={id}
         onSubmit={(e) => {
@@ -102,7 +102,7 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
 }
 
 const PLACE_LABELS = { folder: 'Dossier partagé de l’équipe', server: 'Serveur de l’équipe' } as const;
-const PLACE_NOTES = { folder: 'Les échanges y sont chiffrés. Ne changez pas son contenu à la main.', server: 'Les échanges y sont chiffrés : le serveur ne peut pas les lire.' } as const;
+const PLACE_NOTES = { folder: 'Personne d’autre que l’équipe ne peut lire ce qui y passe. Ne changez pas son contenu à la main.', server: 'Personne d’autre que l’équipe ne peut lire ce qui y passe, pas même le serveur.' } as const;
 
 /** Pannes où la réponse est souvent d'indiquer un autre endroit : le geste se montre. */
 const ELSEWHERE_KINDS: readonly (string | undefined)[] = ['unreachable', 'otherTeam', 'other'];
@@ -184,7 +184,7 @@ export function TeamPage() {
     <div className="page team-page">
       <header className="page-header">
         <h1 ref={heading} tabIndex={-1}>
-          {team?.kind === 'active' ? `${TEAM_SECTION_LABEL} « ${team.name} »` : TEAM_SECTION_LABEL}
+          {team?.kind === 'active' ? `${TEAM_SECTION_LABEL} ${quoted(team.name)}` : TEAM_SECTION_LABEL}
         </h1>
       </header>
       <ErrorBanner error={error} />

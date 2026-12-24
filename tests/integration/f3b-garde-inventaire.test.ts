@@ -466,9 +466,12 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.shareProject',
   'team.unshareProject',
   'team.setAccess',
+  'team.setMemberAccess',
   'team.exchangeNow',
   'team.movePlace',
   'team.here',
+  // D-618 : « C'est vu », noté sur ce poste seulement.
+  'team.readNotice',
   'team.setPresence',
 ]);
 

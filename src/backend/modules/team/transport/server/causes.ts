@@ -6,8 +6,8 @@ import { TeamTransportError } from '../../../../../core/contracts/team';
 export const TEAM_SERVER_CAUSES = {
   address: 'Cette adresse n’est pas celle d’un serveur d’équipe. Collez-la en entier, telle que le serveur l’a donnée.',
   unreachable: 'Le serveur de l’équipe ne répond pas. Vérifiez votre connexion au réseau, et que le serveur est allumé.',
-  pin: 'Le serveur qui répond n’est pas celui de l’équipe : son empreinte a changé. Rien ne lui a été envoyé. Demandez la bonne adresse à la personne qui le gère.',
-  certificate: 'Le certificat du serveur de l’équipe n’est pas valable. Rien ne lui a été envoyé. Prévenez la personne qui le gère.',
+  pin: 'Ce serveur n’est pas celui de l’équipe. Rien ne lui a été envoyé. Demandez la bonne adresse à la personne qui le gère.',
+  certificate: 'Project OS ne peut pas vérifier le serveur de l’équipe. Rien ne lui a été envoyé. Prévenez la personne qui le gère.',
   cut: 'Cette adresse semble incomplète : elle se termine par une longue suite de lettres et de chiffres. Copiez-la de nouveau en entier.',
   notServer: 'À cette adresse, ce n’est pas un serveur d’équipe de Project OS qui répond.',
   newer: 'Le serveur de l’équipe est d’une version plus récente. Mettez Project OS à jour pour l’utiliser.',

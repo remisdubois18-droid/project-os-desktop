@@ -770,7 +770,8 @@ au plus, aucun envoi, aucune synchronisation). Activer ou effacer la mesure lais
 ## Sondages et questionnaires
 
 La rubrique **Sondages** d’un projet (volet « Réunions et communication » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
-d’expérience, choix d’une date, vote. Tout se fait sur le poste, sans serveur ni service en ligne.
+d’expérience, choix d’une date, vote. Aucun service en ligne n’est nécessaire. Dans un projet partagé avec une équipe, lisez aussi
+[le chapitre 17](17-equipe.md#les-sondages).
 
 Un résultat de sondage est une **information** : il n’écrit jamais une décision. Une décision reste à saisir par une personne,
 dans le registre des décisions.
@@ -802,7 +803,7 @@ et votre saisie reste à l’écran. La synthèse se lit à tout moment ; un son
 
 ### Sondage anonyme
 
-Les bulletins d’un sondage anonyme restent sur ce poste jusqu’à la clôture. Deux façons de déposer un bulletin :
+Les bulletins d’un sondage anonyme restent, jusqu’à la clôture, sur l’ordinateur qui a ouvert le sondage. Deux façons de déposer un bulletin :
 
 - **Ouvrir l’urne** : vous choisissez un **code de l’urne**, puis l’urne occupe toute la fenêtre. Chaque personne répond à
   son tour ; après chaque envoi la page se vide et ne montre jamais la réponse précédente. Il n’y a pas de bouton
@@ -856,7 +857,7 @@ sur ce poste contient ses bulletins, sans nom ni date : l’écran du sondage ou
 Gardez ces sauvegardes comme vous garderiez l’urne elle-même, ou faites vos sauvegardes après la clôture. L’**export des
 données de l’Espace de travail** (avec ou sans l’option qui masque les noms) ne contient pas les bulletins.
 
-Retirer un sondage anonyme ouvert supprime les bulletins déjà déposés, sans les compter : l’écran le dit avant le retrait.
+Pour retirer un sondage anonyme ouvert, commencez par le clore.
 
 ### Synthèse et export
 
@@ -877,7 +878,7 @@ seuil.
 
 ### Réponse par fichier (sondage nominatif)
 
-Pour une personne qui répond **depuis un autre poste** (elle n’a pas besoin de l’application) :
+Pour une personne qui n’a pas accès au projet, ou qui l’a en Lecture. Elle doit avoir Project OS sur son ordinateur :
 
 1. Dans le sondage nominatif ouvert, bloc **Réponse par fichier** : **Exporter le questionnaire en fichier**
    (`.possondage`). Le fichier porte le titre, la consigne et les questions ; aucun identifiant du projet ni du sondage.
@@ -976,5 +977,5 @@ Limites :
   aucune réunion ;
 - si la réunion est supprimée, le sondage reste dans la rubrique « Sondages », sans mention de la réunion ;
 - le panneau ouvre la rubrique « Sondages », pas directement le sondage choisi ;
-- aucun rappel de sondage à clore, aucun export PDF du compte rendu, aucune réponse depuis un autre poste autrement que par fichier : ces
-  fonctions ne font pas partie de cette version.
+- dans un projet qui n’est pas partagé, on ne répond depuis un autre ordinateur que par fichier ;
+- aucun rappel de sondage à clore, aucun export PDF du compte rendu : ces fonctions ne font pas partie de cette version.

@@ -31,6 +31,9 @@ export function projectWritable(project: WritableInput, rubric?: TeamRubric, rig
   return project.status === 'active' && project.copy !== true && project.handedBack === undefined && hasTeamRight(project, rubric, right);
 }
 
+/** Projet partagé avec une équipe : le service remplit `teamRights` pour lui seul. */
+export const isShared = (project: TeamInput): boolean => project.teamRights !== undefined;
+
 /** Gestes du projet entier (clôturer, archiver, supprimer, changer de méthode) : au responsable, dans un projet partagé. */
 export const ownsProject = (project: TeamInput): boolean => project.teamRights === undefined || project.teamRights.owner;
 
