@@ -170,8 +170,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const row = (h: SearchHit) => (
     <DocumentRow d={h.document} visas={awaiting.get(h.document.item.id)} ctx={ctx} selected={h.document.item.id === current} onSelect={() => { if (h.document.item.id !== current) afterLeaveGuards(() => setSelected(h.document.item.id)); }} excerpt={h.excerpt} folder={flat ? paths.get(shelves.data?.places[h.document.item.id] ?? '') : undefined} />
   );
-  // Le document ouvert le reste quand le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
-  const current = (list.data ?? []).some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+  // Le document ouvert le reste quand la recherche ou le statut choisi cache sa ligne : le fermer perdrait une saisie en cours.
+  const current = selected;
   /** Ouvre un document : ce qui pourrait cacher sa ligne est effacé. */
   const open = (id: string) => {
     setQuery('');

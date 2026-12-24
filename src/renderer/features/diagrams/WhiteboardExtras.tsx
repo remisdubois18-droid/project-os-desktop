@@ -145,6 +145,7 @@ export interface TasksFromNotesProps {
   saving: boolean;
   documentId: string;
   baseVersion: number;
+  baseVersionId: string;
   /** Modèle à jour, saisie en cours comprise ; `null` : saisie refusée. */
   current(): WhiteboardModel | null;
   /** `base` : modèle envoyé ; l'écran peut avoir changé depuis. */
@@ -155,7 +156,7 @@ export interface TasksFromNotesProps {
 }
 
 /** Notes choisies changées en éléments du projet, reliés, et tableau blanc enregistré : tout ou rien. */
-export function TasksFromNotes({ ctx, model, ids, dirty, saving, documentId, baseVersion, current, saved, onBusy, announce }: TasksFromNotesProps) {
+export function TasksFromNotes({ ctx, model, ids, dirty, saving, documentId, baseVersion, baseVersionId, current, saved, onBusy, announce }: TasksFromNotesProps) {
   const types = branchTaskTypes(ctx.method.definition).filter((t) => hasItemRight(ctx.project, ctx.method.definition, t.key));
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [busy, setBusy] = useState(false);
@@ -167,7 +168,7 @@ export function TasksFromNotes({ ctx, model, ids, dirty, saving, documentId, bas
     setBusy(true);
     onBusy(true);
     try {
-      const result = await withBatch((send) => runTasksFromNotes(send as unknown as BranchCall, { projectId: ctx.project.id, documentId, baseVersion, model: base, ids, typeKey }));
+      const result = await withBatch((send) => runTasksFromNotes(send as unknown as BranchCall, { projectId: ctx.project.id, documentId, baseVersion, baseVersionId, model: base, ids, typeKey }));
       saved({ ...result, base });
       announce(`${plural(result.refs.length, 'élément créé et relié', 'éléments créés et reliés')} : ${result.refs.join(', ')}. Version ${result.version} enregistrée.`);
     } catch (e) {

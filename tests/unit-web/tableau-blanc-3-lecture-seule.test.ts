@@ -98,7 +98,7 @@ vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(awai
 const { DiagramEditor } = await import('../../src/renderer/features/diagrams/DiagramEditor');
 
 const ctx = { project: { id: 'p1', name: 'Projet', status: 'active' }, items: [], method: { definition: { objectTypes: [], views: [] } } } as never;
-const reading = (content: unknown, outline: string) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, title: 'Tableau de l’atelier', content, outline });
+const reading = (content: unknown, outline: string) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, latestVersionId: 'v3', title: 'Tableau de l’atelier', content, outline });
 
 /** Premier rendu, effets (chargement), second rendu : l'élément que React afficherait une fois le schéma lu. */
 async function open(answer: (method: string, params: unknown) => unknown): Promise<ReactElement> {

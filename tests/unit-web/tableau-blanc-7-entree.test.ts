@@ -186,7 +186,7 @@ describe('TB-7 — préparation : ce qui est rangé est le ré-encodage, jamais 
 /* ------------------------------------------------------------------ Éditeur du tableau blanc */
 
 const ctx = (status = 'active') => ({ project: { id: 'p1', name: 'Projet', status }, items: [], method: { definition: { objectTypes: [], views: [] } } }) as never;
-const reading = (content: WhiteboardModel) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, title: 'Tableau de l’atelier', content, outline: whiteboardOutline(content) });
+const reading = (content: WhiteboardModel) => ({ documentId: 'doc-1', versionId: 'v3', version: 3, latestVersion: 3, latestVersionId: 'v3', title: 'Tableau de l’atelier', content, outline: whiteboardOutline(content) });
 
 function mount(opts: { model?: WhiteboardModel; mayWrite?: boolean; engine?: Engine } = {}) {
   fake.reset();

@@ -108,6 +108,7 @@ export interface ApartVersionView {
   createdAt: Timestamp;
   /** Numéro de la dernière version que les deux ont en commun ; `null` : aucune. */
   common: number | null;
+  commonId: string | null;
 }
 
 /** D-288 (doc-h2, ajout) — provenance d'une version fusionnée : les deux versions de départ et leur version commune. */
