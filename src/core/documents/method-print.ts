@@ -9,7 +9,7 @@ import { moduleColumns } from '../domain/view-columns';
 import { plural } from '../domain/text';
 import { resolveMeetingsConfig } from '../meetings/config';
 import { describeConditions } from '../studio/condition-builder';
-import { BUILTIN_COLUMNS, CATEGORY_LABELS, describeEffect, FIELD_TYPE_LABELS, fieldDetails, VIEW_KIND_LABELS } from '../studio/method-words';
+import { BUILTIN_COLUMNS, CATEGORY_LABELS, describeEffect, FIELD_TYPE_LABELS, fieldDetails, VIEW_KIND_LABELS, viewStartWords } from '../studio/method-words';
 import { describeCheck } from '../studio/milestone-editing';
 import { ruleSentence } from '../studio/rule-editing';
 import { starterItems } from '../studio/starter-items';
@@ -127,8 +127,8 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
   const columnLabel = (c: string) => BUILTIN_COLUMNS[c] ?? moduleColumns(def).find((m) => m.key === c)?.label ?? def.objectTypes.flatMap((t) => t.fields).find((f) => f.key === c)?.label ?? c;
   add(
     'Vues',
-    ['Vue', 'Présentation', 'Montre', 'Colonnes'],
-    def.views.map((v) => [v.label, VIEW_KIND_LABELS[v.kind], v.typeKeys.map(typePlural).join(', '), (v.columns ?? []).map(columnLabel).join(', ')]),
+    ['Vue', 'Présentation', 'Montre', 'Colonnes', 'À l’ouverture'],
+    def.views.map((v) => [v.label, VIEW_KIND_LABELS[v.kind], v.typeKeys.map(typePlural).join(', '), (v.columns ?? []).map(columnLabel).join(', '), viewStartWords(def, v).join(' · ')]),
   );
   add(
     'Éléments proposés à la création d’un projet',

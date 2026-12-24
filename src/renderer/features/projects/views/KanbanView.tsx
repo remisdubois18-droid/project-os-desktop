@@ -70,8 +70,8 @@ import { followMode, layoutFromBoard, useStatusChoice, useStatusDrop } from './u
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { KanbanModeNote } from './KanbanModeNote';
 import { MODE_MIXED } from './kanban-columns-messages';
-import { applyFilter, cardShortcut, dueRangesOf, hiddenCardCount, isFilterActive, labelIdsByItem, matchesFilter, peopleIn } from './kanban-filter';
-import { addedButHidden, labelFilterRemoved, leftTheFilter } from './kanban-filter-messages';
+import { applyFilter, cardShortcut, dueRangesOf, hiddenCardCount, isFilterActive, labelIdsByItem, matchesFilter, mayHide, peopleIn } from './kanban-filter';
+import { addedButHidden, addedOutsideView, labelFilterRemoved, leftTheFilter, leftTheView } from './kanban-filter-messages';
 import { useBlockedSince } from './use-blocked-since';
 import { useCardCounts } from './use-card-counts';
 import { useDoneState } from './use-done-state';
@@ -84,6 +84,8 @@ import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenu
 import { KanbanBoardMenu } from './KanbanBoardMenu';
 import { useClosureEntry } from './use-closure-entry';
 import { useBoardMenus } from './use-board-menus';
+import { startDisplay } from '../../../../core/domain/view-start';
+import { useViewCondition } from './use-view-condition';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
 import { intakeColumnId, withoutArchived } from '../../../../core/domain/board-archive';
 import { ArchiveUndoBar } from './KanbanArchivePanel';
@@ -166,7 +168,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const { filter, setFilter, removedLabelIds, me } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
   // D-550 à D-553 : présentation du tableau, affichage en cours, statuts passés des cartes.
   const { look, ready: lookReady } = useBoardLook(ctx.project.id, view.key, copy || info.mode === 'mixed');
-  const { display, setDisplay } = useBoardDisplay({ projectId: ctx.project.id, viewKey: view.key, look, filterReady: accountKey !== null, onOpenView: (config) => config.filter && setFilter(filterOf(config)) });
+  const start = startDisplay(def, view);
+  const { display, setDisplay } = useBoardDisplay({ projectId: ctx.project.id, viewKey: view.key, start, look, filterReady: accountKey !== null, onOpenView: (config) => config.filter && setFilter(filterOf(config)) });
+  const condition = useViewCondition(ctx, view, withoutArchived(ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), archive.hidden));
   const showsDays = workflow !== null && !display.hidden.includes('since');
   const flow = useBoardFlow(ctx.project.id, view.key, !copy && workflow !== null && (showsDays || open.flow), toIsoDate(new Date()));
   const lanesFold = useFoldState(ctx.project.id, `${view.key}|${display.lanes ?? ''}`);
@@ -208,7 +212,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const { byKeyboard, doneFocus, pendingFocus, focusUi } = focus;
   // l3-6 : le choix (bandeau, « Plus tard », fenêtre « Changer… ») et le dépôt qui change le statut (refus, commentaire, exception).
   const statusChoice = useStatusChoice(ctx.project.id, (text) => setLive(text));
+  const leavesView = (now: Item, next: Item) => (condition.onlyIf?.(now) && !condition.onlyIf(next) ? leftTheView(next.ref) : null);
   const statusDrop = useStatusDrop({
+    leavesView,
     projectId: ctx.project.id,
     viewKey: view.key,
     def: ctx.method.definition,
@@ -317,6 +323,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // mention ni retenue par le filtre « En retard »).
   const today = toIsoDate(new Date());
   const { late, datePassed, doneIds, boxCards, env: filterEnv } = computeFilterContext({ def, items, allItems: ctx.items, assignments: labels.state?.assignments ?? [], today, me, doneRows: done.rows, doneReady: done.ready });
+  if (condition.onlyIf) filterEnv.onlyIf = condition.onlyIf;
   // Colonne qui reçoit les cartes nouvelles (T4b) : la colonne choisie si elle est visible, sinon la première colonne visible (comme avant).
   const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), archive.intakeId);
   const built = buildColumns({ mode: info.mode, workflow, items, board: visibleBoard, intakeId: intakeKey, status: statusLayout });
@@ -354,7 +361,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (leaves) focus.focusFilter();
   };
   // Filtre : cartes affichées par colonne ; le rang, le clavier et les annonces comptent sur elles (`kanban-filter.ts`).
-  const filtering = isFilterActive(filter);
+  const filtering = mayHide(filter, filterEnv);
+  /** La condition de la vue cache au moins une carte (D-597). */
+  const hiddenByView = condition.onlyIf !== undefined && condition.info!.hidden > 0;
   const shownColumns = columns.map((c) => ({ ...c, shown: filtering ? applyFilter(c.cards, filter, filterEnv) : c.cards }));
   const hiddenByFilter = (item: Item): boolean => filtering && !matchesFilter(item, filter, filterEnv);
   const hiddenCards = hiddenCardCount(columns, filter, filterEnv);
@@ -384,7 +393,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const exportScope: ViewExportScope = {
     total: ctx.items.filter(inBoard).length,
     shownIds: shownColumns.flatMap((c) => c.shown.map((i) => i.id)),
-    filterActive: filtering,
+    filterActive: isFilterActive(filter) || hiddenByView,
+    byView: !isFilterActive(filter),
     archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => inBoard(i) && archive.hidden.has(i.id)).length,
   };
   // Limite de cartes : un geste qui fait atteindre ou dépasser la limite de la colonne d'arrivée l'annonce (jamais un refus).
@@ -414,7 +424,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
 
   const scope: BoardScope = { projectId: ctx.project.id, view, def, allItems: ctx.items, inBoard, items, board, visibleBoard, visibleIds, archive, statusLayout, columns, shownColumns, doneIds, intakeKey, moveLocked, toast, setLive };
   const drag: CardDrag = { dragging, setDragging, setOver, setDrop, pointerY };
-  const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, undo: moveUndo });
+  const moves = cardMoves(scope, { drag, focus, guard, statusDrop, stateLabels, foldedNow, limitNote, limitAskFor, say, undo: moveUndo, leavesView });
   const { onDragOverColumn, onDrop, onCardKey } = moves;
   const inGrid = grid && gridMoves(scope, { grid, ctx: axisCtx, moves, drag, source: dragSource, closedLanes: lanesFold.ids, cardCell: focus.cardCell });
   const { arrangeColumns, moveNow } = arrangeGestures(scope, { busy: work.arranging, setBusy: (arranging) => setWork({ arranging }), focusUi });
@@ -598,7 +608,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     ...(col.limit !== undefined ? { limitCounts: { counted: countedIn(col), limit: col.limit } } : {}),
     countHidden: (created: Item[]) => (filtering ? created.filter((c) => !matchesFilter(c, filter, filterEnv)).length : 0),
     onCreated: (created: Item, placed: boolean) => {
-      const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? addedButHidden(created.ref) : null;
+      const hiddenNote = filtering && !matchesFilter(created, filter, filterEnv) ? (condition.onlyIf?.(created) === false ? addedOutsideView : addedButHidden)(created.ref) : null;
       say(hiddenNote, placed ? limitNote(col, created.id) : null);
       setPinned(created.id);
     },
@@ -745,8 +755,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         () => {
           toast.success(name ? `« ${item.title} » : ${name} est responsable` : `« ${item.title} » : plus de responsable`);
           // La carte quitte le filtre « Personnes » : une phrase le dit et le focus va au bouton « Filtrer ».
-          if (!filtering || !matchesFilter(item, filter, filterEnv) || matchesFilter(item, filter, { ...filterEnv, personOf: () => name })) return;
-          say(leftTheFilter(item.ref), null);
+          const after = { ...item, fields: { ...item.fields, [key]: name } };
+          if (!filtering || !matchesFilter(item, filter, filterEnv) || matchesFilter(after, filter, { ...filterEnv, personOf: () => name })) return;
+          say((condition.onlyIf?.(after) === false ? leftTheView : leftTheFilter)(item.ref), null);
           focus.focusFilter();
         },
         (failure: unknown) => {
@@ -813,7 +824,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         />
       )}
       {/* F1 (UI-R01) : la ligne du tableau (colonnes, « Pourquoi ? », menu, suivi du statut) rejoint celle du bouton « Filtrer ». */}
-      <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={known} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 ? { done: doneIds.size, total: boxCards } : null}
+      <KanbanFilterBar condition={condition.info} shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={known} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 ? { done: doneIds.size, total: boxCards } : null}
         inline={
           <>
           {!copy && (
@@ -977,7 +988,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             onStarted={() => (focus.startFocus.current = true)}
           />
         )}
-        <KanbanColumnDialogs project={ctx.project} scope={scope} open={open} show={show} work={work} sort={sort} gestures={gestures} arrangeColumns={arrangeColumns} moveByKey={moveByKey} arrangeable={arrangeable} filtering={filtering} countedIn={countedIn} doneIn={doneIn} />
+        <KanbanColumnDialogs project={ctx.project} scope={scope} open={open} show={show} work={work} sort={sort} gestures={gestures} arrangeColumns={arrangeColumns} moveByKey={moveByKey} arrangeable={arrangeable} filtering={isFilterActive(filter) || hiddenByView} byView={!isFilterActive(filter)} countedIn={countedIn} doneIn={doneIn} />
         <KanbanLookDialogs
           ctx={ctx}
           labels={known ?? []}
@@ -986,6 +997,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           show={show}
           look={look}
           display={display}
+          start={start}
           setDisplay={setDisplay}
           axes={axes}
           config={config}
