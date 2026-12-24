@@ -260,8 +260,13 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
   private headsOf(scope: string): TeamHeads | null {
     const role = this.role(scope);
-    if (role === null || (role === 'check' && !this.chain.isLooked(scope))) return null;
+    if (role === null || (!this.chain.isLooked(scope) && (role === 'check' || !this.startedHere(scope)))) return null;
     return this.chain.heads(scope);
+  }
+  /** L'équipe se lit en premier, et un projet partagé d'ici n'avait rien avant. Tout le reste a pu commencer sans cet ordinateur. */
+  private startedHere(key: string): boolean {
+    const scope = this.changes.register.scopes().find((x) => x.key === key)?.scope;
+    return key === TEAM || (scope !== undefined && 'by' in scope && scope.by === this.membership.self()?.device_id);
   }
   private receipt(): Record<string, TeamSeen> | null {
     const state = this.membership.state();
@@ -653,10 +658,44 @@ export class TeamBook implements TeamLedger, TeamLog {
       await this.judge(local);
       if (await local(() => this.followProjects())) moved = true;
     }
+    for (const at of await this.behindOthers(transport, signal, local)) troubled.add(at);
     await local(() => {
       const state = this.membership.state();
       const held = this.stillHeld(troubled);
-      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope)) this.chain.look(scope);
+      // Ce qui ne se suit plus ici sera à relire en entier si le droit de le suivre revient.
+      for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) {
+        if (this.roleIn(state, scope) === null) this.chain.unlook(scope);
+        else if (!held.has(scope)) this.chain.look(scope);
+      }
+    });
+  }
+
+  /**
+   * Suites pas encore arrivées ici, d'une portée pas encore lue en entier, dont un ordinateur de l'équipe dit avoir reçu plus : le dossier partagé arrive
+   * encore, et rien d'autre n'annonce ce qui manque.
+   */
+  private async behindOthers(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<string[]> {
+    const fresh = await local(() => {
+      const state = this.membership.state();
+      return state ? scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) !== null && !this.chain.isLooked(scope)) : [];
+    });
+    if (fresh.length === 0) return [];
+    let signs;
+    try {
+      signs = await transport.signs(signal);
+    } catch {
+      signal.throwIfAborted();
+      // Ce que les autres ont reçu ne se lit pas : ces portées attendent, et le reste du passage continue.
+      return local(() => fresh.map((scope) => `${scope} ${this.deviceId()}`));
+    }
+    return local(() => {
+      const present = new Set(this.membership.state()?.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
+      const said = signs.filter((sign) => present.has(sign.deviceId));
+      return fresh.flatMap((scope) => {
+        const heads = this.chain.heads(scope);
+        const missing = said.flatMap(({ received }) => Object.entries(received[scope] ?? {}).filter(([deviceId, seq]) => seq > (heads[deviceId]?.seq ?? 0)));
+        return missing.map(([deviceId]) => `${scope} ${deviceId}`);
+      });
     });
   }
 

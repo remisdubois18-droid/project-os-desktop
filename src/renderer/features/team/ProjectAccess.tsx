@@ -10,6 +10,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { ProjectPresence } from './Presence';
+import { COPY_APART, orphanNote } from './project-texts';
 import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, rightsLines, sortMembers } from './team-texts';
 import { PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
 
@@ -97,8 +98,8 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
   );
 }
 
-/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. */
-export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string } }) {
+/** Qui a accès à un projet ; les réglages s'enregistrent un par un, dès le choix. `here` faux : un administrateur le règle sans l'avoir reçu. */
+export function ProjectAccess({ team, project }: { team: TeamActiveView; project: { id: string; name: string; here?: boolean } }) {
   const q = useQuery(() => call('team.project', { projectId: project.id }), [project.id, team.id]);
   useReread(q.reload, PAGE_EVERY_MS);
   const runner = useTeamRunner();
@@ -137,9 +138,12 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
   };
   const shown = sortMembers(team.members).filter((m) => (view.canManage && !hasLeft(team, m)) || accessOfMember(m).kind !== 'none');
   const { mine } = view;
+  const orphan = !team.members.some((m) => accessOfMember(m).kind === 'owner' && !hasLeft(team, m));
   return (
     <>
       <ErrorBanner error={runner.error ?? error} />
+      {team.projects.some((p) => p.id === project.id && p.notice === 'copy') && <p>{COPY_APART}</p>}
+      {orphan && <p className="text-warning">{orphanNote(team, view.canNameOwners)}</p>}
       {!view.canManage && mine && (
         <p>
           <strong>Ce que vous pouvez faire :</strong> {rightsLines((r) => mine[r]).join(' · ')}
@@ -163,7 +167,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
           </div>
         ))}
       </div>
-      <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />
+      {project.here !== false && <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />}
       {view.canNameOwners && (
         <Button variant="ghost" disabled={runner.busy} onClick={() => void stop()}>
           Arrêter le partage…

@@ -1,7 +1,6 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
 import type { TeamActiveView, TeamOverview } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
-import { teamScopeKey } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
 import { TEAM_BASE_PROFILES } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
@@ -10,6 +9,7 @@ import { awayFromQueue } from '../../../shared/call-place';
 import type { ModuleContext } from '../../types';
 import { deviceCard } from '../keys/envelope';
 import { drawIdentity, forgetIdentity } from '../keys/identity';
+import { isErased, sharedProjects } from '../rights/shared-projects';
 import { Entrance } from './entrance';
 import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamCards, teamPort } from './ports';
@@ -142,11 +142,9 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
   const members = state.listMembers().filter((m) => !m.removed);
   const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
-  const shared = state.listProjects().map((project) => ({ project, access: new Map(members.map((m) => [m.id, state.accessOf(project, m.id)])) })).filter(({ access }) => admin || access.get(memberId)?.kind !== 'none');
-  const names = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects WHERE deleted_at IS NULL').map((p) => [p.id, p.name]));
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'fr');
-  // Un même projet partagé depuis deux ordinateurs : une seule ligne, la première.
-  const projects = [...new Map([...shared].sort((a, b) => (teamScopeKey(a.project) < teamScopeKey(b.project) ? 1 : -1)).map((p) => [p.project.id, p])).values()];
+  const projects = sharedProjects(s, state, memberId);
+  const accesses = state.listProjects().filter((p) => !isErased(s, p) && (admin || state.accessOf(p, memberId).kind !== 'none')).flatMap((p) => members.map((m) => state.accessOf(p, m.id)));
   return {
     kind: 'active',
     id: teamId,
@@ -163,13 +161,8 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
       }))
       .sort(byName),
-    profiles: state.listProfiles().map((p) => ({ ...p, usedBy: shared.reduce((n, { access }) => n + [...access.values()].filter((a) => a.kind === 'profile' && a.profileId === p.id).length, 0) })).sort(byName),
-    projects: projects
-      .map(({ project, access }) => {
-        const inside = members.filter((m) => access.get(m.id)?.kind !== 'none');
-        return { id: project.id, name: names.get(project.id) ?? 'Projet pas encore reçu', here: names.has(project.id), ownerNames: inside.filter((m) => access.get(m.id)?.kind === 'owner').map((m) => m.name).sort((a, b) => a.localeCompare(b, 'fr')), memberCount: inside.length };
-      })
-      .sort(byName),
+    profiles: state.listProfiles().map((p) => ({ ...p, usedBy: accesses.filter((a) => a.kind === 'profile' && a.profileId === p.id).length })).sort(byName),
+    projects: projects.map((p) => p.view),
     invitations: entrance.invitations(),
     requests: entrance.requests(),
     conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],

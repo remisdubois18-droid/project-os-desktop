@@ -84,6 +84,7 @@ export class Chain {
   }
   dropScope(scope: string): void {
     this.db.run('DELETE FROM team_links WHERE scope = ?', scope);
+    this.unlook(scope);
   }
   /** Le droit de lire vient d'arriver : ce qui n'a été que contrôlé est à reprendre, contenu compris. À appeler avant de ranger la suite, sinon le trou resterait. */
   dropUnread(scope: string, deviceId: string): void {
@@ -99,6 +100,9 @@ export class Chain {
   }
   look(scope: string): void {
     if (!this.isLooked(scope)) this.db.run('INSERT INTO team_looked (scope) VALUES (?)', scope);
+  }
+  unlook(scope: string): void {
+    this.db.run('DELETE FROM team_looked WHERE scope = ?', scope);
   }
   clear(): void {
     this.db.run('DELETE FROM team_links');
