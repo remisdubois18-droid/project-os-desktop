@@ -137,7 +137,8 @@ describe('archiver ne change aucun nombre du projet (D-66, D-69)', () => {
 /** Fichiers où une mention de l'archive n'est pas une lecture (registres, libellés). */
 // La grille fine des droits (EQUIPE-DROITS G1a) et les profils de droits (S2a) classent chaque méthode du catalogue : simple
 // mention, comme le catalogue.
-const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts']);
+// `team/changes/catalog.ts` (D-532) : dit de quoi dépend une ligne de ces tables pour l'échanger entre ordinateurs, sans rien en calculer.
+const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts', 'src/backend/modules/team/changes/catalog.ts']);
 /** Où la lecture de l'archive est permise : le module `boards`, son contrat, la règle pure, l'écran du tableau et le chargeur des rappels. */
 const READERS = [
   // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
