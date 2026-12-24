@@ -2,13 +2,17 @@
 
 [Retour au sommaire](README.md)
 
-> **En construction.** Les écrans sont là, mais les échanges entre ordinateurs ne fonctionnent pas encore. Ce chapitre décrit ce que
-> chaque écran fera. En attendant, un projet se passe d’un poste à l’autre par un fichier ([chapitre 16](16-partage-de-projet.md)).
+> **À savoir.** Les fichiers joints d’un projet ne sont pas encore envoyés aux collègues. Pour les donner, passez le projet par un fichier
+> ([chapitre 16](16-partage-de-projet.md)).
 
 ## À quoi ça sert
 
 Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Les ordinateurs échangent leurs
-modifications par un **dossier partagé** que toute l’équipe peut ouvrir. Ce qui s’y trouve est chiffré.
+modifications par un **dossier partagé** que toute l’équipe peut ouvrir, ou par un **petit serveur**. L’équipe choisit. Dans les deux cas,
+ce qui s’y trouve est chiffré.
+
+Le dossier ne demande aucune installation. Le serveur convient à une équipe sans dossier commun ; une personne doit l’installer sur une
+machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)).
 
 Rien n’est partagé d’office : vos projets restent à vous seul tant que vous ne les partagez pas, un par un.
 
@@ -20,7 +24,8 @@ Rubrique **Équipe** de la partie **Portefeuille**, groupe **Projets**, après *
 
 1. Cliquez sur **Créer une équipe…**.
 2. Donnez le nom de l’équipe, votre nom et le nom de cet ordinateur.
-3. Choisissez un dossier partagé **vide**. Il est essayé tout de suite ; s’il ne convient pas, l’écran dit pourquoi.
+3. Dites où l’équipe échange. **Un dossier partagé** : choisissez-en un **vide** ; il est essayé tout de suite. **Un petit serveur** :
+   collez son adresse entière, avec son code. Si l’endroit ne convient pas, l’écran dit pourquoi.
 4. Cliquez sur **Créer l’équipe**. Vous en êtes l’administrateur.
 
 ## Inviter une personne
@@ -30,7 +35,8 @@ Inviter est réservé aux **administrateurs** de l’équipe.
 1. Onglet **Membres**, bouton **Inviter une personne…**, puis choisissez la personne.
 2. **Obtenir le code** montre un code, une seule fois. Il sert une fois et vaut sept jours.
 3. Donnez-le de vive voix ou par message, jamais dans le dossier partagé.
-4. La personne ouvre **Équipe**, clique sur **J’ai reçu un code…** et choisit le même dossier.
+4. La personne ouvre **Équipe**, clique sur **J’ai reçu un code…** et choisit le même dossier, ou colle l’adresse du serveur. Le bouton
+   **Copier l’adresse** la donne, sous le code.
 5. Sa demande arrive sur **l’ordinateur qui a créé l’invitation**, et sur lui seulement. Trois mots s’affichent des deux côtés :
    comparez-les de vive voix, puis cliquez sur **Faire entrer…**. Si un mot diffère, cliquez sur **Refuser…** : quelqu’un d’autre se sert du code.
 
@@ -60,13 +66,20 @@ aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajo
 ## Est-ce que tout est à jour ?
 
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
-dossier partagé, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
+dossier ou le serveur, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
 Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, ou si un échange a besoin
 de vous. Un dossier
-injoignable n’est annoncé qu’après une journée.
+ou un serveur injoignable n’est annoncé qu’après une journée.
 
-Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **Il a changé de place…**. Chacun le refait sur son ordinateur.
+## Changer d’endroit
+
+En bas de la page : **Dossier partagé de l’équipe** ou **Serveur de l’équipe**, puis **Changer d’endroit…**. Ce geste sert quand le dossier a été
+déplacé, et pour passer du dossier au serveur ou l’inverse. Chacun le refait sur chacun de ses ordinateurs. Vers un serveur neuf, un
+administrateur passe le premier.
+
+Ce qui était à l’ancien endroit est repris. Si une partie n’a pas pu suivre, l’écran le dit. Gardez alors l’ancien endroit tel quel. Si le
+serveur a seulement changé d’adresse, collez la nouvelle : rien n’est à reprendre.
 
 ## Quitter ou retirer
 
