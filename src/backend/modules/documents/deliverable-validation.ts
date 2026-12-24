@@ -16,7 +16,8 @@ export function validateLinkedDeliverables(session: WorkspaceSession, document: 
   // Seulement l'entrée dans « terminé » : passer d'un état terminé à un autre ne revalide pas un livrable qu'une personne a rouvert.
   if (stateCategory(def, document.typeKey, from) === 'done' || stateCategory(def, document.typeKey, document.state) !== 'done') return;
   const links = session.links.list({ projectId: project.id, kind: DELIVERABLE_LINK_KIND });
-  const items = session.items.list({ projectId: project.id });
+  // Un livrable abîmé reste à valider par la personne : le document, lui, n'y est pour rien.
+  const items = session.items.listReadable({ projectId: project.id });
   const comment = validatedByComment(def, document);
   for (const { item, to } of deliverablesValidatedBy(def, document, items, links)) {
     try {

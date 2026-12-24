@@ -11,6 +11,7 @@ import { isFormattedNumber } from './number-format';
 import { displayValue } from './fields';
 import { findType, findWorkflow, stateCategory } from './method-model';
 import { chosenColumns } from './list-display';
+import { isRollupColumn } from './rollups';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
 
 /** Options d'affichage d'une vue : recherche, masquage des éléments terminés ou annulés, tri. */
@@ -103,7 +104,9 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
   const { key, dir } = options.sort;
   if (isModuleColumn(key)) {
     const byItem = cells?.[key] ?? {};
-    return [...list].sort((a, b) => compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
+    // Sans valeur : en dernier dans les deux sens.
+    const without = (i: Item) => (byItem[i.id]?.sort ?? null) === null;
+    return [...list].sort((a, b) => Number(without(a)) - Number(without(b)) || compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
   }
   const value = (i: Item): string | number => {
     if (key === 'ref') return refNumber(i.ref) + view.typeKeys.indexOf(i.typeKey) * 1e6;
@@ -138,6 +141,11 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
 
 /** Cellule d'un export : un nombre y garde toutes ses décimales, sans unité, pour rester un nombre dans un tableur (D-595). */
 function exportCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined): string {
+  // Un total suit la même règle (D-611) : sa valeur exacte.
+  if (isRollupColumn(key)) {
+    const cell = cells?.[key]?.[item.id];
+    if (typeof cell?.sort === 'number') return displayValue({ key, label: key, type: 'number' }, cell.sort);
+  }
   const field = findType(def, item.typeKey)?.fields.find((f) => f.key === key);
   if (!field || !isFormattedNumber(field)) return viewCellText(def, item, key, cells);
   const { format: _f, unit: _u, decimals: _d, ...plain } = field;

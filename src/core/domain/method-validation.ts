@@ -11,8 +11,9 @@ import { normalizeFieldValue } from './fields';
 import { isEmpty } from './empty';
 import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
 import { conditionReads } from './obligations';
+import { rollupIssues } from './rollups';
 import { isModuleColumn, moduleColumns } from './view-columns';
-import { startGroups, startSorts } from './view-start';
+import { periodFields, startGroups, startSorts } from './view-start';
 import { checkDashboard } from './dashboard';
 import type { Condition, Expression, LinkedCondition } from '../contracts/method';
 import { jsonByteLength } from '../contracts/api/common';
@@ -559,7 +560,10 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       if (!projectKnown.has(field)) issues.push({ path: `projectRules[${j}]`, message: `Le contrôle « ${r.key} » utilise un champ inconnu de la fiche projet : ${field}.` });
     }
   });
-  def.objectTypes.forEach((t, i) => checkType(t, i, def, typeKeys, issues));
+  def.objectTypes.forEach((t, i) => {
+    checkType(t, i, def, typeKeys, issues);
+    issues.push(...rollupIssues(def, t, `objectTypes[${i}]`));
+  });
 
   def.workflows.forEach((w, i) => {
     const p = `workflows[${i}]`;
@@ -666,6 +670,9 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       forbidLinked([v.showWhen], `la condition de la vue « ${v.label} »`, `${p}.showWhen`, issues);
       const readable = new Set(['title', ...(known.some((t) => t.workflow) ? ['state'] : []), ...known.flatMap((t) => t.fields.map((f) => f.key))]);
       for (const f of new Set(conditionFields(v.showWhen))) if (!readable.has(f)) issues.push({ path: `${p}.showWhen`, message: `La condition de la vue « ${v.label} » utilise un champ inconnu : ${f}.` });
+    }
+    if (v.showPeriod && !periodFields(def, v).some((f) => f.key === v.showPeriod!.field)) {
+      issues.push({ path: `${p}.showPeriod`, message: `La période de la vue « ${v.label} » porte sur une date inconnue de ses types : ${v.showPeriod.field}.` });
     }
     if (v.sort && !startSorts(def, v).includes(v.sort.key)) {
       issues.push({ path: `${p}.sort`, message: v.kind === 'list' ? `La vue « ${v.label} » est triée sur une colonne inconnue : ${v.sort.key}.` : `Seule une liste a un tri de départ (vue « ${v.label} »).` });

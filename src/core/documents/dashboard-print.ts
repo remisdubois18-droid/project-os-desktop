@@ -10,11 +10,12 @@ import type { BudgetSummary } from '../contracts/api/finance';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
-import type { Condition, DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
+import type { DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
 import type { CommitteeIndicators } from '../contracts/api/reports';
 import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry, shownNextAction } from '../domain/cockpit';
 import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
+import type { ViewScope } from '../domain/view-start';
 import { journalActionText } from '../journal/action-labels';
 import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
 import { documentReviewCell } from './columns';
@@ -39,7 +40,7 @@ export const NO_VALUE = '—';
 export type DashboardPlanCard =
   | { id: string; kind: 'builtin'; key: DashboardBuiltinCard; label: string }
   | { id: string; kind: 'module'; key: string; label: string }
-  | { id: string; kind: 'view'; label: string; typeKeys: string[]; categories?: StateCategory[]; showWhen?: Condition };
+  | { id: string; kind: 'view'; label: string; typeKeys: string[]; categories?: StateCategory[]; scope?: ViewScope };
 
 export interface DashboardExportPlan {
   /** Encarts repris, dans l'ordre affiché. */
@@ -97,7 +98,7 @@ export function dashboardExportPlan(input: { def: MethodDefinition; moduleData: 
     } else {
       const view = def.views.find((v) => v.key === card.view);
       if (!view) continue;
-      cards.push({ id, kind: 'view', label: card.label ?? view.label, typeKeys: [...view.typeKeys], ...(view.showWhen ? { showWhen: view.showWhen } : {}), ...(card.categories ? { categories: [...card.categories] } : {}) });
+      cards.push({ id, kind: 'view', label: card.label ?? view.label, typeKeys: [...view.typeKeys], ...(view.showWhen || view.showPeriod ? { scope: { showWhen: view.showWhen, showPeriod: view.showPeriod } } : {}), ...(card.categories ? { categories: [...card.categories] } : {}) });
     }
   }
   return { cards, omitted, sections: [...sections] };
@@ -401,7 +402,7 @@ export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocumen
     if (card.kind === 'builtin') tables.push(...builtinTables(card.key, input));
     else if (card.kind === 'module') tables.push(...moduleTables(card.key, input));
     else {
-      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, showWhen: card.showWhen, limit: Number.MAX_SAFE_INTEGER });
+      const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, scope: card.scope && { ...card.scope, today: input.today }, limit: Number.MAX_SAFE_INTEGER });
       tables.push(entries(counted(card.label, list.total), list.entries, 'Date'));
     }
   }

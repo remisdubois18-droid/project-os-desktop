@@ -171,7 +171,7 @@ describe('lecture partielle servie par `items.list` (copie partielle simulée), 
     const full = await app.call('items.list', { projectId, typeKeys: ['action', 'note'] });
     const calls: string[] = [];
     const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, projects: app.requireSession().projects }),
+      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, projects: app.requireSession().projects, items: { requireWhole: () => undefined } }),
       app: {
         call: async (method: string) => {
           calls.push(method);
