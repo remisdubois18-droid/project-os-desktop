@@ -64,9 +64,11 @@ Contrat : `src/core/contracts/team.ts`.
 - **Case** : une colonne d'une ligne. Un champ JSON déclaré (`items.fields`…) se découpe par clé, pour que deux personnes changent deux
   champs de la même fiche sans se gêner.
 - **Numéro** : un compteur par ordinateur et par portée, sans trou, et l'empreinte du lot d'avant. Un lot manquant ou réécrit se voit.
-- **Ce que l'auteur avait vu** (`seen`) : le dernier numéro reçu de chaque ordinateur. Un lot ne s'applique qu'une fois ceux-là
-  appliqués. C'est aussi ce qui distingue « après » de « en même temps ».
-- **Colonnes propres au poste** : `rev`, `events.seq`, la chaîne du Journal. Elles se recalculent ici.
+- **Ce que l'auteur avait reçu** (`seen`) : le dernier lot de chaque ordinateur, numéro et empreinte. Un lot n'est jugé qu'une fois ceux-là
+  reçus. C'est aussi ce qui distingue « après » de « en même temps ».
+- **Colonnes propres au poste** : `rev`, `events.seq`, la chaîne du Journal. Elles se recalculent ici. Un numéro propre au poste ne part jamais,
+  ni dans une colonne qui le cite : l'événement voyage sous son `id`.
+- **Effet net** : une ligne au plus par clé dans un lot. Un texte de plus de 256 Kio (une méthode) part comme contenu à part.
 - **Version** : un lot porte la liste des migrations de l'auteur, en empreinte. Un poste plus ancien garde le lot et demande la mise à jour ; un
   poste plus récent l'accepte si les tables et colonnes citées existent encore.
 
@@ -93,16 +95,49 @@ d'autres, de valeur différente, c'est un conflit. Une nouvelle saisie, faite en
 
 **[proposé]** Aucun conflit ne bloque le travail. L'IA ne tranche jamais un conflit.
 
+### Refuser après coup
+
+Un retrait d'accès peut arriver après les lots qu'il refuse. Trois règles :
+
+1. **Reçu et accepté sont deux choses.** Un lot refusé compte comme reçu : ceux qui l'avaient vu ne restent pas en attente.
+2. **L'état ne dépend que des lots acceptés.** Les cases touchées par un lot devenu refusé se recalculent depuis les lots gardés, et la valeur qu'il
+   avait dépassée revient.
+3. **Un lot se garde tant qu'un ordinateur actif ne l'a pas reçu**, même dépassé, même effacé. Ensuite aucune coupure honnête ne peut l'atteindre : le
+   contenu d'une suppression définitive disparaît alors pour de bon.
+
+### Du registre aux tables
+
+Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrait de l'ordre. Le registre garde tout ; les tables en sont l'image.
+
+- **Parent absent** : une ligne dont le parent obligatoire est retiré ou effacé ne s'écrit pas dans la table. Elle revient avec lui.
+- **Numéros et noms uniques** (référence d'une fiche, code d'un projet, nom d'une personne, numéro de version) : en cas de double, la ligne créée la
+  première garde le sien ; les suivantes en reçoivent un dérivé, calculé partout de la même façon et jamais envoyé comme une saisie.
+- **Horloge fausse** : un lot trop en avance sur l'heure du poste attend, il n'est pas refusé. À l'envoi, la saisie reste ici et la personne est prévenue.
+
 ## Membres, droits et retrait
 
 - Le créateur ouvre l'équipe : son ordinateur signe l'acte de départ. Toute la suite (invitation, profil, retrait) est une chaîne de lots
-  signés, contrôlée par chaque poste.
+  signés, contrôlée par chaque poste (`src/core/team/acts.ts`). L'invitation porte l'empreinte du lot d'ouverture.
+- **Rang des administrateurs** : on ne retire, ne nomme ou n'équipe que quelqu'un nommé après soi. Deux retraits croisés n'ont donc qu'une issue, même
+  si l'un antidate. Conséquence : personne d'autre ne retire le créateur. **[ouvert]**
+- Personne ne se retire ni ne se démet lui-même comme membre (un voleur le ferait) : on part en retirant ses ordinateurs.
+- Un ordinateur retiré n'exclut plus personne. Entre deux ordinateurs d'une même personne qui se retirent l'un l'autre sans s'être vus, les deux
+  sortent. Un administrateur retire le volé : ce que le voleur a fait ensuite tombe, le travail écarté revient.
+- Un membre retiré qui revient reçoit un nouveau membre, relié
+  à la même fiche de personne.
+- **Deux lots sous le même numéro** (poste copié, fraude) : chaque lot cite l'empreinte de ceux qu'il a reçus, donc cela se voit. La preuve, déposée par
+  n'importe quel membre, écarte l'ordinateur à partir de là dans cette portée ; il ne reçoit plus de clé, et un administrateur le
+  retire.
 - **Deux qualités hors profils** : administrateur de l'équipe, et responsable d'un projet (tous les droits sur lui, dont le partage).
 - **Contrôle, deux fois** : avant l'écriture, sur le poste de l'auteur (le geste est refusé avec sa raison) ; à la réception, sur chaque
   poste, ligne par ligne : table et type d'élément donnent la rubrique, le genre d'écriture donne le droit.
-- **Retrait ou baisse de droit** : l'acte porte le dernier lot reçu de chaque ordinateur concerné (la coupure). Ce qui vient après est refusé
-  partout de la même façon, même par un poste qui l'avait déjà appliqué : la case est alors recalculée sans lui.
+- **Retrait ou baisse de droit** : l'acte porte le dernier lot reçu de chaque ordinateur concerné (la coupure). Ce qui vient après est jugé
+  selon la **nouvelle** règle, partout de la même façon : refusé après un retrait, limité aux nouveaux droits après une baisse. Un retrait doit citer chaque portée :
+  celles qu'il oublie se complètent d'elles-mêmes au passage d'un administrateur (`openCuts`).
+- **Tâche répétée** (D-279) : l'archivage de la fiche avancée est accepté avec le seul droit de Modification quand le même lot crée la suivante de la
+  même série. Le poste qui reçoit le lit dans les lignes, jamais dans le nom du geste.
 - Un lot refusé reste sur le poste de son auteur, lisible, à proposer à nouveau. Rien ne se perd en silence.
+- **Limite** : un transport malveillant peut taire un retrait à un poste. Le nouveau secret d'échange empêche alors ce poste de lire la suite.
 - **Limite à dire à l'écran** : une personne retirée garde ce qu'elle a déjà reçu. Les droits ne protègent pas les fichiers lisibles du dossier
   d'un projet : c'est le partage Windows qui le fait.
 
@@ -110,7 +145,8 @@ d'autres, de valeur différente, c'est un conflit. Une nouvelle saisie, faite en
 
 - Par ordinateur : une clé de signature (Ed25519) et une clé d'échange (X25519), dans le coffre du poste, jamais dans la base ni dans une
   sauvegarde.
-- Par portée : une clé d'échange de 32 octets, enfermée pour chaque ordinateur qui y a droit. Elle change à chaque retrait ; les
+- Par portée : une clé d'échange de 32 octets, enfermée pour chaque ordinateur qui y a droit. Elle change à chaque retrait, et si une clé
+  a été remise à quelqu'un d'écarté depuis (`usableKeyId`) ; les
   anciennes restent lisibles pour relire l'historique.
 - Un lot est chiffré (AES-256-GCM), puis signé, en-tête compris.
 - **Invitation** : l'administrateur donne un code à usage unique, valable sept jours, par un autre canal. L'invité demande à entrer, prouve qu'il
@@ -134,7 +170,8 @@ Même contrat (`TeamTransport`) : dernier numéro de chaque ordinateur, lire une
 
 - Dossier : `.project-os-equipe/`, un sous-dossier par ordinateur, des suites de lots qu'on ne réécrit jamais, un petit fichier « où j'en suis »
   remplacé d'un coup. Tout accès passe par le programme à part des partages (D-490).
-- **Instantané** : l'état complet d'une portée, chiffré et signé, avec ce qu'il contient (`seen`). Il fait entrer un nouvel ordinateur et permet
+- **Instantané** : l'état complet d'une portée, chiffré, signé par un administrateur ou un responsable du projet, avec ce qu'il contient. La portée
+  « équipe » n'en a pas : ses lots se gardent tous et se rejouent depuis l'ouverture. Il fait entrer un nouvel ordinateur et permet
   de retirer les lots que tous ont reçus. Un ordinateur absent depuis 90 jours repart d'un instantané ; ses saisies non envoyées sont gardées.
 - L'équipe peut changer de transport : les lots se recopient tels quels.
 
@@ -144,10 +181,10 @@ Même contrat (`TeamTransport`) : dernier numéro de chaque ordinateur, lire une
 |---|---|---|
 | Éléments, liens, tableau, planning, risques, budget, réunions, comptes rendus, commentaires, Journal du projet | projet | tables `project` et `link` d'aujourd'hui |
 | Méthodes, modèles de documents, fiches de personnes, jours de travail, critères du portefeuille | équipe | ajout ou modification réservés (« Sur toute l'équipe ») |
-| Temps, affectations, capacités | projet, à part | US-054 ; jamais dans le dossier du projet ; chacun modifie les siens, la rubrique Temps couvre ceux des autres |
+| Temps, affectations, capacités | `time`, à part du projet | US-054 ; jamais dans le dossier du projet ; chacun modifie les siens, la rubrique Temps couvre ceux des autres |
 | Taux des personnes | jamais, sauf accord | **[ouvert]** : un coût par personne ne devrait pas arriver sur tous les postes |
 | Fichiers des documents et des pièces | projet | chiffrés par contenu ; rangés lisibles dans le dossier du projet quand le poste y a accès |
-| Demandes et arbitrages du portefeuille | équipe, administrateurs | **[ouvert]** : la Lecture d'un projet ne doit pas les ouvrir |
+| Demandes et arbitrages du portefeuille | `admins` | **[ouvert]** : la Lecture d'un projet ne doit pas les ouvrir |
 | Son, transcriptions, notes privées, préférences, connexions et secrets | jamais | |
 
 Un dossier de projet n'est tenu aujourd'hui que par un Espace de travail à la fois. En équipe, tous les postes s'en servent : un seul écrit
@@ -159,7 +196,7 @@ Ordre : le socle, puis les lots 2 à 6 ensemble, puis 7 à 12 ensemble.
 
 | Lot | Contenu | Dépend de | Fichiers attribués | Décision |
 |---|---|---|---|---|
-| 1. Socle | contrat des lots, réunion des saisies, horloge, profils ; cette page | — | `src/core/team/`, `src/core/contracts/team.ts` | D-531 |
+| 1. Socle | contrat des lots, réunion des saisies, horloge, profils, calcul de l'équipe ; cette page | — | `src/core/team/`, `src/core/contracts/team.ts` | D-531 |
 | 2. Relevé et application | déclencheurs, cases, application, numéros en double, boucles, recalcul après un refus, reprise après arrêt | 1 | `modules/team/changes/` | D-532 |
 | 3. Équipe et clés | création, invitation, ordinateurs, retrait, clés, base restaurée | 1 | `modules/team/members/`, `modules/team/keys/` | D-533 |
 | 4. Dossier partagé | dépôt, lecture, instantanés, ménage, partage qui coupe | 1 | `modules/team/transport/folder/` | D-534 |
@@ -184,5 +221,7 @@ Un seul lot modifie le contrat : le 1. Un autre lot qui a besoin d'un changement
 
 ## Points ouverts
 
+- Créateur parti ou ordinateur volé, sans autre administrateur au-dessus : seule issue, une nouvelle équipe ou la clé de secours imprimée.
+- Une alerte « retirée ici, modifiée là » se referme à la saisie suivante de qui l'a reçue, même s'il ne l'a pas lue : le lot 7 la garde affichée.
 - Taux des personnes et arbitrages du portefeuille : au plus prudent, ils ne partent pas tant que le propriétaire n'a rien dit.
 - Mise à jour de Project OS dans une équipe : tous les postes doivent suivre ; jusque-là, les plus anciens attendent.
