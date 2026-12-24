@@ -840,6 +840,9 @@ Supprimer un projet le retire de vos listes, sans rien effacer. Vous pouvez le r
 Le projet quitte la page **Projets**, **Mon travail**, les rappels, le portefeuille et les listes de réunions et d’enregistrements. Il ne se modifie
 plus. Ses éléments, son historique et ses fichiers restent.
 
+**Si le projet est partagé avec votre équipe,** il disparaît chez tout le monde. La fenêtre nomme les personnes et propose d’arrêter d’abord le
+partage ([chapitre 17](17-equipe.md#supprimer-un-projet-partagé)).
+
 ### Restaurer un projet
 
 1. Dans **Portefeuille**, ouvrez **Projets**.

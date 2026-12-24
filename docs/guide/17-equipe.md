@@ -158,6 +158,21 @@ avant d’ouvrir le projet à une personne, de nommer un responsable ou de retir
 - Un accès retiré arrête les envois. La personne garde ce qu’elle a déjà reçu.
 - Après l’arrêt du partage, chacun garde sa copie et la modifie de son côté.
 
+### Supprimer un projet partagé
+
+Supprimer un projet partagé le retire **chez tout le monde**. Seul un responsable du projet peut le faire. La fenêtre nomme les personnes
+concernées avant votre accord :
+
+| Geste | Ce qui se passe chez chacun |
+|---|---|
+| **Supprimer le projet** | Il passe dans les projets supprimés. Restauré, il revient partout |
+| **Effacer définitivement** | Le projet et le travail de chacun sont effacés. Il ne reste que les sauvegardes déjà faites |
+
+**Pour que chacun garde sa copie,** cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
+ordinateur. Ce bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
+
+Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
+
 ### Quand un geste vous est refusé
 
 Vos droits dépendent de l’accès qu’on vous a donné. L’écran dit ce qui manque.
