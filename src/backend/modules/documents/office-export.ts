@@ -3,7 +3,7 @@
  * D-288 (Doc-C, ajout) : copie à l'identique d'une version de tout format, sans convertisseur (`identicalVersionCopy`,
  * `exportVersionCopy`).
  */
-import { readFileSync, rmSync, writeFileSync } from '../../util/fs';
+import { readFileSync, writeFileSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import type { ApiParams, ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -20,6 +20,7 @@ import { withOutboundSource } from './pptx-outbound';
 import { readerFor } from './readers';
 import type { Documents } from './on-shares';
 import { exportXlsbValues, XLSB_LIMITS, XLSB_WARNINGS, type XlsbExportResult } from './xlsb';
+import { removeWorkDirectory } from '../../util/files';
 import { temporaryFolder } from '../../util/private-dir';
 
 export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
@@ -88,7 +89,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: Documents, p: ApiP
       const file = join(dir, `dessin.${p.format}`);
       writeFileSync(file, bytes, { mode: 0o600 });
       readerFor(file)!.paragraphs(file);
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    } finally { await removeWorkDirectory(dir); }
   }
   const w = writeExportFile(target, bytes, 'Le document exporté n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, converter: converter?.title ?? null, replaced: w.replaced };

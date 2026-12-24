@@ -1,5 +1,6 @@
 {
   "_lisez_moi": "EFC-04 : nombre d’essais ignorés permis par fichier sur les ouvriers GitHub (0 si absent), maximum des passages « contrôles et tests unitaires » et des 4 parts de la suite complète (relevé du 21/12/2026, demande 152 ; baissé le 22/12 : Java livré, ODB et OneNote natif joués). Un essai ignoré ne prouve rien : baisser dès que possible, ne monter qu’avec la raison dans la demande de modification. Relevé : node scripts/ci/essais-ignores.mjs <rapport.json> --relever.",
+  "tests/integration/autorites-certification.test.ts": 1,
   "tests/integration/b2-emplacements-accents-libreoffice.test.ts": 2,
   "tests/integration/d229-copies-sans-lien-r2.test.ts": 2,
   "tests/integration/d229-copies-sans-lien-revue.test.ts": 1,
