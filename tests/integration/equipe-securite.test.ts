@@ -19,7 +19,7 @@ import { EXCHANGE_TIMES, openTeamTransport } from '../../src/backend/modules/tea
 import type { TeamLedger } from '../../src/backend/modules/team/transport/ledger';
 import { TEAM_LIMITS, teamScopeKey, type TeamAct, type TeamHeads, type TeamScope, type TeamTransport } from '../../src/core/contracts/team';
 import { formatHlc } from '../../src/core/team/hlc';
-import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, portee, profil, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, portee, profil, projetPartage, renomme, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 const signal = new AbortController().signal;
@@ -253,6 +253,31 @@ describe('un membre ne peut pas arrêter les autres', () => {
     }
     expect(await cy.fiches(projet)).toContain('Honnête');
     expect((await cy.call('items.get', { id: fiche })).fields.description).toContain('mot mot');
+  }, 120_000);
+  it('un texte long disparu du dossier avant que personne ne l’ait lu : son auteur le remet', async () => {
+    const { bo, fiche } = await projetPartage();
+    Object.assign(TEAM_LIMITS, { cellChars: 1_000 });
+    const contenus = () => readdirSync(dossier, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.includes('contenus') && f.parentPath.includes(soi(ana).device_id));
+    const avant = new Set(contenus().map((f) => f.name));
+    const item = await ana.call('items.get', { id: fiche });
+    await ana.call('items.update', { id: fiche, rev: item.rev, fields: { ...item.fields, description: 'mot '.repeat(2_000) } });
+    await tour(ana);
+    const neufs = contenus().filter((f) => !avant.has(f.name));
+    expect(neufs.length).toBeGreaterThan(0);
+    for (const f of neufs) rmSync(join(f.parentPath, f.name));
+    await renomme(ana, fiche, 'Écrit après le texte');
+    await tour(ana, bo);
+    expect((await bo.call('items.get', { id: fiche })).title).not.toBe('Écrit après le texte');
+    const rythme = BOOK_TIMES.textsMs;
+    BOOK_TIMES.textsMs = 0;
+    try {
+      await tour(ana, bo, bo);
+    } finally {
+      BOOK_TIMES.textsMs = rythme;
+    }
+    const recu = await bo.call('items.get', { id: fiche });
+    expect(recu.title).toBe('Écrit après le texte');
+    expect(recu.fields.description).toContain('mot mot');
   }, 120_000);
   it('un texte redéposé, puis effacé pour de bon, quitte les postes au ménage et ne repart plus', async () => {
     const { bo, projet, fiche } = await projetPartage();
