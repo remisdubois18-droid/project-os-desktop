@@ -3,6 +3,7 @@ import type { TeamCell } from '../../../../core/contracts/team';
 import type { Db } from '../../../db/sqlite';
 import type { Catalog } from './catalog';
 import { blankLines, keyValues, type Register } from './register';
+import { Purged } from './purged';
 import { erasuresOf, timeKeyOf } from './time-scope';
 
 /** Lignes de temps de ces fiches, à revoir : effacées pour de bon, elles ne se montrent plus ; revenues, si. */
@@ -16,12 +17,12 @@ export function timesOf(db: Db, scope: string, items: ReadonlySet<string>): { sc
 
 /** Ménage : les temps d'une fiche ou d'un projet effacés pour de bon, et que le ménage du projet a déjà retirés, quittent aussi le registre. */
 export function tidyTimes(db: Db, catalog: Catalog, register: Register, scope: string, project: string): boolean {
-  const gone = new Set(db.all<{ id: string }>('SELECT DISTINCT id FROM team_purged WHERE scope = ? AND tidied = 1', erasuresOf(scope)).map((r) => r.id));
-  if (gone.size === 0) return false;
+  const gone = new Purged(db, erasuresOf(scope), true);
+  if (gone.named.size === 0) return false;
   const members = register.memberNames();
   const objects = new Map<string, Line[]>();
   for (const l of db.all<Line>('SELECT device_id, seq, n, tbl, key, cells FROM team_rows WHERE scope = ?', scope)) {
-    if (!gone.has(project) && !gone.has(String(keyValues(l.key)[0]))) continue;
+    if (!gone.row('projects', project) && !gone.row('items', String(keyValues(l.key)[0]))) continue;
     const id = `${l.tbl} ${l.key}`;
     const all = objects.get(id);
     if (all) all.push(l);

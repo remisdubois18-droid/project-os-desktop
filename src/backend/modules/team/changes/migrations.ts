@@ -202,6 +202,7 @@ export const changesMigrations: Migration[] = [
           JOIN team_rows r ON r.scope = p.scope AND r.device_id = p.device_id AND r.seq >= p.seq AND r.seq < p.seq + o.part_of AND r.kind = 'purge' AND r.key = json_array(p.id);
         DROP TABLE team_purged;
         ALTER TABLE team_purged_rows RENAME TO team_purged;
+        CREATE INDEX team_purged_id ON team_purged (id, scope);
       `);
     },
   },
