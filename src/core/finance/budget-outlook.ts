@@ -639,7 +639,7 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
  * Ce que le budget prend du coût des ressources de BAO-5 (`ResourceCost`, rendu par `resources.project`) : les deux totaux
  * et l'unité, **rien d'autre** — ni `people`, ni `items`, ni `notApplied`, ni les explications (elles citent des taux).
  */
-export type ResourceCostTotals = Pick<ResourceCost, 'configured' | 'unit' | 'total' | 'remaining'>;
+export type ResourceCostTotals = Pick<ResourceCost, 'configured' | 'unit' | 'total' | 'remaining'> & { hidden?: true };
 
 export interface ResourcesOutlookInput {
   /** Coût pris de `resources.project` (`resourceCostForBudget`) ; `null` : sa lecture a échoué. */
@@ -656,10 +656,11 @@ export interface ResourcesOutlookInput {
 export const VALUED_ACTUAL_UNLINKED = 'Réalisé valorisé non relié dans cette version.';
 
 /** Ce que le budget prend de `resources.project` : les deux totaux et l’unité ; méthode sans charge : « non configuré ». */
-export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null }): ResourceCostTotals {
+export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null; ratesHidden?: true }): ResourceCostTotals {
   const zero = (): BudgetResourceAmounts => ({ cost: 0, load: 0, unratedLoad: 0 });
   const c = r.cost;
   if (!r.configured || !c) return { configured: false, unit: '', total: zero(), remaining: zero() };
+  if (r.ratesHidden) return { configured: c.configured, unit: '', total: zero(), remaining: zero(), hidden: true };
   return { configured: c.configured, unit: c.unit, total: { ...zero(), cost: c.total.cost, load: c.total.load, unratedLoad: c.total.unratedLoad }, remaining: { ...zero(), cost: c.remaining.cost, load: c.remaining.load, unratedLoad: c.remaining.unratedLoad } };
 }
 
@@ -697,6 +698,13 @@ export function resourcesOutlook(p: ResourcesOutlookInput): BudgetOutlookResourc
   }
   if (!c.configured) {
     return none('not_configured', 'Coût des ressources non calculé : la méthode de ce projet ne configure pas la charge.', 'La méthode de ce projet ne configure pas la charge : aucun coût des ressources n’est calculé.');
+  }
+  if (c.hidden) {
+    return none(
+      'restricted',
+      'Coût des ressources non montré : les taux de ce projet se voient par ses responsables.',
+      'Ce projet est partagé et vous n’en êtes pas responsable : ses taux ne sont pas ouverts sur cet ordinateur. Aucun montant n’est montré (ce n’est pas un coût de 0).',
+    );
   }
   if (c.total.load <= 0) {
     return none('no_load', 'Coût des ressources non calculé (aucune charge saisie).', 'Aucun élément ne porte de charge : aucun coût des ressources n’est calculé (ce n’est pas un coût de 0).');

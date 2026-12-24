@@ -166,6 +166,10 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
 
   /* Temps, dans leur propre portée */
   timesheets_entries: { scope: 'time', key: ['item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
+  // Valeurs fermées (D-544). Une note suit la règle de son temps ; un taux est au responsable. Une clé remise l'est au nom de son auteur (`judge.ts`).
+  sealed_notes: { scope: 'time', key: ['project_id', 'item_id', 'person_id', 'day'], place: at.temps, remove: 'edit', person: 'person_id' },
+  sealed_rates: { scope: 'time', key: ['project_id', 'person_id'], place: at.owner, remove: 'delete' },
+  sealed_keys: { scope: 'time', key: ['project_id', 'person_id', 'key_id', 'device_id', 'giver_id'], place: at.temps, remove: 'edit', person: 'person_id' },
   timesheets_remaining: { scope: 'time', key: ['item_id'], place: at.some, remove: 'edit' },
   timesheets_visas: { scope: 'time', key: ['project_id', 'person_id', 'period_start', 'period_end'], place: at.temps, remove: 'edit', signs: 'created_by' },
   timesheets_review_settings: { scope: 'time', key: ['project_id'], place: at.temps, remove: 'edit' },
@@ -341,7 +345,8 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   document_working_copies: 'copies de travail de cet ordinateur',
   document_origin_marks: 'marque de provenance d’un fichier reçu ici',
   template_origin_marks: 'marque de provenance d’un fichier reçu ici',
-  resources_rates: 'taux des personnes : jamais échangés sans l’accord du propriétaire',
+  resources_rates: 'taux des personnes dans la liste de cet ordinateur',
+  resources_project_rates: 'taux d’un projet, ouverts ici pour son responsable : ils voyagent fermés (`sealed_rates`)',
   resources_known_people: 'noms déjà vus sur cet ordinateur',
   people_aliases: 'autres écritures et fusions de la liste de cet ordinateur',
   people_distinct: 'rapprochements de noms écartés dans la liste de cet ordinateur',

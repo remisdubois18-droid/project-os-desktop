@@ -16,6 +16,8 @@ import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { projectRight, type ProjectRight } from '../../../../core/team/rights/judge';
 import { isErased } from '../../../../core/team/rights/marks';
 import { TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamRubric } from '../../../../core/team/profiles';
+import { isByItself, isSealedTable } from '../../../../core/team/sealed';
+import { rowWord } from './words';
 import { rubricOfTraits } from '../../../../core/team/rights/rubrics';
 import { PROJECT_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { hasSoundValues } from '../../../../core/team/rights/values';
@@ -478,10 +480,11 @@ export class TeamReview {
 
   /** Un geste d'ici que l'équipe n'a pas retenu. */
   private refusal({ place, why, at, here, rows: read }: Lost, projectId: string | null): Found[] {
+    // Une valeur fermée partie d'elle-même : la personne n'a rien saisi.
+    const rows = read().filter((r) => !r.cells.some((c) => c.column === 'sealed' && 'value' in c && isByItself(c.value)));
     // La méthode part avec un projet, sans que personne ne l'ait saisie : déjà là, elle n'est pas perdue.
-    const useful = read().filter((r) => r.table !== 'events' && r.table !== 'trash_purges' && this.changes.catalog.byName.has(r.table) && !(r.table === 'method_versions' && r.kind === 'insert' && this.rowOf(r.table, keyText(r.key)) !== null));
-    // Une trace seule du Journal, ou un contenu effacé pour de bon depuis : rien à reprendre.
-    if (useful.length === 0) return [];
+    const useful = rows.filter((r) => isTold(r) && this.changes.catalog.byName.has(r.table) && !(r.table === 'method_versions' && r.kind === 'insert' && this.rowOf(r.table, keyText(r.key)) !== null));
+    if (useful.length === 0) return this.sealedRefusal(place, why, at, rows, projectId);
     const project = this.project(projectId);
     const main = useful.find((r) => r.table === 'items') ?? useful[0]!;
     const lines: TeamReviewEntry['lines'] = [];
@@ -490,7 +493,12 @@ export class TeamReview {
       if (lines.length > MAX_LINES) break;
       lines.push(...this.lines(r, this.rowFor(r), project, r !== main));
     }
-    if (lines.length === 0) return [];
+    if (lines.length === 0) return this.sealedRefusal(place, why, at, rows, projectId);
+    // La note partie fermée avec ces heures : son auteur la relit (D-544).
+    for (const r of rows) {
+      const note = r.table === 'sealed_notes' ? this.changes.noteIn(r, rows) : null;
+      if (note !== null) lines.push({ label: rowWord(r.table), text: note, now: null });
+    }
     // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
     if (useful.every((r) => r.table === HOURS && this.isDecided(place, r))) return [];
     if (lines.length > MAX_LINES) {
@@ -514,6 +522,18 @@ export class TeamReview {
     const now = useful.map((r) => this.rowOf(r.table, keyText(r.key)));
     return [
       this.make(place, markOf(why, now, barred), project, useful.every((r) => r.table === HOURS) ? { ...this.texts.subject(main.table, this.rowFor(main)), text: 'Vos temps' } : this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
+    ];
+  }
+  /** Une note ou un taux changés seuls (D-544) : la carte dit ce qui est à refaire. Une trace seule du Journal, un contenu effacé depuis : rien à reprendre. */
+  private sealedRefusal(place: Place, why: string, at: string, rows: readonly TeamRow[], projectId: string | null): Found[] {
+    const [kind, scope, , of] = place;
+    const sealed = rows.find((r) => isSealedTable(r.table) && r.table !== 'sealed_keys');
+    const lot = kind === 'lot' ? this.changes.register.op(scope, refOf(of)) : null;
+    if (!sealed || (lot && this.changes.register.writes(scope, sealed.table, keyText(sealed.key)).some((w) => knewOp(w, lot)))) return [];
+    const message = `${why.trim().replace(/[.\s]*$/, '.')} Votre saisie n’est pas dans le projet : si vous y avez de nouveau accès, refaites-la.`;
+    const word = rowWord(sealed.table);
+    return [
+      this.make(place, markOf(why), this.project(projectId), { text: word, itemId: null }, { kind: 'refused', message, lines: [{ label: word, text: this.changes.noteIn(sealed, rows) ?? 'Changement non retenu', now: null }], more: false, at, mine: true, actions: ['seen'] }, markOf(why)),
     ];
   }
   /** Ces heures refusées ne demandent plus rien : elles sont dans le projet telles quelles, ou une saisie retenue, faite en les connaissant, en a décidé. */
@@ -994,7 +1014,7 @@ export class TeamReview {
       if (entry.projectId !== null) this.s.projects.assertWritable(this.s.projects.get(entry.projectId));
       const op = kind === 'unsent' ? (JSON.parse(this.s.db.get<{ op: string }>('SELECT op FROM team_unsent WHERE n = ?', Number(key))!.op) as AsideOp) : this.changes.register.op(scope, refOf(key))!;
       const names = new Map<string, string>();
-      const rows = reborn(this.moved(scope, 'rows' in op ? op.rows : this.lotRows(op)), names);
+      const rows = reborn(this.moved(scope, 'rows' in op ? op.rows : this.lotRows(op)).filter((r) => !isSealedTable(r.table)), names);
       // Datée d'aujourd'hui : ce qui a changé depuis était sous les yeux de la personne.
       this.changes.giveAgain({ scope, gestureId: newId(), method: op.method, at: this.s.clockNow(), seen: this.changes.register.received(scope), rows, files: [] });
       for (const [before, now] of names) this.s.db.run('INSERT INTO team_review_redone (scope, before, now) VALUES (?, ?, ?) ON CONFLICT (scope, before) DO UPDATE SET now = excluded.now', scope, before, now);
@@ -1004,6 +1024,8 @@ export class TeamReview {
   }
 }
 
+/** Ce qu'une carte raconte : ni le Journal, ni les effacements, ni les valeurs fermées. */
+const isTold = (r: TeamRow): boolean => r.table !== 'events' && r.table !== 'trash_purges' && !isSealedTable(r.table);
 const canEdit = (right: ProjectRight): boolean => right.owner || TEAM_RUBRICS.some((r) => teamProfileRight(right.cells, r) !== 'read');
 const MAX_LINES = 12;
 /** Ce qui s'ajoute à une fiche et part avec elle. */

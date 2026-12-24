@@ -25,7 +25,7 @@ const ECHANGEES = [
   'migration_resolutions', 'milestone_decisions', 'people', 'people_cited',
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_criteria', 'portfolio_programs', 'portfolio_request_decisions',
   'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases',
-  'projects', 'proposals', 'resources_assignments', 'resources_capacities', 'rule_fired', 'rule_runs', 'rule_settings', 'survey_defs', 'survey_responses', 'timesheets_entries',
+  'projects', 'proposals', 'resources_assignments', 'resources_capacities', 'rule_fired', 'rule_runs', 'rule_settings', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'survey_defs', 'survey_responses', 'timesheets_entries',
   'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas', 'trash_purges', 'workcal_people',
   'workcal_person_days', 'workcal_person_rhythms', 'workcal_team', 'workcal_team_days', 'workcal_team_rhythms',
 ];

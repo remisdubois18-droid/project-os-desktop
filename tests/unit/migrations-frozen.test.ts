@@ -519,6 +519,9 @@ const INTEGRATED: Record<string, string> = {
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
   // Équipe : ce que la personne de ce poste a déjà vu des avis (D-618).
   'team.1001_notices': 'ee1ecb49a0d55bd5b915e4cbc992f02f462982884205496dfd2ff4591f91f9f3',
+  // D-544 : taux d'un projet partagé, notes et taux fermés ; tables neuves. Les notes d'un projet déjà partagé y sont inscrites, à fermer.
+  'resources.0003_project_rates': 'ce9c6e098bb24e89d79123cd46922ba1e587615a9a55cf6bbcc8b25c99b66082',
+  'team.0901_sealed': '39c1a7e8781834661f2fc44567557b8586f6754be333edeb8b0368d180803c85',
 };
 
 /**

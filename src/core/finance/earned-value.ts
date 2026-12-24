@@ -564,12 +564,13 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
 export const EARNED_VALUE_TEXT = {
   notConfigured: 'Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.',
   unavailable: 'Valeur acquise non calculée : une lecture a échoué (ce n’est pas un montant nul).',
+  restricted: 'Valeur acquise non montrée : elle se calcule avec les taux de ce projet, que seuls ses responsables voient.',
   noRate: 'Coût des personnes non compté : aucun taux appliqué. Seules les lignes du budget entrent dans ces chiffres.',
   noLoad: 'Coût des personnes non compté : aucune charge ni aucun temps passé. Seules les lignes du budget entrent dans ces chiffres.',
 } as const;
 
 /** États sans aucun chiffre. */
-export type EarnedValueHiddenState = 'not_configured' | 'unavailable';
+export type EarnedValueHiddenState = 'not_configured' | 'unavailable' | 'restricted';
 
 /** Réponse sans chiffre : montants et indices à `null`, listes vides, et une phrase fixe. Seule la date d’état demandée y figure. */
 export function earnedValueHidden(state: EarnedValueHiddenState, asOf: string): EarnedValueSummary {
@@ -593,7 +594,7 @@ export function earnedValueHidden(state: EarnedValueHiddenState, asOf: string): 
     periods: [],
     excluded: [],
     explanations: [],
-    message: state === 'not_configured' ? EARNED_VALUE_TEXT.notConfigured : EARNED_VALUE_TEXT.unavailable,
+    message: { not_configured: EARNED_VALUE_TEXT.notConfigured, unavailable: EARNED_VALUE_TEXT.unavailable, restricted: EARNED_VALUE_TEXT.restricted }[state],
   };
 }
 

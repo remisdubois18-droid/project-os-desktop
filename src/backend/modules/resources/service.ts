@@ -29,7 +29,7 @@ import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, keeperOf, personResolver, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type TeamPeople } from '../../../core/people/team';
-import { NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
+import { type ListedRate, NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { WorkspaceSession } from '../../workspace/session';
 import { sha256 } from '../../util/hash';
@@ -41,6 +41,8 @@ interface RateRow {
   unit: string;
   updated_at: string;
   updated_by: string;
+  /** D'un projet partagé (`resources_project_rates`). */
+  of_project?: 1;
 }
 interface CapacityRow {
   person_id: string;
@@ -58,6 +60,7 @@ interface AssignmentRow {
 }
 
 const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste des personnes : rouvrez l’onglet et recommencez.';
+const RATES_OF_OWNERS = 'Les taux de ce projet se voient et se changent par ses responsables seulement.';
 const UNKNOWN_ITEM = 'Élément introuvable dans ce projet.';
 
 /** Empreinte du nom d'une personne (espaces de bord retirés) : un condensat tronqué, jamais le nom. */
@@ -91,14 +94,39 @@ export class ResourcesService {
     return this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_rates ORDER BY updated_at, person_id');
   }
 
+  /** Taux qui valent dans un projet : les siens s'il est partagé (D-544), et seulement pour qui en est responsable ; sinon ceux de la liste d'ici. */
+  private ratesIn(projectId: string): { shared: boolean; hidden: boolean; rows: RateRow[] } {
+    const rights = this.s.teamRightsOf?.(this.s, projectId) ?? null;
+    if (!rights) return { shared: false, hidden: false, rows: this.rateRows() };
+    const rows = rights.owner
+      ? this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by, 1 AS of_project FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at, person_id', projectId)
+      : [];
+    return { shared: true, hidden: !rights.owner, rows };
+  }
+
   /** Taux par personne d'aujourd'hui (une personne absorbée suit la personne gardée ; une personne retirée n'a plus de taux). */
-  private ratesByPerson(resolve: (id: string) => string | null): Map<string, RateRow[]> {
+  private ratesByPerson(resolve: (id: string) => string | null, rows: readonly RateRow[] = this.rateRows()): Map<string, RateRow[]> {
     const out = new Map<string, RateRow[]>();
-    for (const r of this.rateRows()) {
+    for (const r of rows) {
       const id = resolve(r.person_id);
-      if (id !== null) out.set(id, [...(out.get(id) ?? []), r]);
+      if (id === null) continue;
+      const known = out.get(id) ?? [];
+      // Projet partagé : une fusion d'ici n'y est pas écrite. De deux taux de ses fiches, le dernier saisi (`rows` en suit l'ordre).
+      out.set(id, r.of_project === 1 ? [r] : [...known, r]);
     }
     return out;
+  }
+
+  /** Personnes qui ont des temps ou une part dans ce projet, sous la fiche citée. */
+  private citedIn(projectId: string): string[] {
+    return this.s.db
+      .all<{ p: string }>('SELECT person_id AS p FROM timesheets_entries WHERE project_id = ? UNION SELECT person_id FROM resources_assignments WHERE project_id = ?', projectId, projectId)
+      .map((r) => r.p);
+  }
+
+  /** Fiches de cette personne dans ce projet : la sienne, et celles qu'elle a absorbées ici et que le projet cite encore. */
+  private cardsOf(projectId: string, personId: string, resolve: (id: string) => string | null): string[] {
+    return [...new Set([personId, ...this.citedIn(projectId).filter((p) => resolve(p) === personId)])];
   }
 
   /** Taux par personne d'aujourd'hui, à plat (forme des aides pures). */
@@ -163,16 +191,52 @@ export class ResourcesService {
    * qui a absorbé la fiche citée (D-539 : une fusion ne réécrit pas les temps d'un projet partagé), sinon `null` — jamais l'empreinte.
    * Aucun événement, rien d'écrit. Erreur : `null`.
    */
-  storedRates(): StoredRatesView | null {
+  storedRates(projectId: string): StoredRatesView | null {
     try {
+      const { hidden, rows } = this.ratesIn(projectId);
+      if (hidden) return null;
       const dir = this.directory();
-      const rates = ResourcesService.storedOf(this.ratesByPerson(this.resolver(dir)));
+      const rates = ResourcesService.storedOf(this.ratesByPerson(this.resolver(dir), rows));
       const listed = new Set(dir.people.map((p) => p.id));
       const keeper = keeperOf(dir);
       return { rates, resolvePerson: (personId) => (listed.has(keeper(personId)) ? keeper(personId) : null) };
     } catch {
       return null;
     }
+  }
+
+  /** Voir `ProjectRatesPort.missing`. */
+  listedRates(projectId: string, known: ReadonlySet<string>): ListedRate[] {
+    const listed = this.rateRows();
+    if (listed.every((r) => known.has(r.person_id))) return [];
+    const dir = this.directory();
+    const resolve = this.resolver(dir);
+    const seen = new Set([...known].map((id) => resolve(id) ?? id));
+    const cited = new Set(this.citedIn(projectId).map((p) => resolve(p) ?? p));
+    /** Désignée par son nom dans un champ d'une fiche. */
+    const isNamed = (names: readonly string[]): boolean =>
+      names.some((n) => this.s.db.get("SELECT 1 AS x FROM items i, json_each(i.fields) f WHERE i.project_id = ? AND i.deleted_at IS NULL AND f.type = 'text' AND trim(f.value) = ? LIMIT 1", projectId, normalizeName(n)) !== undefined);
+    return [...this.ratesByPerson(resolve, listed)].flatMap(([personId, rows]) => {
+      const [r, other] = rows;
+      const person = dir.people.find((p) => p.id === personId);
+      if (!r || other || !person || seen.has(personId) || !(cited.has(personId) || isNamed([person.name, ...person.aliases]))) return [];
+      return [{ personId, amount: r.amount, currency: r.currency, unit: r.unit, updatedAt: r.updated_at, updatedBy: r.updated_by, cards: this.cardsOf(projectId, personId, resolve), isCard: (id) => resolve(id) === personId }];
+    });
+  }
+
+  /** Voir `ProjectRatesPort.keep`. */
+  keepRates(projectId: string): void {
+    const dir = this.directory();
+    const resolve = this.resolver(dir);
+    // Une fiche absorbée suit la personne gardée ; de deux taux, le dernier saisi. Une personne hors de la liste garde le sien sous son identifiant.
+    const listed = new Set(this.rateRows().map((r) => resolve(r.person_id) ?? r.person_id));
+    for (const r of this.s.db.all<RateRow>('SELECT person_id, amount, currency, unit, updated_at, updated_by FROM resources_project_rates WHERE project_id = ? AND amount IS NOT NULL ORDER BY updated_at DESC, person_id', projectId)) {
+      const id = resolve(r.person_id) ?? r.person_id;
+      if (listed.has(id)) continue;
+      listed.add(id);
+      this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', id, r.amount, r.currency, r.unit, r.updated_at, r.updated_by);
+    }
+    this.syncKnown(dir, resolve);
   }
 
   /**
@@ -245,9 +309,11 @@ export class ResourcesService {
     const resolve = this.resolver(dir);
     const names = new Map(dir.people.map((p) => [p.id, normalizeName(p.name)]));
     const people = dir.people.map((p) => ({ personId: p.id, name: normalizeName(p.name) })).sort(byFrenchName);
-    const byPerson = this.ratesByPerson(resolve);
+    const { hidden, rows } = this.ratesIn(projectId);
+    const byPerson = this.ratesByPerson(resolve, rows);
+    const ratesHidden = hidden ? { ratesHidden: true as const } : {};
     const rates = [...byPerson].map(([id, rows]) => ResourcesService.toPersonRate(id, rows)).sort((a, b) => (names.get(a.personId) ?? '').localeCompare(names.get(b.personId) ?? '', 'fr'));
-    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rates, cost: null };
+    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rates, cost: null, ...ratesHidden };
     const read = this.readItems(project, state);
     const parts = this.partsOf(projectId, resolve);
     const items = read.filter((i) => stateCategory(def, i.typeKey, i.state) !== 'cancelled').map((i) => ResourcesService.resourceItem(def, state, i, parts.get(i.id) ?? [], names));
@@ -263,16 +329,18 @@ export class ResourcesService {
       loads,
       rates,
       cost: computed,
+      ...ratesHidden,
     };
   }
 
-  person(personId: string): ResourceCard {
+  /** `projectId` : le taux montré est celui qui vaut dans ce projet ; absent, celui de la liste d'ici. */
+  person(personId: string, projectId?: string): ResourceCard {
     const dir = this.directory();
     const entry = dir.people.find((p) => p.id === personId);
     if (!entry) throw new PosError('NOT_FOUND', UNKNOWN_PERSON, { id: personId });
     const name = normalizeName(entry.name);
     const resolve = this.resolver(dir);
-    const byPerson = this.ratesByPerson(resolve);
+    const here = projectId === undefined ? { shared: false, hidden: false, rows: this.rateRows() } : this.ratesIn(projectId);
     const projects: PersonProject[] = [];
     // Projets en cours ou clos seulement : ni la corbeille (écartée par `list`), ni les archives.
     for (const summary of this.s.projects.list()) {
@@ -284,7 +352,8 @@ export class ResourcesService {
       if (!ctx) continue;
       const parts = this.partsOf(project.id, resolve);
       const read = this.readItems(project, state);
-      const cost = this.costOf(def, state, read, dir, parts, byPerson);
+      const { hidden, rows } = this.ratesIn(project.id);
+      const cost = this.costOf(def, state, read, dir, parts, this.ratesByPerson(resolve, rows));
       const line = cost.people.find((p) => p.personId === personId);
       const assignments: PersonAssignment[] = read.flatMap((i) => {
         const part = (parts.get(i.id) ?? []).find((p) => p.personId === personId);
@@ -300,12 +369,13 @@ export class ResourcesService {
         currency: ctx.currency,
         assignments,
         load: line?.load ?? 0,
-        cost: { cost: line?.cost ?? 0, unratedLoad: line?.unratedLoad ?? 0, rateNote: line?.notApplied?.text ?? null },
+        cost: { cost: line?.cost ?? 0, unratedLoad: line?.unratedLoad ?? 0, rateNote: line?.notApplied?.text ?? null, ...(hidden ? { hidden: true as const } : {}) },
       });
     }
     return {
       person: { id: entry.id, name, aliases: entry.aliases.map(normalizeName) },
-      rate: ResourcesService.toPersonRate(personId, byPerson.get(personId) ?? []),
+      rate: ResourcesService.toPersonRate(personId, this.ratesByPerson(resolve, here.rows).get(personId) ?? []),
+      ...(here.shared ? { rateScope: here.hidden ? ('hidden' as const) : ('project' as const) } : {}),
       capacities: this.capacities().filter((c) => c.personId === personId),
       projects: projects.sort(byFrenchName),
     };
@@ -372,7 +442,7 @@ export class ResourcesService {
     const db = this.s.db;
     const names = new Map(dir.people.map((p) => [p.id, p.name]));
     const used = new Set(
-      db.all<{ person_id: string }>('SELECT person_id FROM resources_rates UNION SELECT person_id FROM resources_assignments UNION SELECT person_id FROM resources_capacities').map((r) => r.person_id),
+      db.all<{ person_id: string }>('SELECT person_id FROM resources_rates UNION SELECT person_id FROM resources_project_rates UNION SELECT person_id FROM resources_assignments UNION SELECT person_id FROM resources_capacities').map((r) => r.person_id),
     );
     for (const k of db.all<{ person_id: string }>('SELECT person_id FROM resources_known_people')) {
       if (!used.has(k.person_id) || resolve(k.person_id) === null) db.run('DELETE FROM resources_known_people WHERE person_id = ?', k.person_id);
@@ -387,19 +457,30 @@ export class ResourcesService {
   /**
    * Taux d'une personne de la liste ; `null` le retire. Il **remplace tout taux** de la personne : après une fusion qui en laisse
    * deux, saisir (ou reprendre) un taux est le choix explicite d'un seul. Journal : qui, pour qui — jamais le montant, ni avant ni après.
+   * `projectId` d'un projet partagé : le taux de ce projet, que ses responsables lisent (D-544) ; sinon celui de la liste d'ici.
    */
-  setRate(personId: string, amount: number | null, currency: string, unit: string): PersonRate {
+  setRate(personId: string, amount: number | null, currency: string, unit: string, projectId?: string): PersonRate {
     return this.s.tx(() => {
+      if (projectId !== undefined && this.ratesIn(projectId).shared) {
+        this.s.projects.assertWritable(this.s.projects.get(projectId));
+        if (this.ratesIn(projectId).hidden) throw new PosError('FORBIDDEN', RATES_OF_OWNERS);
+      }
       const dir = this.directory();
       const person = dir.people.find((p) => p.id === personId);
       if (!person) throw new PosError('NOT_FOUND', UNKNOWN_PERSON, { id: personId });
       this.reconcile(dir);
+      // Lus après le rangement d'une fusion, qui peut avoir déplacé un taux.
+      const at = projectId === undefined ? null : this.ratesIn(projectId);
       const resolve = this.resolver(dir);
-      const before = this.ratesByPerson(resolve).get(personId) ?? [];
+      const shared = at?.shared ? projectId! : null;
+      const before = this.ratesByPerson(resolve, at?.rows).get(personId) ?? [];
       const same = before.length === 1 && amount !== null && before[0]!.amount === amount && before[0]!.currency === currency && before[0]!.unit === unit;
-      if (same || (amount === null && before.length === 0)) return ResourcesService.toPersonRate(personId, before);
-      for (const r of before) this.s.db.run('DELETE FROM resources_rates WHERE person_id = ?', r.person_id);
-      if (amount !== null) {
+      // Dans un projet partagé, chaque fiche encore citée le porte (`writeProjectRate`).
+      const everywhere = shared === null || this.cardsOf(shared, personId, resolve).every((id) => at!.rows.some((r) => r.person_id === id && r.amount === amount && r.currency === currency && r.unit === unit));
+      if ((same && everywhere) || (amount === null && before.length === 0)) return ResourcesService.toPersonRate(personId, before);
+      if (shared !== null) this.writeProjectRate(shared, personId, resolve, amount, currency, unit);
+      else for (const r of before) this.s.db.run('DELETE FROM resources_rates WHERE person_id = ?', r.person_id);
+      if (shared === null && amount !== null) {
         this.s.db.run('INSERT INTO resources_rates (person_id, amount, currency, unit, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)', personId, amount, currency, unit, this.s.now(), this.s.actor.name);
       }
       this.syncKnown(dir, this.resolver(dir));
@@ -407,8 +488,24 @@ export class ResourcesService {
       const summary = amount === null ? `Taux de ${name} retiré` : before.length > 1 ? `Taux de ${name} choisi (un seul taux après une fusion)` : before.length === 1 ? `Taux de ${name} modifié` : `Taux de ${name} saisi`;
       // Aucun champ `changes`, aucun montant : l'événement dit qui et pour qui, rien d'autre.
       this.s.record({ projectId: null, entityKind: 'resource_rate', entityId: personId, action: 'resources.rate_set', changes: [], data: { summary, person: name } });
-      return ResourcesService.toPersonRate(personId, this.ratesByPerson(this.resolver(dir)).get(personId) ?? []);
+      return ResourcesService.toPersonRate(personId, this.ratesByPerson(this.resolver(dir), projectId === undefined ? undefined : this.ratesIn(projectId).rows).get(personId) ?? []);
     });
+  }
+
+  /**
+   * `sealed` vide : l'équipe reçoit ces lignes fermées (`team/sealed`). Un taux retiré reste écrit, vide : celui de la liste d'un responsable ne revient pas.
+   * Une fusion n'est connue que d'ici : le taux s'écrit aussi sous chaque fiche absorbée que le projet cite encore, pour les autres responsables.
+   */
+  private writeProjectRate(projectId: string, personId: string, resolve: (id: string) => string | null, amount: number | null, currency: string, unit: string): void {
+    const rated = this.s.db.all<{ p: string }>('SELECT person_id AS p FROM resources_project_rates WHERE project_id = ?', projectId).map((r) => r.p);
+    for (const id of new Set([...this.cardsOf(projectId, personId, resolve), ...rated.filter((p) => resolve(p) === personId)])) {
+      this.s.db.run(
+        `INSERT INTO resources_project_rates (project_id, person_id, amount, currency, unit, updated_at, updated_by, sealed) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+         ON CONFLICT (project_id, person_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, unit = excluded.unit, updated_at = excluded.updated_at,
+           updated_by = excluded.updated_by, sealed = NULL, due_at = NULL`,
+        projectId, id, amount, currency, unit, this.s.now(), this.s.actor.name,
+      );
+    }
   }
 
   /**

@@ -4,6 +4,7 @@
  */
 import type { TeamCell, TeamRow, TeamSeen } from '../../../../core/contracts/team';
 import { jsonEqual } from '../../../../core/domain/canonical';
+import { sealedRank } from '../../../../core/team/sealed';
 import { presenceFrom, knewOp, viewPresence, writeCell, type Cell, type CellWrite, type OpRef, type Presence } from '../../../../core/team/merge';
 import type { ExchangedTable, Row, Value } from './catalog';
 
@@ -66,13 +67,19 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   if (presence.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(presence.removalSetAside)] });
   const values: Row = {};
   const since = new Map<string, string>();
-  const pick = (column: string, cell: Cell<Value>): CellWrite<Value> => (table.frozen.has(column) ? cell.reduce((a, b) => (a.stamp <= b.stamp ? a : b)) : cell[0]!);
+  /** Une valeur fermée vaut depuis sa saisie (D-544) ; les autres, depuis leur lot. */
+  const rank = (w: CellWrite<Value>): string => (table.silent ? sealedRank(w.value, w.stamp) : w.stamp);
+  const pick = (column: string, cell: Cell<Value>): CellWrite<Value> => {
+    if (table.frozen.has(column)) return cell.reduce((a, b) => (a.stamp <= b.stamp ? a : b));
+    // La plus récente d'abord : à égalité, elle reste.
+    return table.silent ? cell.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : cell[0]!;
+  };
   const show = (id: string, column: string, cell: Cell<Value>): CellWrite<Value> => {
     const shown = pick(column, cell);
     const same = (a: Value, b: Value): boolean => a === b || (id !== column && typeof a === 'string' && typeof b === 'string' && jsonEqual(JSON.parse(a), JSON.parse(b)));
     const others = (table.quiet.has(column) && !table.frozen.has(column)) || column === table.trash ? [] : cell.filter((w) => w !== shown && !same(w.value, shown.value));
     if (others.length > 0) conflicts.push({ cell: id, shown: ref(shown), others: others.map(ref) });
-    if (!((since.get(column) ?? '') > shown.stamp)) since.set(column, shown.stamp);
+    if (!((since.get(column) ?? '') > rank(shown))) since.set(column, rank(shown));
     return shown;
   };
   const whole = new Map<string, CellWrite<Value>>();
@@ -104,7 +111,7 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
       if (kept.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(kept.removalSetAside)] });
     }
   }
-  return { presence: 'present', values, conflicts, born: births.reduce((a, b) => (a < b ? a : b)), since };
+  return { presence: 'present', values, conflicts: table.silent ? [] : conflicts, born: births.reduce((a, b) => (a < b ? a : b)), since };
 }
 
 const isLoud = (table: ExchangedTable, w: Write): boolean => !w.cleaning && w.cells.some((c) => c.column !== table.trash && !table.quiet.has(c.column));

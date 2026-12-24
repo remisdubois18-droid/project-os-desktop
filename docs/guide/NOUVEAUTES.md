@@ -847,7 +847,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Portefeuille, « Programmes et objectifs » : chaque programme a sa fiche, avec son enveloppe, ses dates et ses projets. Donnez-lui
   des objectifs à atteindre, notez les mesures : l’application dit si vous êtes dans les temps.
 - Équipe, temps et charge : dans un projet partagé, les temps passés, les affectations et les capacités arrivent chez vos collègues.
-  Les taux et les notes des temps restent sur votre ordinateur. Un visa se rouvre si des temps changent après lui. Quand une
+  Les taux se voient par les responsables du projet seulement. La note d’un temps se lit par la personne et par qui gère les temps. Un visa se rouvre si des temps changent après lui. Quand une
   personne n’a plus accès au projet, « Choisir qui reprend… » donne à quelqu’un d’autre son travail encore ouvert.
 
 ## 0.9.0
