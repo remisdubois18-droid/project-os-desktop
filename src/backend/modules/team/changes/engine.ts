@@ -11,10 +11,11 @@ import { covers, extendHeads, forkedDevices, isWellDated, sawOp, type OpRef } fr
 import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { fieldIssues } from '../../core/items';
 import { Arranger, type Place } from './arrange';
 import { Capture, partsOf, type Captured } from './capture';
 import type { Catalog, Row } from './catalog';
-import { isLargeFit, rowsProblem } from './check';
+import { hasHugeNumber, isLargeFit, rowsProblem } from './check';
 import { cellId, foldRow } from './fold';
 import { homeOf } from './ownership';
 import { idMark, keyText, keyValues, Register, type Head, type OpHeader, type WaitingOp } from './register';
@@ -110,7 +111,15 @@ export class TeamChanges {
   ) {
     this.register = new Register(s.db);
     this.capture = new Capture(s.db, catalog, this.register);
-    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n));
+    this.arranger = new Arranger(s.db, catalog, this.register, this.capture, trash, (n) => s.notify(n), (method, typeKey, values) => {
+      try {
+        return fieldIssues(s.methods.definition(method.key, method.version), typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null;
+      } catch (e) {
+        // Méthode que ce poste ne lit pas encore : le projet le dira, ses fiches n'y sont pour rien.
+        if (PosError.is(e)) return [];
+        throw e;
+      }
+    });
     this.schema = sha256(JSON.stringify(s.db.all<{ id: string }>('SELECT id FROM _migrations ORDER BY id').map((r) => r.id)));
     this.afterErasing = () => trash().removeNotedFiles();
     if (this.register.writer()) this.start();
@@ -234,7 +243,9 @@ export class TeamChanges {
       this.openScope(scope);
       sign([{ kind: 'project-share', project: scope }, ...acts]);
       // Partagé une fois déjà : ce qui a changé ici depuis part aussi.
-      this.writeAll(this.capture.whole(key, projectId, this.arranger.shown(key)));
+      const whole = this.capture.whole(key, projectId, this.arranger.shown(key));
+      if (whole.some((w) => hasHugeNumber(w.rows))) throw new PosError('VALIDATION', 'Un élément de ce projet porte un numéro démesuré : les autres ne pourraient pas recevoir le projet. Supprimez cet élément définitivement, puis partagez.');
+      this.writeAll(whole);
     });
     return scope;
   }
@@ -264,19 +275,43 @@ export class TeamChanges {
     const [key, old] = [teamScopeKey(scope), teamScopeKey(before)];
     if (scope.kind !== 'project') return false;
     try {
-      return this.s.tx(() => {
+      this.s.tx(() => {
         this.commit();
         // Une portée ne se montre qu'ouverte.
         this.openScope(before);
-        const changed = this.capture.whole(old, scope.id, this.arranger.shown(old));
-        if (key === old) this.writeAll(changed);
-        else {
+        // Ses lots ont pu être refusés quand le partage est tombé, et valoir de nouveau : une saisie d'ici s'écarte de ce que l'équipe montrait avant,
+        // et de ce qu'elle montre maintenant, valeur par valeur. Le reste vient de ce nouveau jugement.
+        const was = new Map(this.capture.whole(old, scope.id, this.arranger.shown(old)).flatMap((c) => c.rows.map((r) => [`${r.table} ${keyText(r.key)}`, r] as const)));
+        const erased: Place[] = [];
+        const isOwn = (r: TeamRow): TeamRow[] => {
+          const before = was.get(`${r.table} ${keyText(r.key)}`);
+          if (!before) return [];
+          // L'équipe la montrait, et l'a retirée depuis : une ligne effacée ne repart pas d'ici.
+          if (r.kind === 'insert' && before.kind === 'update') {
+            erased.push({ scope: old, table: r.table, key: keyText(r.key) });
+            return [];
+          }
+          if (r.kind !== 'update' || before.kind !== 'update') return [r];
+          const touched = new Set(before.cells.map(cellId));
+          const cells = r.cells.filter((c) => touched.has(cellId(c)));
+          return cells.length > 0 ? [{ ...r, cells }] : [];
+        };
+        const places = this.rejudge([...this.register.heads(old).keys()].map((deviceId) => ({ scope: old, deviceId, from: 1 })));
+        const changed = this.capture.whole(old, scope.id, this.arranger.shown(old)).flatMap((c) => {
+          const rows = c.rows.flatMap(isOwn);
+          return rows.length > 0 ? [{ ...c, rows }] : [];
+        });
+        if (key === old) {
+          this.writeAll(changed);
+          this.arrangeQuietly(() => this.arranger.settle([...places, ...erased]));
+        } else {
+          if (changed.length > 0) throw new PosError('CONFLICT', 'La copie d’ici a changé depuis l’arrêt du partage.');
           this.register.closeScope(old, this.s.now());
-          if (changed.length > 0) return false;
           this.openScope(scope);
         }
-        return true;
       });
+      this.afterErasing();
+      return true;
     } catch (e) {
       if (!PosError.is(e)) throw e;
       return false;
@@ -333,7 +368,9 @@ export class TeamChanges {
         if (r.kind !== 'update') {
           tables.add(r.table);
           for (const { table: child } of this.catalog.childrenOf.get(r.table) ?? []) tables.add(child.name);
-        } else if (r.cells.some((c) => c.column === 'parent_id' || c.column === table.trash || table.unique.some((u) => u.columns.includes(c.column)))) tables.add(r.table);
+          // Une fiche se lit selon la méthode de son projet.
+        } else if (r.table === 'projects' && r.cells.some((c) => c.column === 'method_key' || c.column === 'method_version')) tables.add('items').add('projects');
+        else if (r.cells.some((c) => c.column === 'parent_id' || c.column === table.trash || table.unique.some((u) => u.columns.includes(c.column)))) tables.add(r.table);
         else if (this.s.db.get('SELECT 1 AS x FROM team_aside WHERE scope = ? AND tbl = ? AND key = ?', scope, r.table, keyText(r.key))) places.push({ scope, table: r.table, key: keyText(r.key) });
       }
     }
@@ -663,18 +700,21 @@ export class TeamChanges {
 
   private asReceiver(fn: () => void): void {
     this.requireIdle();
-    this.s.tx(() => {
-      this.receiving = true;
-      try {
-        fn();
-      } finally {
-        this.receiving = false;
-      }
-      // `beforeCommit` n'a rien à relever : tout ce qui vient d'être écrit est déjà connu.
-      this.capture.drain();
-    });
+    this.s.tx(() => this.arrangeQuietly(fn));
     // Dans une transaction plus large, les fichiers attendent la suivante : rien n'est encore sûr.
     if (!this.s.db.inTransaction) this.afterErasing();
+  }
+
+  /** Dans une transaction, le reste déjà relevé : rien de ce que `fn` écrit n'est une saisie d'ici. */
+  private arrangeQuietly(fn: () => void): void {
+    this.receiving = true;
+    try {
+      fn();
+    } finally {
+      this.receiving = false;
+    }
+    // `beforeCommit` n'a rien à relever : tout ce qui vient d'être écrit est déjà connu.
+    this.capture.drain();
   }
 
   /** Juge le prochain geste de cet ordinateur. `null` : rien, ou il attend (la raison est notée). */
@@ -713,7 +753,8 @@ export class TeamChanges {
 
     if (parts.some((p) => p.reason === 'malformed')) return this.refuse(key, parts, head, 'malformed', lists);
     const rows = parts.flatMap((p) => this.register.rowsOf(key, p));
-    const problem = rowsProblem(this.catalog, scope, rows, first.schema === this.schema);
+    const known = Object.entries(last.seen).reduce((n, [id, seq]) => (id === deviceId ? n : n + seq), parts[parts.length - 1]!.seq);
+    const problem = rowsProblem(this.catalog, scope, rows, { sameVersion: first.schema === this.schema, known });
     if (problem === 'later') return this.wait(first, 'version');
     if (problem === 'wrong' || new Set(rows.map((r) => `${r.table} ${keyText(r.key)}`)).size < rows.length) return this.refuse(key, parts, head, 'malformed', lists);
     const large = rows.flatMap((r) => r.cells.filter((c) => 'large' in c));
@@ -736,7 +777,12 @@ export class TeamChanges {
   }
 
   private citedStamps(key: string, news: WaitingOp['news']): string[] {
-    const of = (scope: string, heads: TeamHeads): string[] => Object.entries(heads).flatMap(([deviceId, { seq }]) => this.register.op(scope, { deviceId, seq })?.stamp ?? []);
+    // Après un double, la version tenue ici n'est pas toujours celle que ce lot cite : sa date ne dit alors rien contre lui.
+    const of = (scope: string, heads: TeamHeads): string[] =>
+      Object.entries(heads).flatMap(([deviceId, { seq, sha256 }]) => {
+        const op = this.register.op(scope, { deviceId, seq });
+        return op && (op.sha256 === null || op.sha256 === sha256) ? op.stamp : [];
+      });
     return [...of(key, news.seen), ...of(TEAM, news.teamSeen)];
   }
 

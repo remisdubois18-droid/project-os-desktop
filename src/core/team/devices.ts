@@ -42,6 +42,41 @@ export interface Admitted {
 }
 
 /**
+ * Ordinateurs qui ont pu être ceux d'un administrateur : large, sans rien calculer, pour ne pas chercher ce que savait l'auteur de chaque lot. Une personne
+ * n'y entre que par le créateur ou par quelqu'un qui y est déjà : se nommer soi-même ne suffit pas.
+ */
+export function maybeAdmins(ops: readonly TeamActOp[], root: string): ReadonlySet<string> {
+  const named = new Set<string>();
+  const members = new Map<string, Set<string>>();
+  const grow = (set: Set<string>, id: string): boolean => !set.has(id) && set.add(id).has(id);
+  const isNamed = (deviceId: string): boolean => [...(members.get(deviceId) ?? [])].some((id) => named.has(id));
+  const add = ({ id, memberId }: TeamDevice): boolean => {
+    const theirs = members.get(id) ?? new Set<string>();
+    members.set(id, theirs);
+    return grow(theirs, memberId);
+  };
+  const said: { by: string; memberId: string; device: TeamDevice | null }[] = [];
+  for (const op of ops) {
+    for (const act of op.acts) {
+      if (act.kind === 'open' && op.sha256 === root) {
+        named.add(act.member.id);
+        add(act.device);
+      } else if (act.kind === 'device-add') said.push({ by: op.deviceId, memberId: act.device.memberId, device: act.device });
+      else if (act.kind === 'member-admin' && act.admin) said.push({ by: op.deviceId, memberId: act.memberId, device: null });
+      else if (act.kind === 'member-add' && act.member.admin) said.push({ by: op.deviceId, memberId: act.member.id, device: null });
+    }
+  }
+  for (let again = true; again; ) {
+    again = false;
+    for (const { by, memberId, device } of said) {
+      if (!isNamed(by) && !(device && members.get(by)?.has(memberId))) continue;
+      if (device ? add(device) : grow(named, memberId)) again = true;
+    }
+  }
+  return new Set([...members.keys()].filter(isNamed));
+}
+
+/**
  * Ordinateurs admis. `isCard` : la fiche est signée par sa propre clé. `isAdminAt` : l'auteur de ce lot était administrateur, d'après ce qu'il avait reçu en
  * l'écrivant.
  */

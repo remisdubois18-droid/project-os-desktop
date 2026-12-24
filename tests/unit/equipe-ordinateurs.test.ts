@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamAct, TeamDevice } from '../../src/core/contracts/team';
 import type { TeamActOp } from '../../src/core/team/acts';
-import { admittedDevices, boundedHeads, DEVICE_SHARE, shareOf } from '../../src/core/team/devices';
+import { admittedDevices, boundedHeads, DEVICE_SHARE, maybeAdmins, shareOf } from '../../src/core/team/devices';
 
 const device = (id: string, memberId: string): TeamDevice => ({ id, memberId, label: id, signKey: id, exchangeKey: id, proof: '' });
 const add = (id: string, memberId = 'bo'): TeamAct => ({ kind: 'device-add', device: device(id, memberId) });
@@ -81,5 +81,19 @@ describe('part d’ordinateurs', () => {
     expect(Object.keys(gardes)).toHaveLength(512);
     expect(gardes).toMatchObject({ 'd-ana': 1, 'd-cy': 2, x599: 1_599 });
     expect(boundedHeads({ a: 1 }, (n) => n, () => undefined)).toEqual({ a: 1 });
+  });
+});
+
+describe('ordinateurs d’administrateurs possibles', () => {
+  const nomme = (memberId: string): TeamAct => ({ kind: 'member-admin', memberId, admin: true, cut: {} });
+  const voit = (ops: readonly TeamActOp[]) => [...maybeAdmins(ops, 'racine')].sort();
+  it('part du créateur, de proche en proche, dans tous les ordres', () => {
+    const ops = [...debut(), op('d-ana', 3, [nomme('bo')]), op('d-bo', 1, [add('d-bo2'), nomme('cy')]), op('d-bo2', 1, [add('d-cy', 'cy')])];
+    expect(voit(ops)).toEqual(['d-ana', 'd-bo', 'd-bo2', 'd-cy']);
+    expect(voit([...ops].reverse())).toEqual(voit(ops));
+  });
+  it('personne n’y entre de lui-même', () => {
+    const ops = [...debut(), op('d-bo', 1, [nomme('bo'), add('d-bo', 'ana'), add('d-bo2', 'ana'), { kind: 'open', device: device('d-bo', 'ana'), member: { id: 'bo', name: 'Bo', admin: true } } as unknown as TeamAct])];
+    expect(voit(ops)).toEqual(['d-ana']);
   });
 });

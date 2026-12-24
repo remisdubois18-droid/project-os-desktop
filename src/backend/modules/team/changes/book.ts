@@ -47,6 +47,9 @@ export interface TeamBookHooks {
   isMine(deviceId: string): boolean;
 }
 
+/** Lots d'une portée encore partagée ici : dans les autres, plus rien ne se jugera. */
+const LIVE = 'NOT EXISTS (SELECT 1 FROM team_scopes s WHERE s.scope = team_ops.scope AND s.closed_at IS NOT NULL)';
+
 export class TeamBook implements TeamLedger, TeamLog {
   readonly chain: Chain;
   private readonly base: InBase;
@@ -62,7 +65,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   private scopesNow: { state: TeamState; mine: ReadonlySet<string>; checks: boolean; all: ReadonlyMap<string, TeamScope> } | null = null;
   /** Le transport a, d'un autre ordinateur, autre chose que ce qui a été reçu ici. */
   private readonly suspects = new Map<string, { scope: string; deviceId: string }>();
-  /** Lectures incomplètes, et depuis quand. */
+  /** Portées dont la lecture est incomplète, et depuis quand, quels que soient les ordinateurs en cause : ils pourraient sinon se relayer. */
   private readonly heldSince = new Map<string, number>();
   /** Dernier contrôle des textes longs, et où reprendre leur relecture. */
   private textsAt = -Infinity;
@@ -332,8 +335,17 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   outgoing(): OutgoingLots[] {
-    if (this.halted || this.isRenewing() || !this.isIn() || !this.identity()) return [];
+    if (this.halted || this.isRenewing() || !this.identity()) return [];
+    // Partir se dit aux autres : le poste est déjà sorti quand son dernier lot s'envoie.
+    if (!this.isIn()) return this.isLeaving() ? this.lotsToSend([TEAM]) : [];
     return this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM)));
+  }
+  /** Le retrait de cet ordinateur, écrit ici, n'est pas encore parti. */
+  private isLeaving(): boolean {
+    const own = this.deviceId();
+    if (own === null || this.membership.standing() !== 'out') return false;
+    const unsent = this.s.db.all<{ acts: string }>("SELECT acts FROM team_ops WHERE scope = 'team' AND device_id = ? AND seq > ? AND sha256 IS NOT NULL", own, this.sent(TEAM));
+    return unsent.some(({ acts }) => (JSON.parse(acts) as TeamAct[]).some((act) => act.kind === 'device-remove' && act.deviceId === own));
   }
   private lotsToSend(scopes: readonly string[]): OutgoingLots[] {
     return scopes.flatMap((scope) => {
@@ -378,13 +390,16 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   counts(): { toSend: number; waiting: number; outdated: boolean } {
+    const toSend = this.isIn() ? this.unsent() : 0;
+    // Ordinateur retiré : ce qui restait fermé le restera.
+    if (this.membership.standing() === 'out') return { toSend, waiting: 0, outdated: false };
     // Ce qu'un ordinateur écarté dépose encore, ou celui qu'il inscrit, ne se lira jamais : personne ne l'attend.
     const state = this.membership.state();
     const present = state && new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.id));
-    const lots = [...this.s.db.all<{ deviceId: string; n: number }>("SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' GROUP BY device_id"), ...this.chain.countClosed()];
+    const lots = [...this.s.db.all<{ deviceId: string; n: number }>(`SELECT device_id AS deviceId, count(*) AS n FROM team_ops WHERE state = 'waiting' AND ${LIVE} GROUP BY device_id`), ...this.chain.countClosed()];
     const waiting = lots.reduce((n, l) => n + (present === null || present.has(l.deviceId) ? l.n : 0), 0);
-    const outdated = this.s.db.all<{ d: string }>("SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version'").some(({ d }) => present === null || present.has(d));
-    return { toSend: this.isIn() ? this.unsent() : 0, waiting, outdated };
+    const outdated = this.s.db.all<{ d: string }>(`SELECT DISTINCT device_id AS d FROM team_ops WHERE state = 'waiting' AND reason = 'version' AND ${LIVE}`).some(({ d }) => present === null || present.has(d));
+    return { toSend, waiting, outdated };
   }
   private unsent(): number {
     const state = this.membership.state();
@@ -634,15 +649,11 @@ export class TeamBook implements TeamLedger, TeamLog {
    * retrait ne pourrait plus dire où s'arrête la personne écartée. Un envoi annoncé qui ne vient toujours pas finit par ne plus compter non plus.
    */
   private stillHeld(troubled: ReadonlySet<string>): Set<string> {
-    for (const at of this.heldSince.keys()) if (!troubled.has(at)) this.heldSince.delete(at);
-    const held = new Set<string>();
-    for (const at of troubled) {
-      const [scope, deviceId] = at.split(' ') as [string, string];
-      if (!this.membership.isAdmitted(deviceId)) continue;
-      if (!this.heldSince.has(at)) this.heldSince.set(at, performance.now());
-      if (performance.now() - this.heldSince.get(at)! < BOOK_TIMES.heldMs) held.add(scope);
-    }
-    return held;
+    const now = performance.now();
+    const scopes = new Set([...troubled].map((at) => at.split(' ') as [string, string]).filter(([, deviceId]) => this.membership.isAdmitted(deviceId)).map(([scope]) => scope));
+    for (const scope of this.heldSince.keys()) if (!scopes.has(scope)) this.heldSince.delete(scope);
+    for (const scope of scopes) if (!this.heldSince.has(scope)) this.heldSince.set(scope, now);
+    return new Set([...scopes].filter((scope) => now - this.heldSince.get(scope)! < BOOK_TIMES.heldMs));
   }
 
   /** Textes longs que des lots reçus citent. Absent ou abîmé : au passage suivant. */

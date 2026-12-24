@@ -144,7 +144,7 @@ export class TimesheetsService {
       .map((x) => x.id);
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
-    const items = readIds.length > 0 ? this.s.items.list({ projectId, ids: readIds }) : [];
+    const items = readIds.length > 0 ? this.s.items.listReadable({ projectId, ids: readIds }) : [];
     return { project, def, workload: resolveFinanceConfig(def).config?.workload ?? null, items };
   }
 
@@ -206,7 +206,7 @@ export class TimesheetsService {
       const estimates = this.s.db.all<RemainingRow>('SELECT item_id, remaining, unit, updated_at, updated_by FROM timesheets_remaining WHERE project_id = ?', projectId).map(toEstimate);
       const ids = [...new Set([...entries.map((e) => e.itemId), ...estimates.map((e) => e.itemId)])];
       // Seuls les éléments qui portent un temps ou une réestimation sont chargés (éléments supprimés écartés par `summarize`).
-      const items = ids.length > 0 ? this.s.items.list({ projectId, ids }) : [];
+      const items = ids.length > 0 ? this.s.items.listReadable({ projectId, ids }) : [];
       return { asOf: this.today(), byItem: remainingByItem(summarize(def, workload, items, entries, estimates).rows) };
     } catch {
       return null;
