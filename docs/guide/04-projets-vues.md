@@ -1693,6 +1693,8 @@ du Kanban ; à la reprise, les échéances passées pendant la pause sont trait�
 - « Avant l’échéance » n’agit plus une fois la date passée. Rien n’est rattrapé pour ce qui était déjà en retard.
 - Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
 - Un champ de texte long ne déclenche rien : il s’enregistre pendant que vous écrivez.
+- Une nouvelle version de la méthode peut retirer un statut ou un champ qu’un automatisme utilise : il n’agit plus. La fenêtre du
+  changement de version le nomme avant votre accord.
 - Les automatismes ne suivent pas la copie d’un projet. Ils suivent son fichier.
 - Dans un projet partagé avec une équipe, un seul ordinateur vérifie les échéances : celui où l’automatisme a été réglé en
   dernier. Son nom est écrit sous l’automatisme. S’il reste fermé longtemps, **Vérifier depuis cet ordinateur** prend le relais.

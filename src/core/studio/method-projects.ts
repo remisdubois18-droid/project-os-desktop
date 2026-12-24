@@ -2,7 +2,7 @@
  * Projets d'une méthode (D-598, UC-07, UC-14) : qui l'utilise, dans quelle version, et ce qui empêche un passage groupé à une version
  * plus récente. Un projet passe avec les autres seulement si le plan ne demande aucun choix ; sinon il s'examine dans le projet.
  */
-import type { MethodVersionSummary, MigrationPlan, Project } from '../contracts/entities';
+import type { MethodVersionSummary, MigrationPlan, MigrationStop, Project } from '../contracts/entities';
 import { TRAIT_LABELS } from '../domain/method-model';
 import { compareSemver } from '../domain/semver';
 import { plural } from '../domain/text';
@@ -43,10 +43,17 @@ export function moveObstacles(plan: MigrationPlan): string[] {
   ];
 }
 
+/** Un automatisme ou un tableau que la nouvelle version arrête, en une phrase. */
+export function stopWords(s: MigrationStop): string {
+  const why = `${s.why.charAt(0).toLocaleLowerCase('fr')}${s.why.slice(1)}`;
+  return s.kind === 'flow' ? `L’automatisme « ${s.name} » n’agira plus : ${why}` : `Le tableau « ${s.name} » ne pourra plus servir : ${why}`;
+}
+
 /** Ce qu'un projet prêt à passer verra changer, sans rien avoir à choisir : à lire avant de le passer avec les autres. */
 export function moveNotes(plan: MigrationPlan): string[] {
   return [
     ...(plan.impacts ?? []).map(withoutDot),
+    ...(plan.stops ?? []).map((s) => withoutDot(stopWords(s))),
     ...plan.fields.flatMap((f) => {
       if (f.affectedItems === 0) return [];
       const where = f.typeKey === null ? 'la fiche projet' : plural(f.affectedItems, 'élément', 'éléments');
