@@ -10,13 +10,11 @@ export interface Author {
   sameVersion: boolean;
   /** Nombre de lots de cette portée qu'il avait reçus ou écrits. */
   known: number;
-  /** Il a partagé ce projet : ses numéros viennent d'avant. */
-  shared: boolean;
 }
 
-export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly TeamRow[], { sameVersion, known, shared }: Author): RowsProblem | null {
+export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly TeamRow[], { sameVersion, known }: Author): RowsProblem | null {
   const unknown: RowsProblem = sameVersion ? 'wrong' : 'later';
-  const highest = shared ? MAX_NUMBER : Math.min(MAX_NUMBER, NUMBERS + known * NUMBERS_PER_LOT);
+  const highest = Math.min(MAX_NUMBER, NUMBERS + known * NUMBERS_PER_LOT);
   let later = false;
   for (const row of rows) {
     const table = catalog.byName.get(row.table);
@@ -52,13 +50,13 @@ function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unkno
   return direct !== null && scope.kind === 'project' && value(direct) !== scope.id ? 'wrong' : null;
 }
 
-/** Un numéro plus grand n'est pas une saisie : il empêcherait de donner le suivant. */
+/** Un nombre plus grand n'est pas une saisie : il empêcherait de donner le numéro ou le rang suivant. */
 const MAX_NUMBER = 4e15;
 /**
- * Le plus grand numéro permis monte avec les lots que l'auteur connaît, de plus que ce qu'un lot peut faire monter ceux d'ici. Le numéro qui suit le
+ * Le plus grand nombre permis monte avec les lots que l'auteur connaît, de plus que ce qu'un lot peut faire monter ceux d'ici. Le numéro qui suit le
  * plus grand qu'on voit est donc toujours permis, et aucun lot n'amène les autres d'un coup au bout de la numérotation.
  */
-const NUMBERS = 1_000_000;
+const NUMBERS = 1e15;
 const NUMBERS_PER_LOT = 2 * TEAM_LIMITS.rows;
 
 function isFit(table: ExchangedTable, cell: TeamCell, highest: number): boolean {
@@ -69,9 +67,9 @@ function isFit(table: ExchangedTable, cell: TeamCell, highest: number): boolean 
   // Un numéro d'événement voyage sous l'identifiant de l'événement.
   if (cell.column === table.eventNumber) return typeof cell.value === 'string';
   if (!table.numeric.has(cell.column)) return typeof cell.value === 'string';
-  // Au-delà, la base rend un entier que l'application ne sait pas lire.
-  if (typeof cell.value !== 'number' || Math.abs(cell.value) > Number.MAX_SAFE_INTEGER) return false;
-  return !table.unique.some((u) => u.kind === 'number' && u.number === cell.column) || (Number.isInteger(cell.value) && cell.value >= 0 && cell.value <= highest);
+  // Numéros, rangs, quantités : au-delà, le suivant serait un entier que l'application ne sait pas lire.
+  if (typeof cell.value !== 'number' || Math.abs(cell.value) > highest) return false;
+  return !table.unique.some((u) => u.kind === 'number' && u.number === cell.column) || (Number.isInteger(cell.value) && cell.value >= 0);
 }
 
 /** Texte long arrivé à part : mêmes règles que dans une case. */

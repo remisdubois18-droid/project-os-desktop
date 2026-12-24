@@ -2,10 +2,12 @@
  * Le sens de ce qu'une ligne reçue dit (D-532), au-delà du type de ses valeurs : l'application relit la base sans se défier d'elle, une valeur qu'elle
  * ne sait pas lire n'y entre donc pas. Le verdict ne dépend que de la ligne, ou des écritures acceptées : il est le même sur chaque ordinateur.
  */
+import { FormLayoutSchema } from '../../../../core/contracts/method';
 import { validateMethodDefinition } from '../../../../core/domain/method-validation';
+import { SurveyQuestionSchema } from '../../../../core/surveys';
 import { checksumOf } from '../../../util/hash';
 import { isFieldValue, ORIGIN_KINDS } from '../../core/items';
-import { hasManagedPath, PATH_COLUMNS } from '../../projectfile/managed-paths';
+import { hasManagedPath, PATH_COLUMNS } from '../../../util/managed-paths';
 import type { ExchangedTable, Row, Value } from './catalog';
 import { foldRow, type RowView, type Write } from './fold';
 
@@ -25,7 +27,7 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Shape>>>> = {
   meeting_minutes_drafts: { sections: 'array', generated_sections: 'array' },
   milestone_decisions: { checks: 'array' },
   project_baselines: { snapshot: 'object' },
-  survey_defs: { questions: 'array', results: 'object' },
+  survey_defs: { questions: 'array', layout: 'object', results: 'object' },
   survey_responses: { answers: 'object' },
 };
 
@@ -57,7 +59,11 @@ export function isReadable(table: ExchangedTable, row: Row): boolean {
   }
   if (table.name === 'items') return row.origin == null || ORIGIN_KINDS.includes((parse(row.origin) as { kind: string }).kind);
   if (table.name === 'method_versions') return isMethod(row);
-  if (table.name === 'project_baselines') return Array.isArray((parse(row.snapshot) as { items?: unknown }).items);
+  if (table.name === 'project_baselines') {
+    const { items, milestones } = parse(row.snapshot) as { items?: unknown; milestones?: unknown };
+    return Array.isArray(items) && items.every(isObject) && (milestones == null || (Array.isArray(milestones) && milestones.every(isObject)));
+  }
+  if (table.name === 'survey_defs') return (parse(row.questions) as unknown[]).every((x) => SurveyQuestionSchema.safeParse(x).success) && (row.layout == null || FormLayoutSchema.safeParse(parse(row.layout)).success);
   return true;
 }
 
@@ -73,9 +79,10 @@ export function readableKeys(column: string, text: string, unknown: (values: Rec
   if (!isObject(values)) return text;
   const fits = column === 'fields' ? isFieldValue : isRole;
   const kept = Object.entries(values).filter(([, v]) => fits(v));
-  const dropped = unknown(Object.fromEntries(kept));
-  if (dropped === null) return null;
-  const left = kept.filter(([k]) => !dropped.includes(k));
+  const missing = unknown(Object.fromEntries(kept));
+  if (missing === null) return null;
+  const dropped = new Set(missing);
+  const left = kept.filter(([k]) => !dropped.has(k));
   return left.length === Object.keys(values).length ? text : `{${left.map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(',')}}`;
 }
 

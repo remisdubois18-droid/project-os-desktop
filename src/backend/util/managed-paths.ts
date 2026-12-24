@@ -2,8 +2,8 @@
  * Forme exacte du chemin d'un fichier rangé par Project OS, table par table : ses identifiants, son numéro et son nom le donnent en entier. Un
  * chemin venu d'un autre ordinateur (fichier de projet, envoi d'une équipe) qui s'en écarte n'est jamais suivi.
  */
-import { isPortableSegment, isSafeArchivePath, windowsReservedSegment } from '../../../core/domain/archive-paths';
-import { hasDirectionControl } from '../../../core/domain/card-notes';
+import { isPortableSegment, isSafeArchivePath, windowsReservedSegment } from '../../core/domain/archive-paths';
+import { hasDirectionControl } from '../../core/domain/card-notes';
 
 export const PATH_COLUMNS: ReadonlySet<string> = new Set(['relative_path', 'working_path', 'stored_path', 'file_path']);
 

@@ -346,7 +346,7 @@ export abstract class DocumentReuse extends DocumentNative {
       const genRows = [...new Set(Object.keys(generated).filter((k) => k.startsWith(`${b.slot}[`)).map((k) => k.slice(b.slot.length + 1, k.indexOf(']'))))];
       const curRows = current.rows[b.slot] ?? [];
       const inDoc = docRows.get(b.slot) ?? new Set<string>();
-      const itemOf = (ref: string) => this.s.items.list({ projectId: c.project.id }).find((i) => i.ref === ref && i.typeKey === b.typeKey) ?? null;
+      const itemOf = (ref: string) => this.s.items.listReadable({ projectId: c.project.id }).find((i) => i.ref === ref && i.typeKey === b.typeKey) ?? null;
       for (const ref of curRows) {
         if (!genRows.includes(ref)) {
           const it = itemOf(ref);

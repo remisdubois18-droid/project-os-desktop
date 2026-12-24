@@ -36,6 +36,8 @@ interface Entry {
   want: Row | null;
   /** `want` sans les écritures illisibles, s'il y en a. */
   readable: Row | null;
+  /** Colonnes découpées déjà relues (`readableKeys`). */
+  kept: Map<string, string | null>;
   /** Ce que la base montre ; `null` : la ligne est cachée ou absente. */
   show: Row | null;
   aside: { reason: Reason; by: string | null } | null;
@@ -318,7 +320,7 @@ class Pass {
       readable = other && rowOf(other);
       if (other && readable) view = other;
     }
-    return { table, scope, key, view, want, readable, show: null, aside: null };
+    return { table, scope, key, view, want, readable, kept: new Map(), show: null, aside: null };
   }
 
   private isFit(table: ExchangedTable, row: Row): boolean {
@@ -332,7 +334,10 @@ class Pass {
     for (const column of e.table.split) {
       const text = e.show?.[column];
       if (typeof text !== 'string') continue;
-      const kept = readableKeys(column, text, (values) => this.unknownIn(e, values));
+      // Une fois par passage : une fiche peut porter des milliers de valeurs, et le calcul se reprend tant que des lignes s'y ajoutent.
+      const known = e.kept.get(column);
+      const kept = known === undefined ? readableKeys(column, text, (values) => this.unknownIn(e, values)) : known;
+      e.kept.set(column, kept);
       if (kept === null) return this.hide(e, 'invalid', null);
       if (kept === text) continue;
       e.show![column] = kept;
@@ -672,6 +677,11 @@ class Pass {
     }
   }
 
+  /** Le contenu d'une version de méthode change (publiée deux fois, par deux membres) : les projets qui la suivent se relisent. */
+  private addFollowers(method: Row): void {
+    for (const [scope, id] of this.projects) if (id !== null && this.db.get('SELECT 1 AS x FROM projects WHERE id = ? AND method_key = ? AND method_version = ?', id, method.method_key, method.version)) this.addItems(scope, { id });
+  }
+
   /** La méthode du projet change : ce que ses fiches montrent en dépend. */
   private addItems(scope: string, project: Row): void {
     const items = this.catalog.byName.get('items')!;
@@ -714,6 +724,7 @@ class Pass {
 
   private wroteRow(e: Entry, row: Row): void {
     this.written.add(`${e.table.name} ${e.key}`);
+    if (e.table.name === 'method_versions') this.addFollowers(row);
     const projectId = this.projects.get(e.scope) ?? null;
     const kind = e.table.name === 'events' ? String(row.entity_kind) : 'project';
     const notice: ChangeNotice = e.table.name === 'events' ? { entityKind: kind as EntityKind, entityId: String(row.entity_id), projectId, action: String(row.action) } : { entityKind: 'project', entityId: projectId ?? 'team', projectId, action: 'updated' };

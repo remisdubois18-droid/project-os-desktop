@@ -142,6 +142,13 @@ export function itemLinkedResolver(s: WorkspaceSession, def: MethodDefinition, i
   };
 }
 
+interface ListParams {
+  projectId: string;
+  typeKeys?: string[] | undefined;
+  ids?: string[] | undefined;
+  includeDeleted?: boolean | undefined;
+}
+
 export class ItemService {
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -151,7 +158,20 @@ export class ItemService {
     return this.readItem(row);
   }
 
-  list(params: { projectId: string; typeKeys?: string[] | undefined; ids?: string[] | undefined; includeDeleted?: boolean | undefined }): Item[] {
+  /** Refuse un projet qui a une fiche abîmée : à qui réécrit, fige, décide ou envoie, il ne doit rien manquer sans le savoir. */
+  list(params: ListParams): Item[] {
+    return this.rowsOf(params, (row, definition) => [this.readItem(row, definition)]);
+  }
+
+  /**
+   * Même liste, pour montrer : une fiche abîmée ne ferme pas celle des autres. Elle s'y montre sans les valeurs que l'application ne sait pas lire, ou
+   * n'y est pas si rien ne la rend lisible. `get` la refuse toujours : rien ne s'enregistre par-dessus.
+   */
+  listReadable(params: ListParams): Item[] {
+    return this.rowsOf(params, (row, definition) => this.readListed(row, definition));
+  }
+
+  private rowsOf(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => Item[]): Item[] {
     const project = this.s.projects.get(params.projectId);
     const definition = this.s.projects.methodOf(project);
     const rows = this.s.db.all<ItemRow>(
@@ -162,13 +182,9 @@ export class ItemService {
     return rows
       .filter((r) => !params.typeKeys || params.typeKeys.includes(r.type_key))
       .filter((r) => !params.ids || params.ids.includes(r.id))
-      .flatMap((row) => this.readListed(row, definition));
+      .flatMap((row) => read(row, definition));
   }
 
-  /**
-   * Une fiche abîmée ne ferme pas la liste des autres : elle s'y montre sans les valeurs que l'application ne sait pas lire, ou n'y est pas si rien ne
-   * la rend lisible. `get` la refuse toujours : rien ne s'enregistre par-dessus.
-   */
   private readListed(row: ItemRow, definition: MethodDefinition): Item[] {
     try {
       return [this.readItem(row, definition)];

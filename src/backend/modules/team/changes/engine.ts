@@ -703,8 +703,8 @@ export class TeamChanges {
 
     if (parts.some((p) => p.reason === 'malformed')) return this.refuse(key, parts, head, 'malformed', lists);
     const rows = parts.flatMap((p) => this.register.rowsOf(key, p));
-    const known = Object.entries(last.seen).reduce((n, [id, seq]) => (id === deviceId ? n : n + seq), first.seq);
-    const problem = rowsProblem(this.catalog, scope, rows, { sameVersion: first.schema === this.schema, known, shared: scope.kind === 'project' && scope.by === deviceId });
+    const known = Object.entries(last.seen).reduce((n, [id, seq]) => (id === deviceId ? n : n + seq), parts[parts.length - 1]!.seq);
+    const problem = rowsProblem(this.catalog, scope, rows, { sameVersion: first.schema === this.schema, known });
     if (problem === 'later') return this.wait(first, 'version');
     if (problem === 'wrong' || new Set(rows.map((r) => `${r.table} ${keyText(r.key)}`)).size < rows.length) return this.refuse(key, parts, head, 'malformed', lists);
     const large = rows.flatMap((r) => r.cells.filter((c) => 'large' in c));

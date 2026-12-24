@@ -13,6 +13,8 @@ import { idMark } from '../../src/backend/modules/team/changes/register';
 import { teamLawOf } from '../../src/backend/modules/team/rights/law';
 import { provideTeam } from '../../src/backend/modules/team/rights/port';
 import { sha256 } from '../../src/backend/util/hash';
+import { surveyDefinition } from '../../src/core/contracts/api/surveys';
+import { fromTemplate } from '../../src/core/surveys';
 import { creer, echanger, fermerPostes, lire, memeEtat, modifier, postes, regles, suivre, type Envoi, type Poste } from '../helpers/postes';
 import { teamsDocx } from '../helpers/teams-docx';
 
@@ -77,6 +79,18 @@ const rouvrir = async (p: Poste): Promise<void> => {
   await p.app.call('workspace.open', { directory, password: 'essai-chiffrement' });
 };
 
+type Champ = { key: string; label: string; type: string };
+type Def = { key: string; version: string; objectTypes: { key: string; fields: Champ[] }[] };
+/** La méthode simple, avec un champ de plus sur les actions. */
+const avecChamp = (p: Poste, champ: string): Def => {
+  const version = p.s.db.get<{ version: string }>("SELECT version FROM method_versions WHERE method_key = 'builtin.simple' AND status = 'published' ORDER BY rowid DESC LIMIT 1")!.version;
+  const d = structuredClone(p.s.methods.definition('builtin.simple', version)) as unknown as Def;
+  d.key = 'essai.commune';
+  d.version = '1.0.0';
+  d.objectTypes.find((t) => t.key === 'action')!.fields.push({ key: champ, label: champ, type: 'text' });
+  return d;
+};
+
 describe('chemin d’un fichier', () => {
   it('faux dans un modèle : la version ne se montre pas, l’Espace de travail se rouvre', async () => {
     const { a, b } = await equipe({ taches: 'edit' });
@@ -109,6 +123,10 @@ describe('chemin d’un fichier', () => {
     a.s.tx(() => a.s.db.run("INSERT INTO document_versions (id, document_id, project_id, version, source, file_name, relative_path, size, sha256, content_text, created_at, created_by) VALUES (?, ?, ?, 1, 'imported', 'v1-x.docx', '../../x.docx', 1, ?, '', ?, 'Bao')", newId(), id, projet, 'a'.repeat(64), quand));
     await rouvrir(a);
     expect((await a.app.call('items.list', { projectId: projet })).map((i) => i.id)).toContain(id);
+    const racine = join(a.s.info.directory, '..');
+    const archive = join(racine, 'copie.posbackup');
+    await a.app.call('backup.create', { destination: archive, password: 'Mot-de-passe-solide-1' });
+    await a.app.call('backup.restore', { path: archive, directory: join(racine, 'copie'), copy: {}, password: 'Mot-de-passe-solide-1' });
   }, 90_000);
 
   it('une copie de travail ne change pas de place : ni la clé de l’Espace de travail, ni un document privé ne partent', async () => {
@@ -218,17 +236,136 @@ describe('numéro d’une fiche', () => {
     const item = colonnes(a, 'items', 'id = ?', id);
     const prefixe = String(item.ref).replace(/-\d+$/, '');
     const grande = (seq: number): TeamRow => plein(b, 'items', { ...item, id: idDe(b), ref: `${prefixe}-${seq}`, seq, title: `Grand ${seq}`, created_by: 'Bao' });
-    const lots = [await forger(b, projet, [grande(4e15)]), await forger(b, projet, [grande(899_999_999)])];
+    const lots = [await forger(b, projet, [grande(4e15)]), await forger(b, projet, [grande(1.5e15)])];
     for (const p of [a, c]) p.recevoir(lots);
     for (const p of [a, c]) expect(refus(p)).toEqual(['malformed', 'malformed']);
-    const permis = await forger(b, projet, [grande(1_000_000 + 2 * TEAM_LIMITS.rows)]);
+    const permis = await forger(b, projet, [grande(1e15 + 2 * TEAM_LIMITS.rows)]);
     for (const p of [a, c]) p.recevoir([permis]);
-    expect(a.s.db.get('SELECT 1 AS x FROM items WHERE seq > 1000000')).toBeDefined();
+    expect(a.s.db.get('SELECT 1 AS x FROM items WHERE seq > 1e15')).toBeDefined();
     const honnetes = [await creer(a, projet, 'Suite d’Ana'), await creer(a, projet, 'Encore')];
     c.recevoir(a.envoyer());
     honnetes.push(await creer(c, projet, 'Suite de Cleo'));
     a.recevoir(c.envoyer());
     for (const p of [a, c]) for (const h of honnetes) expect(lire(p, h.id).title, p.nom).toBe(h.title);
     memeEtat([a, c], scope);
+  }, 90_000);
+});
+
+describe('nombre qui sert à donner le suivant', () => {
+  it('rang d’un participant : les participants des autres passent encore', async () => {
+    const { a, b, c, projet } = await equipe({ pilotage: 'edit', taches: 'edit', reunions: 'edit' });
+    const reunion = (await a.app.call('items.create', { projectId: projet, typeKey: 'reunion', title: 'Point', fields: { date_reunion: '2026-12-24' } })).id;
+    echanger([a, b, c]);
+    const participant = (position: number): TeamRow => plein(b, 'meeting_participants', { id: idDe(b), meeting_id: reunion, name: `Rang ${position}`, position, attendance: 'unknown' });
+    const deBao = [await forger(b, projet, [participant(Number.MAX_SAFE_INTEGER)]), await forger(b, projet, [participant(1e15)])];
+    for (const p of [a, c]) p.recevoir(deBao);
+    expect(refus(c)).toEqual(['malformed']);
+    await c.app.call('meetings.addParticipant', { meetingId: reunion, name: 'Honnête' });
+    a.recevoir(c.envoyer());
+    expect(refus(a)).toEqual(['malformed']);
+    expect(a.s.db.all('SELECT 1 AS x FROM meeting_participants')).toHaveLength(2);
+  }, 90_000);
+
+  it('numéro donné par qui a partagé le projet : les fiches des autres passent encore', async () => {
+    const { a, b, c, projet, fiche: id } = await equipe({ taches: 'edit' });
+    const item = colonnes(a, 'items', 'id = ?', id);
+    const prefixe = String(item.ref).replace(/-\d+$/, '');
+    const grande = await forger(a, projet, [plein(a, 'items', { ...item, id: idDe(a), ref: `${prefixe}-${1e15}`, seq: 1e15, title: 'Grand' })]);
+    for (const p of [b, c]) p.recevoir([grande]);
+    const suite = await creer(c, projet, 'Suite de Cleo');
+    b.recevoir(c.envoyer());
+    expect(lire(b, suite.id)).toMatchObject({ title: 'Suite de Cleo', ref: `${prefixe}-${1e15 + 1}` });
+  }, 90_000);
+});
+
+describe('fiches aux très nombreuses valeurs inconnues', () => {
+  it('les gestes suivants se reçoivent toujours vite', async () => {
+    const { a, b, c, projet, fiche: id } = await equipe({ taches: 'edit' });
+    const item = colonnes(a, 'items', 'id = ?', id);
+    const fields = JSON.stringify(Object.fromEntries(Array.from({ length: 25_000 }, (_, n) => [n.toString(36).padStart(4, 'z'), 0])));
+    a.recevoir([await forger(b, projet, Array.from({ length: 10 }, (_, i) => plein(b, 'items', { ...item, id: idDe(b), ref: `A-${i + 9}`, seq: i + 9, title: 'Lourde', created_by: 'Bao', fields })))]);
+    expect(miseDeCote(a, 'items')).toHaveLength(10);
+    await modifier(c, id, { title: 'Geste honnête' });
+    const lots = c.envoyer();
+    const debut = Date.now();
+    a.recevoir(lots);
+    expect(lire(a, id).title).toBe('Geste honnête');
+    expect(Date.now() - debut).toBeLessThan(5_000);
+  }, 90_000);
+});
+
+describe('même version de méthode publiée par deux membres', () => {
+  it.each([true, false])('la fiche se lit et ce qui manque est mis de côté, reçus en deux fois ou non (%s)', async (deux) => {
+    const liste = (await postes('Ana', 'Bao', 'Cleo')) as [Poste, Poste, Poste];
+    const [a, b, c] = liste;
+    // Cleo publie d'abord, hors ligne ; Ana ensuite, et son projet s'en sert.
+    c.changes.useLaw(regles());
+    a.changes.act([{ kind: 'open', name: 'Équipe', member: fiche(a, true), device: ordinateur(a) }]);
+    a.changes.act([b, c].flatMap((p): TeamAct[] => [{ kind: 'member-add', member: fiche(p, false) }, { kind: 'device-add', device: ordinateur(p) }]));
+    suivre(liste, { kind: 'team' } as never);
+    await c.app.call('methods.importDefinition', { definition: avecChamp(c, 'chez_cleo') } as never);
+    const sienne = c.envoyer();
+    await new Promise((r) => setTimeout(r, 20));
+    await a.app.call('methods.importDefinition', { definition: avecChamp(a, 'chez_ana') } as never);
+    const projet = (await a.app.call('projects.create', { name: 'P', methodKey: 'essai.commune', methodVersion: '1.0.0' } as never)).id;
+    const f = (await a.app.call('items.create', { projectId: projet, typeKey: 'action', title: 'F', fields: { chez_ana: 'valeur' } } as never)) as { id: string };
+    const scope = a.changes.shareProject(projet) as TeamScope;
+    suivre([b, c], scope);
+    const deAna = a.envoyer();
+    if (deux) {
+      b.recevoir(deAna);
+      expect(lire(b, f.id).title).toBe('F');
+      b.recevoir(sienne);
+    } else b.recevoir([...sienne, ...deAna]);
+    expect(await b.app.call('items.get', { id: f.id })).toMatchObject({ title: 'F' });
+    expect(JSON.stringify(b.s.methods.definition('essai.commune', '1.0.0'))).toContain('chez_cleo');
+    expect(miseDeCote(b, 'items')).toEqual([{ reason: 'invalid', hidden: 0 }]);
+  }, 90_000);
+});
+
+describe('sondage et référence de planning', () => {
+  it.each([['layout', 'zzz'], ['layout', '[]'], ['questions', '[1,null]'], ['questions', '[{}]']])('sondage, %s = %s : il garde ce qu’il disait', async (colonne, valeur) => {
+    const { a, b, projet } = await equipe(partout('edit'));
+    const s = (await a.app.call('survey.create', { projectId: projet, mode: 'named', questionnaire: fromTemplate('satisfaction') } as never)) as { id: string; rev: number };
+    await a.app.call('survey.open', { id: s.id, rev: s.rev, definition: surveyDefinition(s as never) } as never);
+    echanger([a, b]);
+    a.recevoir([await forger(b, projet, [maj('survey_defs', [s.id], { [colonne]: valeur })])]);
+    expect(miseDeCote(a, 'survey_defs')).toEqual([{ reason: 'invalid', hidden: 0 }]);
+    for (const methode of ['survey.get', 'survey.results']) await expect(a.app.call(methode as never, { id: s.id } as never)).resolves.toBeTruthy();
+  }, 90_000);
+
+  it.each(['{"items":[null]}', '{"items":[],"milestones":1}'])('référence %s : elle ne se montre pas, les autres se comparent', async (snapshot) => {
+    const { a, b, projet } = await equipe({ pilotage: 'edit', taches: 'edit' });
+    await a.app.call('baselines.capture', { projectId: projet, label: 'R1' } as never);
+    echanger([a, b]);
+    const r = colonnes(a, 'project_baselines', 'project_id = ?', projet);
+    b.recevoir([await forger(a, projet, [plein(a, 'project_baselines', { ...r, id: idDe(a), number: 2, snapshot })])]);
+    expect(await b.app.call('baselines.list', { projectId: projet } as never)).toHaveLength(1);
+    await expect(b.app.call('baselines.compare', { projectId: projet, baselineId: r.id } as never)).resolves.toBeTruthy();
+  }, 90_000);
+});
+
+describe('nom de fichier', () => {
+  it('une marque de sens d’écriture dans le titre d’un document ne l’empêche pas d’arriver', async () => {
+    const { a, b, liste, projet } = await equipe({ documents: 'edit' });
+    const source = join(a.s.info.directory, '..', 'note.docx');
+    writeFileSync(source, teamsDocx(['texte']));
+    await a.app.call('documents.importFile', { projectId: projet, typeKey: 'document', sourcePath: source, title: 'Note \u200Ede mai' } as never);
+    echanger(liste);
+    expect(b.s.db.all('SELECT file_name FROM document_versions')).toHaveLength(1);
+    expect(miseDeCote(b, 'document_versions')).toEqual([]);
+  }, 90_000);
+});
+
+describe('changement de version de méthode avec une fiche abîmée', () => {
+  it.each([['fields', '{"retire":"x","responsable":{"nom":"à garder"}}'], ['origin', '{"kind":"autre"}']])('%s : refusé, rien n’est perdu', async (colonne, valeur) => {
+    const [a] = (await postes('Ana')) as [Poste];
+    for (const definition of [avecChamp(a, 'retire'), { ...avecChamp(a, 'nouveau'), version: '1.1.0' }]) await a.app.call('methods.importDefinition', { definition } as never);
+    const projet = (await a.app.call('projects.create', { name: 'P', methodKey: 'essai.commune', methodVersion: '1.0.0' } as never)).id;
+    const f = (await a.app.call('items.create', { projectId: projet, typeKey: 'action', title: 'Abîmée', fields: { retire: 'x' } } as never)) as { id: string };
+    a.s.db.run(`UPDATE items SET ${colonne} = ? WHERE id = ?`, valeur, f.id);
+    await expect(a.app.call('projects.migrate', { id: projet, rev: a.s.projects.get(projet).rev, toVersion: '1.1.0', acceptDataLoss: true } as never)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    expect(colonnes(a, 'items', 'id = ?', f.id)[colonne]).toBe(valeur);
+    await expect(a.app.call('phases.overview', { projectId: projet } as never)).resolves.toBeTruthy();
   }, 90_000);
 });
