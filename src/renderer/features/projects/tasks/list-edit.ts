@@ -2,6 +2,7 @@
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
 import { addDays, isIsoDate } from '../../../../core/domain/dates';
+import { isShown } from '../../../../core/domain/field-rules';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { CHANGED_SINCE, type TaskPatch } from './task-gestures';
 
@@ -15,10 +16,12 @@ export function editableField(def: MethodDefinition, item: Pick<Item, 'typeKey'>
   return field && editsInPlace(field) ? field : null;
 }
 
-export function cellEditable(def: MethodDefinition, item: Pick<Item, 'typeKey'>, column: string): boolean {
+/** Une information que la situation de l'élément ne demande pas (D-595) ne se remplit pas depuis sa case. */
+export function cellEditable(def: MethodDefinition, item: Pick<Item, 'typeKey' | 'title' | 'state' | 'fields'>, column: string): boolean {
   if (column === 'state') return !!findWorkflow(def, item.typeKey);
   if (column === 'phase') return def.phases.length > 0;
-  return editableField(def, item, column) !== null;
+  const field = editableField(def, item, column);
+  return field !== null && isShown(field, findType(def, item.typeKey)!.fields, item.fields, { title: item.title, state: item.state });
 }
 
 /** Même information pour plusieurs types : la première définition trouvée sert à la saisie. */
