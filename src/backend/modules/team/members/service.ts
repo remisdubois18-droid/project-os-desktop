@@ -158,6 +158,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     admin,
     relink,
     closable: membership.isAlone(),
+    alone: admin && relink === null && activeAdmins(state).length === 1 && devices.filter((d) => d.memberId === memberId).length === 1 && devices.some((d) => d.memberId !== memberId),
     members: members
       .map((m) => ({
         id: m.id,

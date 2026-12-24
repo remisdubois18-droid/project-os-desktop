@@ -5,6 +5,7 @@ import { call } from '../../api/client';
 import { OtherActions } from '../../components/OtherActions';
 import { Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
+import { AlonePart } from './AlonePart';
 import { ConflictsPart } from './ConflictsPart';
 import { ExchangeLine } from './ExchangeLine';
 import { MembersPart } from './MembersPart';
@@ -125,6 +126,7 @@ function ActiveTeam({ team }: { team: TeamActiveView }) {
       {linked ? (
         <>
           <ExchangeLine exchange={exchange} />
+          <AlonePart team={team} place={place} />
           <ConflictsPart team={team} />
           <RequestsPart team={team} />
         </>

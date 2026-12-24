@@ -9,6 +9,7 @@ import type { PresentPerson } from './presence-store';
 
 export const TEAM_SECTION_KEY = 'team';
 export const TEAM_SECTION_LABEL = 'Équipe';
+export const ADMIN_CAN = 'Un administrateur peut inviter, retirer une personne et changer les profils.';
 /** À dire à chaque retrait : les droits n'effacent pas ce qui est déjà arrivé. */
 export const KEEPS_RECEIVED = 'Ce qui a déjà été reçu reste sur ses ordinateurs.';
 
