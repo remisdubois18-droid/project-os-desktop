@@ -73,7 +73,7 @@ describe('un lot ne touche que son projet', () => {
 describe('un lot fautif n’arrête pas la réception', () => {
   it('nombres hors de portée et JSON sans fond : refusés', async () => {
     const { postes: [a, b], fiche } = await partage('Ana', 'Bao');
-    const mauvaises: Record<string, string | number | null>[] = [{ ref: 'A-5', seq: 2 ** 53 }, { ref: 'A-5', seq: 2 ** 60 }, { ref: 'A-900000000', seq: 900_000_000 }, { ref: 'A-5', seq: 5.5 }, { fields: '['.repeat(50_000) + ']'.repeat(50_000) }];
+    const mauvaises: Record<string, string | number | null>[] = [{ ref: 'A-5', seq: 2 ** 53 }, { ref: 'A-5', seq: 2 ** 60 }, { ref: 'A-2000000000000000', seq: 2e15 }, { ref: 'A-5', seq: 5.5 }, { fields: '['.repeat(50_000) + ']'.repeat(50_000) }];
     for (const change of mauvaises) a!.recevoir([await fabriquer(b!, fiche, [{ table: 'items', key: [fiche], kind: 'update', cells: Object.entries(change).map(([column, value]) => ({ column, value })) }])]);
     expect(refus(a!)).toEqual(mauvaises.map(() => 'malformed'));
     expect(a!.s.db.all('SELECT * FROM items').length).toBe(1);

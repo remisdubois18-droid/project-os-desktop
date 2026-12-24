@@ -6,6 +6,7 @@
  * restent à ratifier ; les modifier ici suffit, aucun autre fichier n'écrit un chiffre.
  */
 
+import { DIRECTION_CONTROLS } from './archive-paths';
 import { isProgramFile, normalizedExtension } from '../documents/program-files';
 
 /** Longueur maximale du texte d'un commentaire (environ une page). */
@@ -130,12 +131,9 @@ export const CARD_FILE_TYPE_REFUSAL =
 /**
  * ATQ-03 (audit du 21/12/2026) : caractères invisibles qui changent l'ordre d'affichage des lettres (forçages et isolements de
  * direction). « Compte-rendu‮fdp.chm » s'affiche « Compte-rendumhc.pdf » : un fichier d'aide compilée se fait passer pour un PDF,
- * dans l'application comme dans l'explorateur de fichiers. Aucun nom de fichier ordinaire n'en a besoin. Même ensemble que les
- * références de fichier (`UNSAFE_FILE_NAME` de `contracts/capture.ts`) : forçages, isolements et marques de sens d'écriture.
+ * dans l'application comme dans l'explorateur de fichiers. Aucun nom de fichier ordinaire n'en a besoin.
+ * Vrai si le nom porte un de ces caractères (une nouvelle pièce est alors refusée).
  */
-const DIRECTION_CONTROLS = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/u;
-
-/** Vrai si le nom porte un caractère qui inverse ou isole l'ordre d'affichage (une nouvelle pièce est alors refusée). */
 export const hasDirectionControl = (name: string): boolean => DIRECTION_CONTROLS.test(name);
 
 /** Phrase du refus d'une pièce dont le nom porte un tel caractère (rien n'est déposé). */

@@ -66,8 +66,8 @@ describe('table d’une vue', () => {
     expect(viewRows(def, view, items, { ...DEFAULT_VIEW_TABLE_OPTIONS, hideClosed: true }, cells).map((i) => i.ref)).toEqual(['RQ-3', 'RQ-10']);
     expect(viewRows(def, view, items, { ...DEFAULT_VIEW_TABLE_OPTIONS, query: 'gam' }, cells).map((i) => i.ref)).toEqual(['RQ-3']);
     expect(viewRows(def, view, items, { ...DEFAULT_VIEW_TABLE_OPTIONS, sort: { key: 'title', dir: 1 } }, cells).map((i) => i.title)).toEqual(['alpha', 'Beta', 'Gamma']);
-    expect(viewRows(def, view, items, { ...DEFAULT_VIEW_TABLE_OPTIONS, sort: { key: RISK_LEVEL_COLUMN, dir: -1 } }, cells).map((i) => i.ref)).toEqual(['RQ-2', 'RQ-10', 'RQ-3']);
-    // Comportement de l'écran conservé : en tri décroissant, une valeur calculée absente vient en tête.
+    expect(viewRows(def, view, items, { ...DEFAULT_VIEW_TABLE_OPTIONS, sort: { key: RISK_LEVEL_COLUMN, dir: -1 } }, cells).map((i) => i.ref)).toEqual(['RQ-10', 'RQ-3', 'RQ-2']);
+    // D-611 : une valeur calculée absente vient en dernier dans les deux sens (elle venait en tête en tri décroissant).
   });
 
   it('textes des cellules : statut par son libellé, colonne calculée par son texte, vide si absente', () => {

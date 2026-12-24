@@ -227,8 +227,10 @@ export function jsonColumnsToScan(db: Db): string[] {
  * réunion matérialisées à la demande, partages et copies partielles restent exclus.
  * Audio purgé explicitement et captures inachevées ne sont pas des fichiers conservés.
  * Les copies de travail régénérables ne remplacent jamais une version manquante.
+ * Une ligne dont le chemin n'est pas celui d'un fichier rangé ici n'en désigne aucun : elle est passée, sans fermer l'Espace de travail ni
+ * empêcher sa sauvegarde. `onInvalid` : appelé avec sa table, pour la signaler ou refuser une base venue d'ailleurs.
  */
-export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): RequiredFile[] {
+export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments, onInvalid: (table: string) => void = () => {}): RequiredFile[] {
   const declarations = [
     { table: 'document_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
     { table: 'document_template_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
@@ -247,10 +249,11 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
     const hash = columns.has(d.hash) ? quoteIdent(d.hash) : 'NULL';
     const size = d.size && columns.has(d.size) ? quoteIdent(d.size) : 'NULL';
     const retained = d.retained && columns.has(d.retained) ? ` AND ${quoteIdent(d.retained)} IS NULL` : '';
-    for (const row of db.all<{ id: string; path: string; sha256: string | null; size: number | null }>(`SELECT ${isCiting(d.table) ? 'id' : "''"} AS id, ${path} AS path, ${hash} AS sha256, ${size} AS size FROM ${quoteIdent(d.table)} WHERE ${path} IS NOT NULL${retained}`)) {
+    for (const row of db.all<{ id: string; path: string; sha256: string | null; size: number | null }>(`SELECT ${isCiting(d.table) && columns.has('id') ? 'id' : "''"} AS id, ${path} AS path, ${hash} AS sha256, ${size} AS size FROM ${quoteIdent(d.table)} WHERE ${path} IS NOT NULL${retained}`)) {
       const rel = `${d.prefix ?? ''}${row.path}`;
       if (!rel.startsWith('files/') || rel.includes('\\') || rel.split('/').some((p) => !p || p === '.' || p === '..') || rel.includes('\0')) {
-        throw invalid('Le chemin d’un fichier conservé est invalide.', { integrity: 'file_path', table: d.table });
+        onInvalid(d.table);
+        continue;
       }
       if (isCiting(d.table) && isUnproven({ sha256: row.sha256, by: { source: d.table, owner: row.id } })) continue;
       const bytes = row.size === null ? null : Number(row.size);
@@ -261,11 +264,15 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
   return out;
 }
 
+/** L'empreinte seule décide : une ligne venue d'un collègue peut annoncer une taille fausse pour un contenu juste. La taille ne sert qu'à défaut. */
+const isOther = (file: RequiredFile, found: { size: number; sha256: string }): boolean =>
+  file.sha256 !== null ? file.sha256 !== found.sha256 : file.size !== null && file.size !== found.size;
+
 export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
   for (const file of required) {
     const found = actual.get(file.path);
     if (!found) throw fileProblemError({ ...file, problem: 'missing' });
-    if ((file.size !== null && file.size !== found.size) || (file.sha256 !== null && file.sha256 !== found.sha256)) throw fileProblemError({ ...file, problem: 'altered' });
+    if (isOther(file, found)) throw fileProblemError({ ...file, problem: 'altered' });
   }
 }
 
@@ -367,7 +374,7 @@ function readingState<T>(read: () => T): T | { kind: FileProblemKind } {
 
 function problemOf(file: RequiredFile, state: DiskState): FileProblemKind | null {
   if (state.kind !== 'file') return state.kind;
-  return (file.size !== null && file.size !== state.size) || (file.sha256 !== null && file.sha256 !== state.sha256) ? 'altered' : null;
+  return isOther(file, state) ? 'altered' : null;
 }
 
 /** Contrôle d'un seul fichier conservé (après son remplacement) : `null` s'il est conforme. */

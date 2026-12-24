@@ -37,7 +37,7 @@ const item = (id: string, fields: Record<string, unknown> = {}, over: Partial<It
 
 describe('à l’écran', () => {
   const cards = [item('1', { niveau: 'fort' }), item('2', { niveau: 'faible' }), item('3', { niveau: 'fort' })];
-  const env: FilterEnv = { labelIdsOf: () => [], personOf: () => null, dueOf: () => null, late: new Set(), today: '2026-12-24', onlyIf: (c) => viewShows(def, { showWhen: FORT }, c as Item) };
+  const env: FilterEnv = { labelIdsOf: () => [], personOf: () => null, dueOf: () => null, late: new Set(), today: '2026-12-24', onlyIf: (c) => viewShows(def, { showWhen: FORT }, c as Item, '2026-12-24') };
 
   it('la condition cache même sans filtre ; le compte du filtre ne la mélange pas', () => {
     expect(applyFilter(cards, EMPTY_FILTER, env).map((c) => c.id)).toEqual(['1', '3']);

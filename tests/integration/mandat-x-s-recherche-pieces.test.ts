@@ -253,13 +253,12 @@ describe('S32-a — reprise : circuit le plus récent, projet à la corbeille, m
     expect(found).toEqual([kept]);
     expect(listed).toContain(kept);
     for (const id of found) expect(listed, 'tout document trouvé est listé par l’onglet Documents').toContain(id);
-    // Type absent de la méthode (espace incohérent) : le module Documents refuse l'élément (`documents.get`) et l'onglet du projet
-    // (`documents.list`, par `items.list`) ; la recherche
-    // ne le rend pas non plus, même avec sa fiche, et ne tombe pas en panne.
+    // Type absent de la méthode (espace incohérent) : le module Documents refuse l'élément (`documents.get`) et l'onglet du
+    // projet se lit sans lui (`items.listReadable`, D-532) ; la recherche ne le rend pas non plus, même avec sa fiche, et ne tombe pas en panne.
     const other = await app.call('projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
     const lost = forge(other.id, 'type_disparu', 'X-903', 903, 'Type disparu', 'Clause de réversibilité orpheline', true);
     await expect(app.call('documents.get', { documentId: lost })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(app.call('documents.list', { projectId: other.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    expect(await app.call('documents.list', { projectId: other.id })).toEqual([]);
     expect(docs(await run(app, 'réversibilité')).map((h) => h.itemId)).toEqual([kept]);
   });
 });
