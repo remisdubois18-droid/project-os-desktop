@@ -44,7 +44,7 @@ test('tableau libre : la carte se retrouve dans « Ma journée », se termine de
 
   // La case est celle du tableau ; « Annuler » la rend.
   const done = async () => (await appelPont<{ done: { itemId: string }[] }>(page, 'board.getDone', { projectId })).done.map((d) => d.itemId);
-  await line.getByRole('checkbox', { name: `Terminer ${late.ref}` }).click();
+  await line.getByRole('checkbox', { name: new RegExp(`^Terminer .*${late.ref}$`) }).click();
   await expect(line).toHaveCount(0);
   expect(await done()).toEqual([late.id]);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();

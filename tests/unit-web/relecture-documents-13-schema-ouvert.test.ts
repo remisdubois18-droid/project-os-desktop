@@ -23,6 +23,13 @@ async function page(fileName: string, more: Partial<DocumentDetail> = {}, initia
   const ctx = { project: { id: 'p1', status: 'active' }, method: { name: 'M', definition: { objectTypes: [], workflows: [], phases: [] } }, openItem: () => undefined, showTab: () => undefined };
   return renderToStaticMarkup(createElement(ToastProvider, null, createElement(DocumentView, { documentId: 'd1', ctx: ctx as never, ...(initialVersionId ? { initialVersionId } : {}) })));
 }
+/** Menu « … » d'une version, ouvert. */
+async function gestures(fileName: string): Promise<string> {
+  const { VersionGestures } = await import('../../src/renderer/features/documents/VersionGestures');
+  const target = { documentId: 'd1', versionId: 'v2', version: 2, fileName, title: 'Carte', runner: { run: vi.fn(), busy: false, error: null, setError: vi.fn() } };
+  const nothing = () => undefined;
+  return renderToStaticMarkup(createElement(VersionGestures, { target: target as never, v: version(2, fileName) as never, shown: false, native: false, defaultOpen: true, onView: nothing, onConsult: nothing, onReadNative: nothing, onShowGaps: nothing })).replace(/<[^>]*>/g, ' ');
+}
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*class="([^"]*)"[^>]*>(.*?)<\/button>/g)].map((m) => ({ primary: m[1]!.includes('btn-primary'), text: m[2]!.replace(/<[^>]*>/g, '') }));
 /** Boutons principaux de l'en-tête du document. */
 const primary = (html: string) => buttons(html.slice(0, html.indexOf('</header>'))).filter((b) => b.primary).map((b) => b.text);
@@ -37,7 +44,9 @@ describe('schéma ouvert dans « Documents »', () => {
     expect(html).toContain('dans la rubrique « Schémas »');
     // Les gestes qui marchent restent.
     expect(texts).toEqual(expect.arrayContaining(['Afficher dans le dossier', 'Fiche et statut', 'Garder la version 2']));
-    expect(texts.filter((t) => t.startsWith('Exporter une copie'))).toHaveLength(2);
+    const menu = await gestures('carte.posschema');
+    expect(menu).toContain('Exporter une copie');
+    expect(menu).not.toMatch(/Consulter|Aperçu|PDF|Voir la version/);
   });
 
   it('schéma trouvé par la recherche générale : la visionneuse, qui échouerait, ne s’ouvre pas', async () => {
@@ -48,7 +57,8 @@ describe('schéma ouvert dans « Documents »', () => {
   it('un autre document garde ses gestes', async () => {
     const html = await page('note.docx');
     expect(primary(html)).toEqual(['Ouvrir pour modifier']);
-    expect(buttons(html).map((b) => b.text)).toEqual(expect.arrayContaining(['Voir dans l’application', 'Voir', 'Consulter', 'Aperçu du texte', 'Exporter en PDF…']));
+    expect(buttons(html).map((b) => b.text)).toEqual(expect.arrayContaining(['Voir']));
+    expect(await gestures('note.docx')).toMatch(/Consulter la version 2.*Aperçu du texte.*Exporter en PDF…/);
     expect(html).not.toContain('Ouvrir dans Schémas');
   });
 });

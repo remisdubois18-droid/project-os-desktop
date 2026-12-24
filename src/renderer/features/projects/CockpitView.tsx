@@ -619,7 +619,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     retards: () => (
-      <DashboardCard title="En retard" count={late.length} tone={late.length ? 'warning' : undefined} testId="retards">
+      <DashboardCard title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'warning' : undefined} testId="retards">
         <div className="frise-board">
           <FriseAxis w={span} today={today} />
           <FriseList rows={lateRows} total={late.length} w={span} today={today} ctx={ctx} empty={lateElsewhere > 0 ? 'Aucun autre élément en retard.' : 'Aucun élément en retard.'} />

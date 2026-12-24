@@ -68,7 +68,7 @@ describe('G-documents-17 : « Types de fichiers lus » sans texte de fabrication
 
 it('G-documents-9 : fenêtre étroite, la liste passe au-dessus et les gestes d’une version restent visibles', () => {
   const css = source('documents-frise.css');
-  const wide = css.indexOf('.documents-layout { grid-template-columns: 280px minmax(0, 1fr)');
+  const wide = css.indexOf('.documents-layout { grid-template-columns: 260px minmax(0, 1fr)');
   const narrow = css.search(/@media \(max-width: 1180px\) \{\s*\.documents-layout \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   // Même couche que la règle large, et après elle : sinon la règle large gagne (défaut d'origine).
   expect(wide).toBeGreaterThan(-1);

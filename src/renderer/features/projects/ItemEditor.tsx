@@ -27,6 +27,7 @@ import { FieldInput } from '../../components/FieldInput';
 import { typingRecord } from '../../components/typing-record';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { dirtyGuards, fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
+import { leaveAnswered } from '../../components/window-typing';
 import { nextRank } from '../../components/typing-ledger';
 import { ReadFailed } from '../../components/query-state';
 import { CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, KEEP_MINE, TAKE_THEIRS, conflictLine, type ItemKey } from './item-merge';
@@ -432,7 +433,9 @@ export function ItemEditor({
     // Échap depuis un champ : on le quitte comme à la souris (une date à moitié tapée n'est lue qu'à ce moment).
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest(ITEM_FIELDS)) active.blur();
-    const leave = () => (sectionDrafts().length > 0 ? setConfirmExit(true) : onClose());
+    // La fenêtre vient de poser la question et la personne a accepté de quitter : elle n'est pas posée deux fois.
+    const accepted = leaveAnswered();
+    const leave = () => (!accepted && sectionDrafts().length > 0 ? setConfirmExit(true) : onClose());
     const now = engine.snapshot();
     if (!now.dirty && !now.failure) {
       leave();
