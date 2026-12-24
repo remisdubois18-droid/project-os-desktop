@@ -136,7 +136,7 @@ function chunks<T>(values: readonly T[]): T[][] {
 }
 
 /** Efface le contenu des événements qui concernent les identifiants donnés (jeton). Rend le nombre d'événements touchés. */
-function eraseEvents(db: Db, purgeId: string, projectId: string, entityIds: readonly string[], citedIds: readonly string[]): number {
+export function eraseEvents(db: Db, purgeId: string, projectId: string, entityIds: readonly string[], citedIds: readonly string[]): number {
   const token = JSON.stringify({ purged: purgeId } satisfies PurgedEventData);
   let n = 0;
   for (const part of chunks(entityIds)) {

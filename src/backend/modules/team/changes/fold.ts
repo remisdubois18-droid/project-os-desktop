@@ -12,6 +12,8 @@ export interface Write extends OpRef {
   seen: TeamSeen;
   kind: TeamRow['kind'];
   cells: readonly TeamCell[];
+  /** Nettoyage fait par une suppression définitive : il ne dit pas qu'on tient à la ligne. */
+  cleaning: boolean;
 }
 
 /** `cell` : « colonne », « colonne/clé », ou « » pour une ligne retirée d'un côté et modifiée de l'autre. */
@@ -91,7 +93,7 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   }
 
   if (table.trash !== null && values[table.trash] !== null && values[table.trash] !== undefined) {
-    const kept = viewPresence(presenceFrom(writes.flatMap((w) => trashPresenceOf(table, table.trash!, w))));
+    const kept = viewPresence(presenceFrom(writes.flatMap((w) => trashPresenceOf(table, table.trash!, w, writes))));
     if (kept?.presence === 'present') {
       for (const c of table.together.get(table.trash) ?? [table.trash]) values[c] = null;
       if (kept.removalSetAside) conflicts.push({ cell: '', shown: ref(writes.reduce((a, b) => (a.stamp > b.stamp ? a : b))), others: [ref(kept.removalSetAside)] });
@@ -100,7 +102,7 @@ export function foldRow(table: ExchangedTable, writes: readonly Write[], textOf:
   return { presence: 'present', values, conflicts, born: births.reduce((a, b) => (a < b ? a : b)), since };
 }
 
-const isLoud = (table: ExchangedTable, w: Write): boolean => w.cells.some((c) => c.column !== table.trash && !table.quiet.has(c.column));
+const isLoud = (table: ExchangedTable, w: Write): boolean => !w.cleaning && w.cells.some((c) => c.column !== table.trash && !table.quiet.has(c.column));
 
 /** Une saisie qui ne change que des dates ou un rang ne retient pas une ligne retirée en même temps. */
 function presenceOf(table: ExchangedTable, w: Write): CellWrite<Presence>[] {
@@ -110,10 +112,19 @@ function presenceOf(table: ExchangedTable, w: Write): CellWrite<Presence>[] {
   return w.kind === 'insert' || isLoud(table, w) ? at('present') : [];
 }
 
-/** Même règle pour la corbeille : une fiche modifiée pendant qu'un autre la supprimait reste. */
-function trashPresenceOf(table: ExchangedTable, trash: string, w: Write): CellWrite<Presence>[] {
-  const cell = w.cells.find((c) => c.column === trash);
+/**
+ * Même règle pour la corbeille : une fiche modifiée pendant qu'un autre la supprimait reste. Modifiée par qui la savait en corbeille, elle y reste : il
+ * faut la restaurer.
+ */
+function trashPresenceOf(table: ExchangedTable, trash: string, w: Write, all: readonly Write[]): CellWrite<Presence>[] {
+  const bins = (x: Write): boolean | null => {
+    const cell = x.cells.find((c) => c.column === trash);
+    return cell ? !('value' in cell && cell.value === null) : null;
+  };
   const at = (value: Presence): CellWrite<Presence>[] => [{ ...ref(w), stamp: w.stamp, seen: w.seen, value }];
-  if (cell && !('value' in cell && cell.value === null)) return at('gone');
-  return cell || isLoud(table, w) ? at('present') : [];
+  const own = bins(w);
+  if (own !== null) return at(own ? 'gone' : 'present');
+  if (!isLoud(table, w)) return [];
+  const known = all.filter((x) => bins(x) !== null && sawOp(w, x)).reduce<Write | null>((a, b) => (a && a.stamp > b.stamp ? a : b), null);
+  return known && bins(known) ? [] : at('present');
 }

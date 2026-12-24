@@ -463,7 +463,7 @@ const INTEGRATED: Record<string, string> = {
   // Chantier `accord-envoi` : empreinte du contenu d'un envoi, sans l'heure de son aperçu ; colonnes ajoutées, aucune lecture.
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
   // Équipe : registre des changements échangés (D-532).
-  'team.0201_changes': 'X',
+  'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
 };
 
 /**

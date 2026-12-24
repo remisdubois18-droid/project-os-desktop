@@ -7,8 +7,8 @@ import { TEAM_LIMITS, type TeamCell, type TeamOp, type TeamRow } from '../../../
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { isPurgedEventData } from '../../../../core/trash';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
-import { resolveProjectPath } from '../../projectfile/scopes';
 import type { Catalog, ExchangedTable, Reference, Row, Value } from './catalog';
+import { homeOf, projectsOf } from './ownership';
 import { keyOf, keyText, keyValues, type Register } from './register';
 
 const TOUCHED = 'temp.team_touched';
@@ -79,7 +79,7 @@ export class Capture {
       const key = keyText(keyValues(t.key));
       const old = t.old === null ? null : (JSON.parse(t.old) as Row);
       const now = this.read(table, key);
-      const known = this.register.scopeOf(table.name, key);
+      const known = homeOf(this.db, this.register, table, key, now ?? old);
       const scope = known ?? (now ? this.scopeOf(table, now, projects, teamOpen) : null);
       if (scope === null || erased.has(scope)) continue;
       const before = old && table.travels(old) ? old : null;
@@ -110,9 +110,15 @@ export class Capture {
     return this.finish(out);
   }
 
-  /** Toutes les lignes d'une portée, comme si elles venaient d'être créées : premier partage. */
-  whole(scope: string, project: string | null): Captured[] {
+  /** Lignes d'une portée que l'équipe ne connaît pas, comme si elles venaient d'être créées. `shown` : ce qu'elle connaît ; seul l'écart part. */
+  whole(scope: string, project: string | null, shown: readonly { table: ExchangedTable; key: string; row: Row }[] = []): Captured[] {
     const out = new Collected(this.catalog);
+    for (const { table, key, row } of shown) {
+      const now = this.read(table, key);
+      if (!now && table.name !== 'events') out.add(scope, { table: table.name, key: keyValues(key), kind: 'delete', cells: [] });
+      const cells = now ? changedCells(table, this.translate(table, row), this.translate(table, now)) : [];
+      if (cells.length > 0) out.add(scope, { table: table.name, key: keyValues(key), kind: 'update', cells });
+    }
     const only = new Map(project === null ? [] : [[project, scope]]);
     for (const table of this.catalog.tables) {
       if ((table.scope === 'team') !== (project === null)) continue;
@@ -120,7 +126,7 @@ export class Capture {
       const rows = direct ? this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE ${q(direct)} = ? ORDER BY rowid`, project) : this.db.all<Row>(`SELECT * FROM ${q(table.name)}`);
       for (const row of rows) {
         if (!table.travels(row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
-        if (this.scopeOf(table, row, only, project === null) === scope && this.register.scopeOf(table.name, keyOf(table, row)) === null) out.add(scope, this.insert(table, row));
+        if (this.scopeOf(table, row, only, project === null) === scope && !this.register.knows(scope, table.name, keyOf(table, row))) out.add(scope, this.insert(table, row));
       }
     }
     return this.finish(out);
@@ -133,7 +139,7 @@ export class Capture {
   /** Portée d'une ligne : l'équipe, ou le projet partagé auquel mènent tous ses chemins. */
   private scopeOf(table: ExchangedTable, row: Row, projects: ReadonlyMap<string, string>, teamOpen: boolean): string | null {
     if (table.scope === 'team') return teamOpen ? 'team' : null;
-    const found = new Set(table.paths.map((p) => projects.get(resolveProjectPath(this.db, row, p)) ?? null));
+    const found = new Set(projectsOf(this.db, table, row).map((p) => (p === null ? null : (projects.get(p) ?? null))));
     return found.size === 1 ? [...found][0]! : null;
   }
 
@@ -168,7 +174,7 @@ export class Capture {
         const target = this.table(r.table);
         if (target.scope !== 'team' || r.from.some((c) => values[c] === null || values[c] === undefined)) continue;
         const wanted = this.parent(target, r, values);
-        if (!wanted || (!target.travels(wanted) && !r.required) || out.has('team', target.name, keyOf(target, wanted)) || this.register.scopeOf(target.name, keyOf(target, wanted)) !== null) continue;
+        if (!wanted || (!target.travels(wanted) && !r.required) || out.has('team', target.name, keyOf(target, wanted)) || this.register.knows('team', target.name, keyOf(target, wanted))) continue;
         const adopted = this.insert(target, wanted);
         out.add('team', adopted);
         pending.push({ table: target, row: adopted });

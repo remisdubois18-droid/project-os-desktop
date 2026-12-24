@@ -5,10 +5,10 @@
 import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
-import type { OpRef } from '../../../../core/team/merge';
+import { sawOp, type OpRef } from '../../../../core/team/merge';
 import type { Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
-import type { ExchangedTable, Row, Value } from './catalog';
+import type { ExchangedTable, Row } from './catalog';
 import type { Write } from './fold';
 
 export const keyText = (key: readonly (string | number)[]): string => JSON.stringify(key);
@@ -239,6 +239,9 @@ export class Register {
       seq,
     );
   }
+  setSeens(scope: string, { deviceId, seq }: OpRef, seen: TeamSeen, teamSeen: TeamSeen, news: WaitingOp['news'] | null): void {
+    this.db.run('UPDATE team_ops SET seen_id = ?, team_seen_id = ?, news = ? WHERE scope = ? AND device_id = ? AND seq = ?', this.seenId(seen), this.seenId(teamSeen), news && JSON.stringify(news), scope, deviceId, seq);
+  }
   setVerdict(scope: string, { deviceId, seq }: OpRef, state: 'accepted' | 'refused', reason: string | null): void {
     this.db.run('UPDATE team_ops SET state = ?, reason = ? WHERE scope = ? AND device_id = ? AND seq = ?', state, reason, scope, deviceId, seq);
   }
@@ -252,8 +255,8 @@ export class Register {
 
   writes(scope: string, table: string, key: string): Write[] {
     return this.db
-      .all<{ device_id: string; seq: number; stamp: string; kind: TeamRow['kind']; cells: string; s: number; seen: string }>(
-        `SELECT r.device_id, r.seq, o.stamp, r.kind, r.cells, s.id AS s, s.seen FROM team_rows r
+      .all<{ device_id: string; seq: number; stamp: string; method: string; kind: TeamRow['kind']; cells: string; s: number; seen: string }>(
+        `SELECT r.device_id, r.seq, o.stamp, o.method, r.kind, r.cells, s.id AS s, s.seen FROM team_rows r
          JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
          JOIN team_seens s ON s.id = o.seen_id
          WHERE r.tbl = ? AND r.key = ? AND r.scope = ? AND o.state = 'accepted' ORDER BY o.stamp`,
@@ -261,18 +264,21 @@ export class Register {
         key,
         scope,
       )
-      .map((r) => ({ deviceId: r.device_id, seq: r.seq, stamp: r.stamp, seen: this.seen(r.s, r.seen), kind: r.kind, cells: JSON.parse(r.cells) as TeamCell[] }));
+      .map((r) => ({ deviceId: r.device_id, seq: r.seq, stamp: r.stamp, seen: this.seen(r.s, r.seen), kind: r.kind, cells: JSON.parse(r.cells) as TeamCell[], cleaning: r.method.startsWith('trash.') }));
   }
-  /** Portée ouverte où cette ligne est connue. */
-  scopeOf(table: string, key: string): string | null {
-    return (
-      this.db.get<{ scope: string }>(
-        `SELECT r.scope FROM team_rows r JOIN team_scopes s ON s.scope = r.scope JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
-         WHERE r.tbl = ? AND r.key = ? AND s.closed_at IS NULL AND o.state = 'accepted' LIMIT 1`,
+  /** Portées ouvertes où cette ligne est connue : une seule, sauf identifiant copié. */
+  scopesOf(table: string, key: string): { key: string; project: string | null }[] {
+    return this.db
+      .all<{ scope: string; of_project: string | null }>(
+        `SELECT DISTINCT r.scope, s.of_project FROM team_rows r JOIN team_scopes s ON s.scope = r.scope JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
+         WHERE r.tbl = ? AND r.key = ? AND s.closed_at IS NULL AND o.state = 'accepted' ORDER BY r.scope`,
         table,
         key,
-      )?.scope ?? null
-    );
+      )
+      .map((r) => ({ key: r.scope, project: r.of_project }));
+  }
+  knows(scope: string, table: string, key: string): boolean {
+    return this.scopesOf(table, key).some((s) => s.key === scope);
   }
 
   /* ---------------------------------------------------------------- Textes longs */
@@ -293,12 +299,9 @@ export class Register {
 
   /* ---------------------------------------------------------------- Faits de naissance */
 
-  /**
-   * Valeurs de naissance d'une ligne : sa première création reçue. `except` : lots à ne pas compter (celui qu'on juge). Gardées, pour les seuls
-   * identifiants, après le retrait des écritures.
-   */
-  birth(scope: string, table: string, key: string, except: readonly OpRef[] = []): Row | null {
-    const rows = this.db
+  /** Identifiants de naissance d'une ligne : sa première création parmi les lots que voyait l'auteur de `at`, refusés compris. */
+  birth(scope: string, table: string, key: string, at: OpRef & { seen: TeamSeen }): Row | null {
+    const first = this.db
       .all<{ device_id: string; seq: number; cells: string }>(
         `SELECT r.device_id, r.seq, r.cells FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq
          WHERE r.tbl = ? AND r.key = ? AND r.scope = ? AND r.kind = 'insert' AND o.state <> 'waiting' ORDER BY o.stamp`,
@@ -306,20 +309,17 @@ export class Register {
         key,
         scope,
       )
-      .filter((r) => !except.some((e) => e.deviceId === r.device_id && e.seq === r.seq));
-    if (rows[0]) return birthFacts(JSON.parse(rows[0].cells) as TeamCell[]);
-    const kept = this.db.get<{ facts: string }>('SELECT facts FROM team_births WHERE scope = ? AND tbl = ? AND key = ?', scope, table, key);
-    return kept ? (JSON.parse(kept.facts) as Row) : null;
+      .find((r) => sawOp(at, { deviceId: r.device_id, seq: r.seq }));
+    return first ? birthFacts(JSON.parse(first.cells) as TeamCell[]) : null;
   }
 }
 
 const FACT_NAME = /^(id|type_key|kind|entity_kind)$|_id$/;
+const isFact = (c: TeamCell): c is Extract<TeamCell, { value: unknown }> =>
+  'value' in c && c.key === undefined && FACT_NAME.test(c.column) && (c.value === null || typeof c.value === 'number' || !c.column.endsWith('_id') || UUID_PATTERN.test(c.value));
+
 /** Identifiants et sortes d'une ligne, sans aucun texte saisi. */
-export function birthFacts(cells: readonly TeamCell[]): Row {
-  const out: Record<string, Value> = {};
-  for (const c of cells) {
-    if (!('value' in c) || c.key !== undefined || !FACT_NAME.test(c.column)) continue;
-    if (c.value === null || typeof c.value === 'number' || !c.column.endsWith('_id') || UUID_PATTERN.test(c.value)) out[c.column] = c.value;
-  }
-  return out;
-}
+export const birthFacts = (cells: readonly TeamCell[]): Row => Object.fromEntries(cells.filter(isFact).map((c) => [c.column, c.value]));
+
+/** Les mêmes cases, vidées de ce qui a été saisi : le contrôle des droits y lit encore qui a changé quoi, et sur quel objet. */
+export const blankCells = (cells: readonly TeamCell[]): TeamCell[] => cells.map((c) => (isFact(c) ? c : { column: c.column, ...(c.key === undefined ? {} : { key: c.key }), value: null }));
