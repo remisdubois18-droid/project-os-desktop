@@ -75,7 +75,7 @@ describe('passage 7 : une seule lecture de colonne, la règle d’affichage en �
 });
 
 describe('fenêtre « Colonnes… » : les rangements affichés', () => {
-  const layout = { follows: true, statusColumns: [{ columnId: 'k1', stateKey: 'a_faire' }, { columnId: 'k2', stateKey: 'en_cours' }], visibleIds: new Set(['k1', 'k2', 'k3']), knownIds: new Set(['k1', 'k2', 'k3']) };
+  const layout = { follows: true, statusColumns: [{ columnId: 'k1', stateKey: 'a_faire' }, { columnId: 'k2', stateKey: 'en_cours' }], archivedStatusColumns: [], initialState: 'a_faire', visibleIds: new Set(['k1', 'k2', 'k3']), knownIds: new Set(['k1', 'k2', 'k3']) };
   it('« Oui » : rangements effectifs ; « Non » : les rangements lus', () => {
     const items = [item('t1', 'en_cours'), item('t3', 'en_cours')];
     expect(shownPlacements(items, [{ itemId: 't3', columnId: 'k3' }], layout)).toEqual([{ itemId: 't1', columnId: 'k2' }, { itemId: 't3', columnId: 'k3' }]);

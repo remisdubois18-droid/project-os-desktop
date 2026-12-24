@@ -26,6 +26,7 @@ import { decideCreation, decideTransition, rejectComputedFields } from '../../..
 import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
 import { checkProgress, progressOf } from '../../../core/domain/actual-progress';
 import { toIsoDate } from '../../../core/domain/dates';
+import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
@@ -39,6 +40,7 @@ const UNDO_NOT_HERE = 'Ce changement de statut a eu d’autres effets : changez 
 const UNDO_TOO_LATE = 'Un changement de statut s’annule dans les dix minutes, par la personne qui l’a fait. Changez le statut dans la fiche.';
 
 interface StateEvent {
+  seq: number;
   action: string;
   at: string;
   actor_id: string | null;
@@ -543,20 +545,14 @@ export class ItemService {
   }
 
   /** Dernier changement de statut qui tient encore : un passage déjà annulé est sauté avec son annulation. */
-  private lastTransition(projectId: string, itemId: string): StateEvent | undefined {
+  private lastTransition(projectId: string, itemId: string): Omit<StateEvent, 'data'> | undefined {
     const events = this.s.db.all<StateEvent>(
-      `SELECT action, at, actor_id, actor_name, changes, data, correlation_id FROM events
+      `SELECT seq, action, at, actor_id, actor_name, changes, data, correlation_id FROM events
        WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
       projectId,
       itemId,
     );
-    let undone = 0;
-    for (const e of events) {
-      if (parseJson<{ undo?: boolean } | null>(e.data ?? 'null', null)?.undo === true) undone += 1;
-      else if (undone > 0) undone -= 1;
-      else return e;
-    }
-    return undefined;
+    return withoutUndoneMoves(events.map((e) => ({ ...e, entityId: itemId, data: parseJson<unknown>(e.data ?? 'null', null) })))[0];
   }
 
   private assertRank(rank: string): void {

@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { compareFreeColumns } from '../../../../core/domain/board';
+import { boardMode, compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { effectivePlacement } from '../../../../core/domain/board-status';
 import { findType, roleDate } from '../../../../core/domain/method-model';
@@ -82,7 +82,8 @@ export async function readColumn(projectId: string, viewKey: string, columnId: s
   const known = new Set(columns.map((c) => c.id));
   const intake = intakeColumnId(columns, archivedColumns, archive.intakeId);
   const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
-  const layout = layoutFromBoard(board, archivedColumns);
+  const view = def.views.find((v) => v.key === viewKey);
+  const layout = layoutFromBoard(board, archivedColumns, view ? boardMode(def, view).workflow : null);
   return items
     .filter((i) => inBoard(i) && !i.deletedAt && !archivedCards.has(i.id))
     .filter((i) => {

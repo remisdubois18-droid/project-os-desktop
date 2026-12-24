@@ -32,6 +32,11 @@ describe('depuis quand une carte est bloquée', () => {
     expect(blockedReason({ id: 'a', state: 'bloquee' }, events, TODAY)).toEqual({ text: 'Attend la direction.', at: '2026-12-11T10:00:00.000Z', days: 12 });
     expect(blockedReason({ id: 'b', state: 'bloquee' }, events, TODAY)).toEqual({ text: null, at: null, days: null });
   });
+  it('un déplacement annulé ne change ni le motif ni la durée (relevé kanban-2)', () => {
+    const undone = [...events, passage(10, 'a', 'terminee', '2026-12-23T09:00:00.000Z'), { ...passage(11, 'a', 'bloquee', '2026-12-23T09:00:05.000Z'), data: { comment: 'Déplacement annulé', undo: true } } as HistoryEvent];
+    expect(blockedReason({ id: 'a', state: 'bloquee' }, undone, TODAY)).toEqual({ text: 'Attend la direction.', at: '2026-12-11T10:00:00.000Z', days: 12 });
+    expect([...daysInState([{ id: 'a', state: 'bloquee' }], undone, TODAY)]).toEqual([['a', 12]]);
+  });
   it('n’affirme « Aucun motif écrit » que si le passage a été lu sans motif', () => {
     const box = (id: string, lus?: HistoryEvent[]) => renderToStaticMarkup(createElement(ItemBlockedBox, { item: { id, state: 'bloquee' } as Item, events: lus }));
     expect(box('a')).not.toContain('Aucun motif');

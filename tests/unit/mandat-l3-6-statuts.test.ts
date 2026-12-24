@@ -34,6 +34,8 @@ const pairs = statusColumnPairs(flow, ['col-a_faire', 'col-en_cours', 'col-termi
 const layout = (over: Partial<StatusLayout> = {}): StatusLayout => ({
   follows: true,
   statusColumns: pairs,
+  archivedStatusColumns: [],
+  initialState: 'a_faire',
   visibleIds: new Set(['col-a_faire', 'col-en_cours', 'col-terminee', 'libre']),
   knownIds: new Set(['col-a_faire', 'col-en_cours', 'col-terminee', 'libre', 'archivee']),
   ...over,
@@ -63,7 +65,7 @@ describe('effectivePlacement : quatre branches', () => {
     expect(effectivePlacement({ ...layout({ follows: false }), raw: 'col-a_faire', state: 'en_cours' })).toBe('col-a_faire');
     expect(effectivePlacement({ ...layout({ follows: false }), raw: undefined, state: 'en_cours' })).toBeUndefined();
   });
-  it('rangement dans une colonne archivée : la carte reste masquée avec elle', () => {
+  it('rangement dans une colonne libre archivée : la carte reste masquée avec elle', () => {
     expect(effectivePlacement({ ...layout(), raw: 'archivee', state: 'en_cours' })).toBe('archivee');
   });
   it('rangement dans une colonne libre visible : la colonne libre l’emporte', () => {
@@ -73,6 +75,25 @@ describe('effectivePlacement : quatre branches', () => {
     expect(effectivePlacement({ ...layout(), raw: undefined, state: 'en_cours' })).toBe('col-en_cours');
     expect(effectivePlacement({ ...layout(), raw: 'disparue', state: 'terminee' })).toBe('col-terminee');
     expect(effectivePlacement({ ...layout(), raw: 'col-a_faire', state: 'en_cours' })).toBe('col-en_cours');
+  });
+  it('colonne-statut archivée : la carte qui a ce statut est masquée avec elle, jamais une carte qui a changé de statut', () => {
+    const sansTerminee = layout({ statusColumns: pairs.slice(0, 2), archivedStatusColumns: pairs.slice(2), visibleIds: new Set(['col-a_faire', 'col-en_cours', 'libre']) });
+    // Terminée par la fiche, donc sans rangement : elle ne revient pas dans « À faire ».
+    expect(effectivePlacement({ ...sansTerminee, raw: undefined, state: 'terminee' })).toBe('col-terminee');
+    expect(effectivePlacement({ ...sansTerminee, raw: 'col-en_cours', state: 'terminee' })).toBe('col-terminee');
+    // Rouverte, ou seulement rangée dans « Terminée » par un geste groupé : elle reste visible.
+    expect(effectivePlacement({ ...sansTerminee, raw: 'col-terminee', state: 'en_cours' })).toBe('col-en_cours');
+    expect(effectivePlacement({ ...sansTerminee, raw: 'libre', state: 'terminee' })).toBe('libre');
+    expect(effectivePlacement({ ...sansTerminee, follows: false, raw: undefined, state: 'terminee' })).toBeUndefined();
+  });
+  it('colonne du premier statut archivée : une carte neuve va aux cartes nouvelles, jamais masquée à sa naissance', () => {
+    const sansAFaire = layout({ statusColumns: pairs.slice(1), archivedStatusColumns: pairs.slice(0, 1), visibleIds: new Set(['col-en_cours', 'col-terminee', 'libre']) });
+    expect(effectivePlacement({ ...sansAFaire, raw: undefined, state: 'a_faire' })).toBeUndefined();
+    expect(needsIntake({ ...sansAFaire, raw: undefined, state: 'a_faire' })).toBe(true);
+    // Les cartes que la colonne montrait y ont été rangées en l'archivant : elles sont parties avec elle.
+    expect(effectivePlacement({ ...sansAFaire, raw: 'col-a_faire', state: 'a_faire' })).toBe('col-a_faire');
+    // Une carte neuve rangée dans la colonne des cartes nouvelles y reste.
+    expect(effectivePlacement({ ...sansAFaire, raw: 'col-en_cours', state: 'a_faire' })).toBe('col-en_cours');
   });
   it('sinon le rangement brut (puis la colonne d’accueil) : statut sans colonne visible, carte sans statut', () => {
     const sansEnCours = layout({ statusColumns: pairs.filter((p) => p.stateKey !== 'en_cours') });

@@ -62,7 +62,7 @@ export function assembleColumns(a: AssembleArgs): { columns: VisibleColumn[]; it
   const visibleBoard = withoutArchivedColumns(a.board, a.archivedColumns);
   const intakeKey = intakeColumnId(visibleBoard?.columns ?? [], new Set(), a.intakeId);
   // l3-6 (D-293) : en « Oui », la même règle d'affichage que le Kanban (`layoutFromBoard`).
-  const status = layoutFromBoard(a.board, a.archivedColumns);
+  const status = layoutFromBoard(a.board, a.archivedColumns, a.workflow);
   const built = buildColumns({ mode: a.mode, workflow: a.workflow, items, board: visibleBoard, intakeId: intakeKey, status });
   return { columns: built.columns.map((c) => ({ id: c.key, label: c.label, cardIds: c.cards.map((i) => i.id) })), items };
 }

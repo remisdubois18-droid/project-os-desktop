@@ -269,8 +269,8 @@ qui y est rangée y reste, quel que soit son statut. **Alt + ↑/↓** ne fait q
 toutes les cartes », « Choisir des cartes », tri, copie de carte ou de colonne, règles et automatisations, restauration) ne
 changent **jamais** un statut : une carte qui garde son statut reste affichée dans la colonne de son statut. En « Oui », on
 ne crée pas de carte dans la colonne d’un statut autre que le statut de départ (une carte naît au statut de départ). Une
-colonne-statut archivée ne reçoit plus de cartes par statut ; une carte **rangée** dans une colonne que l’on archive est masquée
-avec elle, même si elle s’affichait dans la colonne de son statut (restaurez la colonne pour la retrouver). Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
+colonne que l’on archive part avec les cartes **qu’elle montre**, et elles seules. Une carte qui prend plus tard le statut d’une colonne
+archivée est masquée avec elle ; le panneau **Éléments archivés** la compte (restaurez la colonne pour la retrouver). Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
 et la case « Terminé » des cartes sans statuts reste un simple repère. Le choix n’est pas recopié quand on duplique un projet
 (la question est reposée) ; il est gardé quand le projet est clôturé puis rouvert.
 
@@ -782,8 +782,8 @@ les cartes de cette colonne » ; **Supprimer** reste la corbeille des cartes.
 - Une copie reçue, un projet clôturé, archivé ou supprimé n’ont aucune de ces entrées. Ces gestes s’ajoutent par deux
   migrations de l’Espace de travail, à sens unique : un Espace de travail migré ne se rouvre plus avec une version plus ancienne.
 
-**Limites.** Une carte rangée dans une colonne archivée est masquée dans la Liste, le Calendrier et le Planning dès
-qu’**un** tableau Kanban du projet a archivé cette colonne.
+**Limites.** Une carte d’une colonne archivée est masquée dans la Liste, le Calendrier et le Planning dès qu’**un** tableau Kanban de la
+méthode a archivé cette colonne. La colonne archivée d’un tableau que vous avez ajouté ne masque ses cartes que dans ce tableau.
 
 ### Copier une carte, choisir plusieurs cartes
 

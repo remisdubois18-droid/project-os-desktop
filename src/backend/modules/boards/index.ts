@@ -5,6 +5,7 @@
  */
 import type { BoardApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import { BoardArchiveService } from './archive';
 import { boardsMigrations } from './migrations';
 import { BoardService } from './service';
@@ -71,6 +72,7 @@ export const boardsModule: BackendModule = {
   /** D-328 : les personnes du filtre d'un affichage gardé suivent leur fiche (renommage, fusion, retrait). */
   onSessionOpen(session) {
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('boards.views', new ViewPersonNames(session));
+    session.service<HiddenCards>(HIDDEN_CARDS_SERVICE, () => (projectId) => session.service('boards.archive', (s) => new BoardArchiveService(s)).hiddenCards(projectId));
   },
   /** Suppression définitive (D-326) : place, état « terminée », archivage et couverture de la carte d'un élément effacé. */
   purgeItemData: (session, { itemIds }) => owned(...['board_placements', 'board_done', 'board_archived_cards', 'board_card_covers'].map((t) => deleteRowsWhere(session.db, t, 'item_id', itemIds))),

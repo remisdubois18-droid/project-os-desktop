@@ -63,7 +63,7 @@ describe('tableaux du projet', () => {
     expect(await refusal(app.call('label.remove', { projectId, id: site.id }))).toContain('retirez d’abord ce tableau');
   });
 
-  it('retirer puis remettre : rien n’est perdu ; une colonne archivée d’un tableau retiré ne masque plus de carte', async () => {
+  it('retirer puis remettre : rien n’est perdu ; une colonne archivée d’un tableau ajouté ne masque ses cartes que dans ce tableau', async () => {
     const { app, projectId, card, add } = await setup();
     const a = await card('Préparer la maquette');
     const board = await add('Semaine', null, false);
@@ -72,7 +72,11 @@ describe('tableaux du projet', () => {
     const mardi = columns.find((c) => c.label === 'Mardi')!;
     await app.call('board.placeCard', { itemId: a.id, viewKey: board.viewKey, columnId: mardi.id });
     await app.call('board.archiveColumn', { ...at, id: mardi.id });
-    expect((await app.call('board.getArchive', { projectId })).columns.flatMap((c) => c.cardIds)).toEqual([a.id]);
+    // La colonne d'un tableau ajouté ne masque ses cartes que dans ce tableau : la même réponse partout ailleurs (relevé kanban-4).
+    expect((await app.call('board.getArchive', at)).columns.flatMap((c) => c.cardIds)).toEqual([a.id]);
+    expect((await app.call('board.getArchive', { projectId })).columns).toEqual([]);
+    const found = (await app.call('search.run', { query: 'maquette', includeArchived: true })).hits.find((h) => h.id === a.id);
+    expect(found).toMatchObject({ state: null });
     await app.call('board.retireBoard', { projectId, id: board.id });
     expect((await app.call('board.getArchive', { projectId })).columns).toEqual([]);
     expect(await refusal(app.call('board.get', at))).toContain('n’existe pas');
