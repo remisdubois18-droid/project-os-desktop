@@ -98,6 +98,9 @@ BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.op
 // `saveDiagramVersion`) passe par `assertWritable` / `assertDocWritable` avant toute écriture, comme `importFile` et `importVersion`.
 BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion', 'documents.createPage');
 
+// D-591 (ajout seul) : classement en dossiers — chaque geste (`documents/shelves.ts`) passe par `assertWritable`.
+BY_SERVICE.documents!.push('documents.createShelf', 'documents.updateShelf', 'documents.removeShelf', 'documents.shelve');
+
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
 MODULE_DIR.report = 'src/backend/modules/reports';

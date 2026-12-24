@@ -16,6 +16,8 @@ import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, pre
 import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './planning-export';
 import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { documentsMergeHandlers } from './merge-list';
+import { documentsShelvesHandlers } from './shelves';
+import type { DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
 import { documentsOnShares, examineChosen, markFile, markForOpening, type Documents } from './on-shares';
@@ -202,7 +204,7 @@ const projectOfCall = (db: Db, { projectId, documentId }: Record<string, unknown
   return typeof projectId === 'string' ? projectId : undefined;
 };
 
-function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi) & string> {
+function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi | keyof DocumentsFoldersApi) & string> {
   const d = () => documentsOnShares(ctx.requireSession());
   /**
    * Relevé d'une copie OneNote avant un import de version : une opération à part (« enregistrer une version », rejouée
@@ -314,6 +316,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.generate': (p) => d().generate(p),
     // D-345 (US-052) : génération par lots depuis une liste, contrat propre (`documents-merge.ts`).
     ...documentsMergeHandlers(d),
+    // D-591 : classement en dossiers, contrat propre (`documents-folders.ts`).
+    ...documentsShelvesHandlers(() => ctx.requireSession()),
     'documents.importFile': async (p) => {
       const session = ctx.requireSession(), documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
@@ -505,6 +509,7 @@ export const documentsModule: BackendModule = {
       { ids: [], files: originals.map((o) => o.rel), contents: originals.map((o) => o.sha256) },
       deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_origin_marks', 'document_id', itemIds),
+      deleteRowsWhere(db, 'document_shelves', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
       deleteRowsWhere(db, 'document_details', 'document_id', itemIds, { fileColumns: ['working_path'] }),
     );
@@ -536,7 +541,7 @@ export const documentsModule: BackendModule = {
    * `locate` dit où est le fichier sur ce poste (« Dossier des documents » réglé, P4B).
    */
   replication: {
-    replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],
+    replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : lien propre au poste, comme la copie de travail ; réplication du lien : Demande D5 de SM-19.
     stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
@@ -565,6 +570,8 @@ export const documentsModule: BackendModule = {
     document_templates: { kind: 'workspace' },
     document_template_versions: { kind: 'workspace' },
     document_details: { kind: 'project', project: { column: 'project_id' } },
+    document_folders: { kind: 'project', project: { column: 'project_id' } },
+    document_shelves: { kind: 'project', project: { column: 'project_id' } },
     document_versions: { kind: 'project', project: { column: 'document_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] } },
   },
   // Dossiers de fichiers qui suivent leurs lignes (R-48 b, tranche T1 de `sync-documents`) : portée des fichiers

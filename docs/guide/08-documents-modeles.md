@@ -467,6 +467,18 @@ dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-tê
   illisible) n’est pas relevé : la fenêtre dit « Relevé impossible » et pourquoi, aussitôt, sans bloquer l’application. Une
   première version, ou un autre format, le dit aussi.
 
+## Classer les documents dans des dossiers
+
+- **Créer un dossier.** Dans **Autres gestes**, choisissez **Nouveau dossier…**. Le bouton « … » d’un dossier permet d’en créer
+  un dedans, de le renommer, de le déplacer ou d’y écrire une page.
+- **Ranger un document.** Glissez-le sur un dossier, ou ouvrez-le et choisissez son **Dossier** sous le titre.
+- **Supprimer un dossier.** Son contenu remonte d’un niveau. Aucun document n’est supprimé.
+- **Trier.** La liste se trie avec **Trier par**. Le choix **Statut** ne montre que les documents dans ce statut.
+- **Chercher.** Le résultat est une seule liste ; chaque ligne dit dans quel dossier est le document.
+- **Lier deux documents.** Dans un document, **Lier un document…** le relie à un autre. Le lien se voit des deux côtés.
+
+Les dossiers servent à s’y retrouver dans Project OS. Les fichiers, eux, ne bougent pas sur le disque.
+
 ## Statut, recherche, versions à examiner
 
 **Fiche et statut** fait avancer le document dans le cycle défini par la méthode (aucun cycle n’est imposé). La
