@@ -91,6 +91,10 @@ describe('F3D — la copie rendue ne se modifie plus', () => {
     const alice = state.people.find((p: { name: string }) => p.name === 'Alice');
     await call(kit.marie.app, 'people.rename', { id: alice.id, name: 'Alice Martin' });
     expect((await call(kit.marie.app, 'items.get', { id: item.id })).fields[key]).toBe('Alice');
+    // Personne ne peut plus y changer ce nom : il n'empêche pas de retirer la fiche.
+    db.run("UPDATE projects SET role_assignments = ? WHERE id = ?", JSON.stringify({ chef: { person: 'Alice' } }), P());
+    await call(kit.marie.app, 'people.remove', { id: alice.id });
+    expect((await call(kit.marie.app, 'people.list')).people.some((p: { name: string }) => p.name === 'Alice Martin')).toBe(false);
   });
 
   it('confirmLentWrite est « plus valable » ; les lectures passent', async () => {
