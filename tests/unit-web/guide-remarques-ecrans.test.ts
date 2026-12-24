@@ -78,7 +78,7 @@ describe('réglages, sauvegarde et protection', () => {
   it('sauvegarde et export : aucune demande de congé, les notes privées citées, pas de format dans le résultat', () => {
     const page = shown('features/backup/BackupPage.tsx');
     expect(page).not.toMatch(/congé/);
-    expect(page).toMatch(/L’export contient les données.*Les notes privées des réunions et les réponses d’un sondage anonyme encore ouvert n’y sont pas/);
+    expect(page).toMatch(/L’export contient les données.*Vos notes privées de réunion, vos tâches personnelles et votre plan du jour n’y sont pas/);
     expect(page).toContain('fichier lisible, non chiffré');
     expect(page).not.toMatch(/JSON en clair|Document JSON/);
   });

@@ -177,6 +177,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'document_origin_marks',
   'template_origin_marks',
   'trash_pending_files',
+  'connector_secrets_to_forget',
   'retention_rule',
   'retention_announcements',
   'retention_holds',

@@ -16,6 +16,7 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
+import { AccountRemoval } from '../AccountRemoval';
 import { AgendaReading } from '../AgendaReading';
 import { MicrosoftDocuments } from './MicrosoftDocuments';
 import { MicrosoftPlanner } from './MicrosoftPlanner';
@@ -133,8 +134,17 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   );
 }
 
+/** Usages d'un compte, tels que nommés quand on le retire. */
+const USES = [
+  ['invitation', 'les invitations par Outlook'],
+  ['mail', 'les courriels envoyés depuis votre compte'],
+  ['files', 'les documents OneDrive et SharePoint'],
+  ['planner', 'les tâches Planner'],
+] as const;
+
 function AccountCard({ account, onChange }: { account: M365Account; onChange: () => void }) {
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
+  const [removing, setRemoving] = useState(false);
   const { busy, error, run } = useRunner();
   const pending = account.pending;
   // Connexion en cours : l'état est relu jusqu'au retour du navigateur (ou l'échéance).
@@ -190,10 +200,22 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
             {account.state === 'pending' ? 'Annuler la connexion' : 'Déconnecter'}
           </Button>
         )}
-        <Button disabled={busy} onClick={() => void run(async () => { await call('connectors.m365Archive', { id: account.id, rev: account.rev }); onChange(); })}>
-          Retirer le compte
+        <Button disabled={busy} onClick={() => setRemoving(true)}>
+          Retirer le compte…
         </Button>
       </div>
+      {removing && (
+        <AccountRemoval
+          account={account}
+          also={['le relevé de votre agenda', ...USES.filter(([key]) => account.uses[key]).map(([, label]) => label)]}
+          remove={() => call('connectors.m365Archive', { id: account.id, rev: account.rev })}
+          onClose={() => setRemoving(false)}
+          onDone={() => {
+            setRemoving(false);
+            onChange();
+          }}
+        />
+      )}
       <p className="small muted">
         Déconnecter efface les jetons de ce poste. Pour retirer aussi l’autorisation donnée à l’application du côté de Microsoft, adressez-vous au service informatique ou à la page de votre compte Microsoft.
       </p>

@@ -169,7 +169,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await stubSaveDialog(app, sheet);
   await page.getByRole('button', { name: 'Nouveau fichier…' }).click();
   await expect(page.getByLabel('Fichier d’échange (CSV ou Excel .xlsx)')).toHaveValue(sheet);
-  await expect(page.getByLabel('Type d’objet synchronisé')).toHaveValue('action');
+  await expect(page.getByLabel('Type d’élément synchronisé')).toHaveValue('action');
   await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
   for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
   await page.getByLabel('Maître de « Échéance »').selectOption('file');
@@ -235,12 +235,12 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée' })).toContainText('Rien n’a été modifié');
   expect(readSheet(sheet)[3]).toEqual(['', 'Former les agents', '02/11/2026', 'Suspendue', 'nouvelle']);
   await shot(page, 'j02b-echec');
-  // Reprise : cause levée, analyse relancée, conflit tranché à nouveau, application.
+  // Reprise : cause levée, analyse relancée ; rien n'a changé, le conflit reste tranché (connecteurs-10) ; application.
   chmodSync(sheet, 0o644);
   await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
-  await expect(r2).toHaveAttribute('data-status', 'conflict');
-  await conflict.getByLabel('Prendre la valeur du fichier').check();
+  await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée' })).toHaveCount(0);
   await expect(r2).toHaveAttribute('data-status', 'update');
+  await expect(conflict.getByLabel('Prendre la valeur du fichier')).toBeChecked();
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('3 lignes reportées dans le projet, 2 dans le fichier');
   const rows = readSheet(sheet);

@@ -69,9 +69,9 @@ describe('invités et réponses', () => {
   const b = 'bruno@exemple.test';
   it('retiré d’un nouvel envoi : encore invité, à prévenir ; annulé : plus invité', () => {
     const t = (at: string, recipients: string[], cancel = false) => ({ at, recipients, cancel });
-    expect(invitedState([t('1', [a, b]), t('2', [a.toUpperCase()])])).toEqual({ invited: [a.toUpperCase(), b], dropped: [b] });
-    expect(invitedState([t('1', [a, b]), t('2', [a]), t('3', [b], true)])).toEqual({ invited: [a], dropped: [] });
-    expect(invitedState([])).toEqual({ invited: [], dropped: [] });
+    expect(invitedState([t('1', [a, b]), t('2', [a.toUpperCase()])])).toEqual({ invited: [a.toUpperCase(), b], dropped: [b], uncertain: [] });
+    expect(invitedState([t('1', [a, b]), t('2', [a]), t('3', [b], true)])).toEqual({ invited: [a], dropped: [], uncertain: [] });
+    expect(invitedState([])).toEqual({ invited: [], dropped: [], uncertain: [] });
   });
   const reply = (who: string, status: string, over: { uid?: string; seq?: number; stamp?: string; method?: string } = {}) =>
     ['BEGIN:VCALENDAR', `METHOD:${over.method ?? 'REPLY'}`, 'BEGIN:VEVENT', `UID:${over.uid ?? 'u1'}`, `SEQUENCE:${over.seq ?? 5}`, `DTSTAMP:${over.stamp ?? '20261111T090000Z'}`, `ATTENDEE;CN="Alice";PARTSTAT=${status}`, ` :mailto:${who}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');

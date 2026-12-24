@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { GoogleUses } from '../../connectors/google/config';
 import { STORAGE_EXPORT_FORMATS, type StorageEntry } from '../../connectors/storage/files';
 import { idSchema, revSchema } from './common';
-import type { ConnectorRemoteTest, M365AgendaReading, M365State } from './connectors';
+import type { AccountUse, ConnectorRemoteTest, M365AgendaReading, M365State } from './connectors';
 
 const labelParam = z.string().trim().min(1).max(200);
 const dayParam = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -97,6 +97,8 @@ export interface GoogleAccount {
   username: string | null;
   /** Usages non accordés sur la page de Google (cases décochées), en clair ; vide si tout l'est. */
   missing: string[];
+  /** Liaisons qui se servent de ce compte, ou du même accès chez Google. */
+  usedBy: AccountUse[];
   pending: { authorizationUrl: string; redirectUri: string; expiresAt: string; opened: boolean } | null;
   lastError: string | null;
   rev: number;

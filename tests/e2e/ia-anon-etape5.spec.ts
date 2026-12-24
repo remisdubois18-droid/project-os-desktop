@@ -85,7 +85,7 @@ test('formule proposée par l’assistant : structure seule envoyée, formule va
     const insert = page.locator('[data-formula-by-assistant]');
     await insert.getByText('Formule proposée par l’assistant').click();
     await expect(insert).toContainText('aucune valeur, aucun élément');
-    await insert.getByLabel('Type d’objet').selectOption('ligne_budgetaire');
+    await insert.getByLabel('Type d’élément').selectOption('ligne_budgetaire');
     await insert.getByLabel('Champ à calculer').selectOption('montant_realise');
     await insert.getByLabel('Ce que le champ doit calculer').fill('Le reste à engager : prévu moins engagé.');
     await insert.getByRole('button', { name: 'Voir ce qui serait envoyé' }).click();
