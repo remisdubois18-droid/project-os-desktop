@@ -4,8 +4,12 @@
  */
 import type { RegisterKey } from '../contracts/api/documents-exports';
 import type { RiskRegister } from '../contracts/api/risks';
-import type { ChangeEffect, ChangeFollowUp, EnvelopeOutlook } from '../changes/follow-up';
+import type { AxisEffect, ChangeEffect, ChangeFollowUp, EnvelopeOutlook } from '../changes/follow-up';
 import type { ChangeRow, ImpactValue } from '../changes/impacts';
+import type { Item } from '../contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { displayValue } from '../domain/fields';
+import { findState, findWorkflow, roleField } from '../domain/method-model';
 import { decisionAlert, type DecisionEntry } from '../decisions';
 import { deliverableCounts, type DeliverableRow } from '../deliverables/follow-up';
 import { formatDateFr } from '../domain/dates';
@@ -46,6 +50,16 @@ export function risksTables(registers: readonly RiskRegister[], currency: string
     const kept = columns.filter((c, i) => i < 2 || r.rows.some((x) => c.value(x) !== NO_VALUE));
     return { heading: r.types.find((t) => t.typeKey === r.typeKey)?.label ?? 'Risques', columns: kept.map((c) => c.label), rows: r.rows.map((x) => kept.map((c) => c.value(x))) };
   });
+}
+
+/** Risques d'un type que la méthode ne cote pas : référence, titre, statut, personne en charge. */
+export function plainRisksTable(def: MethodDefinition, type: ObjectTypeDef, items: readonly Item[]): PrintTable {
+  const owner = roleField(type, 'assignee');
+  return {
+    heading: `${type.label} (sans niveau : la méthode ne le règle pas)`,
+    columns: ['Réf.', 'Risque', 'Statut', owner?.label ?? 'Responsable'],
+    rows: items.map((i) => [i.ref, i.title, or(findState(findWorkflow(def, i.typeKey), i.state)?.label), or(owner ? displayValue(owner, i.fields[owner.key]) : null)]),
+  };
 }
 
 export function decisionsTables(entries: readonly DecisionEntry[], today: string): PrintTable[] {
@@ -95,17 +109,19 @@ export interface ChangesPrintInput {
   currency: string;
 }
 
+const axis = (label: string, a: AxisEffect | null, unit: string): string[][] => (a ? [[label, signed(a.approved, unit), signed(a.pending, unit), signed(a.approved + a.pending, unit), String(a.unrated)]] : []);
+
 export function changesTables({ rows, follow, effect, stateLabel, envelope, currency }: ChangesPrintInput): PrintTable[] {
   return [
     {
       heading: 'Effet des demandes',
-      columns: ['', 'Accepté', 'En attente', 'Si tout est accepté'],
+      columns: ['', 'Accepté', 'En attente', 'Si tout est accepté', 'Demandes non chiffrées'],
       rows: [
-        ['Coût', signed(effect.cost.approved, currency), signed(effect.cost.pending, currency), signed(effect.cost.approved + effect.cost.pending, currency)],
-        ['Délai (jours de travail)', signed(effect.delay.approved, 'j'), signed(effect.delay.pending, 'j'), signed(effect.delay.approved + effect.delay.pending, 'j')],
+        ...axis('Coût', effect.cost, currency),
+        ...axis('Délai (jours de travail)', effect.delay, 'j'),
       ],
     },
-    ...(envelope === null
+    ...(envelope === null || !effect.cost
       ? []
       : [
           {

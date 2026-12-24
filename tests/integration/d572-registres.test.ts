@@ -10,6 +10,8 @@ import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import { answerDeliverable, type AnswerCall } from '../../src/core/deliverables/answer';
 import { resolveDeliverablesConfig } from '../../src/core/deliverables/config';
 import { deliverableRows, deliverableSteps } from '../../src/core/deliverables/follow-up';
+import { plainRisksTable } from '../../src/core/documents/register-print';
+import { phasesMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
@@ -83,6 +85,14 @@ describe('export d’un registre', () => {
       await expect(exporter(r)).rejects.toMatchObject({ code: 'VALIDATION' });
       expect(existsSync(join(env.root, `${r}.pdf`))).toBe(false);
     }
+  });
+
+  it('un risque que la méthode ne cote pas est exporté sans niveau, jamais tu', () => {
+    const def = structuredClone(phasesMethod);
+    delete def.modules;
+    const type = def.objectTypes.find((t) => t.traits.includes('risk'))!;
+    const item = { id: 'r', typeKey: type.key, ref: 'R-1', title: 'Retard fournisseur', state: def.workflows.find((w) => w.key === type.workflow)!.states[0]!.key, fields: {} } as Item;
+    expect(plainRisksTable(def, type, [item])).toMatchObject({ heading: expect.stringContaining('sans niveau'), rows: [['R-1', 'Retard fournisseur', expect.any(String), '—']] });
   });
 
   it('écrit les risques, les décisions et les changements avec les mots de l’écran', async () => {

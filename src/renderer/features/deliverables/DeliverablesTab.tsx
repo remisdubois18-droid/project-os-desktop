@@ -2,10 +2,10 @@
  * Onglet « Suivi des livrables » (D-574, UC-09) : ce qui attend une validation d'abord, puis ce qui reste à produire. Remettre, valider,
  * valider avec réserves ou refuser, sans quitter la liste. Rien n'est validé sans un clic d'une personne.
  */
-import { useState } from 'react';
-import { answerDeliverable, type DeliverableAnswer } from '../../../core/deliverables/answer';
+import { useMemo, useState } from 'react';
+import { answerDeliverable, answerState, type DeliverableAnswer } from '../../../core/deliverables/answer';
 import { resolveDeliverablesConfig, type DeliverableTypeConfig } from '../../../core/deliverables/config';
-import { deliverableConfigOf, deliverableCounts, deliverableRows, deliverableSteps, RESERVE_LINK_KIND, reserveTypeKey, type DeliverableRow, type DeliverableStep } from '../../../core/deliverables/follow-up';
+import { deliverableConfigOf, canReserve, deliverableCounts, deliverableMove, deliverableRows, deliverableSteps, RESERVE_LINK_KIND, type DeliverableRow, type DeliverableStep } from '../../../core/deliverables/follow-up';
 import type { Item } from '../../../core/contracts/entities';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -34,20 +34,22 @@ function figures(rows: readonly DeliverableRow[], configured: boolean): KeyFigur
   ];
 }
 
-const ANSWERS: Record<DeliverableAnswer, { title: (ref: string) => string; label: string; hint: string; confirm: string; required: boolean }> = {
-  accept: { title: (r) => `Valider ${r}`, label: 'Commentaire', hint: 'Facultatif. Il reste dans l’historique.', confirm: 'Valider', required: false },
-  reserves: { title: (r) => `Valider ${r} avec réserves`, label: 'Réserves, une par ligne', hint: 'Chaque ligne crée une réserve à lever, reliée au livrable.', confirm: 'Valider avec réserves', required: true },
-  refuse: { title: (r) => `Refuser ${r}`, label: 'Ce qui doit être repris', hint: 'La personne qui produit le livrable lira ce texte.', confirm: 'Refuser', required: true },
+const ANSWERS: Record<DeliverableAnswer, { button: string; aria: (ref: string) => string; title: (ref: string) => string; label: string; hint: string; confirm: string; required: boolean }> = {
+  submit: { button: 'Remettre', aria: (r) => `Remettre ${r} pour validation`, title: (r) => `Remettre ${r}`, label: 'Commentaire', hint: 'Il reste dans l’historique.', confirm: 'Remettre', required: true },
+  accept: { button: 'Valider', aria: (r) => `Valider ${r}`, title: (r) => `Valider ${r}`, label: 'Commentaire', hint: 'Facultatif. Il reste dans l’historique.', confirm: 'Valider', required: false },
+  reserves: { button: 'Avec réserves', aria: (r) => `Valider ${r} avec réserves`, title: (r) => `Valider ${r} avec réserves`, label: 'Réserves, une par ligne', hint: 'Chaque ligne crée une réserve à lever, reliée au livrable.', confirm: 'Valider avec réserves', required: true },
+  refuse: { button: 'Refuser', aria: (r) => `Refuser ${r}`, title: (r) => `Refuser ${r}`, label: 'Ce qui doit être repris', hint: 'La personne qui produit le livrable lira ce texte.', confirm: 'Refuser', required: true },
 };
 
 function AnswerDialog({ ctx, row, item, cfg, first, onClose }: { ctx: ProjectContext; row: DeliverableRow; item: Item; cfg: DeliverableTypeConfig; first: DeliverableAnswer; onClose(): void }) {
   const [text, setText] = useState('');
   const { run, error, busy } = useRunner({ once: true });
   const a = ANSWERS[first];
+  const required = a.required || deliverableMove(ctx.method.definition, item, answerState(cfg, first)) === 'comment';
   const send = async () => {
     const done = await run(
       () => withBatch((c) => answerDeliverable(c, ctx.method.definition, item, cfg, first, text)),
-      (r) => (first === 'refuse' ? `${row.ref} est à reprendre.` : `${row.ref} est validé${r.reserves > 0 ? `, avec ${plural(r.reserves, 'réserve', 'réserves')}` : ''}.`),
+      (r) => (first === 'submit' ? `${row.ref} est remis, à valider.` : first === 'refuse' ? `${row.ref} est à reprendre.` : `${row.ref} est validé${r.reserves > 0 ? `, avec ${plural(r.reserves, 'réserve', 'réserves')}` : ''}.`),
     );
     if (done) onClose();
   };
@@ -58,7 +60,7 @@ function AnswerDialog({ ctx, row, item, cfg, first, onClose }: { ctx: ProjectCon
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || (a.required && text.trim() === '')} onClick={() => void send()}>
+          <Button variant="primary" disabled={busy || (required && text.trim() === '')} onClick={() => void send()}>
             {a.confirm}
           </Button>
         </>
@@ -72,7 +74,7 @@ function AnswerDialog({ ctx, row, item, cfg, first, onClose }: { ctx: ProjectCon
           <strong>Critères de validation :</strong> {row.criteria}
         </p>
       )}
-      <FormField label={a.label} hint={a.hint} htmlFor="deliverable-answer" required={a.required}>
+      <FormField label={a.label} hint={required && !a.required ? 'Obligatoire. Il reste dans l’historique.' : a.hint} htmlFor="deliverable-answer" required={required}>
         {/* 1 900 : la mention « Validé avec réserves » s'ajoute au commentaire, borné à 2 000. */}
         <textarea id="deliverable-answer" rows={4} maxLength={1900} value={text} onChange={(e) => setText(e.target.value)} data-autofocus="" />
       </FormField>
@@ -150,7 +152,8 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
   const [show, setShow] = useState<Show>('');
   const [answer, setAnswer] = useState<{ id: string; kind: DeliverableAnswer } | null>(null);
   const { run, error, busy } = useRunner({ once: true });
-  const rows = deliverableRows(def, state.config, ctx.items, links.data ?? [], toIsoDate(new Date()));
+  const today = toIsoDate(new Date());
+  const rows = useMemo(() => deliverableRows(def, resolveDeliverablesConfig(def).config, ctx.items, links.data ?? [], today), [def, ctx.items, links.data, today]);
   const items = new Map(ctx.items.map((i) => [i.id, i]));
   const writable = projectWritable(ctx.project);
   const type = typesWithTrait(def, 'deliverable')[0];
@@ -160,6 +163,23 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
       Créer un livrable
     </Button>
   );
+  const reservable = canReserve(def);
+  const gesture = ({ row, item, cfg, kind }: { row: DeliverableRow; item: Item; cfg: DeliverableTypeConfig; kind: DeliverableAnswer }) => {
+    const move = deliverableMove(def, item, answerState(cfg, kind));
+    if (move === 'none' || (kind === 'reserves' && !reservable)) return null;
+    // Une condition de la méthode n'est pas remplie : la fiche la dit et permet de la remplir.
+    const act = () =>
+      move === 'sheet'
+        ? ctx.openItem(row.id)
+        : kind === 'submit' && move === 'direct'
+          ? void run(() => call('items.transition', { id: item.id, rev: item.rev, to: cfg.submittedState }), `${row.ref} est remis, à valider.`)
+          : setAnswer({ id: row.id, kind });
+    return (
+      <Button key={kind} size="sm" variant={kind === 'submit' || kind === 'accept' ? 'secondary' : 'ghost'} disabled={busy} aria-label={ANSWERS[kind].aria(row.ref)} title={move === 'sheet' ? 'Une condition de la méthode n’est pas remplie : la fiche la montre.' : undefined} onClick={act}>
+        {ANSWERS[kind].button}
+      </Button>
+    );
+  };
   const answering = answer && { row: rows.find((r) => r.id === answer.id), item: items.get(answer.id) };
   const answeringCfg = answering?.row && deliverableConfigOf(state.config, answering.row.typeKey);
   return (
@@ -183,6 +203,11 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
         <EmptyState title="Aucun livrable dans ce projet." action={create || undefined} />
       ) : (
         <>
+          {!state.config && state.issues.length === 0 && (
+            <p className="small muted" data-deliverables="non-regle">
+              La méthode de ce projet ne règle pas la remise des livrables. Le réglage se fait dans le Studio, ou en passant à une version plus récente de la méthode.
+            </p>
+          )}
           <KeyFigures figures={figures(rows, !!state.config)} label="Livrables en bref" testId="livrables" />
           <div className="deliverables-head">
             <FormField label="Montrer" htmlFor="deliverables-show">
@@ -236,26 +261,8 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
                         <td>
                           {cfg && item && (
                             <div className="deliverables-gestures">
-                              {row.status === 'open' && (
-                                <Button size="sm" disabled={busy} aria-label={`Remettre ${row.ref} pour validation`} onClick={() => void run(() => call('items.transition', { id: item.id, rev: item.rev, to: cfg.submittedState }), `${row.ref} est remis, à valider.`)}>
-                                  Remettre
-                                </Button>
-                              )}
-                              {row.status === 'submitted' && (
-                                <>
-                                  <Button size="sm" aria-label={`Valider ${row.ref}`} onClick={() => setAnswer({ id: row.id, kind: 'accept' })}>
-                                    Valider
-                                  </Button>
-                                  {reserveTypeKey(def) && (
-                                    <Button size="sm" variant="ghost" aria-label={`Valider ${row.ref} avec réserves`} onClick={() => setAnswer({ id: row.id, kind: 'reserves' })}>
-                                      Avec réserves
-                                    </Button>
-                                  )}
-                                  <Button size="sm" variant="ghost" aria-label={`Refuser ${row.ref}`} onClick={() => setAnswer({ id: row.id, kind: 'refuse' })}>
-                                    Refuser
-                                  </Button>
-                                </>
-                              )}
+                              {row.status === 'open' && gesture({ row, item, cfg, kind: 'submit' })}
+                              {row.status === 'submitted' && (['accept', 'reserves', 'refuse'] as const).map((kind) => gesture({ row, item, cfg, kind }))}
                             </div>
                           )}
                         </td>

@@ -5,7 +5,7 @@
  */
 import { withProjectCode } from '../domain/qualified-ref';
 import type { DependencyConflictKind, DependencyEdge } from '../contracts/api/portfolio';
-import type { Item, PhaseState } from '../contracts/entities';
+import type { Item, Link, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
@@ -65,6 +65,8 @@ export interface ReminderProject {
   definition: MethodDefinition;
   items: readonly Item[];
   phases?: ReminderPhases | null;
+  /** Liens de remplacement des décisions (D-572) ; absents : aucune décision n'est tenue pour remplacée. */
+  links?: readonly Link[];
   /** Copie partielle reçue (lecture seule) : jamais de rappel. */
   copy?: boolean;
   /**
@@ -216,7 +218,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
 
     // 6. Échéances des modules : les aides de `MODULE_DEADLINES`, après tous les autres groupes.
     for (const helper of MODULE_DEADLINES) {
-      for (const d of helper(def, items, today, calOf)) {
+      for (const d of helper(def, items, today, calOf, p.links)) {
         if (placed.has(d.item.id) || !byId.has(d.item.id)) continue;
         add('modules', d.item, d.date);
         lines.modules[lines.modules.length - 1]!.title = d.title;

@@ -212,10 +212,9 @@ function DecisionSettings({ draft, apply }: { draft: MethodDefinition; apply: (n
         return (
           <div key={t.key} className="raid-review-fields">
             <FieldSelect id={`raid-reason-${t.key}`} label={`« Pourquoi » des « ${t.pluralLabel} »`} value={cfg?.reasonField} fields={texts} optional onChange={(v) => apply(setDecisionReason(draft, t.key, v))} />
-            {cfg &&
-              DECISION_FIELDS.map((f) => (
-                <FieldSelect key={f.key} id={`raid-${f.key}-${t.key}`} label={f.label} value={cfg[f.key]} fields={f.date ? dates : texts} optional onChange={(v) => apply(setDecisionField(draft, t.key, f.key, v))} />
-              ))}
+            {DECISION_FIELDS.map((f) => (
+              <FieldSelect key={f.key} id={`raid-${f.key}-${t.key}`} label={f.label} value={cfg?.[f.key]} fields={f.date ? dates : texts} optional onChange={(v) => apply(setDecisionField(draft, t.key, f.key, v))} />
+            ))}
           </div>
         );
       })}

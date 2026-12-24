@@ -5,7 +5,7 @@
 import type { MethodDefinition } from '../contracts/method';
 import { validateMethodDraft } from '../domain/method-validation';
 import { setModuleBlock } from '../studio/module-blocks';
-import { RAID_MODULE_ID, type RaidConfig, type RaidRiskReviewConfig } from './config';
+import { RAID_MODULE_ID, type RaidConfig, type RaidDecisionConfig, type RaidRiskReviewConfig } from './config';
 
 /** Bloc brut du brouillon, lu comme un objet (un bloc qui n'en est pas un est traité comme vide par l'édition). */
 export function raidBlockOf(def: MethodDefinition): RaidConfig {
@@ -61,24 +61,20 @@ export function newRiskReview(def: MethodDefinition, typeKey: string): RaidRiskR
   return cfg;
 }
 
-/** Désigne (ou retire, `''`) le champ du « pourquoi » d'un type de décision ; les autres champs choisis (D-572) sont gardés. */
-export function setDecisionReason(def: MethodDefinition, typeKey: string, reasonField: string): MethodDefinition {
+/** Champs du suivi d'une décision réglés dans le Studio. */
+export type DecisionFieldKey = Exclude<keyof RaidDecisionConfig, 'typeKey'>;
+
+/** Désigne (ou retire, `''`) un champ du suivi d'un type de décision (D-572) ; les autres sont gardés, un type sans champ sort du bloc. */
+export function setDecisionField(def: MethodDefinition, typeKey: string, key: DecisionFieldKey, field: string): MethodDefinition {
   const block = raidBlockOf(def);
-  const list = (block.decisions ?? []).filter((d) => d.typeKey !== typeKey);
-  const current = block.decisions?.find((d) => d.typeKey === typeKey);
-  return withRaidBlock(def, { ...block, decisions: reasonField ? [...list, { ...current, typeKey, reasonField }] : list });
+  const { [key]: _, ...rest } = block.decisions?.find((d) => d.typeKey === typeKey) ?? { typeKey };
+  const next = field ? { ...rest, typeKey, [key]: field } : { ...rest, typeKey };
+  const others = (block.decisions ?? []).filter((d) => d.typeKey !== typeKey);
+  return withRaidBlock(def, { ...block, decisions: Object.keys(next).length > 1 ? [...others, next] : others });
 }
 
-/** D-572 : désigne (ou retire, `''`) un champ du suivi d'une décision ; sans effet tant que le « pourquoi » n'est pas choisi. */
-export function setDecisionField(def: MethodDefinition, typeKey: string, key: 'dueField' | 'reviewField' | 'optionsField' | 'consequencesField', field: string): MethodDefinition {
-  const block = raidBlockOf(def);
-  const decisions = (block.decisions ?? []).map((d) => {
-    if (d.typeKey !== typeKey) return d;
-    const { [key]: _, ...rest } = d;
-    return field ? { ...rest, [key]: field } : rest;
-  });
-  return withRaidBlock(def, { ...block, decisions });
-}
+/** Désigne (ou retire, `''`) le champ du « pourquoi » d'un type de décision. */
+export const setDecisionReason = (def: MethodDefinition, typeKey: string, reasonField: string): MethodDefinition => setDecisionField(def, typeKey, 'reasonField', reasonField);
 
 /**
  * Brouillon vérifié avant d'être transmis au Studio (`apply`) : le juge des brouillons (`validateMethodDraft`, celui de

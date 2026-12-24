@@ -1,5 +1,5 @@
 /** Suivi d'une demande de changement (D-573) : chiffres de tête, puis urgence, réponse attendue, qui décide et actions sur chaque ligne. */
-import { changeActionDraft, type ChangeEffect, type ChangeFollowUp, type EnvelopeOutlook } from '../../../core/changes/follow-up';
+import { changeActionDraft, type AxisEffect, type ChangeEffect, type ChangeFollowUp, type EnvelopeOutlook } from '../../../core/changes/follow-up';
 import type { ChangeRow } from '../../../core/changes/impacts';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { call } from '../../api/client';
@@ -14,12 +14,16 @@ const shortDays = (n: number) => `${n} j`;
 
 /** Chiffres de tête : à décider, puis l'effet accepté et ce que les demandes en attente ajouteraient. */
 export function changeFigures({ effect, envelope, money }: { effect: ChangeEffect; envelope: EnvelopeOutlook | null; money: (n: number) => string }): KeyFigure[] {
-  const more = (n: number, unit: (n: number) => string) => (n === 0 ? undefined : `${signed(n, unit)} en attente`);
+  const axis = (key: string, label: string, a: AxisEffect | null, unit: (n: number) => string): KeyFigure[] => {
+    if (!a) return [];
+    const note = [a.pending === 0 ? '' : `${signed(a.pending, unit)} en attente`, a.unrated === 0 ? '' : plural(a.unrated, 'demande non chiffrée', 'demandes non chiffrées')].filter(Boolean).join(', ');
+    return [{ key, label, value: signed(a.approved, unit), note: note || undefined }];
+  };
   return [
     { key: 'pending', label: 'À décider', value: effect.pending, ...(effect.late > 0 ? { note: `${effect.late} en retard`, tone: 'warning' as const } : {}) },
-    { key: 'cost', label: 'Coût accepté', value: signed(effect.cost.approved, money), note: more(effect.cost.pending, money) },
-    { key: 'delay', label: 'Délai accepté', value: signed(effect.delay.approved, shortDays), note: more(effect.delay.pending, shortDays) },
-    ...(envelope === null ? [] : [{ key: 'envelope', label: 'Enveloppe', value: money(envelope.current), note: envelope.after === envelope.current ? undefined : `${money(envelope.after)} si tout est accepté et reporté` }]),
+    ...axis('cost', 'Coût accepté', effect.cost, money),
+    ...axis('delay', 'Délai accepté', effect.delay, shortDays),
+    ...(envelope === null || !effect.cost ? [] : [{ key: 'envelope', label: 'Enveloppe', value: money(envelope.current), note: envelope.after === envelope.current ? undefined : `${money(envelope.after)} si tout est accepté et reporté` }]),
   ];
 }
 
@@ -56,9 +60,9 @@ export function ChangeSigns({ row, follow, onOpenItem }: { row: ChangeRow; follo
   );
 }
 
-/** « Créer une action » sur une demande approuvée d'un projet modifiable. */
-export function ChangeAction({ projectId, def, row, onOpenItem }: { projectId: string; def: MethodDefinition; row: ChangeRow; onOpenItem(id: string): void }) {
+/** « Créer une action » sur une demande approuvée d'un projet modifiable ; reste monté après le geste pour garder sa confirmation et « Annuler ». */
+export function ChangeAction({ projectId, def, row, offered, onOpenItem }: { projectId: string; def: MethodDefinition; row: ChangeRow; offered: boolean; onOpenItem(id: string): void }) {
   const draft = changeActionDraft(def, row);
   if (!draft) return null;
-  return <LinkedCreate label="Créer une action" ariaLabel={`Créer une action pour appliquer ${row.ref}`} sourceRef={row.ref} call={writeCall} onOpen={onOpenItem} input={() => ({ projectId, sourceId: row.id, draft })} />;
+  return <LinkedCreate label="Créer une action" offered={offered} ariaLabel={`Créer une action pour appliquer ${row.ref}`} sourceRef={row.ref} call={writeCall} onOpen={onOpenItem} input={() => ({ projectId, sourceId: row.id, draft })} />;
 }

@@ -17,7 +17,7 @@ import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, roleField, roleValue } from '../domain/method-model';
 import { dayOfInstant } from '../domain/obligations';
 import { decisionPlace } from '../quality/reserve-follow';
-import { computeDecisions, resolveRaidConfig } from '../raid';
+import { DECIDED_IN, computeDecisions, resolveRaidConfig } from '../raid';
 import { decisionAlert, decisionFollowUps, type DecisionAlert, type DecisionFollowUp } from './follow-up';
 import { VISA_LABELS, type VisaVerdict } from '../doc-reviews';
 
@@ -142,7 +142,7 @@ export function itemOutcome(category: StateCategory | null): DecisionOutcome {
  */
 export function itemDecisionEntries(def: MethodDefinition, projectId: string, items: readonly Item[], links: readonly Link[]): DecisionEntry[] {
   const raid = resolveRaidConfig(def).config;
-  const rows = new Map(computeDecisions(def, raid, items, links).rows.map((r) => [r.id, r]));
+  const rows = new Map(computeDecisions(def, raid, items, links.filter((l) => l.kind === DECIDED_IN)).rows.map((r) => [r.id, r]));
   const followUps = decisionFollowUps(def, raid, items, links);
   const out: DecisionEntry[] = [];
   for (const it of items) {
@@ -154,7 +154,8 @@ export function itemDecisionEntries(def: MethodDefinition, projectId: string, it
     const who = roleValue(type, 'assignee', it.fields);
     const whoField = roleField(type, 'assignee');
     const description = roleField(type, 'description');
-    const reason = row.reason ?? (row.reasonLabel === null && description ? clean(displayValue(description, it.fields[description.key])) : null);
+    // Champ du « pourquoi » vide (décision écrite avant ce réglage) : la description, comme avant, plutôt qu'une raison perdue.
+    const reason = row.reason ?? (description ? clean(displayValue(description, it.fields[description.key])) : null);
     out.push({
       key: `${DECISION_SOURCE_ITEM}:${it.id}`,
       source: DECISION_SOURCE_ITEM,
@@ -297,8 +298,8 @@ export function visaDecisionEntry(v: VisaFact): DecisionEntry {
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
-/** Rang de tri : 0 décision à prendre sans date, 1 décision datée, 2 décision prise (ou close) sans date. */
-const rank = (e: DecisionEntry): number => (e.date !== null ? 1 : e.outcome === 'pending' ? 0 : 2);
+/** Rang de tri : 0 décision à prendre sans date ou avec une date limite, 1 décision datée, 2 décision prise (ou close) sans date. */
+const rank = (e: DecisionEntry): number => (e.outcome === 'pending' && e.followUp?.due ? 0 : e.date !== null ? 1 : e.outcome === 'pending' ? 0 : 2);
 
 /**
  * Ordre du registre : d'abord les décisions à prendre sans date, puis les décisions datées de la plus récente à la plus ancienne

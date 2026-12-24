@@ -8,7 +8,7 @@
  * travail (proposition prudente en attendant la réponse du propriétaire, question 5 de la fiche BAO-15).
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { changeEffect, changeFollowUps, envelopeOutlook, sortChanges } from '../../../core/changes/follow-up';
 import { resolveChangesConfig } from '../../../core/changes/config';
 import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
@@ -163,7 +163,7 @@ function AffectsCell({
 export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const state = resolveChangesConfig(def);
-  const impacts = computeChangeImpacts(def, state.config, ctx.items);
+  const impacts = useMemo(() => computeChangeImpacts(def, resolveChangesConfig(def).config, ctx.items), [def, ctx.items]);
   // Devise du budget de la méthode (étape 4, demande 4 réglée) : lue par la seule aide du report au budget.
   const currency = budgetReportSetup(def).currency;
   const money = (n: number) => moneyIn(n, currency);
@@ -171,7 +171,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const links = useQuery(() => loadAffectsLinks(ctx.project.id), [ctx.project.id], concerns);
   const actionLinks = useQuery(() => loadFollowLinks(ctx.project.id), [ctx.project.id], concerns);
   const today = toIsoDate(new Date());
-  const follow = changeFollowUps(def, state.config, impacts.rows, ctx.items, actionLinks.data ?? [], today);
+  const follow = useMemo(() => changeFollowUps(def, resolveChangesConfig(def).config, impacts.rows, ctx.items, actionLinks.data ?? [], today), [def, impacts, ctx.items, actionLinks.data, today]);
   const [status, setStatus] = useState<'' | ChangeRow['status']>('');
   const rows = sortChanges(impacts.rows, follow).filter((r) => !status || r.status === status);
   const envelope = envelopeValueOf(budgetReportSetup(def), ctx.project);
@@ -236,13 +236,14 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
         ) : (
           <>
           <div className="changes-tools">
-          {new Set(impacts.rows.map((r) => r.status)).size > 1 && (
+          {(status || new Set(impacts.rows.map((r) => r.status)).size > 1) && (
             <FormField label="Montrer" htmlFor="changes-status">
               <select id="changes-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
                 <option value="">Toutes les demandes</option>
                 <option value="pending">En attente</option>
                 <option value="approved">Approuvées</option>
                 <option value="excluded">Refusées ou annulées</option>
+                {impacts.rows.some((r) => r.status === 'unknown') && <option value="unknown">Statut inconnu</option>}
               </select>
             </FormField>
           )}
@@ -269,7 +270,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
                         <span className="ref">{row.ref}</span> {row.title}
                       </button>
                       <ChangeSigns row={row} follow={follow.get(row.id)} onOpenItem={ctx.openItem} />
-                      {writable && row.status === 'approved' && !follow.get(row.id)?.actions.length && !actionLinks.failed && <ChangeAction projectId={ctx.project.id} def={def} row={row} onOpenItem={ctx.openItem} />}
+                      {writable && row.status === 'approved' && actionLinks.data && <ChangeAction projectId={ctx.project.id} def={def} row={row} offered={!follow.get(row.id)?.actions.length} onOpenItem={ctx.openItem} />}
                     </td>
                     <td>
                       {stateLabel(ctx, row)} <span className="small muted">({STATUS_LABEL[row.status]})</span>

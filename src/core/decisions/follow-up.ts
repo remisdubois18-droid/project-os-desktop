@@ -8,9 +8,9 @@ import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
-import { findType, roleField, stateCategory } from '../domain/method-model';
+import { findType, stateCategory } from '../domain/method-model';
 import { resolveRaidConfig, type RaidConfig, type RaidDecisionConfig } from '../raid/config';
-import { CHAIN_LINK_KIND } from '../raid/treatments';
+import { actionTypeKeys, CHAIN_LINK_KIND, firstDraft, linkedDraft, linksByItem, type ItemDraft } from '../raid/treatments';
 import type { ModuleDeadline } from '../reminders/module-deadlines';
 import { SOON_DAYS, type CalendarOfPerson } from '../reminders/work';
 import type { DecisionEntry, DecisionMeeting } from './index';
@@ -46,6 +46,7 @@ export function decisionFollowUps(def: MethodDefinition, raid: RaidConfig | null
   const live = new Map(items.filter((i) => !i.deletedAt && !i.copy).map((i) => [i.id, i]));
   const isDecision = (i: Item | undefined) => !!i && !!findType(def, i.typeKey)?.traits.includes('decision');
   const refOf = (i: Item): DecisionRef => ({ id: i.id, ref: i.ref, title: i.title });
+  const linksOf = linksByItem(links);
   const out = new Map<string, DecisionFollowUp>();
   for (const it of live.values()) {
     if (!isDecision(it)) continue;
@@ -64,7 +65,7 @@ export function decisionFollowUps(def: MethodDefinition, raid: RaidConfig | null
       replacing: [],
       actions: [],
     };
-    for (const l of links) {
+    for (const l of linksOf(it.id)) {
       const other = l.fromId === it.id ? live.get(l.toId) : l.toId === it.id ? live.get(l.fromId) : undefined;
       if (!other || other.id === it.id) continue;
       if (l.kind === SUPERSEDES_LINK_KIND && isDecision(other)) {
@@ -110,32 +111,27 @@ export function decisionCounts(entries: readonly DecisionEntry[], today: string)
   return { pending: entries.filter((e) => e.outcome === 'pending').length, late: alerts.filter((a) => a === 'late').length, review: alerts.filter((a) => a === 'review').length };
 }
 
-/** Types d'action proposés pour appliquer une décision. */
-export const decisionActionTypes = (def: MethodDefinition): { key: string; label: string }[] =>
-  def.objectTypes.filter((t) => t.traits.includes('action') && !t.traits.includes('decision')).map((t) => ({ key: t.key, label: t.label }));
-
-const TITLE_MAX = 500;
-const bounded = (t: string) => (t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1)}…` : t);
-
-/** Action proposée : le titre de la décision et ses conséquences ; ni personne ni échéance inventées. */
-export function decisionActionDraft(def: MethodDefinition, e: Pick<DecisionEntry, 'ref' | 'title' | 'followUp'>, typeKey: string) {
-  const description = roleField(findType(def, typeKey), 'description');
-  const lines = [`Pour appliquer la décision ${e.ref} « ${e.title} ».`, e.followUp?.consequences ?? ''].filter((x) => x !== '');
-  return { typeKey, title: bounded(`Appliquer la décision ${e.ref} : ${e.title}`), fields: description ? { [description.key]: lines.join('\n') } : {} };
+/** Action proposée : le titre de la décision et ses conséquences ; ni personne ni échéance inventées. `null` : geste impossible. */
+export function decisionActionDraft(def: MethodDefinition, e: Pick<DecisionEntry, 'ref' | 'title' | 'followUp'>): ItemDraft | null {
+  const lines = [`Pour appliquer la décision ${e.ref} « ${e.title} ».`, e.followUp?.consequences ?? ''];
+  return firstDraft(actionTypeKeys(def).map((k) => linkedDraft(def, k, `Appliquer la décision ${e.ref} : ${e.title}`, lines)));
 }
 
-/** Nouvelle décision proposée pour en remplacer une : même titre, à instruire ; la personne écrit le reste. */
-export function replacementDraft(def: MethodDefinition, e: Pick<DecisionEntry, 'ref' | 'title'>, typeKey: string) {
-  const description = roleField(findType(def, typeKey), 'description');
-  return { typeKey, title: bounded(e.title), fields: description ? { [description.key]: `Remplace la décision ${e.ref} « ${e.title} ».` } : {} };
-}
+/** Nouvelle décision proposée pour en remplacer une : même titre, à instruire ; la personne écrit le reste. `null` : geste impossible. */
+export const replacementDraft = (def: MethodDefinition, e: Pick<DecisionEntry, 'ref' | 'title'>, typeKey: string): ItemDraft | null =>
+  linkedDraft(def, typeKey, e.title, [`Remplace la décision ${e.ref} « ${e.title} ».`]);
 
-/** Rappels : décisions prises à relire dans les prochains jours. Une décision à prendre est déjà dans le groupe des décisions. */
-export function decisionReviewDeadlines(def: MethodDefinition, items: readonly Item[], today: string, _calOf: CalendarOfPerson | null): ModuleDeadline[] {
+/**
+ * Rappels : décisions prises à relire dans les prochains jours. Une décision à prendre est déjà dans le groupe des décisions ; une décision
+ * remplacée ne se relit plus (`links` : les liens de remplacement du projet, lus par l'appelant quand une relecture approche).
+ */
+export function decisionReviewDeadlines(def: MethodDefinition, items: readonly Item[], today: string, _calOf: CalendarOfPerson | null, links: readonly Link[] = []): ModuleDeadline[] {
   const raid = resolveRaidConfig(def).config;
   if (!raid?.decisions?.some((d) => d.reviewField)) return [];
+  const taken = new Set(items.filter((i) => !i.deletedAt && !i.copy && stateCategory(def, i.typeKey, i.state) === 'done').map((i) => i.id));
+  const replaced = new Set(links.filter((l) => l.kind === SUPERSEDES_LINK_KIND && taken.has(l.fromId)).map((l) => l.toId));
   return items.flatMap((item): ModuleDeadline[] => {
-    if (item.deletedAt || item.copy || stateCategory(def, item.typeKey, item.state) !== 'done') return [];
+    if (!taken.has(item.id) || replaced.has(item.id)) return [];
     const date = dateIn(item, configOf(raid, item.typeKey)?.reviewField);
     return date && dayNumber(date) - dayNumber(today) <= SOON_DAYS ? [{ item, date, title: `Décision à relire : ${item.title}` }] : [];
   });

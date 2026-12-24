@@ -2,7 +2,7 @@
  * Suite d'une décision dans le registre (D-572) : ce qui presse, le remplacement, les options, les conséquences et les actions ; gestes
  * « Remplacer » et « Créer une action » sur une décision prise d'un projet modifiable.
  */
-import { decisionActionDraft, decisionActionTypes, decisionAlert, replacementDraft, SUPERSEDES_LINK_KIND, type DecisionEntry, type DecisionRef } from '../../../core/decisions';
+import { decisionActionDraft, decisionAlert, replacementDraft, SUPERSEDES_LINK_KIND, type DecisionEntry, type DecisionRef } from '../../../core/decisions';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { formatDate } from '../../components/dates';
@@ -76,7 +76,9 @@ export function DecisionDetails({ entry, onOpenItem, project }: { entry: Decisio
     f?.review && entry.outcome === 'taken' ? ['À relire le', formatDate(f.review)] : null,
   ].filter((r): r is [string, string] => r !== null);
   if (rows.length === 0 && !f?.actions.length && !gestures) return null;
-  const typeKey = gestures ? decisionTypeKey(entry, gestures.def) : null;
+  const action = gestures && decisionActionDraft(gestures.def, entry);
+  const typeKey = gestures && decisionTypeKey(entry, gestures.def);
+  const replacement = gestures && typeKey ? replacementDraft(gestures.def, entry, typeKey) : null;
   return (
     <details className="decision-details">
       <summary>
@@ -100,20 +102,17 @@ export function DecisionDetails({ entry, onOpenItem, project }: { entry: Decisio
       )}
       {gestures && (
         <div className="decision-gestures">
-          {decisionActionTypes(gestures.def)
-            .slice(0, 1)
-            .map((t) => (
-              <LinkedCreate
-                key={t.key}
-                label="Créer une action"
-                ariaLabel={`Créer une action pour appliquer ${entry.ref}`}
-                sourceRef={entry.ref!}
-                call={writeCall}
-                onOpen={onOpenItem}
-                input={() => ({ projectId: gestures.projectId, sourceId: gestures.sourceId, draft: decisionActionDraft(gestures.def, entry, t.key) })}
-              />
-            ))}
-          {typeKey && (
+          {action && (
+            <LinkedCreate
+              label="Créer une action"
+              ariaLabel={`Créer une action pour appliquer ${entry.ref}`}
+              sourceRef={entry.ref!}
+              call={writeCall}
+              onOpen={onOpenItem}
+              input={() => ({ projectId: gestures.projectId, sourceId: gestures.sourceId, draft: action })}
+            />
+          )}
+          {replacement && (
             <LinkedCreate
               label="Remplacer cette décision"
               ariaLabel={`Remplacer ${entry.ref} par une nouvelle décision`}
@@ -122,7 +121,7 @@ export function DecisionDetails({ entry, onOpenItem, project }: { entry: Decisio
               offered={!f?.replacing.length}
               call={writeCall}
               onOpen={onOpenItem}
-              input={() => ({ projectId: gestures.projectId, sourceId: gestures.sourceId, kind: SUPERSEDES_LINK_KIND, draft: replacementDraft(gestures.def, entry, typeKey) })}
+              input={() => ({ projectId: gestures.projectId, sourceId: gestures.sourceId, kind: SUPERSEDES_LINK_KIND, draft: replacement })}
             />
           )}
         </div>

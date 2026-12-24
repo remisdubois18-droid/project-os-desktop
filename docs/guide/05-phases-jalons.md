@@ -390,7 +390,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   **Impacts des demandes de changement…** : pour chaque type de demande de changement, choisissez le champ nombre qui
   porte l’**impact sur le délai** et celui qui porte l’**impact sur le coût**, puis **Appliquer au brouillon**,
   **Enregistrer le brouillon** et publiez. Trois autres champs se choisissent au même endroit : l’urgence, la date de
-  réponse attendue et la personne qui décide. La **Méthode par phases** est déjà réglée. L’impact sur le délai est
+  réponse attendue et la personne qui décide. La **Méthode par phases** les règle déjà, à partir de
+  sa version 1.14.0. L’impact sur le délai est
   compté en **jours de travail**.
 - Onglet **Impacts et fins réelles** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
   approuvées** et, à part, celui des demandes **en attente**. Sans aucune demande, la page propose seulement d’en
@@ -519,4 +520,4 @@ ce qui reste à produire. En tête : livrables à valider, en retard, validés, 
 
 La personne qui valide et les critères se remplissent sur la fiche du livrable. Dans le Studio, onglet **Types
 d’éléments**, **Remise et validation des livrables** choisit les statuts et les champs. La **Méthode par phases** est déjà
-réglée. La **Méthode simple** n’a pas de livrables : l’onglet n’y paraît pas.
+réglée, à partir de sa version 1.14.0. La **Méthode simple** n’a pas de livrables : l’onglet n’y paraît pas.
