@@ -305,6 +305,8 @@ function readerOf(words: readonly Word[], text: string, today: string) {
       after !== undefined &&
       (PAST.test(after.t) ||
         EARLIEST(words, to) > 0 ||
+        // « dans 2 semaines environ » ; « demain environ 2h » parle de la durée.
+        (after.t === 'environ' && countOf(words[to + 1]) === null) ||
         (kind === 'weekday' && (after.t === 'saint' || (/^(?:de|du|des|d)$/.test(after.t) && !isNumber(words[to + 1])) || (after.t === 'sur' && countOf(words[to + 1]) !== null))));
     const ofVerb = limit ? refusal >= 0 && refusal < from : move >= 0 && move < from;
     const outside = date !== null && (date < today || date > max);

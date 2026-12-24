@@ -212,6 +212,8 @@ describe('durées', () => {
     Relire le contrat pendant 7h → Relire le contrat | - | 420
     Relire le contrat en 2h → Relire le contrat | - | 120
     Relire le contrat environ 30 min → Relire le contrat | - | 30
+    Relire le contrat ~2h demain → Relire le contrat | 25/12/2026 | 120
+    Relire le contrat demain environ 2h → Relire le contrat | 25/12/2026 | 120
     Relire le contrat, 30 min → Relire le contrat | - | 30
     Relire le contrat 30 min demain → Relire le contrat | 25/12/2026 | 30
     Relire le contrat 30 min avant demain → Relire le contrat | 25/12/2026 | 30
@@ -365,6 +367,8 @@ describe('phrases laissées telles quelles', () => {
       Payer le loyer courant janvier
       Payer le loyer en janvier
       Payer le loyer vers le 12 janvier
+      Relancer le fournisseur dans 2 semaines environ
+      Relancer le fournisseur dans environ 2 semaines
       Payer le loyer après le 12 janvier
       Payer le loyer cette semaine
       Payer le loyer ce week-end
