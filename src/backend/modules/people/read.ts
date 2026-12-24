@@ -51,11 +51,13 @@ export function readPeopleDirectory(db: Db): PeopleDirectory {
   try {
     const dir = directoryOf(readPeople(db));
     const absorbed = db.all<{ person_id: string; absorbed_id: string }>('SELECT person_id, absorbed_id FROM people_aliases WHERE absorbed_id IS NOT NULL');
-    if (absorbed.length === 0) return dir;
+    const origins = db.all<{ person_id: string; alias: string; came_with: string }>('SELECT person_id, alias, came_with FROM people_aliases WHERE came_with IS NOT NULL');
+    if (absorbed.length + origins.length === 0) return dir;
     const listed = new Set(dir.people.map((p) => p.id));
     return { ...dir, people: dir.people.map((p) => {
       const ids = absorbed.filter((a) => a.person_id === p.id && !listed.has(a.absorbed_id)).map((a) => a.absorbed_id);
-      return ids.length > 0 ? { ...p, absorbed: ids } : p;
+      const cameWith = new Map(origins.filter((o) => o.person_id === p.id).map((o) => [o.alias, o.came_with]));
+      return { ...p, ...(ids.length > 0 ? { absorbed: ids } : {}), ...(cameWith.size > 0 ? { cameWith } : {}) };
     }) };
   } catch {
     return EMPTY_PEOPLE;

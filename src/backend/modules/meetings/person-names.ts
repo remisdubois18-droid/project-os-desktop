@@ -37,7 +37,7 @@ export class MeetingPersonNames implements PersonNameHolder {
   /** Les présents d'une réunion tenue sont un fait : ils n'empêchent pas le retrait. Une réunion annulée ne se modifie plus. */
   usage(name: string): number {
     return this.citing(name).filter(({ meeting }) => {
-      if (meeting.deleted_at !== null) return false;
+      if (meeting.deleted_at !== null || this.s.handedBack(meeting.project_id)) return false;
       const category = stateCategory(this.s.projects.methodOf(this.s.projects.get(meeting.project_id)), meeting.type_key, meeting.state);
       return category !== 'done' && category !== 'cancelled';
     }).length;

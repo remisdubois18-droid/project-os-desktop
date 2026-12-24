@@ -15,7 +15,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
-import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
+import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, personResolver, planDistinct, planMerge, validatePersonName } from '../../../core/people';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
 import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
@@ -69,10 +69,18 @@ export class PeopleService implements PeopleFollow {
    * Réécrit le nom partout : champs « personne » (noyau) et autres endroits (D-328), dans la transaction en cours. Un projet partagé que la personne ne
    * peut pas modifier garde l'ancien nom, une autre écriture de la fiche, jusqu'à ce qu'un responsable passe (`follow`).
    */
-  private replaceEverywhere(from: string, to: string, within: ProjectFilter = (id) => everyRubricWritable({ teamRights: this.s.teamRightsOf?.(this.s, id) ?? undefined })): void {
-    const correlationId = newId();
+  private replaceEverywhere(from: string, to: string, within: ProjectFilter = (id) => everyRubricWritable({ teamRights: this.s.teamRightsOf?.(this.s, id) ?? undefined }), correlationId = newId()): void {
     this.names().replace(from, to, correlationId, within);
     for (const h of this.holders()) h.replace(from, to, correlationId, within);
+  }
+
+  /**
+   * Renommage ou fusion : toutes les autres écritures de la fiche prennent son nom d'aujourd'hui, pas seulement la dernière. Un nom resté en
+   * arrière (projet qui n'avait pas suivi, base d'une version d'avant) se rattrape ainsi au geste suivant.
+   */
+  private gather(name: string): void {
+    const correlationId = newId();
+    for (const other of personResolver(directoryOf(readPeople(this.s.db))).namesOf(name).slice(1)) this.replaceEverywhere(other, name, undefined, correlationId);
   }
 
   /** La marque « moi » enregistrée sur cette fiche (la fiche qui la portait la perd). */
@@ -121,17 +129,29 @@ export class PeopleService implements PeopleFollow {
 
   /**
    * Pose un alias **signé** (qui confirme, quand) : appelé seulement après une confirmation (`merge`). `absorbed` : la fiche qui portait ce
-   * nom, notée si un projet partagé la cite encore (D-539). Ailleurs, ce qui n'a pas suivi reste sans nom (D-274).
+   * nom, notée si un projet partagé la cite encore (D-539). Ailleurs, ce qui n'a pas suivi reste sans nom (D-274). `cameWith` : '' pour un ancien
+   * nom, l'écriture elle-même pour une fusion.
    */
-  private addAlias(personId: string, alias: string, absorbed: string | null = null): void {
+  private addAlias(personId: string, alias: string, cameWith: string, absorbed: string | null = null): void {
     const position = (this.s.db.get<{ n: number | null }>('SELECT MAX(position) AS n FROM people_aliases WHERE person_id = ?', personId)?.n ?? 0) + 1;
-    this.s.db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by, absorbed_id) VALUES (?, ?, ?, ?, ?, (SELECT person_id FROM people_cited WHERE person_id = ? LIMIT 1))', alias, personId, position, this.s.now(), this.s.actor.name, absorbed);
+    this.s.db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by, came_with, absorbed_id) VALUES (?, ?, ?, ?, ?, ?, (SELECT person_id FROM people_cited WHERE person_id = ? LIMIT 1))', alias, personId, position, this.s.now(), this.s.actor.name, cameWith, absorbed);
   }
 
-  /** Les autres écritures d'une fiche absorbée suivent la fiche gardée ; chacune garde qui l'a confirmée, et quand. */
-  private moveAliases(from: string, to: string): void {
+  /**
+   * Les autres écritures d'une fiche absorbée (`name`) suivent la fiche gardée ; chacune garde qui l'a confirmée, et quand. Celles d'une fiche
+   * qu'elle avait elle-même absorbée restent notées avec cette fiche : les fusions se défont l'une après l'autre.
+   */
+  private moveAliases(from: string, name: string, to: string): void {
     const { n } = this.s.db.get<{ n: number }>('SELECT coalesce(max(position), 0) AS n FROM people_aliases WHERE person_id = ?', to)!;
-    this.s.db.run('UPDATE people_aliases SET person_id = ?, position = position + ? WHERE person_id = ?', to, n, from);
+    this.s.db.run("UPDATE people_aliases SET person_id = ?, position = position + ?, came_with = CASE WHEN coalesce(came_with, '') IN ('', alias) THEN ? ELSE came_with END WHERE person_id = ?", to, n, name, from);
+  }
+
+  /** Les écritures arrivées avec `name`, et celles arrivées avec elles. */
+  private followersOf(personId: string, name: string): string[] {
+    const rows = this.s.db.all<{ alias: string; came_with: string }>("SELECT alias, came_with FROM people_aliases WHERE person_id = ? AND alias <> ? AND came_with <> '' ORDER BY position", personId, name);
+    const found = [name];
+    for (const from of found) found.push(...rows.filter((r) => r.came_with === from && !found.includes(r.alias)).map((r) => r.alias));
+    return found.slice(1);
   }
 
   /**
@@ -175,17 +195,21 @@ export class PeopleService implements PeopleFollow {
         // D-319 : l'ancien nom reste une autre écriture de la fiche (le renommage, geste de la personne, en est la confirmation) : ce qui
         // est encore noté sous ce nom ailleurs que dans les champs « personne » (capacités, jours de travail) reste compté avec elle.
         // « Défaire la fusion » le libère.
-        this.addAlias(id, person.name);
+        this.addAlias(id, person.name, '');
       }
       // D-319 : le nom enregistré suit la fiche dans tous les champs « personne » ; D-328 : et dans les rôles, cases et boutons.
-      this.replaceEverywhere(person.name, check.name);
+      this.gather(check.name);
       return this.list();
     });
   }
 
-  /** Échange le nom de la personne et une de ses écritures déjà fusionnées : la ligne de l'alias garde sa confirmation d'origine. */
+  /**
+   * Échange le nom de la personne et une de ses écritures déjà fusionnées : la ligne de l'alias garde sa confirmation d'origine. L'écriture reprise
+   * est maintenant son nom : ce qui était arrivé avec elle est à elle, comme un ancien nom.
+   */
   private swapWithAlias(person: PersonRecord, alias: string): void {
-    this.s.db.run('UPDATE people_aliases SET alias = ? WHERE person_id = ? AND alias = ?', person.name, person.id, alias);
+    this.s.db.run("UPDATE people_aliases SET came_with = '' WHERE person_id = ? AND came_with = ?", person.id, alias);
+    this.s.db.run("UPDATE people_aliases SET alias = ?, came_with = '' WHERE person_id = ? AND alias = ?", person.name, person.id, alias);
     this.s.db.run('UPDATE people SET name = ? WHERE id = ?', alias, person.id);
   }
 
@@ -195,9 +219,11 @@ export class PeopleService implements PeopleFollow {
       if (this.team().isMember(id)) throw new PosError('VALIDATION', `« ${person.name} » est la fiche d’un membre de l’équipe : elle reste dans la liste.`);
       // D-319 : une fiche citée par un champ « personne » reste dans la liste ; un projet qui n'a pas suivi la cite sous une autre écriture.
       const names = [person.name, ...person.aliases.map((a) => a.name)];
-      const used = names.map((n) => this.names().usage(n)).reduce((a, b) => ({ items: a.items + b.items, projects: a.projects + b.projects }));
       // D-328 : rôles de projet, cases de liste de contrôle, boutons… comptent aussi.
-      const elsewhere = this.holders().map((h) => ({ what: h.what, n: names.reduce((n, name) => n + h.usage(name), 0) })).filter((x) => x.n > 0);
+      const holders = this.holders();
+      const found = names.map((name) => ({ name, fields: this.names().usage(name), held: holders.map((h) => h.usage(name)) }));
+      const used = { items: found.reduce((n, f) => n + f.fields.items, 0), projects: found.reduce((n, f) => n + f.fields.projects, 0) };
+      const elsewhere = holders.map((h, i) => ({ what: h.what, n: found.reduce((n, f) => n + f.held[i]!, 0) })).filter((x) => x.n > 0);
       if (used.items + used.projects > 0 || elsewhere.length > 0) {
         const parts = [
           used.items ? `${used.items} élément${used.items > 1 ? 's' : ''}` : '',
@@ -205,7 +231,11 @@ export class PeopleService implements PeopleFollow {
           ...elsewhere.map((x) => `${x.n} ${x.what[x.n > 1 ? 1 : 0]}`),
         ].filter(Boolean);
         const where = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}` : parts[0]!;
-        throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where} : choisissez d’abord une autre personne à ces endroits, ou fusionnez cette fiche avec une autre.`, used);
+        // Le nom à chercher : l'endroit peut montrer une autre écriture que celle de la fiche.
+        const citing = found.filter((f) => f.fields.items + f.fields.projects + f.held.reduce((a, b) => a + b, 0) > 0).map((f) => f.name);
+        const others = citing.filter((n) => n !== person.name).map((n) => `« ${n} »`);
+        const under = others.length === 0 ? '' : `, ${citing.length > others.length ? 'dont certains ' : ''}sous ${others.length > 1 ? 'ses autres écritures' : 'son autre écriture'} ${others.join(', ')}`;
+        throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where}${under} : choisissez d’abord une autre personne à ces endroits, ou fusionnez cette fiche avec une autre.`, used);
       }
       removeCard(this.s, id);
       return this.list();
@@ -232,12 +262,12 @@ export class PeopleService implements PeopleFollow {
       const absorbedMe = plan.removePersonId !== null && state.people.some((p) => p.id === plan.removePersonId && p.me);
       if (plan.removePersonId !== null) {
         this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
-        this.moveAliases(plan.removePersonId, keepId!);
+        this.moveAliases(plan.removePersonId, plan.alias, keepId!);
       }
-      this.addAlias(keepId!, plan.alias, plan.removePersonId);
+      this.addAlias(keepId!, plan.alias, plan.alias, plan.removePersonId);
       // D-319 : l'écriture absorbée (fiche ou nom hors liste) est remplacée par le nom de la fiche gardée dans tous les champs
       // « personne » ; la marque « moi » d'une fiche absorbée la suit.
-      this.replaceEverywhere(plan.alias, plan.keep.name);
+      this.gather(plan.keep.name);
       if (absorbedMe) this.storeMe(keepId!);
       // BAO-4, demande D4 (D-274) : les temps passés de la personne absorbée suivent la personne gardée, par le port du module des temps
       // (clé de service, sans import du module), dans cette transaction : s'il échoue, toute la fusion est annulée. Le nombre qu'il rend
@@ -263,7 +293,7 @@ export class PeopleService implements PeopleFollow {
       if (!isPersonName(p.name)) continue;
       // Ce nom est aussi celui d'une autre fiche d'ici : ce qui le porte peut être à elle.
       if (before !== null && !people.some((x) => x.id !== p.id && (sameName(x.name, before) || x.aliases.some((a) => sameName(a.name, before))))) {
-        if (!people.find((x) => x.id === p.id)!.aliases.some((a) => sameName(a.name, before))) team.locally(() => this.addAlias(p.id, before));
+        if (!people.find((x) => x.id === p.id)!.aliases.some((a) => sameName(a.name, before))) team.locally(() => this.addAlias(p.id, before, ''));
         this.s.tx(() => this.replaceEverywhere(before, p.name, names));
       }
       team.locally(() => db.run('UPDATE people SET followed = ? WHERE id = ?', p.name, p.id));
@@ -288,8 +318,8 @@ export class PeopleService implements PeopleFollow {
     team.locally(() => {
       if (absorbs) {
         this.s.db.run('DELETE FROM people WHERE id = ?', before.id);
-        this.moveAliases(before.id, card.id);
-        this.addAlias(card.id, before.name, before.id);
+        this.moveAliases(before.id, before.name, card.id);
+        this.addAlias(card.id, before.name, before.name, before.id);
         this.times().personMerged(before.id, card.id);
       }
       this.storeMe(card.id);
@@ -304,9 +334,9 @@ export class PeopleService implements PeopleFollow {
   }
 
   /**
-   * Défait une fusion : l'écriture cesse d'être un alias et redevient un nom à part, **hors liste** ; rien d'autre ne change. Les écritures
-   * qui l'avaient suivie restent, chacune se défait à son tour ; ce qui n'est pas rendu : l'inscription dans la liste d'une
-   * personne absorbée (à réinscrire), dit dans la fenêtre de confirmation et dans le guide.
+   * Défait une fusion : l'écriture cesse d'être un alias et redevient un nom à part, **hors liste** ; rien d'autre ne change. Une fiche absorbée
+   * avec d'anciens noms revient dans la liste et les reprend, avec les jours de travail notés dessous. Sans ancien nom, elle est à
+   * réinscrire : dit dans la fenêtre de confirmation et dans le guide.
    */
   unmerge(id: string, rawAlias: string): PeopleState {
     return this.s.tx(() => {
@@ -315,8 +345,13 @@ export class PeopleService implements PeopleFollow {
       if (!alias) throw new PosError('NOT_FOUND', `« ${normalizeName(rawAlias)} » n’est pas une autre écriture de « ${person.name} ».`);
       // Citée dans un projet partagé, l'écriture y est encore une personne : sa fiche revient, sinon ses heures resteraient sans nom.
       const cited = this.s.db.get<{ id: string }>('SELECT absorbed_id AS id FROM people_aliases WHERE person_id = ? AND alias = ? AND EXISTS (SELECT 1 FROM people_cited c WHERE c.person_id = absorbed_id) AND absorbed_id NOT IN (SELECT id FROM people)', id, alias.name);
+      const followers = this.followersOf(id, alias.name);
       this.s.db.run('DELETE FROM people_aliases WHERE person_id = ? AND alias = ?', id, alias.name);
       if (cited) this.s.db.run('INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)', cited.id, alias.name, this.s.now());
+      if (followers.length > 0) {
+        const back = cited?.id ?? this.insert(alias.name);
+        this.s.db.run("UPDATE people_aliases SET person_id = ?, came_with = CASE came_with WHEN ? THEN '' ELSE came_with END WHERE alias IN (SELECT value FROM json_each(?))", back, alias.name, JSON.stringify(followers));
+      }
       return this.list();
     });
   }

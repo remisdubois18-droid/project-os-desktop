@@ -662,8 +662,8 @@ Après une fusion confirmée :
   charge est calculée » ;
 - la **capacité** est celle de la fiche gardée ; si elle n’en avait pas (dans une unité et pour une période), elle reprend celle de la fiche absorbée ;
   les deux ne sont jamais additionnées ;
-- les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ; s’il y en a sous les deux, ceux
-  de l’autre écriture ne sont pas comptés ;
+- les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ou un ancien nom ; s’il y en a
+  des deux côtés, ceux de l’écriture absorbée ne sont pas comptés ;
 - dans un champ « personne », une autre écriture est remplacée par le nom de la personne à l’enregistrement.
 - les **temps passés** saisis pour une personne inscrite qui est absorbée **suivent la personne gardée** (deux temps du
   même élément et du même jour sont additionnés), sauf dans un projet **clôturé, archivé ou supprimé** : rien n’y est
@@ -671,19 +671,22 @@ Après une fusion confirmée :
   rend pas les temps.**
 
 Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient un nom à part et une ressource à part dans la charge.
-Si cette écriture était une personne inscrite avant la fusion, défaire ne la réinscrit pas : réinscrivez-la au besoin.
+Si cette écriture était une personne inscrite avant la fusion, défaire ne la réinscrit pas : réinscrivez-la au besoin. Si elle avait déjà
+d’autres écritures (un ancien nom, par exemple), elle revient dans la liste avec elles et les jours de travail notés dessous. Pour une fusion faite avec
+une version d’avant, ces écritures restent à la personne gardée : défaites-les une à une.
 
 **Renommer** une personne remplace son nom dans tous les champs « personne » des projets, et son ancien nom reste une
-autre écriture de la personne (jours de travail notés sous l’ancien nom restent comptés ; la capacité, rangée sur la
-fiche, ne bouge pas). Le renommage réécrit aussi les rôles de projet et de jalon (et les absences et
-délégations), les responsables des cases de listes de contrôle et les personnes des étapes « Affecter » des boutons.
+autre écriture de la personne (jours de travail notés sous l’ancien nom restent comptés, et la dernière saisie vaut ; la
+capacité, rangée sur la fiche, ne bouge pas). Un nom encore plus ancien, resté quelque part, est mis à jour aussi.
+Le renommage réécrit aussi les rôles de projet et de jalon (et les absences et délégations), les responsables des cases de listes de contrôle et les personnes des étapes « Affecter » des boutons.
 Il suit aussi dans les automatismes, les modèles de carte, les filtres et les recherches enregistrés, les réunions
 (participants et intervenants), les visas attendus et le portefeuille (demandes, programmes, objectifs). La fusion suit
 les mêmes endroits. Ne changent jamais : un compte rendu validé, un visa donné, un arbitrage enregistré et le Journal.
 
-**Retirer** une personne encore choisie quelque part est refusé, et le message dit où elle est citée. N’empêchent pas le
-retrait : une réunion déjà tenue ou annulée, un visa donné, un modèle archivé, une recherche enregistrée, ses jours de travail,
-et le demandeur ou le commanditaire d’une demande, qui s’écrivent librement.
+**Retirer** une personne encore choisie quelque part est refusé, et le message dit où elle est citée, et sous quel nom si
+c’est un ancien. N’empêchent pas le retrait : un projet rendu, qui ne se modifie plus sur ce poste, une réunion déjà tenue
+ou annulée, un visa donné, un modèle archivé, une recherche enregistrée, ses jours de travail, et le demandeur ou le
+commanditaire d’une demande, qui s’écrivent librement.
 
 L’export des données « sans les noms des autres » remplace aussi les noms de la liste, leurs autres écritures, le nom de qui a confirmé une fusion, et,
 pour les « personnes distinctes », les deux noms et le nom de qui l’a noté.

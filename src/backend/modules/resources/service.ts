@@ -365,14 +365,16 @@ export class ResourcesService {
 
   /**
    * Retrait d'une fiche, avant qu'elle ne quitte la liste : son taux et sa capacité partent avec elle, comme ceux restés sous une personne
-   * qu'elle avait absorbée. Un taux que plus personne de la liste ne porte (retrait fait par une version d'avant) part aussi : rien ne le montre.
+   * qu'elle avait absorbée. Un taux sans personne et sans empreinte de nom (retrait fait par une version d'avant) part aussi : rien ne peut plus le
+   * rendre. Celui d'une fusion défaite garde son empreinte : la refaire le rend.
    */
   personRemoved(personId: string, cited: boolean): void {
     const { db } = this.s;
     const resolve = this.resolver(this.directory());
+    const known = new Set(db.all<{ person_id: string }>('SELECT person_id FROM resources_known_people').map((k) => k.person_id));
     for (const { person_id: id } of db.all<{ person_id: string }>('SELECT person_id FROM resources_rates')) {
       const kept = resolve(id);
-      if (kept === null || kept === personId) db.run('DELETE FROM resources_rates WHERE person_id = ?', id);
+      if (kept === personId || (kept === null && !known.has(id))) db.run('DELETE FROM resources_rates WHERE person_id = ?', id);
     }
     for (const { person_id: id } of db.all<{ person_id: string }>('SELECT DISTINCT person_id FROM resources_capacities')) {
       if (!cited && resolve(id) === personId) db.run('DELETE FROM resources_capacities WHERE person_id = ?', id);

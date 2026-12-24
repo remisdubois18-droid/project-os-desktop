@@ -43,6 +43,7 @@ const ECARTEES: Record<string, string> = {
   'people.name': LISTE,
   'people.followed': LISTE,
   'people_aliases.alias': LISTE,
+  'people_aliases.came_with': LISTE,
   'people_cited.name': LISTE,
   'people_distinct.name_a': LISTE,
   'people_distinct.name_b': LISTE,
