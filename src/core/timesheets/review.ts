@@ -62,6 +62,8 @@ export function overlaps(a: PeriodRange, b: PeriodRange): boolean {
 /** Un visa posé (ou un refus) d'une personne sur une période. */
 export interface VisaLine extends PeriodRange {
   state: 'approved' | 'refused';
+  /** Des temps de la période ont changé sans que l'auteur du visa le sache (D-539) : il ne vaut plus, jusqu'à ce qu'il soit posé de nouveau. */
+  changed?: boolean;
 }
 
 /**
@@ -74,9 +76,9 @@ export function reviewState(p: PeriodRange, today: string, entries: number, visa
   return entries > 0 ? 'to_review' : 'empty';
 }
 
-/** Le visa posé qui verrouille `day`, s'il y en a un (selon ses bornes, quel que soit le réglage courant : m13). Un refus ne verrouille pas. */
+/** Le visa posé qui verrouille `day`, s'il y en a un (selon ses bornes, quel que soit le réglage courant : m13). Ni un refus, ni un visa dont les temps ont changé depuis ne verrouille. */
 export function lockingVisa<V extends VisaLine>(day: string, visas: readonly V[]): V | null {
-  return visas.find((v) => v.state === 'approved' && v.start <= day && day <= v.end) ?? null;
+  return visas.find((v) => v.state === 'approved' && v.changed !== true && v.start <= day && day <= v.end) ?? null;
 }
 
 /** Motif d'un refus rogné ; vide après rognage : `null` (refusé : le motif est obligatoire). Mêmes bornes que la note : une ligne, 500 caractères. */
@@ -90,6 +92,9 @@ const day = (at: string): string => formatDateFr(toIsoDate(new Date(at)));
 export function lockMessage(approvedAt: string, approvedBy: string): string {
   return `Période visée le ${day(approvedAt)} par ${approvedBy} : demandez le retrait du visa.`;
 }
+
+/** Équipe : des temps saisis sur un autre ordinateur sont arrivés après la décision. */
+export const changedSinceText = (state: 'approved' | 'refused'): string => `des temps ont changé depuis ce ${state === 'approved' ? 'visa : à viser de nouveau' : 'refus'}`;
 
 /** Trace d'une décision dite au viseur : « visée le 02/12/2026 par Paul », « refusée le … par … ». */
 export function decisionText(state: 'approved' | 'refused', at: string, by: string): string {

@@ -3,13 +3,15 @@
  * était avant la première écriture ; juste avant la validation, la comparaison avec la ligne d'arrivée donne l'effet net du geste. Une
  * transaction annulée annule aussi ses notes. Rien n'est ajouté au schéma de la base.
  */
-import { TEAM_LIMITS, type TeamCell, type TeamOp, type TeamRow } from '../../../../core/contracts/team';
+import { TEAM_LIMITS, teamScopeKey, type TeamCell, type TeamOp, type TeamRow, type TeamScope } from '../../../../core/contracts/team';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { isPurgedEventData, scrubPurgedJson } from '../../../../core/trash';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
 import type { Catalog, ExchangedTable, Reference, Row, Value } from './catalog';
 import { homeOf, projectsOf } from './ownership';
+import { cardRows, isTeamCard, PEOPLE_TABLES, staysPersonal } from './people-cards';
 import { keyOf, keyText, keyValues, type Register } from './register';
+import { projectOf } from './time-scope';
 
 const TOUCHED = 'temp.team_touched';
 /** Marge sous la limite du contrat, pour l'enrobage du lot. */
@@ -21,6 +23,9 @@ export interface Captured {
   rows: TeamRow[];
   files: TeamOp['files'];
 }
+
+/** Portée ouverte d'un projet, pour son contenu ou pour ses temps. */
+export const openAs = (kind: ExchangedTable['scope'], project: string): string => `${kind} ${project}`;
 
 export class Capture {
   constructor(
@@ -53,7 +58,12 @@ export class Capture {
     return rows.map((r) => ({ table: r.tbl, key: keyText(keyValues(r.key)) }));
   }
 
-  /** Effet net de la transaction en cours, par portée (l'équipe d'abord), et notes effacées. */
+  /** Lignes écrites depuis le dernier relevé ; les notes restent. */
+  touched(): { table: ExchangedTable; key: string }[] {
+    return this.db.all<{ tbl: string; key: string }>(`SELECT tbl, key FROM ${TOUCHED}`).map((r) => ({ table: this.table(r.tbl), key: r.key }));
+  }
+
+  /** Effet net de la transaction en cours, par portée (l'équipe d'abord), et notes effacées. `projects` : portées ouvertes, par `openAs`. */
   take(projects: ReadonlyMap<string, string>, teamOpen: boolean): Captured[] {
     const touched = this.db.all<{ tbl: string; key: string; old: string | null }>(`SELECT tbl, key, old FROM ${TOUCHED}`);
     if (touched.length === 0) return [];
@@ -65,9 +75,10 @@ export class Capture {
     const erased = new Set<string>();
     for (const t of touched) {
       if (t.tbl !== 'projects' || t.old === null) continue;
-      const scope = projects.get(String(keyValues(t.key)[0]));
+      const project = String(keyValues(t.key)[0]);
+      const scope = projects.get(openAs('project', project));
       if (scope === undefined || this.read(this.table('projects'), t.key)) continue;
-      erased.add(scope);
+      erased.add(scope).add(projects.get(openAs('time', project)) ?? '');
       out.add(scope, { table: 'projects', key: keyValues(t.key), kind: 'purge', cells: [] });
     }
     for (const t of touched) {
@@ -77,7 +88,7 @@ export class Capture {
       const now = this.read(table, key);
       const known = homeOf(this.db, this.register, table, key, now ?? old);
       const scope = known ?? (now ? this.scopeOf(table, now, projects, teamOpen) : null);
-      if (scope === null || erased.has(scope)) continue;
+      if (scope === null || erased.has(scope) || staysPersonal(this.register, table, (now ?? old)!)) continue;
       const before = old && table.travels(old) ? old : null;
       const after = now && table.travels(now) ? now : null;
       if (table.name === 'events') {
@@ -88,9 +99,14 @@ export class Capture {
       }
       if (!after) {
         if (known === null || !old) continue;
+        // Les temps suivent leur élément, effacé dans la portée du projet (`entryOf`, `tidyTimes`). Dits à part, ils partiraient même si l'équipe refusait
+        // cet effacement.
+        if (purging && table.scope === 'time') continue;
         const kind = purging ? 'purge' : 'delete';
         out.add(scope, { table: table.name, key: keyValues(key), kind, cells: [] });
         // La même ligne saisie deux fois : retirer celle qu'on voit retire aussi celle qu'elle cachait.
+        // Deux périodes qui se chevauchent sont deux décisions : retirer l'une montre l'autre.
+        if (table.unique.some((u) => u.kind === 'apart')) continue;
         for (const twin of this.hiddenBy(scope, table.name, key)) out.add(scope, { table: table.name, key: keyValues(twin), kind, cells: [] });
         continue;
       }
@@ -109,7 +125,9 @@ export class Capture {
   }
 
   /** Contenu d'une portée, comme s'il venait d'être créé. `shown` : ce que l'équipe en montre déjà ; seul l'écart part. */
-  whole(scope: string, project: string | null, shown: readonly { table: ExchangedTable; key: string; row: Row }[] = []): Captured[] {
+  whole(of: TeamScope, shown: readonly { table: ExchangedTable; key: string; row: Row }[] = []): Captured[] {
+    const scope = teamScopeKey(of);
+    const project = projectOf(of);
     const out = new Collected(this.catalog);
     const there = new Set(shown.map(({ table, key }) => `${table.name} ${key}`));
     /** Ce qui a une corbeille ne disparaît que par une suppression définitive, avec tout ce qui en dépend. */
@@ -121,6 +139,7 @@ export class Capture {
         continue;
       }
       if (!now) {
+        if (table.scope === 'time' && typeof row.item_id === 'string' && !this.db.get('SELECT 1 AS x FROM items WHERE id = ?', row.item_id)) continue;
         const purged = table.trash !== null || table.references.some((r) => r.required && r.from.some((c) => erased.has(String(row[c]))));
         if (purged && table.key.length === 1) erased.add(String(keyValues(key)[0]));
         out.add(scope, { table: table.name, key: keyValues(key), kind: purged ? 'purge' : 'delete', cells: [] });
@@ -128,13 +147,13 @@ export class Capture {
       const cells = now ? changedCells(table, this.translate(table, row), this.translate(table, now)) : [];
       if (cells.length > 0) out.add(scope, { table: table.name, key: keyValues(key), kind: 'update', cells });
     }
-    const only = new Map(project === null ? [] : [[project, scope]]);
+    const only = new Map(project === null ? [] : [[openAs(of.kind as ExchangedTable['scope'], project), scope]]);
     for (const table of this.catalog.tables) {
-      if ((table.scope === 'team') !== (project === null)) continue;
+      if (table.scope !== of.kind) continue;
       const direct = table.paths[0] && !table.paths[0].via ? table.paths[0].column : null;
       const rows = direct ? this.db.all<Row>(`SELECT * FROM ${q(table.name)} WHERE ${q(direct)} = ? ORDER BY rowid`, project) : this.db.all<Row>(`SELECT * FROM ${q(table.name)}`);
       for (const row of rows) {
-        if (!table.travels(row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
+        if (!table.travels(row) || staysPersonal(this.register, table, row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
         if (this.scopeOf(table, row, only, project === null) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
       }
     }
@@ -148,7 +167,7 @@ export class Capture {
   /** Portée d'une ligne : l'équipe, ou le projet partagé auquel mènent tous ses chemins. */
   private scopeOf(table: ExchangedTable, row: Row, projects: ReadonlyMap<string, string>, teamOpen: boolean): string | null {
     if (table.scope === 'team') return teamOpen ? 'team' : null;
-    const found = new Set(projectsOf(this.db, table, row).map((p) => (p === null ? null : (projects.get(p) ?? null))));
+    const found = new Set(projectsOf(this.db, table, row).map((p) => (p === null ? null : (projects.get(openAs(table.scope, p)) ?? null))));
     return found.size === 1 ? [...found][0]! : null;
   }
 
@@ -202,6 +221,18 @@ export class Capture {
       }
       return { scope, rows, files: [...files].map(([sha256, size]) => ({ sha256, size })) };
     });
+  }
+
+  /** Fiches entières, comme si elles venaient d'être créées ; rien pour celles que l'équipe a déjà. */
+  cards(people: Iterable<string>): Captured[] {
+    const out = new Collected(this.catalog);
+    for (const person of people) this.addCard(out, person);
+    return this.finish(out);
+  }
+  private addCard(out: Collected, person: string): void {
+    if (out.has('team', 'people', keyText([person])) || isTeamCard(this.register, person)) return;
+    if (!this.read(this.table('people'), keyText([person]))) return;
+    for (const name of PEOPLE_TABLES) for (const row of cardRows(this.db, this.table(name), person)) out.add('team', this.insert(this.table(name), row));
   }
 
   private parent(target: ExchangedTable, r: Reference, values: Row): Row | null {

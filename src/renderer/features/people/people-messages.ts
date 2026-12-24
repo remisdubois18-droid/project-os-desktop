@@ -7,7 +7,7 @@ export const PEOPLE_SECTION_LABEL = 'Liste des personnes';
 export const PEOPLE_INTRO =
   'Les personnes que l’on choisit dans les champs « personne » des projets (responsable, propriétaire…) : chaque personne a une fiche unique, que l’on renomme ici. Une personne n’a qu’un nom et ses autres écritures ; rien d’autre n’est gardé.';
 export const PEOPLE_STATION_NOTE =
-  'Cette liste est gardée sur ce poste.';
+  'Cette liste est gardée sur ce poste. Dans une équipe, chaque membre y a sa fiche, et les personnes citées dans un projet partagé arrivent chez ceux qui y ont accès.';
 export const PEOPLE_MERGE_RULE =
   'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Quand une personne de la liste est absorbée, les champs « personne » qui la citent prennent le nom de la personne gardée ; les capacités et les jours de travail notés sous l’autre écriture sont comptés avec la personne. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite, et se défait ici : l’écriture redevient un nom à part.';
 

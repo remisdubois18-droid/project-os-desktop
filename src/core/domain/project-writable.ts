@@ -86,6 +86,9 @@ export function projectReadOnlyReason(project: WritableInput, rubric?: TeamRubri
   return 'Ce projet est en lecture : il est consultable mais plus modifiable.';
 }
 
+/** Un nom de personne peut être écrit dans n'importe quelle rubrique, sauf les temps. */
+export const everyRubricWritable = (project: TeamInput): boolean => ELEMENT_RUBRICS.every((r) => hasTeamRight(project, r));
+
 type DefTypes = Pick<MethodDefinition, 'objectTypes'>;
 
 /** Gestes d'écriture offerts sur un élément de ce type. */
@@ -96,7 +99,7 @@ export const typesWritable = (project: WritableInput, def: DefTypes, typeKeys: I
   projectWritable(project) && (project.teamRights === undefined || [...typeKeys].some((key) => hasItemRight(project, def, key, right)));
 
 /** Un geste qui peut toucher n'importe quel élément (import, planning entier). */
-export const everyTypeWritable = (project: WritableInput): boolean => projectWritable(project) && ELEMENT_RUBRICS.every((r) => hasTeamRight(project, r));
+export const everyTypeWritable = (project: WritableInput): boolean => projectWritable(project) && everyRubricWritable(project);
 
 /** Pourquoi la fiche d'un élément s'ouvre en consultation ; `null` : elle se modifie. */
 export const itemReadOnlyReason = (project: WritableInput, def: DefTypes, typeKey: string): string | null => projectReadOnlyReason(project) ?? itemRightNote(project, def, typeKey);
