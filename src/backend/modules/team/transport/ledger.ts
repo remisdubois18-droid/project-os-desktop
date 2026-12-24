@@ -96,6 +96,8 @@ export interface TeamLedger {
   prepare?(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void>;
   /** Cet ordinateur échange désormais ailleurs : il le laisse écrit à cette place. */
   leave?(transport: TeamTransport, signal: AbortSignal): Promise<void>;
+  /** Noms sous lesquels un tel mot se pose, par n'importe quel ordinateur : ils ne suivent pas l'équipe à une autre place. */
+  localNames?(): ReadonlySet<string>;
   /** Personne qui a laissé un tel mot à la place d'ici ; `null` : aucune. */
   gone?(): string | null;
   /** Après un passage : contenus reçus à prendre, demandes d'entrée, instantanés, ménage (`housekeeping.ts`). Mêmes règles. */
