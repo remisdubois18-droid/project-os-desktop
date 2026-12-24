@@ -3,7 +3,7 @@
  * ils ne changent aucun projet, aucun nombre, aucune étape (D-66). Chaque entrée est un bouton de la même forme que la
  * carte du projet ; l'étoile est **sœur** du bouton (jamais un bouton dans un bouton) et vient juste après lui.
  */
-import { cardWorkCounts, WORK_COUNTS_TITLE } from './progress-counts';
+import { workCountsLine } from './progress-counts';
 import { formatDateFr } from '../../../core/domain/dates';
 import { dayOfInstant } from '../../../core/domain/obligations';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
@@ -75,7 +75,7 @@ export function MarksReason({ reason }: { reason: string | null }) {
 function MarkEntry({ project, late, onOpen, homonym }: { project: ProjectSummary; late: number; onOpen: () => void; homonym: boolean }) {
   const copy = isCopy(project);
   // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
-  const { open, done } = cardWorkCounts(project);
+  const counts = workCountsLine(project);
   return (
     <button type="button" className="mark-card" onClick={onOpen}>
       <span className="project-card-title">
@@ -93,7 +93,7 @@ function MarkEntry({ project, late, onOpen, homonym }: { project: ProjectSummary
           copyScopeCount(project.counts.total)
         ) : (
           <>
-            <span title={WORK_COUNTS_TITLE}>{open} en cours ou à faire · {plural(done, 'terminé', 'terminés')}</span>
+            <span title={counts.title}>{counts.text}</span>
             {late > 0 && (
               <>
                 {' · '}

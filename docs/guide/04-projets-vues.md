@@ -1038,8 +1038,10 @@ recherche par échéance, « Me le rappeler » et les automatismes. Cochée « T
 nombre, retard ou alerte du tableau de bord, ni les rappels et la notification du projet, ni la liste des projets, ni le
 portefeuille, ni l'agenda exporté**. Le tableau reste un outil facultatif : ses cartes ont **leurs propres rappels**, à part, décrits
 dans « Rappels des cartes du tableau » (le groupe « Cartes du tableau » du bouton « Rappels » et une notification par jour).
+Sur la page « Projets », un tableau dit seulement combien il a d’éléments ; les rapports du portefeuille n’y comptent ni retard ni
+blocage, et le disent.
 **Ce qui montre ces dates sans les compter :** l'encart « Cartes » du tableau de bord (il écrit la date et le responsable de chaque
-carte et les range par date), l'encart « Prochaine action » (il écrit le responsable) et, sur votre geste et après votre accord,
+carte et les range par date ; une carte cochée « Terminé » ou archivée n’y est plus), l'encart « Prochaine action » (il écrit le responsable) et, sur votre geste et après votre accord,
 l'envoi du contexte à un assistant IA, qui peut citer ces dates. **Dépendances** et **Références de planning** lisent aussi ces dates,
 mais seulement si vous employez ces fonctions.
 

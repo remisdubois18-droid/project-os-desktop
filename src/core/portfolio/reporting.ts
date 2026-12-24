@@ -33,8 +33,9 @@ export interface ReportFact {
   title: string;
   project: string | null;
   due: string | null;
-  late: number;
-  blocked: number;
+  /** `null` : la méthode du projet ne suit ni échéance, ni blocage (tableau libre). */
+  late: number | null;
+  blocked: number | null;
   dims: Partial<Record<ReportDim, ReportKey | null>>;
   /** Terminés et comptés (hors annulés) : leur rapport est la part terminée. */
   done: number;
@@ -105,8 +106,10 @@ function widgetFacts(facts: readonly ReportFact[], def: ReportDefinition, w: Rep
 /** Valeur d'une mesure sur un ensemble de lignes ; `null` : rien à calculer. */
 export function measureOf(facts: readonly ReportFact[], measure: ReportMeasure, currency: string): number | null {
   if (measure === 'count') return facts.length;
-  if (measure === 'late') return facts.reduce((n, f) => n + f.late, 0);
-  if (measure === 'blocked') return facts.reduce((n, f) => n + f.blocked, 0);
+  if (measure === 'late' || measure === 'blocked') {
+    const followed = facts.flatMap((f) => f[measure] ?? []);
+    return followed.length === 0 && facts.length > 0 ? null : followed.reduce((n, x) => n + x, 0);
+  }
   if (measure === 'done_share') {
     const counted = facts.reduce((n, f) => n + f.counted, 0);
     return counted > 0 ? (facts.reduce((n, f) => n + f.done, 0) / counted) * 100 : null;
@@ -206,6 +209,10 @@ function runWidget(facts: readonly ReportFact[], def: ReportDefinition, w: Repor
     const missing = mine.filter((f) => (f.nums[m] ?? null) === null).length;
     if (missing > 0) notes.push(`${plural(missing, ...noun)} sans « ${REPORT_MEASURE_DEFS[m].label} ».`);
   }
+  for (const m of ['late', 'blocked'] as const) {
+    const missing = w.measures.includes(m) ? mine.filter((f) => f[m] === null).length : 0;
+    if (missing > 0) notes.push(`${plural(missing, ...noun)} dont la méthode ne suit pas les ${m === 'late' ? 'retards' : 'blocages'}.`);
+  }
   const totals = w.measures.map((m) => measureOf(mine, m, def.currency));
   const base = {
     id: w.id,
@@ -274,6 +281,7 @@ export function runReport(facts: readonly ReportFact[], def: ReportDefinition, r
   };
 }
 
+const isMarked = (n: number | null): boolean => (n ?? 0) > 0;
 const ROW_ORDER = new Intl.Collator('fr', { numeric: true });
 
 /** Lignes d'origine d'un cadre ou d'une de ses valeurs, les plus urgentes d'abord. */
@@ -293,9 +301,9 @@ export function reportRows(facts: readonly ReportFact[], def: ReportDefinition, 
   narrow(w.split, split, result.series.find((s) => s.key === split));
   // Une mesure « en retard » ou « bloqués » se détaille par ce qu'elle compte.
   const only = w.measures.length === 1 ? w.measures[0]! : null;
-  if (only === 'late') mine = mine.filter((f) => f.late > 0);
-  if (only === 'blocked') mine = mine.filter((f) => f.blocked > 0);
-  const sorted = [...mine].sort((a, b) => Number(b.blocked > 0) - Number(a.blocked > 0) || Number(b.late > 0) - Number(a.late > 0) || (a.due === b.due ? 0 : (a.due ?? '9999') < (b.due ?? '9999') ? -1 : 1) || ROW_ORDER.compare(a.ref ?? a.title, b.ref ?? b.title));
+  if (only === 'late') mine = mine.filter((f) => isMarked(f.late));
+  if (only === 'blocked') mine = mine.filter((f) => isMarked(f.blocked));
+  const sorted = [...mine].sort((a, b) => Number(isMarked(b.blocked)) - Number(isMarked(a.blocked)) || Number(isMarked(b.late)) - Number(isMarked(a.late)) || (a.due === b.due ? 0 : (a.due ?? '9999') < (b.due ?? '9999') ? -1 : 1) || ROW_ORDER.compare(a.ref ?? a.title, b.ref ?? b.title));
   return {
     title: [result.title, ...said].join(' : '),
     measures: w.measures,
@@ -310,8 +318,8 @@ export function reportRows(facts: readonly ReportFact[], def: ReportDefinition, 
       state: f.dims.state?.label ?? null,
       person: f.dims.person?.label ?? null,
       due: f.due,
-      late: f.late > 0,
-      blocked: f.blocked > 0,
+      late: isMarked(f.late),
+      blocked: isMarked(f.blocked),
       values: w.measures.map((m) => measureOf([f], m, def.currency)),
     })),
   };

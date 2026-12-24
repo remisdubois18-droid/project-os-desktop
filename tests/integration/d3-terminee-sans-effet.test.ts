@@ -142,6 +142,8 @@ const READERS = [
   'src/backend/workspace/board-marks.ts',
   'src/backend/modules/search/sources.ts',
   'src/renderer/features/my-work/data.ts',
+  // Encart d'une vue (« Cartes ») : il liste ce que la vue montre, comme son export ; `computeCockpit` ne reçoit rien de ces repères.
+  'src/renderer/features/projects/CockpitView.tsx',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

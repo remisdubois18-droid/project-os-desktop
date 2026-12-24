@@ -276,7 +276,8 @@ La rubrique **Rapports** (partie **Portefeuille**) montre tous les projets en un
   fait revenir.
 
 Les projets clôturés et archivés ne comptent pas, sauf si vous cochez la case. Les montants d’une autre devise ne sont pas
-convertis : le cadre dit combien de lignes manquent.
+convertis : le cadre dit combien de lignes manquent. Un projet dont la méthode ne suit pas les retards ou les blocages, comme un
+tableau libre, n’a pas de valeur (« — », jamais 0), et le cadre le dit aussi.
 
 ## Arbitrages
 
