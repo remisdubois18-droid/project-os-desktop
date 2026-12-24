@@ -32,7 +32,7 @@ export interface SpokenTranscript {
   partialUntilMs?: number | null;
 }
 
-const hasTable = (db: Db, name: string) => !!db.get(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, name);
+export const hasTable = (db: Db, name: string) => !!db.get(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, name);
 
 /** Borne de la longueur d'un nom d'intervenant repris au compte rendu (au-delà : passage gardé, sans intervenant). */
 export const SPOKEN_SPEAKER_MAX_CHARS = 200;

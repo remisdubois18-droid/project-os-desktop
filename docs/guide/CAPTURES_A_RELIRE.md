@@ -1,89 +1,33 @@
-# Captures régénérées à relire — lot R-48 (MC112)
+# Captures du guide : état et marche à suivre
 
-Les cinq captures ci-dessous ont été régénérées au lot « captures R-48 » (commit `a235923f`, branche
-`devin/s-captures-r48`, audit par double passage e2e croisé avec une distance en pixels). La suite e2e
-est verte et `docs/guide/verifier-guide.mjs` passe (les cinq captures du travail en équipe ne sont plus citées : le chapitre 13 est archivé) ; `node scripts/check-captures.mjs` contrôle le
-format, les dimensions et les citations. **Reste la relecture visuelle humaine** (annoncée dans
-`git show fb9fcbcf9:docs/coordination/LIVRAISONS.md`, livraison LIV-20261009-1030-COORD : « Reste : revue visuelle
-humaine des 10 images ») : ce fichier en est la fiche.
+**État au 24 décembre 2026.** Les 108 captures ont été refaites d’un coup avec l’apparence « Frise », par les parcours
+d’écran, sous Linux, puis ouvertes une par une par la coordination : écran et légende d’accord, noms d’exemple neutres, messages
+de passage masqués. Une personne peut encore les relire ; un écart se signale avec le nom du fichier.
 
-Pour chaque ligne : ouvrez l'image, puis cochez le résultat. Un FAIL est consigné à la coordination
-avec le nom du fichier et le motif (une capture d'écran de l'écart suffit).
-
-Points communs à vérifier sur toutes (non répétés dans le tableau) :
-
-- texte lisible à la largeur affichée (900 px de large ; sources PNG 1264×801 dans
-  `test-results/screens`) ;
-- cadrage complet : rien d'essentiel n'est coupé en haut, en bas ou à droite ;
-- données d'exemple neutres (pas d'organisation réelle, pas de secret réel — les jetons montrés sont
-  ceux d'un passage d'essai local) ;
-- cohérence avec le paragraphe qui l'introduit : la capture illustre ce que le texte décrit.
-
-| # | Fichier | Section du guide qui la cite | Ce que la capture doit montrer | Point précis à vérifier | Résultat |
-|---|---|---|---|---|---|
-| 1 | `images/h01-correspondances.webp` | `10-import.md`, § « Importer un tableau de suivi », étape 4 | L'écran **Correspondances** d'un import | L'**encodage et le séparateur détectés** sont affichés ; chaque colonne du fichier a une destination proposée **et modifiable** ; une valeur inconnue à rapprocher (le texte cite un statut « Suspendue ») est identifiable si elle figure dans le fichier d'exemple | ☐ PASS ☐ FAIL |
-| 2 | `images/h02-apercu.webp` | `10-import.md`, même §, étape 5 | L'**aperçu** avant import | La mention « rien n'est encore enregistré » est visible ; chaque ligne porte son état (à créer, à mettre à jour, inchangée, en erreur) ; s'il y a une erreur, elle est expliquée **par ligne et par colonne** (le texte cite « 31/02/2026 : cette date n'existe pas ») | ☐ PASS ☐ FAIL |
-| 3 | `images/h03-compte-rendu.webp` | `10-import.md`, même §, étape 6 | Le **compte rendu** après import | Le décompte écrit en une fois est affiché ; le bouton **Exporter le compte rendu…** du paragraphe est visible ; les états des lignes correspondent à ceux de l'aperçu (cohérence avec la capture 7) | ☐ PASS ☐ FAIL |
-| 4 | `images/h09-decisions.webp` | `10-import.md`, § « Décisions déjà prises » | La **confirmation distincte** demandée pour les décisions importées « prises » | La confirmation est **distincte** de l'import (case à cocher ou dialogue à part, pas un simple récapitulatif) ; le statut « prise » et la trace « à votre nom » sont nommés ; le texte n'est pas confondu avec le compte rendu ordinaire | ☐ PASS ☐ FAIL |
-| 5 | `images/h07-documents.webp` | `10-import.md`, § « Importer des documents existants » | Des documents importés **tracés à l'historique** | Les documents importés sont listés avec leur provenance « import » (le paragraphe le garantit) ; le cadrage montre bien l'onglet ou la liste visé, pas un autre écran ; cohérence avec « tracés à l'historique » du texte alternatif | ☐ PASS ☐ FAIL |
-
-## Après la relecture
-
-- Toutes PASS : le consigner (date, relecteur) dans une réponse à la coordination ; les captures sont
-  réputées relues.
-- Un FAIL : ne pas corriger l'image soi-même — le régénérer relève du chantier S (captures produites
-  par `npm run test:e2e` puis `node docs/guide/reduire-captures.mjs`). Décrire l'écart constaté.
-
-## Écrans à recapturer — lot séance et compte rendu (SCR-G, 2026-10-25)
-
-Aucune capture n'a été prise pour ce lot (parcours non rejoué à l'écran). À produire par le chantier S :
-
-| Écran | Chapitre | À montrer |
-|---|---|---|
-| Console de séance | `09-reunions-enregistrements.md`, § « Le point courant et le minuteur » | Bandeau « Point n sur N », « Suivant : … », minuteur, Précédent / Suivant |
-| Saisie d'un objet en séance | idem, § « Saisir un objet en séance » | Dialogue « Saisir un objet depuis … » |
-| Bandeau de clôture | idem, § « Avant de tenir la réunion » | « À faire avant de tenir la réunion » avec les noms ; dialogue de dérogation |
-| Brouillon à données modifiées | idem, § « Rédiger et publier » | Avertissement « Données modifiées depuis la génération » et Publier inactif |
-| Export d'une version | idem, § « Exporter un compte rendu publié » | Choix du format, **Ranger dans la réunion**, **Enregistrer sous…** |
-| Conditions sur les objets liés | `03-methodes-studio.md` | Bloc **Objets liés** d'une transition |
-| Section « Liste d'objets d'un type » | `03-methodes-studio.md`, § « Sections de compte rendu qui listent des objets » | Type, états, champs affichés, genre de lien |
-
----
-
-# Captures qui montrent encore « Phase », « Phases et jalons » ou « Jalon » — à refaire par une personne (SM-34, D-211, D-208 D3)
-
-**Pourquoi.** Au lot SM-27, l’écran a changé de mots : « Phase » devient **Étape** (rubrique **Étapes et jalons**, **Étape en cours**, colonne **Étape**), et les états d’une carte disent **Statut**. Le texte du guide a suivi ; **les images n’ont pas été refaites** (elles sont produites par les parcours e2e et réduites en WebP). Ce lot ne les refait pas : une capture refaite sans relecture humaine ne prouverait rien de plus.
-
-**Ce qui est constaté (lu à l’image) et ce qui reste à relire.**
-
-| État | Fichier (`docs/guide/images/…`) | Cité par | Ce qu’il faut voir / refaire |
-|---|---|---|---|
-| **Constaté, à refaire** | `12-phases.webp` | `05-phases-jalons.md` | Montre l’onglet « Phases et jalons », « Phase en cours : Réalisation », la colonne « Phase » du « Planning des jalons ». À refaire avec les mots Étape. |
-| À relire (écran de projet : la barre d’onglets montre « Phases et jalons ») | `03-liste.webp`, `04-kanban.webp`, `05-planning.webp`, `06-calendrier.webp`, `07-transition-bloquee.webp`, `08-historique-apres-redemarrage.webp`, `09-cockpit.webp`, `10-derogation.webp`, `13-cloture.webp`, `14-references.webp`, `ec13-02-projet.webp`, `ui-d-02-six-familles.webp` | chapitres 03, 04, 05 | Refaire toute capture où la barre d’onglets du projet est visible : l’onglet s’appelle maintenant « Étapes et jalons ». |
-| À relire (dialogue ou fiche de projet ; la barre d’onglets n’est pas toujours visible) | `11-migration-impact.webp` (le dialogue ne montre pas le mot ; le fond peut le montrer) | chapitre 03 | Refaire seulement si « Phase » ou « Jalon » y figure. |
-| À relire (Studio : éditeur, frise, points) | `ec10-01-studio.webp`, `ec10-02-fiche.webp`, `ec13-01-studio.webp`, `studio-01-catalogue.webp`, `studio-02-champ.webp`, `studio-03-transition.webp`, `studio-04-depreciation.webp`, `studio-04-simulation.webp`, `studio-07-versions.webp`, `studio-08-apercu-import.webp`, `studio-09-formule.webp`, `studio2-01-sections.webp`, `studio2-03-risques.webp`, `studio2-04-impact.webp`, `16-formulaire-sections.webp` | chapitre 03 | Refaire celles qui montrent un onglet « Phases », « Phase », « Jalon » ou un état d’une carte nommé « Étapes ». |
-| À relire (autres chapitres) | toute capture d’un écran de projet dans les chapitres 06, 07, 08, 09, 14, 16 | — | Même règle : barre d’onglets du projet visible → refaire. |
-
-**Non constaté** : je n’ai relu à l’image que `12-phases.webp` et `11-migration-impact.webp` ; la liste « À relire » est faite d’après la section qui cite l’image et la présence de l’écran de projet, **sans** l’avoir ouverte chaque fois. Une personne tranche capture par capture.
-
-**Comment refaire** (sous Linux ou Windows, à partir d’une copie propre du dépôt) :
+## Les refaire
 
 ```bash
 npm ci
 node scripts/build.mjs
-node scripts/run-e2e.mjs tests/e2e/guide-captures.spec.ts      # captures « s-* » ; les autres viennent des parcours qui les citent (grep du nom dans tests/e2e)
-node docs/guide/reduire-captures.mjs                           # test-results/screens → docs/guide/images (WebP)
-node scripts/check-captures.mjs                                # format, dimensions, citations
-node docs/guide/verifier-guide.mjs                             # liens, images, états
+node scripts/run-e2e.mjs <parcours> --trace off   # ceux qui prennent les images citées : chercher leur nom dans tests/e2e
+CHROMIUM=<navigateur> node docs/guide/reduire-captures.mjs 900 0.5   # test-results/screens vers docs/guide/images (WebP)
+node scripts/check-captures.mjs                   # format, dimensions, citations
+node docs/guide/verifier-guide.mjs                # liens, images, états
 ```
 
-Pour chaque image refaite : l’ouvrir, cocher « PASS » ci-dessous (mots Étape / Étapes et jalons, rien de coupé, données d’exemple neutres), consigner un FAIL au propriétaire avec le nom du fichier.
+Les trois images `d348-02-*` viennent de `d348-cinq-parties.spec.ts`, qui compose leur nom. `shot()` masque les messages de
+passage ; `hideNotifications: false` les montre quand l’un d’eux est le sujet de l’image.
 
-☐ `12-phases.webp` ☐ `03-liste.webp` ☐ `04-kanban.webp` ☐ `05-planning.webp` ☐ `06-calendrier.webp` ☐ `07-transition-bloquee.webp` ☐ `08-historique-apres-redemarrage.webp` ☐ `09-cockpit.webp` ☐ `10-derogation.webp` ☐ `13-cloture.webp` ☐ `14-references.webp` ☐ `ec13-02-projet.webp` ☐ `ui-d-02-six-familles.webp` ☐ les huit à quinze captures du Studio ci-dessus.
+## Écrans du guide encore sans image
 
-## Captures à ajouter pour `docs/guide/studio/` (SM-34)
-
-Les huit pages courtes n’ont pas toutes leur image (aucune capture existante ne montre l’écran concerné avec les mots d’aujourd’hui) : **01** fenêtre « Créer ma méthode », page « Nom de la méthode » ; **02** frise des étapes et panneau d’une étape ; **03** panneau d’étape avec « Ajouter un document » et liste « Documents à fournir » ; **04** onglet « Règles de la méthode » avec la ligne « En clair » ; **05** fenêtre « Essayer ma méthode » avec deux scénarios. Les pages 01, 05, 06 et 07 emploient encore des captures de l’ancien écran (légende « ancien écran » : `studio-01-catalogue`, `studio-04-simulation`, `studio2-04-impact`, `studio-07-versions`, qui montrent « phases » ou « Retour au catalogue ») : à refaire avec celles de la liste ci-dessus.
-
-## Capture à refaire après l'étape 3b d'EQUIPE-DROITS (D-274)
-
+| Écran | Chapitre | À montrer |
+|---|---|---|
+| Console de séance | `09-reunions-enregistrements.md`, « Le point courant et le minuteur » | « Point n sur N », « Suivant : … », minuteur |
+| Saisie d’un élément en séance | idem | La fenêtre ouverte depuis un point |
+| Bandeau de clôture | idem, « Avant de tenir la réunion » | Les noms de ce qui reste à faire |
+| Export d’une version de compte rendu | idem, « Exporter un compte rendu publié » | Choix du format |
+| Assistant « Créer ma méthode » | `studio/01-creer-une-methode.md` | Page « Nom de la méthode » |
+| Frise des étapes | `studio/02-ajouter-une-etape.md` | Une étape ouverte |
+| Documents d’une étape | `studio/03-ajouter-un-document.md` | « Documents à fournir » |
+| Règles de la méthode | `studio/04-creer-une-regle.md` | La ligne « En clair » |
+| « Essayer ma méthode » | `studio/05-essayer-sa-methode.md` | Deux exemples |
