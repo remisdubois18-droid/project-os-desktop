@@ -6,7 +6,7 @@
  * `journal.csv` à partir de ce que le module de sauvegarde a collecté (`backend/modules/backup/project-dossier.ts`). Il emploie
  * les aides existantes (CH-12) : `escapeXml` (textes et attributs), `PRINT_CSP` (aucun script, aucune ressource extérieure),
  * `visaLine` (phrase d'un visa : un visa inscrit n'est jamais présenté comme posé par le relecteur), `toCsv` (échappement des
- * cellules, formules neutralisées), `journalActionText` (libellés de l'écran Journal), `notCarriedText` (phrases de « ce qui n'est
+ * cellules, formules neutralisées), `journalEventText` (libellés de l'écran Journal), `notCarriedText` (phrases de « ce qui n'est
  * pas repris »), `isSafeArchivePath`, `avoidReservedName`, `portableFileName`, `stripAccents`, `formatSize`, `formatDateFr`.
  * Deux redites assumées, faute d'aide exportée du noyau : `fmt` (valeur d'un changement, comme le Journal) et les mots du statut
  * d'un projet ; elles sont signalées sur place.
@@ -29,7 +29,7 @@ import { CIRCUIT_STATE_LABELS, visaLine, visaStandingText, type CircuitState, ty
 import { dayOfInstant } from '../domain/obligations';
 import { PRINT_CSP } from '../documents/print-html';
 import { escapeXml } from '../documents/xml';
-import { journalActionText } from '../journal/action-labels';
+import { journalEventText } from '../journal/action-labels';
 
 export const DOSSIER_FORMAT = 'project-os/project-dossier';
 export const DOSSIER_FORMAT_VERSION = 1;
@@ -441,7 +441,7 @@ const fmt = (v: unknown): string => (v === null || v === undefined ? '(vide)' : 
 
 /**
  * `journal.csv` : BOM UTF-8, en-tête puis une ligne par événement collecté, dans l'ordre, avec les libellés de l'écran Journal
- * (`journalActionText`, genre par `kindLabel`). Produit depuis les événements **collectés**, jamais depuis le CSV brut du Journal :
+ * (`journalEventText`, genre par `kindLabel`). Produit depuis les événements **collectés**, jamais depuis le CSV brut du Journal :
  * une citation neutralisée par la collecte ne réapparaît pas.
  */
 export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (kind: string) => string, subject: (ev: DossierEvent) => string = () => ''): string {
@@ -451,7 +451,7 @@ export function dossierJournalCsv(events: readonly DossierEvent[], kindLabel: (k
     ev.actorName ?? '',
     kindLabel(ev.entityKind),
     subject(ev),
-    journalActionText(ev.action, ev.entityKind, ev.changes),
+    journalEventText(ev),
     ev.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
     ev.data === null || ev.data === undefined ? '' : JSON.stringify(ev.data),
     ev.entityId,

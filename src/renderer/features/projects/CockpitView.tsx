@@ -45,7 +45,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { isCopy } from './copy-text';
 import { scopeFor } from '../../../core/domain/view-start';
-import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
+import { describeProjectEvent, PROPOSAL_SOURCE_LABELS, withFlowNames } from './history-text';
 import { plural } from '../../components/text';
 import { committeeIndicators } from '../../../core/reports/report-values';
 import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
@@ -431,6 +431,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
   const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const recentDetail = withFlowNames(recent.data ?? [], (ev) => describeProjectEvent(ev, ctx.method, byId).detail);
   const hasPhases = ctx.method.definition.phases.length > 0;
   const phases = useQuery(() => (hasPhases ? call('phases.overview', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
   const phaseLabel = (key: string | null) => ctx.method.definition.phases.find((p) => p.key === key)?.label ?? '';
@@ -661,7 +662,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
               return (
                 <li key={ev.id} className="cockpit-entry">
                   <span>
-                    {d.subject} — {d.detail}
+                    {d.subject} — {recentDetail(ev)}
                   </span>
                   <span className="small muted">
                     {formatDateTime(ev.at)} · {ev.actorName}

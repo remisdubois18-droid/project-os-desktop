@@ -13,6 +13,7 @@
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { PosError } from '../../../core/contracts/errors';
+import type { ProjectStatus } from '../../../core/contracts/entities';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
 import { circuitSummary, type CircuitState, type VisaVerdict } from '../../../core/doc-reviews';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -51,6 +52,7 @@ interface ProjectRow {
   fields: string;
   method_key: string;
   method_version: string;
+  status: ProjectStatus;
   updated_at: string;
   deleted_at: string | null;
 }
@@ -208,6 +210,9 @@ export class SearchService {
     if (parsed.problem === 'short') throw new PosError('VALIDATION', SEARCH_TOO_SHORT);
     if (parsed.problem === 'empty' && !filtered) throw new PosError('VALIDATION', 'Tapez ce que vous cherchez.');
     const words = parsed.words;
+    // Un statut ou une échéance demande ce qui reste à suivre : un projet clôturé ou archivé n'est lu que si on le demande.
+    const activeOnly = (p.criteria?.status !== undefined || p.criteria?.due !== undefined) && !p.includeArchived && p.projectId === undefined;
+    const statusOf = new Map(projects.map((r) => [r.id, r.status]));
     const types = new Set<string>();
     const wants = (kind: SearchKind): boolean => (!filtered || kind === 'card' || kind === 'meeting') && (p.kinds === undefined || p.kinds.includes(kind));
     const rows: SearchRawRow[] = [];
@@ -229,7 +234,8 @@ export class SearchService {
         }
         if (rows.length >= 2 * SEARCH_RAW_MAX) keepSoonest();
       }
-      rows.push(row);
+      const status = statusOf.get(row.projectId);
+      rows.push(status === undefined || status === 'active' ? row : { ...row, projectState: status });
       return true;
     };
 
@@ -245,6 +251,7 @@ export class SearchService {
       const projectDeleted = row.deleted_at !== null;
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
+      if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
       if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file')) {
         let def: MethodDefinition | null = null;

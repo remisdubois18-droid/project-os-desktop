@@ -20,7 +20,7 @@ test('D-602 : poser, recevoir, reporter et retirer un rappel', async () => {
   const capture = async (nom: string) => {
     if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/${nom}.png` });
   };
-  const demandes = () => (existsSync(journal) ? readFileSync(journal, 'utf8').split('\n').filter((l) => l.includes('demandé')) : []);
+  const demandes = () => (existsSync(journal) ? readFileSync(journal, 'utf8').split('\n').filter((l) => l.includes('pour maintenant')) : []);
   try {
     await fenetre(app, 1366, 768, 1);
     await page.getByLabel('Nom de l’Espace de travail').fill('Bureau Projets');
@@ -53,7 +53,15 @@ test('D-602 : poser, recevoir, reporter et retirer un rappel', async () => {
     await fen.getByRole('button', { name: 'Poser le rappel' }).click();
     await expect(fen).toContainText('Ce moment est passé');
     await capture('rappel-fenetre');
+    // La date a changé : Échap pose la question, « Continuer » garde la saisie, « Abandonner » ferme.
+    await fen.getByLabel('Note (facultatif)').fill('Appeler avant midi');
     await page.keyboard.press('Escape');
+    const quitter = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+    await capture('rappel-abandon');
+    await quitter.getByRole('button', { name: 'Continuer la saisie' }).click();
+    await expect(fen.getByLabel('Note (facultatif)')).toHaveValue('Appeler avant midi');
+    await page.keyboard.press('Escape');
+    await quitter.getByRole('button', { name: 'Abandonner les modifications' }).click();
     await expect(fen).toHaveCount(0);
     await capture('rappel-fiche');
     await page.keyboard.press('Escape');
@@ -65,7 +73,7 @@ test('D-602 : poser, recevoir, reporter et retirer un rappel', async () => {
     await partie(page, 'Ma journée');
     await expect(page.getByText('Rappel : Appeler le fournisseur')).toBeVisible();
     await expect.poll(() => demandes().length).toBe(1);
-    expect(demandes()[0]).toContain('1 rappel demandé pour maintenant');
+    expect(demandes()[0]).toContain('1 rappel pour maintenant');
     expect(demandes()[0]).not.toContain('fournisseur');
     await page.reload();
     await partie(page, 'Ma journée');

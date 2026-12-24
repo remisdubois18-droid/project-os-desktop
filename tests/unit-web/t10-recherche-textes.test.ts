@@ -3,6 +3,8 @@
  * jargon ; la phrase sur les archivées et la corbeille ne porte aucun nombre ; chaque phrase est employée par l'écran.
  */
 import { describe, expect, it } from 'vitest';
+import { portfolioFeature } from '../../src/renderer/features/portfolio';
+import { OTHER_VIEWS } from '../../src/renderer/features/portfolio/PortfolioPage';
 import * as messages from '../../src/renderer/features/search/search-messages';
 import dialogSource from '../../src/renderer/features/search/SearchDialog.tsx?raw';
 import resultsSource from '../../src/renderer/features/search/SearchResults.tsx?raw';
@@ -47,6 +49,14 @@ describe('t10 — phrases', () => {
   });
   it('aucun jargon : ni synchronisation, ni index, ni requête, ni FTS, ni SQL, ni jeton', () => {
     for (const [k, v] of strings) expect(v, k).not.toMatch(/synchronisation|\bindex\b|requête|\bFTS\b|\bSQL\b|jeton|identifiant/i);
+  });
+  it('ce qui ne se cherche pas ici est dit, avec les noms des rubriques à l’écran ; phrases de 25 mots au plus', () => {
+    const note = messages.SEARCH_REQUESTS_NOTE;
+    for (const word of ['demandes', 'rapports', 'programmes', 'objectifs']) expect(note, word).toContain(word);
+    for (const s of portfolioFeature.sections!) expect(note, s.key).toContain(`« ${s.label} »`);
+    expect(note).toContain(`« ${OTHER_VIEWS.find((v) => v.key === 'programs')!.label} »`);
+    for (const sentence of note.split('. ')) expect(sentence.split(/[\s’«».]+/).filter(Boolean).length, sentence).toBeLessThanOrEqual(25);
+    expect(dialogSource).toContain('{SEARCH_REQUESTS_NOTE}');
   });
   it('chaque phrase affichée est employée par l’écran ; aucun stockage du navigateur dans les sources de l’écran', () => {
     const dialog = dialogSource + resultsSource;

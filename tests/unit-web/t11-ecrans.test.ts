@@ -1,6 +1,6 @@
 /**
  * T11a — écrans des boutons, rendu statique : aperçu « Appliquer / Ne rien faire », éditeur (gestes choisis dans un menu, aucun texte qui s'exécute),
- * message de résultat annoncé (`role="status"`), entrée de menu « Automatisations… » (une entrée de plus, placée après les modèles de carte),
+ * message de résultat annoncé (`role="status"`), entrée de menu « Boutons et cartes qui se répètent… » (une entrée de plus, placée après les modèles de carte),
  * concentrateur d'événements (seul un geste de la personne est remis). Le comportement (clics, clavier, focus, annulation) est prouvé par
  * `tests/e2e/t11-boutons.spec.ts`. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
  */
@@ -80,13 +80,13 @@ describe('message de résultat', () => {
   });
 });
 
-describe('entrée de menu « Automatisations… »', () => {
+describe('entrée de menu « Boutons et cartes qui se répètent… »', () => {
   const base: BoardMenuState = { status: 'active', canColumns: true, copy: false, canLabels: true };
   it('une entrée de plus, après les modèles de carte, avant les éléments archivés', () => {
     const keys = boardMenuEntries({ ...base, canTemplates: true, canArchive: true, canAutomations: true });
     expect(keys.indexOf('automations')).toBe(keys.indexOf('templates') + 1);
     expect(keys.indexOf('automations')).toBeLessThan(keys.indexOf('archive'));
-    expect(BOARD_ENTRY.automations).toBe('Automatisations…');
+    expect(BOARD_ENTRY.automations).toBe('Boutons et cartes qui se répètent…');
   });
   it('absente sans le droit de lire les boutons, ou sur une copie reçue ; présente en lecture seule (projet clos)', () => {
     expect(boardMenuEntries({ ...base }).includes('automations')).toBe(false);

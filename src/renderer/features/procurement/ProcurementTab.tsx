@@ -237,7 +237,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
         {writable &&
           // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
           [...s.types.contracts, ...s.types.suppliers].map((t, i) => (
-            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.typeKey)}>
+            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
               Nouvel élément : {t.label}
             </Button>
           ))}

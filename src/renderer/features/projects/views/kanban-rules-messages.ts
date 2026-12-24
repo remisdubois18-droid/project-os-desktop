@@ -1,19 +1,19 @@
 /**
- * Textes de la fenêtre « Règles automatiques » (T12a/T12b). Mots simples (glossaire d'A1) : jamais « déclencheur », « événement », « workflow », « trigger ».
- * Chaque promesse faite à la personne est vraie et comparée au comportement par un essai (leçon 8). « Règles automatiques » : jamais « règles » seul.
+ * Textes de la fenêtre « Règles des cartes sans statut » (T12a/T12b). Mots simples (glossaire d'A1) : jamais « déclencheur », « événement », « workflow », « trigger ».
+ * Chaque promesse faite à la personne est vraie et comparée au comportement par un essai (leçon 8).
  */
 import type { RuleRunRecord, RuleRunStatus } from '../../../../core/contracts/api/rules';
 import { RULE_CAP_DEFAULT, RULE_CAP_MAX, RULE_CAP_MIN, RULE_ACTIONS_MAX, RULE_CONDITIONS_MAX } from '../../../../core/domain/automation-rules';
 import { SKIP_TEXT } from '../../../../core/domain/automation-rule-text';
 
-export const RULES_ENTRY = 'Règles automatiques…';
-export const RULES_ENTRY_PAUSED = 'Règles automatiques (en pause)…';
-export const RULES_TITLE = 'Règles automatiques';
+export const RULES_ENTRY = 'Règles des cartes sans statut…';
+export const RULES_ENTRY_PAUSED = 'Règles des cartes sans statut (en pause)…';
+export const RULES_TITLE = 'Règles des cartes sans statut';
 export const RULES_CLOSE = 'Fermer';
-export const RULES_LOADING = 'Chargement des règles automatiques…';
-export const RULES_FAILED = 'Les règles automatiques n’ont pas pu être lues. Fermez la fenêtre et réessayez.';
-export const RULES_READ_ONLY = 'Vous pouvez lire les règles automatiques de ce tableau, pas les changer.';
-export const RULES_NONE = 'Aucune règle automatique pour l’instant. Exemple : « Quand une carte arrive dans « Fait », alors la cocher « Terminé » ».';
+export const RULES_LOADING = 'Chargement des règles…';
+export const RULES_FAILED = 'Les règles n’ont pas pu être lues. Fermez la fenêtre et réessayez.';
+export const RULES_READ_ONLY = 'Vous pouvez lire les règles de ce tableau, pas les changer.';
+export const RULES_NONE = 'Aucune règle pour l’instant. Exemple : « Quand une carte arrive dans « Fait », alors la cocher « Terminé » ».';
 
 /** Ce que fait et ne fait pas une règle : chaque phrase est vraie (essai de textes). */
 export const RULES_HELP = [
@@ -27,22 +27,21 @@ export const RULES_HELP = [
 ] as const;
 export const capHelp = (cap: number): string => `Au plus ${cap} actions de règles par heure et par projet.`;
 
-export const PAUSE_ON = 'Mettre en pause les automatisations';
-export const PAUSE_OFF = 'Reprendre les automatisations';
-export const PAUSE_NOTE = 'En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Automatisations » : elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.';
-export const PAUSED_NOW = 'Les automatisations sont en pause : aucune règle n’agit.';
-export const RESUMED_NOW = 'Les automatisations ont repris.';
+export { PROJECT_PAUSE as PAUSE_ON, PROJECT_RESUME as PAUSE_OFF } from './automation-messages';
+export const PAUSE_NOTE = 'En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Boutons et cartes qui se répètent » et la rubrique « Automatismes ». Elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.';
+export const PAUSED_NOW = 'Les automatismes sont en pause : aucune règle n’agit.';
+export const RESUMED_NOW = 'Les automatismes ont repris.';
 export const PAUSE_FAILED = 'La pause n’a pas pu être changée.';
 
 export const RULE_ADD = 'Ajouter une règle';
 export const RULE_EDIT = 'Modifier';
 export const RULE_DISABLE = 'Désactiver';
 export const RULE_ENABLE = 'Activer';
-export const RULE_SET_ASIDE = 'Mettre de côté';
+export const RULE_SET_ASIDE = 'Archiver';
 export const RULE_RESTORE = 'Remettre en service';
-export const RULE_STATE: Record<'active' | 'disabled' | 'fix' | 'aside', string> = { active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Mise de côté' };
+export const RULE_STATE: Record<'active' | 'disabled' | 'fix' | 'aside', string> = { active: 'Active', disabled: 'Désactivée', fix: 'À corriger', aside: 'Archivée' };
 export const RULE_FIX_HELP = 'Cette règle cite une colonne ou une étiquette qui n’existe plus (ou elle est illisible) : elle n’agit pas. Modifiez-la pour la corriger.';
-export const RULES_ASIDE_TITLE = 'Règles mises de côté';
+export const RULES_ASIDE_TITLE = 'Règles archivées';
 export const RULE_UNNAMED = 'Règle sans nom';
 export const RULE_SAVE_FAILED = 'La règle n’a pas pu être enregistrée.';
 
@@ -69,8 +68,8 @@ export const SKIPPED_TITLE = 'Règles sautées';
 export const SKIPPED_NONE = 'Aucune règle sautée récemment.';
 
 /* Éditeur */
-export const EDITOR_NEW = 'Nouvelle règle automatique';
-export const EDITOR_EDIT = 'Modifier la règle automatique';
+export const EDITOR_NEW = 'Nouvelle règle';
+export const EDITOR_EDIT = 'Modifier la règle';
 export const EDITOR_NAME = 'Nom (facultatif)';
 export const EDITOR_WHEN = 'Quand…';
 export const EDITOR_ONLY = 'Seulement si… (facultatif)';

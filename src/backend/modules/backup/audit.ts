@@ -9,7 +9,7 @@ import { chainAt, hasEventChain, verifyEventChain } from '../../workspace/event-
 import type { AuditChainCompare, AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change } from '../../../core/contracts/entities';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
-import { journalActionText } from '../../../core/journal/action-labels';
+import { journalEventText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -18,8 +18,8 @@ import { throwIfAborted, type RunControl } from './operation';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 import { plural } from '../../../core/domain/text';
 
-/** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
-const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|team$|profile$)/;
+/** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1 ; commentaires, étiquettes, automatismes, pièces jointes et tableaux : CORR-AUDIT-47, point 5). */
+const SUMMARY_SUBJECT = /^(access_|provider|communication$|recording|comment$|label$|flow$|card_file$|board$|project_file$|project_file_out$|project_relay$|project_relay_out$|project_signer_out$|team$|profile$)/;
 
 export interface AuditFilters {
   projectId?: string | null | undefined;
@@ -572,7 +572,7 @@ function csvRow(e: AuditEvent): unknown[] {
     ENTITY_KIND_LABELS[e.entityKind] ?? e.entityKind,
     e.itemTypeKey ?? '',
     e.subject,
-    journalActionText(e.action, e.entityKind),
+    journalEventText(e),
     e.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
     e.data === null ? '' : JSON.stringify(e.data),
     e.entityId,

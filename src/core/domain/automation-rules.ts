@@ -1,7 +1,7 @@
 /**
  * Règles automatiques « Quand… alors… » du Kanban (T12a, UC-37, UC-42) : modèle, validation, correspondance et garde-fous, en fonctions
  * pures. Le mot « règle » est déjà pris (`domain/rules.ts` : contrôles de cohérence ; règles de passage d'une méthode) : ce fichier ne
- * les touche pas. À l'écran : « Règles automatiques ».
+ * les touche pas. À l'écran : « Règles des cartes sans statut ».
  *
  * Décisions du propriétaire (D-112), toutes essayées :
  * - une règle ne déclenche **jamais** une autre règle (seul le geste de la personne réveille les règles : `triggersAutomation`) ;

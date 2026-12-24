@@ -47,7 +47,7 @@ export const PROJECT_COPY_NEVER: readonly string[] = [
   'Les statuts : chaque élément part au statut de départ.',
   'L’historique, les commentaires, les pièces jointes, les documents et leurs versions.',
   'Les réunions, les décisions de jalon et les références (lignes de base).',
-  'Le budget, les temps passés, les automatisations et les répétitions.',
+  'Le budget, les temps passés, les automatismes, les règles, les boutons et les répétitions.',
   'Les personnes qui tiennent les rôles du projet.',
   'Les tableaux ajoutés au projet.',
   'Les colonnes propres du tableau : le projet neuf a les colonnes de départ.',

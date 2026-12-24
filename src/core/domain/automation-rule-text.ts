@@ -11,7 +11,7 @@ export const RULE_SUMMARY = {
   changed: 'Règle automatique modifiée',
   enabled: 'Règle automatique activée',
   disabled: 'Règle automatique désactivée',
-  archived: 'Règle automatique mise de côté',
+  archived: 'Règle automatique archivée',
   restored: 'Règle automatique remise en service',
   fired: 'Une règle automatique a agi sur cette carte',
   /** Ligne de la règle : son nom est dans la clé lisible `Règle` de `data`. */

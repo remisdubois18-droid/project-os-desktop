@@ -233,7 +233,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
               </FormField>
             )}
             {writable && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
                 Nouvel élément : {type.label}
               </Button>
             )}

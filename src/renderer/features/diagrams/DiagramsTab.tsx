@@ -42,7 +42,7 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
         <h2 className="diagrams-toolbar-title">Schémas</h2>
         <span className="diagrams-toolbar-spacer" />
         {writable && (
-          <Button variant="primary" onClick={() => setCreating(true)} data-testid="diagram-new">
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)} data-testid="diagram-new">
             Nouveau schéma
           </Button>
         )}

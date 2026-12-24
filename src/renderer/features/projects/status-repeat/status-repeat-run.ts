@@ -153,7 +153,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
 /**
  * Version d'une action juste créée par `items.create` (`core/items.ts` : `rev` = 1). La suite ne la fait pas monter (rangement, étiquettes et cases ne
  * changent pas la version) : une action suivante encore à cette version n'a changé ni de titre, ni d'informations, ni de statut depuis sa création. Sert
- * à « Annuler » depuis la fenêtre « Automatisations… », qui n'a pas gardé la version lue juste après la création.
+ * à « Annuler » depuis la fenêtre « Boutons et cartes qui se répètent… », qui n'a pas gardé la version lue juste après la création.
  */
 export const CREATED_REV = 1;
 

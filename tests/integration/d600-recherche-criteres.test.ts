@@ -1,9 +1,11 @@
 /** D-600 : critères de la recherche sur l'API réelle (statut, responsable, échéance, type, mot à écarter) et recherches enregistrées. */
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SEARCH_RAW_MAX } from '../../src/core/domain/search-rank';
 import type { SearchResult } from '../../src/core/contracts/api/search';
+import { p as para, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -93,6 +95,74 @@ describe('D-600 — critères', () => {
     await app.call('items.delete', { id: late.id, rev: late.rev });
     expect(titles(await run(app, { status: 'late' }))).toEqual([]);
     expect(titles(await run(app, { status: 'late' }, { includeTrash: true }))).toEqual(['Relire le devis']);
+  });
+});
+
+describe('D-600 — projets clôturés et archivés', () => {
+  /** « Ancien » (méthode simple) et « Tableau » (tableau libre), à côté de « Refonte », seul projet actif une fois `fin` appelé. */
+  async function mondeClos() {
+    const m = await monde();
+    const { app, today } = m;
+    const old = await app.call('projects.create', { name: 'Ancien devis', methodKey: 'builtin.simple' });
+    const board = await app.call('projects.create', { name: 'Tableau', methodKey: 'builtin.board' });
+    const add = (title: string, fields: Record<string, unknown>) => app.call('items.create', { projectId: old.id, typeKey: 'action', title, fields: fields as never });
+    const late = await add('Ancien devis en retard', { echeance: '2020-01-02' });
+    const stuck = await add('Ancien devis bloqué', { echeance: today });
+    const done = await add('Ancien devis fini', { echeance: today });
+    const s = app.requireSession();
+    s.db.run(`UPDATE items SET state = 'bloquee' WHERE id = ?`, stuck.id);
+    s.db.run(`UPDATE items SET state = 'terminee' WHERE id = ?`, done.id);
+    const { meeting } = await app.call('meetings.schedule', { projectId: old.id, title: 'Ancien point devis', date: today });
+    await app.call('items.create', { projectId: board.id, typeKey: 'carte', title: 'Carte devis', fields: { echeance: today } as never });
+    const file = join(env.root, 'devis.txt');
+    writeFileSync(file, 'Texte');
+    await app.call('comment.add', { itemId: late.id, text: 'Relancer pour le devis.' });
+    await app.call('checklist.add', { itemId: late.id, text: 'Signer le devis' });
+    await app.call('documents.importFile', { projectId: old.id, typeKey: 'document', sourcePath: writeDocx(join(env.root, 'note.docx'), para('Le devis est joint.'), 'En-tête'), title: 'Note' });
+    await app.call('cardfile.add', { itemId: late.id, sourcePath: file });
+    await app.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: file });
+    const fin = (status: string) => s.db.run('UPDATE projects SET status = ? WHERE id IN (?, ?)', status, old.id, board.id);
+    return { ...m, old, board, fin };
+  }
+  const projects = (r: SearchResult) => [...new Set(r.hits.map((h) => h.projectName))].sort();
+  const ASKED = [{ status: 'open' }, { status: 'blocked' }, { status: 'late' }, { status: 'done' }, { due: 'today' }, { due: 'days7' }, { due: 'week' }, { due: 'month' }, { due: 'none' }];
+
+  it.each(['closed', 'archived'])('un statut ou une échéance ne lit que les projets actifs (%s), carte de tableau et réunion comprises', async (status) => {
+    const { app, fin } = await mondeClos();
+    expect(projects(await run(app, { status: 'open' }))).toEqual(['Ancien devis', 'Refonte', 'Tableau']);
+    expect(titles(await run(app, { status: 'blocked' }))).toEqual(['Ancien devis bloqué']);
+    expect(titles(await run(app, { due: 'today' }))).toEqual(['Ancien devis bloqué', 'Ancien devis fini', 'Ancien point devis', 'Carte devis', 'Envoyer le devis', 'Point devis']);
+    fin(status);
+    for (const criteria of ASKED) {
+      const r = await run(app, criteria);
+      expect(projects(r).filter((n) => n !== 'Refonte'), JSON.stringify(criteria)).toEqual([]);
+      // Avec un mot en plus, la règle est la même.
+      expect(projects(await run(app, criteria, { query: 'devis' })).filter((n) => n !== 'Refonte'), JSON.stringify(criteria)).toEqual([]);
+    }
+    expect(titles(await run(app, { status: 'late' }))).toEqual(['Relire le devis']);
+  });
+
+  it.each(['closed', 'archived'])('case des éléments archivés cochée, ou projet choisi : ils sont lus, et le disent (%s)', async (status) => {
+    const { app, old, fin } = await mondeClos();
+    fin(status);
+    const all = await run(app, { status: 'late' }, { includeArchived: true });
+    expect(all.hits.map((h) => [h.title, h.projectState]).sort()).toEqual([['Ancien devis en retard', status], ['Relire le devis', undefined]]);
+    const chosen = await run(app, { status: 'blocked' }, { projectId: old.id });
+    expect(chosen.hits.map((h) => [h.title, h.projectState])).toEqual([['Ancien devis bloqué', status]]);
+  });
+
+  it.each(['closed', 'archived'])('par les mots, tout reste trouvé et chaque famille dit l’état du projet (%s)', async (status) => {
+    const { app, fin } = await mondeClos();
+    fin(status);
+    const r = await app.call('search.run', { query: 'devis' });
+    const ended = r.hits.filter((h) => h.projectName !== 'Refonte');
+    expect([...new Set(ended.map((h) => h.kind))].sort()).toEqual(['card', 'case', 'comment', 'document', 'file', 'meeting', 'project']);
+    expect(ended.map((h) => h.title)).toContain('Carte devis');
+    for (const h of r.hits) expect(h.projectState, h.title).toBe(h.projectName === 'Refonte' ? undefined : status);
+    // Un type ou une personne n'est ni un statut ni une date : même règle que les mots.
+    expect((await run(app, { type: 'Action' })).hits.filter((h) => h.projectState === status)).toHaveLength(3);
+    fin('active');
+    expect((await app.call('search.run', { query: 'devis' })).hits.every((h) => h.projectState === undefined)).toBe(true);
   });
 });
 

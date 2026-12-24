@@ -15,9 +15,12 @@ import { Sign } from '../../components/icons';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, Spinner } from '../../components/ui';
+import { PROJECT_PAUSE, PROJECT_RESUME } from '../projects/views/automation-messages';
 import type { ProjectContext } from '../types';
 import { newSpec } from './flow-draft';
 import { FlowEditor, type FlowDraft } from './FlowEditor';
+import { kanbanAutomations } from './kanban-automations';
+import { KanbanAutomationsLine } from './KanbanAutomationsLine';
 import './flows.css';
 
 const RUNS_SHOWN = 8;
@@ -45,6 +48,14 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   // Jamais de bouton désactivé pendant l'attente : il perdrait le focus du clavier. Un second geste est ignoré.
   const busy = useRef(false);
   const q = useQuery<FlowsState>(() => call('flow.list', { projectId }), [projectId], (notices) => notices.some((n) => n.projectId === projectId || n.entityId === projectId));
+
+  // Lecture à part : son échec est dit par l'encart commun de la page, et les automatismes restent affichés.
+  const kanban = useQuery(
+    async () => kanbanAutomations(def, ...(await Promise.all([call('automation.list', { projectId }), call('rule.list', { projectId })]))),
+    [projectId, def],
+    (notices) => notices.some((n) => n.projectId === projectId && n.entityKind === 'board'),
+  );
+  const kanbanLine = <KanbanAutomationsLine found={kanban.data ?? null} onOpen={ctx.showView} />;
 
   /** Rend la raison d'un refus, ou `null`. */
   const attempt = async (run: () => Promise<unknown>): Promise<string | null> => {
@@ -93,10 +104,10 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
             <div className="flows-commands">
               {state.flows.length > 0 && (
                 <Button onClick={() => void act(() => call('automation.setPaused', { projectId, paused: !state.paused }), 'La pause n’a pas pu être changée.')}>
-                  {state.paused ? 'Reprendre' : 'Tout mettre en pause'}
+                  {state.paused ? PROJECT_RESUME : PROJECT_PAUSE}
                 </Button>
               )}
-              <Button variant="primary" data-flow-new="" onClick={create}>
+              <Button variant="primary" data-flow-new="" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={create}>
                 Nouvel automatisme
               </Button>
             </div>
@@ -111,23 +122,29 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
         )}
 
         {state.flows.length === 0 ? (
-          <EmptyState title="Aucun automatisme">{writable ? 'Choisissez un modèle ci-dessous, ou composez le vôtre.' : null}</EmptyState>
+          <EmptyState title="Aucun automatisme">
+            {writable && <p>Choisissez un modèle ci-dessous, ou composez le vôtre.</p>}
+            {kanbanLine}
+          </EmptyState>
         ) : (
-          <ul className="flows-list">
-            {state.flows.map((f) => (
-              <FlowLine
-                key={f.id}
-                flow={f}
-                def={def}
-                writable={writable}
-                removable={removable}
-                onTakeOver={() => void act(() => call('flow.takeOver', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être changé.')}
-                onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
-                onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
-                onRemove={() => void remove(f)}
-              />
-            ))}
-          </ul>
+          <>
+            <ul className="flows-list">
+              {state.flows.map((f) => (
+                <FlowLine
+                  key={f.id}
+                  flow={f}
+                  def={def}
+                  writable={writable}
+                  removable={removable}
+                  onTakeOver={() => void act(() => call('flow.takeOver', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être changé.')}
+                  onToggle={() => void act(() => call('flow.setEnabled', { projectId, id: f.id, rev: f.rev, enabled: !f.enabled }), 'L’automatisme n’a pas pu être changé.')}
+                  onEdit={() => f.spec && setEditing({ flow: f, start: { name: f.name, spec: f.spec } })}
+                  onRemove={() => void remove(f)}
+                />
+              ))}
+            </ul>
+            {kanbanLine}
+          </>
         )}
 
         {recipes.length > 0 && (

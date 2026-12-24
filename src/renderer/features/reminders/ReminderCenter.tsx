@@ -5,7 +5,7 @@
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { lineRef } from '../../../core/domain/qualified-ref';
+import { codedRef } from '../../../core/domain/qualified-ref';
 import { REMINDER_COUNT_MAX, REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
 import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
 import type { Reminders } from '../../../core/reminders/compute';
@@ -31,7 +31,10 @@ import {
   lineRoute,
   skippedMessages,
   totalBreakdown,
+  totalKnown,
+  visaMeta,
   type Skipped,
+  type VisaToGive,
 } from './reminders-model';
 import './reminders.css';
 import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data';
@@ -82,6 +85,8 @@ export function ReminderPanel({
   extra,
   personal,
   personalDue = 0,
+  personalUnread = false,
+  visas = [],
 }: {
   reminders: Reminders;
   today: string;
@@ -106,6 +111,10 @@ export function ReminderPanel({
   personal?: ReactNode;
   /** Ceux dont l'heure est venue : ils comptent dans le nombre du bouton. */
   personalDue?: number;
+  /** Leur lecture a échoué : rien ne permet de dire « Rien à signaler ». */
+  personalUnread?: boolean;
+  /** Visas attendus de la personne (D-535) : comptés dans le nombre du bouton. */
+  visas?: readonly VisaToGive[];
 }) {
   const groups = centerGroups(reminders);
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
@@ -123,7 +132,7 @@ export function ReminderPanel({
     }
   });
   const missing = skippedMessages(skipped);
-  const breakdown = totalBreakdown(reminders, personalDue);
+  const breakdown = totalBreakdown(reminders, personalDue, visas.length);
   const name = useId();
   const off = !settings.available;
   return (
@@ -157,11 +166,27 @@ export function ReminderPanel({
           {m}
         </div>
       ))}
-      {!breakdown && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
+      {!breakdown && !personalUnread && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
       {breakdown && (
         <p className="muted small" data-testid="reminders-breakdown">
           {breakdown}
         </p>
+      )}
+      {visas.length > 0 && (
+        <section className="reminders-group" aria-label="Visas attendus de vous" data-testid="reminders-visas">
+          <h3>Visas attendus de vous ({visas.length})</h3>
+          <ul className="reminders-list">
+            {visas.map((v) => (
+              <li key={v.itemId}>
+                <button type="button" className="reminders-line" onClick={() => onOpen({ kind: 'project', projectId: v.projectId, itemId: v.itemId })}>
+                  <span className="ref">{codedRef(v, v.ref)}</span>
+                  {v.title}
+                  <span className="reminders-meta">{visaMeta(v, today)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {groups.map((g) => (
         <section key={g.key} className="reminders-group" aria-label={g.label} data-group={g.key}>
@@ -172,7 +197,7 @@ export function ReminderPanel({
             {g.lines.map((l) => (
               <li key={`${l.group}:${l.itemId ?? l.phaseKey}`}>
                 <button type="button" className="reminders-line" data-reminder-ref={l.ref ?? undefined} onClick={() => onOpen(lineRoute(l))}>
-                  {l.ref && <span className="ref">{lineRef(l, l.ref)}</span>}
+                  {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
                   {l.title}
                   <span className="reminders-meta">{lineMeta(l)}</span>
                 </button>
@@ -205,7 +230,7 @@ export function ReminderPanel({
         </label>
         <label className="reminders-choice">
           <input type="radio" name={name} checked={settings.frequency === 'launch'} disabled={off} onChange={() => onSettings({ frequency: 'launch' })} />
-          Au lancement de l’application
+          À l’ouverture de l’Espace de travail
         </label>
         <label className="reminders-choice">
           <input type="checkbox" checked={settings.background} disabled={off} onChange={(e) => onSettings({ background: e.target.checked })} />
@@ -255,6 +280,7 @@ const EMPTY_LOAD: RemindersLoad = {
   skipped: NO_SKIPPED,
   boardProjects: [],
   caseProjects: [],
+  visas: [],
 };
 const DEFAULT_LEAD: BoardLeadDays = 3;
 
@@ -430,7 +456,9 @@ export function ReminderCenter() {
   // Rappels posés par la personne (D-602) : ceux dont l'heure est venue comptent dans le nombre du bouton.
   const personal = useDueReminders((route) => (route ? navigate(route) : setOpen(true)));
   const personalSection = <PersonalSection reminders={personal} onOpen={(route) => { setOpen(false); navigate(route); }} />;
-  const total = buttonTotal(view.reminders, personal.due.length);
+  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length) : null;
+  // Le panneau et sa phrase attendent le même moment que le nombre.
+  const shown = total === null ? null : data;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
   const cases = useMemo(() => computeCaseReminders(view.caseProjects, view.today), [view.caseProjects, view.today]);
   const boardAll = board.total + cases.total;
@@ -464,9 +492,11 @@ export function ReminderCenter() {
         <MenuIcon entryKey="partie:rappels" />
         {VISIBLE_WORD}
         <span className="sr-only">{readNameRest(withActivityName(boardBadgeName(total, boardAll), forYou))}</span>
-        <span className="reminders-count" aria-hidden="true">
-          {total}
-        </span>
+        {total !== null && (
+          <span className="reminders-count" aria-hidden="true">
+            {total}
+          </span>
+        )}
         {boardAll > 0 && (
           <span className="reminders-cards-count" aria-hidden="true">
             Cartes {boardAll}
@@ -481,12 +511,13 @@ export function ReminderCenter() {
       {open && (
         <div id={panelId} role="region" aria-label="Rappels du jour">
           {error && <ErrorBanner error={error} />}
-          {data ? (
+          {shown ? (
             <ReminderPanel
-              reminders={data.reminders}
-              today={data.today}
+              reminders={shown.reminders}
+              today={shown.today}
               settings={settings}
-              skipped={data.skipped}
+              skipped={shown.skipped}
+              visas={shown.visas}
               board={board}
               cases={cases}
               boardLead={lead}
@@ -503,12 +534,13 @@ export function ReminderCenter() {
               extra={activitySection}
               personal={personalSection}
               personalDue={personal.due.length}
+              personalUnread={personal.read.failed}
             />
           ) : (
             !error && <div className="reminders-panel">Chargement…</div>
           )}
-          {!data && personalSection}
-          {!data && activitySection}
+          {!shown && personalSection}
+          {!shown && activitySection}
           {!activity && activityError && <ErrorBanner error={activityError} />}
         </div>
       )}

@@ -46,7 +46,7 @@ const sameDay = (j: string): void => {
 const fr = formatDateFr;
 const items = (page: Page, projectId: string) => api<Item[]>(page, 'items.list', { projectId });
 const banner = (page: Page) => page.getByTestId('automation-open-banner');
-// Les fenêtres s'empilent dans le DOM (la fenêtre du geste est dans « Automatisations » ou dans la fiche de la carte) : on la désigne par son nom, jamais par ce qu'elle contient.
+// Les fenêtres s'empilent dans le DOM (la fenêtre du geste est dans « Boutons et cartes qui se répètent » ou dans la fiche de la carte) : on la désigne par son nom, jamais par ce qu'elle contient.
 const dialogOf = (page: Page, _testid: string): Locator => page.getByRole('dialog', { name: 'Changer la façon de compter', exact: true });
 /** Une seule date écrite comme le bandeau la dit : « 6 novembre » (le mois en toutes lettres, sans année). */
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -84,7 +84,7 @@ const historySeq = async (page: Page): Promise<number> => (await api<{ seq: numb
 
 async function openAutomations(page: Page): Promise<Locator> {
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
+  await page.getByRole('menuitem', { name: 'Boutons et cartes qui se répètent…' }).click();
   const dialog = page.getByTestId('automations-dialog');
   await expect(dialog).toBeVisible();
   return dialog;
@@ -148,7 +148,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   /* ---------------------------------------------------------------- Changer la façon de compter, au clavier (dernière carte faite : J) */
   const change = rowAgain.getByTestId('repeat-mode-change');
 
-  /* « Annuler » et Échap n'envoient rien (relance 1, R12, ecrans-5 et couverture-17) : fenêtre ouverte, autre unité et autre nombre, puis fermée — la fenêtre « Automatisations » reste
+  /* « Annuler » et Échap n'envoient rien (relance 1, R12, ecrans-5 et couverture-17) : fenêtre ouverte, autre unité et autre nombre, puis fermée — la fenêtre « Boutons et cartes qui se répètent » reste
      ouverte, la ligne ne change pas, aucune écriture de répétition ne part, l'historique et la liste des automatisations sont identiques, le focus revient au bouton de la ligne. */
   await installSpy(run.app);
   const lineBefore = `Tous les 2 jours de travail, à partir du ${fr(jm3)}`;
@@ -168,7 +168,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
       await run.page.keyboard.press('Enter');
     } else await run.page.keyboard.press('Escape');
     await expect(opened, `fenêtre fermée par ${how}`).toHaveCount(0);
-    await expect(dialog, `« Automatisations » reste ouverte après ${how}`).toBeVisible();
+    await expect(dialog, `« Boutons et cartes qui se répètent » reste ouverte après ${how}`).toBeVisible();
     await expect(change, `focus rendu au bouton de la ligne après ${how}`).toBeFocused();
     await expect(rowAgain).toContainText(lineBefore);
   }
@@ -198,7 +198,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   void jp3;
 
   /* ---------------------------------------------------------------- bandeau du tableau : les dates de l'ancienne façon ne se créent plus */
-  await run.page.keyboard.press('Escape'); // ferme « Automatisations »
+  await run.page.keyboard.press('Escape'); // ferme « Boutons et cartes qui se répètent »
   await expect(run.page.getByTestId('automations-dialog')).toHaveCount(0);
   await expect(banner(run.page)).toBeVisible();
   await banner(run.page).getByTestId('automation-open-missed').click();

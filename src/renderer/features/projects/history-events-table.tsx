@@ -3,7 +3,7 @@ import type { HistoryEvent, Item, MethodVersionRecord } from '../../../core/cont
 import { formatDateTime } from '../../components/ui';
 import { historySeries } from './history-groups';
 import { SeriesDetail, seriesDate, seriesText } from './item-history-list';
-import { actionLabel, describeProjectEvent, isDerogation, linkEventDetail } from './history-text';
+import { actionLabel, describeProjectEvent, isDerogation, linkEventDetail, withFlowNames } from './history-text';
 
 /** `openItem` absent : les sujets restent du texte, jamais de navigation forcée. */
 export function HistoryEventsTable({
@@ -21,6 +21,7 @@ export function HistoryEventsTable({
   projectId: string;
   openItem?: ((id: string) => void) | undefined;
 }) {
+  const detailOf = withFlowNames(events, (e) => describeProjectEvent(e, method, byId).detail);
   const isIncoming = (ev: HistoryEvent) => ev.entityKind === 'link' && ev.projectId !== projectId;
   return (
     <table aria-label="Historique" className="table">
@@ -58,7 +59,6 @@ export function HistoryEventsTable({
             );
           }
           const d = describeProjectEvent(ev, method, byId);
-          const detailOf = (e: HistoryEvent) => describeProjectEvent(e, method, byId).detail;
           return (
             <tr key={series.events.at(-1)!.id} className={isDerogation(ev) ? 'row-derogation' : undefined}>
               <td className="nowrap">{seriesDate(series)}</td>
