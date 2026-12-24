@@ -103,6 +103,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   automation_rules: ['autres', 'Règle automatique'],
   automation_buttons: ['autres', 'Bouton de carte'],
   board_models: ['autres', 'Modèle de tableau'],
+  ui_preferences: ['autres', 'Recherche enregistrée ou réglage d’affichage (sur ce poste)'],
   ui_unsaved_copies: ['autres', 'Saisie non enregistrée (sur ce poste)'],
 };
 

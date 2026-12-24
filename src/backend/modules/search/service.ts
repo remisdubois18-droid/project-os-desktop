@@ -14,7 +14,6 @@
 import { withProjectCode } from '../../../core/domain/qualified-ref';
 import { PosError } from '../../../core/contracts/errors';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';
-import type { FieldValues } from '../../../core/contracts/entities';
 import { circuitSummary, type CircuitState, type VisaVerdict } from '../../../core/doc-reviews';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType, roleValue } from '../../../core/domain/method-model';
@@ -22,6 +21,7 @@ import { renderPlain } from '../../../core/domain/rich-text';
 import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/config';
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { projectPrefix, splitQualified } from '../../../core/domain/qualified-ref';
+import { excludedWords, factsMatch, hasCriteria, searchFacts, typeMatches, type SearchCriteria } from '../../../core/domain/search-filters';
 import { matchText, parseQuery, searchFold, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -35,6 +35,9 @@ export interface SearchRunParams {
   kinds?: readonly SearchKind[];
   projectId?: string;
   includeTrash: boolean;
+  includeArchived?: boolean;
+  /** Critères (D-600) : seuls les éléments et les réunions sont alors cherchés. */
+  criteria?: SearchCriteria | undefined;
 }
 
 interface ProjectRow {
@@ -54,6 +57,7 @@ interface ItemRow {
   type_key: string;
   ref: string;
   title: string;
+  state: string | null;
   fields: string;
   updated_at: string;
   deleted_at: string | null;
@@ -191,12 +195,14 @@ export class SearchService {
     const split = splitQualified(p.query);
     const named = split ? all.filter((r) => searchFold(projectPrefix(r)) === searchFold(split.prefix)) : [];
     const projects = named.length > 0 ? named : all;
+    const filtered = hasCriteria(p.criteria);
     const parsed = parseQuery(split && named.length > 0 ? split.rest : p.query);
     // Refus sans rien citer de ce qui a été tapé (la phrase est fixe).
     if (parsed.problem === 'short') throw new PosError('VALIDATION', SEARCH_TOO_SHORT);
-    if (parsed.problem === 'empty') throw new PosError('VALIDATION', 'Tapez ce que vous cherchez.');
+    if (parsed.problem === 'empty' && !filtered) throw new PosError('VALIDATION', 'Tapez ce que vous cherchez.');
     const words = parsed.words;
-    const wants = (kind: SearchKind): boolean => p.kinds === undefined || p.kinds.includes(kind);
+    const types = new Set<string>();
+    const wants = (kind: SearchKind): boolean => (!filtered || kind === 'card' || kind === 'meeting') && (p.kinds === undefined || p.kinds.includes(kind));
     const rows: SearchRawRow[] = [];
     let capped = false;
     const add = (row: SearchRawRow): boolean => {
@@ -210,7 +216,8 @@ export class SearchService {
 
     // Versions des documents (X-S).
     const documents = wants('document');
-    const candidates = await this.candidates(words, p.projectId);
+    // Sans aucun mot (critères seuls), l'index ne désigne rien : tout est lu.
+    const candidates = words.length === 0 ? null : await this.candidates(words, p.projectId);
     const ids = (projectId: string, kind: IndexKind): Ids => (candidates === null ? null : (candidates.get(projectId)?.get(kind) ?? []));
     for (const row of projects) {
       if (capped) break;
@@ -229,7 +236,7 @@ export class SearchService {
         }
         if (def) {
           const archived = this.archivedIds(row.id, def);
-          if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived, ids(row.id, 'item'));
+          if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived, ids(row.id, 'item'), types);
           if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'comment'));
           if (wants('case') && !capped) await this.caseRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'case'));
           if (documents && !capped) await this.documentRows(row, def, projectDeleted, words, p, add, () => capped, ids(row.id, 'version'));
@@ -239,7 +246,7 @@ export class SearchService {
       }
       await yieldTurn();
     }
-    return { rows, wordCount: words.length, capped };
+    return { rows, wordCount: words.length, capped, types: [...types].sort((a, b) => a.localeCompare(b, 'fr')) };
   }
 
   /** Méthode d'un projet, ou `null` si elle est introuvable (jamais une exception). */
@@ -287,6 +294,7 @@ export class SearchService {
     isCapped: () => boolean,
     archivedSet: Set<string>,
     only: Ids,
+    typesSeen: Set<string>,
   ): Promise<void> {
     if (only?.length === 0) return;
     const meetingConfig = resolveMeetingsConfig(def).config;
@@ -301,6 +309,9 @@ export class SearchService {
       for (const r of this.s.db.all<{ meeting_id: string; name: string }>(SQL.meetingParticipants, project.id)) (participants.get(r.meeting_id) ?? participants.set(r.meeting_id, []).get(r.meeting_id)!).push(r.name);
     }
     const archived = archivedSet;
+    const today = this.s.today();
+    const criteria = p.criteria ?? {};
+    const excluded = excludedWords(criteria);
     const onlyJson = only === null ? null : JSON.stringify(only);
     let after = '';
     for (;;) {
@@ -315,8 +326,14 @@ export class SearchService {
         const isMeeting = type.traits.includes('meeting');
         const kind: SearchKind = isMeeting ? 'meeting' : 'card';
         if (!wants(kind)) continue;
+        const values = parseFields(item.fields || '{}');
+        if (!values && !isMeeting) continue; // fiche illisible : la ligne est ignorée, jamais une exception
+        const facts = searchFacts(def, { typeKey: item.type_key, state: item.state, fields: values ?? {} }, today);
+        if (!factsMatch(criteria, facts, today)) continue;
         const fields: SearchRawField[] = [];
+        let unwanted = false;
         const push = (field: SearchField, text: string): void => {
+          unwanted ||= excluded.length > 0 && matchText(text, excluded).hits.length > 0;
           const m = matchText(text, words);
           if (m.hits.length > 0) fields.push({ field, hits: m.hits, snippet: m.snippet });
         };
@@ -332,15 +349,6 @@ export class SearchService {
           }
           for (const n of participants.get(item.id) ?? []) push('assignee', n);
         } else {
-          let values: FieldValues | null = null;
-          if (item.fields !== '{}') {
-            try {
-              const parsed = JSON.parse(item.fields) as unknown;
-              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) values = parsed as FieldValues;
-            } catch {
-              continue; // fiche illisible : la ligne est ignorée, jamais une exception
-            }
-          }
           if (values) {
             // Description d'une carte : texte sans marques ; d'un lien, son texte sans son adresse (FINITIONS-D280 F3, EDITEUR-D4).
             // Nom, code et description d'un projet : lus comme avant.
@@ -350,7 +358,9 @@ export class SearchService {
             for (const t of fieldTexts(type.fields, values, itemSkip(type.roles))) push('description', t);
           }
         }
-        if (!covers(fields, words.length)) continue;
+        if (unwanted || !covers(fields, words.length)) continue;
+        if (!archived.has(item.id) || p.includeArchived) typesSeen.add(type.label);
+        if (!typeMatches(criteria, type.label)) continue;
         const state: SearchState = trashed ? 'trash' : archived.has(item.id) ? 'archived' : null;
         if (!add({
           kind,
@@ -366,6 +376,7 @@ export class SearchService {
           projectDeleted,
           updatedAt: item.updated_at,
           fields,
+          facts,
         })) return;
       }
       if (isCapped()) return;

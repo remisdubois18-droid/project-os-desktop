@@ -263,6 +263,18 @@ test('clavier : ordre de la barre du haut, un arrêt par colonne de cartes, Gant
   await page.evaluate(`document.getElementById('essai-decision').remove()`);
 
   // ERG-18 : Ctrl + 1 à 5, Ctrl + N.
+  // D-601 : la liste des raccourcis par-dessus l'écran, puis un espace du projet par son rang.
+  await page.keyboard.press('Control+/');
+  const raccourcis = page.getByRole('dialog', { name: 'Raccourcis clavier' });
+  await raccourcis.getByLabel('Chercher un raccourci').fill('enregistrer');
+  await expect(raccourcis.getByRole('rowheader', { name: 'Ctrl + S' })).toBeVisible();
+  await expect(raccourcis.getByRole('rowheader', { name: 'Ctrl + K' })).toHaveCount(0);
+  if (process.env.D600_CAPTURES) await page.screenshot({ path: join(process.env.D600_CAPTURES, 'raccourcis.png') });
+  await page.keyboard.press('Escape');
+  await expect(raccourcis).toHaveCount(0);
+  const deuxieme = page.locator('.project-spaces button[data-espace]').nth(1);
+  await page.keyboard.press('Control+Shift+Digit2');
+  await expect(deuxieme).toHaveAttribute('aria-current', /page|true/);
   await page.keyboard.press('Control+Digit2');
   await expect(page.locator('.space-tab[aria-current="true"]')).toHaveText('Portefeuille');
   await rubrique(page, 'Projets');

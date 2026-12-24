@@ -6,6 +6,9 @@
 import { z } from 'zod';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
 import { UUID_PATTERN } from '../domain/ids';
+import { SEARCH_DUES, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX } from '../domain/search-filters';
+import { SEARCH_SORTS } from '../domain/search-rank';
+import { SAVED_SEARCHES_MAX, savedSearchKey } from '../domain/saved-searches';
 import { FAVORITES_MAX, RECENT_MAX } from '../domain/project-marks';
 
 /** Libellé saisi par la personne (nom de groupe, de modèle). */
@@ -16,7 +19,7 @@ const keys = z.array(key).max(200);
 const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '');
 /** Portée d'une préférence : `menu`, `home` ou `dashboard:<clé de méthode>` (ADR-U1 §10, MC71-UC-13). */
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -98,7 +101,36 @@ export const AnalysesViewSchema = z.strictObject({
 });
 export type AnalysesView = z.infer<typeof AnalysesViewSchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema]);
+/**
+ * Recherches enregistrées (D-600 ; portée `searches`) : ce que la personne a choisi de garder, jamais ce qu'elle a seulement tapé. `person` : un nom,
+ * `me` (la personne qui utilise l'application, relue à chaque recherche) ou `none` (sans responsable).
+ */
+export const SavedSearchesSchema = z.strictObject({
+  format: z.literal('project-os/ui-searches'),
+  version: z.literal(1),
+  searches: z
+    .array(
+      z.strictObject({
+        id: z.string().regex(UUID_PATTERN, 'Recherche non reconnue.'),
+        name: uiLabel,
+        query: z.string().max(200),
+        type: z.string().max(SEARCH_TYPE_MAX).optional(),
+        status: z.enum(SEARCH_STATUSES).optional(),
+        person: z.union([z.strictObject({ kind: z.enum(['me', 'none']) }), z.strictObject({ kind: z.literal('named'), name: z.string().trim().min(1).max(SEARCH_PERSON_MAX) })]).optional(),
+        due: z.enum(SEARCH_DUES).optional(),
+        without: z.string().max(200).optional(),
+        projectId: z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.').optional(),
+        includeArchived: z.boolean().optional(),
+        includeTrash: z.boolean().optional(),
+        sort: z.enum(SEARCH_SORTS),
+      }),
+    )
+    .max(SAVED_SEARCHES_MAX, `${SAVED_SEARCHES_MAX} recherches enregistrées au plus : supprimez-en une.`)
+    .refine((l) => new Set(l.map((s) => savedSearchKey(s.name))).size === l.length, 'Deux recherches enregistrées ne portent pas le même nom.'),
+});
+export type SavedSearches = z.infer<typeof SavedSearchesSchema>;
+
+export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, SavedSearchesSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -110,6 +142,7 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === 'home') return doc.format === 'project-os/ui-home';
   if (scope === 'projects') return doc.format === 'project-os/ui-projects';
   if (scope === 'analyses') return doc.format === 'project-os/ui-analyses';
+  if (scope === 'searches') return doc.format === 'project-os/ui-searches';
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
   return !!m && doc.format === 'project-os/ui-dashboard' && doc.methodKey === m[1];
 }

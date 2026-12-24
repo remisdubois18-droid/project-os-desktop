@@ -2,10 +2,12 @@
  * Logique de la fenêtre « Rechercher » (T10), sans écran : une recherche part **après une pause de saisie (300 ms) ou à Entrée** ;
  * **un compteur de requêtes écarte toute réponse plus ancienne que la dernière demande** (jamais d'écrasement par une réponse en
  * retard). **Rien n'est gardé** : ni stockage du navigateur, ni liste de
- * recherches récentes ; l'état meurt avec la fenêtre.
+ * recherches récentes ; l'état meurt avec la fenêtre. Seule une recherche que la personne enregistre l'est (`saved-searches.ts`, D-600).
  */
 import { useEffect, useRef, useState } from 'react';
 import type { SearchHit, SearchResult } from '../../../core/contracts/api/search';
+import type { SavedSearch, SearchChoices } from '../../../core/domain/saved-searches';
+import { hasCriteria, type SearchCriteria } from '../../../core/domain/search-filters';
 import type { SearchSort } from '../../../core/domain/search-rank';
 import { parseQuery } from '../../../core/domain/search-text';
 import { dirtyGuards } from '../../components/leave-guard';
@@ -13,7 +15,7 @@ import { call } from '../../api/client';
 import { requestDocument } from '../../shell/menu/document-request';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import type { Route } from '../../shell/navigation';
-import { KIND_ORDER, SEARCH_ERROR, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
+import { KIND_ORDER, ME_UNKNOWN, SEARCH_ERROR, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
 
 export const SEARCH_PAUSE_MS = 300;
 
@@ -24,6 +26,10 @@ export interface SearchState {
   includeArchived: boolean;
   includeTrash: boolean;
   sort: SearchSort;
+  /** Critères choisis (D-600) ; vide : les mots seuls. */
+  choices: SearchChoices;
+  /** Types des éléments trouvés, pour proposer le critère « type ». */
+  types: readonly string[];
   status: SearchStatus;
   hits: SearchHit[];
   total: number;
@@ -35,7 +41,7 @@ export interface SearchState {
 }
 
 export interface SearchDeps {
-  search(params: { query: string; includeArchived: boolean; includeTrash: boolean; sort: SearchSort; offset: number; limit: number }): Promise<SearchResult>;
+  search(params: { query: string; includeArchived: boolean; includeTrash: boolean; sort: SearchSort; offset: number; limit: number; criteria?: SearchCriteria; projectId?: string }): Promise<SearchResult>;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
 }
@@ -45,6 +51,8 @@ export const initialSearchState = (): SearchState => ({
   includeArchived: false,
   includeTrash: false,
   sort: 'relevance',
+  choices: {},
+  types: [],
   status: 'idle',
   hits: [],
   total: 0,
@@ -56,6 +64,25 @@ export const initialSearchState = (): SearchState => ({
 
 export const SEARCH_PAGE = 50;
 
+/** Toutes les écritures du nom d'une personne ; `me` : la personne qui utilise l'application, `null` si elle n'est pas connue. */
+export type NamesOf = (person: 'me' | { name: string }) => readonly string[] | null;
+
+/** Critères envoyés, d'après les choix ; `null` : « moi » n'est pas connu. */
+export function criteriaOf(c: SearchChoices, namesOf: NamesOf): SearchCriteria | null {
+  const who = c.person;
+  const people = !who ? undefined : who.kind === 'none' ? [] : namesOf(who.kind === 'named' ? { name: who.name } : 'me');
+  if (people === null) return null;
+  return {
+    ...(c.type ? { type: c.type } : {}),
+    ...(c.status ? { status: c.status } : {}),
+    ...(people ? { people: [...people] } : {}),
+    ...(c.due ? { due: c.due } : {}),
+    ...(c.without?.trim() ? { without: c.without } : {}),
+  };
+}
+
+export const hasChoices = (c: SearchChoices): boolean => !!(c.type || c.status || c.person || c.due || c.without?.trim());
+
 export class SearchController {
   private s: SearchState = initialSearchState();
   private seq = 0;
@@ -65,6 +92,7 @@ export class SearchController {
   constructor(
     private readonly deps: SearchDeps,
     private readonly onChange: (s: SearchState) => void,
+    private readonly namesOf: NamesOf = (p) => (p === 'me' ? null : [p.name]),
   ) {}
 
   get state(): SearchState {
@@ -104,6 +132,22 @@ export class SearchController {
     this.rerun();
   }
 
+  /** Change des critères (D-600) ; `undefined` retire le critère. */
+  setChoices(patch: SearchChoices): void {
+    this.set({ choices: { ...this.s.choices, ...patch } });
+    // Un texte se tape lettre à lettre : même pause que le champ principal.
+    if (patch.without === undefined) return this.rerun();
+    this.cancelTimer();
+    this.timer = this.deps.setTimer(() => void this.run(0), SEARCH_PAUSE_MS);
+  }
+
+  /** Reprend une recherche enregistrée ou prête, en entier. */
+  apply(s: Omit<SavedSearch, 'id' | 'name'>): void {
+    const { query, sort, includeArchived = false, includeTrash = false, type, status, person, due, without, projectId } = s;
+    this.set({ query, sort, includeArchived, includeTrash, choices: { type, status, person, due, without, projectId } });
+    this.submit();
+  }
+
   loadMore(): void {
     const shown = this.s.status === 'ready' || (this.s.status === 'error' && this.s.hits.length > 0);
     if (shown && this.s.more) void this.run(this.s.hits.length);
@@ -117,7 +161,6 @@ export class SearchController {
 
   private rerun(): void {
     this.cancelTimer();
-    if (parseQuery(this.s.query).problem === 'empty') return;
     void this.run(0);
   }
 
@@ -131,22 +174,29 @@ export class SearchController {
     const mine = ++this.seq;
     const asked = this.s.query;
     const parsed = parseQuery(asked);
-    if (parsed.problem === 'empty') {
-      this.set({ status: 'idle', hits: [], total: 0, more: false, capped: false, answered: '', message: '' });
+    const { choices } = this.s;
+    if (parsed.problem === 'empty' && !hasChoices(choices)) {
+      this.set({ status: 'idle', hits: [], types: [], total: 0, more: false, capped: false, answered: '', message: '' });
       return;
     }
     if (parsed.problem === 'short') {
       this.set({ status: 'short', hits: [], total: 0, more: false, capped: false, answered: '', message: SEARCH_TOO_SHORT_MESSAGE });
       return;
     }
+    const criteria = criteriaOf(choices, this.namesOf);
+    if (criteria === null) {
+      this.set({ status: 'error', hits: [], total: 0, more: false, capped: false, answered: '', message: ME_UNKNOWN });
+      return;
+    }
     if (offset === 0) this.set({ status: 'loading', message: '' });
     const { includeArchived, includeTrash, sort } = this.s;
     try {
-      const result = await this.deps.search({ query: asked, includeArchived, includeTrash, sort, offset, limit: SEARCH_PAGE });
+      const result = await this.deps.search({ query: asked, includeArchived, includeTrash, sort, offset, limit: SEARCH_PAGE, ...(hasCriteria(criteria) ? { criteria } : {}), ...(choices.projectId ? { projectId: choices.projectId } : {}) });
       if (mine !== this.seq) return; // une demande plus récente a été faite : cette réponse est écartée
       this.set({
         status: 'ready',
         hits: offset === 0 ? result.hits : [...this.s.hits, ...result.hits],
+        types: result.types ?? [],
         total: result.total,
         more: result.more,
         capped: result.capped,
@@ -176,10 +226,12 @@ export function realDeps(): SearchDeps {
 }
 
 /** Contrôleur lié à l'écran ; démonté avec lui (état oublié, réponse en route écartée). */
-export function useSearch(deps: SearchDeps = realDeps()): { state: SearchState; controller: SearchController } {
+export function useSearch(deps: SearchDeps = realDeps(), namesOf?: NamesOf): { state: SearchState; controller: SearchController } {
   const [state, setState] = useState<SearchState>(initialSearchState);
   const ref = useRef<SearchController | null>(null);
-  ref.current ??= new SearchController(deps, setState);
+  const names = useRef(namesOf);
+  names.current = namesOf;
+  ref.current ??= new SearchController(deps, setState, (p) => (names.current ? names.current(p) : null));
   useEffect(() => {
     const c = ref.current!;
     return () => c.dispose();

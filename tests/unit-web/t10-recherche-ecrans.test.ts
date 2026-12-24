@@ -213,3 +213,37 @@ describe('t10 — clavier, ouverture, brouillon', () => {
     release();
   });
 });
+
+describe('d600 — critères et recherches enregistrées', () => {
+  it('un critère part sans aucun mot ; « moi » est traduit en ses écritures ; tout effacer arrête la recherche', async () => {
+    const search = vi.fn(async () => result([hit('card', 'a')], { types: ['Action'] }));
+    let state = initialSearchState();
+    const deps: SearchDeps = { search, setTimer: () => 0, clearTimer: () => undefined };
+    const c = new SearchController(deps, (s) => (state = s), (p) => (p === 'me' ? ['Alex Petit', 'A. Petit'] : [p.name]));
+    c.setChoices({ status: 'late', person: { kind: 'me' } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect((search.mock.calls[0] as unknown[])[0]).toMatchObject({ query: '', criteria: { status: 'late', people: ['Alex Petit', 'A. Petit'] } });
+    expect(state).toMatchObject({ status: 'ready', types: ['Action'] });
+    c.setChoices({ status: undefined, person: undefined });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(state).toMatchObject({ status: 'idle', hits: [] });
+  });
+  it('« moi » inconnu : une phrase, aucun appel', async () => {
+    const search = vi.fn(async () => result([]));
+    const h = harness(search);
+    h.c.setChoices({ person: { kind: 'me' } });
+    await h.flush();
+    expect(search).not.toHaveBeenCalled();
+    expect(h.c.state.status).toBe('error');
+  });
+  it('reprendre une recherche remplace les mots, les critères et l’ordre', async () => {
+    const search = vi.fn(async () => result([]));
+    const h = harness(search);
+    h.c.setQuery('ancien');
+    h.c.setChoices({ due: 'today' });
+    h.c.apply({ query: 'devis', status: 'open', sort: 'due' });
+    await h.flush();
+    expect((search.mock.calls.at(-1) as unknown[])[0]).toEqual({ query: 'devis', criteria: { status: 'open' }, includeArchived: false, includeTrash: false, sort: 'due', offset: 0, limit: 50 });
+  });
+});

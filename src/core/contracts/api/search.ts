@@ -12,10 +12,12 @@
  * - `search.run` rend, côté module, un résultat **brut non coupé** (`SearchRawResult`) qui **ne sort jamais tel quel** : le
  *   gestionnaire le transforme en `SearchResult` (`shapeSearch`) — score, extrait et ordre, **puis** coupe. `search.run` n'est
  *   appelé que par le dispatcher de l'API (jamais depuis un autre module) ;
- * - rien de ce qui est tapé n'est gardé.
+ * - rien de ce qui est tapé n'est gardé par ce module ; une recherche que la personne enregistre est une préférence d'interface
+ *   (`ui.setPreferences`, portée `searches`, D-600).
  */
 import { z } from 'zod';
 import type { SearchField, SearchSort } from '../../domain/search-rank';
+import { SEARCH_DUES, SEARCH_PEOPLE_MAX, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX, type SearchFacts } from '../../domain/search-filters';
 import { UUID_PATTERN } from '../../domain/ids';
 import type { ModuleApi } from './common';
 
@@ -38,6 +40,15 @@ const QUERY_TRANSPORT_MAX = 2000;
 /** Projet cherché : la forme d'un identifiant créé par l'application, jamais un chemin ni un texte libre (garde d'usage, leçon 2). */
 const projectId = z.string().regex(UUID_PATTERN, 'Projet non reconnu : rien n’a été cherché.');
 
+/** Critères d'une recherche (D-600), repris tels quels par une recherche enregistrée. */
+export const searchCriteriaSchema = z.strictObject({
+  type: z.string().max(SEARCH_TYPE_MAX).optional(),
+  status: z.enum(SEARCH_STATUSES).optional(),
+  people: z.array(z.string().trim().min(1).max(SEARCH_PERSON_MAX)).max(SEARCH_PEOPLE_MAX).optional(),
+  due: z.enum(SEARCH_DUES).optional(),
+  without: z.string().max(200).optional(),
+});
+
 export const searchParams = {
   'search.run': z.strictObject({
     query: z.string().max(QUERY_TRANSPORT_MAX),
@@ -45,7 +56,9 @@ export const searchParams = {
     projectId: projectId.optional(),
     includeArchived: z.boolean().default(false),
     includeTrash: z.boolean().default(false),
-    sort: z.enum(['relevance', 'recent', 'project', 'title']).default('relevance'),
+    /** Critères (D-600) : ne gardent que des éléments et des réunions ; avec au moins un critère, `query` peut être vide. */
+    criteria: searchCriteriaSchema.optional(),
+    sort: z.enum(['relevance', 'recent', 'project', 'title', 'due']).default('relevance'),
     offset: z.number().int().min(0).max(1_000_000).default(0),
     limit: z.number().int().min(1).max(100).default(50),
   }),
@@ -81,10 +94,14 @@ export interface SearchRawRow {
   fields: SearchRawField[];
   /** Pièce jointe (`file`) seulement : élément qui la porte. */
   parent?: 'card' | 'meeting';
+  /** Élément ou réunion seulement : statut, responsable, échéance (D-600). */
+  facts?: SearchFacts;
 }
 
 export interface SearchRawResult {
   rows: SearchRawRow[];
+  /** Types des éléments qui répondent à tout sauf au critère de type, pour proposer ce critère. */
+  types: string[];
   /** Nombre de mots de la requête (les `word` des champs en sont des indices). */
   wordCount: number;
   /** Plafond de lignes brutes atteint. */
@@ -110,6 +127,8 @@ export interface SearchHit {
   snippetField: SearchField | null;
   /** Pièce jointe (`file`) seulement : élément qui la porte (ouverture de la carte ou de la réunion). */
   parent?: 'card' | 'meeting';
+  /** Élément ou réunion seulement (D-600). */
+  facts?: SearchFacts;
 }
 
 export interface SearchResult {
@@ -119,6 +138,8 @@ export interface SearchResult {
   more: boolean;
   /** Plafond de lignes atteint : la recherche est incomplète, la personne doit l'affiner. */
   capped: boolean;
+  /** Types présents parmi les éléments trouvés, avant le critère de type (D-600). */
+  types?: string[];
 }
 
 export interface SearchResults {
