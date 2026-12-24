@@ -39,12 +39,17 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { assertAccord, minuteOf, previewMinute, rememberPreview, reserveAccord, usedError, type AccordReservation, type AccordWords } from './accord';
-import { OUTCOME_UNKNOWN, imapList, imapProbe, mailServerProblems, secretForms, smtpProbe, smtpSend, validAddress, messageOf, type MailServer, type OutgoingMail } from './mail-wire';
-import { invitationIcs, invitationSequence } from '../../../core/connectors/invitation-ics';
+import { OUTCOME_UNKNOWN, imapList, imapProbe, mailServerProblems, secretForms, smtpProbe, smtpSend, validAddress, messageOf, type MailAuth, type MailServer, type OutgoingMail } from './mail-wire';
+import { cancellationIcs, invitationIcs, invitationSequence } from '../../../core/connectors/invitation-ics';
 import { invitationProblems } from '../../../core/connectors/microsoft/invitation';
 import { isKnownTimeZone } from '../../../core/connectors/ics';
 import { plural } from '../../../core/domain/text';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
+import { invitedState, type InvitationTrace } from '../../../core/connectors/mail/invited';
+import { mailLoginProblems, MAIL_LOGIN_LABELS, type MailLogin, type MailLoginProvider } from '../../../core/connectors/mail/login';
+import type { MessageRef } from './mail/read';
+import { MailLogins, type LoginTarget } from './mail/login';
+import type { OAuthBrowser } from './oauth-browser';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
 
 export const MAIL_ENTITY = 'mail_account';
@@ -61,7 +66,8 @@ const SHORT_SECRET = `Mot de passe trop court : ${MAIL_SECRET_MIN} caractères a
 
 const secretKey = (id: string) => `connectors/mail-${id}`;
 
-type ImapConfig = MailServer & { mailbox: string };
+/** `marked` (D-588) : le dossier a été changé ; la clé d'un message porte alors une marque de son dossier. */
+type ImapConfig = MailServer & { mailbox: string; marked?: boolean };
 type SmtpConfig = MailServer & { from: string };
 
 interface AccountRow {
@@ -70,6 +76,8 @@ interface AccountRow {
   label: string;
   imap: string;
   smtp: string | null;
+  /** D-588 (`connectors.0018`) : connexion par compte (`MailLogin`), `NULL` pour un mot de passe. */
+  login: string | null;
   rev: number;
   created_at: string;
   created_by: string;
@@ -95,6 +103,31 @@ interface SendRow {
   meeting_id: string | null;
   /** Nature de l'envoi (US-021, `connectors.0012`) : `mail` pour les lignes d'avant. */
   kind: 'mail' | 'invitation';
+  /** D-588 (`connectors.0018`) : invitation ou annulation (`SentEvent`) ; `NULL` pour un message et les lignes d'avant. */
+  event: string | null;
+}
+
+/** Événement d'une invitation envoyée. */
+interface SentEvent {
+  method: 'REQUEST' | 'CANCEL';
+  sequence: number;
+  when: { start: string; end: string; timeZone: string } | null;
+}
+
+/** Invitations d'une réunion parties par un compte, de la plus ancienne à la plus récente. */
+interface InvitationHistory {
+  uid: string;
+  mailbox: string | null;
+  traces: InvitationTrace[];
+  /** Dernière invitation (hors annulation). */
+  last: { subject: string; at: string; sequence: number; when: SentEvent['when'] } | null;
+  /** Plus grande révision envoyée ; -1 : aucune. */
+  sequence: number;
+}
+
+export interface MailPorts extends MinutesPiecePorts {
+  /** Ouverture du navigateur du système, pour la connexion par compte. */
+  browser?: OAuthBrowser | null | undefined;
 }
 
 /** Invitation demandée avec l'envoi (US-021, D-353). */
@@ -104,28 +137,202 @@ interface InvitationAsk {
   timeZone: string;
   location?: string | undefined;
 }
-type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined; invitation?: InvitationAsk | undefined };
+type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined };
 
 /** Message prêt à remettre, tel que l'aperçu l'a montré. */
 interface Ready {
   smtp: SmtpConfig;
   mail: OutgoingMail;
   piece: Piece | null;
+  event: SentEvent | null;
 }
 
 /** Origine à laquelle le mot de passe est lié ; `-` pour le serveur absent (boîte d'un compte d'envoi seul, ou envoi). */
 const originOf = (imap: ImapConfig | null, smtp: SmtpConfig | null) => `mail:${imap ? `${imap.host}:${imap.port}` : '-'}|${smtp ? `${smtp.host}:${smtp.port}` : '-'}`;
 /** Identifiant auquel le mot de passe est lié : celui de la boîte, sinon (envoi seul) celui du serveur d'envoi. */
 const identityOf = (imap: ImapConfig | null, smtp: SmtpConfig | null) => imap?.username ?? smtp?.username ?? '';
+/** Marque courte d'un dossier dans la clé d'un message (deux dossiers peuvent avoir les mêmes numéros). */
+const folderMark = (mailbox: string) => sha256(new TextEncoder().encode(mailbox)).slice(0, 8);
 const SEND_ONLY = 'Ce compte est une messagerie d’envoi seul : il n’a aucune boîte à lire.';
 
 export class MailService {
+  private readonly logins: MailLogins;
+
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
     /** Lectures de la réunion et du compte rendu, par l'API : `microsoft/handlers.ts`. */
-    private readonly ports: MinutesPiecePorts,
-  ) {}
+    private readonly ports: MailPorts,
+  ) {
+    this.logins = new MailLogins(
+      secrets,
+      ports.browser ?? null,
+      () => Date.parse(this.s.clockNow()),
+      (id, connected) => {
+        if (!connected || this.s.isClosed) return;
+        const r = this.row(id);
+        this.s.tx(() => this.record(r, 'secret_set', `Messagerie « ${r.label} » connectée par compte : jetons gardés dans le coffre du poste, jamais dans l’Espace de travail`));
+      },
+    );
+  }
+
+  /** Fermeture de l'espace : connexions en attente abandonnées. */
+  dispose(): void {
+    this.logins.dispose();
+  }
+
+  /* ------------------------------------------------------------------ Connexion par compte (D-588) */
+
+  private targetOf(r: AccountRow): LoginTarget | null {
+    const login = parseJson<MailLogin | null>(r.login ?? 'null', null);
+    if (!login) return null;
+    const imap = this.imapOf(r);
+    const smtp = this.smtpOf(r);
+    return { id: r.id, login, origin: originOf(imap, smtp), username: identityOf(imap, smtp), uses: { imap: imap !== null, smtp: smtp !== null } };
+  }
+
+  /** Serveurs contrôlés de nouveau : la ligne a pu être écrite ailleurs, et un jeton ne part que chez son fournisseur. */
+  private checkedTarget(r: AccountRow): LoginTarget | null {
+    const t = this.targetOf(r);
+    if (!t) return null;
+    const problems = mailLoginProblems(t.login, [this.imapOf(r), this.smtpOf(r)].filter((x) => x !== null));
+    if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} Rien n’a été envoyé.`);
+    return t;
+  }
+
+  private loginTarget(id: string): { r: AccountRow; t: LoginTarget } {
+    const r = this.active(id);
+    const t = this.checkedTarget(r);
+    if (!t) throw new PosError('VALIDATION', 'Cette messagerie emploie un mot de passe : elle n’a pas de compte à connecter.');
+    return { r, t };
+  }
+
+  async connect(p: { id: string; appSecret?: string | undefined }): Promise<MailAccount> {
+    const { r, t } = this.loginTarget(p.id);
+    await this.logins.connect(t, p.appSecret);
+    return this.toAccount(this.row(r.id));
+  }
+
+  async disconnect(id: string): Promise<MailAccount> {
+    const { r, t } = this.loginTarget(id);
+    await this.logins.disconnect(t);
+    this.s.tx(() => this.record(r, 'secret_cleared', `Messagerie « ${r.label} » déconnectée : jetons effacés du coffre du poste`));
+    return this.toAccount(this.row(r.id));
+  }
+
+  /** Mot de passe ou jeton à employer ; `null` : aucun mot de passe enregistré. */
+  private async authOf(r: AccountRow): Promise<MailAuth | null> {
+    const t = this.checkedTarget(r);
+    return t ? { accessToken: await this.logins.accessToken(t) } : this.secretOf(r);
+  }
+
+  /* ------------------------------------------------------------------ Boîte lue (D-588 : `mail/inbox.ts`) */
+
+  projectOf(id: string): string {
+    return this.active(id).project_id;
+  }
+
+  /** Événement du Journal d'un compte, à appeler dans une transaction. */
+  note(id: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
+    this.record(this.row(id), action, summary, data);
+  }
+
+  private keyOf(imap: ImapConfig, uidValidity: string, uid: number): string {
+    return `${uidValidity}/${uid}${imap.marked ? `/${folderMark(imap.mailbox)}` : ''}`;
+  }
+
+  /** Lecture de la boîte, erreurs sans secret. */
+  async reading<T>(id: string, fn: (box: { imap: ImapConfig; auth: MailAuth; refOf: (key: string) => MessageRef }) => Promise<T>): Promise<T> {
+    const r = this.active(id);
+    const imap = this.mailboxOf(r);
+    const auth = await this.authOf(r);
+    if (auth === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
+    const refOf = (key: string): MessageRef => {
+      const m = /^(\d+)\/(\d+)(?:\/[0-9a-f]+)?$/.exec(key);
+      if (!m || key !== this.keyOf(imap, m[1]!, Number(m[2]))) throw new PosError('NOT_FOUND', 'Ce message n’est pas dans le dossier lu : relisez la liste.');
+      return { mailbox: imap.mailbox, uidValidity: m[1]!, uid: Number(m[2]) };
+    };
+    try {
+      return await fn({ imap, auth, refOf });
+    } catch (e) {
+      throw PosError.is(e) ? new PosError(e.code, this.scrub(r.id, e.message)) : e;
+    }
+  }
+
+  async setFolder(p: { id: string; rev: number; mailbox: string }): Promise<MailAccount> {
+    if (/[\r\n\0"]/.test(p.mailbox)) throw new PosError('VALIDATION', 'Nom de dossier invalide. Rien n’a été changé.');
+    // Ouvert d'abord en lecture seule : un dossier inconnu n'est jamais enregistré.
+    await this.reading(p.id, ({ imap, auth }) => imapProbe(imap, auth, p.mailbox));
+    this.s.tx(() => {
+      const r = this.active(p.id);
+      requireRev(Number(r.rev), p.rev);
+      const imap = this.mailboxOf(r);
+      if (imap.mailbox === p.mailbox) return;
+      this.s.db.run('UPDATE connector_mail_accounts SET imap = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...imap, mailbox: p.mailbox, marked: true }), this.s.now(), this.s.actor.name, r.id);
+      this.record(r, 'updated', `Messagerie « ${r.label} » : dossier lu « ${p.mailbox} » (avant : « ${imap.mailbox} »), toujours en lecture seule`);
+    });
+    return this.toAccount(this.row(p.id));
+  }
+
+  /* ------------------------------------------------------------------ Invitations d'une réunion (D-588) */
+
+  private invitationUid(r: AccountRow, smtp: SmtpConfig, p: { meetingId?: string | undefined; subject: string; start: string }): string {
+    const domain = (smtp.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
+    return `pos-${checksumOf({ account: r.id, meeting: p.meetingId ?? null, subject: p.meetingId ? null : p.subject.trim(), start: p.meetingId ? null : p.start }).slice(0, 32)}@${domain}`;
+  }
+
+  /** Invitations et annulations parties (ou d'issue inconnue) pour une réunion du projet du compte. */
+  invitationHistory(id: string, meetingId: string): InvitationHistory {
+    const r = this.active(id);
+    this.assertMeeting(r, meetingId);
+    const smtp = this.smtpOf(r);
+    if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
+    const rows = this.s.db.all<Pick<SendRow, 'at' | 'recipients' | 'subject' | 'event'>>(
+      "SELECT at, recipients, subject, event FROM connector_mail_sends WHERE account_id = ? AND meeting_id = ? AND kind = 'invitation' AND (outcome = 'sent' OR error LIKE ?) ORDER BY at, rowid",
+      r.id,
+      meetingId,
+      `${OUTCOME_UNKNOWN}%`,
+    );
+    const out: InvitationHistory = { uid: this.invitationUid(r, smtp, { meetingId, subject: '', start: '' }), mailbox: this.imapOf(r)?.mailbox ?? null, traces: [], last: null, sequence: -1 };
+    for (const x of rows) {
+      const e = parseJson<SentEvent | null>(x.event ?? 'null', null);
+      // Ligne d'avant `connectors.0018` : une invitation, dont la révision est au plus la minute de l'envoi.
+      const sequence = e?.sequence ?? invitationSequence(x.at);
+      const cancel = e?.method === 'CANCEL';
+      out.traces.push({ at: x.at, recipients: parseJson<string[]>(x.recipients, []), cancel });
+      out.sequence = Math.max(out.sequence, sequence);
+      if (!cancel) out.last = { subject: x.subject, at: x.at, sequence, when: e?.when ?? null };
+    }
+    return out;
+  }
+
+  private assertMeeting(r: AccountRow, meetingId: string): void {
+    let project: string | null = null;
+    try {
+      project = this.s.items.get(meetingId).projectId;
+    } catch (e) {
+      if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+    }
+    if (project !== r.project_id) throw new PosError('VALIDATION', 'Cette réunion n’appartient pas au projet de ce compte de messagerie. Rien n’a été envoyé.');
+  }
+
+  /** Révision d'une invitation ou d'une annulation : la minute de l'aperçu, et toujours plus que la dernière envoyée. */
+  private nextSequence(r: AccountRow, meetingId: string | undefined, minute: string): number {
+    return Math.max(invitationSequence(minute), meetingId ? this.invitationHistory(r.id, meetingId).sequence + 1 : 0);
+  }
+
+  private cancellationOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; meetingId?: string | undefined }, minute: string): { calendar: string; event: SentEvent } {
+    if (!p.meetingId) throw new PosError('VALIDATION', 'Une annulation concerne une réunion : ouvrez-la depuis cette réunion. Rien n’a été envoyé.');
+    const h = this.invitationHistory(r.id, p.meetingId);
+    const { invited } = invitedState(h.traces);
+    const low = (a: string) => a.toLowerCase();
+    const stranger = p.to.filter((a) => !invited.some((i) => low(i) === low(a)));
+    if (!h.last || stranger.length) throw new PosError('VALIDATION', `${stranger.length ? `Pas d’invitation en cours pour ${stranger.join(', ')}` : 'Aucune invitation en cours'} : il n’y a rien à annuler. Rien n’a été envoyé.`);
+    if (new Set(p.to.map(low)).size !== p.to.length) throw new PosError('VALIDATION', 'Un invité figure deux fois. Rien n’a été envoyé.');
+    const sequence = Math.max(invitationSequence(minute), h.sequence + 1);
+    const event: SentEvent = { method: 'CANCEL', sequence, when: h.last.when };
+    return { event, calendar: cancellationIcs({ uid: h.uid, sequence, stamp: minute, organizer: smtp.from, attendees: p.to, subject: h.last.subject, whole: p.to.length === invited.length, when: h.last.when }) };
+  }
 
   private row(id: string): AccountRow {
     const r = this.s.db.get<AccountRow>('SELECT * FROM connector_mail_accounts WHERE id = ?', id);
@@ -176,12 +383,17 @@ export class MailService {
     const raw = rawSecret(this.stored(id));
     const r = this.s.db.get<AccountRow>('SELECT * FROM connector_mail_accounts WHERE id = ?', id);
     const users = r ? [this.imapOf(r)?.username ?? '', this.smtpOf(r)?.username ?? ''] : [''];
+    if (r?.login) {
+      const tokens = this.logins.secretsOf(id);
+      return scrubSecrets(text, [...tokens, ...tokens.flatMap((t) => users.flatMap((u) => secretForms(u, { accessToken: t })))]);
+    }
     return scrubSecrets(text, raw ? users.flatMap((u) => secretForms(u, raw)) : [raw]);
   }
 
   private toAccount(r: AccountRow): MailAccount {
     const i = this.imapOf(r);
     const sm = this.smtpOf(r);
+    const target = this.targetOf(r);
     const server = (x: MailServer) => ({ host: x.host, port: x.port, security: x.security, username: x.username, allowInsecure: !!x.allowInsecure });
     return {
       id: r.id,
@@ -189,7 +401,8 @@ export class MailService {
       label: r.label,
       imap: i ? { ...server(i), mailbox: i.mailbox } : null,
       smtp: sm ? { ...server(sm), from: sm.from } : null,
-      hasSecret: this.bound(r).state === 'ok',
+      hasSecret: target ? this.logins.stateOf(target) === 'connected' : this.bound(r).state === 'ok',
+      login: target ? this.logins.summary(target) : null,
       rev: Number(r.rev),
       createdAt: r.created_at,
       createdBy: r.created_by,
@@ -208,7 +421,7 @@ export class MailService {
     return rows.map((r) => this.toAccount(r));
   }
 
-  create(p: { projectId: string; label: string; imap?: ImapConfig | undefined; smtp?: SmtpConfig | undefined }): MailAccount {
+  create(p: { projectId: string; label: string; imap?: ImapConfig | undefined; smtp?: SmtpConfig | undefined; login?: { provider: MailLoginProvider; clientId: string; tenant?: string | undefined; authority?: string | undefined } | undefined }): MailAccount {
     const imap: ImapConfig | null = p.imap ? { ...p.imap, host: p.imap.host.trim(), username: p.imap.username.trim(), mailbox: p.imap.mailbox.trim() } : null;
     const smtp: SmtpConfig | null = p.smtp ? { ...p.smtp, host: p.smtp.host.trim(), username: p.smtp.username.trim(), from: p.smtp.from.trim() } : null;
     // Envoi seul (tranche envois) : sans boîte, le serveur d'envoi est exigé.
@@ -216,6 +429,11 @@ export class MailService {
     const issues = [...(imap ? mailServerProblems(imap, 'IMAP') : []), ...(smtp ? mailServerProblems(smtp, 'SMTP') : [])];
     if (imap && /[\r\n"]/.test(imap.mailbox)) issues.push('IMAP : nom de boîte invalide.');
     if (smtp && !validAddress(smtp.from)) issues.push('SMTP : adresse d’expéditeur invalide.');
+    const login: MailLogin | null = p.login ? { provider: p.login.provider, clientId: p.login.clientId.trim(), tenant: p.login.provider === 'microsoft' ? (p.login.tenant?.trim() ?? '') : null, authority: p.login.authority?.trim() || null } : null;
+    if (login) {
+      issues.push(...mailLoginProblems(login, [imap, smtp].filter((x) => x !== null)));
+      if ([imap, smtp].some((x) => x !== null && !x.username)) issues.push('L’adresse de la boîte est obligatoire pour se connecter par compte.');
+    }
     if (issues.length) throw new PosError('VALIDATION', 'Le compte de messagerie est incomplet ou invalide.', issues.map((message) => ({ message })));
     const id = newId();
     this.s.tx(() => {
@@ -223,12 +441,13 @@ export class MailService {
       this.s.projects.assertWritable(project);
       const now = this.s.now();
       this.s.db.run(
-        'INSERT INTO connector_mail_accounts (id, project_id, label, imap, smtp, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)',
+        'INSERT INTO connector_mail_accounts (id, project_id, label, imap, smtp, login, rev, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)',
         id,
         p.projectId,
         p.label.trim(),
         JSON.stringify(imap),
         smtp ? JSON.stringify(smtp) : null,
+        login ? JSON.stringify(login) : null,
         now,
         this.s.actor.name,
         now,
@@ -254,7 +473,7 @@ export class MailService {
       this.record(r, 'archived', `Compte de messagerie « ${r.label} » retiré (mot de passe effacé du coffre du poste ; trace conservée)`);
     });
     try {
-      this.secrets.delete(secretKey(p.id));
+      this.logins.forget(p.id);
     } catch {
       /* coffre illisible : le compte reste retiré, le secret ne sert plus */
     }
@@ -264,6 +483,7 @@ export class MailService {
   setSecret(p: { id: string; secret: string }): MailAccount {
     const r = this.row(p.id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte de messagerie est retiré.');
+    if (r.login) throw new PosError('VALIDATION', `Cette messagerie se connecte par un compte ${MAIL_LOGIN_LABELS[this.targetOf(r)!.login.provider]} : aucun mot de passe à enregistrer.`);
     if (p.secret.length < MAIL_SECRET_MIN) throw new PosError('VALIDATION', SHORT_SECRET);
     // Refus explicite si le poste ne chiffre pas : jamais écrit en clair ; lié aux serveurs et à l'identifiant.
     this.secrets.set(secretKey(r.id), bindSecret(p.secret, originOf(this.imapOf(r), this.smtpOf(r)), identityOf(this.imapOf(r), this.smtpOf(r))));
@@ -284,7 +504,7 @@ export class MailService {
     const imap = this.imapOf(r);
     const smtp = this.smtpOf(r);
     try {
-      const secret = this.secretOf(r);
+      const secret = await this.authOf(r);
       // Envoi seul vers un relais ouvert (identifiant vide) : aucun mot de passe demandé (tranche envois).
       if (secret === null && mailNeedsSecret({ imap, smtp })) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
       if (imap) {
@@ -304,20 +524,12 @@ export class MailService {
 
   async messages(p: { id: string; limit?: number | undefined }): Promise<MailListing> {
     const r = this.active(p.id);
-    const imap = this.mailboxOf(r);
-    const secret = this.secretOf(r);
-    if (secret === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
-    let listed;
-    try {
-      listed = await imapList(imap, secret, imap.mailbox, p.limit ?? 30);
-    } catch (e) {
-      throw PosError.is(e) ? new PosError(e.code, this.scrub(r.id, e.message)) : e;
-    }
+    const { imap, listed } = await this.reading(p.id, async (box) => ({ imap: box.imap, listed: await imapList(box.imap, box.auth, box.imap.mailbox, p.limit ?? 30) }));
     const proposed = new Map(this.s.db.all<{ message_key: string; proposal_id: string }>('SELECT message_key, proposal_id FROM connector_mail_proposals WHERE account_id = ?', r.id).map((x) => [x.message_key, x.proposal_id]));
     return {
       mailbox: imap.mailbox,
       messages: listed.messages.map((m) => {
-        const key = `${listed.uidValidity}/${m.uid}`;
+        const key = this.keyOf(imap, listed.uidValidity, m.uid);
         return { key, from: m.from, subject: m.subject, date: m.date, size: m.size, snippet: m.snippet, proposalId: proposed.get(key) ?? null };
       }),
     };
@@ -359,7 +571,7 @@ export class MailService {
     return { proposalId, key: p.key };
   }
 
-  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined; invitation?: InvitationAsk | undefined }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null): { smtp: SmtpConfig; mail: OutgoingMail } {
+  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null): { smtp: SmtpConfig; mail: OutgoingMail; event: SentEvent | null } {
     const smtp = this.smtpOf(r);
     if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
     const to = p.to.map((x) => x.trim());
@@ -368,8 +580,9 @@ export class MailService {
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
     // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (minute de l'aperçu).
     const joined = piece ? { attachment: { fileName: piece.info.fileName, contentType: MINUTES_CONTENT_TYPES[piece.info.format], content: piece.content }, boundary: stamp.boundary } : {};
-    const calendar = p.invitation ? { calendar: this.calendarOf(r, smtp, { ...p, to }, p.invitation, stamp.date), boundary: stamp.boundary } : {};
-    return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId, ...joined, ...calendar } };
+    const made = p.invitation ? this.calendarOf(r, smtp, { ...p, to }, p.invitation, stamp.date) : p.cancelInvitation ? this.cancellationOf(r, smtp, { ...p, to }, stamp.date) : null;
+    const calendar = made ? { calendar: made.calendar, boundary: stamp.boundary } : {};
+    return { smtp, event: made?.event ?? null, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId, ...joined, ...calendar } };
   }
 
   /**
@@ -377,18 +590,19 @@ export class MailService {
    * fin après le début, invités valides et sans doublon), fuseau connu de ce poste. Identifiant de l'événement stable
    * pour ce compte et cette réunion : un nouvel envoi met à jour l'événement déjà reçu au lieu d'en créer un second.
    */
-  private calendarOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined }, inv: InvitationAsk, minute: string): string {
+  private calendarOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined }, inv: InvitationAsk, minute: string): { calendar: string; event: SentEvent } {
     const problems = invitationProblems({ subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '', attendees: p.to });
     if (!problems.length && !isKnownTimeZone(inv.timeZone)) problems.push('Fuseau horaire inconnu de ce poste.');
     if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} Rien n’a été envoyé.`);
-    const domain = (smtp.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
-    const uid = `pos-${checksumOf({ account: r.id, meeting: p.meetingId ?? null, subject: p.meetingId ? null : p.subject.trim(), start: p.meetingId ? null : inv.start }).slice(0, 32)}@${domain}`;
-    return invitationIcs({ uid, sequence: invitationSequence(minute), stamp: minute, organizer: smtp.from, attendees: p.to, subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '' });
+    const uid = this.invitationUid(r, smtp, { ...p, start: inv.start });
+    const sequence = this.nextSequence(r, p.meetingId, minute);
+    const event: SentEvent = { method: 'REQUEST', sequence, when: { start: inv.start, end: inv.end, timeZone: inv.timeZone } };
+    return { event, calendar: invitationIcs({ uid, sequence, stamp: minute, organizer: smtp.from, attendees: p.to, subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '' }) };
   }
 
-  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string; invitation?: InvitationAsk | undefined }, minute: string, piece: Piece | null = null): { date: string; messageId: string; boundary: string } {
+  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined }, minute: string, piece: Piece | null = null): { date: string; messageId: string; boundary: string } {
     // Horodatage et identifiant tirés de la minute de l'aperçu : l'aperçu et l'envoi remettent le même message.
-    const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute, ...(piece ? { piece: piece.info.sha256 } : {}), ...(p.invitation ? { invitation: p.invitation } : {}) }).slice(0, 24);
+    const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute, ...(piece ? { piece: piece.info.sha256 } : {}), ...(p.invitation ? { invitation: p.invitation } : {}), ...(p.cancelInvitation ? { cancel: true } : {}) }).slice(0, 24);
     const domain = (this.smtpOf(r)?.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
     return { date: minute, messageId: `<${h}@${domain}>`, boundary: `=_ProjectOS_${h}` };
   }
@@ -401,18 +615,11 @@ export class MailService {
   private async prepared(p: SendAsk, minute: string): Promise<{ preview: MailSendPreview; ready: Ready; content: string }> {
     const r = this.active(p.id);
     if (p.invitation && p.minutes) throw new PosError('VALIDATION', 'Une invitation ne porte pas de compte rendu en pièce jointe : envoyez-les séparément. Rien n’a été envoyé.');
+    if (p.cancelInvitation && (p.invitation || p.minutes)) throw new PosError('VALIDATION', 'Une annulation part seule, sans invitation ni compte rendu. Rien n’a été envoyé.');
     const plain = this.outgoing(r, p, this.stampOf(r, p, minute));
-    if (p.meetingId) {
-      let project: string | null = null;
-      try {
-        project = this.s.items.get(p.meetingId).projectId;
-      } catch (e) {
-        if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
-      }
-      if (project !== r.project_id) throw new PosError('VALIDATION', 'Cette réunion n’appartient pas au projet de ce compte de messagerie. Rien n’a été envoyé.');
-    }
+    if (p.meetingId) this.assertMeeting(r, p.meetingId);
     const piece = p.minutes ? await minutesPiece(this.ports, p.meetingId, p.minutes) : null;
-    const { smtp, mail } = piece ? this.outgoing(r, p, this.stampOf(r, p, minute, piece), piece) : plain;
+    const { smtp, mail, event } = piece ? this.outgoing(r, p, this.stampOf(r, p, minute, piece), piece) : plain;
     const message = messageOf(mail);
     const preview: MailSendPreview = {
       destination: `${smtp.host}:${smtp.port}`,
@@ -434,8 +641,8 @@ export class MailService {
       attachment: piece?.info ?? null,
     };
     // Contenu sans la minute de l'aperçu : le même pour deux aperçus du même envoi (`accord.ts`).
-    const content = checksumOf({ kind: 'smtp', account: r.id, to: mail.to, subject: mail.subject, body: p.body, piece: piece?.info.sha256 ?? null, invitation: p.invitation ?? null });
-    return { preview, ready: { smtp, mail, piece }, content };
+    const content = checksumOf({ kind: 'smtp', account: r.id, to: mail.to, subject: mail.subject, body: p.body, piece: piece?.info.sha256 ?? null, invitation: p.invitation ?? null, ...(p.cancelInvitation ? { cancel: p.meetingId ?? null } : {}) });
+    return { preview, ready: { smtp, mail, piece, event }, content };
   }
 
   async previewSend(p: SendAsk): Promise<MailSendPreview> {
@@ -492,17 +699,18 @@ export class MailService {
     const r = this.active(p.id);
     // Le message remis est celui de l'aperçu que l'empreinte vient de vérifier (BAO-9, étape 2) : même cachet, même
     // pièce — rien n'est recalculé ni refabriqué ici (ni second export).
-    const { smtp, mail, piece } = ready;
+    const { smtp, mail, piece, event } = ready;
+    const secret = smtp.username ? await this.authOf(r) : null;
     this.assertNotSent(r, p, mail, content);
-    const secret = smtp.username ? this.secretOf(r) : null;
     const id = newId();
     const base = (at: string) => ({ id, account_id: r.id, at, by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size });
     // Pièce de l'envoi (BAO-9-D11) : nom, taille et empreinte du fichier joint, jamais son contenu ; `NULL` sans pièce.
     // Réunion de l'envoi (tranche envois, L2bis-E7) : contrôlée par `prepared` (réunion du projet du compte), avec ou sans pièce.
-    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null, meeting_id: p.meetingId ?? null, kind: mail.calendar !== undefined ? 'invitation' : 'mail', content_sha256: content };
+    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null, meeting_id: p.meetingId ?? null, kind: mail.calendar !== undefined ? 'invitation' : 'mail', content_sha256: content, event: event ? JSON.stringify(event) : null };
+    const cancel = event?.method === 'CANCEL';
     const invitation = mail.calendar !== undefined;
     const INSERT_SEND =
-      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256, meeting_id, kind, content_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256, meeting_id, kind, content_sha256, event) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
     try {
       await smtpSend(smtp, secret, mail);
     } catch (e) {
@@ -512,7 +720,7 @@ export class MailService {
       const error = this.scrub(r.id, errorMessages(e).join(' '));
       this.s.tx(() => {
         this.s.db.run(INSERT_SEND, ...Object.values({ ...base(at), outcome: 'failed', error, ...joined }));
-        this.record(r, 'send_failed', `${invitation ? 'Invitation' : 'Envoi'} « ${mail.subject} » à ${plural(mail.to.length, 'destinataire', 'destinataires')} : échec (${error})`, { sendId: id });
+        this.record(r, 'send_failed', `${cancel ? 'Annulation d’invitation' : invitation ? 'Invitation' : 'Envoi'} « ${mail.subject} » à ${plural(mail.to.length, 'destinataire', 'destinataires')} : échec (${error})`, { sendId: id });
       });
       throw new PosError(PosError.is(e) ? e.code : 'CONFLICT', error);
     }
@@ -521,7 +729,7 @@ export class MailService {
     reservation.consume('sent', sentAt);
     this.s.tx(() => {
       this.s.db.run(INSERT_SEND, ...Object.values({ ...base(sentAt), outcome: 'sent', error: null, ...joined }));
-      this.record(r, 'sent', `${invitation ? 'Invitation' : 'Message'} « ${mail.subject} » envoyé${invitation ? 'e' : ''} à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
+      this.record(r, 'sent', `${cancel ? 'Annulation d’invitation' : invitation ? 'Invitation' : 'Message'} « ${mail.subject} » envoyé${invitation ? 'e' : ''} à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
         sendId: id,
         ...(invitation ? { kind: 'invitation' } : {}),
         // BAO-9, étape 2 : la pièce jointe (nom, version, format, empreinte) et sa réunion ; jamais son contenu.
@@ -537,6 +745,6 @@ export class MailService {
     this.row(id);
     return this.s.db
       .all<SendRow>('SELECT * FROM connector_mail_sends WHERE account_id = ? ORDER BY at DESC, id DESC', id)
-      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null, meetingId: x.meeting_id ?? null, kind: x.kind ?? 'mail' }));
+      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null, meetingId: x.meeting_id ?? null, kind: x.kind ?? 'mail', cancel: parseJson<SentEvent | null>(x.event ?? 'null', null)?.method === 'CANCEL' }));
   }
 }

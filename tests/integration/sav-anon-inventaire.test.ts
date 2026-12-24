@@ -38,7 +38,7 @@ const TABLES_FIGEES = [
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'board_status_choice', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
-  'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
+  'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
@@ -249,10 +249,18 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   connector_mail_accounts: {
     id: ID,
     project_id: ID,
+    login: limite('JSON : fournisseur, identifiant d’application et annuaire de l’organisation ; ni nom de personne, ni jeton (coffre du poste)'),
     rev: REV,
     created_at: DATE,
     updated_at: DATE,
     archived_at: DATE,
+  },
+  connector_mail_files: {
+    message_key: technique('clé du message dans la boîte (numéros), jamais son contenu'),
+    part: technique('numéro de la pièce dans le message'),
+    document_id: ID,
+    sha256: SHA,
+    at: DATE,
   },
   connector_mail_proposals: {
     message_key: technique('clé du message dans la boîte (numéros de la boîte et du message), jamais son contenu'),
@@ -273,6 +281,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     meeting_id: ID,
     // US-021 (D-353) : message ou invitation.
     kind: ETAT,
+    event: technique('JSON : méthode, révision, heures et fuseau d’une invitation envoyée'),
     content_sha256: SHA,
   },
   people: {

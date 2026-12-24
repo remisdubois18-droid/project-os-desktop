@@ -34,6 +34,12 @@ export interface MailServer {
   allowInsecure?: boolean;
 }
 
+/** Ce qui identifie : un mot de passe, ou le jeton d'un compte Google ou Microsoft (D-588, SASL XOAUTH2). */
+export type MailAuth = string | { accessToken: string };
+const authText = (a: MailAuth) => (typeof a === 'string' ? a : a.accessToken);
+/** Réponse initiale de XOAUTH2 (documentation de Google et de Microsoft, lue le 2026-12-24 : `core/connectors/mail/login.ts`). */
+const xoauth2 = (username: string, token: string) => Buffer.from(`user=${username}\x01auth=Bearer ${token}\x01\x01`, 'utf8').toString('base64');
+
 export const MAIL_TIMEOUT_MS = 30_000;
 const TIMEOUT = 'délai dépassé';
 /** Taille maximale des réponses lues pendant un échange. */
@@ -202,14 +208,14 @@ export const IMAP_MAX_RESPONSE_BYTES = 1024 * 1024;
  * identité vide pour `ID` (`ID NIL` : ni nom ni version de la bibliothèque sur le réseau, même avant STARTTLS, MC86-M-3),
  * ni IDLE, ni compression, ni `ENABLE` automatique, certificats vérifiés, réponses bornées.
  */
-export function imapClientOptions(s: MailServer, password: string, timeoutMs = MAIL_TIMEOUT_MS) {
+export function imapClientOptions(s: MailServer, password: MailAuth, timeoutMs = MAIL_TIMEOUT_MS) {
   const host = bareHost(s);
   return {
     host,
     port: s.port,
     secure: s.security === 'tls',
     doSTARTTLS: s.security === 'starttls',
-    auth: { user: s.username, pass: password },
+    auth: typeof password === 'string' ? { user: s.username, pass: password } : { user: s.username, accessToken: password.accessToken },
     logger: false as const,
     // `os` et `os-version` : ajoutés par la bibliothèque (2.13 et 2.14) sauf s'ils sont donnés ici ; le système du poste et sa
     // version ne partent pas non plus.
@@ -232,13 +238,13 @@ export function imapClientOptions(s: MailServer, password: string, timeoutMs = M
 const WATCH_MS = 20;
 
 /** Total reçu pendant l'échange : contrôlé après chaque étape et chaque message (MC86-M-1), et surveillé entre-temps. */
-function checkReceived(c: ImapFlow): void {
-  if (c.stats().received > MAIL_MAX_BYTES) throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
+export function checkReceived(c: ImapFlow, max = MAIL_MAX_BYTES): void {
+  if (c.stats().received > max) throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
 }
 
 /** Valeurs envoyées au serveur IMAP : un retour à la ligne est refusé avant tout appel (injection de commandes). */
-function imapInputProblem(s: MailServer, password: string, mailbox: string | null): void {
-  if (/[\r\n\0]/.test(password)) throw new PosError('VALIDATION', 'Mot de passe invalide (retour à la ligne) : rien n’a été envoyé.');
+export function imapInputProblem(s: MailServer, password: MailAuth, mailbox: string | null): void {
+  if (/[\r\n\0]/.test(authText(password))) throw new PosError('VALIDATION', 'Mot de passe invalide (retour à la ligne) : rien n’a été envoyé.');
   if (/[\r\n\0]/.test(s.username) || (mailbox !== null && /[\r\n\0]/.test(mailbox))) throw new PosError('VALIDATION', 'Valeur invalide (retour à la ligne) : rien n’a été envoyé.');
 }
 
@@ -247,7 +253,7 @@ function imapInputProblem(s: MailServer, password: string, mailbox: string | nul
  * le texte du serveur n'est jamais repris pour l'identification (il pourrait citer le mot de passe, MC11-M-2) et il est
  * masqué puis coupé ailleurs (MC16-M-1, MC17-M-1).
  */
-async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow, step: (what: string) => void) => Promise<T>, timeoutMs = MAIL_TIMEOUT_MS): Promise<T> {
+export async function imapSession<T>(s: MailServer, password: MailAuth, fn: (c: ImapFlow, step: (what: string) => void) => Promise<T>, timeoutMs = MAIL_TIMEOUT_MS, maxBytes = MAIL_MAX_BYTES): Promise<T> {
   // Contrôles du serveur rejoués à chaque appel (MC86-M-7) : la ligne enregistrée n'est pas crue sur parole.
   const problems = mailServerProblems(s, 'Serveur IMAP');
   if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} Rien n’a été envoyé.`);
@@ -264,7 +270,7 @@ async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow,
   let watch: NodeJS.Timeout | undefined;
   const overflow = new Promise<never>((_, reject) => {
     watch = setInterval(() => {
-      if (client.stats().received > MAIL_MAX_BYTES) {
+      if (client.stats().received > maxBytes) {
         clearInterval(watch);
         client.close();
         reject(new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.'));
@@ -277,12 +283,12 @@ async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow,
       overflow,
       (async () => {
         await client.connect();
-        checkReceived(client);
+        checkReceived(client, maxBytes);
         const out = await fn(client, (w) => {
-          checkReceived(client);
+          checkReceived(client, maxBytes);
           what = w;
         });
-        checkReceived(client);
+        checkReceived(client, maxBytes);
         await client.logout().catch(() => undefined);
         return out;
       })(),
@@ -298,7 +304,7 @@ async function imapSession<T>(s: MailServer, password: string, fn: (c: ImapFlow,
       throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : certificat du serveur non reconnu (${code}) : rien n’a été envoyé.`);
     }
     if (code === 'LiteralTooLarge' || code === 'ResponseTooLarge' || code === 'LineTooLarge') throw new PosError('VALIDATION', 'Réponse du serveur de messagerie trop volumineuse : échange arrêté.');
-    if (err.authenticationFailed) throw new PosError('CONFLICT', 'Identification : refusé par le serveur IMAP.');
+    if (err.authenticationFailed) throw new PosError('CONFLICT', typeof password === 'string' ? 'Identification : refusé par le serveur IMAP.' : `Identification : refusé par le serveur IMAP. ${TOKEN_REFUSED}`);
     // STARTTLS exigé mais non proposé, ou refusé : texte du projet, jamais celui de la bibliothèque (MC86-M-4).
     if (err.tlsFailed) throw new PosError('CONFLICT', `Serveur IMAP « ${s.host} » : le serveur ne propose pas STARTTLS (ou le passage en liaison chiffrée a échoué) : rien n’a été envoyé.`);
     if (typeof err.responseText === 'string') {
@@ -355,7 +361,8 @@ export function parseHeaders(raw: string): Map<string, string> {
   return out;
 }
 
-function decodeTransfer(body: Buffer, cte: string | undefined, charset: string | undefined): string {
+/** Octets d'une partie, encodage de transport retiré (base64, quoted-printable). */
+export function decodeBytes(body: Buffer, cte: string | undefined): Buffer {
   const enc = (cte ?? '').toLowerCase();
   let bytes = body;
   if (enc === 'base64') bytes = Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64');
@@ -368,6 +375,11 @@ function decodeTransfer(body: Buffer, cte: string | undefined, charset: string |
       'latin1',
     );
   }
+  return bytes;
+}
+
+export function decodeTransfer(body: Buffer, cte: string | undefined, charset: string | undefined): string {
+  const bytes = decodeBytes(body, cte);
   try {
     return new TextDecoder((charset ?? 'utf-8').toLowerCase(), { fatal: false }).decode(bytes);
   } catch {
@@ -408,7 +420,7 @@ export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600)
  * Lecture seule des derniers messages d'une boîte : `EXAMINE` puis `UID FETCH … BODY.PEEK` (rien n'est marqué lu).
  * `uidValidity` permet de former une clé stable de message (`<uidvalidity>/<uid>`).
  */
-export async function imapList(s: MailServer, password: string, mailbox: string, limit: number, timeoutMs = MAIL_TIMEOUT_MS): Promise<{ uidValidity: string; messages: MailHeader[] }> {
+export async function imapList(s: MailServer, password: MailAuth, mailbox: string, limit: number, timeoutMs = MAIL_TIMEOUT_MS): Promise<{ uidValidity: string; messages: MailHeader[] }> {
   imapInputProblem(s, password, mailbox);
   return imapSession(s, password, async (c, step) => {
     step(`Ouverture de la boîte « ${mailbox} »`);
@@ -454,7 +466,7 @@ export async function imapList(s: MailServer, password: string, mailbox: string,
 }
 
 /** Test : liaison, identification, ouverture de la boîte en lecture seule ; aucun message lu. */
-export async function imapProbe(s: MailServer, password: string, mailbox: string, timeoutMs = MAIL_TIMEOUT_MS): Promise<{ count: number }> {
+export async function imapProbe(s: MailServer, password: MailAuth, mailbox: string, timeoutMs = MAIL_TIMEOUT_MS): Promise<{ count: number }> {
   imapInputProblem(s, password, mailbox);
   return imapSession(s, password, async (c, step) => {
     step(`Ouverture de la boîte « ${mailbox} »`);
@@ -547,7 +559,7 @@ function cite(w: Wire, text: string, max = 160): string {
 }
 
 /** Masquage du mot de passe et de sa forme `AUTH PLAIN` (base64 de `\0identifiant\0mot de passe`). */
-function hider(s: MailServer, password: string | null): (text: string) => string {
+function hider(s: MailServer, password: MailAuth | null): (text: string) => string {
   if (!password) return (t) => t;
   const forms = secretForms(s.username, password);
   return (t) => scrubSecrets(t, forms);
@@ -557,12 +569,13 @@ function hider(s: MailServer, password: string | null): (text: string) => string
  * Formes du mot de passe qui circulent sur la liaison : en clair, `AUTH PLAIN` (base64 de `\0identifiant\0mot de passe`)
  * et `AUTH LOGIN` (base64 du mot de passe seul, mandat D-288, tranche envois). Toutes masquées.
  */
-export function secretForms(username: string, password: string): string[] {
+export function secretForms(username: string, password: MailAuth): string[] {
+  if (typeof password !== 'string') return [password.accessToken, xoauth2(username, password.accessToken)];
   return [password, Buffer.from(`\0${username}\0${password}`, 'utf8').toString('base64'), Buffer.from(password, 'utf8').toString('base64')];
 }
 
 /** Masquage de la session : par ligne citée (`hide`) et sur une réponse entière (`secrets`). */
-function guard(w: Wire, s: MailServer, password: string | null): void {
+function guard(w: Wire, s: MailServer, password: MailAuth | null): void {
   w.hide = hider(s, password);
   w.secrets = password ? secretForms(s.username, password) : [];
 }
@@ -577,6 +590,9 @@ export function authMechanisms(ehlo: readonly string[]): string[] | null {
   return [...new Set(lines.flatMap((l) => l.slice(5).trim().toUpperCase().split(/\s+/).filter(Boolean)))];
 }
 
+/** Refus d'un jeton : causes que la documentation des fournisseurs nomme. */
+const TOKEN_REFUSED = 'Vérifiez l’identifiant (adresse de la boîte), le compte choisi à la connexion, et que l’administrateur autorise IMAP et SMTP pour cette boîte.';
+
 /** Phrase ajoutée à un refus d'identification (535 et voisins) : la cause probable, nommée. */
 const AUTH_REFUSED = 'Identifiant ou mot de passe refusé : vérifiez-les (un mot de passe d’application est souvent demandé).';
 
@@ -585,8 +601,21 @@ const AUTH_REFUSED = 'Identifiant ou mot de passe refusé : vérifiez-les (un mo
  * rien (comportement d'avant) ; sinon `AUTH LOGIN` s'il est annoncé (relais qui n'offre que lui) ; sinon refus nommé.
  * Le texte du serveur n'est jamais repris pendant l'identification (il pourrait citer la ligne envoyée, MC11-M-2).
  */
-async function smtpAuth(w: Wire, s: MailServer, password: string, ehlo: readonly string[]): Promise<void> {
+async function smtpAuth(w: Wire, s: MailServer, password: MailAuth, ehlo: readonly string[]): Promise<void> {
   const offered = authMechanisms(ehlo);
+  if (typeof password !== 'string') {
+    if (!offered?.includes('XOAUTH2')) throw new PosError('CONFLICT', 'Le serveur SMTP ne propose pas la connexion par compte (AUTH XOAUTH2) : rien n’a été envoyé.');
+    await smtpExpect(w, 'AUTH XOAUTH2', [334], 'Identification', true);
+    w.write(`${xoauth2(s.username, password.accessToken)}\r\n`);
+    let r = await smtpReply(w);
+    // Google rend d'abord 334 avec le détail de l'erreur : une réponse vide est attendue, puis vient le refus.
+    if (r.code === 334) {
+      w.write('\r\n');
+      r = await smtpReply(w);
+    }
+    if (r.code !== 235) throw new PosError('CONFLICT', `Identification : refusé par le serveur SMTP (${r.code}). ${TOKEN_REFUSED} Rien n’a été envoyé.`);
+    return;
+  }
   const named = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -748,7 +777,9 @@ export function buildMessageWithAttachment(m: OutgoingMail, a: OutgoingAttachmen
  */
 export function buildMessageWithCalendar(m: OutgoingMail, calendar: string, boundary: string): string {
   if (!/^[A-Za-z0-9_=.-]{8,70}$/.test(boundary)) throw new PosError('VALIDATION', 'Frontière du message invalide : rien n’a été envoyé.');
-  if (!/^BEGIN:VCALENDAR\r\n/.test(calendar) || !/\r\nMETHOD:REQUEST\r\n/.test(calendar)) throw new PosError('VALIDATION', 'Invitation invalide : rien n’a été envoyé.');
+  // D-588 : `CANCEL`, annulation de l'invitation ; même méthode dans le texte iCalendar et dans l'en-tête de la partie.
+  const method = /\r\nMETHOD:(REQUEST|CANCEL)\r\n/.exec(calendar)?.[1];
+  if (!/^BEGIN:VCALENDAR\r\n/.test(calendar) || !method) throw new PosError('VALIDATION', 'Invitation invalide : rien n’a été envoyé.');
   const lines = (b: Buffer) => b.toString('base64').replace(/.{1,76}/g, (x) => `${x}\r\n`);
   return [
     `From: ${m.from}`,
@@ -765,7 +796,7 @@ export function buildMessageWithCalendar(m: OutgoingMail, calendar: string, boun
     'Content-Transfer-Encoding: base64',
     '',
     `${lines(Buffer.from(m.body.replace(/\r?\n/g, '\r\n'), 'utf8'))}--${boundary}`,
-    'Content-Type: text/calendar; charset=utf-8; method=REQUEST',
+    `Content-Type: text/calendar; charset=utf-8; method=${method}`,
     'Content-Transfer-Encoding: base64',
     '',
     `${lines(Buffer.from(calendar, 'utf8'))}--${boundary}--`,
@@ -788,9 +819,9 @@ export { OUTCOME_UNKNOWN };
  * serveur (4yz, 5yz) signifie que rien n'est remis ; une coupure, un délai ou une réponse autre (illisible, code 0…)
  * **après** la fin du texte laisse l'issue **inconnue** : le message a pu être remis (erreur commençant par `OUTCOME_UNKNOWN`).
  */
-export async function smtpSend(s: MailServer, password: string | null, m: OutgoingMail): Promise<string> {
+export async function smtpSend(s: MailServer, password: MailAuth | null, m: OutgoingMail): Promise<string> {
   for (const v of [m.from, m.subject, ...m.to]) if (/[\r\n]/.test(v)) throw new PosError('VALIDATION', 'Adresse ou objet invalide (retour à la ligne) : rien n’a été envoyé.');
-  if (password !== null && /[\r\n]/.test(password)) throw new PosError('VALIDATION', 'Mot de passe invalide : rien n’a été envoyé.');
+  if (password !== null && /[\r\n]/.test(authText(password))) throw new PosError('VALIDATION', 'Mot de passe invalide : rien n’a été envoyé.');
   let dataSent = false;
   let refused = false;
   try {
@@ -803,7 +834,7 @@ export async function smtpSend(s: MailServer, password: string | null, m: Outgoi
   }
 }
 
-function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail, onDataSent: () => void, onRefused: () => void): Promise<string> {
+function smtpSendSession(s: MailServer, password: MailAuth | null, m: OutgoingMail, onDataSent: () => void, onRefused: () => void): Promise<string> {
   return session(s, 'Serveur SMTP', async (w) => {
     guard(w, s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
@@ -845,7 +876,7 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
 }
 
 /** Test : liaison, présentation, identification ; aucun message envoyé. */
-export async function smtpProbe(s: MailServer, password: string | null): Promise<void> {
+export async function smtpProbe(s: MailServer, password: MailAuth | null): Promise<void> {
   await session(s, 'Serveur SMTP', async (w) => {
     guard(w, s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');

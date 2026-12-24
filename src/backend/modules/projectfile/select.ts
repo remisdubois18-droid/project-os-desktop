@@ -26,6 +26,7 @@ export const PRINCIPLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   link_ends: 'extrémités de lien posées par l’ancien mode équipe : jamais reprises',
   connector_mail_accounts: 'messagerie du projet : adresses, serveurs et libellés saisis ne voyagent pas, le mot de passe est au coffre du poste',
   connector_mail_proposals: 'messagerie du projet : correspondances de messages et d’auteurs qui ne voyagent pas',
+  connector_mail_files: 'messagerie du projet : correspondances entre un message reçu et un document ; le document, lui, voyage',
   connector_mail_sends: 'messagerie du projet : destinataires et objets de messages envoyés qui ne voyagent pas',
   ui_preferences: 'préférences d’interface, sans lien avec un projet',
   // BAO-17 (D-259, Q2, proposition prudente appliquée) : les notes de priorité restent dans l'espace.

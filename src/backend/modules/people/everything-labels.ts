@@ -86,6 +86,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   connector_channel_sends: ['echanges', 'Message dans un canal'],
   connector_mail_accounts: ['echanges', 'Compte de messagerie'],
   connector_mail_sends: ['echanges', 'Message envoyé'],
+  connector_mail_files: ['echanges', 'Pièce reçue reprise'],
   connector_mail_proposals: ['echanges', 'Proposition tirée d’un message'],
   provider_answers: ['echanges', 'Réponse de l’assistant'],
   provider_runs: ['echanges', 'Demande à l’assistant'],
