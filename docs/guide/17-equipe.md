@@ -2,9 +2,6 @@
 
 [Retour au sommaire](README.md)
 
-> **À savoir.** Les fichiers joints d’un projet ne sont pas encore envoyés aux collègues. Pour les donner, passez le projet par un fichier
-> ([chapitre 16](16-partage-de-projet.md)).
-
 ## À quoi ça sert
 
 Plusieurs personnes travaillent sur les mêmes projets, chacune avec Project OS sur son ordinateur. Les ordinateurs échangent leurs
@@ -154,6 +151,19 @@ cours. L’autre porte la mention **à part**, et la page du document propose :
 - **Consulter**, pour les autres fichiers ;
 - **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe.
 
+## Les sondages
+
+Dans un projet partagé, un sondage **nominatif** se remplit depuis chaque ordinateur. Il faut pouvoir modifier au moins une partie du projet.
+Une personne en Lecture, ou sans accès au projet, répond par un
+[fichier de réponse](09-reunions-enregistrements.md#réponse-par-fichier-sondage-nominatif).
+
+Toute personne qui a accès au projet lit les réponses, avec les noms. Pour remplacer ou retirer une réponse, il faut pouvoir supprimer dans
+**Projet et étapes**.
+
+Un sondage **anonyme** se vote sur un seul ordinateur : celui qui l’a ouvert. Les bulletins ne sont jamais envoyés à l’équipe, même chiffrés.
+C’est ce qui garde le vote secret. Vos collègues voient le sondage, mais votent sur cet ordinateur-là. Lui seul peut le clore. La synthèse
+arrive ensuite chez tout le monde. Si cet ordinateur est perdu avant la clôture, les bulletins le sont aussi.
+
 ## Supprimer un projet partagé
 
 Supprimer un projet partagé le retire **chez tout le monde**, comme toute autre modification. Seul un responsable du projet peut le faire. La
@@ -166,6 +176,45 @@ fenêtre nomme les personnes concernées avant votre accord :
 ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
 
 Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
+
+## Ce qui est commun, ce qui reste sur chaque ordinateur
+
+**Commun à toute l’équipe :**
+
+- les méthodes publiées et les modèles de documents publiés ;
+- le modèle de document choisi pour chaque livrable d’une méthode ;
+- les critères du portefeuille ;
+- les jours de travail : ceux de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
+- la fiche de chaque membre : son nom et sa capacité.
+
+**Commun aux personnes qui ont accès au projet**, c’est-à-dire tout son contenu :
+
+- les éléments, les étapes, les commentaires et les pièces jointes ;
+- les tableaux et leurs réglages, dont les règles, les boutons et les modèles de carte ;
+- les réunions et les comptes rendus ;
+- les documents et leurs visas ;
+- les risques, les décisions, le budget et les points d’avancement ;
+- les sondages, les automatismes, les imports et l’historique ;
+- les temps et les affectations.
+
+**Reste sur chaque ordinateur :**
+
+- les **modèles de tableau**, les **éléments réutilisables** et les **extensions** ;
+- les brouillons de méthodes et de modèles de documents ;
+- les taux des personnes et la note écrite sur un temps ;
+- dans le portefeuille : demandes, priorités, arbitrages, programmes, objectifs et rapports ;
+- les connexions, la messagerie et l’assistant IA ;
+- les enregistrements et leurs transcriptions ;
+- vos notes privées, votre journée, vos rappels et vos réglages d’affichage ;
+- le dossier du projet et ses copies ;
+- les bulletins d’un sondage anonyme ;
+- les durées de conservation.
+
+Un ensemble d’**éléments réutilisables** se donne à un collègue par un fichier
+([chapitre 3](03-methodes-studio.md#partager-une-méthode-ou-des-éléments)). Une **extension** s’installe sur chaque ordinateur, avec le même
+fichier ([chapitre 11](11-extensions.md)). Un **modèle de tableau** ne se donne pas. Partagez plutôt un projet « Tableau libre » qui a ce
+tableau. Votre collègue le [garde comme modèle](04-projets-vues.md#copier-un-tableau-et-garder-des-modèles-de-tableau) chez lui, même s’il ne
+peut que lire le projet.
 
 ## Quitter ou retirer
 
