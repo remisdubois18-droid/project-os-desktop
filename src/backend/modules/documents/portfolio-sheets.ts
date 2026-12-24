@@ -7,6 +7,7 @@ import { REPORT_DIM_LABELS } from '../../../core/contracts/api/portfolio-reports
 import type { ExportSheet } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
 import { printedBy, type PrintDocument } from '../../../core/documents/print-html';
+import { programPrintDocument } from '../../../core/documents/program-print';
 import { reportPrintDocument } from '../../../core/documents/report-print';
 import { requestsPrintDocument } from '../../../core/documents/requests-print';
 import { selectionPrintDocument } from '../../../core/documents/selection-print';
@@ -44,6 +45,18 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       if (!selection) throw new PosError('NOT_FOUND', 'Essai introuvable.');
       const outcome = solveSelection(selection, candidates);
       return { doc: selectionPrintDocument({ selection, outcome, today, footer: printedBy(new Date()) }), count: outcome.rows.length };
+    },
+  },
+  program: {
+    stem: 'programme',
+    name: 'Programme',
+    async build(ctx, sheet, today) {
+      const program = (await ctx.app.call('portfolio.programs', undefined)).programs.find((p) => p.id === sheet.id);
+      if (!program) throw new PosError('NOT_FOUND', 'Programme introuvable.');
+      const { rows } = await ctx.app.call('portfolio.overview', { today, includeClosed: true });
+      const roadmap = await ctx.app.call('portfolio.roadmap', { today, includeClosed: true });
+      const goals = await ctx.app.call('portfolio.goals', undefined);
+      return { doc: programPrintDocument({ program, rows, roadmap, goals, today, footer: printedBy(new Date()) }), count: rows.filter((r) => r.program?.id === program.id).length };
     },
   },
   report: {

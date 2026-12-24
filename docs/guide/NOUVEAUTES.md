@@ -658,6 +658,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   Vous pouvez en imposer ou en écarter, comparer plusieurs essais, puis garder la décision avec ses chiffres.
 - Portefeuille, nouvelle rubrique « Rapports » : tous vos projets en une page. Cliquez une barre pour filtrer, un nombre pour voir
   les tâches concernées. Partez d’un modèle, puis ajoutez vos propres graphiques et tableaux.
+- Portefeuille, « Programmes et objectifs » : chaque programme a sa fiche, avec son enveloppe, ses dates et ses projets. Donnez-lui
+  des objectifs à atteindre, notez les mesures : l’application dit si vous êtes dans les temps.
 
 ## 0.9.0
 

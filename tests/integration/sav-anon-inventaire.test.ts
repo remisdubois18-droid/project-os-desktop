@@ -64,6 +64,7 @@ const TABLES_FIGEES = [
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
   'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'portfolio_reports',
+  'portfolio_goals', 'portfolio_goal_projects', 'portfolio_goal_measures',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
   // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
@@ -357,7 +358,24 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   portfolio_request_scores: { request_id: ID, criterion_id: ID, score: NOMBRE, updated_at: DATE },
   portfolio_request_decisions: { id: ID, request_id: ID, outcome: ETAT, note: libre('justification de la décision, saisie'), decided_at: DATE },
-  portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('description du programme, saisie'), archived_at: DATE, created_at: DATE, updated_at: DATE },
+  portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('but du programme, saisi'), starts_on: DATE, ends_on: DATE, envelope: NOMBRE, currency: technique('devise de l’enveloppe'), rev: REV, archived_at: DATE, created_at: DATE, updated_at: DATE },
+  portfolio_goals: {
+    id: ID,
+    program_id: ID,
+    title: libre('objectif, saisi'),
+    kind: ETAT,
+    unit: libre('unité de la mesure, saisie'),
+    start_value: NOMBRE,
+    target_value: NOMBRE,
+    starts_on: DATE,
+    due_on: DATE,
+    archived_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+    rev: REV,
+  },
+  portfolio_goal_projects: { goal_id: ID, project_id: ID },
+  portfolio_goal_measures: { goal_id: ID, measured_on: DATE, value: NOMBRE, note: libre('remarque sur la mesure, saisie') },
   portfolio_selections: {
     id: ID,
     name: libre('nom de l’essai, saisi'),
