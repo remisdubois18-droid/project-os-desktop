@@ -24,6 +24,9 @@ export function useSlices(): Slices {
   };
 }
 
+/** Première tranche, agrandie jusqu'à l'élément de ce rang (-1 : aucun) : au retour d'une fiche, il est dessiné. */
+export const sliceWith = (index: number, slice: number): number => Math.max(1, Math.ceil((index + 1) / slice)) * slice;
+
 /** Marge, en pixels, à laquelle la tranche suivante est ajoutée avant d'être vue. */
 const AHEAD = '800px';
 
