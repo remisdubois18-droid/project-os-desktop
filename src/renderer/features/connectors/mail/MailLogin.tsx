@@ -2,13 +2,11 @@
  * Connexion d'une messagerie de projet par un compte Google ou Microsoft (D-588) : champs de la création, puis état et gestes
  * sur la carte du compte. Le mot de passe n'est jamais saisi dans Project OS ; aucun jeton n'arrive à l'écran.
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId } from 'react';
 import { MAIL_LOGIN_LABELS, type MailLoginProvider } from '../../../../core/connectors/mail/login';
 import type { MailAccount } from '../../../../core/contracts/api/connectors';
 import type { LoginState, PendingLogin } from '../../../../core/contracts/api/connectors-login';
-import { call } from '../../../api/client';
-import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
-import { useRunner } from '../../../components/use-runner';
+import { Badge, FormField, formatDateTime } from '../../../components/ui';
 
 export interface LoginChoice {
   /** `null` : mot de passe. */
@@ -66,7 +64,7 @@ export function usePendingRefresh(state: LoginState, onChanged: () => void) {
 
 export function PendingLoginNote({ pending, where }: { pending: PendingLogin; where: string }) {
   return (
-    <div aria-label="Connexion en cours">
+    <div aria-label="Connexion en cours" className="connectors-pending">
       <p className="small">
         {pending.opened ? `Votre navigateur est ouvert sur ${where}. Terminez-y la connexion.` : 'Copiez cette adresse dans votre navigateur et terminez-y la connexion.'} Valable jusqu’à {formatDateTime(pending.expiresAt)}.
       </p>
@@ -75,50 +73,22 @@ export function PendingLoginNote({ pending, where }: { pending: PendingLogin; wh
   );
 }
 
-export function LoginPanel({ account, onChanged }: { account: MailAccount; onChanged: () => void }) {
+/** Sous l'en-tête du compte : dernière connexion refusée, adresse à ouvrir, secret d'application facultatif de Google. */
+export function LoginPanel({ login, appSecret, onAppSecret }: { login: NonNullable<MailAccount['login']>; appSecret: string; onAppSecret: (v: string) => void }) {
   const uid = useId();
-  const [appSecret, setAppSecret] = useState('');
-  const { busy, error, run } = useRunner();
-  const login = account.login!;
-  const name = MAIL_LOGIN_LABELS[login.provider];
-  usePendingRefresh(login.state, onChanged);
-  const connect = () =>
-    run(async () => {
-      await call('connectors.mailConnect', { id: account.id, ...(appSecret.trim() ? { appSecret: appSecret.trim() } : {}) });
-      setAppSecret('');
-      onChanged();
-    });
-  const disconnect = () =>
-    run(async () => {
-      await call('connectors.mailDisconnect', { id: account.id });
-      onChanged();
-    });
   return (
-    <div data-mail-login={login.state}>
+    <>
       {login.lastError && login.state !== 'connected' && (
         <p role="status" className="small">
           Dernière connexion non aboutie : {login.lastError}
         </p>
       )}
-      {login.pending && <PendingLoginNote pending={login.pending} where={`la page de ${name}`} />}
+      {login.pending && <PendingLoginNote pending={login.pending} where={`la page de ${MAIL_LOGIN_LABELS[login.provider]}`} />}
       {login.provider === 'google' && login.state === 'disconnected' && (
         <FormField label="Secret d’application (facultatif)" htmlFor={`${uid}-s`} hint="Seulement si Google en a donné un. Il reste dans le coffre du poste.">
-          <input id={`${uid}-s`} type="password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} autoComplete="off" />
+          <input id={`${uid}-s`} type="password" value={appSecret} onChange={(e) => onAppSecret(e.target.value)} autoComplete="off" />
         </FormField>
       )}
-      <div className="connectors-actions">
-        {login.state !== 'connected' && (
-          <Button variant="primary" disabled={busy} onClick={() => void connect()}>
-            {login.state === 'pending' ? 'Recommencer la connexion' : `Se connecter avec ${name}`}
-          </Button>
-        )}
-        {(login.state === 'connected' || login.state === 'pending') && (
-          <Button disabled={busy} onClick={() => void disconnect()}>
-            {login.state === 'pending' ? 'Annuler la connexion' : 'Se déconnecter'}
-          </Button>
-        )}
-      </div>
-      <ErrorBanner error={error} />
-    </div>
+    </>
   );
 }

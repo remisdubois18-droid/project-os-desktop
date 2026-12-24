@@ -20,9 +20,10 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
-import { MAIL_LOGIN_SERVERS } from '../../../core/connectors/mail/login';
+import { MAIL_LOGIN_LABELS, MAIL_LOGIN_SERVERS } from '../../../core/connectors/mail/login';
+import { AccountHead, TestResult, type RareGesture } from './AccountSection';
 import { FolderChoice } from './mail/FolderChoice';
-import { LoginBadge, LoginFields, LoginPanel, loginReady, NO_LOGIN, type LoginChoice } from './mail/MailLogin';
+import { LoginBadge, LoginFields, LoginPanel, loginReady, NO_LOGIN, usePendingRefresh, type LoginChoice } from './mail/MailLogin';
 import { MessageFiles } from './mail/MessageFiles';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
@@ -72,7 +73,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
     </select>
   );
   return (
-    <section className="card connectors-mail-new" aria-labelledby={`${uid}-t`}>
+    <section className="connectors-card" aria-labelledby={`${uid}-t`}>
       <h3 id={`${uid}-t`}>Nouveau compte de messagerie</h3>
       <div className="connectors-grid">
         <FormField label="Projet" htmlFor={`${uid}-p`}>
@@ -170,6 +171,11 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   const documentTypes = (project.data?.method.definition.objectTypes ?? []).filter((t) => t.traits.includes('document')).map((t) => ({ key: t.key, label: t.label }));
   const sends = useQuery(() => call('connectors.mailSends', { id: a.id }), [a.id], (n) => n.some((x) => x.entityKind === 'mail_account'));
   const [secret, setSecret] = useState('');
+  // Connexion par un compte Google ou Microsoft (D-588) : secret d'application facultatif, puis les deux gestes de l'en-tête.
+  const [appSecret, setAppSecret] = useState('');
+  const [choosingFolder, setChoosingFolder] = useState(false);
+  const login = a.login ?? null;
+  usePendingRefresh(login?.state ?? 'connected', onChanged);
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
   const [listing, setListing] = useState<MailListing | null>(null);
   const [to, setTo] = useState('');
@@ -205,22 +211,66 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
       setNotice(sentNotice(attempt.sent));
       sends.reload();
     });
+  const connect = () =>
+    run(async () => {
+      await call('connectors.mailConnect', { id: a.id, ...(appSecret.trim() ? { appSecret: appSecret.trim() } : {}) });
+      setAppSecret('');
+      onChanged();
+    });
+  const disconnect = () =>
+    run(async () => {
+      await call('connectors.mailDisconnect', { id: a.id });
+      onChanged();
+    });
+  // Compte Google ou Microsoft pas encore connecté : rien à tester ni à lire, seul « Se connecter » est montré.
+  const unreachable = !!login && !a.hasSecret;
+  const rare: RareGesture[] = a.archivedAt
+    ? []
+    : [
+        ...(a.imap && a.hasSecret ? [{ label: 'Changer de dossier…', onSelect: () => setChoosingFolder(true) }] : []),
+        ...(login?.state === 'connected' ? [{ label: 'Se déconnecter', onSelect: () => void disconnect() }] : []),
+      ];
+  const badge = a.archivedAt ? (
+    <Badge tone="neutral">Retiré</Badge>
+  ) : login ? (
+    <span data-mail-login={login.state}>
+      <LoginBadge state={login.state} />
+    </span>
+  ) : a.hasSecret ? (
+    <Badge tone="success">Mot de passe enregistré</Badge>
+  ) : mailNeedsSecret(a) ? (
+    <Badge tone="warning">Mot de passe à saisir</Badge>
+  ) : (
+    <Badge tone="neutral">Sans identification</Badge>
+  );
   return (
-    <li className="card connectors-mail-account" data-mail-account={a.label}>
-      <h3>
-        {a.label}{' '}
-        {a.archivedAt ? (
-          <Badge tone="neutral">Retiré</Badge>
-        ) : a.login ? (
-          <LoginBadge state={a.login.state} />
-        ) : a.hasSecret ? (
-          <Badge tone="success">Mot de passe enregistré</Badge>
-        ) : mailNeedsSecret(a) ? (
-          <Badge tone="warning">Mot de passe à saisir</Badge>
-        ) : (
-          <Badge tone="neutral">Sans identification</Badge>
+    <li className="connectors-account" data-mail-account={a.label}>
+      <AccountHead name={a.label} state={badge} busy={busy} rare={rare}>
+        {!a.archivedAt && (
+          <>
+            {login && login.state !== 'connected' && (
+              <Button size="sm" disabled={busy} onClick={() => void connect()}>
+                {login.state === 'pending' ? 'Recommencer la connexion' : `Se connecter avec ${MAIL_LOGIN_LABELS[login.provider]}`}
+              </Button>
+            )}
+            {login?.state === 'pending' && (
+              <Button size="sm" disabled={busy} onClick={() => void disconnect()}>
+                Annuler la connexion
+              </Button>
+            )}
+            {!unreachable && (
+              <Button size="sm" disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.mailTest', { id: a.id })))}>
+                Tester
+              </Button>
+            )}
+            {a.imap && !unreachable && (
+              <Button size="sm" disabled={busy} onClick={() => void run(async () => setListing(await call('connectors.mailMessages', { id: a.id })))}>
+                Lire les derniers messages
+              </Button>
+            )}
+          </>
         )}
-      </h3>
+      </AccountHead>
       <p className="muted small" data-mail-kind={a.imap ? 'boite' : 'envoi-seul'}>
         {project.data?.project.name ?? '…'} —{' '}
         {a.imap
@@ -229,54 +279,36 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
       </p>
       {!a.archivedAt && (
         <>
-          {a.login && <LoginPanel account={a} onChanged={onChanged} />}
-          <div className="providers-row">
-            {/* Relais ouvert à ce poste, sans identifiant (tranche envois) : aucun mot de passe à saisir. */}
-            {mailNeedsSecret(a) && !a.login && (
-              <>
-                <FormField label="Mot de passe (d’application)" htmlFor={`${uid}-s`}>
-                  <input id={`${uid}-s`} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
-                </FormField>
-                <Button
-                  disabled={busy || !secret}
-                  onClick={() =>
-                    void run(async () => {
-                      await call('connectors.mailSetSecret', { id: a.id, secret });
-                      setSecret('');
-                      onChanged();
-                    })
-                  }
-                >
-                  Enregistrer dans le coffre
-                </Button>
-              </>
-            )}
-            <Button disabled={busy || (!!a.login && !a.hasSecret)} onClick={() => void run(async () => setTest(await call('connectors.mailTest', { id: a.id })))}>
-              Tester
-            </Button>
-            {a.imap && (
-              <Button disabled={busy || (!!a.login && !a.hasSecret)} onClick={() => void run(async () => setListing(await call('connectors.mailMessages', { id: a.id })))}>
-                Lire les derniers messages
+          {login && <LoginPanel login={login} appSecret={appSecret} onAppSecret={setAppSecret} />}
+          {/* Relais ouvert à ce poste, sans identifiant (tranche envois) : aucun mot de passe à saisir. */}
+          {mailNeedsSecret(a) && !login && (
+            <div className="connectors-entry">
+              <FormField label="Mot de passe (d’application)" htmlFor={`${uid}-s`}>
+                <input id={`${uid}-s`} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
+              </FormField>
+              <Button
+                disabled={busy || !secret}
+                onClick={() =>
+                  void run(async () => {
+                    await call('connectors.mailSetSecret', { id: a.id, secret });
+                    setSecret('');
+                    onChanged();
+                  })
+                }
+              >
+                Enregistrer dans le coffre
               </Button>
-            )}
-          </div>
-          {a.imap && a.hasSecret && <FolderChoice account={a} onChanged={onChanged} />}
-          {test && (
-            <ul className="small" aria-label="Résultat du test">
-              {test.steps.map((s) => (
-                <li key={s.label} data-mail-test={s.ok ? 'oui' : 'non'}>
-                  {s.label} : {s.detail}
-                </li>
-              ))}
-            </ul>
+            </div>
           )}
+          {choosingFolder && a.imap && a.hasSecret && <FolderChoice account={a} onChanged={onChanged} onClose={() => setChoosingFolder(false)} />}
+          {test && <TestResult test={test} mark="mail" />}
           {notice && (
             <p role="status" className="small">
               {notice}
             </p>
           )}
           {listing && (
-            <table className="table" aria-label={`Messages de « ${listing.mailbox} »`}>
+            <table className="table connectors-rows" aria-label={`Messages de « ${listing.mailbox} »`}>
               <thead>
                 <tr>
                   <th>Date</th>
@@ -332,9 +364,11 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
               <FormField label="Texte" htmlFor={`${uid}-body`}>
                 <textarea id={`${uid}-body`} rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
               </FormField>
-              <Button disabled={busy || !to.trim() || !subject.trim() || !body.trim()} onClick={() => void requestPreview()}>
-                Voir le message exact
-              </Button>
+              <div className="connectors-actions">
+                <Button disabled={busy || !to.trim() || !subject.trim() || !body.trim()} onClick={() => void requestPreview()}>
+                  Voir le message exact
+                </Button>
+              </div>
               {preview && <ExactPreview preview={preview} consent={consent} busy={busy} onConsent={(checked) => setState((st) => withConsent(st, inputKey, checked))} onSend={() => void send()} />}
             </fieldset>
           )}
@@ -344,7 +378,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
       {(sends.data ?? []).length > 0 && (
         <details>
           <summary>Envois ({sends.data!.length})</summary>
-          <ul className="small">
+          <ul className="connectors-lines small">
             {sends.data!.map((s) => (
               <li key={s.id}>
                 {formatDateTime(s.at)} par {s.by} — {s.cancel ? 'annulation ' : ''}« {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
@@ -367,10 +401,8 @@ export function MailPanel({ creating, onCreatingChange }: { creating: boolean; o
   if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
   const setCreating = onCreatingChange;
   return (
-    <section className="connectors-mail" aria-labelledby={`${uid}-title`}>
-      <header className="connectors-mail-header">
-        <h2 id={`${uid}-title`}>Messagerie</h2>
-      </header>
+    <section className="connectors-region" aria-labelledby={`${uid}-title`}>
+      <h2 id={`${uid}-title`}>Messagerie</h2>
       <MoreHelp lead="Un message reçu devient une proposition à valider ; chaque envoi est montré puis confirmé.">
         <p>
           IMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Aucun texte de message n’est
@@ -387,7 +419,7 @@ export function MailPanel({ creating, onCreatingChange }: { creating: boolean; o
         />
       )}
       <ErrorBanner error={accounts.error} />
-      <ul className="connectors-mail-accounts">
+      <ul className="connectors-accounts">
         {(accounts.data ?? []).map((a) => (
           <AccountCard key={`${a.id}-${a.rev}-${a.hasSecret}`} a={a} onChanged={() => accounts.reload()} />
         ))}
