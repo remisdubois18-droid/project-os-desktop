@@ -46,6 +46,8 @@ export interface TeamLog {
 export interface TeamPlaces {
   /** Ouvre ce dossier sans rien retenir. `empty` : aucune équipe n'y échange ; `team` : il y en a une, celle de `teamId` s'il est donné. */
   open(folderPath: string, expect: 'empty' | 'team', at: { teamId: string | null; deviceId: string | null }): Promise<TeamTransport>;
+  /** Équipe dont ce dossier a été marqué d'ici sans que la création aboutisse : la reprendre, sinon le dossier serait celui d'une autre. */
+  unfinished(folderPath: string): string | null;
   /** Retient ce dossier pour la suite, dans la transaction de l'appelant. */
   adopt(folderPath: string): void;
   /** Oublie la place, dans la transaction de l'appelant. */

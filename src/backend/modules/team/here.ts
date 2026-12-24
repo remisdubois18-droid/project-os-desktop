@@ -3,6 +3,7 @@
  * (D-534), droits (D-535). Aucune règle ici, seulement qui parle à qui, et quand les échanges commencent ou s'arrêtent.
  */
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { teamScopeKey } from '../../../core/contracts/team';
 import type { TeamActOp, TeamState } from '../../../core/team/acts';
@@ -109,9 +110,14 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
   const align = (again = false): void => {
     clearTimeout(timer);
     if (session.isClosed) return;
+    // Rien n'est sûr avant la fin d'un geste en plusieurs étapes : il peut encore être annulé.
+    if (session.inBatch || session.db.inTransaction) return void (timer = setTimeout(() => align(again), 100)).unref();
     const self = membership.self();
     const { state } = membership.identityState();
     // Une base venue d'un autre ordinateur n'écrit jamais dans le sous-dossier du premier.
+    // Équipe quittée : le poste oublie le dossier. Une création coupée le garde, pour se reprendre.
+    if (!self && forgetting) stopTeamExchange(ctx, session);
+    forgetting = false;
     if (!self || (state !== 'ready' && state !== 'locked')) return void (exchange().deviceId !== null && exchange().stop());
     if (state === 'locked') (timer = setTimeout(() => align(), VAULT_LOOK.everyMs)).unref();
     const key = `${self.device_id} ${self.status} ${state}`;
@@ -121,6 +127,7 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, ledger: book }, state === 'locked' ? LOCKED : null);
   };
   let running = '';
+  let forgetting = false;
   const book = new TeamBook(session, teamChangesOf(session), members, {
     // Hors du passage en cours, qui finit d'abord.
     restart: () => void setImmediate(() => (align(true), session.isClosed || exchange().soon())),
@@ -134,16 +141,30 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
       const look = await lookAtTeamPlace(folderPath, session.info.directory);
       if (expect === 'team' && look.teamId === null) throw teamFolderRefusal('noTeam');
       if (look.teamId !== null && (expect === 'empty' || teamId !== null) && look.teamId !== teamId) throw teamFolderRefusal('otherTeam');
+      // Retenu avant de marquer le dossier : si la suite échoue, l'essai suivant reprend la même équipe. Sans équipe ici, ce réglage ne sert à rien d'autre.
+      if (expect === 'empty' && teamId !== null) storeTeamPlace(ctx.app.settings, session.info.id, { teamId, folder: look.folder, real: look.real, lastOkAt: null });
       const place = look.teamId === null && teamId !== null ? await lookAtTeamPlace(folderPath, session.info.directory, teamId) : look;
       seen.set(folderPath, place);
       // Lire une invitation ne demande pas d'identité.
-      return openTeamTransport(session, place, { teamId: place.teamId ?? randomUUID(), deviceId: deviceId ?? randomUUID() });
+      const transport = openTeamTransport(session, place, { teamId: place.teamId ?? randomUUID(), deviceId: deviceId ?? randomUUID() });
+      // Une création se reprend dans un dossier marqué, jamais dans celui où une équipe échange déjà.
+      if (expect === 'empty' && look.teamId !== null && (await transport.heads(new AbortController().signal)).length > 0) throw teamFolderRefusal('otherTeam');
+      return transport;
     },
     adopt: (folderPath) => {
-      const { folder, real } = seen.get(folderPath)!;
-      storeTeamPlace(ctx.app.settings, session.info.id, { teamId: membership.self()!.team_id, folder, real, lastOkAt: null });
+      const { folder, real, teamId } = seen.get(folderPath)!;
+      if (teamId !== membership.self()!.team_id) throw teamFolderRefusal('otherTeam');
+      storeTeamPlace(ctx.app.settings, session.info.id, { teamId, folder, real, lastOkAt: null });
     },
-    forget: () => stopTeamExchange(ctx, session),
+    unfinished: (folderPath) => {
+      const kept = ctx.app.settings.get().teamPlaces[session.info.id];
+      return kept && kept.teamId !== membership.self()?.team_id && kept.folder === resolve(folderPath) ? kept.teamId : null;
+    },
+    // Après la transaction : annulée, l'équipe est encore là, et son dossier aussi.
+    forget: () => {
+      forgetting = true;
+      setImmediate(() => align());
+    },
     soon: () => {
       align();
       exchange().soon();

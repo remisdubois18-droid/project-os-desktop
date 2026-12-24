@@ -198,6 +198,7 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   display_name: 'Nom affiché',
   role: 'Rôle',
   attendance: 'Présence',
+  presenter: 'Intervenant',
   assignee: 'Responsable',
   day: 'Jour',
   quantity: 'Quantité',

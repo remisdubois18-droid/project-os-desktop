@@ -87,6 +87,43 @@ export interface MeetingsConfigState {
 export const ATTENDANCES = ['unknown', 'present', 'excused', 'absent'] as const;
 export type Attendance = (typeof ATTENDANCES)[number];
 
+/** D-565 : but d'un point (informer, discuter, décider) et ce qu'il est devenu en séance (traité, reporté). */
+export const AGENDA_PURPOSES = ['inform', 'discuss', 'decide'] as const;
+export type AgendaPurpose = (typeof AGENDA_PURPOSES)[number];
+export const AGENDA_OUTCOMES = ['done', 'postponed'] as const;
+export type AgendaOutcome = (typeof AGENDA_OUTCOMES)[number];
+export const AGENDA_DURATION_MAX = 600;
+
+/**
+ * D-566 : répétition d'une réunion. `month` : le même quantième ; `month_weekday` : le même jour au même rang (« le 2e mardi »).
+ * `count` compte la première réunion ; `until` : dernière date possible.
+ */
+export const REPEAT_UNITS = ['day', 'week', 'month', 'month_weekday'] as const;
+export type RepeatUnit = (typeof REPEAT_UNITS)[number];
+export interface MeetingRepeat {
+  unit: RepeatUnit;
+  interval: number;
+  count?: number | undefined;
+  until?: string | undefined;
+}
+
+/** D-566 : une réunion d'une série, telle que les autres la citent. */
+export interface MeetingSeriesEntry {
+  id: string;
+  ref: string;
+  date: string | null;
+  category: StateCategory | null;
+}
+export interface MeetingSeries {
+  id: string;
+  unit: RepeatUnit;
+  interval: number;
+  /** Première date de la série : elle porte la règle d'un rythme mensuel (« le 31 », « le dernier vendredi »). */
+  origin: string | null;
+  /** Réunions de la série dans l'ordre des dates, celle-ci comprise ; sans celles de la corbeille. */
+  meetings: MeetingSeriesEntry[];
+}
+
 export interface AgendaPoint {
   id: string;
   meetingId: string;
@@ -97,6 +134,16 @@ export interface AgendaPoint {
   notes: string;
   /** Point incertain : à confirmer, repris dans la section dédiée du compte rendu. */
   uncertain: boolean;
+  /** D-565 : temps prévu, en minutes ; `null` ou absent : non prévu. */
+  durationMin?: number | null | undefined;
+  /** D-565 : personne qui présente le point (nom libre, comme un participant). */
+  presenter?: string | null | undefined;
+  /** D-565 : ce qu'on attend du point. */
+  purpose?: AgendaPurpose | null | undefined;
+  /** D-565 : ce que le point est devenu en séance ; `null` : pas encore traité. */
+  outcome?: AgendaOutcome | null | undefined;
+  /** D-566 : point d'une réunion précédente dont celui-ci est la reprise. */
+  carriedFrom?: string | null | undefined;
   updatedAt: Timestamp;
   updatedBy: string;
 }
@@ -302,6 +349,8 @@ export interface MeetingSummary {
   minutesVersion: number | null;
   /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
   hours?: MeetingHours | null;
+  /** D-566 : série dont la réunion fait partie. */
+  seriesId?: string | null;
 }
 
 export interface MeetingDetail {
@@ -328,6 +377,8 @@ export interface MeetingDetail {
   accessLink?: string | null;
   /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
   hours?: MeetingHours | null;
+  /** D-566 : série dont la réunion fait partie ; `null` ou absent : réunion seule. */
+  series?: MeetingSeries | null;
 }
 
 export const PREPARATION_SECTION_KEYS = [
@@ -362,6 +413,25 @@ export interface Preparation {
   referenceDate: string;
   previousMeeting: { id: string; ref: string; title: string; date: string | null } | null;
   sections: PreparationSection[];
+  /**
+   * D-566 : points reportés ou non traités de la réunion précédente (celle de la même série d'abord), pas encore repris ici.
+   * Vide si la séance n'a coché aucun point : on ne sait alors pas ce qui a été traité.
+   */
+  carry?: { meeting: { id: string; ref: string; date: string | null }; points: { id: string; title: string; outcome: AgendaOutcome | null }[] } | null;
+}
+
+/** D-566 : une suite (action, décision…) sortie d'une réunion du projet. */
+export interface MeetingFollowUp {
+  itemId: string;
+  ref: string;
+  title: string;
+  typeLabel: string;
+  /** `null` : type sans suivi de statut. */
+  stateLabel: string | null;
+  category: StateCategory | null;
+  assignee: string | null;
+  due: string | null;
+  meeting: { id: string; ref: string; title: string; date: string | null };
 }
 
 /* ------------------------------------------------------------------ Choix du compte rendu (C1) */
@@ -575,6 +645,13 @@ export const participantEmailSchema = z
   .regex(/^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/, 'Adresse électronique invalide (exemple : prenom.nom@exemple.fr).');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 
+/** D-565 : temps prévu d'un point, en minutes. */
+const agendaDuration = z.number().int().min(1).max(AGENDA_DURATION_MAX);
+/** D-566 : répétition ; un nombre de réunions ou une dernière date (au moins l'un des deux). */
+const repeatSchema = z
+  .strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60).optional(), until: isoDate.optional() })
+  .refine((r) => r.count !== undefined || r.until !== undefined, 'Donnez un nombre de réunions ou une dernière date.');
+
 /** Copies de réunion déjà reçues par ce poste au temps de la synchronisation : liste, filtrable par dates, et lecture d'une copie. */
 export const meetingsR48Params = {
   'meetings.listInvited': z.strictObject({ from: isoDate.optional(), to: isoDate.optional(), limit: z.number().int().min(1).max(500).optional() }),
@@ -615,6 +692,8 @@ export const meetingsParams = {
     accessLink: z.string().trim().max(RICH_LINK_MAX).optional(),
     /** Mandat D-288, heures (ajout facultatif) : heures de début et de fin, fuseau du poste d'origine ; absentes : journée entière. */
     hours: meetingHoursSchema.optional(),
+    /** D-566 : crée toute la série dans la même transaction ; demande une date. La réponse est la première réunion. */
+    repeat: repeatSchema.optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
@@ -657,13 +736,42 @@ export const meetingsParams = {
     meetingId: idSchema,
     title: text(500).optional(),
     itemId: idSchema.optional(),
+    durationMin: agendaDuration.nullable().optional(),
+    presenter: text(200).nullable().optional(),
+    purpose: z.enum(AGENDA_PURPOSES).nullable().optional(),
   }),
   'meetings.updateAgendaPoint': z.strictObject({
     id: idSchema,
     title: text(500).min(1).optional(),
     notes: text(100_000).optional(),
     uncertain: z.boolean().optional(),
+    /** D-565 : `null` retire la valeur. `outcome` se pose en séance, comme les notes ; les trois autres suivent l'ordre du jour. */
+    durationMin: agendaDuration.nullable().optional(),
+    presenter: text(200).nullable().optional(),
+    purpose: z.enum(AGENDA_PURPOSES).nullable().optional(),
+    outcome: z.enum(AGENDA_OUTCOMES).nullable().optional(),
   }),
+  /** D-565 : ordre complet des points (glisser-déposer) ; refusé si la liste n'est pas exactement celle de la réunion. */
+  'meetings.reorderAgenda': z.strictObject({ meetingId: idSchema, ids: z.array(idSchema).max(500) }),
+  /** D-566 : reprend ici des points d'une réunion précédente du même projet ; ils y sont marqués « reportés ». */
+  'meetings.carryOver': z.strictObject({ meetingId: idSchema, pointIds: z.array(idSchema).min(1).max(200) }),
+  /** D-566 : crée les réunions suivantes à partir de celle-ci (participants, heures, lien et points libres repris). */
+  'meetings.repeat': z.strictObject({ meetingId: idSchema, repeat: repeatSchema }),
+  /** D-566 : reporte sur les réunions suivantes de la série, pas encore tenues, ce que porte celle-ci. */
+  'meetings.updateFollowing': z.strictObject({
+    meetingId: idSchema,
+    title: z.literal(true).optional(),
+    hours: z.literal(true).optional(),
+    access: z.literal(true).optional(),
+    participants: z.literal(true).optional(),
+    agenda: z.literal(true).optional(),
+    /** Décale les suivantes d'autant de jours. */
+    shiftDays: z.number().int().min(-60).max(60).optional(),
+  }),
+  /** D-566 : met à la corbeille les réunions suivantes de la série où rien n'a encore été écrit. */
+  'meetings.removeFollowing': z.strictObject({ meetingId: idSchema }),
+  /** D-566 : suites de toutes les réunions du projet. */
+  'meetings.followUps': z.strictObject({ projectId: idSchema }),
   'meetings.moveAgendaPoint': z.strictObject({ id: idSchema, direction: z.enum(['up', 'down']) }),
   'meetings.removeAgendaPoint': z.strictObject({ id: idSchema }),
 
@@ -861,6 +969,12 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.preparation': Preparation;
   'meetings.addAgendaPoint': AgendaPoint;
   'meetings.updateAgendaPoint': AgendaPoint;
+  'meetings.reorderAgenda': AgendaPoint[];
+  'meetings.carryOver': AgendaPoint[];
+  'meetings.repeat': { created: number; detail: MeetingDetail };
+  'meetings.updateFollowing': { updated: number };
+  'meetings.removeFollowing': { removed: number; kept: number };
+  'meetings.followUps': MeetingFollowUp[];
   'meetings.moveAgendaPoint': AgendaPoint[];
   'meetings.removeAgendaPoint': null;
   'meetings.addParticipant': Participant;
