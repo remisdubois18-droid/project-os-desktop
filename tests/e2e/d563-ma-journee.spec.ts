@@ -55,6 +55,40 @@ test('une journée de travail, de l’ajout au temps passé', async () => {
   expect(made.find((i) => i.title === 'Préparer la démonstration')?.fields).toMatchObject({ responsable: ME, echeance: day(1), priorite: 'haute' });
   await expect(quick).toHaveValue('');
 
+  // Une tournure courante : le jour est écrit en toutes lettres, et ce qui est enregistré dit la même chose.
+  const inWords = new Date(`${day(1)}T00:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await quick.fill('Point client demain matin');
+  await expect(plan.locator('[data-part]')).toHaveCount(1);
+  await expect(plan.locator('[data-part="date"]')).toContainText(`Échéance : ${inWords}`);
+  await expect(plan.locator('[data-part="date"]')).toHaveAccessibleName(`Échéance : ${inWords}. Ne pas comprendre « demain matin » ainsi`);
+  await shot('phrase-rapide');
+  await quick.press('Enter');
+  await expect(quick).toHaveValue('');
+  const mine = async () => (await appelPont<{ tasks: { title: string; dueOn: string | null }[] }>(page, 'myday.get', undefined)).tasks.map((t) => [t.title, t.dueOn]);
+  expect(await mine()).toEqual([['Point client', day(1)]]);
+  await plan.getByText('Plus tard (1)').click();
+  await expect(plan.locator('.day-plan-fold [data-day-line="own"]')).toContainText('Point client');
+  await expect(plan.locator('.day-plan-fold [data-day-line="own"]')).toContainText('échéance');
+  await shot('phrase-rapide-enregistree');
+  await quick.fill('Livrer le rapport à la fin du mois');
+  await expect(plan.locator('[data-part="date"]')).toHaveCount(1);
+  // Un doute ne devine rien ; un refus rend les mots au titre, et aucun n'est relu autrement.
+  await quick.fill('Formation lundi et mardi');
+  await expect(plan.locator('[data-part]')).toHaveCount(0);
+  await quick.fill('Point fournisseur après-demain matin');
+  await plan.locator('[data-part="date"]').click();
+  await expect(plan.locator('[data-part]')).toHaveCount(0);
+  await expect(quick).toBeFocused();
+  await quick.press('Enter');
+  await expect(quick).toHaveValue('');
+  expect(await mine()).toContainEqual(['Point fournisseur après-demain matin', null]);
+  for (const title of ['Point client', 'Point fournisseur']) {
+    const line = plan.locator('[data-day-line="own"]', { hasText: title });
+    await line.getByRole('button', { name: /^Actions pour/ }).click();
+    await page.getByRole('menuitem', { name: 'Supprimer', exact: true }).click();
+    await expect(line).toHaveCount(0);
+  }
+
   // Une tâche personnelle, dont un mot mal compris revient dans le titre.
   await quick.fill('Lire le point de mardi 20 min');
   await expect(plan.locator('[data-part]')).toHaveCount(1);
