@@ -66,6 +66,7 @@ export const ownerNote = (project: TeamInput): string | null => (ownsProject(pro
 /** En tête d'une rubrique ou d'une fiche qui se lit seulement : personne n'a fait de geste, la phrase dit donc l'état, et comment en sortir. */
 export function teamReadNote(project: TeamInput, rubric?: TeamRubric): string | null {
   if (hasTeamRight(project, rubric)) return null;
+  if (project.teamRights?.closed) return closedNote(project.teamRights.closed);
   const whole = rubric === undefined || !writesSomething(project.teamRights!);
   return `${whole ? 'Ce projet est en lecture pour vous.' : `La partie « ${TEAM_RUBRIC_LABELS[rubric]} » est en lecture pour vous.`} Pour ${whole ? 'le' : 'la'} modifier, demandez à la personne responsable du projet.`;
 }
