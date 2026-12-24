@@ -18,7 +18,6 @@ import type { GestureResult } from '../../../shared/gestures';
 import { locationOf } from '../../../shared/location';
 import { INTERNET_ZONE, writeZoneMark } from '../../../util/zone-mark';
 import { relationOf } from '../../../util/folder-relation';
-import { AWAITED_CONTENTS_TABLE } from '../../../workspace/awaited-contents';
 import { DOCUMENT_USES, originalContents } from '../../../workspace/document-contents';
 import { documentsFolderOf, insideWorkspace, resolveDocumentPath } from '../../../workspace/integrity';
 import { citeTaken, keepContent } from '../../../workspace/keep-content';
@@ -91,8 +90,10 @@ export class TeamFiles {
   private settledAt = 0;
   /** Contenus vus dans le magasin pendant ce passage, et leur taille : entre deux, l'un d'eux peut être effacé. */
   private readonly here = new Map<string, number>();
-  /** Fichiers en clair hors du magasin : où les lire, ou `null`, cherchés sans succès. */
-  private readonly clear = new Map<string, string | null>();
+  /** Fichiers en clair hors du magasin, et où les lire. */
+  private readonly clear = new Map<string, string>();
+  /** Cherchés, par projet : une ligne fausse d'un projet ne cache pas le fichier d'un autre. */
+  private readonly sought = new Set<string>();
   /** Ce que la base citait au dernier `before` mené au bout. */
   private sent = '';
   /** Fichiers en clair dont le dossier ne répond pas pendant ce passage : ni absents, ni à reprendre de l'équipe. */
@@ -100,7 +101,7 @@ export class TeamFiles {
   /** Morceaux déposés ou pris pendant ce passage. */
   private moved = 0;
   private readonly posed = new Set<string>();
-  /** Fichiers déposés illisibles : quand les reprendre. */
+  /** Fichiers déposés illisibles, par projet : quand les reprendre. */
   private readonly unreadable = new Map<string, number>();
   /** Listes de morceaux qui n'ont pas donné le fichier, par fichier et par clé. */
   private readonly badLists = new Map<string, Set<string>>();
@@ -163,37 +164,15 @@ export class TeamFiles {
   private contents(): KeptContents {
     return keptContentsOf(this.s.db)!;
   }
-  private isHere({ sha256 }: Wanted): boolean {
+  private isHere(file: Wanted): boolean {
+    const { sha256 } = file;
     if (this.here.has(sha256)) return true;
     const found = this.contents().find(sha256);
-    if (found === null) return this.clear.get(sha256) != null;
+    if (found === null) return this.clear.has(sizedKey(file));
     this.here.set(sha256, found.size);
     return true;
   }
 
-  /**
-   * Note les fichiers que cet ordinateur a lui-même mis dans un projet, et ceux qui viendront de l'équipe : ni perdus, ni abîmés, pas encore
-   * arrivés. Un partage arrêté avant l'arrivée les laisse notés. Un fichier que cet ordinateur a eu n'est jamais « en chemin » : s'il manque, il est perdu,
-   * et le contrôle des fichiers doit le dire. Écrit seulement ce qui change.
-   */
-  private writeStates(scopes: readonly Followed[]): void {
-    const { db } = this.s;
-    this.s.tx(() => noteOurs(db));
-    const missing = new Map<string, { size: number; coming: number }>();
-    for (const { project, files } of scopes) {
-      for (const file of files) if (!this.away.has(file.sha256) && !isKnown(db, project, file.sha256) && !this.isHere(file)) missing.set(file.sha256, { size: file.size, coming: 1 });
-    }
-    const known = new Map(db.all<{ content: string; size: number; coming: number }>(`SELECT content, size, coming FROM ${AWAITED_CONTENTS_TABLE}`).map((r) => [r.content, r]));
-    const cited = known.size > 0 ? this.cited() : new Set<string>();
-    for (const [sha, { size }] of known) if (!missing.has(sha) && cited.has(sha) && !this.contents().holds(sha) && this.clear.get(sha) == null && !this.away.has(sha)) missing.set(sha, { size, coming: 0 });
-    const gone = [...known.keys()].filter((sha) => !missing.has(sha));
-    const changed = [...missing].filter(([sha, { coming }]) => known.get(sha)?.coming !== coming);
-    if (gone.length + changed.length === 0) return;
-    this.s.tx(() => {
-      for (const sha of gone) db.run(`DELETE FROM ${AWAITED_CONTENTS_TABLE} WHERE content = ?`, sha);
-      for (const [sha, { size, coming }] of changed) db.run(`INSERT INTO ${AWAITED_CONTENTS_TABLE} (content, size, coming) VALUES (?, ?, ?) ON CONFLICT (content) DO UPDATE SET coming = excluded.coming`, sha, size, coming);
-    });
-  }
   /** Tout ce que la base d'ici cite encore, dans un projet partagé ou non. */
   private cited(): Set<string> {
     return new Set(this.s.db.all<{ sha256: string }>('SELECT sha256 FROM stored_contents UNION SELECT sha256 FROM card_files UNION SELECT sha256 FROM meeting_attachments').map((r) => r.sha256));
@@ -233,9 +212,8 @@ export class TeamFiles {
     this.moved = 0;
     await this.findClear(seen.scopes, signal);
     seen = await local(() => {
-      const now = this.look();
-      this.writeStates(now.scopes);
-      return now;
+      this.s.tx(() => noteOurs(this.s.db));
+      return this.look();
     });
     let later = false;
     let refused: unknown = null;
@@ -279,10 +257,11 @@ export class TeamFiles {
     if (this.isHere(file) && (await local(() => isKnown(this.s.db, scope.project, file.sha256)))) {
       // La taille annoncée n'est pas la sienne : cette ligne ne désigne aucun fichier.
       if ((this.here.get(file.sha256) ?? file.size) !== file.size) return true;
+      await this.share(signal, local, scope, file);
       return this.deposit(transport, signal, local, scope, file, there, places[0] ?? null, how.until);
     }
     // Un fichier d'ici, mis dans ce projet par quelqu'un d'autre, se traite comme un fichier absent : le prendre prouve qu'il l'a.
-    if (how.small || places.length === 0 || Date.now() < (this.unreadable.get(sizedKey(file)) ?? 0)) return false;
+    if (how.small || places.length === 0 || Date.now() < (this.unreadable.get(inScope(scope, file)) ?? 0)) return false;
     // Un faux déposé sous une clé, ou un dépôt qui ne répond pas, ne cache pas le vrai, resté sous une autre.
     let refused: unknown = null;
     for (const place of places) {
@@ -293,8 +272,29 @@ export class TeamFiles {
         refused ??= e;
       }
     }
-    if (refused !== null) throw refused;
+    if (refused !== null) {
+      // Il est peut-être bon, là où cet ordinateur ne lit pas : la demande part, et la lecture se refait sans attendre. Une liste écartée pour de faux
+      // morceaux redeviendra bonne avec ceux d'un autre.
+      this.forgetBadLists(scope, file);
+      const { key } = scope.current ?? places[0]!;
+      if (!there.has(unreadableName(scope, file, key))) await this.ask(transport, signal, local, scope, file, key);
+      throw refused;
+    }
     return this.sayUnreadable(transport, signal, local, scope, file, (scope.current ?? places[0]!).key);
+  }
+
+  /** Deux lignes du même contenu, en clair à la place d'une seule : le magasin le donne aux deux. */
+  private async share(signal: AbortSignal, local: InBase, scope: Followed, file: Wanted): Promise<void> {
+    if (file.clear.length < 2 || this.contents().holds(file.sha256)) return;
+    const target = join(this.contents().privateDir(), `equipe-${file.sha256}`);
+    try {
+      const path = this.clear.get(sizedKey(file));
+      if (!path || (await this.bring(path, target, file.size, signal)) !== 'copied' || (await digestOf(target, signal)) !== file.sha256) return;
+      const taken = await this.contents().take(target, { stopped: () => this.s.isClosed });
+      await local(() => citeTaken(this.s, taken, () => this.s.tx(() => this.arrived(scope, file))));
+    } finally {
+      await removePrivate(target);
+    }
   }
 
   /* ---------------------------------------------------------------- Déposer */
@@ -386,7 +386,7 @@ export class TeamFiles {
       await breath(signal);
     }
     if (left !== 0 || hash.digest('hex') !== file.sha256) {
-      this.clear.set(file.sha256, null);
+      this.clear.delete(sizedKey(file));
       throw new TeamTransportError('damaged', 'Un fichier de cet ordinateur a changé pendant son envoi à l’équipe.');
     }
     prints.push(print.digest());
@@ -403,32 +403,32 @@ export class TeamFiles {
     let common: boolean | null = null;
     /** Le « Dossier des documents » commun répond : ce qui n'y est pas manque vraiment. */
     const isCommonThere = async (path: string): Promise<boolean> => (common ??= (await sharedFolders.ask(locationOf(path), path, 'lookAtTarget', { path }, { signal })).folder === 'there');
-    for (const { project, files } of scopes) {
+    for (const { key, project, files } of scopes) {
       for (const file of files) {
-        if (this.clear.has(file.sha256) || this.isHere(file)) continue;
-        this.clear.set(file.sha256, null);
+        if (this.sought.has(inScope({ key }, file)) || this.isHere(file)) continue;
+        this.sought.add(inScope({ key }, file));
         const rels = file.clear.flatMap(({ rel, versionId }) => (versionId === undefined ? [rel] : originalContents(db, versionId).map((o) => o.rel)));
         for (const rel of rels) {
           const own = projectFoldersOf(db)?.placeOf(rel) ?? null;
           if (own && project !== null) await projectFoldersOf(db)!.ready(project);
           if (own && projectFoldersOf(db)!.unreachable(own.projectId)) {
-            this.setAway(file);
+            this.setAway(key, file);
             continue;
           }
           for (const path of this.clearPaths(rel)) {
             try {
               const seen = await this.bring(path, join(this.contents().privateDir(), 'equipe-regard'), Math.max(0, file.size - 1), signal);
               const folder = documentsFolderOf(db);
-              if (seen === 'absent' && folder !== null && relationOf(path, folder) === 'inside' && !(await isCommonThere(join(folder, 'controle')))) this.setAway(file);
+              if (seen === 'absent' && folder !== null && relationOf(path, folder) === 'inside' && !(await isCommonThere(join(folder, 'controle')))) this.setAway(key, file);
               if (seen === 'copied' ? file.size === 0 : typeof seen === 'object' && seen.tooBig === file.size) {
-                this.clear.set(file.sha256, path);
+                this.clear.set(sizedKey(file), path);
                 this.away.delete(file.sha256);
                 break;
               }
             } catch (e) {
               signal.throwIfAborted();
               // Partage coupé : à revoir plus tard, pas une absence.
-              if (wentSilent(e)) this.setAway(file);
+              if (wentSilent(e)) this.setAway(key, file);
             }
           }
         }
@@ -445,20 +445,20 @@ export class TeamFiles {
       return new Set();
     }
   }
-  private setAway({ sha256 }: Wanted): void {
-    this.clear.delete(sha256);
-    this.away.add(sha256);
+  private setAway(key: string, file: Wanted): void {
+    this.sought.delete(inScope({ key }, file));
+    this.away.add(file.sha256);
   }
   private async bring(path: string, target: string, maxBytes: number, signal: AbortSignal): Promise<GestureResult<'fetchChosen'>> {
     await removePrivate(target);
     return sharedFolders.ask(locationOf(path), path, 'fetchChosen', { path, target, maxBytes }, { signal });
   }
   /** Le fichier est d'abord apporté dans le dossier privé du poste : un partage lent ne retient pas le transport. */
-  private async *clearBlocks({ sha256, size }: Wanted, signal: AbortSignal): AsyncGenerator<Buffer> {
-    const target = join(this.contents().privateDir(), `equipe-${sha256}`);
+  private async *clearBlocks(file: Wanted, signal: AbortSignal): AsyncGenerator<Buffer> {
+    const target = join(this.contents().privateDir(), `equipe-${file.sha256}`);
     try {
-      const path = this.clear.get(sha256);
-      if (path && (await this.bring(path, target, size, signal)) === 'copied') yield* blocksOf(target);
+      const path = this.clear.get(sizedKey(file));
+      if (path && (await this.bring(path, target, file.size, signal)) === 'copied') yield* blocksOf(target);
     } finally {
       await removePrivate(target);
     }
@@ -539,15 +539,18 @@ export class TeamFiles {
   /** Ce qui est déposé sous ce nom ne se lit pas, ou n'est pas ce fichier : un ordinateur qui l'a le saura et déposera le sien. */
   private async sayUnreadable(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, key: Uint8Array): Promise<false> {
     this.forgetBadLists(scope, file);
-    this.unreadable.set(sizedKey(file), Date.now() + FILE_TIMES.unreadableMs);
+    this.unreadable.set(inScope(scope, file), Date.now() + FILE_TIMES.unreadableMs);
+    await this.ask(transport, signal, local, scope, file, key);
+    return false;
+  }
+  private async ask(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, key: Uint8Array): Promise<void> {
     const name = unreadableName(scope, file, key);
     await local(() => this.s.tx(() => this.noteSent(scope.key, name, file)));
     await transport.putBlob({ scope: scope.key, kind: 'file', name }, closeContent(askPlace(scope, file), key, Buffer.alloc(1)), signal);
-    return false;
   }
   /** Lu : les demandes d'ici, sous toutes les clés, n'ont plus lieu d'être. */
   private async readable(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted): Promise<void> {
-    this.unreadable.delete(sizedKey(file));
+    this.unreadable.delete(inScope(scope, file));
     for (const { key } of scope.keys) {
       const name = unreadableName(scope, file, key);
       if (!(await local(() => this.s.db.get('SELECT 1 AS x FROM team_files_sent WHERE scope = ? AND name = ?', scope.key, name)))) continue;
@@ -558,8 +561,6 @@ export class TeamFiles {
 
   private arrived({ project }: Followed, file: Wanted): void {
     noteKnown(this.s.db, project, file.sha256);
-    // Effacé entre-temps : plus rien ne le cite, et `keepContent` le retire.
-    this.s.db.run(`DELETE FROM ${AWAITED_CONTENTS_TABLE} WHERE content = ?`, file.sha256);
     const items = this.s.db.all<{ id: string }>(
       'SELECT document_id AS id FROM document_versions WHERE sha256 = ? UNION SELECT item_id FROM card_files WHERE sha256 = ? UNION SELECT meeting_id FROM meeting_attachments WHERE sha256 = ?',
       file.sha256, file.sha256, file.sha256,
@@ -676,6 +677,7 @@ export class TeamFiles {
 }
 
 const sizedKey = ({ sha256, size }: { sha256: string; size: number }): string => `${sha256}:${size}`;
+const inScope = ({ key }: { key: string }, file: Wanted): string => `${key} ${sizedKey(file)}`;
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 /** Empreinte d'un morceau, dans la liste. */
 const PRINT_BYTES = 32;

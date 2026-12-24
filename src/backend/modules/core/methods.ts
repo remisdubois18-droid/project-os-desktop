@@ -111,7 +111,8 @@ function refOf(key: unknown, version: unknown): string | undefined {
 }
 
 export class MethodService {
-  private readonly cache = new Map<string, MethodDefinition>();
+  /** Par version, avec son empreinte : dans une équipe, une version peut céder la place à celle publiée avant elle ailleurs. */
+  private readonly cache = new Map<string, { checksum: string; definition: MethodDefinition }>();
   /** Versions enregistrées déjà signalées au journal technique (format inconnu, empreinte invalide) : une ligne par version et par ouverture de l'espace. */
   private readonly reported = new Set<string>();
 
@@ -179,7 +180,7 @@ export class MethodService {
     const cacheKey = `${row.method_key}@${row.version}`;
     if (row.status !== 'draft') {
       const cached = this.cache.get(cacheKey);
-      if (cached) return cached;
+      if (cached?.checksum === row.checksum) return cached.definition;
     }
     const def = JSON.parse(row.definition) as MethodDefinition;
     if (row.status !== 'draft' && checksumOf(def) !== row.checksum) {
@@ -193,7 +194,7 @@ export class MethodService {
       this.reportOnce('METHOD_FORMAT_UNKNOWN', cacheKey);
       throw new PosError('VALIDATION', refusal);
     }
-    if (row.status !== 'draft') this.cache.set(cacheKey, def);
+    if (row.status !== 'draft') this.cache.set(cacheKey, { checksum: row.checksum, definition: def });
     return def;
   }
 

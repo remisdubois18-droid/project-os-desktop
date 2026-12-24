@@ -20,7 +20,7 @@ import { settleAsideFiles } from './aside-events';
 import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, VerifiedFiles } from './file-checks';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { logTech, systemCodeOf } from '../app/tech-log';
-import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requiredFiles, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import { attachAcceptedFolders, type AcceptedFolders } from './project-folders';
 import { attachKeptContents, keptContentsOf, type KeptContents } from './kept-contents';
@@ -689,6 +689,9 @@ export class WorkspaceManager {
       const missingDocument = inspected.problems.find((p) => p.problem === 'missing' && p.path.startsWith(DOCUMENTS_FILES_PREFIX));
       if (missingDocument && documentsFolder === null && !opts.withoutMissingDocuments && documentsRangedOutside(db)) throw fileProblemError(missingDocument);
       setDamagedFiles(db, inspected.problems);
+      let astray = 0;
+      requiredFiles(db, undefined, () => astray++);
+      if (astray > 0) logTech({ code: 'FILE_PATH_INVALID', count: astray });
       // Mise à jour de l'espace : elle exige une sauvegarde de sécurité complète, qui ne garde jamais une pièce abîmée comme
       // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
       const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');

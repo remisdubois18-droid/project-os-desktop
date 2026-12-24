@@ -5,7 +5,7 @@
  * partie de `MethodDefinitionView` est un bloc replié dont le titre dit le nombre ; aucun nom interne (nom court de la
  * méthode, des types, des champs) n'est montré d'emblée : ils sont rangés dans « Détails techniques », replié.
  */
-import { viewStartWords } from '../../../core/studio/method-words';
+import { rollupDetails, viewStartWords } from '../../../core/studio/method-words';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { describeCondition, describeConditions } from '../../../core/studio/condition-builder';
@@ -108,6 +108,9 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                   .map((sec) => `${sec.label}${sec.collapsed ? ' (repliée)' : ''} — ${sec.fields.map((f) => f.label).join(', ')}`)
                   .join(' ; ')}
               </p>
+            )}
+            {t.rollups && t.rollups.length > 0 && (
+              <p className="small">Totaux : {t.rollups.map((r) => `${r.label} (${rollupDetails(def, r)})`).join(' ')}</p>
             )}
             {t.rules && t.rules.length > 0 && (
               <>

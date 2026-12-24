@@ -7,7 +7,7 @@ import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
-import { awaitedContents, isUnproven as isLineUnproven, unprovenIn } from './awaited-contents';
+import { isUnproven as isLineUnproven, unprovenIn } from './awaited-contents';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
 import { documentContents, keptDocument, STORED_TABLES, type DocumentContent } from './document-contents';
 import { isAltered, isUnreadable, keptContentsOf } from './kept-contents';
@@ -227,8 +227,10 @@ export function jsonColumnsToScan(db: Db): string[] {
  * réunion matérialisées à la demande, partages et copies partielles restent exclus.
  * Audio purgé explicitement et captures inachevées ne sont pas des fichiers conservés.
  * Les copies de travail régénérables ne remplacent jamais une version manquante.
+ * Une ligne dont le chemin n'est pas celui d'un fichier rangé ici n'en désigne aucun : elle est passée, sans fermer l'Espace de travail ni
+ * empêcher sa sauvegarde. `onInvalid` : appelé avec sa table, pour la signaler ou refuser une base venue d'ailleurs.
  */
-export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): RequiredFile[] {
+export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments, onInvalid: (table: string) => void = () => {}): RequiredFile[] {
   const declarations = [
     { table: 'document_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
     { table: 'document_template_versions', path: 'relative_path', hash: 'sha256', size: 'size' },
@@ -238,7 +240,6 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
   ];
   const out: RequiredFile[] = [];
   const lost = new Set(declaredLostFiles(db).map(lostKey));
-  const awaited = awaitedContents(db);
   const isUnproven = unprovenIn(db);
   for (const d of declarations) {
     const columns = columnsOf(db, d.table);
@@ -247,25 +248,30 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
     const hash = columns.has(d.hash) ? quoteIdent(d.hash) : 'NULL';
     const size = d.size && columns.has(d.size) ? quoteIdent(d.size) : 'NULL';
     const retained = d.retained && columns.has(d.retained) ? ` AND ${quoteIdent(d.retained)} IS NULL` : '';
-    for (const row of db.all<{ id: string; path: string; sha256: string | null; size: number | null }>(`SELECT ${isCiting(d.table) ? 'id' : "''"} AS id, ${path} AS path, ${hash} AS sha256, ${size} AS size FROM ${quoteIdent(d.table)} WHERE ${path} IS NOT NULL${retained}`)) {
+    for (const row of db.all<{ id: string; path: string; sha256: string | null; size: number | null }>(`SELECT ${isCiting(d.table) && columns.has('id') ? 'id' : "''"} AS id, ${path} AS path, ${hash} AS sha256, ${size} AS size FROM ${quoteIdent(d.table)} WHERE ${path} IS NOT NULL${retained}`)) {
       const rel = `${d.prefix ?? ''}${row.path}`;
       if (!rel.startsWith('files/') || rel.includes('\\') || rel.split('/').some((p) => !p || p === '.' || p === '..') || rel.includes('\0')) {
-        throw invalid('Le chemin d’un fichier conservé est invalide.', { integrity: 'file_path', table: d.table });
+        onInvalid(d.table);
+        continue;
       }
       if (isCiting(d.table) && isUnproven({ sha256: row.sha256, by: { source: d.table, owner: row.id } })) continue;
       const bytes = row.size === null ? null : Number(row.size);
       const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table };
-      if (!isSkipped(db, file, skipDocuments) && !lost.has(lostKey(file)) && !awaited.has(file.sha256 ?? '')) out.push(file);
+      if (!isSkipped(db, file, skipDocuments) && !lost.has(lostKey(file))) out.push(file);
     }
   }
   return out;
 }
 
+/** L'empreinte seule décide : une ligne venue d'un collègue peut annoncer une taille fausse pour un contenu juste. La taille ne sert qu'à défaut. */
+const isOther = (file: RequiredFile, found: { size: number; sha256: string }): boolean =>
+  file.sha256 !== null ? file.sha256 !== found.sha256 : file.size !== null && file.size !== found.size;
+
 export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
   for (const file of required) {
     const found = actual.get(file.path);
     if (!found) throw fileProblemError({ ...file, problem: 'missing' });
-    if ((file.size !== null && file.size !== found.size) || (file.sha256 !== null && file.sha256 !== found.sha256)) throw fileProblemError({ ...file, problem: 'altered' });
+    if (isOther(file, found)) throw fileProblemError({ ...file, problem: 'altered' });
   }
 }
 
@@ -285,7 +291,6 @@ export interface FileProblem extends RequiredFile { problem: FileProblemKind }
  */
 export function attachmentFiles(db: Db): RequiredFile[] {
   const out: RequiredFile[] = [];
-  const awaited = awaitedContents(db);
   const isUnproven = unprovenIn(db);
   const elsewhere = new Set(columnsOf(db, 'project_folder_files').has('rel') ? db.all<{ rel: string }>('SELECT f.rel FROM project_folder_files f JOIN project_folders p ON p.project_id = f.project_id').map((f) => f.rel) : []);
   const valid = (rel: string) => !elsewhere.has(rel) && rel.startsWith('files/') && !rel.includes('\\') && !rel.includes('\0') && !rel.includes(':') && !rel.split('/').some((p) => !p || p === '.' || p === '..');
@@ -295,12 +300,12 @@ export function attachmentFiles(db: Db): RequiredFile[] {
     for (const r of db.all<{ item_id: string; id: string; file_name: string; relative_path: string; size: number; sha256: string }>('SELECT item_id, id, file_name, relative_path, size, sha256 FROM card_files')) {
       if (!UUID_PATTERN.test(r.item_id) || !UUID_PATTERN.test(r.id) || cardFileName(r.file_name) !== r.file_name) continue;
       const rel = `files/cards/${r.item_id}/${r.id}-${r.file_name}`;
-      if (rel === r.relative_path && valid(rel) && !awaited.has(r.sha256) && !isUnproven({ sha256: r.sha256, by: { source: 'card_files', owner: r.id } })) out.push({ path: rel, sha256: r.sha256, size: Number(r.size), table: 'card_files' });
+      if (rel === r.relative_path && valid(rel) && !isUnproven({ sha256: r.sha256, by: { source: 'card_files', owner: r.id } })) out.push({ path: rel, sha256: r.sha256, size: Number(r.size), table: 'card_files' });
     }
   }
   if (columnsOf(db, 'meeting_attachments').has('sha256')) {
     for (const r of db.all<{ id: string; path: string; size: number; sha256: string }>('SELECT id, relative_path AS path, size, sha256 FROM meeting_attachments')) {
-      if (valid(r.path) && !awaited.has(r.sha256) && !isUnproven({ sha256: r.sha256, by: { source: 'meeting_attachments', owner: r.id } })) out.push({ path: r.path, sha256: r.sha256, size: Number(r.size), table: 'meeting_attachments' });
+      if (valid(r.path) && !isUnproven({ sha256: r.sha256, by: { source: 'meeting_attachments', owner: r.id } })) out.push({ path: r.path, sha256: r.sha256, size: Number(r.size), table: 'meeting_attachments' });
     }
   }
   return out;
@@ -367,7 +372,7 @@ function readingState<T>(read: () => T): T | { kind: FileProblemKind } {
 
 function problemOf(file: RequiredFile, state: DiskState): FileProblemKind | null {
   if (state.kind !== 'file') return state.kind;
-  return (file.size !== null && file.size !== state.size) || (file.sha256 !== null && file.sha256 !== state.sha256) ? 'altered' : null;
+  return isOther(file, state) ? 'altered' : null;
 }
 
 /** Contrôle d'un seul fichier conservé (après son remplacement) : `null` s'il est conforme. */

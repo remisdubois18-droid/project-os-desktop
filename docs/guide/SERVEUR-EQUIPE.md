@@ -101,4 +101,5 @@ l'adresse sans code peut aller à tout le monde.
 | Le serveur ne répond pas | `verifier` sur la machine, puis le port dans le pare-feu. |
 | Ce n'est pas le certificat attendu | Le dossier `serveur` des données a changé. Remettez-le, ou redonnez l'adresse à tout le monde. |
 | Disque presque plein | Le serveur garde 256 Mo libres et refuse les envois. Faites de la place : ils repartent tout seuls. |
+| Un seul ordinateur dit que le serveur n'a plus assez de place | Hors administrateurs, une personne ne prend pas plus de la moitié du disque. Donnez au serveur un disque plus grand. |
 | Un serveur tourne déjà sur ces données | Arrêtez l'autre d'abord. |
