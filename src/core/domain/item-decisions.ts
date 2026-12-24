@@ -9,6 +9,7 @@ import type { FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import type { LinkedResolver } from './conditions';
+import { outOfLimits, settleComputed } from './computed-limits';
 import { isEmpty } from './empty';
 import { applyFormulas } from './expressions';
 import { dependentIssues, missingRequired } from './field-rules';
@@ -62,6 +63,7 @@ export function decideCreation(input: CreationInput): CreationDecision {
   const values = applyFormulas(type.fields, initial.values, title);
   if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
   const state = input.workflow ? input.workflow.initial : null;
+  issues.push(...outOfLimits(type.fields, values).map(({ path, message }) => ({ path, message })));
   issues.push(...missingRequired(type.fields, values, { title, state }), ...dependentIssues(type.fields, values, Object.keys(input.fields ?? {})), ...input.references(values));
   issues.push(...input.phaseIssues);
   if (issues.length === 0) issues.push(...evaluateRules(type, { title, state, fields: values }).errors);
@@ -132,7 +134,10 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
     return refuse(['Ce changement de statut met à jour l’élément : faites-le depuis l’application.']);
   }
   const updated = applyTransitionEffects(type.fields, check.transition, item.fields, input);
-  const values = updated === item.fields ? updated : applyFormulas(type.fields, updated, item.title);
+  // Un passage qui ne touche à aucun champ n'en recalcule aucun.
+  const settled = updated === input.item.fields ? { values: updated, issues: [] } : settleComputed(type.fields, input.item, applyFormulas(type.fields, updated, item.title));
+  if (settled.issues.length) return refuse(settled.issues.map((i) => i.message));
+  const { values } = settled;
   // Une valeur posée par le passage suit la même règle qu'une saisie : un choix qui ne va pas avec la liste dont il dépend est refusé.
   const wrong = dependentIssues(type.fields, values, (check.transition?.set ?? []).filter((e) => e.to === 'value' && values[e.field] !== item.fields[e.field]).map((e) => e.field));
   if (wrong.length) return refuse(wrong.map((i) => i.message));

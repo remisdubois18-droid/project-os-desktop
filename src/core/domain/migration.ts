@@ -5,6 +5,7 @@
 import type { FieldValue, FieldValues, Item, LeftBehindItem, MigrationPlan } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { jsonEqual } from './canonical';
+import { outOfLimits, withoutFields } from './computed-limits';
 import { applyFormulas } from './expressions';
 import { isRequiredNow, type FieldContext } from './field-rules';
 import { isEmpty, NAME_SEPARATOR, namesIn, normalizeFieldValue } from './fields';
@@ -53,14 +54,17 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
     }
     out[key] = r.value;
   }
-  const computed = applyFormulas(toDefs, out, title);
+  const formulas = applyFormulas(toDefs, out, title);
+  // Résultat hors des limites du champ (D-619) : laissé vide et annoncé, jamais enregistré (l'élément ne se lirait plus).
+  const over = outOfLimits(toDefs, formulas).map((i) => i.field);
+  const computed = withoutFields(formulas, over);
   // Une valeur saisie remplacée par un calcul différent est une perte à signaler.
   for (const def of toDefs.filter((d) => d.formula)) {
     const before = values[def.key];
     const fromDef = fromDefs.find((d) => d.key === def.key);
     if (fromDef && !fromDef.formula && !isEmpty(before) && !jsonEqual(before, computed[def.key] ?? null)) {
       dropped.push({ field: def.key, value: before! });
-    }
+    } else if (over.includes(def.key)) dropped.push({ field: def.key, value: formulas[def.key]! });
   }
   return { values: computed, dropped };
 }

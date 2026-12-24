@@ -679,7 +679,9 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
           );
         }
         this.s.db.run(
-          `UPDATE document_template_versions SET status = 'published', published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
+          `UPDATE document_template_versions SET status = 'published', slots = ?, problems = ?, published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
+          v.slots,
+          v.problems,
           this.s.now(),
           this.s.actor.name,
           minutes ? null : validation.methodVersion,
