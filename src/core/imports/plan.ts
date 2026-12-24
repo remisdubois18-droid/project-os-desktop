@@ -26,6 +26,7 @@ import { importTargets, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { assignProgress } from './progress';
+import { assignScheduling } from './scheduling';
 import { TOOL_PROFILES } from './profiles';
 
 /** Colonne de l'identifiant unique d'une tâche dans la table lue d'un planning (`mspdi.ts`, `mpx.ts`, `mpp.ts`). */
@@ -485,6 +486,7 @@ export function buildPlan(input: PlanInput): Plan {
     const byId = new Map(input.existing.map((i) => [i.id, i]));
     const parents = new Set(input.existing.filter((i) => !i.deletedAt && i.parentId).map((i) => i.parentId!));
     assignProgress(rows, table, (id) => byId.get(id), input.today, (id) => parents.has(id));
+    assignScheduling(rows, table, (id) => byId.get(id), (id) => parents.has(id));
   }
 
   return { columns, targets, valueChoices, rows, problems };

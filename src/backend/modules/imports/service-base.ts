@@ -76,6 +76,7 @@ export abstract class ImportServiceBase {
       rev,
       ...(row.parentIndex !== undefined ? { parentIndex: row.parentIndex } : {}),
       ...(row.progress ? { progress: row.progress } : {}),
+      ...(row.scheduling ? { scheduling: row.scheduling } : {}),
     };
   }
 
@@ -151,6 +152,8 @@ export abstract class ImportServiceBase {
     }
     // D-337 : avancement réel repris du planning, par la seule écriture du noyau (mêmes règles, même événement).
     if (w.progress) item = this.s.items.setProgress({ id: item.id, ...w.progress, correlationId: batchId });
+    // D-559 : contrainte et date limite, par la seule écriture du noyau.
+    if (w.scheduling) item = this.s.items.setScheduling({ id: item.id, ...w.scheduling, correlationId: batchId });
     const workflow = findWorkflow(def, type.key);
     const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
     const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((x) => `Alerte de la méthode : ${x.message}`);
