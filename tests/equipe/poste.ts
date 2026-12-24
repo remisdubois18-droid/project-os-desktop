@@ -115,9 +115,11 @@ const ORDRES: Record<string, (a: never) => unknown> = {
   etat() {
     const p = poste();
     const portees = p.changes.register.scopes();
+    const montre = (admins: boolean) => Object.fromEntries(portees.filter((x) => (x.scope.kind === 'admins') === admins).map((x) => [x.key, etat(p, x.scope)]));
     return {
       horsEquipe: horsEquipe(p),
-      partage: Object.fromEntries(portees.map((x) => [x.key, etat(p, x.scope)])),
+      partage: montre(false),
+      entreAdministrateurs: montre(true),
       refuses: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'refused'"),
       attentes: p.s.db.all("SELECT scope, device_id, seq, reason FROM team_ops WHERE state = 'waiting'"),
       liens: p.s.db.all('PRAGMA foreign_key_check'),
