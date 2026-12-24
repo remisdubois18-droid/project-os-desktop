@@ -114,7 +114,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   const panel = dialog.getByTestId('repeats-panel');
   await panel.getByTestId('repeat-new').click();
   await expect(page.getByTestId('repeat-editor')).toBeVisible();
-  await expect(page.getByTestId('repeat-editor-unit').locator('option')).toHaveText(['jours', 'jours de travail', 'semaines', 'mois']);
+  await expect(page.getByTestId('repeat-editor-unit').locator('option')).toHaveText(['jours', 'jours de travail', 'semaines', 'mois', 'ans']);
   await page.getByTestId('repeat-editor-unit').selectOption('workday');
   await page.getByTestId('repeat-editor-every').fill('2');
   await page.getByTestId('repeat-editor-first').fill(jm3);
@@ -180,7 +180,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   await run.page.keyboard.press('Enter');
   const win = dialogOf(run.page, 'repeat-mode-confirm');
   await expect(win).toBeVisible();
-  await expect(win.getByTestId('repeat-mode-unit').locator('option')).toHaveText(['jours', 'semaines', 'mois']);
+  await expect(win.getByTestId('repeat-mode-unit').locator('option')).toHaveText(['jours', 'semaines', 'mois', 'ans']);
   await win.getByTestId('repeat-mode-unit').selectOption('day');
   await win.getByRole('spinbutton').fill('2');
   await expect(win).toContainText(`Les prochaines dates compteront en jours du calendrier, à partir de la dernière carte faite, le ${fr(j)} : prochaine carte le ${fr(jp2)}. Les cartes déjà faites ne bougent pas.`); // J+3 en jours de travail
@@ -236,7 +236,7 @@ test('échéance qui se répète « tous les 2 jours de travail » : la cadence 
 
   const section = await openFiche(page, 'Rapport');
   // La cadence est choisie AVANT de cocher « Répéter l’échéance » ; mêmes data-testid.
-  await expect(section.getByTestId('due-repeat-unit').locator('option')).toHaveText(['jours', 'jours de travail', 'semaines', 'mois']);
+  await expect(section.getByTestId('due-repeat-unit').locator('option')).toHaveText(['jours', 'jours de travail', 'semaines', 'semaines, jours choisis', 'mois', 'mois, un jour de la semaine', 'ans']);
   /* Nombre invalide (relance 1, R3) : 0 n'est jamais remplacé par 1 — la case est grisée, la phrase des nombres est dite, aucune série n'est créée. */
   await installSpy(app);
   const toggle = section.getByTestId('due-repeat-toggle');

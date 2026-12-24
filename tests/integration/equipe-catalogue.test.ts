@@ -19,7 +19,7 @@ const ECHANGEES = [
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits',
   'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications',
-  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_versions', 'document_templates', 'document_versions', 'events',
+  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_versions', 'document_templates', 'document_versions', 'events', 'flow_due', 'flow_runs', 'flows',
   'import_batches', 'import_mappings', 'import_rows', 'items', 'label_assignments', 'labels', 'links', 'mailsend_phrases', 'meeting_agenda',
   'meeting_attachments', 'meeting_details', 'meeting_minutes', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'method_versions',
   'migration_resolutions', 'milestone_decisions', 'portfolio_criteria', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases',
@@ -42,6 +42,9 @@ function controles(sql: string): string[] {
 
 describe('classement des tables échangées', () => {
   it('la liste est celle attendue', () => {
+    const nouvelles = catalogue.tables.map((t) => t.name).filter((t) => !ECHANGEES.includes(t));
+    const quoi = 'Ajoutez-la à ECHANGEES, avec dans `modules/team/changes/catalog.ts` ce qu’elle devient quand deux ordinateurs l’écrivent en même temps ; ou à KEPT_HERE si elle reste sur le poste.';
+    expect(nouvelles, `Table de projet nouvelle, pas encore prévue pour l’équipe (D-532) : ${nouvelles.join(', ')}. ${quoi}`).toEqual([]);
     expect(catalogue.tables.map((t) => t.name).sort()).toEqual(ECHANGEES);
     for (const nom of Object.keys(KEPT_HERE)) expect(p.s.db.get('SELECT 1 AS x FROM sqlite_master WHERE name = ?', nom), nom).toBeDefined();
   });
@@ -55,6 +58,8 @@ describe('classement des tables échangées', () => {
       }
     }
     const regles = Object.entries(UNIQUE_RULES).flatMap(([t, l]) => l.map((r) => `${t}(${r.columns.join()})`));
+    const sansRegle = attendues.filter((v) => !regles.includes(v));
+    expect(sansRegle, `Valeur unique sans règle d’échange (D-532) : ${sansRegle.join(', ')}. Dites dans UNIQUE_RULES (\`modules/team/changes/catalog.ts\`) laquelle de deux lignes la garde.`).toEqual([]);
     expect(regles.sort()).toEqual(attendues.sort());
   });
 

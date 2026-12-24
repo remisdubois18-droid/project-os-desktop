@@ -4,7 +4,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import {
-  teamAssociatedText, teamDeviceText, teamEnvelopeSchema, teamHeaderSchema, TEAM_LIMITS, teamOpProblem, teamOpSchema, teamSealText, teamSignedText,
+  teamAssociatedText, teamDeviceText, teamEnvelopeSchema, teamHeaderSchema, TEAM_LIMITS, teamScopeKey, teamOpProblem, teamOpSchema, teamSealText, teamSignedText,
   type TeamDevice, type TeamEnvelope, type TeamHeader, type TeamOp, type TeamSeal,
 } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
@@ -66,6 +66,13 @@ export function readEnvelope(bytes: Uint8Array): ReadEnvelope | null {
 }
 
 export const isSignedBy = ({ signature, ...rest }: TeamSeal, signKey: string): boolean => verifyBytes(signKey, utf8(teamSignedText(rest)), signature);
+
+/** Lot de cet ordinateur, à sa place dans cette suite, et signé de sa clé. */
+export function isLotOf(bytes: Uint8Array, { teamId, deviceId, scope, seq, signKey }: { teamId: string; deviceId: string; scope: string; seq: number; signKey: string }): boolean {
+  const read = readEnvelope(bytes);
+  const header = read?.envelope.header;
+  return !!read && header?.teamId === teamId && header.deviceId === deviceId && header.seq === seq && teamScopeKey(header.scope) === scope && isSignedBy(read.seal, signKey);
+}
 
 /** Contenu du lot ; `null` : autre clé, ou contenu abîmé ou mal formé. */
 export function openOp({ header, iv, tag, data }: TeamEnvelope, key: Uint8Array): TeamOp | null {
