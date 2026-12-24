@@ -26,6 +26,7 @@ import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
 import { RowRules } from './row-rules';
 import { readSchema, type Schema } from './schema-info';
+import { completeOlderBody } from './older-file';
 import { relayInspection } from './relay';
 import { erasuresOf, planUpdate, type UpdatePlan } from './update';
 import { fileStatesOf } from './file-states';
@@ -102,8 +103,8 @@ function crossCheck(header: ProjectFileHeader, body: ProjectFileBody): void {
  */
 const FILE_NEWER_TEXT = 'Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.';
 
-function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader, body: ProjectFileBody, schema: Schema, classes: ReadonlyMap<string, TableClass>): void {
-  const side = migrationSides(
+function checkCompatibility(session: WorkspaceSession, header: ProjectFileHeader, body: ProjectFileBody, schema: Schema, classes: ReadonlyMap<string, TableClass>, completed: boolean): void {
+  const side = completed ? 'same' : migrationSides(
     session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id),
     header.schema.migrations,
   );
@@ -291,11 +292,12 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   const header = read.header;
   const judged = parseProjectFileBody(read.bodyValue, read.limits);
   if (!judged.ok) throw hostile();
-  const body = judged.body;
-  crossCheck(header, body);
+  crossCheck(header, judged.body);
   const schema = readSchema(session.db);
+  const older = completeOlderBody(session.db, judged.body, header.schema.migrations, schema);
+  const body = older ?? judged.body;
   const { classes } = classifyTables(modules, schema);
-  checkCompatibility(session, header, body, schema, classes);
+  checkCompatibility(session, header, body, schema, classes, older !== null);
   const checked = validateMethodDefinition(body.method);
   // Méthode d'un format inconnu de ce poste (SM-13, marqueur du lecteur) : le fichier vient d'un logiciel plus récent, il n'est pas
   // « hostile ». Une méthode seulement mal formée le reste.

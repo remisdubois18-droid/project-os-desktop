@@ -14,8 +14,8 @@ import { z } from 'zod';
 import { SIGNATURE_PHRASES, SIGNATURE_REASONS } from './project-signature';
 
 export const PROJECT_FILE_FORMAT = 'project-os/project-file';
-/** Version 2 (F1B) : l'en-tête porte le membre `signature`. Un lecteur v2 lit aussi la v1, qu'il juge `unsigned`. */
-export const PROJECT_FILE_FORMAT_VERSION = 2;
+/** Version 2 (F1B) : l'en-tête porte le membre `signature`. Un lecteur v2 lit aussi la v1, qu'il juge `unsigned`. Version 3 (D-619) : plus de 64 tables ; un lecteur v3 lit aussi les v1 et v2. */
+export const PROJECT_FILE_FORMAT_VERSION = 3;
 export const PROJECT_FILE_EXTENSION = '.posprojet';
 
 /**
