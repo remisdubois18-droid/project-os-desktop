@@ -1,7 +1,7 @@
 /**
  * Textes d'écran des fournisseurs sans identifiant technique (guide du ton `docs/ergonomie/TON.md`, règles 5 et 6 ;
- * demande U-4, premier temps). Les références de décision entre parenthèses (« (R-31) ») quittent la ligne visible et
- * vont dans un bloc replié « Détails techniques » ; l'état de vérification devient un badge court.
+ * demande U-4, premier temps). Les références de décision entre parenthèses (« (R-31) ») quittent l'écran : elles restent dans
+ * les catalogues et la documentation ; l'état de vérification devient un badge court.
  * Choix réversible (R-42), à revoir avec l'Aide › État de vérification.
  */
 
@@ -28,7 +28,7 @@ export function splitTechnical(text: string): { visible: string; refs: string[] 
   return { visible: visible.trim(), refs };
 }
 
-/** Badge court : l'état tel que le module le nomme, avec une majuscule (« Conçu », « Testé sur serveur simulé »). */
+/** Badge court : l'état tel que le module le nomme, avec une majuscule (« Conçu », « À essayer avec votre compte »). */
 export function badgeText(label: string): string {
   return label ? label.charAt(0).toUpperCase() + label.slice(1) : label;
 }
