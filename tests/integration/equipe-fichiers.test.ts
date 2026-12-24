@@ -1,6 +1,6 @@
 /** Fichiers des projets partagés (D-538) : ils voyagent avec leur document, se lisent chez les autres, et partent quand on les efface. */
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FILE_TIMES, PART_BYTES, TeamFiles, type FileScope } from '../../src/backend/modules/team/files/files';
@@ -10,7 +10,8 @@ import { closeContent, contentName, type ContentPlace } from '../../src/backend/
 import { awaitedState } from '../../src/backend/workspace/awaited-contents';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { newId } from '../../src/core/domain/ids';
-import { inspectFilesOnDisk } from '../../src/backend/workspace/integrity';
+import { attachmentFiles, inspectFilesOnDisk, requiredFiles } from '../../src/backend/workspace/integrity';
+import { writeDocx } from '../fixtures/documents/docx-builder';
 import { admet, ana, dossier, membre, passage, profil, soi, env, equipeAssemblee, ordinateur, portee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
@@ -31,6 +32,8 @@ const fichier = (nom: string, contenu: Uint8Array) => {
 };
 const lu = (o: Ordinateur, sha: string) => Buffer.concat([...keptContentsOf(o.s.db)!.blocks(sha)]);
 const a = (o: Ordinateur, sha: string) => keptContentsOf(o.s.db)!.holds(sha);
+/** Ce que l'écran dit du fichier de la version qui a ce contenu. */
+const etat = (o: Ordinateur, sha: string) => awaitedState(o.s.db, sha, { source: 'document_versions', owner: o.s.db.get<{ id: string }>('SELECT id FROM document_versions WHERE sha256 = ?', sha)!.id });
 /** Contenus déposés par tous les ordinateurs dans le dossier partagé. */
 const deposes = (racine = dossier): string[] => readdirSync(racine, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.parentPath.endsWith('contenus')).map((f) => join(f.parentPath, f.name));
 const deposesPar = (o: Ordinateur) => deposes().filter((f) => f.includes(join('.project-os-equipe', soi(o).device_id)));
@@ -101,7 +104,7 @@ describe('Fichiers d’un projet partagé', () => {
     const premier = deposes().length;
     await bo.echange();
     expect((await bo.call('documents.list', { projectId: projet })).length).toBe(1);
-    expect(awaitedState(bo.s.db, sha)).toBe('coming');
+    expect(etat(bo, sha)).toBe('coming');
     expect(a(bo, sha)).toBe(false);
     // Attendu : ni perdu, ni à vérifier.
     expect(inspectFilesOnDisk(bo.s.db, bo.espace, false, true).problems).toEqual([]);
@@ -110,7 +113,7 @@ describe('Fichiers d’un projet partagé', () => {
     FILE_TIMES.afterMs = TEMPS.afterMs;
     await tour(ana, bo);
     expect(empreinte(lu(bo, sha))).toBe(sha);
-    expect(awaitedState(bo.s.db, sha)).toBeNull();
+    expect(etat(bo, sha)).toBeNull();
   });
 
   it('un fichier attendu se dit attendu, et une sauvegarde faite entre-temps réussit', async () => {
@@ -280,6 +283,162 @@ describe('Fichiers d’un projet partagé', () => {
     expect(empreinte(lu(bo, empreinte(contenu)))).toBe(empreinte(contenu));
   });
 
+  it.each(['change son empreinte', 'efface sa pièce'])('un collègue qui %s après coup ne lève pas le doute', async (geste) => {
+    const { bo, projet, fiche } = await projetPartage();
+    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: (await profil('Suppression')).id } });
+    await tour(ana, bo);
+    const secret = octets(5000, 21);
+    const id = await cite(bo, fiche, secret);
+    await tour(bo, ana);
+    await ana.call('cardfile.add', { itemId: fiche, sourcePath: fichier('meme.pdf', secret) });
+    await tour(ana, bo);
+    if (geste === 'efface sa pièce') await bo.call('cardfile.remove', { id });
+    else {
+      bo.marque();
+      bo.s.tx(() => bo.s.db.run('UPDATE card_files SET sha256 = ? WHERE id = ?', empreinte(octets(9, 22)), id));
+    }
+    await tour(bo, ana, bo, ana, bo);
+    // Le geste est bien arrivé : il ne reste que la pièce d’Ana, et son contenu n’est pas parti.
+    expect(ana.s.db.get<{ n: number }>('SELECT count(*) AS n FROM card_files WHERE sha256 = ?', empreinte(secret))!.n).toBe(1);
+    expect(a(bo, empreinte(secret))).toBe(false);
+  });
+
+  it('un modèle qui désigne un document Word privé ne sert pas à en générer un autre', async () => {
+    const { bo, projet } = await projetPartage();
+    const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+    const secret = readFileSync(writeDocx(join(env.root, 'secret.docx'), 'secret'));
+    await document(ana, prive, 'prive.docx', secret);
+    const appat = await bo.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'appat.docx')), name: 'Appât', methodKey: 'builtin.simple', typeKey: 'document' });
+    bo.marque();
+    bo.s.tx(() => bo.s.db.run("UPDATE document_template_versions SET status = 'published', published_at = created_at, published_by = created_by, sha256 = ?, size = ? WHERE template_id = ?", empreinte(secret), secret.length, appat.id));
+    await tour(bo, ana);
+    expect(ana.s.db.get<{ sha256: string }>('SELECT sha256 FROM document_template_versions WHERE template_id = ?', appat.id)?.sha256).toBe(empreinte(secret));
+    await expect(ana.call('documents.generate', { projectId: projet, templateId: appat.id })).rejects.toThrow('pas encore arrivé');
+  });
+
+  it('un document qui désigne un fichier privé ne l’ouvre pas chez la personne, et ne le range pas dans le dossier du projet', async () => {
+    const { bo, projet } = await projetPartage();
+    const secret = octets(5000, 23);
+    const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+    const mien = await document(ana, prive, 'prive.txt', secret);
+    const id = await document(bo, projet, 'appat.txt', octets(700, 24));
+    bo.marque();
+    const colonnes = bo.s.db.all<{ name: string }>("SELECT name FROM pragma_table_info('document_versions') WHERE name NOT IN ('id', 'version', 'sha256', 'size', 'relative_path')").map((c) => c.name).join(', ');
+    bo.s.tx(() => bo.s.db.run(`INSERT INTO document_versions (id, version, sha256, size, relative_path, ${colonnes}) SELECT ?, 2, ?, ?, replace(relative_path, 'v1', 'v2'), ${colonnes} FROM document_versions WHERE document_id = ?`, newId(), empreinte(secret), secret.length, id));
+    await tour(bo, ana);
+    expect((await ana.call('documents.get', { documentId: id })).versions.at(-1)).toMatchObject({ version: 2, intact: false, awaited: 'coming' });
+    await expect(ana.call('documents.pathToOpen', { documentId: id })).rejects.toThrow('pas encore arrivé');
+    // Le sien s'ouvre toujours, et la base reste entière.
+    expect(readFileSync((await ana.call('documents.pathToOpen', { documentId: mien })).path)).toEqual(secret);
+    expect(inspectFilesOnDisk(ana.s.db, ana.espace, false, true).problems).toEqual([]);
+    const range = join(env.root, 'dossier-projet');
+    mkdirSync(range);
+    await expect(ana.call('projectfolder.move', { projectId: projet, folderPath: range })).rejects.toThrow('pas encore arrivé');
+    for (const f of readdirSync(range, { recursive: true, withFileTypes: true })) if (f.isFile()) expect(readFileSync(join(f.parentPath, f.name)).equals(secret)).toBe(false);
+  });
+
+  it.each(['à sa place', 'à la place d’une autre'])('une pièce qui désigne un fichier privé, %s, n’entre pas dans le dossier du projet', async (place) => {
+    const { bo, projet, fiche } = await projetPartage();
+    const secret = octets(5000, 31);
+    const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+    await document(ana, prive, 'prive.txt', secret);
+    const id = await cite(bo, fiche, secret);
+    if (place !== 'à sa place') {
+      bo.marque();
+      bo.s.tx(() => bo.s.db.run('UPDATE card_files SET relative_path = ? WHERE id = ?', `files/cards/${fiche}/${newId()}-x.pdf`, id));
+    }
+    await tour(bo, ana);
+    expect(ana.s.db.get<{ sha256: string }>('SELECT sha256 FROM card_files WHERE id = ?', id)?.sha256).toBe(empreinte(secret));
+    const range = join(env.root, 'dossier-projet');
+    mkdirSync(range);
+    await ana.call('projectfolder.move', { projectId: projet, folderPath: range });
+    for (const f of readdirSync(range, { recursive: true, withFileTypes: true })) if (f.isFile()) expect(readFileSync(join(f.parentPath, f.name)).equals(secret)).toBe(false);
+  });
+
+  it('un modèle posé à la place d’une version que la personne a retenue ne la fait pas sortir', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    const secret = readFileSync(writeDocx(join(env.root, 'secret.docx'), 'secret'));
+    await cite(bo, fiche, secret);
+    await tour(bo, ana);
+    await document(ana, projet, 'mien.docx', secret);
+    await tour(ana, bo);
+    const { rel } = bo.s.db.get<{ rel: string }>('SELECT relative_path AS rel FROM document_versions WHERE sha256 = ?', empreinte(secret))!;
+    const appat = await bo.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'appat.docx')), name: 'Appât', methodKey: 'builtin.simple', typeKey: 'document' });
+    bo.marque();
+    bo.s.tx(() => bo.s.db.run("UPDATE document_template_versions SET status = 'published', published_at = created_at, published_by = created_by, sha256 = ?, size = ?, relative_path = ? WHERE template_id = ?", empreinte(secret), secret.length, rel, appat.id));
+    await tour(bo, ana);
+    expect(ana.s.db.get<{ rel: string }>('SELECT relative_path AS rel FROM document_template_versions WHERE template_id = ?', appat.id)?.rel).toBe(rel);
+    await expect(ana.call('documents.generate', { projectId: projet, templateId: appat.id })).rejects.toThrow('pas encore arrivé');
+  });
+
+  it('une fausse ligne qui reprend la place et l’empreinte d’un vrai document ne le retient pas', async () => {
+    const { bo, projet } = await projetPartage();
+    const contenu = octets(3000, 27);
+    const id = await document(ana, projet, 'vrai.txt', contenu);
+    await tour(ana, bo);
+    const vraie = bo.s.db.get<{ rel: string }>('SELECT relative_path AS rel FROM document_versions WHERE document_id = ?', id)!;
+    const appat = await bo.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'appat.docx')), name: 'Appât', methodKey: 'builtin.simple', typeKey: 'document' });
+    bo.marque();
+    bo.s.tx(() => bo.s.db.run("UPDATE document_template_versions SET status = 'published', published_at = created_at, published_by = created_by, sha256 = ?, size = ?, relative_path = ? WHERE template_id = ?", empreinte(contenu), contenu.length, vraie.rel, appat.id));
+    // Bo garde ce fichier pour lui : il ne le dépose pas au titre du modèle.
+    const muet = vi.spyOn(TeamFiles.prototype, 'after').mockResolvedValue({ more: false, later: false });
+    await tour(bo, ana);
+    muet.mockRestore();
+    expect(ana.s.db.get<{ n: number }>('SELECT count(*) AS n FROM team_files_doubted')!.n).toBe(1);
+    expect(readFileSync((await ana.call('documents.pathToOpen', { documentId: id })).path)).toEqual(contenu);
+    expect(requiredFiles(ana.s.db).map((f) => f.path)).toContain(vraie.rel);
+  });
+
+  it('des milliers de pièces sur une même empreinte ne ralentissent pas le contrôle des fichiers', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    await ana.call('cardfile.add', { itemId: fiche, sourcePath: fichier('vrai.pdf', octets(3000, 28)) });
+    await tour(ana, bo);
+    const { db } = ana.s;
+    const modele = db.get<Record<string, unknown>>('SELECT * FROM card_files')!;
+    const colonnes = Object.keys(modele);
+    ana.s.tx(() => {
+      for (let i = 0; i < 3000; i++) {
+        const id = newId();
+        const ligne = { ...modele, id, relative_path: `files/cards/${fiche}/${id}-vrai.pdf`, file_name: 'vrai.pdf' };
+        db.run(`INSERT INTO card_files (${colonnes.join(', ')}) VALUES (${colonnes.map(() => '?').join(', ')})`, ...(colonnes.map((c) => ligne[c as keyof typeof ligne]) as string[]));
+        db.run("INSERT INTO team_files_doubted (of_project, content, source, owner) VALUES (?, ?, 'card_files', ?)", projet, modele.sha256 as string, id);
+      }
+    });
+    const debut = performance.now();
+    expect(attachmentFiles(db)).toHaveLength(1);
+    expect(performance.now() - debut).toBeLessThan(5000);
+  });
+
+  it('partage arrêté avant que le collègue ait montré son fichier : il se dit jamais arrivé', async () => {
+    const { bo, projet, fiche } = await projetPartage();
+    const contenu = octets(3000, 29);
+    const prive = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+    await document(ana, prive, 'prive.txt', contenu);
+    await cite(bo, fiche, contenu);
+    await tour(bo, ana);
+    const { sha256, owner } = ana.s.db.get<{ sha256: string; owner: string }>('SELECT sha256, id AS owner FROM card_files')!;
+    const by = { source: 'card_files', owner } as const;
+    expect(awaitedState(ana.s.db, sha256, by)).toBe('coming');
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana);
+    expect(awaitedState(ana.s.db, sha256, by)).toBe('stopped');
+  });
+
+  it('des chemins faux dans les lignes d’un collègue ne retiennent pas les vrais fichiers', async () => {
+    const { bo, projet } = await projetPartage();
+    const id = await document(bo, projet, 'appat.txt', octets(700, 25));
+    bo.marque();
+    const colonnes = bo.s.db.all<{ name: string }>("SELECT name FROM pragma_table_info('document_versions') WHERE name NOT IN ('id', 'version', 'sha256', 'relative_path')").map((c) => c.name).join(', ');
+    bo.s.tx(() => {
+      for (let v = 2; v < 8; v++) bo.s.db.run(`INSERT INTO document_versions (id, version, sha256, relative_path, ${colonnes}) SELECT ?, ?, ?, ?, ${colonnes} FROM document_versions WHERE document_id = ? AND version = 1`, newId(), v, empreinte(octets(700, 30 + v)), `../../dehors${v}`, id);
+    });
+    await tour(bo, ana);
+    const contenu = octets(900, 26);
+    await document(ana, projet, 'honnete.txt', contenu);
+    await tour(ana, bo);
+    expect(lu(bo, empreinte(contenu))).toEqual(contenu);
+  });
+
   it('un faux dépôt, chez un autre ordinateur, ne cache pas le vrai', async () => {
     const { bo, projet } = await projetPartage();
     const cleo = await ordinateur('Cléo');
@@ -313,7 +472,7 @@ describe('Fichiers d’un projet partagé', () => {
     expect(a(ana, empreinte(contenu))).toBe(false);
     FILE_TIMES.againMs = 0;
     await ana.echange();
-    expect(awaitedState(ana.s.db, empreinte(contenu))).toBeNull();
+    expect(etat(ana, empreinte(contenu))).toBeNull();
     expect(inspectFilesOnDisk(ana.s.db, ana.espace, false, true).problems).toHaveLength(1);
   });
 
@@ -362,7 +521,7 @@ describe('Fichiers d’un projet partagé', () => {
     await bo.echange();
     await ana.call('team.unshareProject', { projectId: projet });
     await tour(ana, bo, bo);
-    expect(awaitedState(bo.s.db, empreinte(contenu))).toBe('stopped');
+    expect(etat(bo, empreinte(contenu))).toBe('stopped');
     expect((await bo.call('documents.get', { documentId: id })).versions[0]).toMatchObject({ awaited: 'stopped' });
     await expect(bo.call('documents.pathToOpen', { documentId: id })).rejects.toThrow('le partage du projet s’est arrêté');
     await bo.call('backup.create', { destination: join(env.root, 'copie.posbackup'), password: 'une phrase assez longue' });

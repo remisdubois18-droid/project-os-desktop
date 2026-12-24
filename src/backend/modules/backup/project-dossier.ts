@@ -249,7 +249,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
     for (const v of versions) {
       const relativePath = String(v.relative_path);
       const size = Number(v.size);
-      const content = { rel: relativePath, sha256: String(v.sha256) };
+      const content = { rel: relativePath, sha256: String(v.sha256), by: { source: 'document_versions', owner: String(v.id) } } as const;
       const kept = keptDocument(s.db, content) !== null;
       let inShared = sharedFolder !== null && relativePath.startsWith(DOCUMENTS_FILES_PREFIX);
       let absolutePath: string | null = null;
@@ -301,10 +301,10 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   // Pièces jointes des cartes et des réunions (s36a2) : même traitement que les versions (chemin unique confiné à l'espace,
   // état relevé sans suivre de lien, taille d'abord, empreinte pendant la copie). Ordre : élément (référence), puis ajout.
   const attachmentPieces: PlannedPiece[] = [];
-  const attachmentSources: { kind: DossierAttachmentKind; table: string; itemColumn: string; prefix: string }[] = [
+  const attachmentSources = [
     { kind: 'card', table: 'card_files', itemColumn: 'item_id', prefix: 'files/cards/' },
     { kind: 'meeting', table: 'meeting_attachments', itemColumn: 'meeting_id', prefix: 'files/meetings/' },
-  ];
+  ] as const;
   for (const src of attachmentSources) {
     const rows = rowsOf(tables, src.table);
     const itemIds = [...new Set(rows.map((r) => String(r[src.itemColumn])))]
@@ -332,7 +332,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
             throw new PosError('WORKSPACE_INVALID', 'chemin hors du dossier des pièces jointes de l’élément');
           }
           // Pièce rangée dans le dossier de son projet (D-485) : lue dans le contenu gardé par l'Espace de travail.
-          const source = attachmentSource(s.db, workspaceDir, relativePath);
+          const source = attachmentSource(s.db, workspaceDir, { rel: relativePath, sha256: String(r.sha256), by: { source: src.table, owner: String(r.id) } });
           if (source.kept !== undefined) {
             kept = source.kept;
             before = null;

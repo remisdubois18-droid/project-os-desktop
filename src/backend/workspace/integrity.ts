@@ -7,7 +7,7 @@ import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
-import { awaitedContents } from './awaited-contents';
+import { awaitedContents, isUnproven as isLineUnproven, unprovenIn } from './awaited-contents';
 import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
 import { documentContents, keptDocument, STORED_TABLES, type DocumentContent } from './document-contents';
 import { isAltered, isUnreadable, keptContentsOf } from './kept-contents';
@@ -20,6 +20,7 @@ export const DOCUMENTS_FILES_PREFIX = 'files/documents/';
 /** Clé de `workspace_meta` écrite dans l'instantané d'une sauvegarde : liste des chemins de documents non inclus. */
 export const EXCLUDED_DOCUMENTS_META = 'documents_hors_sauvegarde';
 const DOCUMENT_TABLES: readonly string[] = ['document_versions', 'document_template_versions'];
+const isCiting = (table: string): table is 'document_versions' | 'document_template_versions' => DOCUMENT_TABLES.includes(table);
 /**
  * Clé de `workspace_meta` (F2, DATA-R01) : pièces conservées que la personne a déclarées perdues faute de toute copie. Liste
  * JSON de `LostFile`. Une pièce déclarée perdue n'est plus exigée (sauvegarde, restauration, contrôles d'ouverture) ; sa
@@ -93,9 +94,9 @@ export const documentsFolderOf = (db: Db): string | null => documentsFolders.get
 export type SkippedDocuments = boolean | ReadonlySet<string>;
 const isSkipped = (db: Db, file: RequiredFile, skip: SkippedDocuments | undefined): boolean =>
   !!skip && DOCUMENT_TABLES.includes(file.table) && file.path.startsWith(DOCUMENTS_FILES_PREFIX) && (skip === true ? keptFile(db, file) === null : (skip as ReadonlySet<string>).has(file.path));
-/** Un fichier rangé dans le magasin (D-500) : par quel chemin le lire. `null` : le fichier est à sa place, en clair. */
-const keptFile = (db: Db, file: RequiredFile): string | null =>
-  STORED_TABLES.includes(file.table) && file.sha256 !== null ? keptDocument(db, { rel: file.path, sha256: file.sha256 }) : null;
+/** Un fichier exigé, rangé dans le magasin (D-500) : par quel chemin le lire. `null` : il est à sa place, en clair. Ceux d'une ligne à prouver ne sont jamais exigés. */
+export const keptFile = (db: Db, file: RequiredFile): string | null =>
+  STORED_TABLES.includes(file.table) && file.sha256 !== null ? keptDocument(db, { rel: file.path, sha256: file.sha256, by: null }) : null;
 const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_INVALID',
   `${message} Les données originales ont été conservées. Faites une copie du dossier de l’Espace de travail pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
@@ -121,6 +122,8 @@ export function documentPath(db: Db, workspaceDir: string, content: DocumentCont
   const kept = keptDocument(db, content);
   if (kept !== null) return kept;
   const place = resolveDocumentPath(db, workspaceDir, content.rel);
+  // Le chemin d'une ligne à prouver peut être celui d'un autre fichier, en clair dans un dossier commun : rien n'est à lire là.
+  if (isLineUnproven(db, content)) return `${place}.en-chemin`;
   if (documentsFolderOf(db) === null) return place;
   const local = insideWorkspace(workspaceDir, content.rel);
   if (local === place || !lstatSync(local, { throwIfNoEntry: false })?.isFile()) return place;
@@ -147,21 +150,22 @@ export type AttachmentSource = { path: string; kept?: undefined } | { kept: stri
  * Où lire le contenu d'origine d'une pièce jointe : à sa place dans l'Espace de travail ; si elle est rangée dans le dossier de son projet
  * (D-485), le contenu gardé par empreinte dans l'Espace de travail, sans dépendre d'un serveur ; à défaut, le fichier du dossier.
  */
-export function attachmentSource(db: Db, workspaceDir: string, relative: string): AttachmentSource {
+export function attachmentSource(db: Db, workspaceDir: string, { rel: relative, sha256, by }: DocumentContent): AttachmentSource {
   const inside = insideWorkspace(workspaceDir, relative);
   const folders = projectFoldersOf(db);
   const place = folders?.placeOf(relative) ?? null;
   if (place === null) return { path: inside };
-  const row = db.get<{ sha256: string }>('SELECT sha256 FROM card_files WHERE relative_path = ? UNION ALL SELECT sha256 FROM meeting_attachments WHERE relative_path = ?', relative, relative);
-  if (row && SHA256_HEX.test(row.sha256) && keptContentsOf(db)?.find(row.sha256)) return { kept: row.sha256 };
+  if (SHA256_HEX.test(sha256) && !isLineUnproven(db, { sha256, by }) && keptContentsOf(db)?.find(sha256)) return { kept: sha256 };
   const refused = folders!.unreachable(place.projectId);
   if (refused) throw refused;
   return { path: resolveDocumentPath(db, workspaceDir, relative) };
 }
 
 /** Fichier d'une pièce jointe, pour dire s'il est là ; `null` : son contenu est gardé par l'application. */
-export const attachmentPlace = (session: { db: Db; info: { directory: string } }, relative: string): string | null =>
-  attachmentSource(session.db, session.info.directory, relative).path ?? null;
+export const attachmentPlace =
+  (source: 'card_files' | 'meeting_attachments') =>
+  (session: { db: Db; info: { directory: string } }, rel: string, sha256: string, owner: string): string | null =>
+    attachmentSource(session.db, session.info.directory, { rel, sha256, by: { source, owner } }).path ?? null;
 
 /** Même chemin pour un projet sans dossier propre : `files/documents/…` sous le dossier réglé sur ce poste, tout le reste dans l'espace. */
 export function sharedDocumentPath(db: Db, workspaceDir: string, relative: string): string {
@@ -231,6 +235,7 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
   const out: RequiredFile[] = [];
   const lost = new Set(declaredLostFiles(db).map(lostKey));
   const awaited = awaitedContents(db);
+  const isUnproven = unprovenIn(db);
   for (const d of declarations) {
     const columns = columnsOf(db, d.table);
     if (!columns.has(d.path)) continue;
@@ -238,11 +243,12 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
     const hash = columns.has(d.hash) ? quoteIdent(d.hash) : 'NULL';
     const size = d.size && columns.has(d.size) ? quoteIdent(d.size) : 'NULL';
     const retained = d.retained && columns.has(d.retained) ? ` AND ${quoteIdent(d.retained)} IS NULL` : '';
-    for (const row of db.all<{ path: string; sha256: string | null; size: number | null }>(`SELECT ${path} AS path, ${hash} AS sha256, ${size} AS size FROM ${quoteIdent(d.table)} WHERE ${path} IS NOT NULL${retained}`)) {
+    for (const row of db.all<{ id: string; path: string; sha256: string | null; size: number | null }>(`SELECT ${isCiting(d.table) ? 'id' : "''"} AS id, ${path} AS path, ${hash} AS sha256, ${size} AS size FROM ${quoteIdent(d.table)} WHERE ${path} IS NOT NULL${retained}`)) {
       const rel = `${d.prefix ?? ''}${row.path}`;
       if (!rel.startsWith('files/') || rel.includes('\\') || rel.split('/').some((p) => !p || p === '.' || p === '..') || rel.includes('\0')) {
         throw invalid('Le chemin d’un fichier conservé est invalide.', { integrity: 'file_path', table: d.table });
       }
+      if (isCiting(d.table) && isUnproven({ sha256: row.sha256, by: { source: d.table, owner: row.id } })) continue;
       const bytes = row.size === null ? null : Number(row.size);
       const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table };
       if (!isSkipped(db, file, skipDocuments) && !lost.has(lostKey(file)) && !awaited.has(file.sha256 ?? '')) out.push(file);
@@ -276,6 +282,7 @@ export interface FileProblem extends RequiredFile { problem: FileProblemKind }
 export function attachmentFiles(db: Db): RequiredFile[] {
   const out: RequiredFile[] = [];
   const awaited = awaitedContents(db);
+  const isUnproven = unprovenIn(db);
   const elsewhere = new Set(columnsOf(db, 'project_folder_files').has('rel') ? db.all<{ rel: string }>('SELECT f.rel FROM project_folder_files f JOIN project_folders p ON p.project_id = f.project_id').map((f) => f.rel) : []);
   const valid = (rel: string) => !elsewhere.has(rel) && rel.startsWith('files/') && !rel.includes('\\') && !rel.includes('\0') && !rel.includes(':') && !rel.split('/').some((p) => !p || p === '.' || p === '..');
   if (columnsOf(db, 'card_files').has('sha256')) {
@@ -284,12 +291,12 @@ export function attachmentFiles(db: Db): RequiredFile[] {
     for (const r of db.all<{ item_id: string; id: string; file_name: string; relative_path: string; size: number; sha256: string }>('SELECT item_id, id, file_name, relative_path, size, sha256 FROM card_files')) {
       if (!UUID_PATTERN.test(r.item_id) || !UUID_PATTERN.test(r.id) || cardFileName(r.file_name) !== r.file_name) continue;
       const rel = `files/cards/${r.item_id}/${r.id}-${r.file_name}`;
-      if (rel === r.relative_path && valid(rel) && !awaited.has(r.sha256)) out.push({ path: rel, sha256: r.sha256, size: Number(r.size), table: 'card_files' });
+      if (rel === r.relative_path && valid(rel) && !awaited.has(r.sha256) && !isUnproven({ sha256: r.sha256, by: { source: 'card_files', owner: r.id } })) out.push({ path: rel, sha256: r.sha256, size: Number(r.size), table: 'card_files' });
     }
   }
   if (columnsOf(db, 'meeting_attachments').has('sha256')) {
-    for (const r of db.all<{ path: string; size: number; sha256: string }>('SELECT relative_path AS path, size, sha256 FROM meeting_attachments')) {
-      if (valid(r.path) && !awaited.has(r.sha256)) out.push({ path: r.path, sha256: r.sha256, size: Number(r.size), table: 'meeting_attachments' });
+    for (const r of db.all<{ id: string; path: string; size: number; sha256: string }>('SELECT id, relative_path AS path, size, sha256 FROM meeting_attachments')) {
+      if (valid(r.path) && !awaited.has(r.sha256) && !isUnproven({ sha256: r.sha256, by: { source: 'meeting_attachments', owner: r.id } })) out.push({ path: r.path, sha256: r.sha256, size: Number(r.size), table: 'meeting_attachments' });
     }
   }
   return out;

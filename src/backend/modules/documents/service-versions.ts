@@ -29,7 +29,7 @@ import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type Prepare
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
-import { keptDocument, originalRel } from '../../workspace/document-contents';
+import { keptDocument, originalContents, originalRel } from '../../workspace/document-contents';
 import { awaitedField, awaitedState } from '../../workspace/awaited-contents';
 import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
@@ -80,7 +80,7 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   protected toVersion(r: VersionRow): DocumentVersion {
-    const path = this.contentPath(r);
+    const path = this.contentPath(r, 'document_versions');
     const intact = this.checkFile(path, r, true) === 'same';
     return {
       id: r.id,
@@ -102,7 +102,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       // passent par `pathToOpen`/`versionFile`, les divergences et la recréation de la copie de travail par un contrôle
       // propre, qui relisent les octets. Aucun code du serveur ne décide sur `intact`.
       intact,
-      ...(intact ? {} : awaitedField(this.s.db, r.sha256)),
+      ...(intact ? {} : awaitedField(this.s.db, r.sha256, { source: 'document_versions', owner: r.id })),
       // D-288 (Doc-F, ajout) : fichier d'origine gardé d'une version importée par conversion.
       ...this.originalField(r.document_id, r.id),
       // D-288 (doc-h2, ajout) : provenance d'une version fusionnée (deux versions de départ, version commune).
@@ -236,7 +236,7 @@ export abstract class DocumentVersions extends DocumentRendering {
    * pas encore arrivé. `null` : cet élément n'est pas un document géré.
    */
   versionInView(documentId: string): { versionId: string | null } | null {
-    return this.details(documentId) ? { versionId: this.versionRows(documentId).findLast((r) => awaitedState(this.s.db, r.sha256) === null)?.id ?? null } : null;
+    return this.details(documentId) ? { versionId: this.versionRows(documentId).findLast((r) => awaitedState(this.s.db, r.sha256, { source: 'document_versions', owner: r.id }) === null)?.id ?? null } : null;
   }
 
   /** « J'ai vu ces versions » : la version en cours tient compte d'elles. Refusé si la liste a changé depuis l'affichage. */
@@ -579,10 +579,10 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   /** Écrit le fichier d'une version : dans le magasin, ou en clair dans le dossier commun. Rend le chemin par lequel le relire. */
-  private writeVersionFile({ relativePath, content, stored }: VersionPlan, details: DetailsRow, written: string[]): string {
+  private writeVersionFile({ id, relativePath, content, stored }: VersionPlan, details: DetailsRow, written: string[]): string {
     if (this.stores(details.project_id)) {
       this.keep(content, stored);
-      return this.contentPath({ relative_path: relativePath, sha256: stored.sha256 });
+      return this.contentPath({ id, relative_path: relativePath, sha256: stored.sha256 }, 'document_versions');
     }
     const target = this.absWrite(relativePath);
     this.setAsideLeftVersion(relativePath, target);
@@ -754,7 +754,8 @@ export abstract class DocumentVersions extends DocumentRendering {
       if (!o || o.versionId !== versionId) continue;
       const { fileName, size, sha256: digest } = o;
       if (typeof fileName !== 'string' || !fileName || fileName.length > 255 || /[\\/\u0000]/.test(fileName) || typeof size !== 'number' || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) return null;
-      return { versionId, fileName, size, sha256: digest };
+      // La base et cette lecture peuvent comprendre autrement un événement venu d'ailleurs : seul compte ce que la base a retenu (D-538).
+      return originalContents(this.s.db, versionId).some((c) => c.sha256 === digest) ? { versionId, fileName, size, sha256: digest } : null;
     }
     return null;
   }
@@ -767,12 +768,12 @@ export abstract class DocumentVersions extends DocumentRendering {
     const anchor = this.originalAnchor(documentId, versionId);
     if (!anchor) return null;
     const at = this.originalPaths(documentId, versionId);
-    const kept = keptDocument(this.s.db, { rel: at.file(anchor.fileName), sha256: anchor.sha256 });
+    const kept = keptDocument(this.s.db, { rel: at.file(anchor.fileName), sha256: anchor.sha256, by: { source: 'original', owner: versionId } });
     if (kept !== null) return { path: kept, fileName: anchor.fileName, size: anchor.size, sha256: anchor.sha256 };
     if (this.copyLink(at.dir) !== null) return null;
     const relative = at.file(anchor.fileName);
     if (this.copyLink(dirname(relative)) !== null) return null;
-    const path = this.contentPath({ relative_path: relative, sha256: anchor.sha256 });
+    const path = this.contentPath({ id: versionId, relative_path: relative, sha256: anchor.sha256 }, 'original');
     const f = lstatSync(path, { throwIfNoEntry: false });
     if (!f?.isFile() || f.size !== anchor.size) return null;
     return { path, fileName: anchor.fileName, size: anchor.size, sha256: anchor.sha256 };
@@ -951,10 +952,10 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (versionId) {
       const r = rows.find((x) => x.id === versionId);
       if (!r) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
-      const path = this.contentPath(r);
+      const path = this.contentPath(r, 'document_versions');
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
-      if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, check, '', r.sha256);
+      if (check === 'missing' || check === 'unreadable') throw missingRefusal(this.s.db, path, `Le fichier de la version ${r.version}`, check, '', { sha256: r.sha256, by: { source: 'document_versions', owner: r.id } });
       if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
       return { path, readOnly: true };
     }
@@ -970,7 +971,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     // refusée, lien gardé. Limite dite : le bandeau de la copie montrée absente (« recréée à la prochaine ouverture ») est
     // alors inexact.
     // Version dans le magasin : seul le dossier de la copie de travail compte.
-    if (this.contentPath(latest) === this.abs(latest.relative_path)) this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
+    if (this.contentPath(latest, 'document_versions') === this.abs(latest.relative_path)) this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
     else if (!projectFoldersOf(this.s.db)?.hasFolder(c.project.id)) this.assertFolderInPlace(documentId, `files/documents/${documentId}`, true);
     const inProject = this.projectCopyToOpen(c.details, latest);
     if (inProject !== null) return { path: inProject, readOnly: false };

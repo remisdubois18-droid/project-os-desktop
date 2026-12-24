@@ -26,18 +26,20 @@ export function doubtReceived(db: Db, table: string, row: Row): void {
   const owner = isImport ? db.get<{ id: unknown }>("SELECT json_extract(data, '$.original.versionId') AS id FROM events WHERE id = ?", row.id as string)?.id : row.id;
   if (typeof owner !== 'string') return;
   const project = (isImport ? db.get<{ id: string }>('SELECT project_id AS id FROM document_versions WHERE id = ?', owner)?.id : undefined) ?? row.project_id;
-  const contents = db.all<{ sha256: string }>('SELECT sha256 FROM stored_contents WHERE use = ? AND owner_id = ?', DOCUMENT_USES.original, owner).map((c) => c.sha256);
-  if (typeof row.sha256 === 'string') contents.push(row.sha256);
-  for (const content of contents) if (!isKnown(db, project, content)) db.run('INSERT OR IGNORE INTO team_files_doubted (content, owner) VALUES (?, ?)', content, owner);
+  const contents = db.all<{ sha256: string }>('SELECT sha256 FROM stored_contents WHERE use = ? AND owner_id = ?', DOCUMENT_USES.original, owner).map((c) => ({ content: c.sha256, source: 'original' }));
+  if (typeof row.sha256 === 'string') contents.push({ content: row.sha256, source: table });
+  for (const { content, source } of contents) {
+    if (!isKnown(db, project, content)) db.run('INSERT OR IGNORE INTO team_files_doubted (of_project, content, source, owner) VALUES (?, ?, ?, ?)', placeOf(project), content, source, owner);
+  }
 }
 
 /** Mis dans ce projet par qui l'avait. */
 export const isKnown = (db: Db, project: unknown, content: string): boolean => db.get('SELECT 1 AS x FROM team_files_known WHERE of_project = ? AND content = ?', placeOf(project), content) !== undefined;
 
 /** Reçu en entier et contrôlé. */
-export function noteKnown(db: Db, project: string | null, content: string, owners: readonly string[]): void {
+export function noteKnown(db: Db, project: string | null, content: string): void {
   db.run('INSERT OR IGNORE INTO team_files_known (of_project, content) VALUES (?, ?)', placeOf(project), content);
-  for (const owner of owners) db.run('DELETE FROM team_files_doubted WHERE content = ? AND owner = ?', content, owner);
+  db.run('DELETE FROM team_files_doubted WHERE of_project = ? AND content = ?', placeOf(project), content);
 }
 
 /** Projet, ligne et empreinte de tout ce que citent les projets partagés, et les modèles. */
@@ -49,15 +51,15 @@ const CITED = `
   UNION ALL SELECT '', id, sha256 FROM document_template_versions`;
 
 /**
- * Note les fichiers mis ici dans un projet partagé : aucune ligne de l'équipe, encore douteuse, ne les y cite aussi. Une seule suffit à les retenir :
- * joindre soi-même le document piégé d'un collègue ne doit pas faire sortir le fichier privé qu'il désigne. À appeler avant que les lignes d'ici ne
+ * Note les fichiers mis ici dans un projet partagé : aucune ligne de l'équipe, encore douteuse, ne les y a cités. Une seule suffit à les retenir, même
+ * retirée ou changée depuis : joindre soi-même le document piégé d'un collègue ne doit pas faire sortir le fichier privé qu'il désigne. À appeler avant que les lignes d'ici ne
  * quittent la base, même pour y revenir.
  */
 export function noteOurs(db: Db): void {
   const ours = db.all<{ place: string; content: string }>(`
-    WITH cited AS (${CITED}), doubtful AS (SELECT DISTINCT c.place, c.content FROM team_files_doubted d JOIN cited c ON c.content = d.content AND c.owner = d.owner)
+    WITH cited AS (${CITED})
     SELECT DISTINCT place, content FROM cited WHERE (place = '' OR place IN (SELECT of_project FROM team_scopes))
-      AND (place, content) NOT IN (SELECT of_project, content FROM team_files_known) AND (place, content) NOT IN (SELECT place, content FROM doubtful)`);
+      AND (place, content) NOT IN (SELECT of_project, content FROM team_files_known) AND (place, content) NOT IN (SELECT of_project, content FROM team_files_doubted)`);
   for (const { place, content } of ours) db.run('INSERT INTO team_files_known (of_project, content) VALUES (?, ?)', place, content);
 }
 

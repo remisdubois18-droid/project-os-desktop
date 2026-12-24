@@ -20,8 +20,8 @@ import { PosError } from '../../../core/contracts/errors';
 import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderState } from '../../../core/contracts/api/documents';
 import type { Db } from '../../db/sqlite';
 import { documentContents, keptDocument, ownFolderOf } from '../../workspace/document-contents';
-import { awaitedRefusal, awaitedState } from '../../workspace/awaited-contents';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles, type RequiredFile } from '../../workspace/integrity';
+import { awaitedRefusal, awaitedState, type Citer } from '../../workspace/awaited-contents';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, keptFile, requiredFiles, type RequiredFile } from '../../workspace/integrity';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted, mountsPermitted } from '../../workspace/mount-port';
 import { isSilent, removeTemporary, sweepLeftovers, temporaryFor } from '../../util/temp-files';
@@ -188,9 +188,9 @@ export function folderSilence(db: Db): string | null {
  * Refus pour un fichier enregistré qu'on n'a pas pu lire : le dossier injoignable d'abord, sinon ce fichier, « introuvable » ou
  * « illisible ». `what` : « Le fichier du modèle (version 2) » ; `then` : ce qui n'a pas été fait.
  */
-export function missingRefusal(db: Db, path: string, what: string, check: 'missing' | 'unreadable', then = '', sha256 = ''): PosError {
+export function missingRefusal(db: Db, path: string, what: string, check: 'missing' | 'unreadable', then = '', file?: { sha256: string; by: Citer }): PosError {
   // La version est arrivée de l'équipe, son fichier pas encore (D-538) : rien n'est perdu.
-  const awaited = awaitedState(db, sha256);
+  const awaited = file === undefined ? null : awaitedState(db, file.sha256, file.by);
   if (awaited !== null) return awaitedRefusal(what, awaited);
   const silence = folderSilence(db);
   if (silence !== null && relationOf(path, documentsFolderOf(db)!) === 'inside') {
@@ -205,7 +205,7 @@ export function missingRefusal(db: Db, path: string, what: string, check: 'missi
  * de travail garde dans son magasin y sont.
  */
 function countInFolder(db: Db): number {
-  const outside = (f: RequiredFile) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && keptDocument(db, { rel: f.path, sha256: f.sha256 ?? '' }) === null;
+  const outside = (f: RequiredFile) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && keptFile(db, f) === null;
   return new Set(requiredFiles(db).filter(outside).map((f) => f.path)).size;
 }
 

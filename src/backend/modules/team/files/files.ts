@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { SHA256_HEX } from '../../../../core/contracts/capture';
+import { PosError } from '../../../../core/contracts/errors';
 import { TeamTransportError, type TeamScope, type TeamTransport } from '../../../../core/contracts/team';
 import { cardFileName, hasDirectionControl, isAttachable, isRefusedCardFileType } from '../../../../core/domain/card-notes';
 import { sharedFolders, wentSilent } from '../../../shared/folders';
@@ -386,7 +387,7 @@ export class TeamFiles {
    * cherché une fois par ouverture, à sa taille ; son contenu se contrôle à la lecture.
    */
   private async findClear(scopes: readonly Followed[], signal: AbortSignal): Promise<void> {
-    const { db, info } = this.s;
+    const { db } = this.s;
     this.away.clear();
     let common: boolean | null = null;
     /** Le « Dossier des documents » commun répond : ce qui n'y est pas manque vraiment. */
@@ -403,7 +404,7 @@ export class TeamFiles {
             this.setAway(file);
             continue;
           }
-          for (const path of new Set([resolveDocumentPath(db, info.directory, rel), insideWorkspace(info.directory, rel)])) {
+          for (const path of this.clearPaths(rel)) {
             try {
               const seen = await this.bring(path, join(this.contents().privateDir(), 'equipe-regard'), Math.max(0, file.size - 1), signal);
               const folder = documentsFolderOf(db);
@@ -421,6 +422,16 @@ export class TeamFiles {
           }
         }
       }
+    }
+  }
+  /** Où ce fichier peut être en clair. Une ligne reçue peut porter un chemin faux : elle ne désigne alors aucun fichier. */
+  private clearPaths(rel: string): Set<string> {
+    const { db, info } = this.s;
+    try {
+      return new Set([resolveDocumentPath(db, info.directory, rel), insideWorkspace(info.directory, rel)]);
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return new Set();
     }
   }
   private setAway({ sha256 }: Wanted): void {
@@ -527,7 +538,7 @@ export class TeamFiles {
   }
 
   private arrived({ project }: Followed, file: Wanted): void {
-    noteKnown(this.s.db, project, file.sha256, file.owners);
+    noteKnown(this.s.db, project, file.sha256);
     // Effacé entre-temps : plus rien ne le cite, et `keepContent` le retire.
     this.s.db.run(`DELETE FROM ${AWAITED_CONTENTS_TABLE} WHERE content = ?`, file.sha256);
     const items = this.s.db.all<{ id: string }>(

@@ -510,8 +510,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
 }
 
 /** Fichier d'une version sur ce poste ; `null` : le magasin le garde (D-500), sans fichier à montrer. */
-const documentPlace = (session: WorkspaceSession, rel: string, sha256: string): string | null =>
-  keptDocument(session.db, { rel, sha256 }) === null ? documentPath(session.db, session.info.directory, { rel, sha256 }) : null;
+const documentPlace =
+  (source: 'document_versions' | 'document_template_versions') =>
+  (session: WorkspaceSession, rel: string, sha256: string, owner: string): string | null => {
+    const content = { rel, sha256, by: { source, owner } };
+    return keptDocument(session.db, content) === null ? documentPath(session.db, session.info.directory, content) : null;
+  };
 
 export const documentsModule: BackendModule = {
   id: 'documents',
@@ -568,7 +572,7 @@ export const documentsModule: BackendModule = {
         sha256Column: 'sha256',
         sizeColumn: 'size',
         projectColumn: 'project_id',
-        locate: documentPlace,
+        locate: documentPlace('document_versions'),
       },
       // DOC-2 : fichiers des versions de modèles — de portée **espace** (aucune colonne de projet : contenu d'espace au point,
       // clé = empreinte seule) ; même `locate` (le « Dossier des documents » range aussi `files/documents/modeles/`).
@@ -577,7 +581,7 @@ export const documentsModule: BackendModule = {
         pathColumn: 'relative_path',
         sha256Column: 'sha256',
         sizeColumn: 'size',
-        locate: documentPlace,
+        locate: documentPlace('document_template_versions'),
       },
     ],
   },
