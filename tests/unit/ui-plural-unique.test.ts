@@ -31,7 +31,7 @@ const U_FILES = [
   ...['ProjectPage', 'ProjectsPage', 'CockpitView', 'ItemEditor', 'ProjectSheet', 'FormSections', 'NewProjectWizard', 'StateBadge', 'ClosurePanel', 'MigrationPanel', 'ProposalsTab'].map(
     (f) => `src/renderer/features/projects/${f}.tsx`,
   ),
-  ...['CalendarView', 'KanbanView', 'ListView', 'TimelineView'].map((f) => `src/renderer/features/projects/views/${f}.tsx`),
+  ...['CalendarView', 'CalendarGrid', 'KanbanView', 'ListView', 'TimelineView'].map((f) => `src/renderer/features/projects/views/${f}.tsx`),
 ];
 
 /**

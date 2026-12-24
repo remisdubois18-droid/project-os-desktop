@@ -60,18 +60,27 @@ export interface CalendarMove {
   };
   /** Zone `aria-live`, « Annuler », « Repousser les suivantes » et la phrase de lecture seule : rendue à la fin de la vue. */
   bar: ReactElement;
+  /** Le dernier geste peut encore s'annuler. */
+  undoable: boolean;
   /** Au moins un type de la vue se modifie ici. */
   can: boolean;
+  /** Jours et liens lus, ou lecture en échec, et rien en cours d'écriture : un geste peut partir. Avant, il compterait en jours du calendrier (D-615). */
+  ready: boolean;
   /** Cet élément se modifie ici : dans un projet partagé, cela dépend de son type (D-535). */
   canMove: (item: Item) => boolean;
   /** Dit un changement fait par la vue (élément ajouté), avec son « Annuler » (D-557). */
   tell: (text: string, undo: GanttUndo | null) => void;
   /** Décale un élément de `days` jours du calendrier, et le pose chez une personne si `person` est donné ; même écriture, même « Annuler ». */
   place: (id: string, days: number, byKeyboard: boolean, person?: string | null) => void;
+  /** Pose un élément à une date ; même écriture, même « Annuler ». */
+  moveTo: (id: string, iso: string, byKeyboard: boolean) => void;
   create: (payload: Parameters<typeof createItem>[1]) => ReturnType<typeof createItem>;
 }
 
-export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[], hint: string = M.HINT): CalendarMove {
+/** Ce que le geste lit du projet. */
+export type CalendarMoveContext = Pick<ProjectContext, 'project' | 'items'> & { method: Pick<ProjectContext['method'], 'definition'> };
+
+export function useCalendarMove(ctx: CalendarMoveContext, typeKeys: readonly string[], hint: string = M.HINT): CalendarMove {
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
@@ -109,11 +118,14 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
   const undoRef = useRef<HTMLButtonElement>(null);
   // Éléments rendus par `items.update` : un second geste rapide part de leur `rev` (comme le Gantt, I1).
   const saved = useRef(new Map<string, Item>());
+  const itemById = useMemo(() => new Map<string, Item>(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const listed = useRef(itemById);
+  listed.current = itemById;
   const keep = useCallback((item: Item) => {
     const known = saved.current.get(item.id);
-    if (!known || item.rev > known.rev) saved.current.set(item.id, item);
+    // La référence reste celle que la vue montre : un calendrier de plusieurs projets y met le projet (D-615).
+    if (!known || item.rev > known.rev) saved.current.set(item.id, { ...item, ref: listed.current.get(item.id)?.ref ?? item.ref });
   }, []);
-  const itemById = useMemo(() => new Map<string, Item>(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const currentItem = (id: string): Item | undefined => {
     const listed = itemById.get(id);
     const kept = saved.current.get(id);
@@ -245,6 +257,12 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
     const listed = ctx.items.find((i) => i.ref === f.ref);
     // Changée de personne : la barre passe dans une autre ligne à la relecture ; avant, l'ancienne serait prise.
     if (f.person !== undefined && listed && assigneeOf(def, listed) !== f.person) return;
+    // La personne est déjà sur un autre élément : le focus reste où elle est.
+    const on = document.activeElement?.closest('[data-item-ref]');
+    if (on && on.getAttribute('data-item-ref') !== f.ref) {
+      focusAfter.current = null;
+      return;
+    }
     const root = barRef.current?.closest('.view');
     const chip = root?.querySelector<HTMLElement>(`td[data-date="${f.iso}"] li[data-item-ref="${CSS.escape(f.ref)}"] .calendar-chip, .team-bar[data-item-ref="${CSS.escape(f.ref)}"]`);
     if (chip) {
@@ -305,7 +323,7 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
   const undoNote = added ? itemRightNote(ctx.project, def, added.typeKey, 'delete') : null;
   const bar = (
     <div className="calendar-move" ref={barRef} data-testid="calendar-move">
-      <p className="muted small calendar-move-hint">{can ? hint : refusal}</p>
+      {(!can || hint) && <p className="muted small calendar-move-hint">{can ? hint : refusal}</p>}
       <span role="status" aria-live="polite" aria-atomic="true" data-testid="calendar-move-announce">
         {message.text}
       </span>
@@ -321,5 +339,6 @@ export function useCalendarMove(ctx: ProjectContext, typeKeys: readonly string[]
       )}
     </div>
   );
-  return { cellProps, chipProps, bar, can, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, create: (payload) => createItem(gcall, payload) };
+  const ready = !busy && (!can || [team, dueDays, links].every((q) => q.failed || (!q.loading && q.data !== undefined)));
+  return { cellProps, chipProps, bar, undoable: message.undo !== null, can, ready, canMove, tell: (text, undoOf) => setMessage({ text, undo: undoOf, push: null }), place, moveTo: move, create: (payload) => createItem(gcall, payload) };
 }
