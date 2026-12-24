@@ -1,5 +1,5 @@
 /** Services « membres et clés » d'un Espace de travail ouvert (D-533) : ce que les lots voisins et les gestionnaires emploient. */
-import type { TeamActiveView, TeamOverview } from '../../../../core/contracts/api/team';
+import type { TeamActiveView, TeamOverview, TeamSheetView } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey } from '../../../../core/contracts/team';
 import { newId } from '../../../../core/domain/ids';
@@ -15,18 +15,23 @@ import { instantOf, Membership } from './membership';
 import { lastSeenAt, teamCards, teamPort } from './ports';
 import { forgetOnceKept } from './quiet';
 import { Renewal } from './renewal';
+import { Rescue } from './rescue';
+import { Sheets } from './sheets';
 
 export interface TeamMembers {
   membership: Membership;
   entrance: Entrance;
   renewal: Renewal;
+  sheets: Sheets;
+  rescue: Rescue;
 }
 
 export const teamMembersOf = (s: WorkspaceSession, ctx: ModuleContext): TeamMembers =>
   s.service('team.members', () => {
     const membership = new Membership(s, ctx.secrets);
     const entrance = new Entrance(s, ctx.secrets, membership);
-    return { membership, entrance, renewal: new Renewal(s, ctx.secrets, membership, entrance) };
+    const sheets = new Sheets(s, membership, entrance, (password) => ctx.app.recovery.prove(password));
+    return { membership, entrance, renewal: new Renewal(s, ctx.secrets, membership, entrance), sheets, rescue: new Rescue(s, ctx.secrets, membership, entrance) };
   });
 
 /* ------------------------------------------------------------------ Gestes */
@@ -63,9 +68,9 @@ export async function createTeam(s: WorkspaceSession, ctx: ModuleContext, p: { n
   places.soon();
 }
 
-/** Administrateurs qui ont encore un ordinateur : les autres sont partis, et ne peuvent plus rien pour l'équipe. */
+/** Administrateurs qui ont encore un ordinateur, sans compter leur feuille de secours : les autres sont partis, et ne peuvent plus rien pour l'équipe. */
 function activeAdmins(state: TeamState): string[] {
-  const present = new Set(state.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId));
+  const present = new Set(state.listComputers().filter((d) => !d.removed).map((d) => d.device.memberId));
   return state.listMembers().filter((m) => m.admin && !m.removed && present.has(m.id)).map((m) => m.id);
 }
 const founderOf = (membership: Membership): string | undefined => membership.ops().flatMap((op) => (op.sha256 === membership.self()!.root ? op.acts : [])).flatMap((act) => (act.kind === 'open' ? [act.member.id] : []))[0];
@@ -77,7 +82,8 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
   s.tx(() => {
     const state = membership.state();
     if (!state || membership.standing() !== 'in') throw new PosError('CONFLICT', 'Cet ordinateur ne fait pas partie de l’équipe. Rien n’a changé.', { reason: 'teamOut' });
-    const live = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
+    const live = state.listComputers().filter((d) => !d.removed).map((d) => d.device);
+    const sheets = membership.sheets();
     // Deux ordinateurs qui se sont retirés l'un l'autre : un administrateur dit lequel est perdu, et l'autre revient.
     const rivals = change.kind === 'removeDevice' ? membership.rivals().flat() : [];
     // Écarté par un autre ordinateur de la même personne, qui a pu en dire n'importe quoi : en le retirant à son tour, un administrateur dit jusqu'où il a reçu
@@ -104,13 +110,15 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
     } else if (change.kind === 'remove') {
       if (last) throw new PosError('CONFLICT', NO_ADMIN, { reason: 'teamLastAdmin' });
       // Partir, c'est retirer ses propres ordinateurs : un ordinateur volé ne doit pas pouvoir exclure la personne.
-      membership.commit('team.removeMember', leaving ? theirs.map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
+      membership.commit('team.removeMember', leaving ? [...theirs, ...sheets.filter((d) => d.memberId === member.id)].map((d) => ({ kind: 'device-remove', deviceId: d.id, cut: {} })) : [{ kind: 'member-remove', memberId: member.id, cut: {} }]);
       entrance.tell('member_remove', { name: member.name });
     } else {
       if (last && theirs.length === 1) {
         throw new PosError('CONFLICT', 'C’est le seul ordinateur du dernier administrateur. Nommez d’abord un autre administrateur, ou ajoutez un autre ordinateur.', { reason: 'teamLastAdmin' });
       }
-      membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} }]);
+      // Une feuille imprimée depuis cet ordinateur sort avec lui : qui l'a volé a pu en imprimer une.
+      const printed = membership.sheetsAddedBy(change.deviceId).map((deviceId) => ({ kind: 'device-remove' as const, deviceId, cut: {} }));
+      membership.commit('team.removeDevice', [{ kind: 'device-remove', deviceId: change.deviceId, cut: restated ? membership.receivedFrom(change.deviceId) : {} }, ...printed]);
       entrance.tell('device_remove', { name: member.name, device: device!.label });
     }
   });
@@ -121,10 +129,12 @@ export function changeMember(s: WorkspaceSession, ctx: ModuleContext, change: { 
 /* ------------------------------------------------------------------ Lecture */
 
 export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOverview {
-  const { membership, entrance } = teamMembersOf(s, ctx);
+  const { membership, entrance, sheets, rescue } = teamMembersOf(s, ctx);
   const self = membership.self();
   if (!self) return { kind: 'none' };
   const standing = membership.standing();
+  const back = rescue.view();
+  if (back) return back;
   if (standing === 'joining') return { kind: 'joining', ...entrance.entry()! };
   const state = membership.state();
   // Admis, mais les lots de l'équipe arrivent encore : l'écran reste celui de l'entrée, sans mot à comparer.
@@ -133,15 +143,17 @@ export function overviewOf(s: WorkspaceSession, ctx: ModuleContext): TeamOvervie
     const toSettle = activeAdmins(state).length > 0 && membership.rivals().flat().some((d) => d.id === self.device_id);
     return { kind: 'removed', teamName: state.name, removedAt: membership.removedAt() ?? self.since, ...(toSettle && { toSettle }) };
   }
-  return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance);
+  return activeView(s, state, self.team_id, self.member_id, self.device_id, membership, entrance, sheets.views());
 }
+/** Un retour avec une feuille se dit aux administrateurs pendant ce temps. */
+const RETURN_SAID_MS = 30 * 24 * 60 * 60_000;
 
-function activeView(s: WorkspaceSession, state: TeamState, teamId: string, memberId: string, deviceId: string, membership: Membership, entrance: Entrance): TeamActiveView {
+function activeView(s: WorkspaceSession, state: TeamState, teamId: string, memberId: string, deviceId: string, membership: Membership, entrance: Entrance, sheets: ReadonlyMap<string, TeamSheetView>): TeamActiveView {
   const addedAt = new Map<string, string>();
   for (const op of membership.ops()) for (const act of op.acts) if ((act.kind === 'open' || act.kind === 'device-add') && !addedAt.has(act.device.id)) addedAt.set(act.device.id, instantOf(op.stamp));
   const members = state.listMembers().filter((m) => !m.removed);
   const relink = membership.relink();
-  const devices = state.listDevices().filter((d) => !d.removed).map((d) => d.device);
+  const devices = state.listComputers().filter((d) => !d.removed).map((d) => d.device);
   const admin = members.some((m) => m.id === memberId && m.admin);
   // Personne n'a la main sur les ordinateurs de qui a créé l'équipe.
   const founder = founderOf(membership);
@@ -168,6 +180,7 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
         devices: devices.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label, here: d.id === deviceId && relink === null, addedAt: addedAt.get(d.id)!, lastSeenAt: lastSeenAt(s, d.id) })),
         cutDevices: cut.filter((d) => d.memberId === m.id).map((d) => ({ id: d.id, label: d.label })),
         projectCount: projects.filter(({ access }) => access.get(m.id)?.kind !== 'none').length,
+        sheet: admin ? (sheets.get(m.id) ?? null) : null,
       }))
       .sort(byName),
     profiles: state.listProfiles().map((p) => ({ ...p, usedBy: shared.reduce((n, { access }) => n + [...access.values()].filter((a) => a.kind === 'profile' && a.profileId === p.id).length, 0) })).sort(byName),
@@ -181,5 +194,19 @@ function activeView(s: WorkspaceSession, state: TeamState, teamId: string, membe
     invitations: relink === null ? entrance.invitations() : [],
     requests: relink === null ? entrance.requests() : [],
     conflicts: admin ? membership.rivals().map((rivals) => ({ memberId: rivals[0]!.memberId, memberName: members.find((m) => m.id === rivals[0]!.memberId)!.name, devices: rivals.map((d) => ({ id: d.id, label: d.label })) })) : [],
+    returns: admin ? returnsIn(membership, state, new Date(Date.parse(s.clockNow()) - RETURN_SAID_MS).toISOString()) : [],
   };
+}
+/** Ordinateurs que des feuilles de secours ont fait entrer depuis cette date, et qui y sont encore. */
+function returnsIn(membership: Membership, state: TeamState, since: string): TeamActiveView['returns'] {
+  const present = new Map(state.listComputers().filter((d) => !d.removed).map(({ device }) => [device.id, device]));
+  const names = new Map(state.listMembers().map((m) => [m.id, m.name]));
+  return membership
+    .ops()
+    .filter((op) => state.isSheet(op.deviceId) && instantOf(op.stamp) >= since)
+    .flatMap((op) => op.acts.flatMap((act) => {
+      const device = act.kind === 'device-add' ? present.get(act.device.id) : undefined;
+      return device ? [{ memberName: names.get(device.memberId) ?? '', deviceLabel: device.label, at: instantOf(op.stamp) }] : [];
+    }))
+    .sort((a, b) => (a.at < b.at ? 1 : -1));
 }

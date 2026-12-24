@@ -55,7 +55,7 @@ describe('état des échanges : une seule réponse', () => {
 });
 
 describe('personnes et ordinateurs', () => {
-  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, cutDevices: [], devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
+  const member = (name: string, me = false, seen: (string | null)[] = []): TeamMemberView => ({ id: name, name, personId: null, admin: false, me, projectCount: 0, cutDevices: [], sheet: null, devices: seen.map((lastSeenAt, i) => ({ id: String(i), label: 'Poste', here: false, addedAt: ago(0), lastSeenAt })) });
 
   it('ordinateur à relier : le travail continue, et la page dit qui peut donner un code', () => {
     const moi = { ...member('Ana', true, [null]), admin: true };

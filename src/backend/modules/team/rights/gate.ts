@@ -60,7 +60,7 @@ export function placesOf(session: WorkspaceSession, projectId: string, heardAt: 
     const cells = access.kind === 'profile' ? profiles.get(access.profileId) : undefined;
     return access.kind === 'owner' ? shown(projectRight('owner')) : cells ? shown(projectRight(cells)) : null;
   };
-  const open = here.state.listDevices().flatMap(({ device, removed }) => {
+  const open = here.state.listComputers().flatMap(({ device, removed }) => {
     const rights = removed ? null : rightsOf(device.memberId);
     return rights ? [{ deviceId: device.id, owner: members.get(device.memberId) ?? '', label: device.label, rights }] : [];
   });

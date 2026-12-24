@@ -106,6 +106,9 @@ class TestLog implements TeamLog {
     const wall = Math.max(Date.now(), latest ? parseHlc(latest).wall + 1 : 0);
     return { seq: this.lastSeq(deviceId) + 1, stamp: formatHlc({ wall, counter: 0, node: deviceId }), seen };
   }
+  takeBack(at: { teamId: string; deviceId: string }): void {
+    this.begin(at);
+  }
   write({ method, acts, memberId, identity, key }: Parameters<TeamLog['write']>[0]) {
     const { seq, stamp, seen } = this.draft();
     const previous = seq === 1 ? null : this.row(identity.deviceId, seq - 1)!;

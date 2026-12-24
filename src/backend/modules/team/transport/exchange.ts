@@ -50,6 +50,8 @@ export const EXCHANGE_TIMES = {
 export interface ExchangeIdentity {
   teamId: string;
   deviceId: string;
+  /** Feuille de secours au nom de laquelle cet ordinateur lit, tant qu'il n'est pas de l'équipe (D-547) : la place ne connaît qu'elle. */
+  as?: string | null;
   ledger: TeamLedger;
   /** De quoi se présenter à un petit serveur ; mis par `startTeamExchange`. */
   door?: TeamDoor;
@@ -167,7 +169,7 @@ export class TeamExchange {
       this.fail(NO_PLACE);
       return;
     }
-    this.transport = this.make(this.s, this.place, who);
+    this.transport = this.make(this.s, this.place, { ...who, deviceId: who.as ?? who.deviceId });
     this.unwatch = this.transport.watch(() => this.wake('any', 0));
     this.wake('any', EXCHANGE_TIMES.openMs);
   }
@@ -234,6 +236,7 @@ export class TeamExchange {
   async move(chosen: string): Promise<TeamMoveView> {
     const { who, held, s, place: old } = this;
     if (who === null) throw new PosError('CONFLICT', 'Cet Espace de travail n’a pas d’équipe.');
+    if (who.as != null) throw new PosError('CONFLICT', 'Cet ordinateur n’est pas encore dans l’équipe. Terminez d’abord son retour, ou renoncez-y.', { reason: 'teamSheet' });
     const { signal } = this.stopped;
     // Un serveur ne parle qu'à qui signe : sans les clés, rien ne serait porté.
     if (held !== null && (isServerPlace(chosen) || (old !== null && 'server' in old))) throw new PosError('CONFLICT', held, { reason: 'teamHeld' });
@@ -297,7 +300,7 @@ export class TeamExchange {
    */
   async beside<T>(work: (transport: TeamTransport, signal: AbortSignal, who: Pick<ExchangeIdentity, 'teamId' | 'deviceId'>) => Promise<T>): Promise<T | null> {
     const { transport, who, failures } = this;
-    if (transport === null || who === null || failures > 0) return null;
+    if (transport === null || who === null || who.as != null || failures > 0) return null;
     try {
       return await inBackground(() => work(transport, this.stopped.signal, who));
     } catch {
@@ -632,7 +635,7 @@ export function teamExchangeOf(session: WorkspaceSession, settings: AppSettingsS
 export const lastExchangeAt = (session: WorkspaceSession): string | null => live.get(session)?.heardAt() ?? null;
 
 /** À appeler quand l'Espace de travail a une équipe active : à l'ouverture, après une création et après une entrée. */
-export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity, held: string | null = null): void => teamExchangeOf(session, ctx.app.settings).start({ ...who, door: who.door ?? teamDoor(session, ctx, who) }, held);
+export const startTeamExchange = (ctx: ModuleContext, session: WorkspaceSession, who: ExchangeIdentity, held: string | null = null): void => teamExchangeOf(session, ctx.app.settings).start({ ...who, door: who.door ?? teamDoor(session, ctx, { teamId: who.teamId, deviceId: who.as ?? who.deviceId }) }, held);
 /** Équipe quittée : plus rien ne s'échange, et le poste oublie la place. */
 export function stopTeamExchange(ctx: ModuleContext, session: WorkspaceSession): void {
   teamExchangeOf(session, ctx.app.settings).stop();

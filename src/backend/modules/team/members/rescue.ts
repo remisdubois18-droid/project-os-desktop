@@ -93,7 +93,7 @@ export class Rescue {
     teamPort(this.s, 'places').soon();
   }
   private isCovered(mark: RescueMark): boolean {
-    return mark.gaps.every((id) => mark.accepted.includes(id));
+    return mark.gaps.every((id) => mark.accepted.includes(id) || mark.lost?.includes(id));
   }
   private write(mark: RescueMark): void {
     this.s.db.run('UPDATE team_self SET rescue = ? WHERE id = 1', JSON.stringify(mark));
@@ -178,7 +178,7 @@ export class Rescue {
   view(): TeamRescueView | null {
     const mark = this.team.rescueMark();
     const self = this.team.self();
-    if (!mark || !self || this.team.standing() !== 'waiting' && mark.done) return null;
+    if (!mark || !self || (mark.done && this.team.standing() !== 'waiting')) return null;
     const sheet = this.team.sheetState(mark.deviceId);
     const at = { kind: 'rescue' as const, teamName: this.team.state()?.name ?? self.name, memberName: mark.memberName, deviceLabel: self.device_label, printedAt: mark.printedAt };
     if (this.team.standing() !== 'waiting') return { ...at, step: 'finishing' };
@@ -191,7 +191,7 @@ export class Rescue {
       ...at,
       step: 'choose',
       devices: this.computers().map((d) => ({ ...d, lastSeenAt: lastSeenAt(this.s, d.id) })),
-      gaps: mark.gaps.map((id) => ({ memberName: members.get(devices.get(id)?.memberId ?? '') ?? '', deviceLabel: devices.get(id)?.label ?? '' })),
+      gaps: mark.gaps.map((id) => ({ id, memberName: members.get(devices.get(id)?.memberId ?? '') ?? '', deviceLabel: devices.get(id)?.label ?? '' })),
     };
   }
   private whySpent(mark: RescueMark, sheet: 'unknown' | 'used' | 'out'): Extract<TeamRescueView, { step: 'spent' }>['why'] {
@@ -204,9 +204,14 @@ export class Rescue {
     return this.team.ops().some((op) => op.deviceId === mark.deviceId && op.seq === 1 && op.sha256 === mine) ? 'crossed' : 'used';
   }
 
-  /** Y renoncer, sauf une fois le lot de la feuille signé : il est peut-être déjà parti. */
-  mayGiveUp(): boolean {
+  /** Y renonce : la place d'avant revient. Pas une fois le lot de la feuille signé : il est peut-être déjà parti. */
+  giveUp(): void {
     const mark = this.team.rescueMark();
-    return mark === null || mark.done || mark.lot === null || this.team.sheetState(mark.deviceId) !== 'ready' || this.team.relink() !== null;
+    if (!mark) return;
+    if (!mark.done && mark.lot !== null && this.team.sheetState(mark.deviceId) === 'ready' && this.team.relink() === null) {
+      throw new PosError('CONFLICT', 'Votre feuille de secours est en train de servir : ce retour ne s’annule plus. Laissez un échange se faire.', { reason: 'teamSheet' });
+    }
+    this.entrance.cancelJoin();
+    forgetOnceKept(this.s, this.secrets, mark.deviceId);
   }
 }

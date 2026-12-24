@@ -23,6 +23,8 @@ export interface TeamLog {
    * même après une demande d'entrée abandonnée, ou sous une identité neuve : il garde tout, et redonne sous elle les saisies mises de côté par `recover`. Dans la transaction de l'appelant.
    */
   begin(at: { teamId: string; deviceId: string }): void;
+  /** L'ordinateur d'avant reprend la main dans la même équipe, sans rien avoir à renvoyer de ce que le registre a de lui. Dans la transaction de l'appelant. */
+  takeBack(at: { teamId: string; deviceId: string }): void;
   /** Plus d'équipe ici : le registre est vidé, les données restent telles que l'écran les montre. Dans la transaction de l'appelant. */
   end(): void;
   /** Numéro, date et lots reçus du prochain lot de la portée « équipe » ; ne réserve rien. `seen` : liste entière, hors ses propres lots. */

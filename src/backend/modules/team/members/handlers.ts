@@ -6,13 +6,14 @@ import { changeMember, createTeam, overviewOf, teamMembersOf } from './service';
 
 type MembersMethod =
   | 'team.overview' | 'team.create' | 'team.invite' | 'team.cancelInvitation' | 'team.join' | 'team.cancelJoin' | 'team.close'
-  | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice';
+  | 'team.sheetPrepare' | 'team.sheetConfirm' | 'team.sheetCancel' | 'team.sheetUse' | 'team.sheetFinish' | 'team.answerRequest' | 'team.setAdmin' | 'team.removeMember' | 'team.removeDevice';
 
 /** Une demande d'entrée lit le dossier de l'équipe : au-delà, il ne répond pas. */
 const JOIN_MS = 60_000;
 
 export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<MembersMethod & keyof TeamApi>> {
-  const entrance = () => teamMembersOf(ctx.requireSession(), ctx).entrance;
+  const members = () => teamMembersOf(ctx.requireSession(), ctx);
+  const entrance = () => members().entrance;
   const after = (_done: void): TeamOverview => overviewOf(ctx.requireSession(), ctx);
   return {
     'team.overview': () => overviewOf(ctx.requireSession(), ctx),
@@ -20,8 +21,13 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     'team.invite': (p) => entrance().invite(p.who),
     'team.cancelInvitation': (p) => after(entrance().cancel(p.invitationId)),
     'team.join': async (p) => after(await readable(() => entrance().join({ ...p, folderPath: placeText(p) }, AbortSignal.timeout(JOIN_MS)))),
-    'team.cancelJoin': () => after(entrance().cancelJoin()),
+    'team.cancelJoin': () => after(members().rescue.view() ? members().rescue.giveUp() : entrance().cancelJoin()),
     'team.close': () => after(entrance().close()),
+    'team.sheetPrepare': (p) => members().sheets.prepare(p.password),
+    'team.sheetConfirm': (p) => after(members().sheets.confirm(p.mark)),
+    'team.sheetCancel': (p) => after(members().sheets.cancel(p.sheetId, p.password)),
+    'team.sheetUse': async (p) => after(await readable(() => members().rescue.begin({ words: p.passphrase, deviceLabel: p.deviceLabel, folderPath: placeText(p) }, AbortSignal.timeout(JOIN_MS)))),
+    'team.sheetFinish': (p) => after(members().rescue.choose(p)),
     'team.answerRequest': (p) => after(entrance().answer(p.requestId, p.accept)),
     'team.setAdmin': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'admin', ...p })),
     'team.removeMember': (p) => after(changeMember(ctx.requireSession(), ctx, { kind: 'remove', ...p })),
