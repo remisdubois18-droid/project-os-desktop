@@ -140,11 +140,6 @@ export interface TeamMemberView {
   me: boolean;
   /** Vide : la personne a quitté l'équipe ; elle reste ici jusqu'à son retrait ou un nouveau code. */
   devices: TeamDeviceView[];
-  /**
-   * Ordinateurs sortis par un autre ordinateur de la même personne, qui seul a dit jusqu'où leur travail compte. Un administrateur les retire pour de bon
-   * (`team.removeDevice`), d'après ce qu'il a reçu. Vide pour les autres, et pour soi ; ceux à départager sont dans `conflicts`.
-   */
-  cutDevices: { id: string; label: string }[];
   /** Projets partagés ouverts à cette personne et connus de cet ordinateur. */
   projectCount: number;
   /** Feuille de secours encore bonne de cette personne ; `null` : aucune, ou pas à montrer ici (seulement la sienne, ou à un administrateur). */
