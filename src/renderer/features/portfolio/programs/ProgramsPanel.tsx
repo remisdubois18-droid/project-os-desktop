@@ -16,6 +16,7 @@ import { OtherActions } from '../../../components/OtherActions';
 import { ProgressBar } from '../../../components/progress-bar';
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
+import { UncountedNotice } from '../../../components/UncountedNotice';
 import { useRunner } from '../../../components/use-runner';
 import { useOpenProject } from '../shared';
 import { GoalDialog, GoalFormDialog } from './GoalDialogs';
@@ -236,6 +237,7 @@ export function ProgramsPanel({ today }: { today: string }) {
     return (
       <>
         <ErrorBanner error={failed} />
+        <UncountedNotice counts={overview.data.unreadable?.filter((u) => rows.some((r) => r.projectId === u.projectId && r.program?.id === current.id))} />
         <ProgramSheet key={current.id} program={current} rows={rows} goals={goals.data} today={today} onBack={() => setOpenId(null)} onGoal={(g) => setGoalId(g.id)} onNewGoal={() => setForm({ programId: current.id })} />
         {dialogs}
       </>
@@ -243,6 +245,7 @@ export function ProgramsPanel({ today }: { today: string }) {
   return (
     <div className="portfolio-panel demand-programs">
       <ErrorBanner error={failed ?? error ?? unclassified} />
+      <UncountedNotice counts={overview.data.unreadable} />
       <section aria-label="Programmes">
         {active.length === 0 ? (
           <EmptyState title={aside.length ? 'Aucun programme en cours' : 'Aucun programme'} action={<Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>Nouveau programme</Button>}>

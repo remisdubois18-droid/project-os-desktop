@@ -13,9 +13,10 @@
  */
 import type { Indicator, PortfolioOverview, PortfolioProjectRow } from '../contracts/api/portfolio';
 import type { WeatherLevel } from '../contracts/api/reports';
-import type { ProjectStatus } from '../contracts/entities';
+import type { ProjectStatus, UnreadableCount } from '../contracts/entities';
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
+import { uncountedSentence } from '../domain/unreadable-items';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { formatMoney } from '../finance/format';
 import { weatherText } from '../reports/weather';
@@ -67,6 +68,10 @@ function detailRow(r: PortfolioProjectRow, weather: ReadonlyMap<string, WeatherL
   ];
 }
 
+/** Le document, précédé de ce que ses nombres ne comptent pas (D-532) ; rendu tel quel s'il n'y a rien à dire. */
+export const withUncounted = (doc: PrintDocument, unreadable: readonly UnreadableCount[] | undefined): PrintDocument =>
+  unreadable?.length ? { ...doc, tables: [{ heading: 'À savoir', columns: ['Fiches non comptées'], rows: unreadable.map((u) => [uncountedSentence(u)]) }, ...doc.tables] } : doc;
+
 export interface PortfolioPrintInput {
   overview: PortfolioOverview;
   /** Projets affichés, déjà croisés avec `overview.rows` par l'appelant (ordre du portefeuille). */
@@ -101,5 +106,5 @@ export function portfolioPrintDocument({ overview, rows, footer, weather }: Port
   ];
   const shown = rows.length === overview.rows.length ? plural(rows.length, 'projet', 'projets') : `${plural(rows.length, 'projet affiché', 'projets affichés')} sur ${overview.rows.length}`;
   const excluded = overview.excluded.count > 0 ? ` ; ${plural(overview.excluded.count, 'projet clôturé ou archivé exclu', 'projets clôturés ou archivés exclus')} par le filtre` : '';
-  return { title: 'Indicateurs du portefeuille', subtitle: `Situation au ${formatDateFr(overview.today)} — ${shown} (${scope})${excluded}`, tables, footer, orientation: 'landscape' };
+  return withUncounted({ title: 'Indicateurs du portefeuille', subtitle: `Situation au ${formatDateFr(overview.today)} — ${shown} (${scope})${excluded}`, tables, footer, orientation: 'landscape' }, overview.unreadable);
 }

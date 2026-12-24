@@ -562,7 +562,7 @@ export async function exportData(
   let anonymizer: ExportAnonymizer | null = null;
   let sections: ExportSections;
   if (anonymize) {
-    const items = projects.flatMap((p) => s.items.list({ projectId: p.id, includeDeleted: true }));
+    const items = projects.flatMap((p) => s.items.whole({ projectId: p.id, includeDeleted: true }));
     const links = projects.flatMap((p) => s.links.list({ projectId: p.id }));
     const proposals = projects.flatMap((p) => s.proposals.list({ projectId: p.id }));
     const events: HistoryEvent[] = [];
@@ -584,7 +584,7 @@ export async function exportData(
       methods,
       projects,
       items: (function* () {
-        for (const p of projects) yield* s.items.list({ projectId: p.id, includeDeleted: true });
+        for (const p of projects) yield* s.items.whole({ projectId: p.id, includeDeleted: true });
       })(),
       links: (function* () {
         for (const p of projects) yield* s.links.list({ projectId: p.id });
