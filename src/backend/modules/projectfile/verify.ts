@@ -353,6 +353,9 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
       const ownItem = (id: string) => purged.has(id) && session.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ?', id, P) !== undefined;
       if (existingIn(session, 'items', 'id', foreign).some((id) => !ownItem(id)) || existingIn(session, 'projects', 'id', foreign).length > 0) throw hostile();
     }
+  } else if (session.db.get('SELECT 1 AS x FROM events WHERE project_id = ? LIMIT 1', P)) {
+    // Supprimé pour de bon ici : son Journal effacé garde les identifiants du fichier, qui n'est pas en faute.
+    blockers.push({ reason: 'erased_here', message: PROJECT_FILE_PHRASES.erased_here });
   } else {
     // Collisions : une clé du fichier déjà prise chez le receveur autrement que par ce projet (jamais l'écraser ni le toucher).
     for (const table of body.tables) {

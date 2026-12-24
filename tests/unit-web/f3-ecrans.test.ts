@@ -171,7 +171,7 @@ describe('F3 — donner : ce qui voyage', () => {
     expect(v.notes.join(' ')).toContain('vous ne le tenez plus');
   });
   it('chaque nouvelle raison de refus est dite par la table du noyau, jamais le message brut', () => {
-    for (const reason of ['motive_required', 'changed_here', 'relay_busy', 'holding', 'not_lent', 'date_invalid', 'in_trash', 'already_taken', 'offer_changed'])
+    for (const reason of ['motive_required', 'changed_here', 'relay_busy', 'holding', 'not_lent', 'date_invalid', 'in_trash', 'erased_here', 'already_taken', 'offer_changed'])
       expect(refusalMessage({ message: 'MESSAGE-BRUT', details: { reason } }), reason).not.toContain('MESSAGE-BRUT');
   });
 });

@@ -87,6 +87,7 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   handed_back_give: { finding: 'Ce projet a été rendu depuis ce poste.', advice: `Le donner ou le prêter revient à la personne qui le tient maintenant. ${NOTHING_WRITTEN}` },
   handed_back_redo: { finding: 'Ce projet a changé depuis son rendu.', advice: `Le fichier de retour n’est pas refait. ${NOTHING_WRITTEN}` },
   in_trash: { finding: 'Ce projet est dans la corbeille de ce poste.', advice: `Restaurez-le d’abord, puis recommencez. ${NOTHING_WRITTEN}` },
+  erased_here: { finding: 'Ce projet a été supprimé pour de bon de cet Espace de travail : il ne peut pas y revenir.', advice: `Ouvrez-le depuis un autre Espace de travail. ${NOTHING_CHANGED}` },
   // Signature des fichiers (F1B). Aucune phrase ne reprend un nom ni un repère du fichier.
   unsigned: {
     finding: 'Ce fichier a été fait avant l’arrivée de la signature : Project OS ne peut pas vérifier qui l’a fait.',

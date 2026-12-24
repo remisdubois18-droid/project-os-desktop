@@ -708,6 +708,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   couverture retirée ou d’une étiquette supprimée. Les fichiers déjà faits se reprennent aussi.
 - Projet prêté : le retour n’est plus refusé quand l’autre personne a supprimé quelque chose pour de bon. L’écran nomme ce qui disparaîtra aussi
   chez vous.
+- Un projet supprimé pour de bon ici ne fait plus passer son fichier pour dangereux : l’écran dit de l’ouvrir depuis un autre Espace de travail.
 - Gros projets : le Kanban et la Liste s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez, ou avec « Afficher plus ».
 - Un chargement qui tarde le dit au bout de dix secondes et propose « Réessayer ». Un enregistrement ou une sauvegarde n’est jamais interrompu.
 - Jours de travail et choix d’une personne : « moi » est aussi votre fiche de la liste des personnes, et non le nom de votre profil.
