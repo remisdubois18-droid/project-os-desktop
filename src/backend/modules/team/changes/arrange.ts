@@ -204,6 +204,8 @@ class Pass {
   run(places: Iterable<Place>): Place[] {
     const first = !this.started;
     for (const d of this.deferred) this.foreign.delete(`${d.scope} ${d.table} ${d.key}`);
+    // Une ligne de temps dit elle-même son projet : la vraie, écrite au passage d'avant, change la réponse pour qui tenait la case à tort.
+    for (const id of [...this.foreign.keys()]) if (id.startsWith('time.')) this.foreign.delete(id);
     this.deferred = [];
     this.readers.clear();
     this.todo.clear();
