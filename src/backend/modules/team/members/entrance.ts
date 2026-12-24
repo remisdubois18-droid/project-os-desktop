@@ -288,9 +288,11 @@ export class Entrance {
     const self = this.team.self();
     const standing = this.team.standing();
     if (!self || (standing !== 'joining' && standing !== 'waiting')) return;
-    const before = this.readEntry()?.before;
+    const before = this.readEntry()?.before ?? this.team.rescueMark()?.before;
+    // Retour avec une feuille de secours, dans l'équipe de la base remise ici : le registre n'a rien à oublier, il reprend au nom de l'ordinateur d'avant.
+    const isBack = this.team.rescueMark() !== null && before?.team_id === self.team_id;
     this.s.tx(() => {
-      if (standing === 'waiting') teamPort(this.s, 'log').end();
+      if (standing === 'waiting' && !isBack) teamPort(this.s, 'log').end();
       this.leaveBehind();
       if (before) {
         const { team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome } = before;
@@ -298,6 +300,7 @@ export class Entrance {
           `INSERT INTO team_self (id, status, team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome) VALUES (1, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           team_id, name, root, member_id, device_id, next_device_id, device_label, since, welcome,
         );
+        if (isBack) teamPort(this.s, 'log').takeBack({ teamId: team_id, deviceId: device_id });
       }
       teamPort(this.s, 'places').forget();
       this.tell('join_cancel', { name: self.name });

@@ -65,7 +65,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   /** Portées où le dossier a, sous l'identité d'ici, des lots que cet ordinateur n'a pas faits : rien n'y part, le reste continue. */
   private readonly foreign = new Set<string>();
   /** Portées et leurs lecteurs, d'après le dernier état vu. */
-  private scopesNow: { state: TeamState; mine: ReadonlySet<string>; checks: boolean; all: ReadonlyMap<string, TeamScope> } | null = null;
+  private scopesNow: { state: TeamState; deviceId: string; mine: ReadonlySet<string>; checks: boolean; all: ReadonlyMap<string, TeamScope> } | null = null;
   /** Le transport a, d'un autre ordinateur, autre chose que ce qui a été reçu ici. */
   private readonly suspects = new Map<string, { scope: string; deviceId: string }>();
   /** Portées dont la lecture est incomplète, et depuis quand, quels que soient les ordinateurs en cause : ils pourraient sinon se relayer. */
@@ -130,10 +130,10 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (scope === TEAM) return 'read';
     const self = this.membership.self();
     if (!self || !state) return null;
-    if (this.scopesNow?.state !== state) {
+    if (this.scopesNow?.state !== state || this.scopesNow.deviceId !== self.device_id) {
       const all = scopesOf(state);
       const checks = this.isIn() && state.listMembers().some((m) => m.id === self.member_id && m.admin && !m.removed);
-      this.scopesNow = { state, checks, all: new Map(all.map((x) => [teamScopeKey(x), x])), mine: new Set(all.filter((x) => state.readersOf(x).some((d) => d.id === self.device_id)).map(teamScopeKey)) };
+      this.scopesNow = { state, deviceId: self.device_id, checks, all: new Map(all.map((x) => [teamScopeKey(x), x])), mine: new Set(all.filter((x) => state.readersOf(x).some((d) => d.id === self.device_id)).map(teamScopeKey)) };
     }
     const { all, mine, checks } = this.scopesNow;
     if (!all.has(scope)) return null;
@@ -168,6 +168,12 @@ export class TeamBook implements TeamLedger, TeamLog {
     this.ready.clear();
     this.halted = true;
     if (this.isIn()) this.giveAgain();
+  }
+
+  takeBack(at: { teamId: string; deviceId: string }): void {
+    this.begin(at);
+    // Ce qui n'était pas parti de lui a été mis de côté, puis redonné par `begin` avec d'autres numéros.
+    this.s.db.run("INSERT INTO team_sent (scope, seq) SELECT scope, max(seq) FROM team_ops WHERE device_id = ? AND sha256 IS NOT NULL GROUP BY scope", at.deviceId);
   }
 
   end(): void {
@@ -262,7 +268,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
   private receipt(): Record<string, TeamSeen> | null {
     const state = this.membership.state();
-    if (!state || this.halted || this.membership.self()?.status !== 'active') return null;
+    // Au nom d'une feuille de secours, rien ne se dit reçu : l'ordinateur neuf n'est pas encore de l'équipe.
+    if (!state || this.halted || this.membership.self()?.status !== 'active' || this.membership.sheetInUse() !== null) return null;
     // Un lot dont la clé manque est gardé fermé : il compte comme reçu, et s'ouvrira quand elle viendra.
     const followed = [...new Set([...this.changes.register.scopes().map((x) => x.key), ...scopesOf(state).map(teamScopeKey).filter((scope) => this.roleIn(state, scope) === 'check')])];
     const seen = followed.map((scope): [string, TeamSeen] => [scope, Object.fromEntries(Object.entries(this.chain.heads(scope)).map(([id, h]) => [id, h.seq]))]);
@@ -347,7 +354,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   outgoing(): OutgoingLots[] {
-    if (this.halted || this.isRenewing() || !this.identity()) return [];
+    if (this.halted || this.isRenewing() || !this.identity() || this.membership.sheetInUse() !== null) return [];
     // Partir se dit aux autres : le poste est déjà sorti quand son dernier lot s'envoie.
     if (!this.isIn()) return this.isLeaving() ? this.lotsToSend([TEAM]) : [];
     return this.lotsToSend([...this.ready.keys()].sort((a, b) => Number(b === TEAM) - Number(a === TEAM)));
@@ -571,7 +578,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   private followProjects(): boolean {
     const state = this.membership.state();
     const self = this.membership.self();
-    if (!state || !self || !this.isIn()) return false;
+    if (!state || !self || !this.isIn() || this.membership.sheetInUse() !== null) return false;
     const { register } = this.changes;
     const shared = state.listProjects();
     const keys = new Set(shared.map(teamScopeKey));
@@ -613,11 +620,15 @@ export class TeamBook implements TeamLedger, TeamLog {
     }));
   }
 
-  /** Lit ce qu'une inscription, un partage ou une clé vient de rendre lisible, jusqu'à ce que plus rien n'avance. */
-  private async pull(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
+  /**
+   * Lit ce qu'une inscription, un partage ou une clé vient de rendre lisible, jusqu'à ce que plus rien n'avance. Rend les ordinateurs dont un envoi à l'équipe
+   * n'a pas pu être lu.
+   */
+  private async pull(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<string[]> {
     await this.judge(local);
     await local(() => this.followProjects());
     const troubled = new Set<string>();
+    const unread = new Set<string>();
     for (let moved = true; moved; ) {
       moved = false;
       const heads = (await transport.heads(signal)).sort((a, b) => Number(b.scope === TEAM) - Number(a.scope === TEAM));
@@ -642,6 +653,7 @@ export class TeamBook implements TeamLedger, TeamLog {
           }
         } catch (e) {
           if (!isLocal(e)) throw e;
+          if (scope === TEAM) unread.add(deviceId);
           // Un lot faux l'est pour tous : ce qui le précède est lu, et rien de plus ne le sera.
           if (!(e instanceof TeamTransportError && e.reason === 'damaged')) troubled.add(`${scope} ${deviceId}`);
         }
@@ -649,10 +661,13 @@ export class TeamBook implements TeamLedger, TeamLog {
       await this.judge(local);
       if (await local(() => this.followProjects())) moved = true;
     }
-    await local(() => {
-      const state = this.membership.state();
+    return local(() => {
       const held = this.stillHeld(troubled);
+      // Pas encore de l'équipe, ou au nom d'une feuille de secours : les projets n'ont pas été lus, et un retrait les citerait comme vides.
+      const state = this.isIn() && this.membership.sheetInUse() === null ? this.membership.state() : null;
       for (const scope of state ? scopesOf(state).map(teamScopeKey) : []) if (!held.has(scope)) this.chain.look(scope);
+      const waiting = this.s.db.all<{ id: string }>("SELECT DISTINCT device_id AS id FROM team_ops WHERE scope = 'team' AND state = 'waiting'").map((r) => r.id);
+      return [...unread, ...[...troubled].flatMap((at) => (at.startsWith(`${TEAM} `) ? [at.slice(TEAM.length + 1)] : [])), ...this.chain.closedDevices(TEAM), ...waiting];
     });
   }
 
@@ -695,16 +710,21 @@ export class TeamBook implements TeamLedger, TeamLog {
   /* ---------------------------------------------------------------- Un passage */
 
   async prepare(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
-    const { membership, entrance, renewal } = this.members;
+    const { membership, entrance, renewal, rescue } = this.members;
     const status = await local(() => membership.self()?.status);
     if (status !== 'active') {
       if (status === 'joining') await entrance.pass(transport, signal);
       if ((await local(() => membership.self()?.status)) === 'active') this.hooks.restart();
       return;
     }
-    await this.pull(transport, signal, local);
+    const unread = await this.pull(transport, signal, local);
     await this.fetchContents(transport, signal, local);
     await this.judge(local);
+    if (await local(() => membership.sheetInUse() !== null)) {
+      const take = (deviceId: string, bytes: Uint8Array): Promise<void> => local(() => this.receive(TEAM, deviceId, 1, [bytes])).then(() => this.judge(local));
+      if (await rescue.pass(transport, signal, { unread, take })) this.hooks.restart();
+      return;
+    }
     if (await renewal.pass(transport, signal)) return this.hooks.restart();
     await local(() => {
       if (this.halted || !this.isIn()) return;
@@ -717,14 +737,15 @@ export class TeamBook implements TeamLedger, TeamLog {
   }
 
   async tend(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
-    const { membership, entrance } = this.members;
-    if (this.halted || (await local(() => membership.self()?.status)) !== 'active') return;
+    const { membership, entrance, sheets } = this.members;
+    if (this.halted || (await local(() => membership.sheetInUse() ?? membership.self()?.status)) !== 'active') return;
     await this.settleForks(transport, signal, local);
     const found = await this.shareVersions(transport, signal, local);
     if (await local(() => membership.adoptProofs(found))) await this.judge(local);
     await local(() => membership.settle());
     await entrance.pass(transport, signal);
     if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
+    await sheets.keep(transport, signal, await local(() => this.sent(TEAM)));
     await this.keepTexts(transport, signal, local);
   }
 

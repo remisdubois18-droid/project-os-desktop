@@ -111,17 +111,19 @@ export class Sheets {
   /* ---------------------------------------------------------------- Copies du contenu */
 
   /**
-   * Garde une copie du contenu de chaque feuille encore bonne, et la remet en place si elle n'y est plus ; retire d'ici celles qui ne valent plus. À mener une
-   * fois l'inscription de la feuille partie : un contenu qu'aucun lot n'annonce ne servirait à personne.
+   * Garde une copie du contenu de chaque feuille encore bonne, et la remet en place si elle n'y est plus ; retire d'ici celles qui ne valent plus. `sent` :
+   * dernier lot d'équipe parti d'ici. Une feuille dont l'inscription n'est pas partie attend : elle ne servirait pas, et l'écran la dirait prête.
    */
-  async keep(transport: TeamTransport, signal: AbortSignal): Promise<void> {
+  async keep(transport: TeamTransport, signal: AbortSignal, sent: number): Promise<void> {
     if (performance.now() - this.keptAt < SHEET_TIMES.everyMs) return;
     const self = this.team.self();
     if (!self || this.team.standing() !== 'in') return;
-    const live = this.team.sheets();
+    const unsent = new Set(this.team.ops().flatMap((op) => (op.deviceId === self.device_id && op.seq > sent ? op.acts : [])).flatMap((act) => (act.kind === 'device-add' ? [act.device.id] : [])));
+    const live = this.team.sheets().filter((d) => !unsent.has(d.id));
+    const known = new Set([...live.map((d) => d.id), ...unsent]);
     const kept = new Map(this.s.db.all<{ id: string; placed: string | null }>('SELECT device_id AS id, placed_at AS placed FROM team_sheets').map((r) => [r.id, r.placed]));
     for (const id of kept.keys()) {
-      if (live.some((d) => d.id === id)) continue;
+      if (known.has(id)) continue;
       await perSheet(() => transport.removeBlob(sheetRef(id), signal));
       await quietTx(this.s, () => this.s.db.run('DELETE FROM team_sheets WHERE device_id = ?', id));
     }
@@ -140,7 +142,7 @@ export class Sheets {
           this.s.db.run('INSERT INTO team_sheets (device_id, content, placed_at) VALUES (?, ?, ?) ON CONFLICT (device_id) DO UPDATE SET placed_at = excluded.placed_at', id, there ?? mine!, this.s.clockNow()));
       });
     }
-    this.keptAt = performance.now();
+    this.keptAt = unsent.size > 0 ? -Infinity : performance.now();
   }
 }
 

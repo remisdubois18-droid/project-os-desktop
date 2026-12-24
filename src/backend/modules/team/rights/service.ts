@@ -114,7 +114,7 @@ export class TeamRightsService {
     if (!sameAccess(after.accessOf(scope, p.memberId), p.access)) {
       throw new PosError('FORBIDDEN', 'Seuls les administrateurs et la personne qui a partagé ce projet nomment ou retirent un responsable.');
     }
-    const active = new Set(after.listDevices().filter((d) => !d.removed).map((d) => d.device.memberId));
+    const active = new Set(after.listComputers().filter((d) => !d.removed).map((d) => d.device.memberId));
     if (!after.listMembers().some((m) => active.has(m.id) && after.accessOf(scope, m.id).kind === 'owner')) {
       throw new PosError('CONFLICT', 'Il ne resterait aucun responsable pour ce projet. Nommez d’abord une autre personne.');
     }

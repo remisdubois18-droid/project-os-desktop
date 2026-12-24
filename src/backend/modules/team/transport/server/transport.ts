@@ -137,6 +137,16 @@ export class ServerTransport implements TeamTransport {
     });
   }
 
+  /** Une feuille de secours vient de servir : le serveur connaît-il l'ordinateur qui la remplace, ou l'a-t-il elle-même écartée ? */
+  relays(deviceId: string, signal: AbortSignal): Promise<boolean> {
+    return this.write(signal, async () => {
+      await this.look(signal);
+      await this.publish(signal);
+      await this.look(signal);
+      return this.role === 'gone' || (this.admitted?.mine.includes(deviceId) ?? false);
+    });
+  }
+
   append(scope: string, from: number, envelopes: readonly Uint8Array[], signal: AbortSignal): Promise<void> {
     return this.write(signal, async () => {
       requireNames(scope);

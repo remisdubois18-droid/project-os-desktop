@@ -138,12 +138,13 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     if (!self) return void (exchange().deviceId !== null && exchange().stop());
     // Verrouillé ou hors service, le coffre peut revenir sans prévenir.
     if (state === 'locked' || state === 'unavailable') (timer = setTimeout(() => align(), VAULT_LOOK.everyMs)).unref();
-    const key = `${self.device_id} ${self.status} ${state}`;
+    const as = membership.sheetInUse();
+    const key = `${self.device_id} ${self.status} ${state} ${as ?? ''}`;
     if (!again && running === key && exchange().deviceId === self.device_id) return;
     running = key;
     book.resume();
     // Sans ses clés, rien ne part ni n'arrive : une base venue d'un autre ordinateur n'écrit jamais dans le sous-dossier du premier.
-    startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, ledger: book }, state === 'locked' ? LOCKED : state === 'unavailable' ? OUT_OF_SERVICE : reasonOf(() => membership.identity()));
+    startTeamExchange(ctx, session, { teamId: self.team_id, deviceId: self.device_id, as, ledger: book }, state === 'locked' ? LOCKED : state === 'unavailable' ? OUT_OF_SERVICE : reasonOf(() => membership.identity()));
   };
   let running = '';
   let forgetting = false;
