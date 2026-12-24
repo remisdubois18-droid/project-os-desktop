@@ -466,6 +466,7 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
   // Équipe : registre des changements échangés (D-532).
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
+  'team.0202_exchange': '4f928d099978eb5f14109e5e7516756b05b8e8d2767135b4b2b54d087f2d2639',
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
 };

@@ -34,6 +34,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   team_texts: ['elements', 'Texte long échangé avec l’équipe'],
   team_aside: ['elements', 'Ligne mise de côté en réunissant les changements de l’équipe'],
   team_conflicts: ['elements', 'Saisies faites en même temps dans l’équipe'],
+  team_unsent: ['elements', 'Saisie pas encore envoyée à l’équipe'],
   items: ['elements', 'Élément'],
   link_ends: ['elements', 'Élément d’un autre projet'],
   project_phases: ['elements', 'Étape'],
@@ -170,6 +171,9 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_aside',
   'team_conflicts',
   'team_purged',
+  'team_book',
+  'team_sent',
+  'team_links',
 ]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {

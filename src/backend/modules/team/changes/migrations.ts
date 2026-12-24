@@ -130,5 +130,42 @@ export const changesMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'team.0202_exchange',
+    description: 'Mode équipe : suite des lots reçus de chaque ordinateur, dépôts faits, et saisies à redonner sous une identité neuve',
+    up(db) {
+      db.exec(`
+        -- Équipe à qui sont les lots du registre. shared : le créateur a donné ce que l'équipe a en commun.
+        CREATE TABLE team_book (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          team_id TEXT NOT NULL,
+          shared INTEGER NOT NULL DEFAULT 0 CHECK (shared IN (0, 1))
+        );
+        -- Dernier lot d'ici déposé, par portée.
+        CREATE TABLE team_sent (
+          scope TEXT PRIMARY KEY,
+          seq INTEGER NOT NULL
+        );
+        -- Lots des autres, signature et suite contrôlées, qu'on les lise ou non : un retrait cite le dernier. seal : preuve d'un double.
+        -- envelope : à ouvrir dès que sa clé est là ; vide ensuite, ou quand cet ordinateur contrôle sans avoir le droit de lire.
+        CREATE TABLE team_links (
+          scope TEXT NOT NULL,
+          device_id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          sha256 TEXT NOT NULL,
+          seal TEXT NOT NULL,
+          envelope TEXT,
+          PRIMARY KEY (scope, device_id, seq)
+        );
+        CREATE INDEX team_links_closed ON team_links (scope, device_id, seq) WHERE envelope IS NOT NULL;
+        -- Gestes d'ici jamais partis, retirés du registre parce que leur identité ou leur numéro ne vaut plus. reason : pourquoi on n'a pas pu les redonner.
+        CREATE TABLE team_unsent (
+          n INTEGER PRIMARY KEY,
+          op TEXT NOT NULL CHECK (json_valid(op)),
+          reason TEXT
+        );
+      `);
+    },
+  },
 ];
-export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged'] as const;
+export const CHANGES_STATION_TABLES = ['team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_links', 'team_unsent'] as const;
