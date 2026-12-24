@@ -9,6 +9,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useNavigation } from '../../shell/navigation';
+import { ownerNote } from '../../../core/domain/project-writable';
 import { projectRestoredMessage, trashedNoticeBody, trashedNoticeTitle } from './project-trash-model';
 import './project-trash.css';
 
@@ -21,13 +22,15 @@ export function TrashedProjectNoticeView({
   onBack,
   sectionRef,
 }: {
-  project: Pick<Project, 'name' | 'deletedAt' | 'updatedBy'>;
+  project: Pick<Project, 'name' | 'deletedAt' | 'updatedBy' | 'teamRights'>;
   busy: boolean;
   error: ApiError | null;
   onRestore: () => void;
   onBack: () => void;
   sectionRef?: Ref<HTMLElement>;
 }) {
+  /** Projet partagé : seul un responsable le restaure, pour tout le monde. */
+  const notMine = ownerNote(project);
   return (
     <div className="page">
       <section className="card ptrash-notice" aria-labelledby="ptrash-notice-title" tabIndex={-1} ref={sectionRef} data-testid="trashed-project-notice">
@@ -35,10 +38,11 @@ export function TrashedProjectNoticeView({
         <p>{trashedNoticeBody(project)}</p>
         <ErrorBanner error={error} />
         <div className="ptrash-actions">
-          <Button variant="primary" aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore()}>
+          <Button variant="primary" aria-disabled={busy ? 'true' : undefined} disabled={notMine !== null} onClick={() => !busy && onRestore()}>
             Restaurer le projet
           </Button>
           <Button onClick={onBack}>Retour aux projets</Button>
+          {notMine && <span className="small muted">{notMine}</span>}
         </div>
       </section>
     </div>
@@ -60,7 +64,7 @@ export function TrashedProjectNotice({ project }: { project: Project }) {
     setError(null);
     try {
       await call('projects.restore', { id: project.id, rev: project.rev });
-      toast.success(projectRestoredMessage(project.name));
+      toast.success(projectRestoredMessage(project.name, project.teamRights !== undefined));
     } catch (e) {
       setError(toApiError(e));
     } finally {

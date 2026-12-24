@@ -18,8 +18,8 @@ import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core
 import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
-import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
-import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
+import { DesktopReminders, electronNotificationPort, recordingNotificationPort, WINDOWS_APP_ID } from './desktop-reminders';
+import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
 import { convertXlsbInPage, readOneInPage } from './received-file-hosts';
@@ -61,6 +61,9 @@ if (rawDevUrl && DEV_ORIGIN === null) {
 // Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
+// Même identité que les raccourcis posés par l'installateur : Windows s'en sert pour signer les notifications et ranger la fenêtre sous le
+// raccourci épinglé. Avant toute fenêtre et toute notification.
+if (process.platform === 'win32') app.setAppUserModelId(WINDOWS_APP_ID);
 // Interface servie par `app://project-os/` (SAP-11) : droits du protocole déclarés avant `ready`, une seule fois.
 protocol.registerSchemesAsPrivileged([INTERFACE_SCHEME_PRIVILEGES, SEALED_MODULES_SCHEME_PRIVILEGES]);
 /** Dossier de l'interface construite, seul contenu servi par `app:`. */
@@ -423,6 +426,12 @@ function fakeNotificationPort() {
   return recordingNotificationPort(unsupported ? raw.slice(0, -':unsupported'.length) : raw, { unsupported });
 }
 
+/** Jour de la dernière notification d'un Espace de travail ; `null` : jour repris, la notification a été refusée. */
+function noteDay(days: Record<string, string>, id: string, day: string | null): void {
+  if (day === null) delete days[id];
+  else days[id] = day;
+}
+
 /** Réglages des rappels du poste tels que l'écran les lit (`shell.getReminderSettings`). */
 function reminderSettingsOf(s: { desktopReminders: boolean; reminderFrequency: 'launch' | 'daily'; reminderHour: number; backgroundMode: boolean }) {
   return { enabled: s.desktopReminders, frequency: s.reminderFrequency, hour: s.reminderHour, background: s.backgroundMode };
@@ -781,7 +790,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       today: () => toIsoDate(new Date()),
       workspaceId: () => backend?.currentInfo?.id ?? null,
       lastDay: (id) => client().settings.get().reminderDays[id] ?? null,
-      setLastDay: (id, day) => void client().settings.update((draft) => void (draft.reminderDays[id] = day)),
+      setLastDay: (id, day) => void client().settings.update((draft) => noteDay(draft.reminderDays, id, day)),
       focusWindow: showMainWindow,
       title: APP_NAME,
     });
@@ -801,7 +810,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
           today: () => toIsoDate(new Date()),
           workspaceId: () => backend?.currentInfo?.id ?? null,
           lastDay: (id) => client().settings.get().boardReminderDays[id] ?? null,
-          setLastDay: (id, day) => void client().settings.update((draft) => void (draft.boardReminderDays[id] = day)),
+          setLastDay: (id, day) => void client().settings.update((draft) => noteDay(draft.boardReminderDays, id, day)),
           focusWindow: showMainWindow,
           title: `${APP_NAME} · Cartes du tableau`,
         }),
@@ -903,16 +912,13 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       },
     });
     background.apply();
-    // Invitation de 9 h quand l'espace n'est pas déverrouillé (D-316) : une fois par jour, sans nombre ni titre.
-    let lockedDay: string | null = null;
     const lockedTimer = setInterval(() => {
       const st = b.settings.get();
       const now = new Date();
-      const today = toIsoDate(now);
       // Rappel posé par la personne (D-602), arrivé pendant que l'Espace de travail est verrouillé.
       desktopReminders.invitePersonal({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
-      if (lockedReminderSettled({ workspaceOpen: b.currentInfo !== null, nowHour: now.getHours(), hour: st.reminderHour })) lockedDay = today;
-      const due = lockedReminderDue({
+      // Invitation de 9 h quand l'espace n'est pas déverrouillé (D-316).
+      desktopReminders.inviteLocked({
         background: st.backgroundMode && background?.hidesOnClose(false) === true,
         enabled: st.desktopReminders,
         daily: st.reminderFrequency === 'daily',
@@ -921,20 +927,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         workspaceOpen: b.currentInfo !== null,
         opening: b.isOpening,
         nowHour: now.getHours(),
-        today,
-        lastDay: lockedDay,
+        today: toIsoDate(now),
       });
-      if (!due) return;
-      lockedDay = today;
-      const port = fakeNotificationPort() ?? electronNotificationPort(Notification);
-      if (!port.isSupported()) return;
-      try {
-        const n = port.create({ title: APP_NAME, body: LOCKED_REMINDER_TEXT });
-        n.onClick(showMainWindow);
-        n.show();
-      } catch {
-        // Système sans notification : rien de plus.
-      }
     }, 60_000);
     app.once('will-quit', () => clearInterval(lockedTimer));
     // Verrouillage de l'espace (FDP-04, D-465) : session Windows verrouillée, mise en veille, inactivité réglable.
@@ -1024,7 +1018,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     b.onWorkspaceChanged((info) => {
       if (info) workspaceLock?.noteActivity();
       // Verrouillé entre deux passages de la minuterie : la personne était là, l'invitation du jour n'a plus lieu d'être.
-      else if (new Date().getHours() >= b.settings.get().reminderHour) lockedDay = toIsoDate(new Date());
+      else if (new Date().getHours() >= b.settings.get().reminderHour) desktopReminders.settleLocked(toIsoDate(new Date()));
       // Changer ou fermer l'espace met fin à la projection : l'écran public ne garde pas le dernier titre.
       closePublicWindow();
       sendPublicState();

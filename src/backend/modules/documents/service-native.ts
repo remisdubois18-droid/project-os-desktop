@@ -1,7 +1,7 @@
 /**
  * Documents — édition native des documents Word, PowerPoint et Excel et leurs exports (US-053).
  */
-import { rmSync, statSync, writeFileSync } from '../../util/fs';
+import { statSync, writeFileSync } from '../../util/fs';
 import { basename, extname, join } from 'node:path';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
@@ -32,7 +32,7 @@ import { decodeBytes, detectUtf16WithoutBom, hasNulBytes } from '../../../core/i
 import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
 import { DocumentShelving } from './shelves';
-import { temporaryFolder } from '../../util/private-dir';
+import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
 const PAGE_EXTENSION = '.docx';
 /** Octets nuls sans être de l'UTF-16 : une image ou un programme renommé, jamais du texte. */
@@ -347,7 +347,7 @@ export abstract class DocumentNative extends DocumentSync {
       writeFileSync(file, content);
       return this.textOf(file);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeWhatCan(dir);
     }
   }
 
