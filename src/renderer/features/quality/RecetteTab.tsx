@@ -46,7 +46,7 @@ import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
 
 export const RESERVE_STATUS_LABELS: Record<ReserveStatus, string> = { open: 'Ouvertes', blocked: 'Bloquantes', lifted: 'Levées', cancelled: 'Annulées' };
-export const READ_ONLY_TEXT = 'Ce projet est en lecture : l’onglet montre la recette sans rien modifier.';
+export const READ_ONLY_TEXT = 'Ce projet est en lecture : la rubrique montre la recette sans rien modifier.';
 export const PARTIAL_TEXT = 'Copie partielle : les compteurs ne portent que sur les éléments de cette copie.';
 export const LIFT_HINT = 'Une réserve se lève dans sa fiche, par une personne, selon les statuts de la méthode.';
 export const ANOMALIES_ALL_CAMPAIGNS = 'Anomalies ouvertes sur ses cas de test (toutes campagnes)';

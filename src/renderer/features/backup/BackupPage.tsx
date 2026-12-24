@@ -511,7 +511,7 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
           <h2 id="backup-result-title">Données exportées</h2>
           <p className="backup-path">{result.path}</p>
           <p>
-            {formatSize(result.size)} · {result.encrypted ? 'Export chiffré : « Ouvrir un export chiffré » le rouvre avec son mot de passe' : 'Document JSON en clair'}
+            {formatSize(result.size)} · {result.encrypted ? 'Export chiffré : « Ouvrir un export chiffré » le rouvre avec son mot de passe' : 'fichier lisible, non chiffré'}
             {result.replaced ? ' · fichier existant remplacé' : ''}
           </p>
         </>
@@ -612,9 +612,9 @@ export function BackupPage() {
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
       const target = await call('shell.chooseSaveTarget', plain
         ? {
-            title: 'Exporter les données de l’Espace de travail (JSON en clair)',
+            title: 'Exporter les données de l’Espace de travail (fichier lisible, non chiffré)',
             defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
-            filters: [{ name: 'Export JSON en clair', extensions: ['json'] }],
+            filters: [{ name: 'Export lisible, non chiffré', extensions: ['json'] }],
           }
         : {
             title: 'Exporter les données de l’Espace de travail (chiffré)',
@@ -751,7 +751,7 @@ export function BackupPage() {
         </section>
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
-          <p className="muted">Document JSON : méthodes, projets, éléments, liens, propositions et historique.</p>
+          <p className="muted">Un seul fichier : méthodes, projets, éléments, liens, propositions et historique.</p>
           <p className="muted small">
             L’export contient les données de l’Espace de travail, y compris celles des autres personnes (historique, transcriptions). À remettre
             seulement à une personne qui peut tout lire. Vos notes privées de réunion, vos tâches personnelles et votre plan du jour n’y sont pas.

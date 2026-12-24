@@ -100,7 +100,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - « Rechercher ou demander » : vous pouvez filtrer par état, personne, échéance ou type, et écarter un mot. Une recherche
   utile s’enregistre sous un nom et se rouvre d’un clic. Des recherches toutes prêtes sont proposées.
 - Raccourcis clavier : Ctrl + / montre la liste complète sans quitter l’écran. Dans un projet, Ctrl + Maj + 1 à 8
-  ouvre une rubrique de son menu.
+  ouvre un des huit volets de son menu.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
 - Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
@@ -235,6 +235,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée
   abîmée.
 - Journal : la colonne « Élément » dit toujours de quoi il s’agit, par exemple « Jours de travail de Marie modifiés ». Elle montrait parfois un code.
+- Historique d’un projet : « Exceptions justifiées uniquement » cherche dans tout l’historique, même ancien. Chaque ligne dit de quoi
+  elle parle, en français. Les changements des jours de travail se lisent en clair, avec leurs dates.
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
@@ -261,7 +263,6 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Sécurité des fichiers : un fichier ou un dossier hors de votre espace n’est lu ou écrit que si vous l’avez choisi
   avec « Parcourir… ». Un chemin tapé ou collé fait apparaître une fenêtre « Autoriser Project OS à … ? » (Annuler par
   défaut). Un lien vers un autre fichier n’est plus ajouté aux documents : choisissez le fichier lui-même.
-- Désinstallation : une case, décochée au départ, permet d'effacer aussi les réglages et les clés gardées sur le poste ; vos espaces et vos sauvegardes ne sont jamais touchés. Quatre fiches d'exploitation expliquent comment installer, mettre à jour, déplacer un espace et désinstaller.
 - Désinstallation : une case, décochée au départ, permet d'effacer aussi les réglages et les clés gardées sur le poste (pas proposée pour une installation « pour tous les utilisateurs ») ; vos espaces et vos sauvegardes ne sont jamais touchés. Quatre fiches d'exploitation expliquent comment installer, mettre à jour, déplacer un espace et désinstaller.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
@@ -641,6 +642,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Durées de conservation : geler un projet, changer la durée ou la retirer reste possible pendant la copie de sécurité qui
   précède un effacement. Un projet gelé à ce moment n’est pas effacé, et la durée est relue avant d’effacer. Geler un projet
   déjà effacé : le message le dit et indique où est la copie.
+- Durées de conservation : « Ouvrir pour exporter » mène droit à la carte « Archive du projet » de la Fiche projet.
 - Espace repris par un autre poste, puis refermé là-bas : le premier poste n’y écrit plus rien avant de l’avoir fermé et
   rouvert, et le dit. Ses sauvegardes programmées s’arrêtent aussi. Une coupure du réseau n’écarte personne.
 - Compte rendu : ce que vous tapez juste après avoir enregistré (Ctrl + S) n’est plus perdu, et le curseur reste où vous écriviez.
@@ -653,6 +655,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   porte déjà ce nom, l’écran prévient et propose d’en changer.
 - Avant une transcription en ligne ou un résumé de réunion par une IA, l’écran dit qui traite les données et où.
 - « Voir les éléments supprimés » ouvre la corbeille à chaque fois, même si vous y êtes déjà allé.
+- Une fois un élément supprimé définitivement, l’annonce qui proposait de l’« Annuler » disparaît. Si vous annulez un geste sur plusieurs
+  éléments, ceux qui restent reviennent, et l’écran nomme les autres.
 - Réglages avancés d’une méthode : les transitions, les contrôles et les réglages rares sont repliés, une ligne chacun.
 - Budget, tableau de bord et portefeuille : un bloc replié qui contient une alerte le dit sur son titre, avec le nombre.
 - Communications et « Impacts et fins réelles » : une page encore vide tient en un écran. Le texte d’envoi des comptes rendus
@@ -732,6 +736,9 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Copie d’une réunion reçue dans un ancien espace : le bouton « Récupérer » de ses pièces jointes est retiré, il ne pouvait plus marcher.
 - Dossier partagé coupé ou fichier ouvert ailleurs : le message dit maintenant ce qui se passe vraiment, et l’ancien fichier reste
   intact. Après une coupure, vous pouvez enregistrer de nouveau sous le même nom.
+- Partage de projets : le contenu du dossier partagé et « Actualiser » sont dans la page dès que le dossier est choisi. Un dossier vide ou
+  injoignable se voit donc tout de suite.
+- « Retrouver le dossier… » d’un projet : sans mot de passe ni feuille de secours, la fenêtre dit quel bouton choisir pour continuer.
 - Serveur de fichiers muet : la liste des projets, les réunions et la fermeture de Project OS n’attendent plus le contrôle du dossier
   d’un projet. Ce dossier est dit « ne répond pas », puis redevient joignable sans relancer l’application.
 - Document enregistré pendant une coupure du serveur : au retour, le dossier et Project OS disent la même chose. Un fichier non
@@ -796,6 +803,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Courriel, invitation ou dépôt dans Microsoft 365 : l’aperçu sert maintenant pendant dix minutes, le temps de le relire. Avant, il était refusé
   dès que l’horloge changeait de minute. Un même aperçu ne permet toujours qu’un seul envoi.
 - Textes et exemples neutres : l’application et le guide parlent de « votre organisation », et aucun exemple ne cite plus une ville ou une collectivité.
+- Textes corrigés : les écrans et l’aide citent le vrai nom des boutons, des onglets et des pages, et disent ce qui se passe vraiment.
+  Par exemple : le Kanban, les jours de travail, la sauvegarde, l’export et la clôture.
 - Documents : « Écrire une page » ouvre une page neuve dans l’application, vide ou avec un point de départ. Titres, listes, cases à
   cocher, encadrés et tableaux s’ajoutent en tapant « / ». Les blocs se déplacent à la souris. La page est un vrai fichier Word.
 - Documents : rangez-les dans des dossiers, en les glissant ou depuis leur page. La liste se trie et se filtre par statut.

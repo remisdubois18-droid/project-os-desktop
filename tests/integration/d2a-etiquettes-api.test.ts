@@ -277,9 +277,8 @@ describe('Journal (g)', () => {
   });
   it('le genre « label » s’écrit « Étiquette » (jamais le mot brut) dans le Journal de l’espace, son filtre et la dernière activité', async () => {
     const { readFileSync } = await import('node:fs');
-    const history = readFileSync(new URL('../../src/renderer/features/projects/history-text.ts', import.meta.url), 'utf8');
-    expect(history).toMatch(/MODULE_KIND_LABELS[^=]*=\s*\{[\s\S]*?\blabel:\s*'Étiquette'/);
-    const page = readFileSync(new URL('../../src/renderer/features/history/JournalPage.tsx', import.meta.url), 'utf8');
+    // Une seule table pour l'historique d'un projet et le Journal.
+    const page = readFileSync(new URL('../../src/core/journal/kind-labels.ts', import.meta.url), 'utf8');
     expect(page).toMatch(/KIND_LABELS[^=]*=\s*\{[\s\S]*?\blabel:\s*'Étiquette'/);
     expect(page).toMatch(/\bboard:\s*'Tableau'/);
     const audit = readFileSync(new URL('../../src/backend/modules/backup/audit.ts', import.meta.url), 'utf8');

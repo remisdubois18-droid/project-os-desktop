@@ -112,7 +112,7 @@ export function ProjectAccess({ team, project }: { team: TeamActiveView; project
       <>
         <ErrorBanner error={error} />
         <p>Ce projet n’est pas partagé : rien ne s’échange avec l’équipe.</p>
-        {view.canManage && <Button onClick={() => setSharing(true)}>Partager ce projet…</Button>}
+        {view.canManage && <Button onClick={() => setSharing(true)}>Partager avec l’équipe…</Button>}
         {sharing && <ShareDialog team={team} project={project} onClose={() => setSharing(false)} />}
       </>
     );

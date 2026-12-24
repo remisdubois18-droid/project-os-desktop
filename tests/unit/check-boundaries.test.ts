@@ -114,6 +114,7 @@ describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', (
   it.each([
     ['import par défaut avec ?raw', "import etats from '../../../../docs/guide/etats.md?raw';\n"],
     ['import dynamique avec ?raw', "const t = import('../../../../docs/guide/etats.md?raw');\n"],
+    ['chapitres lus par motif, texte seul', "const t = import.meta.glob('../../../../docs/guide/[0-9][0-9]-*.md', { query: '?raw', eager: true });\n"],
   ])('%s depuis features/help : accepté', (_label, text) => {
     expect(check({ ...GUIDE, [HELP]: text }).status).toBe(0);
   });
@@ -130,6 +131,17 @@ describe('frontières : texte du guide lu par l’Aide (U-14, moment C MC73)', (
     const r = check({ ...GUIDE, [path]: text });
     expect(r.status).toBe(1);
     expect(r.out).toMatch(/ne peut pas importer/);
+  });
+
+  it.each([
+    ['sans ?raw', HELP, "const t = import.meta.glob('../../../../docs/guide/*.md');\n"],
+    ['un autre dossier', HELP, "const t = import.meta.glob('../../../../docs/ergonomie/*.md', { query: '?raw' });\n"],
+    ['du code', HELP, "const t = import.meta.glob('../../../backend/**/*.ts', { query: '?raw' });\n"],
+    ['un autre module d’interface', 'src/renderer/features/projects/x.tsx', "const t = import.meta.glob('../../../../docs/guide/*.md', { query: '?raw' });\n"],
+  ])('lecture par motif, %s : refusée', (_label, path, text) => {
+    const r = check({ ...GUIDE, [path]: text });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/import\.meta\.glob/);
   });
 });
 
