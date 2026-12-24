@@ -12,7 +12,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
-import { toIsoDate, formatDateFr } from '../../../core/domain/dates';
+import { dayNumber, toIsoDate, formatDateFr } from '../../../core/domain/dates';
+import { dayInWords, shortDay } from '../../components/dates';
 import { isEmpty } from '../../../core/domain/fields';
 import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
@@ -35,6 +36,7 @@ import { prefillFromReport, prefillSentence, requestSeanceReport } from './Prepa
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { useRunner } from '../../components/use-runner';
+import './meetings-frise.css';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 
@@ -519,16 +521,58 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   );
 }
 
-function MeetingRow({ m, ctx, selected, onSelect, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; toClose?: { writable: boolean } }) {
+/** « Aujourd’hui », « Demain », « Dans 5 jours » ; `null` pour une date passée (D-517). */
+export function meetingDelay(date: string, today: string): string | null {
+  const days = dayNumber(date) - dayNumber(today);
+  if (days < 0) return null;
+  return days === 0 ? 'Aujourd’hui' : days === 1 ? 'Demain' : `Dans ${plural(days, 'jour', 'jours')}`;
+}
+
+/** Case du jour devant une réunion : un repère pour l'œil, la date entière est lue dans la ligne. L'année paraît si ce n'est pas la nôtre. */
+function DayTile({ date, today }: { date: string | null; today: string }) {
+  const [day, month] = date ? shortDay(date).split(' ') : [];
+  return (
+    <span className={date === today ? 'meetings-day is-today' : 'meetings-day'} aria-hidden="true">
+      <strong>{day ?? '?'}</strong>
+      <span>{month ?? 'date'}</span>
+      {date && date.slice(0, 4) !== today.slice(0, 4) && <span>{date.slice(0, 4)}</span>}
+    </span>
+  );
+}
+
+/** Zone de droite tant qu'aucune réunion n'est ouverte : la prochaine réunion datée, et le geste pour l'ouvrir (D-517). */
+function NextMeeting({ m, today, onOpen }: { m: MeetingSummary; today: string; onOpen: () => void }) {
+  const date = m.date!;
+  return (
+    <div className="meetings-next" data-testid="next-meeting">
+      <h3>Prochaine réunion</h3>
+      <p className="meetings-next-when">{meetingDelay(date, today)}</p>
+      <p className="meetings-next-title">{m.item.title}</p>
+      <p className="muted">
+        {dayInWords(date)}
+        {m.hours && `, ${hoursText(m.hours)}`}
+      </p>
+      <Button variant="secondary" onClick={onOpen}>
+        Ouvrir cette réunion
+      </Button>
+    </div>
+  );
+}
+
+function MeetingRow({ m, ctx, selected, onSelect, today, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; today: string; toClose?: { writable: boolean } }) {
   return (
     <li>
       <button type="button" className={`meetings-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={m.item.ref}>
+        <DayTile date={m.date} today={today} />
         <span className="meetings-row-title">
           <span className="ref">{m.item.ref}</span> {m.item.title}
         </span>
         <span className="meetings-row-meta small">
-          {m.date ? formatDateFr(m.date) : 'Sans date'}
-          {m.hours && <span data-meeting-hours>{`, ${hoursText(m.hours)}`}</span>} · {m.meetingTypeLabel}
+          {m.date ? <span className="sr-only">{formatDateFr(m.date)}</span> : 'Sans date'}
+          {m.date && meetingDelay(m.date, today) && <strong className="meetings-row-delay">{meetingDelay(m.date, today)}</strong>}
+          {m.hours && <span data-meeting-hours>{`, ${hoursText(m.hours)}`}</span>}
+          <span className={m.date && !m.hours && !meetingDelay(m.date, today) ? 'sr-only' : undefined}> · </span>
+          {m.meetingTypeLabel}
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.minutesVersion !== null && ` · compte rendu v${m.minutesVersion}`}
         </span>
@@ -561,6 +605,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const meetings = list.data ?? [];
   const upcoming = meetings.filter((m) => !m.date || m.date >= today);
   const past = meetings.filter((m) => m.date && m.date < today).reverse();
+  const next = openUpcoming(meetings, today).find((m) => m.date !== null) ?? null;
   const current = meetings.find((m) => m.item.id === selected) ? selected : null;
   const writable = projectWritable(ctx.project);
 
@@ -581,7 +626,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <ul className="meetings-rows">
               {upcoming.map((m) => (
-                <MeetingRow key={m.item.id} m={m} ctx={ctx} selected={m.item.id === current} onSelect={() => setSelected(m.item.id)} />
+                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => setSelected(m.item.id)} />
               ))}
             </ul>
           )}
@@ -595,6 +640,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
                   key={m.item.id}
                   m={m}
                   ctx={ctx}
+                  today={today}
                   selected={m.item.id === current}
                   onSelect={() => setSelected(m.item.id)}
                   {...(writable && meetingToClose(m, today) ? { toClose: { writable } } : {})}
@@ -606,6 +652,8 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
         <section className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
             <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} />
+          ) : next ? (
+            <NextMeeting m={next} today={today} onOpen={() => setSelected(next.item.id)} />
           ) : (
             <EmptyState title={meetings.length || !list.data ? 'Sélectionnez une réunion' : 'Aucune réunion pour l’instant'}>
               Planifiez une réunion pour préparer son ordre du jour à partir des actions et décisions du projet, prendre des notes et

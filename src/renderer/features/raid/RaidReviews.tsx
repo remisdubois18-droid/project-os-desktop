@@ -99,7 +99,7 @@ export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectCon
                     <td>{r.last ? formatDateFr(r.last) : <span className="muted">—</span>}</td>
                     <td>{r.next ? formatDateFr(r.next) : <span className="muted">—</span>}</td>
                     <td>
-                      <span className={r.status === 'late' ? 'raid-late' : r.status === 'due' ? 'raid-soon' : undefined}>{reviewStatusText(r)}</span>
+                      <span className={r.status === 'late' ? 'badge badge-late' : r.status === 'due' ? 'raid-soon' : undefined}>{reviewStatusText(r)}</span>
                       {cal && <span className="small muted"> ({cal})</span>}
                     </td>
                     {residual && <td>{residualText(r.residual) || <span className="muted">—</span>}</td>}

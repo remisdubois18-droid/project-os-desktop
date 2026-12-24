@@ -1,0 +1,37 @@
+/*
+ * Documents dans l'apparence « Frise » (D-517) : les gestes sur une ligne en haut, la recherche dessous, puis la liste sur toute la
+ * largeur ; un document ouvert prend la place à droite de la liste.
+ */
+@layer apparence {
+.documents-bar { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.documents-bar-create, .documents-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.documents-bar-tools { gap: var(--space-2) var(--space-4); }
+.documents-bar-tools .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.documents-bar-tools .form-field label { margin: 0; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.documents-bar-tools input[type='search'] { width: 260px; min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+:is(.documents-bar, .documents-actions, .documents-version-actions) .btn-secondary:not(:disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+:is(.documents-bar, .documents-actions, .documents-version-actions) .btn-secondary:not(:disabled):hover { background: var(--sidebar-active); }
+
+/* La colonne des fichiers, sans cadre. */
+.documents-list { padding: 0; border: 0; box-shadow: none; background: transparent; }
+.documents-layout { grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-5); }
+.documents-rows { gap: 0; }
+.documents-rows > li { border-top: 1px solid var(--border); }
+.documents-rows > li:last-child { border-bottom: 1px solid var(--border); }
+.documents-row { padding: 10px 12px; border: 0; border-radius: 0; }
+.documents-row.selected { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+.documents-row-title { font-weight: var(--weight-medium); }
+.documents-row.selected .documents-row-title { font-weight: var(--weight-strong); }
+.documents-row-title .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+.documents-row-meta { color: var(--muted); }
+/* Aucun document ouvert : une ligne par document, ses précisions et son état en colonnes. */
+@media (min-width: 900px) {
+  .documents-layout-single .documents-row { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: var(--space-4); }
+  .documents-layout-single .documents-excerpt { grid-column: 1 / -1; }
+}
+.documents .documents-block { padding: var(--space-4) 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; background: transparent; }
+.documents-header .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+.documents-detail > * + * { margin-top: var(--space-4); }
+.documents-versions tr[aria-current='true'] .documents-version-actions .btn-secondary:not(:disabled) { background: var(--surface); }
+.documents-versions .documents-version-actions .btn { font-weight: var(--weight-normal); }
+}

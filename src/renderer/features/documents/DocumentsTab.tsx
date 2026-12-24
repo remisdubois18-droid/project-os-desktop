@@ -20,6 +20,7 @@ import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
 import { MOTS } from './mots-modeles';
+import './documents-frise.css';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -161,33 +162,35 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="documents">
-      <div className="documents-layout">
-        <nav className="documents-list" aria-label="Documents du projet">
+      <div className="documents-bar">
+        <div className="documents-bar-create">
           {noTemplate && (
-            <Button variant="primary" onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn" data-documents-deliverable>
+            <Button variant="primary" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
               {MOTS.creerLivrable}
             </Button>
           )}
           {writable && (
-            <Button variant={noTemplate ? 'secondary' : 'primary'} onClick={() => setGenerating(true)} className="documents-wide-btn">
+            <Button variant={noTemplate ? 'secondary' : 'primary'} onClick={() => setGenerating(true)}>
               Générer un document
             </Button>
           )}
           {writable && (
-            <Button onClick={() => setMerging(true)} className="documents-wide-btn">
+            <Button onClick={() => setMerging(true)}>
               Générer depuis une liste…
             </Button>
           )}
           {canAdd && !noTemplate && (
-            <Button onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn" data-documents-deliverable>
+            <Button onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
               {MOTS.creerLivrable}
             </Button>
           )}
           {canAdd && (
-            <Button onClick={() => setAdding(true)} className="documents-wide-btn">
+            <Button onClick={() => setAdding(true)}>
               Ajouter un document…
             </Button>
           )}
+        </div>
+        <div className="documents-bar-tools">
           <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
             <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
           </FormField>
@@ -199,6 +202,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               Vérifier les fichiers modifiés
             </Button>
           )}
+        </div>
+      </div>
+      {/* D-517 : tant qu'aucun document n'est ouvert, la liste prend toute la largeur. */}
+      <div className={current ? 'documents-layout' : 'documents-layout documents-layout-single'}>
+        <nav className="documents-list" aria-label="Documents du projet">
           <ErrorBanner error={list.error} />
           {list.loading && !list.data && <Spinner />}
           {!list.data ? null : hits.length === 0 ? (
@@ -237,9 +245,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             </>
           ) : (
             <>
-              <EmptyState title={hits.length || list.failed ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
-                {EMPTY_TEXT}
-              </EmptyState>
+              {hits.length > 0 ? (
+                <p className="muted">Sélectionnez un document pour le lire, le modifier ou voir ses versions.</p>
+              ) : (
+                <EmptyState title={list.failed ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>{EMPTY_TEXT}</EmptyState>
+              )}
               {writable && (
                 <ExampleModelCard
                   ctx={ctx}

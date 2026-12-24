@@ -12,7 +12,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
-import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort as CoreSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
@@ -29,6 +29,10 @@ import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
+import './raid-frise.css';
+
+/** Tri de l'écran (D-517) : « level » place les risques les plus critiques en tête ; les autres sections suivent la date. */
+type RaidSort = CoreSort | 'level';
 
 type Extra = { head: string[]; cells: (r: RaidRow) => React.ReactNode[] };
 
@@ -59,7 +63,7 @@ function sectionColumns(section: RaidSection, ctx: ProjectContext, p: { extra?: 
 }
 
 /** Tableau d'une section : référence, titre, puis les colonnes données. */
-function Rows({ section, ctx, columns, shown }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string> }) {
+function Rows({ section, ctx, columns, shown, ownerUnderTitle = false }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string>; /** Personne en charge sous le titre tant que sa colonne n'est pas affichée. */ ownerUnderTitle?: boolean }) {
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
   const visible = columns.filter((c) => shown.has(c.key));
   return (
@@ -84,7 +88,10 @@ function Rows({ section, ctx, columns, shown }: { section: RaidSection; ctx: Pro
                   {r.ref}
                 </button>
               </td>
-              <td>{r.title}</td>
+              <td className="raid-title">
+                {r.title}
+                {ownerUnderTitle && !shown.has('assignee') && <span className="raid-owner">{r.assignee ?? 'Sans responsable'}</span>}
+              </td>
               {visible.map((c) => (
                 <td key={c.key}>{c.cell(r, shown)}</td>
               ))}
@@ -96,14 +103,21 @@ function Rows({ section, ctx, columns, shown }: { section: RaidSection; ctx: Pro
   );
 }
 
+/** Risques du plus critique au moins critique (criticité du registre, aucune seconde règle) ; à égalité, l'ordre par date reste. */
+function byLevel(section: RaidSection, levels: RiskLevels | undefined): RaidSection {
+  if (levels?.status !== 'ready') return section;
+  const score = (r: RaidRow) => levels.scores.get(r.id) ?? -1;
+  return { ...section, rows: [...section.rows].sort((a, b) => score(b) - score(a)) };
+}
+
 /** Risques : mêmes lignes, avec le choix des colonnes (cinq au plus à l'ouverture). */
 function RiskRows({ section, ctx, columns }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[] }) {
   const [choice, setChoice] = useColumnChoice();
   const shown = shownColumnKeys(columns, choice);
   return (
     <>
+      <Rows section={section} ctx={ctx} columns={columns} shown={shown} ownerUnderTitle />
       {section.rows.length > 0 && <ColumnChooser columns={columns} shown={shown} choice={choice} onChange={setChoice} />}
-      <Rows section={section} ctx={ctx} columns={columns} shown={shown} />
     </>
   );
 }
@@ -186,10 +200,10 @@ function useRaidToday(): string {
 
 export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const [scope, setScope] = useState<RaidScope>('open');
-  const [sort, setSort] = useState<RaidSort>('date');
+  const [sort, setSort] = useState<RaidSort>('level');
   const def = ctx.method.definition;
   const state = useMemo(() => resolveRaidConfig(def), [def]);
-  const view = useMemo(() => computeRaidOverview(def, state, ctx.items, { scope, sort }), [def, state, ctx.items, scope, sort]);
+  const view = useMemo(() => computeRaidOverview(def, state, ctx.items, { scope, sort: sort === 'level' ? 'date' : sort }), [def, state, ctx.items, scope, sort]);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   const [riskType, setRiskType] = useState<string | undefined>(undefined);
   const levels = useQuery(() => loadRiskLevels(ctx.project.id, riskType), [ctx.project.id, riskType], concerns);
@@ -218,6 +232,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
   const assumptionTypes = def.objectTypes.filter((t) => (state.config?.assumptions ?? []).some((p) => p.typeKey === t.key));
   const riskTypes = typesWithTrait(def, 'risk');
+  const createTypes: Partial<Record<RaidSection['key'], typeof riskTypes>> = { risks: riskTypes, problems: problemTypes, assumptions: assumptionTypes };
   // Mandat D-288, X-Q : colonne « Traitement » (liens `relates`) et gestes de chaîne, si la vue a des risques et un type à créer.
   const chainTypes = useMemo(() => treatmentTypes(def, state), [def, state]);
   const hasChains = view.sections.some((x) => x.key === 'risks' && x.configured) && chainTypes.actions.length + chainTypes.problems.length + assumptionTypes.length > 0;
@@ -240,6 +255,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
         </FormField>
         <FormField label="Tri" htmlFor="raid-sort">
           <select id="raid-sort" value={sort} onChange={(e) => setSort(e.target.value as RaidSort)}>
+            <option value="level">Par niveau de risque, puis par date</option>
             <option value="date">Par date (sans date à la fin)</option>
             <option value="ref">Par référence</option>
           </select>
@@ -261,36 +277,19 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
       {view.sections.map((s) => (
         <Fragment key={s.key}>
         <section className="raid-block" aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
-          <h2 id={`raid-${s.key}-title`}>
-            {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
-          </h2>
+          <div className="raid-head">
+            <h2 id={`raid-${s.key}-title`}>
+              {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
+            </h2>
+            {writable && createTypes[s.key]?.map((t) => (
+              <Button key={t.key} size="sm" onClick={() => ctx.createItem(t.key)}>
+                Nouvel élément : {t.label}
+              </Button>
+            ))}
+          </div>
           {s.note && <p className="small muted">{s.note}</p>}
-          {(s.key === 'problems' || s.key === 'assumptions') && writable && (
-            <div className="raid-create">
-              {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (
-                <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
-                  Nouvel élément : {t.label}
-                </Button>
-              ))}
-            </div>
-          )}
-          {s.key === 'risks' && writable && (
-            <div className="raid-create">
-              {riskTypes.map((t) => (
-                <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
-                  Nouvel élément : {t.label}
-                </Button>
-              ))}
-            </div>
-          )}
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
-          {s.key === 'risks' && s.configured && levels.data?.status === 'ready' && (
-            <>
-              <RiskTypeChoice register={levels.data.register} onChange={setRiskType} />
-              <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} ctx={ctx} />
-            </>
-          )}
           {s.key === 'risks' && s.configured && treat.error && !treat.data && <TreatmentsNote />}
           {s.key === 'decisions' && s.configured && (
             // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
@@ -312,13 +311,20 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.configured &&
             (s.key === 'risks' ? (
-              <RiskRows section={s} ctx={ctx} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
+              <RiskRows section={sort === 'level' ? byLevel(s, levels.data) : s} ctx={ctx} columns={sectionColumns(s, ctx, { lead: chainColumn('risks'), levels: levels.data })} />
             ) : (
               (() => {
                 const columns = sectionColumns(s, ctx, s.key === 'decisions' ? { extra: decisions ? decisionColumns(ctx, decisions, writable) : undefined } : { lead: chainColumn(s.key) });
                 return <Rows section={s} ctx={ctx} columns={columns} shown={new Set(columns.map((c) => c.key))} />;
               })()
             ))}
+          {/* D-517 : la liste d'abord (quel risque, quel niveau, qui), la matrice ensuite. */}
+          {s.key === 'risks' && s.configured && levels.data?.status === 'ready' && (
+            <>
+              <RiskTypeChoice register={levels.data.register} onChange={setRiskType} />
+              <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} ctx={ctx} />
+            </>
+          )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} writable={writable} />}
         </section>
         {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} />}

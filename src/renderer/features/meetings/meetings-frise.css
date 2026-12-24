@@ -1,0 +1,37 @@
+/*
+ * Réunions dans l'apparence « Frise » (D-517) : le jour en case devant chaque réunion, le délai en mots, la prochaine réunion à droite
+ * tant que rien n'est ouvert. Des traits entre les zones, pas des cadres dans la page.
+ */
+@layer apparence {
+.meetings-layout { gap: var(--space-5); }
+.meetings-list { padding: 0; border: 0; box-shadow: none; background: transparent; }
+.meetings-list h3 { margin: var(--space-4) 0 var(--space-1); }
+.meetings-rows { gap: 0; }
+.meetings-rows > li { border-top: 1px solid var(--border); }
+.meetings-row { grid-template-columns: 44px minmax(0, 1fr); column-gap: var(--space-3); padding: 10px 8px; border: 0; border-radius: 0; }
+.meetings-row > * { grid-column: 2; }
+.meetings-row > .meetings-day { grid-column: 1; grid-row: 1 / span 3; }
+.meetings-day { display: grid; align-self: start; justify-items: center; width: 44px; padding: 5px 0; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font-size: var(--size-small); line-height: 1.25; }
+.meetings-day > strong { color: var(--text); font-size: var(--size-lead); font-weight: var(--weight-strong); }
+.meetings-day.is-today, .meetings-day.is-today > strong { background: var(--primary); color: var(--on-accent); }
+.meetings-row.selected { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+.meetings-row-title { font-weight: var(--weight-medium); }
+.meetings-row.selected .meetings-row-title { font-weight: var(--weight-strong); }
+:is(.meetings-row-title, .meetings-meeting-header) .ref { padding: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
+.meetings-row-meta { color: var(--muted); }
+.meetings-row-delay { color: var(--text); font-weight: var(--weight-medium); }
+.meetings-to-close { position: relative; gap: 4px; margin: 0 0 10px 64px; }
+.meetings-to-close .btn-secondary:not(:disabled) { border-color: transparent; background: var(--surface-2); box-shadow: none; }
+
+@media (max-width: 1100px) { .meetings-schedule-btn { width: auto; } }
+
+.meetings-next { padding: var(--space-5); border-radius: var(--radius-lg); background: var(--surface-2); }
+.meetings-next > h3 { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
+.meetings-next > p { margin: 0 0 var(--space-1); }
+.meetings-next-when { color: var(--primary); font-weight: var(--weight-strong); }
+.meetings-next-title { font-size: var(--size-page); font-weight: var(--weight-strong); line-height: 1.25; }
+.meetings-next > .btn { margin-top: var(--space-4); }
+
+.meetings-block { padding: var(--space-4) 0; margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; background: transparent; }
+.meetings-block:first-child { border-top: 0; }
+}

@@ -117,6 +117,9 @@ lien d’accès et plateforme). Le reste est replié et se déplie d’un clic s
 
 ## Tenir la réunion
 
+Dans la liste, chaque réunion porte son jour, et une réunion à venir dit dans combien de jours elle a lieu. Tant qu’aucune n’est
+ouverte, la **prochaine réunion** est montrée à droite, avec **Ouvrir cette réunion**.
+
 Dans la liste, une réunion **Passée** encore « Planifiée » est marquée **À clore**, avec **Marquer tenue** et **Annuler** :
 rien ne change sans votre clic.
 
