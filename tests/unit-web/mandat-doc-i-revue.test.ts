@@ -99,13 +99,13 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     expect(reviewSource.match(/call\('documents\.[a-zA-Z]+'/g)).toEqual(["call('documents.readNative'"]);
   });
 
-  it('relance 2 (R3) : bouton du PDF nommé selon l’endroit — éditeur, ou ligne de la version sur la page', () => {
+  it('relance 2 (R3) : bouton du PDF nommé selon l’endroit — éditeur, ou menu de la version sur la page', () => {
     const header = { part: 'word/header1.xml', lines: [[{ kind: 'text' as const, text: 'Portail agents' }]] };
     const editor = visible(renderToStaticMarkup(createElement(NativeReviewNotes, { doc: { header } })));
-    expect(editor).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« Exporter en PDF… » dans cet éditeur, ou « PDF sans LibreOffice… » sur la ligne d’une version).');
+    expect(editor).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« Exporter », puis « PDF » dans cet éditeur, ou « PDF sans LibreOffice… » dans le menu d’une version).');
     const base: NativeDocument = { documentId: 'd', versionId: 'v', version: 2, latestVersion: 2, fileName: 'n.docx', title: 'N', editable: true, refusal: null, blocks: [], header };
     const pageText = visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: base })));
-    expect(pageText).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« PDF sans LibreOffice… » sur la ligne de la version).');
+    expect(pageText).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« PDF sans LibreOffice… » dans le menu de la version).');
     expect(pageText).not.toContain('dans cet éditeur');
   });
 

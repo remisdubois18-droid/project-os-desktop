@@ -54,24 +54,32 @@ async function surCopie<T>(modele: Equipe, essai: (equipe: Equipe, postes: [Post
 describe.each(LIEUX)('par un %s', (lieu) => {
   let modele: Equipe;
   let projet: string;
-  /** Ana a envoyé une fiche ; Bo ne l'a pas lue, et a trois gestes à envoyer, dont un long texte. */
+  /** Ana a envoyé une fiche et son fichier joint ; Bo ne les a pas lus, et a cinq gestes à envoyer, dont un long texte, un fichier joint et un document. */
   beforeAll(async () => {
     const t = await troisPostes(lieu);
     ({ equipe: modele, projet } = t);
     const { id, rev } = await t.bo.cree(projet, 'De Bo, une');
     await t.bo.call('items.update', { id, rev, fields: { description: 'Le métier attend. '.repeat(100) } });
     await t.bo.cree(projet, 'De Bo, deux');
+    await t.bo.joint(id, 'Pièce de Bo');
+    await t.bo.importe(projet, 'Note de Bo');
     // Arrêté avant l'envoi d'Ana : le petit serveur l'aurait prévenu aussitôt.
     await t.bo.tue();
     const deAna = await t.ana.cree(projet, 'D’Ana');
     // Un long texte voyage à part de son lot : Bo aura aussi un contenu à prendre.
     await t.ana.call('items.update', { id: deAna.id, rev: deAna.rev, fields: { description: 'La réponse est prête. '.repeat(100) } });
+    await t.ana.joint(deAna.id, 'Pièce d’Ana');
     await tour(t.ana);
     for (const p of [t.ana, t.cleo]) await p.ferme();
     await modele.arrete();
   }, 90_000);
   afterAll(() => modele?.retire());
-  const ATTENDUS = ['De Bo, deux', 'De Bo, une', 'D’Ana', 'Écrire le cahier des charges'];
+  const ATTENDUS = ['De Bo, deux', 'De Bo, une', 'D’Ana', 'Note de Bo', 'Écrire le cahier des charges'];
+  /** Chaque fichier est arrivé en entier chez chacun, une seule fois. */
+  const fichiersPartout = async (attendus: string[], ...postes: Poste[]): Promise<void> => {
+    for (const p of postes) expect(Object.values(await p.fichiers(projet)).sort(), p.nom).toEqual(attendus);
+  };
+  const FICHIERS = ['Note de Bo', 'Pièce de Bo', 'Pièce d’Ana'];
 
   it('pendant un échange qui reçoit et qui envoie', async () => {
     const total = await surCopie(modele, async (_e, [, bo]) => {
@@ -93,6 +101,7 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       await tour(bo, ana, cleo, bo);
       const vu = await memeEtat(ana, bo, cleo);
       expect(await cleo.titres(projet)).toEqual(['Après l’arrêt', ...ATTENDUS]);
+      await fichiersPartout(FICHIERS, ana, bo, cleo);
       expect((await bo.etat()).ordinateur).toBe(ordinateur);
       expect(Object.keys(vu.partage).map((x) => x.split('.')[0]).sort()).toEqual(['project', 'team', 'time']);
       return coupe;
@@ -119,6 +128,30 @@ describe.each(LIEUX)('par un %s', (lieu) => {
       // Enregistrée en entier, ou pas du tout ; jamais deux fois.
       expect([ATTENDUS, ['Au moment de la panne', ...ATTENDUS]]).toContainEqual(titres);
       if (!coupe) expect(titres).toContain('Au moment de la panne');
+      return coupe;
+    }));
+  }, DELAI);
+
+  it('pendant l’ajout d’un document', async () => {
+    const total = await surCopie(modele, async (_e, [, bo]) => {
+      await bo.demarre({ etapes: true });
+      await bo.armer(null);
+      await bo.importe(projet, 'Au moment de la panne');
+      return bo.etapes();
+    });
+    expect(total).toBeGreaterThan(1);
+    await chaque(total, (etape) => surCopie(modele, async (_e, [ana, bo, cleo]) => {
+      await bo.demarre({ etapes: true });
+      await bo.armer(etape);
+      const coupe = await arrete(bo.importe(projet, 'Au moment de la panne'));
+      await bo.tue();
+      await Promise.all([ana, bo, cleo].map((p) => p.demarre()));
+      await tour(bo, ana, cleo, bo);
+      await memeEtat(ana, bo, cleo);
+      // Le document et son fichier, ou ni l'un ni l'autre.
+      const garde = (await ana.titres(projet)).includes('Au moment de la panne');
+      if (!coupe) expect(garde).toBe(true);
+      await fichiersPartout(garde ? ['Au moment de la panne', ...FICHIERS] : FICHIERS, ana, bo, cleo);
       return coupe;
     }));
   }, DELAI);

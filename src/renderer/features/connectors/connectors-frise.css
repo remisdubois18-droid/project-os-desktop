@@ -1,0 +1,84 @@
+/*
+ * Connecteurs dans l'apparence « Frise » : une région par genre de compte, une section par compte, un trait entre deux. Le nom et
+ * l'état à gauche, les gestes à droite, le reste dessous. Un cadre seulement pour un choix ou un tableau.
+ */
+@layer apparence {
+/* ---------- « Que voulez-vous relier ? » : une carte par choix ---------- */
+.connectors-genres { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 0 0 20px; padding: 0; border: 0; }
+.connectors-genres > legend { padding: 0; margin-bottom: 8px; font-weight: var(--weight-strong); }
+.connectors-genre { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.connectors-genre > span { display: grid; gap: 2px; }
+.connectors-genre strong { font-weight: var(--weight-medium); }
+.connectors-genre-hint { color: var(--muted); font-size: var(--size-small); }
+.connectors-genre-hint::first-letter { text-transform: uppercase; }
+.connectors-genre:hover { border-color: var(--primary); }
+.connectors-genre:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+
+/* ---------- Sections : un trait, pas de cadre ---------- */
+:is(.connectors, .connectors-tab) :is(.connectors-card, .connectors-region) { margin: 0; padding: 20px 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; box-shadow: none; }
+.connectors-region > h2 { margin: 0 0 4px; font-size: var(--size-title); }
+.connectors-region > :is(p, .more-help) { margin: 0 0 12px; }
+.connectors .connectors-region > .connectors-card { padding-top: 16px; }
+.connectors-card :is(h3, h4) { margin: 0; }
+.connectors > .table-wrap { margin-bottom: 20px; }
+
+/* ---------- Un compte ---------- */
+.connectors-accounts { display: grid; margin: 0; padding: 0; list-style: none; }
+.connectors-account { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 100%; padding: 16px 0; border-top: 1px solid var(--line); }
+.connectors-account:last-child { padding-bottom: 4px; }
+.connectors-account > p { margin: 0; }
+.connectors .connectors-account .connectors-card { padding: 4px 0 0; border-top: 0; }
+.connectors-account-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.connectors-account-head > h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font-size: var(--size-lead); }
+
+/* ---------- Dans un compte : une partie par usage, séparée par de l'air ---------- */
+.connectors-fieldset, .connectors-part, .connectors-form, .connectors-pending, .connectors-access, .connectors-mail-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+fieldset.connectors-fieldset { padding: 0; border: 0; background: transparent; }
+.connectors-fieldset > legend { margin-bottom: 8px; padding: 0; font-weight: var(--weight-strong); }
+.connectors-account > :is(.connectors-fieldset, .connectors-part), .connectors-access > * + * { margin-top: 12px; }
+.connectors-part > h4 { margin: 0; font-size: var(--size-body); }
+.connectors-fieldset .connectors-part { margin-top: 12px; }
+:is(.connectors-fieldset, .connectors-part, .connectors-form, .connectors-pending, .connectors-mail-preview) > :is(p, ul, .form-field, .more-help) { margin: 0; }
+:is(.connectors-region, .connectors-account, .connectors-card) .hint { color: var(--muted); font-size: var(--size-small); }
+/* Un bouton garde la largeur de son texte. */
+:is(.connectors-fieldset, .connectors-part, .connectors-form, .connectors-mail-preview, .connectors-account, .connectors-card) > .btn { justify-self: start; }
+.connectors-mail-preview > pre { margin: 0; max-height: 24rem; padding: 10px 12px; overflow: auto; border-radius: var(--radius); background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Un champ et son bouton sur la même ligne ; deux champs courts côte à côte. */
+.connectors-entry { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+.connectors-entry > .form-field { flex: 1 1 260px; max-width: 440px; margin: 0; }
+.connectors-entry > .btn { margin-top: 26px; }
+.connectors-entry > .connectors-actions { flex-basis: 100%; }
+.connectors-line { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.connectors-line > .form-field { flex: 0 1 210px; margin: 0; }
+
+/* Listes sans puce : résultats d'un test, envois, changements, pièces jointes, emplacements. */
+.connectors-lines, .connectors-places { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.connectors-places { display: flex; flex-wrap: wrap; }
+details > .connectors-lines { margin-top: 8px; }
+.connectors-folder { display: flex; align-items: center; gap: 12px; }
+.connectors-files td { vertical-align: middle; }
+/* Comparaison d’un agenda : la référence et le choix ne se coupent pas en deux lignes. */
+[data-agenda-row] :is(span.muted, .connectors-check) { white-space: nowrap; }
+/* Fichier d’échange : le chemin sur toute la ligne, ses boutons dessous. */
+.connectors-file { flex-wrap: wrap; }
+.connectors-file > input { flex: 1 1 100%; }
+
+/* Consentements et choix à cocher : la case en face de la première ligne. */
+.connectors-check { align-items: flex-start; }
+.connectors-check > input { flex: none; margin-top: 3px; }
+
+/* Historique et connexions d'un projet : des lignes, plus des cadres. */
+.connectors-history { gap: 0; }
+.connectors-history > li > .badge { justify-self: start; }
+.connectors-tab > .connectors-head { margin-bottom: 16px; }
+.connectors .connectors-history > li { min-width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.connectors-resolution { padding: 0; border: 0; }
+.connectors-resolution > legend { padding: 0; }
+
+/* Des comptes sont reliés : la page s'ouvre sur eux, pas sur l'image « aucune connexion à un fichier ». */
+.connectors:has(> .connectors-region) > .empty { display: none; }
+
+/* Un seul bouton plein : quand une partie de la page en montre un, « Nouvelle connexion » devient un bouton simple. */
+.connectors:has(> :not(.page-header) .btn-primary:not([hidden] *)) > .page-header > .btn-primary { border-color: var(--btn-border); background: var(--surface); color: var(--text); box-shadow: var(--btn-shadow); }
+}

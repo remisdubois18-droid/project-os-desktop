@@ -109,6 +109,8 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Créer ou modifier une méthode', words: 'methode statut workflow type champ studio', entry: 'studio' },
   { label: 'Modèles de documents', words: 'modele document gabarit word note', entry: 'documents' },
   { label: 'Importer un fichier (Excel, MS Project)', words: 'importer import excel csv ms project mpp tableur', entry: 'imports' },
+  { label: 'Travailler en équipe : créer ou rejoindre', words: 'equipe creer rejoindre inviter code recu membre collegue plusieurs travailler ensemble', entry: 'team' },
+  { label: 'Partager un projet avec l’équipe', words: 'partager ouvrir acces collegue inviter ensemble', entry: 'team' },
   { label: 'Partager un projet par fichier', words: 'partager envoyer echanger fichier poste copie', entry: 'sharing' },
   { label: 'Voir toutes les réunions', words: 'reunions toutes agenda calendrier', entry: 'shell:meetings' },
   { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard', entry: 'shell:my-work' },

@@ -3,9 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
-import { autresGestes } from './helpers/autres-gestes';
 import { nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { gesteDocuments } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -45,8 +45,7 @@ test('ranger, retrouver et lier des documents', async () => {
   await expect(titles).toHaveText([/Cahier des charges/, /Étude de prix/, /Zones de test/]);
 
   // Dossier, puis dossier dedans par son menu.
-  await autresGestes(page);
-  await page.getByRole('button', { name: 'Nouveau dossier…' }).click();
+  await gesteDocuments(page, 'Nouveau dossier…');
   await page.getByLabel('Nom du dossier').fill('Marchés');
   await page.getByRole('button', { name: 'Créer le dossier' }).click();
   const marches = page.locator('[data-folder="Marchés"]');

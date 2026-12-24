@@ -7,6 +7,7 @@ import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { AccountHead, TestResult } from '../AccountSection';
 import { StorageDocuments } from './StorageDocuments';
 
 const SECRET_LABELS: Record<StorageAccount['secret'], string> = { ok: 'Prêt', absent: 'Mot de passe à saisir', reenter: 'Mot de passe à ressaisir', locked: 'Coffre verrouillé' };
@@ -24,8 +25,8 @@ function NewFolder({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
       onDone();
     });
   return (
-    <fieldset className="connectors-fieldset">
-      <legend>Nouveau dossier Nextcloud ou WebDAV</legend>
+    <section className="connectors-card" aria-labelledby={`${uid}-t`}>
+      <h3 id={`${uid}-t`}>Nouveau dossier Nextcloud ou WebDAV</h3>
       <FormField label="Nom du dossier" htmlFor={`${uid}-label`} required>
         <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} />
       </FormField>
@@ -47,7 +48,7 @@ function NewFolder({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
           Annuler
         </Button>
       </div>
-    </fieldset>
+    </section>
   );
 }
 
@@ -58,45 +59,36 @@ function FolderCard({ account, onChange }: { account: StorageAccount; onChange: 
   const { busy, error, run } = useRunner();
   const toEnter = account.secret === 'absent' || account.secret === 'reenter' || test?.ok === false;
   return (
-    <li className="card" data-storage-account={account.label}>
-      <h3>
-        {account.label} <Badge tone={account.secret === 'ok' ? 'success' : 'warning'}>{SECRET_LABELS[account.secret]}</Badge>
-      </h3>
+    <li className="connectors-account" data-storage-account={account.label}>
+      <AccountHead
+        name={account.label}
+        state={<Badge tone={account.secret === 'ok' ? 'success' : 'warning'}>{SECRET_LABELS[account.secret]}</Badge>}
+        busy={busy}
+        rare={[{ label: 'Retirer le dossier', onSelect: () => void run(async () => { await call('connectors.storageArchive', { id: account.id, rev: account.rev }); onChange(); }) }]}
+      >
+        {account.mine && account.secret === 'ok' && (
+          <Button size="sm" disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.storageTest', { id: account.id })))}>
+            Tester
+          </Button>
+        )}
+      </AccountHead>
       <p className="small">
         {account.url}, identifiant {account.username}
       </p>
       {account.secret === 'locked' && <p role="status">Déverrouillez le coffre de ce poste pour utiliser ce dossier.</p>}
       {!account.mine && <p role="status">Ce dossier a été relié sous un autre profil ({account.createdBy}). Reliez-le sous votre profil.</p>}
       {account.mine && toEnter && (
-        <>
+        <div className="connectors-entry">
           <FormField label="Mot de passe d’application" htmlFor={`${uid}-password`}>
             <input id={`${uid}-password`} type="password" value={password} autoComplete="off" onChange={(e) => setPassword(e.target.value)} />
           </FormField>
           <Button disabled={busy || !password.trim()} onClick={() => void run(async () => { await call('connectors.storageSetSecret', { id: account.id, appPassword: password }); setPassword(''); setTest(null); onChange(); })}>
             Enregistrer le mot de passe
           </Button>
-        </>
+        </div>
       )}
-      <div className="connectors-actions">
-        {account.mine && account.secret === 'ok' && (
-          <Button disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.storageTest', { id: account.id })))}>
-            Tester
-          </Button>
-        )}
-        <Button disabled={busy} onClick={() => void run(async () => { await call('connectors.storageArchive', { id: account.id, rev: account.rev }); onChange(); })}>
-          Retirer le dossier
-        </Button>
-      </div>
       <p className="small muted">Retirer efface le mot de passe de ce poste. Les fichiers restent sur le serveur.</p>
-      {test && (
-        <ul className="small" aria-label="Résultat du test">
-          {test.steps.map((s) => (
-            <li key={s.label}>
-              {s.label} : {s.detail}
-            </li>
-          ))}
-        </ul>
-      )}
+      {test && <TestResult test={test} />}
       <ErrorBanner error={error} />
       {account.mine && account.secret === 'ok' && <StorageDocuments source={{ kind: 'webdav', id: account.id }} title="Documents du dossier" hint="Un dépôt ne remplace jamais un fichier existant." />}
     </li>
@@ -107,16 +99,16 @@ export function StoragePanel({ creating, onCreatingChange }: { creating: boolean
   const accounts = useQuery(() => call('connectors.storageAccounts'), [], exceptProjectContent);
   if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
   return (
-    <section aria-label="Dossiers Nextcloud et WebDAV" data-storage-panel>
+    <section className="connectors-region" aria-label="Dossiers Nextcloud et WebDAV" data-storage-panel>
       <h2>Dossiers Nextcloud et WebDAV</h2>
       <p className="hint">Déposez un document après un aperçu et votre accord, ou reprenez un fichier sur ce poste.</p>
       <ErrorBanner error={accounts.error} />
-      <ul>
+      {creating && <NewFolder onDone={() => { onCreatingChange(false); accounts.reload(); }} onCancel={() => onCreatingChange(false)} />}
+      <ul className="connectors-accounts">
         {(accounts.data ?? []).map((a) => (
           <FolderCard key={a.id} account={a} onChange={accounts.reload} />
         ))}
       </ul>
-      {creating && <NewFolder onDone={() => { onCreatingChange(false); accounts.reload(); }} onCancel={() => onCreatingChange(false)} />}
     </section>
   );
 }

@@ -287,6 +287,7 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   await docView.getByTestId('document-native').click();
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '2');
+  await editor.getByTestId('native-menu').click();
   await editor.getByTestId('native-compare-open').click();
   const panel = editor.getByTestId('native-compare');
   await expect(panel.getByRole('heading', { name: 'Comparer la version 1 et la version 2 (lecture seule)' })).toBeVisible();

@@ -32,7 +32,7 @@ export const SORT_BAR = 'Colonne triée';
 export const SORT_UNDO = 'Annuler';
 export const SORT_BAR_CLOSE = 'Fermer ce message';
 export const sortedAnnouncement = (column: string, criterion: SortCriterion): string => `${columnSortedSummary(column, criterion)}.`;
-export const sortBarText = (column: string, criterion: SortCriterion): string => `${sortedAnnouncement(column, criterion)} ${SORT_UNDO}`;
+export const sortBarText = (column: string, criterion: SortCriterion): string => sortedAnnouncement(column, criterion);
 export const undoSortName = (column: string): string => `Annuler le tri de la colonne « ${cutColumnName(column)} »`;
 
 export const sortFailed = (column: string, reason: string): string => `La colonne « ${cutColumnName(column)} » n’a pas été triée : ${reason}`;

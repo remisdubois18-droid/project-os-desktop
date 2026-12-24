@@ -20,6 +20,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { abimerVersion } from './helpers/magasin';
+import { gesteVersion } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -82,15 +83,13 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   await ouvrirProjet(page, 'Archives');
   await ongletProjet(page, 'Documents', { exact: true });
 
-  // 1. Classeur : « Exporter une copie (.xlsx)… » sur la ligne de la version 1.
+  // 1. Classeur : « Exporter une copie (.xlsx)… » dans le menu de la version 1.
   await page.locator(`.documents-row[data-item-ref="${budget.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${budget.item.ref}"]`);
-  const ligne = docView.locator('tr[data-version="1"]');
-  const copie = ligne.getByRole('button', { name: 'Exporter une copie de la version 1' });
-  await expect(copie).toHaveText('Exporter une copie (.xlsx)…');
+  const copie = 'Exporter une copie (.xlsx)…';
   const xlsx = join(envoi, 'Budget v1.xlsx');
   await stubSaveDialog(app, xlsx);
-  await copie.click();
+  await gesteVersion(docView, 1, copie);
   await expect(page.getByText(/Version 1 copiée à l’identique, sans programme tiers/)).toBeVisible();
   expect(sha(xlsx)).toBe(budget.versions[0]!.sha256);
 
@@ -111,18 +110,16 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   const altere = join(envoi, 'Budget altéré.xlsx');
   await abimerVersion(page, budget.versions[0]!);
   await stubSaveDialog(app, altere);
-  await copie.click();
+  await gesteVersion(docView, 1, copie);
   await expect(docView.getByText(/altéré|empreinte/).first()).toBeVisible();
   expect(existsSync(altere)).toBe(false);
 
   // 4. Présentation : même geste, extension de la version.
   await page.locator(`.documents-row[data-item-ref="${comite.item.ref}"]`).click();
   const deckView = page.locator(`.documents-document[data-document-ref="${comite.item.ref}"]`);
-  const copieDeck = deckView.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter une copie de la version 1' });
-  await expect(copieDeck).toHaveText('Exporter une copie (.pptx)…');
   const pptx = join(envoi, 'Comité v1.pptx');
   await stubSaveDialog(app, pptx);
-  await copieDeck.click();
+  await gesteVersion(deckView, 1, 'Exporter une copie (.pptx)…');
   await expect(page.getByText(/Version 1 copiée à l’identique, sans programme tiers/).last()).toBeVisible();
   // Le message de la première copie peut encore être affiché : attendre le fichier lui-même (recette Windows du 2026-12-16).
   await expect.poll(() => existsSync(pptx)).toBe(true);

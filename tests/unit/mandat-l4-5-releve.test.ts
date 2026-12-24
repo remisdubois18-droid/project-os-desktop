@@ -80,7 +80,7 @@ describe('mandat-l4-5 — actions à reprendre (règle unique)', () => {
       ['Copie rendue', 'copy', [rendue.ref]],
     ]);
     expect(h.skippedText(plan.skipped)).toBe(
-      `Non proposées : 4 actions dans des projets clos, archivés ou des copies (Ancien site : ${close.ref} ; Archives : ${archive.ref} ; Copie reçue : ${copie.ref} ; Copie rendue : ${rendue.ref}).`,
+      `Non proposées : 4 actions que vous ne pouvez pas modifier (Ancien site : ${close.ref} ; Archives : ${archive.ref} ; Copie reçue : ${copie.ref} ; Copie rendue : ${rendue.ref}).`,
     );
     expect(h.skippedText([])).toBeNull();
   });

@@ -40,7 +40,8 @@ export function ProgressChart({ rows, all = rows }: { rows: readonly PortfolioPr
   const model = progressChartModel(rows);
   return (
     <section aria-labelledby="portfolio-avancement-title">
-      <h2 id="portfolio-avancement-title">{model.title}</h2>
+      {/* Le repli qui contient le graphique porte déjà ce titre à l'écran. */}
+      <h2 id="portfolio-avancement-title" className="sr-only">{model.title}</h2>
       <Chart model={model} name="avancement" height={Math.max(140, 48 + rows.length * 30)} onSelect={(i) => rows[i] && open(rows[i].projectId, rows[i].tabs.progress)} />
     </section>
   );
