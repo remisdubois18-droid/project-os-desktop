@@ -476,7 +476,13 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
     const preview = await app.call('recordings.previewExtraction', input);
     expect(preview.assistant.requests.length).toBeGreaterThanOrEqual(3);
-    for (const req of preview.assistant.requests) expect((JSON.parse(req.body) as { messages: { content: string }[] }).messages.at(-1)!.content.length).toBeLessThanOrEqual(20_000 + 20);
+    for (const req of preview.assistant.requests) {
+      // 20 000 caractères au plus de transcription, après la date de référence et le titre fixe.
+      const [head, text] = (JSON.parse(req.body) as { messages: { content: string }[] }).messages.at(-1)!.content.split('Compte rendu :\n\n');
+      expect(head).toMatch(/^Date (du jour|de la réunion) : \d{4}-\d{2}-\d{2}\n\n$/);
+      expect(text!.length).toBeGreaterThan(0);
+      expect(text!.length).toBeLessThanOrEqual(20_000);
+    }
     const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
     const before = chats();
     const r = await app.call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint });

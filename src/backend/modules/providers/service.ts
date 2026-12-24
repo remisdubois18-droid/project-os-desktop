@@ -418,10 +418,15 @@ export class ProviderService {
 
   /* ---------------------------------------------------------------------------- Test de connexion */
 
-  /** Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). */
-  #scrub(id: string, text: string): string {
+  /**
+   * Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). Le nom du modèle choisi et
+   * ceux que le service a listés (`listed` : liste tout juste lue) restent lisibles, même longs.
+   */
+  #scrub(id: string, text: string, listed: readonly ModelInfo[] = []): string {
     const stored = this.#stored(id);
-    return scrubSecrets(text, chatGptSecretsOf(stored) ?? [rawSecret(stored)], { keyLike: true });
+    const r = this.row(id);
+    const models = [...(this.options(r).models ?? []), ...listed].map((m) => m.id);
+    return scrubSecrets(text, chatGptSecretsOf(stored) ?? [rawSecret(stored)], { keyLike: true, allow: r.model ? [r.model, ...models] : models });
   }
 
   /** Clé à envoyer : seulement si elle est liée à l'adresse actuelle ; sinon refus lisible, rien n'est envoyé. */
@@ -567,10 +572,10 @@ export class ProviderService {
     // Aucune clé ni fragment de clé dans ce qui est conservé ni dans ce qui est rendu (un fournisseur peut renvoyer une
     // clé tronquée). Rien du message du fournisseur dans ce qui est conservé (sonde P10) : étapes et erreur gardées
     // avec leur texte `kept` ; le texte complet, épuré, n'est rendu qu'à l'auteur du test, dans la réponse de l'appel.
-    const shownSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.detail) }));
-    const keptSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.kept ?? s.detail) }));
-    const errorMessage = error ? this.#scrub(id, error.kept) : null;
-    const errorShown = error ? this.#scrub(id, error.message) : null;
+    const shownSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.detail, listed ?? []) }));
+    const keptSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.#scrub(id, s.kept ?? s.detail, listed ?? []) }));
+    const errorMessage = error ? this.#scrub(id, error.kept, listed ?? []) : null;
+    const errorShown = error ? this.#scrub(id, error.message, listed ?? []) : null;
     const testId = newId();
     this.s.tx(() => {
       const now = this.row(id);
@@ -673,15 +678,20 @@ export class ProviderService {
     if (p.baseUrl === undefined && cfg.sendsOutside && !isServiceAddress(p.providerId, cfg.baseUrl)) throw new PosError('VALIDATION', `L’adresse de « ${cfg.label} » n’est pas celle du service (${keyService(p.providerId)!.company}) : la clé n’a pas été envoyée. Vérifiez l’adresse dans « Services d’IA », ou retirez cette connexion.`);
     const slot = secretKey(cfg.id);
     const before = cfg.hasKey ? this.#secrets.get(slot) : null;
+    // Ancienne clé dite « en service » seulement si elle a déjà été vérifiée.
+    const kept = before !== null && cfg.lastTest?.ok ? ' L’ancienne clé reste en service.' : '';
     cfg = this.setKey({ id: cfg.id, key: p.key });
     try {
       return await this.chooseModel({ id: cfg.id, model: p.model });
     } catch (e) {
-      // Nouvelle clé refusée : l'ancienne, qui servait peut-être déjà, est remise.
+      // Clé saisie refusée, ou service qui ne répond pas : l'ancienne, qui servait peut-être déjà, est remise.
+      const refused = e instanceof PosError && (e.details as { kind?: AssistantErrorKind } | undefined)?.kind === 'auth';
       if (before !== null) {
         this.#secrets.set(slot, before);
-        this.s.tx(() => this.record(cfg.id, 'key_set', `Nouvelle clé de « ${cfg.label} » refusée : l’ancienne est gardée`));
+        this.s.tx(() => this.record(cfg.id, 'key_set', `Nouvelle clé de « ${cfg.label} » ${refused ? 'refusée' : 'non vérifiée'} : l’ancienne est gardée`));
       }
+      if (refused) throw new PosError('VALIDATION', `Cette clé a été refusée.${kept}`);
+      if (kept && e instanceof PosError && !isVaultLockedError(e)) throw new PosError(e.code, `${e.message}${kept}`, e.details);
       throw e;
     }
   }
@@ -755,7 +765,7 @@ export class ProviderService {
     } catch (e) {
       if (isVaultLockedError(e)) throw e;
       const kept = e instanceof AssistantError ? e.kept : errorMessages(e).join(' ');
-      throw new PosError('VALIDATION', this.#scrub(id, kept));
+      throw new PosError('VALIDATION', this.#scrub(id, kept), e instanceof AssistantError ? { kind: e.kind } : undefined);
     }
     this.s.tx(() => {
       const now = this.row(id);
