@@ -6,13 +6,13 @@
 import { useRef, useState, type RefObject } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { boardMode, compareFreeColumns } from '../../../../core/domain/board';
+import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { effectivePlacement } from '../../../../core/domain/board-status';
 import { findType, roleDate } from '../../../../core/domain/method-model';
 import type { SortCard, SortCriterion } from '../../../../core/domain/board-sort';
 import { call } from '../../../api/client';
-import type { UndoStep } from './undo-stack';
+import type { UndoResult, UndoStep } from './undo-stack';
 import { layoutFromBoard } from './use-status-follow';
 
 export interface SortUndo {
@@ -45,14 +45,14 @@ export interface SortState {
   setUndo(undo: SortUndo | null): void;
   /** Retire ce message « Annuler », s'il est encore affiché. */
   dropUndo(undo: SortUndo): void;
-  /** Remet l'ordre d'avant, d'après le tableau affiché au moment où la personne le demande ; rend la phrase à dire. */
-  restore: RefObject<((undo: SortUndo) => Promise<string>) | null>;
+  /** Remet l'ordre d'avant, d'après le tableau affiché au moment où la personne le demande. */
+  restore: RefObject<((undo: SortUndo) => Promise<UndoResult>) | null>;
   reset(): void;
 }
 
 export function useSortState(viewKey: string): SortState {
   const [state, setState] = useState<Raw>({ viewKey, columnId: null, copyId: null, undo: null });
-  const restore = useRef<((undo: SortUndo) => Promise<string>) | null>(null);
+  const restore = useRef<((undo: SortUndo) => Promise<UndoResult>) | null>(null);
   const current: Raw = state.viewKey === viewKey ? state : { viewKey, columnId: null, copyId: null, undo: null };
   // Mises à jour fonctionnelles : deux changements dans le même geste (message « Annuler » puis fermeture de la fenêtre) ne s'écrasent pas.
   const patch = (change: Partial<Pick<Raw, 'columnId' | 'copyId' | 'undo'>>) =>
@@ -92,8 +92,7 @@ export async function readColumn(projectId: string, viewKey: string, columnId: s
   const known = new Set(columns.map((c) => c.id));
   const intake = intakeColumnId(columns, archivedColumns, archive.intakeId);
   const placed = new Map(board.placements.map((p) => [p.itemId, p.columnId]));
-  const view = def.views.find((v) => v.key === viewKey);
-  const layout = layoutFromBoard(board, archivedColumns, view ? boardMode(def, view).workflow : null);
+  const layout = layoutFromBoard(board, archivedColumns);
   return items
     .filter((i) => inBoard(i) && !i.deletedAt && !archivedCards.has(i.id))
     .filter((i) => {

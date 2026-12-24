@@ -655,7 +655,7 @@ export const coreParams = {
    * d'avant revient sans repasser par les conditions de la méthode ; le Journal garde les deux passages. `to` : statut auquel le geste
    * veut revenir ; un autre passage a eu lieu entre-temps : refusé (`CONFLICT`), rien n'est écrit.
    */
-  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema, to: z.string().max(64).optional() }),
+  'items.undoTransition': z.strictObject({ id: idSchema, rev: revSchema, to: methodLocalKey.optional() }),
   /** Change la place d'une carte sans toucher à son contenu (D1A) : ni `rev`, ni dates, ni auteur ; rang identique : rien d'écrit. */
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */

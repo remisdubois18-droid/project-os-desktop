@@ -11,7 +11,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { BoardArchiveState, BoardArchivedCardRecord, BoardArchivedColumnRecord } from '../../../core/contracts/api/boards';
-import type { Project } from '../../../core/contracts/entities';
+import type { Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { boardMode, cutColumnName, type FreeColumn } from '../../../core/domain/board';
 import {
@@ -263,7 +263,7 @@ export class BoardArchiveService {
   private unplacedCards(b: Board): string[] {
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
-    // l3-6 (D-293) : en mode « Oui », une carte qui a une colonne pour son statut n'est pas « sans colonne » (`needsIntake`, règle du noyau).
+    // l3-6 (D-293) : en mode « Oui », une carte qui a une colonne visible pour son statut n'est pas « sans colonne » (`needsIntake`, règle du noyau).
     const layout = statusLayout(this.s, b.project, b.view, b.def);
     const holds = this.s.projects.boardHolds(b.project.id, b.view);
     const out: string[] = [];
@@ -338,9 +338,9 @@ export class BoardArchiveService {
       if (archived.has(p.id)) return this.state(b.project, b.view, b.def);
       const problem = validateArchiveColumn(columns, archived, this.chosenIntake(b.project.id, b.view.key), p.id);
       if (problem) throw new PosError('VALIDATION', problem);
-      // Colonne du premier statut : les cartes qu'elle montre y sont rangées pour partir avec elle ; une carte neuve ira aux cartes nouvelles.
+      // Colonne d'un statut : les cartes qu'elle montre y sont rangées pour partir avec elle ; celles qui prendront ce statut resteront visibles.
       const layout = statusLayout(this.s, b.project, b.view, b.def);
-      if (layout.follows && stateOfColumn(layout, p.id) === layout.initialState) {
+      if (layout.follows && stateOfColumn(layout, p.id) !== null) {
         const now = this.s.now();
         for (const itemId of this.shownCards(b, p.id)) this.upsertPlacement(b.project.id, b.view.key, itemId, p.id, now, this.s.actor.name);
       }
@@ -348,6 +348,26 @@ export class BoardArchiveService {
       this.s.record({ projectId: b.project.id, entityKind: 'board', entityId: b.project.id, action: 'board.columnArchived', data: { summary: columnArchivedSummary(cutColumnName(column.label)) } });
       return this.state(b.project, b.view, b.def);
     });
+  }
+
+  /**
+   * Une carte qui change de statut quitte la colonne archivée d'un statut où elle était rangée : si elle retrouve ce statut plus tard, elle
+   * reste visible (une carte bloquée ne disparaît jamais). Dans la transaction du changement ; le choix « Non » garde le rangement.
+   */
+  leaveArchivedStatus(item: Pick<Item, 'id' | 'projectId'>): void {
+    const filed = this.s.db.all<{ view_key: string; column_id: string }>(
+      'SELECT p.view_key, p.column_id FROM board_placements p JOIN board_archived_columns a ON a.column_id = p.column_id WHERE p.item_id = ? ORDER BY p.view_key',
+      item.id,
+    );
+    if (filed.length === 0) return;
+    const project = this.s.projects.get(item.projectId);
+    const def = this.s.projects.boardMethodOf(project);
+    for (const f of filed) {
+      const view = def.views.find((v) => v.kind === 'kanban' && v.key === f.view_key);
+      const layout = view ? statusLayout(this.s, project, view, def) : null;
+      if (!layout?.follows || !layout.archivedStatusColumns.some((c) => c.columnId === f.column_id)) continue;
+      this.s.db.run('DELETE FROM board_placements WHERE item_id = ? AND view_key = ?', item.id, f.view_key);
+    }
   }
 
   restoreColumn(p: { projectId: string; viewKey: string; id: string }): BoardArchiveState {

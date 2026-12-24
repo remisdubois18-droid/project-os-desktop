@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react';
 import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { FieldValues, Item, TransitionOption } from '../../../../core/contracts/entities';
-import type { MethodDefinition, WorkflowDef } from '../../../../core/contracts/method';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 import { effectivePlacement, effectivePlacements, followsStatusOf, type StatusLayout } from '../../../../core/domain/board-status';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
@@ -33,14 +33,13 @@ export type FollowMode = 'oui' | 'non';
 export const followMode = (choice: BoardStatusChoice | null | undefined): FollowMode => (followsStatusOf(choice) ? 'oui' : 'non');
 
 /** Disposition que lit la règle d'affichage, d'après l'état lu du tableau ; `null` : tableau sans statuts communs (ou non lu). */
-export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<string>, workflow: Pick<WorkflowDef, 'initial'> | null): StatusLayout | null {
+export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<string>): StatusLayout | null {
   if (!board || !board.statusColumns) return null;
   const known = board.columns.map((c) => c.id);
   return {
     follows: followsStatusOf(board.statusChoice),
     statusColumns: board.statusColumns.filter((c) => !archived.has(c.columnId)),
     archivedStatusColumns: board.statusColumns.filter((c) => archived.has(c.columnId)),
-    initialState: workflow?.initial ?? null,
     visibleIds: new Set(known.filter((id) => !archived.has(id))),
     knownIds: new Set(known),
   };
@@ -216,9 +215,8 @@ export function useStatusDrop(opts: {
           // Carte modifiée ailleurs : relue, pour que l'essai suivant parte de sa version actuelle.
           const fresh = err.code === 'CONFLICT' ? await call('items.get', { id: req.item.id }).catch(() => null) : null;
           if (fresh) setPending((now) => (now?.req === req ? { ...now, req: { ...req, item: fresh } } : now));
-          const message = fresh ? CARD_CHANGED_CONFIRM : reasons.join(' ');
-          setError(message);
-          opts.say(message);
+          // Dit une seule fois : la fenêtre porte déjà une alerte.
+          setError(fresh ? CARD_CHANGED_CONFIRM : reasons.join(' '));
           return false;
         }
         fail(req, option, reasons);

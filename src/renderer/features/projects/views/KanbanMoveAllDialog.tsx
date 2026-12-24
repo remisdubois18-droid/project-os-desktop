@@ -93,7 +93,7 @@ export function MoveAllDialog({
   /** Nombre de cartes qui comptent dans la limite de la colonne `id` une fois arrivées (les cartes terminées ne comptent pas). */
   addedTo: (columnId: string) => number;
   destinations: readonly MoveAllDestination[];
-  /** Nombre de cartes qui resteront dans la colonne de leur statut. */
+  /** Nombre de cartes qui seront dans la colonne de leur statut, pas dans celle-ci. */
   keptBy: (columnId: string) => number;
   busy: boolean;
   onConfirm: (destinationId: string) => void;

@@ -24,6 +24,15 @@ describe('withoutUndoneMoves', () => {
     expect(left([move(1), move(2, 'b'), edit, move(4, 'a', true)])).toEqual([2, 3]);
     expect(left([move(1), move(2, 'b')])).toEqual([1, 2]);
   });
+  it('passages de plusieurs postes mêlés : l’annulation retire le passage qu’elle défait, pas le plus proche', () => {
+    const step = (seq: number, before: string, after: string, undo = false): MoveEvent => ({ ...move(seq, 'a', undo), changes: [{ field: 'state', before, after }] });
+    const mixed = [step(1, 'a_faire', 'en_cours'), step(2, 'a_faire', 'bloquee'), step(3, 'en_cours', 'a_faire', true)];
+    expect(left(mixed)).toEqual([2]);
+    // Changements encore en texte, comme la base les garde.
+    expect(left(mixed.map((e) => ({ ...e, changes: JSON.stringify(e.changes) })))).toEqual([2]);
+    // Aller, retour, aller, puis deux annulations : la première défait le dernier aller, la seconde le retour.
+    expect(left([step(1, 'a', 'b'), step(2, 'b', 'a'), step(3, 'a', 'b'), step(4, 'b', 'a', true), step(5, 'a', 'b', true)])).toEqual([1]);
+  });
   it('une annulation dont le passage n’a pas été lu est retirée seule', () => {
     expect(left([move(5, 'a', true), move(6)])).toEqual([6]);
   });

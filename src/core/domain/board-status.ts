@@ -6,9 +6,10 @@
  *
  * Une **colonne-statut** est une colonne de départ d'un tableau à statuts (identifiant calculé par le service, `startColumnId`, jamais
  * recalculé ici : le noyau n'a pas `node:crypto`) qui existe encore dans le tableau. En mode « Oui », une carte est dans la
- * colonne-statut de son statut, archivée ou non (archivée : la carte est masquée avec elle), sauf si elle est rangée dans une colonne
- * libre, qui l'emporte. Rien n'est écrit par cette règle : c'est un affichage dérivé, identique sur tous les postes
- * qui ont le même état. En mode « Non », la règle d'avant s'applique (D-66) ; sans réponse, c'est « Oui » (D-321, `followsStatusOf`).
+ * colonne-statut visible de son statut, sauf si elle est rangée dans une colonne libre, qui l'emporte. Une colonne-statut archivée ne
+ * masque que les cartes parties avec elle : une carte qui prend ce statut plus tard reste visible (une carte bloquée ne disparaît jamais).
+ * Rien n'est écrit par cette règle : c'est un affichage dérivé, identique sur tous les postes qui ont le même état. En mode « Non », la
+ * règle d'avant s'applique (D-66) ; sans réponse, c'est « Oui » (D-321, `followsStatusOf`).
  */
 import type { MethodDefinition, ViewDef, WorkflowDef } from '../contracts/method';
 import { boardMode } from './board';
@@ -25,10 +26,8 @@ export interface StatusLayout {
   follows: boolean;
   /** Colonnes-statuts **visibles** (non archivées). */
   statusColumns: readonly StatusColumn[];
-  /** Colonnes-statuts archivées : une carte qui a ce statut est masquée avec sa colonne. */
+  /** Colonnes-statuts archivées : les cartes qui y sont rangées et qui ont encore ce statut sont masquées avec elles. */
   archivedStatusColumns: readonly StatusColumn[];
-  /** Statut des cartes nouvelles ; `null` : tableau sans statuts communs. */
-  initialState: string | null;
   /** Colonnes visibles du tableau. */
   visibleIds: ReadonlySet<string>;
   /** Toutes les colonnes du tableau, archivées comprises. */
@@ -65,10 +64,11 @@ export const stateOfColumn = (layout: Pick<StatusLayout, 'statusColumns'>, colum
 /**
  * Colonne où est une carte ; `undefined` : la colonne des cartes nouvelles. Une colonne archivée se rend aussi : la carte est masquée
  * avec elle. Dans l'ordre : « Non » → le rangement brut ; rangée dans une colonne libre, archivée ou non → elle ; sinon (sans rangement,
- * colonne disparue ou colonne-statut) → la colonne de son statut, archivée ou non ; à défaut le rangement brut.
+ * colonne disparue ou colonne-statut) → la colonne visible de son statut ; à défaut le rangement brut.
  *
- * Une carte neuve ne naît jamais masquée : quand la colonne du premier statut est archivée, la carte garde son rangement s'il est dans une
- * colonne visible ou dans cette colonne même (posé en l'archivant, pour les cartes qu'elle montrait), sinon elle va aux cartes nouvelles.
+ * Statut dont la colonne est archivée : la carte n'est masquée que si elle y est rangée. Archiver une colonne y range les cartes qu'elle
+ * montre (`archiveColumn`), et un changement de statut les en sort (`leaveArchivedStatus`). Toute autre carte de ce statut reste visible :
+ * dans la colonne visible où elle est rangée, sinon avec les cartes nouvelles.
  */
 export function effectivePlacement(p: StatusLayout & CardPlace): string | undefined {
   const raw = p.raw ?? undefined;
@@ -79,7 +79,6 @@ export function effectivePlacement(p: StatusLayout & CardPlace): string | undefi
   if (shown !== undefined) return shown;
   const archived = statusColumnOf({ statusColumns: p.archivedStatusColumns }, p.state);
   if (archived === undefined) return raw;
-  if (p.state !== p.initialState) return archived;
   return raw !== undefined && (raw === archived || p.visibleIds.has(raw)) ? raw : undefined;
 }
 

@@ -10,7 +10,7 @@ import { undoMove, type DoneMove } from './move-undo';
 import { movedBack, UNDO_CHANGED_SINCE } from './kanban-undo-messages';
 import { undoStack, type UndoStack, type UndoVoice } from './undo-stack';
 
-export interface MoveUndo extends Pick<UndoStack, 'push' | 'forget' | 'last'> {
+export interface MoveUndo extends Pick<UndoStack, 'push' | 'forget' | 'has' | 'last'> {
   /** Retient un déplacement validé et rend le geste « Annuler » de son annonce. */
   remember: (move: DoneMove) => () => void;
 }
@@ -47,6 +47,7 @@ export function useMoveUndo(a: UndoVoice & { projectId: string; viewKey: string 
       }),
     push: stack.push,
     forget: stack.forget,
+    has: stack.has,
     last: stack.last,
   };
 }

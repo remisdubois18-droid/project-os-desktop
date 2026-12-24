@@ -8,6 +8,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { notSavedSentence, undoNotSavedSentence } from '../../../api/atomic';
 import { call, toApiError, withBatch } from '../../../api/client';
+import { refusalText } from '../../../api/refusal';
 import { useQuery } from '../../../api/hooks';
 import { QueryView } from '../../../components/query-state';
 import { plural } from '../../../components/text';
@@ -83,7 +84,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       return await mine;
     } catch (e) {
       const err = toApiError(e);
-      toast.error('Rien n’a changé', err.reasons.length > 0 ? err.reasons : [notSavedSentence(err.message)]);
+      toast.error('Rien n’a changé', err.reasons.length > 0 ? err.reasons : [notSavedSentence(refusalText(err))]);
       return false;
     } finally {
       waiting.current -= 1;
@@ -109,7 +110,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
             } catch (e) {
               if (!needs.one) throw e;
               const err = toApiError(e);
-              error = err.reasons.join(' ') || notSavedSentence(err.message);
+              error = err.reasons.join(' ') || notSavedSentence(refusalText(err));
             }
           }
         } finally {

@@ -153,7 +153,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // T4b : le tableau sans ses colonnes archivées (`board.get` les rend toujours) ; une carte rangée dans l'une d'elles est masquée avec elle.
   const visibleBoard = withoutArchivedColumns(board.board, archive.archivedColumns);
   // l3-6 (D-293) : choix du projet et colonnes-statuts visibles, lus du tableau ; `null` : tableau sans statuts communs (ou non lu).
-  const statusLayout = board.fallback ? null : layoutFromBoard(board.board, archive.archivedColumns, workflow);
+  const statusLayout = board.fallback ? null : layoutFromBoard(board.board, archive.archivedColumns);
   // Choix de plusieurs cartes (T5a) : le mode se ferme quand le tableau passe en lecture seule.
   const selectAllowed = !readOnly && !board.fallback && info.mode !== 'mixed';
   const { open, show } = useBoardWindows(ctx.project.id, view.key);

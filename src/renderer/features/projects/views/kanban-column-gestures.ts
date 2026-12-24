@@ -2,7 +2,7 @@
 import type { Item } from '../../../../core/contracts/entities';
 import { ranksToAppend } from '../../../../core/domain/board-archive';
 import { rankAfterSource } from '../../../../core/domain/board-arrange';
-import { planRestore, planSort, type SortKind } from '../../../../core/domain/board-sort';
+import { planRestore, planSort, SORT_EMPTY_MESSAGE, type SortKind } from '../../../../core/domain/board-sort';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import { call, toApiError, withBatch, type Atomic } from '../../../api/client';
 import type { CopyCall } from './card-copy-run';
@@ -13,7 +13,7 @@ import { unplacedIds } from './kanban-arrange-gestures';
 import { columnCopied, columnCopyFailed } from './kanban-copy-messages';
 import type { BoardScope, DoneColumn } from './kanban-scope';
 import { copiedMessage } from './kanban-select-messages';
-import { SORT_ALREADY, sortFailed, sortedAnnouncement, undoDone, undoFailed } from './kanban-sort-messages';
+import { SORT_ALREADY, sortFailed, sortGone, sortedAnnouncement, undoDone, undoFailed } from './kanban-sort-messages';
 import { groupedKept } from './kanban-status-messages';
 import { UNDO_MOVE, groupBack } from './kanban-undo-messages';
 import type { BoardFocus } from './use-board-focus';
@@ -199,7 +199,7 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
       }
       await call('board.sortColumn', { projectId: projectId, viewKey: view.key, columnId: col.key, criterion: kind, cards: plan.cards });
       const done: SortUndo = { columnId: col.key, label: col.label, criterion: kind, before: plan.before };
-      done.step = { viewKey: view.key, undo: async () => ({ done: true, text: await sort.restore.current!(done) }) };
+      done.step = { viewKey: view.key, undo: () => sort.restore.current!(done) };
       moveUndo.push(done.step);
       sort.setUndo(done);
       setLive(sortedAnnouncement(col.label, kind));
@@ -251,17 +251,18 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
   sort.restore.current = async (u) => {
     const now = await readColumn(projectId, view.key, u.columnId, def, inBoard, archive);
     const plan = planRestore(u.before, now);
-    if (!plan.ok) throw new Error(plan.message);
-    await call('board.sortColumn', { projectId: projectId, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });
+    if (plan.ok) await call('board.sortColumn', { projectId: projectId, viewKey: view.key, columnId: u.columnId, criterion: 'restore', cards: plan.cards });
     sort.dropUndo(u);
-    return undoDone(u.label, plan.skipped);
+    return plan.ok ? { done: true, text: undoDone(u.label, plan.skipped) } : { done: false, text: undoFailed(plan.message === SORT_EMPTY_MESSAGE ? sortGone(u.label) : plan.message) };
   };
   const undoSort = async () => {
     const u = sort.undo;
     if (!u) return;
     setWork({ sorting: true });
     try {
-      setLive(await sort.restore.current!(u));
+      const { done, text } = await sort.restore.current!(u);
+      setLive(text);
+      if (!done) toast.error(text);
       if (u.step) moveUndo.forget(u.step);
       focusColumnMenu(u.columnId);
     } catch (e) {

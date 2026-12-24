@@ -52,7 +52,7 @@ describe('commentaire demandé par un passage', () => {
     expect(render().dialog).toMatchObject({ kind: 'comment', error: null });
     S.refuse = { code: 'CONFLICT', message: 'Cet élément a été modifié entre-temps. Rechargez-le puis recommencez.' };
     expect(await confirm('Plus utile')).toMatchObject({ kind: 'comment', error: 'La carte a changé pendant votre saisie. Vérifiez-la, puis confirmez de nouveau.' });
-    expect(said.at(-1)).toContain('confirmez de nouveau');
+    expect(said).toEqual([]);
     S.refuse = null;
     expect(await confirm('Plus utile')).toBeNull();
     expect(S.calls.filter((c) => c.m === 'items.transition').map((c) => [c.p.rev, c.p.comment])).toEqual([[1, 'Plus utile'], [2, 'Plus utile']]);

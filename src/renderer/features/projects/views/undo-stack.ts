@@ -12,10 +12,17 @@ const KEPT = 10;
 /** Refus que rien ne lèvera (délai passé, autre personne, élément disparu) : le geste est oublié, pour laisser le tour aux précédents. */
 const FINAL: readonly ErrorCode[] = ['FORBIDDEN', 'CONFLICT', 'NOT_FOUND'];
 
-/** Un geste que l'on peut défaire. `undo` rend ce qu'il faut dire ; `done` faux : tout a changé depuis, rien n'est écrit. Il lève le refus du service. */
+/** Ce qu'il faut dire d'une annulation ; `done` faux : tout a changé depuis, rien n'est écrit. */
+export interface UndoResult {
+  done: boolean;
+  text: string;
+  itemId?: string;
+}
+
+/** Un geste que l'on peut défaire. `undo` lève le refus du service. */
 export interface UndoStep {
   viewKey: string;
-  undo: () => Promise<{ done: boolean; text: string; itemId?: string }>;
+  undo: () => Promise<UndoResult>;
 }
 
 export interface UndoVoice {
@@ -31,6 +38,8 @@ export interface UndoStack {
   push: (step: UndoStep) => () => Promise<void>;
   /** Le geste vient d'être défait autrement (bouton de sa barre). */
   forget: (step: UndoStep) => void;
+  /** Le geste peut-il encore être défait ? */
+  has: (step: UndoStep) => boolean;
   /** Défait le dernier geste encore en mémoire. */
   last: () => Promise<void>;
   clear: () => void;
@@ -60,7 +69,8 @@ export function undoStack(voice: () => UndoVoice): UndoStack {
       if (done && itemId) voice().onBack(itemId);
     } catch (e) {
       const err = toApiError(e);
-      if (FINAL.includes(err.code)) forget(step);
+      // Lot interrompu (`batch`) : rien n'est écrit et le geste peut se refaire, ce n'est pas la carte qui a changé.
+      if (FINAL.includes(err.code) && !(err.details as { batch?: string } | undefined)?.batch) forget(step);
       const { title, lines } = refusal(err);
       voice().error(title, lines);
       voice().say(refusalText(err));
@@ -74,6 +84,7 @@ export function undoStack(voice: () => UndoVoice): UndoStack {
       return () => run(step);
     },
     forget,
+    has: (step) => steps.includes(step),
     last: () => run(steps.at(-1)),
     clear: () => {
       steps = [];

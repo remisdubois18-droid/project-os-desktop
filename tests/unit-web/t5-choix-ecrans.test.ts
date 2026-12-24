@@ -23,7 +23,7 @@ function stub(over: Partial<SelectionState> = {}): SelectionState {
 }
 function layer(over: Partial<SelectionLayerProps> = {}, select: Partial<SelectionState> = {}): string {
   const props: SelectionLayerProps = {
-    projectId: 'p', viewKey: 'kanban', def: { objectTypes: [] } as never, select: stub(select), selected: [], columns: [], placement: {} as never, statusLayout: null, undo: { push: () => async () => undefined, forget: noop },
+    projectId: 'p', viewKey: 'kanban', def: { objectTypes: [] } as never, select: stub(select), selected: [], columns: [], placement: {} as never, statusLayout: null, undo: { push: () => async () => undefined, has: () => false },
     labels: { state: { projectId: 'p', labels: [{ id: 'l1', name: 'Urgent', color: 'rouge' }], assignments: [] } } as never,
     canArchive: true,
     guard: { pending: null, ask: async () => true, answer: noop }, hiddenByFilter: () => false, archiveMany: async () => undefined, restoreMany: async () => undefined, say: noop,

@@ -43,6 +43,16 @@ describe('Ctrl + Z', () => {
     expect(log.slice(2)).toEqual(['erreur Trop tard.', 'info premier']);
   });
 
+  it('annulation interrompue : ce n’est pas la carte qui a changé, le geste reste', async () => {
+    const { stack, step, log } = setup();
+    let cut = true;
+    stack.push(step('carte', { undo: async () => (cut ? Promise.reject(new ApiError('CONFLICT', 'Interrompu.', { batch: 'gone' })) : { done: true, text: 'carte' }) }));
+    await stack.last();
+    cut = false;
+    await stack.last();
+    expect(log).toEqual(['erreur Interrompu.', 'info carte']);
+  });
+
   it('tout a changé depuis : la phrase est une erreur et le geste est oublié', async () => {
     const { stack, step, log } = setup();
     stack.push(step('x', { undo: async () => ({ done: false, text: 'A-1 a changé depuis : rien n’est annulé.' }) }));
@@ -90,7 +100,7 @@ describe('phrase d’un refus', () => {
 });
 
 describe('déplacement de plusieurs cartes', () => {
-  const layout = { follows: true, statusColumns: [{ columnId: 'c1', stateKey: 'a_faire' }, { columnId: 'c3', stateKey: 'terminee' }], archivedStatusColumns: [], initialState: 'a_faire', visibleIds: new Set(['c1', 'c3']), knownIds: new Set(['c1', 'c3']) };
+  const layout = { follows: true, statusColumns: [{ columnId: 'c1', stateKey: 'a_faire' }, { columnId: 'c3', stateKey: 'terminee' }], archivedStatusColumns: [], visibleIds: new Set(['c1', 'c3']), knownIds: new Set(['c1', 'c3']) };
   it('compte à part les cartes qui restent dans la colonne de leur statut', () => {
     const cards = [{ state: 'a_faire' }, { state: 'terminee' }, { state: null }];
     expect(groupedMoveSplit(cards, 'c3', layout)).toEqual({ moved: 2, kept: 1 });
@@ -98,8 +108,8 @@ describe('déplacement de plusieurs cartes', () => {
     expect(groupedMoveSplit(cards, 'c3', null)).toEqual({ moved: 3, kept: 0 });
   });
   it('le dit avant d’écrire, au singulier comme au pluriel, et dit ce qui est revenu', () => {
-    expect(groupedWillKeep(2, 'Terminée')).toBe('2 cartes ont un autre statut que « Terminée » : elles resteront dans la colonne de leur statut. Pour changer un statut, glissez la carte.');
-    expect(groupedWillKeep(1, 'Terminée')).toContain('1 carte a un autre statut que « Terminée » : elle restera');
+    expect(groupedWillKeep(2, 'Terminée')).toBe('2 cartes ont un autre statut que « Terminée » : elles seront dans la colonne de leur statut. Pour changer un statut, glissez la carte.');
+    expect(groupedWillKeep(1, 'Terminée')).toContain('1 carte a un autre statut que « Terminée » : elle sera dans');
     expect(groupBack({ back: 2, changed: 0 })).toBe('2 cartes sont revenues à leur place.');
     expect(groupBack({ back: 1, changed: 1 })).toBe('1 carte est revenue à sa place. 1 carte a changé depuis et reste où elle est.');
     expect(groupBack({ back: 0, changed: 3 })).toBe('Les cartes ont changé depuis : rien n’est annulé.');
