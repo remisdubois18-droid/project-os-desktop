@@ -3,15 +3,17 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { openingZone } from '../../src/backend/modules/documents/origin-mark';
+import { openingZone, templateZone } from '../../src/backend/modules/documents/origin-mark';
 import { receivedCopy } from '../../src/backend/modules/documents/received';
 import { FILE_TIMES, PART_BYTES, TeamFiles, type FileScope } from '../../src/backend/modules/team/files/files';
 import { closeContent, contentName, type ContentPlace } from '../../src/backend/modules/team/keys/content';
+import { TeamFolderAway } from '../../src/backend/modules/team/transport/folder/causes';
 import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { newId } from '../../src/core/domain/ids';
+import { sampleMindmap } from '../fixtures/schemas/models';
 import { writeDocx } from '../fixtures/documents/docx-builder';
-import { ana, dossier, env, equipeAssemblee, membre, passage, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, passage, profil, projetPartage, soi, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 const TEMPS = { ...FILE_TIMES };
@@ -89,9 +91,12 @@ it('la copie de travail d’un document reçu a la place que cet ordinateur lui 
 });
 
 it('le nom d’une copie de travail vient de la version, remis en forme, jamais avec l’extension d’un programme', () => {
-  expect(receivedCopy('d', 'v3-DOC-1 Plan v1.2.docx')).toBe('files/documents/d/DOC-1 Plan v1.2.docx');
-  expect(receivedCopy('d', 'v1-../../clé.txt')).toBe('files/documents/d/_.._clé.txt');
-  for (const nom of ['v1-lance.bat', 'v1-lance.docx.exe', 'v1-sans-extension', 'v1-drole.a b', 'v1-']) expect(receivedCopy('d', nom)).toBe('files/documents/d/document');
+  const ID = newId();
+  expect(receivedCopy(ID, 'v1-DOC-2 Carte.posschema')).toBe(`files/documents/${ID}/DOC-2 Carte.posschema`);
+  expect(receivedCopy('../..', 'v1-workspace.sqlite')).toBe('files/documents/inconnu/workspace.sqlite');
+  expect(receivedCopy(ID, 'v3-DOC-1 Plan v1.2.docx')).toBe(`files/documents/${ID}/DOC-1 Plan v1.2.docx`);
+  expect(receivedCopy(ID, 'v1-../../clé.txt')).toBe(`files/documents/${ID}/_.._clé.txt`);
+  for (const nom of ['v1-lance.bat', 'v1-lance.docx.exe', 'v1-sans-extension', 'v1-drole.a b', 'v1-']) expect(receivedCopy(ID, nom)).toBe(`files/documents/${ID}/document`);
 });
 
 it('un fichier ajouté après un retrait ne se redépose jamais sous l’ancienne clé', async () => {
@@ -175,4 +180,108 @@ it('un import reçu sans nom de fichier d’origine n’empêche ni la sauvegard
   await ana.call('backup.create', { destination: join(env.root, 'c.posbackup'), password: 'une phrase assez longue' });
   await ana.call('workspace.close');
   await ana.demarre(false);
+});
+
+it('un schéma reçu reste un schéma', async () => {
+  const { bo, projet } = await projetPartage();
+  const { item } = (await bo.call('documents.createDiagram', { projectId: projet, typeKey: 'document', title: 'Carte', content: sampleMindmap() } as never)) as { item: { id: string } };
+  await tour(bo, ana);
+  expect(await ana.call('documents.listDiagrams', { projectId: projet })).toHaveLength(1);
+  await ana.call('documents.saveDiagramVersion', { documentId: item.id, baseVersion: 1, content: sampleMindmap() } as never);
+});
+
+it('un document dont l’identifiant est un chemin n’entre pas', async () => {
+  const { bo } = await projetPartage();
+  const projet = (await bo.call('projects.create', { name: 'De Bo', code: 'DEBO', methodKey: 'builtin.simple' })).id;
+  const modele = await importe(bo, projet, 'x.txt', 'contenu de Bo');
+  const faux = '../..';
+  await bo.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(ana)).id, access: { kind: 'profile', profileId: (await profil('Modification')).id } }] });
+  await tour(bo, ana);
+  bo.marque();
+  const copie = (table: string, change: Record<string, unknown>, cle: string) => {
+    const ligne = { ...bo.s.db.get<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${cle} = ?`, modele)!, ...change };
+    bo.s.db.run(`INSERT INTO ${table} (${Object.keys(ligne).join(',')}) VALUES (${Object.keys(ligne).map(() => '?').join(',')})`, ...(Object.values(ligne) as never[]));
+  };
+  bo.s.tx(() => {
+    copie('items', { id: faux, ref: 'DOC-77', seq: 77 }, 'id');
+    copie('document_details', { document_id: faux }, 'document_id');
+    copie('document_versions', { id: newId(), document_id: faux, file_name: 'v1-workspace.sqlite', relative_path: 'files/documents/autre/versions/v1-w.sqlite' }, 'document_id');
+  });
+  await passage(bo);
+  await passage(ana);
+  expect(ana.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', modele)).toBeDefined();
+  expect(ana.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', faux)).toBeUndefined();
+  expect(ana.s.db.get('SELECT 1 AS x FROM document_details WHERE document_id = ?', faux)).toBeUndefined();
+});
+
+it('un modèle reçu marque les documents qu’il produit, quoi qu’il dise de lui', async () => {
+  const { bo } = await projetPartage();
+  const { id } = await bo.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'm.docx')), name: 'De Bo', methodKey: 'builtin.simple', typeKey: 'document' });
+  bo.marque();
+  bo.s.tx(() => bo.s.db.run("UPDATE document_template_versions SET status = 'published', published_at = created_at, published_by = created_by, notices = '[]' WHERE template_id = ?", id));
+  await tour(bo, ana);
+  const version = ana.s.db.get<{ id: string }>('SELECT id FROM document_template_versions WHERE template_id = ?', id)!.id;
+  expect(templateZone(ana.s.db, version)).toBe(3);
+});
+
+/** Ana dépose un fichier, puis la clé change ; sous la nouvelle, Bo pose un faux, avec sa liste de morceaux. Dora arrive, Ana est absente. */
+async function fauxSousLaCleEnService(contenu: Buffer): Promise<{ dora: Ordinateur; faux: string }> {
+  const { bo, projet } = await projetPartage();
+  const chloe = await ordinateur('Chloé');
+  await admet(ana, chloe);
+  const acces = { kind: 'profile' as const, profileId: (await profil('Modification')).id };
+  await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(chloe)).id, access: acces });
+  await tour(ana, chloe, bo, ana);
+  await importe(ana, projet, 'k.txt', contenu);
+  await tour(ana, bo);
+  await ana.call('team.removeMember', { memberId: (await membre(chloe)).id });
+  await tour(ana, bo, ana, bo);
+  let faux = '';
+  await aLaPlace(bo, async ({ transport, signal, portee }) => {
+    const { key } = portee.current!;
+    const of = Math.max(1, Math.ceil(contenu.length / PART_BYTES));
+    const morceaux = Array.from({ length: of }, (_, n) => Buffer.alloc(Math.min(PART_BYTES, contenu.length - n * PART_BYTES), 7));
+    const pose = async (n: number, octets: Buffer): Promise<string> => {
+      const la: ContentPlace = { ...place(portee, empreinte(contenu), 0), part: { n, of } };
+      await transport.putBlob({ scope: portee.key, kind: 'file', name: contentName(la, key) }, closeContent(la, key, octets), signal);
+      return contentName(la, key);
+    };
+    const noms: string[] = [];
+    for (const [n, octets] of morceaux.entries()) noms.push(await pose(n, octets));
+    faux = noms[0]!;
+    if (of > 1) await pose(of + 1, Buffer.concat(morceaux.map((m) => createHash('sha256').update(m).digest())));
+  });
+  const dora = await ordinateur('Dora');
+  await admet(ana, dora);
+  await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(dora)).id, access: acces });
+  await ana.echange();
+  return { dora, faux };
+}
+
+it('un faux déposé sous la clé en service ne cache pas le vrai, resté sous l’ancienne', async () => {
+  const contenu = Buffer.from('bon fichier '.repeat(30));
+  const { dora } = await fauxSousLaCleEnService(contenu);
+  await tour(dora, dora);
+  expect(a(dora, empreinte(contenu))).toBe(true);
+});
+
+it('ni un gros faux, même quand le temps d’un passage ne suffit pas à le lire', async () => {
+  const contenu = Buffer.alloc(PART_BYTES + 5000, 'vrai ');
+  const { dora } = await fauxSousLaCleEnService(contenu);
+  FILE_TIMES.afterMs = -1;
+  for (let i = 0; i < 6; i++) await dora.echange();
+  expect(a(dora, empreinte(contenu))).toBe(true);
+});
+
+it('ni un dépôt que son auteur a rendu illisible', async () => {
+  const contenu = Buffer.from('bon fichier '.repeat(30));
+  const { dora, faux } = await fauxSousLaCleEnService(contenu);
+  const vrai = FolderTransport.prototype.getBlob;
+  const espion = vi.spyOn(FolderTransport.prototype, 'getBlob').mockImplementation(function (this: FolderTransport, ref, ...reste) {
+    return ref.name === faux ? Promise.reject(new TeamFolderAway('noAccess')) : vrai.call(this, ref, ...reste);
+  });
+  await tour(dora, dora);
+  expect(espion.mock.calls.some(([ref]) => ref.name === faux)).toBe(true);
+  expect(a(dora, empreinte(contenu))).toBe(true);
+  espion.mockRestore();
 });
