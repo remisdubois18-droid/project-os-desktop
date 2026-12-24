@@ -499,7 +499,7 @@ const INTEGRATED: Record<string, string> = {
   // Équipe : membres, actes et invitations de ce poste (D-533).
   'team.0300_members': '687fbad749cef10d03b76029b8a6bedc25af925dd9f1881f90a46a60c94ce492',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
-  'team.0701_review': '546c107dd8979d5630b0d3008246882e83476d82653f3699e5c132136df07be0',
+  'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
 };
 
 /**

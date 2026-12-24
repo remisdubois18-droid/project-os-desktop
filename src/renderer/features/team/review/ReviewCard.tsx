@@ -104,6 +104,7 @@ export function ReviewCard({ entry: e, runner, inItem = false, locked = false }:
           ))}
         </dl>
       )}
+      {e.more && <p className="muted small">Cette saisie a d’autres modifications, non montrées ici.{can('again') && ' « Proposer à nouveau » les reprend toutes.'}</p>}
       {(can('again') || can('seen') || can('delete')) && (
         <div className="team-review-actions">
           {can('again') && (

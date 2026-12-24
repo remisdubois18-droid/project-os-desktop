@@ -76,7 +76,7 @@ L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule
   **Prendre celle-ci** la remplace. Votre choix vaut pour toute l’équipe et s’inscrit dans le Journal du projet.
 - **Supprimé par l’un, modifié par l’autre** : l’élément reste. **C’est vu** range l’avis ; **Supprimer quand même…** le met à la corbeille.
 - **Une saisie que l’équipe n’a pas retenue**, par exemple parce que votre accès venait de changer : l’écran dit pourquoi et montre ce que
-  vous aviez écrit. **Proposer à nouveau** la refait. Vous seul voyez vos saisies refusées.
+  vous aviez écrit. **Proposer à nouveau** la refait, depuis l’ordinateur où vous l’aviez faite. Vous seul voyez vos saisies refusées.
 - **Un numéro ou un nom changé** : deux fiches créées en même temps avaient le même. L’avis dit l’ancien et le nouveau.
 - **Deux décisions sur le même jalon** : la dernière compte. Pour en changer, prenez une nouvelle décision dans le projet.
 

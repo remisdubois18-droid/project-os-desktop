@@ -3,6 +3,7 @@ import type { FieldValue, Project } from '../../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { displayValue } from '../../../../core/domain/fields';
+import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { renderPlain } from '../../../../core/domain/rich-text';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -49,7 +50,7 @@ export class ReviewTexts {
   subject(table: string, row: Row): Subject {
     if (table === 'items') {
       const here = this.item(row.id);
-      const text = this.itemText({ ref: here?.ref ?? String(row.ref ?? ''), title: here?.title ?? String(row.title ?? '') });
+      const text = this.itemText({ ref: here?.ref ?? String(row.ref ?? ''), title: here?.title ?? String(row.title ?? '') }).trim();
       return { text, itemId: here && here.deleted_at === null ? here.id : null };
     }
     const item = ITEM_COLUMNS.map((c) => this.item(row[c])).find((i) => i !== null) ?? null;
@@ -81,25 +82,25 @@ export class ReviewTexts {
     return this.fieldDef(table, project, row, key)?.label ?? 'Champ de la fiche';
   }
 
-  /** `value` : comme dans la case ; pour une clé, le texte JSON. */
-  value(table: string, project: Project | null, row: Row, cell: string, value: Value): string {
+  /** `value` : comme dans la case ; pour une clé, le texte JSON. `against` : l'autre valeur ; d'un contenu long ou détaillé, montre ce qui les distingue. */
+  value(table: string, project: Project | null, row: Row, cell: string, value: Value, against: Value = null): string {
     const { column, key } = splitCell(cell);
     if (value === null || value === '') return '';
-    if (key !== null) return this.fieldText(column === 'fields' ? this.fieldDef(table, project, row, key) : undefined, JSON.parse(String(value)) as unknown);
+    if (key !== null) return this.fieldText(column === 'fields' ? this.fieldDef(table, project, row, key) : undefined, JSON.parse(String(value)) as unknown, against === null ? null : (JSON.parse(String(against)) as unknown));
     const code = codeWord(table, column, value);
     if (code !== null) return code;
     const method = this.method(project);
     if (table === 'items' && column === 'state') return (method && findState(findWorkflow(method, String(row.type_key)), String(value))?.label) ?? String(value);
     if (column === 'phase' || column === 'current_phase') return method?.phases.find((p) => p.key === value)?.label ?? String(value);
     if (column.endsWith('_id')) return this.cited(value);
-    return this.plain(value);
+    return this.plain(value, against);
   }
 
-  private fieldText(def: FieldDef | undefined, value: unknown): string {
+  private fieldText(def: FieldDef | undefined, value: unknown, against: unknown): string {
     if (value === null || value === undefined) return '';
-    if (typeof value === 'object' && !Array.isArray(value)) return DETAILED;
+    if (typeof value === 'object' && !Array.isArray(value)) return detailed(value, against);
     if (def?.type === 'reference') return this.cited(String(value));
-    if (def?.type === 'longtext') return this.plain(String(value));
+    if (def?.type === 'longtext') return this.plain(String(value), against === null ? null : String(against));
     return shorten(displayValue(def, value as FieldValue), VALUE_MAX);
   }
   /** Ligne citée : son nom, jamais son identifiant. */
@@ -112,10 +113,37 @@ export class ReviewTexts {
     }
     return 'un élément qui n’est plus là';
   }
-  private plain(value: string | number): string {
+  private plain(value: string | number, against: Value): string {
     if (typeof value === 'number') return String(value).replace('.', ',');
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDateFr(value);
-    if (/^[[{]/.test(value)) return DETAILED;
-    return shorten(renderPlain(value).trim(), VALUE_MAX);
+    const held = parsed(value);
+    if (held !== null) return detailed(held, parsed(against));
+    return excerpt(renderPlain(value).trim(), typeof against === 'string' ? renderPlain(against).trim() : '');
   }
+}
+
+/** Contenu JSON d'une case, ou `null` si c'est un texte ordinaire. */
+function parsed(value: Value): object | null {
+  if (typeof value !== 'string' || !/^[[{]/.test(value)) return null;
+  try {
+    return JSON.parse(value) as object;
+  } catch {
+    return null;
+  }
+}
+/** Textes et nombres d'un contenu, sans ses identifiants. */
+function leaves(x: unknown): string[] {
+  if (typeof x === 'object' && x !== null) return Object.values(x).flatMap(leaves);
+  return (typeof x === 'string' && x.trim() !== '' && !UUID_PATTERN.test(x)) || typeof x === 'number' ? [renderPlain(String(x)).trim()] : [];
+}
+function detailed(value: object, against: unknown): string {
+  if (against === null || against === undefined) return DETAILED;
+  const other = new Set(leaves(against));
+  return shorten([...new Set(leaves(value))].filter((x) => !other.has(x)).join('\n'), VALUE_MAX) || DETAILED;
+}
+/** Un texte plus long que ce qui se montre commence un peu avant sa première différence. */
+function excerpt(text: string, against: string): string {
+  let at = 0;
+  while (at < text.length && text[at] === against[at]) at += 1;
+  return text.length <= VALUE_MAX || at < VALUE_MAX / 2 ? shorten(text, VALUE_MAX) : `…${shorten(text.slice(at - 200), VALUE_MAX - 1)}`;
 }
