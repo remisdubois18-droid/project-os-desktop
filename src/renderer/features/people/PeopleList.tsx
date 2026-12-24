@@ -70,7 +70,7 @@ function PersonRow({
   const unmerge = async (alias: string) => {
     const ok = await askConfirm({
       title: 'Défaire cette fusion ?',
-      message: `« ${alias} » ne sera plus comptée avec « ${p.name} » : elle redeviendra un nom à part, hors liste, et une ressource à part dans la charge. Aucun élément n’est modifié.`,
+      message: `« ${alias} » ne sera plus comptée avec « ${p.name} » : elle redeviendra un nom à part et une ressource à part dans la charge. Une fiche qui avait d’autres écritures (un ancien nom, par exemple) revient dans la liste avec elles. Sinon, le nom reste hors liste. Aucun élément n’est modifié.`,
       confirmLabel: 'Défaire la fusion',
       cancelLabel: 'Garder la fusion',
       danger: false,

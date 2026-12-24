@@ -44,6 +44,7 @@ export interface PersonRow {
   rhythm: string | null;
   removed_at: string | null;
   removed_by: string | null;
+  updated_at: string;
 }
 export interface PersonDayRow {
   id: string;
@@ -116,17 +117,21 @@ function teamOf(team: TeamRow | undefined, days: TeamDayRow[], rhythms: TeamRhyt
 
 /**
  * Lignes des personnes (actives et retirées), avec le nom affiché : celui du compte rattaché, sinon le nom saisi, qui suit la personne renommée ou
- * fusionnée (`followPeople`). `others` : ses autres écritures, pour la seule ligne comptée.
+ * fusionnée (`followPeople`). `others` : ses autres écritures, pour la seule ligne comptée. `outdated` : jours de la personne remplacés par une
+ * saisie plus récente, faite sous un autre de ses noms ; ils ne se montrent ni ne comptent.
  */
-export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRow[]; rhythms: PersonRhythmRow[]; names: Map<string, string>; others: Map<string, string[]> } {
-  const people = db.all<PersonRow>('SELECT id, name, account, rhythm, removed_at, removed_by FROM workcal_people ORDER BY name, id');
+export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRow[]; rhythms: PersonRhythmRow[]; names: Map<string, string>; others: Map<string, string[]>; outdated: ReadonlySet<string> } {
+  const people = db.all<PersonRow>('SELECT id, name, account, rhythm, removed_at, removed_by, updated_at FROM workcal_people ORDER BY name, id');
   const accounts = new Map<string, string>(); // V1 individuelle (D-313) : aucun compte
-  const followed = followPeople(people.filter((p) => p.removed_at === null), personResolver(readPeopleDirectory(db)));
+  const live = people.filter((p) => p.removed_at === null);
+  const followed = followPeople(live, personResolver(readPeopleDirectory(db)));
+  const shown = new Set(followed.map((p) => p.id));
   const names = new Map([...people, ...followed].map((p) => [p.id, p.account !== null ? (accounts.get(p.account) ?? p.account) : p.name]));
   return {
     people,
     names,
     others: new Map(followed.flatMap((p) => (p.otherNames ? [[p.id, p.otherNames] as const] : []))),
+    outdated: new Set(live.filter((p) => !shown.has(p.id)).map((p) => p.id)),
     days: db.all<PersonDayRow>('SELECT id, person, kind, from_day, to_day, part, removed_at, removed_by FROM workcal_person_days ORDER BY person, from_day, to_day, part'),
     rhythms: db.all<PersonRhythmRow>('SELECT id, person, from_day, rhythm, removed_at, removed_by FROM workcal_person_rhythms ORDER BY person, from_day'),
   };
@@ -136,7 +141,7 @@ export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRo
 function peopleOf(db: Db, view: PeopleView | null): { people: WorkcalPerson[]; withdrawn: WorkcalWithdrawn[] } {
   const rows = readPersonRows(db);
   const readable = view === null || view.seeAll;
-  const mine = rows.people.filter((p) => p.removed_at === null && readable);
+  const mine = rows.people.filter((p) => p.removed_at === null && readable && !rows.outdated.has(p.id));
   const people: WorkcalPerson[] = mine
     .map((p) => {
       const days = rows.days.filter((d) => d.person === p.id && d.removed_at === null);

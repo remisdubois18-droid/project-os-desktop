@@ -26,7 +26,7 @@ const idOf = async (name: string) => (await people()).find((p) => p.name === nam
 const rename = async (from: string, to: string) => app.call('people.rename', { id: await idOf(from), name: to });
 const task = (responsable: string) => app.call('items.create', { projectId, typeKey: 'action', title: 'Relire', fields: { responsable } });
 const count = (table: string) => Number(app.requireSession().db.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)!.n);
-const rate = async (name: string, amount: number) => app.call('resources.setRate', { personId: await idOf(name), amount, currency: '€', unit: 'j' });
+const rate = async (name: string, amount: number | null) => app.call('resources.setRate', { personId: await idOf(name), amount, currency: '€', unit: 'j' });
 
 describe('fusion d’une fiche renommée', () => {
   it('elle est absorbée, son ancien nom la suit avec sa confirmation d’origine, et tout prend le nom gardé', async () => {
@@ -42,9 +42,35 @@ describe('fusion d’une fiche renommée', () => {
       { name: 'Zoe Omega L.', confirmedAt: expect.any(String), confirmedBy: 'Testeur' },
     ]);
     expect((await app.call('items.get', { id: t.id })).fields.responsable).toBe('Zoé Omega');
-    // Chaque écriture se défait à son tour.
-    await app.call('people.unmerge', { id: kept[0]!.id, alias: 'Zoe Omega L.' });
-    expect((await people())[0]!.aliases.map((a) => a.name)).toEqual(['Zoé Lambda']);
+    // Une écriture qui l'a suivie se défait aussi seule.
+    await app.call('people.unmerge', { id: kept[0]!.id, alias: 'Zoé Lambda' });
+    expect((await people())[0]!.aliases.map((a) => a.name)).toEqual(['Zoe Omega L.']);
+  });
+
+  it('fusion défaite : la fiche revient avec ses anciens noms et ses jours de travail, même après une seconde fusion', async () => {
+    for (const name of ['Aa Un', 'Kk Garde', 'Zz Fin']) await app.call('people.add', { name });
+    const span = { from: '2027-02-02', to: '2027-02-02', part: 'day' as const };
+    await app.call('workcal.setPerson', { account: null, name: 'Aa Un', rhythms: [], off: [span], worked: [] });
+    await rename('Aa Un', 'Bb Deux');
+    await rename('Kk Garde', 'Kk Gardien');
+    const merge = (keep: string, absorb: string) => app.call('people.merge', { keep, absorb, confirmed: true });
+    const list = async () => (await people()).map((p) => [p.name, p.aliases.map((a) => a.name)]);
+    await merge('Kk Gardien', 'Bb Deux');
+    await merge('Zz Fin', 'Kk Gardien');
+    await app.call('people.unmerge', { id: await idOf('Zz Fin'), alias: 'Kk Gardien' });
+    expect(await list()).toEqual([['Kk Gardien', ['Kk Garde', 'Aa Un', 'Bb Deux']], ['Zz Fin', []]]);
+    await app.call('people.unmerge', { id: await idOf('Kk Gardien'), alias: 'Bb Deux' });
+    expect(await list()).toEqual([['Bb Deux', ['Aa Un']], ['Kk Gardien', ['Kk Garde']], ['Zz Fin', []]]);
+    expect((await app.call('workcal.get')).people.map((p) => p.name)).toEqual(['Bb Deux']);
+  });
+
+  it('le nom absorbé repris par la fiche gardée : ses anciens noms deviennent les siens', async () => {
+    for (const name of ['Aa Un', 'Kk Garde']) await app.call('people.add', { name });
+    await rename('Aa Un', 'Bb Deux');
+    await app.call('people.merge', { keep: 'Kk Garde', absorb: 'Bb Deux', confirmed: true });
+    await rename('Kk Garde', 'Bb Deux');
+    await app.call('people.unmerge', { id: await idOf('Bb Deux'), alias: 'Kk Garde' });
+    expect((await people()).map((p) => [p.name, p.aliases.map((a) => a.name)])).toEqual([['Bb Deux', ['Aa Un']]]);
   });
 
   it('renommée après avoir reçu un taux, puis absorbée : le taux suit la personne gardée', async () => {
@@ -88,16 +114,58 @@ describe('retrait d’une personne', () => {
     await rate('Noa Persan', 300);
     await app.call('people.merge', { keep: 'Zoé Omega', absorb: 'Zoé Lambda', confirmed: true });
     app.requireSession().db.run('DELETE FROM people WHERE id = ?', await idOf('Noa Persan'));
+    // La prochaine écriture du module oublie la fiche retirée : plus rien ne peut rendre son taux.
+    await app.call('people.add', { name: 'Ana Ruiz' });
+    await rate('Ana Ruiz', 200);
+    await rate('Ana Ruiz', null);
     expect(count('resources_rates')).toBe(2);
     await app.call('people.remove', { id: await idOf('Zoé Omega') });
     expect(count('resources_rates')).toBe(0);
   });
 
-  it('un ancien nom resté dans un projet qui n’a pas suivi compte encore : le retrait est refusé', async () => {
+  it('le taux d’une autre personne reste : refaire une fusion défaite le rend', async () => {
+    for (const name of ['Luc Aa', 'Luc Bb', 'Zoé Cc']) await app.call('people.add', { name });
+    for (const [name, amount] of [['Luc Aa', 400], ['Luc Bb', 500], ['Zoé Cc', 100]] as const) await rate(name, amount);
+    const luc = await idOf('Luc Aa');
+    const merge = () => app.call('people.merge', { keep: 'Luc Aa', absorb: 'Luc Bb', confirmed: true });
+    await merge();
+    await app.call('people.unmerge', { id: luc, alias: 'Luc Bb' });
+    await app.call('people.remove', { id: await idOf('Zoé Cc') });
+    await merge();
+    expect((await app.call('resources.person', { personId: luc })).rate?.entries.map((e) => e.amount).sort()).toEqual([400, 500]);
+  });
+
+  it('un ancien nom resté dans un projet qui n’a pas suivi compte encore : le refus dit le nom à chercher', async () => {
     const t = await task('Zoé Lambda');
     await rename('Zoé Lambda', 'Zoé Omega');
     // Comme un projet partagé ouvert en lecture : il garde l'ancien nom.
-    app.requireSession().db.run("UPDATE items SET fields = json_set(fields, '$.responsable', 'Zoé Lambda') WHERE id = ?", t.id);
-    await expect(app.call('people.remove', { id: await idOf('Zoé Omega') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('citée dans 1 élément') });
+    const old = () => app.requireSession().db.run("UPDATE items SET fields = json_set(fields, '$.responsable', 'Zoé Lambda') WHERE id = ?", t.id);
+    old();
+    const refusal = async () => app.call('people.remove', { id: await idOf('Zoé Omega') }).then(() => null, (e: { message: string }) => e.message);
+    expect(await refusal()).toBe('« Zoé Omega » est citée dans 1 élément, sous son autre écriture « Zoé Lambda » : choisissez d’abord une autre personne à ces endroits, ou fusionnez cette fiche avec une autre.');
+    await task('Zoé Omega');
+    expect(await refusal()).toContain('est citée dans 2 éléments, dont certains sous son autre écriture « Zoé Lambda » :');
+  });
+
+  it('base où un ancien nom est resté : un nouveau renommage, ou une fusion, le rattrape partout, d’un seul geste', async () => {
+    const { db } = app.requireSession();
+    const program = await app.call('portfolio.saveProgram', { name: 'Relation', owner: 'Aa Un' });
+    const t = await task('Aa Un');
+    await rename('Aa Un', 'Bb Deux');
+    const older = () => {
+      db.run("UPDATE portfolio_programs SET owner = 'Aa Un'");
+      db.run("UPDATE items SET fields = json_set(fields, '$.responsable', 'Aa Un') WHERE id = ?", t.id);
+    };
+    const seen = async () => [(await app.call('portfolio.programs')).programs.find((x) => x.id === program.id)!.owner, (await app.call('items.get', { id: t.id })).fields.responsable];
+    older();
+    const seq = db.get<{ n: number }>('SELECT max(seq) AS n FROM events')!.n;
+    await rename('Bb Deux', 'Cc Trois');
+    expect(await seen()).toEqual(['Cc Trois', 'Cc Trois']);
+    expect(db.all<{ c: string }>('SELECT DISTINCT correlation_id AS c FROM events WHERE seq > ?', seq)).toHaveLength(1);
+    older();
+    await app.call('people.add', { name: 'Kk Garde' });
+    await app.call('people.merge', { keep: 'Kk Garde', absorb: 'Cc Trois', confirmed: true });
+    expect(await seen()).toEqual(['Kk Garde', 'Kk Garde']);
+    await app.call('portfolio.saveProgram', { id: program.id, name: 'Relation', owner: '' });
   });
 });
