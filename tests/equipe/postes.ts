@@ -189,7 +189,7 @@ export class Equipe {
   async accepte(par: Poste, qui: Poste): Promise<void> {
     const demandes = async () => (await par.equipeVue()).requests;
     const vue = () => qui.call<TeamOverview>('team.overview');
-    await jusqua(async () => (await demandes()).length > 0, qui, par, qui);
+    await jusqua(async () => (await demandes()).length > 0 && ((await vue()) as { controlWord?: string | null }).controlWord !== null, qui, par, qui);
     const [demande] = await demandes();
     // Le même mot des deux côtés : ce que les deux personnes comparent de vive voix.
     expect(await vue()).toMatchObject({ kind: 'joining', controlWord: demande?.controlWord });
