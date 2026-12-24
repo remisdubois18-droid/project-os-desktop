@@ -17,6 +17,7 @@
  */
 import { LOCAL_TESTED_LABEL, PROVIDER_STATUS_LABELS, isActivatable, type ProviderStatus } from '../providers/status';
 import { caldavEntries } from './catalog/caldav';
+import { channelEntries } from './catalog/canaux';
 import { carddavEntries } from './catalog/carddav';
 import { confluenceEntries } from './catalog/confluence';
 import { fileCalendarEntries } from './catalog/file-calendar';
@@ -136,6 +137,7 @@ const BY_TOOL: readonly (readonly ConnectorCatalogDescriptor[])[] = [
   glpiEntries,
   openprojectEntries,
   azureDevopsServerEntries,
+  channelEntries,
 ];
 
 export const CONNECTOR_CATALOG: readonly ConnectorCatalogDescriptor[] = BY_TOOL.flat();

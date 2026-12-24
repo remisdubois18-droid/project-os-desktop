@@ -320,4 +320,48 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0017_canaux',
+    description: 'Connecteurs (D-588) : canaux de discussion d’un projet (sans leur adresse, gardée au coffre du poste) et trace de leurs envois, sans le texte',
+    up(db) {
+      db.exec(`
+        -- Ni l'adresse, ni le nom du serveur : l'adresse d'un webhook est un secret, au coffre du poste seulement.
+        CREATE TABLE connector_channels (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          label TEXT NOT NULL,
+          tool TEXT NOT NULL CHECK (tool IN ('teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord')),
+          rev INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT
+        );
+        CREATE INDEX connector_channels_project ON connector_channels(project_id);
+        -- Trace d'un envoi : nature, élément, taille, empreinte et issue ; jamais le texte.
+        CREATE TABLE connector_channel_sends (
+          id TEXT PRIMARY KEY,
+          channel_id TEXT NOT NULL REFERENCES connector_channels(id),
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('progress', 'minutes', 'item', 'text')),
+          item_id TEXT,
+          size INTEGER NOT NULL,
+          content_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('sent', 'failed', 'unknown')),
+          error TEXT
+        );
+        CREATE INDEX connector_channel_sends_channel ON connector_channel_sends(channel_id, at);
+        CREATE INDEX connector_channel_sends_item ON connector_channel_sends(item_id);
+        CREATE TRIGGER connector_channel_sends_no_update BEFORE UPDATE ON connector_channel_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se modifie pas');
+        END;
+        CREATE TRIGGER connector_channel_sends_no_delete BEFORE DELETE ON connector_channel_sends BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: la trace d’un envoi ne se supprime pas');
+        END;
+      `);
+    },
+  },
 ];

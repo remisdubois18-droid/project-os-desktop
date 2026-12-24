@@ -166,6 +166,7 @@ export const JSON_IDENTIFIER_COLUMNS: Readonly<Record<string, Readonly<Record<st
 export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_m365_accounts: new Set(['label']),
   connector_mail_accounts: new Set(['label']),
+  connector_channels: new Set(['label']),
   connector_connections: new Set(['label']),
 };
 

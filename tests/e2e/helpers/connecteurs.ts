@@ -8,6 +8,7 @@ const GENRES = {
   fichier: 'Un fichier ou un outil (tableur, agenda, GitHub, Jira…)',
   messagerie: 'Un compte de messagerie',
   microsoft: 'Un compte Microsoft 365',
+  canal: 'Un canal de discussion (Teams, Slack…)',
 } as const;
 
 export async function nouvelleConnexion(page: Page, genre: keyof typeof GENRES = 'fichier'): Promise<void> {

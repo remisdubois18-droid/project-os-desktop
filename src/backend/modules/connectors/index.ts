@@ -14,6 +14,7 @@ import type { BackendModule, Handlers } from '../types';
 import { twinOf } from './exchange-place';
 import { connectorsMigrations } from './migrations';
 import { MailService } from './mail-service';
+import { channelHandlers } from './channels/handlers';
 import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
 import type { MinutesPiecePorts } from './minutes-piece';
 import { connectorCatalog } from './service-support';
@@ -27,7 +28,7 @@ export const connectorsModule: BackendModule = {
   id: 'connectors',
   /** Suppression définitive (D-326) : liens de synchronisation d'un élément effacé, envois de courriel d'une réunion effacée. */
   purgeItemData: (session, { itemIds }) =>
-    owned(deleteRowsWhere(session.db, 'connector_links', 'item_id', itemIds), deleteRowsWhere(session.db, 'connector_mail_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_m365_sends', 'meeting_id', itemIds)),
+    owned(deleteRowsWhere(session.db, 'connector_links', 'item_id', itemIds), deleteRowsWhere(session.db, 'connector_mail_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_m365_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_channel_sends', 'item_id', itemIds)),
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? LIMIT 1', projectId),
   migrations: connectorsMigrations,
@@ -35,8 +36,9 @@ export const connectorsModule: BackendModule = {
   //   de ce poste, copies de sauvegarde locales, base de la comparaison à trois points), comme leurs copies d'échange ;
   // - messagerie : du projet (serveurs sans secret ; mot de passe dans le coffre de chaque poste).
   replication: {
+    // Canaux de discussion (D-588) : propres au poste, comme leur adresse, gardée au coffre du poste.
     // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
-    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends'],
+    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_channels', 'connector_channel_sends'],
     stationFileDirs: ['connectors'],
     // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre `m365_account`) ne quitte pas le poste.
     stationEventKinds: [...M365_STATION_EVENT_KINDS],
@@ -91,6 +93,8 @@ export const connectorsModule: BackendModule = {
       'connectors.mailSends': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).sends(p.id),
       // Microsoft 365 par Graph (chantier CONN-M365 ; passage borné du moment A du 2026-11-18).
       ...microsoftHandlers(ctx),
+      // Canaux de discussion (D-588).
+      ...channelHandlers(ctx),
     };
   },
 };
