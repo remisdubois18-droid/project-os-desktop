@@ -216,6 +216,12 @@ test('un administrateur règle les accès d’un projet qu’il n’a pas reçu,
     await page.locator('[data-shared-project]').getByRole('button', { name: /^Accès au projet/ }).click();
     const reglage = fenetre(page, /^Accès à/);
     await expect(reglage.getByLabel('Accès de Nadia Leroy')).toHaveValue('owner');
+    // Une flèche ouvre la liste : rien ne change, rien n'est enregistré avant Entrée.
+    await reglage.getByLabel('Accès de Camille Martin').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(reglage.getByLabel('Accès de Camille Martin')).toHaveValue('none');
+    await expect(reglage).toBeVisible();
     await reglage.getByLabel('Accès de Camille Martin').selectOption('owner');
     await fenetre(page, 'Devenir responsable du projet ?').getByRole('button', { name: 'Devenir responsable' }).click();
     await expect(reglage.getByLabel('Accès de Camille Martin')).toHaveValue('owner');

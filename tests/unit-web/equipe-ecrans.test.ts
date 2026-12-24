@@ -94,7 +94,7 @@ describe('droits et accès', () => {
     const [none, owner, p1, p2] = [{ kind: 'none' }, { kind: 'owner' }, { kind: 'profile', profileId: 'p1' }, { kind: 'profile', profileId: 'p2' }] as const;
     const nadia = { name: 'Nadia', me: false };
     expect(accessQuestion(nadia, p1, p2)).toBeNull();
-    expect(accessQuestion(nadia, owner, p1)).toBeNull();
+    expect([accessQuestion(nadia, owner, p1), accessQuestion({ name: 'Moi', me: true }, owner, p1)].map((q) => q?.title)).toEqual([`${nadia.name} ne sera plus responsable ?`, 'Ne plus être responsable ?']);
     expect([accessQuestion(nadia, none, p1), accessQuestion(nadia, p1, owner), accessQuestion(nadia, p1, none), accessQuestion({ name: 'Moi', me: true }, owner, none)].map((q) => q?.title)).toEqual([
       'Ouvrir ce projet à Nadia ?',
       'Nommer Nadia responsable ?',

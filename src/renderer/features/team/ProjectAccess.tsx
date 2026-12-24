@@ -1,5 +1,5 @@
 /** Partage d'un projet : le partager, puis dire qui peut quoi. Même contenu dans la page Équipe et dans la Fiche projet. */
-import { useId, useState, type FormEvent } from 'react';
+import { Fragment, useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { TeamActiveView, TeamMemberView, TeamProjectView } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { call } from '../../api/client';
@@ -11,14 +11,27 @@ import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { ProjectPresence } from './Presence';
 import { COPY_APART, orphanNote, takeCopyQuestion } from './project-texts';
-import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, rightsLines, sortMembers } from './team-texts';
-import { PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
+import { accessChoices, accessKey, accessLabel, accessOf, accessQuestion, hasLeft, profileLines, rightsLines, sortMembers } from './team-texts';
+import { closeAsking, PAGE_EVERY_MS, useReread, stay, useTeamRunner } from './use-team';
+
+/** Au clavier, une liste fermée changerait de valeur à chaque touche, donc enregistrerait à chaque flèche : elle s'ouvre, on parcourt, Entrée valide. */
+function openList(e: KeyboardEvent<HTMLSelectElement>): void {
+  if (e.ctrlKey || e.altKey || e.metaKey || !(['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key) || /^\p{L}$/u.test(e.key))) return;
+  e.preventDefault();
+  e.currentTarget.showPicker();
+}
+
+/** Ce que permet un accès, sous le nom de la personne. */
+function AccessLines({ team, access }: { team: TeamActiveView; access: TeamAccess }) {
+  const profile = access.kind === 'profile' ? team.profiles.find((p) => p.id === access.profileId) : undefined;
+  return profile ? <small className="muted">{profileLines(profile.cells).join(' · ')}</small> : null;
+}
 
 function AccessSelect({ team, member, value, owners = true, onChange }: { team: TeamActiveView; member: TeamMemberView; value: TeamAccess; owners?: boolean; onChange: (a: TeamAccess) => void }) {
   const choices = accessChoices(team).filter((c) => owners || c.value !== 'owner');
   const key = accessKey(value);
   return (
-    <select aria-label={`Accès de ${member.name}`} value={key} onChange={(e) => onChange(accessOf(e.target.value))}>
+    <select aria-label={`Accès de ${member.name}`} value={key} onKeyDown={openList} onChange={(e) => onChange(accessOf(e.target.value))}>
       {/* Profil pas encore reçu ici : montré tel quel, jamais remplacé par un autre. */}
       {!choices.some((c) => c.value === key) && <option value={key}>{accessLabel(value, team)}</option>}
       {choices.map((c) => (
@@ -38,7 +51,9 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
   const list = useQuery(() => (project ? Promise.resolve([]) : call('projects.list')), []);
   const [chosen, setChosen] = useState('');
   const [access, setAccess] = useState<Readonly<Record<string, TeamAccess>>>({});
-  useLockGuard(chosen !== '' || Object.keys(access).length > 0, 'refuse');
+  const changed = chosen !== '' || Object.values(access).some((a) => a.kind !== 'none');
+  useLockGuard(changed, 'refuse');
+  const leave = closeAsking(changed, onClose);
   const shared = new Set(team.projects.map((p) => p.id));
   const candidates = (list.data ?? []).filter((p) => p.status === 'active' && !shared.has(p.id));
   const projectId = project?.id ?? chosen;
@@ -51,19 +66,27 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
     if (await runner.run(() => call('team.shareProject', { projectId, access: given }), 'Projet partagé')) onClose();
   };
   const nothing = !project && list.data !== undefined && !list.failed && candidates.length === 0;
+  const keys = new Set(others.map((m) => accessKey(access[m.id] ?? NO_ACCESS)));
+  const together = keys.size === 1 ? [...keys][0]! : '';
+  // Montée une fois la réponse là : le champ du projet garde alors le clavier.
+  if (!project && list.data === undefined && !list.failed) return null;
   return (
     <Modal
       title={project ? `Partager « ${project.name} »` : 'Partager un projet'}
-      onClose={runner.busy ? stay : onClose}
+      onClose={runner.busy ? stay : leave}
       footer={
-        <>
-          <Button variant="primary" type="submit" form={id} disabled={projectId === '' || runner.busy}>
-            Partager ce projet
-          </Button>
-          <Button disabled={runner.busy} onClick={onClose}>
-            Annuler
-          </Button>
-        </>
+        nothing ? (
+          <Button onClick={onClose}>Fermer</Button>
+        ) : (
+          <>
+            <Button variant="primary" type="submit" form={id} disabled={projectId === '' || runner.busy}>
+              Partager ce projet
+            </Button>
+            <Button disabled={runner.busy} onClick={leave}>
+              Annuler
+            </Button>
+          </>
+        )
       }
     >
       <form id={id} onSubmit={(e) => void submit(e)}>
@@ -80,19 +103,40 @@ export function ShareDialog({ team, project, onClose }: { team: TeamActiveView; 
             </select>
           </FormField>
         )}
-        {nothing && <p>{list.data?.some((p) => p.status === 'active') ? 'Tous vos projets en cours sont déjà partagés.' : 'Vous n’avez aucun projet en cours à partager.'}</p>}
-        <fieldset className="team-access">
-          <legend>Qui peut l’ouvrir ?</legend>
-          {others.length === 0 && <p className="muted">Vous êtes seul dans l’équipe pour le moment. Vous pourrez ouvrir le projet à d’autres plus tard.</p>}
-          {others.map((m) => (
-            <div key={m.id} className="team-access-row">
-              <Avatar name={m.name} />
-              <span>{m.name}</span>
-              <AccessSelect team={team} member={m} value={access[m.id] ?? NO_ACCESS} onChange={(a) => setAccess({ ...access, [m.id]: a })} />
-            </div>
-          ))}
-        </fieldset>
-        <p className="muted small">Vous serez responsable du projet, avec tous les droits. Chaque personne garde ce qu’elle a reçu, même si vous retirez son accès ensuite.</p>
+        {nothing && <p>{list.data?.some((p) => p.status === 'active') ? 'Tous vos projets en cours sont déjà partagés.' : 'Vous n’avez aucun projet en cours à partager. Créez-en un, puis revenez ici.'}</p>}
+        {!nothing && (
+          <>
+            <fieldset className="team-access">
+              <legend>Qui peut l’ouvrir ?</legend>
+              {others.length === 0 && <p className="muted">Vous êtes seul dans l’équipe pour le moment. Vous pourrez ouvrir le projet à d’autres plus tard.</p>}
+              {others.length > 2 && (
+                <div className="team-access-row">
+                  <span />
+                  <strong>Toute l’équipe</strong>
+                  <select aria-label="Accès de toute l’équipe" value={together} onChange={(e) => setAccess(Object.fromEntries(others.map((m) => [m.id, accessOf(e.target.value)])))}>
+                    {(together === '' || together === 'owner') && <option value={together}>Au cas par cas</option>}
+                    {accessChoices(team).filter((c) => c.value !== 'owner').map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {others.map((m) => (
+                <div key={m.id} className="team-access-row">
+                  <Avatar name={m.name} />
+                  <span>
+                    {m.name}
+                    <AccessLines team={team} access={access[m.id] ?? NO_ACCESS} />
+                  </span>
+                  <AccessSelect team={team} member={m} value={access[m.id] ?? NO_ACCESS} onChange={(a) => setAccess({ ...access, [m.id]: a })} />
+                </div>
+              ))}
+            </fieldset>
+            <p className="muted small">Vous serez responsable du projet, avec tous les droits. Chaque personne garde ce qu’elle a reçu, même si vous retirez son accès ensuite.</p>
+          </>
+        )}
       </form>
     </Modal>
   );
@@ -106,6 +150,9 @@ export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView
   const [sharing, setSharing] = useState(false);
   const { error } = q;
   const view: TeamProjectView | undefined = q.data?.projectId === project.id ? q.data : undefined;
+  // Rangées à l'ouverture, qui a un accès d'abord ; une ligne ne bouge plus ensuite, même quand son accès change.
+  const [opened, setOpened] = useState<{ projectId: string; ids: ReadonlySet<string> } | null>(null);
+  if (view?.shared && opened?.projectId !== project.id) setOpened({ projectId: project.id, ids: new Set(view.access.filter((a) => a.access.kind !== 'none').map((a) => a.memberId)) });
   if (!view) return error ? <ErrorBanner error={error} /> : <Spinner />;
 
   if (!view.shared) {
@@ -130,7 +177,7 @@ export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView
   const stop = async () => {
     const ok = await askConfirm({
       title: `Arrêter de partager « ${project.name} » ?`,
-      message: 'Plus rien ne s’échangera pour ce projet. Chaque personne garde ce qu’elle a déjà reçu.',
+      message: 'Plus rien ne s’échangera pour ce projet. Chacun garde sa copie et la modifie de son côté.',
       confirmLabel: 'Arrêter le partage',
       cancelLabel: 'Continuer le partage',
     });
@@ -142,7 +189,9 @@ export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView
     if (apart) onApart?.(apart.projectId);
   };
   const open = team.members.some((m) => m.me && accessOfMember(m).kind !== 'none');
-  const shown = sortMembers(team.members).filter((m) => (view.canManage && !hasLeft(team, m)) || accessOfMember(m).kind !== 'none');
+  const visible = sortMembers(team.members).filter((m) => (view.canManage && !hasLeft(team, m)) || accessOfMember(m).kind !== 'none');
+  const within = visible.filter((m) => opened?.ids.has(m.id));
+  const beyond = visible.filter((m) => !opened?.ids.has(m.id));
   const { mine } = view;
   const orphan = !team.members.some((m) => accessOfMember(m).kind === 'owner' && !hasLeft(team, m));
   return (
@@ -168,21 +217,26 @@ export function ProjectAccess({ team, project, onApart }: { team: TeamActiveView
         </p>
       )}
       <ProjectPresence projectId={project.id} memberIds={view.access.filter((a) => a.access.kind !== 'none').map((a) => a.memberId)} />
+      {view.canManage && <p className="muted small">Chaque choix est enregistré tout de suite.</p>}
       <div className="team-access" role="group" aria-label={`Accès au projet ${project.name}`}>
-        {shown.map((m) => (
-          <div key={m.id} className="team-access-row" data-access={m.name}>
-            <Avatar name={m.name} />
-            <span>
-              {m.name}
-              {m.me && <span className="muted"> (vous)</span>}
-              {hasLeft(team, m) && <span className="muted"> (plus d’ordinateur dans l’équipe)</span>}
-            </span>
-            {canChange(m) ? (
-              <AccessSelect team={team} member={m} value={accessOfMember(m)} owners={view.canNameOwners} onChange={(a) => void change(m, a)} />
-            ) : (
-              <span className="muted">{accessLabel(accessOfMember(m), team)}</span>
-            )}
-          </div>
+        {[...within, ...beyond].map((m) => (
+          <Fragment key={m.id}>
+            {within.length > 0 && m === beyond[0] && <h3 className="small">Autres membres de l’équipe</h3>}
+            <div className="team-access-row" data-access={m.name}>
+              <Avatar name={m.name} />
+              <span>
+                {m.name}
+                {m.me && <span className="muted"> (vous)</span>}
+                {hasLeft(team, m) && <span className="muted"> (plus d’ordinateur dans l’équipe)</span>}
+                <AccessLines team={team} access={accessOfMember(m)} />
+              </span>
+              {canChange(m) ? (
+                <AccessSelect team={team} member={m} value={accessOfMember(m)} owners={view.canNameOwners} onChange={(a) => void change(m, a)} />
+              ) : (
+                <span className="muted">{accessLabel(accessOfMember(m), team)}</span>
+              )}
+            </div>
+          </Fragment>
         ))}
       </div>
       {project.here !== false && <TakeOverNotice project={project} writable={mine === null || mine.temps !== 'read'} reread={JSON.stringify(view.access)} />}

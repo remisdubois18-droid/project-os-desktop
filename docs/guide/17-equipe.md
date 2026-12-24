@@ -53,6 +53,9 @@ choisissez :
 - **Responsable** : elle peut tout changer dans le projet, et l’ouvrir à d’autres. Seuls un administrateur et la personne qui a partagé le projet
   peuvent nommer un responsable ou arrêter le partage.
 
+Au moment de partager, **Toute l’équipe** règle toutes les lignes d’un coup. Chacune reste modifiable. Ensuite, dans **Accès…**, chaque choix est
+enregistré tout de suite.
+
 Un **administrateur** règle les accès de tous les projets partagés, même de ceux qui ne lui sont pas ouverts. Le bouton **Accès…** est sur la
 ligne du projet. Il n’en reçoit rien pour autant. S’il se nomme responsable, les autres le voient. Le projet arrive chez lui dès qu’une personne
 qui l’a déjà a échangé.
@@ -84,7 +87,10 @@ Un accès changé vaut tout de suite. Si l’écran répond que **cet ordinateur
 recommencez. Donner un accès n’attend pas. Retirer celui d’une personne qui n’est pas responsable non plus.
 
 L’écran demande de confirmer avant d’ouvrir le projet à une personne, de nommer un responsable ou de
-retirer un accès.
+retirer un accès ou ce rôle.
+
+**Un partage arrêté puis repris** relie de nouveau les copies. Ce que chacun a écrit entre-temps part si ses droits le permettent. Le reste va dans
+**À vérifier**.
 
 **À savoir :** une personne retirée garde ce qu’elle a déjà reçu sur ses ordinateurs. Plus rien ne lui est envoyé ensuite.
 

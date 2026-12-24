@@ -26,6 +26,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Équipe : avant de quitter l’équipe ou d’en retirer quelqu’un, l’écran demande qui reprend les projets qui n’auraient plus de responsable.
 - Équipe : le Journal dit qui a partagé un projet, changé un accès ou un profil, ou arrêté un partage, et quand, même depuis un autre ordinateur.
 - Équipe, bouton « Prendre celle de l’équipe… » : votre copie reste à part, sous un autre nom, et le projet de l’équipe arrive à sa place.
+- Équipe, fenêtre « Accès » : chaque ligne dit ce que permet le profil choisi. Au moment de partager, « Toute l’équipe » règle toutes les lignes.
+- Équipe : un partage arrêté puis repris avec moins de droits relie de nouveau les copies. Ce qui dépasse vos droits va dans « À vérifier ».
 - Équipe : un projet qui ne vous est plus ouvert le dit et se retire de votre ordinateur. En quittant l’équipe, vous gardez la main sur vos projets.
 - Équipe, onglet « À vérifier » : quand deux personnes ont changé la même chose, les deux valeurs sont côte à côte et vous choisissez.
   Les saisies que l’équipe n’a pas retenues y sont gardées, avec la raison, et se proposent à nouveau d’un clic.
