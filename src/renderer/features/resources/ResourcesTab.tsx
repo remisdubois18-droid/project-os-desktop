@@ -69,11 +69,11 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
       unsaved={changed && !busy}
       footer={
         <>
-          <Button data-shortcut="save" variant="primary" onClick={() => void save()} disabled={busy || !check.ok} data-resources="enregistrer-affectations">
-            Enregistrer
-          </Button>
           <Button onClick={onClose} disabled={busy}>
             Annuler
+          </Button>
+          <Button data-shortcut="save" variant="primary" onClick={() => void save()} disabled={busy || !check.ok} data-resources="enregistrer-affectations">
+            Enregistrer
           </Button>
         </>
       }

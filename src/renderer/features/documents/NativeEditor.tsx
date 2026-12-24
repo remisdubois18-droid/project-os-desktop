@@ -18,6 +18,7 @@
  * arrivée) se lit dans la barre du bas, toujours à l'écran.
  */
 import { OPEN_FORMATS, OPEN_FORMAT_LABELS, type OpenFormat } from '../../../core/documents/open-formats';
+import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NativeBlock, NativeDocument, NativePictures } from '../../../core/contracts/api/documents';
@@ -28,7 +29,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { DraftNotKept, useDraftCopy, type DraftCopy } from '../../components/draft-copy';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { concernsDocuments } from './common';
+import { concernsDocuments, whileBusy } from './common';
 import { NativeMergePanel } from './NativeMergePanel';
 // D-288 (natif-vues, CH-389) : lecture, bloc verrouillé et comparaison partagés avec la page du document (une seule vue).
 import { NativeReadView, NativeVersionsCompare } from './NativeCompare';
@@ -128,6 +129,11 @@ export interface NativeEditorProps {
   /** Texte non enregistré que la personne reprend : l'éditeur s'ouvre en écriture avec lui. */
   resume?: DraftCopy | undefined;
 }
+
+type ExportFormat = 'docx' | 'pdf' | OpenFormat;
+const EXPORT_FORMATS: readonly ExportFormat[] = ['docx', 'pdf', ...OPEN_FORMATS];
+const exportLabel = (format: ExportFormat) => (format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format]);
+const EXTERNAL_HELP = 'Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version';
 
 export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit, write, resume }: NativeEditorProps) {
   const resumed = useMemo(() => (resume ? resumedText(resume) : null), [resume]);
@@ -430,8 +436,8 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     setNotice(`${n === 0 ? 'Aucune valeur reliée à reprendre' : `${n} valeur${n > 1 ? 's' : ''} reliée${n > 1 ? 's' : ''} reprise${n > 1 ? 's' : ''} des données`}${rows ? ` ; ${rows} ligne${rows > 1 ? 's' : ''} ajoutée${rows > 1 ? 's' : ''} ou retirée${rows > 1 ? 's' : ''} dans le projet depuis la génération : régénérez le document pour les reprendre` : ''}. Le texte saisi n’est pas modifié.`);
   };
 
-  const exportAs = async (format: 'docx' | 'pdf' | OpenFormat) => {
-    const label = format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format];
+  const exportAs = async (format: ExportFormat) => {
+    const label = exportLabel(format);
     const target = await run(() => call('shell.chooseSaveTarget', { title: `Exporter la version ${doc.version} en ${format.toUpperCase()}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${doc.version}.${format}`, filters: [{ name: label, extensions: [format] }] }));
     if (!target) return;
     await run(
@@ -550,21 +556,44 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             Mettre à jour depuis les données
           </Button>
         )}
-        {!editing && !office && doc.editable && doc.version > 1 && !previous && (
-          <Button disabled={busy} onClick={() => void openCompare()} data-testid="native-compare-open" title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">
-            Comparer avec la version {doc.version - 1}
+        {!editing && !office && doc.editable && (
+          <MenuButton
+            floating
+            label="Exporter"
+            testId="native-export"
+            entries={EXPORT_FORMATS.map((f) => ({
+              key: f,
+              label: `${exportLabel(f)}…`,
+              testId: `native-export-${f}`,
+              onSelect: () => void exportAs(f),
+              ...(f === OPEN_FORMATS[0] ? { separatorBefore: true } : {}),
+              ...whileBusy(busy),
+            }))}
+          />
+        )}
+        {!editing && !office && doc.editable && doc.version > 1 && !previous ? (
+          <MenuButton
+            bare
+            floating
+            label={<Sign kind="more" />}
+            ariaLabel="Autres gestes de la version lue"
+            testId="native-menu"
+            entries={[
+              {
+                key: 'compare',
+                label: <span title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">Comparer avec la version {doc.version - 1}</span>,
+                testId: 'native-compare-open',
+                onSelect: () => void openCompare(),
+                ...whileBusy(busy),
+              },
+              { key: 'external', label: <span title={EXTERNAL_HELP}>Ouvrir dans l’éditeur du poste</span>, onSelect: onOpenExternal },
+            ]}
+          />
+        ) : (
+          <Button variant="ghost" onClick={onOpenExternal} title={EXTERNAL_HELP}>
+            Ouvrir dans l’éditeur du poste
           </Button>
         )}
-        {!editing && !office && doc.editable && (
-          <>
-            <Button disabled={busy} onClick={() => void exportAs('docx')} data-native-export="docx">Exporter en DOCX…</Button>
-            <Button disabled={busy} onClick={() => void exportAs('pdf')} data-native-export="pdf">Exporter en PDF…</Button>
-            <MenuButton label="Autre format" entries={OPEN_FORMATS.map((f) => ({ key: f, label: OPEN_FORMAT_LABELS[f], onSelect: () => void exportAs(f) }))} />
-          </>
-        )}
-        <Button variant="ghost" onClick={onOpenExternal} title="Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version">
-          Ouvrir dans l’éditeur du poste
-        </Button>
         <Button variant="ghost" disabled={busy} onClick={() => void close()}>
           {editing && unsaved ? 'Fermer sans enregistrer' : 'Fermer'}
         </Button>

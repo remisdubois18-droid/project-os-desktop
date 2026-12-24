@@ -12,6 +12,7 @@ import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { AccountRemoval } from '../AccountRemoval';
+import { AccountHead, TestResult } from '../AccountSection';
 import { AgendaReading } from '../AgendaReading';
 import { M365_STATE_LABELS, M365_STATE_TONES } from '../microsoft/shared';
 import { StorageDocuments } from '../storage/StorageDocuments';
@@ -33,7 +34,7 @@ function Requirements({ uses }: { uses: GoogleUses }) {
   return (
     <details data-google-requirements>
       <summary>À demander à l’administrateur Google de votre organisation</summary>
-      <ul className="small">
+      <ul className="connectors-messages small">
         {r.steps.map((s) => (
           <li key={s}>{s}</li>
         ))}
@@ -83,8 +84,8 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       onDone();
     });
   return (
-    <fieldset className="connectors-fieldset">
-      <legend>Nouveau compte Google</legend>
+    <section className="connectors-card" aria-labelledby={`${uid}-t`}>
+      <h3 id={`${uid}-t`}>Nouveau compte Google</h3>
       <FormField label="Nom du compte" htmlFor={`${uid}-label`} required>
         <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} />
       </FormField>
@@ -108,7 +109,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           Annuler
         </Button>
       </div>
-    </fieldset>
+    </section>
   );
 }
 
@@ -119,9 +120,10 @@ function Agenda({ account }: { account: GoogleAccount }) {
   const { busy, error, run } = useRunner();
   const calendarId = chosen || calendars?.[0]?.id || '';
   return (
-    <>
+    <div className="connectors-part">
+      <h4>Google Agenda</h4>
       <div className="connectors-actions">
-        <Button disabled={busy} onClick={() => void run(async () => setCalendars(await call('connectors.googleCalendars', { id: account.id })))}>
+        <Button size="sm" disabled={busy} onClick={() => void run(async () => setCalendars(await call('connectors.googleCalendars', { id: account.id })))}>
           Voir mes agendas
         </Button>
       </div>
@@ -141,7 +143,7 @@ function Agenda({ account }: { account: GoogleAccount }) {
           <AgendaReading key={calendarId} service="Google Agenda" mark="google" accountId={account.id} read={(p) => call('connectors.googleAgenda', { id: account.id, calendarId, ...p })} />
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -152,12 +154,14 @@ function ClientSecret({ account, onChange }: { account: GoogleAccount; onChange:
   return (
     <details>
       <summary>{account.hasClientSecret ? 'Remplacer le code secret de l’application' : 'Ajouter le code secret de l’application'}</summary>
-      <FormField label="Code secret de l’application" htmlFor={`${uid}-secret`}>
-        <input id={`${uid}-secret`} type="password" value={value} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
-      </FormField>
-      <Button disabled={busy || !value.trim()} onClick={() => void run(async () => { await call('connectors.googleSetSecret', { id: account.id, clientSecret: value.trim() }); setValue(''); onChange(); })}>
-        Enregistrer le code
-      </Button>
+      <div className="connectors-entry">
+        <FormField label="Code secret de l’application" htmlFor={`${uid}-secret`}>
+          <input id={`${uid}-secret`} type="password" value={value} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
+        </FormField>
+        <Button disabled={busy || !value.trim()} onClick={() => void run(async () => { await call('connectors.googleSetSecret', { id: account.id, clientSecret: value.trim() }); setValue(''); onChange(); })}>
+          Enregistrer le code
+        </Button>
+      </div>
       <ErrorBanner error={error} />
     </details>
   );
@@ -182,11 +186,29 @@ function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; 
       onNotice(done.revoked === false ? 'Compte déconnecté de ce poste. Google n’a pas confirmé l’annulation : retirez aussi Project OS dans vos réglages Google.' : done.revoked ? 'Compte déconnecté, et accès annulé chez Google.' : null);
       onChange();
     });
+  const rare = [
+    ...(account.state !== 'disconnected' && account.state !== 'pending' ? [{ label: 'Déconnecter', onSelect: () => void disconnect() }] : []),
+    { label: 'Retirer le compte…', onSelect: () => setRemoving(true) },
+  ];
   return (
-    <li className="card" data-google-account={account.label}>
-      <h3>
-        {account.label} <Badge tone={M365_STATE_TONES[account.state]}>{M365_STATE_LABELS[account.state]}</Badge>
-      </h3>
+    <li className="connectors-account" data-google-account={account.label}>
+      <AccountHead name={account.label} state={<Badge tone={M365_STATE_TONES[account.state]}>{M365_STATE_LABELS[account.state]}</Badge>} busy={busy} rare={rare}>
+        {account.mine && (account.state !== 'connected' || account.missing.length > 0) && (
+          <Button size="sm" disabled={busy} onClick={() => void run(async () => { onNotice(null); await call('connectors.googleConnect', { id: account.id }); onChange(); })}>
+            {account.state === 'pending' ? 'Recommencer la connexion' : 'Se connecter'}
+          </Button>
+        )}
+        {account.state === 'pending' && (
+          <Button size="sm" disabled={busy} onClick={() => void disconnect()}>
+            Annuler la connexion
+          </Button>
+        )}
+        {connected && (
+          <Button size="sm" disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.googleTest', { id: account.id })))}>
+            Tester
+          </Button>
+        )}
+      </AccountHead>
       <p className="small">{account.username ?? 'Aucun compte connecté pour l’instant.'}</p>
       {account.state === 'locked' && <p role="status">Déverrouillez le coffre de ce poste pour utiliser ce compte.</p>}
       {account.state === 'reconnect' && <p role="status">La connexion n’est plus valable : reconnectez le compte. Rien n’est lu ni envoyé d’ici là.</p>}
@@ -197,7 +219,7 @@ function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; 
         </p>
       )}
       {pending && (
-        <div aria-label="Connexion en cours" data-google-pending>
+        <div aria-label="Connexion en cours" className="connectors-pending" data-google-pending>
           <p className="small">
             {pending.opened ? 'Votre navigateur est ouvert sur la page de Google. Terminez-y la connexion.' : 'Copiez l’adresse ci-dessous dans votre navigateur, puis terminez-y la connexion.'} Valable jusqu’à {formatDateTime(pending.expiresAt)}.
           </p>
@@ -206,26 +228,6 @@ function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; 
         </div>
       )}
       {!account.mine && <p role="status">Ce compte a été relié sous un autre profil ({account.createdBy}). Retirez-le, puis reliez-le à nouveau.</p>}
-      <div className="connectors-actions">
-        {account.mine && (account.state !== 'connected' || account.missing.length > 0) && (
-          <Button variant="primary" disabled={busy} onClick={() => void run(async () => { onNotice(null); await call('connectors.googleConnect', { id: account.id }); onChange(); })}>
-            {account.state === 'pending' ? 'Recommencer la connexion' : 'Se connecter'}
-          </Button>
-        )}
-        {connected && (
-          <Button disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.googleTest', { id: account.id })))}>
-            Tester
-          </Button>
-        )}
-        {account.state !== 'disconnected' && (
-          <Button disabled={busy} onClick={() => void disconnect()}>
-            {account.state === 'pending' ? 'Annuler la connexion' : 'Déconnecter'}
-          </Button>
-        )}
-        <Button disabled={busy} onClick={() => setRemoving(true)}>
-          Retirer le compte…
-        </Button>
-      </div>
       {removing && (
         <AccountRemoval
           account={account}
@@ -239,15 +241,7 @@ function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; 
         />
       )}
       {account.mine && <ClientSecret account={account} onChange={onChange} />}
-      {test && (
-        <ul className="small" aria-label="Résultat du test">
-          {test.steps.map((s) => (
-            <li key={s.label}>
-              {s.label} : {s.detail}
-            </li>
-          ))}
-        </ul>
-      )}
+      {test && <TestResult test={test} />}
       <ErrorBanner error={error} />
       {connected && account.uses.agenda !== 'none' && <Agenda account={account} />}
       {connected && account.uses.drive !== 'none' && (
@@ -266,7 +260,7 @@ export function GooglePanel({ creating, onCreatingChange }: { creating: boolean;
   const [notice, setNotice] = useState<string | null>(null);
   if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
   return (
-    <section aria-label="Google Agenda et Drive" data-google-panel>
+    <section className="connectors-region" aria-label="Google Agenda et Drive" data-google-panel>
       <h2>Google Agenda et Drive</h2>
       <p className="hint">Proposez des réunions à un projet, déposez un document ou reprenez un fichier. Rien ne part sans votre accord.</p>
       <ErrorBanner error={accounts.error} />
@@ -275,12 +269,12 @@ export function GooglePanel({ creating, onCreatingChange }: { creating: boolean;
           {notice}
         </p>
       )}
-      <ul>
+      {creating && <NewAccount onDone={() => { onCreatingChange(false); accounts.reload(); }} onCancel={() => onCreatingChange(false)} />}
+      <ul className="connectors-accounts">
         {(accounts.data ?? []).map((a) => (
           <AccountCard key={a.id} account={a} onChange={accounts.reload} onNotice={setNotice} />
         ))}
       </ul>
-      {creating && <NewAccount onDone={() => { onCreatingChange(false); accounts.reload(); }} onCancel={() => onCreatingChange(false)} />}
     </section>
   );
 }

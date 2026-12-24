@@ -6,6 +6,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { methodeTotaux } from '../fixtures/totaux';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirAffichage } from './helpers/affichage-planning';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
@@ -130,11 +131,14 @@ test('D-613 : plusieurs personnes', async () => {
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: project.id })).find((i) => i.title === 'Relecture')?.fields.participants).toEqual(['Zoe Martin']);
 
-  // Frise du Planning : la barre est sous chacune de ses personnes.
+  // Frise du Planning : la barre est sous chacune de ses personnes, et la fenêtre du PDF dit ce regroupement.
   await ongletProjet(page, 'Frise', { exact: true });
+  await ouvrirAffichage(page);
   await page.getByRole('radiogroup', { name: 'Regrouper par' }).getByRole('radio', { name: 'Participants' }).check();
+  await expect(page.getByTestId('timeline-display')).toContainText('Affichage · Participants');
   for (const nom of ['Alex Durand', 'Sam Petit']) await expect(page.getByRole('group', { name: `Participants : ${nom} · 1 élément` }).locator('.timeline-bar')).toHaveCount(1);
   await expect(page.getByText('Un élément qui cite plusieurs personnes apparaît dans le groupe de chacune.')).toBeVisible();
+  await page.keyboard.press('Escape');
   await shot(page, 'd613-05-frise');
   await app.close();
 });

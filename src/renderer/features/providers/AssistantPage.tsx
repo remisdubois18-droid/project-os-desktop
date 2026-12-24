@@ -51,14 +51,20 @@ function WaySetup({ configs, onChanged }: { configs: readonly ProviderConfig[]; 
   const [way, setWay] = useState<AssistantWay | null>(() => initialWay(configs));
   return (
     <>
-      <fieldset className="card assistant-ways" data-assistant-ways>
+      <fieldset className="assistant-ways" data-assistant-ways>
         <legend>Brancher l’assistant avec</legend>
         {ASSISTANT_WAYS.map((w) => {
           const c = connectionFor(configs, w.providers);
           return (
-            <label key={w.key} className="checkbox-row" data-assistant-way={w.key}>
-              <input type="radio" name={`${uid}-way`} checked={way === w.key} onChange={() => setWay(w.key)} /> {w.label}
-              {c?.enabled ? ' (activé)' : ''} <span className="small muted">— {w.hint}</span>
+            <label key={w.key} className="assistant-way" data-assistant-way={w.key}>
+              <input type="radio" name={`${uid}-way`} checked={way === w.key} onChange={() => setWay(w.key)} />
+              <span>
+                <strong>
+                  {w.label}
+                  {c?.enabled ? ' (activé)' : ''}
+                </strong>{' '}
+                <span className="assistant-way-hint">{w.hint}</span>
+              </span>
             </label>
           );
         })}

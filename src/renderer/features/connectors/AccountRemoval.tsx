@@ -32,11 +32,11 @@ export function AccountRemoval({ account, also, remove, onClose, onDone }: { acc
       onClose={onClose}
       footer={
         <>
-          <Button variant="danger" disabled={busy} onClick={() => void run(async () => { await remove(); onDone(); })}>
-            Retirer le compte
-          </Button>
           <Button variant="ghost" onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={() => void run(async () => { await remove(); onDone(); })}>
+            Retirer le compte
           </Button>
         </>
       }

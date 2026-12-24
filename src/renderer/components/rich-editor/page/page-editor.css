@@ -90,3 +90,13 @@
 /* La ligne où l'on écrit reste entre la barre d'outils et celle d'enregistrement, qui la cacheraient (hauteur mesurée par l'éditeur). */
 .content:has(.native-save-bar) { scroll-padding-top: 60px; scroll-padding-bottom: calc(var(--native-bar, 110px) + 12px); }
 }
+@layer apparence {
+/* La barre de l'éditeur, comme les autres barres d'outils : boutons sans bord, le format pris se voit au fond, au trait et au gras. */
+.page-editor-bar { gap: 2px; }
+.page-editor-bar .rich-editor-bar { gap: 2px; }
+.page-editor-bar .btn { min-height: 28px; padding-inline: 8px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); }
+.page-editor-bar .btn:not(:disabled):hover, .page-editor-bar .btn[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
+.page-editor-bar .btn[aria-pressed='true'] { border-color: var(--primary); background: var(--primary-soft); color: var(--text); font-weight: var(--weight-strong); }
+/* Forme du bloc, puis mise en forme du texte, puis couleur, alignement et ajout : un trait entre les trois. */
+.page-editor-bar > .rich-editor-bar { margin-inline: 4px; padding-inline: 4px; border-right: 1px solid var(--border); border-left: 1px solid var(--border); }
+}

@@ -10,7 +10,8 @@ import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeSteps } from '../../components/viewer/LibreOfficeHelp';
-import type { Runner } from '../../components/use-runner';
+import type { MenuEntry } from '../../components/Menu';
+import { whileBusy, type VersionTarget } from './common';
 
 /** Extensions que la conversion en PDF prend en charge : celles de `converterFamilyOf` (`backend/modules/documents/converter.ts`, parité éprouvée par `onenote-actions-pdf.test.ts`). */
 const PDF_CONVERTIBLE = /\.(docx|dotx|docm|dotm|odt|ott|fodt|doc|dot|rtf|xlsx|xltx|xlsm|xltm|ods|ots|fods|xls|xlt|xlsb|pptx|potx|ppsx|pptm|potm|odp|otp|fodp|ppt|pot|pps|odg|otg|fodg|vsdx|vsd|pub)$/i;
@@ -19,7 +20,8 @@ export function pdfConversionSupported(fileName: string): boolean {
   return PDF_CONVERTIBLE.test(fileName);
 }
 
-export function ExportPdfAction({ documentId, versionId, version, fileName, title, runner }: { documentId: string; versionId: string; version: number; fileName: string; title: string; runner: Runner }) {
+/** « Aperçu fidèle (PDF) », « Exporter en PDF… » et, pour un document Word, « PDF sans LibreOffice… » du menu d'une version. */
+export function pdfEntries({ documentId, versionId, version, fileName, title, runner }: VersionTarget): MenuEntry[] {
   const { run, busy } = runner;
   const supported = pdfConversionSupported(fileName);
   const why = /\.one$/i.test(fileName) ? 'Une section OneNote ne se convertit pas en PDF : son texte se lit avec « Aperçu du texte ».' : 'Ce format n’est pas pris en charge par la conversion en PDF.';
@@ -44,22 +46,32 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
     // montré dans son dossier (choix réversible ; demande L-11).
     if (r) await run(() => call('shell.showItemInFolder', { path: r.path }), `Aperçu fidèle de la version ${r.version} prêt (PDF produit par ${r.converter}), montré dans son dossier : ${r.path}`);
   };
-  return (
-    <>
-      <Button size="sm" disabled={busy || !supported} onClick={() => void preview()} data-preview-pdf={version} title={supported ? 'PDF produit par Word, Excel, PowerPoint ou LibreOffice selon le poste, montré dans son dossier pour être ouvert dans le lecteur de PDF du poste' : why}>
-        Aperçu fidèle (PDF)
-      </Button>
-      <Button size="sm" disabled={busy || !supported} onClick={() => void exportTo()} data-export-pdf={version} title={supported ? 'Fichier PDF écrit par Word, Excel, PowerPoint ou LibreOffice selon le poste ; ce n’est pas une nouvelle version' : why}>
-        Exporter en PDF…
-      </Button>
-      {/\.docx$/i.test(fileName) && (
-        <Button size="sm" disabled={busy} onClick={() => void exportInternal()} data-export-pdf-internal={version} title="PDF imprimé par Project OS, sans LibreOffice : texte, tableaux et images seules sur leur ligne. Une image dans le texte, une mise en forme de Word ou une révision le fait refuser : utilisez alors « Exporter en PDF… »">
-          PDF sans LibreOffice…
-        </Button>
-      )}
-      {!supported && <span className="muted small">{why}</span>}
-    </>
-  );
+  const off = supported ? whileBusy(busy) : { disabled: why };
+  return [
+    {
+      key: 'preview-pdf',
+      label: <span title="PDF produit par Word, Excel, PowerPoint ou LibreOffice selon le poste, montré dans son dossier pour être ouvert dans le lecteur de PDF du poste">Aperçu fidèle (PDF)</span>,
+      testId: 'document-preview-pdf',
+      onSelect: () => void preview(),
+      ...off,
+    },
+    {
+      key: 'pdf',
+      label: <span title="Fichier PDF écrit par Word, Excel, PowerPoint ou LibreOffice selon le poste ; ce n’est pas une nouvelle version">Exporter en PDF…</span>,
+      testId: 'document-export-pdf',
+      onSelect: () => void exportTo(),
+      ...off,
+    },
+    ...(/\.docx$/i.test(fileName)
+      ? [{
+          key: 'pdf-internal',
+          label: <span title="PDF imprimé par Project OS, sans LibreOffice : texte, tableaux et images seules sur leur ligne. Une image dans le texte, une mise en forme de Word ou une révision le fait refuser : utilisez alors « Exporter en PDF… »">PDF sans LibreOffice…</span>,
+          testId: 'document-export-pdf-internal',
+          onSelect: () => void exportInternal(),
+          ...whileBusy(busy),
+        }]
+      : []),
+  ];
 }
 
 /** État du convertisseur facultatif, affiché dans « Types de fichiers lus » ; « Détecter de nouveau » refait l'essai. */

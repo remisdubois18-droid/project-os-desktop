@@ -44,7 +44,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await planned.press('Enter');
   await expect(stepper.locator('[aria-current="step"]')).toContainText('jalon le');
   await ongletProjet(page, 'Tableau de bord');
-  await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('date dépassée');
+  await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('En retard');
 
   // Jalon non satisfait : prérequis expliqués, seuls refus et dérogation possibles ; refus motivé.
   await ongletProjet(page, 'Étapes et jalons');

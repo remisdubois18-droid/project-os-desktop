@@ -48,7 +48,11 @@ input, select, textarea {
 }
 input[type='checkbox'], input[type='radio'] { width: auto; }
 textarea { resize: vertical; }
-input:disabled, select:disabled, textarea:disabled { background: var(--surface-2); color: var(--muted); }
+/* Liste de choix et texte à déplier : la même flèche fine partout, à la place des dessins du système (D-522). */
+select:not([multiple], [size]) { appearance: none; padding-right: 30px; background: var(--surface) var(--chevron-down) no-repeat right 10px center; }
+summary { cursor: pointer; list-style-image: var(--chevron-right); }
+details[open] > summary { list-style-image: var(--chevron-down); }
+input:disabled, select:disabled, textarea:disabled { background-color: var(--surface-2); color: var(--muted); }
 .form-field { margin-bottom: 12px; }
 .form-field label { display: block; font-weight: var(--weight-medium); margin-bottom: 4px; }
 .form-field .hint { color: var(--muted); font-size: var(--size-small); margin-top: 3px; }
@@ -304,7 +308,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .project-history .table { border: 1px solid var(--border); }
 
 /* ---------- Calculs, contrôles, dérogations ---------- */
-.computed-value { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 9px; background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 6px; }
+.computed-value { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 9px; background: var(--surface-2); border: 1px solid transparent; border-radius: 6px; }
 .computed-tag { font-size: var(--size-small); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; background: var(--surface); }
 .rule-panel { display: grid; gap: 6px; margin-bottom: 12px; }
 .rule { border-radius: 6px; padding: 6px 10px; font-size: var(--size-body); }
@@ -391,7 +395,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .sidebar :focus-visible { outline-color: var(--sidebar-focus); }
 
 /* ---------------------------------------------------------------- Chantier U, U1 : tableau de bord vide (R11) */
-.cockpit-start { border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; background: var(--surface); }
+.cockpit-start { border-radius: var(--radius); padding: 14px 18px; margin-bottom: 16px; background: var(--surface-2); }
 .cockpit-start h2 { font-size: var(--size-lead); margin: 0 0 6px; }
 .cockpit-start ul { margin: 0; padding-left: 18px; }
 .cockpit-start li { margin: 2px 0; }

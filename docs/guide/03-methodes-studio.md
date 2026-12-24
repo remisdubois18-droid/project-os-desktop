@@ -249,7 +249,7 @@ se place sur son titre. **Échap** vous ramène à l’étape de la frise. Sous 
 d’un clic aux champs du projet, aux types d’éléments et à leurs champs, aux statuts, aux vues, aux règles et au nom de la méthode.
 
 En haut de l’éditeur, une barre reste à l’écran quand vous faites défiler la page : **Retour aux méthodes**, **Annuler**,
-**Rétablir**, **Enregistrer le brouillon**, **Essayer ma méthode**, **Publier…** et un menu **…** avec **Archiver ce brouillon…**. **Annuler**
+**Rétablir**, **Enregistrer le brouillon**, **Essayer ma méthode** et **Publier…**. Le menu **…**, au bout de la barre, garde **Archiver ce brouillon…**. **Annuler**
 (Ctrl+Z) revient sur la dernière modification du brouillon, quelle qu’elle soit (une saisie, ou le retrait d’un champ, d’un statut,
 d’un type, d’une vue, d’une règle, d’une étape) ; **Rétablir** (Ctrl+Y) la remet. Dans un champ de saisie, Ctrl+Z annule la frappe
 de ce champ. Deux étapes qui portent le même nom sont signalées sous le nom de l’étape et dans les points à vérifier.
@@ -514,7 +514,7 @@ diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annule
 
 **Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le tableau « Toutes les versions » (sous « Plus d’options » ; après une confirmation : « Archiver le
 brouillon « … » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons
-archivés ». Les versions publiées ne sont pas touchées. »), **Archiver ce brouillon…** dans l’éditeur (une fenêtre avec un
+archivés ». Les versions publiées ne sont pas touchées. »), **Archiver ce brouillon…** dans le menu **…** de l’éditeur (une fenêtre avec un
 **Motif (facultatif)**) et dans l’essai (confirmation simple, sans motif). Une version publiée ne s’archive pas ainsi (voir plus bas).
 
 Si le brouillon a été enregistré ailleurs depuis que vous l’avez ouvert, **Enregistrer le brouillon** et **Publier…**

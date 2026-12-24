@@ -17,6 +17,7 @@ import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { AccountRemoval } from '../AccountRemoval';
+import { AccountHead, TestResult } from '../AccountSection';
 import { AgendaReading } from '../AgendaReading';
 import { MicrosoftDocuments } from './MicrosoftDocuments';
 import { MicrosoftPlanner } from './MicrosoftPlanner';
@@ -31,7 +32,7 @@ export function Requirements({ uses }: { uses: { invitation: boolean; mail: bool
       <p>
         <strong>À faire déclarer par le service informatique de l’organisation</strong> (Microsoft Entra, inscription d’une application) :
       </p>
-      <ul>
+      <ul className="connectors-messages">
         <li>Plateforme : {r.platform}</li>
         <li>
           Adresse de retour (URI de redirection) : <code>{r.redirectUri}</code>
@@ -84,8 +85,8 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       onDone();
     });
   return (
-    <fieldset className="connectors-fieldset">
-      <legend>Nouveau compte Microsoft 365</legend>
+    <section className="connectors-card" aria-labelledby={`${uid}-t`}>
+      <h3 id={`${uid}-t`}>Nouveau compte Microsoft 365</h3>
       <FormField label="Nom du compte" htmlFor={`${uid}-label`} required>
         <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} />
       </FormField>
@@ -130,7 +131,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           Annuler
         </Button>
       </div>
-    </fieldset>
+    </section>
   );
 }
 
@@ -153,17 +154,37 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
     const timer = window.setInterval(onChange, 1500);
     return () => window.clearInterval(timer);
   }, [account.state, onChange]);
+  const disconnect = () => void run(async () => { await call('connectors.m365Disconnect', { id: account.id }); setTest(null); onChange(); });
+  const rare = [
+    ...(account.state !== 'disconnected' && account.state !== 'pending' ? [{ label: 'Déconnecter', onSelect: disconnect }] : []),
+    { label: 'Retirer le compte…', onSelect: () => setRemoving(true) },
+  ];
   return (
-    <li className="card" data-m365-account={account.label}>
-      <h3>
-        {account.label} <Badge tone={M365_STATE_TONES[account.state]}>{M365_STATE_LABELS[account.state]}</Badge>
-      </h3>
-      <p className="small">
-        {account.username ? `${account.displayName ? `${account.displayName} — ` : ''}${account.username}` : 'Aucun compte connecté pour l’instant.'}
-      </p>
-      <p className="small muted">
-        Application {account.clientId}, annuaire {account.tenant}. Permissions demandées : {account.scopes.join(', ')}. Créé le {formatDateTime(account.createdAt)} par {account.createdBy}.
-      </p>
+    <li className="connectors-account" data-m365-account={account.label}>
+      <AccountHead name={account.label} state={<Badge tone={M365_STATE_TONES[account.state]}>{M365_STATE_LABELS[account.state]}</Badge>} busy={busy} rare={rare}>
+        {account.mine && account.state !== 'connected' && (
+          <Button size="sm" disabled={busy} onClick={() => void run(async () => { await call('connectors.m365Connect', { id: account.id }); onChange(); })}>
+            {account.state === 'pending' ? 'Recommencer la connexion' : 'Se connecter'}
+          </Button>
+        )}
+        {account.state === 'pending' && (
+          <Button size="sm" disabled={busy} onClick={disconnect}>
+            Annuler la connexion
+          </Button>
+        )}
+        {account.mine && account.state === 'connected' && (
+          <Button size="sm" disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.m365Test', { id: account.id })))}>
+            Tester
+          </Button>
+        )}
+      </AccountHead>
+      <MoreHelp lead={account.username ? `${account.displayName ? `${account.displayName} — ` : ''}${account.username}` : 'Aucun compte connecté pour l’instant.'}>
+        <p>
+          Application {account.clientId}, annuaire {account.tenant}. Créé le {formatDateTime(account.createdAt)} par {account.createdBy}.
+        </p>
+        <p>Permissions demandées : {account.scopes.join(', ')}.</p>
+        <p>Déconnecter efface les jetons de ce poste. Pour retirer aussi l’autorisation donnée à l’application, adressez-vous au service informatique ou à la page de votre compte Microsoft.</p>
+      </MoreHelp>
       {account.state === 'locked' && <p role="status">Le coffre des secrets de ce poste est verrouillé : déverrouillez-le pour utiliser ce compte.</p>}
       {account.state === 'reconnect' && <p role="status">La connexion n’est plus valable sur ce poste : reconnectez le compte. Rien n’est lu ni envoyé d’ici là.</p>}
       {account.lastError && (
@@ -172,7 +193,7 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
         </p>
       )}
       {pending && (
-        <div aria-label="Connexion en cours" data-m365-pending>
+        <div aria-label="Connexion en cours" className="connectors-pending" data-m365-pending>
           <p className="small">
             {pending.opened
               ? 'Votre navigateur a été ouvert sur la page de connexion de Microsoft. Terminez-y la connexion : cette page se met à jour toute seule.'
@@ -184,26 +205,6 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
         </div>
       )}
       {!account.mine && <p role="status">Ce compte a été relié sous un autre profil ({account.createdBy}). Pour vous en servir, retirez-le, puis reliez-le à nouveau.</p>}
-      <div className="connectors-actions">
-        {account.mine && account.state !== 'connected' && (
-          <Button variant="primary" disabled={busy} onClick={() => void run(async () => { await call('connectors.m365Connect', { id: account.id }); onChange(); })}>
-            {account.state === 'pending' ? 'Recommencer la connexion' : 'Se connecter'}
-          </Button>
-        )}
-        {account.mine && account.state === 'connected' && (
-          <Button disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.m365Test', { id: account.id })))}>
-            Tester
-          </Button>
-        )}
-        {account.state !== 'disconnected' && (
-          <Button disabled={busy} onClick={() => void run(async () => { await call('connectors.m365Disconnect', { id: account.id }); setTest(null); onChange(); })}>
-            {account.state === 'pending' ? 'Annuler la connexion' : 'Déconnecter'}
-          </Button>
-        )}
-        <Button disabled={busy} onClick={() => setRemoving(true)}>
-          Retirer le compte…
-        </Button>
-      </div>
       {removing && (
         <AccountRemoval
           account={account}
@@ -216,18 +217,7 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
           }}
         />
       )}
-      <p className="small muted">
-        Déconnecter efface les jetons de ce poste. Pour retirer aussi l’autorisation donnée à l’application du côté de Microsoft, adressez-vous au service informatique ou à la page de votre compte Microsoft.
-      </p>
-      {test && (
-        <ul className="small" aria-label="Résultat du test">
-          {test.steps.map((s) => (
-            <li key={s.label} data-m365-test={s.ok ? 'oui' : 'non'}>
-              {s.label} : {s.detail}
-            </li>
-          ))}
-        </ul>
-      )}
+      {test && <TestResult test={test} mark="m365" />}
       <ErrorBanner error={error} />
       {account.mine && account.state === 'connected' && <AgendaReading service="Outlook" mark="m365" accountId={account.id} read={(p) => call('connectors.m365Agenda', { id: account.id, ...p })} />}
       {account.mine && account.state === 'connected' && account.uses.files && <MicrosoftDocuments account={account} />}
@@ -244,21 +234,21 @@ export function MicrosoftPanel({ creating, onCreatingChange }: { creating: boole
   const accounts = useQuery(() => call('connectors.m365Accounts'), [], exceptProjectContent);
   if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
   return (
-    <section aria-label="Outlook et Microsoft 365" data-m365-panel>
+    <section className="connectors-region" aria-label="Outlook et Microsoft 365" data-m365-panel>
       <h2>Outlook et Microsoft 365</h2>
       <MoreHelp lead="Agenda, Teams, courriel, OneDrive et Planner, toujours après un aperçu et votre accord.">
         <p>
           Lire votre agenda Outlook pour proposer des réunions à un projet, inviter à une réunion (Teams compris) et envoyer un courriel depuis votre compte, déposer un document dans OneDrive ou SharePoint, reprendre des tâches Planner — toujours après un aperçu exact et votre accord. Les jetons de connexion restent dans le coffre de ce poste ; ce compte n’est pas partagé avec l’équipe.
         </p>
       </MoreHelp>
-      <p className="hint">Il faut un identifiant d’application déclaré par le service informatique de votre organisation.</p>
+      {creating && <p className="hint">Il faut un identifiant d’application déclaré par le service informatique de votre organisation.</p>}
       <ErrorBanner error={accounts.error} />
-      <ul>
+      {creating && <NewAccount onDone={() => { onCreatingChange(false); accounts.reload(); }} onCancel={() => onCreatingChange(false)} />}
+      <ul className="connectors-accounts">
         {(accounts.data ?? []).map((a) => (
           <AccountCard key={a.id} account={a} onChange={accounts.reload} />
         ))}
       </ul>
-      {creating && <NewAccount onDone={() => { onCreatingChange(false); accounts.reload(); }} onCancel={() => onCreatingChange(false)} />}
     </section>
   );
 }

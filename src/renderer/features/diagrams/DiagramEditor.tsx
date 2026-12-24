@@ -431,13 +431,14 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   return (
     <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
-        <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
-        <span className="muted small" data-testid="diagram-version">
-          {DIAGRAM_KIND_LABELS[model.kind]} · version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}
-          {dirty ? ' · modifié, non enregistré' : ''}
-          {readOnly ? ' · lecture seule' : ''}
-        </span>
-        <span className="diagrams-toolbar-spacer" />
+        <div className="diagrams-toolbar-name">
+          <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
+          <span className="muted small" data-testid="diagram-version">
+            {DIAGRAM_KIND_LABELS[model.kind]} · version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}
+            {dirty ? ' · modifié, non enregistré' : ''}
+            {readOnly ? ' · lecture seule' : ''}
+          </span>
+        </div>
         {!readOnly && (
           <>
             <Button variant="primary" onClick={() => void save()} disabled={!(dirty || draftPending) || busy} aria-keyshortcuts="Control+S" data-testid="diagram-save">
@@ -449,20 +450,6 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
             <Button onClick={redoLast} disabled={redo.length === 0} aria-keyshortcuts="Control+Y" data-testid="diagram-redo">
               Rétablir
             </Button>
-            <Button onClick={add} aria-keyshortcuts="Alt+N" data-testid="diagram-add">
-              {addLabel}
-            </Button>
-            <Button onClick={() => addNode((base) => addFree(base, base.kind === 'mindmap' ? 'Idée libre' : 'Étape libre'))} data-testid="diagram-add-free">
-              {model.kind === 'mindmap' ? 'Ajouter une idée libre' : 'Ajouter une étape libre'}
-            </Button>
-            <LayoutButton
-              disabled={model.nodes.length === 0}
-              onLayout={(layout) => {
-                // Le module est chargé à la demande : entre le clic et son arrivée, le schéma a pu changer. On dispose le modèle à jour.
-                const base = latest.current.model;
-                if (base && apply({ ok: true, model: layout(base), selected: latest.current.selectedId, message: 'Schéma disposé automatiquement, de gauche à droite.' }, base)) setLaidOut((n) => n + 1);
-              }}
-            />
           </>
         )}
         {older && older.newerFormat === null && !older.restarted && mayEdit && (
@@ -475,6 +462,24 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           Fermer
         </Button>
       </div>
+      {!readOnly && (
+        <div className="diagrams-tools" role="group" aria-label="Outils du schéma">
+          <Button size="sm" variant="ghost" onClick={add} aria-keyshortcuts="Alt+N" data-testid="diagram-add">
+            {addLabel}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => addNode((base) => addFree(base, base.kind === 'mindmap' ? 'Idée libre' : 'Étape libre'))} data-testid="diagram-add-free">
+            {model.kind === 'mindmap' ? 'Ajouter une idée libre' : 'Ajouter une étape libre'}
+          </Button>
+          <LayoutButton
+            disabled={model.nodes.length === 0}
+            onLayout={(layout) => {
+              // Le module est chargé à la demande : entre le clic et son arrivée, le schéma a pu changer. On dispose le modèle à jour.
+              const base = latest.current.model;
+              if (base && apply({ ok: true, model: layout(base), selected: latest.current.selectedId, message: 'Schéma disposé automatiquement, de gauche à droite.' }, base)) setLaidOut((n) => n + 1);
+            }}
+          />
+        </div>
+      )}
       <ErrorBanner error={error} />
       {!readOnly && !dirty && <WaitingDrafts kind="document" subjectId={documentId} latestVersion={loaded.baseVersion} onResume={resume} />}
       <DraftNotKept copy={copy} />
@@ -713,6 +718,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
 function LayoutButton({ disabled, onLayout }: { disabled: boolean; onLayout: (layout: (model: DiagramModel) => DiagramModel) => void }) {
   return (
     <Button
+      size="sm"
+      variant="ghost"
       onClick={() => {
         void import('../../components/diagram/layout').then(({ layoutDiagram }) => onLayout(layoutDiagram));
       }}

@@ -40,6 +40,7 @@ import { joinReasons } from '../../../core/domain/text';
 import { useQuery } from '../../api/hooks';
 import { useCockpitMeetings } from '../../api/meeting-hours';
 import { MeetingTime } from '../../components/MeetingTime';
+import { LateWords } from '../../components/overdue';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import './cockpit-detail.css';
 import { FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
@@ -67,27 +68,31 @@ import { projectWritable } from '../../../core/domain/project-writable';
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
 const PROGRESS_CARD_ID = 'builtin:avancement';
 
-function EntryLine({ e, ctx, dateLabel, late }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string; late?: boolean }) {
+function EntryLine({ e, ctx, dateLabel, late = false }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string; /** Retard écrit au bout de la ligne : l'élément n'est pas répété sous « En retard ». */ late?: boolean }) {
   return (
-    <li className="cockpit-entry" data-item-ref={e.ref}>
+    <li className={late ? 'cockpit-entry is-late' : 'cockpit-entry'} data-item-ref={e.ref}>
       <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
         <MeetingTime hours={e.hours} />
         <span className="ref">{e.ref}</span> {e.title}
       </button>
       <span className="small muted">
         {[e.stateLabel, e.assignee, e.date ? `${dateLabel ?? 'le'} ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
-        {late && <strong className="text-warning"> — date dépassée</strong>}
       </span>
+      {late && (
+        <strong className="cockpit-entry-late">
+          <LateWords due={e.date ?? undefined} />
+        </strong>
+      )}
     </li>
   );
 }
 
-function EntryList({ entries, ctx, empty, dateLabel, late = false, max = 6 }: { entries: CockpitEntry[]; ctx: ProjectContext; empty: string; dateLabel?: string; late?: boolean; max?: number }) {
+function EntryList({ entries, ctx, empty, dateLabel, late = false, max = 6, lateIds }: { entries: CockpitEntry[]; ctx: ProjectContext; empty: string; dateLabel?: string; /** Toute la liste est en retard. */ late?: boolean; max?: number; lateIds?: ReadonlySet<string> }) {
   if (entries.length === 0) return <p className="muted small">{empty}</p>;
   return (
     <ul className="cockpit-list">
       {entries.slice(0, max).map((e) => (
-        <EntryLine key={e.id} e={e} ctx={ctx} late={late} {...(dateLabel ? { dateLabel } : {})} />
+        <EntryLine key={e.id} e={e} ctx={ctx} late={late || lateIds?.has(e.id) === true} {...(dateLabel ? { dateLabel } : {})} />
       ))}
       {entries.length > max && <li className="small muted">… et {plural(entries.length - max, 'autre', 'autres')}</li>}
     </ul>
@@ -437,7 +442,12 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded, meetings), [ctx.method.definition, ctx.items, today, excluded, meetings]);
   // Frise : retards puis échéances à venir, à la même échelle de temps.
   const blockedIds = useMemo(() => new Set(cockpit.blocked.map((e) => e.id)), [cockpit]);
-  const lateRows = useMemo(() => friseRows(ctx, cockpit.overdue, blockedIds), [ctx, cockpit, blockedIds]);
+  // Un élément bloqué et en retard n'est montré qu'une fois, dans « Blocages », avec ses jours de retard ; si cet encart n'est pas affiché, il reste ici.
+  const blockedShown = (!composedIds || composedIds.includes('builtin:blocages')) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes('builtin:blocages') ?? false);
+  const lateIds = useMemo(() => new Set(cockpit.overdue.map((e) => e.id)), [cockpit]);
+  const late = useMemo(() => (blockedShown ? cockpit.overdue.filter((e) => !blockedIds.has(e.id)) : cockpit.overdue), [cockpit, blockedIds, blockedShown]);
+  const lateElsewhere = cockpit.overdue.length - late.length;
+  const lateRows = useMemo(() => friseRows(ctx, late, blockedIds), [ctx, late, blockedIds]);
   const aheadRows = useMemo(() => friseRows(ctx, cockpit.upcoming, blockedIds), [ctx, cockpit, blockedIds]);
   const allRows = useMemo(() => [...lateRows, ...aheadRows], [lateRows, aheadRows]);
   const span = useFriseWindow(allRows, today);
@@ -609,11 +619,12 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     retards: () => (
-      <DashboardCard title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'warning' : undefined} testId="retards">
+      <DashboardCard title="En retard" count={late.length} tone={late.length ? 'warning' : undefined} testId="retards">
         <div className="frise-board">
           <FriseAxis w={span} today={today} />
-          <FriseList rows={lateRows} total={cockpit.overdue.length} w={span} today={today} ctx={ctx} empty="Aucun élément en retard." />
+          <FriseList rows={lateRows} total={late.length} w={span} today={today} ctx={ctx} empty={lateElsewhere > 0 ? 'Aucun autre élément en retard.' : 'Aucun élément en retard.'} />
         </div>
+        {lateElsewhere > 0 && <p className="small muted cockpit-late-elsewhere">{plural(lateElsewhere, 'autre élément en retard est bloqué : il est', 'autres éléments en retard sont bloqués : ils sont')} dans « Blocages ».</p>}
       </DashboardCard>
     ),
     'a-venir': () => (
@@ -627,7 +638,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     ),
     blocages: () => (
       <DashboardCard title="Blocages" sign="blocked" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'danger' : undefined} testId="blocages" empty={cockpit.blocked.length === 0}>
-        <EntryList entries={cockpit.blocked} ctx={ctx} empty="Aucun élément bloqué." dateLabel="échéance" />
+        <EntryList entries={cockpit.blocked} ctx={ctx} empty="Aucun élément bloqué." dateLabel="échéance" lateIds={lateIds} />
       </DashboardCard>
     ),
     decisions: () => (

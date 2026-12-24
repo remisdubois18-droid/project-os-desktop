@@ -838,24 +838,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               {[DISPLAY_BUTTON, ...axes.filter((a) => a.key === lanesAxis || a.key === columnsAxis).map((a) => a.label)].join(' · ')}
             </Button>
           )}
-          <KanbanModeNote
-            steps={workflow !== null}
-            methodName={ctx.method.definition.name}
-            copy={board.fallback}
-            {...(statusLayout
-              ? {
-                  follow: {
-                    mode: followMode(board.board?.statusChoice),
-                    canChange: board.canArrange && !copy,
-                    noStatusColumn: statusEligibilityHere === 'no-status-column',
-                    onChange: () => {
-                      statusChoice.clearError();
-                      show({ status: true });
-                    },
-                  },
-                }
-              : {})}
-            menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />} />
+          <KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />
           </>
         }
       />
@@ -1038,7 +1021,27 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       </div>
       <DueRepeatLayer projectId={ctx.project.id} viewKey={view.key} def={def} skip={copy} writable={!moveLocked && !copy} />
       <AutomationOpenBanner projectId={ctx.project.id} viewKey={view.key} def={def} skip={copy} writable={!moveLocked && !copy} />
-      {!moveLocked && <p className="kanban-hint small muted">{[KEYBOARD_HINT, UNDO_HINT, lanesAxis ? LANES_HINT : null, filterKeys.keys.enabled ? CARD_KEYS_HINT : null].filter(Boolean).join(' ')}</p>}
+      <div className="kanban-foot">
+        <KanbanModeNote
+          steps={workflow !== null}
+          methodName={ctx.method.definition.name}
+          copy={board.fallback}
+          {...(statusLayout
+            ? {
+                follow: {
+                  mode: followMode(board.board?.statusChoice),
+                  canChange: board.canArrange && !copy,
+                  noStatusColumn: statusEligibilityHere === 'no-status-column',
+                  onChange: () => {
+                    statusChoice.clearError();
+                    show({ status: true });
+                  },
+                },
+              }
+            : {})}
+        />
+        {!moveLocked && <p className="kanban-hint small muted">{[KEYBOARD_HINT, UNDO_HINT, lanesAxis ? LANES_HINT : null, filterKeys.keys.enabled ? CARD_KEYS_HINT : null].filter(Boolean).join(' ')}</p>}
+      </div>
       {foldedNow.size > 0 && (
         <p className="kanban-fold-help small muted" data-testid="kanban-fold-help">
           {FOLD_HELP}

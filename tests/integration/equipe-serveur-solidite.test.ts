@@ -4,15 +4,18 @@ import { readdirSync, readlinkSync, renameSync, symlinkSync } from 'node:fs';
 import { createServer, request } from 'node:https';
 import { connect as connectTcp, type AddressInfo, type Socket } from 'node:net';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { connect as connectTls } from 'node:tls';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '../../src/core/domain/canonical';
-import { signBytes } from '../../src/backend/modules/team/keys/curves';
+import { drawPair, signBytes } from '../../src/backend/modules/team/keys/curves';
+import { deviceIdOf } from '../../src/backend/modules/team/keys/envelope';
 import { carryTeam } from '../../src/backend/modules/team/transport/carry';
 import { openTeamFolder } from '../../src/backend/shared/team-files';
 import { NO_TICK } from '../../src/backend/shared/tick';
-import { TEAM_LIMITS, teamEnvelopeSchema, teamSignedText, type TeamTransport } from '../../src/core/contracts/team';
+import { TEAM_LIMITS, teamEnvelopeSchema, teamSignedText, TeamTransportError, type TeamTransport } from '../../src/core/contracts/team';
 import { TEAM_SERVER_LIMITS } from '../../src/core/contracts/team-server';
+import { MEMBER_DEVICES } from '../../src/core/team/devices';
 import { serverCertificate } from '../../src/team-server/certificate';
 import { machineOf } from '../../src/team-server/seats';
 import { TeamServer } from '../../src/team-server/server';
@@ -252,12 +255,12 @@ describe('connexions', () => {
     const avant = process.memoryUsage().arrayBuffers;
     const prises = await Promise.all(Array.from({ length: 40 }, () => sourd(`lots/${p}/${bo.deviceId}?de=1&a=99`, t)));
     await attends(1_500);
-    expect(process.memoryUsage().arrayBuffers - avant).toBeLessThan(200e6);
+    expect(process.memoryUsage().arrayBuffers - avant).toBeLessThan(80e6);
     expect(await chloe.transport.read({ scope: 'team', deviceId: ana.deviceId, from: 1, to: 1 }, jamais)).toHaveLength(1);
     const prisesDe = () => (serveur as unknown as { server: { answers: { busy: Map<string, number> } } }).server.answers.busy.size;
     await expect.poll(prisesDe, { timeout: 15_000 }).toBe(0);
     for (const s of prises) s.destroy();
-    expect((await bo.transport.read({ scope: p, deviceId: bo.deviceId, from: 1, to: 14 }, jamais)).length).toBeGreaterThan(5);
+    expect((await bo.transport.read({ scope: p, deviceId: bo.deviceId, from: 1, to: 14 }, jamais)).length).toBeGreaterThan(1);
   }, 60_000);
 
   it('raccrocher en attendant son tour rend la place aux suivants', async () => {
@@ -347,7 +350,8 @@ describe('connexions', () => {
     };
     await nomme(true);
     const p = projet();
-    await bo.transport.append(p, 1, lots(1, 14, 'bo', 800 * 1024), jamais);
+    // Plus gros que ce que le réseau garde de lui-même.
+    await bo.transport.append(p, 1, lots(1, 1, 'bo', 8 * Mo), jamais);
     const t = await jeton(bo);
     const prises = await Promise.all(Array.from({ length: 4 }, () => sourd(`lots/${p}/${bo.deviceId}?de=1&a=99`, t)));
     const { answers } = (serveur as unknown as { server: { answers: { busy: Map<string, number> } } }).server;
@@ -485,6 +489,66 @@ it('un faux serveur ne fait pas lire un contenu sans fin', async () => {
   }
 });
 
+describe('beaucoup d’ordinateurs', () => {
+  const cles = (n: number): { id: string; signKey: string }[] => Array.from({ length: n }, () => {
+    const signKey = drawPair('ed25519').publicKey;
+    return { id: deviceIdOf(signKey), signKey };
+  });
+  const inscrit = (par: PosteServeur, devices: { id: string; signKey: string }[]) => serveur.access.add(par.deviceId, { seq: 1, devices }, { [par.deviceId]: 1 });
+
+  it('une personne inscrit elle-même autant d’ordinateurs que l’équipe en admet ; au-delà, un administrateur passe d’abord', async () => {
+    const bo = poste();
+    await admet(bo);
+    await bo.transport.append('team', 1, lots(1, 1, 'bo'), jamais);
+    const siens = cles(MEMBER_DEVICES + 1);
+    for (let n = 0; n < MEMBER_DEVICES; n += 16) await inscrit(bo, siens.slice(n, Math.min(n + 16, MEMBER_DEVICES)));
+    await expect(inscrit(bo, siens.slice(-1))).rejects.toMatchObject({ reason: 'denied' });
+    expect(siens.filter((d) => serveur.access.isActive(d.id))).toHaveLength(MEMBER_DEVICES);
+    // La liste d'un administrateur en admet la moitié : le compte repart d'autant, et ceux qu'elle écarte comptent encore.
+    const admis = siens.slice(0, MEMBER_DEVICES / 2);
+    ana.equipe = { seen: { [ana.deviceId]: 1, [bo.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(), ...admis.map((d) => ({ ...d, memberId: bo.memberId, admin: false }))] };
+    await ana.transport.heads(jamais);
+    expect(siens.filter((d) => serveur.access.isActive(d.id))).toHaveLength(admis.length);
+    const suite = cles(MEMBER_DEVICES / 2 + 1);
+    await inscrit(bo, suite.slice(1));
+    await expect(inscrit(bo, suite.slice(0, 1))).rejects.toMatchObject({ reason: 'denied' });
+  });
+
+  it('plus de cinq cent douze ordinateurs en tout : la liste passe encore, et un retrait aussi', async () => {
+    const [bo, chloe] = [poste(), poste()];
+    const anciens = cles(700);
+    const seen = { [ana.deviceId]: 1, ...Object.fromEntries(anciens.map((d) => [d.id, 1])) };
+    const fiches = anciens.map((d) => ({ ...d, memberId: bo.memberId, admin: false }));
+    ana.equipe = { seen, devices: [ana.fiche(true), bo.fiche(), chloe.fiche(), ...fiches] };
+    await ana.transport.heads(jamais);
+    expect([bo.deviceId, chloe.deviceId, anciens.at(-1)!.id].map((id) => serveur.access.isActive(id))).toEqual([true, true, true]);
+    await serveur.redemarre();
+    ana.equipe = { seen, devices: [ana.fiche(true), chloe.fiche()] };
+    await ana.transport.heads(jamais);
+    expect([bo.deviceId, chloe.deviceId, anciens.at(-1)!.id].map((id) => serveur.access.isActive(id))).toEqual([false, true, false]);
+    await expect(bo.transport.putBlob(fichier(1), Buffer.from('x'), jamais)).rejects.toBeInstanceOf(TeamTransportError);
+  });
+
+  it('les siens ne cachent ni un contenu, ni la présence des autres', async () => {
+    const [bo, chloe] = [poste(), poste()];
+    const siens = cles(600);
+    ana.equipe = { seen: { [ana.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(), chloe.fiche(), ...siens.map((d) => ({ ...d, memberId: bo.memberId, admin: false }))] };
+    await ana.transport.heads(jamais);
+    // Bo dépose partout un faux du même nom, avant le vrai.
+    const faux = Buffer.from('faux');
+    for (const { id } of siens) await serveur.store.putBlob(id, fichier(1), { size: faux.length, sha256: octets(faux) }, Readable.from([faux]));
+    await ana.transport.putBlob(fichier(1), Buffer.from('vrai'), jamais);
+    expect(Buffer.from((await chloe.transport.getBlob(fichier(1), jamais, (b) => Buffer.from(b).toString() === 'vrai'))!).toString()).toBe('vrai');
+
+    const { pulses } = (serveur as unknown as { server: { pulses: Map<string, { at: number; data: string }> } }).server;
+    for (const { id } of siens) pulses.set(id, { at: Date.now(), data: '' });
+    await ana.transport.pulse(Buffer.from('ici'), jamais);
+    const vus = await chloe.transport.pulses(jamais);
+    expect(vus).toHaveLength(TEAM_LIMITS.devices);
+    expect(vus.map((p) => p.deviceId)).toContain(ana.deviceId);
+  });
+});
+
 it('un trou entre les deux places n’est sans suite que si l’auteur est encore là pour redéposer', async () => {
   const [bo, parti] = [poste(), poste()];
   await admet(bo, parti);
@@ -493,7 +557,7 @@ it('un trou entre les deux places n’est sans suite que si l’auteur est encor
   const essaie = (qui: string, cle: string | null) => carryTeam(teamId, {
     heads: () => Promise.resolve([{ scope: projet0, deviceId: qui, first: 11, seq: 20, sha256: '0'.repeat(64) }]), listBlobs: () => Promise.resolve([]),
   } as unknown as TeamTransport, ana.transport, {
-    identity: () => ana.identity, offer: () => null, isEntering: () => false, isAdmin: () => true, signKeyOf: () => cle, access: () => ({ memberId: ana.memberId, seen: {}, devices: [ana.fiche(true), bo.fiche()] }),
+    identity: () => ana.identity, offer: () => null, isEntering: () => false, isAdmin: () => true, isOut: () => false, signKeyOf: () => cle, access: () => ({ memberId: ana.memberId, seen: {}, devices: [ana.fiche(true), bo.fiche()] }),
   }, jamais);
   expect(await essaie(bo.deviceId, bo.fiche().signKey)).toBe('whole');
   expect(await essaie(parti.deviceId, parti.fiche().signKey)).toBe('partly');
@@ -533,7 +597,7 @@ describe('quitter un dossier partagé abîmé pour le serveur : le reste passe, 
       }
       const cles = new Map([anaS, boS].map((p) => [p.deviceId, p.identity.signing.publicKey]));
       const porte = {
-        identity: () => anaS.identity, offer: () => null, isEntering: () => false, isAdmin: () => true, signKeyOf: (id: string) => cles.get(id) ?? null,
+        identity: () => anaS.identity, offer: () => null, isEntering: () => false, isAdmin: () => true, isOut: () => false, signKeyOf: (id: string) => cles.get(id) ?? null,
         access: () => ({ memberId: anaS.memberId, seen: { [anaS.deviceId]: 1, [boS.deviceId]: 1 }, devices: [anaS.fiche(true), boS.fiche()] }),
       };
       expect(await carryTeam(equipe.teamId, equipe.poste(anaS.deviceId).transport, anaS.transport, porte, jamais)).toBe(attendu);

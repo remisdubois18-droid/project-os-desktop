@@ -11,6 +11,7 @@ import { launch, sandbox } from './app';
 import { decrire, graves, mesurerAccessibilite } from './helpers/accessibilite';
 import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirAffichage } from './helpers/affichage-planning';
 
 const ZOOMS = { 100: [1366, 768], 150: [911, 512], 200: [683, 384], 400: [341, 192] } as const;
 type Zoom = keyof typeof ZOOMS;
@@ -177,6 +178,7 @@ test('repères d’état, titres, couleurs forcées et taille du texte', async (
 
   // DSA-15 : choix du Planning d'au moins 32 px de haut.
   await ongletProjet(page, 'Planning', { exact: true });
+  await ouvrirAffichage(page);
   for (const r of await page.locator('.timeline-radio, .gantt-switch-option').all()) expect((await r.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 
   // DSA-12 : couleurs forcées. Barre d'avancement remplie, retard marqué par une vraie bordure, liens soulignés.

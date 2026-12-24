@@ -27,7 +27,7 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="imports-tab">
       <div className="section-header">
-        <h2>Imports</h2>
+        <h2 className="sr-only">Imports</h2>
         {writable && (
           <div className="imports-actions">
             <Button variant="primary" onClick={() => setMode('file')}>
