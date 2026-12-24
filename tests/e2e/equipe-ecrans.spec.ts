@@ -198,6 +198,34 @@ test('partager un projet, changer un accès, et le lire dans la Fiche projet', a
   }
 });
 
+test('un administrateur règle les accès d’un projet qu’il n’a pas reçu, et s’en nomme responsable (D-548)', async () => {
+  const recu = '00000000-0000-4000-8000-0000000000f1'; // aucun projet d'ici
+  const acces = (moi: TeamAccess): TeamProjectView => ({ projectId: recu, shared: true, mine: null, canManage: true, canNameOwners: true, access: [{ memberId: ID.camille, access: moi }, { memberId: ID.nadia, access: { kind: 'owner' } }, { memberId: ID.hugo, access: { kind: 'none' } }] });
+  const liste = (ownerNames: string[]) => equipe({ projects: [{ id: recu, name: 'Projet pas encore reçu', here: false, ownerNames, memberCount: ownerNames.length }] });
+  const { app, page } = await ouvrir({
+    'team.overview': { data: liste(['Nadia Leroy']) },
+    'team.exchange': { data: echange() },
+    'team.project': { data: acces({ kind: 'none' }) },
+    'team.setAccess': { data: acces({ kind: 'owner' }), next: { 'team.project': acces({ kind: 'owner' }), 'team.overview': liste(['Camille Martin', 'Nadia Leroy']) } },
+  });
+  try {
+    await rubrique(page, 'Équipe');
+    await page.getByRole('tab', { name: 'Projets partagés' }).click();
+    await page.locator('[data-shared-project]').getByRole('button', { name: /^Accès au projet/ }).click();
+    const reglage = fenetre(page, /^Accès à/);
+    await expect(reglage.getByLabel('Accès de Nadia Leroy')).toHaveValue('owner');
+    await reglage.getByLabel('Accès de Camille Martin').selectOption('owner');
+    await fenetre(page, 'Devenir responsable du projet ?').getByRole('button', { name: 'Devenir responsable' }).click();
+    await expect(reglage.getByLabel('Accès de Camille Martin')).toHaveValue('owner');
+    expect(await dernierAppel(app, 'team.setAccess')).toEqual({ projectId: recu, memberId: ID.camille, access: { kind: 'owner' } });
+    // Rien de ce projet n'est ici : aucune lecture ne doit échouer dans la fenêtre.
+    await expect(page.getByText('introuvable')).toHaveCount(0);
+    await expect(page.locator('[data-shared-project]')).toContainText('Responsables : Camille Martin, Nadia Leroy');
+  } finally {
+    await app.close();
+  }
+});
+
 test('reprendre le travail prévu d’un membre dont l’accès a été retiré (D-278, D-539)', async () => {
   const { app, page, projet } = await ouvrir({ 'team.overview': { data: equipe({ projects: [] }) }, 'team.exchange': { data: echange() } });
   await appelPont(page, 'people.add', { name: 'Hugo Bernard' });
