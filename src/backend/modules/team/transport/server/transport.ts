@@ -207,7 +207,8 @@ export class ServerTransport implements TeamTransport {
       // Le nom d'une demande d'entrée vient du code d'invitation : qui le connaît peut la lire sans être présenté.
       const isEntry = ref.kind === 'join';
       if (!isEntry && !(await this.isAdmitted(signal))) return null;
-      for (let rank = 0; ; rank += 1) {
+      // Un exemplaire par ordinateur au plus : un serveur qui en annonce sans fin n'est pas suivi.
+      for (let rank = 0; rank < TEAM_LIMITS.devices; rank += 1) {
         const ask = { signal, maxBytes: TEAM_SERVER_LIMITS.blobBytes };
         try {
           const { body, header } = await (isEntry ? this.client.send('GET', `${path}?rang=${rank}`, ask) : this.ask('GET', `${path}?rang=${rank}`, ask));
@@ -217,6 +218,7 @@ export class ServerTransport implements TeamTransport {
           if (!(e instanceof ServerRefused) || e.reason !== 'damaged') throw e;
         }
       }
+      return null;
     });
   }
 
