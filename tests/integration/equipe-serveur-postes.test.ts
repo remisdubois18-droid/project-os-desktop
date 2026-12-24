@@ -9,7 +9,6 @@ import { storeTeamPlace, teamPlaceOf, type TeamPlaceSetting } from '../../src/ba
 import { openTeamPlace, transportTo } from '../../src/backend/modules/team/transport/places';
 import { teamDoor } from '../../src/backend/modules/team/transport/server/door';
 import type { TeamTransport } from '../../src/core/contracts/team';
-import { canonicalJson } from '../../src/core/domain/canonical';
 import { TeamStore } from '../../src/team-server/store';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { SharedPlace, TestPost } from '../helpers/equipe';
@@ -204,9 +203,8 @@ describe('changement de place', () => {
     const [vrai] = await ana.transport().heads(jamais);
     const { deviceId, seq } = vrai!;
     const [dernier] = await ana.transport().read({ scope: 'team', deviceId, from: seq, to: seq }, jamais);
-    const faux = JSON.parse(Buffer.from(dernier!).toString('utf8')) as { header: { seq: number } };
-    faux.header.seq += 1;
-    await ana.transport().append('team', seq + 1, [Buffer.from(canonicalJson(faux))], jamais);
+    // Bien signé, mais rejoué à un autre numéro.
+    await ana.transport().append('team', seq + 1, [dernier!], jamais);
     expect(await ana.demenage({ serverAddress: await serveur.adresseNeuve() })).toMatchObject({ place: { kind: 'server' }, carried: 'partly' });
     expect(await ana.transport().heads(jamais)).toEqual([vrai]);
     expect(await ana.transport().getBlob(piece, jamais)).not.toBeNull();

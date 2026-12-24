@@ -292,7 +292,7 @@ describe('qui entre', () => {
     await bo.transport.heads(jamais);
     await expect(chloe.transport.append('team', 1, lots(1, 1), jamais)).rejects.toMatchObject({ why: 'gone' });
     // Un nombre démesuré ne bloque pas les suivantes.
-    ana.equipe = { ...ana.equipe, seen: { [ana.deviceId]: 9_999, [bo.deviceId]: 9_999, [randomUUID()]: 9_999 }, devices: [ana.fiche(true), bo.fiche(true), chloe.fiche()] };
+    ana.equipe = { ...ana.equipe, seen: { [ana.deviceId]: 2, [bo.deviceId]: 9_999, [randomUUID()]: 9_999 }, devices: [ana.fiche(true), bo.fiche(true), chloe.fiche()] };
     await ana.transport.heads(jamais);
     bo.equipe = { seen: { [ana.deviceId]: 2, [bo.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(true)] };
     await bo.transport.heads(jamais);
@@ -316,6 +316,22 @@ describe('qui entre', () => {
     await expect(second.transport.append('team', 3, lots(3, 3, 'second'), jamais)).rejects.toMatchObject({ why: 'gone' });
     const brut = (bo.transport as unknown as { ask: (m: string, p: string, a: object) => Promise<unknown> }).ask.bind(bo.transport);
     await expect(brut('PUT', 'acces', { signal: jamais, body: JSON.stringify({ seen: {}, devices: [bo.fiche(true)] }) })).rejects.toMatchObject({ reason: 'denied' });
+  });
+
+  it('un ordinateur ajouté n’est inscrit qu’avec le lot qui le dit : une liste d’avant ne l’écarte pas', async () => {
+    const bo = await membre();
+    await bo.transport.append('team', 1, lots(1, 1, 'bo'), jamais);
+    const second = poste(bo.memberId);
+    bo.equipe = { seen: { [bo.deviceId]: 2 }, devices: [ana.fiche(true), bo.fiche(), second.fiche()] };
+    await bo.transport.heads(jamais);
+    await admet(bo);
+    expect(await bo.transport.knows(second.deviceId, jamais)).toBe(false);
+    await bo.transport.append('team', 2, lots(2, 2, 'bo'), jamais);
+    ana.equipe = { seen: { [ana.deviceId]: 1, [bo.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche()] };
+    await ana.transport.heads(jamais);
+    expect(await bo.transport.knows(second.deviceId, jamais)).toBe(true);
+    await admet(bo);
+    expect(await bo.transport.knows(second.deviceId, jamais)).toBe(false);
   });
 
   it('nouveau code : rend la main à un administrateur que le serveur ne connaît plus', async () => {
@@ -375,6 +391,9 @@ describe('ce qu’un ordinateur malveillant ne peut pas faire', () => {
     await bo.transport.append('team', 1, lots(1, 1, 'illisible'), jamais);
     bo.equipe = { seen: { [bo.deviceId]: 999_999_999 }, devices: [bo.fiche(), bo2.fiche()] };
     await bo.transport.heads(jamais);
+    expect(serveur.access.isActive(bo2.deviceId)).toBe(false);
+    bo.equipe = { ...bo.equipe, seen: { [bo.deviceId]: 1 } };
+    await bo.transport.heads(jamais);
     expect(serveur.access.isActive(bo2.deviceId)).toBe(true);
     // Ana n'a accepté aucun lot de Bo : une autre personne entre quand même, puis Bo sort avec ce qu'il a ajouté.
     ana.equipe = { seen: { [ana.deviceId]: 1 }, devices: [ana.fiche(true), bo.fiche(), chloe.fiche()] };
@@ -387,10 +406,15 @@ describe('ce qu’un ordinateur malveillant ne peut pas faire', () => {
 
   it('arrêter les échanges de tous par des signes démesurés', async () => {
     const bo = await membre();
-    const recus = (n: number) => ({ team: Object.fromEntries(Array.from({ length: n }, () => [randomUUID(), 1])) });
-    await expect(bo.transport.acknowledge(recus(30_000), jamais)).rejects.toMatchObject({ code: 'VALIDATION' });
-    await bo.transport.acknowledge(recus(100), jamais);
-    expect(await ana.transport.signs(jamais)).toHaveLength(1);
+    await bo.transport.acknowledge({ team: { [ana.deviceId]: 1 } }, jamais);
+    const vus = Object.fromEntries(Array.from({ length: 500 }, () => [randomUUID(), 1]));
+    const recus = Object.fromEntries(Array.from({ length: 170 }, () => [`project.${randomUUID()}.${randomUUID()}`, vus]));
+    const autres = Array.from({ length: 9 }, () => poste());
+    await admet(bo, ...autres);
+    for (const { deviceId } of autres) await serveur.store.acknowledge(deviceId, recus);
+    const signes = await ana.transport.signs(jamais);
+    expect(signes.length).toBeLessThan(10);
+    expect(signes.map((x) => x.deviceId)).toContain(bo.deviceId);
     await admet();
     expect(await ana.transport.signs(jamais)).toEqual([]);
   });
@@ -405,16 +429,29 @@ describe('ce qu’un ordinateur malveillant ne peut pas faire', () => {
     }).flatMap((p) => Array.from({ length: 4 }, () => p.transport.putBlob({ ...offre, name: randomUUID() }, lot(1), jamais)));
     const passes = (await Promise.allSettled(depots)).filter((d) => d.status === 'fulfilled').length;
     expect(passes).toBe(TEAM_SERVER_LIMITS.doorBlobs);
+    // Même nom, envoi coupé ou retiré pendant qu'un autre attend : rien n'échappe au compte.
+    const eve = poste();
+    eve.offre = 'offre2';
+    await ana.transport.putBlob({ ...offre, name: 'offre2' }, lot(1), jamais);
+    const corps = lot(1);
+    const envoi = (name: string, arret: AbortSignal) => eve.transport.putBlob({ ...offre, name }, corps, arret).catch(() => undefined);
+    for (let n = 0; n < 20; n++) {
+      const arret = new AbortController();
+      const suite = [envoi(`e${n}`, arret.signal), envoi(`e${n}`, jamais), eve.transport.removeBlob({ ...offre, name: `e${n}` }, jamais).catch(() => undefined), envoi(`e${n}`, jamais)];
+      arret.abort();
+      await Promise.all(suite);
+    }
+    expect(serveur.store.copies('team', 'join').filter((c) => c.deviceId === eve.deviceId).length).toBeLessThanOrEqual(TEAM_SERVER_LIMITS.guestBlobs);
     // Un membre ne lit pas la liste des invitations ; sans suite, les demandes partent d'elles-mêmes.
     const bo = await membre();
     expect(await bo.transport.listBlobs('team', 'join', jamais)).toEqual([]);
-    expect(await ana.transport.listBlobs('team', 'join', jamais)).toHaveLength(1 + passes);
+    expect(await ana.transport.listBlobs('team', 'join', jamais)).toHaveLength(2 + passes + serveur.store.copies('team', 'join').filter((c) => c.deviceId === eve.deviceId).length);
     serveur.avance = TEAM_SERVER_LIMITS.guestMs + 1_000;
     await serveur.redemarre();
     const tard = poste();
     tard.offre = 'offre';
     await tard.transport.putBlob({ ...offre, name: 'tard' }, lot(1), jamais);
-    expect(await ana.transport.listBlobs('team', 'join', jamais)).toHaveLength(2);
+    expect(await ana.transport.listBlobs('team', 'join', jamais)).toHaveLength(3);
   });
 });
 

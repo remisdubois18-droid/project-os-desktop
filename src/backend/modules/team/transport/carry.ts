@@ -6,11 +6,11 @@
 import { PosError } from '../../../../core/contracts/errors';
 import type { TeamCarried } from '../../../../core/contracts/api/team';
 import { TEAM_BLOB_KINDS, TeamTransportError, type TeamHead, type TeamTransport } from '../../../../core/contracts/team';
-import { isSignedBy, readEnvelope } from '../keys/envelope';
+import { isLotOf } from '../keys/envelope';
 import type { TeamDoor } from './server/door';
 import { ServerTransport } from './server/transport';
 
-export async function carryTeam(from: TeamTransport, to: TeamTransport, door: TeamDoor, signal: AbortSignal): Promise<TeamCarried> {
+export async function carryTeam(teamId: string, from: TeamTransport, to: TeamTransport, door: TeamDoor, signal: AbortSignal): Promise<TeamCarried> {
   let heads: TeamHead[];
   try {
     heads = await from.heads(signal);
@@ -23,7 +23,7 @@ export async function carryTeam(from: TeamTransport, to: TeamTransport, door: Te
   heads.sort((a, b) => Number(b.scope === 'team') - Number(a.scope === 'team'));
   if (to instanceof ServerTransport && door.isAdmin()) {
     const there = new Map((await to.heads(signal)).map((h) => [`${h.deviceId} ${h.scope}`, h.seq]));
-    for (const head of heads) isWhole = (await carryLots(from, to, head, there.get(`${head.deviceId} ${head.scope}`) ?? null, door.signKeyOf(head.deviceId), signal)) && isWhole;
+    for (const head of heads) isWhole = (await carryLots(teamId, from, to, head, there.get(`${head.deviceId} ${head.scope}`) ?? null, door.signKeyOf(head.deviceId), signal)) && isWhole;
   }
   // Une demande d'entrée se retrouve par son code ; seul un administrateur porte celles des autres.
   const kinds = TEAM_BLOB_KINDS.filter((kind) => kind !== 'join' || door.isAdmin());
@@ -40,7 +40,7 @@ export async function carryTeam(from: TeamTransport, to: TeamTransport, door: Te
 }
 
 /** Vrai : rien n'est resté en arrière. */
-async function carryLots(from: TeamTransport, to: ServerTransport, { scope, deviceId, first, seq }: TeamHead, last: number | null, signKey: string | null, signal: AbortSignal): Promise<boolean> {
+async function carryLots(teamId: string, from: TeamTransport, to: ServerTransport, { scope, deviceId, first, seq }: TeamHead, last: number | null, signKey: string | null, signal: AbortSignal): Promise<boolean> {
   // Sans clé connue, le serveur ne pourrait rien contrôler. Un trou entre les deux places : l'auteur redéposera les siens.
   if (signKey === null || (last !== null && first > last + 1)) return true;
   try {
@@ -48,10 +48,7 @@ async function carryLots(from: TeamTransport, to: ServerTransport, { scope, devi
       const envelopes = await from.read({ scope, deviceId, from: next, to: seq }, signal);
       if (envelopes.length === 0) return false;
       // Qui écrit dans le dossier peut y glisser un faux : ce qui le précède passe, et rien après.
-      const wrong = envelopes.findIndex((bytes) => {
-        const read = readEnvelope(bytes);
-        return !read || !isSignedBy(read.seal, signKey);
-      });
+      const wrong = envelopes.findIndex((bytes, i) => !isLotOf(bytes, { teamId, deviceId, scope, seq: next + i, signKey }));
       const sound = wrong < 0 ? envelopes : envelopes.slice(0, wrong);
       if (sound.length > 0) await to.bring(scope, signKey, next, sound, signal);
       if (wrong >= 0) return false;

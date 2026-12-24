@@ -30,8 +30,7 @@ export const TEAM_SERVER_LIMITS = {
   doorBlobs: 16,
   allGuestBlobs: 512,
   guestMs: 30 * 24 * 3600_000,
-  /** Ce qu'un ordinateur dit avoir reçu, et ce que le serveur en rend d'un coup. */
-  receivedBytes: 1024 * 1024,
+  /** Ce que les ordinateurs disent avoir reçu, rendu d'un coup. */
   signsBytes: 24 * 1024 * 1024,
   /** Connexions ouvertes par une même machine. */
   peerConnections: 500,
@@ -84,8 +83,8 @@ export interface ServerWelcome {
 export interface ServerHeads {
   role: ServerRole;
   heads: TeamHead[];
-  /** Pour un membre : empreinte de `accessText`, et ordinateurs de sa personne déjà connus, écartés compris. */
-  access: { sha256: string; mine: string[] } | null;
+  /** Pour un membre : empreinte de `accessText`, et ordinateurs de sa personne admis (`mine`) et écartés (`out`). */
+  access: { sha256: string; mine: string[]; out: string[] } | null;
 }
 export interface ServerSign {
   deviceId: string;
@@ -95,7 +94,7 @@ export interface ServerSign {
 export const serverHeadsSchema = z.object({
   role: z.enum(['admin', 'member', 'guest', 'gone']),
   heads: z.array(z.object({ scope: scopeKeySchema, deviceId: uuid, first: z.int().min(1), seq: z.int().min(1), sha256: z.string().regex(/^[0-9a-f]{64}$/) })),
-  access: z.object({ sha256: z.string(), mine: z.array(z.string()) }).nullable(),
+  access: z.object({ sha256: z.string(), mine: z.array(z.string()), out: z.array(z.string()) }).nullable(),
 });
 export const serverStateSchema = z.object({ format: z.literal(TEAM_SERVER_FORMAT), version: z.int(), teamId: uuid.nullable() });
 export const serverWelcomeSchema = z.object({ token: z.string().min(20).max(200), role: z.enum(['admin', 'member', 'guest', 'gone']) });

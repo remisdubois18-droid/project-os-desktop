@@ -9,8 +9,8 @@ import type { AddressInfo, Socket } from 'node:net';
 import { pipeline } from 'node:stream/promises';
 import { z } from 'zod';
 import { isBlobName, isDeviceId, isScope, sealDigest } from '../backend/modules/team/transport/folder/layout';
-import { deviceIdOf, isSignedBy, readEnvelope } from '../backend/modules/team/keys/envelope';
-import { teamScopeKey, teamSeenSchema, type TeamBlobRef, type TeamHead, type TeamSeen, type TeamSign } from '../core/contracts/team';
+import { deviceIdOf, isLotOf } from '../backend/modules/team/keys/envelope';
+import { teamSeenSchema, type TeamBlobRef, type TeamHead, type TeamSeen, type TeamSign } from '../core/contracts/team';
 import {
   accessAddSchema, accessListSchema, blobKindSchema, helloSchema, openFrames, packFrames, pinnedAudience, scopeKeySchema, SERVER_REFUSALS, TEAM_SERVER_FORMAT, TEAM_SERVER_LIMITS, TEAM_SERVER_VERSION,
   type DeviceKey, type ServerHeads, type ServerRole, type ServerState, type ServerWelcome,
@@ -52,15 +52,15 @@ export class TeamServer {
   private count = 0;
   private readonly lastBy = new Map<string, number>();
   private readonly waiting = new Set<() => void>();
-  /** Dépôts d'invités, en place ou en route ; `door` : leur invitation, inconnue après un redémarrage. */
-  private readonly guests = new Map<string, { deviceId: string; name: string; door: string | null; at: number }>();
+  /** Dépôts d'invités en route, et invitation de ceux en place (oubliée par un redémarrage). */
+  private readonly arriving = new Set<{ deviceId: string; door: string }>();
+  private readonly doors = new Map<string, string>();
   private readonly now: () => number;
 
   constructor(private readonly o: TeamServerOptions) {
     if (o.tls === null && o.origin === null) throw new Error('Sans certificat, l’adresse publique du serveur est nécessaire.');
     this.now = o.now ?? Date.now;
     this.sessions = new Sessions(o.now);
-    for (const { deviceId, name, at } of o.store.copies('team', 'join')) if (!o.access.isActive(deviceId)) this.guests.set(`${deviceId} ${name}`, { deviceId, name, door: null, at });
     const answer = (req: IncomingMessage, res: ServerResponse): void => void this.answer(req, res);
     this.server = o.tls === null ? createHttp(answer) : (createHttps({ key: o.tls.key, cert: o.tls.cert, minVersion: 'TLSv1.2', handshakeTimeout: 10_000 }, answer) as unknown as Server);
     if (o.tls !== null) this.limitPeers();
@@ -172,7 +172,7 @@ export class TeamServer {
       case 'GET signes':
         return this.json(res, this.signs());
       case 'PUT recu':
-        await this.o.store.acknowledge(caller.device.id, await this.bodyOf(req, receivedSchema, TEAM_SERVER_LIMITS.receivedBytes), still);
+        await this.o.store.acknowledge(caller.device.id, await this.bodyOf(req, receivedSchema), still);
         break;
       case 'GET contenus':
         // Un nom de demande d'entrée ouvre un dépôt à un inconnu : seuls les administrateurs, qui portent tout d'une place à l'autre, en ont la liste.
@@ -288,9 +288,7 @@ export class TeamServer {
     const envelopes = await this.framesOf(d);
     const from = this.numberOf(d, 'de');
     envelopes.forEach((bytes, i) => {
-      const read = readEnvelope(bytes);
-      const header = read?.envelope.header;
-      if (!read || header?.deviceId !== deviceId || header.seq !== from + i || header.teamId !== this.o.store.teamId || teamScopeKey(header.scope) !== scope || !isSignedBy(read.seal, signKey)) throw new Refusal('bad');
+      if (!isLotOf(bytes, { teamId: this.o.store.teamId ?? '', deviceId, scope, seq: from + i, signKey })) throw new Refusal('bad');
     });
     await this.append(deviceId, scope, from, envelopes, { anywhere: true, check: this.stillIn(device, true) });
   }
@@ -347,34 +345,33 @@ export class TeamServer {
       if (ref.scope !== 'team' || ref.kind !== 'join' || !isOpen || access.roleOf(device) === 'gone') throw new Refusal('denied');
     };
     check();
-    const key = `${device.id} ${ref.name}`;
-    if (d.req.method === 'DELETE') {
-      await store.removeBlob(device.id, ref);
-      this.guests.delete(key);
-    } else {
-      await this.dropOldGuests();
-      const others = [...this.guests.values()].filter((g) => g.deviceId !== device.id || g.name !== ref.name);
+    if (d.req.method === 'DELETE') await store.removeBlob(device.id, ref);
+    else {
+      const placed = (await this.guestCopies()).filter((g) => g.deviceId !== device.id || g.name !== ref.name);
+      const all = [...placed.map((g) => ({ deviceId: g.deviceId, door: this.doors.get(`${g.deviceId} ${g.name}`) })), ...this.arriving];
       const { guestBlobs, doorBlobs, allGuestBlobs } = TEAM_SERVER_LIMITS;
-      if (others.filter((g) => g.deviceId === device.id).length >= guestBlobs || others.filter((g) => g.door === door).length >= doorBlobs || others.length >= allGuestBlobs) throw new Refusal('denied');
-      const before = this.guests.get(key);
-      this.guests.set(key, { deviceId: device.id, name: ref.name, door, at: this.now() });
+      if (all.filter((g) => g.deviceId === device.id).length >= guestBlobs || all.filter((g) => g.door === door).length >= doorBlobs || all.length >= allGuestBlobs) throw new Refusal('denied');
+      const mine = { deviceId: device.id, door };
+      this.arriving.add(mine);
       try {
         await this.takeBlob(d, device.id, ref, TEAM_SERVER_LIMITS.guestBlobBytes, check);
-      } catch (e) {
-        if (before === undefined) this.guests.delete(key);
-        throw e;
+        this.doors.set(`${device.id} ${ref.name}`, door);
+      } finally {
+        this.arriving.delete(mine);
       }
     }
     this.json(d.res, {});
   }
-  /** Demandes restées sans suite, et celles de personnes admises depuis, qui les retirent elles-mêmes. */
-  private async dropOldGuests(): Promise<void> {
-    for (const [key, { deviceId, name, at }] of this.guests) {
-      const isIn = this.o.access.isActive(deviceId);
-      if (!isIn && this.now() - at < TEAM_SERVER_LIMITS.guestMs) continue;
-      this.guests.delete(key);
-      if (!isIn) await this.o.store.removeBlob(deviceId, { scope: 'team', kind: 'join', name });
-    }
+  /** Demandes en place de qui n'est pas admis ; celles restées sans suite sont retirées. */
+  private async guestCopies(): Promise<{ deviceId: string; name: string }[]> {
+    const { store, access } = this.o;
+    const guests = store.copies('team', 'join').filter((c) => !access.isActive(c.deviceId));
+    const isOld = ({ at }: { at: number }): boolean => this.now() - at >= TEAM_SERVER_LIMITS.guestMs;
+    for (const { deviceId, name } of guests.filter(isOld)) await store.removeBlob(deviceId, { scope: 'team', kind: 'join', name });
+    const left = guests.filter((g) => !isOld(g));
+    const keys = new Set(left.map((g) => `${g.deviceId} ${g.name}`));
+    for (const key of this.doors.keys()) if (!keys.has(key)) this.doors.delete(key);
+    return left;
   }
 
   /* ------------------------------------------------------------------ Nouveautés */
