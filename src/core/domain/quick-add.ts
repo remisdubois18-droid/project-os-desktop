@@ -125,7 +125,8 @@ function titleOf(text: string, parts: readonly Found[]): string {
     left += text.slice(at, p.start) + GONE;
     at = p.end;
   }
-  left = (left + text.slice(at)).replace(/\s+/g, ' ');
+  // « ~2h » part avec son signe.
+  left = (left + text.slice(at)).replace(/\s+/g, ' ').replace(/[~≈] ?\u0000/g, GONE);
   for (let before = ''; before !== left; ) {
     before = left;
     left = left.replace(/[([{«“"][ ,;]*\u0000[\u0000 ,;]*[)\]}»”"]/g, GONE);
