@@ -5,7 +5,7 @@
  */
 import { BOARD_LEAD_DAYS, type BoardReminderSettings, type DesktopReminderSkip } from '../core/contracts/api/shell';
 import { plural } from '../core/domain/text';
-import { displayNotification, type NotificationPort } from './desktop-reminders';
+import { displayNotification, RefusedReminder, type NotificationPort } from './desktop-reminders';
 
 export type { BoardReminderSettings };
 
@@ -74,6 +74,8 @@ export interface BoardDesktopRemindersDeps {
 }
 
 export class BoardDesktopReminders {
+  private readonly refusedToday = new RefusedReminder<BoardCardCounts>();
+
   constructor(private readonly deps: BoardDesktopRemindersDeps) {}
 
   /**
@@ -90,11 +92,28 @@ export class BoardDesktopReminders {
     const body = boardReminderText(counts);
     if (body === null) return { shown: false, reason: 'nothing' };
     const before = this.deps.lastDay(workspace);
-    // Le système a refusé l'affichage, tout de suite ou un peu après : rien ne reste inscrit, un prochain tour peut réessayer.
-    const shown = displayNotification(this.deps.port, { title: this.deps.title, body }, this.deps.focusWindow, () => this.deps.setLastDay(workspace, before));
-    if (!shown) return { shown: false, reason: 'unsupported' };
+    // Refus du système, tout de suite ou un peu après : rien ne reste inscrit, `retryRefused` refait l'essai.
+    const key = this.dayKey();
+    const shown = displayNotification(this.deps.port, { title: this.deps.title, body }, this.deps.focusWindow, () => {
+      this.deps.setLastDay(workspace, before);
+      this.refusedToday.refused(key, counts);
+    });
+    if (!shown) {
+      this.refusedToday.refused(key, counts);
+      return { shown: false, reason: 'unsupported' };
+    }
     this.deps.setLastDay(workspace, day);
     return { shown: true };
+  }
+
+  /** Minuterie du programme principal : refait la notification du jour refusée par le système, trois essais au plus par jour. */
+  retryRefused(): boolean {
+    const counts = this.refusedToday.take(this.dayKey());
+    return counts !== null && this.notify(counts).shown;
+  }
+
+  private dayKey(): string {
+    return `${this.deps.workspaceId()} ${this.deps.today()}`;
   }
 
   getSettings(): BoardReminderSettings {

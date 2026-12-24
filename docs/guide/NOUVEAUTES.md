@@ -55,6 +55,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   l’activez, vous voyez l’ancienne et la nouvelle valeur, puis vous donnez votre accord à chaque envoi.
 - Connecteurs sous Windows : un serveur interne est reconnu quand le certificat de votre organisation est installé dans Windows. Un
   certificat refusé est dit clairement, et rien n’est alors envoyé.
+- Messagerie : un serveur d’envoi réglé par son adresse IP est maintenant joint en STARTTLS, si son certificat porte cette
+  adresse.
 - Fichiers en ligne : le nom proposé pour enregistrer un fichier sur ce poste est toujours accepté par Windows.
 - Documents, pièces jointes et extensions : un fichier provisoire encore tenu par l’antivirus ne fait plus échouer une opération
   réussie.
@@ -75,7 +77,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   ouvre une rubrique de son menu.
 - Rappels à la demande : dans la fiche d’une tâche, « Me le rappeler » vous prévient au moment choisi, ou la veille de
   l’échéance. Vos rappels sont en tête de « Rappels », à reporter ou à marquer « Fait ».
-- Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
+- Rappels sous Windows : une notification que Windows refuse d’afficher n’est plus comptée comme montrée. Le rappel est
+  refait dans les minutes qui suivent, trois essais au plus.
 - Automatismes : dans la fiche d’un projet, « Quand ceci arrive, faire cela ». Des modèles sont prêts : être prévenu avant
   une échéance, dater ce qui ne l’est pas, terminer un élément quand ses sous-éléments le sont.
 - Automatismes en équipe : un seul ordinateur vérifie les échéances d’un projet partagé, et l’écran dit lequel. Un automatisme ne
