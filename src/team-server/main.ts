@@ -1,11 +1,17 @@
 /** Programme du petit serveur d'équipe (D-541). Mode d'emploi : `docs/guide/SERVEUR-EQUIPE.md`. */
-import { cp, mkdir, open, readFile, rm } from 'node:fs/promises';
-import { hostname } from 'node:os';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readFile, realpath, rm } from 'node:fs/promises';
+import { request as askHttp, type IncomingMessage } from 'node:http';
+import { request as askHttps } from 'node:https';
+import { connect, createServer, type Server } from 'node:net';
+import { hostname, tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
-import { parseServerAddress, serverAddressText, TEAM_SERVER_PORT } from '../core/contracts/team-server';
+import { z } from 'zod';
+import { parseServerAddress, serverAddressText, TEAM_SERVER_FORMAT, TEAM_SERVER_PORT, TEAM_SERVER_VERSION } from '../core/contracts/team-server';
 import { Access, SERVER_DIR } from './access';
 import { serverCertificate } from './certificate';
+import { placeBytes } from './disk';
 import { Refusal } from './refusal';
 import { TeamServer } from './server';
 import { TeamStore } from './store';
@@ -17,6 +23,7 @@ const HELP = `Petit serveur d'équipe de Project OS
   nouveau-code          fait un code pour reprendre la main, et redonne l'adresse
   sauvegarder DOSSIER   copie tout, clé du serveur comprise
   exporter DOSSIER      copie l'équipe seule, prête à servir de dossier partagé
+  verifier              dit si le serveur répond, sur cette machine
 
 Réglages (ou variable d'environnement) :
   --donnees DOSSIER     dossier des données (EQUIPE_DONNEES)
@@ -29,30 +36,38 @@ Réglages (ou variable d'environnement) :
 /** Erreur à lire telle quelle, sans trace. */
 class Plain extends Error {}
 
-const LOCK = 'en-cours';
-const isRunning = (pid: number): boolean => {
-  if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return false;
+/**
+ * Deux serveurs sur les mêmes données se contrediraient. Le système tient ce verrou et le rend de lui-même, même après une coupure : aucun fichier à
+ * effacer à la main.
+ */
+async function lock(data: string): Promise<Server> {
+  const name = `project-os-equipe-${createHash('sha256').update(await realpath(data)).digest('hex').slice(0, 24)}`;
+  const path = process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
+  const listen = (): Promise<Server> => new Promise((done, fail) => {
+    const server = createServer((socket) => socket.destroy()).once('error', fail);
+    server.listen(path, () => done(server));
+  });
+  const isHeld = (): Promise<boolean> => new Promise((done) => {
+    const socket = connect(path, () => (socket.destroy(), done(true))).once('error', () => done(false));
+  });
   try {
-    process.kill(pid, 0);
-    return true;
+    return await listen();
   } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
+    if (!['EADDRINUSE', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+    if (process.platform === 'win32' || (await isHeld())) throw new Plain('Un serveur tourne déjà sur ces données.');
+    await rm(path, { force: true });
+    return listen();
   }
-};
-/** Deux serveurs sur les mêmes données se contrediraient. Dans un conteneur, le numéro d'un serveur arrêté est souvent le nôtre : il ne compte pas. */
-async function lock(dir: string): Promise<() => Promise<void>> {
-  const file = join(dir, LOCK);
-  for (let again = false; ; again = true) {
-    try {
-      const handle = await open(file, 'wx', 0o600);
-      await handle.writeFile(String(process.pid));
-      await handle.close();
-      return () => rm(file, { force: true });
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (again || isRunning(Number(await readFile(file, 'utf8').catch(() => '')))) throw new Plain(`Un serveur tourne déjà sur ces données. Si ce n’est pas le cas, effacez le fichier ${file}.`);
-      await rm(file, { force: true });
-    }
+}
+
+/** Réglages du dernier démarrage : les autres commandes n'ont pas à les redonner. */
+const SETUP_FILE = 'reglages.json';
+const keptSchema = z.object({ port: z.int(), plain: z.boolean(), address: z.string().nullable(), host: z.string().nullable() }).partial();
+async function keptSetup(data: string): Promise<z.infer<typeof keptSchema>> {
+  try {
+    return keptSchema.parse(JSON.parse(await readFile(join(data, SERVER_DIR, SETUP_FILE), 'utf8')));
+  } catch {
+    return {};
   }
 }
 
@@ -61,17 +76,20 @@ interface Setup {
   port: number;
   host: string | undefined;
   plain: boolean;
+  /** Nom donné par la personne ; `null` : celui de la machine. */
+  address: string | null;
   /** Adresse publique, sans l'empreinte. */
   origin: string;
 }
-function setupOf(values: Record<string, string | boolean | undefined>): Setup {
+async function setupOf(values: Record<string, string | boolean | undefined>): Promise<Setup> {
   const env = process.env;
   const data = (values.donnees as string | undefined) ?? env.EQUIPE_DONNEES;
   if (!data) throw new Plain('Dites où garder les données : --donnees DOSSIER.');
-  const port = Number(values.port ?? env.EQUIPE_PORT ?? TEAM_SERVER_PORT);
+  const kept = await keptSetup(resolve(data));
+  const port = Number(values.port ?? env.EQUIPE_PORT ?? kept.port ?? TEAM_SERVER_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Plain('Le port est un nombre de 1 à 65535.');
-  const plain = values['sans-tls'] === true || env.EQUIPE_SANS_TLS === '1';
-  const name = (values.adresse as string | undefined) ?? env.EQUIPE_ADRESSE;
+  const plain = values['sans-tls'] === true || (env.EQUIPE_SANS_TLS === undefined ? kept.plain === true : env.EQUIPE_SANS_TLS === '1');
+  const name = (values.adresse as string | undefined) ?? env.EQUIPE_ADRESSE ?? kept.address ?? null;
   if (plain && !name) throw new Plain('Avec --sans-tls, donnez l’adresse publique : --adresse equipe.exemple.fr.');
   const bare = (name ?? hostname()).replace(/^https:\/\//, '').replace(/\/$/, '');
   const text = `https://${bare}`;
@@ -79,7 +97,7 @@ function setupOf(values: Record<string, string | boolean | undefined>): Setup {
   if (parsed === null) throw new Plain(`Cette adresse n’est pas valable : ${bare}.`);
   // Le port 443 disparaît d'une adresse : il faut regarder ce qui a été écrit.
   const origin = plain || /:\d+$/.test(bare) || port === 443 ? parsed.origin : `${parsed.origin}:${port}`;
-  return { data: resolve(data), port, host: (values.ecoute as string | undefined) ?? env.EQUIPE_ECOUTE, plain, origin };
+  return { data: resolve(data), port, host: (values.ecoute as string | undefined) ?? env.EQUIPE_ECOUTE ?? kept.host ?? undefined, plain, address: name, origin };
 }
 
 async function address({ data, origin, plain }: Setup, code: string | null): Promise<string> {
@@ -88,7 +106,7 @@ async function address({ data, origin, plain }: Setup, code: string | null): Pro
 
 async function start(setup: Setup): Promise<void> {
   await mkdir(join(setup.data, SERVER_DIR), { recursive: true, mode: 0o700 });
-  const unlock = await lock(join(setup.data, SERVER_DIR));
+  const held = await lock(setup.data);
   try {
     const store = await TeamStore.open(setup.data);
     const access = await Access.open(setup.data, store.teamId);
@@ -96,15 +114,18 @@ async function start(setup: Setup): Promise<void> {
     const server = new TeamServer({ store, access, tls, origin: setup.origin });
     if (store.isEmpty && (await access.code()) === null) await access.drawCode();
     await server.listen(setup.port, setup.host);
+    const { port, plain, host = null, address } = setup;
+    await placeBytes(join(setup.data, SERVER_DIR), SETUP_FILE, [`${JSON.stringify({ port, plain, address, host })}\n`]);
     console.log(`Le serveur d’équipe écoute sur le port ${setup.port}. Données : ${setup.data}`);
     // Le code ouvre le serveur : il se lit dans le dossier des données ou par la commande « lien », pas dans un journal.
     console.log(store.isEmpty ? 'Aucune équipe pour le moment. La commande « lien » donne l’adresse à saisir dans Project OS.' : 'L’équipe est en place.');
+    if (address === null) console.log(`Adresse prise du nom de cette machine : ${setup.origin}. Si les autres ordinateurs ne la connaissent pas sous ce nom, donnez --adresse.`);
     await new Promise<void>((done) => {
       for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => done());
     });
     await server.close();
   } finally {
-    await unlock();
+    held.close();
   }
 }
 
@@ -140,23 +161,38 @@ async function run(argv: string[]): Promise<void> {
   }
   const [command, folder] = args.positionals;
   if (args.values.aide || command === undefined) return void console.log(HELP);
-  const setup = (): Setup => setupOf(args.values);
+  const setup = (): Promise<Setup> => setupOf(args.values);
   switch (command) {
     case 'demarrer':
-      return start(setup());
+      return start(await setup());
     case 'lien':
     case 'nouveau-code': {
-      const at = setup();
+      const at = await setup();
       const access = await Access.open(at.data, null);
       return void console.log(await address(at, command === 'lien' ? await access.code() : await access.drawCode()));
     }
     case 'sauvegarder':
     case 'exporter': {
-      const at = setup();
+      const at = await setup();
       const target = targetOf(at.data, folder);
       const files = await copy(at.data, target);
-      if (command === 'sauvegarder') await cp(join(at.data, SERVER_DIR), join(target, SERVER_DIR), { recursive: true, filter: (from) => !from.endsWith(`${sep}${LOCK}`) });
+      if (command === 'sauvegarder') await cp(join(at.data, SERVER_DIR), join(target, SERVER_DIR), { recursive: true });
       return void console.log(`Copie faite dans ${target} : ${files} fichier(s) nouveau(x).`);
+    }
+    case 'verifier': {
+      const { port, plain } = await setup();
+      const answer = await new Promise<string>((done, fail) => {
+        const options = { host: '127.0.0.1', port, path: `/v${TEAM_SERVER_VERSION}/etat`, timeout: 5_000 };
+        const read = (res: IncomingMessage): void => {
+          let text = '';
+          res.setEncoding('utf8').on('data', (part: string) => (text += part)).on('end', () => done(text));
+        };
+        // Sur cette machine même, et rien de secret n'est envoyé : le certificat n'a pas à être contrôlé.
+        const req = plain ? askHttp(options, read) : askHttps({ ...options, rejectUnauthorized: false }, read);
+        req.on('timeout', () => req.destroy(new Error('silence'))).on('error', fail).end();
+      }).catch(() => '');
+      if (!answer.includes(TEAM_SERVER_FORMAT)) throw new Plain('Le serveur ne répond pas sur cette machine.');
+      return void console.log('Le serveur répond.');
     }
     default:
       throw new Plain(`Commande inconnue : ${command}.\n\n${HELP}`);
