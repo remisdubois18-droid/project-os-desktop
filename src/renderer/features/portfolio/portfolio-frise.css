@@ -62,7 +62,10 @@
 .portfolio-conflict-row { background: transparent; }
 .portfolio-deps .portfolio-flag { margin-left: 0; }
 
-/* Charge partagée : les projets retenus en liste simple. */
+/* Charge partagée : le nom de la personne d'abord, ses gestes espacés dessous ; les projets retenus en liste simple. */
+.portfolio-workload tbody th { letter-spacing: normal; }
+.portfolio-workload-name { color: var(--text); font-size: var(--size-body); }
+.portfolio-workload tbody th > .btn { margin: 6px 6px 0 0; }
 .portfolio-kept { gap: 0; }
 .portfolio-kept > li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; max-width: 640px; padding: 8px 0; border-top: 1px solid var(--line); }
 .portfolio-kept .link-button { color: var(--text); font-weight: var(--weight-medium); }
