@@ -7,6 +7,7 @@
  *       <ordinateur>/                seul cet ordinateur y écrit
  *         ou-j-en-suis.json          premier et dernier lots gardés de chaque portée
  *         recu.json                  ce qu'il a reçu des autres
+ *         ici.json                   son signe passager : fermé, remplacé, jamais gardé (D-540)
  *         <portée>/lots-<de>-<à>.lots          suite de lots, jamais réécrite
  *         <portée>/contenus/c-<nom>.bin        contenu chiffré ; de même dans « instantanes » et « entrees »
  *
@@ -21,12 +22,16 @@ export const TEAM_DIR = '.project-os-equipe';
 export const TEAM_MARKER = 'equipe.json';
 export const HEAD_FILE = 'ou-j-en-suis.json';
 export const RECEIVED_FILE = 'recu.json';
+export const PULSE_FILE = 'ici.json';
+/** Fiches qu'un ordinateur remplace sur place : où il en est, ce qu'il a reçu, son signe passager (D-540). */
+export type SheetKind = 'head' | 'received' | 'pulse';
 export const BLOB_DIRS: Readonly<Record<TeamBlobRef['kind'], string>> = { file: 'contenus', snapshot: 'instantanes', join: 'entrees' };
 
 export const FOLDER_LIMITS = {
   markerBytes: 4 * 1024,
   headBytes: 1024 * 1024,
   receivedBytes: 4 * 1024 * 1024,
+  pulseBytes: 32 * 1024,
   /** Une enveloppe : corps en base64, en-tête, signature. */
   envelopeBytes: 12 * 1024 * 1024,
   /** Suite de lots : close à cette taille ou à ce nombre ; un lot plus gros a la sienne. */
@@ -221,5 +226,15 @@ export function parseReceived(text: string, teamId: string, deviceId: string): R
 const sized = (value: unknown, n: number): string => `${JSON.stringify(value)}${' '.repeat(n % 61)}\n`;
 export const headText = (head: Omit<Head, 'format' | 'version'>): string => sized({ format: 'project-os/team-head', version: 1, ...head }, head.n);
 export const receivedText = (teamId: string, deviceId: string, scopes: Received, n: number): string => sized({ format: 'project-os/team-received', version: 1, teamId, deviceId, scopes }, n);
+
+const pulseSchema = z.strictObject({ format: z.literal('project-os/team-pulse'), version: z.literal(1), teamId: uuid, deviceId: uuid, data: z.base64().max(Math.ceil(TEAM_LIMITS.pulseBytes / 3) * 4) });
+export const pulseText = (teamId: string, deviceId: string, bytes: Uint8Array | null, n: number): string =>
+  sized({ format: 'project-os/team-pulse', version: 1, teamId, deviceId, data: Buffer.from(bytes ?? []).toString('base64') }, n);
+/** `null` : retiré, mal formé ou trop gros. */
+export function parsePulse(text: string, teamId: string, deviceId: string): Uint8Array | null {
+  const { data } = pulseSchema.safeParse(jsonOf(text));
+  const bytes = data !== undefined && data.teamId === teamId && data.deviceId === deviceId ? Buffer.from(data.data, 'base64') : null;
+  return bytes !== null && bytes.length > 0 && bytes.length <= TEAM_LIMITS.pulseBytes ? bytes : null;
+}
 
 export const MAX_DEVICES = TEAM_LIMITS.devices;

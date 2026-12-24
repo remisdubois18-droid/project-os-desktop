@@ -146,6 +146,8 @@ export function useStatusDrop(opts: {
   def: MethodDefinition;
   items: readonly Item[];
   say: (text: string) => void;
+  /** Phrase quand la carte, une fois le passage écrit, sort de la condition de la vue (D-597). */
+  leavesView: (now: Item, next: Item) => string | null;
   toastError: (title: string, lines?: string[]) => void;
   askLimit: (sentence: string) => Promise<boolean>;
   /** La carte a changé de statut : la vue rend le focus au clavier. */
@@ -227,7 +229,9 @@ export function useStatusDrop(opts: {
       req.onWritten?.();
       const outcome = dropOutcome(req, labelOf(req, moved.state), notPlaced);
       if (outcome.error) opts.toastError(outcome.error);
-      opts.say(outcome.say);
+      // Une réponse ou une mise à jour automatique a pu sortir la carte de la vue : ce que `note` ne pouvait pas prévoir.
+      const left = opts.leavesView(req.item, moved);
+      opts.say(left && !req.note?.includes(left) ? `${outcome.say} ${left}` : outcome.say);
       opts.onDone(moved.id);
       return true;
     } finally {

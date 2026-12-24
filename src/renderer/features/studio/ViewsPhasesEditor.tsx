@@ -7,6 +7,7 @@ import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, 
 import { addStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
+import { withoutLostStart } from '../../../core/domain/view-start';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
 import { projectRoleUsed, withClosure, withDeliverableTypes, withExit, withMilestoneDecider } from '../../../core/studio/milestone-editing';
@@ -14,6 +15,7 @@ import { MilestoneApprovalControls } from './StepPanel';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
 import { Fold } from './Fold';
+import { ViewStartEditor } from './ViewStartEditor';
 import { fid, type SettingsPlace } from './paths';
 import { boardMode } from '../../../core/domain/board';
 import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
@@ -23,6 +25,8 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
   const base = ['views', vi] as const;
   const [column, setColumn] = useState('');
   const setView = (next: ViewDef) => onChange({ ...def, views: def.views.map((v, i) => (i === vi ? next : v)) });
+  /** Genre ou types changés : un tri ou un regroupement que la vue ne propose plus est retiré (D-597). */
+  const reshape = (next: ViewDef) => setView(withoutLostStart(def, next));
   const available: Record<string, string> = { ...BUILTIN_COLUMNS };
   for (const t of def.objectTypes.filter((x) => view.typeKeys.includes(x.key))) for (const f of t.fields) available[f.key] ??= f.label;
   // Colonnes calculées par un module pour les types de la vue (écarts EC-09, EC-16).
@@ -69,7 +73,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
             onChange={(e) => {
               const kind = e.target.value as ViewKind;
               const { columns: _c, ...rest } = view;
-              setView(kind === 'list' ? { ...rest, kind, ...(columns ? { columns } : {}) } : { ...rest, kind });
+              reshape(kind === 'list' ? { ...rest, kind, ...(columns ? { columns } : {}) } : { ...rest, kind });
             }}
           >
             {VIEW_KINDS.map((k) => (
@@ -88,7 +92,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
               <input
                 type="checkbox"
                 checked={view.typeKeys.includes(t.key)}
-                onChange={(e) => setView({ ...view, typeKeys: e.target.checked ? [...view.typeKeys, t.key] : view.typeKeys.filter((k) => k !== t.key) })}
+                onChange={(e) => reshape({ ...view, typeKeys: e.target.checked ? [...view.typeKeys, t.key] : view.typeKeys.filter((k) => k !== t.key) })}
               />
               {t.pluralLabel}
             </label>
@@ -149,6 +153,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
           </div>
         </div>
       )}
+      <ViewStartEditor def={def} view={view} base={base} onChange={setView} />
     </fieldset>
   );
 }

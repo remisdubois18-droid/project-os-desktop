@@ -1,21 +1,22 @@
 /**
  * Comportement de l'éditeur de page (D-590) : clavier, collage, dépôt, gardes de sécurité et de structure.
  *
- * Sécurité, comme `components/rich-editor/guards.ts` : seul `text/plain` entre ou sort ; ni HTML, ni fichier, ni format interne de
- * Lexical. Ce qui est copié dans la page est gardé en mémoire (jamais dans le presse-papiers) : si le texte collé est exactement
+ * Sécurité, comme `components/rich-editor/guards.ts` : seul `text/plain` entre ou sort ; ni HTML, ni format interne de Lexical. Un
+ * fichier n'entre que s'il est une image, contrôlée et ré-encodée par `picture.ts`. Ce qui est copié dans la page est gardé en mémoire (jamais dans le presse-papiers) : si le texte collé est exactement
  * celui-là, les blocs reviennent avec leur mise en forme.
  */
 import {
   $addUpdateTag, $createRangeSelection, $getNearestNodeFromDOMNode, $getRoot, $getSelection, $isEventFromEmbeddedInput, $isNodeSelection, $isRangeSelection, $isTextNode, $setSelection,
-  COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND, CUT_COMMAND, DELETE_CHARACTER_COMMAND, DELETE_LINE_COMMAND, DELETE_WORD_COMMAND, DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
+  COMMAND_PRIORITY_CRITICAL, COMMAND_PRIORITY_HIGH, CONTROLLED_TEXT_INSERTION_COMMAND, COPY_COMMAND, CUT_COMMAND, DELETE_CHARACTER_COMMAND, DELETE_LINE_COMMAND, DELETE_WORD_COMMAND, DRAGOVER_COMMAND, DRAGSTART_COMMAND, DROP_COMMAND, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND,
   HISTORY_MERGE_TAG, INDENT_CONTENT_COMMAND, INSERT_TAB_COMMAND, KEY_DOWN_COMMAND, KEY_ENTER_COMMAND, KEY_SPACE_COMMAND, KEY_TAB_COMMAND, OUTDENT_CONTENT_COMMAND, PASTE_COMMAND, PASTE_TAG,
   REDO_COMMAND, RootNode, SET_TEXT_FORMAT_COMMAND, TEXT_TYPE_TO_FORMAT, TextNode, UNDO_COMMAND, mergeRegister,
   type LexicalEditor, type TextFormatType,
 } from 'lexical';
-import type { NativeBlock } from '../../../../core/contracts/api/documents';
+import type { NativeBlock, NativePicture, NativePictures } from '../../../../core/contracts/api/documents';
 import { safeRichLink } from '../../../../core/domain/rich-text-links';
 import { RichLinkNode } from '../RichLinkNode';
-import { FORMATS, $nodeOf, type Placed } from './convert';
+import { FORMATS, $nodeOf, inkStyle, paintOfStyle, type Placed } from './convert';
+import { newPictureId, pictureFilesOf, reusable } from './picture';
 import { $isPageTextNode, PageTextNode } from './nodes';
 import {
   $applyStart, $enter, $insertPlaced, $keepPageBlocks, $moveBlocks, $pageNodeOf, $pageNodes, $pasteLink, $readSelection, $removeBlock, $restoreLocked, $selectedBlocks, $shiftDepth, $stopAtWidget, $toggleDone, blocksOfText, copyOf, plainOf,
@@ -27,7 +28,15 @@ export const LOAD_TAG = 'page-editor-load';
 const allowed = (format: TextFormatType): boolean => FORMATS.some(([f]) => f === format);
 
 /** Dernière copie faite dans une page : le texte mis au presse-papiers, les blocs qu'il représente et la page d'où ils viennent. */
-let copied: { text: string; placed: Placed[]; inline: boolean; editor: LexicalEditor } | null = null;
+let copied: { text: string; placed: Placed[]; inline: boolean; editor: LexicalEditor; pictures: NativePictures } | null = null;
+
+/** Images de la page : celles qu'elle connaît, et l'ajout d'une autre. */
+export interface PageImages {
+  known(): NativePictures;
+  add(id: string, picture: NativePicture): void;
+  /** Une image copiée d'un autre document n'a pas pu entrer telle quelle. */
+  onRefused(): void;
+}
 
 function plainTextOf(event: unknown): string {
   const e = event as { clipboardData?: DataTransfer | null; dataTransfer?: DataTransfer | null; data?: string | null } | null;
@@ -37,7 +46,7 @@ function plainTextOf(event: unknown): string {
 }
 
 /** Colle un texte : la copie gardée en mémoire si c'est elle, une adresse, ou un texte lu ligne par ligne. */
-export function $pasteText(editor: LexicalEditor, raw: string): void {
+export function $pasteText(editor: LexicalEditor, raw: string, images: PageImages): void {
   const text = raw.replace(/\r\n?/g, '\n');
   if (!text) return;
   const selection = $getSelection();
@@ -46,11 +55,25 @@ export function $pasteText(editor: LexicalEditor, raw: string): void {
   if (copied && copied.text === text && !inCode) {
     const present = new Set($pageNodes().map((n) => n.getOrigin().from));
     const same = copied.editor === editor;
+    const { pictures } = copied;
+    /** Image copiée : la page la connaît, ou elle la reçoit. */
+    const $picture = (p: Placed): Placed | null => {
+      if (p.block.kind !== 'image' || images.known()[p.block.picture]) return p;
+      const picture = pictures[p.block.picture];
+      if (!picture || !reusable(picture)) {
+        images.onRefused();
+        return null;
+      }
+      const id = newPictureId();
+      images.add(id, picture);
+      return { ...p, block: { ...p.block, picture: id } };
+    };
     const placed = copied.placed.flatMap((p): Placed[] => {
       if (p.block.kind === 'locked') return [];
       if (same && p.from !== null && !present.has(p.from)) return [p];
       const copy = copyOf(p.block, same ? p.from : null, same ? p.like : null);
-      return copy ? [copy] : [];
+      const placedCopy = copy && $picture(copy);
+      return placedCopy ? [placedCopy] : [];
     });
     $insertPlaced(placed, copied.inline);
     return;
@@ -64,7 +87,7 @@ export function $pasteText(editor: LexicalEditor, raw: string): void {
 }
 
 /** Copie la sélection : texte lisible au presse-papiers, blocs en mémoire. */
-function $copy(editor: LexicalEditor, event: unknown): boolean {
+function $copy(editor: LexicalEditor, event: unknown, images: PageImages): boolean {
   const transfer = (event as { clipboardData?: DataTransfer | null } | null)?.clipboardData ?? null;
   const { placed, inline } = $readSelection();
   if (!event || !transfer || placed.length === 0) return false;
@@ -72,7 +95,7 @@ function $copy(editor: LexicalEditor, event: unknown): boolean {
   if (!text) return false;
   (event as Event).preventDefault();
   transfer.setData('text/plain', text);
-  copied = { text, placed, inline, editor };
+  copied = { text, placed, inline, editor, pictures: images.known() };
   return true;
 }
 
@@ -97,12 +120,14 @@ function $selectAtPoint(editor: LexicalEditor, x: number, y: number): void {
 }
 
 const BITS = FORMATS.reduce((bits, [f]) => bits | (TEXT_TYPE_TO_FORMAT[f] ?? 0), 0);
-/** Texte : les quatre mises en forme connues, rien d'autre ; aucune dans un titre (le fichier Word n'en garderait pas). */
+/** Texte : les quatre mises en forme connues et les deux couleurs, rien d'autre ; aucune dans un titre (le fichier Word n'en garderait pas). */
 function $cleanText(node: TextNode): void {
   const block = $pageNodeOf(node);
-  const kept = $isPageTextNode(block) && block.getShape().kind !== 'text' ? 0 : node.getFormat() & BITS;
+  const titled = $isPageTextNode(block) && block.getShape().kind !== 'text';
+  const kept = titled ? 0 : node.getFormat() & BITS;
+  const style = titled ? '' : inkStyle(paintOfStyle(node.getStyle()));
   if (node.getFormat() !== kept) node.setFormat(kept);
-  if (node.getStyle() !== '') node.setStyle('');
+  if (node.getStyle() !== style) node.setStyle(style);
   if (node.getMode() !== 'normal') node.setMode('normal');
 }
 
@@ -118,6 +143,9 @@ function $cleanLink(link: RichLinkNode): void {
 export interface PageBehaviour {
   /** Blocs de la version de départ. */
   blocks: readonly NativeBlock[];
+  images: PageImages;
+  /** Fichiers d'image collés ou déposés, à poser à la sélection. */
+  onPictures(files: readonly File[]): void;
   /** Ctrl+K. */
   onLink(): void;
   /** Un passage verrouillé avait été retiré avec le reste : il est revenu à sa place. */
@@ -126,7 +154,7 @@ export interface PageBehaviour {
   onTied(): void;
 }
 
-export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKept, onTied }: PageBehaviour): () => void {
+export function registerPage(editor: LexicalEditor, { blocks, images, onPictures, onLink, onLockedKept, onTied }: PageBehaviour): () => void {
   const refuse = () => true;
   const locked = blocks.flatMap((b, i) => (b.kind === 'locked' ? [i] : []));
   let loaded = false;
@@ -192,18 +220,36 @@ export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKe
     editor.registerCommand(PASTE_COMMAND, (event) => {
       if (embedded(event)) return true;
       event.preventDefault();
-      $addUpdateTag(PASTE_TAG);
-      $pasteText(editor, plainTextOf(event));
+      const text = plainTextOf(event);
+      // Word et les tableurs joignent au texte copié une image de ce texte : le texte prime.
+      const files = text.trim() ? [] : pictureFilesOf(event);
+      if (files.length) onPictures(files);
+      else {
+        $addUpdateTag(PASTE_TAG);
+        $pasteText(editor, text, images);
+      }
       return true;
     }, COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(DROP_COMMAND, (event) => {
       if (embedded(event)) return true;
       event.preventDefault();
+      const files = pictureFilesOf(event);
+      if (files.length) {
+        $selectAtPoint(editor, event.clientX, event.clientY);
+        onPictures(files);
+        return true;
+      }
       const text = plainTextOf(event);
       if (!text) return true;
       $selectAtPoint(editor, event.clientX, event.clientY);
       $addUpdateTag(PASTE_TAG);
-      $pasteText(editor, text);
+      $pasteText(editor, text, images);
+      return true;
+    }, COMMAND_PRIORITY_CRITICAL),
+    // Un fichier au-dessus de la page : le navigateur ne laisse le poser que si la page le dit.
+    editor.registerCommand(DRAGOVER_COMMAND, (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return false;
+      event.preventDefault();
       return true;
     }, COMMAND_PRIORITY_CRITICAL),
     // Aucun glisser depuis l'éditeur : le navigateur y joindrait le HTML de la sélection.
@@ -218,15 +264,15 @@ export function registerPage(editor: LexicalEditor, { blocks, onLink, onLockedKe
       const selection = $getSelection();
       if (!text || !$isRangeSelection(selection)) return true;
       if (eventOrText.inputType === 'insertReplacementText') selection.insertText(text.replace(/\s*\n\s*/g, ' '));
-      else $pasteText(editor, text);
+      else $pasteText(editor, text, images);
       return true;
     }, COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(COPY_COMMAND, (event) => {
-      if (!embedded(event)) $copy(editor, event);
+      if (!embedded(event)) $copy(editor, event, images);
       return true;
     }, COMMAND_PRIORITY_CRITICAL),
     editor.registerCommand(CUT_COMMAND, (event) => {
-      if (!embedded(event) && $copy(editor, event)) $cut();
+      if (!embedded(event) && $copy(editor, event, images)) $cut();
       return true;
     }, COMMAND_PRIORITY_CRITICAL),
     editor.registerNodeTransform(TextNode, $cleanText),

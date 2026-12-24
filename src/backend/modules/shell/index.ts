@@ -33,6 +33,7 @@ export const shellModule: BackendModule = {
     'shell.setShortcutSettings': unsupported,
     'shell.notifyBoardCards': unsupported,
     'shell.notifyPersonal': unsupported,
+    'shell.notifyForYou': unsupported,
     'shell.expectPersonal': unsupported,
     'shell.openExternal': unsupported,
     'shell.getUpdateState': unsupported,
