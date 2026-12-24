@@ -88,6 +88,8 @@ const TABLES_FIGEES = [
   'team_scopes', 'team_writer', 'team_seens', 'team_ops', 'team_rows', 'team_heads', 'team_texts', 'team_aside', 'team_conflicts', 'team_purged', 'team_book', 'team_sent', 'team_looked', 'team_links', 'team_unsent',
   // D-533 : l'équipe, vue de cet ordinateur.
   'team_self', 'team_acts', 'team_invitations',
+  // D-537 : saisies à vérifier.
+  'team_review_kept', 'team_review_read',
 ];
 
 /**
@@ -148,6 +150,8 @@ const HORS_EXPORT: Record<string, string> = {
   team_looked: 'projets de l’équipe lus en entier sur ce poste (D-532)',
   team_links: 'suite contrôlée des lots reçus, encore chiffrés (D-532)',
   team_unsent: 'saisies jamais parties, à redonner sous une identité neuve (D-532)',
+  team_review_kept: 'lignes gardées malgré une suppression, à lire par la personne (D-537)',
+  team_review_read: 'saisies à vérifier déjà lues sur ce poste (D-537)',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };

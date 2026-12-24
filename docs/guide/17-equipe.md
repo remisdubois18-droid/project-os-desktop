@@ -62,11 +62,25 @@ aussi **supprimer**. Trois profils existent au départ. Un administrateur en ajo
 La première ligne de la page répond : **Tout est à jour**, des modifications **à envoyer**, ou ce qui empêche l’échange. Sans le
 dossier partagé, vous continuez à travailler ; vos modifications partent dès qu’il revient. **Échanger maintenant** évite d’attendre.
 
-Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, ou si un échange a besoin
-de vous. Un dossier
+Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend, si deux ordinateurs sont à départager, si une de vos saisies est
+à vérifier, ou si un échange a besoin de vous. Un dossier
 injoignable n’est annoncé qu’après une journée.
 
 Si le dossier a changé de place : **Dossier partagé de l’équipe**, puis **Il a changé de place…**. Chacun le refait sur son ordinateur.
+
+## Quand deux personnes changent la même chose
+
+L’onglet **À vérifier** montre ce que l’équipe n’a pas pu réunir seule. Rien n’y est perdu, et rien ne s’y règle sans vous.
+
+- **Deux valeurs pour la même chose** : la plus récente s’affiche, l’autre est gardée à côté. **Garder** confirme la première,
+  **Prendre celle-ci** la remplace. Votre choix vaut pour toute l’équipe et s’inscrit dans le Journal du projet.
+- **Supprimé par l’un, modifié par l’autre** : l’élément reste. **C’est vu** range l’avis ; **Supprimer quand même…** le met à la corbeille.
+- **Une saisie que l’équipe n’a pas retenue**, par exemple parce que votre accès venait de changer : l’écran dit pourquoi et montre ce que
+  vous aviez écrit. **Proposer à nouveau** la refait. Vous seul voyez vos saisies refusées.
+- **Un numéro ou un nom changé** : deux fiches créées en même temps avaient le même. L’avis dit l’ancien et le nouveau.
+- **Deux décisions sur le même jalon** : la dernière compte. Pour en changer, prenez une nouvelle décision dans le projet.
+
+Une fiche en désaccord le dit aussi, juste sous son statut. **C’est vu** ne range l’avis que sur cet ordinateur.
 
 ## Quitter ou retirer
 
