@@ -28,7 +28,7 @@ import type {
   RequestStatus,
   RequestUrgency,
 } from '../../../core/contracts/api/portfolio-demand';
-import { REQUEST_STATUS_LABELS } from '../../../core/contracts/api/portfolio-demand';
+import { ABSENT_PROJECT, REQUEST_STATUS_LABELS } from '../../../core/contracts/api/portfolio-demand';
 import type { WorkloadScenarioRequest } from '../../../core/contracts/api/portfolio';
 import { PosError } from '../../../core/contracts/errors';
 import { weightedScores } from '../../../core/domain/weighted-score';
@@ -36,6 +36,7 @@ import { isIsoDate } from '../../../core/domain/dates';
 import { foldText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { arbitrationRef, requestRef } from '../../../core/portfolio/shared-rows';
 import { portfolioPriorities, readCriteria, SCORE_OPTIONS } from './priorities';
 import type { PortfolioService } from './service';
 
@@ -117,7 +118,6 @@ const REOPENABLE: ReadonlySet<RequestStatus> = new Set(['accepted', 'simple', 'r
 /** Devise d'une demande où l'on n'en a pas choisi, comme celle du budget d'un projet. */
 const DEFAULT_CURRENCY = '€';
 
-const pad = (n: number) => String(n).padStart(3, '0');
 const nextSeq = (s: WorkspaceSession, table: 'portfolio_requests' | 'portfolio_arbitrations') => (s.db.get<{ n: number | null }>(`SELECT MAX(seq) AS n FROM ${table}`)?.n ?? 0) + 1;
 
 function requireRev(current: number, expected: number): void {
@@ -158,6 +158,12 @@ function scoresOf(s: WorkspaceSession, ids: readonly string[]): Map<string, Reco
   return out;
 }
 
+/** Nom de ces projets, pour ceux qui sont sur cet ordinateur. */
+function projectNames(s: WorkspaceSession, ids: readonly string[]): Map<string, string> {
+  const rows = s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(ids));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 function toRequests(s: WorkspaceSession, rows: readonly RequestRow[]): PortfolioRequest[] {
   const ids = rows.map((r) => r.id);
   const scores = scoresOf(s, ids);
@@ -168,6 +174,7 @@ function toRequests(s: WorkspaceSession, rows: readonly RequestRow[]): Portfolio
     SCORE_OPTIONS,
   );
   const byId = new Map(computed.rows.map((r) => [r.key, r]));
+  const here = projectNames(s, rows.flatMap((r) => r.project_id ?? []));
   return rows.map((r) => {
     const w = byId.get(r.id);
     return {
@@ -191,6 +198,7 @@ function toRequests(s: WorkspaceSession, rows: readonly RequestRow[]): Portfolio
       programId: r.program_id,
       status: r.status,
       projectId: r.project_id,
+      projectHere: r.project_id !== null && here.has(r.project_id),
       convertedAt: r.converted_at,
       scores: scores.get(r.id)!,
       score: w?.score ?? null,
@@ -267,7 +275,7 @@ export function createRequest(s: WorkspaceSession, p: RequestInput & { title: st
     assertProgram(s, p.programId, false);
     const id = s.newEntityId();
     const seq = nextSeq(s, 'portfolio_requests');
-    const ref = `DEM-${pad(seq)}`;
+    const ref = requestRef(seq);
     const at = s.now();
     const by = s.actor.name;
     s.db.run(
@@ -644,12 +652,11 @@ export function classificationMap(s: WorkspaceSession): Map<string, { program: {
 /* ------------------------------------------------------------------ Arbitrages */
 
 function toArbitration(s: WorkspaceSession, r: ArbitrationRow): PortfolioArbitration {
-  const projects = s.db
-    .all<{ project_id: string; note: string; name: string | null }>(
-      `SELECT a.project_id, a.note, p.name FROM portfolio_arbitration_projects a LEFT JOIN projects p ON p.id = a.project_id WHERE a.arbitration_id = ? ORDER BY a.position`,
-      r.id,
-    )
-    .map((x) => ({ projectId: x.project_id, name: x.name ?? '', note: x.note }));
+  const inputs = parseJson<ArbitrationInputs>(r.inputs, { at: r.created_at, criteria: [], priorities: [], workload: null });
+  const cited = s.db.all<{ project_id: string; note: string }>('SELECT project_id, note FROM portfolio_arbitration_projects WHERE arbitration_id = ? ORDER BY position', r.id);
+  const names = projectNames(s, cited.map((x) => x.project_id));
+  // Un projet absent d'ici garde le nom relevé le jour de l'arbitrage.
+  const then = (id: string) => inputs.priorities.find((p) => p.projectId === id)?.name ?? inputs.selection?.outcome.rows.find((x) => x.kind === 'project' && x.id === id)?.name;
   return {
     id: r.id,
     ref: r.ref,
@@ -657,8 +664,8 @@ function toArbitration(s: WorkspaceSession, r: ArbitrationRow): PortfolioArbitra
     decidedOn: r.decided_on,
     decision: r.decision,
     rationale: r.rationale,
-    projects,
-    inputs: parseJson<ArbitrationInputs>(r.inputs, { at: r.created_at, criteria: [], priorities: [], workload: null }),
+    projects: cited.map((x) => ({ projectId: x.project_id, name: names.get(x.project_id) ?? then(x.project_id) ?? ABSENT_PROJECT, note: x.note, here: names.has(x.project_id) })),
+    inputs,
     createdAt: r.created_at,
     createdBy: r.created_by,
   };
@@ -725,7 +732,7 @@ export function recordArbitration(
     for (const x of projects) s.projects.assertLentConfirmed(x.project);
     const id = s.newEntityId();
     const seq = nextSeq(s, 'portfolio_arbitrations');
-    const ref = `ARB-${pad(seq)}`;
+    const ref = arbitrationRef(seq);
     const at = s.now();
     const by = s.actor.name;
     s.db.run(

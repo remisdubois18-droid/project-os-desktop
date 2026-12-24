@@ -6,6 +6,7 @@ import { isBaselineSnapshot } from '../../../../core/domain/baselines';
 import { validateMethodDefinition } from '../../../../core/domain/method-validation';
 import { validateQuestionnaire } from '../../../../core/surveys';
 import { checksumOf } from '../../../util/hash';
+import { isReadablePortfolioRow } from '../../../../core/portfolio/shared-rows';
 import { isFieldValue, ORIGIN_KINDS } from '../../core/items';
 import { hasManagedPath, PATH_COLUMNS } from '../../../util/managed-paths';
 import type { ExchangedTable, Row, Value } from './catalog';
@@ -57,6 +58,7 @@ export function isReadable(table: ExchangedTable, row: Row): boolean {
     const value = parse(text);
     if (value === null || !(shape === 'array' ? Array.isArray(value) : isObject(value))) return false;
   }
+  if (table.scope === 'admins') return isReadablePortfolioRow(table.name, row);
   if (table.name === 'items') return row.origin == null || ORIGIN_KINDS.includes((parse(row.origin) as { kind: string }).kind);
   if (table.name === 'method_versions') return isMethod(row);
   if (table.name === 'project_baselines') return isBaselineSnapshot(parse(row.snapshot));

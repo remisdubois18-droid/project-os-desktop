@@ -26,6 +26,8 @@ export const SELECTION_REASON_LABELS: Record<SelectionReason, string> = {
   better_mix: 'Un autre ensemble rapporte plus',
 };
 
+export const SELECTION_MODE_LABELS: Record<SelectionMode, string> = { auto: 'Automatique', in: 'Toujours retenir', out: 'Toujours écarter' };
+
 export interface SelectionRow {
   kind: SelectionKind;
   id: string;

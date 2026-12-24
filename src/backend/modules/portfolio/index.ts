@@ -4,6 +4,7 @@
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; la capacité est celle de la fiche de chaque personne (D-328).
  */
 import type { PortfolioApi, PortfolioDemandApi, PortfolioGoalApi, PortfolioReportApi, PortfolioSelectionApi } from '../../../core/contracts/api';
+import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import {
   archiveProgram,
@@ -49,6 +50,7 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.setScore': (p) => setScore(ctx.requireSession(), p.projectId, p.criterionId, p.score),
     // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, arbitrages (`demand.ts`).
     'portfolio.requests': () => listRequests(ctx.requireSession()),
+    'portfolio.sharing': () => ctx.requireSession().service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => NOT_SHARED)(),
     'portfolio.createRequest': (p) => createRequest(ctx.requireSession(), p),
     'portfolio.updateRequest': (p) => updateRequest(ctx.requireSession(), p),
     'portfolio.setRequestScore': (p) => setRequestScore(ctx.requireSession(), p.id, p.criterionId, p.score),

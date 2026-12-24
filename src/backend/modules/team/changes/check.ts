@@ -27,6 +27,8 @@ export function rowsProblem(catalog: Catalog, scope: TeamScope, rows: readonly T
 }
 
 function rowProblem(table: ExchangedTable, scope: TeamScope, row: TeamRow, unknown: RowsProblem, highest: number): RowsProblem | null {
+  // Aux administrateurs, un projet effacé se dit sans rien d'autre.
+  if (scope.kind === 'admins' && table.name === 'projects') return row.kind === 'purge' && row.cells.length === 0 && row.key.length === 1 ? null : 'wrong';
   if (table.scope !== scope.kind) return unknown;
   const project = projectOf(scope);
   if (row.key.length !== table.key.length) return 'wrong';

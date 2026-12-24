@@ -10,9 +10,26 @@ import { committeeIndicators } from '../../../core/reports/report-values';
 import { editionIdsOf, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, type DashboardPhaseMilestone } from '../../../core/documents/dashboard-print';
 import { printedBy } from '../../../core/documents/print-html';
+import { isPortfolioEvent } from '../../../core/journal/station-events';
 import type { DashboardOverlay } from '../../../core/ui/layout';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
+
+/**
+ * Dernières modifications du projet. D-543 : dans une équipe, sans celles du portefeuille, qui restent entre administrateurs ; ce fichier
+ * peut aller à tout membre du projet.
+ */
+async function lastChanges(ctx: ModuleContext, projectId: string): Promise<ApiResult<'history.list'>> {
+  const session = ctx.requireSession();
+  const shared = (session.teamRightsOf?.(session, projectId) ?? null) !== null;
+  const kept: ApiResult<'history.list'> = [];
+  for (let beforeSeq: number | undefined; ; ) {
+    const page = await ctx.app.call('history.list', { projectId, limit: DASHBOARD_ACTIVITY_LIMIT, ...(beforeSeq === undefined ? {} : { beforeSeq }) });
+    kept.push(...page.filter((e) => !shared || !isPortfolioEvent(e.action)));
+    if (kept.length >= DASHBOARD_ACTIVITY_LIMIT || page.length < DASHBOARD_ACTIVITY_LIMIT) return kept.slice(0, DASHBOARD_ACTIVITY_LIMIT);
+    beforeSeq = page.at(-1)!.seq;
+  }
+}
 
 export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'documents.exportDashboard'>): Promise<ApiResult<'documents.exportDashboard'>> {
   const target = screenExportTarget(ctx, p, 'Le fichier du tableau de bord', 'tableau-de-bord');
@@ -60,7 +77,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   const budget = sections.has('budget') || sections.has('budgetChart') ? await ctx.app.call('finance.budget', { projectId: p.projectId }) : undefined;
   const risks = sections.has('risks') ? await ctx.app.call('risks.register', { projectId: p.projectId, scope: 'open' }) : undefined;
   const proposals = sections.has('proposals') ? await ctx.app.call('proposals.list', { projectId: p.projectId, status: ['pending'] }) : undefined;
-  const activity = sections.has('activity') ? await ctx.app.call('history.list', { projectId: p.projectId, limit: DASHBOARD_ACTIVITY_LIMIT }) : undefined;
+  const activity = sections.has('activity') ? await lastChanges(ctx, p.projectId) : undefined;
   // Étape E2 : documents du projet (même lecture que l'encart de l'écran, non archivés).
   const documents = sections.has('documents') ? await ctx.app.call('documents.list', { projectId: p.projectId }) : undefined;
   // Étape E3 : dernier point d'avancement (même lecture que l'encart, sans section de rapport) ; `null` : aucun point.

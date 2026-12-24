@@ -36,6 +36,7 @@ import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { asideFolders, asideHasLeft, asideIsIn, droppedEvents, hasHeldFiles, liveEvent, settleAsideFiles } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readOwnSigner } from '../projectfile/signature';
+import { isPortfolioEvent } from '../../../core/journal/station-events';
 import { isStationHistory, stationDataOf } from '../projectfile/station-data';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import type { BackendModule } from '../types';
@@ -488,7 +489,7 @@ export class ProjectCopies {
         if (this.folderRow(folderId)?.head_event != null) await this.access.write(() => this.s.db.run('UPDATE project_copy_folders SET head_event = NULL WHERE folder_id = ?', folderId));
       }
       check();
-      if (last !== null && last.head_event === this.headOf(projectId)) {
+      if (last !== null && this.reached(last.head_event) === this.headOf(projectId)) {
         if (!asked || (await this.stillWhole(dir, last, ring, check))) {
           // Des copies d'avant ont pu rester, tenues par une synchronisation ou un antivirus.
           await this.rotate(dir, folder, last.file_id, check);
@@ -615,7 +616,8 @@ export class ProjectCopies {
   /**
    * Garde les dernières copies. Seules partent celles que cette base a inscrites, encore telles qu'elle les a posées, et dont le dernier
    * événement est dans l'historique d'aujourd'hui : la nouvelle en est la suite. Aucune copie d'avant le dernier effacement définitif ne
-   * reste : elle porterait encore ce qui a été effacé, quel qu'en soit le genre.
+   * reste : elle porterait encore ce qui a été effacé, quel qu'en soit le genre. Une copie finie par un événement du portefeuille (D-543)
+   * part dès qu'une autre la suit : ailleurs, cet événement inconnu la ferait prendre pour une autre suite du projet.
    */
   private async rotate(dir: AppDir, { folder_id: folderId, project_id: projectId }: FolderRow, newest: string, check: () => void): Promise<void> {
     const old = this.placed(folderId).filter((c) => c.file_id !== newest);
@@ -624,7 +626,8 @@ export class ProjectCopies {
     for (const [i, c] of old.entries()) {
       check();
       const seq = this.seqOf(c.head_event);
-      if (seq === null || (i < PROJECT_COPIES_KEPT - 1 && seq >= purged)) continue;
+      const former = this.reached(c.head_event) !== c.head_event;
+      if (seq === null || (i < PROJECT_COPIES_KEPT - 1 && seq >= purged && !former)) continue;
       try {
         await dir.remove(c.file_name, c.sha256);
       } catch (e) {
@@ -865,7 +868,12 @@ export class ProjectCopies {
 
   /** De la plus avancée dans l'historique à la plus ancienne ; jamais d'après l'horloge, qui peut être déréglée. */
   private inscribed(folderId: string): CopyRow[] {
-    return this.s.db.all<CopyRow>('SELECT c.* FROM project_copies c LEFT JOIN events e ON e.id = c.head_event WHERE c.folder_id = ? ORDER BY COALESCE(e.seq, 0) DESC, c.rowid DESC', folderId);
+    const place = (head: string | null) => this.s.db.get<{ seq: number }>('SELECT seq FROM events WHERE id = ?', this.reached(head))?.seq ?? 0;
+    return this.s.db
+      .all<CopyRow>('SELECT * FROM project_copies WHERE folder_id = ? ORDER BY rowid DESC', folderId)
+      .map((copy) => ({ copy, seq: place(copy.head_event) }))
+      .sort((a, b) => b.seq - a.seq)
+      .map(({ copy }) => copy);
   }
   private placed(folderId: string): CopyRow[] {
     return this.inscribed(folderId).filter((c) => c.state === 'placed');
@@ -881,9 +889,8 @@ export class ProjectCopies {
     return eventId === NO_EVENT ? 0 : (this.s.db.get<{ seq: number }>(`SELECT seq FROM events WHERE id = ? AND ${liveEvent(this.s.db, 'events')}`, eventId)?.seq ?? null);
   }
 
-  /** Dernier événement du projet qui va dans une copie. */
-  headOf(projectId: string): string {
-    let before = Number.MAX_SAFE_INTEGER;
+  /** Dernier événement du projet qui va dans une copie, avant la place `before` s'il le faut. */
+  headOf(projectId: string, before = Number.MAX_SAFE_INTEGER): string {
     for (;;) {
       const events = this.s.db.all<{ id: string; seq: number; action: string; entity_kind: string }>(`SELECT id, seq, action, entity_kind FROM events WHERE project_id = ? AND seq < ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 20`, projectId, before);
       const found = events.find((e) => !isStationHistory(e, this.eventKinds));
@@ -893,8 +900,17 @@ export class ProjectCopies {
     }
   }
 
+  /**
+   * Dernier changement du projet que porte une copie arrêtée à `head`. Une copie d'avant D-543 a pu finir par un événement du portefeuille,
+   * qui ne part plus : elle vaut celle qui s'arrête juste avant lui.
+   */
+  private reached(head: string | null): string | null {
+    const e = head === null ? undefined : this.s.db.get<{ project_id: string; seq: number; action: string }>('SELECT project_id, seq, action FROM events WHERE id = ?', head);
+    return e !== undefined && isPortfolioEvent(e.action) ? this.headOf(e.project_id, e.seq) : head;
+  }
+
   private behind(projectId: string): boolean {
-    return this.isLive(projectId) && this.folderOf(projectId)?.head_event !== this.headOf(projectId);
+    return this.isLive(projectId) && this.reached(this.folderOf(projectId)?.head_event ?? null) !== this.headOf(projectId);
   }
 
   /* ------------------------------------------------------------------ Écran */

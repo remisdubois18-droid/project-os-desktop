@@ -16,7 +16,8 @@ export function buildRegister(s: WorkspaceSession, modules: readonly BackendModu
   const entries: DecisionEntry[] = [];
   const seen = new Set<string>();
   for (const m of modules) {
-    if (!m.readDecisions || projectIds.length === 0) continue;
+    // Sans aucun projet ici, l'espace garde les décisions du portefeuille (demande refusée, arbitrage reçu d'un autre administrateur).
+    if (!m.readDecisions || (projectId !== null && projectIds.length === 0)) continue;
     for (const e of m.readDecisions(s, { projectIds, wholeWorkspace: projectId === null })) {
       if (seen.has(e.key)) continue;
       // Une décision entre dans le registre d'un projet si elle le cite ; dans celui de l'espace, toujours. Les projets hors périmètre

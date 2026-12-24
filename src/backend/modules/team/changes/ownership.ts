@@ -4,6 +4,7 @@
  */
 import type { Db } from '../../../db/sqlite';
 import { resolveProjectPath } from '../../projectfile/scopes';
+import { ADMINS } from './admin-scope';
 import type { ExchangedTable, Row } from './catalog';
 import type { Register } from './register';
 
@@ -15,9 +16,10 @@ export const projectsOf = (db: Db, table: ExchangedTable, row: Row): (string | n
   });
 
 /** Vrai : la ligne tient à un autre projet que celui-ci. */
-export const isForeign = (db: Db, table: ExchangedTable, row: Row, project: string | null): boolean => table.scope !== 'team' && projectsOf(db, table, row).some((p) => p !== null && p !== project);
+export const isForeign = (db: Db, table: ExchangedTable, row: Row, project: string | null): boolean => table.paths.length > 0 && projectsOf(db, table, row).some((p) => p !== null && p !== project);
 
 /** Portée ouverte qui connaît cette ligne et à laquelle elle appartient ici. `row` : la ligne de la base, ou ce qu'elle était. */
 export function homeOf(db: Db, register: Register, table: ExchangedTable, key: string, row: Row | null): string | null {
-  return register.scopesOf(table.name, key).find((s) => row === null || !isForeign(db, table, row, s.project))?.key ?? null;
+  // Chez les administrateurs, une ligne `projects` dit seulement qu'un projet est effacé (`admin-scope.ts`).
+  return register.scopesOf(table.name, key).find((s) => (s.key !== ADMINS || table.scope === 'admins') && (row === null || !isForeign(db, table, row, s.project)))?.key ?? null;
 }

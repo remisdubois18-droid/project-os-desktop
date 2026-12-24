@@ -18,11 +18,10 @@ import { extendEventChain, forgetChainCheck, lastEventSeq as lastSeqWritten } fr
 import type { ProjectFileBlocker } from '../../../core/contracts/api/projectfile';
 import { PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import { PosError } from '../../../core/contracts/errors';
-import { canonicalRows, summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
+import { summarizeAbsence, type AbsenceEvent, type AbsenceSummary } from '../../../core/domain/project-relay';
 import { historyRelation } from '../../../core/domain/project-file';
 import { documentsFolderOf, requireDataIntegrity } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
-import { sha256 } from '../../util/hash';
 import type { BackendModule } from '../types';
 import { isPurgedEventData, scrubPurgedJson } from '../../../core/trash';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -31,9 +30,10 @@ import { notePendingFiles } from '../trash/pending-files';
 import { purgeableFile, withProtectionsLifted } from '../trash/purge';
 import { asideContent, asideEvents, asidePlace, eventContent, FILE_TABLES, keepFileAside, keepRowAside, keepValueAside, liveEvent, moveAside, purgeAside, returnFiles, returnRows } from '../../workspace/aside-events';
 import { keptDocument, originalContents } from '../../workspace/document-contents';
+import { commonStateOf, isKeptState } from './common-state';
 import { fileError } from './read';
 import { RELAY_TABLE, commonStateRelay, offerOf, ownOfferIds, type RelayRow } from './relay';
-import { collectProject, commonStateTables, orderByDependencies, type Value } from './select';
+import { collectProject, orderByDependencies, type Value } from './select';
 import { primaryKeyOf, readSchema, type Schema } from './schema-info';
 
 export interface UpdateCounts {
@@ -172,10 +172,7 @@ export function planUpdate(input: PlanInput): Planned {
 
   // U4 : l'état d'ici, sur la forme collectée (la projection du don), est l'état commun.
   const local = collectProject(db, modules, P);
-  if (line) {
-    const here = { head: local.head?.eventId ?? null, events: local.eventIds.length, rows: sha256(Buffer.from(canonicalRows(commonStateTables(local.tables)), 'utf8')) };
-    if (here.head !== line.state_head_event_id || here.events !== line.state_events || here.rows !== line.state_rows_sha256) return blocker('changed_here');
-  }
+  if (line && !isKeptState(db, modules, commonStateOf(local), line)) return blocker('changed_here');
 
   // U5 : le fichier est strictement plus récent.
   const fileEvents = body.tables.find((t) => t.name === 'events');
