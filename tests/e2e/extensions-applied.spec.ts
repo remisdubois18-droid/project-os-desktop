@@ -246,6 +246,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   if (codeRefusal === null) {
     const listed = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'Détails de Application locale' }) });
     await expect(listed).toContainText('4 accords à redonner');
+    await reading.scrollIntoViewIfNeeded();
     await shot(page, 'extensions-applied-02-accords-a-redonner');
     await reading.getByRole('button', { name: 'Redonner sur ce poste' }).click();
     await expect(listed).toContainText('3 accords à redonner');
