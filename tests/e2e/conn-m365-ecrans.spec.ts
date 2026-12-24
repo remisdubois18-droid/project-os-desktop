@@ -228,12 +228,30 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     expect(sim.graphLog.every((l) => l.authorization === `Bearer ${sim.issued[0]}`)).toBe(true);
 
     // Réunion sans compte rendu publié : le panneau le dit, et le courriel partirait sans pièce.
-    await api(page, 'meetings.schedule', { projectId: project.id, title: 'Atelier sans compte rendu', date: isoToday() });
+    await api(page, 'meetings.schedule', { projectId: project.id, title: 'Atelier sans compte rendu', date: isoToday(), hours: { start: '18:00', end: '19:30', timeZone: 'America/New_York' }, fields: { lieu: 'Salle 3' } });
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row').filter({ hasText: 'Atelier sans compte rendu' }).click();
     const bare = page.locator('[data-m365-meeting] [data-m365-mail]');
     await expect(bare.locator('[data-m365-no-minutes]')).toContainText('Publiez le compte rendu avant de l’envoyer en pièce jointe');
     await expect(bare.getByLabel('Compte rendu à joindre')).toHaveCount(0);
+    // Heures, fuseau et lieu de la réunion repris dans l'invitation, montrés avant l'accord, puis envoyés tels quels (connecteurs-13).
+    const placed = page.locator('[data-m365-meeting] [data-m365-invite]');
+    await expect(placed.getByLabel('Début')).toHaveValue('18:00');
+    await expect(placed.getByLabel('Fin', { exact: true })).toHaveValue('19:30');
+    await expect(placed.getByLabel('Lieu')).toHaveValue('Salle 3');
+    await expect(placed).not.toContainText('n’a pas d’heure');
+    await placed.getByLabel('Invités').fill('alice@exemple.test');
+    await placed.getByRole('button', { name: 'Voir l’invitation exacte' }).click();
+    await expect(placed.locator('[data-send-mail-when]')).toContainText('18 h 00 – 19 h 30 (fuseau America/New_York)');
+    await expect(placed.locator('[data-send-mail-place]')).toHaveText('Lieu : Salle 3');
+    await placed.getByLabel('J’accepte que cette invitation soit envoyée à ces personnes depuis mon compte.').check();
+    await placed.getByRole('button', { name: 'Envoyer l’invitation' }).click();
+    await expect(placed.getByRole('status').filter({ hasText: 'Invitation « Atelier sans compte rendu » envoyée.' })).toBeVisible();
+    expect(sim.created[1]).toMatchObject({
+      start: { dateTime: `${isoToday()}T18:00:00`, timeZone: 'America/New_York' },
+      end: { dateTime: `${isoToday()}T19:30:00`, timeZone: 'America/New_York' },
+      location: { displayName: 'Salle 3' },
+    });
 
     // 6. Déconnexion puis retrait, depuis « Connecteurs ».
     await rubrique(page, 'Connecteurs');

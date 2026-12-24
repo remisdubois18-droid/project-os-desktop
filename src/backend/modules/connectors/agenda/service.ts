@@ -14,8 +14,9 @@ import { AGENDA_MAX_DAYS } from '../../../../core/contracts/api/connectors-agend
 import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Project } from '../../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
-import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 import { isKnownTimeZone } from '../../../../core/connectors/ics';
+import { placeField } from '../../../../core/connectors/invitation-when';
 import { OWN_SUFFIX } from '../../../../core/connectors/agenda/ics-resource';
 import { hasHours, whenKey } from '../../../../core/connectors/agenda/moments';
 import {
@@ -150,12 +151,6 @@ const WHAT: Readonly<Record<Exclude<AgendaDecision, 'skip'>, string>> = {
   unfollow: 'Arrêt du suivi',
   follow: 'Reprise du suivi',
 };
-
-/** Champ « Lieu » d'un type de réunion : une clé `lieu` ou `location`, sinon le libellé « Lieu ». Aucun : le lieu n'est pas échangé. */
-export function placeField(type: ObjectTypeDef | undefined): string | null {
-  const texts = (type?.fields ?? []).filter((f) => f.type === 'text');
-  return (texts.find((f) => f.key === 'lieu' || f.key === 'location') ?? texts.find((f) => f.label.trim().toLowerCase() === 'lieu'))?.key ?? null;
-}
 
 export class AgendaService {
   /** Applications en cours : une à la fois par liaison. */

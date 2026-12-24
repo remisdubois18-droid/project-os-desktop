@@ -29,11 +29,12 @@
  */
 import type { MailAccount, MailListing, MailProposalResult, MailSendPreview, MailSendTrace, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { SECRET_OTHER_ADDRESS, bindSecret, rawSecret, readBoundSecret } from '../../../core/providers/secret-binding';
 import { scrubSecrets } from '../../../core/providers/transport';
-import type { SecretStore } from '../../app/secrets';
+import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -288,8 +289,8 @@ export class MailService {
     this.assertMeeting(r, meetingId);
     const smtp = this.smtpOf(r);
     if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
-    const rows = this.s.db.all<Pick<SendRow, 'at' | 'recipients' | 'subject' | 'event'>>(
-      "SELECT at, recipients, subject, event FROM connector_mail_sends WHERE account_id = ? AND meeting_id = ? AND kind = 'invitation' AND (outcome = 'sent' OR error LIKE ?) ORDER BY at, rowid",
+    const rows = this.s.db.all<Pick<SendRow, 'at' | 'recipients' | 'subject' | 'event' | 'outcome'>>(
+      "SELECT at, recipients, subject, event, outcome FROM connector_mail_sends WHERE account_id = ? AND meeting_id = ? AND kind = 'invitation' AND (outcome = 'sent' OR error LIKE ?) ORDER BY at, rowid",
       r.id,
       meetingId,
       `${OUTCOME_UNKNOWN}%`,
@@ -300,7 +301,8 @@ export class MailService {
       // Ligne d'avant `connectors.0018` : une invitation, dont la révision est au plus la minute de l'envoi.
       const sequence = e?.sequence ?? invitationSequence(x.at);
       const cancel = e?.method === 'CANCEL';
-      out.traces.push({ at: x.at, recipients: parseJson<string[]>(x.recipients, []), cancel });
+      // Issue inconnue : la révision compte (le message a pu être remis), l'annulation reste à renvoyer (`invitedState`).
+      out.traces.push({ at: x.at, recipients: parseJson<string[]>(x.recipients, []), cancel, unknown: x.outcome !== 'sent' });
       out.sequence = Math.max(out.sequence, sequence);
       if (!cancel) out.last = { subject: x.subject, at: x.at, sequence, when: e?.when ?? null };
     }
@@ -472,14 +474,33 @@ export class MailService {
       requireRev(Number(r.rev), p.rev);
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte de messagerie est déjà retiré.');
       this.s.db.run('UPDATE connector_mail_accounts SET archived_at = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, r.id);
-      this.record(r, 'archived', `Compte de messagerie « ${r.label} » retiré (mot de passe effacé du coffre du poste ; trace conservée)`);
+      this.record(r, 'archived', `Compte de messagerie « ${r.label} » retiré (${this.forgetSecret(r)} ; trace conservée)`);
     });
-    try {
-      this.logins.forget(p.id);
-    } catch {
-      /* coffre illisible : le compte reste retiré, le secret ne sert plus */
-    }
     return this.toAccount(this.row(p.id));
+  }
+
+  /**
+   * Efface ce que le coffre de ce poste garde pour ce compte, et dit ce qui a été fait. Un coffre verrouillé lève son erreur
+   * dédiée, qui annule le retrait : l'écran propose de l'ouvrir, puis rejoue. Un compte repris d'un autre poste n'a rien ici.
+   */
+  private forgetSecret(r: AccountRow): string {
+    const unlessLocked = (e: unknown) => {
+      if (isVaultLockedError(e)) throw e;
+    };
+    let held = true;
+    try {
+      held = this.secrets.get(secretKey(r.id)) !== null;
+    } catch (e) {
+      unlessLocked(e); // gardé par une autre session : illisible, effacé quand même
+    }
+    try {
+      this.logins.forget(r.id);
+    } catch (e) {
+      unlessLocked(e);
+      return 'coffre du poste illisible : ce qu’il garde ne sert plus';
+    }
+    if (r.login) return 'connexion par compte retirée de ce poste';
+    return held ? 'mot de passe effacé du coffre du poste' : 'aucun mot de passe sur ce poste';
   }
 
   setSecret(p: { id: string; secret: string }): MailAccount {
@@ -552,6 +573,8 @@ export class MailService {
     const type = findType(def, p.targetTypeKey);
     if (!type) throw new PosError('VALIDATION', `Le type « ${p.targetTypeKey} » n’existe pas dans la méthode du projet.`);
     const title = (p.title ?? m.subject).trim() || '(message sans objet)';
+    // Jour du poste, comme la liste des messages : la date lue est en temps universel.
+    const received = m.date ? formatDateFr(toIsoDate(new Date(m.date))) : '';
     const actor = this.s.actor;
     const opId = newId();
     let proposalId = '';
@@ -561,7 +584,7 @@ export class MailService {
           projectId: r.project_id,
           sourceKind: 'mail',
           sourceId: null,
-          sourceExcerpt: `Message de ${m.from || '(expéditeur inconnu)'}${m.date ? ` du ${m.date.slice(0, 10)}` : ''}, objet « ${m.subject || '(sans objet)'} »${m.snippet ? ` — « ${m.snippet.slice(0, 300)} »` : ''}`,
+          sourceExcerpt: `Message de ${m.from || '(expéditeur inconnu)'}${received ? ` du ${received}` : ''}, objet « ${m.subject || '(sans objet)'} »${m.snippet ? ` — « ${m.snippet.slice(0, 300)} »` : ''}`,
           targetTypeKey: type.key,
           payload: { title, fields: {} },
         });

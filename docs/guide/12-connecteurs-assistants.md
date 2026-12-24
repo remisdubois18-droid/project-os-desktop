@@ -363,6 +363,16 @@ refusé avec la liste de ce qu’il annonce. Les refus sont nommés : certificat
 passe refusé, relais refusé pour une adresse (le serveur n’accepte pas d’acheminer le message : à voir avec le service
 informatique) ; dans tous ces cas, rien n’est remis.
 
+**Retirer un compte.** Sous le compte, **Retirer…** dit d’abord ce qui change :
+
+- son mot de passe sera effacé du coffre de ce poste ; un compte repris d’un autre poste n’en a pas ici ;
+- les réunions à venir dont l’invitation est partie par ce compte sont citées. Prévenez leurs invités avant : ensuite, ce ne
+  sera plus possible depuis ce compte ;
+- la trace de ses envois reste.
+
+Confirmez par **Retirer le compte**, ou choisissez **Garder**. Le compte passe sous **Comptes retirés**, avec ses envois. Un coffre
+fermé est à ouvrir d’abord.
+
 **Compte rendu en pièce jointe.** Sur l’écran d’une réunion, le panneau **Envoyer le compte
 rendu (messagerie du projet)** joint une version **publiée** du compte rendu, en document Word ou en page web, à un
 message envoyé par la messagerie du projet. Il ne paraît que si une messagerie avec serveur d’envoi et mot de passe est
@@ -495,8 +505,8 @@ normal ; une invitation envoyée avant cette version, ou dont Microsoft n’a pa
 
 Dans l’écran d’une réunion, le panneau **Outlook** n’apparaît que si un compte Microsoft 365 est connecté sur ce poste.
 
-- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. Le jour est celui de la réunion ; une réunion
-  n’a pas d’heure dans Project OS, les heures sont donc à saisir (aucune n’est proposée d’office). **Voir l’invitation exacte** montre la demande
+- **Inviter par Outlook** : objet, date, début, fin, lieu, invités, texte. Le jour, les heures, le fuseau et le lieu sont
+  repris de la réunion (voir « Horaire et lieu d’une invitation »). **Voir l’invitation exacte** montre la demande
   telle qu’elle sera remise à Microsoft ; cochez l’accord, puis **Envoyer l’invitation**. Outlook crée l’événement dans
   votre agenda et envoie lui-même l’invitation aux invités.
 - **Envoyer un courriel depuis mon compte** : destinataires, objet, texte (en texte brut). **Compte rendu à joindre**
@@ -521,7 +531,7 @@ Un accord ne sert qu’une fois : le même envoi ne peut pas partir deux fois, e
 (liaison coupée), Project OS vous demande de vérifier dans Outlook avant de recommencer. Chaque envoi laisse une trace
 dans l’historique du projet et sous **Envois pour cette réunion** : date, auteur, destinataires, objet, nom de la pièce
 jointe, issue — **jamais le texte ni le contenu de la pièce** (la trace du poste garde aussi la taille et l’empreinte de
-la pièce). Une réunion annulée ne propose aucun envoi. Limites : texte brut seulement ; une seule pièce, le compte rendu
+la pièce). Une réunion annulée ne propose aucun envoi ici : pour prévenir les invités, annulez l’événement dans Outlook. Limites : texte brut seulement ; une seule pièce, le compte rendu
 publié de la réunion ; la réponse des invités se lit dans Outlook, pas dans Project OS.
 
 Dans le **Journal**, ces événements se filtrent sous les genres **Compte Microsoft 365** (vie du compte, sur ce poste)
@@ -1031,9 +1041,20 @@ de plus de 15 Mo. Le message reste dans la boîte.
 - **Lire les réponses** cherche dans le dossier lu qui a accepté, refusé ou répondu « peut-être ». Rien n’est enregistré. Les
   réponses arrivent à l’adresse d’expéditeur : la boîte lue doit être la même.
 - **Annuler l’invitation…** prévient tous les invités, ou une seule personne, après l’aperçu exact et votre accord. La réunion
-  reste dans Project OS.
+  reste dans Project OS. Une réunion annulée dans Project OS permet encore de prévenir ses invités.
+- La liaison est coupée pendant l’annulation ? L’écran écrit « Annulation : issue inconnue » et garde la personne dans la liste.
+  Vérifiez auprès d’elle, ou choisissez **Renvoyer l’annulation…**, à partir de la minute suivante. La recevoir deux fois ne
+  change rien.
 - Une personne retirée d’un nouvel envoi garde la réunion dans son agenda. L’écran le dit et propose de la prévenir.
 - Une heure de fin plus tôt que le début est celle du lendemain. L’écran l’écrit sous le champ.
+
+**Horaire et lieu d’une invitation.** Par la messagerie du projet ou par Outlook, l’invitation reprend l’horaire de la réunion.
+
+- Le jour, les heures, leur fuseau et le lieu sont ceux de la réunion. Un lien d’accès est ajouté après le lieu.
+- Le fuseau est écrit sous **Début**. L’aperçu montre l’heure, le fuseau et le lieu qui partent.
+- Une réunion sans heure le dit : saisissez alors le début et la fin.
+- Une heure que vous changez est gardée, dans le fuseau affiché. Si la réunion est prévue à un autre moment, l’écran le dit.
+  **Reprendre l’horaire de la réunion** remet ses heures.
 
 **Limites.** Une invitation envoyée par Outlook s’annule dans Outlook. Une pièce reçue devient un document, elle ne se joint pas
 à une proposition.
