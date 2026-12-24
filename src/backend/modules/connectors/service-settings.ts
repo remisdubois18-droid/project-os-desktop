@@ -461,6 +461,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     if (dropSecret) {
       try {
         this.secrets.delete(`connectors/${p.id}`);
+        this.toolLogins.forget(p.id);
       } catch {
         /* coffre illisible : le secret n'est plus utilisé avec la nouvelle adresse */
       }

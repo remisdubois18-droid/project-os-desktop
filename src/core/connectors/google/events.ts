@@ -82,22 +82,29 @@ export function readGoogleEvent(raw: unknown, fallbackZone: string): GoogleEvent
   };
 }
 
+/** Texte inchangé : rendu tel que Google le garde, même s'il dépasse ce que Project OS lit. */
+const unlessSame = (kept: unknown, read: string | undefined, next: string): unknown => (read === next ? kept : next);
+
 const writtenMoment = (m: AgendaMoment) => ('date' in m ? { date: m.date } : { dateTime: `${m.dateTime}:00`, timeZone: m.timeZone });
 
 /**
  * Corps écrit. `current` : événement lu juste avant (le service remplace l'événement entier) ; tout ce que Project OS ne
- * gère pas (invités, rappels, couleur, autres propriétés) est rendu tel quel.
+ * gère pas (invités, rappels, couleur, autres propriétés) est rendu tel quel. Un événement né dans l'agenda ne reçoit jamais
+ * la clé de Project OS : il resterait sinon pris pour un événement de Project OS, qu'on propose de retirer.
  */
 export function googleEventBody(draft: AgendaDraft, current: Record<string, unknown> = {}): Record<string, unknown> {
   const extended = obj(current.extendedProperties);
+  const own = obj(extended.private);
+  const read = readGoogleEvent(current, 'UTC')?.event;
+  const keyed = !read || own[GOOGLE_KEY_PROPERTY] !== undefined;
   return {
     ...current,
-    summary: draft.title,
-    description: draft.description,
-    location: draft.location,
+    summary: unlessSame(current.summary, read?.title, draft.title),
+    description: unlessSame(current.description, read?.description, draft.description),
+    location: unlessSame(current.location, read?.location, draft.location),
     start: writtenMoment(draft.start),
     end: writtenMoment(draft.end),
-    extendedProperties: { ...extended, private: { ...obj(extended.private), [GOOGLE_KEY_PROPERTY]: draft.ownKey } },
+    ...(keyed ? { extendedProperties: { ...extended, private: { ...own, [GOOGLE_KEY_PROPERTY]: draft.ownKey } } } : {}),
   };
 }
 

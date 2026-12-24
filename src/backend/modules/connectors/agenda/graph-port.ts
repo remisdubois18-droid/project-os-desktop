@@ -72,7 +72,8 @@ export function graphAgendaPort(p: { exchange: GraphExchange; stationZone: strin
       }
       throw e;
     }
-    if (r.status === 502 || r.status === 504) throw new AgendaUnknownOutcomeError();
+    // Une erreur du serveur ne dit pas si l'écriture a eu lieu ; 507 (plus de place) est un refus net.
+    if (r.status >= 500 && r.status !== 507) throw new AgendaUnknownOutcomeError();
     if (r.status === 409 || r.status === 412) throw new AgendaConflictError();
     if (r.status === 404 || r.status === 410) throw new AgendaConflictError('L’événement n’existe plus dans l’agenda. Rien n’a été écrit.');
     if (r.status < 200 || r.status >= 300) throw graphProblem(r.res, what, r.secrets);

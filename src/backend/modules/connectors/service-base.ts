@@ -28,10 +28,18 @@ import { remoteGet, remoteProblems } from './remote';
 import { plural } from '../../../core/domain/text';
 import { type Analysis, CONNECTOR_ENTITY, CONNECTOR_SYNC_ENTITY, type Config, type ConnectionRow, EMPTY_COUNTS, type Fingerprint, HASHED_PREFIX, type LinkRow, POLICY_WITHOUT_ACCOUNT, SOURCE_READ_BUDGET_MS, type Snapshot, type StoredPolicy, type SyncRow, type WriteAccount, accountOf, causeOf, fileNameOf, fileOutcomeOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName } from './service-support';
 
+/** Un seul verrou par connexion et par espace ouvert : la lecture et le renvoi vers l'outil ne se croisent jamais. */
+const IN_FLIGHT = new WeakMap<WorkspaceSession, Set<string>>();
+function inFlightOf(s: WorkspaceSession): Set<string> {
+  let set = IN_FLIGHT.get(s);
+  if (!set) IN_FLIGHT.set(s, (set = new Set()));
+  return set;
+}
+
 /** Socle commun des couches du service des connecteurs (voir `service.ts`). */
 export abstract class ConnectorServiceBase {
-  /** Applications distantes en cours (une à la fois par connexion). */
-  protected readonly inFlight = new Set<string>();
+  /** Échanges distants en cours (un à la fois par connexion). */
+  protected readonly inFlight: Set<string>;
 
   constructor(
     protected readonly s: WorkspaceSession,
@@ -42,6 +50,7 @@ export abstract class ConnectorServiceBase {
      */
     protected readonly usage: UsageContext = usageContextFor(s),
   ) {
+    this.inFlight = inFlightOf(s);
     this.toolLogins = new ToolLogins(
       secrets,
       () => Date.parse(this.s.clockNow()),

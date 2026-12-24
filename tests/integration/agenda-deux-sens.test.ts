@@ -190,6 +190,17 @@ describe('CalDAV', () => {
     expect((await analyse(c)).rows[0]!.changes[0]!.direction).toBe('conflict');
   });
 
+  it('relié sous un autre profil : ni lu ni écrit, et le mot de passe ne se remplace pas ; se détache', async () => {
+    await meeting();
+    const c = await connect();
+    app.requireSession().db.run("UPDATE connector_agenda_connections SET owner_id = 'autre-profil' WHERE id = ?", c.id);
+    const before = dav.log.length;
+    await expect(analyse(c)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.call('connectors.agendaSetSecret', { id: c.id, secret: 'autre' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(dav.log).toHaveLength(before);
+    await app.call('connectors.agendaArchive', { id: c.id, rev: c.rev });
+  });
+
   it('agenda changé après l’analyse : refus entier ; réponse coupée : refusée, jamais une liste plus courte', async () => {
     const x = await action('Relire', '2026-11-12');
     const c = await connect();

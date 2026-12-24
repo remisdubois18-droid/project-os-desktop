@@ -435,7 +435,7 @@ export class ConnectorService extends ConnectorSettings {
    * comparée ; un échec après le PUT remet la version précédente sur le serveur (ou trace pourquoi c'est impossible).
    */
   private async applyRemote(p: ApplyParams, conn: ConnectionRow, mode: 'confirmed' | 'policy'): Promise<ConnectorSyncDetail> {
-    if (this.inFlight.has(conn.id)) throw new PosError('CONFLICT', 'Une synchronisation de cette connexion est déjà en cours : attendez sa fin, puis relancez l’analyse.');
+    if (this.inFlight.has(conn.id)) throw new PosError('CONFLICT', 'Une synchronisation ou un renvoi de cette connexion est déjà en cours : attendez sa fin, puis relancez l’analyse.');
     this.inFlight.add(conn.id);
     try {
       const remote = this.remoteOf(conn)!;

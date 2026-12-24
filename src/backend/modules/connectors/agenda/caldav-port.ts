@@ -145,7 +145,8 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
       throw new PosError('CONFLICT', `${what} : serveur « ${host} » injoignable. Rien n’a été écrit.`);
     }
     const s = r.response.status;
-    if (s === 502 || s === 504) throw new AgendaUnknownOutcomeError();
+    // Une erreur du serveur ne dit pas si l'écriture a eu lieu ; 507 (plus de place) est un refus net.
+    if (s >= 500 && s !== 507) throw new AgendaUnknownOutcomeError();
     if (s === 412 || s === 409) throw new AgendaConflictError();
     if (s === 404 || s === 410) throw new AgendaConflictError('L’événement n’existe plus dans l’agenda. Rien n’a été écrit.');
     if (s < 200 || s >= 300) throw refused(s, what);

@@ -266,9 +266,10 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
       return;
     }
     // Événement né ailleurs : l'écrire peut prévenir ses invités, donc jamais d'office.
-    const foreignWrite = e.ownKey === null && changes.some((c) => c.direction !== 'to_project');
+    const foreign = e.ownKey === null || link?.foreign === true;
+    const foreignWrite = foreign && changes.some((c) => c.direction !== 'to_project');
     if (foreignWrite) notes.push('Cet événement n’a pas été écrit par Project OS. S’il a des invités, votre agenda peut les prévenir d’un changement.');
-    push({ ...shown(o), kind: 'linked', changes, notes, decision: e.ownKey === null && changes.some((c) => c.direction === 'to_agenda') ? 'skip' : 'apply', allowed: ['apply', 'skip'] }, source);
+    push({ ...shown(o), kind: 'linked', changes, notes, decision: foreign && changes.some((c) => c.direction === 'to_agenda') ? 'skip' : 'apply', allowed: ['apply', 'skip'] }, source);
   };
 
   // 1. Objets déjà reliés, ou reconnus par leur clé.
@@ -306,7 +307,7 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
     const event = (link?.eventId ? (byId.get(link.eventId) ?? p.fetched.get(link.eventId)) : undefined) ?? byOwn.get(g.key);
     if (event) taken.add(event.id);
     if (!event || event.cancelled || link?.state === 'unfollowed') continue;
-    const own = event.ownKey !== null;
+    const own = event.ownKey !== null && !link?.foreign;
     const locked = readOnlyReason(event, p.writable);
     push(
       {

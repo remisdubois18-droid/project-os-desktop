@@ -283,6 +283,19 @@ export class StorageService {
         } catch (e) {
           if (!(e instanceof StorageOutcomeUnknown)) throw e;
           reservation.consume('unknown', this.s.now());
+          try {
+            this.s.tx(() =>
+              this.s.record({
+                projectId: p.projectId,
+                entityKind: STORAGE_FILE_ENTITY,
+                entityId: p.documentId,
+                action: 'deposit_unknown',
+                data: { ref: a.label, title: o.fileName, summary: `Dépôt du document « ${o.fileName} » (version ${o.version.version}) dans « ${o.target.folderName} » par ${a.label} : issue inconnue, le service n’a pas répondu` },
+              }),
+            );
+          } catch {
+            /* La trace manque : la personne est prévenue juste après. */
+          }
           throw new PosError('CONFLICT', `${OUTCOME_UNKNOWN} : ${e.message} Le dépôt a pu aboutir : vérifiez le dossier avant de recommencer.`);
         }
         const at = this.s.now();

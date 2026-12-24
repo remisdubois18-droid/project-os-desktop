@@ -140,6 +140,7 @@ export const PERSON_ID_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<string
   connector_m365_accounts: new Set(['owner_id']),
   connector_google_accounts: new Set(['owner_id']),
   connector_storage_accounts: new Set(['owner_id']),
+  connector_agenda_connections: new Set(['owner_id']),
 };
 
 /** Colonnes « adresse ou identifiant de connexion » : une adresse devient une adresse fictive, un autre identifiant « Personne N ». */
@@ -178,7 +179,8 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_channels: new Set(['label']),
   connector_connections: new Set(['label']),
   // D-586 : nom donné à l'agenda relié, et nom de l'agenda chez le service (souvent celui d'une personne).
-  connector_agenda_connections: new Set(['label', 'calendar_label']),
+  // L'identifiant d'un agenda Google partagé est l'adresse électronique de son titulaire.
+  connector_agenda_connections: new Set(['label', 'calendar_label', 'calendar_id']),
 };
 
 /**

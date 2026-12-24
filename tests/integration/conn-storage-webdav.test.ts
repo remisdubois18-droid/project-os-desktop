@@ -140,6 +140,7 @@ describe('Dossier Nextcloud ou WebDAV', () => {
     await expect(app.call('connectors.storageDepositSend', send)).rejects.toThrow(/a pu aboutir/);
     await expect(app.call('connectors.storageDepositSend', send)).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(dav.log.filter((l) => l.method === 'PUT')).toHaveLength(2);
+    expect(app.requireSession().db.all("SELECT action FROM events WHERE entity_kind = 'storage_file'")).toEqual([{ action: 'deposit_unknown' }]);
   });
 
   it('reprend un fichier hors de l’espace, avec la marque « venu d’Internet »', async () => {
