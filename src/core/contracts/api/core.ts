@@ -119,6 +119,7 @@ export const HISTORY_KINDS = [
   'portfolio_request',
   'portfolio_program',
   'portfolio_arbitration',
+  'portfolio_selection',
   'portfolio_priority',
   'profile',
   'project',
