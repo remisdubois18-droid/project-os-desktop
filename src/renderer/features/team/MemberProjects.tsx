@@ -71,11 +71,11 @@ export function MemberProjects({ team, member, onClose }: { team: TeamActiveView
       footer={
         lines.some((l) => l.free) ? (
           <>
-            <Button variant="primary" type="submit" form={id} disabled={changes.length === 0 || runner.busy}>
-              Enregistrer les accès
-            </Button>
             <Button disabled={runner.busy} onClick={onClose}>
               Annuler
+            </Button>
+            <Button variant="primary" type="submit" form={id} disabled={changes.length === 0 || runner.busy}>
+              Enregistrer les accès
             </Button>
           </>
         ) : (
