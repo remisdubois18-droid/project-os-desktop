@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamSeen } from '../../src/core/contracts/team';
 import { compareHlc, formatHlc, initialHlc, parseHlc, receive, tick, type Hlc } from '../../src/core/team/hlc';
-import { cellFrom, extendSeen, forkedDevices, isWellDated, presenceFrom, readiness, sawOp, viewCell, viewPresence, writeCell, writePresence, type Cell, type CellWrite, type Presence } from '../../src/core/team/merge';
+import { cellFrom, extendHeads, forkedDevices, isWellDated, presenceFrom, readiness, seqsOf, sawOp, viewCell, viewPresence, writeCell, writePresence, type Cell, type CellWrite, type Presence } from '../../src/core/team/merge';
 
 const w = <V>(deviceId: string, seq: number, stamp: string, value: V, seen: TeamSeen = {}): CellWrite<V> => ({ deviceId, seq, stamp, value, seen });
 
@@ -86,8 +86,8 @@ describe('ordre de réception', () => {
   });
   it('« seen » n’avance que par le haut', () => {
     const at = (seq: number, c = 'a') => ({ seq, sha256: c.repeat(64) });
-    expect(extendSeen({ a: 1, b: 2 }, { b: at(3), c: at(1) })).toEqual({ a: 1, b: 3, c: 1 });
-    expect(extendSeen({ a: 1 }, { a: at(1) })).toBeNull();
+    expect(seqsOf(extendHeads({ a: at(1), b: at(2) }, { b: at(3, 'b'), c: at(1) })!)).toEqual({ a: 1, b: 3, c: 1 });
+    expect(extendHeads({ a: at(1) }, { a: at(1, 'b') })).toBeNull();
   });
   it('deux contenus sous le même numéro se voient, sauf si le double est écarté ou n’est plus gardé ici', () => {
     const news = { a: { seq: 1, sha256: 'a'.repeat(64) }, b: { seq: 4, sha256: 'b'.repeat(64) } };
