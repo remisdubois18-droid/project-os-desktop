@@ -3,7 +3,7 @@
  * « Pourquoi cette date ? ». Enregistrée par un bouton, par `items.setScheduling` ; aucune date de la tâche ne bouge : « Recalculer le planning… »
  * applique la contrainte, après accord. Une tâche qui a des sous-éléments ne reçoit qu'une date limite.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { dateDrivers, type DateDrivers, type DriverLink, type LatestPlace } from '../../../core/domain/date-drivers';
@@ -17,6 +17,7 @@ import type { WorkCalendar } from '../../../core/domain/workdays';
 import { DEPENDENCY_KIND, REPLACEMENT_END_LABEL, timedTaskOf } from '../../../core/portfolio/dependencies';
 import { assigneeOf } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { OTHER_PROJECT_END } from './gantt/gantt-messages';
 import { buildGanttModel } from './gantt/gantt-model';
 import { proposeReschedule } from './gantt/gantt-reschedule';
@@ -159,36 +160,58 @@ export async function readWhy(item: Item, def: MethodDefinition, projectItems: r
   return whyLines(dateDrivers({ span, scheduling: s, links: preds, calendar: projectDays.row(assigneeOf(def, item)).calendar, latest }), s);
 }
 
+interface Draft {
+  type: ConstraintType | '';
+  date: string;
+  deadline: string;
+}
+/** Ce que le formulaire enregistrerait. */
+const schedulingIn = (d: Draft): TaskScheduling => ({ constraint: d.type === '' ? null : { type: d.type, date: needsDate(d.type) ? d.date || null : null }, deadline: d.deadline || null });
+
 export function ItemSchedulingSection({ item, def, items }: { item: Item; def: MethodDefinition; items: readonly Item[] }) {
   const now = schedulingOf(item);
-  const [draft, setDraft] = useState<{ type: ConstraintType | ''; date: string; deadline: string } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [why, setWhy] = useState<string[] | null>(null);
-  if (!showsScheduling(def, item)) return null;
-  const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
-  const act = async (work: () => Promise<void>) => {
+  const form = useRef<HTMLFormElement>(null);
+  /** Fait `work`, l'erreur dite dans la section ; vrai si tout s'est bien passé. */
+  const act = async (work: () => Promise<void>): Promise<boolean> => {
     setBusy(true);
     setError('');
     try {
       await work();
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const save = () => {
-    if (!draft) return;
-    const value: TaskScheduling = { constraint: draft.type === '' ? null : { type: draft.type, date: needsDate(draft.type) ? draft.date || null : null }, deadline: draft.deadline || null };
+  const save = async (): Promise<boolean> => {
+    if (!draft) return true;
+    // Date à moitié tapée ou hors des bornes, demandée par la fenêtre de sortie : le bouton « Enregistrer », lui, est arrêté avant par la page.
+    if (form.current?.checkValidity() === false) {
+      setError('Une date est incomplète ou hors des années 2000 à 2999. Corrigez-la, puis enregistrez.');
+      return false;
+    }
+    const value = schedulingIn(draft);
     const verdict = checkScheduling(value);
-    if (!verdict.ok) return setError(verdict.message);
-    void act(async () => {
+    if (!verdict.ok) {
+      setError(verdict.message);
+      return false;
+    }
+    return act(async () => {
       await call('items.setScheduling', { id: item.id, ...value });
       setDraft(null);
       setWhy(null);
     });
   };
+  // Cette section ne s'enregistre pas toute seule, contrairement au reste de la fiche : sa saisie se garde comme celle d'un formulaire (planning-11).
+  useDirtyGuard(() => draft !== null && (JSON.stringify(schedulingIn(draft)) !== JSON.stringify(now) || form.current?.checkValidity() === false), save);
+  if (!showsScheduling(def, item)) return null;
+  const parent = items.some((i) => i.parentId === item.id && !i.deletedAt);
   return (
     <section data-testid="item-scheduling" aria-label={SCHEDULING_TITLE}>
       <h3>{SCHEDULING_TITLE}</h3>
@@ -218,10 +241,11 @@ export function ItemSchedulingSection({ item, def, items }: { item: Item; def: M
         </p>
       ) : (
         <form
+          ref={form}
           aria-label={SCHEDULING_TITLE}
           onSubmit={(e) => {
             e.preventDefault();
-            save();
+            void save();
           }}
         >
           {parent ? (

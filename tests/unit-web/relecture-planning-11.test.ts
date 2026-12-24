@@ -1,0 +1,327 @@
+/**
+ * Relecture d'ensemble, planning-11 — une contrainte ou une date limite choisie sans cliquer sur « Enregistrer » se perdait en fermant la fiche ; un
+ * commentaire commencé aussi. Les deux déclarent la garde commune des saisies (`useDirtyGuard`), et la fiche les demande avant de se fermer.
+ * Harnais de `audit2112-studio-editeur.test.ts` (crochets React tenus par l'essai, appels au noyau simulés), une mémoire par composant monté.
+ */
+import { isValidElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Item, MethodVersionRecord } from '../../src/core/contracts/entities';
+import { simpleMethod } from '../../src/core/methods/builtin';
+
+const fake = vi.hoisted(() => {
+  type Slot = { has: boolean; value: unknown; deps?: readonly unknown[] | undefined; cleanup?: unknown };
+  const changed = (a: readonly unknown[] | undefined, b: readonly unknown[] | undefined) => !a || !b || a.length !== b.length || a.some((x, i) => !Object.is(x, b[i]));
+  const f = {
+    on: false,
+    slots: [] as Slot[],
+    i: 0,
+    effects: [] as (() => void)[],
+    calls: [] as { method: string; params: unknown }[],
+    handlers: {} as Record<string, (params: Record<string, unknown>) => unknown>,
+    slot(): Slot {
+      const s = (f.slots[f.i] ??= { has: false, value: undefined });
+      f.i += 1;
+      return s;
+    },
+    useState(init: unknown): unknown {
+      const s = f.slot();
+      if (!s.has) {
+        s.has = true;
+        const pair: [unknown, (v: unknown) => void] = [typeof init === 'function' ? (init as () => unknown)() : init, (v) => void (pair[0] = typeof v === 'function' ? (v as (p: unknown) => unknown)(pair[0]) : v)];
+        s.value = pair;
+      }
+      return [...(s.value as unknown[])];
+    },
+    useRef(init: unknown) {
+      const s = f.slot();
+      if (!s.has) Object.assign(s, { has: true, value: { current: init } });
+      return s.value;
+    },
+    useMemo(make: () => unknown, deps?: readonly unknown[]) {
+      const s = f.slot();
+      if (!s.has || changed(s.deps, deps)) Object.assign(s, { has: true, value: make(), deps });
+      return s.value;
+    },
+    useCallback: (fn: unknown, deps?: readonly unknown[]) => f.useMemo(() => fn, deps),
+    useEffect(run: () => unknown, deps?: readonly unknown[]) {
+      const s = f.slot();
+      if (s.has && !changed(s.deps, deps)) return;
+      Object.assign(s, { has: true, deps });
+      f.effects.push(() => {
+        if (typeof s.cleanup === 'function') (s.cleanup as () => void)();
+        s.cleanup = run();
+      });
+    },
+    useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+    useContext: () => null,
+    async call(method: string, params?: unknown): Promise<unknown> {
+      f.calls.push({ method, params });
+      const handler = f.handlers[method];
+      if (!handler) throw new Error(`appel non prévu : ${method}`);
+      return handler((params ?? {}) as Record<string, unknown>);
+    },
+  };
+  return f;
+});
+vi.mock('react', async (orig) => {
+  const real = await orig<Record<string, unknown>>();
+  const names = ['useState', 'useRef', 'useMemo', 'useCallback', 'useEffect', 'useSyncExternalStore', 'useContext'] as const;
+  type Hook = (...a: unknown[]) => unknown;
+  return { ...real, ...Object.fromEntries(names.map((n) => [n, (...a: unknown[]) => ((fake.on ? fake[n] : real[n]) as Hook)(...a)])) };
+});
+vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: (m: string, p?: unknown) => fake.call(m, p), onAppEvent: () => () => undefined }));
+
+const { ItemSchedulingSection } = await import('../../src/renderer/features/projects/ItemSchedulingSection');
+const { CommentsPanel, useCardComments } = await import('../../src/renderer/features/projects/CardComments');
+const { ItemEditor } = await import('../../src/renderer/features/projects/ItemEditor');
+const { ConfirmClose } = await import('../../src/renderer/components/ui');
+const { dirtyGuards, registerDirtyGuard } = await import('../../src/renderer/components/leave-guard');
+const { nextRank } = await import('../../src/renderer/components/typing-ledger');
+
+type El = { type: unknown; props: Record<string, any> };
+const findAll = (node: unknown, keep: (e: El) => boolean, out: El[] = []): El[] => {
+  if (Array.isArray(node)) for (const n of node) findAll(n, keep, out);
+  else if (isValidElement(node)) {
+    const el = node as unknown as El;
+    if (keep(el)) out.push(el);
+    for (const v of Object.values(el.props)) findAll(v, keep, out);
+  }
+  return out;
+};
+const one = (node: unknown, keep: (e: El) => boolean): El => {
+  const found = findAll(node, keep);
+  expect(found).toHaveLength(1);
+  return found[0]!;
+};
+const byTestId = (node: unknown, id: string) => one(node, (e) => e.props['data-testid'] === id);
+
+/** Composant monté : `draw` le rend à nouveau et joue ses effets ; `close` le retire. */
+function mount(render: () => unknown) {
+  const slots: (typeof fake)['slots'] = [];
+  return {
+    draw(): El {
+      Object.assign(fake, { slots, i: 0, on: true });
+      let tree: El;
+      try {
+        tree = render() as El;
+      } finally {
+        fake.on = false;
+      }
+      for (const run of fake.effects.splice(0)) run();
+      return tree;
+    },
+    close() {
+      for (const s of slots) if (typeof s.cleanup === 'function') (s.cleanup as () => void)();
+    },
+  };
+}
+const mounted: { close(): void }[] = [];
+const open = (render: () => unknown) => {
+  const m = mount(render);
+  mounted.push(m);
+  m.draw();
+  return m;
+};
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+const def = simpleMethod;
+const method = { key: def.key, version: def.version, name: def.name, definition: def } as unknown as MethodVersionRecord;
+const task = (more: Partial<Item> = {}): Item =>
+  ({ id: 'i5', projectId: 'p', typeKey: 'action', ref: 'A-5', title: 'Préparer', state: def.workflows.find((w) => w.key === def.objectTypes.find((t) => t.key === 'action')!.workflow)!.initial, phase: null, parentId: null, fields: { debut: '2027-01-04', echeance: '2027-01-05' }, constraintType: null, constraintDate: null, deadline: null, rev: 1, deletedAt: null, origin: { kind: 'human' }, createdBy: 'Claire', createdAt: '2026-12-01T08:00:00Z', updatedBy: 'Claire', updatedAt: '2026-12-01T08:00:00Z', ...more }) as unknown as Item;
+
+beforeEach(() => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('document', { activeElement: null, querySelector: () => null, getElementById: () => null });
+  vi.stubGlobal('window', { setTimeout, clearTimeout, addEventListener: () => undefined, removeEventListener: () => undefined });
+  fake.calls = [];
+  fake.handlers = {
+    'items.get': () => task(),
+    'items.setScheduling': () => task({ deadline: '2027-01-08' }),
+    'comment.list': () => ({ count: 1, comments: [{ id: 'c1', authorName: 'Claire', mine: true, text: 'À revoir', createdAt: '2026-12-01T08:00:00Z', editedAt: null, deletedAt: null }] }),
+    'projects.get': () => ({ project: { id: 'p', name: 'Paie', status: 'active' }, method }),
+    'items.availableTransitions': () => [],
+    'history.list': () => [],
+    'comment.add': () => ({ count: 2, comments: [] }),
+  };
+});
+afterEach(() => {
+  for (const m of mounted.splice(0)) m.close();
+  expect(dirtyGuards()).toEqual([]);
+  vi.unstubAllGlobals();
+});
+
+/** « Dates imposées et date limite » d'une tâche, avec les gestes de l'essai. */
+function section(item = task()) {
+  const m = open(() => ItemSchedulingSection({ item, def, items: [item] }));
+  const inputs = () => findAll(m.draw(), (e) => e.type === 'input' || e.type === 'select');
+  return {
+    ...m,
+    edit: () => {
+      byTestId(m.draw(), 'item-scheduling-open').props.onClick();
+      m.draw();
+    },
+    /** Dernier champ : la date limite ; premier : la contrainte. */
+    set: (at: 'first' | 'last', value: string) => {
+      inputs().at(at === 'first' ? 0 : -1)!.props.onChange({ target: { value } });
+      m.draw();
+    },
+    form: () => one(m.draw(), (e) => e.type === 'form'),
+  };
+}
+const saved = () => fake.calls.filter((c) => c.method === 'items.setScheduling').map((c) => c.params);
+
+/** Bloc « Commentaires » de la même tâche ; `act` : ses gestes. */
+function comments() {
+  let model!: ReturnType<typeof useCardComments>;
+  const m = open(() => CommentsPanel({ model: (model = useCardComments('i5', 'p', false)) }));
+  return { ...m, act: () => (m.draw(), model.actions) };
+}
+
+describe('planning-11 : « Dates imposées et date limite » déclare sa saisie', () => {
+  it('formulaire ouvert sans rien changer : rien à perdre ; date limite choisie : à perdre, et la garde sait l’enregistrer', async () => {
+    const s = section();
+    s.edit();
+    expect(dirtyGuards()).toHaveLength(0);
+    s.set('last', '2027-01-08');
+    const [guard, ...others] = dirtyGuards();
+    expect(others).toEqual([]);
+    expect(guard!.onLock).toBe('copy');
+    expect(await guard!.save!()).toBe(true);
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08' }]);
+    s.draw();
+    expect(dirtyGuards()).toHaveLength(0);
+  });
+
+  it('valeur remise comme avant, ou formulaire refermé par « Fermer » : rien à perdre', () => {
+    const s = section(task({ deadline: '2027-01-08' }));
+    s.edit();
+    s.set('last', '2027-01-09');
+    expect(dirtyGuards()).toHaveLength(1);
+    s.set('last', '2027-01-08');
+    expect(dirtyGuards()).toHaveLength(0);
+    s.set('last', '');
+    expect(dirtyGuards()).toHaveLength(1);
+    findAll(s.draw(), (e) => e.type === 'button').at(-1)!.props.onClick();
+    s.draw();
+    expect(dirtyGuards()).toHaveLength(0);
+  });
+
+  it('contrainte sans sa date : la garde refuse d’enregistrer et la section dit pourquoi', async () => {
+    const s = section();
+    s.edit();
+    s.set('first', 'snet');
+    expect(await dirtyGuards()[0]!.save!()).toBe(false);
+    expect(saved()).toEqual([]);
+    expect(one(s.draw(), (e) => e.props.role === 'alert').props.children).toBeTruthy();
+  });
+
+  it('date à moitié tapée : la page rend un champ vide, la saisie compte quand même', async () => {
+    const s = section();
+    s.edit();
+    (s.form().props.ref as { current: unknown }).current = { checkValidity: () => false };
+    expect(dirtyGuards()).toHaveLength(1);
+    expect(await dirtyGuards()[0]!.save!()).toBe(false);
+    expect(saved()).toEqual([]);
+    expect(one(s.draw(), (e) => e.props.role === 'alert').props.children).toContain('incomplète');
+  });
+
+  it('contrainte déjà réglée, formulaire ouvert sans rien changer : rien à perdre', () => {
+    const s = section(task({ constraintType: 'snet', constraintDate: '2027-01-04', deadline: '2027-01-08' }));
+    s.edit();
+    expect(dirtyGuards()).toHaveLength(0);
+  });
+});
+
+describe('planning-11 : le commentaire commencé déclare sa saisie', () => {
+  it('écrit puis publié, ou vidé ; jamais publié par la garde (publier prévient des personnes)', async () => {
+    const c = comments();
+    await settle();
+    c.act().setDraft('   ');
+    c.draw();
+    expect(dirtyGuards()).toHaveLength(0);
+    c.act().setDraft('Prévoir deux salles');
+    c.draw();
+    expect(dirtyGuards()).toHaveLength(1);
+    expect(dirtyGuards()[0]!.save).toBeUndefined();
+    c.act().publish();
+    await settle();
+    c.draw();
+    expect(dirtyGuards()).toHaveLength(0);
+  });
+
+  it('commentaire en cours de modification : à perdre seulement s’il a changé', async () => {
+    const c = comments();
+    await settle();
+    c.act().startEdit('c1', 'À revoir');
+    c.draw();
+    expect(dirtyGuards()).toHaveLength(0);
+    c.act().setEditText('À revoir lundi');
+    c.draw();
+    expect(dirtyGuards()).toHaveLength(1);
+    c.act().cancelEdit();
+    c.draw();
+    expect(dirtyGuards()).toHaveLength(0);
+  });
+});
+
+describe('planning-11 : la fiche demande avant de se fermer', () => {
+  const editor = async () => {
+    const onClose = vi.fn();
+    const m = open(() => ItemEditor({ target, method, items: [task()], projectId: 'p', onClose }));
+    await settle();
+    m.draw();
+    const sheet = () => one(m.draw(), (e) => typeof e.props.onClose === 'function' && e.props.title !== undefined && e.props.footer !== undefined);
+    return { ...m, onClose, close: () => sheet().props.onClose(), asked: () => findAll(m.draw(), (e) => e.type === ConfirmClose) };
+  };
+  const target = { mode: 'edit', itemId: 'i5' } as const;
+
+  it('rien en attente : elle se ferme ; saisie d’un écran du dessous : elle n’est pas à elle', async () => {
+    const release = registerDirtyGuard({ since: nextRank(), dirty: () => true });
+    const e = await editor();
+    e.close();
+    expect(e.asked()).toHaveLength(0);
+    expect(e.onClose).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it('date limite non enregistrée : la fenêtre de sortie s’ouvre ; « Enregistrer et fermer » l’écrit, puis ferme', async () => {
+    const e = await editor();
+    const s = section();
+    s.edit();
+    s.set('last', '2027-01-08');
+    e.close();
+    expect(e.onClose).not.toHaveBeenCalled();
+    const [ask] = e.asked();
+    // Phrase générale : « Le reste est enregistré » serait faux.
+    expect(ask!.props.message).toBeUndefined();
+    ask!.props.onSave();
+    await settle();
+    expect(saved()).toEqual([{ id: 'i5', constraint: null, deadline: '2027-01-08' }]);
+    expect(e.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('enregistrement refusé : la fiche reste ouverte', async () => {
+    const e = await editor();
+    const s = section();
+    s.edit();
+    s.set('first', 'snet');
+    e.close();
+    e.asked()[0]!.props.onSave();
+    await settle();
+    expect(e.onClose).not.toHaveBeenCalled();
+    expect(e.asked()).toHaveLength(0);
+  });
+
+  it('commentaire commencé : demandé, sans proposer de l’enregistrer ; « Abandonner » ferme', async () => {
+    const e = await editor();
+    const c = comments();
+    c.act().setDraft('Prévoir deux salles');
+    c.draw();
+    e.close();
+    expect(e.onClose).not.toHaveBeenCalled();
+    expect(e.asked()[0]!.props.onSave).toBeUndefined();
+    e.asked()[0]!.props.onDiscard();
+    expect(e.onClose).toHaveBeenCalledTimes(1);
+  });
+});
