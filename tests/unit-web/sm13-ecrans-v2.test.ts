@@ -85,6 +85,7 @@ const fake = vi.hoisted(() => {
     },
     /** Aucun fournisseur autour de l'éditeur rendu seul : la navigation est absente (rendu isolé). */
     useContext: () => null,
+    useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
     /** Démontage : chaque effet est nettoyé (délai de validation compris). */
     unmount() {
       for (const s of f.slots) if (typeof s.cleanup === 'function') (s.cleanup as () => void)();
@@ -102,12 +103,12 @@ const fake = vi.hoisted(() => {
 
 vi.mock('react', async (orig) => {
   const real = await orig<typeof import('react')>();
-  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useContext') => {
+  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useContext' | 'useSyncExternalStore') => {
     const theirs = real[name] as unknown as (...a: unknown[]) => unknown;
     const mine = fake[name] as unknown as (...a: unknown[]) => unknown;
     return (...a: unknown[]) => (fake.on ? mine(...a) : theirs(...a));
   };
-  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext') };
+  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext'), useSyncExternalStore: either('useSyncExternalStore') };
 });
 vi.mock('../../src/renderer/components/toast', async (orig) => {
   const real = await orig<typeof import('../../src/renderer/components/toast')>();
@@ -202,6 +203,7 @@ beforeEach(() => {
     'methods.get': async () => record(stored),
     'methods.list': async () => [],
     'methods.validate': async () => ({ issues: [] }),
+    'ui.waitingDrafts': async () => [],
     'methods.updateDraft': async (p) => record((stored = formeMinimale(p.definition as MethodDefinition)), 'empreinte-enregistree'),
   };
 });

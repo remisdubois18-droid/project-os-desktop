@@ -33,12 +33,7 @@ function removeItems(a: WizardAnswers, list: 'documents' | 'meetings', gone: Rea
 }
 
 export function removeItem(a: WizardAnswers, list: 'documents' | 'meetings', index: number): WizardAnswers {
-  const kind = list === 'documents' ? 'deliverable' : 'meeting';
-  return {
-    ...a,
-    [list]: a[list].filter((_, i) => i !== index),
-    rules: a.rules.map((r) => (r.target.startsWith(`${kind}:`) ? { ...r, target: '' } : r)),
-  };
+  return removeItems(a, list, new Set([index]));
 }
 
 /**

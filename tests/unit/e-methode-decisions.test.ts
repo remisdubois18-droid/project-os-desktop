@@ -89,7 +89,7 @@ describe('decideTransition : mêmes décisions que items.transition', () => {
     expect(move('a_faire', 'en_cours')).toEqual({ allowed: true, comment: null, derogation: null });
   });
   it('même état, passage non prévu : la raison du moteur partagé, première raison en message', () => {
-    expect(move('a_faire', 'a_faire')).toMatchObject({ allowed: false, message: 'L’élément est déjà à l’état « À faire ».', derogable: false });
+    expect(move('a_faire', 'a_faire')).toMatchObject({ allowed: false, message: 'L’élément est déjà au statut « À faire ».', derogable: false });
     const undeclared = move('a_faire', 'termine');
     expect(undeclared).toMatchObject({ allowed: false, reasons: [expect.stringContaining('n’est pas prévu')], derogable: false });
   });

@@ -32,3 +32,9 @@ export function citationsSentence(c: StepCitations): string {
   const list = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}`;
   return `Elle est citée par ${list}.`;
 }
+
+/** Où vont les documents et réunions attendus de l'étape retirée ; `null` : elle n'en a pas. */
+export function heirSentence(c: StepCitations, heir: string | null): string | null {
+  if ((c.documents?.length ?? 0) + (c.meetings?.length ?? 0) === 0) return null;
+  return `Ses documents et réunions attendus ne sont pas retirés : ils passent ${heir === null ? 'à la fin du projet' : `à l’étape « ${heir} »`}.`;
+}
