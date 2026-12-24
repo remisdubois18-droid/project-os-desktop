@@ -8,6 +8,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayLongName, shiftWeeks, weekOf } from '../../../../core/domain/calendar-weeks';
 import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { planTasks, teamPlan, type TeamRow, type TeamTask } from '../../../../core/domain/team-plan';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { useQuery } from '../../../api/hooks';
@@ -111,12 +112,15 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         </span>
       );
     const item = task.item!;
-    const word = blocked.get(item.id) ?? (late.has(item.id) ? 'en retard' : task.closed ? 'terminé' : '');
+    // `closed` réunit terminé et annulé, pour le compte des jours : le mot et le dessin viennent du statut.
+    const state = task.closed ? findState(findWorkflow(def, item.typeKey), item.state) : null;
+    const word = blocked.get(item.id) ?? (late.has(item.id) ? 'en retard' : (state?.label ?? ''));
+    const look = blocked.has(item.id) ? ' is-blocked' : late.has(item.id) ? ' is-late' : state?.category === 'cancelled' ? ' is-cancelled' : state ? ' is-closed' : '';
     return (
       <button
         key={task.id}
         type="button"
-        className={`team-bar${cut}${blocked.has(item.id) ? ' is-blocked' : late.has(item.id) ? ' is-late' : task.closed ? ' is-closed' : ''}`}
+        className={`team-bar${cut}${look}`}
         style={style}
         data-item-ref={item.ref}
         aria-label={T.barName(item.ref, item.title, task.person, formatDateFr(task.start), formatDateFr(task.end), word)}

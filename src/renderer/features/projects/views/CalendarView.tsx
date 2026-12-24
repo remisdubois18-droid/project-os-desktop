@@ -9,7 +9,7 @@ import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from
 import { calendarPlace, dayLanes, endingAfter, weekLanes, type WeekLanes } from '../../../../core/domain/calendar-spans';
 import { dayMark, type DayMark } from '../../../../core/domain/day-marks';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
-import { shownSpans } from '../../../../core/domain/wbs-rollup';
+import { shownSpans, spanTypeKeys } from '../../../../core/domain/wbs-rollup';
 import { calendarFor } from '../../../../core/domain/workcal-resolve';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { DAYS_UNREAD, useProjectCalendars } from './use-project-calendars';
@@ -81,7 +81,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const viewItems = useMemo(() => ctx.items.filter((x) => view.typeKeys.includes(x.typeKey)), [ctx.items, view.typeKeys]);
   // Période montrée (D-557) : l'arbre est celui du Planning, pour qu'un parent ait ici les dates que la Frise et le Gantt lui donnent, même si
   // le Calendrier ne montre pas ses sous-éléments.
-  const spans = useMemo(() => shownSpans(def, ctx.items, (def.views.find((v) => v.kind === 'timeline') ?? view).typeKeys), [def, ctx.items, view]);
+  const spans = useMemo(() => shownSpans(def, ctx.items, spanTypeKeys(def, view)), [def, ctx.items, view]);
   // Filtre commun des vues (TL3) : un élément masqué n'est pas placé ; le compte « sans date » ne compte que les éléments gardés.
   const filter = useViewFilter(ctx, view, viewItems);
   const { byDate, undated, long } = useMemo(() => {
@@ -201,7 +201,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
             const cat = stateCategory(def, i.typeKey, i.state);
             const fixed = fixedWhy(i);
             return (
-              <li key={i.id} data-item-ref={i.ref} className={entry && iso !== monday ? 'is-lane-end' : undefined}>
+              <li key={i.id} data-item-ref={i.ref} className={entry ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
                 <button
                   type="button"
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}

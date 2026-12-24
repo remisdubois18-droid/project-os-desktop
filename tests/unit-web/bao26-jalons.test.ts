@@ -98,7 +98,7 @@ describe('BAO-26 — jalons ponctuels', () => {
     expect(chip(html, 'R-3')).toBe('Jalon R-3 Mise en service');
     expect(chip(html, 'RE-1')).toBe('RE-1 Comité');
     // L'action dure plusieurs jours : une barre, dont le segment porte le nom (D-557).
-    const action = /<li data-item-ref="A-1" class="is-lane-end"><button[^>]*>([\s\S]*?)<\/button>/.exec(html);
+    const action = /<li data-item-ref="A-1" class="is-lane is-lane-end"><button[^>]*>([\s\S]*?)<\/button>/.exec(html);
     expect(withoutTags(action?.[1] ?? '')).toBe('A-1 Recette depuis le 08/03/2027');
     expect((html.match(/data-milestone="true"/g) ?? []).length).toBe(1);
   });
