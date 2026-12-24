@@ -22,7 +22,7 @@ import { applyFieldPatch, displayValue } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
 import { columnValueChoices, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
-import { importTargets, statePath, suggestMapping } from './mapping';
+import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { assignProgress } from './progress';
@@ -193,6 +193,7 @@ export function buildPlan(input: PlanInput): Plan {
 
   /* ------------------------------------------------------------------------------ Objets existants */
   const typeItems = input.existing.filter((i) => i.typeKey === type.key && !i.deletedAt);
+  const rowNumber = planningRowNumber(table.headers);
   const byRef = new Map(input.existing.filter((i) => !i.deletedAt).map((i) => [i.ref.toUpperCase(), i]));
   const byTitle = new Map<string, Item[]>();
   for (const it of typeItems) {
@@ -254,7 +255,7 @@ export function buildPlan(input: PlanInput): Plan {
   const workflow = findWorkflow(def, type.key);
   const refSeen = new Map<string, number>(); // référence → première ligne
   const keySeen = new Map<string, number>(); // clé externe → première ligne
-  const titleSeen = new Map<string, { line: number; ref: string | null; key: string | null }>(); // titre → première ligne
+  const titleSeen = new Map<string, { line: number; ref: string | null; key: string | null; number: string | null }>(); // titre → première ligne
   const claimed = new Map<string, number>(); // objet rapproché → ligne
 
   const rows: PlannedRow[] = table.rows.map((r, index) => {
@@ -362,12 +363,15 @@ export function buildPlan(input: PlanInput): Plan {
     }
     if (duplicateOf === null && tv) {
       const first = titleSeen.get(normalizeLabel(tv));
-      if (!first) titleSeen.set(normalizeLabel(tv), { line: r.line, ref: rv ? normalizeLabel(rv) : null, key: ek ? normalizeKey(ek) : null });
+      const number = rowNumber >= 0 ? r.cells[rowNumber]!.trim() || null : null;
+      if (!first) titleSeen.set(normalizeLabel(tv), { line: r.line, ref: rv ? normalizeLabel(rv) : null, key: ek ? normalizeKey(ek) : null, number });
       else if (first.ref && rv && first.ref !== normalizeLabel(rv)) {
         warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec une autre référence : vérifiez qu’il ne s’agit pas d’un doublon.`);
       } else if (first.key && ek && first.key !== normalizeKey(ek)) {
         // D-379 : deux lignes du fichier qui portent des identifiants différents sont deux objets ; l'avertissement reste.
         warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec un autre ${planningUid >= 0 ? 'identifiant' : 'numéro de ticket'} : les deux sont gardées, vérifiez qu’il ne s’agit pas d’un doublon.`);
+      } else if (first.number && number && first.number !== number) {
+        warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec un autre numéro : les deux sont gardées, vérifiez qu’il ne s’agit pas d’un doublon.`);
       } else {
         duplicateOf = first.line;
         warn('duplicate_title', `Doublon de la ligne ${first.line} (même titre).`);

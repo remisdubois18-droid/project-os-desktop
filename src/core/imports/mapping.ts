@@ -21,6 +21,50 @@ const SYNONYMS: Record<string, string[]> = {
   'field:debut': ['start date', 'date de debut', 'start'],
 };
 
+const START_NAMES = ['debut', 'start', 'date de debut', 'start date', 'date debut', 'begin date', 'begin', 'debut prevu', 'date de debut prevue', 'debut planifie', 'date de debut planifiee', 'planned start', 'planned start date', 'scheduled start'];
+const END_NAMES = ['fin', 'finish', 'date de fin', 'finish date', 'end date', 'end', 'date fin', 'fin prevue', 'date de fin prevue', 'fin planifiee', 'date de fin planifiee', 'planned finish', 'planned end', 'planned finish date', 'planned end date', 'scheduled finish'];
+
+/**
+ * Intitulés d'un planning (Microsoft Project et tableaux courants, français et anglais), du plus sûr au moins sûr. Proposés en second, pour un champ
+ * qu'aucune colonne ne remplit d'après son libellé ou `SYNONYMS` : ils ne prennent jamais la place d'un intitulé exact, où qu'il soit dans le tableau.
+ * Comparés sans espaces (« StartDate »).
+ */
+const PLANNING_NAMES: Record<string, string[]> = {
+  title: ['nom de la tache', 'task name', 'nom de tache', 'nom des taches', 'taches', 'task', 'tasks', 'activity name', 'nom de l activite', 'activite', 'activity', 'summary', 'resume'],
+  'field:debut': START_NAMES,
+  'field:echeance': [...END_NAMES, 'deadline'],
+  'field:fin': END_NAMES,
+  'field:responsable': ['noms des ressources', 'resource names', 'noms ressources', 'nom des ressources', 'nom de la ressource', 'resource name', 'ressources', 'resources', 'ressource', 'resource'],
+};
+
+/** Colonnes propres à un planning : une seule suffit à le reconnaître. */
+const PLANNING_MARKS = new Set(
+  ['predecesseurs', 'predecessors', 'successeurs', 'successors', 'niveau hierarchique', 'outline level', 'numero hierarchique', 'outline number', 'wbs', 'code wbs', 'wbs code', 'identificateur unique', 'noms des ressources', 'noms ressources', 'resource names', 'mode tache', 'task mode'].map(compact),
+);
+/** Durée et avancement : un planning seulement à côté d'un début et d'une fin. */
+const PLANNING_MEASURES = new Set(['duree', 'duration', 'acheve', 'complete', 'pourcentage acheve', 'percent complete'].map(compact));
+/**
+ * Dans un planning, « N° » est le numéro de la ligne, qui change quand on insère une tâche : jamais une référence. « Summary » y dit oui ou non (tâche
+ * récapitulative) et « Deadline » est la date limite : proposés seulement à défaut de mieux (`PLANNING_NAMES`).
+ */
+const ROW_NUMBERS = new Set(['n', 'no', 'numero', 'id', 'identifiant']);
+const UNSURE_IN_PLANNING = new Set(['summary', 'resume', 'deadline', ...ROW_NUMBERS]);
+
+function compact(name: string): string {
+  return normalizeLabel(name).replace(/ /g, '');
+}
+
+function isPlanning(headers: readonly string[]): boolean {
+  const names = headers.map(compact);
+  const has = (list: readonly string[]) => list.some((n) => names.includes(compact(n)));
+  return names.some((n) => PLANNING_MARKS.has(n)) || (names.some((n) => PLANNING_MEASURES.has(n)) && has(START_NAMES) && has([...END_NAMES, 'echeance']));
+}
+
+/** Colonne du numéro de ligne d'un planning (deux numéros différents : deux tâches, même sous le même nom) ; -1 sans planning ou sans numéro. */
+export function planningRowNumber(headers: readonly string[]): number {
+  return isPlanning(headers) ? headers.findIndex((h) => ROW_NUMBERS.has(normalizeLabel(h))) : -1;
+}
+
 /** `externalKey` : ajoute la cible « Clé externe » (assistant d'import) ; les connecteurs ne la demandent pas. */
 export function importTargets(def: MethodDefinition, type: ObjectTypeDef, opts: { externalKey?: boolean } = {}): ImportTargetOption[] {
   const targets: ImportTargetOption[] = [
@@ -55,8 +99,8 @@ export function computedFieldLabels(type: ObjectTypeDef): string[] {
 }
 
 /**
- * Propose une cible par colonne : libellé ou clé identiques (sans accents ni casse), puis synonymes génériques.
- * Une cible n'est proposée qu'une fois (première colonne correspondante).
+ * Propose une cible par colonne : libellé ou clé identiques (sans accents ni casse), puis synonymes génériques, puis intitulés d'un planning
+ * pour les champs encore sans colonne. Une cible n'est proposée qu'une fois (première colonne correspondante).
  */
 export function suggestMapping(headers: string[], targets: ImportTargetOption[]): string[] {
   const used = new Set<string>();
@@ -67,12 +111,23 @@ export function suggestMapping(headers: string[], targets: ImportTargetOption[])
       if (k && !byName.has(k)) byName.set(k, t.key);
     }
   }
-  return headers.map((h) => {
-    const target = byName.get(normalizeLabel(h));
-    if (!target || used.has(target)) return '';
+  const planning = isPlanning(headers);
+  const proposed = headers.map((h) => {
+    const name = normalizeLabel(h);
+    const target = byName.get(name);
+    if (!target || used.has(target) || (planning && UNSURE_IN_PLANNING.has(name))) return '';
     used.add(target);
     return target;
   });
+  const names = headers.map(compact);
+  for (const t of targets) {
+    if (used.has(t.key)) continue;
+    // Une colonne au nom d'un autre champ (« Fin » d'une campagne) lui est laissée.
+    const free = (i: number) => proposed[i] === '' && (byName.get(normalizeLabel(headers[i]!)) ?? t.key) === t.key;
+    const at = (PLANNING_NAMES[t.key] ?? []).map((name) => names.findIndex((n, i) => n === compact(name) && free(i))).find((i) => i >= 0);
+    if (at !== undefined) proposed[at] = t.key;
+  }
+  return proposed;
 }
 
 /**
