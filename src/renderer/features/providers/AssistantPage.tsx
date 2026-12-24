@@ -8,6 +8,8 @@
  * 2. **Conversation** : « Tous mes projets » (US-049, D-354 : `PortfolioConversation`, choisi par défaut) ou un projet
  *    choisi (`AssistantConversation`) ; une source ouvre le projet ou la fiche. Une connexion activée avant D-354 dont
  *    l'accord ne nomme pas « Tous les projets » propose d'étendre l'accord (nouvel accord exigé, D6).
+ * 3. **Envois de « Tous mes projets »** (UC-41) : ces questions n'ont pas de projet, elles se listent ici ; celles d'un projet, dans son
+ *    onglet « Assistant IA ». La liste reste lisible même si plus aucune connexion n'est prête.
  */
 import { useId, useState } from 'react';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
@@ -20,6 +22,9 @@ import { AssistantConversation } from './AssistantConversation';
 import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
 import { projectAssistantConnections } from './AssistantsTab';
 import { KeySetup } from './KeySetup';
+import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
+import { assistantsReads } from './reads';
+import { SentRuns } from './SentRuns';
 import { ASSISTANT_WAYS, ChatGptAccountSetup, ClaudeAccountSetup, connectionFor, initialWay, LocalAiSetup, type AssistantWay } from './AssistantConnections';
 
 export function AssistantPage() {
@@ -34,6 +39,7 @@ export function AssistantPage() {
       {configs.error && <ErrorBanner error={configs.error} />}
       {configs.data !== undefined && <WaySetup configs={configs.data} onChanged={() => configs.reload()} />}
       {ready.length > 0 && <AskChooser connections={ready} onConsentChanged={() => configs.reload()} />}
+      <SentRuns read={assistantsReads.portfolioRuns} scope="portfolio" title="Envois de « Tous mes projets »" unread="Les envois de « Tous mes projets » n’ont pas pu être lus." quietWhenEmpty />
     </div>
   );
 }
@@ -165,6 +171,8 @@ function ProjectChooser({ connections }: { connections: readonly ProviderConfig[
   if (projects.data !== undefined && list.length === 0) return <EmptyState title="Aucun projet actif">Créez un projet pour interroger l’assistant.</EmptyState>;
   return (
     <section className="assistant-ask" aria-label="Poser une question">
+      {/* Accepter ici une proposition qui termine une action répétée crée la suivante, comme dans le projet (D-564). */}
+      <StatusRepeatWatcher defOf={(id) => (id === detail.data?.project.id ? detail.data.method.definition : null)} />
       <FormField label="Projet" htmlFor={`${uid}-project`}>
         <select id={`${uid}-project`} value={chosen?.id ?? ''} onChange={(e) => setProjectId(e.target.value)}>
           {list.map((p) => (
