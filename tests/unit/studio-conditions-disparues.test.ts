@@ -1,6 +1,9 @@
 /** Conditions qui citent ce que la méthode n'a plus (studiv-2, studiv-3) : une seule alerte, en mots, et jamais de contrôle muet. */
 import { describe, expect, it } from 'vitest';
 import type { Condition, MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
+import type { ProjectBoard } from '../../src/core/contracts/entities';
+import { BOARD_TYPES_MIXED, boardsStoppedBy } from '../../src/core/domain/project-boards';
+import { convertCell } from '../../src/core/imports/convert';
 import { brokenTemplates } from '../../src/core/studio/method-projects';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import { settlePersonValues } from '../../src/core/people/fields';
@@ -25,6 +28,7 @@ describe('studiv-3 — un contrôle qui cite un statut ou un choix retiré', () 
   it('« fait partie de » avec une seule valeur disparue : signalé aussi', () => {
     expect(gone(avec(regle({ op: 'in', field: 'cause', values: ['panne', 'orage'] })))[0]!.message).toContain('le choix « orage » de « Cause »');
   });
+  it('une valeur pas encore choisie n’est pas une valeur retirée', () => expect(gone(avec(regle({ op: 'neq', field: 'cause', value: '' })))).toEqual([]));
   it('le statut existe : rien', () => expect(gone(avec(regle(differente), true))).toEqual([]));
   it('déjà dite impossible : une seule alerte pour ce contrôle', () => {
     const at = simulateMethod(avec(regle({ op: 'eq', field: 'state', value: 'bloquee' }))).findings.filter((f) => f.path === 'objectTypes[1].rules[0]');
@@ -58,4 +62,23 @@ describe('studio-16 — nom voisin repris au changement de version seulement', (
     expect(regler(['Nadia Benali'], ['Nadia BENALI'], [['Nadia BENALI', 'Nadia Benali']])).toMatchObject({ register: ['Nadia BENALI'] });
   });
   it('lecture d’un fichier de projet : les noms du fichier restent', () => expect(regler(['Nadia Benali'], ['Nadia BENALI'], [], false)).toMatchObject({ register: ['Nadia BENALI'] }));
+});
+
+it('condition commune à deux types : un champ que l’autre type n’a pas est signalé', () => {
+  const def = chantier('1.0.0');
+  const views = def.views.map((v, i) => (i === 0 ? { ...v, typeKeys: ['action', 'lot'], showWhen: { op: 'neq' as const, field: 'cause', value: 'orage' } } : v));
+  expect(gone({ ...def, views })[0]!.message).toContain('« orage »');
+});
+
+it('un tableau ajouté dont les types n’ont plus les mêmes statuts ne s’ouvrira plus', () => {
+  const [from, to] = [chantier('1.0.0'), chantier('1.1.0')];
+  const board = { id: 'b1', projectId: 'p', viewKey: 'proj_b1', name: 'Tout', typeKeys: ['action', 'lot'], labelId: null, retiredAt: null } as unknown as ProjectBoard;
+  const commun = { ...from, objectTypes: from.objectTypes.map((t) => ({ ...t, workflow: from.objectTypes.find((x) => x.key === 'action')!.workflow })) } as MethodDefinition;
+  const separe = { ...to, objectTypes: commun.objectTypes.map((t) => { if (t.key !== 'lot') return t; const { workflow: _, ...rest } = t; return rest; }) } as MethodDefinition;
+  expect(boardsStoppedBy(commun, separe, [board]).map((b) => b.why)).toEqual([BOARD_TYPES_MIXED]);
+  expect(boardsStoppedBy(commun, commun, [board])).toEqual([]);
+});
+
+it('import : « / » isolé sépare deux personnes, comme les autres signes', () => {
+  expect(convertCell({ key: 'equipe', label: 'Équipe', type: 'people' }, 'Alice / Bob; Karim', {})).toMatchObject({ error: null, value: ['Alice', 'Bob', 'Karim'] });
 });

@@ -21,7 +21,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
 import { xmlLineText } from './xml';
-import { displayValue, splitNames } from '../domain/fields';
+import { displayValue, NAME_SEPARATOR } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
@@ -947,7 +947,7 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
       return { value: keys };
     }
     case 'people':
-      return { value: splitNames(t) };
+      return { value: t.split(NAME_SEPARATOR).map((x) => x.trim()).filter(Boolean) };
     case 'reference':
       return { issue: `« ${def.label} » référence un élément : modifiez-le depuis sa fiche.` };
   }

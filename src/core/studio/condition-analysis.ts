@@ -105,16 +105,22 @@ function leaves(c: Condition): Condition[] {
   return c.op === 'not' ? leaves(c.condition) : [c];
 }
 
-/** Statuts et choix cités par la condition et absents de la méthode : « le statut « bloquee » », « le choix « rouge » de « Couleur » ». */
-export function goneValues(condition: Condition, scope: Pick<ConditionScope, 'fields' | 'states'>): string[] {
+/** Statut ou choix cité et absent de la méthode ; `words` : « le statut « bloquee » », « le choix « rouge » de « Couleur » ». */
+export interface GoneValue {
+  field: string;
+  value: string;
+  words: string;
+}
+export function goneValues(condition: Condition, scope: Pick<ConditionScope, 'fields' | 'states'>): GoneValue[] {
   return leaves(condition).flatMap((c) => {
     if (c.op === 'filled' || c.op === 'linked' || !('field' in c) || 'otherField' in c) return [];
     const s: ConditionScope = { ...scope, typeLabel: '', fromState: null };
     const domain = domainOf(c.field, s);
     if (!domain) return [];
     return (c.op === 'in' ? c.values : 'value' in c ? [c.value] : [])
-      .filter((v): v is string => typeof v === 'string' && !domain.includes(v))
-      .map((v) => (c.field === 'state' ? `le statut « ${v} »` : `le choix « ${v} » de « ${fieldLabel(c.field, s)} »`));
+      // Une valeur vide n'est pas une valeur retirée : rien n'est encore choisi.
+      .filter((v): v is string => typeof v === 'string' && v !== '' && !domain.includes(v))
+      .map((value) => ({ field: c.field, value, words: c.field === 'state' ? `le statut « ${value} »` : `le choix « ${value} » de « ${fieldLabel(c.field, s)} »` }));
   });
 }
 

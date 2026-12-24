@@ -4,6 +4,7 @@
  */
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
+import { PERSON_NAME_MAX } from '../people';
 import { displayValue, namesIn, splitNames } from './fields';
 import { withoutUnit } from './number-format';
 import { parseDate, parseNumber } from './values';
@@ -44,12 +45,16 @@ function textOf(from: FieldDef, value: FieldValue): string | null {
 function readText(to: FieldDef, raw: string): FieldValue | null {
   const text = raw.trim();
   switch (to.type) {
-    case 'person':
     case 'url':
       return raw;
+    // Une phrase trop longue pour un nom n'est pas une personne : la liste des personnes la refuserait.
+    case 'person':
+      return text.length > PERSON_NAME_MAX ? null : raw;
     // Séparation d'un import.
-    case 'people':
-      return splitNames(raw);
+    case 'people': {
+      const names = splitNames(raw);
+      return names.some((n) => n.length > PERSON_NAME_MAX) ? null : names;
+    }
     case 'number':
       return exactNumber(withoutUnit(to, text));
     case 'date': {

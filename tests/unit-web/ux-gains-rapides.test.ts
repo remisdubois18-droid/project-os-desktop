@@ -86,7 +86,7 @@ describe('notifications (R9)', () => {
   it('deux annonces du même geste se lisent dans une seule notification ; aucune n’est perdue', () => {
     const at = (id: number, ms: number): Toast => ({ ...t(id, 'success'), at: ms });
     const both = addToast(addToast([], at(1, 0)), at(2, 200));
-    expect(both).toEqual([{ id: 2, tone: 'success', title: 'n1', lines: ['n2'], at: 200 }]);
+    expect(both).toEqual([{ id: 2, tone: 'success', title: 'n1', lines: ['n2'], at: 0 }]);
     expect(addToast(both, at(3, 5000)).map((x) => x.title)).toEqual(['n3']);
   });
 

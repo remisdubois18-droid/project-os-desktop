@@ -15,6 +15,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { recognizes, signerOf, forge, forgeText, hostileKit, poste, setCell, spaceFingerprint, table, type Kit, type TestEnv } from './f1a-montage';
+import { chantier } from '../fixtures/chantier-type';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 let kit: Kit;
@@ -160,6 +161,18 @@ describe('F1A — retour arrière de la méthode (UC-14), méthode jointe, état
     await call(b, 'items.create', { projectId: p.id, typeKey: 'action', title: 'Après réception' });
     expect(await mig(b)).toEqual([false]);
     expect(fresh.project.methodVersion).toBe('1.6.0');
+  });
+
+  it('reçu sans la version quittée : l’historique se lit, et le retour n’est pas proposé', async () => {
+    for (const v of ['1.0.0', '1.1.0']) await call(a, 'methods.importDefinition', { definition: chantier(v) });
+    const p = await call(a, 'projects.create', { name: 'Version quittée absente', code: 'VQA', methodKey: 'essai.chantier', methodVersion: '1.0.0' });
+    await call(a, 'projects.migrate', { id: p.id, rev: p.rev, toVersion: '1.1.0' });
+    const path = join(env.root, 'recus', 'vqa.posprojet');
+    await call(a, 'projectfile.build', { projectId: p.id, filePath: path, plain: true });
+    await apply(b, path);
+    const mig = async (x: BackendApp) => (await call(x, 'projects.migrations', { id: p.id })).map((m: any) => [m.fromVersion, m.toVersion, m.revertible]);
+    expect(await mig(a)).toEqual([['1.0.0', '1.1.0', true]]);
+    expect(await mig(b)).toEqual([['1.0.0', '1.1.0', false]]);
   });
 
   it('la méthode absente chez le receveur est jointe (publiée, d’origine « importée », immuable) ; déjà présente et identique, elle n’est pas touchée', async () => {
