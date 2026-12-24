@@ -61,6 +61,7 @@ function setup(over: Partial<Item> = {}, deps: Partial<AutosaveDeps> = {}) {
     read: async () => stored,
     typeOf: () => type,
     phaseLabel: (k) => k ?? '',
+    names: () => new Map(),
     now: () => AT,
     ...deps,
   });

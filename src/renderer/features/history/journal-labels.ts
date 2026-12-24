@@ -10,7 +10,7 @@ import type { AuditEvent } from '../../../core/contracts/api/backup';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
-import { displayValue } from '../../../core/domain/fields';
+import { displayValue, type ItemNames } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { rhythmSummary } from '../../../core/journal/rhythm-text';
@@ -137,7 +137,10 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
   return 'Autre information';
 }
 
-export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null): string {
+/** L'événement change un « lien vers un élément » : il faut les éléments du projet pour dire lesquels. */
+export const changesLink = (ev: AuditEvent, method: JournalMethod | null): boolean => ev.changes.some((c) => c.field.startsWith('fields.') && fieldDef(ev, c.field.slice(7), method)?.type === 'reference');
+
+export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null, names?: ItemNames): string {
   if (v === null || v === undefined || v === '') return '(vide)';
   if (ev.entityKind === 'workcal_team' && typeof v !== 'boolean') {
     const lines = (Array.isArray(v) ? v : [v]).map((x) => workcalText(field, String(x)));
@@ -156,7 +159,7 @@ export function changeValue(ev: AuditEvent, field: string, v: unknown, method: J
   if (planned) return (planned[1] === 'purpose' ? AGENDA_PURPOSE_LABELS[v as AgendaPurpose] : AGENDA_OUTCOME_LABELS[v as AgendaOutcome]) ?? String(v);
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (field.startsWith('fields.')) {
-    const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue);
+    const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue, names);
     if (text) return text;
   }
   if (Array.isArray(v)) return v.join(', ');
