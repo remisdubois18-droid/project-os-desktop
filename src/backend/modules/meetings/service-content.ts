@@ -695,7 +695,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       this.record(c, 'attachment_removed', `Pièce jointe retirée : ${row.file_name}`, { attachmentId: id, fileName: row.file_name, sha256: row.sha256 });
     });
     try {
-      if (existsSync(path)) unlinkSync(path);
+      // Un chemin reçu qui mène au fichier d'une autre pièce : seule la ligne part.
+      if (inside.startsWith(`${row.id}-`) && existsSync(path)) unlinkSync(path);
     } catch {
       /* fichier verrouillé par une autre application : la référence est retirée, le fichier reste sur le disque */
     }

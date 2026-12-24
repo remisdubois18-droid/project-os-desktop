@@ -34,9 +34,12 @@ export const filesMigrations: Migration[] = [
         );
         -- Lignes venues de l'équipe dont le fichier n'est pas encore arrivé : à elles seules, elles ne font rien partir d'ici.
         CREATE TABLE team_files_doubted (
+          of_project TEXT NOT NULL,
           content TEXT NOT NULL,
+          -- Table de la ligne, ou original : le fichier d'origine d'une version.
+          source TEXT NOT NULL,
           owner TEXT NOT NULL,
-          PRIMARY KEY (content, owner)
+          PRIMARY KEY (content, source, owner, of_project)
         );
         -- Pièces jointes des projets partagés, posées à leur place : retirées ailleurs, elles partent d'ici aussi.
         CREATE TABLE team_files_posed (

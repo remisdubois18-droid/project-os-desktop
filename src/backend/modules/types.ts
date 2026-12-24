@@ -183,7 +183,7 @@ export interface ManagedFilesDeclaration {
    * documents ») ; absent : `join(dossier de l'espace, chemin)`. Dérivé d'un chemin relatif déjà validé. `null` : présent, mais le
    * contenu est gardé par l'application, sans fichier à montrer (`workspace/kept-contents.ts`).
    */
-  locate?: (session: WorkspaceSession, relativePath: string, sha256: string) => string | null;
+  locate?: (session: WorkspaceSession, relativePath: string, sha256: string, id: string) => string | null;
 }
 
 /**
@@ -299,9 +299,9 @@ export interface BackendModule {
    * Crochet après `items.transition` (fiche SCR-A2b) : appelé dans la transaction de la transition, après `record`.
    * Une erreur levée annule la transition : le module qui ne doit pas la bloquer rattrape ses échecs dans un sous-`tx`.
    */
+  afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
   /** Ce que ce module ajoute à l'événement d'un changement de statut, dans sa transaction : ce que la personne avait alors sous les yeux. */
   itemTransitionFacts?(session: WorkspaceSession, item: Item): Record<string, unknown> | null;
-  afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
   /** Crochets après `items.create` et `items.update` (D-603), dans la transaction de l'écriture ; mêmes règles que `afterItemTransition`. */
   afterItemCreate?(session: WorkspaceSession, e: { item: Item }): void;
   afterItemUpdate?(session: WorkspaceSession, e: { item: Item; before: Item }): void;

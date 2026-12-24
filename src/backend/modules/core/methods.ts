@@ -779,10 +779,10 @@ export class MethodService {
   private damagedTemplateIssues(key: string, def: MethodDefinition): Issue[] {
     const deliverables = def.deliverables ?? [];
     if (deliverables.length === 0) return [];
-    let rows: { deliverableId: string; name: string; typeKey: string; relativePath: string; size: number; sha256: string }[];
+    let rows: { deliverableId: string; name: string; typeKey: string; versionId: string; relativePath: string; size: number; sha256: string }[];
     try {
       rows = this.s.db.all(
-        `SELECT l.deliverable_id AS deliverableId, t.name AS name, t.type_key AS typeKey, v.relative_path AS relativePath, v.size AS size, v.sha256 AS sha256
+        `SELECT l.deliverable_id AS deliverableId, t.name AS name, t.type_key AS typeKey, v.id AS versionId, v.relative_path AS relativePath, v.size AS size, v.sha256 AS sha256
            FROM document_template_links l
            JOIN document_templates t ON t.id = l.template_id
            JOIN document_template_versions v ON v.template_id = t.id AND v.status = 'published'
@@ -800,7 +800,7 @@ export class MethodService {
       const index = deliverables.findIndex((d) => d.id === r.deliverableId && d.typeKey === r.typeKey);
       if (index < 0) continue; // lien vers un document que cette version n'attend plus : rien à contrôler
       const rel = r.relativePath;
-      const path = documentPath(this.s.db, this.s.info.directory, { rel, sha256: r.sha256 });
+      const path = documentPath(this.s.db, this.s.info.directory, { rel, sha256: r.sha256, by: { source: 'document_template_versions', owner: r.versionId } });
       const where = `Le modèle « ${r.name} » du document attendu « ${deliverables[index]!.label} »`;
       let bytes: Buffer | null = null;
       try {

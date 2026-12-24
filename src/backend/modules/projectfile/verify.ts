@@ -449,7 +449,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
     const row = t?.rows.find((r) => String(r[t.columns.indexOf('id')]) === f.rowId);
     if (!t || !decl || !row) throw hostile();
     const relative = String(row[t.columns.indexOf(decl.pathColumn)]);
-    const absolute = decl.locate ? decl.locate(session, relative, String(row[t.columns.indexOf(decl.sha256Column)])) : join(session.info.directory, ...relative.split('/'));
+    const absolute = decl.locate ? decl.locate(session, relative, String(row[t.columns.indexOf(decl.sha256Column)]), f.rowId) : join(session.info.directory, ...relative.split('/'));
     expected.push({ file: { table: f.table, name: f.name, itemRef: f.itemRef, location: f.location, presentAtOrigin: f.presentAtOrigin }, path: absolute });
   }
   const states = await fileStatesOf(session, inspected.map((f, i) => ({ path: expected[i]!.path, size: f.size })));
