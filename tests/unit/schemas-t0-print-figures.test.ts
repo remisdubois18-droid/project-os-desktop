@@ -96,7 +96,8 @@ describe('SCHEMAS T0 — figure : modèle revalidé, SVG écrit par le noyau', (
     expect(() => printHtml({ ...tuned, figures: [{ model: big as never }] })).toThrowError(/dépasse 20 Mio/);
     // Avec assez de place, la même figure passe.
     expect(printHtml({ ...doc(n - 10, 0), figures: [{ model: big as never }] })).toContain('<svg ');
-  });
+    // Quatre documents de 20 Mio écrits en entier : quinze secondes sur un poste chargé.
+  }, 90_000);
 
   it('pas plus de figures que la borne', () => {
     const figures = Array.from({ length: PRINT_MAX_FIGURES + 1 }, () => ({ model: sampleMindmap() }));
