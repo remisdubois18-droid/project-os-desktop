@@ -66,14 +66,26 @@ it('deux collègues sur le même dossier : la copie remplacée par l’autre n�
   await tour(ana, bo);
   await dossierCommun(ana, 'ensemble');
   await dossierCommun(bo, 'ensemble');
-  expect(await ouvre(bo, id)).toBe(await ouvre(ana, id));
+  const copie = await ouvre(bo, id);
+  expect(await ouvre(ana, id)).toBe(copie);
   await ecrit(ana, id, 'Texte d’Ana');
   await tour(ana, bo);
   expect(await bo.call('documents.syncExternal', { projectId: projet })).toEqual([]);
-  await ecrit(bo, id, 'Suite de Bo');
+  // Sans repasser par « Ouvrir » : depuis l'explorateur, ou les fichiers récents de son logiciel.
+  writeFileSync(copie, 'Suite de Bo');
+  await bo.call('documents.syncExternal', { documentId: id });
   await tour(bo, ana);
   expect(await textes(ana, id)).toEqual(['Départ', 'Texte d’Ana', 'Suite de Bo']);
   expect((await ana.call('documents.get', { documentId: id })).apart ?? []).toEqual([]);
+});
+
+it('revenir exprès à un ancien contenu fait une version, comme sans dossier commun', async () => {
+  const { projet } = await projetPartage();
+  const id = await note(projet);
+  await dossierCommun(ana);
+  await ecrit(ana, id, 'Deux');
+  await ecrit(ana, id, 'Départ');
+  expect(await textes(ana, id)).toEqual(['Départ', 'Deux', 'Départ']);
 });
 
 it.each([['Ana', true, false], ['Bo', false, true], ['les deux', true, true]])('partage arrêté puis repris, dossier commun chez %s : chaque version reste lisible partout', async (_qui, chezAna, chezBo) => {
@@ -145,4 +157,6 @@ it('un compte rendu rangé est celui qu’on a choisi, même quand son numéro c
   expect(readFileSync(attachment!.absolutePath!, 'utf8')).toContain('NOTE-BO');
   const encore = await ana.call('meetings.exportMinutes', { meetingId, version: 1, format: 'html' });
   expect(encore.attachment!.id).toBe(attachment!.id);
+  const noms = (await ana.call('meetings.get', { meetingId })).attachments.map((a) => a.fileName);
+  expect(new Set(noms).size).toBe(2);
 });

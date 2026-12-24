@@ -223,7 +223,7 @@ export abstract class DocumentServiceBase {
 
   /**
    * La copie de travail a-t-elle changé depuis sa référence ? Projet partagé dont la copie est dans le « Dossier des documents » commun (D-538) :
-   * un collègue qui a réglé le même dossier a pu la remplacer. Revenue au contenu d'une version connue, elle part de cette version.
+   * un collègue qui a réglé le même dossier a pu la remplacer par une version arrivée depuis : ce n'est pas une modification.
    */
   protected checkCopy(details: DetailsRow, latest: VersionRow, reuse: boolean): FileCheck {
     const path = this.abs(details.working_path);
@@ -232,12 +232,23 @@ export abstract class DocumentServiceBase {
     return 'same';
   }
 
-  /** Version connue ici dont la copie de travail, rangée dans le dossier commun, a le contenu ; la plus récente. `null` : aucune, ou autre rangement. */
+  /**
+   * Version arrivée après celle dont part la copie de travail, et dont cette copie, rangée dans le dossier commun, a le contenu. Un contenu plus
+   * ancien est un retour voulu par la personne. `null` : aucune, ou autre rangement.
+   */
   protected versionInCommonFolder(details: DetailsRow, reuse: boolean): VersionRow | null {
     const { db } = this.s;
     if (documentsFolderOf(db) === null || this.projectPlace(details.working_path) !== null || !wasShared(db, details.project_id)) return null;
+    const rows = this.versionRows(details.document_id);
+    const from = rows.findIndex((v) => v.id === this.baseOf(details.document_id)?.versionId);
     const path = this.abs(details.working_path);
-    return this.versionRows(details.document_id).findLast((v) => this.checkFile(path, v, reuse) === 'same') ?? null;
+    return from < 0 ? null : (rows.slice(from + 1).findLast((v) => this.checkFile(path, v, reuse) === 'same') ?? null);
+  }
+
+  /** Un relevé, ou une ouverture : ce qui s'écrira ensuite dans la copie part de la version qu'un collègue y a mise. */
+  protected followCommonCopy(details: DetailsRow, reuse: boolean): void {
+    const known = this.s.lockLost ? null : this.versionInCommonFolder(details, reuse);
+    if (known !== null) this.s.tx(() => this.setBase(details.document_id, known));
   }
 
   protected record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
