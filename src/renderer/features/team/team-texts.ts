@@ -36,8 +36,8 @@ const PROBLEM_TITLES: Readonly<Record<TeamProblemKind, string>> = {
   full: 'Dossier de l’équipe plein',
   otherTeam: 'Ce dossier est celui d’une autre équipe',
   needsUpdate: 'Project OS est à mettre à jour',
-  damaged: 'Un envoi est illisible',
-  other: 'Échange impossible',
+  damaged: 'Envois de l’équipe à vérifier',
+  other: 'Échange à vérifier',
 };
 /** Les mêmes pannes, quand l'équipe échange par un petit serveur (D-541). */
 const SERVER_PROBLEM_TITLES: Readonly<Partial<Record<TeamProblemKind, string>>> = {

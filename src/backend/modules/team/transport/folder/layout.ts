@@ -32,6 +32,10 @@ export const FOLDER_LIMITS = {
   headBytes: 1024 * 1024,
   receivedBytes: 4 * 1024 * 1024,
   pulseBytes: 32 * 1024,
+  /** Toutes les fiches d'une même sorte, lues d'un coup. */
+  sheetsBytes: 64 * 1024 * 1024,
+  /** Dossiers d'ordinateurs regardés au plus, avec ou sans fiche. */
+  looked: 4_096,
   /** Une enveloppe : corps en base64, en-tête, signature. */
   envelopeBytes: 12 * 1024 * 1024,
   /** Suite de lots : close à cette taille ou à ce nombre ; un lot plus gros a la sienne. */
@@ -81,7 +85,8 @@ export const runName = (from: number, to: number): string => `lots-${String(from
 export function parseRunName(name: string): Run | null {
   const [, a, b] = /^lots-(\d{10})-(\d{10})\.lots$/.exec(name) ?? [];
   const [from, to] = [Number(a), Number(b)];
-  return from >= 1 && to >= from ? { name, from, to } : null;
+  // Plus large qu'une suite ne peut l'être : ce nom n'a pas été donné par un ordinateur de l'équipe.
+  return from >= 1 && to >= from && to - from < FOLDER_LIMITS.runLots ? { name, from, to } : null;
 }
 export const runsOf = (names: readonly string[]): Run[] => names.map(parseRunName).filter((r) => r !== null).sort((a, b) => a.from - b.from || a.to - b.to);
 
