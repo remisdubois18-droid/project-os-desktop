@@ -813,6 +813,9 @@ Le tableau **Vos projets clos** donne la date de clôture de chaque projet et ce
 
 Un projet gelé ne peut pas être effacé, même à la main. **Dégeler** lui applique de nouveau la durée, et les 30 jours d’annonce repartent.
 
+**Projet partagé avec votre équipe :** le gel ne vaut que sur votre ordinateur. Un responsable du projet peut encore l’effacer chez tout le monde.
+Pour garder votre copie, faites d’abord arrêter le partage.
+
 ### Ce qui part et ce qui reste
 
 L’effacement est définitif.
@@ -828,6 +831,7 @@ L’effacement est définitif.
 
 - un projet en cours ou rouvert : le compte reprend à sa nouvelle clôture ;
 - un projet gelé, prêté, donné ou rendu ;
+- un projet partagé avec votre équipe, tant que le partage n’est pas arrêté ;
 - un projet dont la date de clôture est inconnue.
 
 Dans un projet partagé avec une équipe, seul un responsable du projet peut l’effacer. Le projet s’efface alors chez tous les membres

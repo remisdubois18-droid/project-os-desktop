@@ -28,6 +28,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Mon travail » montre ce que vos collègues vous confient. « Pour vous », dans les rappels, réunit mentions, commentaires et visas.
 - Les documents et les pièces jointes suivent. Deux versions faites en même temps sont gardées, à comparer ou à fusionner.
 - Les temps passés, les affectations et les capacités sont partagés. Les taux et les notes des temps restent sur votre ordinateur.
+- Avant de supprimer un projet partagé, la fenêtre dit chez qui il disparaîtra aussi. Arrêtez d’abord le partage pour que chacun garde sa copie.
 - « Choisir qui reprend… » confie à quelqu’un d’autre le travail ouvert d’une personne qui n’a plus accès au projet.
 
 ### Ma journée
