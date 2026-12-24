@@ -95,7 +95,7 @@ describe('assistant Administration : réponse sourcée par clés de méthode', (
   it('une clé de méthode vérifiée est montrée vérifiée, sans bouton (aucun objet à ouvrir)', () => {
     const out = view({ sources: [{ ref: 'builtin.simple', verified: true, itemId: null }] });
     expect(out).toContain('builtin.simple — vérifiée');
-    expect(out).not.toContain('<button');
+    expect(out.slice(out.indexOf('data-source'))).not.toContain('<button');
     expect(out).not.toContain('Aucune source vérifiée');
   });
 

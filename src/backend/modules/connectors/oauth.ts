@@ -26,6 +26,8 @@ export interface OAuthProvider {
   tokenEndpoint: string;
   /** Point de révocation (RFC 7009), si le fournisseur en déclare un. */
   revocationEndpoint?: string | null;
+  /** Codes d'erreur propres au fournisseur qui valent `invalid_grant` : la personne doit se reconnecter. */
+  reconnectCodes?: readonly string[];
   /** Identifiant d'application saisi par l'organisation (jamais fourni par le produit). */
   clientId: string;
   scopes: readonly string[];
@@ -149,9 +151,11 @@ async function tokenRequest(p: OAuthProvider, form: Record<string, string>, secr
     body = {};
   }
   if (res.status < 200 || res.status > 299) {
-    const code = safeCode(body.error, secrets) || `réponse ${res.status}`;
+    // Certains services rendent `error: { code }` au lieu du code seul.
+    const nested = body.error && typeof body.error === 'object' ? (body.error as { code?: unknown }).code : body.error;
+    const code = safeCode(nested, secrets) || `réponse ${res.status}`;
     const description = safeDescription(body.error_description, secrets);
-    throw new OAuthError(code === 'invalid_grant' ? 'invalid_grant' : 'protocol', `Le service de connexion a refusé la demande (${code})${description ? ` : ${description}` : ''}.`);
+    throw new OAuthError(code === 'invalid_grant' || p.reconnectCodes?.includes(code) ? 'invalid_grant' : 'protocol', `Le service de connexion a refusé la demande (${code})${description ? ` : ${description}` : ''}.`);
   }
   const access = body.access_token;
   const type = body.token_type;
@@ -308,13 +312,13 @@ export async function refreshTokens(p: OAuthProvider, refreshToken: string, deps
 }
 
 /** Révocation (RFC 7009) : `false` si le fournisseur n'en déclare pas ; un échec n'empêche jamais l'effacement local. */
-export async function revokeToken(p: OAuthProvider, token: string): Promise<boolean> {
+export async function revokeToken(p: OAuthProvider, token: string, hint?: 'refresh_token'): Promise<boolean> {
   if (!p.revocationEndpoint) return false;
   assertEndpoint(p.revocationEndpoint, 'Point de révocation');
   try {
     const res = await boundedFetch(
       fetch,
-      { method: 'POST', url: p.revocationEndpoint, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token, client_id: p.clientId }).toString() },
+      { method: 'POST', url: p.revocationEndpoint, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token, ...(hint ? { token_type_hint: hint } : {}), client_id: p.clientId }).toString() },
       { timeoutMs: TOKEN_TIMEOUT_MS, maxBytes: TOKEN_MAX_BYTES },
     );
     return res.status >= 200 && res.status <= 299;

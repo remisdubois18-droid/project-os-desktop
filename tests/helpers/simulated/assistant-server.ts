@@ -22,6 +22,10 @@ export interface SimulatedAssistantOptions {
   delayMs: number;
   /** Refus d'accès qui renvoie la clé présentée tronquée (comme certains fournisseurs) : « sk-abc…wxyz ». */
   echoKey: boolean;
+  /** Liste des modèles d'un compte ChatGPT (`models[].slug`) au lieu de celle d'une clé (`data[].id`). */
+  accountModels: boolean;
+  /** Refuse `max_tokens`, comme les modèles récents d'OpenAI (`max_completion_tokens` attendu). */
+  refuseMaxTokens: boolean;
   /** Transcription rendue par `POST …/audio/transcriptions` (moteur de transcription simulé). */
   transcript: string;
   /** Texte rendu par le modèle pour une requête (hors test de connexion). */
@@ -126,7 +130,7 @@ function userText(protocol: RecordedRequest['protocol'], body: string): string {
 }
 
 export async function startSimulatedAssistantServer(initial: Partial<SimulatedAssistantOptions> = {}): Promise<SimulatedAssistantServer> {
-  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, failAfterReplies: null, ...initial };
+  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, accountModels: false, refuseMaxTokens: false, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, failAfterReplies: null, ...initial };
   let replies = 0;
   const requests: RecordedRequest[] = [];
   const uploads: ReceivedUpload[] = [];
@@ -165,6 +169,9 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
       if (opts.mode === 'models-unavailable') return send(res, 404, { error: { message: 'Liste indisponible (serveur simulé).' } });
       if (protocol === 'gemini') {
         return send(res, 200, { models: opts.models.map((m) => ({ name: `models/${m}`, displayName: m.toUpperCase(), inputTokenLimit: 32768, supportedGenerationMethods: ['generateContent'] })) });
+      }
+      if (protocol === 'openai' && opts.accountModels) {
+        return send(res, 200, { models: [...opts.models.map((m) => ({ slug: m, display_name: m.toUpperCase(), visibility: 'list' })), { slug: 'modele-cache', display_name: 'Caché', visibility: 'hide' }] });
       }
       if (protocol === 'openai' || protocol === 'anthropic') return send(res, 200, { data: [...opts.models.map((m) => ({ id: m, ...(protocol === 'anthropic' ? { display_name: m.toUpperCase(), type: 'model' } : { object: 'model', visibility: 'list' }) })), ...(protocol === 'openai' ? [{ id: 'modele-cache', object: 'model', visibility: 'hide' }] : [])] });
       return send(res, 404, { error: { message: 'Inconnu.' } });
@@ -205,6 +212,7 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     const known = protocol === 'azure' || opts.models.includes(model);
     if (!known) return send(res, 404, { error: { message: `Modèle inconnu : ${model}` } });
 
+    if (opts.refuseMaxTokens && protocol === 'openai' && 'max_tokens' in (JSON.parse(body) as object)) return send(res, 400, { error: { message: "Unsupported parameter: 'max_tokens' is not supported with this model." } });
     const responses = protocol === 'openai' && path.endsWith('/responses');
     if (responses) {
       const j = JSON.parse(body) as Record<string, unknown>;
