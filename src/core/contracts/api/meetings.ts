@@ -11,6 +11,7 @@
  * - ce module n'enregistre ni ne transcrit : l'audio et la transcription relèvent du module `recordings` (chantier M,
  *   décisions R-31 et R-34), affiché dans un panneau de la réunion (pré-câblage P3-3) ; aucune IA dans ce module.
  */
+import type { AwaitedState } from './documents-versions';
 import { z } from 'zod';
 import type { Item, Proposal, Timestamp } from '../entities';
 import type { Issue } from '../errors';
@@ -175,6 +176,8 @@ export interface AttachmentFile {
   state: AttachmentFileState;
   /** Contenu présent au magasin de ce poste (`files/.contents`) : le fichier peut être rétabli sans réseau. */
   restorable: boolean;
+  /** D-538 : pièce reçue de l'équipe avant son fichier. */
+  awaited?: AwaitedState;
   /** Motif lisible pour `inaccessible`, sinon `null`. */
   detail: string | null;
 }
