@@ -28,12 +28,14 @@ export interface RetentionHold {
   by: string;
 }
 
-/** Pourquoi un projet clôturé n'est pas compté : prêté ou rendu (il n'est pas à vous), gelé, clôture sans date connue. */
-export type RetentionBlock = 'lent' | 'held' | 'no_date' | null;
+/** Pourquoi un projet clôturé n'est pas compté : prêté ou rendu (il n'est pas à vous), gelé, partagé (il partirait chez tous), clôture sans date connue. */
+export type RetentionBlock = 'lent' | 'held' | 'shared' | 'no_date' | null;
 
 export interface RetentionCandidate {
   closedOn: string | null;
   lent: boolean;
+  /** Partagé avec une équipe : l'effacer ici l'effacerait chez tous. Compté dès que le partage s'arrête. */
+  shared?: boolean;
   held: boolean;
 }
 
@@ -45,7 +47,7 @@ export function dueOn(closedOn: string, years: number): string {
 }
 
 export function blockOf(c: RetentionCandidate): RetentionBlock {
-  return c.lent ? 'lent' : c.held ? 'held' : c.closedOn === null ? 'no_date' : null;
+  return c.lent ? 'lent' : c.held ? 'held' : c.shared ? 'shared' : c.closedOn === null ? 'no_date' : null;
 }
 
 /** Vrai si le projet a dépassé la durée et que rien ne le retient. */

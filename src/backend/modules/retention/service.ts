@@ -58,7 +58,7 @@ interface ProjectRow {
   files: number;
 }
 
-type Reviewed = RetentionProject & { notice: RetentionNotice | null; lent: boolean };
+type Reviewed = RetentionProject & { notice: RetentionNotice | null; lent: boolean; shared: boolean };
 
 // `lent` : prêté, donné, ou tenu pour quelqu'un d'autre ; un projet reçu définitivement est à la personne et compte comme les siens.
 const projectsSql = (db: Db): string => `
@@ -108,7 +108,7 @@ export class RetentionService {
   private projects(n: number | null): Reviewed[] {
     const today = this.s.today();
     return this.s.db.all<ProjectRow>(projectsSql(this.s.db)).map((r) => {
-      const c = { closedOn: r.closed_at === null ? null : toIsoDate(new Date(r.closed_at)), lent: r.lent === 1 || this.s.handedBack(r.id) !== null, held: r.hold_reason !== null };
+      const c = { closedOn: r.closed_at === null ? null : toIsoDate(new Date(r.closed_at)), lent: r.lent === 1 || this.s.handedBack(r.id) !== null, shared: !!this.s.teamRightsOf?.(this.s, r.id), held: r.hold_reason !== null };
       const notice = r.announced_on === null ? null : { closedOn: r.notice_closed_on!, announcedOn: r.announced_on, eraseOn: r.erase_on!, remindedOn: r.reminded_on };
       return {
         id: r.id,
@@ -117,6 +117,7 @@ export class RetentionService {
         trashed: r.deleted_at !== null,
         closedOn: c.closedOn,
         lent: c.lent,
+        shared: c.shared,
         dueOn: n === null || c.closedOn === null ? null : dueOn(c.closedOn, n),
         due: n !== null && isDue(c, n, today),
         block: blockOf(c),
@@ -131,7 +132,7 @@ export class RetentionService {
     });
   }
 
-  private view({ notice: _n, lent: _l, ...p }: Reviewed): RetentionProject {
+  private view({ notice: _n, lent: _l, shared: _s, ...p }: Reviewed): RetentionProject {
     return p;
   }
 
@@ -342,7 +343,7 @@ export class RetentionService {
     const today = s.today();
     const projects = this.projects(rule.years);
     const changed = projects.flatMap((p) => {
-      const next = nextNotice({ closedOn: p.closedOn, lent: p.lent, held: p.hold !== null }, rule.years, p.notice, today);
+      const next = nextNotice({ closedOn: p.closedOn, lent: p.lent, shared: p.shared, held: p.hold !== null }, rule.years, p.notice, today);
       return next === p.notice ? [] : [{ p, next }];
     });
     // Annonces de projets qui ne sont plus clôturés (rouverts) : le compte s'arrête.
@@ -430,6 +431,7 @@ export class RetentionService {
       const rule = this.rule();
       if (rule === null) throw new PosError('VALIDATION', 'Aucune durée de conservation n’est réglée : rien n’a été effacé.');
       const p = this.projects(rule.years).find((x) => x.id === projectId);
+      if (p?.shared) throw new PosError('VALIDATION', 'Ce projet est partagé avec votre équipe : l’effacer ici l’effacerait chez tout le monde. Arrêtez d’abord le partage. Rien n’a été effacé.');
       if (!p?.due) throw new PosError('VALIDATION', 'Ce projet n’est pas arrivé à échéance, ou il est gelé, prêté ou rouvert : rien n’a été effacé.');
       if (p.name.trim() !== confirmName.trim()) throw new PosError('VALIDATION', 'Le nom saisi n’est pas celui du projet : rien n’a été effacé.');
       return [p];

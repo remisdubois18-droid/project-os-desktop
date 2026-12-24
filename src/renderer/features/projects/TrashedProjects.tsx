@@ -9,7 +9,9 @@ import type { ProjectSummary } from '../../../core/contracts/entities';
 import type { ProjectFolderRemovalReport } from '../../../core/contracts/project-folder';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
+import { SharedProjectWarning, useSharedProject } from './SharedProjectWarning';
 import {
+  ERASE_FOR_ALL,
   PURGE_PROJECT_BUTTON,
   PURGE_PROJECT_CONFIRM_LABEL,
   PURGE_PROJECT_LINES,
@@ -133,7 +135,7 @@ export function TrashedProjects({
     setError(null);
     try {
       await call('projects.restore', { id: p.id, rev: p.rev });
-      announce(projectRestoredMessage(p.name));
+      announce(projectRestoredMessage(p.name, p.teamRights !== undefined));
       // Le focus va à la ligne qui prend la place de celle restaurée, sinon au titre de la page.
       window.setTimeout(() => {
         const left = buttons();
@@ -158,8 +160,8 @@ export function TrashedProjects({
         <PurgeProjectDialog
           project={purging}
           onClose={() => setPurging(null)}
-          onDone={(folder) => {
-            announce(projectPurgedMessage(purging.name, folder));
+          onDone={(shared, folder) => {
+            announce(projectPurgedMessage(purging.name, folder, shared));
             onErased?.(new Date().toISOString());
             setPurging(null);
             window.setTimeout(focusTitle, 200);
@@ -170,10 +172,12 @@ export function TrashedProjects({
   );
 }
 
-/** Fenêtre d'effacement définitif (D-379) : le bouton n'agit que si le nom tapé est exactement celui du projet. */
-function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSummary; onClose: () => void; onDone: (folder?: ProjectFolderRemovalReport) => void }) {
+/** Fenêtre d'effacement définitif (D-379) : le bouton n'agit que si le nom tapé est exactement celui du projet. Projet partagé : effacé chez tous, et dit avant. */
+function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSummary; onClose: () => void; onDone: (shared: boolean, folder?: ProjectFolderRemovalReport) => void }) {
+  const shared = useSharedProject(project);
   const [typed, setTyped] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [erasing, setBusy] = useState(false);
+  const busy = erasing || shared.stopping;
   const [error, setError] = useState<ApiError | null>(null);
   const inputId = useId();
   const matches = typed.trim() === project.name.trim();
@@ -183,7 +187,7 @@ function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSumm
     setError(null);
     try {
       const result = await call('trash.purgeProject', { projectId: project.id, confirmName: typed });
-      onDone(result.projectFolder);
+      onDone(shared.reach !== null, result.projectFolder);
     } catch (e) {
       setError(toApiError(e));
       setBusy(false);
@@ -199,12 +203,13 @@ function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSumm
             Annuler
           </Button>
           <Button variant="danger" disabled={!matches || busy} onClick={() => void purge()}>
-            {busy ? 'Effacement…' : 'Effacer définitivement'}
+            {erasing ? 'Effacement…' : shared.reach ? ERASE_FOR_ALL : 'Effacer définitivement'}
           </Button>
         </>
       }
     >
       <div data-testid="purge-project-dialog">
+        <SharedProjectWarning shared={shared} gesture="erase" disabled={erasing} />
         {PURGE_PROJECT_LINES.map((line) => (
           <p key={line}>{line}</p>
         ))}

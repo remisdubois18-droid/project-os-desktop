@@ -712,7 +712,7 @@ dépassé est alors annoncé par un bandeau **30 jours** à l’avance, puis rap
 
 **Ce qui part.** Le projet, ses éléments, réunions, enregistrements, documents et fichiers, et la fiche d’une personne qui
 n’est plus citée nulle part ailleurs. **Ce qui n’est jamais touché** : un projet en cours ou rouvert, un projet gelé, un projet
-prêté, donné ou rendu, et le texte d’un autre projet qui cite la personne. Le Journal garde la date, l’auteur et la nature de ses
+prêté, donné ou rendu, un projet partagé avec votre équipe (arrêtez d’abord le partage), et le texte d’un autre projet qui cite la personne. Le Journal garde la date, l’auteur et la nature de ses
 lignes, sans leur contenu.
 
 **La copie de sécurité.** Juste avant chaque effacement, une copie chiffrée de l’Espace de travail est écrite dans son dossier
