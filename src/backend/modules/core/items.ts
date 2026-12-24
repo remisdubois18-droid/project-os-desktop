@@ -8,7 +8,7 @@ import type { FieldValues, Item, Project, Provenance, TransitionOption } from '.
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
-import { outOfLimits, settleComputed, withoutFields } from '../../../core/domain/computed-limits';
+import { outOfLimits, settleComputed, valuesForRules, withoutFields } from '../../../core/domain/computed-limits';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
@@ -395,13 +395,14 @@ export class ItemService {
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = params.fields && !patched.issues.length ? settlePersonFields(this.s, type.fields, current.fields, marked) : marked;
       if (!title || isBlankText(title)) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
+      const judged = valuesForRules(type.fields, values, title);
       issues.push(
-        ...missingRequired(type.fields, values, { title, state: current.state }),
+        ...missingRequired(type.fields, judged, { title, state: current.state }),
         ...dependentIssues(type.fields, values, Object.keys(params.fields ?? {})),
         ...this.checkReferences(type, project.id, values, current.id),
         ...resolved.issues,
       );
-      if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
+      if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: judged }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       const changes = [
         ...diffRecords({ title: current.title }, { title }),

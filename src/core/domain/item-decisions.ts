@@ -9,7 +9,7 @@ import type { FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import type { LinkedResolver } from './conditions';
-import { outOfLimits, settleComputed } from './computed-limits';
+import { outOfLimits, settleComputed, valuesForRules } from './computed-limits';
 import { isEmpty } from './empty';
 import { applyFormulas } from './expressions';
 import { dependentIssues, missingRequired } from './field-rules';
@@ -116,7 +116,7 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
   const answered = answersOf(input);
   if (answered.reasons.length) return refuse(answered.reasons);
   const item = answered.values === input.item.fields ? input.item : { ...input.item, fields: answered.values };
-  const check = checkTransition(workflow, item, to, type.fields, type.key, input.linked);
+  const check = checkTransition(workflow, { ...item, fields: valuesForRules(type.fields, item.fields, item.title) }, to, type.fields, type.key, input.linked);
   const derogationReason = input.derogation?.reason.trim() || null;
   let derogation: { reason: string; unmetConditions: string[] } | null = null;
   if (!check.allowed && check.derogable && derogationReason) {
@@ -142,12 +142,13 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
   const wrong = dependentIssues(type.fields, values, (check.transition?.set ?? []).filter((e) => e.to === 'value' && values[e.field] !== item.fields[e.field]).map((e) => e.field));
   if (wrong.length) return refuse(wrong.map((i) => i.message));
   const labelOf = (key: string) => type.fields.find((f) => f.key === key)?.label ?? key;
+  const judged = valuesForRules(type.fields, values, item.title);
   const missing = new Set([
     ...(check.transition?.ask ?? []).filter((a) => a.required && type.fields.some((f) => f.key === a.field) && isEmpty(values[a.field])).map((a) => a.field),
-    ...newlyRequired(type.fields, input.item, { title: item.title, state: to, fields: values }),
+    ...newlyRequired(type.fields, input.item, { title: item.title, state: to, fields: judged }),
   ]);
   if (missing.size) return refuse([...missing].map((k) => `Le champ « ${labelOf(k)} » est demandé pour ce changement de statut.`));
-  const ruleErrors = evaluateRules(type, { title: item.title, state: to, fields: values }).errors;
+  const ruleErrors = evaluateRules(type, { title: item.title, state: to, fields: judged }).errors;
   if (ruleErrors.length) return refuse(ruleErrors.map((e) => e.message));
   return { allowed: true, comment, derogation, ...(values === input.item.fields ? {} : { values }) };
 }

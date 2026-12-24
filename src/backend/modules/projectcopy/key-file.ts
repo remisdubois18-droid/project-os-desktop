@@ -215,6 +215,9 @@ export function drawProjectKey({ folderId, projectId }: ProjectIdentity, project
 export const raisedKeyFile = (file: ProjectKeyFile, ring: ProjectKeyring): ProjectKeyFile | null =>
   file.formatVersion === PROJECT_KEY_VERSION ? null : sealed({ ...unsealed(file), formatVersion: PROJECT_KEY_VERSION }, ring.key());
 
+/** Même fichier, tel que la version 1 l'écrivait : pour reconnaître dans le dossier un fichier d'avant, posé à moitié ou sans une enveloppe. */
+export const formerKeyFile = (file: ProjectKeyFile, ring: ProjectKeyring): ProjectKeyFile => sealed({ ...unsealed(file), formatVersion: 1 }, ring.key());
+
 /** Même clé, enveloppe de secours refermée pour `sheet` (`null` : retirée). */
 export function withRecoverySheet(file: ProjectKeyFile, ring: ProjectKeyring, sheet: RecoveryRecipient | null): ProjectKeyFile {
   return sealed({ ...unsealed(file), envelopes: { ...file.envelopes, recovery: recoveryEnvelope(file, ring.key(), sheet) } }, ring.key());

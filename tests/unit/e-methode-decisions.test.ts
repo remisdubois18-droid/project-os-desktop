@@ -115,6 +115,18 @@ describe('decideTransition : mêmes décisions que items.transition', () => {
     const r = decideTransition({ workflow: WORKFLOW, type: t, item: { title: 'T', state: 'a_faire', fields: {} }, to: 'en_cours' });
     expect(r).toEqual({ allowed: false, message: 'Pas terminé tant que le total est vide.', reasons: ['Pas terminé tant que le total est vide.'], derogable: false });
   });
+  it('calcul écarté parce qu’il sort de ses limites : contrôles et conditions le lisent toujours (D-619)', () => {
+    const over = { op: 'gt', field: 'tot', value: 500 } as const;
+    const t: ObjectTypeDef = {
+      ...TYPE,
+      fields: [{ key: 'm', label: 'Montant', type: 'number' }, { key: 'tot', label: 'Total', type: 'number', max: 1000, formula: { op: 'mul', args: [{ field: 'm' }, { value: 1 }] } }],
+      rules: [{ key: 'cher', severity: 'error', message: 'Trop cher.', condition: { op: 'not', condition: over } }],
+    };
+    const go = (type: ObjectTypeDef, workflow: WorkflowDef, m: number) => decideTransition({ workflow, type, item: { title: 'T', state: 'a_faire', fields: m > 1000 ? { m } : { m, tot: m } }, to: 'en_cours' });
+    expect([400, 900, 5000].map((m) => go(t, WORKFLOW, m).allowed)).toEqual([true, false, false]);
+    const wf: WorkflowDef = { ...WORKFLOW, transitions: [{ from: ['a_faire'], to: 'en_cours', conditions: [{ op: 'not', condition: over }] }] };
+    expect([400, 900, 5000].map((m) => go({ ...t, rules: [] }, wf, m).allowed)).toEqual([true, false, false]);
+  });
   it('objets liés : sans résolveur la condition échoue (jamais franchie en silence) ; avec résolveur, elle est jugée', () => {
     const wf: WorkflowDef = { ...WORKFLOW, transitions: [{ from: ['a_faire'], to: 'termine', conditions: [{ op: 'linked', typeKey: 'tache', via: { link: 'produced_by' }, require: 'none' }] }] };
     const without = decideTransition({ workflow: wf, type: TYPE, item: { title: 'T', state: 'a_faire', fields: {} }, to: 'termine' });

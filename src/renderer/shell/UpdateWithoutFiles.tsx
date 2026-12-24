@@ -4,10 +4,10 @@
  */
 import { Button } from '../components/ui';
 
-/** Nombre de fichiers sans lesquels la mise à jour peut se faire ; 0 : le refus n'est pas celui-là, ou il est sans recours ici. */
-export function filesToLeave(e: { details?: unknown } | null | undefined): number {
-  const d = (e?.details ?? {}) as { integrity?: unknown; canLeave?: unknown; count?: unknown };
-  return d.integrity === 'damaged_before_update' && d.canLeave === true && typeof d.count === 'number' ? d.count : 0;
+/** Fichiers sans lesquels la mise à jour peut se faire : leur nombre et l'empreinte de leur liste ; `null` : le refus n'est pas celui-là, ou il est sans recours ici. */
+export function filesToLeave(e: { details?: unknown } | null | undefined): { count: number; list: string } | null {
+  const d = (e?.details ?? {}) as { integrity?: unknown; canLeave?: unknown; count?: unknown; list?: unknown };
+  return d.integrity === 'damaged_before_update' && d.canLeave === true && typeof d.count === 'number' && typeof d.list === 'string' ? { count: d.count, list: d.list } : null;
 }
 
 export function UpdateWithoutFiles({ count, busy, onUpdate }: { count: number; busy: boolean; onUpdate: () => void }) {
@@ -21,7 +21,7 @@ export function UpdateWithoutFiles({ count, busy, onUpdate }: { count: number; b
       </p>
       <p className="muted">
         La copie de sécurité sera faite sans {many ? 'eux' : 'lui'}. Après la mise à jour, « Fichiers à vérifier » {many ? 'les montrera' : 'le montrera'} : vous
-        pourrez encore {many ? 'les' : 'le'} remettre. Rien d’autre ne manquera.
+        pourrez encore {many ? 'les' : 'le'} remettre.
       </p>
       <Button onClick={onUpdate} disabled={busy}>
         {many ? 'Mettre à jour sans ces fichiers' : 'Mettre à jour sans ce fichier'}
