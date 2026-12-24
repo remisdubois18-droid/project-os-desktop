@@ -256,7 +256,7 @@ export function skippedText(skipped: readonly HandoverSkipped[]): string | null 
   const count = skipped.reduce((s, x) => s + x.refs.length, 0);
   if (count === 0) return null;
   const list = skipped.map((s) => `${s.projectName} : ${s.refs.map((ref) => codedRef(s, ref)).join(', ')}`).join(' ; ');
-  return `Non proposées : ${plural(count, 'action dans un projet clos, archivé ou une copie', 'actions dans des projets clos, archivés ou des copies')} (${list}).`;
+  return `Non proposées : ${plural(count, 'action que vous ne pouvez pas modifier', 'actions que vous ne pouvez pas modifier')} (${list}).`;
 }
 
 export function partsText(person: string, parts: readonly HandoverPart[]): string | null {

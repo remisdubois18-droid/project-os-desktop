@@ -34,6 +34,10 @@ describe('menu du tableau', () => {
   it('projet clos : rouvrir et l’historique ; ni étiquettes ni clôture', () => {
     expect(boardMenuEntries(board({ status: 'closed' }))).toEqual(['history', 'reopen']);
   });
+  it('projet partagé, sans en être responsable : ni clôturer ni rouvrir', () => {
+    expect(boardMenuEntries(board({ owner: false }))).toEqual(['columns', 'labels', 'history']);
+    expect(boardMenuEntries(board({ owner: false, status: 'closed' }))).toEqual(['history']);
+  });
   it('projet archivé : l’historique seulement, et une phrase le dit', () => {
     expect(boardMenuEntries(board({ status: 'archived' }))).toEqual(['history']);
     expect(boardMenuNote({ status: 'archived', copy: false })).toBe('archived');

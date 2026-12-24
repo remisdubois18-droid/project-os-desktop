@@ -9,6 +9,7 @@ import { agendaWhen } from '../../../core/connectors/microsoft/events';
 import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { MoreHelp } from '../../components/MoreHelp';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useRunner } from '../../components/use-runner';
@@ -113,31 +114,32 @@ export function AgendaReading({ service, mark, accountId, read: readAgenda }: {
           ))}
         </select>
       </FormField>
-      <FormField label="Du" htmlFor={`${uid}-from`}>
-        <input id={`${uid}-from`} type="date" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} />
-      </FormField>
-      <FormField label="Au" htmlFor={`${uid}-to`} hint="Dates comprises ; 366 jours au plus.">
-        <input id={`${uid}-to`} type="date" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} />
-      </FormField>
+      <div className="connectors-line">
+        <FormField label="Du" htmlFor={`${uid}-from`}>
+          <input id={`${uid}-from`} type="date" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} />
+        </FormField>
+        <FormField label="Au" htmlFor={`${uid}-to`} hint="Dates comprises ; 366 jours au plus.">
+          <input id={`${uid}-to`} type="date" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} />
+        </FormField>
+      </div>
       <label className="connectors-check">
         <input type="checkbox" checked={includeSensitive} onChange={(e) => { setIncludeSensitive(e.target.checked); reset(); }} /> Lire aussi mes événements privés, personnels ou confidentiels
       </label>
-      <p className="hint">
-        Par défaut, les événements marqués « privé », « personnel » ou « confidentiel » dans {service} sont écartés : ils ne sont ni enregistrés dans le relevé ni montrés ici. Le relevé est enregistré dans un fichier d’agenda (.ics) que vous choisissez, hors de l’Espace de travail. Aucun événement n’entre dans le projet sans que vous l’ayez retenu, ligne par ligne, puis accepté.
-      </p>
+      <MoreHelp lead="Rien n’entre dans le projet sans que vous l’ayez coché, puis accepté.">
+        <p>Par défaut, les événements marqués « privé », « personnel » ou « confidentiel » dans {service} sont écartés : ils ne sont ni enregistrés dans le relevé ni montrés ici.</p>
+        <p>Le relevé est enregistré dans un fichier d’agenda (.ics) que vous choisissez, hors de l’Espace de travail.</p>
+      </MoreHelp>
       <div className="connectors-actions">
         <Button disabled={busy} onClick={() => void choose()}>
           Choisir le fichier du relevé…
         </Button>
-        <span className="small">{filePath || 'Aucun fichier choisi.'}</span>
-      </div>
-      <div className="connectors-actions">
         <Button disabled={busy || !chosen || !filePath || !from || !to} onClick={() => void read()}>
           Lire mon agenda
         </Button>
+        <span className="small muted">{filePath || 'Aucun fichier choisi.'}</span>
       </div>
       {reading && analysis && (
-        <div aria-label="Réunions lues dans l’agenda" {...{ [`data-${mark}-reading`]: true }}>
+        <div aria-label="Réunions lues dans l’agenda" className="connectors-form" {...{ [`data-${mark}-reading`]: true }}>
           <p className="small">
             {plural(reading.events, 'événement lu', 'événements lus')} du {reading.from} au {reading.to} (heures en {reading.timeZone}).
             {reading.skipped > 0 ? ` ${plural(reading.skipped, 'événement illisible ignoré', 'événements illisibles ignorés')}.` : ''}
@@ -197,9 +199,11 @@ export function AgendaReading({ service, mark, accountId, read: readAgenda }: {
               <label className="connectors-check">
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> J’accepte que {plural(toProject, 'réunion soit ajoutée ou mise à jour', 'réunions soient ajoutées ou mises à jour')} dans ce projet.
               </label>
-              <Button variant="primary" disabled={busy || !consent} onClick={() => void apply()}>
-                Ajouter au projet
-              </Button>
+              <div className="connectors-actions">
+                <Button variant="primary" disabled={busy || !consent} onClick={() => void apply()}>
+                  Ajouter au projet
+                </Button>
+              </div>
             </>
           ) : (
             <p className="small">Rien n’est retenu pour l’instant : cochez les événements à ajouter au projet.</p>

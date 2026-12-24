@@ -1,6 +1,6 @@
 @layer ecrans {
 /* Planning (T8) : réglages (échelle du temps, regrouper par) et titres de groupe. Styles propres ; styles.css n'est pas touché. */
-.timeline-controls { font-size: var(--size-small); margin-top: 2px; }
+.timeline-controls { font-size: var(--size-small); }
 .timeline-radios { border: none; padding: 0; margin: 0; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .timeline-radio input { margin: 0 2px 0 0; }
 .timeline-radios > .timeline-radios-title { font-weight: var(--weight-strong); margin-right: 4px; }

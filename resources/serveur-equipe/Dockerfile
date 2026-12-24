@@ -5,7 +5,8 @@
 FROM node:24-slim
 WORKDIR /app
 COPY serveur.js LICENCES.txt ./
-ENV NODE_ENV=production EQUIPE_DONNEES=/donnees
+# Écrits ici : un réglage retiré de la commande revient à celui-ci, et non au dernier gardé dans les données.
+ENV NODE_ENV=production EQUIPE_DONNEES=/donnees EQUIPE_PORT=8743 EQUIPE_SANS_TLS=0
 RUN mkdir -p /donnees && chown node:node /donnees
 USER node
 VOLUME /donnees

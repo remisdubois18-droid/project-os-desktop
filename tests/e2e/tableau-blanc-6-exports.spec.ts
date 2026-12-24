@@ -23,6 +23,7 @@ import { worstCaseSvgWhiteboard } from '../fixtures/tableau-blanc/models';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { exporterSchema, menuExporter } from './helpers/schemas';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -146,10 +147,12 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   // ===== Tableau blanc ordinaire : boutons, .vsdx, SVG, PNG, PDF.
   await open(board.item.id, 4);
   await expect(page.getByTestId('diagram-version')).toContainText('Tableau blanc · version 1');
-  await expect(page.getByTestId('diagram-export-svg')).toBeVisible();
-  await expect(page.getByTestId('diagram-export-pdf')).toBeVisible();
-  await expect(page.getByTestId('diagram-export-png')).toBeVisible();
+  const exports = await menuExporter(page);
+  await expect(exports.getByTestId('diagram-export-svg')).toBeVisible();
+  await expect(exports.getByTestId('diagram-export-pdf')).toBeVisible();
+  await expect(exports.getByTestId('diagram-export-png')).toBeVisible();
   await expect(page.getByTestId('diagram-export-vsdx')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   // Refus nommé du service, rien d'écrit.
   const vsdxPath = join(s.root, 'atelier.vsdx');
   expect(await apiRefusal(page, 'documents.exportDiagram', { documentId: board.item.id, format: 'vsdx', targetPath: vsdxPath, overwrite: false })).toBe(
@@ -163,7 +166,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   // --- SVG : octets écrits égaux au SVG du noyau ; les lignes des notes y sont.
   const svgPath = join(s.root, 'atelier.svg');
   await saveDialogTo(app, svgPath);
-  await page.getByTestId('diagram-export-svg').click();
+  await exporterSchema(page, 'svg');
   await expect.poll(() => existsSync(svgPath), { timeout: 30_000 }).toBe(true);
   const svg = readFileSync(svgPath, 'utf8');
   expect(svg).toBe(drawing.svg);
@@ -173,7 +176,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   expect(pngScaleFor(drawing)).toBe(2);
   const pngPath = join(s.root, 'atelier.png');
   await saveDialogTo(app, pngPath);
-  await page.getByTestId('diagram-export-png').click();
+  await exporterSchema(page, 'png');
   await expect.poll(() => existsSync(pngPath), { timeout: 30_000 }).toBe(true);
   const png = readPng(pngPath);
   expect([png.width, png.height]).toEqual([drawing.width * 2, drawing.height * 2]);
@@ -183,7 +186,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   // --- PDF (impression réelle) : figure puis plan.
   const pdfPath = join(s.root, 'atelier.pdf');
   await saveDialogTo(app, pdfPath);
-  await page.getByTestId('diagram-export-pdf').click();
+  await exporterSchema(page, 'pdf');
   await expect.poll(() => existsSync(pdfPath), { timeout: 120_000 }).toBe(true);
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   const pdf = await pdfContent(pdfPath);
@@ -214,7 +217,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   expect(farScale).toBe(1 / 2);
   const farPath = join(s.root, 'quartier.png');
   await saveDialogTo(app, farPath);
-  await page.getByTestId('diagram-export-png').click();
+  await exporterSchema(page, 'png');
   await expect.poll(() => existsSync(farPath), { timeout: 60_000 }).toBe(true);
   const farPng = readPng(farPath);
   const farSize = pngSize(farDrawing, farScale);
@@ -238,7 +241,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   const worstSvgPath = join(s.root, 'lourd.svg');
   await saveDialogTo(app, worstSvgPath);
   const t1 = Date.now();
-  await page.getByTestId('diagram-export-svg').click();
+  await exporterSchema(page, 'svg');
   await expect.poll(() => existsSync(worstSvgPath) && statSync(worstSvgPath).size === worstBytes, { timeout: 120_000 }).toBe(true);
   expect(readFileSync(worstSvgPath, 'utf8') === worstDrawing.svg).toBe(true);
   const svgMs = Date.now() - t1;
@@ -250,7 +253,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   const worstPngPath = join(s.root, 'lourd.png');
   await saveDialogTo(app, worstPngPath);
   const t2 = Date.now();
-  await page.getByTestId('diagram-export-png').click();
+  await exporterSchema(page, 'png');
   const refusal = page.getByRole('alert').filter({ hasText: /PNG|image/ });
   await expect.poll(async () => existsSync(worstPngPath) || (await refusal.count()) > 0, { timeout: 300_000, intervals: [1_000] }).toBe(true);
   const pngMs = Date.now() - t2;
@@ -270,7 +273,7 @@ test('exports d’un tableau blanc : SVG, PNG et PDF relus, .vsdx refusé, grand
   const worstPdfPath = join(s.root, 'lourd.pdf');
   await saveDialogTo(app, worstPdfPath);
   const t3 = Date.now();
-  await page.getByTestId('diagram-export-pdf').click();
+  await exporterSchema(page, 'pdf');
   await expect(page.getByRole('alert').filter({ hasText: 'Impression impossible : le document dépasse 20 Mio. Réduisez le contenu, puis recommencez.' })).toBeVisible({ timeout: 120_000 });
   const pdfMs = Date.now() - t3;
   expect(existsSync(worstPdfPath)).toBe(false);

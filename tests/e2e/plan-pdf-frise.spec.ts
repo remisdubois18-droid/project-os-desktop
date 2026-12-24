@@ -11,6 +11,7 @@ import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { ouvrirAffichage } from './helpers/affichage-planning';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -78,6 +79,7 @@ test('exporter la frise en PDF : PDF réel A4 paysage, échelle, filtre, non pla
     await choix.getByTestId('timeline-print-open').click();
     await expect(choix).toBeHidden();
   };
+  await ouvrirAffichage(page);
   await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Par semaine' }).click();
 
   const out = join(s.root, 'sorties');

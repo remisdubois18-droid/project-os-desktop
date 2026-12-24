@@ -167,7 +167,9 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
           {s.message !== null && <p role="status">{s.message}</p>}
           {s.status === 'workspace' && s.move === null && s.former === null && (
             <p className="small muted">
-              {IN_WORKSPACE} {CHOOSE_HINT} {s.shared && TEAM_HINT}
+              {IN_WORKSPACE}
+              {writable && ` ${CHOOSE_HINT}`}
+              {s.shared && ` ${TEAM_HINT}`}
             </p>
           )}
           {s.former !== null && s.move === null && (

@@ -78,12 +78,14 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
       <FormField label="Date" htmlFor={`${uid}-date`}>
         <input id={`${uid}-date`} type="date" value={date} onChange={(e) => edit(setDate)(e.target.value)} />
       </FormField>
-      <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
-        <input id={`${uid}-start`} type="time" value={start} onChange={(e) => edit(setStart)(e.target.value)} />
-      </FormField>
-      <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
-        <input id={`${uid}-end`} type="time" value={end} onChange={(e) => edit(setEnd)(e.target.value)} />
-      </FormField>
+      <div className="connectors-line">
+        <FormField label="Début" htmlFor={`${uid}-start`} hint={`Heures de ce poste (${timeZone}).${defaults.start ? '' : ' La réunion n’a pas d’heure dans Project OS : saisissez-la.'}`}>
+          <input id={`${uid}-start`} type="time" value={start} onChange={(e) => edit(setStart)(e.target.value)} />
+        </FormField>
+        <FormField label="Fin" htmlFor={`${uid}-end`} hint={span.nextDay ? 'La réunion finit le lendemain.' : undefined}>
+          <input id={`${uid}-end`} type="time" value={end} onChange={(e) => edit(setEnd)(e.target.value)} />
+        </FormField>
+      </div>
       <FormField label="Lieu" htmlFor={`${uid}-location`}>
         <input id={`${uid}-location`} value={location} onChange={(e) => edit(setLocation)(e.target.value)} />
       </FormField>

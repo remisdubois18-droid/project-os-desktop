@@ -6,6 +6,9 @@
  * Minimisation : un nom et les autres écritures ; rien d'autre. Chaque écriture relit la liste et prévient les
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
+import { Avatar } from '../../components/Avatar';
+import { Sign } from '../../components/icons';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -44,8 +47,14 @@ function PersonRow({
   busy,
   run,
   capacities,
+  member,
+  knownMe,
 }: {
   p: PersonRecord;
+  /** Fiche d'un membre de l'équipe : elle reste dans la liste, et « moi » ne se choisit pas. `rename` : un administrateur la renomme. */
+  member: { rename: boolean } | null;
+  /** L'équipe sait déjà qui vous êtes : « C'est moi » serait refusé. */
+  knownMe: boolean;
   /** D-328 : capacités de la personne ; `null` : illisibles. */
   capacities: readonly PersonCapacity[] | null;
   busy: boolean;
@@ -77,12 +86,28 @@ function PersonRow({
     });
     if (ok) await run(() => call('people.unmerge', { id: p.id, alias }), unmergedToast(p.name, alias));
   };
+  const wait = busy ? { disabled: 'Patientez : un enregistrement est en cours.' } : {};
+  const entries: MenuEntry[] = [
+    ...(p.me || knownMe ? [] : [{ key: 'moi', label: 'C’est moi', ...wait, onSelect: () => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`) }]),
+    // FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule.
+    { key: 'tout', label: 'Tout ce qui la concerne', testId: 'people-tout', ...wait, onSelect: () => setEverything(true) },
+    ...(member ? [] : [{ key: 'retirer', label: 'Retirer de la liste…', testId: 'people-retirer', separatorBefore: true, ...wait, onSelect: () => void remove() }]),
+  ];
   return (
     <tr data-person={p.name} data-person-me={p.me ? 'oui' : undefined}>
       <th scope="row">
         {renaming === null ? (
-          <>
-            {p.name}
+          <span className="people-who">
+            <Avatar name={p.name} />
+            <span>{p.name}</span>
+            {member && (
+              <>
+                {' '}
+                <span className="badge" title="Cette personne est dans votre équipe.">
+                  Équipe
+                </span>
+              </>
+            )}
             {p.me && (
               <>
                 {' '}
@@ -91,7 +116,7 @@ function PersonRow({
                 </span>
               </>
             )}
-          </>
+          </span>
         ) : (
           <form onSubmit={submitRename} className="people-form">
             <input aria-label={`Nouveau nom de ${p.name}`} value={renaming} maxLength={PERSON_NAME_MAX} onChange={(e) => setRenaming(e.target.value)} disabled={busy} />
@@ -118,7 +143,7 @@ function PersonRow({
                 <span className="small muted">
                   confirmée par {a.confirmedBy}, le {formatDateTime(a.confirmedAt)}
                 </span>
-                <Button size="sm" disabled={busy} onClick={() => void unmerge(a.name)} aria-label={`Défaire la fusion de « ${a.name} » avec « ${p.name} »`}>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void unmerge(a.name)} aria-label={`Défaire la fusion de « ${a.name} » avec « ${p.name} »`}>
                   Défaire la fusion
                 </Button>
               </li>
@@ -136,23 +161,15 @@ function PersonRow({
           </details>
         )}
       </td>
-      <td>
+      <td className="people-gestures">
         <div className="people-actions">
-          <Button size="sm" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
-            Renommer
-          </Button>
-          {!p.me && (
-            <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)}>
-              C’est moi<span className="sr-only"> : {p.name}</span>
+          {(!member || member.rename) && (
+            <Button size="sm" variant="ghost" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
+              Renommer
             </Button>
           )}
-          <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
-            Retirer
-          </Button>
-          {/* FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule. */}
-          <Button size="sm" disabled={busy} onClick={() => setEverything(true)} data-people="tout">
-            Tout ce qui la concerne<span className="sr-only"> : {p.name}</span>
-          </Button>
+          {/* Un seul geste visible par personne ; les autres, plus rares, dans le menu de la ligne. */}
+          <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Autres gestes pour ${p.name}`} entries={entries} />
           {everything && <EverythingDialog person={p} onClose={() => setEverything(false)} />}
         </div>
       </td>
@@ -188,6 +205,9 @@ export function PeopleList() {
   // D-328 : la capacité unique de chaque personne.
   const caps = useQuery(() => call('resources.capacities', undefined), [], capacityChanged);
   usePeopleChanged(caps.reload);
+  // Illisible, ou sans équipe : la liste garde tous ses gestes, et la partie locale tranche.
+  const team = useQuery(() => call('team.overview'), [], (n) => n.some((x) => x.entityKind === 'team' || x.entityKind === 'workspace')).data;
+  const memberOf = (id: string) => (team?.kind === 'active' && team.members.some((m) => m.personId === id) ? { rename: team.members.some((m) => m.me && m.admin) } : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [name, setName] = useState('');
@@ -266,7 +286,9 @@ export function PeopleList() {
                       <th scope="col">Personne</th>
                       <th scope="col">Autres façons d’écrire le nom</th>
                       <th scope="col">Capacité (tous les projets)</th>
-                      <th scope="col">Modifier</th>
+                      <th scope="col">
+                        <span className="sr-only">Modifier</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -274,6 +296,8 @@ export function PeopleList() {
                       <PersonRow
                         key={p.id}
                         p={p}
+                        member={memberOf(p.id)}
+                        knownMe={team?.kind === 'active' && team.members.some((m) => m.me && m.personId !== null)}
                         busy={busy}
                         run={run}
                         capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}
