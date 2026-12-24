@@ -40,6 +40,7 @@ import type { FieldValue, HistoryEvent, Item, ProjectDetail } from '../../../cor
 import type { FieldDef } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { offeredOptions } from '../../../core/domain/field-rules';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { AssistantError, checkConsent, checkPreviewConsent } from '../../../core/providers';
 import { retentionNotice } from '../../../core/providers/retention';
@@ -189,7 +190,7 @@ export class FillService {
       stateLabel: findState(findWorkflow(method, type.key), item.state)?.label ?? null,
       fieldLabel: field.label,
       fieldType,
-      ...(fieldType === 'enum' || fieldType === 'multienum' ? { options: (field.options ?? []).map((o) => o.label) } : {}),
+      ...(fieldType === 'enum' || fieldType === 'multienum' ? { options: offeredOptions(field, item.fields).map((o) => o.label) } : {}),
       min: field.min,
       max: field.max,
       // Valeur actuelle jointe quel que soit son type (personne, nombre, option…), écrite en texte et masquée comme le reste.
@@ -334,11 +335,14 @@ export class FillService {
   }
 
   /** Valeurs d'avant et d'après de l'écriture marquée, relues dans l'historique de l'élément ; `null` si introuvables. */
-  async #change(row: FillRow): Promise<{ before: unknown; after: unknown } | null> {
+  async #change(row: FillRow): Promise<{ before: unknown; after: unknown; others: { key: string; before: unknown; after: unknown }[] } | null> {
     if (!row.event_id) return null;
     const events = (await this.call('history.list', { entityId: row.item_id, limit: 1000 })) as HistoryEvent[];
-    const change = events.find((e) => e.id === row.event_id)?.changes.find((c) => c.field === `fields.${row.field_key}`);
-    return change ? { before: change.before, after: change.after } : null;
+    const changes = events.find((e) => e.id === row.event_id)?.changes ?? [];
+    const change = changes.find((c) => c.field === `fields.${row.field_key}`);
+    // Autres champs changés par la même écriture (choix d'une liste dépendante vidé, D-595).
+    const others = changes.filter((c) => c !== change && c.field.startsWith('fields.')).map((c) => ({ key: c.field.slice('fields.'.length), before: c.before, after: c.after }));
+    return change ? { before: change.before, after: change.after, others } : null;
   }
 
   #view(row: FillRow, item: Item | null, change?: { after: unknown } | null): FillMark {
@@ -387,8 +391,11 @@ export class FillService {
     const current = (await this.call('items.get', { id: row.item_id })) as Item;
     // Seulement si le champ porte encore la valeur écrite par l'assistant : sinon rien n'est écrasé.
     if (!change || !same(current.fields[row.field_key], change.after)) throw new PosError('CONFLICT', FILL_UNDO_CHANGED);
+    // Rendus aussi, sauf s'ils ont changé depuis ou sont calculés.
+    const method = ((await this.call('projects.get', { id: current.projectId })) as ProjectDetail).method.definition;
+    const others = change.others.filter((c) => same(current.fields[c.key], c.after) && findType(method, current.typeKey)?.fields.some((f) => f.key === c.key && !f.formula)).map((c) => [c.key, c.before ?? null] as const);
     // Écriture ordinaire à la révision lue à l'instant : un changement entre les deux la refuse (`CONFLICT` du noyau).
-    const item = (await this.call('items.update', { id: current.id, rev: current.rev, fields: { [row.field_key]: change.before ?? null } })) as Item;
+    const item = (await this.call('items.update', { id: current.id, rev: current.rev, fields: { ...Object.fromEntries(others), [row.field_key]: change.before ?? null } })) as Item;
     this.session.db.run('UPDATE provider_fills SET undone_at = ? WHERE id = ?', this.session.now(), row.id);
     return { mark: this.#view(this.#row(row.id), item), item };
   }
