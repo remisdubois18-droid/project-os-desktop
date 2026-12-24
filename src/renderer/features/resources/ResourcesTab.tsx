@@ -29,7 +29,7 @@ import {
   restText,
   type DraftPart,
 } from './resources-messages';
-import { TakeOverNotice } from './TakeOver';
+import { TakeOverNotice } from '../../components/TakeOver';
 import './resources.css';
 
 /** Fenêtre d'affectation d'un élément : une ligne par personne, sa part en %. Valeurs absolues : la liste remplace les parts de l'élément. */

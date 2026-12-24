@@ -2,9 +2,8 @@
  * Module backend « timesheets » — responsable : chantier BAO-4 (temps passés : feuille de temps, prévu contre réalisé, reste à faire ;
  * UC-18). Migrations : identifiants `timesheets.NNNN_nom`. Méthodes d'API : `timesheets.*` (contrat : src/core/contracts/api/timesheets.ts).
  *
- * **Propre au poste** tant que le partage en équipe est en pause (réponse du propriétaire, D-259) : les deux tables ne sont ni
- * répliquées ni dans le fichier d'un projet, aucune méthode n'est captée ni rejouée, et les deux genres d'historique du module
- * (`timesheet`, `timesheet_remaining`) restent sur le poste. Un temps saisi sur un poste ne se voit pas sur un autre.
+ * **Hors du fichier d'un projet** (D-259) ; les deux genres d'historique du module (`timesheet`, `timesheet_remaining`) restent sur le poste.
+ * Dans une équipe (D-539), temps, reste à faire, réglage et visas d'un projet partagé s'échangent ; la note d'une case jamais.
  */
 import type { TimesheetsApi } from '../../../core/contracts/api';
 import {

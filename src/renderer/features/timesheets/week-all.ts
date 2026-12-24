@@ -17,7 +17,7 @@ import { dayTotal, draftChanges, entryAccess, rowTotal, type Draft, type DraftCh
 import { lockedDays } from './review';
 
 /** Phrase fixe sous le titre du panneau et au guide (relecture R3-6) : elle ne dépend d'aucune donnée. */
-export const WEEK_ALL_NOTE = 'Seuls vos temps saisis sur ce poste, dans les projets actifs, sont montrés.';
+export const WEEK_ALL_NOTE = 'Seuls vos temps des projets actifs sont montrés.';
 export const WEEK_ALL_OPEN = 'Saisir mes temps de la semaine';
 export const WEEK_ALL_CLOSE = 'Replier mes temps de la semaine';
 

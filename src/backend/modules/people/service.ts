@@ -1,6 +1,6 @@
 /**
  * Service de la liste des personnes (RES-PERS ; UC-18, UC-16). Toute écriture : une transaction ; **aucun événement** au Journal (la
- * liste est propre au poste : ses noms n'entrent pas dans l'historique, qui part avec un projet exporté) ; la trace
+ * liste vit hors des projets : ses noms n'entrent pas dans l'historique, qui part avec un projet exporté) ; la trace
  * d'une fusion est sur l'alias lui-même (qui a confirmé, quand). Les éléments, les capacités et les jours de travail ne sont jamais
  * réécrits (`src/backend/modules/core/**` reste intact) : une fusion pose un alias, que les lectures regroupées lisent.
  * Les temps passés suivent par le port du module des temps (BAO-4, demande D4, D-274).
