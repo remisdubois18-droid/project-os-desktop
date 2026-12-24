@@ -26,7 +26,7 @@ import {
 } from '../contracts/method';
 import { conditionFields } from '../domain/conditions';
 import { applyFormulas } from '../domain/expressions';
-import { initialFieldValues, isEmpty, missingRequired } from '../domain/fields';
+import { initialFieldValues, isEmpty, missingRequired, isPersonField } from '../domain/fields';
 import { dependentIssues, isRequiredNow } from '../domain/field-rules';
 import { evaluateRules } from '../domain/rules';
 import { resolveMeetingsConfig } from '../meetings/config';
@@ -48,7 +48,7 @@ export function starterItems(def: MethodDefinition): StarterItemDef[] {
 
 /** Champs que le type désigne comme une personne : type `person`, responsable, propriétaire d'un risque, ressource de la charge. */
 function personFields(def: MethodDefinition, type: ObjectTypeDef): Set<string> {
-  const out = new Set(type.fields.filter((f) => f.type === 'person').map((f) => f.key));
+  const out = new Set(type.fields.filter(isPersonField).map((f) => f.key));
   if (type.roles?.assignee) out.add(type.roles.assignee);
   const risks = def.modules?.risks as { types?: { typeKey?: unknown; ownerField?: unknown }[] } | undefined;
   for (const t of Array.isArray(risks?.types) ? risks.types : []) if (t?.typeKey === type.key && typeof t.ownerField === 'string') out.add(t.ownerField);

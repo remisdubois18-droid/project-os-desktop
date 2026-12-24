@@ -21,6 +21,7 @@ import { AlertList } from '../projects/AlertList';
 import { proposableTypes } from './common';
 import { presentedNow } from './SlidesPane';
 import { useRunner } from '../../components/use-runner';
+import { isWideField } from '../../../core/domain/fields';
 
 export function ProposalDialog({
   ctx,
@@ -126,7 +127,7 @@ export function ProposalDialog({
         {type && (
           <div className="form-grid">
             {shown.map((f) => (
-              <div key={`${type.key}-${f.key}`} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+              <div key={`${type.key}-${f.key}`} className={isWideField(f) ? 'span-2' : ''}>
                 <FormField label={f.label} htmlFor={`meetings-prop-f-${f.key}`} hint={f.description} error={issues.get(`fields.${f.key}`)}>
                   <FieldInput
                     def={f}

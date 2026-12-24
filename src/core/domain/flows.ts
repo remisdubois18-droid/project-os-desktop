@@ -29,7 +29,7 @@ export const triggerFields = (t: ObjectTypeDef): FieldDef[] => watchableFields(t
 export const personFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && f.type === 'person');
 export const dateFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && f.type === 'date');
 /** Champs comparés ou remplis avec une valeur fixe. */
-export const valueFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && !['person', 'reference', 'date'].includes(f.type));
+export const valueFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && !['person', 'people', 'reference', 'date'].includes(f.type));
 
 export const dueOf = (type: ObjectTypeDef | undefined, item: Pick<Item, 'fields'>): string | null => roleDate(type, item.fields, 'due', 'date');
 export const hasDue = (t: ObjectTypeDef): boolean => !!(roleField(t, 'due') ?? roleField(t, 'date'));

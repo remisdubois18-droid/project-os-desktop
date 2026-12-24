@@ -10,7 +10,7 @@ import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '
 import { teamScopeKey } from '../../contracts/team';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
-import { FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace } from './tables';
+import { ACTING_TABLES, FIXED_COLUMNS, PLAIN_COLUMNS, PROJECT_TABLE_RULES, TEAM_TABLE_RULES, type ProjectTableRule, type RowPlace, writtenWith } from './tables';
 
 /** Origine d'une proposition tirée d'une réunion (`proposals.source_kind`) : la rubrique Réunions suffit pour la créer ou y répondre. */
 const FROM_MEETING = 'meeting';
@@ -40,9 +40,12 @@ export interface LotAuthor {
 }
 
 export type RowKey = TeamRow['key'];
-export interface MethodRef {
-  key: string;
-  version: string;
+export type SeenRow = Readonly<Record<string, TeamValue>>;
+export interface MethodFacts {
+  /** Traits de chaque type d'élément. */
+  traits: ReadonlyMap<string, readonly string[]>;
+  /** Types des cartes de chaque tableau. */
+  boards: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -59,12 +62,15 @@ export interface RightsFacts {
   writer(table: string, key: RowKey): string | null;
   /** Valeur de naissance d'une colonne de `FACT_COLUMNS`. */
   value(table: string, key: RowKey, column: string): TeamValue;
+  /** La ligne que l'auteur voyait juste avant ce lot, vidée par une suppression définitive venue depuis. « gone » : retirée. `null` : jamais acceptée. */
+  seen(table: string, key: RowKey): SeenRow | 'gone' | null;
   /** Type de naissance d'un élément, gardé après sa suppression définitive. */
   itemType(itemId: string): string | null;
-  /** Méthode du projet telle que l'auteur du lot l'avait vue, sans les lignes du lot. */
-  projectMethod(projectId: string): MethodRef | null;
-  /** Traits de chaque type d'élément de cette version de méthode. */
-  typeTraits(method: MethodRef): ReadonlyMap<string, readonly string[]> | null;
+  /**
+   * Méthode du projet que l'auteur du lot avait vue, sans les lignes du lot. Son contenu est celui qu'avait la personne responsable en la
+   * choisissant : une version envoyée par un autre n'y change rien.
+   */
+  projectMethod(projectId: string): MethodFacts | null;
 }
 
 export interface JudgedLot {
@@ -89,6 +95,8 @@ export type Refusal =
   | { code: 'people' }
   /** Commentaire d'une autre personne. */
   | { code: 'notYours' }
+  /** Avis d'un relecteur qui est un autre membre. */
+  | { code: 'notReviewer' }
   /** Ligne qui affiche le nom d'un autre membre. */
   | { code: 'otherName' }
   /** Valider ses propres temps. */
@@ -182,7 +190,8 @@ class ProjectJudge {
   private readonly dueWithdrawn = new Set<string>();
   /** Éléments que ce lot supprime définitivement. */
   private readonly purgedItems = new Set<string>();
-  private traits: ReadonlyMap<string, readonly string[]> | null | undefined;
+  private known: MethodFacts | null | undefined;
+  private readonly views = new Map<TeamRow, SeenRow | 'gone' | null>();
 
   constructor(
     private readonly scope: TeamProjectScope | (Omit<TeamProjectScope, 'kind'> & { kind: 'time' }),
@@ -224,6 +233,7 @@ class ProjectJudge {
       // Partager un projet, ou y reprendre un fichier de projet, envoie des lignes écrites avant l'équipe : le responsable seul signe pour un autre.
       if (!this.signed(row)) return { code: 'notYours' };
       if (this.takesName(row)) return { code: 'otherName' };
+      if (this.speaksForReviewer(row)) return { code: 'notReviewer' };
       const need = this.need(row);
       if ('code' in need) return need;
       // Plusieurs façons d'avoir le droit : aucune ne suffit, la première est dite.
@@ -246,7 +256,7 @@ class ProjectJudge {
     // Sans sa trace, une suppression définitive est celle du projet entier, ou d'un lien vers un élément effacé dans un autre projet.
     if (row.kind === 'purge' && !this.purging && this.scope.kind !== 'time' && row.table !== 'projects' && row.table !== 'links') return unexpected;
     const fixed = FIXED_COLUMNS[row.table]!;
-    if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.key.includes(c.column))) return unexpected;
+    if (row.kind === 'update' && row.cells.some((c) => fixed.includes(c.column) || rule.settled?.includes(c.column) || rule.key.includes(c.column))) return unexpected;
     if (row.cells.some((c) => ('large' in c || c.key !== undefined) && PLAIN_COLUMNS[row.table]!.has(c.column))) return unexpected;
     // Le nom affiché se fixe à la création.
     if (row.kind === 'update' && rule.signer && row.cells.some((c) => c.column === rule.signer)) return unexpected;
@@ -255,7 +265,8 @@ class ProjectJudge {
       // La clé écrite deux fois doit dire la même chose, et une ligne déjà connue ne change pas de naissance.
       for (const [i, column] of rule.key.entries()) {
         const cell = valueOf(row, column);
-        if (cell !== undefined && cell !== row.key[i]) return unexpected;
+        // Vidée : la ligne a été supprimée définitivement depuis.
+        if (cell !== undefined && cell !== null && cell !== row.key[i]) return unexpected;
       }
       for (const column of fixed) {
         const known = this.facts.value(row.table, row.key, column);
@@ -267,6 +278,21 @@ class ProjectJudge {
       // partage du projet le fait.
       if (!this.right.owner && (rule.once || rule.hides || rule.frozen || rule.addAnywhere) && this.facts.known(row.table, row.key)) return unexpected;
     }
+    if (row.kind === 'update' && !this.right.owner) {
+      // Changer une ligne retirée la ferait revenir : aucun écran ne le permet. Une ligne dont la création a été refusée ne se montre pas, elle
+      // n'emporte donc pas le reste du lot ; mais rien ne dirait ce que fait un automatisme, ni qui est le relecteur.
+      const seen = this.seen(row);
+      if (seen === 'gone' || (seen === null && (row.table in ACTING_TABLES || row.table === 'doc_review_reviewers'))) return { code: 'unknown', table: row.table };
+      if (row.cells.some((c) => writtenWith(row.table, c.column).some((x) => valueOf(row, x) === undefined))) return unexpected;
+      // La carte d'une série change à chaque avance, pour une autre du même type : la série reste dans sa rubrique.
+      const card = row.table === 'automation_due_repeats' ? valueOf(row, 'target_card') : null;
+      const before = card && this.shownTo(row)?.target_card;
+      if (card && before && this.lot.itemType(card) !== this.lot.itemType(before)) return unexpected;
+    }
+    if (row.cells.some((c) => (c.column === 'enabled' || c.column === 'paused') && ![0, 1, null].includes(shown(c) as number | null))) return unexpected;
+    // La clé d'un tableau ajouté est tirée de son identifiant, et un relecteur ne se désigne que par son nom.
+    if (row.table === 'board_extra' && row.kind === 'insert' && (valueOf(row, 'view_key') ?? null) !== null && addedBoardId(String(valueOf(row, 'view_key'))) !== row.key[0]) return unexpected;
+    if (row.table === 'doc_review_reviewers' && row.kind === 'insert' && !this.right.owner && (valueOf(row, 'reviewer_account_id') ?? null) !== null) return unexpected;
     // Le Journal ne perd jamais une ligne : `purge` y efface un contenu.
     if (row.table === 'events' && row.kind === 'delete') return unexpected;
     // Un circuit terminé ou retiré ne se rouvre pas.
@@ -286,7 +312,8 @@ class ProjectJudge {
     if (this.facts.made(id)) return true;
     if (!rule.derived) return false;
     const from = rule.derived.from.map((c) => valueOf(row, c));
-    return from.every((v) => typeof v === 'string') && rule.derived.id(...(from as string[])) === id;
+    // Vidées par une suppression définitive venue depuis : l'identifiant a été vérifié avant.
+    return from.includes(null) || (from.every((v) => typeof v === 'string') && rule.derived.id(...(from as string[])) === id);
   }
 
   /** Les lignes citées à la création sont du même projet. Dans la portée des temps, l'élément n'est pas forcément connu : l'application le contrôle. */
@@ -323,6 +350,19 @@ class ProjectJudge {
     return typeof name === 'string' && this.author.otherNames.has(memberNameKey(name));
   }
 
+  /**
+   * Chaque relecteur donne son avis lui-même. L'avis reçu d'une personne qui n'est pas dans l'équipe s'inscrit, et se dit inscrit par un autre ; la
+   * personne responsable peut le faire pour tous.
+   */
+  private speaksForReviewer(row: TeamRow): boolean {
+    if (row.table !== 'doc_review_reviewers' || isGone(row)) return false;
+    const given = row.kind === 'insert' ? (valueOf(row, 'verdict') ?? null) !== null : row.cells.some((c) => VERDICT.has(c.column));
+    const name = row.kind === 'insert' ? valueOf(row, 'reviewer_name') : this.shownTo(row)?.reviewer_name;
+    if (!given || typeof name !== 'string') return false;
+    const key = memberNameKey(name);
+    return key !== memberNameKey(this.author.name) && (this.author.otherNames.has(key) || valueOf(row, 'inscribed') !== 1);
+  }
+
   /* ---- Ce que demande une ligne */
 
   private need(row: TeamRow): Need | Refusal {
@@ -350,7 +390,10 @@ class ProjectJudge {
     if (row.table === 'automation_due_occurrences' && row.kind === 'insert' && !this.dueArchived.has(String(valueOf(row, 'card')))) {
       return this.ofTypes(row.table, ['card', 'next_card'].map((c) => this.lot.itemType(valueOf(row, c) ?? null)), 'delete');
     }
-    return this.place(row, rule, this.wanted(row, rule));
+    const need = this.place(row, rule, this.wanted(row, rule));
+    const work = this.workNeed(row);
+    if ('code' in work) return work;
+    return 'code' in need ? need : need.map((all) => [...all, ...work]);
   }
 
   private wanted(row: TeamRow, rule: ProjectTableRule): TeamCellRight {
@@ -396,10 +439,68 @@ class ProjectJudge {
   /** Les deux bouts, sauf avec une réunion : un point de l'ordre du jour ou une suite de réunion est un détail de l'un ou de l'autre. */
   private linkNeed(row: TeamRow, right: TeamCellRight): Need | Refusal {
     const types = this.linkEnds(row).map((id) => this.lot.itemType(id));
-    const known = this.methodTypes();
+    const known = this.method()?.traits;
     if (!types.some((t) => t !== null && rubricOfTraits(known?.get(t) ?? []) === 'reunions')) return this.ofTypes(row.table, types, right);
     const each = types.map((t) => this.ofTypes(row.table, [t], 'edit'));
     return each.find((n): n is Refusal => 'code' in n) ?? (each as Need[]).flat();
+  }
+
+  /**
+   * Un automatisme agit chez la personne dont le geste le réveille, avec ses droits à elle : le régler, ou le remettre en service, demande aussi le
+   * droit de tout ce qu'il écrit. Sinon, il ferait faire à un collègue ce que son auteur ne peut pas faire. `[]` : rien de plus.
+   */
+  private workNeed(row: TeamRow): readonly MissingRight[] | Refusal {
+    const work = ACTING_TABLES[row.table]?.does;
+    if (!work || isGone(row)) return [];
+    const before = row.kind === 'update' ? this.shownTo(row) : null;
+    if (before && row.cells.every((c) => isIdle(c, before))) return [];
+    const first = valueOf(row, work) ?? before?.[work];
+    const view = valueOf(row, 'view_key') ?? before?.view_key;
+    // Une ligne vidée après une suppression définitive : elle n'agit plus.
+    if (typeof first !== 'string') return [];
+    const need = (types: readonly (string | null)[], right: TeamCellRight): readonly MissingRight[] | Refusal => {
+      const n = this.ofTypes(row.table, types, right);
+      return 'code' in n ? n : n[0]!;
+    };
+    if (row.table === 'automation_due_repeats') return need([this.lot.itemType(first)], 'edit');
+    if (row.table === 'automation_card_repeats') return need([this.templateType(first)], 'edit');
+    const steps = workOf(first, work);
+    if (!steps) return { code: 'unexpected', table: row.table };
+    if (row.table === 'flows') return need(steps.types, 'edit');
+    const right = steps.archives ? 'delete' : 'edit';
+    const cards = typeof view === 'string' ? this.boardTypes(view) : null;
+    if (cards === null) return this.every(right);
+    return need([...cards, ...(steps.template === null ? [] : [this.templateType(steps.template)])], right);
+  }
+
+  private shownTo(row: TeamRow): SeenRow | null {
+    const seen = this.seen(row);
+    return seen === 'gone' ? null : seen;
+  }
+  private seen(row: TeamRow): SeenRow | 'gone' | null {
+    if (!this.views.has(row)) this.views.set(row, this.facts.seen(row.table, row.key));
+    return this.views.get(row)!;
+  }
+
+  private templateType(id: string): string | null {
+    const type = this.lot.birth('board_card_templates', ['id'], [id], 'type_key');
+    return typeof type === 'string' ? type : null;
+  }
+
+  /** Types des cartes d'un tableau : ceux de la méthode, ou d'un tableau ajouté au projet. `null` : tableau inconnu. */
+  private boardTypes(view: string): readonly string[] | null {
+    const known = this.method()?.boards.get(view);
+    if (known) return known;
+    const id = addedBoardId(view);
+    if (id === null) return null;
+    const row = this.lot.find('board_extra', [id]);
+    const keys = row?.kind === 'insert' ? valueOf(row, 'type_keys') : this.facts.seen('board_extra', [id]);
+    try {
+      const types: unknown = JSON.parse(String(typeof keys === 'object' ? keys?.type_keys : keys));
+      return Array.isArray(types) && types.every((t) => typeof t === 'string') ? types : null;
+    } catch {
+      return null;
+    }
   }
 
   private ofType(row: TeamRow, rule: ProjectTableRule, place: Extract<RowPlace, { at: 'type' }>, right: TeamCellRight): Need | Refusal {
@@ -415,7 +516,7 @@ class ProjectJudge {
 
   /** Un type que la méthode ne connaît plus demande toutes les rubriques d'éléments : rien ne dit laquelle est la sienne. */
   private ofTypes(table: string, types: readonly (string | null)[], right: TeamCellRight): Need | Refusal {
-    const known = this.methodTypes();
+    const known = this.method()?.traits;
     if (!known || types.some((t) => t === null)) return { code: 'unknown', table };
     return [
       types.flatMap((t) => {
@@ -425,12 +526,9 @@ class ProjectJudge {
     ];
   }
 
-  private methodTypes(): ReadonlyMap<string, readonly string[]> | null {
-    if (this.traits === undefined) {
-      const method = this.facts.projectMethod(this.scope.id);
-      this.traits = method ? this.facts.typeTraits(method) : null;
-    }
-    return this.traits;
+  private method(): MethodFacts | null {
+    if (this.known === undefined) this.known = this.facts.projectMethod(this.scope.id);
+    return this.known;
   }
 
   private every(right: TeamCellRight): MissingRight[] {
@@ -438,8 +536,62 @@ class ProjectJudge {
   }
 }
 
-/** Nom d'un membre, sans ce qui ne se voit pas : casse, espaces, composition des accents. */
-export const memberNameKey = (name: string): string => name.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('fr');
+/** Ce que dit un avis de relecture. */
+const VERDICT: ReadonlySet<string> = new Set(['verdict', 'reason', 'change_cause', 'source', 'inscribed', 'given_by_actor_id', 'given_at', 'given_as', 'received_on']);
+
+/** Colonnes d'un automatisme qui ne changent rien à ce qu'il fait. Toute autre se juge, sauf pour l'arrêter. */
+const LABELS: ReadonlySet<string> = new Set(['name', 'title', 'position', 'archived_by', 'updated_at', 'updated_by']);
+
+/** Cette écriture nomme, range ou arrête l'automatisme, ou suit le nouveau nom d'une personne : elle ne lui fait rien faire de plus. */
+function isIdle(cell: TeamCell, before: SeenRow): boolean {
+  const value = shown(cell);
+  if (LABELS.has(cell.column) || value === (before[cell.column] ?? null)) return true;
+  if (cell.column === 'enabled') return value === 0;
+  if (cell.column === 'paused') return value === 1;
+  if (cell.column === 'archived_at' || cell.column === 'removed_at') return value !== null;
+  if (cell.column !== 'spec' && cell.column !== 'steps') return false;
+  const text = withoutPeople(value);
+  return text !== null && text === withoutPeople(before[cell.column] ?? null);
+}
+
+/** Les gestes sans le nom des personnes qu'ils citent. */
+function withoutPeople(text: TeamValue): string | null {
+  try {
+    const read = (_: string, v: unknown): unknown => {
+      const { kind, name } = (v ?? {}) as { kind?: unknown; name?: unknown };
+      return (kind === 'person' || kind === 'assignee') && typeof name === 'string' ? { ...(v as object), name: '' } : v;
+    };
+    return typeof text === 'string' ? JSON.stringify(JSON.parse(text, read)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Gestes d'un automatisme, d'une règle ou d'un bouton. `types` : ce que change ou crée un automatisme ; un rappel n'écrit rien. `null` : illisible. */
+function workOf(text: string, column: string): { types: string[]; archives: boolean; template: string | null } | null {
+  try {
+    const { typeKey, target, ...more } = JSON.parse(text) as { typeKey?: string; then?: unknown; steps?: unknown; target?: { template?: unknown } };
+    const steps = column === 'steps' ? more.steps : more.then;
+    if (!Array.isArray(steps)) return null;
+    const acts = steps as { kind: string; typeKey?: string }[];
+    if (!acts.every((a) => typeof a.kind === 'string')) return null;
+    const types = acts.flatMap((a) => (a.kind === 'remind' ? [] : [a.typeKey ?? typeKey ?? '']));
+    if (!types.every((t) => typeof t === 'string')) return null;
+    return { types: [...new Set(types)], archives: acts.some((a) => a.kind === 'archive'), template: typeof target?.template === 'string' ? target.template : null };
+  } catch {
+    return null;
+  }
+}
+
+const ADDED_BOARD = /^tableau_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/;
+/** La clé d'un tableau ajouté est tirée de son identifiant (D-606). */
+const addedBoardId = (view: string): string | null => ADDED_BOARD.exec(view)?.slice(1).join('-') ?? null;
+
+/** Caractères sans dessin : commandes, mise en forme, à l'usage de chacun, et signes vides. */
+const BLANK = /\p{Cc}|\p{Cf}|\p{Co}|\p{Default_Ignorable_Code_Point}|\p{Noncharacter_Code_Point}|\u{13441}|\u{13442}|\u{16FE4}|\u{1D159}/gu;
+const visible = (text: string): string => text.replace(/[\s\u2800]+/gu, ' ').replace(BLANK, '');
+/** Nom d'un membre, sans ce qui ne se voit pas : casse, espaces, composition des accents, caractères sans dessin (avant et après la composition). */
+export const memberNameKey = (name: string): string => visible(visible(name).normalize('NFKC')).replace(/ +/g, ' ').trim().toLocaleLowerCase('fr');
 
 /* ------------------------------------------------------------------ Portée de l'équipe */
 
@@ -525,6 +677,8 @@ export function refusalMessage(refusal: Refusal): string {
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
     case 'notYours':
       return 'Seule la personne qui a écrit ce texte peut le changer.';
+    case 'notReviewer':
+      return 'Chaque relecteur donne son visa lui-même. La personne responsable du projet peut inscrire celui qu’elle a reçu.';
     case 'otherName':
       return 'Le nom de votre profil est celui d’un autre membre de l’équipe. Changez-le dans les Paramètres, puis recommencez.';
     case 'noPerson':
