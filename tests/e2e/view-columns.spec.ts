@@ -87,12 +87,13 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await expect(level('RQ-2')).toHaveText('Faible');
   await expect(level('RQ-3')).toHaveText('Non coté');
 
-  // Tri par niveau (criticité) : les non cotés en dernier.
+  // Tri par niveau (criticité) : les non cotés en dernier, dans les deux sens.
   await list.getByRole('button', { name: /Niveau de risque/ }).click();
   await expect(list.locator('tbody tr').first()).toHaveAttribute('data-item-ref', 'RQ-2');
   await expect(list.locator('tbody tr').last()).toHaveAttribute('data-item-ref', 'RQ-3');
   await list.getByRole('button', { name: /Niveau de risque/ }).click();
-  await expect(list.locator('tbody tr').first()).toHaveAttribute('data-item-ref', 'RQ-3');
+  await expect(list.locator('tbody tr').first()).toHaveAttribute('data-item-ref', 'RQ-1');
+  await expect(list.locator('tbody tr').last()).toHaveAttribute('data-item-ref', 'RQ-3');
   await shot(page, 'ec09-liste-niveau');
 
   // Modification de la cotation → niveau mis à jour dans la vue, sans rechargement.

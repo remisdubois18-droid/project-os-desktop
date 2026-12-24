@@ -6,21 +6,51 @@
  * cachée dans la zone de notification (mode arrière-plan, `background.ts`, EP-14) garde l'écran vivant application « fermée ».
  */
 import { appendFileSync } from 'node:fs';
+import { logTech } from '../backend/app/tech-log';
 import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';
 import { plural } from '../core/domain/text';
+import { LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, type LockedReminderState } from './background';
 
 export type { ReminderCounts, ReminderSettings };
 
-/** Notification déjà créée : afficher, et réagir au clic. */
+/**
+ * Identité de l'application donnée à Windows (`app.setAppUserModelId`), pour ses notifications et la barre des tâches. C'est celle que
+ * l'installateur pose sur les raccourcis : la même valeur que `appId` d'`electron-builder.yml` (un essai compare les deux).
+ */
+export const WINDOWS_APP_ID = 'org.projectos.desktop';
+
+/** Notification déjà créée : afficher, réagir au clic et au refus du système. */
 export interface ReminderNotification {
   show(): void;
   onClick(handler: () => void): void;
+  /** Windows dit son refus après `show()`, sans lever d'erreur. Absent : le système ne le dit pas. */
+  onFailed?(handler: () => void): void;
 }
 
 /** Partie de l'API `Notification` d'Electron utilisée : remplaçable dans les tests. */
 export interface NotificationPort {
   isSupported(): boolean;
   create(options: { title: string; body: string }): ReminderNotification;
+}
+
+/** Demande l'affichage. Faux si le système refuse tout de suite ; `refused` s'il refuse après la réponse. */
+export function displayNotification(port: NotificationPort, options: { title: string; body: string }, clicked: () => void, refused: () => void): boolean {
+  if (!port.isSupported()) return false;
+  let answered = false;
+  let failed = false;
+  try {
+    const n = port.create(options);
+    n.onClick(clicked);
+    n.onFailed?.(() => {
+      failed = true;
+      if (answered) refused();
+    });
+    n.show();
+  } catch {
+    return false;
+  }
+  answered = true;
+  return !failed;
 }
 
 /** Phrase du rappel, dans l'ordre des groupes du centre ; `null` si rien n'est à signaler. Seuls les nombres y entrent. */
@@ -47,16 +77,23 @@ export interface DesktopRemindersDeps {
   workspaceId: () => string | null;
   /** Dernier jour notifié pour cet espace, et son inscription. */
   lastDay: (workspaceId: string) => string | null;
-  setLastDay: (workspaceId: string, day: string) => void;
+  /** `null` : le jour noté est repris, la notification a été refusée. */
+  setLastDay: (workspaceId: string, day: string | null) => void;
   /** Clic sur la notification : fenêtre au premier plan. */
   focusWindow: () => void;
   title: string;
 }
 
 export const PERSONAL_INVITE = 'Un rappel que vous avez demandé est arrivé. Ouvrez l’Espace de travail pour le voir.';
+/** Une invitation refusée par le système est refaite, une fois par minute, sans insister au-delà. */
+export const INVITE_TRIES = 3;
 
 export class DesktopReminders {
   private personalAt: string | null = null;
+  private inviteTries = 0;
+  /** Jour de la dernière invitation de 9 h (D-316), ou jour où elle n'a plus lieu d'être ; en mémoire du processus. */
+  private lockedDay: string | null = null;
+  private lockedTries = { day: '', count: 0 };
   /** Garde « au lancement » : en mémoire du processus, donc ni rechargement de l'interface ni réouverture d'espace n'en émettent un second. */
   private done = false;
 
@@ -85,15 +122,13 @@ export class DesktopReminders {
     }
     const body = reminderText(counts);
     if (body === null) return { shown: false, reason: 'nothing' };
-    if (!this.deps.port.isSupported()) return { shown: false, reason: 'unsupported' };
-    try {
-      const n = this.deps.port.create({ title: this.deps.title, body });
-      n.onClick(this.deps.focusWindow);
-      n.show();
-    } catch {
-      // Le système a refusé l'affichage : rien n'est inscrit, un prochain tour peut réessayer.
-      return { shown: false, reason: 'unsupported' };
-    }
+    const before = workspace === null ? null : this.deps.lastDay(workspace);
+    // Le système a refusé l'affichage, tout de suite ou un peu après : rien ne reste inscrit, un prochain tour peut réessayer.
+    const shown = this.display(body, () => {
+      this.done = false;
+      if (workspace !== null) this.deps.setLastDay(workspace, before);
+    });
+    if (!shown) return { shown: false, reason: 'unsupported' };
     this.done = true;
     if (workspace !== null) this.deps.setLastDay(workspace, day);
     return { shown: true };
@@ -112,40 +147,80 @@ export class DesktopReminders {
   /** Heure du prochain rappel posé, donnée par l'écran tant que l'Espace de travail est ouvert (D-602). En mémoire seulement. */
   expectPersonal(at: string | null): { at: string | null } {
     this.personalAt = at;
+    this.inviteTries = 0;
     return { at };
   }
 
-  /** L'heure est venue et l'Espace de travail est fermé (verrouillé) : une seule invitation, sans nombre ni titre. L'ouverture montrera le rappel. */
+  /**
+   * L'heure est venue et l'Espace de travail est fermé (verrouillé) : une seule invitation, sans nombre ni titre. L'ouverture montrera le
+   * rappel. Refusée par le système, elle est refaite au tour suivant (`INVITE_TRIES`) : c'est le seul signal.
+   */
   invitePersonal(s: { workspaceOpen: boolean; opening: boolean; now: Date }): boolean {
-    if (this.personalAt === null || s.workspaceOpen || s.opening || Date.parse(this.personalAt) > s.now.getTime()) return false;
+    const at = this.personalAt;
+    if (at === null || s.workspaceOpen || s.opening || Date.parse(at) > s.now.getTime()) return false;
     this.personalAt = null;
-    return this.show(PERSONAL_INVITE).shown;
+    return this.invite(PERSONAL_INVITE, ++this.inviteTries, () => (this.personalAt ??= at));
   }
 
-  private show(body: string): { shown: boolean; reason?: DesktopReminderSkip } {
+  /** La personne a eu son Espace de travail ouvert à l'heure du rappel ou après : pas d'invitation de 9 h ce jour-là. */
+  settleLocked(day: string): void {
+    this.lockedDay = day;
+  }
+
+  /** Invitation de 9 h, Espace de travail resté verrouillé (D-316) : une fois par jour, sans nombre ni titre. Refusée, elle est refaite aussi. */
+  inviteLocked(s: Omit<LockedReminderState, 'lastDay'>): boolean {
+    if (lockedReminderSettled(s)) this.settleLocked(s.today);
+    if (!lockedReminderDue({ ...s, lastDay: this.lockedDay })) return false;
+    this.lockedDay = s.today;
+    if (this.lockedTries.day !== s.today) this.lockedTries = { day: s.today, count: 0 };
+    return this.invite(LOCKED_REMINDER_TEXT, ++this.lockedTries.count, () => (this.lockedDay = null));
+  }
+
+  /** Espace de travail verrouillé : `again` redemande l'invitation refusée par le système, tout de suite ou après coup, tant qu'il reste un essai. */
+  private invite(body: string, tries: number, again: () => void): boolean {
+    const refused = (): void => {
+      if (tries < INVITE_TRIES) again();
+    };
+    const { shown, reason } = this.show(body, refused);
+    if (reason === 'unsupported') refused();
+    return shown;
+  }
+
+  private show(body: string, refused: () => void = () => undefined): { shown: boolean; reason?: DesktopReminderSkip } {
     if (!this.deps.read().enabled) return { shown: false, reason: 'disabled' };
-    if (!this.deps.port.isSupported()) return { shown: false, reason: 'unsupported' };
-    try {
-      const n = this.deps.port.create({ title: this.deps.title, body });
-      n.onClick(this.deps.focusWindow);
-      n.show();
-    } catch {
-      return { shown: false, reason: 'unsupported' };
-    }
-    return { shown: true };
+    return this.display(body, refused) ? { shown: true } : { shown: false, reason: 'unsupported' };
+  }
+
+  private display(body: string, refused: () => void): boolean {
+    return displayNotification(this.deps.port, { title: this.deps.title, body }, this.deps.focusWindow, refused);
   }
 }
 
-/** Adapte la classe `Notification` d'Electron au port. */
+/** Code du refus de Windows (HRESULT) lu dans le texte d'Electron, seule partie notée au journal technique ; rien s'il n'y en a pas. */
+function refusalCode(error: string): { systemCode?: string } {
+  const code = /0x[0-9a-f]{8}\b|-?\d{6,10}\b/i.exec(error)?.[0];
+  return code === undefined ? {} : { systemCode: `HRESULT_${(Number(code) >>> 0).toString(16).toUpperCase().padStart(8, '0')}` };
+}
+
+/** Adapte la classe `Notification` d'Electron au port. Un refus d'affichage est toujours noté au journal technique, sans le texte montré. */
 export function electronNotificationPort(Notification: {
   isSupported(): boolean;
-  new (options: { title: string; body: string }): { show(): void; on(event: 'click', listener: () => void): unknown };
+  new (options: { title: string; body: string }): {
+    show(): void;
+    on(event: 'click', listener: () => void): unknown;
+    on(event: 'failed', listener: (event: unknown, error: string) => void): unknown;
+  };
 }): NotificationPort {
   return {
     isSupported: () => Notification.isSupported(),
     create: (options) => {
       const n = new Notification(options);
-      return { show: () => n.show(), onClick: (h) => void n.on('click', h) };
+      let refused = (): void => undefined;
+      n.on('failed', (_event, error) => {
+        logTech({ code: 'NOTIFICATION_REFUSED', ...refusalCode(String(error)) });
+        refused();
+      });
+      return { show: () => n.show(), onClick: (h) => void n.on('click', h), onFailed: (h) => void (refused = h) };
     },
   };
 }
