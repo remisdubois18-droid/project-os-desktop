@@ -7,12 +7,12 @@ import { cpSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
+import { BOOK_TIMES, VERSIONS_LIMITS } from '../../src/backend/modules/team/changes/book';
 import { teamChangesOf } from '../../src/backend/modules/team/changes/service';
 import { contentName, notePlace } from '../../src/backend/modules/team/keys/content';
 import { deviceCard, openOp, readEnvelope, sealOp } from '../../src/backend/modules/team/keys/envelope';
 import { drawIdentity, type DeviceIdentity } from '../../src/backend/modules/team/keys/identity';
-import { closeScopeKey, drawScopeKey, type ScopeKey } from '../../src/backend/modules/team/keys/scope-keys';
+import { closeScopeKey, drawScopeKey, KEY_TIMES, type ScopeKey } from '../../src/backend/modules/team/keys/scope-keys';
 import { Membership } from '../../src/backend/modules/team/members/membership';
 import { teamPort } from '../../src/backend/modules/team/members/ports';
 import { EXCHANGE_TIMES, openTeamTransport } from '../../src/backend/modules/team/transport/exchange';
@@ -45,6 +45,15 @@ const lot = (who: DeviceIdentity, scope: TeamScope, key: ScopeKey, seen: TeamHea
     { id: randomUUID(), gestureId: randomUUID(), memberId: randomUUID(), method: 'x', at: new Date().toISOString(), schema: '0'.repeat(64), part: { n: 1, of: 1 }, rows: [], files: [], acts: [] }, key.key).bytes;
 const dernier = (o: Ordinateur, scope: string) => o.s.db.get<{ envelope: string; seq: number; sha256: string }>('SELECT envelope, seq, sha256 FROM team_ops WHERE scope = ? AND device_id = ? ORDER BY seq DESC LIMIT 1', scope, soi(o).device_id)!;
 const lit = (envelope: string, key: Uint8Array) => JSON.stringify(openOp(readEnvelope(Buffer.from(envelope))!.envelope, key));
+/** Lot de l'équipe qui en cite un qui n'existe pas, ou dont l'empreinte est fausse : il attend chez tous ceux qui le lisent. */
+async function attend(o: Ordinateur, acts: TeamAct[], seen: TeamHeads, key = cleEnService(o)!): Promise<void> {
+  const { device_id: deviceId, team_id: teamId, member_id: memberId } = moi(o).self()!;
+  const t = depot(o, deviceId);
+  const tete = (await t.heads(signal)).find((h) => h.scope === 'team' && h.deviceId === deviceId);
+  const { bytes } = sealOp(moi(o).identity(), { format: 'project-os/team-op', version: 1, teamId, scope: TEAM, deviceId, seq: (tete?.seq ?? 0) + 1, previous: tete?.sha256 ?? null, stamp: formatHlc({ wall: Date.now(), counter: 0, node: deviceId }), seen, teamSeen: {}, keyId: key.keyId },
+    { id: randomUUID(), gestureId: randomUUID(), memberId, method: 'x', at: new Date().toISOString(), schema: '0'.repeat(64), part: { n: 1, of: 1 }, rows: [], files: [], acts }, key.key);
+  await t.append('team', (tete?.seq ?? 0) + 1, [bytes], signal);
+}
 async function trois() {
   const [bo, cy] = [await ordinateur('Bo'), await ordinateur('Cy')];
   await admet(ana, bo);
@@ -439,11 +448,21 @@ describe('clés, versions et remises sans fin', () => {
     expect(lit(dernier(bo, teamScopeKey(scope)).envelope, k.key)).toBe('null');
   }, 120_000);
 
-  it('deux versions d’un lot, puis le dossier ramené d’avant : ceux qui en tiennent une se les échangent', async () => {
+  it.each([false, true])('deux versions d’un lot, puis le dossier ramené d’avant : ceux qui en tiennent une se les échangent (fausses citations : %s)', async (fausses) => {
     const { bo, cy } = await trois();
     const rythme = BOOK_TIMES.versionsMs;
     BOOK_TIMES.versionsMs = 0;
     try {
+      if (fausses) {
+        const eve = await ordinateur('Eve');
+        await admet(ana, eve);
+        force(bo, []);
+        await tour(ana, bo, cy, eve, ana, bo, cy, eve);
+        VERSIONS_LIMITS.most = 2;
+        await attend(eve, [], Object.fromEntries([ana, bo].map((o) => [soi(o).device_id, { seq: 1, sha256: '0'.repeat(64) }])));
+        await tour(cy);
+        await ana.call('team.removeMember', { memberId: (await membre(eve)).id });
+      }
       const chezBo = join(dossier, '.project-os-equipe', soi(bo).device_id);
       const avant = join(env.root, 'avant');
       cpSync(chezBo, avant, { recursive: true });
@@ -472,6 +491,49 @@ describe('clés, versions et remises sans fin', () => {
       expect([ana, cy].map((o) => dernier(o, 'team').seq)).toEqual(fin);
     } finally {
       BOOK_TIMES.versionsMs = rythme;
+      VERSIONS_LIMITS.most = 50;
+    }
+  }, 120_000);
+
+  it('des preuves justes mais énormes, dans des lots qui attendent, n’arrêtent pas les échanges', async () => {
+    const { bo, cy } = await trois();
+    const gros = () => Object.fromEntries(Array.from({ length: TEAM_LIMITS.devices }, () => [randomUUID(), { seq: 1, sha256: '0'.repeat(64) }]));
+    const [seen, cle] = [gros(), cleEnService(bo)!];
+    const id = moi(bo).identity();
+    const scelle = (seq: number) => sealOp(id, { format: 'project-os/team-op', version: 1, teamId: id.teamId, scope: TEAM, deviceId: id.deviceId, seq, previous: '0'.repeat(64), stamp: formatHlc({ wall: Date.now(), counter: 0, node: id.deviceId }), seen, teamSeen: {}, keyId: cle.keyId },
+      { id: randomUUID(), gestureId: randomUUID(), memberId: randomUUID(), method: 'x', at: new Date().toISOString(), schema: '0'.repeat(64), part: { n: 1, of: 1 }, rows: [], files: [], acts: [] }, cle.key).seal;
+    const preuves = Array.from({ length: 80 }, (_, i): TeamAct => ({ kind: 'device-forked', first: scelle(1_000 - i), second: scelle(1_000 - i) }));
+    for (let i = 0; i < 80; i += 40) await attend(bo, preuves.slice(i, i + 40), { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } });
+    await tour(ana, cy, ana, cy);
+    await ana.call('team.removeMember', { memberId: (await membre(bo)).id });
+    await tour(ana, cy, ana, cy);
+    expect(await noms(cy)).toEqual(['Ana', 'Cy']);
+    expect(etat(ana).openCuts()).toEqual([]);
+    const fin = dernier(ana, 'team').seq;
+    await tour(ana, cy, ana);
+    expect(dernier(ana, 'team').seq).toBe(fin);
+  }, 240_000);
+  it('un responsable ne retient pas pour toujours la clé d’un lot que les autres citent', async () => {
+    const { bo: cy, projet } = await projetPartage();
+    const eve = await ordinateur('Eve');
+    await admet(ana, eve);
+    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(eve)).id, access: { kind: 'owner' } });
+    await tour(ana, cy, eve, ana, cy, eve);
+    const scope = etat(ana).listProjects()[0]!;
+    const k = drawScopeKey();
+    const delai = KEY_TIMES.drawnMs;
+    try {
+      await depot(eve, soi(eve).device_id).append(teamScopeKey(scope), 1, [lot(moi(eve).identity(), scope, k, {})], signal);
+      await attend(eve, [remise(eve, scope, k, [ana])], { [soi(cy).device_id]: { seq: 9_999, sha256: '0'.repeat(64) } });
+      await tour(ana, ana);
+      await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Suivante' });
+      await tour(ana, cy, ana, cy);
+      expect(await cy.fiches(projet)).not.toContain('Suivante');
+      KEY_TIMES.drawnMs = 0;
+      await tour(ana, cy, ana, cy);
+      expect(await cy.fiches(projet)).toContain('Suivante');
+    } finally {
+      KEY_TIMES.drawnMs = delai;
     }
   }, 120_000);
 

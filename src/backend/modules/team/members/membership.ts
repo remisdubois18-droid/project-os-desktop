@@ -39,6 +39,8 @@ const TEAM = { kind: 'team' } as const;
 const DRAFT = 'à venir';
 /** Retraits complétés d'un même lot. */
 const CUTS = 100;
+/** Preuves de double d'un même lot, en octets : chacune peut citer un millier d'ordinateurs. */
+const PROOF_BYTES = TEAM_LIMITS.opBytes / 4;
 const NONE: Admitted = { shares: new Map(), spent: new Set(), refills: new Map() };
 
 interface Known {
@@ -477,10 +479,18 @@ export class Membership {
     const known = new Map<string, number>();
     for (const act of forks(this.ops().flatMap((op) => op.acts))) if (this.isProof(act)) known.set(at(act), Math.min(known.get(at(act)) ?? Infinity, act.first.header.seq));
     // La signature d'abord, une seule fois par preuve : une personne écartée peut en laisser des milliers de fausses.
-    const news = pending.filter((act) => act.first.header.seq < (known.get(at(act)) ?? Infinity) && this.isProof(act)).slice(0, CUTS);
+    // Puis la plus ancienne de chaque ordinateur dans une portée de l'équipe, les autres n'y ajoutent rien : il pourrait sinon en écrire sans fin.
+    const scopes = new Set(scopesOf(this.state()!).map(teamScopeKey));
+    const first = new Map<string, (typeof pending)[number]>();
+    for (const act of pending) {
+      const { seq } = act.first.header;
+      if (seq < Math.min(known.get(at(act)) ?? Infinity, first.get(at(act))?.first.header.seq ?? Infinity) && scopes.has(teamScopeKey(act.first.header.scope)) && this.isProof(act)) first.set(at(act), act);
+    }
+    let bytes = 0;
+    const news = [...first.values()].slice(0, CUTS).filter((act) => (bytes += JSON.stringify(act).length) <= PROOF_BYTES);
     if (news.length === 0) return false;
     const { refused } = this.tryOut(news);
-    const kept = [...new Map(news.filter((_, i) => !refused.includes(i)).map((act) => [`${at(act)} ${act.first.header.seq}`, act])).values()];
+    const kept = news.filter((_, i) => !refused.includes(i));
     if (kept.length === 0) return false;
     this.s.tx(() => void this.commit('team.reportCopy', kept));
     return true;
