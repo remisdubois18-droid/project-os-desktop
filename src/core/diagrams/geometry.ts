@@ -44,10 +44,10 @@ export interface LaneBand {
   h: number;
 }
 
-/** Bandes des couloirs qui portent au moins un nœud, dans l'ordre des couloirs. Un couloir vide n'a pas de bande. */
 /** Hauteur d'un couloir sans étape. */
 const EMPTY_LANE_HEIGHT = 80;
 
+/** Bandes des couloirs, dans leur ordre ; ceux qui n'ont aucune étape viennent après, sous le dessin. */
 export function laneBands(model: DiagramModel): LaneBand[] {
   const out: LaneBand[] = [];
   const empty: { id: string; label: string }[] = [];

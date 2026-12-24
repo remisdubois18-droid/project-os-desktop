@@ -253,7 +253,7 @@ polyline.whiteboard-stroke {
   height: 100%;
   user-select: none;
 }
-:root[data-theme='dark'] .whiteboard-image img { background: white; }
+:root[data-theme='dark'] .whiteboard-image img { background: var(--paper); }
 .whiteboard-image.is-selected {
   outline: 3px solid var(--focus);
   outline-offset: 1px;

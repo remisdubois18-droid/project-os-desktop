@@ -109,7 +109,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await review.scrollIntoViewIfNeeded();
   await shot(page, 'doc-i-01-commentaires-revisions');
   // En saisie aussi, la liste reste et les passages annotés restent verrouillés.
-  await docView.getByTestId('document-native').click();
+  await editor.getByTestId('native-start').click();
   await expect(editor.getByTestId('native-review')).toBeVisible();
   await expect(editor.getByTestId('native-edit')).toContainText('Passage verrouillé (révisions (suivi des modifications))');
   // Ouvrir la saisie ne change rien : la page se ferme sans question.

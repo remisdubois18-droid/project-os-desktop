@@ -331,7 +331,9 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
 
   /** Gomme : tout ce qu'un même geste retire s'annule en une fois. */
   const erase = (ids: string[], more: boolean) => {
-    const base = latest.current;
+    // Un texte en cours de saisie entre d'abord dans le tableau : effacer vide le choix et ferme son champ.
+    const base = more ? latest.current : flushText();
+    if (!base) return;
     const op = eraseStroke(base, ids);
     // Tracé déjà retiré, encore à l'écran le temps d'un rendu : rien à dire.
     if (op.ok) apply(op, more ? null : base);

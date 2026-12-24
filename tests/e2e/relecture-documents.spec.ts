@@ -51,6 +51,10 @@ test('arrêt brutal : le texte non enregistré se retrouve, se reprend et s’en
   test.setTimeout(180_000);
   const s = sandbox();
   const first = await pageNeuve(s);
+  // Une première version par Ctrl + S : la reprise repart d'elle.
+  await first.page.keyboard.type('Début. ');
+  await first.page.keyboard.press('Control+s');
+  await expect(first.page.getByText('Version 2 enregistrée')).toBeVisible();
   await first.page.keyboard.type('Texte écrit juste avant la coupure');
   await expect.poll(async () => (await drafts(first.page, first.documentId)).length, { timeout: 20_000 }).toBe(1);
   await arretBrutal(first.app);
@@ -66,6 +70,7 @@ test('arrêt brutal : le texte non enregistré se retrouve, se reprend et s’en
   await expect(page.getByTestId('page-input')).toContainText('Texte écrit juste avant la coupure');
   await expect(waiting).toBeHidden();
   await shot(page, 'relecture-brouillon-repris');
+  await expect(page.getByTestId('native-save')).toHaveText('Enregistrer comme version 3');
   await page.getByTestId('native-save').click();
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-mode', 'read');
