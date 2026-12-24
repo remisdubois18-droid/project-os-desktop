@@ -192,10 +192,9 @@ export class TeamChanges {
   leave(): void {
     this.s.tx(() => {
       this.commit();
+      if (this.unsettled.length > 0) this.arranger.settle(this.unsettled.splice(0));
       for (const t of ['team_scopes', 'team_seens', 'team_texts', 'team_writer']) this.s.db.run(`DELETE FROM ${t}`);
-      this.unsettled = [];
     });
-    this.s.setTransactionHooks(null);
     setIdMaker(null);
     this.capture.uninstall();
   }
