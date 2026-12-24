@@ -53,15 +53,15 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
     setFocusRequest({ id: relayFocusTarget({ kind: 'relay-refused' }) });
   };
 
-  const handBack = async (r: ProjectRelayView) => {
+  const handBack = async (r: ProjectRelayView, action: 'handBack' | 'redoReturn') => {
     if (busy) return;
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       if (name && !name.confirmed && !(await confirmName())) return;
-      const back = await call('projectfile.handBack', { projectId: r.projectId, plain: true });
-      done('handBack', r, { returnedTo: back.returnedTo, warnings: back.warnings, filePending: back.filePending === true });
+      const back = await call('projectfile.handBack', { projectId: r.projectId, plain: true, ...(action === 'redoReturn' ? { redo: true } : {}) });
+      done(action, r, { returnedTo: back.returnedTo, warnings: back.warnings, filePending: back.filePending === true });
     } catch (e) {
       refused(e);
     } finally {
@@ -122,7 +122,7 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
                       disabled={busy}
                       onClick={() => {
                         lastRow.current = r.id;
-                        if (a === 'handBack') void handBack(r);
+                        if (a === 'handBack' || a === 'redoReturn') void handBack(r, a);
                         else {
                           setDialogError(null);
                           setPending({ action: a, relay: r });

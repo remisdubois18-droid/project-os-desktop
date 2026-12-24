@@ -72,7 +72,7 @@ describe('F3 — prêts en cours : le texte de chaque état', () => {
     expect(relayActions(relay({ state: 'closed', closedReason: 'returned' }))).toEqual([]);
   });
   it('les noms accessibles des boutons contiennent le nom du projet', () => {
-    for (const a of ['handBack', 'extend', 'reclaim'] as const) expect(actionButtonName(a, 'Déménagement')).toContain('Déménagement');
+    for (const a of ['handBack', 'redoReturn', 'extend', 'reclaim'] as const) expect(actionButtonName(a, 'Déménagement')).toContain('Déménagement');
     expect(Object.values(ACTION_LABEL)).toEqual(['Rendre le projet', 'Prolonger', 'Reprendre la main']);
   });
 });
@@ -171,7 +171,7 @@ describe('F3 — donner : ce qui voyage', () => {
     expect(v.notes.join(' ')).toContain('vous ne le tenez plus');
   });
   it('chaque nouvelle raison de refus est dite par la table du noyau, jamais le message brut', () => {
-    for (const reason of ['motive_required', 'changed_here', 'relay_busy', 'holding', 'not_lent', 'date_invalid', 'in_trash', 'already_taken', 'offer_changed'])
+    for (const reason of ['motive_required', 'changed_here', 'relay_busy', 'holding', 'not_lent', 'date_invalid', 'in_trash', 'erased_here', 'already_taken', 'offer_changed'])
       expect(refusalMessage({ message: 'MESSAGE-BRUT', details: { reason } }), reason).not.toContain('MESSAGE-BRUT');
   });
 });
