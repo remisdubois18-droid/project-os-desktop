@@ -207,7 +207,7 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
             ))}
           </ul>
         )}
-        <p>Un bloc « modules.risks » de la méthode désigne les types de risque, les champs de probabilité, d’impact et de criticité, et les seuils de niveau (Méthodes, onglet « Modules »).</p>
+        <p>Le suivi des risques se règle dans « Méthodes », onglet « Modules » : types de risque, probabilité, impact, criticité et seuils de niveau.</p>
       </div>
     );
   }
@@ -300,7 +300,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
       </SmallWindowGroup>
       {view.issues.length > 0 && (
         <div className="banner banner-warning" role="status" data-raid="anomalies">
-          <strong>Le bloc « modules.raid » de la méthode est invalide.</strong>
+          <strong>La rubrique « RAID » est mal réglée dans la méthode : corrigez-la dans « Méthodes ».</strong>
           <ul>
             {view.issues.map((i, k) => (
               <li key={k}>

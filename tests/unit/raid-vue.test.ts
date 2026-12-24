@@ -48,7 +48,7 @@ describe('vue RAID', () => {
     const v = computeRaidOverview(d, resolveRaidConfig(d), raidItems(), { scope: 'all' });
     const p = sec(v, 'problems');
     expect(p).toMatchObject({ key: 'problems', configured: false, rows: [], total: 0 });
-    expect(p.note).toBe('La méthode ne désigne aucun type de problème (bloc « modules.raid ») : la section « Problèmes » est vide.');
+    expect(p.note).toBe('La méthode de ce projet ne suit pas de problèmes.');
     expect(v.sections.flatMap((s) => s.rows.map((r) => r.ref)).filter((r) => r.startsWith('PB'))).toEqual([]);
     expect(v.sections[0]!.rows).toHaveLength(4);
   });
@@ -64,7 +64,7 @@ describe('vue RAID', () => {
     const d = raidMethod({ problems: [{ typeKey: 'risque' }] });
     const v = computeRaidOverview(d, resolveRaidConfig(d), raidItems());
     expect(v.issues).toHaveLength(1);
-    expect(sec(v, 'problems').note).toContain('invalide');
+    expect(sec(v, 'problems').note).toBe('Le suivi des problèmes est mal réglé dans la méthode : corrigez-le dans « Méthodes ».');
     expect(refs(v).risks).toEqual(['RQ-2', 'RQ-1', 'RQ-4']);
   });
 
