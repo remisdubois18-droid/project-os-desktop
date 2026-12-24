@@ -110,13 +110,19 @@ describe('proposer à nouveau', () => {
 
   it('un contenu détaillé ou très long se montre par ce qui change, et se propose', async () => {
     const debut = 'Même début. '.repeat(500);
-    const { bo } = await refusees(async (o, _p, f) => {
-      const i = await o.call('items.get', { id: f });
-      await o.call('items.update', { id: f, rev: i.rev, fields: { description: `${debut}La fin de Bo` } });
-    });
+    const { bo, projet, fiche } = await projetPartage();
+    const decrit = async (o: Ordinateur, fin: string) => o.call('items.update', { id: fiche, rev: (await o.call('items.get', { id: fiche })).rev, fields: { description: `${debut}${fin}` } });
+    await decrit(ana, 'La fin d’Ana');
+    await tour(ana, bo);
+    await acces(bo, projet, 'Lecture');
+    await ana.echange();
+    await decrit(bo, 'La fin de Bo');
+    await tour(bo, ana, bo);
+    await acces(bo, projet, 'Modification');
+    await tour(ana, bo);
     const [e] = (await revoir(bo)).entries;
     expect(e).toMatchObject({ kind: 'refused', actions: ['again', 'seen'] });
-    expect(e!.lines[0]).toMatchObject({ label: 'Description', text: expect.stringMatching(/^….*La fin de Bo$/s) });
+    expect(e!.lines[0]).toMatchObject({ label: 'Description', text: expect.stringMatching(/^….*La fin de Bo$/s), now: expect.stringMatching(/^….*La fin d’Ana$/s) });
     expect(await toutRefaire(bo)).toEqual([]);
   }, 60_000);
 });
