@@ -49,12 +49,35 @@ describe('repères étalés sur plusieurs paragraphes', () => {
   });
 });
 
+describe('signets posés entre les paragraphes', () => {
+  const S = (id: number) => `<w:bookmarkStart w:id="${id}" w:name="s${id}"/>`;
+  const E = (id: number) => `<w:bookmarkEnd w:id="${id}"/>`;
+  const file = fileOf(`${S(1)}${P('Titre 1')}${P('a')}${P('b')}${E(1)}${S(2)}${P('Titre 2')}${P('c')}${E(2)}`);
+  const marks = (files: Files) => (bodyXml(files).match(/<w:bookmark(?:Start|End) w:id="\d"|<w:t>[^<]*/g) ?? []).map((m) => m.replace(/<w:bookmark|<w:t>| w:id=|"/g, ''));
+  it('supprimer un bloc laisse les signets de ses voisins', () => {
+    expect(marks(save(file, [0, 1, 3, 4].map(keep)))).toEqual(['Start1', 'Titre 1', 'a', 'End1', 'Start2', 'Titre 2', 'c', 'End2']);
+    expect(marks(save(file, [2, 3, 4].map(keep)))).toEqual(['Start1', 'b', 'End1', 'Start2', 'Titre 2', 'c', 'End2']);
+    expect(marks(save(file, [0, 1, 2].map(keep)))).toEqual(['Start1', 'Titre 1', 'a', 'b', 'End1', 'Start2', 'End2']);
+  });
+  it('signet ouvert dans un paragraphe et fermé entre deux autres : tout déplacement reste possible', () => {
+    const half = fileOf(`<w:p>${S(5)}<w:r><w:t>x</w:t></w:r></w:p>${P('y')}${E(5)}${P('z')}`);
+    expect(blocksOf(half).some((b) => b.kind === 'locked' && b.tied)).toBe(false);
+    expect(marks(save(half, [1, 0, 2].map(keep)))).toEqual(['y', 'Start5', 'x', 'End5', 'z']);
+    const other = fileOf(`${P('w')}${S(6)}${P('y')}<w:p><w:r><w:t>x</w:t></w:r>${E(6)}</w:p>`);
+    expect(marks(save(other, [2, 0, 1].map(keep)))).toEqual(['Start6', 'x', 'End6', 'w', 'y']);
+  });
+});
+
 describe('listes du fichier', () => {
   const point = (depth: number): NativeEditBlock => ({ kind: 'text', text: 'Point', spans: [{ kind: 'text', text: 'Point' }], role: 'bullet', depth, from: 0 });
   it('liste portée par un style : le retrait s’écrit et se relit', () => {
     const out = save(fileOf(P('Point', '<w:pStyle w:val="Puces"/><w:jc w:val="left"/>')), [point(1)]);
     expect(bodyXml(out)).toContain('<w:pStyle w:val="Puces"/><w:numPr><w:ilvl w:val="1"/><w:numId w:val="7"/></w:numPr><w:jc');
     expect(blocksOf(out)[0]).toMatchObject({ kind: 'text', role: 'bullet', depth: 1 });
+  });
+  it('le retrait écrit sur le paragraphe ne cache pas le nouveau niveau', () => {
+    const file = fileOf(P('Point', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr><w:ind w:left="720"/>'));
+    expect(bodyXml(save(file, [point(1)]))).not.toContain('w:ind');
   });
   it('niveau absent de la liste : le paragraphe passe dans une liste de Project OS et reste modifiable', () => {
     const file = fileOf(P('Point', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr>'), { 'word/numbering.xml': lists(1) });
@@ -67,6 +90,15 @@ describe('case à cocher d’un formulaire', () => {
   it('cochée, elle garde son nom, son repère et son signe', () => {
     const xml = bodyXml(save(box(), [{ kind: 'text', text: 'Accord donné', spans: [{ kind: 'text', text: 'Accord donné' }], role: 'done', from: 0 }]));
     for (const part of ['<w:alias w:val="Accord"/>', '<w:tag w:val="accord"/>', '<w:id w:val="42"/>', '<w14:checked w14:val="1"/>', 'w:ascii="Wingdings"', '<w:t>þ</w:t>']) expect(xml).toContain(part);
+  });
+  const tick = (files: Files) => bodyXml(save(files, [{ kind: 'text', text: 'Accord donné', spans: [{ kind: 'text', text: 'Accord donné' }], role: 'done', from: 0 }]));
+  const variant = (from: string, to: string): Files => ({ ...box(), 'word/document.xml': box()['word/document.xml']!.replace(from, to) });
+  it('signe d’une police de symboles, police absente, ou état jamais écrit : la case reste celle du fichier', () => {
+    expect(tick(variant('<w:rPr><w:rFonts w:ascii="MS Gothic" w:hAnsi="MS Gothic"/></w:rPr><w:t>☐</w:t>', '<w:sym w:font="Wingdings" w:char="F0A8"/>'))).toContain('<w:sym w:font="Wingdings" w:char="F0FE"/>');
+    expect(tick(variant('<w:rPr><w:rFonts w:ascii="MS Gothic" w:hAnsi="MS Gothic"/></w:rPr>', ''))).toMatch(/<w:r><w:rPr><w:rFonts w:ascii="Wingdings"[^>]*\/><\/w:rPr><w:t>þ/);
+    const never = tick(variant('<w14:checked w14:val="0"/>', ''));
+    expect(never).toContain('<w14:checked w14:val="1"/><w14:checkedState');
+    expect(never).toContain('<w:tag w:val="accord"/>');
   });
   it('reliée à une donnée du fichier, ou protégée : verrouillée', () => {
     expect(blocksOf(box('<w:dataBinding w:xpath="/a" w:storeItemID="{1}"/>'))[0]!.kind).toBe('locked');
@@ -115,5 +147,16 @@ describe('fusion d’un brouillon où un bloc a été déplacé', () => {
     expect('edits' in result).toBe(true);
     const xml = bodyXml(save(theirs, (result as { edits: NativeEditBlock[] }).edits));
     expect(xml).toMatch(/Autre.*Fin revue.*<w:jc w:val="center"\/>.*Centré.*<w:tblStyle w:val="Grille"\/>/s);
+  });
+  it('un bloc déplacé que l’autre version a gardé ne disparaît pas quand on choisit l’ajout arrivé', () => {
+    const file = fileOf(['A', 'B', 'C', 'D'].map((t) => P(t)).join(''));
+    const base = blocksOf(file);
+    const theirs = save(file, [...[0, 1, 2, 3].map(keep), { kind: 'text', text: 'N' }]);
+    const [a, ...rest] = initialDraft({ blocks: base });
+    const mine = mergeDraft([...rest, a!]);
+    const merge = mergeNativeVersions(base, draftForMerge(mine), blocksOf(theirs));
+    const choices = Object.fromEntries(merge.conflicts.map((id) => [id, 'theirs' as const]));
+    const result = nativeMergeEdits(merge, choices, (i, at) => draftEdit(mine[i]!, at)) as { edits: NativeEditBlock[] };
+    expect(bodyXml(save(theirs, result.edits)).match(/<w:t[^>]*>([^<]*)/g)!.map((t) => t.at(-1))).toEqual(['B', 'C', 'D', 'A', 'N']);
   });
 });

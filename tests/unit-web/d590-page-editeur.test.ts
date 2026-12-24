@@ -30,7 +30,7 @@ const DOC: NativeBlock[] = [
 function page(blocks: NativeBlock[] = DOC) {
   const editor: LexicalEditor = createEditor({ namespace: 'essai', nodes: [...PAGE_NODES], onError: (e) => { throw e; } });
   let kept = 0;
-  registerPage(editor, { blocks, onLink: () => undefined, onLockedKept: () => { kept++; } });
+  registerPage(editor, { blocks, onLink: () => undefined, onTied: () => undefined, onLockedKept: () => { kept++; } });
   editor.update(() => $loadPage(initialDraft({ blocks })), { discrete: true, tag: LOAD_TAG });
   const act = (fn: () => void) => editor.update(fn, { discrete: true });
   const read = (): DraftBlock[] => editor.getEditorState().read(() => $readPage(blocks));
@@ -207,7 +207,7 @@ describe('D-590 — défauts trouvés à la relecture', () => {
     expect(editor.getEditorState().read(() => $isNodeSelection($getSelection()))).toBe(true);
   });
   it('deux passages qui vont ensemble gardent leur ordre ; les autres blocs passent librement', () => {
-    const tied = (preview: string): NativeBlock => ({ kind: 'locked', reason: 'champ calculé', preview, tied: true });
+    const tied = (preview: string): NativeBlock => ({ kind: 'locked', reason: 'champ calculé', preview, tied: ['field'] });
     const { act, read } = page([tied('début'), p('Un'), tied('fin')]);
     const order = () => read().map((d) => d.from);
     act(() => { expect($moveBlocks([$pageNodes()[2]!], -1)).toBe(true); });
@@ -216,18 +216,29 @@ describe('D-590 — défauts trouvés à la relecture', () => {
     act(() => { expect($placeBefore($pageNodes()[0]!, null)).toBe(false); });
     expect(order()).toEqual([0, 2, 1]);
   });
+  it('début d’un sommaire supprimé après un déplacement : il revient devant sa fin ; au bord de la page, rien n’est refusé', async () => {
+    const tied = (preview: string): NativeBlock => ({ kind: 'locked', reason: 'champ calculé', preview, tied: ['field'] });
+    const { act, read } = page([p('Un'), p('Deux'), tied('début'), p('Milieu'), tied('fin'), p('Trois')]);
+    act(() => { $placeBefore($pageNodes()[1]!, $pageNodes()[5]!); });
+    act(() => { $pageNodes()[1]!.remove(); });
+    await Promise.resolve();
+    expect(read().map((d) => d.from)).toEqual([0, 2, 3, 4, 1, 5]);
+    act(() => { expect($moveBlocks([$pageNodes()[0]!], -1)).toBe(null); });
+  });
   it('collage : rien n’est coupé, et une liste qui part de 5 garde ses numéros', () => {
     const long = ['Titre\tB', ...Array.from({ length: 2500 }, (_, i) => `${i}\tx`)].join('\n');
     expect(blocksOfText(long).reduce((n, b) => n + (b.kind === 'table' ? b.rows.length : 0), 0)).toBe(2500);
     const wide = Array.from({ length: 40 }, (_, i) => `c${i}`).join('\t');
     expect(blocksOfText(`${wide}\n${wide}`).map((b) => ('text' in b ? b.text : b.kind))).toEqual([wide, wide]);
     expect(blocksOfText('5. Cinq\n6. Six').map((b) => ('text' in b ? b.text : ''))).toEqual(['5. Cinq', '6. Six']);
+    expect(blocksOfText('- a\n5. b').map((b) => ('text' in b ? b.text : ''))).toEqual(['a', '5. b']);
+    expect(blocksOfText('1. a\n  - x\n2. b')).toMatchObject([{ role: 'number' }, { role: 'bullet' }, { role: 'number' }]);
     expect(blocksOfText('1. Un\n2. Deux')).toMatchObject([{ role: 'number' }, { role: 'number' }]);
   });
   it('un éditeur encore vide, avant le chargement, ne fait revenir aucun passage verrouillé', () => {
     const editor = createEditor({ namespace: 'essai', nodes: [...PAGE_NODES], onError: (e) => { throw e; } });
     let kept = 0;
-    registerPage(editor, { blocks: DOC, onLink: () => undefined, onLockedKept: () => { kept++; } });
+    registerPage(editor, { blocks: DOC, onLink: () => undefined, onTied: () => undefined, onLockedKept: () => { kept++; } });
     editor.update(() => $setSelection(null), { discrete: true });
     editor.update(() => $loadPage(initialDraft({ blocks: DOC })), { discrete: true, tag: LOAD_TAG });
     expect(kept).toBe(0);

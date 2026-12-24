@@ -60,6 +60,7 @@ interface Bar {
   link: boolean;
   block: string | null;
 }
+const TIED_NOTICE = 'Ce passage va avec un autre (un sommaire, un signet) : leur ordre ne change pas ici.';
 const NO_BAR: Bar = { formats: '', choice: 'text', link: false, block: null };
 const FORMAT_LABELS: Record<string, string> = { bold: 'Gras', italic: 'Italique', underline: 'Souligné', strikethrough: 'Barré' };
 
@@ -230,6 +231,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
       registerPage(editor, {
         blocks,
         onLink: () => live.current.openLink(),
+        onTied: () => setNotice(TIED_NOTICE),
         onLockedKept: () => setNotice('Un passage verrouillé ne se supprime pas ici : il a été gardé. Pour le retirer, ouvrez le document dans l’éditeur du poste.'),
       }),
       // Menu « / » ouvert : flèches, Entrée, Tab et Échap lui reviennent.
@@ -340,11 +342,9 @@ export function PageEditorCore({ renderWidget, draft, blocks, onChange, label, a
     const node = handleKey ? $getNodeByKey(handleKey) : null;
     return $isPageNode(node) ? [node] : [];
   };
-  /** Un déplacement refusé se dit, sauf au bord de la page. */
-  const told = (done: boolean): void => {
-    const node = handleKey ? $getNodeByKey(handleKey) : null;
-    const tied = $isPageWidgetNode(node) && node.getWidget().block.kind === 'locked';
-    if (!done && tied) setNotice('Ce passage va avec un autre (un sommaire, un signet) : leur ordre ne change pas ici.');
+  /** Un déplacement refusé se dit ; au bord de la page, il n'y a rien à dire. */
+  const told = (done: boolean | null): void => {
+    if (done === false) setNotice(TIED_NOTICE);
   };
   const isLocked = handleKey !== null && widgets[handleKey]?.block.kind === 'locked';
   const blockEntries: MenuEntry[] = [

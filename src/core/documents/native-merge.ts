@@ -387,7 +387,8 @@ export function mergeNativeVersions(baseRead: readonly NativeBlock[], mineRead: 
         const theirsPieces = slot.theirs.map((i) => takeTheirs(i, theirs[i]!.kind === 'locked' ? 'locked' : 'theirs'));
         conflict(id, 'Ajouts différents au même endroit', [
           { side: 'mine', pieces: [...minePieces, ...locked.map((i) => takeTheirs(i, 'locked'))] },
-          { side: 'theirs', pieces: theirsPieces },
+          // Un bloc que j'ai déplacé et que la version arrivée a gardé tel quel reste dans le document, quel que soit le choix.
+          { side: 'theirs', pieces: [...minePieces.filter((p) => p.kind === 'mine' && p.from !== null), ...theirsPieces] },
           { side: 'both', pieces: [...minePieces, ...theirsPieces] },
         ]);
       }

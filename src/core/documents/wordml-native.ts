@@ -45,7 +45,7 @@ export type NativeParsed =
   /** `langs` (tranche word-langue) : langue du paragraphe de chaque cellule, ligne d'en-tête comprise (rang 0), si l'une en porte. `looks` (D-590) : de même, mise en forme gardée d'une cellule. */
   | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][] }
   | { kind: 'divider'; page?: true }
-  | { kind: 'locked'; reason: string; preview: string; tied?: true };
+  | { kind: 'locked'; reason: string; preview: string; tied?: string[] };
 
 /** Bloc du corps : sa lecture et ses nœuds (l'élément principal `main`, plus signets et blancs qui l'accompagnent). */
 export interface NativeBodyBlock {
@@ -447,10 +447,13 @@ export function readNativeBody(doc: XmlDocument, parts: NativeParts = new Native
     } else {
       parsed = { kind: 'locked', reason: c.name === 'w:sdt' ? 'contrôle de contenu' : reasonOf(c.name), preview: lockedPreview(c) };
     }
-    if (parsed.kind === 'locked' && rangesOut([c], true).size > 0) parsed.tied = true;
     blocks.push({ parsed, main: c, nodes: [...pending, c] });
     pending = [];
   }
+  // Repère partagé par deux blocs, ou champ qui court sur plusieurs : ces blocs gardent leur ordre entre eux.
+  const shared = new Map<string, NativeBodyBlock[]>();
+  for (const b of blocks) if (b.parsed.kind === 'locked') for (const key of rangesOut([b.main], true)) shared.set(key, [...(shared.get(key) ?? []), b]);
+  for (const [key, list] of shared) if (list.length > 1) for (const b of list) if (b.parsed.kind === 'locked') b.parsed.tied = [...(b.parsed.tied ?? []), key];
   const tail = tailStart < 0 ? pending : [...pending, ...body.children.slice(tailStart)];
   return { body, blocks, tail, parts };
 }
@@ -460,6 +463,11 @@ export function readNativeBody(doc: XmlDocument, parts: NativeParts = new Native
  * fin vient avant le début, et avec `open` ceux qui restent ouverts. Word dit endommagé un fichier où une fin passe devant son début.
  */
 const RANGE = /^w:(bookmark|commentRange|perm|moveFromRange|moveToRange)(Start|End)$/;
+const rangeHalf = (e: XmlElement): { start: boolean; id: string; other: string } | null => {
+  const m = RANGE.exec(e.name);
+  const id = (half: string) => `${m![1]}${half} ${attr(e, 'w:id') ?? ''}`;
+  return m && { start: m[2] === 'Start', id: id(m[2]!), other: id(m[2] === 'Start' ? 'End' : 'Start') };
+};
 function rangesOut(nodes: readonly XmlNode[], open = false): Set<string> {
   const opened = new Map<string, number>();
   const out = new Set<string>();
@@ -510,7 +518,7 @@ export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
       case 'divider':
         return { kind: 'divider', ...(b.page ? { page: true } : {}) };
       case 'locked':
-        return { kind: 'locked', reason: b.reason, preview: b.preview, ...(b.tied ? { tied: true } : {}) };
+        return { kind: 'locked', reason: b.reason, preview: b.preview, ...(b.tied ? { tied: b.tied } : {}) };
     }
   });
 }
@@ -665,7 +673,15 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
     used.add(from);
     return b;
   };
-  const replaceMain = (b: NativeBodyBlock, nodes: XmlNode[]) => b.nodes.flatMap((n) => (n === b.main ? nodes : [n]));
+  // Un bloc supprimé laisse à leur place les repères posés autour de lui : ils appartiennent souvent au titre suivant.
+  const kept = new Set(edits.flatMap((e) => ('from' in e && e.from !== undefined ? [e.from] : [])));
+  const orphans = (from: number): XmlNode[] => {
+    const left: XmlNode[] = [];
+    for (let i = from; i < base.blocks.length && !kept.has(i); i++) left.push(...base.blocks[i]!.nodes.filter((n) => n.type === 'element' && RANGE.test(n.name)));
+    return left;
+  };
+  const withOrphans = (from: number, nodes: XmlNode[]): XmlNode[] => [...nodes, ...orphans(from + 1)];
+  const replaceMain = (b: NativeBodyBlock, nodes: XmlNode[]) => withOrphans(base.blocks.indexOf(b), b.nodes.flatMap((n) => (n === b.main ? nodes : [n])));
   // Tranche word-langue : un paragraphe repris garde sa langue (texte et marque) ; un paragraphe nouveau n'en porte aucune.
   const langFrom = (b: NativeBodyBlock | null): { lang?: NativeLang } => {
     if (!b || !('segments' in b.parsed)) return {};
@@ -708,7 +724,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
     const marks = p && from && 'look' in p && p.look ? { lead: p.look.lead, trail: p.look.trail } : {};
     return styledParagraphXml(shape.kind === 'text' ? notAField(runs) : runs, { ...withLanguage(ownLook(shape, listOf(shape)), langFrom(from).lang?.text ?? null, langFrom(from).lang?.mark ?? null), ...marks }, parts);
   };
-  const out: XmlNode[] = [];
+  const out: XmlNode[] = orphans(0);
   /** Tableau réécrit : celui du fichier dont il tient la place. */
   const rewritten = new Map<XmlNode, XmlNode>();
   for (const e of edits) {
@@ -716,7 +732,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
     if (!(listed && 'role' in listed && listed.role && LIST_ROLES.has(listed.role))) numbering = null;
     if (e.kind === 'keep') {
       if (listed && 'list' in listed && listed.list) numbering = listed.list;
-      out.push(...take(e.from).nodes);
+      out.push(...withOrphans(e.from, take(e.from).nodes));
       continue;
     }
     if (e.kind === 'divider') {
@@ -786,7 +802,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
   });
   // Un corps compte au moins un paragraphe (exigence de Word).
   if (!out.some((n) => n.type === 'raw' || (n.type === 'element' && (n.name === 'w:p' || n.name === 'w:tbl')))) out.push(raw('<w:p></w:p>'));
-  const written = pairedBookmarks(spacedTables(out, base.body.children, rewritten));
+  const written = settledRanges(spacedTables(out, base.body.children, rewritten), base.body.children);
   const before = rangesOut(base.body.children);
   if ([...rangesOut(written)].some((key) => !before.has(key))) throw badEdit('Deux passages verrouillés qui vont ensemble (un sommaire, un signet) ont changé d’ordre : remettez-les dans l’ordre du fichier.');
   return written;
@@ -811,27 +827,38 @@ function spacedTables(nodes: readonly XmlNode[], original: readonly XmlNode[], r
 const LISTED: ReadonlySet<NativeRole | undefined> = new Set(['bullet', 'number']);
 
 /**
- * D-590 : un bloc déplacé emporte ses signets ; la fin d'un signet passée devant son début est remise juste après lui (sinon Word
- * dit le fichier endommagé). L'ordre des autres nœuds ne change pas.
+ * D-590 : un bloc déplacé emporte les repères posés entre les paragraphes (signet, zone de permission). Une fin passée devant son début
+ * est remise juste après lui, un début passé derrière sa fin juste avant elle ; une fin sans début disparaît. Les repères écrits dans
+ * un paragraphe ne bougent pas : c'est leur voisin qui s'aligne.
  */
-function pairedBookmarks(nodes: XmlNode[]): XmlNode[] {
-  const idOf = (n: XmlNode, name: string) => (n.type === 'element' && n.name === name ? attr(n, 'w:id') : undefined);
-  const started = new Set<string>();
-  const early = new Map<string, XmlNode>();
-  for (const n of nodes) {
-    const start = idOf(n, 'w:bookmarkStart');
-    const end = idOf(n, 'w:bookmarkEnd');
-    if (start !== undefined) started.add(start);
-    if (end !== undefined && !started.has(end)) early.set(end, n);
-  }
-  const later = new Set([...early.keys()].filter((id) => started.has(id)));
-  if (later.size === 0) return nodes;
-  return nodes.flatMap((n) => {
-    const end = idOf(n, 'w:bookmarkEnd');
-    if (end !== undefined && later.has(end) && early.get(end) === n) return [];
-    const start = idOf(n, 'w:bookmarkStart');
-    return start !== undefined && later.has(start) ? [n, early.get(start)!] : [n];
+function settledRanges(nodes: XmlNode[], original: readonly XmlNode[]): XmlNode[] {
+  const placesIn = (list: readonly XmlNode[]) => {
+    const places = new Map<string, number>();
+    list.forEach((n, i) => {
+      if (n.type === 'element') walk({ type: 'element', name: '', attrs: [], children: [n] }, (e) => void (rangeHalf(e) && places.set(rangeHalf(e)!.id, i)));
+    });
+    return places;
+  };
+  const places = placesIn(nodes);
+  const before = placesIn(original);
+  const after = new Map<number, XmlNode[]>();
+  const ahead = new Map<number, XmlNode[]>();
+  const gone = new Set<number>();
+  nodes.forEach((n, i) => {
+    const half = n.type === 'element' ? rangeHalf(n) : null;
+    if (!half) return;
+    const other = places.get(half.other);
+    if (half.start) {
+      // Début et fin tous deux entre les paragraphes : c'est la fin qui bouge.
+      if (other === undefined || other > i || rangeHalf(nodes[other] as XmlElement)) return;
+      ahead.set(other, [...(ahead.get(other) ?? []), n]);
+    } else if (other === undefined) {
+      if (!before.has(half.other)) return;
+    } else if (other > i) after.set(other, [...(after.get(other) ?? []), n]);
+    else return;
+    gone.add(i);
   });
+  return gone.size === 0 ? nodes : nodes.flatMap((n, i) => [...(ahead.get(i) ?? []), ...(gone.has(i) ? [] : [n]), ...(after.get(i) ?? [])]);
 }
 
 /** Partie principale réécrite : racine, déclarations et propriétés de section gardées ; corps remplacé. */
