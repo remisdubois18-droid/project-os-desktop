@@ -192,6 +192,8 @@ export const teamDeviceSchema = z.strictObject({
   exchangeKey: b64(32),
   /** Signature de `teamDeviceText` par `signKey` : personne n'inscrit l'ordinateur d'un autre sous son propre nom. */
   proof: b64(64),
+  /** Feuille de secours imprimée (D-547) : ses clés viennent des mots de la feuille. Personne ne l'attend, et elle ne lit que la portée « équipe ». */
+  rescue: z.literal(true).optional(),
 });
 export type TeamDevice = z.infer<typeof teamDeviceSchema>;
 export const teamDeviceText = (teamId: string, { proof: _proof, ...device }: TeamDevice): string => `project-os/team-device/1\n${canonicalJson({ teamId, ...device })}`;
