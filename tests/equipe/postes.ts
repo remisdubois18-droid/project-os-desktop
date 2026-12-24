@@ -8,6 +8,7 @@ import { buildSync } from 'esbuild';
 import { expect } from 'vitest';
 import type { TeamActiveView, TeamExchangeView, TeamOverview } from '../../src/core/contracts/api/team';
 import type { TeamHead } from '../../src/core/contracts/team';
+import { TEMP_SUFFIX } from '../../src/backend/util/temp-files';
 import { preparerTemps } from '../helpers/gestes-equipe';
 
 const assembles = new Map<string, string>();
@@ -230,7 +231,16 @@ export class Equipe {
   /** Tout ce qui a été écrit à l'endroit des échanges : noms et contenus. */
   ecrits(): Buffer {
     const fichiers = readdirSync(this.partage, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
-    return Buffer.concat(fichiers.flatMap((f) => [Buffer.from(`${f.slice(this.partage.length)}\n`), readFileSync(f)]));
+    // Un ordinateur qui écrit encore a pu renommer son fichier provisoire depuis la liste : son contenu est sous l'autre nom.
+    const lu = (f: string): Buffer => {
+      try {
+        return readFileSync(f);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT' && f.endsWith(TEMP_SUFFIX)) return Buffer.alloc(0);
+        throw e;
+      }
+    };
+    return Buffer.concat(fichiers.flatMap((f) => [Buffer.from(`${f.slice(this.partage.length)}\n`), lu(f)]));
   }
   /** Copie de cet état, prête à servir ; tous les processus doivent être arrêtés. */
   copie(): Equipe {
