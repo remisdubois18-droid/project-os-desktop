@@ -133,6 +133,7 @@ test('le Kanban de tous les projets suit les règles de chaque projet et reste l
   await expect(fiche.getByRole('heading', { name: /Rédiger les pages/ }).first()).toBeVisible();
   await fiche.getByRole('button', { name: 'Fermer', exact: true }).last().click();
   await expect(main.getByRole('heading', { name: 'Toutes les tâches', level: 1 })).toBeVisible();
+  await expect(carte('Rédiger les pages').locator('.kanban-card-open')).toBeFocused();
   await ouvrirProjet(page, 'Nouveau site');
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(main.getByRole('region', { name: 'Colonne En cours', exact: true })).toContainText('Rédiger les pages');
