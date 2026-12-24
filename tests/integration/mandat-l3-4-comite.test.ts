@@ -78,7 +78,7 @@ describe('mandat-l3-4 — indicateur de comité figé, pièces, situation 31', (
     expect(byKey['part-charge']).toMatchObject({ value: '10 %', detail: '1 j sur 10 j prévus', unit: '% de la charge prévue (j)', asOf: JAN });
     expect(byKey['charge-realisee']).toMatchObject({ value: 'Aucun temps saisi', unit: 'j' });
     expect(byKey['reste']).toMatchObject({ value: '9 j' });
-    expect(point.frozen?.pieces).toEqual([{ id: w.doc.item.id, ref: w.doc.item.ref, title: 'Plan de déploiement', version: 1 }]);
+    expect(point.frozen?.pieces).toEqual([{ id: w.doc.item.id, ref: w.doc.item.ref, title: 'Plan de déploiement', version: 1, versionId: w.doc.versions.at(-1)!.id }]);
     const before = { get: await w.app.call('report.get', { id: point.id }), word: await word(w, point.id, 'janvier.docx'), deck: await deck(w, point.id, 'janvier.pptx') };
     expect(before.get.indicators).toEqual(set);
     for (const t of ['Indicateurs du comité — photographie du 14/01/2027', '10 % (1 j sur 10 j prévus)', 'arrêté au 14/01/2027', 'Pièces du point', 'Plan de déploiement (version 1)']) expect(before.word, t).toContain(t);
