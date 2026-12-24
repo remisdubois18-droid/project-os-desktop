@@ -261,7 +261,19 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
           throw e;
         }
         set({
-          running: { captureId: started.id, meeting, source: p.source, paused: false, stopped: false, systemLost: false, bytes: 0, startedMs: deps.now(), activeMs: 0, maxBytes: started.limits.maxBytes, maxSeconds: started.limits.maxSeconds },
+          running: {
+            captureId: started.id,
+            meeting,
+            source: p.source,
+            paused: false,
+            stopped: false,
+            systemLost: false,
+            bytes: 0,
+            startedMs: deps.now(),
+            activeMs: 0,
+            maxBytes: started.limits.maxBytes,
+            maxSeconds: started.limits.maxSeconds,
+          },
         });
       } finally {
         opening = false;
@@ -317,8 +329,11 @@ export function createLiveCapture(deps: LiveCaptureDeps) {
           l.lifecycle.dispose();
           l.media.release();
           await l.chain.catch(() => undefined);
-          if (keep) await deps.call('recordings.stopCapture', { captureId: l.captureId });
-          else await deps.call('recordings.abortCapture', { captureId: l.captureId });
+          await deps.call(keep ? 'recordings.stopCapture' : 'recordings.abortCapture', { captureId: l.captureId }).catch(async (e: unknown) => {
+            // Refusé (projet clôturé entre-temps…) : le micro est rendu, la capture n'est pas laissée « en cours ».
+            await deps.call('recordings.pauseCapture', { captureId: l.captureId }).catch(() => undefined);
+            throw e;
+          });
           set({ endedId: l.captureId });
         } finally {
           live = null;

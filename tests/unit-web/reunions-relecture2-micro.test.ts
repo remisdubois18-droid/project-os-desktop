@@ -185,6 +185,14 @@ describe('pause, reprise et arrêt, d’où qu’ils soient demandés', () => {
     expect([micOpen, capture.view().running, capture.view().endedId]).toEqual([false, null, 'c1']);
   });
 
+  it('arrêt refusé (projet clôturé entre-temps) : micro rendu, capture mise en pause plutôt que laissée « en cours »', async () => {
+    await recording();
+    refuse['recordings.stopCapture'] = new Error('Ce projet est clôturé.');
+    await expect(capture.finish(true)).rejects.toThrow('Ce projet est clôturé.');
+    expect(names().slice(-2)).toEqual(['stopCapture', 'pauseCapture']);
+    expect([micOpen, capture.isOpen()]).toEqual([false, false]);
+  });
+
   it('une autre réunion ne démarre pas de second enregistrement', async () => {
     await recording();
     await expect(capture.start({ ...B, source: 'microphone' })).rejects.toThrow('Un enregistrement est déjà ouvert pour la réunion « Comité de suivi ». Arrêtez-le avant d’en démarrer un autre.');
