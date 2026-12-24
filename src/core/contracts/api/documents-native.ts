@@ -49,6 +49,9 @@ export type NativeRole = (typeof NATIVE_ROLES)[number];
 
 /** D-590 — niveau d'un intertitre. Absent : intertitre des modèles de la bibliothèque (se montre comme un niveau 1). */
 export type NativeLevel = 1 | 2 | 3;
+/** D-608 — alignement d'un paragraphe ou d'un intertitre. Absent : celui du style (à gauche le plus souvent). */
+export const NATIVE_ALIGNS = ['left', 'center', 'right', 'justify'] as const;
+export type NativeAlign = (typeof NATIVE_ALIGNS)[number];
 /** D-590 — retrait le plus profond d'un élément de liste (0 : premier niveau). */
 export const NATIVE_DEPTH_MAX = 8;
 

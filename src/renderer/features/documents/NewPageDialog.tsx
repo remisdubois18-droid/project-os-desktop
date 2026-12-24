@@ -17,7 +17,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
   const [title, setTitle] = useState('');
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? 'document');
   const [starter, setStarter] = useState(PAGE_STARTERS[0]!.key);
-  /** D-593 : page tirée d'un fichier Markdown ou texte. */
+  /** D-593 : page tirée d'un fichier Markdown, texte, page web ou OpenDocument. */
   const [file, setFile] = useState<ApiResult<'documents.readPageFile'> | null>(null);
   const [proposed, setProposed] = useState('');
   const [wantedFolder, setWantedFolder] = useState(folderId ?? '');
@@ -28,7 +28,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
   const submitting = useRef(false);
 
   const chooseFile = async () => {
-    const path = await run(() => call('shell.chooseFile', { title: 'Fichier à reprendre dans une page', filters: [{ name: 'Markdown ou texte', extensions: [...PAGE_FILE_EXTENSIONS] }] }));
+    const path = await run(() => call('shell.chooseFile', { title: 'Fichier à reprendre dans une page', filters: [{ name: 'Markdown, texte, page web ou OpenDocument', extensions: [...PAGE_FILE_EXTENSIONS] }] }));
     if (!path) return;
     const read = await run(() => call('documents.readPageFile', { sourcePath: path }));
     if (!read) return;
@@ -91,7 +91,8 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
               </span>
             </label>
           )}
-          <Button size="sm" disabled={busy} onClick={() => void chooseFile()}>{file ? 'Choisir un autre fichier…' : 'Partir d’un fichier Markdown ou texte…'}</Button>
+          <Button size="sm" disabled={busy} onClick={() => void chooseFile()}>{file ? 'Choisir un autre fichier…' : 'Partir d’un fichier…'}</Button>
+          {!file && <span className="small muted">Markdown, texte, page web ou OpenDocument.</span>}
         </fieldset>
         {types.length > 1 && (
           <FormField label="Type de document" htmlFor="documents-page-type">

@@ -10,7 +10,10 @@ import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, read
 import { lockedFullText } from '../../../core/documents/wordml-native';
 import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
 import { nativePdfObstacle, type NativePdfObstacle } from '../../../core/documents/print-html';
-import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
+import { rootElement, serializeXml, type XmlDocument } from '../../../core/documents/xml';
+import { parseHtml } from '../../../core/documents/page-html';
+import { odtTree } from '../../../core/documents/page-odt';
+import { pageFromTree } from '../../../core/documents/page-tree';
 import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
 import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
@@ -22,7 +25,7 @@ import { DOCUMENT_ENTITY, NATIVE_DOCUMENT_MAIN, NATIVE_OFFICE, type VersionPlan,
 import { removeQuietly, removeTemp } from './copy-io';
 import { blankPageParts } from '../../../core/documents/page-docx';
 import { OPEN_FORMAT_LABELS, openFormatLosses, pageHtml, pageMarkdown, pageOdtParts, pageText, type OpenFormat } from '../../../core/documents/open-formats';
-import { PAGE_FILE_EXTENSIONS, PAGE_FILE_MAX_BYTES, pageFromMarkdown, pageFromText, pageTooLong, type ImportedPage } from '../../../core/documents/page-import';
+import { PAGE_FILE_EXTENSIONS, PAGE_FILE_MAX_BYTES, PAGE_PACKAGE_MAX_BYTES, pageFromMarkdown, pageFromText, pageTooLong, type ImportedPage, type Lost } from '../../../core/documents/page-import';
 import { decodeBytes, detectUtf16WithoutBom, hasNulBytes } from '../../../core/imports/encoding';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
@@ -34,6 +37,8 @@ const PAGE_EXTENSION = '.docx';
 const decodedAsBinary = (bytes: Buffer): boolean => !(bytes[0] === 0xff && bytes[1] === 0xfe) && !(bytes[0] === 0xfe && bytes[1] === 0xff) && detectUtf16WithoutBom(bytes) === null && hasNulBytes(bytes);
 
 /** Couche de l'édition native du service des documents (voir `service.ts`). */
+const invalidOdt = invalidPackage('un texte OpenDocument (.odt)');
+
 export abstract class DocumentNative extends DocumentSync {
   /**
    * Paquet et corps lus d'une version Word (`.docx`) pour l'éditeur natif : empreinte contrôlée (`versionFile`), taille bornée
@@ -344,17 +349,44 @@ export abstract class DocumentNative extends DocumentSync {
     return { version: doc.version, bytes, losses: openFormatLosses(doc, format) };
   }
 
-  /** `documents.readPageFile` (D-593) : page tirée d'un fichier Markdown ou texte. Lecture seule. */
+  /** `documents.readPageFile` (D-593, D-609) : page tirée d'un fichier Markdown, texte, page web ou OpenDocument. Lecture seule. */
   readPageFile(sourcePath: string): ImportedPage & { fileName: string } {
     const extension = extname(sourcePath).slice(1).toLowerCase();
-    if (!(PAGE_FILE_EXTENSIONS as readonly string[]).includes(extension)) throw new PosError('VALIDATION', 'Choisissez un fichier Markdown (.md) ou texte (.txt).');
-    const bytes = this.readNoFollow(sourcePath, PAGE_FILE_MAX_BYTES, 'Le fichier choisi');
-    if (decodedAsBinary(bytes)) throw new PosError('VALIDATION', 'Ce fichier ne contient pas de texte lisible.');
-    const { text } = decodeBytes(bytes);
-    const page = extension === 'txt' ? pageFromText(text) : pageFromMarkdown(text);
+    if (!(PAGE_FILE_EXTENSIONS as readonly string[]).includes(extension)) throw new PosError('VALIDATION', 'Choisissez un fichier Markdown (.md), texte (.txt), page web (.html) ou OpenDocument (.odt).');
+    let page: ImportedPage;
+    if (extension === 'odt') page = this.pageFromOdt(sourcePath);
+    else {
+      const bytes = this.readNoFollow(sourcePath, PAGE_FILE_MAX_BYTES, 'Le fichier choisi');
+      if (decodedAsBinary(bytes)) throw new PosError('VALIDATION', 'Ce fichier ne contient pas de texte lisible.');
+      const { text } = decodeBytes(bytes);
+      if (extension === 'txt') page = pageFromText(text);
+      else if (extension === 'html' || extension === 'htm') {
+        const { root, title } = parseHtml(text);
+        page = pageFromTree(root, title);
+      } else page = pageFromMarkdown(text);
+    }
     const refusal = pageTooLong(page.blocks);
     if (refusal) throw new PosError('VALIDATION', refusal);
     return { ...page, fileName: basename(sourcePath) };
+  }
+
+  private pageFromOdt(sourcePath: string): ImportedPage {
+    if (this.readNoFollow(sourcePath, PAGE_PACKAGE_MAX_BYTES, 'Le fichier choisi').length === 0) throw invalidOdt('fichier vide');
+    const entries = readPackageEntries(sourcePath, invalidOdt, ['content.xml']);
+    const root = (name: string) => {
+      const entry = entries.find((e) => e.name === name);
+      if (!entry) return null;
+      if (entry.data.length > 5 * PAGE_FILE_MAX_BYTES) throw new PosError('VALIDATION', 'Ce fichier contient trop de texte pour une page. Partagez-le, puis recommencez.');
+      return rootElement(parsePackagePart(entry, invalidOdt));
+    };
+    try {
+      const lost: Lost = new Set();
+      return pageFromTree(odtTree(root('content.xml')!, root('styles.xml'), lost), null, lost);
+    } catch (e) {
+      // Un numéro de caractère hors de la norme, par exemple.
+      if (e instanceof RangeError) throw invalidOdt(e.message);
+      throw e;
+    }
   }
 
   /**
