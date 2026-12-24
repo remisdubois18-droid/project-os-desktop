@@ -1,9 +1,9 @@
 /** D-596 : champs demandés à un changement de statut, mises à jour automatiques, dans la même décision. */
 import { describe, expect, it } from 'vitest';
-import type { MethodDefinition } from '../../src/core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../../src/core/contracts/method';
 import { decideTransition, type TransitionInput } from '../../src/core/domain/item-decisions';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
-import { isDirectTransition, transitionOptions } from '../../src/core/domain/workflow';
+import { asksWithAnswers, isDirectTransition, transitionOptions } from '../../src/core/domain/workflow';
 import { addTrialCard, moveTrialCard, newTrialProject } from '../../src/core/studio/trial';
 import { walkStates } from '../../src/core/connectors/state-walk';
 import { FLUX_INCIDENT, methodeIncident, TYPE_INCIDENT } from '../fixtures/champs-sous-condition';
@@ -51,6 +51,49 @@ describe('décision', () => {
   });
 });
 
+describe('champ rendu obligatoire par le passage lui-même', () => {
+  // « Détail » n'est affiché, et exigé, que si la nature vaut « Panne ».
+  const type: ObjectTypeDef = {
+    ...TYPE_INCIDENT,
+    fields: [
+      { key: 'nature', label: 'Nature', type: 'enum', options: [{ key: 'panne', label: 'Panne' }, { key: 'autre', label: 'Autre' }] },
+      { key: 'detail', label: 'Détail', type: 'text', required: true, visibleWhen: { op: 'eq', field: 'nature', value: 'panne' } },
+    ],
+  };
+  const flow = (t: Partial<TransitionDef>): WorkflowDef => ({ ...FLUX_INCIDENT, transitions: [{ from: ['ouvert'], to: 'resolu', ...t }] });
+  const item = { title: 'x', state: 'ouvert', fields: {} };
+
+  it('par une réponse : demandé dès que la réponse est donnée, et accepté', () => {
+    const workflow = flow({ ask: [{ field: 'nature' }] });
+    const [option] = transitionOptions(workflow, item, type.fields, type.key);
+    expect(option!.ask).toEqual([{ field: 'nature', required: false }]);
+    const keys = (answers: Record<string, string>) => asksWithAnswers(workflow, type, item, option!, answers).map((a) => a.field);
+    expect(keys({ nature: 'autre' })).toEqual(['nature']);
+    expect(keys({ nature: 'panne' })).toEqual(['nature', 'detail']);
+    // Le champ reste là pendant qu'on le remplit.
+    expect(keys({ nature: 'panne', detail: 'É' })).toEqual(['nature', 'detail']);
+    expect(decide({ workflow, type, item, fields: { nature: 'panne' } })).toMatchObject({ allowed: false });
+    expect(decide({ workflow, type, item, fields: { nature: 'panne', detail: 'Écran' } })).toMatchObject({ allowed: true, values: { nature: 'panne', detail: 'Écran' } });
+    expect(decide({ workflow, type, item, fields: { nature: 'autre', detail: 'Écran' } })).toMatchObject({ allowed: false });
+  });
+  it('par une mise à jour automatique : demandé d’avance, jamais un passage d’un clic qui échoue', () => {
+    const workflow = flow({ set: [{ field: 'nature', to: 'value', value: 'panne' }] });
+    const [option] = transitionOptions(workflow, item, type.fields, type.key);
+    expect(option!.ask).toEqual([{ field: 'detail', required: true }]);
+    expect(decide({ workflow, type, item, fields: { detail: 'Écran' } })).toMatchObject({ allowed: true });
+  });
+  it('une valeur posée qui ne va pas avec la liste dont elle dépend est refusée', () => {
+    const workflow = flow({ set: [{ field: 'cause', to: 'value', value: 'panne' }] });
+    expect(decide({ workflow, item: { ...item, fields: { domaine: 'logiciel' } } })).toMatchObject({ allowed: false, message: '« Panne » ne va pas avec « Logiciel ».' });
+    expect(decide({ workflow, item: { ...item, fields: { domaine: 'materiel' } } })).toMatchObject({ allowed: true });
+  });
+  it('l’exception reste proposée quand une réponse facultative pourrait remplir la condition', () => {
+    const workflow = flow({ derogable: true, conditions: [{ op: 'filled', field: 'cout' }], ask: [{ field: 'cout' }] });
+    expect(transitionOptions(workflow, item, TYPE_INCIDENT.fields, 'incident')[0]).toMatchObject({ allowed: true, derogable: true });
+    expect(decide({ workflow, item, derogation: { reason: 'Coût inconnu' } })).toMatchObject({ allowed: true, derogation: { reason: 'Coût inconnu' } });
+  });
+});
+
 describe('mêmes règles dans l’essai et dans l’import', () => {
   it('essai de la méthode', () => {
     const added = addTrialCard(newTrialProject(methodeIncident()), { typeKey: 'incident', title: 'Panne', fields: {} });
@@ -72,6 +115,7 @@ describe('validation de la méthode', () => {
     ['champ inconnu', (d) => void d.workflows[0]!.transitions![0]!.ask!.push({ field: 'rien' }), 'champ inconnu : rien'],
     ['date du jour dans un texte', (d) => void d.workflows[0]!.transitions![0]!.set!.push({ field: 'contact', to: 'today' }), 'demande un champ date'],
     ['valeur manquante', (d) => void d.workflows[0]!.transitions![0]!.set!.push({ field: 'contact', to: 'value' }), 'manque ou ne sert pas'],
+    ['valeur vide', (d) => void d.workflows[0]!.transitions![0]!.set!.push({ field: 'contact', to: 'value', value: '' }), 'choisissez la valeur à écrire'],
     ['valeur refusée par le champ', (d) => void d.workflows[0]!.transitions![0]!.set!.push({ field: 'avis', to: 'value', value: 9 }), 'valeur invalide'],
   ])('refuse : %s', (_nom, change, attendu) => {
     const d = methodeIncident();

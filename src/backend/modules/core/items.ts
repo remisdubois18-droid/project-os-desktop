@@ -387,7 +387,7 @@ export class ItemService {
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
       // Réponses et mises à jour automatiques (D-596) : écrites avec le statut, dans le même événement.
-      const values = decision.values ? settlePersonFields(this.s, type.fields, current.fields, decision.values) : current.fields;
+      const values = decision.values ? settlePersonFields(this.s, type.fields, current.fields, paidOverrunGoneMark(def, type.key, current.fields, decision.values, {})) : current.fields;
       this.s.db.run(
         'UPDATE items SET state = ?, fields = COALESCE(?, fields), updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
         params.to,

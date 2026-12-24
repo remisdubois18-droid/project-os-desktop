@@ -50,8 +50,9 @@ const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
  */
 export function requiredFieldsSentence(record: MethodVersionRecord | undefined): string | null {
   if (!record) return null;
-  const required = record.definition.projectFields.filter((f) => f.required).map((f) => f.label);
-  return required.length === 0 ? 'Seul le nom du projet est obligatoire.' : `Champs obligatoires : ${['Nom du projet', ...required].join(', ')}.`;
+  const required = record.definition.projectFields.filter((f) => f.required && !f.visibleWhen).map((f) => f.label);
+  const depends = record.definition.projectFields.some((f) => f.requiredWhen || (f.required && f.visibleWhen)) ? ' D’autres peuvent le devenir selon vos réponses.' : '';
+  return required.length === 0 ? `Seul le nom du projet est obligatoire.${depends}` : `Champs obligatoires : ${['Nom du projet', ...required].join(', ')}.${depends}`;
 }
 
 /**

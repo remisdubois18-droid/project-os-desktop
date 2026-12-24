@@ -57,7 +57,9 @@ export function budgetLineTypes(def: MethodDefinition, finance: FinanceConfigSta
     if (!type) continue;
     const start = initialFieldValues(type.fields, {}).values;
     const state = findWorkflow(def, type.key)?.initial ?? null;
-    const asked = type.fields.filter((f) => isRequiredNow(f, type.fields, start, { state }) && !f.formula && f.key !== cfg.plannedField);
+    const required = type.fields.filter((f) => isRequiredNow(f, type.fields, start, { state }));
+    // Une liste dépendante (D-595) se remplit après celle dont elle dépend : les deux sont demandées.
+    const asked = type.fields.filter((f) => (required.includes(f) || required.some((r) => r.optionsFrom === f.key)) && !f.formula && f.key !== cfg.plannedField);
     out.push({ typeKey: type.key, label: type.label, plannedField: cfg.plannedField, asked });
   }
   return out;

@@ -4,9 +4,12 @@
  * du blocage sont retournées pour être présentées à l'utilisateur.
  */
 import type { FieldDef, TransitionDef, WorkflowDef } from '../contracts/method';
-import type { TransitionOption } from '../contracts/entities';
+import type { FieldValues, TransitionOption } from '../contracts/entities';
 import { conditionFields, evaluateAll, type ConditionSubject, type LinkedResolver } from './conditions';
-import { missingRequired } from './field-rules';
+import { isEmpty } from './empty';
+import { applyFormulas } from './expressions';
+import { isRequiredNow, missingRequired } from './field-rules';
+import { applyFieldPatch } from './fields';
 
 export interface TransitionCheck {
   allowed: boolean;
@@ -93,14 +96,57 @@ export function newlyRequired(fields: readonly FieldDef[], before: ConditionSubj
   return keys(after).filter((k) => !already.has(k));
 }
 
-/** Champs à demander pour ce passage (D-596) : ceux de la transition que le type possède, puis ceux que le statut d'arrivée exige. */
-export function transitionAsks(t: TransitionDef | null, subject: ConditionSubject, to: string, fields: readonly FieldDef[]): NonNullable<TransitionOption['ask']> {
+/** Jour local et personne qui change le statut, pour les mises à jour automatiques. */
+export interface EffectContext {
+  today?: string | undefined;
+  me?: string | undefined;
+}
+
+/** Valeurs après les mises à jour automatiques du passage (D-596) ; un champ absent du type est ignoré (statuts communs à plusieurs types). */
+export function applyTransitionEffects(fields: readonly FieldDef[], transition: TransitionDef | null, values: FieldValues, who: EffectContext): FieldValues {
+  const patch: Record<string, unknown> = {};
+  for (const e of transition?.set ?? []) {
+    if (!fields.some((f) => f.key === e.field && !f.formula)) continue;
+    if (e.onlyIfEmpty && !isEmpty(values[e.field])) continue;
+    patch[e.field] = e.to === 'today' ? who.today! : e.to === 'me' ? who.me! : e.to === 'clear' ? null : e.value;
+  }
+  // Une valeur que le champ refuserait est écartée par `applyFieldPatch` : la validation de la méthode l'a déjà interdite.
+  return Object.keys(patch).length ? applyFieldPatch([...fields], values, patch).values : values;
+}
+
+/** Jour et personne fictifs : seul compte le fait que le champ sera rempli. */
+const SOMEONE: EffectContext = { today: '2000-01-01', me: '—' };
+
+/**
+ * Champs à demander pour ce passage (D-596) : ceux de la transition que le type possède, puis ceux que l'élément devra avoir une fois
+ * les réponses et les mises à jour posées, au statut d'arrivée. Un champ qui manquait déjà n'est pas demandé. `answers` : réponses
+ * déjà données ; un champ exigé à cause d'elles s'ajoute, et y reste une fois rempli.
+ */
+export function transitionAsks(t: TransitionDef | null, subject: ConditionSubject, to: string, fields: readonly FieldDef[], answers: Record<string, unknown> = {}): NonNullable<TransitionOption['ask']> {
+  const answered = Object.keys(answers).length ? applyFieldPatch([...fields], subject.fields, answers).values : subject.fields;
+  const after = applyFormulas([...fields], applyTransitionEffects(fields, t, answered, SOMEONE), subject.title);
+  const written = new Set((t?.set ?? []).map((e) => e.field));
+  const already = new Set(missingRequired(fields, subject.fields, subject).map((i) => i.path));
+  const required = fields
+    .filter((f) => !f.formula && !written.has(f.key) && isEmpty(subject.fields[f.key]) && !already.has(`fields.${f.key}`) && isRequiredNow(f, fields, after, { title: subject.title, state: to }))
+    .map((f) => f.key);
   const declared = (t?.ask ?? []).filter((a) => fields.some((f) => f.key === a.field)).map((a) => ({ field: a.field, required: a.required === true }));
-  const required = newlyRequired(fields, subject, { ...subject, state: to }).filter((k) => !(t?.set ?? []).some((e) => e.field === k));
   return [
     ...declared.map((a) => (required.includes(a.field) ? { ...a, required: true } : a)),
     ...required.filter((k) => !declared.some((a) => a.field === k)).map((field) => ({ field, required: true })),
   ];
+}
+
+/**
+ * Champs à demander au fil de la saisie : ceux de l'option lue, puis ceux que les réponses rendent obligatoires. Les conditions sur les
+ * éléments liés ne se jugent pas ici : la partie locale décide.
+ */
+export function asksWithAnswers(workflow: WorkflowDef, type: { key: string; fields: FieldDef[] }, subject: ConditionSubject, option: Pick<TransitionOption, 'to' | 'ask'>, answers: Record<string, unknown>): NonNullable<TransitionOption['ask']> {
+  const values = applyFieldPatch(type.fields, subject.fields, answers).values;
+  const { transition } = checkTransition(workflow, { ...subject, fields: values }, option.to, type.fields, type.key);
+  const now = transitionAsks(transition, subject, option.to, type.fields, answers);
+  const base = option.ask ?? [];
+  return [...base, ...now.filter((a) => a.required && !base.some((b) => b.field === a.field))];
 }
 
 /** Passage bloqué seulement par des conditions qui lisent un champ demandé : la réponse peut les remplir (D-596). */
@@ -132,7 +178,7 @@ export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubje
       allowed: check.allowed || open !== null,
       commentRequired: check.commentRequired || declared.some((t) => t.commentRequired),
       reasons: open ? [] : check.reasons,
-      derogable: open ? false : check.derogable,
+      derogable: check.derogable,
       ...(ask.length ? { ask } : {}),
     });
   }

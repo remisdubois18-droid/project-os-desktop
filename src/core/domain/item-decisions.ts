@@ -3,20 +3,18 @@
  * (`items.create`, `items.transition`) et l'essai d'une méthode avant publication (`core/studio/trial.ts`) les appellent : une seule
  * règle, jamais recopiée. Comportement inchangé à la lettre : mêmes problèmes, **même ordre**, mêmes textes.
  *
- * Adoption limitée : seuls `items.ts` et `trial.ts` l'appellent. Les copies partielles de l'import de tableur
- * (`core/connectors/spreadsheet.ts`), du passage reçu du point (`sync/service.ts`, `passageCheck`) et des éléments de départ
- * (`core/studio/starter-items.ts`) restent à leurs responsables.
+ * L'import d'un tableau (`core/connectors/state-walk.ts`) et les tableaux préparés (`core/boards/templates.ts`) les appellent aussi.
  */
 import type { FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
-import type { ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
+import type { ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import type { LinkedResolver } from './conditions';
 import { isEmpty } from './empty';
 import { applyFormulas } from './expressions';
 import { dependentIssues, missingRequired } from './field-rules';
 import { applyFieldPatch, initialFieldValues } from './fields';
 import { evaluateRules } from './rules';
-import { checkTransition, matchingTransitions, newlyRequired, transitionAsks } from './workflow';
+import { applyTransitionEffects, checkTransition, matchingTransitions, newlyRequired, transitionAsks } from './workflow';
 
 /** Refuse la saisie directe d'un champ calculé. */
 export function rejectComputedFields(type: ObjectTypeDef, patch: Record<string, unknown> | undefined): Issue[] {
@@ -91,18 +89,6 @@ export interface TransitionInput {
   me?: string | undefined;
 }
 
-/** Valeurs après les mises à jour automatiques du passage ; un champ absent du type est ignoré (statuts communs à plusieurs types). */
-export function applyTransitionEffects(type: ObjectTypeDef, transition: TransitionDef | null, values: FieldValues, who: Pick<TransitionInput, 'today' | 'me'>): FieldValues {
-  const patch: Record<string, unknown> = {};
-  for (const e of transition?.set ?? []) {
-    if (!type.fields.some((f) => f.key === e.field && !f.formula)) continue;
-    if (e.onlyIfEmpty && !isEmpty(values[e.field])) continue;
-    patch[e.field] = e.to === 'today' ? who.today! : e.to === 'me' ? who.me! : e.to === 'clear' ? null : e.value;
-  }
-  // Une valeur que le champ refuserait est écartée par `applyFieldPatch` : la validation de la méthode l'a déjà interdite.
-  return Object.keys(patch).length ? applyFieldPatch(type.fields, values, patch).values : values;
-}
-
 export type TransitionDecision =
   | {
       allowed: true;
@@ -145,8 +131,11 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
   if ((check.transition?.set ?? []).some((e) => (e.to === 'today' && !input.today) || (e.to === 'me' && !input.me))) {
     return refuse(['Ce changement de statut met à jour l’élément : faites-le depuis l’application.']);
   }
-  const updated = applyTransitionEffects(type, check.transition, item.fields, input);
+  const updated = applyTransitionEffects(type.fields, check.transition, item.fields, input);
   const values = updated === item.fields ? updated : applyFormulas(type.fields, updated, item.title);
+  // Une valeur posée par le passage suit la même règle qu'une saisie : un choix qui ne va pas avec la liste dont il dépend est refusé.
+  const wrong = dependentIssues(type.fields, values, (check.transition?.set ?? []).filter((e) => e.to === 'value' && values[e.field] !== item.fields[e.field]).map((e) => e.field));
+  if (wrong.length) return refuse(wrong.map((i) => i.message));
   const labelOf = (key: string) => type.fields.find((f) => f.key === key)?.label ?? key;
   const missing = new Set([
     ...(check.transition?.ask ?? []).filter((a) => a.required && type.fields.some((f) => f.key === a.field) && isEmpty(values[a.field])).map((a) => a.field),
@@ -164,7 +153,7 @@ function answersOf(input: TransitionInput): { values: FieldValues; reasons: stri
   const keys = Object.keys(input.fields ?? {});
   if (keys.length === 0) return { values: item.fields, reasons: [] };
   const candidates = input.workflow.transitions ? matchingTransitions(input.workflow, item.state, to, type.key) : [null];
-  const asked = new Set(candidates.flatMap((t) => transitionAsks(t, item, to, type.fields).map((a) => a.field)));
+  const asked = new Set(candidates.flatMap((t) => transitionAsks(t, item, to, type.fields, input.fields).map((a) => a.field)));
   const stray = keys.filter((k) => !asked.has(k));
   if (stray.length) return { values: item.fields, reasons: stray.map((k) => `Le champ « ${type.fields.find((f) => f.key === k)?.label ?? k} » n’est pas demandé pour ce changement de statut.`) };
   const computed = rejectComputedFields(type, input.fields);

@@ -4,6 +4,7 @@
   .input-with-unit > input { flex: 1 1 auto; min-width: 0; }
   .input-with-unit > progress { flex: 1 1 90px; min-width: 60px; accent-color: var(--accent); }
   .input-unit { flex: none; color: var(--muted); white-space: nowrap; }
+  .yesno-input { display: flex; gap: 16px; }
   .rating-input { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
   .rating-star { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; color: var(--muted); cursor: pointer; }
   .rating-star.is-on { color: var(--accent); }

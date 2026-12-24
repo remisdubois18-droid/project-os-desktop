@@ -1,4 +1,5 @@
 /** D-595 et D-596 par l'API réelle : création, modification, changement de statut, Journal et fiche du projet. */
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -38,6 +39,31 @@ describe('champs sous condition (D-595)', () => {
     const p = (await app.call('projects.get', { id: projectId })).project;
     await expect(app.call('projects.update', { id: projectId, rev: p.rev, fields: { budget: true } })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('projects.update', { id: projectId, rev: p.rev, fields: { budget: true, montant: 1000 } })).fields).toMatchObject({ budget: true, montant: 1000 });
+  });
+});
+
+describe('import d’un fichier (D-595, D-596)', () => {
+  const importer = async (content: string) => {
+    const path = join(env.workspacesDir, 'incidents.csv');
+    writeFileSync(path, content);
+    const p = await app.call('imports.preview', { target: { projectId }, sourcePath: path, typeKey: 'incident' });
+    return { p, run: () => app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'incident', fingerprint: p.fingerprint }) };
+  };
+  it('l’aperçu dit le choix vidé, et annuler le rend', async () => {
+    const item = await create({ domaine: 'materiel', cause: 'panne' });
+    const { p, run } = await importer(`Référence;Titre;Domaine\n${item.ref};Écran noir;Logiciel\n`);
+    expect(p.rows[0]!.changes).toEqual([
+      { label: 'Domaine', before: 'Matériel', after: 'Logiciel' },
+      { label: 'Cause', before: 'Panne', after: '' },
+    ]);
+    const batch = await run();
+    expect((await app.call('items.get', { id: item.id })).fields).toEqual({ domaine: 'logiciel' });
+    await app.call('imports.revert', { id: batch.id, reason: 'Essai' });
+    expect((await app.call('items.get', { id: item.id })).fields).toEqual({ domaine: 'materiel', cause: 'panne' });
+  });
+  it('signale une option qui n’est plus proposée', async () => {
+    const { p } = await importer('Titre;Domaine\nFax en panne;Télécopie\n');
+    expect(p.rows[0]!.warnings).toEqual(['« Domaine » : l’option « Télécopie » n’est plus proposée.']);
   });
 });
 

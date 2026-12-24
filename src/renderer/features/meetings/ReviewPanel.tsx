@@ -168,7 +168,7 @@ function AcceptDialog({
   const type = findType(ctx.method.definition, p.targetTypeKey);
   const [title, setTitle] = useState(p.payload.title);
   const [values, setValues] = useState<Record<string, FieldValue>>(p.payload.fields);
-  const shown = useShownFields(type?.fields ?? [], values, { title }, p.id);
+  const shown = useShownFields(type?.fields ?? [], values, { title, state: findWorkflow(ctx.method.definition, p.targetTypeKey)?.initial ?? null }, p.id);
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(alerts.length === 0);
   const { run, error, busy } = useRunner();

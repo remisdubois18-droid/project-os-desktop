@@ -3,11 +3,12 @@
  * les lignes de carte gardent leur résumé de la liste fermée, sans nom. Chaque action `rules.*` a un libellé du Journal.
  */
 import { describe, expect, it } from 'vitest';
-import type { HistoryEvent } from '../../src/core/contracts/entities';
+import type { HistoryEvent, MethodVersionRecord } from '../../src/core/contracts/entities';
 import { ACTION_LABELS } from '../../src/core/journal/action-labels';
-import { moduleSummary } from '../../src/renderer/features/projects/history-text';
+import { describeItemEvent, moduleSummary } from '../../src/renderer/features/projects/history-text';
 
 const ev = (action: string, data: unknown): HistoryEvent => ({ id: 'e', seq: 1, at: '2026-03-10T12:00:00.000Z', actorId: 'a', actorName: 'Moi', projectId: 'p', entityKind: 'board', entityId: 'x', action, changes: [], data } as unknown as HistoryEvent);
+import { methodeIncident } from '../fixtures/champs-sous-condition';
 
 describe('T12 : « par la règle … » dans l’historique', () => {
   it('la ligne de la règle cite son nom ; sans nom : « par une règle »', () => {
@@ -22,5 +23,13 @@ describe('T12 : « par la règle … » dans l’historique', () => {
   });
   it('chaque action de T12 a son libellé', () => {
     for (const a of ['rules.created', 'rules.changed', 'rules.enabled', 'rules.disabled', 'rules.archived', 'rules.restored', 'rules.fired', 'rules.skipped', 'rules.applied', 'rules.cap', 'rules.cap_set']) expect(ACTION_LABELS[a], a).toBeTruthy();
+  });
+});
+
+describe('champs remplis par un changement de statut (D-596)', () => {
+  it('dits après le statut', () => {
+    const def = methodeIncident();
+    const e = { ...ev('transitioned', null), entityKind: 'item', changes: [{ field: 'state', before: 'ouvert', after: 'resolu' }, { field: 'fields.solution', before: null, after: 'Câble changé' }] } as HistoryEvent;
+    expect(describeItemEvent(e, def.objectTypes[0], { definition: def } as MethodVersionRecord, 'incident')).toBe('Statut : Ouvert → Résolu ; Solution : (vide) → Câble changé');
   });
 });

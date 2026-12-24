@@ -26,6 +26,12 @@ export function effectsFor(f: FieldDef): TransitionEffect['to'][] {
   ];
 }
 
+/** Le Studio ne connaît pas l'élément : tous les choix de la liste sont proposés. */
+function withoutParent(f: FieldDef): FieldDef {
+  const { optionsFrom: _o, ...rest } = f;
+  return rest;
+}
+
 function startValue(f: FieldDef): NonNullable<TransitionEffect['value']> {
   if (f.type === 'number') return f.min ?? 0;
   if (f.type === 'boolean') return true;
@@ -124,7 +130,7 @@ export function TransitionFieldsEditor({ t, fields, idBase, onChange }: { t: Tra
                 {f && e.to === 'value' && (
                   // Une valeur vide n'est pas une mise à jour : « est vidé » le dit clairement.
                   <FieldInput
-                    def={{ ...f, key: `${f.key}_effet`, label: `Valeur de ${f.label}`, required: true }}
+                    def={{ ...withoutParent(f), key: `${f.key}_effet`, label: `Valeur de ${f.label}`, required: true }}
                     id={id('set', i, 'value')}
                     value={(e.value ?? null) as FieldValue}
                     onChange={(v) => setAt({ ...e, value: (v ?? '') as NonNullable<TransitionEffect['value']> })}
