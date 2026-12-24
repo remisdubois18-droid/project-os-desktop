@@ -13,6 +13,9 @@ import { closeContent, contentName, openContent } from '../keys/content';
 import { isSignedBy, openOp, readEnvelope, sealOp, type ReadEnvelope } from '../keys/envelope';
 import type { DeviceIdentity } from '../keys/identity';
 import { scopesOf, type Keyring, type ScopeKey } from '../keys/scope-keys';
+import { TeamFiles, type FileScope } from '../files/files';
+import { noteOurs } from '../files/provenance';
+import type { FilesPort } from '../../types';
 import type { TeamLog } from '../members/ports';
 import type { TeamMembers } from '../members/service';
 import { isOneDevice } from '../transport/folder/causes';
@@ -35,10 +38,13 @@ export interface TeamBookHooks {
   restart(): void;
   /** Vrai : l'identité de cet ordinateur-là est dans le coffre de celui-ci. */
   isMine(deviceId: string): boolean;
+  /** Fichiers encore à échanger (D-538) : un passage de plus, tout de suite ou un peu plus tard. */
+  filesLeft(when: { more: boolean; later: boolean }): void;
 }
 
 export class TeamBook implements TeamLedger, TeamLog {
   readonly chain: Chain;
+  private readonly files: TeamFiles;
   private readonly base: InBase;
   /** Une autre copie de cette base écrit sous la même identité, ou l'identité vient de changer : plus rien ne part d'ici là. */
   private halted = false;
@@ -60,7 +66,9 @@ export class TeamBook implements TeamLedger, TeamLog {
     private readonly changes: TeamChanges,
     private readonly members: TeamMembers,
     private readonly hooks: TeamBookHooks,
+    port: Pick<FilesPort, 'materialize' | 'lend'>,
   ) {
+    this.files = new TeamFiles(s, port, () => this.fileScopes());
     this.chain = new Chain(s.db);
     this.base = async (fn) => {
       while (!s.isClosed && s.inBatch) await new Promise((done) => setTimeout(done, 100));
@@ -76,6 +84,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     this.halted = false;
     this.ready.clear();
     this.placed.clear();
+    this.files.recheck();
   }
 
   private get membership(): TeamMembers['membership'] {
@@ -294,6 +303,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     // Le dossier a pu perdre les contenus avec les lots.
     this.ready.set(scope, last);
     this.placed.clear();
+    this.files.recheck();
   }
 
   compare(scope: string, from: number, envelopes: readonly Uint8Array[]): 'same' | 'forked' | 'foreign' {
@@ -596,6 +606,7 @@ export class TeamBook implements TeamLedger, TeamLog {
       this.sealAll();
     });
     await this.placeContents(transport, signal, local);
+    if (await local(() => this.mayPlaceFiles())) await this.files.before(transport, signal, local);
   }
 
   async tend(transport: TeamTransport, signal: AbortSignal, local: InBase): Promise<void> {
@@ -605,6 +616,27 @@ export class TeamBook implements TeamLedger, TeamLog {
     await local(() => membership.settle());
     await entrance.pass(transport, signal);
     if (await local(() => this.isIn() && !this.isRenewing() && this.waiting())) await this.flush(transport, signal);
+    if (await local(() => this.mayPlaceFiles())) this.hooks.filesLeft(await this.files.after(transport, signal, local));
+  }
+
+  private mayPlaceFiles(): boolean {
+    return !this.halted && this.isIn() && !this.isRenewing() && this.identity() !== null;
+  }
+  /** Portées suivies ici, avec leurs clés : celle en service ferme les fichiers neufs, toutes ouvrent ceux d'avant. */
+  private fileScopes(): FileScope[] {
+    const state = this.membership.state();
+    const ring = this.ring();
+    const teamId = this.membership.self()?.team_id;
+    if (!state || !ring || teamId === undefined) return [];
+    return this.changes.register.scopes().filter((x) => this.roleIn(state, x.key) === 'read').map((x) => ({
+      ...x,
+      teamId,
+      current: ring.current(state, x.scope),
+      keys: state.keyIdsOf(x.scope).flatMap((keyId) => {
+        const key = ring.get(x.scope, keyId);
+        return key ? [{ keyId, key }] : [];
+      }),
+    }));
   }
 
   /** Ce que l'équipe a en commun (méthodes, modèles, jours de travail) part une fois, de l'ordinateur qui l'a ouverte. */
@@ -621,6 +653,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   /* ---------------------------------------------------------------- Base restaurée */
 
   private keepAside(scope: string, kept: number): void {
+    // Avant que ces lignes ne partent : revenues, elles passeraient pour celles d'un autre.
+    noteOurs(this.s.db);
     for (const op of this.changes.setAside(scope, kept)) this.s.db.run('INSERT INTO team_unsent (op) VALUES (?)', JSON.stringify(op));
   }
   /** Redonne les saisies mises de côté. Une saisie que ses droits ne permettent plus reste de côté, avec la raison. */

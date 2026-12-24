@@ -299,6 +299,8 @@ export interface BackendModule {
    * Crochet après `items.transition` (fiche SCR-A2b) : appelé dans la transaction de la transition, après `record`.
    * Une erreur levée annule la transition : le module qui ne doit pas la bloquer rattrape ses échecs dans un sous-`tx`.
    */
+  /** Ce que ce module ajoute à l'événement d'un changement de statut, dans sa transaction : ce que la personne avait alors sous les yeux. */
+  itemTransitionFacts?(session: WorkspaceSession, item: Item): Record<string, unknown> | null;
   afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
   /** Crochets après `items.create` et `items.update` (D-603), dans la transaction de l'écriture ; mêmes règles que `afterItemTransition`. */
   afterItemCreate?(session: WorkspaceSession, e: { item: Item }): void;
