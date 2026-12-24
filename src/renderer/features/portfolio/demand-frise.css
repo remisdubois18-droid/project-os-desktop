@@ -1,0 +1,28 @@
+@layer apparence {
+/* Demandes (D-575), apparence « Frise » : l'intitulé en noir, une réponse en retard en jaune et en jours, le reste sans couleur. */
+.demand-toolbar { gap: var(--space-2) var(--space-3); }
+.demand-toolbar label { color: var(--text-2); font-size: var(--size-small); }
+.demand-toolbar input[type='search'] { flex: 1 1 11rem; min-width: 10rem; max-width: 26rem; }
+.demand-toolbar select { width: auto; max-width: 14rem; }
+.demand-views { display: inline-flex; gap: 4px; }
+.demand-export { margin-left: auto; }
+.demand-late { min-height: 28px; padding: 2px 12px; border: 0; border-radius: 999px; background: var(--warning-soft); color: var(--warning); font: inherit; font-size: var(--size-small); font-weight: var(--weight-strong); cursor: pointer; }
+.demand-late[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--warning); }
+.demand-totals { margin: 0 0 var(--space-3); }
+.demand-table th .link-button { color: var(--text); font-size: var(--size-lead); font-weight: var(--weight-strong); text-align: left; }
+.demand-table th .link-button:hover { color: var(--primary); }
+.demand-table td, .demand-table tbody th { padding-top: 12px; padding-bottom: 12px; vertical-align: middle; }
+.demand-from { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.demand-tag { padding: 1px 8px; border-radius: 7px; background: var(--surface-2); color: var(--text-2); font-size: var(--size-small); font-weight: var(--weight-medium); white-space: nowrap; }
+.demand-status { border: 0; padding: 2px 9px; background: var(--surface-2); color: var(--text-2); font-weight: var(--weight-medium); }
+.demand-status-accepted, .demand-status-converted { background: var(--success-soft); color: var(--success); }
+.demand-board { --kanban-col-min: 190px; }
+.demand-cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.demand-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--size-small); }
+.demand-card-owner { display: inline-flex; margin-left: auto; }
+.demand-similar { display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius); background: var(--warning-soft); color: var(--text); }
+.demand-similar > .icon { flex: none; margin-top: 2px; color: var(--warning); }
+.demand-similar ul { margin: 4px 0 0; padding-left: 1rem; }
+.demand-part { margin: 0; padding: 0; border: 0; }
+.demand-part > legend { padding: var(--space-2) 0; font-size: var(--size-lead); font-weight: var(--weight-strong); }
+}
