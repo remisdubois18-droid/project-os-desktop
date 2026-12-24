@@ -11,6 +11,7 @@ import { useQuery } from '../../../api/hooks';
 import { exceptProjectContent } from '../../../api/refresh';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
+import { AccountRemoval } from '../AccountRemoval';
 import { AgendaReading } from '../AgendaReading';
 import { M365_STATE_LABELS, M365_STATE_TONES } from '../microsoft/shared';
 import { StorageDocuments } from '../storage/StorageDocuments';
@@ -164,6 +165,7 @@ function ClientSecret({ account, onChange }: { account: GoogleAccount; onChange:
 
 function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; onChange: () => void; onNotice: (text: string | null) => void }) {
   const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
+  const [removing, setRemoving] = useState(false);
   const { busy, error, run } = useRunner();
   const { pending } = account;
   const connected = account.mine && account.state === 'connected';
@@ -220,10 +222,22 @@ function AccountCard({ account, onChange, onNotice }: { account: GoogleAccount; 
             {account.state === 'pending' ? 'Annuler la connexion' : 'Déconnecter'}
           </Button>
         )}
-        <Button disabled={busy} onClick={() => void run(async () => { await call('connectors.googleArchive', { id: account.id, rev: account.rev }); onChange(); })}>
-          Retirer le compte
+        <Button disabled={busy} onClick={() => setRemoving(true)}>
+          Retirer le compte…
         </Button>
       </div>
+      {removing && (
+        <AccountRemoval
+          account={account}
+          also={[...(account.uses.agenda === 'none' ? [] : ['le relevé de vos agendas']), ...(account.uses.drive === 'none' ? [] : ['les documents Google Drive'])]}
+          remove={() => call('connectors.googleArchive', { id: account.id, rev: account.rev })}
+          onClose={() => setRemoving(false)}
+          onDone={() => {
+            setRemoving(false);
+            onChange();
+          }}
+        />
+      )}
       {account.mine && <ClientSecret account={account} onChange={onChange} />}
       {test && (
         <ul className="small" aria-label="Résultat du test">

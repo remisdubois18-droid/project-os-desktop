@@ -245,7 +245,7 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
     async create({ calendarId, draft }): Promise<AgendaWritten> {
       const url = new URL(resourceName(draft.ownKey), absolute(calendarId)).toString();
       const r = await exchangeTyped(remote, p.secret, 'PUT', { 'content-type': 'text/calendar; charset=utf-8', 'if-none-match': '*' }, newResource(draft, p.now()), url);
-      if (r.ok && r.response.status === 412) throw new AgendaConflictError('Cet événement existe déjà dans l’agenda. Rien n’a été écrit : relancez l’analyse.');
+      if (r.ok && r.response.status === 412) throw new AgendaConflictError('Cet événement existe déjà dans l’agenda. Rien n’a été écrit : cliquez sur « Comparer ».');
       const res = settled(r, 'Création de l’événement');
       return { id: new URL(url).pathname, uid: draft.ownKey, etag: etagOf(res.headers) };
     },

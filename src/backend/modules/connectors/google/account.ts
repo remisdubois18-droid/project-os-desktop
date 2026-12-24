@@ -27,6 +27,7 @@ import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { requireRev } from '../../core/errors';
+import { agendasOf, sameGoogleAccess } from '../account-uses';
 import { OAuthError, refreshTokens, revokeToken, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
 import { openAuthorization, type OAuthBrowser } from '../oauth-browser';
 import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } from '../oauth-store';
@@ -160,6 +161,8 @@ export class GoogleAccountService {
       state,
       mine,
       username: r.username,
+      // Sans jeton ici, rien n'est annulé chez Google au retrait : seules les liaisons de ce compte s'arrêtent.
+      usedBy: [...agendasOf(this.s.db, 'google', r.id), ...(mine && state !== 'disconnected' ? sameGoogleAccess(this.s.db, r) : [])],
       missing: state === 'connected' && record ? googleMissing(uses, record.scopes).map((x) => x.purpose) : [],
       pending: p ? { authorizationUrl: p.flow.url, redirectUri: p.flow.redirectUri, expiresAt: p.flow.expiresAt, opened: p.opened } : null,
       lastError: this.lastError.get(r.id) ?? null,

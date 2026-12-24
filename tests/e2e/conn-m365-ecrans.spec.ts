@@ -259,6 +259,12 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await again.getByRole('button', { name: 'Déconnecter' }).click();
     await expect(again).toContainText('Non connecté');
     await again.getByRole('button', { name: 'Retirer le compte' }).click();
+    const retrait = page.getByRole('dialog', { name: 'Retirer le compte « Compte de Camille »' });
+    await expect(retrait).toContainText('les courriels envoyés depuis votre compte');
+    await retrait.getByRole('button', { name: 'Annuler' }).click();
+    await expect(again).toBeVisible();
+    await again.getByRole('button', { name: 'Retirer le compte' }).click();
+    await retrait.getByRole('button', { name: 'Retirer le compte' }).click();
     await expect(page.locator('[data-m365-panel]')).toHaveCount(0);
     // Compte retiré : le panneau « Outlook » de la réunion ne rend plus rien.
     await ouvrirProjet(page, 'Intranet');

@@ -1,6 +1,7 @@
 /** Agenda dans les deux sens (D-586) : relier un agenda à un projet, ou changer ses réglages. */
 import { useId, useState } from 'react';
 import { AGENDA_AHEAD_DEFAULT, AGENDA_BACK_DEFAULT, AGENDA_MAX_DAYS, type AgendaConnection, type AgendaServer } from '../../../../core/contracts/api/connectors-agenda';
+import type { ChangeNotice } from '../../../../core/contracts/entities';
 import type { AgendaCalendar, AgendaProvider } from '../../../../core/connectors/agenda/port';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -17,6 +18,8 @@ interface Settings {
 const DEFAULTS: Settings = { include: { actions: true, meetings: true, milestones: true }, proposeNew: true, backDays: String(AGENDA_BACK_DEFAULT), aheadDays: String(AGENDA_AHEAD_DEFAULT) };
 const sent = (s: Settings) => ({ include: s.include, proposeNew: s.proposeNew, backDays: Number(s.backDays), aheadDays: Number(s.aheadDays) });
 const valid = (s: Settings) => /^\d+$/.test(s.backDays) && /^[1-9]\d*$/.test(s.aheadDays) && Number(s.backDays) + Number(s.aheadDays) <= AGENDA_MAX_DAYS;
+
+const changesAccounts = (notices: readonly ChangeNotice[]) => notices.some((x) => x.entityKind === 'm365_account' || x.entityKind === 'google_account');
 
 function SettingsFields({ value, onChange }: { value: Settings; onChange: (s: Settings) => void }) {
   const uid = useId();
@@ -57,7 +60,7 @@ export function AgendaCreate({ projectId, onDone, onCancel }: { projectId?: stri
   const chosenProject = projectId ?? (project || projects.data?.[0]?.id || '');
   const [provider, setProvider] = useState<AgendaProvider>('caldav');
   const source = AGENDA_SOURCES.find((s) => s.provider === provider)!;
-  const accounts = useQuery(() => source.accounts?.() ?? Promise.resolve([]), [provider], (n) => n.some((x) => x.entityKind === 'm365_account'));
+  const accounts = useQuery(() => source.accounts?.() ?? Promise.resolve([]), [provider], changesAccounts);
   const [account, setAccount] = useState('');
   const accountId = accounts.data?.some((a) => a.id === account) ? account : (accounts.data?.[0]?.id ?? '');
   const [url, setUrl] = useState('');
@@ -197,12 +200,30 @@ export function AgendaEdit({ connection: c, onDone, onCancel }: { connection: Ag
   const uid = useId();
   const [label, setLabel] = useState(c.label);
   const [settings, setSettings] = useState<Settings>({ include: c.include, proposeNew: c.proposeNew, backDays: String(c.backDays), aheadDays: String(c.aheadDays) });
+  const listAccounts = AGENDA_SOURCES.find((s) => s.provider === c.provider)?.accounts ?? null;
+  const accounts = useQuery(() => listAccounts?.() ?? Promise.resolve([]), [c.provider], changesAccounts);
+  const [account, setAccount] = useState(c.accountId ?? '');
+  const others = (accounts.data ?? []).filter((a) => a.id !== c.accountId);
+  const current = accounts.data?.find((a) => a.id === c.accountId)?.label ?? `${c.account?.label ?? 'Compte inconnu'} (${c.account?.removed ? 'retiré' : 'non connecté'})`;
   const { busy, error, run } = useRunner();
   return (
     <div data-agenda-settings>
       <FormField label="Nom dans Project OS" htmlFor={`${uid}-l`}>
         <input id={`${uid}-l`} value={label} onChange={(e) => setLabel(e.target.value)} />
       </FormField>
+      {listAccounts && c.accountId && accounts.data && (
+        <FormField label="Compte" htmlFor={`${uid}-c`} hint="Le compte choisi doit voir ce même agenda. Les liens avec le projet sont gardés.">
+          <select id={`${uid}-c`} value={account} onChange={(e) => setAccount(e.target.value)}>
+            <option value={c.accountId}>{current}</option>
+            {others.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.label}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      )}
+      <ErrorBanner error={accounts.error} />
       <SettingsFields value={settings} onChange={setSettings} />
       <ErrorBanner error={error} />
       <div className="connectors-actions">
@@ -211,7 +232,7 @@ export function AgendaEdit({ connection: c, onDone, onCancel }: { connection: Ag
           disabled={busy || !label.trim() || !valid(settings)}
           onClick={() =>
             void run(async () => {
-              await call('connectors.agendaUpdate', { id: c.id, rev: c.rev, label: label.trim(), ...sent(settings) });
+              await call('connectors.agendaUpdate', { id: c.id, rev: c.rev, label: label.trim(), ...sent(settings), ...(account && account !== c.accountId ? { accountId: account } : {}) });
               onDone();
             })
           }

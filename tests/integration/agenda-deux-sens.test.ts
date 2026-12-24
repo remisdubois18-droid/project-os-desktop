@@ -213,6 +213,7 @@ describe('CalDAV', () => {
     const before = dav.log.length;
     await expect(analyse(c)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(app.call('connectors.agendaSetSecret', { id: c.id, secret: 'autre' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.call('connectors.agendaUpdate', { id: c.id, rev: c.rev, label: c.label, ...settings, accountId: 'autre-compte' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(dav.log).toHaveLength(before);
     await app.call('connectors.agendaArchive', { id: c.id, rev: c.rev });
   });
@@ -222,7 +223,7 @@ describe('CalDAV', () => {
     const c = await connect();
     const a = await analyse(c);
     await app.call('items.update', { id: x.id, rev: x.rev, title: 'Relire bien' });
-    await expect(apply(a)).rejects.toThrow(/a changé depuis l’analyse/);
+    await expect(apply(a)).rejects.toThrow(/a changé depuis la comparaison/);
     expect(writes()).toEqual([]);
     dav.put('a.ics', vevent({ uid: 'a', summary: 'A', start: ':20261118T100000Z' }));
     dav.options.truncate = true;
@@ -319,6 +320,21 @@ describe('Outlook par Microsoft Graph', () => {
     expect(m365.graphLog).toEqual([]);
     const c = await account();
     expect(c.scopes).toContain('Calendars.ReadWrite');
+  });
+
+  it('le compte nomme l’agenda qui s’en sert ; un autre compte de la même boîte le reprend, liens gardés', async () => {
+    await action('Relire', '2026-11-12');
+    const c = await linkOutlook();
+    await apply(await analyse(c));
+    const usedBy = async (id: string) => (await app.call('connectors.m365Accounts')).find((x) => x.id === id)!.usedBy;
+    expect(await usedBy(c.accountId!)).toEqual([{ kind: 'agenda', label: 'Agenda commun', project: { name: 'Refonte intranet', trashed: false } }]);
+    const events = g.events;
+    const other = await account();
+    for (const [id, e] of events) g.events.set(id, e);
+    const now = (await app.call('connectors.agendaConnections'))[0]!;
+    await app.call('connectors.agendaUpdate', { id: c.id, rev: now.rev, label: now.label, ...settings, accountId: other.id });
+    expect([await usedBy(c.accountId!), (await usedBy(other.id)).length]).toEqual([[], 1]);
+    expect(await analyse(c)).toMatchObject({ rows: [], unchanged: 1 });
   });
 
   it('échange dans les deux sens, pages suivies, révision exigée, champs changés seulement', async () => {

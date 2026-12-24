@@ -66,7 +66,7 @@ test('relier un agenda, comparer, trancher, appliquer', async () => {
     await api(page, 'items.update', { id: action.id, rev: action.rev, title: 'Relire et signer' });
     const day = isoToday().replaceAll('-', '');
     dav.put('comite.ics', vevent({ uid: 'comite', summary: 'Comité de suivi', start: `;TZID=Europe/Paris:${day}T100000`, end: `;TZID=Europe/Paris:${day}T110000` }));
-    await review.getByRole('button', { name: 'Analyser de nouveau' }).click();
+    await review.getByRole('button', { name: 'Comparer', exact: true }).click();
     await expect(review.locator('[data-agenda-summary]')).toHaveText('Rien à appliquer pour l’instant. En attente de votre choix : 1 à trancher, 1 nouvel événement proposé.');
     await shot(page, 'agenda-deux-sens-conflit');
     const conflict = review.locator('[data-agenda-group="attention"]');
@@ -80,7 +80,7 @@ test('relier un agenda, comparer, trancher, appliquer', async () => {
     await review.getByRole('button', { name: 'Appliquer' }).click();
     await expect(review.locator('[data-agenda-result]')).toContainText('2 changements faits');
     expect((await api<{ title: string }>(page, 'items.get', { id: action.id })).title).toBe('Relire le dossier complet');
-    await review.getByRole('button', { name: 'Analyser de nouveau' }).click();
+    await review.getByRole('button', { name: 'Comparer', exact: true }).click();
     await expect(review.locator('[data-agenda-summary]')).toHaveText('Tout est à jour.');
     expect((await api<{ item: { title: string } }[]>(page, 'meetings.list', { projectId: project.id })).map((m) => m.item.title)).toEqual(['Comité de suivi']);
   } finally {
@@ -148,7 +148,7 @@ test('un choix pour tout un groupe : ne rien envoyer, tout envoyer, tout retirer
 
     // Trois éléments supprimés du projet : un seul geste choisit de les retirer, l'accord et « Appliquer » le font.
     for (const x of items.slice(0, 3)) await api(page, 'items.delete', { id: x.id, rev: x.rev });
-    await review.getByRole('button', { name: 'Analyser de nouveau' }).click();
+    await review.getByRole('button', { name: 'Comparer', exact: true }).click();
     const gone = review.locator('[data-agenda-group="attention"]');
     await expect(summary).toHaveText('Rien à appliquer pour l’instant. En attente de votre choix : 3 à trancher.');
     await gone.getByRole('button', { name: 'Tout retirer de l’agenda' }).click();

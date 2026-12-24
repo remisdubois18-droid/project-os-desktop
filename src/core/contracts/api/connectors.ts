@@ -1029,6 +1029,15 @@ export interface MailSendTrace {
 export const M365_STATES = ['disconnected', 'pending', 'connected', 'reconnect', 'locked'] as const;
 export type M365State = (typeof M365_STATES)[number];
 
+/** Ce qui s'arrête ou se reconnecte quand on retire un compte de ce poste : à nommer avant le retrait. */
+export interface AccountUse {
+  /** `agenda` : relié par ce compte. `mail`, `account` : même accès chez Google, qui l'annule pour toute l'application. */
+  kind: 'agenda' | 'mail' | 'account';
+  label: string;
+  /** Projet de la liaison, même supprimé : elle reviendrait avec lui. `null` pour un compte. */
+  project: { name: string; trashed: boolean } | null;
+}
+
 export interface M365Account {
   id: string;
   label: string;
@@ -1049,6 +1058,8 @@ export interface M365Account {
   /** Compte connecté (adresse et nom lus dans le profil) ; `null` avant la première connexion. */
   username: string | null;
   displayName: string | null;
+  /** Liaisons qui se servent de ce compte. */
+  usedBy: AccountUse[];
   /**
    * Connexion ouverte : adresse d'autorisation à ouvrir dans le navigateur (jamais un jeton), adresse de retour locale,
    * échéance, et si le navigateur du système a été ouvert par le produit (`false` : adresse à ouvrir ou à copier).
