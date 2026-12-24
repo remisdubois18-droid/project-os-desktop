@@ -390,7 +390,7 @@ export class TeamReview {
     }
     if (lines.length === 0) return [];
     // Ajoutés entre-temps par qui gère les temps : ils comptent, il n'y a plus rien à dire.
-    if (useful.every((r) => r.table === HOURS && !['delete', 'purge'].includes(r.kind) && this.rowFor(r).quantity === this.rowOf(HOURS, keyText(r.key))?.quantity)) return [];
+    if (useful.every((r) => r.table === HOURS && this.isDecided(place, r))) return [];
     if (lines.length > MAX_LINES) {
       more = true;
       lines.length = MAX_LINES;
@@ -401,6 +401,18 @@ export class TeamReview {
     return [
       this.make(place, markOf(why, now, barred), project, this.texts.subject(main.table, this.rowFor(main)), { kind: 'refused', message, lines, more, at, mine: true, actions: barred === null ? ['again', 'seen'] : ['seen'] }, markOf(why)),
     ];
+  }
+  /** Ces heures refusées ne demandent plus rien : elles sont dans le projet telles quelles, ou une saisie retenue, faite en les connaissant, en a décidé. */
+  private isDecided([kind, scope, , of]: Place, r: TeamRow): boolean {
+    const key = keyText(r.key);
+    const cells = new Map(r.cells.map((c) => [c.column, this.valueOf(c)]));
+    const removes = r.kind === 'delete' || r.kind === 'purge';
+    // La note seule a changé : elle ne se reprend pas ici.
+    if (!removes && !cells.has('quantity') && !cells.has('unit')) return true;
+    if (kind === 'lot' && this.changes.register.writes(scope, HOURS, key).some((w) => sawOp(w, refOf(of)))) return true;
+    const now = this.rowOf(HOURS, key);
+    if (removes || now === null) return removes && now === null;
+    return ['quantity', 'unit'].every((c) => !cells.has(c) || cells.get(c) === now[c]);
   }
   /** La personne peut-elle encore écrire des temps dans ce projet ? */
   private mayGive(project: Project | null): boolean {
