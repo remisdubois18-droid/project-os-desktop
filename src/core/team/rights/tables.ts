@@ -269,6 +269,11 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   portfolio_request_decisions: 'pilotage du portefeuille, non échangé',
   portfolio_arbitrations: 'pilotage du portefeuille, non échangé',
   portfolio_arbitration_projects: 'pilotage du portefeuille, non échangé',
+  portfolio_selections: 'pilotage du portefeuille, non échangé',
+  portfolio_reports: 'pilotage du portefeuille, non échangé',
+  portfolio_goals: 'pilotage du portefeuille, non échangé',
+  portfolio_goal_projects: 'pilotage du portefeuille, non échangé',
+  portfolio_goal_measures: 'pilotage du portefeuille, non échangé',
   workcal_project_copies: 'jours de travail portés par un projet prêté',
   trash_pending_files: 'fichiers encore à effacer de cet ordinateur',
 };
