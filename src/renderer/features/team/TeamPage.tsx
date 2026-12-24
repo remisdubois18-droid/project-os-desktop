@@ -68,11 +68,11 @@ function MoveDialog({ now, onClose }: { now: Place; onClose: () => void }) {
       onClose={runner.busy ? stay : onClose}
       footer={
         <>
-          <Button variant="primary" disabled={place === null || runner.busy} onClick={() => void move()}>
-            Échanger à cet endroit
-          </Button>
           <Button disabled={runner.busy} onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="primary" disabled={place === null || runner.busy} onClick={() => void move()}>
+            Échanger à cet endroit
           </Button>
         </>
       }
@@ -98,9 +98,7 @@ function PlacePart({ place }: { place: Place }) {
         <p>Cet ordinateur ne sait pas où l’équipe échange. Indiquez le dossier partagé ou le serveur.</p>
       ) : (
         <>
-          <div>
-            <PlaceLine place={place} />
-          </div>
+          <PlaceLine place={place} />
           <p className="muted small">{PLACE_NOTES[place.kind]}</p>
         </>
       )}

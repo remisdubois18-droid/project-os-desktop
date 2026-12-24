@@ -92,11 +92,11 @@ export function LeaveDialog({ team, member, onClose }: { team: TeamActiveView; m
       onClose={close}
       footer={
         <>
-          <Button variant="danger" type="submit" form={id} disabled={runner.busy || asked.some((p) => !chosen[p.id])}>
-            {member.me ? 'Quitter l’équipe' : 'Retirer de l’équipe'}
-          </Button>
           <Button disabled={runner.busy} onClick={onClose} {...(asked.length === 0 && { 'data-autofocus': true })}>
             {member.me ? 'Rester' : 'Garder'}
+          </Button>
+          <Button variant="danger" type="submit" form={id} disabled={runner.busy || asked.some((p) => !chosen[p.id])}>
+            {member.me ? 'Quitter l’équipe' : 'Retirer de l’équipe'}
           </Button>
         </>
       }

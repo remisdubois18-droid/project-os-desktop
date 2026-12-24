@@ -37,6 +37,19 @@ describe('fiche de chaque membre', () => {
     await expect(bo.call('people.setMe', { id: await idDe(bo, 'Ana') })).rejects.toThrow('fiche de membre');
   });
 
+  it('qui entre l’apprend sans redémarrer : un avis part quand sa fiche devient « moi »', async () => {
+    const bo = await ordinateur('Bo');
+    const lus: (string | undefined)[] = [];
+    // Comme l'écran, qui relit la liste des personnes à chaque avis sur l'espace.
+    bo.s.onChange((avis) => {
+      if (avis.some((a) => a.entityKind === 'workspace')) lus.push(bo.s.db.get<{ name: string }>('SELECT name FROM people WHERE me = 1')?.name);
+    });
+    await admet(ana, bo);
+    await tour(ana, bo);
+    expect(await moi(bo)).toBe('Bo');
+    expect(lus.at(-1)).toBe('Bo');
+  });
+
   it('la fiche « moi » d’avant l’équipe s’y fond, avec ses projets personnels, sans que son nom parte', async () => {
     const bo = await ordinateur('Bo');
     const ancienne = (await bo.call('people.add', { name: 'Robert Privé' })).people[0]!.id;

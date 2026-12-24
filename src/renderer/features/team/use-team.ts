@@ -41,9 +41,30 @@ export function useExchange(team: TeamActiveView | null, everyMs = PAGE_EVERY_MS
   return q;
 }
 
+/** Temps laissé à l'écran pour se relire : la ligne du geste peut avoir disparu, et le clavier avec elle. */
+const FOCUS_AFTER_MS = [150, 700];
+/** Après un geste, le bouton qui l'a lancé a pu disparaître : la place au clavier revient à la fenêtre ouverte, sinon au titre de la page. */
+function keepKeyboardPlace(): void {
+  for (const ms of FOCUS_AFTER_MS)
+    window.setTimeout(() => {
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      const page = document.querySelector('.team-page');
+      if (!page) return;
+      const dialog = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].at(-1);
+      const target = dialog ? dialog.querySelector<HTMLElement>('[data-autofocus]:not(:disabled), input:not(:disabled), select:not(:disabled), button:not(:disabled)') : page.querySelector<HTMLElement>('h1');
+      if (!target) return;
+      if (target.tagName === 'H1') target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }, ms);
+}
+
 /** Un geste à la fois ; tous les écrans de l'équipe sont relus ensuite, réussite ou non. */
 export function useTeamRunner(): Runner {
-  return useRunner({ once: true, onSettled: notifyTeamChanged });
+  return useRunner({ once: true, onSettled: settled });
+}
+function settled(): void {
+  notifyTeamChanged();
+  keepKeyboardPlace();
 }
 
 /** Fermeture d'une fenêtre pendant son geste : sans effet, sinon le résultat ou le refus ne serait lu par personne. */

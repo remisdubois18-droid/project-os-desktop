@@ -67,7 +67,8 @@ describe('projet partagé', () => {
   });
   it('un projet clôturé garde sa propre phrase', () => {
     const closed = { status: 'closed' as const, teamRights: rights({}) };
-    expect(projectReadOnlyReason(closed)).toMatch(/clôturé/);
+    expect(projectReadOnlyReason(closed)).toBe('Ce projet est clôturé : il se lit, mais ne se modifie plus. Pour le rouvrir, demandez à la personne responsable du projet.');
+    expect(projectReadOnlyReason({ ...closed, teamRights: { ...closed.teamRights, owner: true } })).toMatch(/clôturé/);
     expect(teamTabNote(closed, def, 'tab:finance')).toBeNull();
   });
 });
@@ -78,10 +79,10 @@ describe('phrase en haut d’une rubrique', () => {
     expect(teamTabNote(tasks, def, 'tab:finance')).toMatch(/Budget/);
     expect(teamTabNote(project({ budget: 'edit' }), def, 'tab:finance')).toBeNull();
     expect(teamTabNote(tasks, def, 'cockpit')).toBeNull();
-    expect(teamTabNote(tasks, def, 'tab:imports')).toMatch(/Modification/);
+    expect(teamTabNote(tasks, def, 'tab:imports')).toMatch(/est en lecture pour vous/);
     const kanban = def.views.find((v) => v.typeKeys.includes('action'))!;
     expect(teamTabNote(tasks, def, `view:${kanban.key}`)).toBeNull();
-    expect(teamTabNote(project({ budget: 'edit' }), def, `view:${kanban.key}`)).toMatch(/Tâches|Modification/);
+    expect(teamTabNote(project({ budget: 'edit' }), def, `view:${kanban.key}`)).toBe('La partie « Tâches » est en lecture pour vous. Pour la modifier, demandez à la personne responsable du projet.');
   });
   it('chaque phrase reste courte', () => {
     for (const tab of [...Object.keys(TAB_RUBRIC), 'tab:imports']) {
