@@ -62,6 +62,9 @@ interface AskRunRow {
   assistant: string;
   task: string;
   at: string;
+  by_name: string;
+  destination: string;
+  model: string;
   outcome: 'answered' | 'failed';
   error_kind: string | null;
   sent_chars: number;
@@ -431,7 +434,7 @@ export class AskService {
       args.push(p.projectId);
     }
     const rows = this.session.db.all<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.by_name, r.destination, r.model, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id
        WHERE ${where.join(' AND ')} ORDER BY r.at DESC, r.rowid DESC`,
       ...args,
@@ -462,7 +465,7 @@ export class AskService {
 
   #runById(id: string): AskRun {
     const row = this.session.db.get<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.by_name, r.destination, r.model, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id WHERE r.id = ?`,
       id,
     );
@@ -486,6 +489,9 @@ export class AskService {
       assistant: row.assistant as AskAssistantKind,
       task: row.task as AskRun['task'],
       at: row.at,
+      by: row.by_name,
+      destination: row.destination,
+      model: row.model,
       outcome: row.outcome,
       errorKind: row.error_kind as AskRun['errorKind'],
       counts: { sentChars: row.sent_chars, warnings, proposals: countIds(row.proposal_ids) },

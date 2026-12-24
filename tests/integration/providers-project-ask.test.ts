@@ -173,6 +173,10 @@ describe('envoi, réponse et traces', () => {
     expect(await app.call('providers.runs', { projectId })).toEqual([]);
     const runs = await app.call('providers.askRuns', { projectId });
     expect(runs.map((r) => r.id)).toEqual([result.run.id]);
+    // Qui, où et avec quel modèle : lus dans la trace, tels qu'au moment de l'envoi.
+    const kept = app.requireSession().db.get<{ by_name: string; destination: string; model: string }>('SELECT by_name, destination, model FROM provider_runs WHERE id = ?', result.run.id)!;
+    expect(kept.by_name && kept.destination && kept.model).toBeTruthy();
+    expect(runs[0]).toMatchObject({ by: kept.by_name, destination: kept.destination, model: kept.model });
     // Ni la question, ni la réponse, ni les titres, ni la proposition ignorée, ni la clé : nulle part.
     expect(JSON.stringify(runs)).not.toMatch(/Question témoin|Réponse de test|Action visible|A-1/);
     expect(leaksInWorkspace([question, 'Réponse de test', 'Proposition à ignorer 9911', KEY])).toEqual([]);
