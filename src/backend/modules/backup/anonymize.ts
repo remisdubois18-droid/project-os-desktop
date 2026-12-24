@@ -479,6 +479,8 @@ export function buildExportAnonymizer(
       if (c.field.startsWith('fields.') && keys.has(c.field.slice('fields.'.length))) for (const v of [...personFieldValues(c.before as FieldValue), ...personFieldValues(c.after as FieldValue)]) loggedName(v);
     }
   }
+  // D-565 : intervenant d'un point d'ordre du jour ; l'ancien nom ne reste que dans le Journal, champ `agenda.<id>.presenter`.
+  for (const e of data.events) for (const c of e.changes ?? []) if (/^agenda\..+\.presenter$/.test(c.field)) for (const v of [c.before, c.after]) if (typeof v === 'string') loggedName(v);
   const reports = data.tables.find((t) => t.name === 'progress_reports');
   for (const row of reports && reports.columns.includes('snapshot') ? reports.rows : []) {
     if (typeof row.snapshot !== 'string') continue;

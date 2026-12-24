@@ -4,6 +4,8 @@
  * `displayValue`). Jamais une clé technique à l'écran ; sans méthode connue, des libellés génériques en français.
  * Le bloc « Données de l'événement » (JSON brut, audit technique) n'en dépend pas.
  */
+import type { AgendaOutcome, AgendaPurpose } from '../../../core/contracts/api/meetings';
+import { AGENDA_OUTCOME_LABELS, AGENDA_PURPOSE_LABELS } from '../../../core/meetings/agenda-plan';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
@@ -40,6 +42,31 @@ const AGENDA_FIELDS: Record<string, string> = {
   title: 'Titre d’un point de l’ordre du jour',
   notes: 'Notes d’un point de l’ordre du jour',
   uncertain: 'Point à confirmer',
+  durationMin: 'Temps prévu d’un point (minutes)',
+  presenter: 'Intervenant d’un point',
+  purpose: 'But d’un point',
+  outcome: 'Point traité ou reporté',
+};
+
+/** Portefeuille : demandes, programmes, objectifs, essais de choix (D-575 à D-578). */
+const PORTFOLIO_FIELDS: Record<string, string> = {
+  sponsor: 'Commanditaire',
+  owner: 'Responsable',
+  startsOn: 'Début',
+  endsOn: 'Fin prévue',
+  dueOn: 'Échéance',
+  envelope: 'Enveloppe',
+  currency: 'Devise',
+  budget: 'Budget',
+  loadDays: 'Charge en jours',
+  cost: 'Coût',
+  start: 'Valeur de départ',
+  target: 'Valeur à atteindre',
+  value: 'Mesure',
+  program: 'Programme',
+  projects: 'Projets',
+  direction: 'Direction',
+  note: 'Remarque',
 };
 
 /** FDP-09 (D-469) : règle de conservation des projets clos (événement de l'espace). */
@@ -56,11 +83,12 @@ function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): Fi
 }
 
 export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod | null): string {
+  if (PORTFOLIO_FIELDS[field] && ev.entityKind.startsWith('portfolio_')) return PORTFOLIO_FIELDS[field]!;
   if (GENERIC_FIELDS[field]) return GENERIC_FIELDS[field]!;
   if (RETENTION_FIELDS[field]) return RETENTION_FIELDS[field]!;
   const key = field.replace(/^fields\./, '');
   if (field.startsWith('fields.')) return fieldDef(ev, key, method)?.label ?? 'Champ personnalisé';
-  const agenda = /^agenda\.[^.]+\.(title|notes|uncertain)$/.exec(field);
+  const agenda = /^agenda\.[^.]+\.(title|notes|uncertain|durationMin|presenter|purpose|outcome)$/.exec(field);
   if (agenda) return AGENDA_FIELDS[agenda[1]!]!;
   const planned = /^phases\.(.+)\.plannedEnd$/.exec(field);
   if (planned) {
@@ -94,6 +122,8 @@ export function changeValue(ev: AuditEvent, field: string, v: unknown, method: J
   }
   if (field === 'methodKey') return method?.names?.get(String(v)) ?? String(v);
   if (/^roles\..+\.accountId$/.test(field)) return 'un compte';
+  const planned = /^agenda\.[^.]+\.(purpose|outcome)$/.exec(field);
+  if (planned) return (planned[1] === 'purpose' ? AGENDA_PURPOSE_LABELS[v as AgendaPurpose] : AGENDA_OUTCOME_LABELS[v as AgendaOutcome]) ?? String(v);
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (field.startsWith('fields.')) {
     const text = displayValue(fieldDef(ev, field.slice(7), method), v as FieldValue);

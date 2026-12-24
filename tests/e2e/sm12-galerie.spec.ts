@@ -157,13 +157,13 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   await app.close();
 });
 
-test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichier', async () => {
+test('(ii) chemins de création : adapter, assistant, méthode vide, importer un fichier', async () => {
   const s = sandbox();
   const { app, page } = await espace(s, 'Chemins');
   await ouvrirMethodes(page);
   await nouvelleMethode(page);
   const band = page.locator('[data-gallery-paths]');
-  await expect(band.getByRole('button')).toHaveText(['Adapter une méthode existante (recommandé)', 'Créer avec un assistant', 'Importer un fichier', 'Créer une méthode vide']);
+  await expect(band.getByRole('button')).toHaveText(['Adapter une méthode existante (recommandé)', 'Partir d’un projet', 'Créer avec un assistant', 'Importer un fichier', 'Créer une méthode vide']);
   const dialog = page.getByRole('dialog');
   const avant = await api<Record_>(page, 'methods.get', { key: 'builtin.phases', version: '1.3.0' });
 
@@ -484,9 +484,10 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await nouvelleMethode(page);
   const band = page.locator('[data-gallery-paths]');
 
-  // Les quatre chemins : la fenêtre s'ouvre, le focus y est, Échap la ferme et rend le focus au bouton.
+  // Les cinq chemins : la fenêtre s'ouvre, le focus y est, Échap la ferme et rend le focus au bouton.
   for (const [titre, fenetre, touche] of [
     ['Adapter une méthode existante (recommandé)', 'Adapter une méthode existante', 'Enter'],
+    ['Partir d’un projet', 'Partir d’un projet', 'Space'],
     ['Créer avec un assistant', 'Créer ma méthode', 'Space'],
     ['Importer un fichier', 'Importer un fichier de méthode', 'Enter'],
     ['Créer une méthode vide', 'Créer une méthode vide', 'Space'],
