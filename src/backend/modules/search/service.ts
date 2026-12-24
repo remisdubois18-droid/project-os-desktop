@@ -152,6 +152,12 @@ const byDue = (row: SearchRawRow): number => (row.facts?.due ? Number(row.facts.
 
 const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+/** Textes des champs d'une fiche, les longs d'abord (`description`), puis les champs courts (`field`) : même poids, même lecture. */
+function textsByLength(fields: Parameters<typeof fieldTexts>[0], values: Parameters<typeof fieldTexts>[1], skip?: ReadonlySet<string>): [SearchField, string][] {
+  const of = (type: 'longtext' | 'text', field: SearchField) => fieldTexts(fields.filter((f) => f.type === type), values, skip).map((t): [SearchField, string] => [field, t]);
+  return [...of('longtext', 'description'), ...of('text', 'field')];
+}
+
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes ; tout le reste n'est pas un texte à chercher. */
 function textOf(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -280,8 +286,8 @@ export class SearchService {
   private projectRow(row: ProjectRow, deleted: boolean, words: readonly string[], add: (r: SearchRawRow) => boolean, def: MethodDefinition | null): void {
     const fields: SearchRawField[] = [];
     // FUN-N22 : textes de la fiche du projet (objectifs, contexte, besoin…) lus comme sa description.
-    const sheet = def ? fieldTexts(def.projectFields, parseFields(row.fields) ?? {}) : [];
-    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description], ...sheet.map((t) => ['description', t])] as [SearchField, string][]) {
+    const sheet = def ? textsByLength(def.projectFields, parseFields(row.fields) ?? {}) : [];
+    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description], ...sheet] as [SearchField, string][]) {
       const m = matchText(text, words);
       if (m.hits.length > 0) fields.push({ field, hits: m.hits, snippet: m.snippet });
     }
@@ -365,7 +371,7 @@ export class SearchService {
           // Notes générales et points de l'ordre du jour : un champ « note » par morceau ; le filtre de droits les retire pour qui ne lit pas la réunion.
           push('note', details.get(item.id)?.general_notes ?? '');
           for (const a of agenda.get(item.id) ?? []) {
-            push('note', a.title);
+            push('agenda', a.title);
             push('note', a.notes);
           }
           for (const n of participants.get(item.id) ?? []) push('assignee', n);
@@ -373,10 +379,11 @@ export class SearchService {
           if (values) {
             // Description d'une carte : texte sans marques ; d'un lien, son texte sans son adresse (FINITIONS-D280 F3, EDITEUR-D4).
             // Nom, code et description d'un projet : lus comme avant.
-            push('description', renderPlain(textOf(roleValue(type, 'description', values))));
+            // Une méthode peut décrire un élément par un champ court : ce n'est alors pas un texte long.
+            push(type.fields.find((f) => f.key === type.roles?.description)?.type === 'text' ? 'field' : 'description', renderPlain(textOf(roleValue(type, 'description', values))));
             push('assignee', textOf(roleValue(type, 'assignee', values)));
             // FUN-N22 : autres champs texte de la fiche (« Ce qui est mis en production », justification…).
-            for (const t of fieldTexts(type.fields, values, itemSkip(type.roles))) push('description', t);
+            for (const [field, t] of textsByLength(type.fields, values, itemSkip(type.roles))) push(field, t);
           }
         }
         if (unwanted || !covers(fields, words.length)) continue;

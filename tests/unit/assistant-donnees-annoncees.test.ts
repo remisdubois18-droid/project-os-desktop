@@ -94,7 +94,7 @@ describe('chaque donnée jointe est annoncée', () => {
 
   it('« Tous les projets » : les extraits et les totaux sont dits ; « Remplir un champ » est nommé', () => {
     expect(dataClass('project.long-text').description).toContain('notes d’une réunion');
-    expect(dataClass('project.long-text').description).toContain('200 caractères');
+    expect(dataClass('project.long-text').description).toContain('120 caractères');
     expect(dataClass('project.amounts').description).toContain('totaux de chaque projet');
     expect(DATA_SETTINGS_SCOPE).toContain('« Remplir un champ » envoie la valeur actuelle du champ');
   });
