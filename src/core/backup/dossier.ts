@@ -179,6 +179,8 @@ export interface DossierReviewer {
   name: string;
   verdict: VisaVerdict | null;
   inscribed: boolean;
+  /** Projet partagé avec une équipe (D-535). */
+  shared?: boolean;
   source: string | null;
   /** Personne qui a posé ou inscrit le visa. */
   byName: string | null;
@@ -260,7 +262,7 @@ export const visaDate = (iso: string | null): string => (iso ? `${formatDateFr(i
 /** Phrase d'un relecteur dans l'index : la ligne de visa (`visaLine`), ou « visa attendu ». */
 export function reviewerLine(r: DossierReviewer): string {
   if (r.verdict === null) return `${r.name} : visa attendu`;
-  const line = visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt) });
+  const line = visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.byName ?? 'une personne', date: visaDate(r.givenAt), shared: r.shared });
   // Rôle au moment du visa et date déclarée (mandat D-288, j4b ; passage de la coordination) : jour d'inscription par le jour
   // LOCAL, même règle que l'encart des visas.
   const more = visaStandingText({ givenAs: r.givenAs ?? null, todayLabels: [], receivedOn: r.receivedOn ?? null, inscribedOn: dayOfInstant(r.givenAt) });

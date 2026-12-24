@@ -13,7 +13,7 @@ import { createMembersHandlers } from './members/handlers';
 import { membersMigrations } from './members/migrations';
 import { createReviewHandlers } from './review/handlers';
 import { REVIEW_STATION_TABLES, reviewMigrations } from './review/migrations';
-import { myRights, placesOf } from './rights/gate';
+import { myRights, namesOf, placesOf } from './rights/gate';
 import { createRightsHandlers } from './rights/handlers';
 import { lastExchangeAt, settleTeamExchange } from './transport/exchange';
 import { SEALED_STATION_TABLES, sealedMigrations } from './sealed/migrations';
@@ -31,6 +31,7 @@ export const teamModule: BackendModule = {
     startPresence(session, ctx);
   },
   teamRightsOf: myRights,
+  teamNamesOf: namesOf,
   purgeItemData: (session, { projectId, itemIds }) => {
     for (const table of ['sealed_notes', 'team_shown_notes']) for (const id of itemIds) session.db.run(`DELETE FROM ${table} WHERE project_id = ? AND item_id = ?`, projectId, id);
     return owned();
