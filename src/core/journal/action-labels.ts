@@ -349,6 +349,7 @@ export const KIND_ACTION_LABELS: Record<string, Record<string, string>> = {
     invitation_cancel: 'Invitation annulée',
     invitation_end: 'Invitation terminée',
     join_receive: 'Demande d’entrée reçue',
+    join_withdrawn: 'Demande d’entrée retirée par la personne invitée',
     member_accept: 'Demande d’entrée acceptée',
     member_refuse: 'Demande d’entrée refusée',
     join_ask: 'Demande d’entrée dans une équipe',

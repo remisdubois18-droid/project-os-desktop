@@ -236,6 +236,7 @@ export class TestPost {
       },
       forget: () => undefined,
       soon: () => undefined,
+      aside: async (work) => void (await work(place.transport(this.members.membership.self()!.device_id), AbortSignal.timeout(5_000)).catch(() => undefined)),
       lastSeenAt: () => null,
     };
     // Ce registre réduit n'échange aucune fiche.

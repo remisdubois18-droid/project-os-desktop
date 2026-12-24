@@ -65,6 +65,8 @@ export interface TeamPlaces {
   forget(): void;
   /** Demande un passage bientôt ; sans attente. */
   soon(): void;
+  /** Un mot de plus à la place réglée, si elle répond : au plus quelques secondes, et sans jamais lever. */
+  aside(work: (transport: TeamTransport, signal: AbortSignal) => Promise<unknown>): Promise<void>;
   /** Dernier signe connu ici d'un ordinateur, sans toucher au réseau. */
   lastSeenAt(deviceId: string): string | null;
 }

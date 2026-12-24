@@ -1,11 +1,13 @@
 /**
- * Demande d'entrée dans une équipe (D-533) : quatre contenus déposés dans la place de l'équipe, chacun sous un nom et une clé tirés du code
+ * Demande d'entrée dans une équipe (D-533) : des contenus déposés dans la place de l'équipe, chacun sous un nom et une clé tirés du code
  * d'invitation. Qui n'a pas le code n'y lit rien et ne peut rien y écrire de recevable.
  *
  * 1. `offer`, par l'ordinateur qui invite : l'équipe, son lot d'ouverture, et l'empreinte d'un tirage encore secret ;
  * 2. `request`, par l'invité : la fiche signée de son ordinateur, et son propre tirage ;
  * 3. `reveal`, par l'ordinateur qui invite : son tirage. Les mots de contrôle se calculent alors des deux côtés, sur l'échange entier ;
  * 4. `answer`, signée par l'ordinateur qui invite : les clés de l'équipe, ou un refus.
+ *
+ * Deux contenus de plus closent l'échange : `leave`, signé par l'invité qui renonce ; `end`, signé par l'ordinateur qui invite, quand le code ne sert plus.
  *
  * L'ordre compte : qui intercepte le code et se place au milieu doit fixer ses propres messages avant de connaître le tirage. Il n'a donc
  * qu'un essai pour tomber sur les mêmes mots, une chance sur huit milliards.
@@ -43,7 +45,9 @@ export const offerSchema = z.strictObject({
 export const requestSchema = z.strictObject({ v: z.literal(1), device: teamDeviceSchema, nonce: digest, askedAt: at });
 export const revealSchema = z.strictObject({ v: z.literal(1), nonce: digest, request: digest });
 export const answerSchema = z.strictObject({ v: z.literal(1), request: digest, accepted: z.boolean(), keys: z.array(keyTurn).max(1_000), signature: z.string().max(100) });
-const schemas = { offer: offerSchema, request: requestSchema, reveal: revealSchema, answer: answerSchema };
+/** `about` : empreinte de la demande pour `leave`, de l'offre pour `end`. */
+const closingSchema = z.strictObject({ v: z.literal(1), about: digest, signature: z.string().max(100) });
+const schemas = { offer: offerSchema, request: requestSchema, reveal: revealSchema, answer: answerSchema, leave: closingSchema, end: closingSchema };
 
 export type EntryStep = keyof typeof schemas;
 export type EntryContents = { [K in EntryStep]: z.infer<(typeof schemas)[K]> };
@@ -95,3 +99,13 @@ export function signAnswer(identity: DeviceIdentity, offer: EntryOffer, answer: 
 }
 export const isAnswerOf = (offer: EntryOffer, request: EntryRequest, answer: EntryAnswer): boolean =>
   answer.request === digestOf(request) && verifyBytes(offer.by.signKey, answerText(offer, answer), answer.signature);
+
+type Closing = 'leave' | 'end';
+const closingText = (step: Closing, about: string): Buffer => Buffer.from(`project-os/team-${step}/1\n${about}`);
+/** L'invité renonce à cette demande, ou l'ordinateur qui invite ferme cette offre. */
+export function signClosing(identity: DeviceIdentity, step: Closing, of: EntryRequest | EntryOffer): EntryContents[Closing] {
+  const about = digestOf(of);
+  return { v: 1, about, signature: signBytes(identity.signing, closingText(step, about)) };
+}
+export const isLeaveOf = (request: EntryRequest, { about, signature }: EntryContents['leave']): boolean => about === digestOf(request) && verifyBytes(request.device.signKey, closingText('leave', about), signature);
+export const isEndOf = (offer: EntryOffer, { about, signature }: EntryContents['end']): boolean => about === digestOf(offer) && verifyBytes(offer.by.signKey, closingText('end', about), signature);

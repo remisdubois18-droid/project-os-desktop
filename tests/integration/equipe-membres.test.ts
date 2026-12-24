@@ -54,8 +54,12 @@ describe('entrer', () => {
     expect((await ana.view()).members.map((m) => m.name)).toEqual(['Ana', 'Bo']);
     expect(keyOf(bo)).toBe(keyOf(ana));
     await passAll([ana, bo]);
-    expect(place.blobs.size).toBeLessThanOrEqual(1);
-    expect(ana.session.db.all('SELECT * FROM team_invitations')).toEqual([]);
+    // Ne reste que le mot qui dit ce code fini, jusqu'à la date où il l'aurait été.
+    expect(place.blobs.size).toBeLessThanOrEqual(2);
+    expect(ana.session.db.all('SELECT status, placed, request, answer FROM team_invitations')).toEqual([{ status: 'closed', placed: 'end', request: null, answer: null }]);
+    ana.session.db.run("UPDATE team_invitations SET expires_at = '2026-01-01T00:00:00.000Z'");
+    await ana.pass();
+    expect([ana.session.db.all('SELECT * FROM team_invitations'), place.blobs.size]).toEqual([[], 0]);
   });
   it('rien de lisible dans le dossier : ni nom, ni code', async () => {
     const bo = await post('bo');
@@ -74,7 +78,7 @@ describe('entrer', () => {
     await ana.pass();
     await ana.call('team.cancelInvitation', { invitationId: invitation.id });
     await ana.pass();
-    await expect(bo.call('team.join', { code, deviceLabel: 'F', folderPath: at })).rejects.toThrow(/Aucune invitation/);
+    await expect(bo.call('team.join', { code, deviceLabel: 'F', folderPath: at })).rejects.toThrow(/l’invitation a été annulée/);
     expect([await bo.call('team.overview'), bo.store.keys()]).toEqual([{ kind: 'none' }, []]);
   });
   it('pendant l’attente, la demande dit quel ordinateur doit être ouvert, et de qui', async () => {

@@ -25,6 +25,8 @@ import { openTeamPlace, unfinishedTeam, type OpenedPlace } from './transport/pla
 
 /** Avant l'arrivée du coffre : calculer l'équipe n'en demande aucun secret. */
 const NO_VAULT: SecretStore = { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] };
+/** Un geste qui prévient les autres en passant n'attend pas plus longtemps une place qui se tait. */
+const ASIDE_MS = 4_000;
 const LOCKED = 'Ouvrez le coffre à mots de passe de cet ordinateur pour reprendre les échanges de l’équipe.';
 const OUT_OF_SERVICE = 'Le coffre à mots de passe de cet ordinateur ne répond pas : les échanges de l’équipe attendent. Ouvrez Paramètres, puis Coffre.';
 /** Coffre verrouillé ou hors service : on regarde de temps en temps s'il a été ouvert. */
@@ -184,6 +186,10 @@ export function connectTeam(session: WorkspaceSession, ctx: ModuleContext): void
     soon: () => {
       align();
       exchange().soon();
+    },
+    aside: async (work) => {
+      const late = AbortSignal.timeout(ASIDE_MS);
+      await Promise.race([exchange().beside((transport, signal) => work(transport, AbortSignal.any([signal, late]))), new Promise((done) => late.addEventListener('abort', done))]);
     },
     lastSeenAt: (deviceId) => exchange().lastSeenAt(deviceId),
   };

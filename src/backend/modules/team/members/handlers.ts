@@ -21,7 +21,11 @@ export function createMembersHandlers(ctx: ModuleContext): Partial<Handlers<Memb
     'team.invite': (p) => entrance().invite(p.who),
     'team.cancelInvitation': (p) => after(entrance().cancel(p.invitationId)),
     'team.join': async (p) => after(await readable(() => entrance().join({ ...p, folderPath: placeText(p) }, AbortSignal.timeout(JOIN_MS)))),
-    'team.cancelJoin': () => after(members().rescue.view() ? members().rescue.giveUp() : entrance().cancelJoin()),
+    'team.cancelJoin': async () => {
+      if (members().rescue.view()) return after(members().rescue.giveUp());
+      await entrance().withdraw();
+      return after(entrance().cancelJoin());
+    },
     'team.close': () => after(entrance().close()),
     'team.sheetPrepare': (p) => members().sheets.prepare(p.password),
     'team.sheetConfirm': (p) => after(members().sheets.confirm(p.mark)),
