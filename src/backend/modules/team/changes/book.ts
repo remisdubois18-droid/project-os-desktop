@@ -206,12 +206,13 @@ export class TeamBook implements TeamLedger, TeamLog {
 
   /* ---------------------------------------------------------------- Registre, vu des membres (TeamLog) */
 
-  begin({ teamId, deviceId }: { teamId: string; deviceId: string }): void {
+  begin({ teamId, deviceId }: { teamId: string; deviceId: string }, isAtOnce = this.membership.rescueMark() !== null): void {
     const { db } = this.s;
     const writer = this.changes.register.writer();
     const isBack = writer !== undefined && writer !== null && writer.deviceId !== deviceId && db.get<{ team_id: string }>('SELECT team_id FROM team_book')?.team_id === teamId;
     // De retour, mais pas encore inscrit ici : ses saisies restent à l'écran jusqu'à `takeOver`, qui les redonne d'un seul coup.
-    if (isBack && this.membership.standing() !== 'in') return;
+    // Avec une feuille de secours, tout de suite : ce qu'elle signe cite l'ancienne identité comme celle d'un autre.
+    if (isBack && !isAtOnce && this.membership.standing() !== 'in') return;
     if (db.get<{ team_id: string }>('SELECT team_id FROM team_book')?.team_id !== teamId) {
       this.end();
       db.run('INSERT INTO team_book (id, team_id) VALUES (1, ?)', teamId);
@@ -244,7 +245,7 @@ export class TeamBook implements TeamLedger, TeamLog {
   private justBack = false;
 
   takeBack(at: { teamId: string; deviceId: string }): void {
-    this.begin(at);
+    this.begin(at, true);
     // Ce qui n'était pas parti de lui a été mis de côté, puis redonné par `begin` avec d'autres numéros.
     this.s.db.run("INSERT INTO team_sent (scope, seq) SELECT scope, max(seq) FROM team_ops WHERE device_id = ? AND sha256 IS NOT NULL GROUP BY scope", at.deviceId);
   }
