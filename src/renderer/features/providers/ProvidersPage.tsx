@@ -1,6 +1,6 @@
 /**
- * Section d'espace « Services d’IA » (UC-40, UC-41) : catalogue des fournisseurs avec leur état (« conçu », « testé sur
- * serveur simulé », « vérifié sur un compte réel ») ; un fournisseur conçu n'est jamais activable. Connexions de
+ * Section d'espace « Services d’IA » (UC-40, UC-41) : catalogue des fournisseurs avec leur état (« conçu », « à essayer
+ * avec votre compte », « vérifié sur un compte réel ») ; un fournisseur conçu n'est jamais activable. Connexions de
  * l'espace : réglage, clé dans le coffre du poste, test de connexion, activation après accord explicite sur les
  * données envoyées et leur destination. Catalogue des connecteurs d'outils (configurés dans « Connecteurs »).
  * Tout est facultatif : le produit est complet sans aucun fournisseur.
@@ -15,6 +15,7 @@ import { exceptProjectContent, neverChanges } from '../../api/refresh';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { connectorFamilyText, groupConnectorsByFamily } from './connector-families';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
+import { LOCAL_TESTED_LABEL } from '../../../core/providers/status';
 import { badgeText, splitTechnical } from './technical';
 import { AssistantConsentModify, AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
 import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
@@ -26,24 +27,25 @@ import { ProcessingPlace, ProcessingPlaceShort } from '../../components/processi
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
   return (
-    <Badge tone={tone} title={status === 'simulated' ? 'Exercé par un test automatisé contre un serveur simulé ; compatibilité réelle à vérifier.' : undefined}>
+    <Badge tone={tone} title={status === 'simulated' ? 'Pas encore vérifié avec vos réglages : faites un essai avant de compter dessus.' : undefined}>
       {badgeText(label)}
     </Badge>
   );
 }
 
+/** État montré : une IA de ce poste n'a pas de compte, elle s'essaie sur ce poste. */
+const statusText = (x: { status: string; statusLabel: string }, onStation: boolean): string => (onStation && x.status === 'simulated' ? LOCAL_TESTED_LABEL : x.statusLabel);
+
 function techItem(p: ProviderCatalogEntry) {
-  return { id: p.id, label: p.label, protocol: p.protocol, texts: [p.compatibility, p.notActivatableReason ?? ''] };
+  return { id: p.id, label: p.label, protocol: p.protocol, text: p.compatibility };
 }
 
 /**
- * Bloc replié « Détails techniques » d'une section : protocole et références de décision par élément ; avec `withCompat`, la
- * compatibilité de chaque fournisseur (retirée des lignes du tableau, audit de simplicité S5).
+ * Bloc replié « Détails techniques » d'une section : protocole et compatibilité de chaque fournisseur (retirée des lignes du tableau,
+ * audit de simplicité S5).
  */
-function TechnicalDetails({ items, first = 'Fournisseur', withCompat = false }: { items: { id: string; label: string; protocol?: string | null; texts: string[] }[]; first?: string; withCompat?: boolean }) {
-  const rows = items
-    .map((p) => ({ p, refs: [...new Set(p.texts.flatMap((t) => splitTechnical(t).refs))], compat: withCompat ? splitTechnical(p.texts[0] ?? '').visible : '' }))
-    .filter(({ p, refs, compat }) => p.protocol || refs.length > 0 || compat);
+function TechnicalDetails({ items }: { items: { id: string; label: string; protocol?: string | null; text: string }[] }) {
+  const rows = items.map((p) => ({ p, compat: splitTechnical(p.text).visible })).filter(({ p, compat }) => p.protocol || compat);
   if (rows.length === 0) return null;
   const withProtocol = rows.some(({ p }) => p.protocol);
   return (
@@ -52,19 +54,17 @@ function TechnicalDetails({ items, first = 'Fournisseur', withCompat = false }: 
       <table aria-label="Détails techniques" className="table providers-table">
         <thead>
           <tr>
-            <th>{first}</th>
-            {withCompat && <th>Compatibilité</th>}
+            <th>Fournisseur</th>
+            <th>Compatibilité</th>
             {withProtocol && <th>Protocole</th>}
-            <th>Références</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ p, refs, compat }) => (
+          {rows.map(({ p, compat }) => (
             <tr key={p.id}>
               <td>{p.label}</td>
-              {withCompat && <td className="small">{compat}</td>}
+              <td className="small">{compat}</td>
               {withProtocol && <td>{p.protocol}</td>}
-              <td>{refs.join(', ')}</td>
             </tr>
           ))}
         </tbody>
@@ -141,7 +141,7 @@ export function ProvidersPage() {
   const [error, setError] = useState<ApiError | null>(null);
 
   if (catalog.loading && !catalog.data) return <Spinner />;
-  const providers = catalog.data?.providers ?? [];
+  const providers = (catalog.data?.providers ?? []).map((p) => ({ ...p, statusLabel: statusText(p, p.runsLocally) }));
   const assistants = providers.filter((p) => p.capability === 'assistant');
   const transcription = providers.filter((p) => p.capability === 'transcription');
   const act = async (fn: () => Promise<unknown>) => {
@@ -165,8 +165,9 @@ export function ProvidersPage() {
           <details className="providers-details small">
             <summary>En savoir plus</summary>
             <p>Assistants, transcription et connecteurs d’outils sont facultatifs.</p>
-            <p>Un fournisseur « Conçu » n’est jamais activable.</p>
-            <p>« Testé sur serveur simulé » : un test automatisé l’exerce sans compte réel. Sa compatibilité avec le service réel reste à vérifier.</p>
+            <p>Un fournisseur « Conçu » n’est pas encore disponible : il ne peut pas être activé.</p>
+            <p>« À essayer avec votre compte » : Project OS sait l’utiliser, mais il n’a pas encore été vérifié avec un vrai compte. Faites un essai avant de compter dessus.</p>
+            <p>« À essayer sur ce poste » : la même chose, pour une IA qui fonctionne sur ce poste.</p>
           </details>
         </div>
       </header>
@@ -195,7 +196,7 @@ export function ProvidersPage() {
                   <td>
                     <strong>{c.label}</strong>
                     <div className="small muted">
-                      {c.providerLabel} · <StatusBadge status={c.status} label={c.statusLabel} />
+                      {c.providerLabel} · <StatusBadge status={c.status} label={statusText(c, !c.sendsOutside)} />
                     </div>
                   </td>
                   <td>{c.destination}</td>
@@ -292,7 +293,7 @@ export function ProvidersPage() {
             ))}
           </tbody>
         </table>
-        <TechnicalDetails items={assistants.map(techItem)} withCompat />
+        <TechnicalDetails items={assistants.map(techItem)} />
       </section>
 
       {/* Réglage des données envoyées à l'IA (T15) : remonté quand une connexion change (activation, accord, retrait). */}
@@ -322,14 +323,14 @@ export function ProvidersPage() {
             </li>
           ))}
         </ul>
-        <TechnicalDetails items={transcription.map(techItem)} withCompat />
+        <TechnicalDetails items={transcription.map(techItem)} />
       </section>
 
       {/* Catalogue des connecteurs d'outils : informatif (ils se règlent dans « Connecteurs ») ; replié. */}
       <OtherActions label="Connecteurs d’outils disponibles">
       <section className="card" aria-labelledby="providers-connectors">
         <h2 id="providers-connectors">Connecteurs d’outils</h2>
-        <p className="muted small">Ils se configurent par projet dans la section « Connecteurs ». Seul un connecteur testé peut être choisi.</p>
+        <p className="muted small">Ils se configurent par projet dans la section « Connecteurs ». Un connecteur « Conçu » ne peut pas encore être choisi.</p>
         <table aria-label="Connecteurs d’outils" className="table providers-table">
           <thead>
             <tr>
@@ -363,7 +364,6 @@ export function ProvidersPage() {
             </tbody>
           ))}
         </table>
-        <TechnicalDetails first="Connecteur" items={(connectors.data ?? []).map((c) => ({ id: c.id, label: c.label, texts: c.capabilities }))} />
       </section>
       </OtherActions>
 

@@ -84,8 +84,8 @@ describe('catalogue des connecteurs', () => {
       if (c.status !== 'designed') expect(c.evidence).toMatch(/^tests\/integration\/(connectors|conn-)/);
       expect(c.status).not.toBe('verified');
     }
-    expect(connectorStatusLabel({ status: 'simulated', transport: 'file' })).toBe('testé (tests automatisés du dépôt)');
-    expect(connectorStatusLabel({ status: 'simulated', transport: 'network' })).toBe('testé sur serveur simulé');
+    expect(connectorStatusLabel({ status: 'simulated', transport: 'file' })).toBe('à essayer sur ce poste');
+    expect(connectorStatusLabel({ status: 'simulated', transport: 'network' })).toBe('à essayer avec votre compte');
     expect(connectorActivatable('inconnu')).toBe(false);
   });
 });
