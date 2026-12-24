@@ -20,6 +20,7 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
@@ -618,6 +619,15 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const next = openUpcoming(meetings, today).find((m) => m.date !== null) ?? null;
   const current = meetings.find((m) => m.item.id === selected) ? selected : null;
   const writable = projectWritable(ctx.project, 'reunions');
+  /** Ouvre une autre réunion, ou aucune : une saisie en cours dans celle qui est ouverte ne part pas sans question. */
+  const show = (id: string | null, after?: () => void): void => {
+    const go = () => {
+      setSelected(id);
+      after?.();
+    };
+    if (id === current) go();
+    else afterLeaveGuards(go);
+  };
 
   return (
     <div className="meetings">
@@ -632,10 +642,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
             <Button
               className="meetings-followups-btn"
               aria-pressed={followUps && !current}
-              onClick={() => {
-                setSelected(null);
-                setFollowUps(!followUps || !!current);
-              }}
+              onClick={() => show(null, () => setFollowUps(!followUps || !!current))}
             >
               Suites des réunions
             </Button>
@@ -648,7 +655,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <ul className="meetings-rows">
               {upcoming.map((m) => (
-                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => setSelected(m.item.id)} />
+                <MeetingRow key={m.item.id} m={m} ctx={ctx} today={today} selected={m.item.id === current} onSelect={() => show(m.item.id)} />
               ))}
             </ul>
           )}
@@ -664,7 +671,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
                   ctx={ctx}
                   today={today}
                   selected={m.item.id === current}
-                  onSelect={() => setSelected(m.item.id)}
+                  onSelect={() => show(m.item.id)}
                   {...(writable && meetingToClose(m, today) ? { toClose: { writable } } : {})}
                 />
               ))}
@@ -673,11 +680,11 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
         </nav>
         <section className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
-            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={setSelected} />
+            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} onOpenMeeting={show} />
           ) : followUps ? (
-            <FollowUps ctx={ctx} today={today} onOpenMeeting={setSelected} />
+            <FollowUps ctx={ctx} today={today} onOpenMeeting={show} />
           ) : next ? (
-            <NextMeeting m={next} today={today} onOpen={() => setSelected(next.item.id)} />
+            <NextMeeting m={next} today={today} onOpen={() => show(next.item.id)} />
           ) : (
             <EmptyState title={meetings.length || !list.data ? 'Sélectionnez une réunion' : 'Aucune réunion pour l’instant'}>
               Planifiez une réunion pour préparer son ordre du jour à partir des actions et décisions du projet, prendre des notes et
@@ -709,7 +716,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           onClose={() => setScheduling(false)}
           onScheduled={(id) => {
             setScheduling(false);
-            setSelected(id);
+            show(id);
           }}
         />
       )}
