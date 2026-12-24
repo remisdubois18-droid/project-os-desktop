@@ -128,6 +128,19 @@ cours. L’autre porte la mention **à part**, et la page du document propose :
 - **Consulter**, pour les autres fichiers ;
 - **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe.
 
+La liste des documents dit **Ouvert par** suivi d’un nom quand quelqu’un a le document ouvert dans Word, Excel ou LibreOffice. C’est un
+avis : rien ne vous empêche de l’ouvrir. Mieux vaut attendre qu’il soit libre avant de le modifier.
+
+### Un seul dossier pour toute l’équipe
+
+Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut ouvrir. La carte **Dossier du projet** est dans la Fiche projet.
+
+1. Une personne clique sur **Choisir le dossier de ce projet…**.
+2. Les autres cliquent sur **Retrouver le dossier…** et montrent ce même dossier. Rien n’y est recopié ni effacé.
+
+Un seul ordinateur garde la copie chiffrée du projet. S’il ne sert plus, un collègue clique sur **Prendre le relais…**. **Ramener dans l’Espace
+de travail** ne retire rien du dossier commun.
+
 ## Quitter ou retirer
 
 Menu de la personne : **Quitter l’équipe…** (pour vous) ou **Retirer de l’équipe…**. Une personne partie reste dans la liste, avec « Plus d’ordinateur dans l’équipe », jusqu’à ce
