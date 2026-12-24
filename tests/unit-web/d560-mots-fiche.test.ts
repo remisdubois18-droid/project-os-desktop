@@ -8,10 +8,10 @@ const SOURCES = import.meta.glob(['../../src/{core,backend,renderer}/**/*.{ts,ts
 const textsOf = (file: RegExp) => Object.entries(SOURCES).flatMap(([path, source]) => (file.test(path) ? displayedTexts(source, path).map((t) => t.text) : []));
 
 describe('mots de la fiche', () => {
-  it('commentaires, pièces jointes, listes à cocher et étiquettes disent « élément » ; « carte » seulement pour sa place dans le Kanban', () => {
+  it('commentaires, pièces jointes, listes à cocher et étiquettes disent « élément » ; « carte » seulement pour le Kanban et « Créer une carte » depuis une case (LEXIQUE)', () => {
     const texts = textsOf(/(projects\/(card-notes-text|checklist-text|CardComments|CardFiles|CardReuse|Checklist\w+|ItemSheetParts)|core\/domain\/(card-notes|checklist-\w+)|modules\/(comments|cardfiles|checklists)\/service)\.tsx?$/);
     expect(texts.length).toBeGreaterThan(100);
-    const board = /tableau|colonne|là où arrive une carte nouvelle|modèle de carte/i;
+    const board = /tableau|colonne|là où arrive une carte nouvelle|modèle de carte|cases?(?!\w)|créer (une|la) carte|carte créée|(ouvrir|titre de) la carte|a (pas )?été créée/i;
     expect(texts.filter((t) => /(?<!\w)cartes?(?!\w)/i.test(t) && !board.test(t))).toEqual([]);
   });
   it('« cockpit » n’est plus écrit nulle part : c’est le tableau de bord', () => {

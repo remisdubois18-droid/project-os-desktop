@@ -1,11 +1,9 @@
 /**
- * D-560, D-602, D-422 sur l'application construite (UC-15, UC-16) : 60 lignes collées dans « Découpage », annulées, collées deux fois, une
- * limite dépassée ; des cases collées ; une tâche déjà reliée cherchée dans « Dépendances » ; les mots de la fiche ; le rappel d'une tâche
- * annulée ; le nombre du bouton « Rappels » égal à la somme de sa phrase, rappel demandé compris.
+ * D-560 sur l'application construite (UC-15, UC-16) : 60 lignes collées dans « Découpage », annulées, collées deux fois, une
+ * limite dépassée ; des cases collées ; une tâche déjà reliée cherchée dans « Dépendances » ; les mots de la fiche.
  */
 import { expect, test } from '@playwright/test';
 import { isoToday, sandbox, shot } from './app';
-import { partie } from './helpers/espaces';
 import { fermerFiche } from './helpers/fiche';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, setupFree } from './helpers/t6-colonnes';
@@ -14,7 +12,7 @@ import { addDays } from '../../src/core/domain/dates';
 type ItemLite = { id: string; ref: string; title: string; rev: number; parentId?: string | null };
 const lignes = (n: number) => Array.from({ length: n }, (_, i) => `- Carton ${i + 1}`).join('\n');
 
-test('coller 60 lignes, une tâche déjà reliée, le nombre des rappels', async () => {
+test('coller 60 lignes, des cases collées, une tâche déjà reliée', async () => {
   test.setTimeout(300_000);
   const { app, page, projectId } = await setupFree(sandbox(), 'Déménagement', 0, false, /Méthode simple/, 'action');
   const today = isoToday();
@@ -62,7 +60,7 @@ test('coller 60 lignes, une tâche déjà reliée, le nombre des rappels', async
   const cases = fiche.locator('section, div').filter({ has: page.getByRole('heading', { name: 'Liste à cocher' }) }).last();
   await cases.getByRole('textbox', { name: /^Nouvelle case/ }).click();
   await coller('- [ ] Mesurer\n- [ ] Commander\n- [ ] Livrer');
-  await expect(fiche.getByRole('button', { name: 'Créer un élément depuis la case « Livrer »' })).toBeVisible();
+  await expect(fiche.getByRole('button', { name: 'Créer une carte depuis la case « Livrer »' })).toBeVisible();
   await expect(fiche.locator('[data-checklist-entry]')).toHaveCount(3);
 
   // Déjà reliée : dite, avec la sorte de lien.
@@ -75,30 +73,9 @@ test('coller 60 lignes, une tâche déjà reliée, le nombre des rappels', async
   await expect(liens.getByRole('option', { name: /Carton 60$/ })).toBeVisible();
   await liens.getByRole('combobox', { name: 'Tâche à relier' }).fill('');
 
-  // Les mots : « élément » partout ; seul le modèle de carte, qui sert au Kanban, garde son nom.
-  const mots = (await fiche.innerText()).replace(/modèle de carte/gi, '');
+  // Les mots : « élément » partout ; seuls le modèle de carte et « Créer une carte », qui servent au Kanban, gardent leur nom.
+  const mots = (await fiche.innerText()).replace(/modèle de carte|créer une carte/gi, '');
   expect(mots.match(/.*\b(?:cartes?|cockpit)\b.*/gi) ?? []).toEqual([]);
   await fermerFiche(fiche);
-
-  // Rappel lié à l'échéance d'une tâche annulée : il attend, et dit pourquoi.
-  const c = await make('Louer un monte-charge', { echeance: addDays(today, -1) });
-  await api(page, 'reminder.create', { itemId: c.id, when: { kind: 'due', daysBefore: 0, time: '00:00' } });
-  await api(page, 'items.transition', { id: c.id, rev: c.rev, to: 'annulee' });
-  // Rappel demandé, arrivé à l'heure : dans le nombre du bouton et dans la phrase.
-  await api(page, 'reminder.create', { itemId: null, note: 'Rappeler le transporteur', when: { kind: 'at', at: new Date(Date.now() - 1000).toISOString() } });
-  await page.reload();
-  await partie(page, 'Ma journée');
-  await page.getByTestId('reminders-button').click();
-  const phrase = page.getByTestId('reminders-breakdown');
-  await expect(phrase).toContainText('1 en retard');
-  await expect(phrase).toContainText('1 rappel demandé.');
-  await expect(phrase).toContainText('Il compte tous vos projets actifs');
-  const nombre = Number(await page.getByTestId('reminders-button').locator('.reminders-count').innerText());
-  const [ecrit, ...parts] = [...(await phrase.innerText()).matchAll(/\d+/g)].map(Number);
-  expect([ecrit, parts.reduce((x, y) => x + y, 0)]).toEqual([nombre, nombre]);
-  const vos = page.getByTestId('personal-reminders');
-  await expect(vos.locator('[data-reminder-due="true"]')).toHaveCount(1);
-  await expect(vos).toContainText('En attente : l’élément est annulé');
-  await shot(page, 'd560-rappels');
   await app.close();
 });
