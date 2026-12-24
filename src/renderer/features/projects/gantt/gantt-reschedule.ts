@@ -19,7 +19,7 @@ import { planningSpan } from '../../../../core/domain/workday-spans';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import * as M from './gantt-messages';
 import { planSpan } from './gantt-model';
-import { daysNote, type ShiftContext } from './gantt-shift';
+import { daysNote, type ShiftContext, writtenSpan } from './gantt-shift';
 import type { ShiftWrite } from './gantt-write';
 
 export type RescheduleMode = 'push' | 'asap';
@@ -64,8 +64,19 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
   // Parent dans le Planning : un lien posé sur lui contraint ses sous-tâches (D-329 (2)).
   const parentOf = (item: Item | undefined): string | null => (item?.parentId && fresh.has(item.parentId) ? item.parentId : null);
   // « Dès que possible » : seule une tâche placée par un lien (le sien ou celui d'un parent) peut avancer ; les autres restent à leur date.
-  const known = ctx.model.cpmLinks.filter((l) => !l.external);
-  const placed = new Set(withParentLinks(new Map([...fresh].map(([id, item]) => [id, parentOf(item)])), known, new Set(ctx.model.planTasks.filter((t) => t.category !== 'cancelled').map((t) => t.id))).map((l) => l.succ));
+  // Un lien ne place que s'il compte au calcul : ses deux bouts y sont, non annulés, avec des dates (pour un parent, celles de ses sous-tâches suffisent).
+  const parents = new Map([...fresh].map(([id, item]) => [id, parentOf(item)]));
+  const counted = new Set<string>();
+  for (const t of ctx.model.planTasks) {
+    const item = fresh.get(t.id);
+    if (t.category === 'cancelled' || !(item ? planningSpan(ctx.def, item) : t.start && t.end)) continue;
+    const seen = new Set<string>();
+    for (let id: string | null = t.id; id !== null && !seen.has(id); id = parents.get(id) ?? null) seen.add(id);
+    for (const id of seen) counted.add(id);
+  }
+  for (const t of ctx.model.planTasks) if (t.category === 'cancelled') counted.delete(t.id);
+  const known = ctx.model.cpmLinks.filter((l) => !l.external && counted.has(l.pred) && counted.has(l.succ));
+  const placed = new Set(withParentLinks(parents, known, counted).map((l) => l.succ));
   const tasks: RescheduleTask[] = ctx.model.planTasks.map((t) => {
     const item = fresh.get(t.id);
     const span = item ? planningSpan(ctx.def, item) : { start: t.start, end: t.end };
@@ -101,7 +112,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
   const kept: Extract<RescheduleProposal, { ok: true }>['kept'] = plan.fixed.map((f) => ({ ref: ctx.refOf(f.id), why: f.reason, days: f.days }));
   for (const m of plan.moves) {
     const item = fresh.get(m.id)!;
-    const p = planSpan(ctx.def, item, { start: m.start, end: m.end });
+    const p = planSpan(ctx.def, item, writtenSpan(ctx.def, item, ctx.rowDays.get(m.id)?.calendar ?? ctx.team, { start: m.start, end: m.end }));
     // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
     if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
     writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });

@@ -6,7 +6,7 @@
  * que la tâche en vient. La référence seule ne le prouverait pas (chaque projet a son « A-1 »).
  *
  * L'export remplit aussi des dates que la fiche laisse vides : Microsoft Project veut un début et une fin. Au retour, seules les dates changées dans le
- * fichier sont reprises. De même pour une tâche terminée sans dates réelles (`exportedProgress`) : un troisième champ garde celles que l'export a remplies.
+ * fichier sont reprises. Un quatrième champ garde le début posé en « Ne pas commencer avant », que personne n'a choisi. De même pour une tâche terminée sans dates réelles (`exportedProgress`) : un troisième champ garde celles que l'export a remplies.
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -20,11 +20,12 @@ import { buildWbsTree } from '../domain/wbs-tree';
 import { planningSpan } from '../domain/workday-spans';
 import { normalizeLabel } from './convert';
 
-/** Champs « Texte 1 » à « Texte 3 » des tâches (`PjCustomField` : pjCustomTaskText1 à pjCustomTaskText3). Relus par leur alias, jamais par leur numéro seul. */
+/** Champs « Texte 1 » à « Texte 4 » des tâches (`PjCustomField` : pjCustomTaskText1 à pjCustomTaskText4). Relus par leur alias, jamais par leur numéro seul. */
 export const PROJECT_OS_FIELDS = {
   ref: { fieldId: '188743731', name: 'Text1', alias: 'Référence Project OS' },
   id: { fieldId: '188743734', name: 'Text2', alias: 'Identifiant Project OS' },
   filledActuals: { fieldId: '188743737', name: 'Text3', alias: 'Dates réelles remplies par Project OS' },
+  heldStart: { fieldId: '188743740', name: 'Text4', alias: 'Début posé par Project OS' },
 } as const;
 
 /** Élément de Project OS d'où vient une tâche du fichier. */
@@ -33,6 +34,8 @@ export interface PlanningItemOrigin {
   id: string;
   /** Début et fin réels que l'export a remplis (`actualDates`), que personne n'a saisis ; absent : aucun. */
   filledActuals?: string;
+  /** Début que l'export a posé en « Ne pas commencer avant » ; absent : l'élément porte sa propre contrainte, ou est un parent. */
+  heldStart?: string;
 }
 
 /** Colonnes de la table des tâches (`MSPDI_TASK_HEADERS`) qui portent la période et la personne d'une tâche. */

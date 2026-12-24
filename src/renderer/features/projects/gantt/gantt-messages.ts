@@ -32,7 +32,7 @@ export const CALENDAR_UNREAD =
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
-  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates.';
+  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt ou un lien changé ici repousse juste assez les éléments qui suivent, jamais plus tôt. Ceux qui sont commencés, terminés ou annulés ne bougent pas. Un seul « Annuler » remet tout.';
 /** Seulement si la méthode a des étapes : sans elles, ni jalon d'étape ni rubrique (G-planning-13). */
 export const PHASE_RULE = 'Jalons d’étape : en lecture (ils se changent dans la rubrique « Étapes et jalons »).';
 export const CRITICAL_LEGEND = 'Barre à bord épais et marquée « ! » : élément critique (marge nulle ou négative).';
@@ -154,8 +154,9 @@ export const announceLinkChanged = (succ: string, pred: string, type: Dependency
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
   steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
-export type KeptWhy = 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
+export type KeptWhy = 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
+  parent: 'suit ses sous-éléments (lien non tenu)',
   started: 'est déjà commencé',
   done: 'est terminé',
   cancelled: 'est annulé',
@@ -310,7 +311,7 @@ export const PROGRESS_LEGEND = 'Trait sombre dans une barre : part achevée.';
 /* D-337 : échange avec Microsoft Project et travail en retard. */
 export const RESCHEDULE_LATE = 'Reporter après aujourd’hui le travail en retard (comme « Replanifier le travail inachevé » de Microsoft Project)';
 export const RESCHEDULE_LATE_HINT =
-  'Une tâche commencée garde son début réel ; le reste de sa durée (selon son pourcentage achevé) reprend le premier jour de travail après aujourd’hui. Une tâche non commencée ne commence pas avant ce jour-là.';
+  'Une tâche commencée garde son début réel. Si sa fin prévue est aujourd’hui ou passée, le reste de sa durée reprend le premier jour de travail après aujourd’hui. Une tâche non commencée ne commence pas avant ce jour-là.';
 export const LATE_MOVE = 'travail en retard reporté';
 export const CONSTRAINED_MOVE = 'placé par sa contrainte de date';
 export const EXPORT_MSP = 'Exporter vers MS Project…';

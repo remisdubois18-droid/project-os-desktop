@@ -56,8 +56,8 @@ function planInputOf(d: ReportData, rowDays: ReadonlyMap<string, RowDays>): Omit
   const model = buildGanttModel({ def: d.def, viewItems: d.items, kept: [], projectItems: d.items, links: d.dependencies, phases: null });
   const tasks: ShiftTask[] = model.planTasks.map((t) => ({ ...t, calendar: rowDays.get(t.id)?.calendar ?? null, mention: rowDays.get(t.id)?.mention ?? null }));
   // Un lien posé sur un parent vaut pour ses sous-éléments, comme dans le Gantt.
-  const { links } = shiftTree(new Map(d.items.map((i) => [i.id, i.parentId ?? null])), model.cpmLinks, new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
-  return { tasks, links, calendar: d.team?.calendar ?? null, projectItemIds: new Set(d.items.map((i) => i.id)) };
+  const { links, bars } = shiftTree(new Map(d.items.map((i) => [i.id, i.parentId ?? null])), model.cpmLinks, new Set(tasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
+  return { tasks, links, bars, calendar: d.team?.calendar ?? null, projectItemIds: new Set(d.items.map((i) => i.id)) };
 }
 
 /** Plan du report d'une demande : entrée tirée du modèle du Gantt (tous les éléments du projet). */

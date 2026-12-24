@@ -151,6 +151,7 @@ const localDay = (at: string): string => {
 const refused = (why: string): SlipResult => ({ status: 'refused', text: `Glissement non simulé : ${why}.`, rules: [...SLIP_RULES] });
 
 const KEPT_WORDS: Record<KeptReason | 'deleted' | 'no_days' | 'unread', string> = {
+  parent: 'suit ses sous-éléments : le lien n’est pas tenu',
   started: 'déjà commencé : non déplacé, à vérifier',
   done: 'terminé : non déplacé (ses dates réelles comptent), à vérifier',
   cancelled: 'annulé : non déplacé, à vérifier',

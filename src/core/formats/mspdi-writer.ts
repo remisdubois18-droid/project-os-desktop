@@ -113,7 +113,8 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
     const origin = t.origin
       ? extendedAttribute(PROJECT_OS_FIELDS.ref.fieldId, t.origin.ref) +
         extendedAttribute(PROJECT_OS_FIELDS.id.fieldId, t.origin.id) +
-        (t.origin.filledActuals ? extendedAttribute(PROJECT_OS_FIELDS.filledActuals.fieldId, t.origin.filledActuals) : '')
+        (t.origin.filledActuals ? extendedAttribute(PROJECT_OS_FIELDS.filledActuals.fieldId, t.origin.filledActuals) : '') +
+        (t.origin.heldStart ? extendedAttribute(PROJECT_OS_FIELDS.heldStart.fieldId, t.origin.heldStart) : '')
       : '';
     return (
       '<Task>' +

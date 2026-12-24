@@ -141,11 +141,13 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     const span = ref && ref !== 'absent' ? ref : null;
     if (span) withReference += 1;
     const progress = r.summary ? null : exportedProgress(a.def, item, { start: r.start, end: r.end }, a.today);
+    // Sans contrainte ni début réel, la tâche est tenue à sa date (« Ne pas commencer avant ») : c'est noté, pour ne pas la reprendre au retour.
+    const held = r.summary || progress?.actualStart ? null : r.start;
     return {
       uid: String(i + 1),
       id: String(i + 1),
       name: item.title || item.ref,
-      origin: { ref: item.ref, id: item.id, ...(progress?.filled ? { filledActuals: progress.filled } : {}) },
+      origin: { ref: item.ref, id: item.id, ...(progress?.filled ? { filledActuals: progress.filled } : {}), ...(held && !item.constraintType ? { heldStart: held } : {}) },
       outlineLevel: r.level,
       outlineNumber: r.outline,
       wbs: r.outline,
@@ -163,7 +165,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       baselineStart: span ? (r.milestone ? span.end : span.start) : null,
       baselineFinish: span ? span.end : null,
       baselineDurationHours: span ? hoursOf(span.start, span.end) : null,
-      constraintStart: r.summary || progress?.actualStart ? null : r.start,
+      constraintStart: held,
       ...(item.constraintType || item.deadline ? { scheduling: r.summary ? { constraint: null, deadline: item.deadline ?? null } : schedulingOf(item) } : {}),
       ...(cancelled ? { inactive: true } : {}),
     };

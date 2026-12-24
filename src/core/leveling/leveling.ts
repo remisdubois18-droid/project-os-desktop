@@ -58,6 +58,8 @@ export interface LevelTask {
   bothDates: boolean;
   milestone: boolean;
   category: StateCategory | null;
+  /** Un début réel est noté : commencé, même si son statut ne le dit pas. */
+  started?: boolean;
   /** A des sous-éléments (BAO-2) : jamais proposé, jamais repoussé. */
   parent: boolean;
   /** Les dates de la charge sont celles du planning (rôles début et échéance) : sinon, jamais déplacé. */
@@ -166,6 +168,7 @@ export function levelTasksOf(
       bothDates,
       milestone: milestoneOf(i.typeKey),
       category: stateCategory(def, i.typeKey, i.state),
+      ...(i.actualStart ? { started: true } : {}),
       parent: parents.has(i.id),
       loadDates: !k || (k.start === startKey && k.end === dueKey),
       calendar: calendarOf(i),
@@ -222,7 +225,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
   // Déjà commencés (réponse 7, D-274) : début d'avant le lissage avant le jour de l'écran, ou état de catégorie `active` ; l'un ou l'autre suffit.
   const today = a.today && isIsoDate(a.today) ? a.today : null;
   const started = new Set<string>();
-  for (const t of taskById.values()) if (t.category === 'active' || (today !== null && dates.has(t.id) && dates.get(t.id)!.start < today)) started.add(t.id);
+  for (const t of taskById.values()) if (t.category === 'active' || t.started || (today !== null && dates.has(t.id) && dates.get(t.id)!.start < today)) started.add(t.id);
 
   // Charge par cellule et parts de chaque élément, lues dans la charge calculée (aucun second calcul des éléments qui ne bougent pas).
   const load = new Map<string, number>();
@@ -329,6 +332,7 @@ export function proposeLeveling(a: LevelingInput): LevelingResult {
         end: dates.get(t.id)?.end ?? null,
         milestone: t.milestone,
         category: t.category,
+        started: t.started ?? false,
         calendar: t.calendar,
         constraint: t.constraint ?? null,
       })),

@@ -20,9 +20,10 @@ const team = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
 const def = {
   objectTypes: [
     { key: 'carte', label: 'Carte', traits: [], fields: [], roles: { start: 'debut', due: 'fin' }, workflow: 'wf' },
+    { key: 'mep', label: 'Mise en service', traits: ['milestone'], fields: [], roles: { start: 'debut', due: 'fin' }, workflow: 'wf' },
     { key: 'jalon', label: 'Jalon', traits: ['milestone'], fields: [], roles: { due: 'le' }, workflow: 'wf' },
   ],
-  workflows: [{ key: 'wf', states: [{ key: 'afaire', category: 'todo' }, { key: 'encours', category: 'active' }, { key: 'fini', category: 'done' }] }],
+  workflows: [{ key: 'wf', states: [{ key: 'afaire', category: 'todo' }, { key: 'encours', category: 'active' }, { key: 'fini', category: 'done' }, { key: 'annule', category: 'cancelled' }] }],
   phases: [],
 } as unknown as MethodDefinition;
 const item = (id: string, debut: string | null, fin: string | null, extra: Partial<Item> = {}): Item =>
@@ -105,6 +106,27 @@ describe('planning-13 : un lien posé sur un groupe vaut pour ses sous-tâches',
     const w = successorWrites(ctxOf([avant, ...items], [dep('lot', 'avant')]), { id: 'avant', start: '2027-01-04', end: '2027-01-04' });
     expect(w.ok && w.writes.map((x) => [x.ref, x.fields])).toEqual([['A-s1', { debut: '2027-01-05', fin: '2027-01-06' }]]);
   });
+  it.each([
+    ['ss', '2027-01-06', '2027-01-08', { debut: '2027-01-06', fin: '2027-01-12' }],
+    ['sf', '2027-01-14', '2027-01-15', { debut: '2027-01-07', fin: '2027-01-13' }],
+  ] as const)('lien « %s » qui part du début d’un groupe : le geste donne les dates du recalcul', (dependencyType, start, end, attendu) => {
+    const lot = item('lot', '2027-01-04', '2027-01-08');
+    const s1 = item('s1', '2027-01-04', '2027-01-06', { parentId: 'lot' });
+    const ap = item('ap', '2027-01-04', '2027-01-08');
+    const link = dep('ap', 'lot', { dependencyType });
+    const w = successorWrites(ctxOf([lot, s1, ap], [link]), { id: 's1', start, end });
+    expect(w.ok && w.writes.map((x) => [x.ref, x.fields])).toEqual([['A-ap', attendu]]);
+    expect(writesOf([lot, { ...s1, fields: { debut: start, fin: end } } as Item, ap], [link], 'push')).toEqual({ ap: attendu });
+    // Une autre sous-tâche commence encore au même jour : la barre du groupe ne bouge pas, rien à repousser.
+    const s2 = item('s2', '2027-01-04', '2027-01-04', { parentId: 'lot' });
+    const rien = successorWrites(ctxOf([lot, s1, s2, ap], [link]), { id: 's1', start, end });
+    expect(rien.ok && [rien.writes, rien.kept]).toEqual([[], []]);
+  });
+  it('lien « fin → fin » vers un groupe : non tenu, c’est dit', () => {
+    const c = ctxOf([item('ap', '2027-01-04', '2027-01-08'), item('lot', null, null), item('s1', '2027-01-04', '2027-01-05', { parentId: 'lot' })]);
+    const w = successorWrites(c, { id: 'ap', start: '2027-01-04', end: '2027-01-08' }, withLink(c.model.cpmLinks, 'ap', 'lot', { type: 'ff' }), { pred: 'ap', succ: 'lot' });
+    expect(w.ok && [w.writes, w.kept]).toEqual([[], [{ ref: 'A-lot', why: 'parent' }]]);
+  });
   it('lien ajouté vers un groupe : seules ses sous-tâches sont vues, pas les autres suivantes', () => {
     const avant = item('avant', '2027-01-04', '2027-01-11');
     const c = ctxOf([avant, ...items], [dep('apres', 'avant')]);
@@ -122,6 +144,23 @@ describe('mêmes tâches tenues par un geste et par le recalcul', () => {
   it('G-planning-3 : « dès que possible » laisse à sa date une tâche sans prédécesseur, avance celle qui en a un', () => {
     const items = [item('p', '2027-01-04', '2027-01-05'), item('s', '2027-01-20', '2027-01-21'), item('seule', '2027-01-25', '2027-01-26')];
     expect(writesOf(items, [dep('s', 'p')], 'asap')).toEqual({ s: { debut: '2027-01-06', fin: '2027-01-07' } });
+  });
+  it('« dès que possible » : un lien vers une tâche annulée ou sans dates ne fait pas avancer', () => {
+    const s = item('s', '2027-01-20', '2027-01-21');
+    const autre = item('a', '2027-01-04', '2027-01-05');
+    expect(writesOf([autre, item('p', '2027-01-04', '2027-01-05', { state: 'annule' }), s], [dep('s', 'p')], 'asap')).toEqual({});
+    expect(writesOf([autre, item('p', null, null), s], [dep('s', 'p')], 'asap')).toEqual({});
+    // Un parent sans dates propres compte par ses sous-tâches.
+    expect(writesOf([item('p', null, null), item('a', '2027-01-04', '2027-01-05', { parentId: 'p' }), s], [dep('s', 'p')], 'asap')).toEqual({ s: { debut: '2027-01-06', fin: '2027-01-07' } });
+  });
+  it('un jalon qui a aussi un début garde sa durée : clavier, souris, recalcul, comme dans le Calendrier', () => {
+    const m = item('m', '2027-01-04', '2027-01-08', { typeKey: 'mep' });
+    const attendu = { debut: '2027-01-05', fin: '2027-01-11' };
+    expect(shiftPlan(def, m, team, 1)).toMatchObject({ fields: attendu });
+    expect(dropPlan(def, m, team, 3)).toMatchObject({ fields: attendu });
+    expect(planCalendarMove(def, m, '2027-01-11', team)).toMatchObject({ fields: attendu });
+    expect(writesOf([item('p', '2027-01-07', '2027-01-11'), m], [dep('m', 'p')], 'push')).toEqual({ m: attendu });
+    expect(dropPlan(def, m, null, 1)).toMatchObject({ fields: { debut: '2027-01-05', fin: '2027-01-09' } });
   });
   it('une suivante repoussée après sa date limite : c’est dit', () => {
     const items = [item('p', '2027-01-04', '2027-01-05'), item('s', '2027-01-06', '2027-01-07', { deadline: '2027-01-07' })];

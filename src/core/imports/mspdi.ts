@@ -237,12 +237,14 @@ function originReader(root: XmlElement): (t: XmlElement) => { origin?: PlanningI
   const idField = fieldOf(PROJECT_OS_FIELDS.id.alias);
   if (!refField || !idField) return () => ({});
   const filledField = fieldOf(PROJECT_OS_FIELDS.filledActuals.alias);
+  const heldField = fieldOf(PROJECT_OS_FIELDS.heldStart.alias);
   return (t) => {
     const values = elements(t, 'ExtendedAttribute');
     const valueOf = (field: string) => text(values.find((v) => text(v, 'FieldID') === field), 'Value').slice(0, 64);
     const [ref, id] = [valueOf(refField), valueOf(idField)];
     const filledActuals = filledField ? valueOf(filledField) : '';
-    return ref && id ? { origin: { ref, id, ...(filledActuals ? { filledActuals } : {}) } } : {};
+    const heldStart = heldField ? valueOf(heldField) : '';
+    return ref && id ? { origin: { ref, id, ...(filledActuals ? { filledActuals } : {}), ...(heldStart ? { heldStart } : {}) } } : {};
   };
 }
 

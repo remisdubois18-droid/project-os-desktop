@@ -36,6 +36,8 @@ export interface ReportInput {
   tasks: readonly ShiftTask[];
   /** Dépendances (`depends_on`) du projet, comme le Gantt les passe au plan. */
   links: readonly ShiftLink[];
+  /** Parents et leurs sous-éléments (`shiftTree`) : leur barre suit les éléments repoussés. */
+  bars?: ReadonlyMap<string, readonly string[]>;
   /** Jours de l'équipe ; `null` : non lus, aucun repoussement. */
   calendar: WorkCalendar | null;
   projectItemIds?: ReadonlySet<string>;
@@ -139,7 +141,7 @@ export function planChangeReport(a: ReportInput): ReportPlan {
 
   // 2. Leurs successeurs : le plan de GANTT-LIENS, en boucle sur chaque élément concerné repoussé ; le plus grand repoussement l'emporte.
   for (const m of moved) {
-    const plan = planSuccessorShift({ moved: m, tasks: a.tasks, links: a.links, calendar: team, max, ...(a.projectItemIds ? { projectItemIds: a.projectItemIds } : {}) });
+    const plan = planSuccessorShift({ moved: m, tasks: a.tasks, links: a.links, ...(a.bars ? { bars: a.bars } : {}), calendar: team, max, ...(a.projectItemIds ? { projectItemIds: a.projectItemIds } : {}) });
     if (plan.status === 'cycle') return { status: 'cycle', ids: plan.ids };
     if (plan.status === 'too_many') return { status: 'too_many', max };
     if (plan.status === 'no_calendar') return { status: 'no_calendar' };

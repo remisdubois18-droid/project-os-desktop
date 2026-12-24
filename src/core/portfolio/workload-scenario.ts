@@ -379,7 +379,7 @@ export function simulateWorkloadScenario(base: WorkloadScenarioBase, request: Wo
         .map((l) => ({ pred: l.pred, succ: l.succ, ...(l.type ? { type: l.type } : {}), ...(l.lag ? { lag: l.lag } : {}), ...(!ids.has(l.pred) || !ids.has(l.succ) ? { external: true } : {}) }));
       const plan = planSuccessorShift({
         moved: { id: item.id, start, end },
-        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, calendar: t.calendar, constraint: t.constraint ?? null })),
+        tasks: tasks.map((t) => ({ id: t.id, start: t.start, end: t.end, milestone: t.milestone, category: t.category, started: t.started ?? false, calendar: t.calendar, constraint: t.constraint ?? null })),
         links,
         calendar: team,
         projectItemIds: ids,

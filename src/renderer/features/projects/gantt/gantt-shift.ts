@@ -5,7 +5,7 @@
  */
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { effectiveTiming, isMilestoneType, isValidLag, shifted, spanFrom, type DependencyType } from '../../../../core/domain/link-timing';
+import { effectiveTiming, isMilestoneType, isValidLag, shifted, spanFrom, spanUntil, type DependencyType } from '../../../../core/domain/link-timing';
 import { planSuccessorShift, type ShiftLink } from '../../../../core/domain/successor-shift';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { shiftTree } from '../../../../core/domain/parent-links';
@@ -54,11 +54,22 @@ export function mouseSpan(def: MethodDefinition, item: Item, milestone: boolean)
 
 const both = (span: { start: string; end: string }, move: (iso: string) => string): { start: string; end: string } => ({ start: move(span.start), end: move(span.end) });
 
+/**
+ * Période à écrire quand l'élément est placé à `to`. Un jalon se place par sa fin, un seul jour ; s'il porte aussi un début, celui-ci est recompté à
+ * rebours pour garder le même nombre de jours de travail (comme dans le Calendrier).
+ */
+export function writtenSpan(def: MethodDefinition, item: Item, cal: WorkCalendar, to: { start: string; end: string } | null): { start: string; end: string } | null {
+  const span = planningSpan(def, item);
+  if (to === null || !span || span.start === span.end || !isMilestoneType(def, item.typeKey)) return to;
+  const back = spanUntil(cal, to.end, countWorkdays(cal, span.start, span.end), false);
+  return back && { start: back.start, end: to.end };
+}
+
 /** Déplacer un élément de `n` jours de travail, durée gardée (`shifted`) ; jours non lus : jours du calendrier (la vue le dit). */
 export function shiftPlan(def: MethodDefinition, item: Item, cal: WorkCalendar | null, n: number): DatePlan {
   const span = planningSpan(def, item);
   if (!span) return planSpan(def, item, null);
-  return planSpan(def, item, cal ? shifted(cal, { ...span, milestone: isMilestoneType(def, item.typeKey) }, n) : both(span, (d) => shiftDays(d, n)));
+  return planSpan(def, item, cal ? writtenSpan(def, item, cal, shifted(cal, { ...span, milestone: isMilestoneType(def, item.typeKey) }, n)) : both(span, (d) => shiftDays(d, n)));
 }
 
 /** Déposer la barre `diff` cases plus loin : elle commence au jour de travail visé (`dropDay`), durée gardée. */
@@ -66,9 +77,9 @@ export function dropPlan(def: MethodDefinition, item: Item, cal: WorkCalendar | 
   const milestone = isMilestoneType(def, item.typeKey);
   const span = mouseSpan(def, item, milestone);
   if (!span) return planSpan(def, item, null);
-  if (!cal || diff === 0) return planSpan(def, item, both(span, (d) => shiftDays(d, diff)));
+  if (!cal || diff === 0) return planSpan(def, item, both(planningSpan(def, item) ?? span, (d) => shiftDays(d, diff)));
   const day = dropDay(cal, span.start, diff);
-  return planSpan(def, item, day === null ? null : spanFrom(cal, day, countWorkdays(cal, span.start, span.end), milestone));
+  return planSpan(def, item, day === null ? null : writtenSpan(def, item, cal, spanFrom(cal, day, countWorkdays(cal, span.start, span.end), milestone)));
 }
 
 export interface ShiftContext {
@@ -113,7 +124,7 @@ export function successorWrites(
   });
   const parentOf = new Map(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)?.parentId ?? null]));
   const tree = shiftTree(parentOf, links, new Set(ctx.model.planTasks.filter((t) => t.category !== 'cancelled').map((t) => t.id)));
-  const plan = planSuccessorShift({ moved, tasks, links: tree.links, calendar: ctx.team, projectItemIds: ctx.projectItemIds, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
+  const plan = planSuccessorShift({ moved, tasks, links: tree.links, bars: tree.bars, calendar: ctx.team, projectItemIds: ctx.projectItemIds, ...(via ? { via: { succs: tree.withBelow(via.succ) } } : {}) });
   if (plan.status === 'cycle') return { ok: false, why: M.SHIFT_CYCLE };
   if (plan.status === 'too_many') return { ok: false, why: M.SHIFT_TOO_MANY(plan.max) };
   if (plan.status === 'no_calendar') return { ok: true, writes: [], kept: [], note: M.SHIFT_NO_CALENDAR };
