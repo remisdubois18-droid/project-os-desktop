@@ -20,6 +20,8 @@ export interface SiwcOptions {
   omitScope: boolean;
   /** Délai avant la réponse à un renouvellement (ms). */
   refreshDelayMs: number;
+  /** Retrait d'un jeton refusé par le service. */
+  failRevoke: boolean;
 }
 
 export interface SimulatedSiwc {
@@ -30,6 +32,8 @@ export interface SimulatedSiwc {
   /** Paramètres reçus par la dernière autorisation, et requêtes au point de jetons. */
   lastAuthorize: URLSearchParams | null;
   tokenRequests: URLSearchParams[];
+  /** Demandes de retrait reçues. */
+  revocations: URLSearchParams[];
   set(o: Partial<SiwcOptions>): void;
   /** Rôle du navigateur : suit l'adresse d'autorisation jusqu'au retour local. */
   approve(url: string): Promise<{ status: number }>;
@@ -45,7 +49,7 @@ function jwt(key: KeyObject, kid: string, claims: Record<string, unknown>): stri
 }
 
 export async function startSimulatedSiwc(): Promise<SimulatedSiwc> {
-  const opts: SiwcOptions = { grantPlan: true, forgeIdToken: false, wrongNonce: false, omitScope: false, refreshDelayMs: 0 };
+  const opts: SiwcOptions = { grantPlan: true, forgeIdToken: false, wrongNonce: false, omitScope: false, refreshDelayMs: 0, failRevoke: false };
   const published = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const other = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const issuedClientId = 'oaiapp_simule_0042';
@@ -58,6 +62,7 @@ export async function startSimulatedSiwc(): Promise<SimulatedSiwc> {
     accessToken: () => `jeton-acces-${generation}`,
     lastAuthorize: null,
     tokenRequests: [],
+    revocations: [],
     set: (o) => Object.assign(opts, o),
     approve: async (url) => {
       const res = await fetch(url, { redirect: 'manual' });
@@ -76,6 +81,18 @@ export async function startSimulatedSiwc(): Promise<SimulatedSiwc> {
     const u = new URL(req.url ?? '/', sim.base);
     if (req.method === 'GET' && u.pathname === '/.well-known/jwks.json') {
       return json(res, 200, { keys: [{ ...published.publicKey.export({ format: 'jwk' }), kid: 'cle-1', use: 'sig', alg: 'RS256' }] });
+    }
+    if (req.method === 'GET' && u.pathname === '/.well-known/openid-configuration') {
+      return json(res, 200, { issuer: sim.base, revocation_endpoint: `${sim.base}/api/accounts/oauth/revoke` });
+    }
+    if (req.method === 'POST' && u.pathname === '/api/accounts/oauth/revoke') {
+      let raw = '';
+      req.on('data', (c: Buffer) => (raw += c.toString('utf8')));
+      req.on('end', () => {
+        sim.revocations.push(new URLSearchParams(raw));
+        json(res, opts.failRevoke ? 503 : 200, {});
+      });
+      return;
     }
     if (req.method === 'GET' && u.pathname === '/api/accounts/authorize') {
       const q = u.searchParams;

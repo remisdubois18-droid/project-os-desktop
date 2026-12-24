@@ -7,6 +7,7 @@ import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations'
 import { openTeamChanges } from './changes/service';
 import { createMembersHandlers } from './members/handlers';
 import { createRightsHandlers } from './rights/handlers';
+import { settleTeamExchange } from './transport/exchange';
 import { createTransportHandlers } from './transport/handlers';
 
 export const teamModule: BackendModule = {
@@ -14,5 +15,6 @@ export const teamModule: BackendModule = {
   migrations: [...changesMigrations],
   replication: { stationTables: [...CHANGES_STATION_TABLES] },
   onSessionStart: openTeamChanges,
+  beforeClose: settleTeamExchange,
   createHandlers: (ctx) => ({ ...createMembersHandlers(ctx), ...createRightsHandlers(ctx), ...createTransportHandlers(ctx) }),
 };

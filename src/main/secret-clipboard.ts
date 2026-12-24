@@ -106,6 +106,11 @@ export class SecretClipboard {
     return { clearAfterSeconds: this.clearAfterSeconds };
   }
 
+  /** Copie d'un texte ordinaire : jamais effacé. Un secret copié avant garde son suivi (il peut rester dans l'autre presse-papiers). */
+  async copyPlain(text: string): Promise<void> {
+    await this.clipboard.writeText(text);
+  }
+
   /**
    * Vide le presse-papiers (et la sélection primaire sous Linux) s'il contient encore le dernier secret copié ;
    * `true` si un effacement a eu lieu. Chaque presse-papiers est vérifié à part : un texte copié ou sélectionné
