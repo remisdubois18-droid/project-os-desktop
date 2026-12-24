@@ -24,7 +24,7 @@ export const channelContentSchema = z.discriminatedUnion('kind', [
   /** Point d'avancement du projet du canal, aux valeurs du jour : blocages, retards, prochains jalons. */
   z.strictObject({ kind: z.literal('progress') }),
   /** Version **publiée** du compte rendu d'une réunion du projet : résumé, décisions, actions. */
-  z.strictObject({ kind: z.literal('minutes'), meetingId: idSchema, version: z.number().int().min(1) }),
+  z.strictObject({ kind: z.literal('minutes'), meetingId: idSchema, version: z.number().int().min(1), minutesId: idSchema.optional() }),
   /** Un élément du projet : référence, titre, statut, échéance, responsable. */
   z.strictObject({ kind: z.literal('item'), itemId: idSchema }),
   z.strictObject({ kind: z.literal('text'), text: z.string().trim().min(1, 'Écrivez le texte à envoyer.').max(CHANNEL_TEXT_MAX) }),

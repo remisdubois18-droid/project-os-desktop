@@ -33,6 +33,7 @@ import {
   type VisaVerdict,
   whoseTurn,
 } from '../../../core/doc-reviews';
+import { versionNumberNow } from '../../workspace/document-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import { provideReviewEvidence } from '../core/phases';
 
@@ -72,6 +73,10 @@ interface ReviewerRow {
   /** j4b (D-301) : date déclarée d'un visa reçu. */
   received_on: string | null;
 }
+
+/** Circuits avec le numéro que leur version porte aujourd'hui ; le numéro gardé sert si elle n'est pas dans ce dossier. */
+const CIRCUITS = `(SELECT id, project_id, document_id, version_id, COALESCE(${versionNumberNow('version_id')}, version) AS version, due_on, in_turn, state,
+  created_by_actor_id, ended_by_actor_id, created_at, ended_at, rev FROM doc_review_circuits)`;
 
 export interface OpenInput {
   documentId: string;
@@ -131,7 +136,7 @@ export class DocReviewService {
   }
 
   private circuit(id: string): CircuitRow {
-    const row = this.s.db.get<CircuitRow>('SELECT * FROM doc_review_circuits WHERE id = ?', id);
+    const row = this.s.db.get<CircuitRow>(`SELECT * FROM ${CIRCUITS} WHERE id = ?`, id);
     if (!row) throw new PosError('NOT_FOUND', 'Ce circuit de visa n’existe plus : rouvrez le document et recommencez.', { id });
     return row;
   }
@@ -159,7 +164,7 @@ export class DocReviewService {
 
   private thread(documentId: string): DocReviewList {
     const me = this.s.actor.id;
-    const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', documentId);
+    const circuits = this.s.db.all<CircuitRow>(`SELECT * FROM ${CIRCUITS} WHERE document_id = ? ORDER BY id DESC`, documentId);
     const projectId = this.s.items.get(documentId).projectId;
     const team = this.standing(projectId);
     // Sans la Modification des Documents, l'équipe refuserait le visa : aucun geste n'est offert.
@@ -248,7 +253,7 @@ export class DocReviewService {
     const out: VisaFact[] = [];
     for (const projectId of projectIds) {
       const rows = this.s.db.all<ReviewerRow & { document_id: string; version: number }>(
-        `SELECT r.*, c.document_id AS document_id, c.version AS version FROM doc_review_reviewers r JOIN doc_review_circuits c ON c.id = r.circuit_id
+        `SELECT r.*, c.document_id AS document_id, c.version AS version FROM doc_review_reviewers r JOIN ${CIRCUITS} c ON c.id = r.circuit_id
          WHERE r.project_id = ? AND r.verdict IS NOT NULL AND c.state <> 'withdrawn' ORDER BY r.id`,
         projectId,
       );
@@ -288,7 +293,7 @@ export class DocReviewService {
   evidenceCircuits(documentIds: readonly string[]): Map<string, { version: number; state: CircuitState; reviewers: EvidenceReviewer[] }[]> {
     const out = new Map<string, { version: number; state: CircuitState; reviewers: EvidenceReviewer[] }[]>();
     for (const id of documentIds) {
-      const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', id);
+      const circuits = this.s.db.all<CircuitRow>(`SELECT * FROM ${CIRCUITS} WHERE document_id = ? ORDER BY id DESC`, id);
       out.set(
         id,
         circuits.map((c) => ({
@@ -314,8 +319,9 @@ export class DocReviewService {
       const d = this.writable(input.documentId);
       const dueOn = input.dueOn ?? null;
       if (detail.item.id !== d.item.id) throw new PosError('VALIDATION', 'Un circuit de visa s’ouvre sur un document : cet élément n’en est pas un.');
+      // L'identifiant décide : le numéro lu à l'écran a pu passer à une autre version.
       const version = detail.versions.find((v) => v.id === input.versionId);
-      if (!version || version.documentId !== d.item.id || version.version !== input.version) {
+      if (!version || version.documentId !== d.item.id) {
         throw new PosError('VALIDATION', 'Cette version du document n’existe pas (ou plus) : rouvrez le document et choisissez la version à viser.', [{ path: 'versionId', message: 'Version inconnue de ce document.' }]);
       }
       if (dueOn !== null && !validDate(dueOn)) throw new PosError('VALIDATION', 'La date souhaitée n’est pas une date du calendrier.', [{ path: 'dueOn', message: 'Date invalide.' }]);
@@ -328,7 +334,7 @@ export class DocReviewService {
       this.s.db.run(
         `INSERT INTO doc_review_circuits (id, project_id, document_id, version_id, version, due_on, in_turn, state, created_by_actor_id, ended_by_actor_id, created_at, ended_at, rev)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, NULL, ?, NULL, 1)`,
-        id, d.project.id, d.item.id, input.versionId, input.version, dueOn, input.inTurn ? 1 : 0, this.s.actor.id, now,
+        id, d.project.id, d.item.id, version.id, version.version, dueOn, input.inTurn ? 1 : 0, this.s.actor.id, now,
       );
       reviewers.forEach((r, position) => {
         this.s.db.run(
@@ -337,7 +343,7 @@ export class DocReviewService {
           this.s.newEntityId(), id, d.project.id, position, r.accountId, r.name,
         );
       });
-      this.record(d, 'opened', { id, version: input.version }, reviewEventSummary({ kind: 'opened', version: input.version, reviewers: reviewers.length, dueOn }), {
+      this.record(d, 'opened', { id, version: version.version }, reviewEventSummary({ kind: 'opened', version: version.version, reviewers: reviewers.length, dueOn }), {
         ...(dueOn === null ? {} : { dueOn }),
         ...(input.inTurn ? { inTurn: true } : {}),
         reviewers,
@@ -354,11 +360,12 @@ export class DocReviewService {
   renew(input: { circuitId: string; versionId: string; version: number; dueOn?: string | undefined }, detail: DocumentDetail): DocReviewList {
     return this.s.tx(() => {
       const circuit = this.circuit(input.circuitId);
-      if (Number(circuit.version) === input.version) throw new PosError('VALIDATION', `La version ${input.version} est déjà celle de ce circuit de visa.`);
-      if (input.version < Number(circuit.version)) throw new PosError('VALIDATION', `La version ${input.version} est plus ancienne que celle de ce circuit de visa.`);
+      const version = detail.versions.find((v) => v.id === input.versionId)?.version ?? input.version;
+      if (input.versionId === circuit.version_id) throw new PosError('VALIDATION', `La version ${version} est déjà celle de ce circuit de visa.`);
+      if (version < Number(circuit.version)) throw new PosError('VALIDATION', `La version ${version} est plus ancienne que celle de ce circuit de visa.`);
       const reviewers = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', circuit.id).map((r) => ({ name: r.reviewer_name }));
       if (circuit.state === 'open') this.end(circuit.id, 'closed');
-      return this.open({ documentId: circuit.document_id, versionId: input.versionId, version: input.version, reviewers, dueOn: input.dueOn, inTurn: Number(circuit.in_turn) === 1 }, detail);
+      return this.open({ documentId: circuit.document_id, versionId: input.versionId, version, reviewers, dueOn: input.dueOn, inTurn: Number(circuit.in_turn) === 1 }, detail);
     });
   }
 
@@ -366,7 +373,7 @@ export class DocReviewService {
   pending(projectId: string): DocReviewPending[] {
     this.s.projects.get(projectId);
     const rows = this.s.db.all<{ id: string; document_id: string; version: number; due_on: string | null; in_turn: number; name: string; verdict: string | null }>(
-      `SELECT c.id, c.document_id, c.version, c.due_on, c.in_turn, r.reviewer_name AS name, r.verdict FROM doc_review_circuits c JOIN doc_review_reviewers r ON r.circuit_id = c.id
+      `SELECT c.id, c.document_id, c.version, c.due_on, c.in_turn, r.reviewer_name AS name, r.verdict FROM ${CIRCUITS} c JOIN doc_review_reviewers r ON r.circuit_id = c.id
        WHERE c.project_id = ? AND c.state = 'open' ORDER BY c.id, r.position, r.id`,
       projectId,
     );

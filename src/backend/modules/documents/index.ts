@@ -28,7 +28,7 @@ import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal 
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { activeContentOf, activeContentOfReceived, openingZone } from './origin-mark';
-import { INTERNET_ZONE } from '../../util/zone-mark';
+import { INTERNET_ZONE, PROTECTED_ZONE_MIN } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { writeFileSync } from '../../util/fs';
 import { removeWorkDirectory } from '../../util/files';
@@ -280,7 +280,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       return (async () => {
         const recorded = await releveFirst(p.documentId);
         const last = recorded[recorded.length - 1];
-        if (last) throw await documents.nativeExternalConflict(p.baseVersion, last.version);
+        if (last) throw await documents.nativeExternalConflict(p.documentId, p.baseVersion, last.version);
         return documents.saveNativeVersion(p);
       })();
     },
@@ -441,9 +441,14 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.recreateWorkingCopy': (p) => d().recreateWorkingCopy(p.documentId),
     'documents.prepareFileOpen': async (p) => {
       const s = ctx.requireSession();
-      const path = await realFileToOpen(s.db, placeNow(s.db, s.info.directory, p.path));
-      // Un modèle vient de la personne : ni marque ni avis. Le système ne l'ouvre que s'il est à sa place (`shell.openPath`).
-      if (p.received === false) return { path, protectedView: false, activeContent: [] };
+      const place = placeNow(s.db, s.info.directory, p.path);
+      const path = await realFileToOpen(s.db, place);
+      // Un modèle importé ici vient de la personne : ni marque ni avis. Reçu d'un collègue ou d'Internet, il est ouvert comme une pièce.
+      const template = await d().templateZoneAt(place);
+      if (template !== null) {
+        if (template < PROTECTED_ZONE_MIN) return { path, protectedView: false, activeContent: [] };
+        return { path, protectedView: await markFile(s, path, template), activeContent: await onShares(s, () => activeContentOf(path)) };
+      }
       if (path !== p.path) return { path, protectedView: await markFile(s, path, INTERNET_ZONE), activeContent: activeContentOfReceived(dirname(path), path) };
       const folders = projectFoldersOf(s.db);
       const own = folders?.containing(p.path) ?? null;

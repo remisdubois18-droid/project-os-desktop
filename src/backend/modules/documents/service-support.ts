@@ -232,7 +232,19 @@ export interface VersionPlan {
   text: string;
   state: string | null;
   note: string | null;
+  /** Version que l'écran avait ouverte, d'où part celle-ci. Absente : la dernière (`writeVersion`). */
+  madeFrom?: string;
 }
+
+/**
+ * Version que l'écran a lue (D-538) : son identifiant fait foi, un numéro peut être passé depuis à la version d'un collègue. Le numéro ne
+ * cherche une version que s'il est donné seul.
+ */
+export const versionRead = <R extends { id: string; version: number }>(rows: readonly R[], number: number, id: string | undefined): R | undefined =>
+  rows.find((r) => (id === undefined ? Number(r.version) === number : r.id === id));
+
+/** Refus : cette version n'est plus, ou n'a jamais été, dans le document. */
+export const missingVersion = (number: number): PosError => new PosError('NOT_FOUND', `La version ${number} est introuvable : rien n’a été enregistré.`);
 
 /** Copie de travail copiée à côté (relevé d'une modification hors application), prête à devenir une version « external ». */
 export interface ReleveStaging {

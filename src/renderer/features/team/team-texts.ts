@@ -1,5 +1,5 @@
 /** Textes et petites règles des écrans de l'équipe (D-536) : fonctions pures, essayées à part. */
-import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamMemberView, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
+import type { TeamActiveView, TeamCarried, TeamExchangeView, TeamFilesLeft, TeamMemberView, TeamPlaceCheck, TeamProblemKind, TeamProjectRules, TeamSharedProjectView } from '../../../core/contracts/api/team';
 import type { TeamAccess } from '../../../core/contracts/team';
 import { TEAM_RUBRICS, TEAM_RUBRIC_LABELS, type TeamProfileCells, type TeamRight, type TeamRubric } from '../../../core/team/profiles';
 import type { ConfirmRequest } from '../../components/confirm-dialog';
@@ -65,16 +65,34 @@ export const problemTitle = (kind: TeamProblemKind, place: TeamExchangeView['pla
 
 const records = (n: number): string => plural(n, 'modification', 'modifications');
 
+/** Fichiers qui restent, au dernier passage. Un gros fichier voyage en plusieurs fois : c'est ordinaire, et l'écran le dit. */
+function filesLine({ toSend, toReceive, expected }: TeamFilesLeft): { title: string; detail: string } {
+  const files = (n: number) => plural(n, 'fichier', 'fichiers');
+  const awaited = `${files(expected)} ${expected > 1 ? 'attendus' : 'attendu'} d’un autre ordinateur`;
+  if (toSend + toReceive === 0) {
+    const detail =
+      expected > 1
+        ? 'Aucun ordinateur de l’équipe ne les a encore envoyés en entier. S’ils tardent, demandez aux personnes qui les ont ajoutés d’ouvrir Project OS, ou de les ajouter de nouveau.'
+        : 'Aucun ordinateur de l’équipe ne l’a encore envoyé en entier. S’il tarde, demandez à la personne qui l’a ajouté d’ouvrir Project OS, ou de l’ajouter de nouveau.';
+    return { title: awaited, detail };
+  }
+  const moving = [...(toSend > 0 ? [`${files(toSend)} à envoyer`] : []), ...(toReceive > 0 ? [`${toSend > 0 ? toReceive : files(toReceive)} à recevoir`] : [])].join(', ');
+  return { title: moving, detail: `Un gros fichier voyage en plusieurs fois, sans rien à faire.${expected > 0 ? ` Aussi ${awaited}.` : ''}` };
+}
+
 export function exchangeSummary(e: TeamExchangeView, now: number = Date.now()): ExchangeSummary {
   const last = e.lastOkAt === null ? (e.problem ? 'Aucun échange réussi pour le moment.' : 'Premier échange en cours.') : `Dernier échange ${agoText(e.lastOkAt, now)}.`;
   if (e.problem) {
     const kept = e.toSend > 0 ? ` ${records(e.toSend)} à envoyer, ${e.toSend > 1 ? 'gardées' : 'gardée'} ici en attendant.` : '';
     return { tone: 'problem', title: problemTitle(e.problem.kind, e.place), detail: `${e.problem.message}${kept} ${last}` };
   }
-  if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: last };
-  if (e.toSend > 0) return { tone: 'busy', title: `${records(e.toSend)} à envoyer`, detail: last };
-  if (e.waiting > 0) return { tone: 'busy', title: `${records(e.waiting)} en attente`, detail: `Il manque l’envoi d’un autre ordinateur. ${last}` };
+  const files = e.files ? filesLine(e.files) : null;
+  const also = files ? `${files.title}. ` : '';
+  if (e.running) return { tone: 'busy', title: 'Échange en cours…', detail: `${also}${last}` };
+  if (e.toSend > 0) return { tone: 'busy', title: `${records(e.toSend)} à envoyer`, detail: `${also}${last}` };
+  if (e.waiting > 0) return { tone: 'busy', title: `${records(e.waiting)} en attente`, detail: `Il manque l’envoi d’un autre ordinateur. ${also}${last}` };
   if (e.lastOkAt === null) return { tone: 'busy', title: 'Premier échange à venir', detail: 'Il part tout seul.' };
+  if (files) return { tone: 'busy', title: files.title, detail: `${files.detail} ${last}` };
   return { tone: 'ok', title: 'Tout est à jour', detail: last };
 }
 

@@ -230,14 +230,24 @@ Une fiche en désaccord le dit aussi, juste sous son statut. **C’est vu** ne r
 ## Les fichiers et les documents
 
 Les documents et les pièces jointes d’un projet partagé arrivent chez chaque personne qui y a accès. Un gros fichier arrive après le
-reste : en attendant, l’écran dit **fichier en chemin**.
+reste : en attendant, l’écran dit **fichier en chemin**. Un fichier en chemin n’est ni perdu ni abîmé, et ne s’ouvre pas encore.
+
+En haut de la page Équipe, une ligne compte les fichiers qui restent :
+
+- **à envoyer** ou **à recevoir** : un gros fichier voyage en plusieurs fois, il n’y a rien à faire ;
+- **attendu d’un autre ordinateur** : personne ne l’a encore envoyé en entier. S’il tarde, demandez à la personne qui l’a ajouté
+  d’ouvrir Project OS, ou de l’ajouter de nouveau.
+
+Si le partage s’arrête avant l’arrivée d’un fichier, l’écran dit **fichier jamais arrivé** : demandez-le à un collègue. Une pièce jointe
+d’un type qui peut lancer un programme n’est pas posée chez les autres : l’écran le dit aussi.
 
 Si deux personnes modifient le même document en même temps, **les deux versions sont gardées**. La plus récente devient la version en
 cours. L’autre porte la mention **à part**, et la page du document propose :
 
 - **Comparer et fusionner**, pour un document Word ;
 - **Consulter**, pour les autres fichiers ;
-- **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe.
+- **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe. Ce choix attend que les
+  fichiers des deux versions soient arrivés sur votre ordinateur.
 
 ## Les sondages
 

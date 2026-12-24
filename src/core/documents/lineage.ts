@@ -63,6 +63,13 @@ function history(id: string, parents: ReadonlyMap<string, readonly string[]>): S
   return out;
 }
 
+/** Dernière version que `a` et `b` ont en commun (l'une d'elles si l'autre la reprend) ; `null` : aucune. `rows` : dans l'ordre des numéros. */
+export function lastCommon(rows: readonly LineageVersion[], links: readonly LineageLink[], a: string, b: string): string | null {
+  const parents = parentsOf(rows, links);
+  const [one, two] = [history(a, parents), history(b, parents)];
+  return rows.filter((r) => one.has(r.id) && two.has(r.id)).at(-1)?.id ?? null;
+}
+
 /** Vrai si chaque version suit la précédente : rien à part, sans lire l'historique. `rows` : dans l'ordre des numéros. */
 export const isStraight = (rows: readonly LineageVersion[]): boolean => rows.every((r, i) => r.base === null || r.base === (rows[i - 1]?.id ?? NO_BASE));
 

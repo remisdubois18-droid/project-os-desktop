@@ -754,6 +754,7 @@ modèles sont dans l’Espace de travail. Vous pouvez les ranger dans un dossier
    Il n’écrase rien et ne supprime rien : en cas de fichier différent déjà présent, la copie est refusée et le réglage
    reste inchangé. Les anciennes copies restent dans l’Espace de travail.
    Les versions et les modèles rangés dans ce dossier y sont **lisibles sans Project OS** par toute personne qui y a accès : ils ne sont pas chiffrés.
+   Les versions d’un projet partagé avec une équipe n’y vont pas : elles restent dans l’Espace de travail, et vos collègues les reçoivent par l’équipe.
    - **Éléments refusés.** ProjectOS ne lit ni n’écrit jamais à travers un lien, un dossier qui mène ailleurs, un fichier
      qui a un autre nom sur le disque (lien physique) ou un disque monté sans lettre de lecteur qui n’est pas autorisé sur
      ce poste. Un tel élément, dans l’ancien dossier ou dans le nouveau, n’est pas copié : il est **listé à l’écran**, avec
