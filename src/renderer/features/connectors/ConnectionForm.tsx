@@ -81,7 +81,7 @@ export function stateMappingNotice(
 /** Introduction du formulaire : un outil lu par son API, ou un fichier. */
 export function connectionIntro(isSource: boolean): string {
   return isSource
-    ? 'Connexion à un outil de gestion : l’adresse de l’outil et un jeton. La lecture n’écrit jamais rien dans l’outil. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.'
+    ? 'Connexion à un outil de gestion : l’adresse de l’outil et un jeton. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.'
     : 'Échange par un fichier que vous choisissez : aucun réseau ni compte. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis confirmée.';
 }
 

@@ -295,6 +295,18 @@ describe('issue inconnue', () => {
 });
 
 describe('particularités', () => {
+  it('effacer définitivement un projet efface aussi les réglages et la trace du renvoi', async () => {
+    const { id } = await linked('gitlab');
+    await enable(id, 'gitlab');
+    await rename('Réseau', 'Réseau 2');
+    await apply(id, (await prepare(id)).fingerprint);
+    expect([rows('connector_writeback').length, rows('connector_writeback_sends').length]).toEqual([1, 1]);
+    const p = (await g.app.call('projects.get', { id: g.projectId })).project;
+    await g.app.call('projects.delete', { id: p.id, rev: p.rev });
+    await g.app.call('trash.purgeProject', { projectId: p.id, confirmName: p.name });
+    expect([rows('connector_writeback').length, rows('connector_writeback_sends').length]).toEqual([0, 0]);
+  });
+
   it('GitHub : étiquettes, dont l’ordre ne compte pas ; plusieurs responsables jamais réduits à un seul', async () => {
     const def = (await g.app.call('projects.get', { id: g.projectId })) as unknown;
     expect(def).toBeTruthy();
