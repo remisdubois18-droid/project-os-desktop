@@ -3,10 +3,11 @@
  * seule source pour le Studio, la page d'une version et la fiche imprimée (D-598).
  */
 import type { FieldValue } from '../contracts/entities';
-import type { FieldDef, FieldType, MethodDefinition, RoleKey, StateCategory, TransitionEffect, ViewDef, ViewKind } from '../contracts/method';
+import type { FieldDef, FieldType, MethodDefinition, RoleKey, RollupDef, StateCategory, TransitionEffect, ViewDef, ViewKind } from '../contracts/method';
 import { displayValue } from '../domain/fields';
 import { FORMAT_LABELS } from '../domain/number-format';
-import { startGroups, viewFields, viewStates } from '../domain/view-start';
+import { rollupWords } from '../domain/rollups';
+import { scopeWords, startGroups } from '../domain/view-start';
 import { viewColumn } from '../domain/view-table';
 import { describeCondition, describeExpression } from './condition-builder';
 
@@ -91,12 +92,19 @@ export function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: Field
   return parts.join(' ; ');
 }
 
+/** Un total (D-611), en mots, condition comprise. */
+export function rollupDetails(def: MethodDefinition, r: RollupDef): string {
+  const type = def.objectTypes.find((t) => t.key === r.typeKey);
+  const stateLabels = Object.fromEntries((def.workflows.find((w) => w.key === type?.workflow)?.states ?? []).map((s) => [s.key, s.label]));
+  return `${rollupWords(def, r)}${r.where ? ` Condition : ${describeCondition(r.where, { fields: type?.fields ?? [], stateLabels })}.` : ''}`;
+}
+
 /** Départ d'une vue (D-597), en mots ; vide : la méthode ne règle rien. */
 export function viewStartWords(def: MethodDefinition, view: ViewDef): string[] {
   const group = startGroups(def, view).find((g) => g.key === view.groupBy)?.label;
-  const stateLabels = Object.fromEntries(viewStates(def, view).map((x) => [x.key, x.label]));
+  const scope = scopeWords(def, view);
   return [
-    ...(view.showWhen ? [`montre seulement : ${describeCondition(view.showWhen, { fields: viewFields(def, view), stateLabels })}`] : []),
+    ...(scope ? [`montre seulement : ${scope}`] : []),
     ...(view.sort ? [`triée par ${viewColumn(def, view, view.sort.key).label}${view.sort.dir === 'desc' ? ', ordre décroissant' : ''}`] : []),
     ...(group ? [view.kind === 'kanban' ? `lignes : ${group}` : `regroupée par ${group}`] : []),
     ...(view.hideClosed ? ['éléments terminés masqués'] : []),

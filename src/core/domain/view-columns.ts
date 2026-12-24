@@ -7,15 +7,16 @@ import type { ModuleColumnDef } from '../contracts/entities';
 import { MODULE_COLUMN_PATTERN, type MethodDefinition } from '../contracts/method';
 import { documentViewColumns } from '../documents/columns';
 import { riskViewColumns } from '../risks/columns';
+import { rollupViewColumns } from './rollups';
 
 /** Vrai pour une clé de colonne calculée par un module (`<module>.<colonne>`). */
 export function isModuleColumn(key: string): boolean {
   return MODULE_COLUMN_PATTERN.test(key);
 }
 
-/** Colonnes que les modules savent calculer pour cette méthode. */
+/** Colonnes que les modules savent calculer pour cette méthode, puis ses totaux (D-611). */
 export function moduleColumns(def: MethodDefinition): ModuleColumnDef[] {
-  return [...riskViewColumns(def), ...documentViewColumns(def)];
+  return [...riskViewColumns(def), ...documentViewColumns(def), ...rollupViewColumns(def)];
 }
 
 /** Colonnes qui concernent au moins un des types donnés (types affichés par une vue). */

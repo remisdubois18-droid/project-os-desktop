@@ -72,7 +72,7 @@ export class ResourcesService {
   private readItems(project: Project, state: FinanceConfigState): Item[] {
     const typeKeys = (state.config?.workload?.types ?? []).map((t) => t.typeKey);
     if (typeKeys.length === 0) return [];
-    return this.s.items.list({ projectId: project.id, typeKeys });
+    return this.s.items.listReadable({ projectId: project.id, typeKeys });
   }
 
   /* ------------------------------------------------------------------------------------------ Lectures des tables */

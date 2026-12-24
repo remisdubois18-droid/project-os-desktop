@@ -218,7 +218,7 @@ export abstract class DocumentSync extends DocumentVersions {
     );
     const latest = new Map(rows.map((r) => [r.id, r.latest]));
     return this.s.items
-      .list({ projectId: p.projectId, ids: [...latest.keys()] })
+      .listReadable({ projectId: p.projectId, ids: [...latest.keys()] })
       .map((item) => {
         const at = latest.get(item.id);
         return { id: item.id, updatedAt: at && at > item.updatedAt ? at : item.updatedAt };

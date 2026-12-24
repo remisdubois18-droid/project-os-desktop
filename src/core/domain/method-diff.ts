@@ -173,6 +173,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (!same(a.roles, b.roles)) d.push('rôles des champs modifiés');
       if (!same(a.rules, b.rules)) d.push('contrôles modifiés');
       if (!same(a.form, b.form)) d.push('mise en page modifiée');
+      if (!same(a.rollups, b.rollups)) d.push('totaux modifiés');
       return d;
     },
   );
@@ -203,6 +204,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     if (!same(a.typeKeys, b.typeKeys)) d.push('types d’éléments montrés modifiés');
     if (!same(a.columns, b.columns)) d.push('colonnes modifiées');
     if (!same(a.showWhen, b.showWhen)) d.push('condition de la vue modifiée');
+    if (!same(a.showPeriod, b.showPeriod)) d.push('période de la vue modifiée');
     if (!same([a.sort, a.groupBy, a.hideClosed], [b.sort, b.groupBy, b.hideClosed])) d.push('tri ou regroupement de départ modifié');
     return d;
   });

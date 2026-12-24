@@ -21,6 +21,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   trapped_cycle: 'Cycle sans issue',
   no_final_state: 'Aucun statut final',
   unused_workflow: 'Statuts inutilisés',
+  empty_rollup: 'Total toujours vide',
   type_without_view: 'Type sans vue',
   unusable_view: 'Vue inexploitable',
   free_board: 'Tableau libre',

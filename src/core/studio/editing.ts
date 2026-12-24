@@ -23,6 +23,7 @@ import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { formatsFor } from '../domain/number-format';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
+import { withoutLostRollups } from '../domain/rollups';
 import { withoutLostStart } from '../domain/view-start';
 import { methodElementIds, newMethodElementId } from './ids';
 import { suggestPlural } from './plural';
@@ -157,7 +158,7 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
     return { ...kept, columns: v.columns.filter(stillKnown) };
   });
   const workflows = transitionsWithoutField({ ...def, objectTypes }, def.objectTypes.find((t) => t.key === typeKey)?.workflow, fieldKey);
-  return { ...def, objectTypes, workflows, views };
+  return withoutLostRollups(def, { ...def, objectTypes, workflows, views });
 }
 
 /** Retire un type d'objet et ses mentions dans les vues (une vue vidée de ses types est retirée). */
@@ -165,7 +166,7 @@ export function removeObjectType(def: MethodDefinition, typeKey: string): Method
   const views = def.views
     .map((v) => (v.typeKeys.includes(typeKey) ? withoutLostStart(def, { ...v, typeKeys: v.typeKeys.filter((k) => k !== typeKey) }) : v))
     .filter((v) => v.typeKeys.length > 0);
-  return withoutUnavailableCards({ ...def, objectTypes: def.objectTypes.filter((t) => t.key !== typeKey), views });
+  return withoutUnavailableCards(withoutLostRollups(def, { ...def, objectTypes: def.objectTypes.filter((t) => t.key !== typeKey), views }));
 }
 
 /**

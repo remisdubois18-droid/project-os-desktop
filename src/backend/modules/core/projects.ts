@@ -2,10 +2,11 @@
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import { writesSomething } from '../../../core/domain/project-writable';
 import { refusalMessage } from '../../../core/team/rights/judge';
-import type { FieldValues, ModuleColumnValues, Project, ProjectBoard, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { FieldValues, Item, Link, ModuleColumnValues, Project, ProjectBoard, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
+import { isRollupColumn, readsLinks, rollupCells } from '../../../core/domain/rollups';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateProjectRules } from '../../../core/domain/rules';
@@ -88,7 +89,16 @@ export class ProjectService {
     const project = this.get(projectId);
     const definition = this.methodOf(project);
     const out: ModuleColumnValues = {};
+    // Totaux de la méthode (D-611) : le noyau les calcule ; éléments et liens ne sont lus qu'une fois, et seulement s'il en faut.
+    let items: Item[] | undefined;
+    let links: Link[] | undefined;
     for (const column of new Set(columns)) {
+      if (isRollupColumn(column)) {
+        items ??= this.s.items.list({ projectId });
+        if (readsLinks(definition, column)) links ??= this.s.links.list({ projectId });
+        out[column] = rollupCells(definition, column, items, links ?? []);
+        continue;
+      }
       const provider = this.s.viewColumnProviders.get(column.split('.')[0]!);
       out[column] = provider ? provider(this.s, project, definition, column) : {};
     }
