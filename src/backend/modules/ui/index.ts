@@ -3,9 +3,11 @@
  * à l'abri avant le verrouillage.
  */
 import type { UiApi } from '../../../core/contracts/api';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import type { Migration } from '../../db/migrations';
 import { stationIdIn } from '../../workspace/lock';
 import type { BackendModule, Handlers } from '../types';
+import { SavedSearchNames } from './person-names';
 import { UiService } from './service';
 import { claimUnsaved, discardUnsaved, keepUnsaved, readOtherUnsaved, unsavedCopies, unsavedWaiting } from './unsaved';
 
@@ -103,6 +105,7 @@ export const uiMigrations: Migration[] = [
 
 export const uiModule: BackendModule = {
   id: 'ui',
+  onSessionOpen: (session) => session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('ui.searches', new SavedSearchNames(session)),
   migrations: uiMigrations,
   replication: { stationTables: ['ui_unsaved_copies'] },
   // CORR-UI-PORTEE (D-114) : les préférences n'appartiennent à aucun projet et n'entrent dans aucun fichier de projet.

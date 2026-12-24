@@ -14,11 +14,12 @@ import { cardHasDoneBox, markedOnBoard, type BoardDoneRecord } from '../../../..
 import { cardDatePassedIds } from '../../../../core/domain/card-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { overdueIds } from '../../../components/overdue';
+import { aliasChoice, usePeople } from '../../../components/people-context';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { readFilterShortcutSetting, writeFilterShortcutSetting } from './filter-shortcut-setting';
 import { rememberFilter, rememberedFilter } from '../projectNavAdapter';
-import { EMPTY_FILTER, applyToItems, hiddenCount, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, shortcutAction, type FilterEnv, type KanbanFilter } from './kanban-filter';
+import { EMPTY_FILTER, applyToItems, followPeople, hiddenCount, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, shortcutAction, type FilterEnv, type KanbanFilter } from './kanban-filter';
 import { KEYS_NOTHING, keysCleared, type FilterNoun } from './kanban-filter-messages';
 import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
@@ -57,6 +58,8 @@ export interface FilterContextArgs {
   doneLimited?: boolean;
   /** La marque est chargée. */
   doneReady: boolean;
+  /** Nom d'aujourd'hui d'une personne (`SharedFilter.currentName`). */
+  currentName?: (name: string) => string;
 }
 
 export function computeFilterContext(a: FilterContextArgs): FilterContext {
@@ -66,7 +69,7 @@ export function computeFilterContext(a: FilterContextArgs): FilterContext {
   const doneIds: ReadonlySet<string> = a.doneLimited ? new Set<string>() : markedOnBoard(a.doneRows, withBox.map((i) => i.id));
   const datePassed = cardDatePassedIds(a.def, a.items, a.today, doneIds, doneReadable, late);
   const lateOnBoard: ReadonlySet<string> = datePassed.size === 0 ? late : new Set([...late, ...datePassed]);
-  const env: FilterEnv = makeFilterEnv({ def: a.def, items: a.allItems, assignments: a.assignments, late: lateOnBoard, today: a.today, me: a.me });
+  const env: FilterEnv = makeFilterEnv({ def: a.def, items: a.allItems, assignments: a.assignments, late: lateOnBoard, today: a.today, me: a.me, currentName: a.currentName });
   // « Terminé » ne masque rien quand la marque n'est pas lisible ici (copie, en chargement, ou aucun type de la vue ne la porte).
   if (doneReadable && withBox.length > 0) env.doneIds = doneIds;
   return { late, datePassed, lateOnBoard, doneIds, boxCards: withBox.length, env };
@@ -82,6 +85,8 @@ export interface SharedFilter {
   removedLabelIds: string[];
   /** Personne de l'écran (« Mes cartes ») ; `null` : inconnue. */
   me: string | null;
+  /** Nom d'aujourd'hui d'une personne renommée ou fusionnée ; les autres noms tels quels. */
+  currentName: (name: string) => string;
 }
 
 /**
@@ -93,7 +98,9 @@ export function useSharedFilter(projectId: string, knownLabelIds: readonly strin
   const [, setTick] = useState(0);
   const key = scope.accountKey;
   const stored = rememberedFilter(projectId, key);
-  const { filter, removed } = pruneLabelIds(stored, knownLabelIds);
+  const people = usePeople() ?? [];
+  const currentName = (name: string) => aliasChoice(name, people)?.name ?? name;
+  const { filter, removed } = pruneLabelIds(followPeople(stored, currentName), knownLabelIds);
   const setFilter = (next: KanbanFilter) => {
     rememberFilter(projectId, key, next);
     setTick((t) => t + 1);
@@ -104,7 +111,7 @@ export function useSharedFilter(projectId: string, knownLabelIds: readonly strin
   useEffect(() => {
     if (removedKey !== '') latest.current.setFilter(latest.current.filter);
   }, [removedKey]);
-  return { filter, setFilter, clear: () => setFilter(EMPTY_FILTER), active: isFilterActive(filter), removedLabelIds: removed, me: scope.me };
+  return { filter, setFilter, clear: () => setFilter(EMPTY_FILTER), active: isFilterActive(filter), removedLabelIds: removed, me: scope.me, currentName };
 }
 
 export interface FilterKeys {
@@ -245,6 +252,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
     doneRows: done.rows,
     doneLimited: !reads.done,
     doneReady: done.ready,
+    currentName: shared.currentName,
   });
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
   if (condition.onlyIf) env.onlyIf = condition.onlyIf;

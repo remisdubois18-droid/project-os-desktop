@@ -16,14 +16,19 @@ import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage, type ProjectFilter } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
-import { closeNames } from '../../../core/people';
+import { closeNames, NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectorySource, type PersonResolver } from '../../../core/people';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
-import { listsPerson, separatorRefusal } from '../../../core/people/fields';
+import { listedRenameRefusal, listsPerson } from '../../../core/people/fields';
 
 function registryOf(s: WorkspaceSession): PeopleRegistry {
   return s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY);
+}
+
+/** Autres écritures des personnes de la liste, relues à l'appel ; sans module `people` : aucune. */
+export function peopleNames(s: WorkspaceSession): PersonResolver {
+  return personResolver(s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
 }
 
 /** Valeurs à écrire, champs « personne » réglés ; nouvelles fiches inscrites. Doit être appelée dans la transaction de l'écriture. */
@@ -127,7 +132,7 @@ export class PersonNames implements PersonNamesPort {
       if (next || touched.length) this.s.projects.assertLentConfirmed({ id: project.id });
       // D-613 : une liste de personnes ne reçoit jamais un nom qu'un fichier relirait comme deux personnes.
       if (NAME_SEPARATOR.test(to) && (listsPerson(projectDefs, current, from) || items.some(({ row, defs }) => listsPerson(defs, parseJson<FieldValues>(row.fields, {}), from)))) {
-        const message = `« ${from} » figure dans une liste de personnes : ${separatorRefusal(to)} Choisissez un nom sans ces signes.`;
+        const message = listedRenameRefusal(from, to);
         throw new PosError('VALIDATION', message, [{ path: 'name', message }]);
       }
       if (next) {
