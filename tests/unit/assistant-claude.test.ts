@@ -3,7 +3,7 @@
  * contexte (bornés, neutralisés, après les données), lecture d'une réponse Anthropic (réflexion ignorée, refus, limite).
  */
 import { describe, expect, it } from 'vitest';
-import { preferredClaudeModel } from '../../src/core/providers/claude';
+import { preferredModel } from '../../src/core/providers/key-services';
 import { ANTHROPIC_MAX_TOKENS, ANTHROPIC_REFUSAL, parseChatResponse } from '../../src/core/providers/protocols';
 import { ASK_HISTORY_CHARS } from '../../src/core/providers/ask';
 import { buildContextPack, HISTORY_INSTRUCTION } from '../../src/backend/modules/providers/context-pack';
@@ -12,11 +12,11 @@ import { NO_KNOWN_DATA } from '../../src/core/providers/anonymize';
 
 describe('modèle Claude proposé', () => {
   it('« Opus » de numéro le plus élevé, sinon « Sonnet », sinon le premier, sinon rien', () => {
-    expect(preferredClaudeModel(['claude-haiku-x', 'claude-opus-4-8', 'claude-opus-5', 'claude-opus-5-5', 'claude-sonnet-5-5'])).toBe('claude-opus-5-5');
-    expect(preferredClaudeModel(['claude-opus-4-1-20250805', 'claude-opus-4-8'])).toBe('claude-opus-4-8');
-    expect(preferredClaudeModel(['claude-haiku-x', 'claude-sonnet-a'])).toBe('claude-sonnet-a');
-    expect(preferredClaudeModel(['autre-modele'])).toBe('autre-modele');
-    expect(preferredClaudeModel([])).toBeNull();
+    expect(preferredModel('anthropic', ['claude-haiku-x', 'claude-opus-4-8', 'claude-opus-5', 'claude-opus-5-5', 'claude-sonnet-5-5'])).toBe('claude-opus-5-5');
+    expect(preferredModel('anthropic', ['claude-opus-4-1-20250805', 'claude-opus-4-8'])).toBe('claude-opus-4-8');
+    expect(preferredModel('anthropic', ['claude-haiku-x', 'claude-sonnet-a'])).toBe('claude-sonnet-a');
+    expect(preferredModel('anthropic', ['autre-modele'])).toBe('autre-modele');
+    expect(preferredModel('anthropic', [])).toBeNull();
   });
 });
 
