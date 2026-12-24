@@ -48,7 +48,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
   const asked = useRef(new Set<string>());
-  const [ask, setAsk] = useState<(NeedsAnswers & { answer: (answers: StatusAnswers | null) => void }) | null>(null);
+  const [ask, setAsk] = useState<(NeedsAnswers & { error?: string; answer: ((answers: StatusAnswers | null) => void) | null }) | null>(null);
 
   const undo = (u: TaskUndo) => {
     // À son tour, après les gestes déjà demandés.
@@ -95,11 +95,26 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       let r = await changeStatus(withBatch, def, items, target);
       if ('waiting' in r) {
         const needs = r;
-        const answers = await new Promise<StatusAnswers | null>((answer) => setAsk({ ...needs, answer }));
-        setAsk(null);
-        if (answers === null) return false;
-        r = await changeStatus(withBatch, def, items, target, answers);
-        if ('waiting' in r) return false;
+        try {
+          for (let error = ''; ; ) {
+            const answers = await new Promise<StatusAnswers | null>((answer) => setAsk({ ...needs, error, answer }));
+            if (answers === null) return false;
+            setAsk({ ...needs, answer: null });
+            // Refusé : la fenêtre garde ce qui est écrit et dit pourquoi.
+            try {
+              r = await changeStatus(withBatch, def, items, target, answers);
+              if ('waiting' in r) return false;
+              if (!needs.one || r.changed.length > 0) break;
+              error = r.skipped.map((x) => x.why).join(' ');
+            } catch (e) {
+              if (!needs.one) throw e;
+              const err = toApiError(e);
+              error = err.reasons.join(' ') || notSavedSentence(err.message);
+            }
+          }
+        } finally {
+          setAsk(null);
+        }
       }
       for (const i of r.changed) {
         const unlink = isChecked(def, i) ? linkAdvance(i.id) : null;
@@ -149,12 +164,12 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
         const r = await deleteItems(withBatch, items);
         return tell(r, `${nameOf(r.changed)} : dans la corbeille.`);
       }),
-    dialog: ask && (ask.one ? <AskFields projectId={projectId} def={def} item={ask.one.item} option={ask.one.option} onAnswer={ask.answer} /> : <AskComment refs={ask.waiting} onAnswer={(comment) => ask.answer(comment === null ? null : { comment })} />),
+    dialog: ask && (ask.one ? <AskFields projectId={projectId} def={def} item={ask.one.item} option={ask.one.option} error={ask.error ?? ''} busy={ask.answer === null} onAnswer={(answers) => ask.answer?.(answers)} /> : <AskComment refs={ask.waiting} onAnswer={(comment) => ask.answer?.(comment === null ? null : { comment })} />),
   };
 }
 
 /** Champs demandés par le statut (D-596), et son motif s'il en faut un : la même saisie que dans la fiche. */
-function AskFields({ projectId, def, item, option, onAnswer }: { projectId: string; def: MethodDefinition; item: Item; option: TransitionOption; onAnswer: (answers: StatusAnswers | null) => void }) {
+function AskFields({ projectId, def, item, option, error, busy, onAnswer }: { projectId: string; def: MethodDefinition; item: Item; option: TransitionOption; error: string; busy: boolean; onAnswer: (answers: StatusAnswers | null) => void }) {
   const [comment, setComment] = useState('');
   const type = findType(def, item.typeKey)!;
   const answers = useTransitionAnswers(findWorkflow(def, item.typeKey), type, item, option);
@@ -169,7 +184,7 @@ function AskFields({ projectId, def, item, option, onAnswer }: { projectId: stri
       footer={
         <>
           <Button onClick={() => onAnswer(null)}>Annuler</Button>
-          <Button variant="primary" disabled={missing} onClick={() => onAnswer({ comment: comment.trim() || undefined, fields: answers.fields })}>
+          <Button variant="primary" disabled={missing || busy} aria-busy={busy} onClick={() => onAnswer({ comment: comment.trim() || undefined, fields: answers.fields })}>
             Changer le statut
           </Button>
         </>
@@ -189,6 +204,11 @@ function AskFields({ projectId, def, item, option, onAnswer }: { projectId: stri
         <FormField label="Motif" htmlFor="task-gesture-comment" required hint="Ce statut demande un motif, gardé dans l’historique.">
           <textarea id="task-gesture-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
         </FormField>
+      )}
+      {error && (
+        <p className="error small" role="alert">
+          {error}
+        </p>
       )}
     </Modal>
   );

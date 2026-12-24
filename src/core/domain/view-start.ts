@@ -8,6 +8,7 @@ import type { Condition, FieldDef, MethodDefinition, ViewDef, WorkflowStateDef }
 import { axisChoices, knownAxis } from './board-axes';
 import { DEFAULT_DISPLAY, type BoardDisplay } from './board-display';
 import { conditionFields, evaluateCondition } from './conditions';
+import { normalizeFieldValue } from './fields';
 import { dependentIssues } from './field-rules';
 import { availableColumns, groupChoices, type GroupChoice } from './list-display';
 import { findState, findType, findWorkflow } from './method-model';
@@ -81,11 +82,9 @@ function wanted(c: Condition): { field: string; value: string | number | boolean
 
 /** Le champ accepte-t-il cette valeur ? Un choix retiré de la liste, ou d'un autre genre, serait refusé à la création. */
 function accepts(f: FieldDef, value: string | number | boolean): boolean {
-  if (f.formula) return false;
-  if (f.type === 'enum' || f.type === 'multienum') return f.options?.some((o) => o.key === value && !o.retired) ?? false;
-  if (f.type === 'number') return typeof value === 'number';
-  if (f.type === 'boolean') return typeof value === 'boolean';
-  return typeof value === 'string';
+  // Un élément cité par une condition appartient à un autre projet, ou n'existe plus.
+  if (f.formula || f.type === 'reference' || f.options?.some((o) => o.key === value && o.retired)) return false;
+  return normalizeFieldValue(f, f.type === 'multienum' ? [value] : value).issue === undefined;
 }
 
 /** Valeurs qu'un élément créé depuis la vue reçoit pour y rester (« Criticité = Forte ») ; le statut se gagne, il n'est jamais posé. */

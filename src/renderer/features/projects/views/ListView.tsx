@@ -32,7 +32,7 @@ import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
 import { ViewHidesAll } from './FilterHidesAll';
-import { FILTER_EMPTY_LIST, VIEW_EMPTY_LIST } from './kanban-filter-messages';
+import { FILTER_EMPTY_LIST, VIEW_EMPTY_FOUND, VIEW_EMPTY_LIST } from './kanban-filter-messages';
 import { LIST_LABELS_HEADER } from './list-labels-messages';
 import { useModuleColumnValues } from './module-columns';
 import { useViewFilter } from './use-shared-filter';
@@ -249,7 +249,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
         filter.viewEmpties() ? (
-          <ViewHidesAll text={VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
+          <ViewHidesAll text={query.trim() || hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
         ) : copy ? (
           <EmptyState title={COPY_EMPTY_TITLE}>{COPY_EMPTY_DETAIL}</EmptyState>
         ) : (

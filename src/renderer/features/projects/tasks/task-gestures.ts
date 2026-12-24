@@ -30,7 +30,7 @@ export interface TaskPatch {
 
 export type TaskUndo =
   | { kind: 'values'; rows: { id: string; ref: string; before: TaskPatch; after: TaskPatch }[] }
-  | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string; /** Réponses écrites avec le passage (D-596). */ answers?: { before: FieldValues; after: FieldValues } }[] }
+  | { kind: 'status'; rows: { id: string; ref: string; from: string; to: string; /** Champs changés par le passage (D-596) : réponses, mises à jour automatiques, choix dépendants vidés. */ values?: { before: FieldValues; after: FieldValues } }[] }
   | { kind: 'parent'; rows: { id: string; ref: string; before: string | null; after: string | null }[] }
   | { kind: 'deleted'; rows: { id: string; ref: string }[] }
   | { kind: 'label'; projectId: string; labelId: string; ids: string[]; attached: boolean };
@@ -160,8 +160,8 @@ export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition
         const saved = await attempt(skipped, item.ref, () => call('items.transition', { id, rev: item.rev, to, ...(comment ? { comment } : {}), ...(fields ? { fields } : {}) }));
         if (!saved) continue;
         changed.push(saved);
-        const written = Object.keys(fields ?? {});
-        rows.push({ id, ref: item.ref, from: item.state!, to, ...(written.length > 0 ? { answers: { before: pick(item, written), after: pick(saved, written) } } : {}) });
+        const written = (findType(def, item.typeKey)?.fields ?? []).filter((f) => !f.formula && !same(item.fields[f.key], saved.fields[f.key])).map((f) => f.key);
+        rows.push({ id, ref: item.ref, from: item.state!, to, ...(written.length > 0 ? { values: { before: pick(item, written), after: pick(saved, written) } } : {}) });
       }
       if (waiting.length > 0) throw stop;
       return { changed, skipped, undo: rows.length > 0 ? { kind: 'status', rows } : null };
@@ -191,7 +191,7 @@ export function doneTarget(def: MethodDefinition, item: Item, options: readonly 
   const category = (key: string) => findState(flow, key)?.category;
   if (done) {
     const ends = options.filter((o) => category(o.to) === 'done');
-    return (ends.find((o) => o.allowed && !o.commentRequired && !o.ask?.length) ?? ends.find((o) => o.allowed) ?? ends[0])?.to ?? null;
+    return (ends.find((o) => o.allowed && !o.commentRequired) ?? ends.find((o) => o.allowed) ?? ends[0])?.to ?? null;
   }
   const open = options.filter((o) => category(o.to) === 'todo' || (category(o.to) === 'active' && !findState(flow, o.to)?.blocked));
   return (open.find((o) => o.to === flow?.initial && o.allowed) ?? open.find((o) => o.allowed) ?? open[0])?.to ?? null;
@@ -286,17 +286,21 @@ export async function undoGesture(atomic: Atomic<CallFn>, undo: TaskUndo): Promi
         if ((item.parentId ?? null) !== after) keep(CHANGED_SINCE);
         else await put(() => call('items.setParent', { id: item.id, parentId: before }));
       } else {
-        const { from, to, answers } = row as (typeof undo.rows)[number];
+        const { from, to, values } = row as (typeof undo.rows)[number];
         const back = item.state === to ? (await call('items.availableTransitions', { id: item.id })).find((o) => o.to === from) : undefined;
         if (item.state !== to) keep(CHANGED_SINCE);
         else if (!back?.allowed) keep(reasonOf(back));
-        else
-          await put(async () => {
-            const done = await call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) });
-            // Les réponses données avec le passage repartent, sauf celles changées depuis.
-            const mine = answers ? Object.keys(answers.before).filter((k) => same(done.fields[k], answers.after[k])) : [];
-            return mine.length > 0 ? call('items.update', { id: done.id, rev: done.rev, fields: Object.fromEntries(mine.map((k) => [k, answers!.before[k] ?? null])) }) : done;
-          });
+        else {
+          const done = await attempt(skipped, row.ref, () => call('items.transition', { id: item.id, rev: item.rev, to: from, ...(back.commentRequired ? { comment: 'Annulation du geste précédent.' } : {}) }));
+          if (!done) continue;
+          restoredIds.push(item.id);
+          // Ce que le passage avait changé revient aussi, sauf ce qui a été changé depuis.
+          const mine = values ? Object.keys(values.before).filter((k) => same(item.fields[k], values.after[k]) && !same(done.fields[k], values.before[k])) : [];
+          if (mine.length === 0) continue;
+          const refused: Skipped[] = [];
+          await attempt(refused, row.ref, () => call('items.update', { id: done.id, rev: done.rev, fields: Object.fromEntries(mine.map((k) => [k, values!.before[k] ?? null])) }));
+          for (const r of refused) keep(`son statut est remis, mais pas les champs changés avec lui : ${r.why}`);
+        }
       }
     }
     return { restored: restoredIds.length, skipped, restoredIds };

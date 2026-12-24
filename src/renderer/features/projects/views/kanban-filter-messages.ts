@@ -151,5 +151,7 @@ export const viewConditionOn = (condition: string, hidden: number, what: FilterN
 export const viewConditionOff = (what: FilterNoun): string => (what === 'cartes' ? 'Vous voyez toutes les cartes.' : 'Vous voyez tous les éléments.');
 export const leftTheView = (ref: string): string => `${ref} n’est plus affichée : la condition de la vue la cache.`;
 export const VIEW_EMPTY_LIST = 'Aucun élément ne remplit la condition de la vue.';
+/** Une recherche ou « Masquer les terminés » a déjà réduit la liste : d'autres éléments peuvent remplir la condition. */
+export const VIEW_EMPTY_FOUND = 'La condition de la vue cache les éléments trouvés.';
 export const VIEW_EMPTY_DATED = 'Aucun élément daté ne remplit la condition de la vue.';
 export const addedOutsideView = (ref: string): string => `${ref} a été ajoutée, mais la condition de la vue la cache.`;

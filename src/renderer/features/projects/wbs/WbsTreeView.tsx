@@ -20,7 +20,7 @@ import { Button, EmptyState } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { ViewHidesAll } from '../views/FilterHidesAll';
-import { VIEW_EMPTY_LIST } from '../views/kanban-filter-messages';
+import { VIEW_EMPTY_FOUND, VIEW_EMPTY_LIST } from '../views/kanban-filter-messages';
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { useModuleColumnValues } from '../views/module-columns';
@@ -312,7 +312,7 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
         )}
       </div>
       {model.rows.length === 0 && filter.viewEmpties() ? (
-        <ViewHidesAll text={VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
+        <ViewHidesAll text={options.query.trim() || options.hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />
       ) : model.rows.length === 0 ? (
         <EmptyState title="Aucun élément à afficher">La recherche, le masquage ou le filtre ne retiennent aucun élément.</EmptyState>
       ) : (
