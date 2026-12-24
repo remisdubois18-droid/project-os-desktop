@@ -1,6 +1,6 @@
 /**
  * Serveur WebDAV simulé local (127.0.0.1, aucun identifiant réel) : fichiers en mémoire, `GET`, `PUT` conditionnel
- * (`If-Match`, `If-None-Match: *` → 412), `DELETE`, `PROPFIND` (profondeur 0, réponse 207 minimale), ETag par
+ * (`If-Match`, `If-None-Match: *` → 412), `DELETE`, `PROPFIND` (profondeur 0 ; avec `folder()`, profondeur 1 et propriétés), ETag par
  * contenu, authentification Basic ou jeton facultative, pannes simulables (erreur, délai, refus d'une écriture, serveur
  * sans ETag, redirection, connexion coupée net à l'arrivée d'une requête, connexion inactive fermée plus tôt qu'annoncé).
  */
@@ -21,6 +21,8 @@ export interface WebdavOptions {
   /** Serveur qui ne donne pas d'ETag. */
   noEtag: boolean;
   redirect: boolean;
+  /** Serveur qui ignore `If-None-Match` et remplace (204). */
+  ignoreNoneMatch: boolean;
   /** Corps de la réponse `GET` envoyé lentement : début tout de suite, fin après ce délai (ms). */
   slowBodyMs: number;
   /** Appelé avant le traitement d'une requête (ex. modifier le projet pendant une écriture), consommé une fois par méthode. */
@@ -41,6 +43,8 @@ export interface SimulatedWebdav {
   set(o: Partial<WebdavOptions>): void;
   /** Modification « par un autre utilisateur » (ETag changé). */
   put(path: string, content: string | Uint8Array): void;
+  /** Ajoute un dossier (chemin terminé par « / »). */
+  folder(path: string): void;
   text(path: string): string | null;
   /** Borne haute du délai réel (ms) après lequel le serveur ferme une connexion inactive (marge de Node comprise) ; `null` : jamais. */
   idleDeadlineMs: number | null;
@@ -58,7 +62,7 @@ function body(req: IncomingMessage): Promise<Uint8Array> {
 }
 
 export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {}): Promise<SimulatedWebdav> {
-  const opts: WebdavOptions = { auth: null, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {}, idleCloseMs: 0, ...initial };
+  const opts: WebdavOptions = { auth: null, failNext: {}, delayMs: 0, noEtag: false, redirect: false, ignoreNoneMatch: false, slowBodyMs: 0, hooks: {}, idleCloseMs: 0, ...initial };
   const files = new Map<string, Uint8Array>();
   const folders = new Set<string>(['/', '/dav/', '/dav/equipe/']);
   const log: SimulatedWebdav['log'] = [];
@@ -129,7 +133,7 @@ export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {})
       }
       const ifMatch = req.headers['if-match'];
       const ifNone = req.headers['if-none-match'];
-      if ((ifMatch && ifMatch !== etag) || (ifNone === '*' && current)) {
+      if ((ifMatch && ifMatch !== etag) || (ifNone === '*' && current && !opts.ignoreNoneMatch)) {
         res.writeHead(412);
         return res.end();
       }
@@ -153,7 +157,20 @@ export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {})
         return res.end();
       }
       res.writeHead(207, { 'content-type': 'application/xml; charset=utf-8' });
-      return res.end(`<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>${path}</d:href><d:propstat><d:prop>${etag && !opts.noEtag ? `<d:getetag>${etag}</d:getetag>` : ''}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`);
+      const asFolder = folders.has(path.endsWith('/') ? path : `${path}/`);
+      const at = asFolder && !path.endsWith('/') ? `${path}/` : path;
+      const inside = (p: string) => p !== at && p.startsWith(at) && !p.slice(at.length).replace(/\/$/, '').includes('/');
+      const listed = [at, ...(asFolder && req.headers.depth === '1' ? [...folders, ...files.keys()].filter(inside) : [])];
+      return res.end(
+        `<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">${listed
+          .map((p) => {
+            const b = files.get(p) ?? null;
+            const props = b ? `<d:resourcetype/><d:getcontentlength>${b.length}</d:getcontentlength><d:getlastmodified>Thu, 24 Dec 2026 08:00:00 GMT</d:getlastmodified>${opts.noEtag ? '' : `<d:getetag>${etagOf(b)}</d:getetag>`}` : '<d:resourcetype><d:collection/></d:resourcetype>';
+            const missing = b ? '' : '<d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>';
+            return `<d:response><d:href>${p.split('/').map(encodeURIComponent).join('/')}</d:href><d:propstat><d:prop>${props}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>${missing}</d:response>`;
+          })
+          .join('')}</d:multistatus>`,
+      );
     }
     res.writeHead(405);
     res.end();
@@ -185,6 +202,7 @@ export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {})
       if (hooks) opts.hooks = Object.keys(hooks).length ? { ...opts.hooks, ...hooks } : {};
     },
     put: (path, c) => void files.set(path, typeof c === 'string' ? new TextEncoder().encode(c) : c),
+    folder: (path) => void folders.add(path),
     text: (path) => {
       const b = files.get(path);
       return b ? new TextDecoder().decode(b) : null;

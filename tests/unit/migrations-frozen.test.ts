@@ -465,6 +465,8 @@ const INTEGRATED: Record<string, string> = {
   // Chantier `accord-envoi` : empreinte du contenu d'un envoi, sans l'heure de son aperçu ; colonnes ajoutées, aucune lecture.
   'connectors.0014_envoi_contenu': '31d99935bc0458ac6df3fc5aedf4c95ed0a3c58ea3c5121127429ed6a3ecde47',
   'connectors.0015_agenda_deux_sens': '3832f58a2a2aa4f4decbbe0859cdf6c1b4ea2df56100b452aa34c3696dd9674c',
+  // D-587 : comptes Google et dossiers Nextcloud ou WebDAV de ce poste.
+  'connectors.0016_google': 'e4a4b6d4c80af03c1179a2de3fda7524dbc6a41c5811ecda1b6550a77e1e86f9',
 };
 
 /**

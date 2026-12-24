@@ -15,6 +15,7 @@ import { twinOf } from './exchange-place';
 import { connectorsMigrations } from './migrations';
 import { MailService } from './mail-service';
 import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
+import { GOOGLE_STATION_EVENT_KINDS, googleHandlers } from './google/handlers';
 import type { MinutesPiecePorts } from './minutes-piece';
 import { connectorCatalog } from './service-support';
 import { ConnectorService } from './service';
@@ -37,10 +38,10 @@ export const connectorsModule: BackendModule = {
   // - messagerie : du projet (serveurs sans secret ; mot de passe dans le coffre de chaque poste).
   replication: {
     // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
-    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs'],
+    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_google_accounts', 'connector_storage_accounts'],
     stationFileDirs: ['connectors'],
     // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre `m365_account`) ne quitte pas le poste.
-    stationEventKinds: [...M365_STATION_EVENT_KINDS],
+    stationEventKinds: [...M365_STATION_EVENT_KINDS, ...GOOGLE_STATION_EVENT_KINDS],
   },
   tableScopes: {
     connector_mail_accounts: { kind: 'project', project: { column: 'project_id' } },
@@ -94,6 +95,8 @@ export const connectorsModule: BackendModule = {
       ...microsoftHandlers(ctx),
       // Agenda dans les deux sens (D-586).
       ...agendaHandlers(ctx),
+      // Google, dossiers Nextcloud et WebDAV (D-587).
+      ...googleHandlers(ctx),
     };
   },
 };

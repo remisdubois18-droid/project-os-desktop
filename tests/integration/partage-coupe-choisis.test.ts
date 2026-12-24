@@ -323,6 +323,7 @@ describe('export vers un serveur', () => {
         "analysis.exportPdf",
         "backup.auditExportCsv",
         "connectors.m365Fetch",
+        "connectors.storageFetch",
         "documents.exportBoardPdf",
         "documents.exportDashboard",
         "documents.exportDiagram",

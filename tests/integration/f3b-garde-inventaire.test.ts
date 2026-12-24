@@ -89,6 +89,10 @@ BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSen
 // `conn-m365-suite.test.ts`).
 BY_SERVICE.connectors!.push('connectors.m365DepositSend', 'connectors.m365PlannerImport');
 
+// D-587 (ajout seul) : dépôt dans Google Drive ou un dossier WebDAV — `storage/service.ts` passe par `assertWritable` avant
+// tout échange (essai : `conn-storage-webdav.test.ts`, « projet clos »).
+BY_SERVICE.connectors!.push('connectors.storageDepositSend');
+
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';
@@ -225,6 +229,20 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'connectors.m365DepositPreview',
   'connectors.m365PlannerPreview',
   'connectors.m365Fetch',
+  // D-587 : vie des comptes de ce poste, relevé et aperçu sans écriture dans un projet, reprise hors de l'espace.
+  'connectors.googleCreate',
+  'connectors.googleSetSecret',
+  'connectors.googleArchive',
+  'connectors.googleConnect',
+  'connectors.googleDisconnect',
+  'connectors.googleTest',
+  'connectors.googleAgenda',
+  'connectors.storageCreate',
+  'connectors.storageSetSecret',
+  'connectors.storageArchive',
+  'connectors.storageTest',
+  'connectors.storageDepositPreview',
+  'connectors.storageFetch',
   'providers.create',
   'providers.update',
   'providers.archive',

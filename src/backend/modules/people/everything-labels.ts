@@ -85,6 +85,8 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   connector_agenda_connections: ['echanges', 'Agenda relié'],
   connector_agenda_links: ['echanges', 'Élément suivi dans un agenda'],
   connector_agenda_runs: ['echanges', 'Mise à jour d’un agenda'],
+  connector_google_accounts: ['echanges', 'Compte Google'],
+  connector_storage_accounts: ['echanges', 'Dossier Nextcloud ou WebDAV'],
   connector_mail_accounts: ['echanges', 'Compte de messagerie'],
   connector_mail_sends: ['echanges', 'Message envoyé'],
   connector_mail_proposals: ['echanges', 'Proposition tirée d’un message'],

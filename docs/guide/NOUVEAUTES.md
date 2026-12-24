@@ -656,6 +656,8 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Demandes : un tableau par statut où l’on glisse les cartes, à côté de la liste. Chaque demande peut avoir un
   responsable, une date de réponse promise, un coût et une charge en jours. Les réponses en retard se voient en jaune, en
   tête de page ; une demande qui ressemble à une autre est signalée pendant la saisie ; la liste s’exporte en PDF ou en Excel.
+- Google Agenda, Google Drive et dossiers Nextcloud se relient depuis « Connecteurs ». Proposez des réunions à un projet, déposez un document
+  après un aperçu, reprenez un fichier. Votre organisation doit d’abord déclarer l’application chez Google. Essayé seulement sur des serveurs simulés.
 
 ## 0.9.0
 
