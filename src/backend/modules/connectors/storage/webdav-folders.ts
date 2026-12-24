@@ -12,7 +12,7 @@ import { plural } from '../../../../core/domain/text';
 import { STORAGE_FILE_MAX_BYTES, STORAGE_FOLDER_MAX_ENTRIES, STORAGE_ROOT, sortStorageEntries } from '../../../../core/connectors/storage/files';
 import { PROPFIND_BODY, elementUrl, folderAddress, lastName, parentOf, readListing, type WebdavListing } from '../../../../core/connectors/storage/webdav';
 import { scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
-import { certificateCause } from '../certificate';
+import { certificateCause } from '../../../util/certificate';
 import { exchangeTyped } from '../remote';
 import { StorageOutcomeUnknown, nameTakenError, tooBig, type StorageAdapter } from './adapter';
 
