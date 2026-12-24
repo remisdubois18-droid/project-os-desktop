@@ -8,7 +8,8 @@ import type { ProjectContext } from '../types';
 import { BatchEntry } from './BatchReport';
 import { DocumentsImport } from './DocumentsImport';
 import { ImportWizard } from './ImportWizard';
-import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
+import { everyTypeWritable, readOnlyNote } from '../../../core/domain/project-writable';
+import { teamTabNote } from '../../../core/domain/team-tabs';
 
 export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
   const [mode, setMode] = useState<'list' | 'file' | 'documents'>('list');
@@ -17,7 +18,7 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id],
     (notices) => notices.some((n) => n.projectId === ctx.project.id),
   );
-  const writable = projectWritable(ctx.project);
+  const writable = everyTypeWritable(ctx.project);
   const hasDocuments = typesWithTrait(ctx.method.definition, 'document').length > 0;
 
   if (mode === 'file') return <ImportWizard fixedProjectId={ctx.project.id} onFinished={() => setMode('list')} />;
@@ -36,7 +37,7 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </div>
-      {!writable && <p className="muted">{readOnlyNote(ctx.project) ?? 'Projet clôturé ou archivé : l’import n’est plus possible ; les lots restent consultables.'}</p>}
+      {!writable && <p className="muted">{readOnlyNote(ctx.project) ?? teamTabNote(ctx.project, ctx.method.definition, 'tab:imports') ?? 'Projet clôturé ou archivé : l’import n’est plus possible ; les lots restent consultables.'}</p>}
       {batches.error && <ErrorBanner error={batches.error} />}
       {!batches.data ? (
         <Spinner />

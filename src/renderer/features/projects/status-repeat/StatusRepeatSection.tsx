@@ -16,7 +16,7 @@ import { dayOfMonth, dueKeyOf, repeatModeOf, REPEAT_EVERY_MAX, REPEAT_UNITS, RUL
 import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import type { DueDaysResult } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { itemWritable } from '../../../../core/domain/project-writable';
 import { isDoneStatus, offerNextAction, statusRepeatApplies } from '../../../../core/domain/status-repeat';
 import { call, toApiError } from '../../../api/client';
 import { MoreHelp } from '../../../components/MoreHelp';
@@ -244,7 +244,7 @@ export function StatusRepeatSection({ item, def, projectId }: { item: Item; def:
   const applies = statusRepeatApplies(def, item.typeKey);
   const project = useQuery(() => (applies.ok ? call('projects.get', { id: projectId }).then((d) => d?.project ?? null) : Promise.resolve(null)), [projectId, applies.ok]);
   const applicable = applies.ok && project.data != null;
-  const writable = applicable && !item.deletedAt && projectWritable(project.data!) && !isCopy(project.data!);
+  const writable = applicable && !item.deletedAt && itemWritable(project.data!, def, item.typeKey) && !isCopy(project.data!);
   const ui = useAutomations({ projectId, viewKey: applies.ok ? applies.viewKey : '', def, skip: !applicable, writable });
   const [note, setNote] = useState<StatusNote | null>(null);
   const [busy, setBusy] = useState(false);

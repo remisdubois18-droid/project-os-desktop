@@ -180,7 +180,7 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
   const rcall = call as unknown as ReportCall;
 
   const approved = rows.filter((r) => r.status === 'approved');
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'taches');
   const loading = reported.data === undefined || deps.data === undefined || team.data === undefined || affects === undefined;
   const itemById = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const refOf = (id: string) => itemById.get(id)?.ref ?? G.OTHER_PROJECT_END;
@@ -640,14 +640,14 @@ export function OptionsCompareSection({
         stateOf={stateOf}
         approveLabel={(id) => approveLabelOf(def, rowById.get(id)?.typeKey ?? '')}
         onOpen={(id) => ctx.openItem(id)}
-        writable={projectWritable(ctx.project)}
+        writable={projectWritable(ctx.project, 'taches')}
         reported={(id) => ({
           planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
           budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
         })}
       />
     );
-    return { node: view, status: decisionSummary(comparison, stateOf, projectWritable(ctx.project)) };
+    return { node: view, status: decisionSummary(comparison, stateOf, projectWritable(ctx.project, 'taches')) };
   })();
   return (
     <section className="card" aria-labelledby="changes-options-title" data-changes="options">

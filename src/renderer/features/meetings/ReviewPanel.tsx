@@ -32,7 +32,7 @@ import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
 import { proposalAlerts } from '../../../core/meetings/similarity';
 import { plural } from '../../components/text';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { itemRightNote, itemWritable, projectWritable } from '../../../core/domain/project-writable';
 import { useRunner } from '../../components/use-runner';
 
 /* ----------------------------------------------------------------------------------------------- Source (RD-3c) */
@@ -254,7 +254,9 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const { run, error, busy } = useRunner();
-  const writable = projectWritable(ctx.project);
+  // Répondre change aussi la réunion ; accepter crée en plus un élément de ce type.
+  const mayReject = projectWritable(ctx.project, 'reunions');
+  const writable = mayReject && itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
   const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
 
   const reject = async (e: FormEvent) => {
@@ -291,17 +293,18 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
       {sourceLine(mp, detail, source, onReadPassage)}
       <AlertList alerts={mp.alerts} ctx={ctx} />
       <ErrorBanner error={error} />
-      {writable && !rejecting && !confirming && (
+      {mayReject && !rejecting && !confirming && (
         <div className="meetings-proposal-tools">
           <Button
             variant="primary"
             size="sm"
-            disabled={busy}
+            disabled={busy || !writable}
+            title={itemRightNote(ctx.project, def, p.targetTypeKey) ?? undefined}
             onClick={() => (mp.alerts.length > 0 ? setConfirming(true) : void run(() => call('meetings.acceptProposal', { id: p.id }), (r) => `Proposition acceptée : ${r.item.ref}`))}
           >
             Accepter
           </Button>
-          <Button size="sm" disabled={busy} onClick={() => setEditing(true)}>
+          <Button size="sm" disabled={busy || !writable} title={itemRightNote(ctx.project, def, p.targetTypeKey) ?? undefined} onClick={() => setEditing(true)}>
             Modifier puis accepter
           </Button>
           <Button size="sm" variant="danger" disabled={busy} onClick={() => setRejecting(true)}>
@@ -388,7 +391,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
   const [confirming, setConfirming] = useState(false);
   const [motif, setMotif] = useState('');
   const { run, error, busy } = useRunner();
-  const writable = projectWritable(ctx.project);
+  const writable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
   const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
   const nature = h ? ASSISTANT_NATURE_LABELS[h.nature] : (type?.label ?? p.targetTypeKey);
   const accept = async (note?: string) => {

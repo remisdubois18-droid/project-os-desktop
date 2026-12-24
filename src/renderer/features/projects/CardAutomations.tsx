@@ -20,14 +20,14 @@ import { useAutomations, type PreviewState } from './views/use-automations';
 import type { ButtonContext } from './views/automation-run';
 import { BUTTON_NEW_CARD, BUTTON_PRESS, BUTTON_READ_ONLY, CARD_NONE, CARD_SECTION, runDone, runRefused, undoSentence } from './views/automation-messages';
 import './views/automation.css';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { itemWritable } from '../../../core/domain/project-writable';
 
 export function CardAutomations({ item, def, projectId }: { item: Item; def: MethodDefinition; projectId: string }) {
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   const view = def.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(item.typeKey));
   const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
   const applicable = !!type && !type.workflow && !!view && project.data != null && !isCopy(project.data);
-  const writable = applicable && !item.deletedAt && projectWritable(project.data!);
+  const writable = applicable && !item.deletedAt && itemWritable(project.data!, def, item.typeKey);
   const ui = useAutomations({ projectId, viewKey: view?.key ?? '', def, skip: !applicable, writable });
   const [note, setNote] = useState<RunNote | null>(null);
   const [busy, setBusy] = useState(false);

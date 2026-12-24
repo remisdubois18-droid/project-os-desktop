@@ -8,7 +8,7 @@ import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { typesWritable } from '../../../core/domain/project-writable';
 import { hasSampleOptions } from '../../../core/domain/sample-options';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
@@ -227,7 +227,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
       </div>
     );
   }
-  const writable = projectWritable(ctx.project);
+  const writable = typesWritable(ctx.project, ctx.method.definition, [...s.types.contracts, ...s.types.suppliers, ...s.types.pieces].map((t) => t.typeKey));
   const today = s.today || toIsoDate(new Date());
   const outside = piecesWithoutReadableContract(s);
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));

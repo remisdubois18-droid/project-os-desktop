@@ -30,6 +30,7 @@ import type {
   LentWriteGate,
   HandedBackOf,
   HandedBackInfo,
+  TeamRightsOf,
   ViewColumnProviders,
 } from '../modules/types';
 import type { WorkspaceLock } from './lock';
@@ -105,6 +106,8 @@ export class WorkspaceSession {
   readonly lentWriteGate: LentWriteGate | null;
   /** Copies rendues (F3D), fournies par le module `projectfile` ; `null` : aucune. */
   readonly handedBackProvider: HandedBackOf | null;
+  /** Droits d'équipe d'un projet (D-535), fournis par le module `team` ; `null` : aucune équipe. */
+  readonly teamRightsOf: TeamRightsOf | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
@@ -137,6 +140,7 @@ export class WorkspaceSession {
     viewColumnProviders?: ViewColumnProviders;
     lentWriteGate?: LentWriteGate | null;
     handedBackOf?: HandedBackOf | null;
+    teamRightsOf?: TeamRightsOf | null;
     itemTransitionHooks?: ItemTransitionHooks;
     projectCreateHooks?: ProjectCreateHooks;
   }) {
@@ -151,6 +155,7 @@ export class WorkspaceSession {
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
     this.lentWriteGate = opts.lentWriteGate ?? null;
     this.handedBackProvider = opts.handedBackOf ?? null;
+    this.teamRightsOf = opts.teamRightsOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
@@ -383,10 +388,8 @@ export class WorkspaceSession {
     try {
       this.db.commit();
     } catch (e) {
-      this.batchOpen = false;
-      this.pending = [];
-      this.batchCleanups = [];
-      this.endBatch(false);
+      // Base en échec, ou geste refusé dans un projet partagé (D-535) : tout est annulé, fichiers du lot compris.
+      this.abortBatch();
       throw e;
     }
     this.batchOpen = false;

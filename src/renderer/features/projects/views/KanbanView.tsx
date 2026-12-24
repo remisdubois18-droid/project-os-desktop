@@ -89,7 +89,7 @@ import { SORT_BAR_CLOSE, SORT_UNDO, sortBarText, undoSortName } from './kanban-s
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, columnFolded, columnUnfolded } from './kanban-fold-messages';
 import { HEADER_HINT } from './kanban-arrange-messages';
 import { useExportOffer } from '../../../components/ExportProjectPanel';
-import { projectWritable } from '../../../../core/domain/project-writable';
+import { hasTeamRight, typesWritable } from '../../../../core/domain/project-writable';
 import { stateOfColumn, statusEligibility, switchPreview } from '../../../../core/domain/board-status';
 import { KanbanStatusDialog } from './KanbanStatusDialog';
 import { KanbanTransitionDialog } from './KanbanTransitionDialog';
@@ -108,7 +108,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Copie partielle (L5-3b), projet clôturé ou archivé : lecture seule — ni glisser-déposer, ni clavier, ni ajout, pas d'appel
   // aux règles des modules.
   const copy = isCopy(ctx.project);
-  const readOnly = !projectWritable(ctx.project); // F3D : une copie rendue se lit seulement (statut, copie partielle, copie rendue)
+  const readOnly = !typesWritable(ctx.project, ctx.method.definition, view.typeKeys); // F3D : une copie rendue se lit seulement (statut, copie partielle, copie rendue)
   const toast = useToast();
   const info = boardMode(def, view);
   const workflow = info.workflow;
@@ -119,7 +119,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   // Case « Terminé » (D3) : un simple repère du tableau, que rien du projet ne lit (D-66).
   const done = useDoneState({ projectId: ctx.project.id, readOnly, copy });
   // Archive des cartes (T4a) : un repère du tableau (D-66) ; aucune lecture en copie.
-  const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view.key, readOnly, copy });
+  const archive = useArchiveState({ projectId: ctx.project.id, viewKey: view.key, readOnly: readOnly || !typesWritable(ctx.project, def, view.typeKeys, 'delete'), copy });
   // T4b : le tableau sans ses colonnes archivées (`board.get` les rend toujours) ; une carte rangée dans l'une d'elles est masquée avec elle.
   const visibleBoard = withoutArchivedColumns(board.board, archive.archivedColumns);
   // l3-6 (D-293) : choix du projet et colonnes-statuts visibles, lus du tableau ; `null` : tableau sans statuts communs (ou non lu).
@@ -485,7 +485,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       canRename: !moveLocked,
       canAddTop: !moveLocked && createHere(col.key),
       canLimit: board.canArrange,
-      canArchive: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
+      canArchive: archive.canWrite && hasTeamRight(ctx.project, 'pilotage', 'delete') && !moveLocked && !board.fallback && !col.provisional && columns.length > 1 && col.key !== intakeKey,
       canArchiveCards: archive.canWrite && !moveLocked && !board.fallback && !col.provisional && col.cards.length > 0,
       canIntake: archive.canWrite && !moveLocked && !board.fallback && !col.provisional,
       canSelectAll: select.active && !col.provisional && col.shown.length > 0,

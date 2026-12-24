@@ -81,3 +81,7 @@ export function trashSummary(count: number): string {
 export function trashEmptyText(scope: TrashScope): string {
   return scope === 'project' ? 'Aucun élément supprimé dans ce projet.' : 'Aucun élément supprimé dans vos projets.';
 }
+
+/** Projet partagé (D-535) : pourquoi la corbeille ne se vide ou ne se restaure pas. */
+export const TRASH_RIGHT_NOTE = 'Restaurer demande la Suppression dans ce projet. Demandez-la à la personne responsable.';
+export const PURGE_RIGHT_NOTE = 'Effacer pour de bon demande la Suppression sur tous les éléments. Demandez-la à la personne responsable.';

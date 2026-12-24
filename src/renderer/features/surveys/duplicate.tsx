@@ -11,15 +11,15 @@ import { DUPLICATE_MESSAGE, DUPLICATE_TITLE } from './messages';
 
 export type DuplicateChoice = 'replace' | 'keep';
 
-/** Fenêtre du choix (présentation seule). `onChoice(null)` : Échap, la croix, le fond et « Annuler l'envoi ». */
-export function DuplicateDialog({ onChoice }: { onChoice: (choice: DuplicateChoice | null) => void }) {
+/** Fenêtre du choix (présentation seule). `onChoice(null)` : Échap, la croix, le fond et « Annuler l'envoi ». `replaceNote` : pourquoi remplacer n'est pas possible. */
+export function DuplicateDialog({ onChoice, replaceNote }: { replaceNote?: string | undefined; onChoice: (choice: DuplicateChoice | null) => void }) {
   return (
     <Modal
       title={DUPLICATE_TITLE}
       onClose={() => onChoice(null)}
       footer={
         <>
-          <Button variant="danger" onClick={() => onChoice('replace')}>
+          <Button variant="danger" disabled={replaceNote !== undefined} title={replaceNote} onClick={() => onChoice('replace')}>
             Remplacer la réponse
           </Button>
           <Button onClick={() => onChoice('keep')}>Garder les deux</Button>
@@ -35,7 +35,7 @@ export function DuplicateDialog({ onChoice }: { onChoice: (choice: DuplicateChoi
 }
 
 /** Pose la fenêtre et rend le choix ; `null` : envoi annulé (toute fermeture). Montée à part, comme la confirmation commune. */
-export function askDuplicateChoice(): Promise<DuplicateChoice | null> {
+export function askDuplicateChoice(replaceNote?: string): Promise<DuplicateChoice | null> {
   return new Promise((resolve) => {
     const host = document.createElement('div');
     host.setAttribute('data-confirm-host', '');
@@ -48,7 +48,7 @@ export function askDuplicateChoice(): Promise<DuplicateChoice | null> {
       resolve(choice);
     };
     const release = openQuestion(() => done(null));
-    root.render(<DuplicateDialog onChoice={done} />);
+    root.render(<DuplicateDialog onChoice={done} replaceNote={replaceNote} />);
   });
 }
 

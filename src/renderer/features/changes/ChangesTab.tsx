@@ -176,7 +176,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const rows = sortChanges(impacts.rows, follow).filter((r) => !status || r.status === status);
   const envelope = envelopeValueOf(budgetReportSetup(def), ctx.project);
   const outlook = typeof envelope === 'number' && actionLinks.data ? envelopeOutlook(impacts, envelope, actionLinks.data, ctx.items, budgetReportSetup(def).lineTypeKeys) : null;
-  const writable = projectWritable(ctx.project);
+  const writable = projectWritable(ctx.project, 'decisions');
   const linksFailed = readFailed(links);
   // V-20 (audit du 21/12/2026) : sans aucune demande, une phrase et son geste ; cumuls, comparaison et reports paraissent avec la première
   // demande. Le suivi du budget reste montré dès qu'il existe une ligne budgétaire (écart au budget initial).

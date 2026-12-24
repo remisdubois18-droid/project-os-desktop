@@ -17,6 +17,8 @@ let outcome: Record<string, unknown> = {};
 
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
+  // Le lot de l'écran, sans la partie locale : l'appel simulé tel quel.
+  withBatch: async (fn: (c: unknown) => Promise<unknown>) => fn((await import('../../src/renderer/api/client')).call),
   call: async (m: string) => {
     log.push(`call:${m}`);
     if (m === 'access.status') return { team: false, currentAccount: null };

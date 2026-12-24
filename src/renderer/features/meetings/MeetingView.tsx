@@ -215,7 +215,7 @@ export function MeetingContent({
               {plural(d.participants.length, 'participant', 'participants', 'Aucun participant')}
             </Badge>
             {!d.editable.content && (
-              <Badge tone="neutral" title="Contenu en lecture seule : réunion annulée, ou projet clôturé, archivé ou rendu depuis ce poste">
+              <Badge tone="neutral" title="Contenu en lecture seule : réunion annulée, projet clôturé, archivé ou rendu depuis ce poste, ou « Réunions » en Lecture">
                 Lecture seule
               </Badge>
             )}
