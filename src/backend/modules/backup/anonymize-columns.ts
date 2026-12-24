@@ -51,6 +51,8 @@ export const PERSON_NAME_COLUMNS: ReadonlySet<string> = new Set([
  */
 export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   meeting_participants: new Set(['name']),
+  // D-565 : intervenant d'un point de l'ordre du jour (nom libre, souvent une personne sans compte).
+  meeting_agenda: new Set(['presenter']),
   // Compte Microsoft 365 d'une personne : son nom. Son adresse, son libellé et ses destinataires ont leurs propres listes plus bas.
   connector_m365_accounts: new Set(['display_name']),
   // CAL-c : personne sans compte des jours de travail (nom libre ; les personnes à compte n'ont pas de nom propre, vu par le compte).
