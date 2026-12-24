@@ -691,6 +691,9 @@ de chaque jour et de chaque élément. Au clavier, Tab passe d’une case à la 
 
 Les flèches sautent une case désactivée.
 
+Un temps enregistré peut changer pendant votre saisie, par exemple quand vous arrêtez le minuteur. La grille le dit sous le tableau. Vous
+choisissez alors : **Garder ma saisie** ou **Prendre le temps enregistré**. La feuille tous projets de « Mon travail » fait de même.
+
 Un temps saisi un **jour non travaillé** de la personne (jours de travail : week-end, fermeture, absence) est accepté ; l’écran le signale seulement.
 
 Un temps est saisi pour une **personne de la liste des personnes**. Un temps garde l’élément, la personne, le jour, la quantité, qui l’a saisi et
