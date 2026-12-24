@@ -71,6 +71,21 @@ describe('impression de la frise', () => {
     expect(html).not.toMatch(/aujourd|demain|en retard/i);
   });
 
+  it('regroupée par un champ « Plusieurs personnes » : son nom vient de la méthode ; un champ d’un autre genre ou absent est refusé (D-613)', async () => {
+    const def = noteMethod();
+    const action = def.objectTypes.find((t) => t.key === 'action')!;
+    action.fields.push({ key: 'equipe', label: 'Participants', type: 'people' });
+    await app.call('methods.importDefinition', { definition: { ...def, key: 'essai.equipe' } });
+    const project = (await app.call('projects.create', { name: 'Équipe', code: 'EQP', methodKey: 'essai.equipe' })).id;
+    const id = (await app.call('items.create', { projectId: project, typeKey: 'action', title: 'Atelier', fields: { echeance: '2031-10-15', equipe: ['Zoé', 'Sam'] } })).id;
+    const groups = [group([id], 'Sam'), group([id], 'Zoé')];
+    const r = await print('p.pdf', groups, { projectId: project, groupBy: 'field:equipe' });
+    expect(r.items).toBe(1);
+    for (const t of ['regroupée par participants', 'Participants : Sam (1)', 'Participants : Zoé (1)']) expect(lastHtml()).toContain(t);
+    for (const groupBy of ['field:echeance', 'field:absent', 'field:', 'field:equipe\n', 'autre']) await expect(print('q.pdf', groups, { projectId: project, groupBy })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(join(env.root, 'q.pdf'))).toBe(false);
+  });
+
   it('l’échelle choisie est celle du document : semaine, mois', async () => {
     await print('s.pdf', [group([ids.a!, ids.c!])], { scale: 'week' });
     expect(lastHtml()).toContain('frise par semaine');
