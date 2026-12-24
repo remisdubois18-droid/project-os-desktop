@@ -265,6 +265,7 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   activity_seen: 'ce que la personne a déjà lu',
   board_models: 'modèles de tableau de la personne',
   document_working_copies: 'copies de travail de cet ordinateur',
+  document_openings: 'documents ouverts depuis cet ordinateur',
   document_origin_marks: 'marque de provenance d’un fichier reçu ici',
   template_origin_marks: 'marque de provenance d’un fichier reçu ici',
   document_template_links: 'choix de modèle de cet ordinateur',

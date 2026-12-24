@@ -483,7 +483,8 @@ export class FolderMoves {
     if (row.step === 'copying') {
       try {
         if (row.direction === 'out') await this.requireFolder(row, false);
-        for (const f of this.plan(projectId)) await this.dropCopy(row, f);
+        // Dossier tenu à plusieurs : un collègue se sert peut-être déjà de ces copies.
+        if (row.direction === 'back' || row.team === null) for (const f of this.plan(projectId)) await this.dropCopy(row, f);
         if (row.direction === 'out' && row.rebind === 0) await clearFolder(this.access, row, [], true);
       } catch (e) {
         if (this.s.isClosed) throw e;

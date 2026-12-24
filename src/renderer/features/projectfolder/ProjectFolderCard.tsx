@@ -12,7 +12,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { OpenFolderDialog } from './OpenFolderDialog';
 import { ProjectCopyPart } from './ProjectCopyPart';
-import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKE_COPY_LINES, TAKEN_ELSEWHERE, TEAM_BRING_BACK_LINES, TEAM_COPY_ELSEWHERE, TEAM_FOLDER, TEAM_HINT } from './texts';
+import { ACCEPT_LINES, BRING_BACK_LINES, CARD_TITLE, CHOOSE_HINT, chooseLines, formerLines, IN_WORKSPACE, minutesLine, moveLine, OLD_VERSIONS, otherContentLine, OWN_FOLDER, RECOVER_LINES, REMOVALS_PENDING, TAKE_COPY_LINES, TAKEN_ELSEWHERE, TEAM_BRING_BACK_KEEPER, TEAM_BRING_BACK_LINES, TEAM_COPY_ELSEWHERE, TEAM_FOLDER, TEAM_HINT } from './texts';
 
 const TONES: Record<ProjectFolderStatus, string> = { workspace: 'neutral', reachable: 'success', toConfirm: 'warning', readOnly: 'warning', unreachable: 'warning', missing: 'danger', otherProject: 'danger' };
 /** Pendant une copie, l'avancement est relu à ce rythme. */
@@ -65,6 +65,10 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
     } catch (e) {
       const refusal = toApiError(e);
       const { reason } = (refusal.details ?? {}) as { reason?: string };
+      if (reason === 'colleagueFolder') {
+        if (!(await askConfirm({ title: 'Changer de dossier ?', message: refusal.message, confirmLabel: 'Changer de dossier', cancelLabel: 'Annuler' }))) return null;
+        return call('projectfolder.relocate', { projectId, folderPath, change: true });
+      }
       if (refusal.code !== 'CONFLICT' || (reason !== 'otherWorkspace' && reason !== 'otherFolder')) throw e;
       const found = await call('projectcopy.look', { folderPath });
       if (found.keyProblem === null && (found.opens || found.proofs.password || found.proofs.recovery)) {
@@ -121,7 +125,7 @@ export function ProjectFolderCard({ projectId, writable }: { projectId: string; 
 
   const bringBack = () =>
     run(async () => {
-      const message = (q.data?.shared ? TEAM_BRING_BACK_LINES : BRING_BACK_LINES).join('\n');
+      const message = [...(q.data?.shared ? TEAM_BRING_BACK_LINES : BRING_BACK_LINES), ...(q.data?.shared && q.data.keeper ? [TEAM_BRING_BACK_KEEPER] : [])].join('\n');
       if (!(await askConfirm({ title: 'Ramener le projet dans l’Espace de travail ?', message, confirmLabel: 'Ramener le projet', cancelLabel: 'Annuler', danger: false }))) return null;
       return call('projectfolder.bringBack', { projectId });
     }, 'Le projet est rangé dans l’Espace de travail');

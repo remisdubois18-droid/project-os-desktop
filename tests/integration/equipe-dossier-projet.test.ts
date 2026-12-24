@@ -27,6 +27,13 @@ const fichier = (nom: string, texte: string) => {
   return chemin;
 };
 const importe = async (o: Ordinateur, titre: string, texte: string) => (await o.call('documents.importFile', { projectId: projet, typeKey: 'document', title: titre, sourcePath: fichier('source.txt', texte) })).item.id;
+const dans = (d: string) => (existsSync(join(commun, d)) ? readdirSync(join(commun, d)).filter((n) => !n.startsWith('.')) : []);
+const compteRendu = async (o: Ordinateur) => {
+  const reunion = (await o.call('meetings.schedule', { projectId: projet, title: 'Point hebdo', date: '2026-12-24' })).meeting;
+  await o.call('meetings.updateNotes', { meetingId: reunion.id, generalNotes: 'Décision prise' });
+  await o.call('meetings.generateMinutes', { meetingId: reunion.id });
+  await o.call('meetings.publishMinutes', { meetingId: reunion.id });
+};
 const dedans = () => readdirSync(join(commun, 'Documents')).filter((n) => !n.startsWith('.')).sort();
 const fiche = () => JSON.parse(readFileSync(join(commun, PROJECT_FOLDER_MARKER), 'utf8')) as ProjectFolderMarker;
 const chemin = async (o: Ordinateur, documentId: string) => (await o.call('documents.pathToOpen', { documentId })).path;
@@ -161,16 +168,17 @@ describe('Dossier d’un projet partagé', () => {
     const id = await importe(bo, 'Appât', 'un');
     await tour(bo, ana);
     await ensemble();
-    const colonnes = bo.s.db.all<{ name: string }>("SELECT name FROM pragma_table_info('document_versions') WHERE name NOT IN ('id', 'version', 'sha256', 'size', 'relative_path')").map((c) => c.name).join(', ');
+    const colonnes = bo.s.db.all<{ name: string }>("SELECT name FROM pragma_table_info('document_versions') WHERE name NOT IN ('id', 'version', 'sha256', 'size', 'relative_path', 'file_name')").map((c) => c.name).join(', ');
     bo.marque();
-    bo.s.tx(() => bo.s.db.run(`INSERT INTO document_versions (id, version, sha256, size, relative_path, ${colonnes}) SELECT ?, 2, ?, ?, replace(relative_path, 'v1', 'v2'), ${colonnes} FROM document_versions WHERE document_id = ?`, newId(), createHash('sha256').update(secret).digest('hex'), Buffer.byteLength(secret), id));
+    bo.s.tx(() => bo.s.db.run(`INSERT INTO document_versions (id, version, sha256, size, relative_path, file_name, ${colonnes}) SELECT ?, 2, ?, ?, replace(relative_path, '/v1-', '/v2-'), replace(file_name, 'v1-', 'v2-'), ${colonnes} FROM document_versions WHERE document_id = ?`, newId(), createHash('sha256').update(secret).digest('hex'), Buffer.byteLength(secret), id));
     await tour(bo, ana);
     // De même pour une pièce jointe.
     const action = (await bo.call('items.list', { projectId: projet })).find((i) => i.typeKey === 'action')!.id;
     const [piece] = (await bo.call('cardfile.add', { itemId: action, sourcePath: fichier('leurre.pdf', 'leurre') })).files;
     rmSync(join(commun, 'Pièces jointes'), { recursive: true });
     bo.marque();
-    bo.s.tx(() => bo.s.db.run('UPDATE card_files SET sha256 = ?, size = ? WHERE id = ?', createHash('sha256').update(secret).digest('hex'), Buffer.byteLength(secret), piece!.id));
+    const leurre = newId();
+    bo.s.tx(() => bo.s.db.run('INSERT INTO card_files (id, item_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) SELECT ?, item_id, project_id, file_name, replace(relative_path, id, ?), ?, ?, added_at, added_by FROM card_files WHERE id = ?', leurre, leurre, Buffer.byteLength(secret), createHash('sha256').update(secret).digest('hex'), piece!.id));
     await tour(bo, ana);
     expect((await detail(ana, id)).versions).toHaveLength(2);
     await passe(ana);
@@ -184,11 +192,7 @@ describe('Dossier d’un projet partagé', () => {
     await ensemble();
     const action = (await bo.call('items.list', { projectId: projet })).find((i) => i.typeKey === 'action')!.id;
     await bo.call('cardfile.add', { itemId: action, sourcePath: fichier('plan.pdf', 'plan de Bo') });
-    const reunion = (await bo.call('meetings.schedule', { projectId: projet, title: 'Point hebdo', date: '2026-12-24' })).meeting;
-    await bo.call('meetings.updateNotes', { meetingId: reunion.id, generalNotes: 'Décision prise' });
-    await bo.call('meetings.generateMinutes', { meetingId: reunion.id });
-    await bo.call('meetings.publishMinutes', { meetingId: reunion.id });
-    const dans = (d: string) => (existsSync(join(commun, d)) ? readdirSync(join(commun, d)).filter((n) => !n.startsWith('.')) : []);
+    await compteRendu(bo);
     await expect.poll(() => dans('Comptes rendus')).toHaveLength(1);
     await tour(bo, ana);
     await passe(ana);
@@ -270,6 +274,154 @@ describe('Dossier d’un projet partagé', () => {
     expect(dedans()).toHaveLength(1);
     expect(await ana.call('projectfolder.state', { projectId: projet })).toMatchObject({ status: 'reachable', keeper: true });
     expect(readFileSync(await chemin(ana, id), 'utf8')).toBe('un');
+  });
+});
+
+describe('Dossier partagé : gestes croisés', () => {
+  const etat = (o: Ordinateur) => o.call('projectfolder.state', { projectId: projet, retry: true });
+  const reprend = (o: Ordinateur, plus: { takeOver?: boolean; change?: boolean } = {}) => o.call('projectfolder.relocate', { projectId: projet, folderPath: commun, ...plus });
+  const vieillit = (chemin: string) => utimesSync(chemin, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+  const partage = async (texte = 'un') => {
+    const id = await importe(ana, 'Cahier des charges', texte);
+    await tour(ana, bo);
+    await ensemble();
+    return id;
+  };
+
+  it('une opération en plusieurs étapes n’attend jamais le dossier', async () => {
+    await ensemble();
+    const id = await importe(bo, 'Compte rendu', 'écrit par Bo');
+    await tour(bo, ana);
+    ana.marque();
+    const debut = (await ana.app.invoke('batch.begin')) as { data: { id: string } };
+    const lu = await Promise.race([ana.app.invoke('documents.get', { documentId: id }, { batch: debut.data.id }), new Promise((f) => setTimeout(f, 8_000, 'bloqué'))]);
+    ana.app.abortOpenBatch();
+    expect(lu).toMatchObject({ ok: true });
+  }, 30_000);
+
+  it('texte en cours chez un collègue : personne d’autre ne l’enregistre à son nom', async () => {
+    const id = await partage();
+    const place = await chemin(ana, id);
+    const verrou = join(commun, 'Documents', `.~lock.${basename(place)}#`);
+    writeFileSync(verrou, 'Ana,ana,poste,24.12.2026 10:00,file:///profil;');
+    await chemin(bo, id);
+    writeFileSync(place, 'phrase pas finie');
+    vieillit(place);
+    await releve(bo);
+    await releve(ana);
+    expect((await detail(ana, id)).versions).toHaveLength(1);
+    writeFileSync(place, 'phrase finie');
+    rmSync(verrou);
+    await releve(bo);
+    expect((await detail(bo, id)).versions).toHaveLength(1);
+    await releve(ana);
+    await tour(ana, bo);
+    const { versions, apart } = await detail(bo, id);
+    expect([versions.length, apart ?? null]).toEqual([2, null]);
+    // Refermé et enregistré : le document n'est plus tenu pour ouvert d'ici.
+    writeFileSync(place, 'retouché plus tard par Bo');
+    await releve(ana);
+    expect((await detail(ana, id)).versions).toHaveLength(2);
+  });
+
+  it('Project OS fermé puis rouvert : le texte reste enregistré par qui l’a écrit', async () => {
+    const id = await partage();
+    writeFileSync(await chemin(bo, id), 'écrit par Bo');
+    await bo.call('workspace.close');
+    await bo.demarre(false);
+    await releve(bo);
+    expect((await detail(bo, id)).versions).toHaveLength(2);
+  }, 30_000);
+
+  it('logiciel sans verrou : la version d’un collègue remplacée dans le dossier est signalée', async () => {
+    const id = await partage();
+    const ouvert = await chemin(bo, id);
+    await enregistre(ana, id, 'un, et le paragraphe d’Ana');
+    await tour(ana, bo);
+    await passe(bo);
+    writeFileSync(ouvert, 'un, et le paragraphe de Bo');
+    await releve(bo);
+    await tour(bo, ana);
+    expect((await detail(ana, id)).apart).toHaveLength(1);
+  });
+
+  it('chacun son tour, sans échange entre les deux : aucune fausse alerte', async () => {
+    const id = await partage();
+    await enregistre(ana, id, 'un et deux');
+    await enregistre(bo, id, 'un et deux et trois');
+    await tour(ana, bo, ana);
+    expect((await detail(ana, id)).apart ?? null).toBeNull();
+  });
+
+  it('compte rendu effacé ou retouché à la main : jamais remis par celui qui prend le relais', async () => {
+    await ana.call('projectfolder.move', { projectId: projet, folderPath: commun });
+    await passe(ana);
+    await compteRendu(ana);
+    await expect.poll(() => dans('Comptes rendus')).toHaveLength(1);
+    await tour(ana, bo);
+    rmSync(join(commun, 'Comptes rendus', dans('Comptes rendus')[0]!));
+    await reprend(bo);
+    expect((await reprend(bo, { takeOver: true })).keeper).toBe(true);
+    await expect.poll(async () => (await etat(bo)).minutesWaiting).toBe(0);
+    await compteRendu(ana);
+    await expect.poll(() => dans('Comptes rendus')).toHaveLength(1);
+    writeFileSync(join(commun, 'Comptes rendus', dans('Comptes rendus')[0]!), 'retouché par Ana');
+    await tour(ana, bo);
+    await expect.poll(async () => (await etat(bo)).minutesWaiting).toBe(0);
+    expect(dans('Comptes rendus')).toHaveLength(1);
+  });
+
+  it('compte rendu d’un collègue : laissé à son auteur, puis écrit s’il ne vient pas', async () => {
+    await ana.call('projectfolder.move', { projectId: projet, folderPath: commun });
+    await passe(ana);
+    TOGETHER_TIMES.placeAfterMs = 1_500;
+    await compteRendu(bo);
+    await tour(bo, ana);
+    await etat(ana);
+    expect(dans('Comptes rendus')).toEqual([]);
+    await expect.poll(() => dans('Comptes rendus'), { timeout: 8_000 }).toHaveLength(1);
+  }, 20_000);
+
+  it('passer de son dossier à celui d’un collègue se confirme', async () => {
+    const id = await importe(ana, 'Cahier des charges', 'un');
+    await tour(ana, bo);
+    const autre = join(env.root, 'commun', 'Dossier de Bo');
+    mkdirSync(autre);
+    await ana.call('projectfolder.move', { projectId: projet, folderPath: commun });
+    await passe(ana);
+    await bo.call('projectfolder.move', { projectId: projet, folderPath: autre });
+    await passe(bo);
+    await expect(reprend(bo)).rejects.toMatchObject({ code: 'CONFLICT', details: { reason: 'colleagueFolder' } });
+    expect((await etat(bo)).folder).toContain('Dossier de Bo');
+    writeFileSync(await chemin(bo, id), 'travail de Bo');
+    await expect(reprend(bo, { change: true })).rejects.toBeInstanceOf(Error);
+    await releve(bo);
+    const apres = await reprend(bo, { change: true });
+    expect([apres.folder?.endsWith('Site public'), apres.keeper]).toEqual([true, false]);
+    expect(await chemin(bo, id)).toBe(join(commun, 'Documents', dedans()[0]!));
+    expect(dedans()).toHaveLength(1);
+    expect(readdirSync(join(autre, 'Documents')).filter((n) => !n.startsWith('.'))).toHaveLength(1);
+    expect((await detail(bo, id)).versions).toHaveLength(2);
+  });
+
+  it('fiche remise par un collègue : c’est lui qui garde la copie du projet', async () => {
+    await ensemble();
+    rmSync(join(commun, PROJECT_FOLDER_MARKER));
+    await bo.call('projectfolder.restoreMarker', { projectId: projet });
+    await etat(ana);
+    await passe(bo, ana);
+    expect([(await etat(ana)).keeper, (await etat(bo)).keeper, fiche().workspaceId]).toEqual([false, true, bo.s.info.id]);
+  });
+
+  it('qui ne fait que lire les documents ne prend pas le relais', async () => {
+    await partage();
+    const lecture = (await ana.equipe()).profiles.find((p) => p.name === 'Lecture')!;
+    const { members } = await ana.equipe();
+    const deBo = members.find((m) => m.name === 'Bo')!;
+    await ana.call('team.setAccess', { projectId: projet, memberId: deBo.id, access: { kind: 'profile', profileId: lecture.id } });
+    await tour(ana, bo, ana);
+    await expect(reprend(bo, { takeOver: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await etat(ana)).keeper).toBe(true);
   });
 });
 

@@ -25,7 +25,7 @@ import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type Versi
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
-import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
+import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, readDigest, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 import { projectFoldersOf } from '../../workspace/project-folders';
@@ -54,6 +54,8 @@ function copyThere(path: string): boolean {
   }
 }
 
+/** Document ouvert dans un logiciel sans fichier de verrou : tenu pour ouvert d'ici pendant ce délai. */
+const OPENING_KEPT_MS = 7 * 86_400_000;
 const VERSIONS_SEEN = 'versions_seen';
 const lineageOf = (r: VersionRow) => ({ id: r.id, version: Number(r.version), base: r.made_from, sha256: r.sha256 });
 
@@ -896,7 +898,40 @@ export abstract class DocumentVersions extends DocumentRendering {
     const details = this.details(documentId);
     if (!details || this.copyLink(details.working_path) !== null) return false;
     const path = this.abs(details.working_path);
-    return presentIn(path) && this.isOpenElsewhere(path);
+    return presentIn(path) && this.lookAtLock(documentId, path);
+  }
+
+  /**
+   * Dossier tenu à plusieurs (D-538) : document ouvert d'ici. Un contenu nouveau est enregistré par l'ordinateur qui l'a ouvert, sinon chacun en ferait
+   * une version à son nom ; et cette version part de ce que la personne avait sous les yeux (`seen`), même si le dossier a changé depuis. Gardé dans la
+   * base : la personne peut fermer Project OS avant son logiciel. Un logiciel sans fichier de verrou ne dit pas quand il se ferme : oublié après un délai.
+   */
+  protected openingOf(documentId: string): { at: number; seen: string } | null {
+    const r = this.s.db.get<{ opened_at: string; seen: string }>('SELECT opened_at, seen FROM document_openings WHERE document_id = ?', documentId);
+    const at = r === undefined ? 0 : Date.parse(r.opened_at);
+    return r === undefined || !(Date.parse(this.s.now()) - at < OPENING_KEPT_MS) ? null : { at, seen: r.seen };
+  }
+
+  /** Un logiciel tient-il ce fichier ? S'il vient de le rendre, et que tout est enregistré, le document n'est plus ouvert d'ici. */
+  protected lookAtLock(documentId: string, path: string): boolean {
+    const open = this.isOpenElsewhere(path);
+    if (open) this.s.db.run('UPDATE document_openings SET locked = 1 WHERE document_id = ? AND locked = 0', documentId);
+    return open;
+  }
+  protected closeIfDone(documentId: string): void {
+    this.s.db.run('DELETE FROM document_openings WHERE document_id = ? AND locked = 1', documentId);
+  }
+
+  /** La personne va ouvrir ce fichier. Un collègue le tient déjà : son logiciel le montrera en lecture seule, elle n'y écrira pas. */
+  private noteOpening(documentId: string, path: string): void {
+    if (this.isOpenElsewhere(path)) return;
+    const read = readDigest(path, lstatSync(path, { throwIfNoEntry: false })?.size ?? 0);
+    const seen = typeof read === 'object' ? read.sha : null;
+    if (seen !== null) this.s.db.run('INSERT OR REPLACE INTO document_openings (document_id, opened_at, seen) VALUES (?, ?, ?)', documentId, this.s.now(), seen);
+  }
+  /** Ce que la personne a écrit est enregistré : son logiciel montre maintenant ce contenu. */
+  protected sawOpened(documentId: string, sha256: string): void {
+    this.s.db.run('UPDATE document_openings SET seen = ? WHERE document_id = ?', sha256, documentId);
   }
 
   /** Un éditeur a posé son fichier de verrou à côté de ce document. */
@@ -916,11 +951,17 @@ export abstract class DocumentVersions extends DocumentRendering {
     return this.versionRows(details.document_id).reverse().find((v) => Number(v.size) === size && this.checkFile(path, v, reuse) === 'same') ?? null;
   }
 
-  /** Le contenu du dossier est une version connue : c'est d'elle que part la copie. Rend faux si son contenu est inconnu. */
-  protected followFolder(details: DetailsRow): boolean {
+  /**
+   * Version qu'est le contenu du dossier ; `null` : inconnu. Note au passage de laquelle part la copie : celle-là, ou celle que la personne a encore sous les
+   * yeux si elle a ouvert le document d'ici.
+   */
+  protected followFolder(details: DetailsRow): VersionRow | null {
+    const id = details.document_id;
     const found = this.versionInFolder(details, false);
-    if (found !== null && this.baseOf(details.document_id)?.versionId !== found.id) this.setBase(details.document_id, found);
-    return found !== null;
+    const opening = this.openingOf(id);
+    const from = opening === null ? found : (this.versionRows(id).findLast((v) => v.sha256 === opening.seen) ?? null);
+    if (from !== null && this.baseOf(id)?.versionId !== from.id) this.setBase(id, from);
+    return found;
   }
 
   /** Fichier d'un document dans le dossier de son projet : présent, et atteint sans lien. */
@@ -965,10 +1006,18 @@ export abstract class DocumentVersions extends DocumentRendering {
     const place = folders.placeOf(details.working_path);
     if (place !== null) {
       this.requirePresentCopy(details);
-      const together = folders.together(details.project_id) !== null;
-      if (together) this.followFolder(details);
+      if (folders.together(details.project_id) !== null) {
+        const found = this.versionInFolder(details, false);
+        if (found !== null && !this.isOpenElsewhere(place.path)) {
+          if (found.id === latest.id) this.setBase(details.document_id, found);
+          else this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
+          this.digests.delete(place.path);
+        }
+        this.noteOpening(details.document_id, place.path);
+        return place.path;
+      }
       const base = this.baseOf(details.document_id);
-      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same' && !(together && this.isOpenElsewhere(place.path))) {
+      if (base && base.versionId !== latest.id && this.checkFile(place.path, base, false) === 'same') {
         this.restoreWorkingCopy(latest, this.absWrite(details.working_path), 'la copie de travail n’en est pas rafraîchie');
         this.digests.delete(place.path);
       }
@@ -980,6 +1029,7 @@ export abstract class DocumentVersions extends DocumentRendering {
         this.requireProjectCopy(details, written);
         this.restoreWorkingCopy(latest, written[0]!, 'la copie de travail n’en est pas recréée');
       });
+      if (folders.together(details.project_id) !== null) this.noteOpening(details.document_id, written[0]!);
       return written[0]!;
     } catch (e) {
       for (const f of written) removeQuietly(f);
@@ -1015,7 +1065,6 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (this.contentPath(latest, 'document_versions') === this.abs(latest.relative_path)) this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
     else if (!projectFoldersOf(this.s.db)?.hasFolder(c.project.id)) this.assertFolderInPlace(documentId, `files/documents/${documentId}`, true);
     const inProject = this.projectCopyToOpen(c.details, latest);
-    this.openedHere.add(documentId);
     if (inProject !== null) return { path: inProject, readOnly: false };
     // Copie seule remplacée par un lien (décision (B)) : traitée comme absente ; le lien lui-même est retiré, jamais ce
     // qu'il vise, puis la copie recréée sans lui : rien n'est lu ni écrit à travers lui.

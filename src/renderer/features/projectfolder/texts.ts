@@ -27,6 +27,7 @@ export const TEAM_BRING_BACK_LINES = [
   'Rien n’est retiré du dossier : vos collègues continuent de s’en servir.',
   'Vos prochaines modifications n’iront plus dans le dossier. Elles arriveront à vos collègues par l’équipe.',
 ];
+export const TEAM_BRING_BACK_KEEPER = 'Cet ordinateur gardait la copie chiffrée du projet dans ce dossier. Prévenez vos collègues : l’un d’eux doit prendre le relais.';
 export const REMOVALS_PENDING = 'Des fichiers effacés restent dans ce dossier. Project OS les retirera à la prochaine ouverture de l’Espace de travail.';
 
 export const ACCEPT_LINES = ['Project OS va contacter cet emplacement avec votre compte. S’il est sur un serveur que vous ne connaissez pas, choisissez « Annuler ».'];
