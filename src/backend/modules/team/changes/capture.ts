@@ -5,7 +5,7 @@
  */
 import { TEAM_LIMITS, type TeamCell, type TeamOp, type TeamRow } from '../../../../core/contracts/team';
 import { jsonEqual } from '../../../../core/domain/canonical';
-import { isPurgedEventData } from '../../../../core/trash';
+import { isPurgedEventData, scrubPurgedJson } from '../../../../core/trash';
 import { quoteIdent as q, type Db } from '../../../db/sqlite';
 import type { Catalog, ExchangedTable, Reference, Row, Value } from './catalog';
 import { homeOf, projectsOf } from './ownership';
@@ -60,6 +60,7 @@ export class Capture {
     this.db.run(`DELETE FROM ${TOUCHED}`);
     const out = new Collected(this.catalog);
     const purging = touched.some((t) => t.tbl === 'trash_purges' && t.old === null);
+    const gone = new Set(purging ? touched.flatMap((t) => (t.old === null || this.read(this.table(t.tbl), keyText(keyValues(t.key))) ? [] : [String(keyValues(t.key)[0])])) : []);
     /** Projets effacés en entier : une seule ligne le dit, le reste part avec elle. */
     const erased = new Set<string>();
     for (const t of touched) {
@@ -99,7 +100,9 @@ export class Capture {
         out.add(scope, this.insert(table, after));
         continue;
       }
-      const cells = changedCells(table, this.translate(table, before), this.translate(table, after));
+      // Un instantané dont l'effacement a retiré des objets : chacun fait ce retrait chez lui, il ne se renvoie pas à chaque fois en entier.
+      const base = purging && table.scrubbed.length > 0 ? { ...before, ...Object.fromEntries(table.scrubbed.map((c) => [c, scrubbed(before[c] ?? null, gone)])) } : before;
+      const cells = changedCells(table, this.translate(table, base), this.translate(table, after));
       if (cells.length > 0) out.add(scope, { table: table.name, key: keyValues(key), kind: 'update', cells });
     }
     return this.finish(out);
@@ -246,6 +249,8 @@ class Collected {
       .sort((a, b) => (a.scope === 'team' ? -1 : b.scope === 'team' ? 1 : a.scope < b.scope ? -1 : 1));
   }
 }
+
+const scrubbed = (text: Value, ids: ReadonlySet<string>): Value => (typeof text === 'string' ? (scrubPurgedJson(text, ids) ?? text) : text);
 
 const isErased = (row: Row): boolean => {
   try {
