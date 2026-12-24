@@ -322,45 +322,46 @@ export async function runDueTour(d: DueTourDeps): Promise<DueTourResult> {
   }
 }
 
-/* ------------------------------------------------------------------------------------------------ Un tour par projet et par jour */
+/* ------------------------------------------------------------------------------------------------ Un tour par tableau et par jour */
 
 /**
- * Registre des tours : **un seul tour utile par projet et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour
+ * Registre des tours : **un seul tour utile par tableau et par jour**, jamais doublé (deux ouvertures rapprochées, deux fenêtres du même poste). Le jour
  * est celui que l'écran passe ; rien n'est lu sur une horloge ici. `enter` protège un tour en cours ; `once` réclame le tour du jour. Un tour qui échoue, qui a agi, qui n'avait rien à faire ou que le plafond a
  * coupé reste compté pour le jour ; la marque d'échéance empêche de toute façon d'agir deux fois. **Un tour bloqué** (pause, lecture seule, prêt : aucune écriture)
- * est rendu par `release` : le tour suivant du même jour peut agir. `saidOnce` : la phrase de blocage n'est dite qu'une fois par projet et par jour.
+ * est rendu par `release` : le tour suivant du même jour peut agir. `saidOnce` : la phrase de blocage n'est dite qu'une fois par tableau et par jour.
+ * `board` : le projet et le tableau, car une règle appartient à un tableau et un projet peut en avoir plusieurs (D-606).
  */
 export function createDueTourGate(): {
-  enter: (projectId: string) => boolean;
-  leave: (projectId: string) => void;
-  once: (projectId: string, day: string) => boolean;
-  release: (projectId: string, day: string) => void;
-  saidOnce: (projectId: string, day: string) => boolean;
+  enter: (board: string) => boolean;
+  leave: (board: string) => void;
+  once: (board: string, day: string) => boolean;
+  release: (board: string, day: string) => void;
+  saidOnce: (board: string, day: string) => boolean;
   reset: () => void;
 } {
   const doneOn = new Map<string, string>();
   const saidOn = new Map<string, string>();
   const running = new Set<string>();
   return {
-    enter(projectId) {
-      if (running.has(projectId)) return false;
-      running.add(projectId);
+    enter(board) {
+      if (running.has(board)) return false;
+      running.add(board);
       return true;
     },
-    leave(projectId) {
-      running.delete(projectId);
+    leave(board) {
+      running.delete(board);
     },
-    once(projectId, day) {
-      if (doneOn.get(projectId) === day) return false;
-      doneOn.set(projectId, day);
+    once(board, day) {
+      if (doneOn.get(board) === day) return false;
+      doneOn.set(board, day);
       return true;
     },
-    release(projectId, day) {
-      if (doneOn.get(projectId) === day) doneOn.delete(projectId);
+    release(board, day) {
+      if (doneOn.get(board) === day) doneOn.delete(board);
     },
-    saidOnce(projectId, day) {
-      if (saidOn.get(projectId) === day) return false;
-      saidOn.set(projectId, day);
+    saidOnce(board, day) {
+      if (saidOn.get(board) === day) return false;
+      saidOn.set(board, day);
       return true;
     },
     reset() {

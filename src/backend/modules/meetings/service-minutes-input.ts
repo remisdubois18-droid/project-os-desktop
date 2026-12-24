@@ -6,6 +6,7 @@ import type { MeetingTypeConfig, MinutesDayState, MinutesDraft, MinutesMode, Min
 import type { Item, Project } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow, roleField, stateCategory } from '../../../core/domain/method-model';
+import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { dayStateChanges, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
@@ -85,9 +86,9 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     );
     if (!points.length) return [];
     const transitions = (entityId: string) =>
-      this.s.db.all<{ seq: number; at: string; changes: string }>(`SELECT seq, at, changes FROM events WHERE entity_id = ? AND action = 'transitioned' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`, entityId).map((e) => {
+      withoutUndoneMoves(this.s.db.all<{ seq: number; at: string; changes: string; data: string | null }>(`SELECT seq, at, changes, data FROM events WHERE entity_id = ? AND action = 'transitioned' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq`, entityId).map((e) => ({ ...e, seq: Number(e.seq), entityId, action: 'transitioned', data: parseJson<unknown>(e.data ?? 'null', null) }))).map((e) => {
         const to = parseJson<{ field: string; after?: unknown }[]>(e.changes, []).find((ch) => ch.field === 'state')?.after;
-        return { seq: Number(e.seq), at: e.at, to: typeof to === 'string' ? to : null };
+        return { seq: e.seq, at: e.at, to: typeof to === 'string' ? to : null };
       });
     type Move = ReturnType<typeof transitions>[number];
     const before = (a: Move, b: Move) => a.at < b.at || (a.at === b.at && a.seq < b.seq);

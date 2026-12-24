@@ -29,6 +29,7 @@ import type { FieldValues, HistoryEvent } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
+import { withoutUndoneMoves } from '../domain/undone-moves';
 import { linePaidOverrun, type BudgetPaidOverrun } from './budget-outlook';
 import { resolveFinanceConfig } from './config';
 
@@ -124,7 +125,7 @@ export function budgetOverrunReplay(def: MethodDefinition, cfgs: readonly Budget
   const { committedField, actualField } = cfg;
   const type = findType(def, line.typeKey);
   const workflow = findWorkflow(def, line.typeKey);
-  const mine = events.filter((e) => e.entityKind === 'item' && e.entityId === line.id).sort((a, b) => a.seq - b.seq);
+  const mine = withoutUndoneMoves(events.filter((e) => e.entityKind === 'item' && e.entityId === line.id)).sort((a, b) => a.seq - b.seq);
   const first = mine.find((e) => e.action === 'created');
   const startKnown = !!first && isRecord(first.data) && isRecord(first.data.fields);
 
