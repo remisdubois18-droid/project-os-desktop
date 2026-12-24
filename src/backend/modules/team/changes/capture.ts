@@ -98,8 +98,10 @@ export class Capture {
       }
       if (!after) {
         if (known === null || !old) continue;
-        // Les temps suivent leur élément, effacé dans la portée du projet (`tidyTimes`) : leur case, elle, peut resservir.
-        const kind = purging && table.scope !== 'time' ? 'purge' : 'delete';
+        // Les temps suivent leur élément, effacé dans la portée du projet (`entryOf`, `tidyTimes`). Dits à part, ils partiraient même si l'équipe refusait
+        // cet effacement.
+        if (purging && table.scope === 'time') continue;
+        const kind = purging ? 'purge' : 'delete';
         out.add(scope, { table: table.name, key: keyValues(key), kind, cells: [] });
         // La même ligne saisie deux fois : retirer celle qu'on voit retire aussi celle qu'elle cachait.
         // Deux périodes qui se chevauchent sont deux décisions : retirer l'une montre l'autre.
@@ -134,7 +136,8 @@ export class Capture {
         continue;
       }
       if (!now) {
-        const purged = table.scope !== 'time' && (table.trash !== null || table.references.some((r) => r.required && r.from.some((c) => erased.has(String(row[c])))));
+        if (table.scope === 'time' && typeof row.item_id === 'string' && !this.db.get('SELECT 1 AS x FROM items WHERE id = ?', row.item_id)) continue;
+        const purged = table.trash !== null || table.references.some((r) => r.required && r.from.some((c) => erased.has(String(row[c]))));
         if (purged && table.key.length === 1) erased.add(String(keyValues(key)[0]));
         out.add(scope, { table: table.name, key: keyValues(key), kind: purged ? 'purge' : 'delete', cells: [] });
       }

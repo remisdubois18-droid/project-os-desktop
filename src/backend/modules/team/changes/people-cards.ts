@@ -118,6 +118,8 @@ export function peopleAt(db: Db, touched: readonly { table: ExchangedTable; key:
   for (const { table, key } of touched) {
     if (isCardTable(table.name)) {
       const person = String(keyValues(key)[0]);
+      // Citée par un autre seulement, une fiche d'ici reste privée : ce qui y change ne part pas.
+      if (!isFollowed(db, person)) continue;
       for (const r of db.all<{ project_id: string }>('SELECT project_id FROM people_cited WHERE person_id = ?', person)) add(person, r.project_id, true);
     } else if (citing(table)) {
       const row = db.get<{ project_id: string }>(`SELECT project_id FROM ${q(table.name)} WHERE ${table.key.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...keyValues(key));
