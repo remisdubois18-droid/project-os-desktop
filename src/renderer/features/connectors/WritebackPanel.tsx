@@ -62,7 +62,7 @@ export function WritebackPanel({ connectionId, onClose }: { connectionId: string
   const latest = useRef(0);
   const top = useRef<HTMLElement>(null);
   // Des réglages à l'aperçu ou au résultat, la hauteur change : le début du panneau reste à l'écran.
-  useEffect(() => top.current?.scrollIntoView?.({ block: 'start' }), [settings, result]);
+  useEffect(() => void top.current?.scrollIntoView({ block: 'start' }), [settings, result]);
 
   const run = async (next: WritebackChoices) => {
     const turn = ++latest.current;
