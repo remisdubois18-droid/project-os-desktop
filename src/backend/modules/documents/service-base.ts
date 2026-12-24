@@ -27,11 +27,13 @@ import { readerFor } from './readers';
 import { documentPath, documentsFolderOf } from '../../workspace/integrity';
 import { projectFoldersOf, type ProjectFilePlace } from '../../workspace/project-folders';
 import { storesDocuments } from '../../workspace/document-contents';
+import { wasShared } from '../../workspace/shared-projects';
 import { keepContent } from '../../workspace/keep-content';
 import { keptContentsOf } from '../../workspace/kept-contents';
 import { freshTemporary } from '../../util/temp-files';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
+import { templateZone } from './origin-mark';
 import { type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, fileSize, identityOf, isAbsent, readDigest } from './service-support';
 import { type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenSourceLink, copyCheckedTo, copyFdToNewFile, copyWriteFailure, folderLinkRefusal, hasOtherName, linkTookPlace, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
 import { temporaryFolder } from '../../util/private-dir';
@@ -185,15 +187,21 @@ export abstract class DocumentServiceBase {
    * Base de la copie de travail de ce poste (C4, §3.4) : la version dont elle vient. Table propre au poste
    * (`document_working_copies`). Avec un « Dossier des documents » réglé, la copie est commune à tous les postes qui le
    * partagent : la base n'a plus de sens par poste, la comparaison reste faite à la dernière version, comme avant. Une copie rangée
-   * dans le dossier de son projet n'est servie que par cet Espace de travail : sa base compte toujours.
+   * dans le dossier de son projet n'est servie que par cet Espace de travail : sa base compte toujours. Un projet partagé avec l'équipe aussi
+   * (D-538) : une version y arrive sans que la copie change, et la comparer à cette version la dirait modifiée.
    */
   protected baseOf(documentId: string): { versionId: string; size: number; sha256: string } | null {
     if (documentsFolderOf(this.s.db) !== null) {
-      const rel = this.s.db.get<{ path: string }>('SELECT working_path AS path FROM document_details WHERE document_id = ?', documentId)?.path;
-      if (rel === undefined || this.projectPlace(rel) === null) return null;
+      const at = this.s.db.get<{ path: string; project: string }>('SELECT working_path AS path, project_id AS project FROM document_details WHERE document_id = ?', documentId);
+      if (at === undefined || (this.projectPlace(at.path) === null && !wasShared(this.s.db, at.project))) return null;
     }
     const r = this.s.db.get<{ base_version_id: string; base_sha256: string; base_size: number }>('SELECT base_version_id, base_sha256, base_size FROM document_working_copies WHERE document_id = ?', documentId);
     return r ? { versionId: r.base_version_id, size: Number(r.base_size), sha256: r.base_sha256 } : null;
+  }
+
+  /** Une copie de travail a déjà été faite sur ce poste, même effacée depuis : toute version écrite ici et toute copie recréée le notent. */
+  protected hadCopy(documentId: string): boolean {
+    return this.s.db.get('SELECT 1 AS x FROM document_working_copies WHERE document_id = ?', documentId) !== undefined;
   }
 
   protected setBase(documentId: string, v: { id: string; size: number; sha256: string }): void {
@@ -211,6 +219,36 @@ export abstract class DocumentServiceBase {
   protected copyReference(documentId: string, latest: VersionRow): { size: number; sha256: string } {
     const base = this.baseOf(documentId);
     return base ? { size: base.size, sha256: base.sha256 } : latest;
+  }
+
+  /**
+   * La copie de travail a-t-elle changé depuis sa référence ? Projet partagé dont la copie est dans le « Dossier des documents » commun (D-538) :
+   * un collègue qui a réglé le même dossier a pu la remplacer par une version arrivée depuis : ce n'est pas une modification.
+   */
+  protected checkCopy(details: DetailsRow, latest: VersionRow, reuse: boolean): FileCheck {
+    const path = this.abs(details.working_path);
+    const check = this.checkFile(path, this.copyReference(details.document_id, latest), reuse);
+    if (check !== 'different' || this.versionInCommonFolder(details, reuse) === null) return check;
+    return 'same';
+  }
+
+  /**
+   * Version arrivée après celle dont part la copie de travail, et dont cette copie, rangée dans le dossier commun, a le contenu. Un contenu plus
+   * ancien est un retour voulu par la personne. `null` : aucune, ou autre rangement.
+   */
+  protected versionInCommonFolder(details: DetailsRow, reuse: boolean): VersionRow | null {
+    const { db } = this.s;
+    if (documentsFolderOf(db) === null || this.projectPlace(details.working_path) !== null || !wasShared(db, details.project_id)) return null;
+    const rows = this.versionRows(details.document_id);
+    const from = rows.findIndex((v) => v.id === this.baseOf(details.document_id)?.versionId);
+    const path = this.abs(details.working_path);
+    return from < 0 ? null : (rows.slice(from + 1).findLast((v) => this.checkFile(path, v, reuse) === 'same') ?? null);
+  }
+
+  /** Un relevé, ou une ouverture : ce qui s'écrira ensuite dans la copie part de la version qu'un collègue y a mise. */
+  protected followCommonCopy(details: DetailsRow, reuse: boolean): void {
+    const known = this.s.lockLost ? null : this.versionInCommonFolder(details, reuse);
+    if (known !== null) this.s.tx(() => this.setBase(details.document_id, known));
   }
 
   protected record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
@@ -296,6 +334,19 @@ export abstract class DocumentServiceBase {
 
   protected templateVersions(templateId: string): TemplateVersionRow[] {
     return this.s.db.all<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE template_id = ? ORDER BY version', templateId);
+  }
+
+  /**
+   * Zone du modèle dont `path` est le fichier (`absolutePath` de sa fiche), la plus grande si deux versions ont ce contenu ; `null` : ce
+   * n'est pas un modèle.
+   */
+  templateZoneAt(path: string): number | null {
+    const zones = this.s.db
+      .all<{ id: string; relative_path: string; sha256: string }>('SELECT id, relative_path, sha256 FROM document_template_versions')
+      // Le nom d'abord : aucun dossier n'est interrogé pour un fichier qui n'est pas un modèle.
+      .filter((r) => basename(r.relative_path) === basename(path) && this.contentPath(r, 'document_template_versions') === path)
+      .map((r) => templateZone(this.s.db, r.id));
+    return zones.length > 0 ? Math.max(...zones) : null;
   }
 
   protected toTemplateVersion(r: TemplateVersionRow): TemplateVersion {

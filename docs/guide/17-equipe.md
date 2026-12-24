@@ -12,7 +12,8 @@ modifications par un **dossier partagé** que toute l’équipe peut ouvrir, ou 
 ce qui s’y trouve est chiffré.
 
 Le dossier ne demande aucune installation. Le serveur convient à une équipe sans dossier commun ; une personne doit l’installer sur une
-machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)).
+machine qui reste allumée ([mode d’emploi](SERVEUR-EQUIPE.md)). Le fichier à installer, `Project-OS-Serveur-equipe-…-windows.zip`, est remis
+avec l’installateur de Project OS.
 
 Rien n’est partagé d’office : vos projets restent à vous seul tant que vous ne les partagez pas, un par un.
 
@@ -88,6 +89,15 @@ Hors de cette page, un bandeau ne paraît que si une demande d’entrée attend,
 à vérifier, ou si un échange a besoin de vous. Un dossier
 ou un serveur injoignable n’est annoncé qu’après une journée.
 
+## Si l’application s’arrête ou si l’endroit d’échange coupe
+
+Vous n’avez rien à refaire. Si Project OS s’arrête d’un coup pendant un échange, rouvrez-le : l’échange reprend où il en était, sans perdre ni
+doubler une modification. Si le dossier ou le serveur coupe, continuez à travailler, puis laissez l’ordinateur ouvert quand il revient. La
+première ligne de la page dit quand tout est parti.
+
+**À savoir :** tant qu’une modification est « à envoyer », elle n’existe que sur votre ordinateur. Vos sauvegardes restent utiles
+([chapitre 2](02-espace-sauvegarde.md)).
+
 ## Changer d’endroit
 
 En bas de la page : **Dossier partagé de l’équipe** ou **Serveur de l’équipe**, puis **Changer d’endroit…**. Ce geste sert quand le dossier a été
@@ -136,14 +146,37 @@ Une fiche en désaccord le dit aussi, juste sous son statut. **C’est vu** ne r
 ## Les fichiers et les documents
 
 Les documents et les pièces jointes d’un projet partagé arrivent chez chaque personne qui y a accès. Un gros fichier arrive après le
-reste : en attendant, l’écran dit **fichier en chemin**.
+reste : en attendant, l’écran dit **fichier en chemin**. Un fichier en chemin n’est ni perdu ni abîmé, et ne s’ouvre pas encore.
+
+En haut de la page Équipe, une ligne compte les fichiers qui restent :
+
+- **à envoyer** ou **à recevoir** : un gros fichier voyage en plusieurs fois, il n’y a rien à faire ;
+- **attendu d’un autre ordinateur** : personne ne l’a encore envoyé en entier. S’il tarde, demandez à la personne qui l’a ajouté
+  d’ouvrir Project OS, ou de l’ajouter de nouveau.
+
+Si le partage s’arrête avant l’arrivée d’un fichier, l’écran dit **fichier jamais arrivé** : demandez-le à un collègue. Une pièce jointe
+d’un type qui peut lancer un programme n’est pas posée chez les autres : l’écran le dit aussi.
 
 Si deux personnes modifient le même document en même temps, **les deux versions sont gardées**. La plus récente devient la version en
 cours. L’autre porte la mention **à part**, et la page du document propose :
 
 - **Comparer et fusionner**, pour un document Word ;
 - **Consulter**, pour les autres fichiers ;
-- **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe.
+- **Garder la version en cours** : l’autre reste dans la liste, et la question est réglée pour toute l’équipe. Ce choix attend que les
+  fichiers des deux versions soient arrivés sur votre ordinateur.
+
+## Supprimer un projet partagé
+
+Supprimer un projet partagé le retire **chez tout le monde**, comme toute autre modification. Seul un responsable du projet peut le faire. La
+fenêtre nomme les personnes concernées avant votre accord :
+
+- **Supprimer** : le projet passe dans les **projets supprimés** de chacun. Restauré, il revient partout ;
+- **Effacer définitivement** : le projet et le travail de chacun sont effacés partout. Il ne reste que les sauvegardes déjà faites.
+
+**Pour que chacun garde sa copie**, cliquez d’abord sur **Arrêter le partage**, dans cette même fenêtre. La suite ne touche alors que votre
+ordinateur. Le bouton est réservé aux administrateurs et à la personne qui a partagé le projet.
+
+Les [durées de conservation](02-espace-sauvegarde.md#durées-de-conservation-des-projets-clos) n’effacent jamais un projet partagé.
 
 La liste des documents dit **Ouvert par** suivi d’un nom quand quelqu’un a le document ouvert dans Word, Excel ou LibreOffice. C’est un
 avis : rien ne vous empêche de l’ouvrir. Mieux vaut attendre qu’il soit libre avant de le modifier.

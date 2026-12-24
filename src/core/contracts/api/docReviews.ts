@@ -101,6 +101,7 @@ const givenAs = z.strictObject({
 
 export const docReviewParams = {
   'docReview.list': z.strictObject({ documentId: idSchema }),
+  /** `versionId` décide de la version visée ; `version` est le numéro lu à l'écran, qui a pu changer depuis (D-538). */
   'docReview.open': z.strictObject({
     documentId: idSchema,
     versionId: idSchema,

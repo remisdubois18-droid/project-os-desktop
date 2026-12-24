@@ -4,20 +4,23 @@
  * `meetings.addAttachment`) ; avec `targetPath`, fichier écrit au chemin choisi, jamais dans l'espace (R-41,
  * `prepareExportTarget` / `writeExportFile`). Source : version publiée seulement.
  */
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { printHtml } from '../../../core/documents/print-html';
+import { chosenMinutes } from '../../../core/meetings/chosen-minutes';
 import { minutesDocxParts } from '../../../core/meetings/minutes-docx';
 import { minutesPrintDocument } from '../../../core/meetings/minutes-print';
 import { MINUTES_RENDER_SERVICE, type MinutesOutputFormat, type MinutesRenderService, type MinutesRendering } from '../../../core/documents/minutes-sources';
 import { MINUTES_TEMPLATE_NAME_MAX, type MinutesVersion } from '../../../core/contracts/api/meetings';
 import { awayFromQueue } from '../../shared/call-place';
+import { sha256 } from '../../util/hash';
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { safeFileName } from './service-support';
+import { removeWorkDirectory } from '../../util/files';
 import { temporaryFolder } from '../../util/private-dir';
 
 /**
@@ -91,7 +94,7 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
   // Lecture de la réunion par l'API : son refus (réunion supprimée, illisible) est propagé tel quel, avec ou sans modèle.
   const readMeeting = (meetingId: string) => ctx.app.call('meetings.get', { meetingId });
   const detail = await readMeeting(p.meetingId);
-  const version = detail.minutesVersions.find((v) => v.version === p.version);
+  const version = chosenMinutes(detail.minutesVersions, p);
   if (!version) {
     throw new PosError('NOT_FOUND', `La version ${p.version} du compte rendu n’est pas publiée : publiez le compte rendu avant de l’exporter.`, { version: p.version });
   }
@@ -122,8 +125,12 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
     if (session.isClosed || ctx.app.currentSession !== session) {
       throw new PosError('CONFLICT', 'Compte rendu : l’Espace de travail n’est plus ouvert. Rien n’a été rangé ; rouvrez l’Espace de travail puis recommencez.');
     }
-    const existing = current.attachments.find((a) => a.fileName === fileName);
-    if (existing) return { fileName, attachment: existing, written: null };
+    // Sans modèle, le nom ne dit que le numéro, qui a pu être celui d'un autre compte rendu (D-538) : le contenu décide.
+    const digest = p.templateId === undefined ? sha256(Buffer.from(content)) : null;
+    const existing = current.attachments.find((a) => (digest === null ? a.fileName === fileName : a.sha256 === digest));
+    if (existing) return { fileName: existing.fileName, attachment: existing, written: null };
+    // Ce nom est pris par un autre contenu (réunion renommée, autre compte rendu) : la pièce neuve s'en distingue, l'ancienne reste.
+    if (digest !== null && current.attachments.some((a) => a.fileName === fileName)) fileName = safeFileName(`CR-${detail.meeting.ref}-v${version.version}-${digest.slice(0, 8)}.${ext}`);
     // Le magasin lit un fichier : temporaire hors de l'espace, retiré ensuite (le nom du fichier devient le nom de la pièce).
     const dir = temporaryFolder('pos-cr-');
     try {
@@ -132,7 +139,8 @@ export async function exportMinutes(ctx: ModuleContext, p: ApiParams<'meetings.e
       const attachment = await ctx.app.call('meetings.addAttachment', { meetingId: p.meetingId, sourcePath: source });
       return { fileName, attachment, written: null };
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      // Encore tenu (antivirus, Windows) : la pièce est rangée, le lancement suivant retire le dossier.
+      await removeWorkDirectory(dir);
     }
   });
 }

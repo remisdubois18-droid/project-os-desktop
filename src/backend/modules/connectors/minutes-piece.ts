@@ -15,11 +15,12 @@
  * L'appelant contrôle **avant** d'appeler ici ce qui ne demande aucune lecture (compte, adresses, objet, réunion du
  * projet attendu).
  */
-import { readFileSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { M365_ATTACHMENT_MAX_BYTES, type M365MailAttachment } from '../../../core/contracts/api/connectors';
 import type { MeetingDetail, MinutesExport } from '../../../core/contracts/api/meetings';
 import { PosError } from '../../../core/contracts/errors';
+import { removeWorkDirectory } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { temporaryFolder } from '../../util/private-dir';
@@ -29,7 +30,7 @@ export interface MinutesPiecePorts {
   /** Réunion et ses versions publiées (`meetings.get`). */
   meeting(meetingId: string): Promise<MeetingDetail>;
   /** Fichier d'une version publiée du compte rendu, écrit à `targetPath` (`meetings.exportMinutes`). */
-  exportMinutes(p: { meetingId: string; version: number; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
+  exportMinutes(p: { meetingId: string; version: number; minutesId?: string | undefined; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
 }
 
 /** Type de contenu de la pièce jointe, par format du compte rendu exporté. */
@@ -48,7 +49,7 @@ export interface Piece {
  * Fichier d'une version **publiée** du compte rendu, pour la pièce jointe ; une version non publiée est refusée. Le
  * fichier passe par un dossier de travail privé du poste, hors de l'espace, effacé dans tous les cas.
  */
-export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string | undefined, want: { version: number; format: 'docx' | 'html' }): Promise<Piece> {
+export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string | undefined, want: { version: number; minutesId?: string | undefined; format: 'docx' | 'html' }): Promise<Piece> {
   if (!meetingId) throw new PosError('VALIDATION', 'Le compte rendu joint est celui d’une réunion : envoyez-le depuis l’écran de cette réunion. Rien n’a été envoyé.');
   const versions = (await ports.meeting(meetingId)).minutesVersions.map((v) => v.version);
   if (versions.length === 0) throw new PosError('VALIDATION', 'Cette réunion n’a pas de compte rendu publié. Publiez le compte rendu avant de l’envoyer. Rien n’a été envoyé.');
@@ -57,7 +58,7 @@ export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string |
     new PosError('VALIDATION', `Le compte rendu à joindre pèse ${size.toLocaleString('fr-FR')} octets : au-delà de 2 Mo, Project OS ne le joint pas (il n’envoie pas en plusieurs morceaux). Rien n’a été envoyé.`);
   const dir = temporaryFolder('pos-m365-cr-');
   try {
-    const out = await ports.exportMinutes({ meetingId, version: want.version, format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
+    const out = await ports.exportMinutes({ meetingId, version: want.version, ...(want.minutesId ? { minutesId: want.minutesId } : {}), format: want.format, targetPath: join(dir, `compte-rendu.${want.format}`) });
     // Seul un fichier écrit dans le dossier de travail créé ici est lu (jamais un chemin rendu d'ailleurs).
     if (!out.written || !isWithinDirectory(dir, out.written.path)) throw new PosError('CONFLICT', 'Le compte rendu n’a pas pu être préparé pour l’envoi. Rien n’a été envoyé.');
     // Taille lue sur le fichier lui-même, avant de le charger.
@@ -67,6 +68,6 @@ export async function minutesPiece(ports: MinutesPiecePorts, meetingId: string |
     if (content.length > M365_ATTACHMENT_MAX_BYTES) throw tooBig(content.length);
     return { content, info: { fileName: out.fileName, format: want.format, version: want.version, latestVersion: Math.max(...versions), size: content.length, sha256: sha256(content) } };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    await removeWorkDirectory(dir);
   }
 }

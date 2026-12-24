@@ -65,7 +65,8 @@ export abstract class DocumentSync extends DocumentVersions {
       if (mode === 'automatic') return null;
       throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`), false, this.placeRefusalOf(folderLink));
     }
-    let check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
+    this.followCommonCopy(details, mode === 'automatic');
+    let check = vouched ? 'different' : this.checkCopy(details, latest, mode === 'automatic');
     if (check === 'different' && this.isSettledTogether(details, mode)) check = 'same';
     if (check === 'different' && mode === 'explicit') this.refuseOngoing(details);
     if (check === 'unreadable' && mode === 'refuse') {
@@ -163,7 +164,8 @@ export abstract class DocumentSync extends DocumentVersions {
     // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
     // soit dit (`prepareReleve`) ; automatique, passé.
     if (this.copyLink(details.working_path) || (!this.stores(details.project_id) && this.copyLink(`files/documents/${documentId}/versions`))) return mode !== 'automatic';
-    const different = this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
+    this.followCommonCopy(details, mode === 'automatic');
+    const different = this.checkCopy(details, latest, mode === 'automatic') === 'different';
     if (!different && this.isLockToCheck(documentId)) this.isOpenInProgram(documentId);
     return different && !this.isSettledTogether(details, mode);
   }

@@ -1,8 +1,9 @@
 /**
  * Documents — édition native des documents Word, PowerPoint et Excel et leurs exports (US-053).
  */
-import { rmSync, statSync, writeFileSync } from '../../util/fs';
+import { statSync, writeFileSync } from '../../util/fs';
 import { basename, extname, join } from 'node:path';
+import type { ApiParams } from '../../../core/contracts/api';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry, type InvalidPackage } from './package';
@@ -15,7 +16,6 @@ import { parseHtml } from '../../../core/documents/page-html';
 import { odtTree } from '../../../core/documents/page-odt';
 import { pageFromTree } from '../../../core/documents/page-tree';
 import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
-import type { NativePictureInput } from '../../../core/contracts/api/documents-native';
 import { assertPageSize, offerPictures, pictureReader, settlePictures, shownPictures } from './native-pictures';
 import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
@@ -23,7 +23,7 @@ import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from '.
 import { partHasRevision, readDocxReview, readRunningText, runningReferences } from '../../../core/documents/wordml';
 import { relatedPart, relationshipsOf } from './pptx';
 import { entryByPartName } from './package';
-import { DOCUMENT_ENTITY, NATIVE_DOCUMENT_MAIN, NATIVE_OFFICE, type VersionPlan, nativeFormatRefusal } from './service-support';
+import { DOCUMENT_ENTITY, NATIVE_DOCUMENT_MAIN, NATIVE_OFFICE, type VersionPlan, missingVersion, nativeFormatRefusal, versionRead } from './service-support';
 import { removeQuietly, removeTemp } from './copy-io';
 import { blankPageParts } from '../../../core/documents/page-docx';
 import { OPEN_FORMAT_LABELS, openFormatLosses, pageHtml, pageMarkdown, pageOdtParts, pageText, type OpenFormat } from '../../../core/documents/open-formats';
@@ -32,7 +32,7 @@ import { decodeBytes, detectUtf16WithoutBom, hasNulBytes } from '../../../core/i
 import type { FieldValues } from '../../../core/contracts/entities';
 import { DocumentSync } from './service-sync';
 import { DocumentShelving } from './shelves';
-import { temporaryFolder } from '../../util/private-dir';
+import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
 
 const PAGE_EXTENSION = '.docx';
 /** Octets nuls sans être de l'UTF-16 : une image ou un programme renommé, jamais du texte. */
@@ -113,16 +113,18 @@ export abstract class DocumentNative extends DocumentSync {
   }
 
   /** `documents.readNative` : blocs d'une version (dernière par défaut) ; lecture seule. */
-  readNative(p: { documentId: string; versionId?: string | undefined }): NativeDocument {
+  readNative(p: { documentId: string; versionId?: string | undefined; commonWith?: string | undefined }): NativeDocument {
+    if (p.commonWith !== undefined) return this.readNative({ documentId: p.documentId, versionId: this.commonVersion(p.documentId, p.versionId ?? this.versionRows(p.documentId).at(-1)?.id ?? '', p.commonWith) });
     const c = this.docContext(p.documentId);
-    const latest = this.nextVersion(p.documentId) - 1;
     // D-288 (Doc-G) : présentation ou classeur reçus ; `blocks` vide, diapositives ou feuilles, pertes dites.
     // Extension lue sur la ligne de version (relance 1) : le fichier n'est contrôlé (haché) qu'une fois, par la lecture qui suit.
     const rows = this.versionRows(p.documentId);
-    const row = p.versionId ? rows.find((r) => r.id === p.versionId) : rows[rows.length - 1];
+    const last = rows.at(-1);
+    const latest = { latestVersion: Number(last?.version ?? 0), latestVersionId: last?.id ?? '' };
+    const row = p.versionId ? rows.find((r) => r.id === p.versionId) : last;
     if (row && NATIVE_OFFICE.has(extname(row.file_name).toLowerCase())) {
       const src = this.nativeOffice(p.documentId, p.versionId);
-      const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
+      const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, ...latest, fileName: src.file.fileName, title: c.item.title };
       if (!src.entries) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
       try {
         const read = src.kind === 'pptx' ? readNativeSlides(src.entries) : readNativeWorkbook(src.entries);
@@ -133,7 +135,7 @@ export abstract class DocumentNative extends DocumentSync {
       }
     }
     const src = this.nativeSource(p.documentId, p.versionId);
-    const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
+    const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, ...latest, fileName: src.file.fileName, title: c.item.title };
     if (!src.package) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
     // D-288 (Doc-I) : commentaires, révisions, en-tête et pied, présents seulement si le fichier en porte ; partie illisible : motif dit.
     let extras: ReturnType<DocumentNative['nativeWordExtras']>;
@@ -204,11 +206,11 @@ export abstract class DocumentNative extends DocumentSync {
    * modification) : refus `CONFLICT` avec `latestVersion`, qui ouvre la reprise de l'écran (voir la version, enregistrer le
    * brouillon après elle, ou l'abandonner).
    */
-  nativeExternalConflict(baseVersion: number, recorded: number): PosError {
+  nativeExternalConflict(documentId: string, baseVersion: number, recorded: number): PosError {
     return new PosError(
       'CONFLICT',
       `La copie de travail de ce document a été modifiée hors de Project OS (éditeur du poste) : cette modification vient d’être enregistrée comme version ${recorded}. Votre brouillon n’a pas été enregistré : il est gardé à l’écran ; comparez avec la version ${recorded}, puis enregistrez-le comme version suivante ou abandonnez-le.`,
-      { baseVersion, latestVersion: recorded, external: true },
+      { baseVersion, latestVersion: recorded, latestVersionId: versionRead(this.versionRows(documentId), recorded, undefined)?.id, external: true },
     );
   }
 
@@ -219,7 +221,7 @@ export abstract class DocumentNative extends DocumentSync {
    * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
    * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
    */
-  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; slideOrder?: string[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined; pictures?: NativePictureInput[] | undefined }): DocumentDetail {
+  saveNativeVersion(p: ApiParams<'documents.saveNativeVersion'>): DocumentDetail {
     const written: string[] = [];
     try {
       // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
@@ -239,24 +241,29 @@ export abstract class DocumentNative extends DocumentSync {
         if (releve) {
           throw new PosError('CONFLICT', 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Votre brouillon est gardé à l’écran : enregistrez-le de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', { baseVersion: p.baseVersion });
         }
+        const rows = this.versionRows(c.item.id);
         const next = this.nextVersion(c.item.id);
+        const latestRow = rows.at(-1);
         const latest = next - 1;
-        if (!Number.isInteger(p.baseVersion) || p.baseVersion !== latest) {
-          const by = this.versionRows(c.item.id).find((r) => Number(r.version) === latest)?.created_by;
+        const baseRow = versionRead(rows, p.baseVersion, p.baseVersionId);
+        if (!latestRow || baseRow?.id !== latestRow.id) {
+          const by = latestRow?.created_by;
+          const base = Number(baseRow?.version ?? p.baseVersion);
           throw new PosError(
             'CONFLICT',
-            p.baseVersion < latest
-              ? `La version ${latest}${by ? ` (ajoutée par ${by})` : ''} est plus récente que la version ${p.baseVersion} que vous modifiez : rien n’a été enregistré. Votre brouillon est gardé à l’écran : comparez avec la version ${latest}, puis enregistrez-le comme version suivante ou abandonnez-le.`
-              : `La version ${p.baseVersion} de ce document n’existe pas (dernière version : ${latest}) : rien n’a été enregistré.`,
-            { baseVersion: p.baseVersion, latestVersion: latest },
+            baseRow || base < latest
+              ? `La version ${latest}${by ? ` (ajoutée par ${by})` : ''} est plus récente que la version ${base} que vous modifiez : rien n’a été enregistré. Votre brouillon est gardé à l’écran : comparez avec la version ${latest}, puis enregistrez-le comme version suivante ou abandonnez-le.`
+              : `La version ${base} de ce document n’existe pas (dernière version : ${latest}) : rien n’a été enregistré.`,
+            { baseVersion: base, latestVersion: latest, latestVersionId: latestRow?.id },
           );
         }
-        const sourceNumber = p.sourceVersion ?? p.baseVersion;
-        if (sourceNumber > latest) throw new PosError('VALIDATION', `La version de départ ${sourceNumber} n’existe pas : rien n’a été enregistré.`);
-        const sourceRow = this.versionRows(c.item.id).find((r) => Number(r.version) === sourceNumber);
-        if (!sourceRow) throw new PosError('NOT_FOUND', `La version ${sourceNumber} est introuvable : rien n’a été enregistré.`);
+        if (p.sourceVersionId === undefined && p.sourceVersion !== undefined && p.sourceVersion > latest) throw new PosError('VALIDATION', `La version de départ ${p.sourceVersion} n’existe pas : rien n’a été enregistré.`);
+        const sourceRow = p.sourceVersionId === undefined && p.sourceVersion === undefined ? latestRow : versionRead(rows, p.sourceVersion ?? p.baseVersion, p.sourceVersionId);
+        if (!sourceRow) throw missingVersion(p.sourceVersion ?? p.baseVersion);
+        const sourceNumber = Number(sourceRow.version);
+        const draftRow = rows.find((r) => r.id === p.draftVersionId);
         // D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées, contrôlée avant toute écriture.
-        const merged = p.merge ? this.mergeProvenance(c.item.id, ext, sourceNumber, latest, p.merge) : null;
+        const merged = p.merge ? this.mergeProvenance(rows, ext, sourceRow, p.merge) : null;
         let content: Buffer;
         if (ext === '.docx') {
           const src = this.nativeSource(c.item.id, sourceRow.id);
@@ -279,15 +286,15 @@ export abstract class DocumentNative extends DocumentSync {
           : sourceNumber === latest
             ? 'Modifiée dans Project OS'
             : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
-        const plans: VersionPlan[] = [this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next)];
-        for (const plan of plans) this.writeVersion(plan, c.details, written);
+        const plan: VersionPlan = { ...this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next), madeFrom: sourceRow.id };
+        this.writeVersion(plan, c.details, written);
         // Action d'historique existante (comme `saveDiagramVersion`) : connue du filtrage des lecteurs partiels (relecture R6).
         // doc-h2 : la provenance d'une fusion est portée par cet événement (ajout seul, aucune migration), relue par `mergeField`.
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', merged ? `Version ${next} : ${origin.charAt(0).toLowerCase()}${origin.slice(1)}` : `Version ${next} modifiée dans Project OS`, {
           ref: c.item.ref,
           version: next,
           from: sourceNumber,
-          ...(merged ? { merge: { versionId: plans[0]!.id, ...merged } } : {}),
+          ...(merged ? { merge: { versionId: plan.id, ...merged } } : draftRow ? { merge: { versionId: plan.id, ids: [draftRow.id] } } : {}),
         });
       });
       return this.get(p.documentId);
@@ -347,7 +354,7 @@ export abstract class DocumentNative extends DocumentSync {
       writeFileSync(file, content);
       return this.textOf(file);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeWhatCan(dir);
     }
   }
 
