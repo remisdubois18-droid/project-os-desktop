@@ -71,7 +71,10 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, bare = fal
     l.style.overflowY = 'auto';
     const w = l.offsetWidth;
     const h = l.offsetHeight;
-    const left = Math.min(Math.max(MARGIN, r.right - w), Math.max(MARGIN, window.innerWidth - w - MARGIN));
+    // Un bouton trop près de la barre de gauche ouvre sa liste vers la droite, au lieu de recouvrir la barre.
+    const pageLeft = t.closest('main')?.getBoundingClientRect().left ?? 0;
+    const wanted = r.right - w < pageLeft ? r.left : r.right - w;
+    const left = Math.min(Math.max(MARGIN, wanted), Math.max(MARGIN, window.innerWidth - w - MARGIN));
     let top = r.bottom + GAP;
     if (top + h > window.innerHeight - MARGIN) top = r.top - GAP - h >= MARGIN ? r.top - GAP - h : Math.max(MARGIN, window.innerHeight - MARGIN - h);
     l.style.left = `${left}px`;

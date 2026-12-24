@@ -321,11 +321,11 @@ function ArchiveDialog({ connection, onClose, onDone }: { connection: ConnectorS
       onClose={onClose}
       footer={
         <>
-          <Button variant="danger" disabled={!reason.trim()} onClick={() => void submit()}>
-            Retirer la connexion
-          </Button>
           <Button variant="ghost" onClick={onClose}>
             Annuler
+          </Button>
+          <Button variant="danger" disabled={!reason.trim()} onClick={() => void submit()}>
+            Retirer la connexion
           </Button>
         </>
       }

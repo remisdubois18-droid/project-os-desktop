@@ -12,6 +12,16 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
 - Écrans allégés : le Planning et le Kanban n’ont plus qu’une ligne d’outils. Les réglages de la frise sont sous « Affichage ».
   Un élément bloqué n’est montré qu’une fois sur le tableau de bord, avec son retard, et passe en premier dans les rappels.
   « Étapes et jalons », « Dépendances » et « Fiche projet » n’ont plus de cadres empilés.
+- Même apparence partout : boutons, listes de choix, textes à déplier et menus se ressemblent sur tous les écrans, en clair et en sombre.
+  Dans une fenêtre, « Annuler » est à gauche et le geste principal à droite. Les gestes rares sont dans un menu « … ».
+- Documents : la fiche prend toute la largeur. Une version s’ouvre par « Voir » ; ses autres gestes sont dans son menu « … ». Les exports sont
+  réunis sous « Exporter ». Le menu « … » du haut garde « Nouveau dossier… », « Générer depuis une liste… » et la vérification des fichiers.
+- Tableau blanc : une seule barre d’outils. Choisissez un outil, puis cliquez où le poser. Au clavier, Entrée le pose.
+- Connecteurs, Services d’IA, Enregistrements et envois : une section par sujet, et les textes longs sous « En savoir plus ».
+- Portefeuille : la feuille de route a les mêmes barres que le Planning, avec « Aujourd’hui ». Un projet bloqué passe avant un projet en
+  retard. Les personnes ont leurs initiales, comme dans les projets.
+- Studio : l’éditeur tient sa barre et ses onglets sur une ligne. « Créer une méthode » présente cinq choix côte à côte.
+- Kanban : quatre colonnes tiennent sur un petit écran. La limite de cartes s’écrit sous le nom de la colonne.
 - Champ « Plusieurs personnes » : une fiche peut citer plusieurs personnes, par exemple des participants. Chacune retrouve l’élément dans
   « Mon travail ». Le responsable reste une seule personne, et la charge ne compte que lui. Une liste et un Kanban se regroupent par ce champ.
 - Studio, onglet « Formulaire » : chaque section tient sur une ligne et s’ouvre d’un clic. L’aperçu de la fiche se voit plus vite.

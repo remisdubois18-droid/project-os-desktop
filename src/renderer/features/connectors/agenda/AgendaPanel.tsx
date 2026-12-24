@@ -69,6 +69,9 @@ function Detach({ c, onClose, onDone }: { c: AgendaConnection; onClose: () => vo
       onClose={onClose}
       footer={
         <>
+          <Button variant="ghost" onClick={onClose}>
+            Annuler
+          </Button>
           <Button
             variant="danger"
             disabled={busy}
@@ -80,9 +83,6 @@ function Detach({ c, onClose, onDone }: { c: AgendaConnection; onClose: () => vo
             }
           >
             Détacher l’agenda
-          </Button>
-          <Button variant="ghost" onClick={onClose}>
-            Annuler
           </Button>
         </>
       }
