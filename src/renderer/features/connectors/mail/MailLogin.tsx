@@ -5,7 +5,7 @@
 import { useEffect, useId, useState } from 'react';
 import { MAIL_LOGIN_LABELS, type MailLoginProvider } from '../../../../core/connectors/mail/login';
 import type { MailAccount } from '../../../../core/contracts/api/connectors';
-import type { MailLoginState } from '../../../../core/contracts/api/connectors-canaux';
+import type { LoginState, PendingLogin } from '../../../../core/contracts/api/connectors-login';
 import { call } from '../../../api/client';
 import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
@@ -44,15 +44,35 @@ export function LoginFields({ value, onChange }: { value: LoginChoice; onChange:
   );
 }
 
-const STATES: Record<MailLoginState, { label: string; tone: string }> = {
+const STATES: Record<LoginState, { label: string; tone: string }> = {
   disconnected: { label: 'Non connecté', tone: 'warning' },
   pending: { label: 'Connexion en cours', tone: 'info' },
   connected: { label: 'Connecté', tone: 'success' },
   locked: { label: 'Coffre verrouillé', tone: 'warning' },
 };
 
-export function LoginBadge({ state }: { state: MailLoginState }) {
+export function LoginBadge({ state }: { state: LoginState }) {
   return <Badge tone={STATES[state].tone}>{STATES[state].label}</Badge>;
+}
+
+/** Connexion en cours : l'état est relu jusqu'au retour du navigateur (ou l'échéance). */
+export function usePendingRefresh(state: LoginState, onChanged: () => void) {
+  useEffect(() => {
+    if (state !== 'pending') return undefined;
+    const timer = window.setInterval(onChanged, 1500);
+    return () => window.clearInterval(timer);
+  }, [state, onChanged]);
+}
+
+export function PendingLoginNote({ pending, where }: { pending: PendingLogin; where: string }) {
+  return (
+    <div aria-label="Connexion en cours">
+      <p className="small">
+        {pending.opened ? `Votre navigateur est ouvert sur ${where}. Terminez-y la connexion.` : 'Copiez cette adresse dans votre navigateur et terminez-y la connexion.'} Valable jusqu’à {formatDateTime(pending.expiresAt)}.
+      </p>
+      <textarea readOnly rows={3} value={pending.authorizationUrl} aria-label="Adresse de connexion à ouvrir dans le navigateur" onFocus={(e) => e.currentTarget.select()} />
+    </div>
+  );
 }
 
 export function LoginPanel({ account, onChanged }: { account: MailAccount; onChanged: () => void }) {
@@ -61,12 +81,7 @@ export function LoginPanel({ account, onChanged }: { account: MailAccount; onCha
   const { busy, error, run } = useRunner();
   const login = account.login!;
   const name = MAIL_LOGIN_LABELS[login.provider];
-  // Connexion en cours : l'état est relu jusqu'au retour du navigateur (ou l'échéance).
-  useEffect(() => {
-    if (login.state !== 'pending') return undefined;
-    const timer = window.setInterval(onChanged, 1500);
-    return () => window.clearInterval(timer);
-  }, [login.state, onChanged]);
+  usePendingRefresh(login.state, onChanged);
   const connect = () =>
     run(async () => {
       await call('connectors.mailConnect', { id: account.id, ...(appSecret.trim() ? { appSecret: appSecret.trim() } : {}) });
@@ -85,14 +100,7 @@ export function LoginPanel({ account, onChanged }: { account: MailAccount; onCha
           Dernière connexion non aboutie : {login.lastError}
         </p>
       )}
-      {login.pending && (
-        <div aria-label="Connexion en cours">
-          <p className="small">
-            {login.pending.opened ? `Votre navigateur est ouvert sur la page de ${name}. Terminez-y la connexion.` : 'Copiez cette adresse dans votre navigateur et terminez-y la connexion.'} Valable jusqu’à {formatDateTime(login.pending.expiresAt)}.
-          </p>
-          <textarea readOnly rows={3} value={login.pending.authorizationUrl} aria-label="Adresse de connexion à ouvrir dans le navigateur" onFocus={(e) => e.currentTarget.select()} />
-        </div>
-      )}
+      {login.pending && <PendingLoginNote pending={login.pending} where={`la page de ${name}`} />}
       {login.provider === 'google' && login.state === 'disconnected' && (
         <FormField label="Secret d’application (facultatif)" htmlFor={`${uid}-s`} hint="Seulement si Google en a donné un. Il reste dans le coffre du poste.">
           <input id={`${uid}-s`} type="password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} autoComplete="off" />

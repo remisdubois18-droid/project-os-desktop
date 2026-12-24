@@ -6,6 +6,7 @@ import type { AgendaServer } from '../../../../core/contracts/api/connectors-age
 import type { AgendaPort, AgendaProvider } from '../../../../core/connectors/agenda/port';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { googleAgendaPort } from '../google/agenda-port';
 import { MicrosoftSuiteService } from '../microsoft/service-suite';
 import { caldavPort } from './caldav-port';
 import { graphAgendaPort } from './graph-port';
@@ -33,4 +34,5 @@ export const AGENDA_PORTS: Readonly<Partial<Record<AgendaProvider, AgendaPortFac
     });
     return graphAgendaPort({ exchange: (req) => accounts.agendaExchange(c.accountId!, req), stationZone: stationZone() });
   },
+  google: (s, secrets, c) => googleAgendaPort(s, secrets, c.accountId!),
 };

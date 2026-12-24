@@ -154,8 +154,10 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['confluence-notion', 'conçu'],
       ['redmine', TESTED_NETWORK],
       ['glpi', TESTED_NETWORK],
+      ['glpi-connexion', TESTED_NETWORK],
       ['openproject', TESTED_NETWORK],
       ['azure-devops-server', TESTED_NETWORK],
+      ...['jira-data-center', 'azure-devops-services', 'asana', 'todoist'].map((t) => [t, TESTED_NETWORK]),
       ...['teams', 'slack', 'mattermost', 'rocketchat', 'googlechat', 'discord'].map((t) => [`canal-${t}`, TESTED_NETWORK]),
     ]);
     expect(OFFICE_FILE_ENTRIES).toEqual(['file-spreadsheet', 'webdav']);

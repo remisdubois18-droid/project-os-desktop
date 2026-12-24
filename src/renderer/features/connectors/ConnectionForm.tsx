@@ -105,8 +105,7 @@ export function transportHint(transport: ConnectorTransport, isSource: boolean):
 
 /** Authentifications proposées : celles du descripteur de l'outil choisi (jamais « Aucune »), sinon les trois d'un serveur de fichiers. */
 export function authChoices(descriptor: Pick<RestSourceDescriptor, 'auth'> | undefined): WebdavAuth[] {
-  // « Clé d'accès personnelle » (D-347) : traitée par le moteur ; « oauth2 » ne l'est pas encore (jamais proposée).
-  return descriptor ? descriptor.auth.filter((a): a is 'basic' | 'bearer' | 'key-token' | 'session-key' => a === 'basic' || a === 'bearer' || a === 'key-token' || a === 'session-key') : ['basic', 'bearer', 'none'];
+  return descriptor ? [...descriptor.auth] : ['basic', 'bearer', 'none'];
 }
 
 /** Le choix de la personne s'il est proposé, sinon la première authentification offerte. */
@@ -408,6 +407,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
             <FormField label="Délai maximal d’un échange (secondes)" htmlFor={`${uid}-timeout`} hint="De 1 à 600 ; par défaut 30. Couvre toute la réponse du serveur.">
               <input id={`${uid}-timeout`} type="number" min={1} max={600} value={timeoutSeconds} onChange={(e) => setTimeoutSeconds(e.target.value)} />
             </FormField>
+            {auth === 'oauth2' && (
+              <FormField label="Identifiant du client" htmlFor={`${uid}-client`} hint="Donné par l’administrateur de l’outil. Le secret du client se saisit après la création ; il reste dans le coffre du poste.">
+                <input id={`${uid}-client`} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
+              </FormField>
+            )}
             {auth === 'basic' && (
               <FormField label="Identifiant" htmlFor={`${uid}-user`} hint="Le mot de passe se saisit après la création ; il reste dans le coffre du poste.">
                 <input id={`${uid}-user`} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />

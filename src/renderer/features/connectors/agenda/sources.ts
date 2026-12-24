@@ -22,6 +22,12 @@ export const AGENDA_SOURCES: readonly AgendaSource[] = [
     accounts: async () => (await call('connectors.m365Accounts')).filter((a) => a.mine && a.state === 'connected' && a.uses.agenda).map((a) => ({ id: a.id, label: a.username ? `${a.label} (${a.username})` : a.label })),
     noAccount: 'Aucun compte Microsoft 365 connecté avec l’usage « Agenda dans les deux sens ». Ajoutez-en un dans « Connecteurs », puis revenez ici.',
   },
+  {
+    provider: 'google',
+    label: 'Google Agenda (compte Google)',
+    accounts: async () => (await call('connectors.googleAccounts')).filter((a) => a.mine && a.state === 'connected' && a.uses.agenda === 'write').map((a) => ({ id: a.id, label: a.username ? `${a.label} (${a.username})` : a.label })),
+    noAccount: 'Aucun compte Google connecté avec l’usage « lire et écrire » de l’agenda. Ajoutez-en un dans « Connecteurs », puis revenez ici.',
+  },
 ];
 
 export const sourceLabel = (p: AgendaProvider): string => (p === 'caldav' ? 'CalDAV' : p === 'microsoft' ? 'Outlook' : 'Google Agenda');

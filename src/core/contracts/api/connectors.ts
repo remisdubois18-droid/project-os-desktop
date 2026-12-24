@@ -26,6 +26,7 @@ import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 import { connectorsCanauxParams, mailLoginSchema, type ConnectorsCanauxResults, type MailLoginSummary } from './connectors-canaux';
 import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
 import { connectorsAgendaParams, type ConnectorsAgendaResults } from './connectors-agenda';
+import { connectorsLoginParams, type ConnectorsLoginResults, type ToolLoginSummary } from './connectors-login';
 import { connectorsGoogleParams, type ConnectorsGoogleResults } from './connectors-google';
 import { connectorsRenvoiParams, type ConnectorsRenvoiResults } from './connectors-renvoi';
 
@@ -343,6 +344,7 @@ export const connectorsParams = {
   ...connectorsAgendaParams,
   // Google et documents hors du poste (D-587).
   ...connectorsGoogleParams,
+  ...connectorsLoginParams,
   // Renvoi vers l'outil (D-589).
   ...connectorsRenvoiParams,
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
@@ -633,6 +635,8 @@ export interface ConnectorSummary {
   hasSecret: boolean;
   /** Un secret existe sur ce poste mais pour une autre adresse ou un autre identifiant : jamais envoyé, à ressaisir. */
   secretToReEnter: boolean;
+  /** D-585 : connexion par la page de l'outil ; `null` ou absent pour toute autre authentification. */
+  login?: ToolLoginSummary | null;
   policy: ConnectorPolicy;
   /** Type d'objet synchronisé (tableur) ; `null` pour un agenda. */
   typeKey: string | null;
@@ -867,7 +871,7 @@ export interface ConnectorComparisonReset {
   reset: number;
 }
 
-export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsCanauxResults, ConnectorsRenvoiResults {
+export interface ConnectorsResults extends ConnectorsAgendaResults, ConnectorsGoogleResults, ConnectorsLoginResults, ConnectorsCanauxResults, ConnectorsRenvoiResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;

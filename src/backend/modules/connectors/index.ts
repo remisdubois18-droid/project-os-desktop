@@ -15,7 +15,7 @@ import { twinOf } from './exchange-place';
 import { connectorsMigrations } from './migrations';
 import { mailHandlers, mailService } from './mail/handlers';
 import { channelHandlers } from './channels/handlers';
-import { M365_STATION_EVENT_KINDS, microsoftHandlers } from './microsoft/handlers';
+import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
 import { GOOGLE_STATION_EVENT_KINDS, googleHandlers } from './google/handlers';
 import { connectorCatalog } from './service-support';
 import { ConnectorService } from './service';
@@ -82,6 +82,9 @@ export const connectorsModule: BackendModule = {
       'connectors.run': (p) => svc().run(p.id),
       // Sortie d'une clé de comparaison absente ou illisible (CF-FINALISATION T1 = CF-Tb).
       'connectors.rekeyLinks': (p) => svc().rekeyLinks(p),
+      // Connexion par la page de l'outil (D-585).
+      'connectors.toolConnect': (p) => svc().toolConnect(p.id, ports(ctx).browser ?? null),
+      'connectors.toolDisconnect': (p) => svc().toolDisconnect(p.id),
       // Messagerie IMAP/SMTP (mission 4 (b)) : lecture seule, propositions à valider, envoi confirmé.
       'connectors.mailAccounts': (p) => mailService(ctx).list(p ?? {}),
       'connectors.mailCreate': (p) => mailService(ctx).create(p),

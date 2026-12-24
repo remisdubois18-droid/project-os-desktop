@@ -39,6 +39,7 @@ import { AUTH_LABELS } from '../../../core/connectors/auth-labels';
 import { connectorActivatable } from '../../../core/connectors/catalog';
 import { sourceValuesProblem } from '../../../core/connectors/descriptor';
 import { descriptorForSource, type AnySourceDescriptor } from '../../../core/connectors/descriptor-variants';
+import { isLoopbackHost } from '../../../core/providers/endpoint';
 import type { AvailableDescriptor } from './descriptor-source';
 import { sourceOf } from './sources/index';
 
@@ -51,9 +52,18 @@ export const TREATED_SOURCE_DIRECTIONS: readonly string[] = ['incoming'];
 export const SOURCE_ONLY_AUTHS: readonly string[] = ['key-token', 'session-key', 'oauth2'];
 /**
  * Authentifications du contrat que le moteur ne traite pas encore (E7-0) : refusées avant toute requête. `session-key`
- * (voie à session) est traité depuis D-347 (E7-1, `session-key.ts`) ; E7-2 retirera `oauth2` (voie OAuth) avec son moteur.
+ * est traité depuis D-347 (`session-key.ts`), `oauth2` depuis D-585 (`tool-login.ts`) : la liste est vide.
  */
-export const UNTREATED_SOURCE_AUTHS: readonly string[] = ['oauth2'];
+export const UNTREATED_SOURCE_AUTHS: readonly string[] = [];
+
+/** Adresse de ce poste (serveur simulé des essais) : rien ne passe sur le réseau. */
+function isLoopbackUrl(url: string): boolean {
+  try {
+    return isLoopbackHost(new URL(url.trim()).hostname);
+  } catch {
+    return false;
+  }
+}
 
 /** Règle 1 : genre réseau traité par la version (fichier WebDAV, agenda CalDAV, ou source dont le module est traité). */
 export function treatedRemoteKind(kind: string): boolean {
@@ -151,8 +161,8 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
     const d = resolved.descriptor;
     // Correction 13 (seconde défense) : blocs d'accès seulement d'un descripteur fourni avec l'application.
     if ((d.session || d.oauth) && available.origin !== 'fourni') return `Ce connecteur ouvre une session ou une connexion par la page de l’outil : réservé aux connecteurs fournis avec l’application. Connexion inutilisable. ${NOTHING_DONE}`;
-    // Correction 2 : OAuth jamais en http, même avec l'accord explicite d'une liaison non chiffrée.
-    if (d.oauth && !(typeof net!.url === 'string' && /^https:\/\//i.test(net!.url.trim()))) {
+    // Correction 2 : OAuth jamais en http, même avec l'accord explicite d'une liaison non chiffrée ; ce poste (boucle locale) excepté.
+    if (d.oauth && !(typeof net!.url === 'string' && (/^https:\/\//i.test(net!.url.trim()) || (/^http:\/\//i.test(net!.url.trim()) && isLoopbackUrl(net!.url))))) {
       return `La connexion par la page de l’outil n’est faite qu’en https : saisissez l’adresse en https://. Connexion inutilisable. ${NOTHING_DONE}`;
     }
     // D-JT-3 (CONN-JT2) : l'authentification rangée est l'une de celles du descripteur (le formulaire n'offre qu'elles ; un

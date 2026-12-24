@@ -168,7 +168,6 @@ export class MailService {
   ) {
     this.logins = new MailLogins(
       secrets,
-      ports.browser ?? null,
       () => Date.parse(this.s.clockNow()),
       (id, connected) => {
         if (!connected || this.s.isClosed) return;
@@ -211,7 +210,7 @@ export class MailService {
 
   async connect(p: { id: string; appSecret?: string | undefined }): Promise<MailAccount> {
     const { r, t } = this.loginTarget(p.id);
-    await this.logins.connect(t, p.appSecret);
+    await this.logins.connect(t, this.ports.browser ?? null, p.appSecret);
     return this.toAccount(this.row(r.id));
   }
 

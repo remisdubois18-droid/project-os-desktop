@@ -3,9 +3,9 @@
 [Retour au sommaire](README.md)
 
 Ce chapitre décrit comment relier un projet à des fichiers d’échange (tableur CSV ou Excel, agenda ICS), à des outils
-(Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps Server, Jira Cloud, Trello), à un serveur WebDAV ou
-CalDAV, à une messagerie, à Outlook et Microsoft 365, puis comment brancher des assistants d’IA. Jira Data Center et
-Microsoft Project Server n’ont pas de connexion directe : passez par l’import d’un fichier (voir le [chapitre 10](10-import.md)).
+(Redmine, GLPI, GitLab, OpenProject, GitHub, Azure DevOps, Jira, Trello, Asana, Todoist), à un serveur WebDAV ou
+CalDAV, à une messagerie, à Outlook et Microsoft 365, puis comment brancher des assistants d’IA. Microsoft
+Project Server, Notion, ClickUp et monday n’ont pas de connexion directe : passez par l’import d’un fichier (voir le [chapitre 10](10-import.md)).
 
 **Aucune IA n’est nécessaire** : les assistants sont facultatifs et désactivés par défaut.
 
@@ -130,14 +130,29 @@ l’ouverture, jamais dans une adresse ; le jeton de session n’est jamais gard
 Project OS (connexion par jeton désactivée, clé non reconnue, jeton d’application exigé, droit manquant…). Limites : GLPI 9.5
 ne permet pas de chercher les tickets par projet (refus qui le dit) ; un numéro de projet inconnu donne 0 ticket ; 2 500 tickets
 au plus par projet (50 pages de 50) ; si l’administrateur a baissé le nombre de lignes par page sous 50, la lecture s’arrête
-avec un message qui le dit. La connexion par la page de GLPI dans le navigateur (GLPI 11 et suivants) n’est pas encore
-réalisée.
+avec un message qui le dit. 
+
+### GLPI 11 et suivants : se connecter par la page de GLPI
+
+Vous vous connectez sur la page de GLPI, avec votre compte habituel. Vous n’avez aucune clé à recopier.
+
+1. **À demander à l’administrateur de GLPI** : un client OAuth (Configuration, Clients OAuth) avec le droit « api » et l’adresse
+   de retour `http://127.0.0.1/project-os`. Il vous donne l’identifiant et le secret du client. L’API de GLPI doit être en
+   version 2.3 ou plus.
+2. **Connecteurs, Nouvelle connexion**, « Depuis un outil », connecteur **GLPI 11 : tickets d’un projet, par sa page de
+   connexion** : numéro du projet, adresse de GLPI en **https**, identifiant du client.
+3. Dans « Accès et politique », enregistrez le secret du client, puis **Se connecter à l’outil**. Votre navigateur s’ouvre sur
+   GLPI. Revenez ensuite dans Project OS, puis **Tester la connexion**.
+
+La connexion se renouvelle seule. Si GLPI y met fin, Project OS vous demande de vous reconnecter. « Se déconnecter » efface les
+jetons de ce poste. Les mêmes colonnes sont lues, et rien n’est renvoyé à GLPI. **État** : testé sur serveur simulé ; un essai
+avec un vrai GLPI 11 reste à faire.
 
 **Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange.
 
 ## GitLab (auto-hébergé)
 
-**GitLab** (Community ou Enterprise, installé chez vous) se lit par connexion directe (« Depuis un outil ») : les
+**GitLab** (installé chez vous, ou en ligne avec l’adresse `https://gitlab.com`) se lit par connexion directe (« Depuis un outil ») : les
 tickets d’**un projet** (`/api/v4/projects/<projet>/issues`) deviennent des objets du projet ; la lecture n’écrit rien dans
 GitLab (pour renvoyer vos changements : dernière section de ce chapitre). Vérifiez la compatibilité avec votre GitLab par **Tester la connexion**.
 
@@ -203,7 +218,29 @@ sa durée de validité, ses droits et le nom du projet. Le choix d'authentificat
 messages du coffre le nomment « jeton d'accès ou clé d'API » (par exemple « Aucun jeton d'accès ni clé d'API enregistré dans
 le coffre du poste »).
 
+### Azure DevOps en ligne
+
+Même lecture pour une organisation sur `dev.azure.com` : choisissez **Azure DevOps en ligne : éléments de travail**. L’adresse
+est celle de l’organisation, sans le projet. Le jeton d’accès personnel et l’identifiant se saisissent comme ci-dessus.
+
+## Asana et Todoist
+
+« Depuis un outil » lit les tâches d’**un projet**. Rien n’est écrit dans l’outil.
+
+| Outil | Projet à saisir | Jeton | À savoir |
+|---|---|---|---|
+| Asana | numéro dans l’adresse de la page du projet | jeton d’accès personnel (console des développeurs) | l’organisation peut interdire ces jetons ; les sous-tâches ne sont pas demandées |
+| Todoist | identifiant à la fin de l’adresse du projet | jeton d’API (Paramètres, Intégrations, Développeur) | seules les tâches en cours sont lues : une tâche terminée est signalée comme absente |
+
+**État** : testé sur serveur simulé ; un essai avec un vrai compte reste à faire.
+
 ## Jira et Trello
+
+### Jira Data Center (sur site)
+
+Choisissez **Jira Data Center : tickets d’un projet**. Saisissez la clé du projet et l’adresse de votre Jira. Le jeton est un
+**jeton d’accès personnel**, créé dans votre profil Jira (Jira 8.14 ou plus récent). Les colonnes sont celles de Jira Cloud.
+Rien n’est renvoyé à Jira Data Center. **État** : testé sur serveur simulé.
 
 ### Jira Cloud
 
@@ -849,6 +886,7 @@ service :
   service informatique. Le mot de passe reste dans le coffre de ce poste ;
 - **Outlook** : un compte Microsoft 365 créé avec l’usage « Agenda dans les deux sens ». Votre service informatique doit
   d’abord donner son accord ([ce qu’il doit fournir](../exploitation/microsoft-365-dsi.md)).
+- **Google Agenda** : un compte Google créé avec l’usage « lire et écrire » de l’agenda (section suivante).
 
 « Chercher les agendas » montre ceux qui vous sont ouverts. Choisissez-en un, ce qui est échangé (réunions, échéances,
 jalons) et la période lue. Sans autre choix, elle va de 7 jours avant à 90 jours après aujourd’hui.
@@ -881,8 +919,7 @@ l’événement, sans créer de doublon.
 - Un événement déplacé dans un autre agenda est vu comme supprimé de celui-ci.
 - La liaison ne vaut que pour ce poste. Un même agenda ne peut pas servir aussi à « Publier un agenda ».
 
-**État.** Testé sur serveur simulé, pour CalDAV comme pour Outlook. Un essai avec un vrai compte reste à faire. Google
-Agenda n’est pas encore proposé ici.
+**État.** Testé sur serveur simulé, pour CalDAV, Outlook et Google. Un essai avec un vrai compte reste à faire.
 
 ## Google Agenda, Google Drive et dossiers Nextcloud
 

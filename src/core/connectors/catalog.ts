@@ -31,6 +31,7 @@ import { jiraEntries } from './catalog/jira';
 import { ldapEntries } from './catalog/ldap';
 import { microsoftGraphEntries } from './catalog/microsoft-graph';
 import { notionEntries } from './catalog/notion';
+import { outilsEntries } from './catalog/outils';
 import { openprojectEntries } from './catalog/openproject';
 import { redmineEntries } from './catalog/redmine';
 import { trelloEntries } from './catalog/trello';
@@ -137,6 +138,7 @@ const BY_TOOL: readonly (readonly ConnectorCatalogDescriptor[])[] = [
   glpiEntries,
   openprojectEntries,
   azureDevopsServerEntries,
+  outilsEntries,
   channelEntries,
 ];
 
