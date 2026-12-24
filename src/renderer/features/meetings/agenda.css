@@ -1,0 +1,53 @@
+/* Ordre du jour chronométré, séries et suites des réunions (D-565, D-566) : apparence « Frise », jetons seulement. */
+@layer apparence {
+.agenda-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.meetings-agenda.agenda-list { gap: 0; padding: 0; list-style: none; }
+.agenda-list > li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
+.agenda-list > li[draggable='true'] { cursor: grab; }
+.agenda-list > li.is-dragged { opacity: 0.5; }
+.agenda-list > li.is-target { box-shadow: inset 0 2px 0 var(--primary); }
+.agenda-rank { display: grid; justify-items: start; color: var(--muted); font-variant-numeric: tabular-nums; }
+.agenda-start { color: var(--text); font-size: var(--size-small); font-weight: var(--weight-medium); }
+.agenda-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); min-width: 0; }
+.agenda-main > .meetings-agenda-title { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+.agenda-plan { color: var(--muted); font-size: var(--size-small); }
+.agenda-list .meetings-agenda-tools { margin: 0; gap: 0; }
+.agenda-total { margin: var(--space-3) 0; }
+.agenda-total.is-over { color: var(--warning-text); }
+.agenda-form { grid-column: 2 / -1; }
+.agenda-form, .agenda-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+:is(.agenda-form, .agenda-add) label { display: block; margin-bottom: 4px; font-weight: var(--weight-medium); }
+:is(.agenda-form, .agenda-add) input[type='number'] { width: 9ch; }
+.agenda-form-title { flex: 1 1 260px; }
+.agenda-form-title input { width: 100%; }
+.agenda-form-actions { display: flex; gap: var(--space-2); }
+.agenda-carry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-2) 0 var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--primary-soft); }
+.agenda-carry p { margin: 0; }
+
+/* Séance : les points à traiter, et le temps du point courant. */
+.console-points { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.console-point { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: var(--size-small); cursor: pointer; }
+.console-point > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.console-point[aria-current='step'] { border-color: var(--primary); background: var(--primary-soft); font-weight: var(--weight-strong); }
+.console-point[data-outcome='done'] { color: var(--muted); }
+.console-point svg { flex: none; }
+.meetings-console-timer { flex-wrap: wrap; }
+.console-clock { display: grid; }
+.console-clock-words { color: var(--muted); font-size: var(--size-small); }
+.meetings-console-timer[data-clock='soon'] .meetings-console-time, .meetings-console-timer[data-clock='over'] :is(.meetings-console-time, .console-clock-words) { color: var(--warning-text); }
+.console-end { margin: 0; }
+.console-end.is-over { color: var(--warning-text); font-weight: var(--weight-medium); }
+
+/* Séries et suites. */
+.series-list { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; }
+.series-choices { display: grid; gap: var(--space-2); }
+.series-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.repeat-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.repeat-fields label { display: block; margin-bottom: 4px; font-weight: var(--weight-medium); }
+.repeat-fields input[type='number'] { width: 9ch; }
+.repeat-summary { margin: var(--space-2) 0 var(--space-3); }
+.meetings-followups-btn { width: 100%; justify-content: center; margin-top: var(--space-2); }
+.followups-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.followups-head h3 { margin: 0; font-size: var(--size-page); }
+.followups td { vertical-align: top; }
+}
