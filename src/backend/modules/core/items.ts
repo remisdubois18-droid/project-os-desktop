@@ -271,7 +271,9 @@ export class ItemService {
         data: { ref, typeKey: type.key, title, state, fields: values, phase: resolved.phase, origin, ...(params.methodElement ? { methodElement: params.methodElement } : {}), ...(params.parentId ? { parentId: params.parentId } : {}) },
         correlationId: params.correlationId ?? null,
       });
-      return this.get(id);
+      const created = this.get(id);
+      for (const hook of this.s.itemHooks.created) hook(this.s, { item: created });
+      return this.get(id); // relu : un automatisme a pu le compléter (D-603)
     });
   }
 
@@ -331,6 +333,8 @@ export class ItemService {
         data: { ref: current.ref },
         correlationId: params.correlationId ?? null,
       });
+      const updated = this.get(current.id);
+      for (const hook of this.s.itemHooks.updated) hook(this.s, { item: updated, before: current });
       return this.get(current.id);
     });
   }
@@ -393,7 +397,7 @@ export class ItemService {
       });
       const updated = this.get(current.id);
       for (const hook of this.s.itemTransitionHooks.values()) hook(this.s, { item: updated, from: current.state, to: params.to });
-      return updated;
+      return this.get(current.id);
     });
   }
 

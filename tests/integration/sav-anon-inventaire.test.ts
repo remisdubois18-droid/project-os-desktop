@@ -53,6 +53,7 @@ const TABLES_FIGEES = [
   'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // Vagues D-258 et D-259 (intégration D-260).
+  'flows', 'flow_runs', 'flow_due', // D-603
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
@@ -296,6 +297,18 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     event_id: ID,
     at: DATE,
     undone_at: DATE,
+  },
+  // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  flows: {
+    id: ID,
+    project_id: ID,
+    name: libre('nom de l’automatisme, saisi'),
+    enabled: ETAT,
+    position: NOMBRE,
+    since: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
   },
   // D-602 : rappels posés par la personne (`note` : retirée de l'export, constante de l'aide).
   personal_reminders: {
@@ -720,6 +733,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       meeting_minutes: { speakers: ['[].speaker'] },
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
+      flows: { spec: ['only[].name', 'then[].name'] },
       ui_preferences: { data: ['searches[].person.name'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);

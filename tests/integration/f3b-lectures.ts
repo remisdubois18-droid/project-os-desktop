@@ -223,6 +223,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'risks.validateConfig',
   'rule.list',
   'rule.listFired',
+  'flow.list',
   'reminder.list',
   'search.run',
   'shell.chooseDirectory',

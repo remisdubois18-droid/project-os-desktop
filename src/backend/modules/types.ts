@@ -298,6 +298,14 @@ export interface BackendModule {
    * Une erreur levée annule la transition : le module qui ne doit pas la bloquer rattrape ses échecs dans un sous-`tx`.
    */
   afterItemTransition?(session: WorkspaceSession, e: { item: Item; from: string | null; to: string }): void;
+  /** Crochets après `items.create` et `items.update` (D-603), dans la transaction de l'écriture ; mêmes règles que `afterItemTransition`. */
+  afterItemCreate?(session: WorkspaceSession, e: { item: Item }): void;
+  afterItemUpdate?(session: WorkspaceSession, e: { item: Item; before: Item }): void;
+  /**
+   * Gestes sur un élément que ce module prête aux automatismes (D-603), par nom : un module n'en importe pas un autre. `text` : ce qu'il faut
+   * écrire. Dans la transaction de l'appelant ; une erreur annule l'automatisme.
+   */
+  itemGestures?: Readonly<Record<string, (session: WorkspaceSession, e: { itemId: string; text: string }) => void>>;
   /**
    * Crochet après `projects.create` (fiche P1a) : appelé dans la transaction de la création, après l'inscription au
    * journal. Une erreur levée annule la création du projet.
@@ -337,6 +345,13 @@ export type ProjectDataProbes = ReadonlyMap<string, (session: WorkspaceSession, 
 export type ProjectCreateHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { project: Project }) => void>;
 /** Crochets « après transition d'un objet » par module (fiche SCR-A2b) ; appelés dans la transaction de `items.transition`. */
 export type ItemTransitionHooks = ReadonlyMap<string, (session: WorkspaceSession, e: { item: Item; from: string | null; to: string }) => void>;
+
+/** Crochets et gestes des modules autour d'un élément (D-603), réunis à l'ouverture de l'espace. */
+export interface ItemHooks {
+  created: readonly NonNullable<BackendModule['afterItemCreate']>[];
+  updated: readonly NonNullable<BackendModule['afterItemUpdate']>[];
+  gestures: ReadonlyMap<string, (session: WorkspaceSession, e: { itemId: string; text: string }) => void>;
+}
 
 /** Garde d'un projet donné (F3B) : lève `FORBIDDEN` quand la personne doit confirmer. */
 export type LentWriteGate = (session: WorkspaceSession, projectId: string) => void;
