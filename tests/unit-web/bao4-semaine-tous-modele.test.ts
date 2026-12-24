@@ -28,6 +28,7 @@ const { ApiError } = await import('../../src/renderer/api/client');
 const {
   WEEK_ALL_NOTE,
   WEEK_ALL_OPEN,
+  anyChange,
   draftsAfterSave,
   failedText,
   groupRows,
@@ -111,6 +112,15 @@ describe('BAO-4 étape 3 : cases à enregistrer d’un projet', () => {
   it('un jour verrouillé par un visa n’est jamais envoyé, même tapé ; les autres jours le sont', () => {
     const p = shown('a', 'j', [row('x', [[MON, 1]])], {}, { review: locks });
     expect(projectChanges(p, draft(['x', MON, '3'], ['x', TUE, '2'])).entries).toEqual([{ itemId: 'x', day: TUE, quantity: 2 }]);
+  });
+
+  it('à perdre en partant : une case changée ou illisible ; jamais une case remise comme avant ni d’un autre projet', () => {
+    const p = shown('p1', 'j', [row('x', [[MON, 2]])]);
+    const typed = (...cases: [string, string, string][]) => new Map([['p1', draft(...cases)]]);
+    expect(anyChange([p], typed(['x', MON, '3']))).toBe(true);
+    expect(anyChange([p], typed(['x', TUE, 'deux']))).toBe(true);
+    expect(anyChange([p], typed(['x', MON, '2'], ['x', TUE, '']))).toBe(false);
+    expect(anyChange([p], new Map([['p2', draft(['x', MON, '3'])]]))).toBe(false);
   });
 
   it('projet en lecture seule : rien n’est envoyé', () => {
