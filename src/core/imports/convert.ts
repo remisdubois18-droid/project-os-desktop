@@ -7,6 +7,7 @@ import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
 import { displayValue, normalizeFieldValue } from '../domain/fields';
+import { withoutUnit } from '../domain/number-format';
 import { plural, stripAccents } from '../domain/text';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 
@@ -187,7 +188,8 @@ export function convertCell(def: FieldDef, raw: string, ctx: ConvertContext = {}
     case 'url':
       return ok(text);
     case 'number': {
-      const p = parseNumber(text);
+      // « 40 % » ou « 12 jours » : l'unité du champ (D-595) se relit avec son nombre.
+      const p = parseNumber(withoutUnit(def, text));
       return p.ok ? ok(p.value) : ko(`${label} : ${p.error}`);
     }
     case 'date': {
