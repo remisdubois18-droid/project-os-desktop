@@ -8,7 +8,8 @@ import { useToast } from '../../../components/toast';
 export function KanbanCardChecklist({ id, itemId, itemRef, readOnly }: { id: string; itemId: string; itemRef: string; readOnly: boolean }) {
   const toast = useToast();
   const [fresh, setFresh] = useState<Checklist | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  /** Coche déjà montrée, pas encore enregistrée : la case répond tout de suite et garde le focus. */
+  const [saving, setSaving] = useState<{ entry: string; done: boolean } | null>(null);
   const read = useQuery(
     () => call('checklist.list', { itemId }).then((list) => (setFresh(null), list)),
     [itemId],
@@ -16,14 +17,15 @@ export function KanbanCardChecklist({ id, itemId, itemRef, readOnly }: { id: str
   );
   const list = fresh ?? read.data;
   const toggle = async (entry: string, done: boolean) => {
-    setBusy(entry);
+    if (saving) return;
+    setSaving({ entry, done });
     try {
       setFresh(await call('checklist.toggle', { id: entry, done }));
     } catch (e) {
       const err = toApiError(e);
       toast.error(err.message, err.reasons);
     } finally {
-      setBusy(null);
+      setSaving(null);
     }
   };
   if (!list) return read.failed ? <p className="small muted">Les cases n’ont pas pu être lues.</p> : null;
@@ -34,12 +36,15 @@ export function KanbanCardChecklist({ id, itemId, itemRef, readOnly }: { id: str
         .map((l) => (
           <div key={l.id}>
             {list.lists.length > 1 && <p className="muted">{l.title}</p>}
-            {l.entries.map((entry) => (
-              <label key={entry.id} data-checked={entry.done}>
-                <input type="checkbox" checked={entry.done} disabled={readOnly || busy !== null} onChange={(e) => void toggle(entry.id, e.target.checked)} />
-                <span>{entry.text}</span>
-              </label>
-            ))}
+            {l.entries.map((entry) => {
+              const done = saving?.entry === entry.id ? saving.done : entry.done;
+              return (
+                <label key={entry.id} data-checked={done}>
+                  <input type="checkbox" checked={done} disabled={readOnly} onChange={(e) => void toggle(entry.id, e.target.checked)} />
+                  <span>{entry.text}</span>
+                </label>
+              );
+            })}
           </div>
         ))}
     </div>
