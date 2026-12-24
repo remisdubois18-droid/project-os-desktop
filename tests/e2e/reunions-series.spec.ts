@@ -66,6 +66,10 @@ test('réunion qui se répète, ordre du jour chronométré, points repris et su
   await r1.getByRole('button', { name: 'Descendre le point « Divers »' }).click();
   await expect(points.first()).toContainText('Tour de table');
   await shot(page, 'reunions-ordre-du-jour');
+  // La copie arrive dans le presse-papiers du poste : l'écran, lui, n'y a pas accès (D-582).
+  await app.evaluate(({ clipboard }) => clipboard.writeText(''));
+  await r1.getByRole('button', { name: 'Copier l’ordre du jour' }).click();
+  await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toMatch(/Tour de table[\s\S]*Budget/);
 
   // 3. Changement repris dans les suivantes.
   await deplier(r1.locator('[data-meeting-series]'));
