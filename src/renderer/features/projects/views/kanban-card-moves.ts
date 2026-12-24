@@ -5,6 +5,7 @@ import { dragCarriesColumn } from '../../../../core/domain/board-arrange';
 import { dropIntent } from '../../../../core/domain/board-status';
 import { RANK_OVERFLOW_MESSAGE } from '../../../../core/domain/rank';
 import { call, toApiError, withBatch } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { planFilteredDrop, planFilteredKeyMove } from './kanban-filter';
 import { FOLD_SKIPPED } from './kanban-fold-messages';
 import { announceEdge, announcePosition } from './kanban-messages';
@@ -109,8 +110,8 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       setLive(announce);
       return true;
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
       return false;
     }
   };
@@ -141,8 +142,8 @@ export function cardMoves(scope: BoardScope, tools: MoveTools) {
       if (byKeyboard.current) claimFocus(item.id);
       return true;
     } catch (e) {
-      const err = toApiError(e);
-      toast.error(err.message, err.reasons);
+      const { title, lines } = refusal(toApiError(e));
+      toast.error(title, lines);
       return false;
     }
   };

@@ -34,6 +34,8 @@ export interface AxisContext {
   /** Cartes en retard, telles que le tableau les marque. */
   late: ReadonlySet<string>;
   today: string;
+  /** Jours travaillés du projet ; absent (pas encore lus, ou illisibles) : du lundi au vendredi. */
+  isWorkday?: ((iso: string) => boolean) | undefined;
 }
 
 export interface AxisChoice {
@@ -72,6 +74,13 @@ const fieldOf = (type: ObjectTypeDef | undefined, axis: BoardAxis) => {
   return key === undefined ? undefined : type?.fields.find((f) => f.key === key);
 };
 
+const ROLE_WORD = { person: 'Responsable', priority: 'Priorité', due: 'Échéance' } as const;
+/** Nom d'une information du tableau : celui de la méthode quand tous les types la nomment pareil (« Classe de service »), sinon le mot général. */
+export function roleLabel(types: readonly ObjectTypeDef[], axis: keyof typeof ROLE_WORD): string {
+  const [name, ...others] = new Set(types.flatMap((t) => fieldOf(t, axis)?.label ?? []));
+  return name !== undefined && others.length === 0 ? name : ROLE_WORD[axis];
+}
+
 const GROUPABLE = new Set(['enum', 'person', 'people', 'boolean']);
 
 /** Axes proposés pour ce tableau, les plus courants d'abord ; un axe qui ne ferait qu'un seul groupe n'est pas proposé. */
@@ -79,9 +88,9 @@ export function axisChoices(ctx: Pick<AxisContext, 'def' | 'typeKeys' | 'labels'
   const types = typesIn(ctx);
   const has = (axis: BoardAxis) => types.some((t) => fieldOf(t, axis) !== undefined);
   const out: AxisChoice[] = [];
-  if (has('person')) out.push({ key: 'person', label: 'Responsable' });
-  if (has('priority')) out.push({ key: 'priority', label: 'Priorité' });
-  if (has('due')) out.push({ key: 'due', label: 'Échéance' });
+  if (has('person')) out.push({ key: 'person', label: roleLabel(types, 'person') });
+  if (has('priority')) out.push({ key: 'priority', label: roleLabel(types, 'priority') });
+  if (has('due')) out.push({ key: 'due', label: roleLabel(types, 'due') });
   if (ctx.labels.length > 0) out.push({ key: 'label', label: 'Étiquette' });
   if (types.length > 1) out.push({ key: 'type', label: 'Type' });
   if (ctx.def.phases.length > 1) out.push({ key: 'phase', label: 'Étape' });
@@ -130,18 +139,16 @@ function dueKey(due: string, late: boolean, today: string): DueKey {
   return due <= addDays(sunday, 7) ? 'nextWeek' : 'later';
 }
 
-/** Date donnée à une carte déposée dans un groupe d'échéance : le vendredi de la semaine s'il est encore à venir ; `null` : pas de date précise. */
-function dueDateFor(key: DueKey, today: string): string | null {
-  const sunday = endOfWeek(today);
+const mondayToFriday = (iso: string): boolean => ![0, 6].includes(new Date(`${iso}T00:00:00Z`).getUTCDay());
+
+/** Date donnée à une carte déposée dans un groupe d'échéance : le dernier jour travaillé du groupe ; `null` : pas de date précise, ou aucun jour travaillé. */
+function dueDateFor(key: DueKey, { today, isWorkday = mondayToFriday }: Pick<AxisContext, 'today' | 'isWorkday'>): string | null {
   if (key === 'today') return today;
   if (key === 'tomorrow') return addDays(today, 1);
-  if (key === 'week') {
-    const first = addDays(today, 2);
-    if (first > sunday) return null;
-    const friday = addDays(sunday, -2);
-    return friday >= first ? friday : sunday;
-  }
-  if (key === 'nextWeek') return addDays(sunday, 5);
+  if (key !== 'week' && key !== 'nextWeek') return null;
+  const sunday = endOfWeek(today);
+  const [first, last] = key === 'week' ? [addDays(today, 2), sunday] : [addDays(sunday, 1), addDays(sunday, 7)];
+  for (let day = last; day >= first; day = addDays(day, -1)) if (isWorkday(day)) return day;
   return null;
 }
 
@@ -154,6 +161,12 @@ function dueOf(type: ObjectTypeDef | undefined, card: AxisCard): { key: string; 
     if (key !== undefined && value) return { key, value };
   }
   return null;
+}
+
+/** Échéance que ces changements écrivent, pour la dire à la personne ; `null` : aucune. */
+export function dueWritten(card: Pick<AxisCard, 'typeKey'>, changes: readonly AxisChange[], ctx: Pick<AxisContext, 'def'>): string | null {
+  const key = fieldKeyOf(ctx.def.objectTypes.find((t) => t.key === card.typeKey), 'due');
+  return (key === undefined ? null : changes.map((c) => text(c.fields?.[key])).find((v) => v !== null)) ?? null;
 }
 
 /** Vrai si une carte peut être dans plusieurs groupes de l'axe : étiquettes, et champ à plusieurs personnes (D-613). */
@@ -193,7 +206,9 @@ const NONE_LABEL: Record<string, string> = { person: 'Sans responsable', priorit
  */
 export function axisGroups(axis: BoardAxis, ctx: AxisContext): AxisGroup[] {
   const used = new Set(ctx.cards.flatMap((c) => groupKeysOf(axis, c, ctx)));
-  const none = { key: NO_VALUE, label: NONE_LABEL[axis] ?? 'Non renseigné' };
+  // Une information que la méthode nomme autrement (« Classe de service ») n'est pas dite « Sans priorité ».
+  const renamed = (axis === 'person' || axis === 'priority' || axis === 'due') && roleLabel(typesIn(ctx), axis) !== ROLE_WORD[axis];
+  const none = { key: NO_VALUE, label: (renamed ? undefined : NONE_LABEL[axis]) ?? 'Non renseigné' };
   const withNone = (groups: AxisGroup[]) => [...groups, none];
   if (axis === 'label') {
     const sorted = [...ctx.labels].sort((a, b) => foldText(a.name).localeCompare(foldText(b.name)) || a.id.localeCompare(b.id));
@@ -202,7 +217,7 @@ export function axisGroups(axis: BoardAxis, ctx: AxisContext): AxisGroup[] {
   if (axis === 'type') return typesIn(ctx).map((t) => ({ key: keyOf(t.key), label: t.pluralLabel }));
   if (axis === 'phase') return withNone(ctx.def.phases.map((p) => ({ key: keyOf(p.key), label: p.label })));
   if (axis === 'due') {
-    const shown = DUE_GROUPS.filter((g) => used.has(keyOf(g.key)) || g.key === 'later' || dueDateFor(g.key, ctx.today) !== null);
+    const shown = DUE_GROUPS.filter((g) => used.has(keyOf(g.key)) || g.key === 'later' || dueDateFor(g.key, ctx) !== null);
     return withNone(shown.map((g) => ({ key: keyOf(g.key), label: g.label })));
   }
   const fields = typesIn(ctx).flatMap((t) => fieldOf(t, axis) ?? []);
@@ -248,8 +263,9 @@ export function planAxisChange(axis: BoardAxis, card: AxisCard, from: string, to
       const held = type.fields.find((f) => f.key === due?.key) ?? field;
       return held.required ? refuse(`« ${held.label} » est obligatoire.`) : { ok: true, change: { fields: { [held.key]: null } } };
     }
-    const date = dueDateFor(value as DueKey, ctx.today);
-    return date === null ? refuse('Ce groupe ne correspond pas à une date précise : changez l’échéance dans la carte.') : { ok: true, change: { fields: { [field.key]: date } } };
+    const date = dueDateFor(value as DueKey, ctx);
+    if (date !== null) return { ok: true, change: { fields: { [field.key]: date } } };
+    return refuse(value === 'week' || value === 'nextWeek' ? 'Aucun jour travaillé dans ce groupe : changez l’échéance dans la carte.' : 'Ce groupe ne correspond pas à une date précise : changez l’échéance dans la carte.');
   }
   // Un autre type de la vue peut porter la même clé avec une liste de choix : un choix n'est pas une personne.
   const choice = value !== null && isPersonField(field) ? typesIn(ctx).flatMap((t) => fieldOf(t, axis)?.options ?? []).find((o) => o.key === value) : undefined;

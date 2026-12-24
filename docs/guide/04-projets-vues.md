@@ -217,8 +217,9 @@ son statut et son responsable changent partout. **Retirer du menu** ne supprime 
 garde dix tableaux ajoutés au plus.
 
 **Annuler un déplacement.** Après chaque carte déplacée, un message propose **Annuler**. **Ctrl + Z** fait pareil, et remonte
-jusqu’à dix déplacements du même tableau. La carte retrouve sa colonne, sa place, son statut et les valeurs changées par le
-geste. Si la carte a changé entre-temps, rien n’est écrit et une phrase le dit. Un changement de statut ne s’annule que dans
+jusqu’à dix gestes du même tableau : une carte déplacée, plusieurs cartes déplacées d’un coup, une colonne triée. La carte
+retrouve sa colonne, sa place, son statut et les valeurs changées par le geste. Si la carte a changé entre-temps, rien n’est écrit et
+une phrase le dit. Parmi plusieurs cartes, celles qui ont changé restent où elles sont et les autres reviennent. Un changement de statut ne s’annule que dans
 les dix minutes, par la personne qui l’a fait. Pour un document ou une réunion, changez le statut depuis la fiche.
 
 **Au clavier.** Placez-vous sur une carte avec Tab, puis **Alt + ↑** ou **Alt + ↓** pour la monter ou la descendre d’une
@@ -267,7 +268,8 @@ que le dépôt change le statut ou ne fasse que ranger. Changer le statut dans l
 déplace aussi la carte dans la colonne de son statut. Une **colonne que vous avez ajoutée** ne fait que ranger : une carte
 qui y est rangée y reste, quel que soit son statut. **Alt + ↑/↓** ne fait que réordonner. Les **gestes groupés** (« Déplacer
 toutes les cartes », « Choisir des cartes », tri, copie de carte ou de colonne, règles et automatisations, restauration) ne
-changent **jamais** un statut : une carte qui garde son statut reste affichée dans la colonne de son statut. En « Oui », on
+changent **jamais** un statut : une carte qui garde son statut reste affichée dans la colonne de son statut. La fenêtre le dit
+avant que vous validiez, et le message d’après le redit. En « Oui », on
 ne crée pas de carte dans la colonne d’un statut autre que le statut de départ (une carte naît au statut de départ). Une
 colonne que l’on archive part avec les cartes **qu’elle montre**, et elles seules. Une carte qui prend plus tard le statut d’une colonne
 archivée est masquée avec elle ; le panneau **Éléments archivés** la compte (restaurez la colonne pour la retrouver). Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
@@ -337,7 +339,7 @@ dans ces menus** : ils restent dans la barre du tableau et celle de la vue.
   ces deux entrées restent offertes même quand le projet est clos, archivé ou une copie reçue : elles n’écrivent rien), **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
   **Choisir des cartes** (voir « Copier une carte, choisir plusieurs cartes » ; absent d’un projet clôturé ou archivé et d’une copie reçue), **Modèles de carte…** (voir « Coller des lignes, modèles de carte » ; absente d’un projet clôturé ou archivé
-  et d’une copie reçue), **Automatisations…** (les boutons du tableau, voir « Boutons de carte et de tableau » ; offerte aussi en lecture seule, absente d’une copie reçue), **Règles automatiques…** (les règles « Quand… alors… », voir « Règles automatiques » ; la mention « (en pause) » s’ajoute quand les automatisations sont en pause ; offerte aussi en lecture seule, absente d’une copie reçue), **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé et d’une copie reçue), **Historique du projet** (ouvre la rubrique Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
+  et d’une copie reçue), **Automatisations…** (les boutons du tableau, voir « Boutons de carte et de tableau » ; offerte aussi en lecture seule, absente d’une copie reçue), **Règles automatiques…** (les règles « Quand… alors… », voir « Règles automatiques » ; la mention « (en pause) » s’ajoute quand les automatisations sont en pause ; offerte aussi en lecture seule, absente d’une copie reçue), **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; en lecture seule sur un projet clôturé ou archivé, absent d’une copie reçue), **Historique du projet** (ouvre la rubrique Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
 
 **Clôturer et rouvrir depuis le tableau.** Ces deux entrées ouvrent **les mêmes fenêtres que la fiche du projet**, avec les
 mêmes règles : le bilan de clôture est obligatoire, toutes les étapes doivent être passées, les prérequis de la méthode doivent
@@ -515,7 +517,8 @@ Le bouton **Affichage**, au-dessus du tableau, change ce que vous voyez, jamais 
 
 **Glisser une carte dans une autre ligne change sa valeur** : dans la ligne de Nadia, la carte est confiée à Nadia. Au
 clavier, **Alt + Maj + flèche haut ou bas** fait la même chose. La ligne « En retard » n’accepte pas de carte : un retard se
-constate, il ne se choisit pas.
+constate, il ne se choisit pas. « Cette semaine » et « Semaine prochaine » donnent le dernier jour travaillé de la période,
+d’après les jours de travail du projet, et le message dit la date.
 
 **Garder un affichage.** Dans la même fenêtre, donnez-lui un nom et choisissez **Garder**. Il retient aussi le filtre en
 cours, et paraît au-dessus du tableau. Vous pouvez en choisir un pour l’ouverture de l’application.
@@ -524,7 +527,8 @@ cours, et paraît au-dessus du tableau. Vous pouvez en choisir un pour l’ouver
 
 Le bouton **…** de la carte, ou un **clic droit**, donne les gestes courants :
 
-- **Modifier rapidement…** : le titre, le responsable, la priorité et l’échéance ;
+- **Modifier rapidement…** : le titre, le responsable, la priorité et l’échéance. Seul ce que vous changez est écrit. Si la même
+  information a changé ailleurs pendant ce temps, la fenêtre le dit et garde votre saisie ;
 - **Déplacer vers…** : la colonne, en haut ou en bas ;
 - **Couverture…** : une couleur, ou une image déjà jointe à la carte (5 Mo au plus) ;
 - **Étiquettes…**, **Copier la carte** et **Archiver**.
@@ -772,7 +776,8 @@ les cartes de cette colonne » ; **Supprimer** reste la corbeille des cartes.
   colonne archivée). Les cartes arrivent **à la fin** de la colonne d’arrivée, **dans l’ordre d’avant**, et **gardent leur étape**. Si la
   colonne d’arrivée atteint ou dépasse sa limite de cartes, la fenêtre le dit avant d’écrire (« … dépassera sa limite : 5 cartes sur 3. Les
   cartes seront déplacées quand même. ») : une limite signale, elle ne bloque jamais. Au plus 500 cartes à la fois. Une ligne du Journal par carte
-  (« A-12 déplacée dans « Fait » »). À la fermeture, le focus revient au menu de la colonne. Les cartes archivées à part ne sont pas déplacées.
+  (« A-12 déplacée dans « Fait » »). Quand le statut suit la colonne, la fenêtre compte les cartes qui resteront dans la colonne de leur
+  statut. Le message d’après propose **Annuler**. À la fermeture, le focus revient au menu de la colonne. Les cartes archivées à part ne sont pas déplacées.
 - **Faire de cette colonne celle des cartes nouvelles.** « Les cartes créées en dehors du tableau (fiche, import, réunion) arrivent dans cette colonne. »
   Sans réglage, c’est la première colonne non archivée, comme avant. Le réglage **ne fait bouger aucune carte à l’écran** : les cartes qui n’avaient
   aucune colonne sont rangées, par la même opération, dans l’ancienne colonne d’accueil. Ensuite, une carte créée par la fiche, l’import, une
@@ -976,13 +981,13 @@ Une **carte qui se répète** est une carte faite d'un **modèle de carte** (voi
 
 ### Règles automatiques
 
-Une **règle automatique** fait toute seule, à votre place, un petit geste que vous répétez : « **Quand** une carte arrive dans « Fait », **alors** la cocher « Terminé » ». Elle se règle dans la fenêtre **Règles automatiques…** (menu du tableau, une entrée de plus, après Automatisations…). Une règle compte :
+Une **règle automatique** fait toute seule, à votre place, un petit geste que vous répétez : « **Quand** une carte arrive dans « Fait », **alors** la cocher « Terminé » ». Elle se règle dans la fenêtre **Règles automatiques…** (menu du tableau, une entrée de plus, après Automatisations…). Chaque tableau du projet a ses règles : la fenêtre montre celles du tableau ouvert. Une règle compte :
 
 - **Un « Quand… »** : une carte arrive dans une colonne (créée par l'ajout rapide, ou rangée là), une étiquette est posée sur une carte, une carte est cochée « Terminé », ou — règles d'échéance, voir plus bas — l'échéance d'une carte est dans N jours ou moins (N de 1 à 30), est aujourd'hui, ou est dépassée.
 - **Jusqu'à deux « Seulement si… »** (facultatif) : la carte est (ou n'est pas) dans une colonne, a (ou n'a pas) une étiquette, n'est pas terminée.
 - **De une à trois actions « Alors… »** : ranger la carte dans une colonne (en bas de la colonne), poser ou enlever une étiquette, la cocher ou la décocher « Terminé », ajouter un commentaire (toujours le même texte), l'archiver.
 
-**Ce qu'une règle ne fait jamais.** Elle ne change **ni l'échéance, ni le responsable, ni l'étape** d'une carte, et elle ne touche **jamais une carte à étapes** (la ligne « n'a pas pu agir : la carte a des étapes » le dit au Journal). Elle ne change donc rien à l'avancement, aux rappels, au tableau de bord ni au portefeuille : seule la place, les étiquettes, la case « Terminé », les commentaires et l'archive de la carte bougent.
+**Ce qu'une règle ne fait jamais.** Elle ne change **ni l'échéance, ni le responsable, ni l'étape** d'une carte, et elle ne touche **jamais une carte à statuts** (la ligne « n'a pas pu agir : la carte a des statuts » le dit au Journal). Si toutes les cartes du tableau ont un statut, la fenêtre le dit, marque ses règles « Sans effet ici » et propose **Ouvrir les automatismes** (voir « Automatismes d’un projet »). Elle ne change donc rien à l'avancement, aux rappels, au tableau de bord ni au portefeuille : seule la place, les étiquettes, la case « Terminé », les commentaires et l'archive de la carte bougent.
 
 **Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches, y compris quand le chef de projet a choisi que le statut suit la colonne et que le dépôt change le statut : une seule fois par dépôt), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
 
@@ -991,7 +996,7 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 **Une règle refusée ne défait pas votre geste.** Si l'application refuse ce que la règle voulait faire, la règle est
 sautée (le Journal le dit : « n'a pas pu agir : la modification a été refusée »), et votre geste, lui, reste fait. Une règle sautée ou faite en partie dit pourquoi dans la fenêtre
 (« Règles sautées »), avec une raison parmi : la modification a été refusée, la carte n'existe plus, la colonne
-n'existe plus, l'étiquette n'existe plus, la carte a des étapes, le plafond est atteint, le projet est prêté
+n'existe plus, l'étiquette n'existe plus, la carte a des statuts, le plafond est atteint, le projet est prêté
 (confirmez d'abord). Une règle dont la colonne ou l'étiquette a disparu passe en **« À corriger »** : elle n'agit pas
 tant qu'on ne l'a pas modifiée.
 
@@ -999,7 +1004,7 @@ tant qu'on ne l'a pas modifiée.
 
 **Règles d'échéance.** Une règle dont le « Quand… » est « l'échéance d'une carte est dans N jours de travail ou moins
 », « est aujourd'hui » ou « est dépassée » agit **quand vous ouvrez l'application sur le projet**, puis si le jour
-change pendant qu'elle reste ouverte : **un seul tour par projet et par jour**, jamais en tâche de fond. Elle agit
+change pendant qu'elle reste ouverte : **un seul tour par tableau et par jour**, jamais en tâche de fond. Elle agit
 **une seule fois par carte et par échéance** : une marque (l'échéance de la carte et le seuil de la règle) est posée,
 et la règle ne refait rien tant que l'échéance de la carte et le seuil de la règle ne changent pas ; si l'échéance de
 la carte change, ou si le nombre de jours de la règle change, elle peut agir de nouveau. Une carte sans échéance, une

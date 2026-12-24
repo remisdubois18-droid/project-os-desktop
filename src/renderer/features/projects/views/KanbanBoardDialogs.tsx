@@ -2,6 +2,7 @@
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item } from '../../../../core/contracts/entities';
 import { itemRightNote, projectWritable, teamRightNote } from '../../../../core/domain/project-writable';
+import { rulesReach } from '../../../../core/domain/automation-rules';
 import { addWouldExceed } from '../../../../core/domain/board-limits';
 import { ExportProjectPanel } from '../../../components/ExportProjectPanel';
 import { EXPORT_CLOSE, EXPORT_TITLE } from '../../../components/export-project-messages';
@@ -119,6 +120,11 @@ export function KanbanBoardDialogs({ ctx, scope, open, show, focus, guard, gestu
         <KanbanRulesDialog
           asideNote={teamRightNote(ctx.project, 'pilotage', 'delete')}
           ui={rules}
+          reach={rulesReach(def.objectTypes, view.typeKeys)}
+          onFlows={() => {
+            show({ rules: false });
+            ctx.showTab('flows');
+          }}
           onClose={() => {
             show({ rules: false });
             backToMenu();

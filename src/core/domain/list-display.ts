@@ -6,6 +6,7 @@ import type { FieldValue, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef } from '../contracts/method';
 import { addDays } from './dates';
 import type { GroupLabel } from './card-groups';
+import { roleLabel } from './board-axes';
 import { displayValue, isPersonField, namesIn } from './fields';
 import { findType, findWorkflow } from './method-model';
 import { moduleColumnsFor } from './view-columns';
@@ -48,7 +49,7 @@ export function groupChoices(def: MethodDefinition, view: ViewDef, withLabels: b
   return [
     { key: 'none', label: 'Aucun' },
     ...(types.some((t) => t.workflow) ? [{ key: 'state', label: 'Statut' }] : []),
-    ...(types.some((t) => t.roles?.due) ? [{ key: 'due', label: 'Échéance' }] : []),
+    ...(types.some((t) => t.roles?.due) ? [{ key: 'due', label: roleLabel(types, 'due') }] : []),
     ...fieldsOf(def, view).filter((f) => isPersonField(f) || f.type === 'enum').map((f) => ({ key: `${FIELD_GROUP}${f.key}`, label: f.label })),
     ...(def.phases.length > 0 ? [{ key: 'phase', label: 'Étape' }] : []),
     ...(withLabels ? [{ key: 'label', label: 'Étiquette' }] : []),

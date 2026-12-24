@@ -16,12 +16,13 @@ import { useEffect, useState } from 'react';
 import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { FieldValues, Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { MethodDefinition, WorkflowDef } from '../../../../core/contracts/method';
-import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
+import { effectivePlacement, effectivePlacements, followsStatusOf, type StatusLayout } from '../../../../core/domain/board-status';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
+import { refusal } from '../../../api/refusal';
 import { publishStatusReached } from '../status-repeat/status-events';
 import { publishCardMoved } from './rules-events';
-import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
+import { CARD_CHANGED_CONFIRM, choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
 import type { KanbanTransitionDialogProps, TransitionDialogKind } from './KanbanTransitionDialog';
 
 /* -------------------------------------------------------------------------------------------------------------- Pur */
@@ -58,12 +59,12 @@ export function shownPlacements(
 }
 
 /**
- * Geste groupé (« Déplacer toutes les cartes ») vers la colonne `targetKey` : combien de cartes y sont vraiment affichées ensuite, et
- * combien sont seulement rangées (en « Oui », une carte d'un autre statut reste dans la colonne de son statut, D-66 pour les gestes groupés).
+ * Geste groupé (« Déplacer vers… », « Déplacer toutes les cartes ») vers la colonne `targetKey` : combien de cartes y sont vraiment
+ * affichées ensuite, et combien sont seulement rangées (en « Oui », une carte d'un autre statut est dans la colonne de son statut, D-66
+ * pour les gestes groupés). Même règle que l'affichage (`effectivePlacement`).
  */
 export function groupedMoveSplit(cards: readonly { state: string | null }[], targetKey: string, layout: StatusLayout | null): { moved: number; kept: number } {
-  const toState = layout?.follows ? stateOfColumn(layout, targetKey) : null;
-  const kept = toState === null ? 0 : cards.filter((c) => c.state !== null && c.state !== toState).length;
+  const kept = layout ? cards.filter((c) => effectivePlacement({ ...layout, raw: targetKey, state: c.state }) !== targetKey).length : 0;
   return { moved: cards.length - kept, kept };
 }
 
@@ -208,15 +209,16 @@ export function useStatusDrop(opts: {
         });
       } catch (e) {
         const err = toApiError(e);
-        const reasons = [err.message, ...(err.reasons ?? []).filter((r) => r !== err.message)];
-        if (pending && (pending.kind === 'comment' || pending.kind === 'derogation')) setError(reasons.join(' '));
-        // Champs déjà remplis dans la fenêtre : elle reste ouverte avec sa saisie, et dit ce qui manque.
-        if (pending?.option?.ask?.length) {
+        const { title, lines } = refusal(err);
+        const reasons = [title, ...lines];
+        // Commentaire, motif ou champs déjà saisis : la fenêtre reste ouverte avec sa saisie, et dit ce qui manque.
+        if (pending && (pending.kind === 'comment' || pending.kind === 'derogation')) {
           // Carte modifiée ailleurs : relue, pour que l'essai suivant parte de sa version actuelle.
-          if (err.code === 'CONFLICT') {
-            const fresh = await call('items.get', { id: req.item.id }).catch(() => null);
-            if (fresh) setPending((now) => (now?.req === req ? { ...now, req: { ...req, item: fresh } } : now));
-          }
+          const fresh = err.code === 'CONFLICT' ? await call('items.get', { id: req.item.id }).catch(() => null) : null;
+          if (fresh) setPending((now) => (now?.req === req ? { ...now, req: { ...req, item: fresh } } : now));
+          const message = fresh ? CARD_CHANGED_CONFIRM : reasons.join(' ');
+          setError(message);
+          opts.say(message);
           return false;
         }
         fail(req, option, reasons);
@@ -248,8 +250,8 @@ export function useStatusDrop(opts: {
     try {
       options = await call('items.availableTransitions', { id: req.item.id });
     } catch (e) {
-      const err = toApiError(e);
-      fail(req, null, [err.message, ...(err.reasons ?? [])]);
+      const { title, lines } = refusal(toApiError(e));
+      fail(req, null, [title, ...lines]);
       return false;
     }
     const option = options.find((o) => o.to === req.to) ?? null;

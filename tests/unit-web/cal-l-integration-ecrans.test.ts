@@ -329,9 +329,9 @@ const invoke = async (method: string, params: unknown): Promise<Reply> => {
 const begun = (): number => world.calls.filter((m) => m === 'automation.beginRun').length;
 
 /** Un rendu du crochet, puis ses effets (montage ou dépendances changées), comme React. */
-const render = (): OpenRepeatsUi => {
+const render = (viewKey = 'kanban'): OpenRepeatsUi => {
   fake.i = 0;
-  const ui = useOpenRepeats({ projectId: P, viewKey: 'kanban', def: def as never, skip: false, writable: true });
+  const ui = useOpenRepeats({ projectId: P, viewKey, def: def as never, skip: false, writable: true });
   const pending = fake.effects;
   fake.effects = [];
   for (const effect of pending) effect();
@@ -349,10 +349,10 @@ const settle = async (): Promise<void> => {
   }
 };
 /** Ouverture réelle du tableau : rend le bandeau d'après l'ouverture (son `createMissed` est lié à ce bandeau). */
-const openBoard = async (): Promise<OpenRepeatsUi> => {
-  render();
+const openBoard = async (viewKey?: string): Promise<OpenRepeatsUi> => {
+  render(viewKey);
   await settle();
-  return render();
+  return render(viewKey);
 };
 /** Clic réel sur « Créer aussi les cartes manquées » : rend le bandeau d'après le clic. */
 const clickMissed = async (ui: OpenRepeatsUi): Promise<OpenRepeatsUi> => {
@@ -395,6 +395,26 @@ describe('g30 (q2-q4-1, textes-essais-1) — le vrai crochet : « Créer aussi l
     expect(missedOf(ui)).toEqual([{ repeatId: C_POINT, dates: ['2026-08-03', '2026-08-05'] }]);
     return ui;
   };
+
+  it('plusieurs tableaux (D-606) : la répétition d’un tableau ajouté crée sa carte quand il s’ouvre, même après un autre tableau du projet', async () => {
+    world.repeats = [repeatOf({ viewKey: 'autre' })];
+    expect((await openBoard()).note).toBeNull();
+    expect(begun()).toBe(0);
+    expect(linesOfNote(await openBoard('autre'))[0]).toBe('1 carte a été créée à l’ouverture : Point.');
+    expect(begun()).toBe(1);
+    await openBoard();
+    await openBoard('autre'); // rouvert dans la même session : rien de plus
+    expect(begun()).toBe(1);
+  });
+
+  it('tableau quitté pendant la lecture : rien n’est créé, et sa répétition n’est pas perdue pour la suite', async () => {
+    world.repeats = [repeatOf({ viewKey: 'autre' })];
+    render('autre');
+    render('kanban'); // la personne change de tableau avant la fin de la lecture
+    await settle();
+    expect(begun()).toBe(0);
+    expect(linesOfNote(await openBoard('autre'))[0]).toBe('1 carte a été créée à l’ouverture : Point.');
+  });
 
   it('témoin : jours lus à l’ouverture et au clic → les 03 et 05 sont créées, la phrase est entière [vert avant et après]', async () => {
     const ui = await clickMissed(await opened());

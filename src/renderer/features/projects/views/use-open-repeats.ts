@@ -1,5 +1,5 @@
 /**
- * Cartes qui se répètent, côté écran (T11c, UC-16, UC-37, UC-42) : à l'**affichage** d'un tableau (la première fois dans cette session pour ce projet),
+ * Cartes qui se répètent, côté écran (T11c, UC-16, UC-37, UC-42) : à l'**affichage** d'un tableau (la première fois dans cette session pour ce tableau),
  * cet écran — sur ce poste seulement — crée la carte des répétitions dont une date est venue (`automation-open.ts`). **Rien ne tourne seul** : pas de
  * minuterie, rien application fermée, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit. Avant d'écrire, tout se lit
  * d'abord : pause du projet, projet clos ou archivé, projet
@@ -18,8 +18,13 @@ import { blockedAtOpening, countedDateSaid, createdAtOpening, dueSaid, incomplet
 import { loadDueDays, STATION } from './use-automations';
 import { readScreenScope } from './use-current-person';
 
-/** Projets dont l'ouverture a déjà été traitée dans cette session d'écran : un tableau rouvert dans la même session ne recommence rien (la clé d'exécution le refuserait de toute façon). */
+/**
+ * Tableaux dont l'ouverture a déjà été traitée dans cette session d'écran : un tableau rouvert dans la même session ne recommence rien (la
+ * clé d'exécution le refuserait de toute façon). Par tableau, pas par projet : une répétition appartient à un tableau, et un projet peut en
+ * avoir plusieurs (D-606).
+ */
 const opened = new Set<string>();
+const boardOf = (b: { projectId: string; viewKey: string }): string => `${b.projectId} ${b.viewKey}`;
 /** Essais seulement : repartir d'une session neuve. */
 export const resetOpenedForTests = (): void => opened.clear();
 
@@ -85,10 +90,12 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
 
   const open = useCallback(async (): Promise<void> => {
     const cur = live.current;
+    const left = () => live.current.projectId !== cur.projectId || live.current.viewKey !== cur.viewKey;
     try {
       const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
-      if (live.current.projectId !== cur.projectId) return;
+      // Tableau quitté avant d'avoir rien écrit : il aura son ouverture la prochaine fois qu'il s'affiche.
+      if (left()) return void opened.delete(boardOf(cur));
       const today = toIsoDate(new Date());
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '' });
@@ -113,8 +120,9 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
         setNote({ lines: [blockedAtOpening(due, why)], created: [], missed: [] });
         return;
       }
+      if (left()) return void opened.delete(boardOf(cur));
       const result = await runOpening(pinned, { ctx, repeats: state.cardRepeats, today, station: STATION });
-      if (live.current.projectId !== cur.projectId) return;
+      if (left()) return;
       const lines = linesOf(result, () => '');
       if (lines.length > 0) setNote({ lines, created: result.created, missed: result.missed });
     } catch (e) {
@@ -123,8 +131,9 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
   }, []);
 
   useEffect(() => {
-    if (skip || opened.has(projectId)) return;
-    opened.add(projectId);
+    const board = boardOf({ projectId, viewKey });
+    if (skip || opened.has(board)) return;
+    opened.add(board);
     void open();
   }, [skip, projectId, viewKey, open]);
 
