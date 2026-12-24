@@ -27,7 +27,8 @@ export const PROJECT_FILE_LIMITS = {
   headerBytes: 64 * 1024,
   /** Emplacement `relay` de l'en-tête, réservé à T3 et jamais interprété par T1. */
   relayBytes: 4 * 1024,
-  tables: 64,
+  /** 64 jusqu'à D-603 : un projet complet en remplit 64 depuis les automatismes. */
+  tables: 96,
   columnsPerTable: 64,
   rowsTotal: 250_000,
   rowsPerTable: 150_000,
