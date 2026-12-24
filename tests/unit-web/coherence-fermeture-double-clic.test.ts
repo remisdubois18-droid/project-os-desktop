@@ -13,6 +13,7 @@ vi.mock('react', async (orig) => {
   // Seul l'effet qui range la fenêtre au-dessus des autres compte ici ; celui du focus demande un vrai document.
   return { ...real, useId: () => 'titre', useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: (f: unknown) => f, useEffect: () => undefined, useLayoutEffect: either('useEffect', 'useLayoutEffect') };
 });
+Object.assign(globalThis, { HTMLElement: class {} });
 (globalThis as unknown as { document: object }).document = { addEventListener: () => undefined, removeEventListener: () => undefined, querySelectorAll: () => [] };
 const { Modal } = await import('../../src/renderer/components/ui');
 
@@ -21,6 +22,8 @@ function closedBy(detail: number): boolean {
   fake.reset();
   let closed = false;
   const backdrop = renderWith(fake, Modal as never, { title: 'Choisir un modèle', onClose: () => (closed = true), children: null });
+  // Le cadre de la fenêtre est à l'écran, sans champ.
+  (backdrop.props as { children: { props: { ref: { current: object } } } }).children.props.ref.current = { querySelector: () => null, querySelectorAll: () => [], contains: () => false };
   flush(fake);
   (backdrop.props as { onMouseDown(e: object): void }).onMouseDown({ target: 'fond', currentTarget: 'fond', detail, clientX: 1, clientY: 1 });
   return closed;
