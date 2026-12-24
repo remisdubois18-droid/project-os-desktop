@@ -22,6 +22,17 @@ export function withoutFields(values: FieldValues, fields: readonly string[]): F
   return fields.some((f) => f in values) ? Object.fromEntries(Object.entries(values).filter(([k]) => !fields.includes(k))) : values;
 }
 
+/**
+ * Valeurs à lire par une condition ou un contrôle de la méthode : un calcul laissé vide parce qu'il sort de ses limites y garde sa vraie
+ * valeur, sinon la valeur la plus hors limites échapperait au contrôle fait pour elle. Jamais enregistrées ni affichées.
+ */
+export function valuesForRules(defs: FieldDef[], values: FieldValues, title: string): FieldValues {
+  if (!defs.some((d) => d.formula && !(d.key in values))) return values;
+  const full = applyFormulas(defs, values, title);
+  const over = outOfLimits(defs, full).filter((i) => !(i.field in values));
+  return over.length > 0 ? { ...values, ...Object.fromEntries(over.map((i) => [i.field, full[i.field]!])) } : values;
+}
+
 /** Après une modification : refusé si elle fait sortir un calcul de ses limites ; laissé vide s'il en sortait déjà avant elle. */
 export function settleComputed(defs: FieldDef[], before: { fields: FieldValues; title: string }, after: FieldValues): { values: FieldValues; issues: Issue[] } {
   const over = outOfLimits(defs, after);

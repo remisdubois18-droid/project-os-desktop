@@ -383,7 +383,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
    * Dernière ouverture demandée, pour la refaire sans les fichiers que le refus vient de nommer (D-619). Tenue en mémoire de cet écran, avec
    * le mot de passe ou les mots de la feuille déjà saisis.
    */
-  const lastOpening = useRef<((updateWithoutFiles: number) => Promise<unknown>) | null>(null);
+  const lastOpening = useRef<((updateWithoutFiles: string) => Promise<unknown>) | null>(null);
   const openCall = (params: ApiParams<'workspace.open'>) => {
     // Espace protégé avant le refus : c'est désormais son mot de passe.
     const { protectWithPassword, ...rest } = params;
@@ -395,10 +395,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     lastOpening.current = (updateWithoutFiles) => call('workspace.openWithRecovery', { ...params, updateWithoutFiles });
     return call('workspace.openWithRecovery', params);
   };
-  const updateWithoutFiles = (count: number) => {
+  const updateWithoutFiles = (list: string) => {
     // Sans erreur d'une ouverture demandée ici, le refus montré est celui de la réouverture du démarrage.
-    const again = error ? lastOpening.current : (startupDirectory ? (n: number) => call('workspace.open', { directory: startupDirectory, updateWithoutFiles: n }) : null);
-    if (again) void run(() => again(count));
+    const again = error ? lastOpening.current : (startupDirectory ? (files: string) => call('workspace.open', { directory: startupDirectory, updateWithoutFiles: files }) : null);
+    if (again) void run(() => again(list));
   };
 
   /** Mot de passe choisi pour protéger un espace antérieur, gardé pour une reprise de verrou demandée ensuite (même dossier). */
@@ -498,7 +498,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       }
     });
 
-  /** Fichiers sans lesquels la mise à jour refusée peut se faire (D-619) ; 0 : le refus affiché n'est pas celui-là. */
+  /** Fichiers sans lesquels la mise à jour refusée peut se faire (D-619) ; `null` : le refus affiché n'est pas celui-là. */
   const leaving = filesToLeave(error ?? (keyPrompt || cancelled ? null : startupError));
   const desktop = info.data?.desktop ?? false;
   /** Liste des espaces récents lue (ou illisible) : l'écran peut choisir son chemin principal. */
@@ -775,7 +775,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </>
         ))}
       <ErrorBanner error={error} />
-      {leaving > 0 && <UpdateWithoutFiles count={leaving} busy={busy} onUpdate={() => updateWithoutFiles(leaving)} />}
+      {leaving && <UpdateWithoutFiles count={leaving.count} busy={busy} onUpdate={() => updateWithoutFiles(leaving.list)} />}
       {restoreAdvised(error) && <RestoreAdvice busy={busy} onRestore={() => setRestoring(true)} />}
       {settingsRepaired && <SettingsRepairedNotice repaired={settingsRepaired} canBrowse={info.data?.desktop ?? false} busy={busy} onReopen={browseOpen} />}
       {keyPrompt && (

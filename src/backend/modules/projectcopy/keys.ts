@@ -15,7 +15,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import type { FolderAccess, FolderRow } from '../projectfolder/access';
 import { copyError, sha256Hex } from './crypto';
-import { drawProjectKey, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, raisedKeyFile, renewProjectKey, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
+import { drawProjectKey, formerKeyFile, keyFileWithPassword, onlyLacksEnvelopes, openWithKnown, openWithPassword, openWithRecovery, openWithWorkspace, parseKeyFile, raisedKeyFile, renewProjectKey, serializeKeyFile, takeOverKeyFile, withRecoverySheet, type ProjectIdentity, type ProjectKeyFile, type ProjectKeyring, type ProjectsKey } from './key-file';
 import { ensureProjectsKey, identityOf, keyRow, keyRows, openedRow, projectsKeyDue, readProjectsKeys, refuseFull, renewRow, replaceProjectsKey, storeKeyFile, wantedKeyId, type KeyRow, type ProjectsKeys } from './projects-key';
 import { ProjectStore, type AppDir } from './store';
 
@@ -244,6 +244,12 @@ export class ProjectKeys {
     return 'value' in answer ? answer.value : { state: 'waiting', cause: answer.waiting };
   }
 
+  /** Le fichier tenu par la base, et sa forme d'avant la version 2 (D-619) : le dossier peut encore porter celle-ci, incomplète. */
+  private wantedForms(row: KeyRow, identity: ProjectIdentity): ProjectKeyFile[] {
+    const wanted = parseKeyFile(row.key_file, identity);
+    return wanted.kind === 'ok' ? [wanted.file, formerKeyFile(wanted.file, this.opened(row).ring)] : [];
+  }
+
   /**
    * Que faire du fichier trouvé ? `wanted` : c'est celui que la base veut. `ours` : l'application l'avait posé, il peut être remplacé. Une
    * clé que la base a déjà remplacée est dans le même cas, même posée par un autre état de la base, comme le fichier voulu à qui il ne
@@ -258,10 +264,10 @@ export class ProjectKeys {
     if (row && sha === sha256Hex(row.key_file)) return 'wanted';
     if (row && Buffer.from(row.key_file).subarray(0, found.length).equals(found)) return 'ours';
     if (row && (JSON.parse(row.known_sha256) as string[]).includes(sha)) return 'ours';
+    if (row && this.wantedForms(row, identity).some((f) => Buffer.from(serializeKeyFile(f)).subarray(0, found.length).equals(found))) return 'ours';
     const reading = parseKeyFile(found, identity);
     if (reading.kind !== 'ok') return reading.kind === 'otherFolder' ? 'foreign' : reading.kind;
-    const wanted = row && parseKeyFile(row.key_file, identity);
-    if (wanted?.kind === 'ok' && onlyLacksEnvelopes(reading.file, wanted.file)) return 'ours';
+    if (row && this.wantedForms(row, identity).some((wanted) => onlyLacksEnvelopes(reading.file, wanted))) return 'ours';
     const known = row && this.opened(row).ring;
     const held = known?.has(reading.file.keyId) ?? false;
     try {

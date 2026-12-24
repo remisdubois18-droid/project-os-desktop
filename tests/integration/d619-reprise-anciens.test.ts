@@ -73,6 +73,7 @@ describe('valeur calculée hors des limites de son champ', () => {
       { key: 'ensemble', label: 'Ensemble', type: 'text', formula: { op: 'concat', args: [{ field: 'aa' }, { field: 'bb' }] } },
       { key: 'reste', label: 'Reste', type: 'number', min: 0, formula: { op: 'sub', args: [{ value: 100 }, { field: 'depense' }] } },
     );
+    v2.objectTypes[0]!.rules = [...(v2.objectTypes[0]!.rules ?? []), { key: 'reste_bas', severity: 'error', message: 'Dépense bien trop haute.', condition: { op: 'not', condition: { op: 'lt', field: 'reste', value: -1000 } } }];
     for (const definition of [v1, v2]) await app.call('methods.importDefinition', { definition });
     const project = await app.call('projects.create', { name: 'Calculs', methodKey: v1.key, methodVersion: '1.0.0' });
     const create = (title: string, fields: Record<string, string | number>) => app.call('items.create', { projectId: project.id, typeKey: type.key, title, fields });
@@ -105,6 +106,10 @@ describe('valeur calculée hors des limites de son champ', () => {
     expect(app.requireSession().items.list({ projectId: project.id })).toHaveLength(1); // lecture stricte : exports, décisions
     const saved = await app.call('items.update', { id: text.id, rev: read.rev, fields: { depense: 10 } });
     expect(saved.fields).toEqual({ aa: long, bb: long, depense: 10, reste: 90 });
+    // Un calcul laissé vide compte toujours pour les contrôles de la méthode.
+    const number = await app.call('items.create', { projectId: project.id, typeKey: read.typeKey, title: 'Nombre', fields: { depense: 10 } });
+    db().run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ depense: 250, reste: -150 }), number.id);
+    await expect(app.call('items.update', { id: number.id, rev: number.rev, fields: { depense: 5000 } })).rejects.toMatchObject({ code: 'VALIDATION', details: [{ message: 'Dépense bien trop haute.' }] });
     const fixed = await app.call('items.update', { id: text.id, rev: saved.rev, fields: { aa: 'un' } });
     expect(fixed.fields.ensemble).toBe(`un${long}`);
     db().run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ aa: long + long, ensemble: long + long }), text.id);

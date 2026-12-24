@@ -27,11 +27,11 @@ describe('Bandeau « Espace de travail mis à jour »', () => {
 
 describe('Mise à jour sans un fichier absent', () => {
   it('proposée seulement pour ce refus, quand le poste dit qu’elle est possible', () => {
-    const refus = { integrity: 'damaged_before_update', canLeave: true, count: 2 };
-    expect(filesToLeave({ details: refus })).toBe(2);
-    expect(filesToLeave({ details: { ...refus, canLeave: false } })).toBe(0);
-    expect(filesToLeave({ details: { ...refus, integrity: 'damaged' } })).toBe(0);
-    expect(filesToLeave(null)).toBe(0);
+    const refus = { integrity: 'damaged_before_update', canLeave: true, count: 2, list: 'ab' };
+    expect(filesToLeave({ details: refus })).toEqual({ count: 2, list: 'ab' });
+    expect(filesToLeave({ details: { ...refus, canLeave: false } })).toBeNull();
+    expect(filesToLeave({ details: { ...refus, integrity: 'damaged' } })).toBeNull();
+    expect(filesToLeave(null)).toBeNull();
   });
   it('dit d’abord de remettre le fichier ; accord au singulier et au pluriel ; bouton arrêté pendant l’ouverture', () => {
     const h = (count: number, busy = false) => renderToStaticMarkup(createElement(UpdateWithoutFiles, { count, busy, onUpdate: () => undefined }));

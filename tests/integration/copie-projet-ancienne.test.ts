@@ -86,6 +86,17 @@ describe('après une mise à jour de Project OS', () => {
     expect(await call(b, 'projectcopy.open', { folderPath: folder, password: PROJECT_PW, accepted: [] })).toMatchObject({ unreadable: 0, newer: 0, continuations: [{ relation: 'new', problems: [] }] });
   });
 
+  it('fichier de clé en version 1, posé à moitié ou sans l’enveloppe du mot de passe : reconnu et réparé', async () => {
+    const place = () => inside(projectKeyFileName(marker().folderId));
+    for (const harm of [(f: ProjectKeyFile) => serializeKeyFile(f).slice(0, 300), (f: ProjectKeyFile) => serializeKeyFile({ ...f, envelopes: { ...f.envelopes, password: null } })]) {
+      asBefore();
+      writeFileSync(place(), harm(keyFile()));
+      await call(a, 'projectcopy.update', { projectId });
+      expect(await call(a, 'projectcopy.state', { projectId })).toMatchObject({ keyRefusal: null, sharing: { password: true } });
+      expect(keyFile()).toMatchObject({ formatVersion: 2, envelopes: { password: { kdf: 'scrypt' } } });
+    }
+  });
+
   it('fichier de clé en version 1, pas encore repassé par ici : il s’ouvre toujours', async () => {
     asBefore();
     const b = (await poste(env, 'Bob')) as Station;

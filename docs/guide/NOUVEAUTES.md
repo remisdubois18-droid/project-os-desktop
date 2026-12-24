@@ -467,7 +467,7 @@ diffusion. À partir de 0.9.1, chaque version remise porte l'étiquette « v0.9.
   gardé, l’écran le nomme et vous pouvez continuer sans lui.
 - Un projet prêté ou enregistré avec la version 0.9.1 se reprend et se rend après la mise à jour. Une version plus ancienne qui reçoit un fichier plus
   récent demande de mettre Project OS à jour. La copie gardée dans le dossier d’un projet est refaite toute seule après la mise à jour.
-- Anciens modèles : un brouillon qui contient des parties « si » se publie de nouveau. Un calcul qui sort des limites de son champ reste vide et le dit,
+- Anciens modèles : un brouillon qui contient des parties « si » se publie de nouveau. Un calcul qui sort des limites de son champ reste vide,
   au lieu de bloquer la fiche ou tout le projet.
 - Marchés : un préavis démesuré n’empêche plus d’ouvrir la synthèse ni le tableau de bord.
 - Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de

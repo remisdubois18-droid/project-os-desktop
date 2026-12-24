@@ -232,8 +232,19 @@ describe('D-372 : ouverture tolérante', () => {
     const updated = env.makeApp({ modules: [...BACKEND_MODULES, demo] });
     const steps: string[] = [];
     updated.onWorkspaceOpening((o) => void (o && steps.push(o.phase)));
-    await expect(updated.call('workspace.open', { directory })).rejects.toMatchObject({ details: { integrity: 'damaged_before_update', canLeave: true, count: 1 } });
-    await updated.call('workspace.open', { directory, updateWithoutFiles: 1 });
+    const refusal = async (list?: string) => {
+      const e = (await updated.call('workspace.open', { directory, ...(list ? { updateWithoutFiles: list } : {}) }).catch((x: unknown) => x)) as { details: { list: string } };
+      expect(e).toMatchObject({ details: { integrity: 'damaged_before_update', canLeave: true, count: 1 } });
+      return e.details.list;
+    };
+    const altered = await refusal();
+    // L'accord vaut pour cette liste, pas pour un même nombre d'autres défauts : le fichier disparaît entre-temps, puis revient abîmé.
+    const bad = readFileSync(damagedFile);
+    rmSync(damagedFile);
+    const missing = await refusal(altered);
+    expect(missing).not.toBe(altered);
+    writeFileSync(damagedFile, bad);
+    await updated.call('workspace.open', { directory, updateWithoutFiles: altered });
     expect(steps[0]).toBe('Contrôle des fichiers de l’Espace de travail');
     expect(await updated.call('backup.filesToCheck')).toMatchObject([{ path: damagedPath, problem: 'altered' }]);
     expect(updated.requireSession().db.get('SELECT 1 AS x FROM workspace_meta WHERE key = ?', LOST_FILES_META)).toBeUndefined();

@@ -36,6 +36,7 @@ import { emptyPassage } from './passage';
 import { pendingWritesOf } from './pending-writes';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
+import { sha256 } from '../util/hash';
 import { refuseBroadFolder } from '../util/system-folders';
 import { setAsideOrphans, setAsideSummary } from './orphan-files';
 import {
@@ -115,10 +116,10 @@ export interface OpenOptions {
    */
   withoutMissingDocuments?: boolean;
   /**
-   * D-619 : mettre à jour l'espace sans ce nombre de fichiers conservés, absents ou modifiés, que le refus d'avant a nommés. S'il y en a
-   * plus, l'ouverture est de nouveau refusée.
+   * D-619 : mettre à jour l'espace sans les fichiers conservés, absents ou modifiés, que le refus d'avant a nommés : l'empreinte de leur
+   * liste (`listSha256`). Pour toute autre liste, l'ouverture est de nouveau refusée.
    */
-  updateWithoutFiles?: number;
+  updateWithoutFiles?: string;
   /**
    * Accord de la personne pour protéger un espace antérieur au chiffrement (SEC-N02) : mot de passe choisi pour lui. Sans
    * lui, un tel espace est refusé `WORKSPACE_NOT_PROTECTED` et rien n'est modifié.
@@ -723,7 +724,7 @@ export class WorkspaceManager {
       // Mise à jour de l'espace : elle exige une sauvegarde de sécurité complète, qui ne garde jamais une pièce abîmée comme
       // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
       const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');
-      if (pending.length > 0 && blocking.length > 0 && (!canLeaveOut(blocking) || blocking.length > (opts.updateWithoutFiles ?? 0))) throw damagedBeforeUpdateError(blocking);
+      if (pending.length > 0 && blocking.length > 0 && (!canLeaveOut(blocking) || listSha256(blocking) !== opts.updateWithoutFiles)) throw damagedBeforeUpdateError(blocking);
       // F2 (DATA-N15) : fichier de clé recréé, ou remis d'après sa copie de secours, et copie de secours tenue à jour, avant la
       // sauvegarde de sécurité d'une mise à jour (qui doit emporter la clé). Base déjà ouverte avec cette clé et contrôlée.
       // Jamais bloquant pour une simple remise en état (dossier en lecture seule : retentée à la prochaine ouverture) ; une
@@ -1004,13 +1005,16 @@ const canLeaveOut = (problems: readonly FileProblem[]): boolean => problems.ever
  * Espace à mettre à jour alors que des pièces conservées sont absentes ou abîmées : la sauvegarde de sécurité qui précède la
  * mise à jour est impossible sans les enregistrer comme bonnes. Rien n'est modifié ; les pièces sont nommées.
  */
+/** Empreinte de la liste des fichiers en défaut, quel que soit leur ordre : l'accord de la personne ne vaut que pour cette liste. */
+const listSha256 = (problems: readonly FileProblem[]): string => sha256(JSON.stringify(problems.map((p) => [p.table, p.path, p.sha256, p.problem].join('\n')).sort()));
+
 function damagedBeforeUpdateError(problems: readonly FileProblem[]): PosError {
   const names = [...new Set(problems.map((p) => expectedFileName(p.path.startsWith(DOCUMENTS_FILES_PREFIX) ? p.path.slice(DOCUMENTS_FILES_PREFIX.length) : p.path)))];
   const shown = names.slice(0, 3).map((n) => `« ${n} »`).join(', ') + (names.length > 3 ? ` et ${names.length - 3} autre${names.length - 3 > 1 ? 's' : ''}` : '');
   return new PosError(
     'WORKSPACE_INVALID',
     `Cette version du logiciel doit mettre à jour l’Espace de travail, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’Espace de travail n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’Espace de travail (par exemple depuis la quarantaine de l’antivirus)${canLeaveOut(problems) ? ', ou faites la mise à jour sans lui' : ', ou rendez-le lisible'}, ou restaurez une sauvegarde.`,
-    { integrity: 'damaged_before_update', canLeave: canLeaveOut(problems), files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: problems.length },
+    { integrity: 'damaged_before_update', canLeave: canLeaveOut(problems), files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: new Set(problems.map((p) => p.path)).size, list: listSha256(problems) },
   );
 }
 
