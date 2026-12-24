@@ -174,11 +174,13 @@ n'a lieu qu'à l'ouverture, avant un geste qui écrit, et sur « Réessayer ».
 Tous les ordinateurs d'une équipe qui ont ce projet partagé acceptent une fiche qui nomme cette équipe, quel que soit `workspaceId`. Celui que
 `workspaceId` nomme **tient** le dossier : il y dépose la copie chiffrée du projet et y range ce que personne n'a rangé.
 
-- **La fiche passe au format 2** au premier passage de l'ordinateur qui la tient, une fois le projet partagé. D'ici là, un collègue est prévenu.
+- **La fiche passe au format 2** quand les fichiers d'un projet partagé sont tous rangés dans le dossier choisi, ou au premier passage de l'ordinateur qui
+  la tient si le partage vient après. D'ici là, un collègue est prévenu : annuler le rangement ne lui retire donc rien.
 - **« Retrouver le dossier… »** chez un collègue rattache les fichiers sans rien écrire. **« Prendre le relais… »** écrit une fiche neuve, avec un nouveau
   `folderId` : l'ancien ordinateur voit qu'il n'y dépose plus rien, et garde l'usage du dossier.
 - **« Ramener dans l'Espace de travail »** ne retire rien du dossier. L'effacement du projet par toute l'équipe le vide, depuis l'ordinateur qui le tient.
 - **Partage arrêté** : les autres lisent que le projet n'est plus partagé avec eux, et peuvent « Reprendre sans le dossier… ». La fiche garde son format.
+  Tant qu'elle nomme l'équipe, « Ramener » laisse le dossier entier et le dit. « Retrouver le dossier… » reconnaît ensuite ses fichiers, sans double.
 - Un compte rendu s'écrit depuis l'ordinateur où il a été validé ; celui qui tient le dossier écrit les autres.
 - Colonnes propres au poste, dans `project_folders` : `kept` (cet ordinateur tient le dossier) et `team` (équipe que nomme la fiche).
 

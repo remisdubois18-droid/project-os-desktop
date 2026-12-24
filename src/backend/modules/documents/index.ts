@@ -432,9 +432,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // SEC-N17 (D-377) : marque « venu d'Internet » reposée sur le fichier confié au système (Windows), et contenu actif
     // (macros, liaisons) rendu pour que l'écran prévienne avant l'ouverture.
     'documents.pathToOpen': async (p) => {
-      const session = ctx.requireSession(), documents = d();
-      const target = await documents.pathToOpen(p.documentId, p.versionId);
-      if (!target.readOnly) await openedDocumentsOf(session).opening((await documents.get(p.documentId)).item.projectId, p.documentId);
+      const session = ctx.requireSession(), projectId = projectOfCall(session.db, { documentId: p.documentId });
+      const target = await d().pathToOpen(p.documentId, p.versionId);
+      if (!target.readOnly && projectId !== undefined) await openedDocumentsOf(session).opening(projectId, p.documentId);
       const activeContent = await onShares(session, () => activeContentOf(target.path));
       const path = await realFileToOpen(session.db, target.path);
       return { ...target, path, protectedView: await markForOpening(session, p.documentId, path), activeContent };

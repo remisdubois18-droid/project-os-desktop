@@ -122,8 +122,8 @@ export class ProjectFolderService {
   }
 
   /** Dit de qui est la copie chiffrée du projet, et si une équipe se sert du dossier. */
-  private holding(row: FolderRow | null, projectId: string): Pick<ProjectFolderState, 'shared' | 'keeper'> {
-    return { shared: teamOfProject(this.s.db, projectId) !== null, keeper: row === null || row.kept === 1 };
+  private holding(row: FolderRow | null, projectId: string): Pick<ProjectFolderState, 'shared' | 'teamFolder' | 'keeper'> {
+    return { shared: teamOfProject(this.s.db, projectId) !== null, teamFolder: row !== null && row.team !== null, keeper: row === null || row.kept === 1 };
   }
 
   private row(projectId: string): FolderRow | null {
@@ -374,8 +374,7 @@ export class ProjectFolderService {
     if (now?.folder_id !== before?.folder_id || now?.folder !== before?.folder) throw new PosError('CONFLICT', 'Le dossier de ce projet a changé pendant ce geste. Recommencez.');
   }
 
-  private marker(projectId: string, folderId: string): ProjectFolderMarker {
-    const teamId = teamOfProject(this.s.db, projectId);
+  private marker(projectId: string, folderId: string, teamId = teamOfProject(this.s.db, projectId)): ProjectFolderMarker {
     return {
       format: PROJECT_FOLDER_FORMAT,
       ...(teamId === null ? { formatVersion: PROJECT_FOLDER_VERSION_ALONE } : { formatVersion: PROJECT_FOLDER_VERSION, teamId }),
@@ -414,7 +413,8 @@ export class ProjectFolderService {
     const folder = this.absolute(folderPath);
     const { real, check } = await this.assessChoice(projectId, folder);
     this.stillSame(projectId, null);
-    const marker = this.marker(projectId, newId());
+    // La fiche ne nomme pas encore l'équipe : un collègue rattaché avant la fin perdrait tout si ce choix était annulé.
+    const marker = this.marker(projectId, newId(), null);
     await this.putMarker(folder, marker, null, ALL_DIRS);
     this.stillSame(projectId, null);
     return { projectId, folder, real, marker, created: ALL_DIRS.filter((d) => !check.existingDirs.includes(d)) };
@@ -428,7 +428,7 @@ export class ProjectFolderService {
     const now = this.s.now();
     this.s.db.run(
       'INSERT INTO project_folders (project_id, folder_id, folder, real_folder, chosen_at, located_at, created_dirs, kept, team) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      row.project_id, row.folder_id, row.folder, row.real_folder, now, row.rebind === 1 ? now : null, row.created_dirs, row.kept, row.team,
+      row.project_id, row.folder_id, row.folder, row.real_folder, now, row.rebind === 1 ? now : null, row.created_dirs, row.kept, row.rebind === 1 ? row.team : null,
     );
     this.trace(row.project_id, row.rebind === 1 ? 'projectfolder.relocated' : 'projectfolder.attached', row.rebind === 1 ? 'Dossier du projet repris' : 'Projet rangé dans son propre dossier');
   }
@@ -474,8 +474,9 @@ export class ProjectFolderService {
       await this.moves.refuseOpened(this.moves.openable(projectId, 'out'), null);
       const { folder, real, marker, created } = await this.prepare(projectId, folderPath);
       this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
-      this.moves.begin({ project_id: projectId, direction: 'out', rebind: 0, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(created), team: markerTeam(marker) });
+      this.moves.begin({ project_id: projectId, direction: 'out', rebind: 0, folder_id: marker.folderId, folder, real_folder: real, created_dirs: JSON.stringify(created), team: teamOfProject(this.s.db, projectId) });
       await this.moves.run(projectId);
+      await this.together.openToTeam(projectId);
       return this.state(projectId);
     });
   }
@@ -506,6 +507,7 @@ export class ProjectFolderService {
     return this.exclusive(projectId, async () => {
       if (this.moves.row(projectId) === null) throw new PosError('NOT_FOUND', 'Aucun déplacement n’est commencé pour ce projet.');
       await this.moves.run(projectId);
+      await this.together.openToTeam(projectId);
       return this.state(projectId);
     });
   }
@@ -883,8 +885,8 @@ export class ProjectFolderService {
       if (!kept) await this.putMarker(folder, marker, found, ALL_DIRS);
       this.stillSame(projectId, before);
       this.access.accept({ folder_id: marker.folderId, folder, real_folder: real });
-      if ((before === null || other) && team !== null) {
-        // Les fichiers rangés par les autres sont reconnus d'abord : recopiés, ils y seraient deux fois.
+      if ((before === null || other) && (team !== null || markerTeam(found) !== null)) {
+        // Les fichiers rangés par les autres, ou laissés là en ramenant le projet, sont reconnus d'abord : recopiés, ils y seraient deux fois.
         const shown = { folder, real, marker };
         // Venu d'un autre dossier, un fichier absent de celui-ci n'y est pas inscrit : il s'ouvre depuis l'Espace de travail, puis y est rangé.
         const files = (await this.bind(shown, trackedFiles(this.s, projectId))).filter((f) => f.found || !other);

@@ -139,12 +139,8 @@ export class FolderTogether {
     if (row === null || this.gone(row) || blocksReading(await this.access.probe(row, false)) || this.gone(row)) return;
     // Le contrôle a pu apprendre qu'un collègue se charge de la copie du projet.
     row = this.access.row(projectId)!;
-    const team = teamOfProject(this.s.db, projectId);
-    if (team === null) return;
-    if (row.kept === 1 && row.team !== team) {
-      const named = markerTeam(await this.host.nameTeam(row));
-      await this.access.write(() => this.s.db.run('UPDATE project_folders SET team = ? WHERE project_id = ? AND folder_id = ?', named, projectId, row!.folder_id));
-    }
+    if (teamOfProject(this.s.db, projectId) === null) return;
+    await this.name(row);
     const left = await this.bind(row);
     bound();
     if (this.gone(row)) return;
@@ -152,6 +148,18 @@ export class FolderTogether {
     if (this.gone(row)) return;
     await folderSourcesOf(this.s.db).followCopies?.(projectId, row.kept === 1);
     if (later !== null) this.soon(projectId, later);
+  }
+
+  /** La fiche nomme l'équipe : les collègues peuvent se rattacher au dossier. */
+  private async name(row: FolderRow): Promise<void> {
+    if (row.kept !== 1 || row.team === teamOfProject(this.s.db, row.project_id)) return;
+    const named = markerTeam(await this.host.nameTeam(row));
+    await this.access.write(() => this.s.db.run('UPDATE project_folders SET team = ? WHERE project_id = ? AND folder_id = ?', named, row.project_id, row.folder_id));
+  }
+  /** Les fichiers viennent d'être rangés dans le dossier choisi. Un refus n'annule rien : le passage suivant recommence. */
+  async openToTeam(projectId: string): Promise<void> {
+    const row = this.s.isClosed ? null : this.concerns(projectId);
+    if (row !== null) await this.name(row).catch(() => undefined);
   }
 
   /** Rattache les fichiers déjà dans le dossier ; rend ceux qui n'y sont pas. */
@@ -233,7 +241,7 @@ export class FolderTogether {
   /** Documents du dossier ouverts dans Word, Excel ou LibreOffice, ici ou ailleurs, d'après les fichiers que ces logiciels posent à côté. */
   async openedIn(projectId: string): Promise<OpenedFile[]> {
     const row = this.concerns(projectId);
-    if (row === null || blocksReading(await this.access.probe(row, false))) return [];
+    if (row === null || blocksReading(await this.access.probe(row, false)) || this.s.isClosed) return [];
     const byDir = new Map<string, { id: string; name: string }[]>();
     for (const f of trackedFiles(this.s, projectId)) {
       const place = f.of === 'document' ? this.access.placeOf(f.rel) : null;

@@ -156,7 +156,7 @@ Un projet partagé peut avoir un dossier commun, sur un lecteur que chacun peut 
 2. Les autres cliquent sur **Retrouver le dossier…** et montrent ce même dossier. Rien n’y est recopié ni effacé.
 
 Un seul ordinateur garde la copie chiffrée du projet. S’il ne sert plus, un collègue clique sur **Prendre le relais…**. **Ramener dans l’Espace
-de travail** ne retire rien du dossier commun.
+de travail** ne retire rien du dossier commun, même si le projet n’est plus partagé. Si plus personne ne s’en sert, effacez-le vous-même.
 
 ## Quitter ou retirer
 

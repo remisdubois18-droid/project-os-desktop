@@ -2,7 +2,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as one from '../../src/backend/modules/documents/one';
+import { DocumentVersions } from '../../src/backend/modules/documents/service-versions';
 import type { ProjectFolderService } from '../../src/backend/modules/projectfolder/service';
 import { TOGETHER_TIMES, type FolderTogether } from '../../src/backend/modules/projectfolder/together';
 import { OPENED_TIMES } from '../../src/backend/modules/documents/opened';
@@ -11,6 +13,7 @@ import { TEST_SERVERS } from '../../src/backend/shared/location';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
 import { PROJECT_FOLDER_MARKER, type ProjectFolderMarker } from '../../src/core/contracts/project-folder';
 import { newId } from '../../src/core/domain/ids';
+import { bringBackLines } from '../../src/renderer/features/projectfolder/texts';
 import { ana, env, equipeAssemblee, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
@@ -60,6 +63,21 @@ const corbeille = async (o: Ordinateur) => {
 const enregistre = async (o: Ordinateur, documentId: string, texte: string) => {
   writeFileSync(await chemin(o, documentId), texte);
   await releve(o);
+};
+const etat = (o: Ordinateur) => o.call('projectfolder.state', { projectId: projet, retry: true });
+const reprend = (o: Ordinateur, plus: { takeOver?: boolean; change?: boolean } = {}) => o.call('projectfolder.relocate', { projectId: projet, folderPath: commun, ...plus });
+const vieillit = (chemin: string) => utimesSync(chemin, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
+const partage = async (texte = 'un') => {
+  const id = await importe(ana, 'Cahier des charges', texte);
+  await tour(ana, bo);
+  await ensemble();
+  return id;
+};
+/** Fichier que pose le logiciel à côté du document ouvert. */
+const verrou = (chemin: string, nom: string) => {
+  const lock = join(chemin, '..', `.~lock.${basename(chemin)}#`);
+  writeFileSync(lock, `${nom},compte,poste,24.12.2026 10:00,file:///profil;`);
+  return lock;
 };
 
 beforeEach(async () => {
@@ -278,16 +296,6 @@ describe('Dossier d’un projet partagé', () => {
 });
 
 describe('Dossier partagé : gestes croisés', () => {
-  const etat = (o: Ordinateur) => o.call('projectfolder.state', { projectId: projet, retry: true });
-  const reprend = (o: Ordinateur, plus: { takeOver?: boolean; change?: boolean } = {}) => o.call('projectfolder.relocate', { projectId: projet, folderPath: commun, ...plus });
-  const vieillit = (chemin: string) => utimesSync(chemin, new Date(Date.now() - 3_600_000), new Date(Date.now() - 3_600_000));
-  const partage = async (texte = 'un') => {
-    const id = await importe(ana, 'Cahier des charges', texte);
-    await tour(ana, bo);
-    await ensemble();
-    return id;
-  };
-
   it('une opération en plusieurs étapes n’attend jamais le dossier', async () => {
     await ensemble();
     const id = await importe(bo, 'Compte rendu', 'écrit par Bo');
@@ -490,20 +498,77 @@ describe('Dossier partagé : gestes croisés', () => {
     expect((await detail(ana, id)).versions).toHaveLength(2);
   });
 
-  it('premier choix d’un dossier annulé : rien n’y reste, le choisir de nouveau ne fait pas de double', async () => {
-    await importe(ana, 'Premier', 'premier');
+  /** Ana choisit un dossier, et la copie s'arrête au second document, introuvable. Rend de quoi le remettre. */
+  const choixCoupe = async () => {
+    const premier = await importe(ana, 'Premier', 'premier');
     const second = await importe(ana, 'Second', 'second');
+    await tour(ana, bo);
     const copie = await chemin(ana, second);
     const textes = readdirSync(ana.espace, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && (f.parentPath.endsWith('.contents') || f.parentPath.includes(second))).map((f) => join(f.parentPath, f.name));
     const gardes = textes.map((f) => [f, readFileSync(f)] as const);
     for (const f of textes) rmSync(f);
     rmSync(copie, { force: true });
     await expect(ana.call('projectfolder.move', { projectId: projet, folderPath: commun })).rejects.toBeInstanceOf(Error);
+    return { premier, remet: () => gardes.forEach(([f, octets]) => writeFileSync(f, octets)) };
+  };
+
+  it('premier choix d’un dossier annulé : rien n’y reste, le choisir de nouveau ne fait pas de double', async () => {
+    const { remet } = await choixCoupe();
     await ana.call('projectfolder.cancel', { projectId: projet });
     expect(existsSync(join(commun, 'Documents')) ? dedans() : []).toEqual([]);
-    for (const [f, octets] of gardes) writeFileSync(f, octets);
+    remet();
     await ana.call('projectfolder.move', { projectId: projet, folderPath: commun });
     expect(dedans()).toHaveLength(2);
+  });
+
+  it('premier choix pas fini : un collègue ne s’y rattache qu’une fois les fichiers rangés', async () => {
+    const { premier, remet } = await choixCoupe();
+    await expect(reprend(bo)).rejects.toThrow(/pas encore ouvert à l’équipe/);
+    await ana.call('projectfolder.cancel', { projectId: projet });
+    expect(existsSync(join(commun, PROJECT_FOLDER_MARKER))).toBe(false);
+    remet();
+    expect(await ana.call('projectfolder.move', { projectId: projet, folderPath: commun })).toMatchObject({ shared: true, keeper: true, teamFolder: true });
+    expect(await reprend(bo)).toMatchObject({ status: 'reachable', keeper: false });
+    expect(dedans()).toHaveLength(2);
+    expect(await chemin(bo, premier)).toBe(await chemin(ana, premier));
+  });
+
+  it('premier choix annulé après la reprise du dossier par un collègue : ses fichiers restent', async () => {
+    const { premier } = await choixCoupe();
+    await reprend(bo, { takeOver: true });
+    const avant = dedans();
+    await ana.call('projectfolder.cancel', { projectId: projet });
+    expect([dedans(), fiche().workspaceId]).toEqual([avant, bo.s.info.id]);
+    expect(readFileSync(await chemin(bo, premier), 'utf8')).toBe('premier');
+  });
+
+  it('partage arrêté : ramener le projet laisse le dossier entier, et l’écran le dit avant', async () => {
+    const id = await partage();
+    await compteRendu(ana);
+    await expect.poll(() => dans('Comptes rendus')).toHaveLength(1);
+    await ana.call('team.unshareProject', { projectId: projet });
+    await tour(ana, bo);
+    const avant = await etat(ana);
+    expect(avant).toMatchObject({ shared: false, keeper: true, teamFolder: true });
+    expect(bringBackLines(avant).join(' ')).toContain('Rien n’est retiré du dossier');
+    await ana.call('projectfolder.bringBack', { projectId: projet });
+    expect(dedans()).toHaveLength(1);
+    expect(existsSync(join(commun, PROJECT_FOLDER_MARKER))).toBe(true);
+    expect((await chemin(ana, id)).startsWith(commun)).toBe(false);
+    // Le même dossier choisi de nouveau est repris, sans double.
+    expect((await reprend(ana)).status).toBe('reachable');
+    expect((await etat(ana)).minutesWaiting).toBe(0);
+    expect([dedans().length, dans('Comptes rendus').length]).toEqual([1, 1]);
+  });
+
+  it('projet jamais partagé : ramené, son dossier est vidé, et l’écran le dit avant', async () => {
+    const seul = (await ana.call('projects.create', { name: 'À moi', code: 'MOI', methodKey: 'builtin.simple' })).id;
+    await ana.call('documents.importFile', { projectId: seul, typeKey: 'document', title: 'Note', sourcePath: fichier('note.txt', 'note') });
+    const avant = await ana.call('projectfolder.move', { projectId: seul, folderPath: commun });
+    expect(avant).toMatchObject({ shared: false, keeper: true, teamFolder: false });
+    expect(bringBackLines(avant).join(' ')).toContain('puis retirés du dossier');
+    await ana.call('projectfolder.bringBack', { projectId: seul });
+    expect(readdirSync(commun)).toEqual([]);
   });
 
   it('le passage lancé par un geste sur un document va au bout', async () => {
@@ -518,13 +583,135 @@ describe('Dossier partagé : gestes croisés', () => {
   }, 20_000);
 });
 
+describe('Dossier partagé : document ouvert, puis rouvert', () => {
+  const HEURE = 3_600_000;
+  const JOUR = 24 * HEURE;
+  /** Du temps passe depuis l'ouverture du document chez cette personne. */
+  const plusTard = (o: Ordinateur, ms: number) => {
+    for (const r of o.s.db.all<{ id: string; at: string }>('SELECT document_id AS id, opened_at AS at FROM document_openings')) {
+      o.s.db.run('UPDATE document_openings SET opened_at = ? WHERE document_id = ?', new Date(Date.parse(r.at) - ms).toISOString(), r.id);
+    }
+  };
+  /** Qui a enregistré ce texte, vu de chez cette personne. */
+  const auteurs = async (o: Ordinateur, id: string, texte: string) => (await detail(o, id)).versions.filter((v) => v.sha256 === createHash('sha256').update(texte).digest('hex')).map((v) => v.createdBy);
+
+  it('texte d’un collègue rouvert avant d’arriver : enregistré une fois, par son auteur', async () => {
+    const id = await partage();
+    await chemin(bo, id);
+    writeFileSync(await chemin(ana, id), 'écrit par Ana');
+    await chemin(bo, id);
+    await releve(bo);
+    expect((await detail(bo, id)).versions).toHaveLength(1);
+    await releve(ana);
+    await tour(ana, bo);
+    expect(await auteurs(bo, id, 'écrit par Ana')).toEqual(['Ana']);
+    expect((await detail(bo, id)).versions).toHaveLength(2);
+  });
+
+  it('suite d’un texte pas encore arrivé, rouvert entre-temps : aucune fausse alerte', async () => {
+    const id = await partage();
+    await enregistre(ana, id, 'un et deux');
+    await chemin(bo, id);
+    await enregistre(ana, id, 'un, deux et trois');
+    writeFileSync(await chemin(bo, id), 'un, deux, trois et quatre');
+    await tour(ana, bo);
+    await releve(bo);
+    await tour(bo, ana);
+    const { versions, apart } = await detail(ana, id);
+    expect([versions.length, apart ?? null]).toEqual([4, null]);
+    expect(await auteurs(ana, id, 'un, deux, trois et quatre')).toEqual(['Bo']);
+  });
+
+  it.each([false, true])('rouvert le septième jour : le délai repart (logiciel vu : %s)', async (vu) => {
+    const id = await partage();
+    const place = await chemin(bo, id);
+    if (vu) {
+      const lock = verrou(place, 'Bo');
+      await releve(bo);
+      rmSync(lock);
+    }
+    plusTard(bo, 7 * JOUR - HEURE);
+    writeFileSync(place, 'début, par Bo');
+    await chemin(bo, id);
+    plusTard(bo, 2 * HEURE);
+    writeFileSync(place, 'début et fin, par Bo');
+    await releve(bo);
+    expect(await auteurs(bo, id, 'début et fin, par Bo')).toEqual(['Bo']);
+  });
+
+  it('rouvert après un logiciel refermé : la suite reste à son auteur', async () => {
+    const id = await partage();
+    await enregistre(ana, id, 'deux, par Ana');
+    const place = await chemin(bo, id);
+    const premier = verrou(place, 'Bo');
+    await releve(bo);
+    writeFileSync(place, 'trois, par Bo');
+    rmSync(premier);
+    await releve(bo);
+    await chemin(bo, id);
+    await tour(ana, bo);
+    await releve(bo);
+    const second = verrou(place, 'Bo');
+    writeFileSync(place, 'trois et quatre, par Bo');
+    rmSync(second);
+    await releve(bo);
+    expect(await auteurs(bo, id, 'trois, par Bo')).toEqual(['Bo']);
+    expect(await auteurs(bo, id, 'trois et quatre, par Bo')).toEqual(['Bo']);
+    expect((await detail(bo, id)).apart ?? null).toBeNull();
+  });
+
+  it('logiciel resté ouvert plus de sept jours : le texte reste à son auteur', async () => {
+    const id = await partage();
+    const place = await chemin(bo, id);
+    const lock = verrou(place, 'Bo');
+    await releve(bo);
+    plusTard(bo, 8 * JOUR);
+    await releve(bo);
+    writeFileSync(place, 'écrit par Bo');
+    rmSync(lock);
+    await releve(bo);
+    expect(await auteurs(bo, id, 'écrit par Bo')).toEqual(['Bo']);
+  });
+
+  it('document OneNote : un relevé demandé laisse la phrase en cours d’un collègue, et le dit', async () => {
+    const lecteur = vi.spyOn(one, 'readOne').mockImplementation(async (source) => ({ content: { ...source, text: source.bytes.toString(), note: null }, paragraphs: [source.bytes.toString()], one: { fidelity: 'F1', pages: [], losses: [] } }) as never);
+    try {
+      const id = (await ana.call('documents.importFile', { projectId: projet, typeKey: 'document', title: 'Carnet', sourcePath: fichier('source.one', 'un') })).item.id;
+      await tour(ana, bo);
+      await ensemble();
+      const place = await chemin(ana, id);
+      const lock = verrou(place, 'Ana');
+      writeFileSync(place, 'phrase pas finie');
+      for (const demande of [{ projectId: projet }, { documentId: id }]) await expect(bo.call('documents.syncExternal', demande)).rejects.toThrow(/ouvert dans un autre logiciel/);
+      expect((await detail(bo, id)).versions).toHaveLength(1);
+      // Refermé et enregistré par Ana : le document n'est plus tenu pour ouvert de chez elle.
+      await releve(ana);
+      rmSync(lock);
+      await releve(ana);
+      expect((await detail(ana, id)).versions).toHaveLength(2);
+      writeFileSync(place, 'retouché plus tard par Bo');
+      await releve(ana);
+      expect((await detail(ana, id)).versions).toHaveLength(2);
+    } finally {
+      lecteur.mockRestore();
+    }
+  });
+
+  it('dossier qui ne répond plus juste après l’enregistrement : la version reste', async () => {
+    const id = await partage();
+    writeFileSync(await chemin(bo, id), 'écrit par Bo');
+    const regard = vi.spyOn(DocumentVersions.prototype, 'isOpenInProgram').mockImplementation(() => { throw new Error('dossier muet'); });
+    try {
+      await releve(bo);
+    } finally {
+      regard.mockRestore();
+    }
+    expect(await auteurs(bo, id, 'écrit par Bo')).toEqual(['Bo']);
+  });
+});
+
 describe('« Ouvert par »', () => {
   const ouverts = (o: Ordinateur) => o.call('documents.opened', { projectId: projet });
-  const verrou = (chemin: string, nom: string) => {
-    const lock = join(chemin, '..', `.~lock.${basename(chemin)}#`);
-    writeFileSync(lock, `${nom},compte,poste,24.12.2026 10:00,file:///profil;`);
-    return lock;
-  };
   /** Un tour de présence de chacun. */
   const signes = async (...qui: Ordinateur[]) => {
     for (const o of qui) {

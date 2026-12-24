@@ -155,6 +155,8 @@ export interface ProjectFolderState {
   minutesWaiting: number;
   /** Le projet est partagé avec une équipe : son dossier se tient à plusieurs. */
   shared: boolean;
+  /** La fiche du dossier nomme une équipe, même si le partage s'est arrêté depuis : ramener le projet n'y retire rien. */
+  teamFolder: boolean;
   /** Cet ordinateur dépose la copie chiffrée du projet dans le dossier ; faux dans un dossier tenu par un collègue. */
   keeper: boolean;
 }
